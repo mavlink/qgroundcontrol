@@ -65,12 +65,10 @@ AUTOGEN_TARGET = ["-DCMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF", "-DCMAKE_GLOBAL_AUTOGEN_
             {"event": "pull_request"},
             [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"],
         ),
-        ({"event": "push"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "clazy"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "clang-tidy"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "iwyu"}, [*ANALYSIS_CONFIGURE, *AUTOGEN_TARGET, "-DQGC_UNITY_BUILD=OFF"]),
         ({"tool": "qmllint"}, [*ANALYSIS_CONFIGURE, "-DQGC_UNITY_BUILD=OFF"]),
-        ({"tool": "tsan"}, ["-DQGC_ENABLE_COVERAGE=OFF", "-DQGC_ENABLE_TSAN=ON"]),
     ],
 )
 def test_every_family_gets_its_configure_arguments(leg, expected):
@@ -81,6 +79,18 @@ def test_every_family_gets_its_configure_arguments(leg, expected):
         assert args == expected
         # cmake_helper.py splits extra-args on whitespace, so each argument must be one word.
         assert all(arg.split() == [arg] for arg in args)
+
+
+def test_a_master_push_scans_everything_once():
+    (scan,) = build_matrix("push", REPO_ROOT, "", llvm_version=LLVM_VERSION)
+    assert scan["configure_args"] == [
+        *ANALYSIS_CONFIGURE,
+        *AUTOGEN_TARGET,
+        "-DQGC_UNITY_BUILD=OFF",
+    ]
+    args = _parse(scan)
+    assert (args.tools, args.all, args.shard_count) == (["clang-tidy", "clazy"], True, 1)
+    assert args.cache_dir == Path(RESULT_CACHE_DIR)
 
 
 def _parse(leg: dict):
@@ -94,7 +104,6 @@ def _parse(leg: dict):
             {"event": "pull_request"},
             {"tools": ["clang-tidy", "clazy"], "all": True, "path": [], "shard_count": 4},
         ),
-        ({"event": "push"}, {"tools": ["clang-tidy", "clazy"], "all": True, "shard_count": 1}),
         (
             {"tool": "clang-tidy", "path": "src/Vehicle/", "analyze_all": False},
             {"tools": ["clang-tidy"], "all": False, "path": ["src/Vehicle/"]},

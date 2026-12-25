@@ -1,5 +1,7 @@
 #include "MAVLinkProtocol.h"
 
+#include <cstring>
+
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -7,20 +9,19 @@
 #include <QtCore/QMetaType>
 #include <QtCore/QSettings>
 #include <QtCore/QTimer>
-#include <cstring>
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "LinkInterface.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
-#include "LinkInterface.h"
 #include "MAVLinkSigning.h"
-#include "SigningController.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
+#include "SigningController.h"
 
 QGC_LOGGING_CATEGORY(MAVLinkProtocolLog, "Comms.MAVLinkProtocol")
 
@@ -55,8 +56,7 @@ void MAVLinkProtocol::init()
         return;
     }
 
-    (void)connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this,
-                  &MAVLinkProtocol::_vehicleCountChanged);
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &MAVLinkProtocol::_vehicleCountChanged);
 
     _initialized = true;
 }
@@ -93,10 +93,9 @@ void MAVLinkProtocol::logSentBytes(const LinkInterface* link, const QByteArray& 
 
     QByteArray logData = data;
     QByteArray timeData = QByteArray::fromRawData(reinterpret_cast<const char*>(bytes_time), sizeof(bytes_time));
-    (void)logData.prepend(timeData);
+    (void) logData.prepend(timeData);
     if (_logFile->write(logData) != logData.length()) {
-        const QString message = QStringLiteral("MAVLink Logging failed. Could not write to file %1, logging disabled.")
-                                    .arg(_logFile->fileName());
+        const QString message = tr("MAVLink Logging failed. Could not write to file %1, logging disabled.").arg(_logFile->fileName());
         QGC::showAppMessage(message, getName());
         _stopLogging();
         _logSuspendError = true;
@@ -212,7 +211,7 @@ void MAVLinkProtocol::_forward(const mavlink_message_t& message)
 
     // Strip signature on forward: foreign key would BAD_SIGNATURE on downstream signing-aware parsers.
     const QByteArray bytes = MAVLinkSigning::serializeUnsignedCopy(message);
-    (void)forwardingLink->writeBytesThreadSafe(bytes.constData(), bytes.size());
+    (void) forwardingLink->writeBytesThreadSafe(bytes.constData(), bytes.size());
 }
 
 void MAVLinkProtocol::_forwardSupport(const mavlink_message_t& message)
@@ -231,7 +230,7 @@ void MAVLinkProtocol::_forwardSupport(const mavlink_message_t& message)
     }
 
     const QByteArray bytes = MAVLinkSigning::serializeUnsignedCopy(message);
-    (void)forwardingSupportLink->writeBytesThreadSafe(bytes.constData(), bytes.size());
+    (void) forwardingSupportLink->writeBytesThreadSafe(bytes.constData(), bytes.size());
 }
 
 void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& message)
@@ -240,14 +239,12 @@ void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& mes
     bool addressedElsewhere = false;
     if (message.incompat_flags & MAVLINK_IFLAG_TARGET32) {
         const uint8_t targetComponent = mavlink_msg_get_target_compid(&message, mavlink_get_msg_entry(message.msgid));
-        addressedElsewhere = (message.target_sysid != 0 && message.target_sysid != getSystemId()) ||
-                             (targetComponent != 0 && targetComponent != getComponentId());
+        addressedElsewhere = (message.target_sysid != 0 && message.target_sysid != getSystemId()) || (targetComponent != 0 && targetComponent != getComponentId());
     }
 
     // Checked before the log is known to be open so that the heartbeat that opens it counts. Replayed heartbeats
     // are skipped: a live vehicle connected while the replay is paused would otherwise inherit their armed state.
-    if ((message.msgid == MAVLINK_MSG_ID_HEARTBEAT) && !_vehicleWasArmed && !addressedElsewhere &&
-        !link->isLogReplay()) {
+    if ((message.msgid == MAVLINK_MSG_ID_HEARTBEAT) && !_vehicleWasArmed && !addressedElsewhere && !link->isLogReplay()) {
         if (mavlink_msg_heartbeat_get_base_mode(&message) & MAV_MODE_FLAG_DECODE_POSITION_SAFETY) {
             _vehicleWasArmed = true;
         }
@@ -264,9 +261,7 @@ void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& mes
             qToBigEndian(timestamp, reinterpret_cast<uint8_t*>(log_data.data()));
             std::memcpy(log_data.data() + sizeof(timestamp), msgBytes.constData(), msgBytes.size());
             if (_logFile->write(log_data) != log_data.size()) {
-                const QString logErrorMessage =
-                    QStringLiteral("MAVLink Logging failed. Could not write to file %1, logging disabled.")
-                        .arg(_logFile->fileName());
+                const QString logErrorMessage = tr("MAVLink Logging failed. Could not write to file %1, logging disabled.").arg(_logFile->fileName());
                 QGC::showAppMessage(logErrorMessage, getName());
                 _stopLogging();
                 _logSuspendError = true;
@@ -274,9 +269,11 @@ void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& mes
         }
 
         // A vehicle on a high latency link may never send a heartbeat.
+        // clang-format off
         const bool vehiclePresenceMessage = (message.msgid == MAVLINK_MSG_ID_HEARTBEAT) ||
                                             (message.msgid == MAVLINK_MSG_ID_HIGH_LATENCY) ||
                                             (message.msgid == MAVLINK_MSG_ID_HIGH_LATENCY2);
+        // clang-format on
         if (vehiclePresenceMessage || _logKeepCheckPending) {
             _promoteLogFileIfKept();
         }
@@ -287,40 +284,38 @@ void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& mes
     }
 
     switch (message.msgid) {
-        case MAVLINK_MSG_ID_HEARTBEAT: {
-            _startLogging();
-            mavlink_heartbeat_t heartbeat{};
-            mavlink_msg_heartbeat_decode(&message, &heartbeat);
-            emit vehicleHeartbeatInfo(link, message.sysid, message.compid, heartbeat.autopilot, heartbeat.type);
-            break;
-        }
-        case MAVLINK_MSG_ID_HIGH_LATENCY: {
-            _startLogging();
-            mavlink_high_latency_t highLatency{};
-            mavlink_msg_high_latency_decode(&message, &highLatency);
-            // HIGH_LATENCY does not provide autopilot or type information, generic is our safest bet
-            emit vehicleHeartbeatInfo(link, message.sysid, message.compid, MAV_AUTOPILOT_GENERIC, MAV_TYPE_GENERIC);
-            break;
-        }
-        case MAVLINK_MSG_ID_HIGH_LATENCY2: {
-            _startLogging();
-            mavlink_high_latency2_t highLatency2{};
-            mavlink_msg_high_latency2_decode(&message, &highLatency2);
-            emit vehicleHeartbeatInfo(link, message.sysid, message.compid, highLatency2.autopilot, highLatency2.type);
-            break;
-        }
-        default:
-            break;
+    case MAVLINK_MSG_ID_HEARTBEAT: {
+        _startLogging();
+        mavlink_heartbeat_t heartbeat{};
+        mavlink_msg_heartbeat_decode(&message, &heartbeat);
+        emit vehicleHeartbeatInfo(link, message.sysid, message.compid, heartbeat.autopilot, heartbeat.type);
+        break;
+    }
+    case MAVLINK_MSG_ID_HIGH_LATENCY: {
+        _startLogging();
+        mavlink_high_latency_t highLatency{};
+        mavlink_msg_high_latency_decode(&message, &highLatency);
+        // HIGH_LATENCY does not provide autopilot or type information, generic is our safest bet
+        emit vehicleHeartbeatInfo(link, message.sysid, message.compid, MAV_AUTOPILOT_GENERIC, MAV_TYPE_GENERIC);
+        break;
+    }
+    case MAVLINK_MSG_ID_HIGH_LATENCY2: {
+        _startLogging();
+        mavlink_high_latency2_t highLatency2{};
+        mavlink_msg_high_latency2_decode(&message, &highLatency2);
+        emit vehicleHeartbeatInfo(link, message.sysid, message.compid, highLatency2.autopilot, highLatency2.type);
+        break;
+    }
+    default:
+        break;
     }
 }
 
-bool MAVLinkProtocol::_updateStatus(LinkInterface* link, const SharedLinkInterfacePtr linkPtr, uint8_t mavlinkChannel,
-                                    const mavlink_message_t& message)
+bool MAVLinkProtocol::_updateStatus(LinkInterface* link, const SharedLinkInterfacePtr linkPtr, uint8_t mavlinkChannel, const mavlink_message_t& message)
 {
     if ((_totalReceiveCounter[mavlinkChannel] % 31) == 0) {
         const uint64_t totalSent = _totalReceiveCounter[mavlinkChannel] + _totalLossCounter[mavlinkChannel];
-        emit mavlinkMessageStatus(message.sysid, totalSent, _totalReceiveCounter[mavlinkChannel],
-                                  _totalLossCounter[mavlinkChannel], _runningLossPercent[mavlinkChannel]);
+        emit mavlinkMessageStatus(message.sysid, totalSent, _totalReceiveCounter[mavlinkChannel], _totalLossCounter[mavlinkChannel], _runningLossPercent[mavlinkChannel]);
     }
 
     emit messageReceived(link, message);
@@ -383,14 +378,11 @@ void MAVLinkProtocol::_startLogging()
     }
 
     const QString startTimeString = QDateTime::currentDateTime().toString(QLatin1String(_logStartTimeFormat));
-    const QString inProgressFileName = QStringLiteral("%1.%2.%3")
-                                           .arg(startTimeString, QLatin1String(AppSettings::telemetryFileExtension),
-                                                QLatin1String(_inProgressLogSuffix));
+    const QString inProgressFileName = QStringLiteral("%1.%2.%3").arg(startTimeString, QLatin1String(AppSettings::telemetryFileExtension), QLatin1String(_inProgressLogSuffix));
     _logFile->setFileName(QDir(saveDirPath).filePath(inProgressFileName));
     if (!_logFile->open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
-        const QString message = QStringLiteral(
-                                    "Opening Flight Data file for writing failed. "
-                                    "Unable to write to %1. Please choose a different file location.")
+        const QString message = tr("Opening Flight Data file for writing failed. "
+                                   "Unable to write to %1. Please choose a different file location.")
                                     .arg(_logFile->fileName());
         reportStartError(message, getName());
         return;
@@ -417,8 +409,7 @@ void MAVLinkProtocol::_stopLogging()
             } else if (!_promoteLogFile()) {
                 QGC::showAppMessage(tr("Unable to save telemetry log '%1': '%2'. Rename it to .%3 to keep it, "
                                        "otherwise it is deleted the next time the application starts.")
-                                        .arg(_logFile->fileName(), _logFile->errorString(),
-                                             QLatin1String(AppSettings::telemetryFileExtension)));
+                                        .arg(_logFile->fileName(), _logFile->errorString(), QLatin1String(AppSettings::telemetryFileExtension)));
             }
         }
     }
@@ -436,9 +427,8 @@ bool MAVLinkProtocol::_logFileInProgress() const
 bool MAVLinkProtocol::_keepLog() const
 {
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    return (_vehicleWasArmed || mavlinkSettings->telemetrySaveNotArmed()->rawValue().toBool()) &&
-           mavlinkSettings->telemetrySave()->rawValue().toBool() &&
-           !SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool();
+    return (_vehicleWasArmed || mavlinkSettings->telemetrySaveNotArmed()->rawValue().toBool()) && mavlinkSettings->telemetrySave()->rawValue().toBool() &&
+        !SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool();
 }
 
 void MAVLinkProtocol::_promoteLogFileIfKept()
@@ -468,8 +458,7 @@ bool MAVLinkProtocol::_promoteLogFile()
     int tryIndex = 1;
     QString saveFileName = nameFormat.arg(startTimeString, QString(), AppSettings::telemetryFileExtension);
     while (saveDir.exists(saveFileName)) {
-        saveFileName =
-            nameFormat.arg(startTimeString, QStringLiteral(".%1").arg(tryIndex++), AppSettings::telemetryFileExtension);
+        saveFileName = nameFormat.arg(startTimeString, QStringLiteral(".%1").arg(tryIndex++), AppSettings::telemetryFileExtension);
     }
 
     // QFile::rename() closes the file first, which Windows needs in order to rename it.
@@ -477,18 +466,14 @@ bool MAVLinkProtocol::_promoteLogFile()
     const bool renamed = _logFile->rename(saveDir.filePath(saveFileName));
     if (renamed) {
         // Until it is saved the log keeps the mode the umask gave it, 0666 & ~umask.
-        constexpr QFileDevice::Permissions perms =
-            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther;
+        constexpr QFileDevice::Permissions perms = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther;
         (void) _logFile->setPermissions(perms);
     } else {
-        qCWarning(MAVLinkProtocolLog) << "Unable to rename log" << _logFile->fileName() << "to" << saveFileName
-                                      << "error:" << _logFile->errorString();
+        qCWarning(MAVLinkProtocolLog) << "Unable to rename log" << _logFile->fileName() << "to" << saveFileName << "error:" << _logFile->errorString();
     }
 
     if (wasOpen && !_logFile->isOpen() && !_logFile->open(QIODevice::WriteOnly | QIODevice::Append)) {
-        QGC::showAppMessage(tr("MAVLink Logging failed. Could not reopen file '%1': '%2', logging disabled.")
-                                .arg(_logFile->fileName(), _logFile->errorString()),
-                            getName());
+        QGC::showAppMessage(tr("MAVLink Logging failed. Could not reopen file '%1': '%2', logging disabled.").arg(_logFile->fileName(), _logFile->errorString()), getName());
         _logSuspendError = true;
     }
 
@@ -502,8 +487,7 @@ void MAVLinkProtocol::removeOrphanedLogFiles()
         return;
     }
 
-    const QString filter = QStringLiteral("*.%1.%2").arg(QLatin1String(AppSettings::telemetryFileExtension),
-                                                         QLatin1String(_inProgressLogSuffix));
+    const QString filter = QStringLiteral("*.%1.%2").arg(QLatin1String(AppSettings::telemetryFileExtension), QLatin1String(_inProgressLogSuffix));
     const QFileInfoList fileInfoList = QDir(saveDirPath).entryInfoList(QStringList(filter), QDir::Files);
     for (const QFileInfo& fileInfo : fileInfoList) {
         qCDebug(MAVLinkProtocolLog) << "Removing orphaned log file" << fileInfo.filePath();

@@ -45,7 +45,7 @@ jobs:
       platform: windows
 
   build:
-    name: Build ${{ matrix.arch }} ${{ matrix.build_type }}
+    name: Build ${{ matrix.arch }} ${{ inputs.build_type || 'Release' }}
     needs: changes
     if: needs.changes.outputs.should_build == 'true'
     # Native arm64 stays on GitHub's windows-11-arm. The volume label repeats .github/runs-on.yml's
@@ -72,32 +72,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build_type: ['${{ inputs.build_type || ''Release'' }}']
-        variant: [amd64, arm64, arm64-cross]
-        include:
-          - variant: amd64
-            hosted_runner: windows-2022
-            host: windows
-            arch: win64_msvc2022_64
-            preset: Windows
-            package: QGroundControl-installer-AMD64
-            gstreamer: true
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
 
-          - variant: arm64
-            hosted_runner: windows-11-arm
-            host: windows_arm64
-            arch: win64_msvc2022_arm64
-            preset: Windows-arm64
-            package: QGroundControl-installer-ARM64
-            gstreamer: true
-
-          - variant: arm64-cross
-            hosted_runner: windows-2022
-            host: windows
-            arch: win64_msvc2022_arm64_cross_compiled
-            preset: Windows-arm64
-            package: QGroundControl-installer-AMD64-ARM64
-            gstreamer: false
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
 
     defaults:
       run:
@@ -107,7 +85,7 @@ jobs:
       # The Harden-Runner community tier audits GitHub-hosted runners only, not RunsOn.
       - name: Harden Runner
         if: runner.environment == 'github-hosted'
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -118,7 +96,7 @@ jobs:
           show-waiting-runner: true
 
       - name: Enable RunsOn magic cache
-        uses: runs-on/action@13fbb6a39310a0dac9ab4716da2c4e74a3326dfc # v2.7.0
+        uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
         with:
           show_costs: summary
 
@@ -141,17 +119,18 @@ jobs:
         with:
           qt-host: ${{ matrix.host }}
           qt-arch: ${{ matrix.arch }}
-          build-type: ${{ matrix.build_type }}
+          build-type: ${{ env.BUILD_TYPE }}
 
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: ${{ matrix.build_type == 'Debug' && format('{0}-debug', matrix.preset) || matrix.preset }}
+          preset: ${{ env.BUILD_TYPE == 'Debug' && format('{0}-debug', matrix.preset) || matrix.preset }}
           extra-args: >-
-            -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.variant == 'amd64' && 'ON' || 'OFF' }}
+            -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.variant != 'arm64-cross' && 'ON' || 'OFF' }}
             -DQGC_ENABLE_GST_VIDEOSTREAMING=${{ matrix.gstreamer && 'ON' || 'OFF' }}
             -DQGC_CPACK_GENERATOR=NSIS
-            -DQGC_USE_LLD_LINK=${{ matrix.build_type == 'Debug' && 'ON' || 'OFF' }}
+            -DQGC_NSIS_COMPRESS=${{ github.event_name == 'pull_request' && 'OFF' || 'ON' }}
+            -DQGC_USE_LLD_LINK=${{ env.BUILD_TYPE == 'Debug' && 'ON' || 'OFF' }}
             ${{ matrix.variant == 'arm64-cross' && format('-DQT_HOST_PATH={0}', steps.build-setup.outputs.host_qt_root_dir) || '' }}
 
       - name: Build
@@ -160,20 +139,20 @@ jobs:
 
       - name: Run portable tests
         id: portable
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.variant == 'amd64' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.variant != 'arm64-cross' }}
         uses: ./.github/actions/run-unit-tests
         with:
           include-labels: Portable
           junit-output: junit-portable.xml
           ctest-output: portable-output.txt
-          report-name: Portable tests (windows)
-          artifact-name: test-results-portable-windows
+          report-name: Portable tests (${{ matrix.host }})
+          artifact-name: test-results-portable-${{ matrix.host }}
 
       - name: Verify Executable
-        if: matrix.build_type == 'Release' && matrix.variant != 'arm64-cross'
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
         uses: ./.github/actions/verify-executable
         with:
-          binary-path: ${{ runner.temp }}/build/${{ matrix.build_type }}/QGroundControl.exe
+          binary-path: ${{ runner.temp }}/build/${{ env.BUILD_TYPE }}/QGroundControl.exe
           type: exe
           build-dir: ${{ runner.temp }}/build
 
@@ -184,14 +163,15 @@ jobs:
           parallel: 'false'
 
       - name: Report installer contents
-        if: matrix.build_type == 'Release'
+        if: env.BUILD_TYPE == 'Release'
         uses: ./.github/actions/artifact-report
         with:
           package: ${{ runner.temp }}/build/${{ matrix.package }}.exe
           artifact-name: ${{ matrix.package }}
+          contents-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Install, upgrade, and verify installer
-        if: matrix.build_type == 'Release' && matrix.variant != 'arm64-cross'
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
         shell: pwsh
         env:
           INSTALLER_PATH: ${{ runner.temp }}\build\${{ matrix.package }}.exe
@@ -203,49 +183,75 @@ jobs:
       # Names each DLL an installed file imports that neither ships nor comes with Windows, which the
       # boot test below would only report as a failed start.
       - name: Audit installed DLL dependencies
-        if: matrix.build_type == 'Release' && matrix.variant != 'arm64-cross'
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
         shell: bash
         run: >-
           python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/pe_dependency_audit.py"
           --install-dir "${QGC_INSTALL_TEST_DIR}"
 
       - name: Verify installed executable
-        if: matrix.build_type == 'Release' && matrix.variant != 'arm64-cross'
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
         uses: ./.github/actions/verify-executable
         with:
           binary-path: ${{ env.QGC_INSTALL_TEST_BINARY }}
           type: exe
 
       - name: Uninstall and verify cleanup
-        if: matrix.build_type == 'Release' && matrix.variant != 'arm64-cross'
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross'
         shell: pwsh
         run: ./deploy/windows/verify-installer.ps1 -Phase Uninstall
 
+      # The PDB that reads the crash dumps users send in. The installer leaves it out.
+      - name: Package debug symbols
+        if: env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          PDB: ${{ runner.temp }}\build\Release\QGroundControl.pdb
+          SYMBOLS: ${{ runner.temp }}\build\${{ matrix.package }}-symbols.zip
+        run: Compress-Archive -Path $env:PDB -DestinationPath $env:SYMBOLS
+
+      # Kept apart from the installer's artifact, whose size pull requests are compared with. A
+      # release tag's symbols go to its GitHub Release instead, which keeps them for good.
+      - name: Upload debug symbols
+        if: >-
+          env.BUILD_TYPE == 'Release' && matrix.variant != 'arm64-cross' &&
+          github.event_name != 'pull_request' && github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ matrix.package }}
+          path: ${{ runner.temp }}/build/${{ matrix.package }}-symbols.zip
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+
       - name: Attest and Upload
-        if: matrix.build_type == 'Release'
+        if: env.BUILD_TYPE == 'Release'
         uses: ./.github/actions/attest-and-upload
         with:
           artifact-name: ${{ matrix.package }}.exe
           package-name: ${{ matrix.package }}
           subject-name: ${{ matrix.package }}-windows
+          # A pull request's installer is not compressed.
+          compression-level: ${{ github.event_name == 'pull_request' && '6' || '0' }}
           publish: ${{ matrix.variant != 'arm64-cross' }}
           job-id: ${{ job.check_run_id }}
+          companion-path: ${{ github.ref_type == 'tag' && matrix.variant != 'arm64-cross' && format('{0}/build/{1}-symbols.zip', runner.temp, matrix.package) || '' }}
 
       - name: Debug failed runner
         if: ${{ failure() && !cancelled() && inputs.debug_runner && github.ref_type == 'branch' }}
         timeout-minutes: 15
         uses: ./.github/actions/debug-runner
 
-  # The only Windows run of the GStreamer and video test classes: a Debug build with tests, which
+  # The only Windows run of the unit and integration tests, GStreamer's included: a Debug build, which
   # packages nothing.
-  gstreamer-tests:
-    name: GStreamer tests win64_msvc2022_64 Debug
+  debug-tests:
+    name: Tests win64_msvc2022_64 Debug
     needs: changes
     if: needs.changes.outputs.should_build == 'true'
     runs-on: >-
       ${{
         github.repository_owner == 'mavlink' &&
-        format('runs-on={0}-gstreamer-tests-{1}-{2}/{3}',
+        format('runs-on={0}-debug-tests-{1}-{2}/{3}',
           github.run_id, github.run_attempt, strategy.job-index,
           vars.RUNS_ON_WINDOWS_POOL != '' && format('pool={0}', vars.RUNS_ON_WINDOWS_POOL) ||
           'runner=windows-x64-builder/volume=130gb') ||
@@ -257,6 +263,10 @@ jobs:
       contents: read
       actions: read
 
+    env:
+      # Runners have no GPU: the D3D11 and D3D12 pixel tests' QRhi uses WARP.
+      QSG_RHI_PREFER_SOFTWARE_RENDERER: '1'
+
     defaults:
       run:
         shell: cmd
@@ -265,12 +275,18 @@ jobs:
       # The Harden-Runner community tier audits GitHub-hosted runners only, not RunsOn.
       - name: Harden Runner
         if: runner.environment == 'github-hosted'
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
+      - name: Record build timeline
+        uses: Kesin11/actions-timeline@460b1f8a750077029ad3589824d371b200e91dcf # v3.2.1
+        continue-on-error: true
+        with:
+          show-waiting-runner: true
+
       - name: Enable RunsOn magic cache
-        uses: runs-on/action@13fbb6a39310a0dac9ab4716da2c4e74a3326dfc # v2.7.0
+        uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
         with:
           show_costs: summary
 
@@ -293,8 +309,7 @@ jobs:
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: Windows-debug
-          extra-args: -DQGC_ENABLE_GST_VIDEOSTREAMING=ON -DQGC_USE_LLD_LINK=ON
+          preset: Windows-ci-debug
 
       - name: Build
         id: build
@@ -310,22 +325,11 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/tools/ci/packaging/verify_executable.py"
           --build-dir "${RUNNER_TEMP}/build" --export-gstreamer-env
 
-      # QSG_RHI_PREFER_SOFTWARE_RENDERER makes the D3D11/D3D12 pixel tests' QRhi use WARP, as runners
-      # have no GPU. GStreamer.* are cmake/GStreamer's script tests, whose Windows-only branches only
-      # run here. The Qt Multimedia receiver, its recorder and shared frame, the USB camera classes and the reconnect
-      # and recording-part policies both receivers share run here too.
-      - name: Run GStreamer tests
+      - name: Run and report tests
         if: ${{ !cancelled() && steps.gst-env.outcome == 'success' }}
-        uses: ./.github/actions/run-unit-tests
-        env:
-          QSG_RHI_PREFER_SOFTWARE_RENDERER: '1'
+        uses: ./.github/actions/test-phase
         with:
-          include-labels: 'Unit|Integration'
-          tests-regex: '^(Gst|GStreamer[A-Z.]|Video|Subtitle|QGCVideo|QtMultimedia|QtVideo|UVC|StreamSupervisor|StreamWatchdog|KeyframeIntervalMeter|RecordingPlan|SharedVideoFrame|RtpPacketCounter)'
-          junit-output: junit-gstreamer.xml
-          ctest-output: gstreamer-output.txt
-          report-name: GStreamer tests (windows)
-          artifact-name: test-results-gstreamer-windows
+          suite: windows
 
       - name: Debug failed runner
         if: ${{ failure() && !cancelled() && inputs.debug_runner && github.ref_type == 'branch' }}
@@ -337,18 +341,18 @@ jobs:
   windows-ok:
     name: Windows
     if: always()
-    needs: [changes, build, gstreamer-tests]
+    needs: [changes, build, debug-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Require every leg to pass
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: build, gstreamer-tests
+          allowed-skips: build, debug-tests
           jobs: ${{ toJSON(needs) }}

@@ -2,8 +2,8 @@
 """Generate the Build Results PR comment.
 
 Reads the workflow status that collect_build_status.py wrote (--status-out); the downloaded test
-results, coverage, pre-commit, and Code Analysis artifacts; the artifact sizes; and the PR base
-commit's own build artifacts, from the INPUT_PATHS that build-results.yml's steps write. The
+results, coverage, pre-commit, Code Analysis, and Build Profile artifacts; the artifact sizes; and
+the PR base commit's own build artifacts, from the INPUT_PATHS that build-results.yml's steps write. The
 comment leads with a verdict and a per-workflow table, lists failures, and collapses the rest.
 """
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -32,12 +33,30 @@ from common.analysis_diagnostics import (
     load_analysis_commit,
     load_unique_warnings,
 )
-from common.coverage_summary import CoverageSummary, CoverageSummaryError, read_gcovr_summary
-from common.format import clip, format_bytes, format_count, format_duration, format_percent
+from common.coverage_summary import (
+    CoverageSummary,
+    CoverageSummaryError,
+    read_gcovr_summary,
+)
+from common.format import (
+    clip,
+    format_bytes,
+    format_count,
+    format_duration,
+    format_list,
+    format_percent,
+)
 from common.gh_actions import parse_github_timestamp, write_step_summary
 from common.io import read_json
 from common.junit import JUnitCase, parse_junit
-from common.markdown import code_block, code_span, details, escape_text, md_table, more_items
+from common.markdown import (
+    code_block,
+    code_span,
+    details,
+    escape_text,
+    md_table,
+    more_items,
+)
 from common.xml import XMLParseError
 
 from ci.reporting.junit_report import passed_on_retry
@@ -51,6 +70,15 @@ MAX_COMMENT_CHARS = 60_000
 # SIZE_WARN_MIN_BYTES, is flagged.
 SIZE_WARN_PERCENT = 1.0
 SIZE_WARN_MIN_BYTES = 1024 * 1024
+# windows.yml leaves a pull request's installers uncompressed, so their size is not comparable.
+UNCOMPRESSED_PR_ARTIFACTS = "QGroundControl-installer-"
+# A test is slower than in the base build when both thresholds are exceeded. From SLOW_TOGETHER_COUNT
+# slower tests in one suite on, the cause is likely shared, or the runner slower.
+SLOW_WARN_PERCENT = 25.0
+SLOW_WARN_MIN_SECONDS = 3.0
+SLOW_TOGETHER_COUNT = 10
+# add_qgc_test() names the CTest entries of a sharded test Name.1, Name.2, ...
+_SHARD_SUFFIX = re.compile(r"\.\d+$")
 # Coverage covers the application only; Codecov also ignores test/.
 COVERAGE_PREFIX = "src/"
 
@@ -67,6 +95,8 @@ STATE_LABELS = {
 _STATE_ICONS = {state: label.split(" ", 1)[0] for state, label in STATE_LABELS.items()}
 _PENDING = {"pending", "running", "action_required"}
 _FAILED_JOB_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
+# Jobs of the pre-commit workflow whose failures it ignores.
+_ADVISORY_JOBS = {"pre-commit-required-wip", "pre-commit-optional"}
 # Inputs relative to --base-dir, where build-results.yml's steps write them; an environment
 # variable of the same name overrides each.
 INPUT_PATHS = {
@@ -79,7 +109,15 @@ INPUT_PATHS = {
     "BASE_ARTIFACTS_DIR": "base-artifacts",
     "BASE_COVERAGE_SUMMARY": "base-artifacts/coverage-report/coverage-summary.json",
     "BASE_SIZES_JSON": "base-sizes.json",
+    "PROFILE_ARTIFACTS_DIR": "profile-artifacts",
+    "BASE_PROFILE_ARTIFACTS_DIR": "base-profile-artifacts",
 }
+# What build-profile.yml uploads for a Release build, below each profile artifacts directory.
+PROFILE_JSON = "build-profile-Release/qgc-build-profile.json"
+
+
+# CTest names that are safe to paste into a shell; reports come from pull request code.
+_TEST_NAME = re.compile(r"[\w.-]+")
 
 
 @dataclass(frozen=True)
@@ -95,6 +133,7 @@ class Limits:
     artifacts: int = 30
     analysis_warnings: int = 20
     analysis_checks: int = 10
+    profile_rows: int = 10
 
 
 LIMIT_STEPS = (
@@ -107,6 +146,7 @@ LIMIT_STEPS = (
         artifacts=12,
         analysis_warnings=10,
         analysis_checks=5,
+        profile_rows=5,
     ),
     Limits(
         failed_jobs=5,
@@ -117,6 +157,7 @@ LIMIT_STEPS = (
         artifacts=6,
         analysis_warnings=5,
         analysis_checks=3,
+        profile_rows=3,
     ),
 )
 
@@ -128,7 +169,12 @@ class Suite:
     cases: tuple[JUnitCase, ...]
     wall_seconds: float | None
     # Tests that failed and then passed on CI's single retry; cases counts them as passed.
-    retried: tuple[str, ...] = ()
+    retried: tuple[JUnitCase, ...] = ()
+
+    @property
+    def skipped_functions(self) -> int:
+        """Test functions that tests which ran skipped."""
+        return sum(case.skipped_functions for case in self.cases)
 
     def count(self, outcome: str) -> int:
         return sum(case.outcome == outcome for case in self.cases)
@@ -215,12 +261,39 @@ class AnalysisTool:
 
 
 @dataclass(frozen=True)
+class BuildProfile:
+    """Clang's compile times in seconds, added up over all files, from build_profile.py's JSON."""
+
+    frontend: float
+    backend: float
+    # The slowest files, and the headers that take longest with the number of files that parse each.
+    files: tuple[tuple[str, float], ...]
+    headers: tuple[tuple[str, float, int], ...]
+
+    @property
+    def total(self) -> float:
+        return self.frontend + self.backend
+
+
+@dataclass(frozen=True)
 class TestChanges:
     """Test names added and removed in suites that the base build also ran, by suite."""
 
     added: dict[str, tuple[str, ...]]
     removed: dict[str, tuple[str, ...]]
     compared: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Slowdown:
+    """A test that takes longer than in the base build's same suite, its shards summed."""
+
+    name: str
+    suite: str
+    base_seconds: float
+    seconds: float
+    base_shards: int
+    shards: int
 
 
 @dataclass(frozen=True)
@@ -231,11 +304,14 @@ class Report:
     others: tuple[dict[str, Any], ...]
     suites: tuple[Suite, ...]
     test_changes: TestChanges | None
+    slowdowns: tuple[Slowdown, ...]
     coverage: Coverage | None
     sizes: tuple[ArtifactSize, ...]
     base: Base | None
     precommit: Precommit | None
     analysis: tuple[AnalysisTool, ...]
+    profile: BuildProfile | None
+    base_profile: BuildProfile | None
     missing_downloads: tuple[str, ...]
     expired_downloads: tuple[str, ...]
     repo: str
@@ -340,12 +416,12 @@ def load_suites(artifacts_dir: Path) -> list[Suite]:
             continue
         name = clip(directory.name.removeprefix("test-results-"))
         cases: list[JUnitCase] = []
-        retried: list[str] = []
+        retried: list[JUnitCase] = []
         wall: float | None = None
         for junit in sorted(directory.glob("*.xml")):
             try:
                 found, seconds = parse_junit(junit, name)
-                retried += [case.name for case in passed_on_retry(junit)]
+                retried += passed_on_retry(junit)
             except (OSError, XMLParseError):
                 logger.warning("Failed to parse JUnit results from %s", junit, exc_info=True)
                 continue
@@ -462,7 +538,7 @@ def load_sizes(env: Mapping[str, str], base_dir: Path) -> list[ArtifactSize]:
                     clip(name),
                     clip(artifact.get("workflow", "")),
                     size,
-                    baseline.get(name),
+                    None if name.startswith(UNCOMPRESSED_PR_ARTIFACTS) else baseline.get(name),
                     run_id=_int(artifact.get("run_id")),
                     artifact_id=_int(artifact.get("artifact_id")),
                     expires=str(artifact.get("expires_at") or "")[:10],
@@ -521,13 +597,60 @@ def load_analysis(analysis_dir: Path) -> list[AnalysisTool]:
     ]
 
 
+def _profile_name(path: object) -> str:
+    """Shorten a header's or trace's runner path to what identifies the file."""
+    name = str(path).removesuffix(".json")
+    for root in ("/include/", "/_temp/build/", "/qgroundcontrol/qgroundcontrol/"):
+        name = name.rpartition(root)[2]
+    return clip(re.sub(r"(^|/)CMakeFiles/[^/]+\.dir/", r"\1", name))
+
+
+def _unity_name(sources: Any) -> str:
+    """Name a unity unit by the files in it, since its own name only counts it."""
+    return format_list([clip(name) for name in sources]) if isinstance(sources, list) else ""
+
+
+def _profile_items(items: Any) -> list[dict[str, Any]]:
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
+def load_profile(path: Path) -> BuildProfile | None:
+    """Read a build profile; None without one or without Clang's time traces."""
+    data = _load_json(path, "build profile")
+    if not isinstance(data, dict):
+        return None
+    times, hotspots = data.get("compile_time", {}), data.get("hotspots", {})
+    try:
+        profile = BuildProfile(
+            frontend=float(times["frontend_ms"]) / 1000,
+            backend=float(times["backend_ms"]) / 1000,
+            files=tuple(
+                (
+                    _unity_name(item.get("unity_sources")) or _profile_name(item["path"]),
+                    float(item["total_ms"]) / 1000,
+                )
+                for item in _profile_items(data.get("time_traces"))
+            ),
+            headers=tuple(
+                (_profile_name(item["name"]), float(item["total_ms"]) / 1000, int(item["count"]))
+                for item in _profile_items(hotspots.get("headers"))
+            ),
+        )
+    except (AttributeError, KeyError, TypeError, ValueError):
+        logger.warning("Ignoring malformed build profile %s", path)
+        return None
+    return profile if profile.total > 0 else None
+
+
 def _manifest_entries(env: Mapping[str, str], base_dir: Path, *, expired: bool) -> list[str]:
     """Name the artifacts that weren't downloaded: failed downloads, or ``expired`` ones."""
     listed = []
     for key, suffix in (
         ("ARTIFACTS_DIR", ""),
         ("ANALYSIS_ARTIFACTS_DIR", ""),
+        ("PROFILE_ARTIFACTS_DIR", ""),
         ("BASE_ARTIFACTS_DIR", ", base"),
+        ("BASE_PROFILE_ARTIFACTS_DIR", ", base"),
     ):
         for entry in _manifest(_input_path(env, base_dir, key)):
             if entry.get("downloaded") is False and bool(entry.get("expired")) == expired:
@@ -536,29 +659,93 @@ def _manifest_entries(env: Mapping[str, str], base_dir: Path, *, expired: bool) 
     return listed
 
 
+def _test_times(suite: Suite) -> dict[str, tuple[float, int]]:
+    """Return each test's time and shard count, leaving out tests with a shard that did not pass at once."""
+    times: dict[str, tuple[float, int]] = {}
+    unreliable = {_SHARD_SUFFIX.sub("", case.name) for case in suite.retried}
+    for case in suite.cases:
+        name = _SHARD_SUFFIX.sub("", case.name)
+        if case.outcome != "passed":
+            unreliable.add(name)
+        seconds, shards = times.get(name, (0.0, 0))
+        times[name] = (seconds + case.seconds, shards + 1)
+    return {name: found for name, found in times.items() if name not in unreliable}
+
+
+def compare_times(suites: list[Suite], base_suites: list[Suite]) -> tuple[Slowdown, ...]:
+    """Return the tests that got slower than in the base build, the largest increase first."""
+    base = {suite.name: _test_times(suite) for suite in base_suites}
+    slower: list[Slowdown] = []
+    for suite in suites:
+        before = base.get(suite.name, {})
+        for name, (seconds, shards) in _test_times(suite).items():
+            if name not in before:
+                continue
+            base_seconds, base_shards = before[name]
+            increase = seconds - base_seconds
+            if (
+                increase > SLOW_WARN_MIN_SECONDS
+                and increase > base_seconds * SLOW_WARN_PERCENT / 100
+            ):
+                slower.append(
+                    Slowdown(name, suite.name, base_seconds, seconds, base_shards, shards)
+                )
+    return tuple(sorted(slower, key=lambda item: (item.base_seconds - item.seconds, item.name)))
+
+
+def _job_state(job: dict[str, Any]) -> str:
+    if job.get("status") != "completed":
+        return "running" if job.get("status") == "in_progress" else "pending"
+    conclusion = str(job.get("conclusion") or "")
+    return "failure" if conclusion in _FAILED_JOB_CONCLUSIONS else conclusion or "pending"
+
+
+def split_advisory_jobs(
+    run: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Return the pre-commit run without its advisory jobs, and those jobs as checks of their own."""
+    if run is None:
+        return None, []
+    jobs = [job for job in run.get("jobs") or [] if isinstance(job, dict)]
+    advisory = [job for job in jobs if job.get("name") in _ADVISORY_JOBS]
+    required = {**run, "jobs": [job for job in jobs if job not in advisory]}
+    return required, [
+        {"name": job["name"], "state": _job_state(job), "url": job.get("url", "")}
+        for job in advisory
+    ]
+
+
 def collect_report(env: Mapping[str, str], base_dir: Path, now: datetime) -> Report:
     status = _load_json(_input_path(env, base_dir, "BUILD_STATUS_JSON"), "status")
     if not isinstance(status, dict):
         status = {}
     platforms = [entry for entry in status.get("platforms") or [] if isinstance(entry, dict)]
     others = [entry for entry in status.get("others") or [] if isinstance(entry, dict)]
+    precommit = status.get("precommit")
+    precommit_run, advisory = split_advisory_jobs(
+        precommit if isinstance(precommit, dict) else None
+    )
+    others += advisory
     suites = load_suites(_input_path(env, base_dir, "ARTIFACTS_DIR"))
     base_suites = load_suites(_input_path(env, base_dir, "BASE_ARTIFACTS_DIR"))
     analysis_dir = _input_path(env, base_dir, "ANALYSIS_ARTIFACTS_DIR")
     return Report(
         platforms=tuple(platforms),
-        precommit_run=status.get("precommit")
-        if isinstance(status.get("precommit"), dict)
-        else None,
+        precommit_run=precommit_run,
         analysis_run=status.get("analysis") if isinstance(status.get("analysis"), dict) else None,
         others=tuple(others),
         suites=tuple(suites),
         test_changes=compare_tests(suites, base_suites),
+        slowdowns=compare_times(suites, base_suites),
         coverage=load_coverage(env, base_dir),
         sizes=tuple(load_sizes(env, base_dir)),
         base=load_base(env, base_dir),
         precommit=load_precommit(env, base_dir),
         analysis=tuple(load_analysis(analysis_dir)),
+        profile=load_profile(_input_path(env, base_dir, "PROFILE_ARTIFACTS_DIR") / PROFILE_JSON),
+        base_profile=load_profile(
+            _input_path(env, base_dir, "BASE_PROFILE_ARTIFACTS_DIR") / PROFILE_JSON
+        ),
         missing_downloads=tuple(_manifest_entries(env, base_dir, expired=False)),
         expired_downloads=tuple(_manifest_entries(env, base_dir, expired=True)),
         repo=_env(env, "REPO", _env(env, "GITHUB_REPOSITORY", str(status.get("repo", "")))),
@@ -598,9 +785,13 @@ def render_verdict(report: Report) -> str:
         name
         for name, state in [
             *((entry.get("name", ""), _state(entry)) for entry in report.platforms),
-            ("pre-commit", _state(report.precommit_run)),
+            ("pre-commit-required", _state(report.precommit_run)),
             ("Code Analysis", _state(report.analysis_run)),
-            *((entry.get("name", ""), _state(entry)) for entry in report.others),
+            *(
+                (entry.get("name", ""), _state(entry))
+                for entry in report.others
+                if entry.get("name") not in _ADVISORY_JOBS
+            ),
         ]
         if state == "failure"
     ]
@@ -725,7 +916,7 @@ def render_table(report: Report) -> str:
     hooks = report.precommit
     rows.append(
         [
-            "pre-commit",
+            "pre-commit-required",
             STATE_LABELS.get(_state(report.precommit_run), "—"),
             _duration_cell(report.precommit_run),
             _counts(hooks.passed, hooks.failed, hooks.skipped, "hooks: ") if hooks else "—",
@@ -876,16 +1067,35 @@ def _excerpt_block(case: JUnitCase, limits: Limits) -> str:
     return code_block("\n".join(lines) or "(no output captured)", "text")
 
 
+def _group_failures(cases: list[JUnitCase]) -> list[list[JUnitCase]]:
+    """Group the suites' results for a test that failed with the same message, in report order."""
+    groups: dict[tuple[str, str], list[JUnitCase]] = {}
+    for case in cases:
+        # Later lines hold paths, which differ between runners.
+        groups.setdefault((case.name, case.excerpt[0] if case.excerpt else ""), []).append(case)
+    return list(groups.values())
+
+
+def _rerun_line(names: list[str]) -> str:
+    """Return the local command for *names*, without any that the shell could interpret."""
+    tests = "|".join(dict.fromkeys(name for name in names if _TEST_NAME.fullmatch(name)))
+    if not tests:
+        return ""
+    return f"Rerun locally: {code_span(f"ctest --test-dir build --output-on-failure -R '^({tests})$'")}"
+
+
 def render_failures(report: Report, limits: Limits) -> str:
     job_lines: list[str] = []
     for entry in [*report.platforms, report.precommit_run, report.analysis_run, *report.others]:
-        if entry and _state(entry) == "failure":
+        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_JOBS:
             name = str(entry.get("name", ""))
             jobs = _failed_jobs(entry)
-            if name == "pre-commit" and report.precommit and report.precommit.failed_hooks:
+            if name == "pre-commit-required" and report.precommit and report.precommit.failed_hooks:
                 hooks = ", ".join(code_span(hook) for hook in report.precommit.failed_hooks[:10])
                 url = str(jobs[0].get("url", "")) if jobs else str(entry.get("url", ""))
-                job_lines.append(f"- **pre-commit** · failed hooks: {hooks} · {_link('log', url)}")
+                job_lines.append(
+                    f"- **pre-commit-required** · failed hooks: {hooks} · {_link('log', url)}"
+                )
                 continue
             if not jobs:
                 job_lines.append(
@@ -908,24 +1118,33 @@ def render_failures(report: Report, limits: Limits) -> str:
         parts.append("\n".join(job_lines))
     if failed_tests:
         total = sum(len(suite.cases) for suite in report.suites)
+        distinct = len({case.name for case in failed_tests})
         parts.append(
-            f"**Failed tests** ({format_count(len(failed_tests))} of {format_count(total)})"
+            f"**Failed tests** ({_plural(distinct, 'test')}; {format_count(len(failed_tests))}"
+            f" of {format_count(total)} results)"
         )
-        shown = failed_tests[: limits.failed_tests]
+        groups = _group_failures(failed_tests)
+        shown = groups[: limits.failed_tests]
+        suites = [", ".join(escape_text(case.suite) for case in group) for group in shown]
         if limits.excerpt_lines:
             parts += [
                 details(
-                    f"❌ {escape_text(case.name)} · {escape_text(case.suite)}",
-                    _excerpt_block(case, limits),
+                    f"❌ {escape_text(group[0].name)} · {names}",
+                    _excerpt_block(max(group, key=lambda case: len(case.excerpt)), limits),
                 )
-                for case in shown
+                for group, names in zip(shown, suites, strict=True)
             ]
         else:
             parts.append(
-                "\n".join(f"- {code_span(case.name)} · {escape_text(case.suite)}" for case in shown)
+                "\n".join(
+                    f"- {code_span(group[0].name)} · {names}"
+                    for group, names in zip(shown, suites, strict=True)
+                )
             )
-        if len(failed_tests) > len(shown):
-            parts.append(more_items(len(failed_tests) - len(shown)))
+        if len(groups) > len(shown):
+            parts.append(more_items(len(groups) - len(shown)))
+        if rerun := _rerun_line([group[0].name for group in shown]):
+            parts.append(rerun)
     return "\n\n".join(parts)
 
 
@@ -949,6 +1168,34 @@ def _test_name_lines(label: str, names: dict[str, tuple[str, ...]], limit: int) 
     return f"{label}: " + "; ".join(shown)
 
 
+def _retried_lines(retried: list[tuple[JUnitCase, str]], limit: int) -> str:
+    lines = [
+        f"- {code_span(case.name)} ({escape_text(suite)})"
+        + (f": {code_span(clip(' '.join(case.excerpt[:2]), 300))}" if case.excerpt else "")
+        for case, suite in retried[:limit]
+    ]
+    if len(retried) > limit:
+        lines.append(f"- {more_items(len(retried) - limit)}")
+    return "Passed on retry, after this first failure:\n\n" + "\n".join(lines)
+
+
+def _slower_lines(slowdowns: tuple[Slowdown, ...], limit: int) -> str:
+    shown = []
+    for item in slowdowns[:limit]:
+        shards = (
+            f", shards {item.base_shards} → {item.shards}"
+            if item.shards != item.base_shards
+            else ""
+        )
+        shown.append(
+            f"{code_span(item.name)} {format_duration(item.base_seconds)} → "
+            f"{format_duration(item.seconds)} ({escape_text(item.suite)}{shards})"
+        )
+    if len(slowdowns) > limit:
+        shown.append(more_items(len(slowdowns) - limit))
+    return "Slower: " + "; ".join(shown)
+
+
 def render_tests(report: Report, limits: Limits) -> str:
     if not report.suites:
         return ""
@@ -959,7 +1206,12 @@ def render_tests(report: Report, limits: Limits) -> str:
             escape_text(suite.workflow) or "—",
             format_count(suite.count("passed")),
             f"**{format_count(suite.count('failed'))}**" if suite.count("failed") else "0",
-            format_count(suite.count("skipped")),
+            format_count(suite.count("skipped"))
+            + (
+                f" ({format_count(suite.skipped_functions)} functions)"
+                if suite.skipped_functions
+                else ""
+            ),
             format_duration(
                 suite.wall_seconds
                 if suite.wall_seconds is not None
@@ -986,13 +1238,10 @@ def render_tests(report: Report, limits: Limits) -> str:
         f"Tests: {format_count(passed)} passed, {format_count(failed)} failed, "
         f"{format_count(skipped)} skipped in {_plural(len(report.suites), 'suite')}"
     )
-    retried: dict[str, tuple[str, ...]] = {}
-    for suite in report.suites:
-        for name in suite.retried:
-            retried[name] = (*retried.get(name, ()), suite.name)
+    retried = [(case, suite.name) for suite in report.suites for case in suite.retried]
     if retried:
         summary += f"; {format_count(len(retried))} passed on retry"
-        body += f"\n\n{_test_name_lines('Passed on retry', retried, limits.test_names)}"
+        body += f"\n\n{_retried_lines(retried, limits.test_names)}"
     if changes is not None and changes.compared:
         summary += (
             f"; {format_count(len(changes.added))} added, "
@@ -1006,6 +1255,12 @@ def render_tests(report: Report, limits: Limits) -> str:
                 body += f"\n\n{line}"
     elif report.base is not None:
         body += "\n\nThe base build has no test results to compare with."
+    if report.slowdowns:
+        summary += f"; {format_count(len(report.slowdowns))} slower"
+        together = Counter(item.suite for item in report.slowdowns)
+        if max(together.values()) >= SLOW_TOGETHER_COUNT:
+            summary += " (many at once: a shared cause or a slower runner)"
+        body += f"\n\n{_slower_lines(report.slowdowns, limits.test_names)}"
     return details(summary, body)
 
 
@@ -1114,7 +1369,8 @@ def render_sizes(report: Report, limits: Limits) -> str:
     if any(item.delta is not None for item in report.sizes):
         note = (
             f"Changes are against base {base}; only artifacts with the same name are compared "
-            f"(PR Android builds are single-ABI). ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
+            f"(PR Android builds are single-ABI), except Windows installers, which PRs leave "
+            f"uncompressed. ⚠️ marks growth above {SIZE_WARN_PERCENT:g}% "
             f"and {format_bytes(SIZE_WARN_MIN_BYTES)}."
         )
     else:
@@ -1171,11 +1427,11 @@ def _check_totals(warnings: list[AnalysisWarning], limit: int) -> str:
 
 def render_analysis(report: Report, limits: Limits) -> str:
     run = report.analysis_run
-    if not run:
+    tools = report.analysis
+    # qmllint runs in the Linux workflow, so its results can come without a Code Analysis run.
+    if not run and not tools:
         return ""
     state = _state(run)
-    url = str(run.get("url", ""))
-    tools = report.analysis
     changed_tools = [tool for tool in tools if tool.changed is not None]
     changed = sorted(
         (warning for tool in changed_tools for warning in tool.changed or ()),
@@ -1223,16 +1479,19 @@ def render_analysis(report: Report, limits: Limits) -> str:
             else "Warnings are advisory."
         )
         parts.append(f"{table}\n\n{note}")
-    elif state in _PENDING:
+    if state in _PENDING:
         parts.append(
             "Still running when this comment was updated; findings appear once it completes."
         )
-    else:
+    elif not tools:
         parts.append("No analysis results were downloaded.")
-    parts.append(
-        f"{_link('Code Analysis run', url)} (diagnostics are in each job's summary and log)."
-    )
-    title = f"Code Analysis: {STATE_LABELS.get(state, state)}"
+    title = "Code Analysis"
+    if run:
+        url = str(run.get("url", ""))
+        parts.append(
+            f"{_link('Code Analysis run', url)} (diagnostics are in each job's summary and log)."
+        )
+        title += f": {STATE_LABELS.get(state, state)}"
     if changed_tools:
         title += (
             f", {_plural(len(changed), 'warning')} on changed lines"
@@ -1240,6 +1499,81 @@ def render_analysis(report: Report, limits: Limits) -> str:
             else ", no warnings on changed lines"
         )
     return details(title, "\n\n".join(parts))
+
+
+def _percent_change(value: float, base: float) -> str:
+    return f"{100.0 * (value - base) / base:+.1f}%" if base > 0 else "—"
+
+
+def render_profile(report: Report, limits: Limits) -> str:
+    profile, base = report.profile, report.base_profile
+    if not profile:
+        return ""
+    metrics = [
+        ("Total", profile.total, base.total if base else 0.0),
+        ("Reading headers and code", profile.frontend, base.frontend if base else 0.0),
+        ("Optimizing and generating code", profile.backend, base.backend if base else 0.0),
+    ]
+    parts = [
+        md_table(
+            ["Compile time", "This pull request", "Base", "Change"],
+            [
+                [
+                    name,
+                    format_duration(value),
+                    format_duration(before) if base else "—",
+                    _percent_change(value, before),
+                ]
+                for name, value, before in metrics
+            ],
+            align=["left", "right", "right", "right"],
+        )
+    ]
+    if profile.headers:
+        parsed = {name: count for name, _seconds, count in base.headers} if base else {}
+        parts.append(
+            md_table(
+                ["Header", "Time", "Files that read it", "Change"],
+                [
+                    [
+                        code_span(name),
+                        format_duration(seconds),
+                        format_count(count),
+                        f"{count - parsed[name]:+,}" if name in parsed else "—",
+                    ]
+                    for name, seconds, count in profile.headers[: limits.profile_rows]
+                ],
+                align=["left", "right", "right", "right"],
+                markdown=True,
+            )
+        )
+    if profile.files:
+        parts.append(
+            md_table(
+                ["Slowest file", "Time"],
+                [
+                    [code_span(name), format_duration(seconds)]
+                    for name, seconds in profile.files[: limits.profile_rows]
+                ],
+                align=["left", "right"],
+                markdown=True,
+            )
+        )
+    base_sha = code_span(report.base.sha[:7]) if report.base else "the PR base"
+    parts.append(
+        "A Clang Release build without a compiler cache. Times are added up over parallel compiles, "
+        "and a header's time includes the headers it reads. "
+        + (
+            f"Compared with base {base_sha}; runners differ, so treat a change of a few percent as noise."
+            if base
+            else f"Base {base_sha} has no profile to compare with."
+        )
+    )
+    change = f" ({_percent_change(profile.total, base.total)} vs base)" if base else ""
+    return details(
+        f"Build profile: {format_duration(profile.total)} of compile time{change}",
+        "\n\n".join(parts),
+    )
 
 
 def render_footer(report: Report) -> str:
@@ -1268,6 +1602,7 @@ def render(report: Report, limits: Limits) -> str:
         render_sizes(report, limits),
         render_precommit(report),
         render_analysis(report, limits),
+        render_profile(report, limits),
         "---",
         render_footer(report),
     ]

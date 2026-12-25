@@ -9,7 +9,7 @@ class APMAirframeComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMAirframeComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMAirframeComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final;
 
@@ -18,13 +18,19 @@ public:
     QString iconResource() const final { return QStringLiteral("/qmlimages/AirframeComponentIcon.png"); }
     bool requiresSetup() const final { return _requiresFrameSetup; }
     bool setupComplete() const final;
-    QUrl setupSource() const final { return (_requiresFrameSetup ? QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMAirframeComponent.qml")) : QUrl()); }
-    QUrl summaryQmlSource() const final { return (_requiresFrameSetup ? QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMAirframeComponentSummary.qml")) : QUrl()); }
+    QUrl setupSource() const final
+    {
+        return (_requiresFrameSetup ? QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMAirframeComponent.qml")) : QUrl());
+    }
+    QUrl summaryQmlSource() const final
+    {
+        return (_requiresFrameSetup ? QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMAirframeComponentSummary.qml")) : QUrl());
+    }
 
 private:
-    bool _requiresFrameSetup = false; ///< true: FRAME parameter must be set
+    bool _requiresFrameSetup = false;  ///< true: FRAME parameter must be set
     const QString _name = tr("Frame");
-    Fact *_frameClassFact = nullptr;
+    Fact* _frameClassFact = nullptr;
 
-    static constexpr const char *_frameClassParam = "FRAME_CLASS";
+    static constexpr const char* _frameClassParam = "FRAME_CLASS";
 };

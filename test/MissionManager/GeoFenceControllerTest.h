@@ -12,7 +12,6 @@ public:
     explicit GeoFenceControllerTest(QObject* parent = nullptr);
 
 private slots:
-    void _testHomeCircleSupportedVersion_data();
     void _testHomeCircleSupportedVersion();
     void _testHomeCircleVehicleRoundTrip();
     void _testHomeCircleFollowsHomeWithoutDirty();

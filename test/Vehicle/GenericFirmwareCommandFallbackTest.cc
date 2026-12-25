@@ -8,8 +8,7 @@
 void GenericFirmwareCommandFallbackTest::_setCurrentMissionSequence_probesAndFallsBack()
 {
     // Generic firmware has no metadata source; this connect-time warning is unrelated to the behavior under test
-    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
-                     QRegularExpression("failed to load metadata"));
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     _connectMockLink(MAV_AUTOPILOT_GENERIC);
     QVERIFY(_vehicle);
     QVERIFY(!_vehicle->firmwarePluginInstanceData());
@@ -18,9 +17,8 @@ void GenericFirmwareCommandFallbackTest::_setCurrentMissionSequence_probesAndFal
     _mockLink->clearReceivedMavlinkMessageCounts();
     _vehicle->setCurrentMissionSequence(1);
 
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_SET_CURRENT) == 1,
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_SET_CURRENT) == 1, TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_MISSION_CURRENT), 1);
 }
 
-UT_REGISTER_TEST(GenericFirmwareCommandFallbackTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GenericFirmwareCommandFallbackTest)

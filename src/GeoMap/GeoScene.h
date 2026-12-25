@@ -35,11 +35,14 @@ class GeoScene : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoMapCamera* camera READ camera WRITE setCamera NOTIFY cameraChanged)
-    Q_PROPERTY(QPointF sceneOrigin READ sceneOrigin NOTIFY sceneOriginChanged)
-    Q_PROPERTY(qreal verticalScale READ verticalScale NOTIFY sceneOriginChanged)
-    Q_PROPERTY(qreal terrainScale READ terrainScale WRITE setTerrainScale NOTIFY terrainScaleChanged)
-    Q_PROPERTY(QObject* content3D READ content3D WRITE setContent3D NOTIFY content3DChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoMapCamera* camera        READ camera        WRITE setCamera       NOTIFY cameraChanged)
+    Q_PROPERTY(QPointF       sceneOrigin   READ sceneOrigin                         NOTIFY sceneOriginChanged)
+    Q_PROPERTY(qreal         verticalScale READ verticalScale                       NOTIFY sceneOriginChanged)
+    Q_PROPERTY(qreal         terrainScale  READ terrainScale  WRITE setTerrainScale NOTIFY terrainScaleChanged)
+    Q_PROPERTY(QObject*      content3D     READ content3D     WRITE setContent3D    NOTIFY content3DChanged)
+    // clang-format on
 
 public:
     explicit GeoScene(QObject* parent = nullptr);
@@ -75,6 +78,14 @@ public:
 
     void setContent3D(QObject* node);
 
+    /// The copy of a world point (mercator meters) that the scene shows: the world repeats east-west, and the one
+    /// nearest to the scene origin is where the view is. Everything placed in the scene goes through this, so a
+    /// coordinate across the antimeridian from the view lands next to it rather than a world away.
+    QPointF nearestWorld(const QPointF& world) const;
+
+    /// nearestWorld of a geographic coordinate
+    QPointF worldFor(const QGeoCoordinate& coordinate) const;
+
     /// Scene position for a geographic coordinate (double math internally;
     /// once a camera has anchored the origin the result is origin-relative
     /// and small enough for floats). Altitude (true meters, NaN treated as 0)
@@ -95,9 +106,7 @@ public:
     /// pass the terrain elevation at the destination center when the pivot
     /// follows terrain; NaN keeps the camera's current value.
     /// Invalid coordinate when there is no camera.
-    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate,
-                                                                const QPointF& screenPos,
-                                                                double centerElevation = qQNaN()) const;
+    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos, double centerElevation = qQNaN()) const;
 
 signals:
     void cameraChanged();

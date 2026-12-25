@@ -1,43 +1,49 @@
 #include "ADSBTCPLink.h"
 // #include "QGCSensors.h"
-#include "QGCLoggingCategory.h"
-
 #include <QtNetwork/QTcpSocket>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(ADSBTCPLinkLog, "ADSB.ADSBTCPLink")
 
-ADSBTCPLink::ADSBTCPLink(const QString &hostAddress, quint16 port, QObject *parent)
+ADSBTCPLink::ADSBTCPLink(const QString& hostAddress, quint16 port, QObject* parent)
     : QObject(parent)
     , _hostAddress(hostAddress)
     , _port(port)
     , _socket(new QTcpSocket(this))
 {
     if (ADSBTCPLinkLog().isDebugEnabled()) {
-        (void) connect(_socket, &QTcpSocket::stateChanged, this, [](QTcpSocket::SocketState state) {
-            switch (state) {
-            case QTcpSocket::UnconnectedState:
-                qCDebug(ADSBTCPLinkLog) << "ADSB Socket disconnected";
-                break;
-            case QTcpSocket::SocketState::ConnectingState:
-                qCDebug(ADSBTCPLinkLog) << "ADSB Socket connecting...";
-                break;
-            case QTcpSocket::SocketState::ConnectedState:
-                qCDebug(ADSBTCPLinkLog) << "ADSB Socket connected";
-                break;
-            case QTcpSocket::SocketState::ClosingState:
-                qCDebug(ADSBTCPLinkLog) << "ADSB Socket closing...";
-                break;
-            default:
-                break;
-            }
-        }, Qt::AutoConnection);
+        (void) connect(
+            _socket, &QTcpSocket::stateChanged, this,
+            [](QTcpSocket::SocketState state) {
+                switch (state) {
+                case QTcpSocket::UnconnectedState:
+                    qCDebug(ADSBTCPLinkLog) << "ADSB Socket disconnected";
+                    break;
+                case QTcpSocket::SocketState::ConnectingState:
+                    qCDebug(ADSBTCPLinkLog) << "ADSB Socket connecting...";
+                    break;
+                case QTcpSocket::SocketState::ConnectedState:
+                    qCDebug(ADSBTCPLinkLog) << "ADSB Socket connected";
+                    break;
+                case QTcpSocket::SocketState::ClosingState:
+                    qCDebug(ADSBTCPLinkLog) << "ADSB Socket closing...";
+                    break;
+                default:
+                    break;
+                }
+            },
+            Qt::AutoConnection);
     }
 
-    (void) QObject::connect(_socket, &QTcpSocket::errorOccurred, this, [this](QTcpSocket::SocketError error) {
-        qCDebug(ADSBTCPLinkLog) << error << _socket->errorString();
-        // TODO: Check if it is a critical error or not and send if the socket is stopped/recoverable
-        emit errorOccurred(_socket->errorString(), false);
-    }, Qt::AutoConnection);
+    (void) QObject::connect(
+        _socket, &QTcpSocket::errorOccurred, this,
+        [this](QTcpSocket::SocketError error) {
+            qCDebug(ADSBTCPLinkLog) << error << _socket->errorString();
+            // TODO: Check if it is a critical error or not and send if the socket is stopped/recoverable
+            emit errorOccurred(_socket->errorString(), false);
+        },
+        Qt::AutoConnection);
 
     (void) connect(_socket, &QTcpSocket::readyRead, this, &ADSBTCPLink::_readBytes);
 
@@ -73,7 +79,7 @@ void ADSBTCPLink::_readBytes()
     }
 }
 
-void ADSBTCPLink::_parseLine(const QString &line)
+void ADSBTCPLink::_parseLine(const QString& line)
 {
     if (line.size() <= 4) {
         return;
@@ -127,7 +133,7 @@ void ADSBTCPLink::_parseLine(const QString &line)
     }
 }
 
-void ADSBTCPLink::_parseAndEmitCallsign(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values)
+void ADSBTCPLink::_parseAndEmitCallsign(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values)
 {
     if (values.size() <= 10) {
         return;
@@ -144,7 +150,7 @@ void ADSBTCPLink::_parseAndEmitCallsign(ADSB::VehicleInfo_t &adsbInfo, const QSt
     emit adsbVehicleUpdate(adsbInfo);
 }
 
-void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values)
+void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values)
 {
     if (values.size() <= 19) {
         return;
@@ -184,7 +190,7 @@ void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t &adsbInfo, const QSt
     emit adsbVehicleUpdate(adsbInfo);
 }
 
-void ADSBTCPLink::_parseAndEmitHeading(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values)
+void ADSBTCPLink::_parseAndEmitHeading(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values)
 {
     if (values.size() <= 13) {
         return;

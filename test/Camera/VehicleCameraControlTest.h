@@ -16,7 +16,7 @@ private slots:
     void init() override;
     void cleanup() override;
 
-    UT_PARAMETERIZED_TEST(_testCameraCapFlags);
+    void _testCameraCapFlags();
     void _testZoomTriggersCameraSettingsRequest();
     void _testExtraStreamsStartAndStop();
     void _testThermalStreamStartsOnceNamed_data();
@@ -29,6 +29,9 @@ private slots:
     void _testConstructorBuildsCacheFileFromBoundedNames();
     void _testFtpDefinitionDownloadRefusedFallsBack();
     UT_PARAMETERIZED_TEST(_testFtpDefinitionDownloadIsSavedAsCacheFile);
+    void _testGzipFtpDefinitionIsCached();
+    UT_PARAMETERIZED_TEST(_testUnusableFtpDefinitionDoesNotStallSetup);
+    void _testOfflineDefinitionIsNotCached();
 
 private:
     void _connectVehicle(MockConfiguration* mockConfig);

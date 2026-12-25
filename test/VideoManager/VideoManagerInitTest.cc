@@ -118,8 +118,7 @@ void VideoManagerInitTest::_testBackendInitFailure()
         videoManager._onMainWindowReady();
     }
 
-    expectLogMessage("Video.VideoManager", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("video initialization failed")));
+    expectLogMessage("Video.VideoManager", QtCriticalMsg, QRegularExpression(QStringLiteral("video initialization failed")));
     expectAppMessage(QRegularExpression(QStringLiteral("failed to initialize")));
     backendInit.finish(false);
     verifyExpectedLogMessage();
@@ -209,8 +208,7 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     videoManager.setTileRoom(1);
     const auto current = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    videoManager._setAdvertisedStreams({current.get(), nullptr, QString()}, nullptr,
-                                       {{other.get(), nullptr, QString()}});
+    videoManager._setAdvertisedStreams({current.get(), nullptr, QString()}, nullptr, {{other.get(), nullptr, QString()}});
     QCOMPARE(videoManager._sources.size(), 4);
     QCOMPARE(receiverCount, 3);
     const VideoStreamController* const tileStream = videoManager._sources.last();
@@ -230,4 +228,4 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     QCOMPARE(videoManager._cameraSource->receiver(), videoManager.uvcCamera());
 }
 
-UT_REGISTER_TEST(VideoManagerInitTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoManagerInitTest)

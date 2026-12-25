@@ -17,6 +17,7 @@
 using namespace std::chrono_literals;
 
 namespace {
+
 QStringList warnings;
 
 /// Short, so the write that has to run out of time keeps the test fast.
@@ -28,6 +29,7 @@ void captureWarnings(QtMsgType type, const QMessageLogContext&, const QString& m
         warnings.append(message);
     }
 }
+
 }  // namespace
 
 void AndroidGPSCompatibilityTest::init()
@@ -67,15 +69,13 @@ void AndroidGPSCompatibilityTest::_backendWriteResults()
     });
     java().writeStep = [step, &javaWriteThread](int length) {
         if ((step > 0) && (step < length)) {
-            javaWriteThread =
-                std::thread([javaPort = java().port, rest = length - step] { javaPort->bytesWritten(rest); });
+            javaWriteThread = std::thread([javaPort = java().port, rest = length - step] { javaPort->bytesWritten(rest); });
         }
         return (std::min) (step, length);
     };
     const std::array<uint8_t, 4> payload{};
     if (step < 0) {
-        expectLogMessage("Android.AndroidSerialPort", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Failed to write to port")));
+        expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to write to port")));
     }
     const bool expires = (status == int(GPSWriteStatus::TimedOut));
     const auto result = transport.write(payload, QDeadlineTimer(expires ? EXPIRING_WRITE_MS : TestTimeout::shortMs()));
@@ -130,13 +130,11 @@ void AndroidGPSCompatibilityTest::_missingUsbPermissionIsToldInThePortsWords()
     GPSCancelSource stop;
     // With no time to wait for the user's answer.
     SerialGPSTransport transport(AndroidSerialFake::usbPortName, stop.token(), 0ms);
-    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to open Serial Device")));
+    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open Serial Device")));
     const GPSOpenResult result = transport.open();
     verifyExpectedLogMessage();
     QCOMPARE(result.status, GPSOpenStatus::TimedOut);
-    QCOMPARE(result.detail,
-             QStringLiteral("USB permission has not been granted. The request has not been answered yet"));
+    QCOMPARE(result.detail, QStringLiteral("USB permission has not been granted. The request has not been answered yet"));
 }
 
 void AndroidGPSCompatibilityTest::_quietReadTimeoutAndCancellation()
@@ -162,4 +160,4 @@ void AndroidGPSCompatibilityTest::_quietReadTimeoutAndCancellation()
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QStringLiteral("; "))));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidGPSCompatibilityTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidGPSCompatibilityTest)

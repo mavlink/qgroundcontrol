@@ -11,6 +11,11 @@ DECLARE_SETTINGGROUP(RemoteID, "RemoteID")
 {
     migrateLegacyOperatorID();
 
+    // The takeoff location was selectable but never supported: it sent the live position under the wrong type
+    if (locationType()->rawValue().toInt() == static_cast<int>(LocationType::TAKEOFF)) {
+        locationType()->setRawValue(static_cast<int>(LocationType::LIVE));
+    }
+
     // Reject UI writes of invalid EU operator IDs so a stored EU ID is always valid by construction
     operatorIDEU()->metaData()->setCustomCookedValidator(&RemoteIDSettings::_euOperatorIDCookedValidator);
 
@@ -198,24 +203,24 @@ QChar RemoteIDSettings::_calculateLuhnMod36(const QString& input)
     return alphabet.at(checkCodePoint);
 }
 
-DECLARE_SETTINGSFACT(RemoteIDSettings,  operatorIDEU)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  operatorIDFAA)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  operatorIDType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  sendOperatorID)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  selfIDFree)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  selfIDEmergency)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  selfIDExtended)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  selfIDType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  sendSelfID)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  basicID)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  basicIDType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  basicIDUaType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  sendBasicID)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  region)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  locationType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  latitudeFixed)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  longitudeFixed)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  altitudeFixed)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  classificationType)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  categoryEU)
-DECLARE_SETTINGSFACT(RemoteIDSettings,  classEU)
+DECLARE_SETTINGSFACT(RemoteIDSettings, operatorIDEU)
+DECLARE_SETTINGSFACT(RemoteIDSettings, operatorIDFAA)
+DECLARE_SETTINGSFACT(RemoteIDSettings, operatorIDType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, sendOperatorID)
+DECLARE_SETTINGSFACT(RemoteIDSettings, selfIDFree)
+DECLARE_SETTINGSFACT(RemoteIDSettings, selfIDEmergency)
+DECLARE_SETTINGSFACT(RemoteIDSettings, selfIDExtended)
+DECLARE_SETTINGSFACT(RemoteIDSettings, selfIDType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, sendSelfID)
+DECLARE_SETTINGSFACT(RemoteIDSettings, basicID)
+DECLARE_SETTINGSFACT(RemoteIDSettings, basicIDType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, basicIDUaType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, sendBasicID)
+DECLARE_SETTINGSFACT(RemoteIDSettings, region)
+DECLARE_SETTINGSFACT(RemoteIDSettings, locationType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, latitudeFixed)
+DECLARE_SETTINGSFACT(RemoteIDSettings, longitudeFixed)
+DECLARE_SETTINGSFACT(RemoteIDSettings, altitudeFixed)
+DECLARE_SETTINGSFACT(RemoteIDSettings, classificationType)
+DECLARE_SETTINGSFACT(RemoteIDSettings, categoryEU)
+DECLARE_SETTINGSFACT(RemoteIDSettings, classEU)

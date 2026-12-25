@@ -2,11 +2,14 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <optional>
 
 #include <QtCore/QMutex>
 #include <QtCore/QString>
 #include <QtCore/QtTypes>
 
+#include "FrameDelays.h"
 #include "HwBuffers/HwBuffers.h"
 
 struct MappedFrame;
@@ -32,6 +35,8 @@ struct SinkStats
     quint64 tiledDrops = 0;
     /// Delivered frames a newer one replaced before the QVideoSink took them, which were never shown.
     quint64 superseded = 0;
+    /// How far the pipeline's clock was past the delivered frames' timestamps.
+    FrameDelays pastTimestamp{};
 
     quint64 frames(HwVideoBufferPath path) const { return pathFrames[static_cast<std::size_t>(path)]; }
 
@@ -62,8 +67,8 @@ public:
     void noteDropped() { (void) _dropped.fetch_add(1, std::memory_order_relaxed); }
 
     /// A frame reached the QVideoSink through @p path (None for the CPU), replacing one it hadn't taken yet when
-    /// @p superseded. Returns the frames delivered so far.
-    quint64 noteDelivered(HwVideoBufferPath path, bool superseded);
+    /// @p superseded, @p pastTimestamp after its timestamp if that is known. Returns the frames delivered so far.
+    quint64 noteDelivered(HwVideoBufferPath path, bool superseded, std::optional<std::chrono::nanoseconds> pastTimestamp);
     /// A GPU path was tried for a frame the CPU delivered; @p firstOfEpoch: the caps epoch's first, a stream demotion.
     void noteGpuFallback(bool firstOfEpoch);
 
@@ -76,10 +81,7 @@ public:
 
     quint64 delivered() const { return _delivered.load(std::memory_order_relaxed); }
 
-    quint64 pathFrames(HwVideoBufferPath path) const
-    {
-        return _pathFrames[static_cast<std::size_t>(path)].load(std::memory_order_relaxed);
-    }
+    quint64 pathFrames(HwVideoBufferPath path) const { return _pathFrames[static_cast<std::size_t>(path)].load(std::memory_order_relaxed); }
 
     SinkStats snapshot() const;
 
@@ -95,8 +97,9 @@ private:
     std::atomic<quint64> _superseded{0};
     // Held while a delivery and the frame it superseded are counted, and while snapshot() reads them: its readers
     // count the frames displayed as those delivered less those superseded, which a snapshot seeing one count without
-    // the other would make fall.
+    // the other would make fall. Also guards _pastTimestamp.
     mutable QMutex _deliveryMutex;
+    FrameDelays _pastTimestamp;
 };
 
 /// \brief What qgcqvideosink keeps about the path its frames take through one caps epoch, from set_caps to the next

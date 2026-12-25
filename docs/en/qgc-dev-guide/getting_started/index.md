@@ -53,19 +53,17 @@ The sections that follow explain each step and the alternatives.
 
 ```sh
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev   # just and the other developer tools
-. tools/.venv/bin/activate
-just setup   # System packages (uses sudo), Qt, configure and build
+uvx --from rust-just just setup   # System packages (uses sudo), Qt, configure and build
+. tools/.venv/bin/activate          # Puts just on your PATH
 just run
 ```
 
-**macOS** (with Xcode installed):
+**macOS** (with Xcode installed; Homebrew is not needed):
 
 ```sh
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev   # just and the other developer tools
-. tools/.venv/bin/activate
-just setup   # Homebrew packages, Qt, configure and build
+uvx --from rust-just just setup   # ccache, Qt, configure and build
+. tools/.venv/bin/activate          # Puts just on your PATH
 just run
 ```
 
@@ -73,29 +71,27 @@ just run
 
 ```bat
 git clone -j8 https://github.com/mavlink/qgroundcontrol.git && cd qgroundcontrol
-uv run --frozen --project tools python tools/setup/install_python.py dev
+uvx --from rust-just just setup
 tools\.venv\Scripts\activate.bat
-just qt
-just configure
-just build
 just run
 ```
 
 - `just setup` runs `just deps` ([Install Additional Packages](#install-additional-packages)), `just qt` ([Install Qt](#install-qt)), `just configure` and `just build`.
 - `just qt` downloads 0.3 to 0.4 GB and installs about 2.2 GB on Linux, 2.4 GB on macOS and 3.5 GB on Windows (measured for Qt 6.12.0 in November 2026). It does nothing when `just configure` already finds Qt {{ $frontmatter.qt_version }}.
 - On Windows, `just` runs its recipes with `sh`, so the `sh` from Git for Windows (by default in `C:\Program Files\Git\bin`) must be on your `PATH`.
-  `just deps` is left out there because it needs an Administrator prompt and installs only optional tools: CMake downloads the GStreamer SDK when you configure.
+  `just setup` leaves `just deps` out there because it needs an Administrator prompt and installs only optional tools: CMake downloads the GStreamer SDK when you configure.
 
 #### Prerequisites
 
 - **[uv](https://docs.astral.sh/uv/)**: QGC's code generators and tools run on Python 3.12 in a locked environment in `tools/.venv`, which CMake creates with uv the first time you configure.
   uv downloads that Python if your system has none, so an older system Python (as on Ubuntu 22.04 or Debian 12) is not a problem.
-  Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/).
+  Install uv by following the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/); the `just` recipes need it.
+  If you only run CMake or Qt Creator, CMake downloads uv into `.cache/uv` when it finds none.
   The commands below start with `uv run --frozen --project tools python`, which runs a repository script on that Python; a `python3` that is 3.12 or newer can run the same scripts directly.
-- **CMake 3.28 or newer** and **Ninja**: the dependency scripts below install them on Linux and macOS, and the `just` recipes run CMake from the locked tool environment.
-  If you run `cmake`/`qt-cmake` yourself, make sure the `cmake` on your `PATH` is new enough. Ubuntu 24.04's package is; on older distributions, such as Ubuntu 22.04 or Debian 12, use the CMake from _Developer and Designer Tools_ in the Qt Online Installer or `pip install cmake`.
+- **CMake 3.28 or newer** and **Ninja**: the `just` recipes run both from the locked tool environment.
+  If you run `cmake`/`qt-cmake` yourself, activate that environment (`. tools/.venv/bin/activate`), or make sure the `cmake` on your `PATH` is new enough. Ubuntu 24.04's package is; on older distributions, such as Ubuntu 22.04 or Debian 12, use the CMake from _Developer and Designer Tools_ in the Qt Online Installer or `pip install cmake`.
 - **[just](https://just.systems)** (recommended): the command runner used for the everyday build, test and lint commands.
-  Install it, together with prek (the pre-commit hook runner) and the other developer tools, into `tools/.venv`:
+  `uvx --from rust-just just setup` puts it into `tools/.venv` with the build tools. To add the other developer tools as well:
 
   ```sh
   uv run --frozen --project tools python tools/setup/install_python.py dev
@@ -149,15 +145,15 @@ Run the dependency script from the root of the cloned repository (`cd qgroundcon
 
 - **Linux** (Debian/Ubuntu, Fedora or Arch) and **macOS:** `uv run --frozen --project tools python tools/setup/install_dependencies` (or `just deps`).
   The platform is detected automatically; override it with `--platform debian|fedora|arch|macos`.
-  It installs system packages with apt, dnf or pacman (using `sudo`), or with Homebrew on macOS.
+  On Linux it installs system packages with apt, dnf or pacman (using `sudo`). `just deps` installs only what building and testing need (`--category build`); the script without a category adds the tools for AppImage packaging and debugging (such as `gdb` and `valgrind`), Android and CI.
+  On macOS, and with `just deps` on Linux, CMake, Ninja, `just` and ccache go into `tools/.venv`.
 - **Windows:** `uv run --frozen --project tools python tools/setup/install_dependencies --platform windows`, from an Administrator prompt.
   It installs only what its flags ask for: `--nsis` installs NSIS (needed to build the installer), `--msvc` installs the Visual Studio 2022 Build Tools C++ workload, and `--vulkan` installs the Vulkan SDK.
 
-Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs a single category (`core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
+Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs one category (`build`, `core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
 
 ::: tip
-Android dependencies are best set up by following the Qt documentation: read [Qt 6 for Android](https://doc.qt.io/qt-6/android.html) carefully, then continue with [Getting Started with Qt 6 for Android](https://doc.qt.io/qt-6/android-getting-started.html).
-See [Android and iOS](#android-and-ios) below for the QGC-specific settings.
+On Linux (x86_64) and macOS, `just android-deps` installs what Android builds need; see [Android and iOS](#android-and-ios) below.
 :::
 
 #### OS-Specific Functionality
@@ -165,7 +161,7 @@ See [Android and iOS](#android-and-ios) below for the QGC-specific settings.
 Optional features that depend on the operating system and user-installed libraries are described below.
 Features can be forcibly enabled or disabled by passing `-D` options to CMake (for example `-DQGC_ENABLE_GST_VIDEOSTREAMING=OFF`).
 
-- **Video Streaming/GStreamer:** Installed by the dependency script on Linux. On Windows, macOS, Android and iOS, CMake downloads the GStreamer SDK at configure time. See [Video Streaming](https://github.com/mavlink/qgroundcontrol/blob/master/src/VideoManager/GStreamer/README.md) for details. Without GStreamer, network streams play through Qt Multimedia's player, which records a stream by encoding the video on display anew, so only while it is shown.
+- **Video Streaming/GStreamer:** Installed by the dependency script on Linux. Ubuntu 22.04's and Debian 12's GStreamer is too old: [build it](https://github.com/mavlink/qgroundcontrol/blob/master/tools/README.md#building-gstreamer), or use the [container builds](container.md), which do. On Windows, macOS, Android and iOS, CMake downloads the GStreamer SDK at configure time. See [Video Streaming](https://github.com/mavlink/qgroundcontrol/blob/master/src/VideoManager/GStreamer/README.md) for details. Without GStreamer, network streams play through Qt Multimedia's player, which records a stream by encoding the video on display anew, so only while it is shown.
   When cross-compiling for Windows ARM64 from an x64 host, disable video streaming with `-DQGC_ENABLE_GST_VIDEOSTREAMING=OFF` (this is what CI does): the ARM64 GStreamer SDK installer cannot run on an x64 host, so the automatic download fails.
 - **Windows Installer:** Building the Windows installer requires [NSIS](https://nsis.sourceforge.io/Download), which the dependency script installs when run with `--nsis`.
 
@@ -191,9 +187,9 @@ just run         # Launch the application you just built
 just test        # Run the unit tests
 ```
 
-- `just setup` runs the whole first-time sequence: `just deps`, `just qt`, `just configure` and `just build`.
+- `just setup` runs the whole [first-time sequence](#quick-start).
 - `just release` configures and builds Release instead. `BUILD_TYPE` selects other build types, for example `BUILD_TYPE=RelWithDebInfo just configure build`.
-- `tools/configure.py` (which `just configure` runs) uses the `qt-cmake` from the newest Qt it finds under `~/Qt`, then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; on Windows it looks in `C:\Qt` before `~/Qt`.
+- `tools/configure.py` (which `just configure` runs) uses the `qt-cmake` from the Qt version that QGC pins, or from the newest Qt when that version is not installed. It looks under `~/Qt`, then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; on Windows it looks in `C:\Qt` before `~/Qt`.
   Set `QT_ROOT_DIR` to a Qt kit directory, such as `~/Qt/{{ $frontmatter.qt_version }}/gcc_64`, to choose a different one.
   If no Qt is found, it stops and tells you to run `just qt`.
 - `just check` runs the lint checks, the Python tooling tests and the unit tests; see [Code Submission](../contribute/index.md) and [Unit Tests](../contribute/unit_tests.md).
@@ -273,8 +269,18 @@ To develop inside a container instead, see [VS Code Dev Container](../getting_st
 
 #### Android and iOS
 
-- **Android:** Install Qt for Android together with the matching desktop Qt (the _host_ Qt), plus the Android SDK, NDK and JDK versions listed under `android` in `build-config.json`.
-  On Debian/Ubuntu, `uv run --frozen --project tools python tools/setup/install_dependencies --category android` installs the build tools and the matching OpenJDK.
+- **Android:** On Linux (x86_64) and macOS, two commands install the pinned tools and build the APK:
+
+  ```sh
+  just android-deps   # Android SDK, NDK and JDK into .cache/android (about 3 GB), and Qt for arm64-v8a
+  just android        # Configure and build in build/Android-debug
+  ```
+
+  `just android-deps` asks you to accept Google's SDK licenses, and takes another ABI as its argument (`armeabi-v7a` or `x86_64`).
+  To use these tools with other commands, load their environment first: `. .cache/android/env.sh`.
+
+  On Windows, or to use your own tools, install Qt for Android together with the matching desktop Qt (the _host_ Qt), plus the Android SDK, NDK and JDK versions listed under `android` in `build-config.json`; see [Getting Started with Qt 6 for Android](https://doc.qt.io/qt-6/android-getting-started.html).
+  On macOS, building for the x86 ABIs also needs `nasm`, for OpenSSL.
   The `Android` and `Android-debug` presets read `QT_TARGET_ROOT_DIR` (Qt for Android), `QT_HOST_PATH` (desktop Qt), `ANDROID_NDK` and `ANDROID_MIN_SDK` from the environment.
   The build produces an APK; `cmake --build <build-dir> --target aab` also builds an Android App Bundle.
 - **iOS** (macOS host with Xcode): Install Qt for iOS together with the matching macOS Qt.
@@ -284,7 +290,7 @@ To develop inside a container instead, see [VS Code Dev Container](../getting_st
 
 You can additionally create installation files for _QGroundControl_ from a Release build:
 
-- **Linux AppImage and macOS DMG:** run the install step:
+- **Linux AppImage and macOS DMG:** run the install step (for an AppImage, first run the dependency script without a category):
 
   ```sh
   cmake --install build --config Release
@@ -305,8 +311,8 @@ You can additionally create installation files for _QGroundControl_ from a Relea
 QGC uses two build caches, both enabled automatically at configure time and stored in the source
 tree so they survive build directory deletion:
 
-- **ccache** caches compiler output (`.cache/ccache/`). Used if `ccache` is installed and on your `PATH`
-  (the Linux and macOS dependency scripts install it); `sccache` is used instead if only it is found,
+- **ccache** caches compiler output (`.cache/ccache/`). The one `just deps` puts into `tools/.venv` is used first,
+  then the one on your `PATH`; `sccache` is used instead if only it is found,
   with precompiled headers turned off because sccache can reuse a stale GCC precompiled header.
 - **moccache** caches Qt moc output (`.cache/moccache/`). QGC has a large number of moc-processed
   headers, so on clean builds, branch switches, and rebuilds after deleting the build directory a
@@ -348,12 +354,15 @@ uv run --frozen --project tools python ./tools/moccache_launcher.py --trim --max
 MOCCACHE_DISABLE=1 just build                           # Bypass the cache for one build
 ```
 
+A header is not moc'd again when include directories are added or removed that have none of the
+files it includes; the report counts these hits as `hit-include-path`.
+
 Each miss is logged with a reason, and the report explains each kind inline, so you can tell
 expected misses from cache problems: `miss-first-seen`, `miss-header-changed`,
 `miss-include-changed` and `miss-predefs-changed` are expected; `miss-cache-evicted` means the
 cache is too small (raise `MOCCACHE_MAX_SIZE`); `miss-args-changed` and
 `miss-output-depth-differs` mean build trees differ in a way that defeats sharing and are worth
-investigating (`--verbose` shows the first differing argument per miss). See the docstring in
+investigating (`--verbose` shows the differing arguments per miss). See the docstring in
 `tools/moccache/__init__.py` for the full list. `--markdown` prints the same report as tables, with
 the cache size; CI build jobs add it to the job summary.
 

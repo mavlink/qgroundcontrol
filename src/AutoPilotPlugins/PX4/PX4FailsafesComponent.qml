@@ -2,10 +2,10 @@ import QtQuick
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
-import "PX4ConfigRows.js" as ConfigRows
+import "../Common/ConfigRows.js" as ConfigRows
 import "PX4FailsafeRows.js" as FailsafeRows
 
 SetupPage {
@@ -66,29 +66,6 @@ SetupPage {
         id: qgcPal
     }
 
-    component SeverityDot: Rectangle {
-        property string severity: "none"
-
-        implicitWidth:  ScreenTools.defaultFontPixelHeight * 0.5
-        implicitHeight: implicitWidth
-        radius:         ScreenTools.defaultBorderRadius / 2
-        color: {
-            switch (severity) {
-            case "warning":     return dotPal.colorYellow
-            case "fallback":    return dotPal.colorYellowGreen
-            case "hold":        return dotPal.colorBlue
-            case "return":      return dotPal.accent
-            case "land":        return dotPal.colorOrange
-            case "terminate":   return dotPal.colorRed
-            default:            return dotPal.textSecondary
-            }
-        }
-
-        QGCPalette {
-            id: dotPal
-        }
-    }
-
     Component {
         id: pageComponent
 
@@ -107,35 +84,15 @@ SetupPage {
                     onFilterActivated:  (index) => { _showActiveOnly = index === 1 }
                 }
 
-                RowLayout {
-                    spacing: ScreenTools.defaultFontPixelWidth * 2
-
-                    Repeater {
-                        model: [
-                            { "severity": "warning",    "text": qsTr("Warning") },
-                            { "severity": "hold",       "text": qsTr("Hold") },
-                            { "severity": "fallback",   "text": qsTr("Mode fallback") },
-                            { "severity": "return",     "text": qsTr("Return") },
-                            { "severity": "land",       "text": qsTr("Land") },
-                            { "severity": "terminate",  "text": qsTr("Terminate / Disarm") }
-                        ]
-
-                        RowLayout {
-                            spacing: ScreenTools.defaultFontPixelWidth / 2
-
-                            required property var modelData
-
-                            SeverityDot {
-                                severity: modelData.severity
-                            }
-
-                            QGCLabel {
-                                text:           modelData.text
-                                font.pointSize: ScreenTools.smallFontPointSize
-                                color:          qgcPal.textSecondary
-                            }
-                        }
-                    }
+                ConfigSeverityLegend {
+                    entries: [
+                        { "severity": "warning",    "text": qsTr("Warning") },
+                        { "severity": "hold",       "text": qsTr("Hold") },
+                        { "severity": "fallback",   "text": qsTr("Mode fallback") },
+                        { "severity": "return",     "text": qsTr("Return") },
+                        { "severity": "land",       "text": qsTr("Land") },
+                        { "severity": "terminate",  "text": qsTr("Terminate / Disarm") }
+                    ]
                 }
 
                 ConfigNote {
@@ -188,8 +145,8 @@ SetupPage {
                                 Component {
                                     id: severityDotComponent
 
-                                    SeverityDot {
-                                        severity: FailsafeRows.actionSeverity(paramCell.modelData, paramCell.fact ? paramCell.fact.rawValue : undefined)
+                                    ConfigSeverityDot {
+                                        severity: ConfigRows.actionSeverity(paramCell.modelData, paramCell.fact ? paramCell.fact.rawValue : undefined)
                                     }
                                 }
 
@@ -197,8 +154,8 @@ SetupPage {
                                     spacing:    ScreenTools.defaultFontPixelWidth
                                     visible:    paramCell.modelData.fixed !== undefined
 
-                                    SeverityDot {
-                                        severity:   FailsafeRows.actionSeverity(paramCell.modelData)
+                                    ConfigSeverityDot {
+                                        severity:   ConfigRows.actionSeverity(paramCell.modelData)
                                         visible:    paramCell.modelData.severity !== undefined
                                     }
 

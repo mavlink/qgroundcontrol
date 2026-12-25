@@ -21,14 +21,28 @@ Rectangle {
     // loader clears the source and tears down this component.
     Component.onDestruction: mainWindow.destroyInPanelAnalyzePage()
 
-    function _loadPage(source) {
+    /// Shows the page with this URL, created with the given properties. Custom builds can leave a page out.
+    function showPage(url, properties = {}) {
+        const page = QGroundControl.corePlugin.analyzePages.find(candidate => candidate.url.toString() === url)
+        if (page) {
+            _selectPage(page, properties)
+        }
+    }
+
+    function _selectPage(page, properties = {}) {
+        _currentPage = page
+        panelContainer.title = page.title
+        _updatePanelSource(properties)
+    }
+
+    function _loadPage(source, properties = {}) {
         // Clear reference before calling mainWindow.createAnalyzePage (which destroys the old item).
         _currentItem = null
         if (source !== "") {
             // mainWindow creates and owns the item (QObject parent = mainWindow) so it
             // survives AnalyzeView being unloaded in the popped-out case.
             // anchors.fill: parent in AnalyzePage.qml automatically fills panelContainer.
-            _currentItem = mainWindow.createAnalyzePage(source)
+            _currentItem = mainWindow.createAnalyzePage(source, properties)
             if (_currentItem) {
                 _currentItem.parent = panelContainer
             }
@@ -37,12 +51,12 @@ Rectangle {
         }
     }
 
-    function _updatePanelSource() {
+    function _updatePanelSource(properties = {}) {
         if (_currentPage) {
             if (_currentPage.requiresVehicle && !_activeVehicle) {
                 _loadPage("")
             } else {
-                _loadPage(_currentPage.url)
+                _loadPage(_currentPage.url, properties)
             }
         }
     }
@@ -93,9 +107,7 @@ Rectangle {
 
                 Component.onCompleted: {
                     if (count > 0) {
-                        _currentPage = QGroundControl.corePlugin.analyzePages[0]
-                        panelContainer.title = _currentPage.title
-                        _updatePanelSource()
+                        _selectPage(QGroundControl.corePlugin.analyzePages[0])
                     }
                 }
 
@@ -110,9 +122,7 @@ Rectangle {
                         if (!mainWindow.allowViewSwitch()) {
                             return
                         }
-                        _currentPage        = modelData
-                        panelContainer.title = modelData.title
-                        _updatePanelSource()
+                        _selectPage(modelData)
                     }
                 }
             }

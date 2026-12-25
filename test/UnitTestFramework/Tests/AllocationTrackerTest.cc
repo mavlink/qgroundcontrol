@@ -12,6 +12,7 @@
 #include "UnitTest.h"
 
 namespace {
+
 constexpr auto ALIGNMENT = std::align_val_t{64};
 thread_local int handlerCalls = 0;
 
@@ -22,22 +23,22 @@ struct HandlerFailure
 void* allocate(int form, std::size_t size)
 {
     switch (form) {
-        case 0:
-            return ::operator new(size);
-        case 1:
-            return ::operator new[](size);
-        case 2:
-            return ::operator new(size, std::nothrow);
-        case 3:
-            return ::operator new[](size, std::nothrow);
-        case 4:
-            return ::operator new(size, ALIGNMENT);
-        case 5:
-            return ::operator new[](size, ALIGNMENT);
-        case 6:
-            return ::operator new(size, ALIGNMENT, std::nothrow);
-        case 7:
-            return ::operator new[](size, ALIGNMENT, std::nothrow);
+    case 0:
+        return ::operator new(size);
+    case 1:
+        return ::operator new[](size);
+    case 2:
+        return ::operator new(size, std::nothrow);
+    case 3:
+        return ::operator new[](size, std::nothrow);
+    case 4:
+        return ::operator new(size, ALIGNMENT);
+    case 5:
+        return ::operator new[](size, ALIGNMENT);
+    case 6:
+        return ::operator new(size, ALIGNMENT, std::nothrow);
+    case 7:
+        return ::operator new[](size, ALIGNMENT, std::nothrow);
     }
     return nullptr;
 }
@@ -45,32 +46,33 @@ void* allocate(int form, std::size_t size)
 void release(int form, void* memory)
 {
     switch (form) {
-        case 0:
-            ::operator delete(memory);
-            break;
-        case 1:
-            ::operator delete[](memory);
-            break;
-        case 2:
-            ::operator delete(memory, std::nothrow);
-            break;
-        case 3:
-            ::operator delete[](memory, std::nothrow);
-            break;
-        case 4:
-            ::operator delete(memory, ALIGNMENT);
-            break;
-        case 5:
-            ::operator delete[](memory, ALIGNMENT);
-            break;
-        case 6:
-            ::operator delete(memory, ALIGNMENT, std::nothrow);
-            break;
-        case 7:
-            ::operator delete[](memory, ALIGNMENT, std::nothrow);
-            break;
+    case 0:
+        ::operator delete(memory);
+        break;
+    case 1:
+        ::operator delete[](memory);
+        break;
+    case 2:
+        ::operator delete(memory, std::nothrow);
+        break;
+    case 3:
+        ::operator delete[](memory, std::nothrow);
+        break;
+    case 4:
+        ::operator delete(memory, ALIGNMENT);
+        break;
+    case 5:
+        ::operator delete[](memory, ALIGNMENT);
+        break;
+    case 6:
+        ::operator delete(memory, ALIGNMENT, std::nothrow);
+        break;
+    case 7:
+        ::operator delete[](memory, ALIGNMENT, std::nothrow);
+        break;
     }
 }
+
 }  // namespace
 
 class AllocationTrackerTest : public UnitTest
@@ -91,8 +93,7 @@ void AllocationTrackerTest::_allocationForms_data()
 {
     QTest::addColumn<int>("form");
     QTest::addColumn<quint64>("size");
-    constexpr std::array names{"scalar",  "array",         "nothrow",         "nothrow-array",
-                               "aligned", "aligned-array", "aligned-nothrow", "aligned-nothrow-array"};
+    constexpr std::array names{"scalar", "array", "nothrow", "nothrow-array", "aligned", "aligned-array", "aligned-nothrow", "aligned-nothrow-array"};
     for (size_t form = 0; form < names.size(); ++form) {
         for (const quint64 size : {0, 7}) {
             const auto name = QByteArray(names[form]) + '-' + QByteArray::number(size);
@@ -254,6 +255,6 @@ void AllocationTrackerTest::_threadIsolation()
     QCOMPARE(counts.bytes, size_t{3});
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AllocationTrackerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AllocationTrackerTest)
 
 #include "AllocationTrackerTest.moc"

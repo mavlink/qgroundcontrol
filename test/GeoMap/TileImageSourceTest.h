@@ -15,7 +15,11 @@ private slots:
     void _networkErrorFails();
     void _networkEmptyBodyFails();
     void _networkGarbageBodyFailsAndNotCached();
-    void _bingPlaceholderNotDelivered();
+    void _tileWithoutImageryShowsCoarserTile_data();
+    void _tileWithoutImageryShowsCoarserTile();
+    void _imageWithinStaysInsideTheImage();
+    void _tilesWithoutImageryAreForgottenBeyondLimit();
+    void _tilesWithinOneCoarserTileShareItsFetch();
     void _cachedUnusableTileFallsBackToNetwork();
     void _cancelAbortsNetworkFetch();
 };

@@ -1,12 +1,15 @@
 #include "GeoMapItemTest.h"
 
+#include <atomic>
+#include <cmath>
+#include <memory>
+
 #include <QtCore/QPointer>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
+#include <QtQml/QQmlIncubator>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
@@ -26,11 +29,9 @@ void setupCamera(GeoMapCamera& camera, qreal tilt = 0)
     camera.lookAt(kCenter, 0, tilt, 2000);
 }
 
-QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate,
-                       double altitude)
+QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate, double altitude)
 {
-    const auto screen =
-        camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
+    const auto screen = camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
     return screen.value();
 }
 
@@ -229,8 +230,7 @@ void GeoMapItemTest::_scenePositionShiftsOnReanchor()
 
     const QPointF world = TileMath::geoToWorld(kCenter);
     const QPointF origin = scene.sceneOrigin();
-    const QVector3D expected(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()),
-                             0.0f);
+    const QVector3D expected(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()), 0.0f);
     QCOMPARE_LT((item.scenePosition() - expected).length(), 0.01f);
 }
 
@@ -332,6 +332,56 @@ void GeoMapItemTest::_delegate3DWaitsForContainer()
     QVERIFY(item.node3D());
 }
 
+/// An asynchronous Loader makes an item a step at a time, and one dropped halfway loses its parts before itself. A 3D
+/// node made by then would warn of the missing parts, which strict mode reports.
+void GeoMapItemTest::_delegate3DWaitsForItemParts()
+{
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/qml"));
+    QQmlIncubationController controller;
+    engine.setIncubationController(&controller);
+
+    QQmlComponent nodeComponent(&engine);
+    nodeComponent.setData("import QtQuick3D\nNode {}", QUrl());
+    const std::unique_ptr<QObject> container(nodeComponent.create());
+    QVERIFY2(container, qPrintable(nodeComponent.errorString()));
+    GeoScene scene;
+    scene.setContent3D(container.get());
+
+    QQmlComponent itemComponent(&engine);
+    itemComponent.setData(R"(
+        import QtQuick
+        import QtQuick3D
+        import QGroundControl.GeoMap
+        GeoMapItem {
+            delegate3D: Component { Node { objectName: part.name } }
+            Item { id: part; property string name: "node" }
+        })",
+                          QUrl());
+    QVERIFY2(itemComponent.isReady(), qPrintable(itemComponent.errorString()));
+
+    bool completed = false;
+    for (int steps = 0; !completed; ++steps) {
+        QCOMPARE_LT(steps, 100);
+        QQmlIncubator incubator(QQmlIncubator::Asynchronous);
+        incubator.setInitialProperties({{QStringLiteral("scene"), QVariant::fromValue(&scene)}});
+        itemComponent.create(incubator);
+        std::atomic<bool> singleStep = false;
+        for (int step = 0; step < steps && incubator.isLoading(); ++step) {
+            controller.incubateWhile(&singleStep);
+        }
+        completed = incubator.isReady();
+        if (completed) {
+            const std::unique_ptr<GeoMapItem> item(qobject_cast<GeoMapItem*>(incubator.object()));
+            QVERIFY(item);
+            QVERIFY(item->node3D());
+            QCOMPARE(item->node3D()->objectName(), QStringLiteral("node"));
+        } else {
+            incubator.clear();
+        }
+    }
+}
+
 void GeoMapItemTest::_node3DVisibilityTracksItem()
 {
     GeoMapCamera camera;
@@ -375,4 +425,4 @@ void GeoMapItemTest::_node3DVisibilityTracksItem()
     QVERIFY(node->property("visible").toBool());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapItemTest, TestLabel::Unit)
+UT_REGISTER_TEST(GeoMapItemTest)

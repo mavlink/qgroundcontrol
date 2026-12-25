@@ -19,23 +19,25 @@ class NTRIPConnectionStats : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(quint64 bytesReceived READ bytesReceived NOTIFY statsChanged FINAL)
-    Q_PROPERTY(quint32 messagesReceived READ messagesReceived NOTIFY statsChanged FINAL)
-    Q_PROPERTY(double dataRateBytesPerSec READ dataRateBytesPerSec NOTIFY statsChanged FINAL)
-    Q_PROPERTY(double correctionAgeSec READ correctionAgeSec NOTIFY statsChanged FINAL)
-    Q_PROPERTY(bool dataStale READ dataStale NOTIFY statsChanged FINAL)
+
+    // clang-format off
+    Q_PROPERTY(quint64                 bytesReceived       READ bytesReceived       NOTIFY statsChanged FINAL)
+    Q_PROPERTY(quint32                 messagesReceived    READ messagesReceived    NOTIFY statsChanged FINAL)
+    Q_PROPERTY(double                  dataRateBytesPerSec READ dataRateBytesPerSec NOTIFY statsChanged FINAL)
+    Q_PROPERTY(double                  correctionAgeSec    READ correctionAgeSec    NOTIFY statsChanged FINAL)
+    Q_PROPERTY(bool                    dataStale           READ dataStale           NOTIFY statsChanged FINAL)
     /// More than DATA_USAGE_WARNING_BYTES received, which may cost money on metered connections.
-    Q_PROPERTY(bool dataUsageHigh READ dataUsageHigh NOTIFY statsChanged FINAL)
+    Q_PROPERTY(bool                    dataUsageHigh       READ dataUsageHigh       NOTIFY statsChanged FINAL)
     /// Per-RTCM-message-ID counts since the current connection started, ascending by ID so the QML chips need no
     /// sorting.
-    Q_PROPERTY(QList<RTCMMessageCount> messageCountsById READ messageCountsById NOTIFY statsChanged FINAL)
+    Q_PROPERTY(QList<RTCMMessageCount> messageCountsById   READ messageCountsById   NOTIFY statsChanged FINAL)
+    // clang-format on
 
 public:
     static constexpr quint64 DATA_USAGE_WARNING_BYTES = 50 * 1024 * 1024;
 
     /// The stream counts as stale once no message has arrived for @a staleAfter.
-    explicit NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent = nullptr,
-                                  RuntimeScheduler* scheduler = nullptr);
+    explicit NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
 
     void start();
     void stop();
@@ -56,6 +58,7 @@ public:
     bool dataUsageHigh() const { return bytesReceived() > DATA_USAGE_WARNING_BYTES; }
 
     QList<RTCMMessageCount> messageCountsById() const;
+    QList<int> recentMessageIds() const;
 
 signals:
     void statsChanged();
@@ -74,5 +77,10 @@ private:
     /// Receipt times on the scheduler's clock; zero when unset.
     std::chrono::milliseconds _lastReceivedAt{0};
     std::chrono::milliseconds _startedAt{0};
-    QHash<int, quint32> _messageCountsById;
+    struct MessageStats
+    {
+        quint32 count = 0;
+        std::chrono::milliseconds lastReceivedAt{0};
+    };
+    QHash<int, MessageStats> _messagesById;
 };

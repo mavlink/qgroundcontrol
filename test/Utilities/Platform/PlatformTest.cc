@@ -5,6 +5,8 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 #include <QtQuick/QQuickGraphicsConfiguration>
 #include <QtQuick/QQuickWindow>
 
@@ -13,6 +15,7 @@
 #include "Platform.h"
 #include "QGCCommandLineParser.h"
 #include "UnitTest.h"
+#include "UnitTestEntryPoint.h"
 #include "qgc_version.h"
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
@@ -53,23 +56,33 @@ void PlatformTest::_testInitializeSetsUnitTestEnvironment()
     TestFixtures::EnvVarFixture restoreConsole("QT_ASSUME_STDERR_HAS_CONSOLE");
     TestFixtures::EnvVarFixture restoreLogging("QT_FORCE_STDERR_LOGGING");
     TestFixtures::EnvVarFixture restoreQpa("QT_QPA_PLATFORM");
+    TestFixtures::EnvVarFixture restoreInputMethods("QT_IM_MODULES");
+    TestFixtures::EnvVarFixture restoreInputMethod("QT_IM_MODULE");
 
     (void) qunsetenv("QT_ASSUME_STDERR_HAS_CONSOLE");
     (void) qunsetenv("QT_FORCE_STDERR_LOGGING");
     (void) qunsetenv("QT_QPA_PLATFORM");
+    (void) qputenv("QT_IM_MODULES", "ibus");
 
     QGCCommandLineParser::CommandLineParseResult args;
     args.runningUnitTests = true;
     args.allowMultiple = true;
 
     char appName[] = "qgc-unit-test";
-    char *argv[] = { appName };
+    char* argv[] = {appName};
+    QGCUnitTest::setupProcess(args);
     const std::optional<int> initResult = Platform::initialize(1, argv, args);
 
     QVERIFY(!initResult.has_value());
+#ifdef Q_OS_UNIX
     QCOMPARE(qgetenv("QT_ASSUME_STDERR_HAS_CONSOLE"), QByteArray("1"));
     QCOMPARE(qgetenv("QT_FORCE_STDERR_LOGGING"), QByteArray("1"));
+#endif
     QCOMPARE(qgetenv("QT_QPA_PLATFORM"), QByteArray("offscreen"));
+    QCOMPARE(qgetenv("QT_IM_MODULES"), QByteArray("none"));
+    QVERIFY(QStandardPaths::isTestModeEnabled());
+    // Settings go below the test location, not among the user's own
+    QVERIFY(QSettings().fileName().startsWith(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)));
 }
 #endif
 
@@ -119,4 +132,4 @@ void PlatformTest::_testGraphicsSetupConfiguresFirstWindowOnCreation()
     QVERIFY(second.graphicsConfiguration().pipelineCacheSaveFile().isEmpty());
 }
 
-UT_REGISTER_TEST(PlatformTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(PlatformTest)

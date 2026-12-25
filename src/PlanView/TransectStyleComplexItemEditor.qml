@@ -1,12 +1,9 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
-import QGroundControl.FlightMap
 
 Rectangle {
     id:         _root
@@ -33,23 +30,6 @@ Rectangle {
     property real   _cameraMinTriggerInterval:  _missionItem.cameraCalc.minTriggerInterval.rawValue
     property string _doneAdjusting:             qsTr("Done")
     property bool   _presetsAvailable:          _missionItem.presetNames.length !== 0
-
-    function polygonCaptureStarted() {
-        _missionItem.clearPolygon()
-    }
-
-    function polygonCaptureFinished(coordinates) {
-        for (var i=0; i<coordinates.length; i++) {
-            _missionItem.addPolygonCoordinate(coordinates[i])
-        }
-    }
-
-    function polygonAdjustVertex(vertexIndex, vertexCoordinate) {
-        _missionItem.adjustPolygonCoordinate(vertexIndex, vertexCoordinate)
-    }
-
-    function polygonAdjustStarted() { }
-    function polygonAdjustFinished() { }
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 

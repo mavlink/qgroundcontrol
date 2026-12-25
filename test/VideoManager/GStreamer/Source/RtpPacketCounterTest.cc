@@ -21,9 +21,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter_data()
     QTest::addColumn<quint64>("received");
     QTest::addColumn<quint64>("lost");
 
-    const auto row = [](const char* name, const QList<int>& sequences, quint64 received, quint64 lost) {
-        QTest::newRow(name) << sequences << received << lost;
-    };
+    const auto row = [](const char* name, const QList<int>& sequences, quint64 received, quint64 lost) { QTest::newRow(name) << sequences << received << lost; };
     const int other = kOtherRtpSender;
     row("first packet", {1000}, 1, 0);
     row("in order", {10, 11, 12, 13}, 4, 0);
@@ -37,7 +35,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter_data()
     row("loss across the wraparound", {65534, 1}, 2, 2);
     row("late packet across the wraparound", {65535, 1, 0}, 3, 0);
     row("before the first packet", {100, 99, 101}, 2, 0);
-    const int window = RtpPacketCounter::kReorderWindow;
+    const int window = RtpSequenceTracker::kReorderWindow;
     row("late at the end of the reorder window", {200, 200 + window, 201}, 3, quint64(window - 2));
     row("too late for the reorder window", {200, 201 + window, 201}, 2, quint64(window));
     row("longest loss", {0, 2999}, 2, 2998);
@@ -70,8 +68,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter()
     QCOMPARE(counter.packetsReceived(), quint64(0));
     QCOMPARE(counter.packetsLost(), quint64(0));
     for (const int sequence : sequences) {
-        counter.add(static_cast<quint16>(sequence), 0, (sequence >= kOtherRtpSender) ? (kRtpSsrc + 1) : kRtpSsrc,
-                    std::nullopt);
+        counter.add(static_cast<quint16>(sequence), 0, (sequence >= kOtherRtpSender) ? (kRtpSsrc + 1) : kRtpSsrc, std::nullopt);
     }
     QCOMPARE(counter.packetsReceived(), received);
     QCOMPARE(counter.packetsLost(), lost);
@@ -89,7 +86,7 @@ void RtpPacketCounterTest::_testRtpPacketCounterDropoutFollowsPacketRate_data()
     QTest::newRow("12 s of a 1500 packets/s stream") << 1500 << 18000 << false;
     QTest::newRow("5 s of a 100 packets/s stream") << 100 << 500 << true;
     QTest::newRow("20 s of a 100 packets/s stream") << 100 << 2000 << false;
-    // Not less than RtpPacketCounter::kMinDropout, however few packets a stream has.
+    // Not less than RtpSequenceTracker::kMinDropout, however few packets a stream has.
     QTest::newRow("20 s of a 1 packet/s stream") << 1 << 20 << true;
 }
 
@@ -101,9 +98,7 @@ void RtpPacketCounterTest::_testRtpPacketCounterDropoutFollowsPacketRate()
 
     // Three seconds of the stream measure its packet rate.
     const int streamed = 3 * packetsPerSecond;
-    const auto timestamp = [packetsPerSecond](int packet) {
-        return static_cast<quint32>(qint64(packet) * kRtpClockRate / packetsPerSecond);
-    };
+    const auto timestamp = [packetsPerSecond](int packet) { return static_cast<quint32>(qint64(packet) * kRtpClockRate / packetsPerSecond); };
     RtpPacketCounter counter(kRtpClockRate);
     for (int packet = 0; packet <= streamed; ++packet) {
         counter.add(static_cast<quint16>(packet), timestamp(packet), kRtpSsrc, std::nullopt);
@@ -129,14 +124,10 @@ void RtpPacketCounterTest::_testRtpPacketCounterJitter_data()
     QTest::newRow("steady") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, 100, 200} << qint64(0);
     // RFC 3550: a sixteenth of each deviation goes into the estimate.
     QTest::newRow("late by 16 ms") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, 100, 216} << qint64(1'000'000);
-    QTest::newRow("decays") << QList<quint32>{0, 9000, 18000, 27000, 36000} << QList<qint64>{0, 100, 216, 316, 416}
-                            << qint64(878'906);
-    QTest::newRow("packets of one frame")
-        << QList<quint32>{0, 0, 9000} << QList<qint64>{0, 16, 100} << qint64(1'937'500);
-    QTest::newRow("timestamp wraparound")
-        << QList<quint32>{0xFFFFFF00, 0x00002228} << QList<qint64>{0, 100} << qint64(0);
-    QTest::newRow("sent before the previous packet")
-        << QList<quint32>{9000, 0} << QList<qint64>{100, 100} << qint64(6'250'000);
+    QTest::newRow("decays") << QList<quint32>{0, 9000, 18000, 27000, 36000} << QList<qint64>{0, 100, 216, 316, 416} << qint64(878'906);
+    QTest::newRow("packets of one frame") << QList<quint32>{0, 0, 9000} << QList<qint64>{0, 16, 100} << qint64(1'937'500);
+    QTest::newRow("timestamp wraparound") << QList<quint32>{0xFFFFFF00, 0x00002228} << QList<qint64>{0, 100} << qint64(0);
+    QTest::newRow("sent before the previous packet") << QList<quint32>{9000, 0} << QList<qint64>{100, 100} << qint64(6'250'000);
     QTest::newRow("no arrival times") << QList<quint32>{0, 9000, 18000} << QList<qint64>{-1, -1, -1} << qint64(-1);
     QTest::newRow("arrival time missing") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, -1, 200} << qint64(0);
 }
@@ -150,10 +141,9 @@ void RtpPacketCounterTest::_testRtpPacketCounterJitter()
     RtpPacketCounter counter(kRtpClockRate);
     for (qsizetype i = 0; i < timestamps.size(); ++i) {
         const qint64 arrivalMs = arrivalsMs.at(i);
-        counter.add(static_cast<quint16>(i), timestamps.at(i), kRtpSsrc,
-                    (arrivalMs >= 0) ? std::optional(arrivalMs * 1'000'000) : std::nullopt);
+        counter.add(static_cast<quint16>(i), timestamps.at(i), kRtpSsrc, (arrivalMs >= 0) ? std::optional(arrivalMs * 1'000'000) : std::nullopt);
     }
     QCOMPARE(counter.jitterNs().value_or(-1), jitterNs);
 }
 
-UT_REGISTER_TEST(RtpPacketCounterTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RtpPacketCounterTest)

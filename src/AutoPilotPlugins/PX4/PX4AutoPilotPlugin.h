@@ -37,27 +37,27 @@ public:
     QString prerequisiteSetup(VehicleComponent* component) const override;
 
 protected:
-    bool                    _incorrectParameterVersion; ///< true: parameter version incorrect, setup not allowed
-    PX4AirframeLoader*      _airframeFacts;
-    AirframeComponent*      _airframeComponent;
-    PX4RadioComponent*      _radioComponent;
-    ESP8266Component*       _esp8266Component;
+    bool _incorrectParameterVersion;  ///< true: parameter version incorrect, setup not allowed
+    PX4AirframeLoader* _airframeFacts;
+    AirframeComponent* _airframeComponent;
+    PX4RadioComponent* _radioComponent;
+    ESP8266Component* _esp8266Component;
     FailureInjectionComponent* _failureInjectionComponent;
-    FlightModesComponent*   _flightModesComponent;
-    SensorsComponent*       _sensorsComponent;
+    FlightModesComponent* _flightModesComponent;
+    SensorsComponent* _sensorsComponent;
     PX4ReturnLandComponent* _returnLandComponent;
     PX4CollisionComponent* _collisionComponent;
     PX4FailsafesComponent* _failsafesComponent;
     PX4SerialPortsComponent* _serialPortsComponent;
     PX4EscComponent* _escComponent;
     PX4BatteryComponent* _batteryComponent;
-    MotorComponent*         _motorComponent;
-    ActuatorComponent*      _actuatorComponent;
-    PX4TuningComponent*     _tuningComponent;
-    PX4FlightBehavior*      _flightBehavior;
-    SyslinkComponent*       _syslinkComponent;
-    JoystickComponent*      _joystickComponent;
+    MotorComponent* _motorComponent;
+    ActuatorComponent* _actuatorComponent;
+    PX4TuningComponent* _tuningComponent;
+    PX4FlightBehavior* _flightBehavior;
+    SyslinkComponent* _syslinkComponent;
+    JoystickComponent* _joystickComponent;
 
 private:
-    QVariantList            _components;
+    QVariantList _components;
 };

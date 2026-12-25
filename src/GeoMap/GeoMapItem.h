@@ -39,18 +39,21 @@ class GeoMapItem : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QGeoCoordinate coordinate READ coordinate WRITE setCoordinate NOTIFY coordinateChanged)
-    Q_PROPERTY(QPointF anchorPoint READ anchorPoint WRITE setAnchorPoint NOTIFY anchorPointChanged)
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
-    Q_PROPERTY(AltitudeMode altitudeMode READ altitudeMode WRITE setAltitudeMode NOTIFY altitudeModeChanged)
-    Q_PROPERTY(bool projected READ projected NOTIFY projectedChanged)
-    Q_PROPERTY(QVector3D scenePosition READ scenePosition NOTIFY scenePositionChanged)
-    Q_PROPERTY(QQmlComponent* delegate3D READ delegate3D WRITE setDelegate3D NOTIFY delegate3DChanged)
-    Q_PROPERTY(QObject* node3D READ node3D NOTIFY node3DChanged)
-    Q_PROPERTY(bool crossfade3D READ crossfade3D WRITE setCrossfade3D NOTIFY crossfade3DChanged)
-    Q_PROPERTY(qreal node3DOpacity READ node3DOpacity WRITE setNode3DOpacity NOTIFY node3DOpacityChanged)
-    Q_PROPERTY(qreal contentOpacity2D READ contentOpacity2D NOTIFY contentOpacity2DChanged)
+
+    // clang-format off
+    Q_PROPERTY(QGeoCoordinate     coordinate       READ coordinate       WRITE setCoordinate    NOTIFY coordinateChanged)
+    Q_PROPERTY(QPointF            anchorPoint      READ anchorPoint      WRITE setAnchorPoint   NOTIFY anchorPointChanged)
+    Q_PROPERTY(GeoScene*          scene            READ scene            WRITE setScene         NOTIFY sceneChanged)
+    Q_PROPERTY(SurfacePatchModel* surfaceModel     READ surfaceModel     WRITE setSurfaceModel  NOTIFY surfaceModelChanged)
+    Q_PROPERTY(AltitudeMode       altitudeMode     READ altitudeMode     WRITE setAltitudeMode  NOTIFY altitudeModeChanged)
+    Q_PROPERTY(bool               projected        READ projected                               NOTIFY projectedChanged)
+    Q_PROPERTY(QVector3D          scenePosition    READ scenePosition                           NOTIFY scenePositionChanged)
+    Q_PROPERTY(QQmlComponent*     delegate3D       READ delegate3D       WRITE setDelegate3D    NOTIFY delegate3DChanged)
+    Q_PROPERTY(QObject*           node3D           READ node3D                                  NOTIFY node3DChanged)
+    Q_PROPERTY(bool               crossfade3D      READ crossfade3D      WRITE setCrossfade3D   NOTIFY crossfade3DChanged)
+    Q_PROPERTY(qreal              node3DOpacity    READ node3DOpacity    WRITE setNode3DOpacity NOTIFY node3DOpacityChanged)
+    Q_PROPERTY(qreal              contentOpacity2D READ contentOpacity2D                        NOTIFY contentOpacity2DChanged)
+    // clang-format on
 
 public:
     explicit GeoMapItem(QQuickItem* parent = nullptr);
@@ -105,7 +108,7 @@ public:
     void setDelegate3D(QQmlComponent* delegate3D);
 
     /// The instantiated delegate3D node (null while there is no delegate,
-    /// scene or content3D container)
+    /// scene or content3D container, or the item is still loading)
     QObject* node3D() const { return _node3D; }
 
     /// Whether the delegate3D node crossfades with 2D content during the
@@ -139,6 +142,9 @@ signals:
     void crossfade3DChanged();
     void node3DOpacityChanged();
     void contentOpacity2DChanged();
+
+protected:
+    void componentComplete() override;
 
 private slots:
     void _updatePosition();

@@ -3,7 +3,6 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlightMap
 
 /// Toolbar of the tools that edit a shape on a GeoMapView (see GeoMapPolygonVisuals and GeoMapPolylineVisuals), at
 /// the top of the part of the map the view's own tools leave free. The tools are its children, laid out in a row.

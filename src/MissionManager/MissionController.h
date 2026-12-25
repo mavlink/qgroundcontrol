@@ -29,7 +29,7 @@ class PlanViewSettings;
 class KMLPlanDomDocument;
 class Vehicle;
 
-typedef QPair<VisualMissionItem*,VisualMissionItem*> VisualItemPair;
+typedef QPair<VisualMissionItem*, VisualMissionItem*> VisualItemPair;
 typedef QHash<VisualItemPair, FlightPathSegment*> FlightPathSegmentHashTable;
 typedef QPair<QPointer<VisualMissionItem>, QPointer<VisualMissionItem>> VisualItemPointerPair;
 
@@ -49,49 +49,48 @@ public:
     // Legacy alias kept for source compatibility with external code
     using MissionFlightStatus_t = ::MissionFlightStatus_t;
 
-    Q_PROPERTY(QmlObjectListModel*  visualItems                     READ visualItems                    NOTIFY visualItemsReset)
-    Q_PROPERTY(QmlObjectListModel*  simpleFlightPathSegments        READ simpleFlightPathSegments       CONSTANT)                               ///< Used by Plan view only for interactive editing
-    Q_PROPERTY(QmlObjectListModel*  directionArrows                 READ directionArrows                CONSTANT)
-    Q_PROPERTY(QVariantList          complexMissionItems              READ complexMissionItems             NOTIFY complexMissionItemsChanged)  ///< Each entry is a QVariantMap with keys "canonicalName" (insertion key) and "translatedName" (display string)
-    Q_PROPERTY(QGeoCoordinate       plannedHomePosition             READ plannedHomePosition            NOTIFY plannedHomePositionChanged)      ///< Includes AMSL altitude
-    Q_PROPERTY(bool                 homePositionSet                 READ homePositionSet                NOTIFY homePositionSetChanged)          ///< true: Home position has been set by the user
-    Q_PROPERTY(QGeoCoordinate       previousCoordinate              MEMBER _previousCoordinate          NOTIFY planViewStateChanged)
-    Q_PROPERTY(FlightPathSegment*   splitSegment                    MEMBER _splitSegment                NOTIFY splitSegmentChanged)             ///< Segment which show show + split ui element
-    Q_PROPERTY(double               progressPct                     READ progressPct                    NOTIFY progressPctChanged)
-    Q_PROPERTY(int                  currentMissionIndex             READ currentMissionIndex            NOTIFY currentMissionIndexChanged)
-    Q_PROPERTY(int                  resumeMissionIndex              READ resumeMissionIndex             NOTIFY resumeMissionIndexChanged)       ///< Returns the item index two which a mission should be resumed. -1 indicates resume mission not available.
-    Q_PROPERTY(int                  currentPlanViewSeqNum           READ currentPlanViewSeqNum          NOTIFY planViewStateChanged)
-    Q_PROPERTY(int                  currentPlanViewVIIndex          READ currentPlanViewVIIndex         NOTIFY planViewStateChanged)
-    Q_PROPERTY(VisualMissionItem*   currentPlanViewItem             READ currentPlanViewItem            NOTIFY planViewStateChanged)
-    Q_PROPERTY(TakeoffMissionItem*  takeoffMissionItem              READ takeoffMissionItem             NOTIFY takeoffMissionItemChanged)
-    Q_PROPERTY(double               missionTotalDistance            READ missionTotalDistance           NOTIFY missionTotalDistanceChanged)
-    Q_PROPERTY(double               missionPlannedDistance          READ missionPlannedDistance         NOTIFY missionPlannedDistanceChanged)
-    Q_PROPERTY(double               missionTime                     READ missionTime                    NOTIFY missionTimeChanged)
-    Q_PROPERTY(double               missionHoverDistance            READ missionHoverDistance           NOTIFY missionHoverDistanceChanged)
-    Q_PROPERTY(double               missionCruiseDistance           READ missionCruiseDistance          NOTIFY missionCruiseDistanceChanged)
-    Q_PROPERTY(double               missionHoverTime                READ missionHoverTime               NOTIFY missionHoverTimeChanged)
-    Q_PROPERTY(double               missionCruiseTime               READ missionCruiseTime              NOTIFY missionCruiseTimeChanged)
-    Q_PROPERTY(double               missionMaxTelemetry             READ missionMaxTelemetry            NOTIFY missionMaxTelemetryChanged)
-    Q_PROPERTY(int                  batteryChangePoint              READ batteryChangePoint             NOTIFY batteryChangePointChanged)
-    Q_PROPERTY(int                  batteriesRequired               READ batteriesRequired              NOTIFY batteriesRequiredChanged)
-    Q_PROPERTY(QGCGeoBoundingCube*  travelBoundingCube              READ travelBoundingCube             NOTIFY missionBoundingCubeChanged)
-    Q_PROPERTY(bool                 isInsertTakeoffValid            MEMBER _isInsertTakeoffValid        NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 isInsertLandValid               MEMBER _isInsertLandValid           NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 isInsertROIValid                MEMBER _isInsertROIValid            NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 hasLandItem                     MEMBER _hasLandItem                 NOTIFY hasLandItemChanged)
-    Q_PROPERTY(bool                 multipleLandPatternsAllowed     READ multipleLandPatternsAllowed    NOTIFY multipleLandPatternsAllowedChanged)
-    Q_PROPERTY(bool                 isROIActive                     MEMBER _isROIActive                 NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 isROIBeginCurrentItem           MEMBER _isROIBeginCurrentItem       NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 flyThroughCommandsAllowed       MEMBER _flyThroughCommandsAllowed   NOTIFY planViewStateChanged)
-    Q_PROPERTY(double               minAMSLAltitude                 MEMBER _minAMSLAltitude             NOTIFY minAMSLAltitudeChanged)          ///< Minimum altitude associated with this mission. Used to calculate percentages for terrain status.
-    Q_PROPERTY(double               maxAMSLAltitude                 MEMBER _maxAMSLAltitude             NOTIFY maxAMSLAltitudeChanged)          ///< Maximum altitude associated with this mission. Used to calculate percentages for terrain status.
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* directionArrows READ directionArrows CONSTANT)
 
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame         READ globalAltitudeFrame         WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault  READ globalAltitudeFrameDefault  NOTIFY globalAltitudeFrameChanged)                               ///< Default to use for newly created items
-
+    Q_PROPERTY(QmlObjectListModel*                    visualItems                          READ   visualItems                                                       NOTIFY visualItemsReset)
+    Q_PROPERTY(QVariantList                           complexMissionItems                  READ   complexMissionItems                                               NOTIFY complexMissionItemsChanged)  ///< Each entry is a QVariantMap with keys "canonicalName" (insertion key) and "translatedName" (display string)
+    Q_PROPERTY(QGeoCoordinate                         plannedHomePosition                  READ   plannedHomePosition                                               NOTIFY plannedHomePositionChanged)  ///< Includes AMSL altitude
+    Q_PROPERTY(bool                                   homePositionSet                      READ   homePositionSet                                                   NOTIFY homePositionSetChanged)  ///< true: Home position has been set by the user
+    Q_PROPERTY(bool                                   homePositionFromVehicle              READ   homePositionFromVehicle                                           NOTIFY homePositionFromVehicleChanged)  ///< true: Home position follows the underway vehicle and cannot be moved
+    Q_PROPERTY(QGeoCoordinate                         previousCoordinate                   MEMBER _previousCoordinate                                               NOTIFY planViewStateChanged)
+    Q_PROPERTY(FlightPathSegment*                     splitSegment                         MEMBER _splitSegment                                                     NOTIFY splitSegmentChanged)  ///< Segment which show show + split ui element
+    Q_PROPERTY(double                                 progressPct                          READ   progressPct                                                       NOTIFY progressPctChanged)
+    Q_PROPERTY(int                                    currentMissionIndex                  READ   currentMissionIndex                                               NOTIFY currentMissionIndexChanged)
+    Q_PROPERTY(int                                    resumeMissionIndex                   READ   resumeMissionIndex                                                NOTIFY resumeMissionIndexChanged)  ///< Returns the item index two which a mission should be resumed. -1 indicates resume mission not available.
+    Q_PROPERTY(int                                    currentPlanViewSeqNum                READ   currentPlanViewSeqNum                                             NOTIFY planViewStateChanged)
+    Q_PROPERTY(int                                    currentPlanViewVIIndex               READ   currentPlanViewVIIndex                                            NOTIFY planViewStateChanged)
+    Q_PROPERTY(VisualMissionItem*                     currentPlanViewItem                  READ   currentPlanViewItem                                               NOTIFY planViewStateChanged)
+    Q_PROPERTY(TakeoffMissionItem*                    takeoffMissionItem                   READ   takeoffMissionItem                                                NOTIFY takeoffMissionItemChanged)
+    Q_PROPERTY(double                                 missionTotalDistance                 READ   missionTotalDistance                                              NOTIFY missionTotalDistanceChanged)
+    Q_PROPERTY(double                                 missionPlannedDistance               READ   missionPlannedDistance                                            NOTIFY missionPlannedDistanceChanged)
+    Q_PROPERTY(double                                 missionTime                          READ   missionTime                                                       NOTIFY missionTimeChanged)
+    Q_PROPERTY(double                                 missionHoverDistance                 READ   missionHoverDistance                                              NOTIFY missionHoverDistanceChanged)
+    Q_PROPERTY(double                                 missionCruiseDistance                READ   missionCruiseDistance                                             NOTIFY missionCruiseDistanceChanged)
+    Q_PROPERTY(double                                 missionHoverTime                     READ   missionHoverTime                                                  NOTIFY missionHoverTimeChanged)
+    Q_PROPERTY(double                                 missionCruiseTime                    READ   missionCruiseTime                                                 NOTIFY missionCruiseTimeChanged)
+    Q_PROPERTY(double                                 missionMaxTelemetry                  READ   missionMaxTelemetry                                               NOTIFY missionMaxTelemetryChanged)
+    Q_PROPERTY(int                                    batteryChangePoint                   READ   batteryChangePoint                                                NOTIFY batteryChangePointChanged)
+    Q_PROPERTY(int                                    batteriesRequired                    READ   batteriesRequired                                                 NOTIFY batteriesRequiredChanged)
+    Q_PROPERTY(QGCGeoBoundingCube*                    travelBoundingCube                   READ   travelBoundingCube                                                NOTIFY missionBoundingCubeChanged)
+    Q_PROPERTY(bool                                   isInsertTakeoffValid                 MEMBER _isInsertTakeoffValid                                             NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   isInsertLandValid                    MEMBER _isInsertLandValid                                                NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   isInsertROIValid                     MEMBER _isInsertROIValid                                                 NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   hasLandItem                          MEMBER _hasLandItem                                                      NOTIFY hasLandItemChanged)
+    Q_PROPERTY(bool                                   multipleLandPatternsAllowed          READ   multipleLandPatternsAllowed                                       NOTIFY multipleLandPatternsAllowedChanged)
+    Q_PROPERTY(bool                                   isROIActive                          MEMBER _isROIActive                                                      NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   flyThroughCommandsAllowed            MEMBER _flyThroughCommandsAllowed                                        NOTIFY planViewStateChanged)
+    Q_PROPERTY(double                                 minAMSLAltitude                      MEMBER _minAMSLAltitude                                                  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude associated with this mission. Used to calculate percentages for terrain status.
+    Q_PROPERTY(double                                 maxAMSLAltitude                      MEMBER _maxAMSLAltitude                                                  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude associated with this mission. Used to calculate percentages for terrain status.
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame                  READ   globalAltitudeFrame                  WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault           READ   globalAltitudeFrameDefault                                        NOTIFY globalAltitudeFrameChanged)  ///< Default to use for newly created items
     /// true: Default altitude changed while the mission had items which applyDefaultMissionAltitude can update
-    Q_PROPERTY(bool applyDefaultMissionAltitudeAvailable READ applyDefaultMissionAltitudeAvailable NOTIFY
-                   applyDefaultMissionAltitudeAvailableChanged)
+    Q_PROPERTY(bool                                   applyDefaultMissionAltitudeAvailable READ   applyDefaultMissionAltitudeAvailable                              NOTIFY applyDefaultMissionAltitudeAvailableChanged)
+    // clang-format on
 
     Q_INVOKABLE void removeVisualItem(int viIndex);
 
@@ -123,8 +122,7 @@ public:
     ///     @param visualItemIndex: index to insert at, -1 for end of list
     ///     @param makeCurrentItem: true: Make this item the current item
     /// @return Newly created item, or nullptr if the vehicle does not support this command behavior
-    Q_INVOKABLE VisualMissionItem* insertVTOLMulticopterTakeoffItem(
-        QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem = false);
+    Q_INVOKABLE VisualMissionItem* insertVTOLMulticopterTakeoffItem(QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem = false);
 
     /// Add a new land item to the list
     ///     @param coordinate: Coordinate for item
@@ -138,13 +136,13 @@ public:
     ///     @param visualItemIndex: index to insert at, -1 for end of list
     ///     @param makeCurrentItem: true: Make this item the current item
     /// @return Newly created item
-    Q_INVOKABLE VisualMissionItem*  insertROIMissionItem(QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem = false);
+    Q_INVOKABLE VisualMissionItem* insertROIMissionItem(QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem = false);
 
     /// Add a new Cancel ROI mission item to the list
     ///     @param visualItemIndex: index to insert at, -1 for end of list
     ///     @param makeCurrentItem: true: Make this item the current item
     /// @return Newly created item
-    Q_INVOKABLE VisualMissionItem*  insertCancelROIMissionItem(int visualItemIndex, bool makeCurrentItem = false);
+    Q_INVOKABLE VisualMissionItem* insertCancelROIMissionItem(int visualItemIndex, bool makeCurrentItem = false);
 
     /// Add a new complex mission item to the list
     ///     @param itemName: Name of complex item to create (canonicalName from complexMissionItems)
@@ -152,7 +150,7 @@ public:
     ///     @param visualItemIndex: index to insert at, -1 for end of list
     ///     @param makeCurrentItem: true: Make this item the current item
     /// @return Newly created item
-    Q_INVOKABLE VisualMissionItem*  insertComplexMissionItem(QString itemName, QGeoCoordinate mapCenterCoordinate, int visualItemIndex, bool makeCurrentItem = false);
+    Q_INVOKABLE VisualMissionItem* insertComplexMissionItem(QString itemName, QGeoCoordinate mapCenterCoordinate, int visualItemIndex, bool makeCurrentItem = false);
 
     /// Add a new complex mission item to the list
     ///     @param itemName: Name of complex item to create (canonicalName from complexMissionItems)
@@ -161,7 +159,7 @@ public:
     ///     @param visualItemIndex: index to insert at, -1 for end of list
     ///     @param makeCurrentItem: true: Make this item the current item
     /// @return Newly created item
-    Q_INVOKABLE VisualMissionItem*  insertComplexMissionItemFromKMLOrSHP(QString itemName, QString file, int visualItemIndex, bool makeCurrentItem = false);
+    Q_INVOKABLE VisualMissionItem* insertComplexMissionItemFromKMLOrSHP(QString itemName, QString file, int visualItemIndex, bool makeCurrentItem = false);
 
     Q_INVOKABLE void resumeMission(int resumeIndex);
 
@@ -181,9 +179,7 @@ public:
     ///                               (isTakeoffItem) will be repositioned
     /// @param repositionLandingItems If true, items identified as landing items
     ///                               (isLandCommand) will be repositioned
-    Q_INVOKABLE void repositionMission(const QGeoCoordinate& newHome,
-                                       bool repositionTakeoffItems = true,
-                                       bool repositionLandingItems = true);
+    Q_INVOKABLE void repositionMission(const QGeoCoordinate& newHome, bool repositionTakeoffItems = true, bool repositionLandingItems = true);
 
     /// Offsets all mission items which specify a coordinate by the specified
     /// ENU amounts in meters. Home altitude remains unchanged.
@@ -194,11 +190,7 @@ public:
     ///                           (isTakeoffItem) will be offset
     /// @param offsetLandingItems If true, items identified as landing items
     ///                           (isLandCommand) will be offset
-    Q_INVOKABLE void offsetMission(double eastMeters,
-                                   double northMeters,
-                                   double upMeters = 0.0,
-                                   bool offsetTakeoffItems = false,
-                                   bool offsetLandingItems = false);
+    Q_INVOKABLE void offsetMission(double eastMeters, double northMeters, double upMeters = 0.0, bool offsetTakeoffItems = false, bool offsetLandingItems = false);
 
     /// Rotates all mission items which specify a coordinate around the up axis
     /// of the home position. Complex items are rotated by moving their
@@ -210,11 +202,10 @@ public:
     ///                           (isTakeoffItem) will be rotated
     /// @param rotateLandingItems If true, items identified as landing items
     ///                           (isLandCommand) will be rotated
-    Q_INVOKABLE void rotateMission(double degreesCW,
-                                   bool rotateTakeoffItems = false,
-                                   bool rotateLandingItems = false);
+    Q_INVOKABLE void rotateMission(double degreesCW, bool rotateTakeoffItems = false, bool rotateLandingItems = false);
 
-    enum SendToVehiclePreCheckState {
+    enum SendToVehiclePreCheckState
+    {
         SendToVehiclePreCheckStateOk,                       // Ok to send plan to vehicle
         SendToVehiclePreCheckStateNoActiveVehicle,          // There is no active vehicle
         SendToVehiclePreCheckStateFirwmareVehicleMismatch,  // Firmware/Vehicle type for plan mismatch with actual vehicle
@@ -233,215 +224,219 @@ public:
     static void sendItemsToVehicle(Vehicle* vehicle, QmlObjectListModel* visualMissionItems);
 
     bool loadTextFile(QFile& file, QString& errorString);
+    bool homePositionChangedOnFileLoad() const { return _homePositionChangedOnFileLoad; }
 
-    QGCGeoBoundingCube* travelBoundingCube  () { return &_travelBoundingCube; }
-    QGeoCoordinate      takeoffCoordinate   () { return _takeoffCoordinate; }
+    QGCGeoBoundingCube* travelBoundingCube() { return &_travelBoundingCube; }
+    QGeoCoordinate takeoffCoordinate() { return _takeoffCoordinate; }
 
     // Overrides from PlanElementController
-    bool supported                  (void) const final { return true; }
-    void start                      (bool flyView) final;
-    void save                       (QJsonObject& json) final;
-    bool load                       (const QJsonObject& json, QString& errorString) final;
-    void loadFromVehicle            (void) final;
-    void sendToVehicle              (void) final;
-    void removeAll                  (void) final;
-    void removeAllFromVehicle       (void) final;
-    bool syncInProgress             (void) const final;
-    bool dirty                      (void) const final;
-    void setDirty                   (bool dirty) final;
-    bool containsItems              (void) const final;
-    bool showPlanFromManagerVehicle (void) final;
+    bool supported(void) const final { return true; }
+    void start(bool flyView) final;
+    void save(QJsonObject& json) final;
+    bool load(const QJsonObject& json, QString& errorString) final;
+    void loadFromVehicle(void) final;
+    void sendToVehicle(void) final;
+    void removeAll(void) final;
+    void removeAllFromVehicle(void) final;
+    bool syncInProgress(void) const final;
+    bool dirty(void) const final;
+    void setDirty(bool dirty) final;
+    bool containsItems(void) const final;
+    bool showPlanFromManagerVehicle(void) final;
 
     // Create KML file
     void addMissionToKML(KMLPlanDomDocument& planKML);
 
     // Property accessors
 
-    QmlObjectListModel* visualItems                 (void) { return _visualItems; }
-    QmlObjectListModel* simpleFlightPathSegments    (void) { return &_simpleFlightPathSegments; }
-    QmlObjectListModel* directionArrows             (void) { return &_directionArrows; }
-    QVariantList        complexMissionItems          (void) const;
-    QGeoCoordinate      plannedHomePosition         (void) const;
-    bool                homePositionSet             (void) const;
-    VisualMissionItem*  currentPlanViewItem         (void) const { return _currentPlanViewItem; }
-    TakeoffMissionItem* takeoffMissionItem          (void) const { return _takeoffMissionItem; }
-    double              progressPct                 (void) const { return _progressPct; }
-    bool                isInsertTakeoffValid        (void) const;
-    bool                multipleLandPatternsAllowed (void) const;
-    double              minAMSLAltitude             (void) const { return _minAMSLAltitude; }
-    double              maxAMSLAltitude             (void) const { return _maxAMSLAltitude; }
+    QmlObjectListModel* visualItems(void) { return _visualItems; }
+    QmlObjectListModel* simpleFlightPathSegments(void) { return &_simpleFlightPathSegments; }
+    QmlObjectListModel* directionArrows(void) { return &_directionArrows; }
+    QVariantList complexMissionItems(void) const;
+    QGeoCoordinate plannedHomePosition(void) const;
+    bool homePositionSet(void) const;
+    bool homePositionFromVehicle(void) const;
+    VisualMissionItem* currentPlanViewItem(void) const { return _currentPlanViewItem; }
+    TakeoffMissionItem* takeoffMissionItem(void) const { return _takeoffMissionItem; }
+    double progressPct(void) const { return _progressPct; }
+    bool isInsertTakeoffValid(void) const;
+    bool multipleLandPatternsAllowed(void) const;
+    double minAMSLAltitude(void) const { return _minAMSLAltitude; }
+    double maxAMSLAltitude(void) const { return _maxAMSLAltitude; }
 
     bool applyDefaultMissionAltitudeAvailable(void) const { return _applyDefaultMissionAltitudeAvailable; }
 
-    int currentMissionIndex         (void) const;
-    int resumeMissionIndex          (void) const;
-    int currentPlanViewSeqNum       (void) const { return _currentPlanViewSeqNum; }
-    int currentPlanViewVIIndex      (void) const { return _currentPlanViewVIIndex; }
+    int currentMissionIndex(void) const;
+    int resumeMissionIndex(void) const;
+    int currentPlanViewSeqNum(void) const { return _currentPlanViewSeqNum; }
+    int currentPlanViewVIIndex(void) const { return _currentPlanViewVIIndex; }
 
-    double  missionTotalDistance    (void) const { return _missionFlightStatus.totalDistance; }
-    double  missionPlannedDistance  (void) const { return _missionFlightStatus.plannedDistance; }
-    double  missionTime             (void) const { return _missionFlightStatus.totalTime; }
-    double  missionHoverDistance    (void) const { return _missionFlightStatus.hoverDistance; }
-    double  missionHoverTime        (void) const { return _missionFlightStatus.hoverTime; }
-    double  missionCruiseDistance   (void) const { return _missionFlightStatus.cruiseDistance; }
-    double  missionCruiseTime       (void) const { return _missionFlightStatus.cruiseTime; }
-    double  missionMaxTelemetry     (void) const { return _missionFlightStatus.maxTelemetryDistance; }
+    double missionTotalDistance(void) const { return _missionFlightStatus.totalDistance; }
+    double missionPlannedDistance(void) const { return _missionFlightStatus.plannedDistance; }
+    double missionTime(void) const { return _missionFlightStatus.totalTime; }
+    double missionHoverDistance(void) const { return _missionFlightStatus.hoverDistance; }
+    double missionHoverTime(void) const { return _missionFlightStatus.hoverTime; }
+    double missionCruiseDistance(void) const { return _missionFlightStatus.cruiseDistance; }
+    double missionCruiseTime(void) const { return _missionFlightStatus.cruiseTime; }
+    double missionMaxTelemetry(void) const { return _missionFlightStatus.maxTelemetryDistance; }
 
-    int  batteryChangePoint         (void) const { return _missionFlightStatus.batteryChangePoint; }    ///< -1 for not supported, 0 for not needed
-    int  batteriesRequired          (void) const { return _missionFlightStatus.batteriesRequired; }     ///< -1 for not supported
+    int batteryChangePoint(void) const { return _missionFlightStatus.batteryChangePoint; }  ///< -1 for not supported, 0 for not needed
+    int batteriesRequired(void) const { return _missionFlightStatus.batteriesRequired; }    ///< -1 for not supported
 
-    bool isFirstLandingComplexItem  (const LandingComplexItem* item) const;
-    bool isEmpty                    (void) const;
+    bool isFirstLandingComplexItem(const LandingComplexItem* item) const;
+    bool isEmpty(void) const;
 
     QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame(void);
     QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault(void);
     void setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altFrame);
 
 signals:
-    void visualItemsReset                   (void);
-    void splitSegmentChanged                (void);
-    void newItemsFromVehicle                (void);
-    void missionTotalDistanceChanged        (double missionTotalDistance);
-    void missionPlannedDistanceChanged      (double missionPlannedDistance);
-    void missionTimeChanged                 (void);
-    void missionHoverDistanceChanged        (double missionHoverDistance);
-    void missionHoverTimeChanged            (void);
-    void missionCruiseDistanceChanged       (double missionCruiseDistance);
-    void missionCruiseTimeChanged           (void);
-    void missionMaxTelemetryChanged         (double missionMaxTelemetry);
-    void complexMissionItemsChanged         (void);
-    void resumeMissionIndexChanged          (void);
-    void resumeMissionReady                 (void);
-    void resumeMissionUploadFail            (void);
-    void batteryChangePointChanged          (int batteryChangePoint);
-    void batteriesRequiredChanged           (int batteriesRequired);
-    void plannedHomePositionChanged         (QGeoCoordinate plannedHomePosition);
-    void homePositionSetChanged              (void);
-    void progressPctChanged                 (double progressPct);
-    void currentMissionIndexChanged         (int currentMissionIndex);
-    void planViewStateChanged               (void);  ///< All plan-view properties are recomputed together in setCurrentPlanViewSeqNum, so one signal covers them all
-    void takeoffMissionItemChanged          (void);
-    void missionBoundingCubeChanged         (void);
-    void hasLandItemChanged                 (void);
-    void multipleLandPatternsAllowedChanged (void);
-    void minAMSLAltitudeChanged             (double minAMSLAltitude);
-    void maxAMSLAltitudeChanged             (double maxAMSLAltitude);
-    void recalcTerrainProfile               (void);
-    void _recalcMissionFlightStatusSignal   (void);
-    void _recalcFlightPathSegmentsSignal    (void);
+    void visualItemsReset(void);
+    void splitSegmentChanged(void);
+    void newItemsFromVehicle(void);
+    void missionTotalDistanceChanged(double missionTotalDistance);
+    void missionPlannedDistanceChanged(double missionPlannedDistance);
+    void missionTimeChanged(void);
+    void missionHoverDistanceChanged(double missionHoverDistance);
+    void missionHoverTimeChanged(void);
+    void missionCruiseDistanceChanged(double missionCruiseDistance);
+    void missionCruiseTimeChanged(void);
+    void missionMaxTelemetryChanged(double missionMaxTelemetry);
+    void complexMissionItemsChanged(void);
+    void resumeMissionIndexChanged(void);
+    void resumeMissionReady(void);
+    void resumeMissionUploadFail(void);
+    void batteryChangePointChanged(int batteryChangePoint);
+    void batteriesRequiredChanged(int batteriesRequired);
+    void plannedHomePositionChanged(QGeoCoordinate plannedHomePosition);
+    void homePositionEdited(void);
+    void homePositionSetChanged(void);
+    void homePositionFromVehicleChanged(void);
+    void progressPctChanged(double progressPct);
+    void currentMissionIndexChanged(int currentMissionIndex);
+    void planViewStateChanged(void);  ///< All plan-view properties are recomputed together in setCurrentPlanViewSeqNum, so one signal covers them all
+    void takeoffMissionItemChanged(void);
+    void missionBoundingCubeChanged(void);
+    void hasLandItemChanged(void);
+    void multipleLandPatternsAllowedChanged(void);
+    void minAMSLAltitudeChanged(double minAMSLAltitude);
+    void maxAMSLAltitudeChanged(double maxAMSLAltitude);
+    void recalcTerrainProfile(void);
+    void _recalcMissionFlightStatusSignal(void);
+    void _recalcFlightPathSegmentsSignal(void);
     void _recalcSplinePathsSignal(void);
     void splinePathsChanged(void);  ///< The splinePath of one or more flight path segments was recomputed
-    void globalAltitudeFrameChanged          (void);
+    void globalAltitudeFrameChanged(void);
     void applyDefaultMissionAltitudeAvailableChanged(void);
 
 private slots:
-    void _newMissionItemsAvailableFromVehicle   (bool removeAllRequested);
-    void _itemCommandChanged                    (void);
-    void _inProgressChanged                     (bool inProgress);
-    void _currentMissionIndexChanged            (int sequenceNumber);
-    void _recalcFlightPathSegments              (void);
+    void _newMissionItemsAvailableFromVehicle(bool removeAllRequested);
+    void _itemCommandChanged(void);
+    void _inProgressChanged(bool inProgress);
+    void _currentMissionIndexChanged(int sequenceNumber);
+    void _recalcFlightPathSegments(void);
     void _recalcSplinePaths(void);
-    void _recalcMissionFlightStatus             (void);
-    void _progressPctChanged                    (double progressPct);
-    void _visualItemsDirtyChanged               (bool dirty);
-    void _managerSendComplete                   (bool error);
-    void _managerRemoveAllComplete              (bool error);
-    void _updateTimeout                         (void);
-    void _complexBoundingBoxChanged             (void);
-    void _recalcAll                             (void);
-    void _managerVehicleChanged                 (Vehicle* managerVehicle);
-    void _recalcPlanViewState                   (void);
+    void _recalcMissionFlightStatus(void);
+    void _progressPctChanged(double progressPct);
+    void _visualItemsDirtyChanged(bool dirty);
+    void _managerSendComplete(bool error);
+    void _managerRemoveAllComplete(bool error);
+    void _updateTimeout(void);
+    void _complexBoundingBoxChanged(void);
+    void _recalcAll(void);
+    void _managerVehicleChanged(Vehicle* managerVehicle);
+    void _recalcPlanViewState(void);
     void _defaultMissionAltitudeChanged(void);
 
 private:
-    void                    _init                               (void);
-    void                    _recalcSequence                     (void);
-    void                    _recalcChildItems                   (void);
-    void                    _recalcAllWithCoordinate            (const QGeoCoordinate& coordinate);
-    void                    _setupNewVisualItems                (QmlObjectListModel* newItems = nullptr);
-    void                    _initAllVisualItems                 (void);
-    void                    _deinitAllVisualItems               (void);
-    void                    _initVisualItem                     (VisualMissionItem* item);
-    void                    _deinitVisualItem                   (VisualMissionItem* item);
-    void                    _setupActiveVehicle                 (Vehicle* activeVehicle, bool forceLoadFromVehicle);
-    bool                    _findPreviousAltitude               (int newIndex, double* prevAltitude, QGroundControlQmlGlobal::AltitudeFrame* prevAltFrame);
-    MissionSettingsItem*    _addMissionSettings                 (QmlObjectListModel* visualItems);
-    bool                    _loadJsonMissionFileV2              (const QJsonObject& json, QmlObjectListModel* visualItems, QString& errorString);
-    bool                    _loadTextMissionFile                (QTextStream& stream, QmlObjectListModel* visualItems, QString& errorString);
-    int                     _nextSequenceNumber                 (void);
-    void                    _scanForAdditionalSettings          (QmlObjectListModel* visualItems, PlanMasterController* masterController);
-    void                    _setPlannedHomePositionFromFirstCoordinate(const QGeoCoordinate& clickCoordinate);
-    void                    _resetMissionFlightStatus           (void);
-    void                    _initLoadedVisualItems              (QmlObjectListModel* loadedVisualItems);
-    FlightPathSegment*      _addFlightPathSegment               (FlightPathSegmentHashTable& prevItemPairHashTable, VisualItemPair& pair, bool mavlinkTerrainFrame);
-    VisualMissionItem*      _insertSimpleMissionItemWorker      (QGeoCoordinate coordinate, MAV_CMD command, int visualItemIndex, bool makeCurrentItem);
-    VisualMissionItem*      _insertTakeoffItemWorker            (MAV_CMD command, int visualItemIndex, bool makeCurrentItem);
-    void                    _insertComplexMissionItemWorker     (const QGeoCoordinate& mapCenterCoordinate, ComplexMissionItem* complexItem, int visualItemIndex, bool makeCurrentItem);
-    bool                    _isROIBeginItem                     (SimpleMissionItem* simpleItem);
-    bool                    _isROICancelItem                    (SimpleMissionItem* simpleItem);
-    FlightPathSegment*      _createFlightPathSegmentWorker      (VisualItemPair& pair, bool mavlinkTerrainFrame);
-    void                    _allItemsRemoved                    (void);
-    void                    _firstItemAdded                     (void);
+    void _init(void);
+    void _recalcSequence(void);
+    void _recalcChildItems(void);
+    void _recalcAllWithCoordinate(const QGeoCoordinate& coordinate);
+    void _setupNewVisualItems(QmlObjectListModel* newItems = nullptr);
+    void _initAllVisualItems(void);
+    void _deinitAllVisualItems(void);
+    void _initVisualItem(VisualMissionItem* item);
+    void _deinitVisualItem(VisualMissionItem* item);
+    void _setupActiveVehicle(Vehicle* activeVehicle, bool forceLoadFromVehicle);
+    bool _findPreviousAltitude(int newIndex, double* prevAltitude, QGroundControlQmlGlobal::AltitudeFrame* prevAltFrame);
+    MissionSettingsItem* _addMissionSettings(QmlObjectListModel* visualItems);
+    bool _loadJsonMissionFileV2(const QJsonObject& json, QmlObjectListModel* visualItems, QString& errorString);
+    bool _loadTextMissionFile(QTextStream& stream, QmlObjectListModel* visualItems, QString& errorString);
+    int _nextSequenceNumber(void);
+    void _scanForAdditionalSettings(QmlObjectListModel* visualItems, PlanMasterController* masterController);
+    void _setPlannedHomePositionFromFirstCoordinate(const QGeoCoordinate& clickCoordinate);
+    void _resetMissionFlightStatus(void);
+    void _initLoadedVisualItems(QmlObjectListModel* loadedVisualItems);
+    FlightPathSegment* _addFlightPathSegment(FlightPathSegmentHashTable& prevItemPairHashTable, VisualItemPair& pair, bool mavlinkTerrainFrame);
+    VisualMissionItem* _insertSimpleMissionItemWorker(QGeoCoordinate coordinate, MAV_CMD command, int visualItemIndex, bool makeCurrentItem);
+    VisualMissionItem* _insertTakeoffItemWorker(MAV_CMD command, int visualItemIndex, bool makeCurrentItem);
+    void _insertComplexMissionItemWorker(const QGeoCoordinate& mapCenterCoordinate, ComplexMissionItem* complexItem, int visualItemIndex, bool makeCurrentItem);
+    bool _isROIBeginItem(SimpleMissionItem* simpleItem);
+    bool _isROICancelItem(SimpleMissionItem* simpleItem);
+    FlightPathSegment* _createFlightPathSegmentWorker(VisualItemPair& pair, bool mavlinkTerrainFrame);
+    void _allItemsRemoved(void);
+    void _firstItemAdded(void);
     void _setApplyDefaultMissionAltitudeAvailable(bool available);
 
     bool _isSplineWaypointItem(VisualMissionItem* visualItem) const;
     static bool _isFlyThroughWaypointItem(VisualMissionItem* visualItem);
     static bool _isTerrainFrameItem(VisualMissionItem* visualItem);
     static double _terrainFrameAgl(VisualMissionItem* visualItem);
-    static double           _normalizeLat                       (double lat);
-    static double           _normalizeLon                       (double lon);
-    static bool             _convertToMissionItems              (QmlObjectListModel* visualMissionItems, QList<MissionItem*>& rgMissionItems, QObject* missionItemParent);
+    static double _normalizeLat(double lat);
+    static double _normalizeLon(double lon);
+    static bool _convertToMissionItems(QmlObjectListModel* visualMissionItems, QList<MissionItem*>& rgMissionItems, QObject* missionItemParent);
 
 private:
-    Vehicle*                    _controllerVehicle =            nullptr;
-    Vehicle*                    _managerVehicle =               nullptr;
-    MissionManager*             _missionManager =               nullptr;
-    QmlObjectListModel*         _visualItems =                  nullptr;
-    MissionSettingsItem*        _settingsItem =                 nullptr;
-    PlanViewSettings*           _planViewSettings =             nullptr;
-    QmlObjectListModel          _simpleFlightPathSegments;
-    QmlObjectListModel          _directionArrows;
-    FlightPathSegmentHashTable  _flightPathSegmentHashTable;
+    Vehicle* _controllerVehicle = nullptr;
+    Vehicle* _managerVehicle = nullptr;
+    MissionManager* _missionManager = nullptr;
+    QmlObjectListModel* _visualItems = nullptr;
+    MissionSettingsItem* _settingsItem = nullptr;
+    PlanViewSettings* _planViewSettings = nullptr;
+    QmlObjectListModel _simpleFlightPathSegments;
+    QmlObjectListModel _directionArrows;
+    FlightPathSegmentHashTable _flightPathSegmentHashTable;
     QList<VisualItemPointerPair> _flightPathPairs;  ///< Segment pairs in mission order, for spline tangents
-    bool                        _firstItemsFromVehicle =        false;
-    bool                        _itemsRequested =               false;
-    bool                        _inRecalcSequence =             false;
+    bool _firstItemsFromVehicle = false;
+    bool _itemsRequested = false;
+    bool _homePositionChangedOnFileLoad = false;
+    bool _inRecalcSequence = false;
     MissionFlightStatusCalculator _flightStatusCalc;
-    MissionFlightStatus_t       _missionFlightStatus;
-    AppSettings*                _appSettings =                  nullptr;
-    double                      _progressPct =                  0;
-    int                         _currentPlanViewSeqNum =        -1;
-    int                         _currentPlanViewVIIndex =       -1;
-    VisualMissionItem*          _currentPlanViewItem =          nullptr;
-    TakeoffMissionItem*         _takeoffMissionItem =           nullptr;
-    QTimer                      _updateTimer;
-    QGCGeoBoundingCube          _travelBoundingCube;
-    QGeoCoordinate              _takeoffCoordinate;
-    QGeoCoordinate              _previousCoordinate;
-    FlightPathSegment*          _splitSegment =                 nullptr;
-    bool                        _isInsertTakeoffValid =         true;
-    bool                        _isInsertLandValid =            false;
-    bool                        _isInsertROIValid =             false;
-    bool                        _hasLandItem =                  false;
-    bool                        _isROIActive =                  false;
-    bool                        _flyThroughCommandsAllowed =    false;
-    bool                        _isROIBeginCurrentItem =        false;
-    double                      _minAMSLAltitude =              0;
-    double                      _maxAMSLAltitude =              0;
-    bool                        _missionStartsInVTOLMulticopterMode = false;
+    MissionFlightStatus_t _missionFlightStatus;
+    AppSettings* _appSettings = nullptr;
+    double _progressPct = 0;
+    int _currentPlanViewSeqNum = -1;
+    int _currentPlanViewVIIndex = -1;
+    VisualMissionItem* _currentPlanViewItem = nullptr;
+    TakeoffMissionItem* _takeoffMissionItem = nullptr;
+    QTimer _updateTimer;
+    QGCGeoBoundingCube _travelBoundingCube;
+    QGeoCoordinate _takeoffCoordinate;
+    QGeoCoordinate _previousCoordinate;
+    FlightPathSegment* _splitSegment = nullptr;
+    bool _isInsertTakeoffValid = true;
+    bool _isInsertLandValid = false;
+    bool _isInsertROIValid = false;
+    bool _hasLandItem = false;
+    bool _isROIActive = false;
+    bool _flyThroughCommandsAllowed = false;
+    double _minAMSLAltitude = 0;
+    double _maxAMSLAltitude = 0;
+    bool _missionStartsInVTOLMulticopterMode = false;
     bool _applyDefaultMissionAltitudeAvailable = false;
 
     QGroundControlQmlGlobal::AltitudeFrame _globalAltFrame = QGroundControlQmlGlobal::AltitudeFrameRelative;
 
-    static constexpr const char* _settingsGroup =                 "MissionController";
-    static constexpr const char* _jsonItemsKey =                  "items";
-    static constexpr const char* _jsonPlannedHomePositionKey =    "plannedHomePosition";
-    static constexpr const char* _jsonFirmwareTypeKey =           "firmwareType";
-    static constexpr const char* _jsonVehicleTypeKey =            "vehicleType";
-    static constexpr const char* _jsonCruiseSpeedKey =            "cruiseSpeed";
-    static constexpr const char* _jsonHoverSpeedKey =             "hoverSpeed";
-    static constexpr const char* _jsonParamsKey =                 "params";
+    static constexpr const char* _settingsGroup = "MissionController";
+    static constexpr const char* _jsonItemsKey = "items";
+    static constexpr const char* _jsonPlannedHomePositionKey = "plannedHomePosition";
+    static constexpr const char* _jsonFirmwareTypeKey = "firmwareType";
+    static constexpr const char* _jsonVehicleTypeKey = "vehicleType";
+    static constexpr const char* _jsonCruiseSpeedKey = "cruiseSpeed";
+    static constexpr const char* _jsonHoverSpeedKey = "hoverSpeed";
+    static constexpr const char* _jsonParamsKey = "params";
     static constexpr const char* _jsonGlobalPlanAltitudeModeKey = "globalPlanAltitudeMode";
 
-    static constexpr int   _missionFileVersion =            2;
+    static constexpr int _missionFileVersion = 2;
 };

@@ -13,8 +13,8 @@ import QtQuick.Shapes
 import QGroundControl
 import QGroundControl.GeoMap
 
-/// Circle outline only; GeoMapCircleVisuals is the full QGCMapCircleVisuals
-/// counterpart (adds drag handles and rotation arrows). Built from
+/// Circle outline only; GeoMapCircleVisuals adds drag handles and rotation
+/// arrows. Built from
 /// great-circle points so it stays correct under 3D
 /// camera tilt. Ground-projected by default; set altitudeMode to
 /// GeoMapItem.Absolute to render at the center coordinate's altitude.

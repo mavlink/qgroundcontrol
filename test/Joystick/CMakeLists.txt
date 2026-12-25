@@ -6,21 +6,18 @@
 target_sources(
     QGCUnitTests
     PRIVATE
-        JoystickTest.cc
-        JoystickTest.h
-        JoystickManagerTest.cc
-        JoystickManagerTest.h
         MockJoystick.cc
         MockJoystick.h
-        MockJoystickTest.cc
-        MockJoystickTest.h
-        SDLTest.cc
-        SDLTest.h
 )
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(JoystickTest LABELS Unit Joystick RESOURCE_LOCK Joystick)
-add_qgc_test(JoystickManagerTest LABELS Unit Joystick RESOURCE_LOCK Joystick TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
-add_qgc_test(MockJoystickTest LABELS Unit Joystick RESOURCE_LOCK Joystick)
-add_qgc_test(SDLTest LABELS Unit Joystick RESOURCE_LOCK Joystick)
+add_qgc_test_suites(
+    JoystickTest
+    MockJoystickTest
+    SDLTest
+    LABELS Unit Joystick
+    RESOURCE_LOCK Joystick
+)
+add_qgc_test_suites(JoystickConfigControllerTest LABELS Integration Joystick RESOURCE_LOCK Joystick)
+add_qgc_test_suites(JoystickManagerTest LABELS Unit Joystick RESOURCE_LOCK Joystick TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})

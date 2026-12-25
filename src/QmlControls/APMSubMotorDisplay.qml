@@ -2,7 +2,6 @@ import QtQuick
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
 Item {
     id: root
@@ -28,7 +27,6 @@ Item {
     }
 
     Component.onCompleted: {
-        console.log(getImage())
         subImage.source = getImage()
     }
 

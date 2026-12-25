@@ -1,10 +1,11 @@
+#include "Fact.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 
-#include "Fact.h"
 #include "AppMessages.h"
 #include "QGCApplication.h"
 #include "QGCCorePlugin.h"
@@ -13,18 +14,18 @@
 
 QGC_LOGGING_CATEGORY(FactLog, "FactSystem.Fact")
 
-Fact::Fact(QObject *parent)
+Fact::Fact(QObject* parent)
     : QObject(parent)
 {
     // qCDebug(FactLog) << Q_FUNC_INFO << this;
 
-    FactMetaData *const metaData = new FactMetaData(_type, this);
+    FactMetaData* const metaData = new FactMetaData(_type, this);
     setMetaData(metaData);
 
     _init();
 }
 
-Fact::Fact(int componentId, const QString &name, FactMetaData::ValueType_t type, QObject *parent)
+Fact::Fact(int componentId, const QString& name, FactMetaData::ValueType_t type, QObject* parent)
     : QObject(parent)
     , _name(name)
     , _componentId(componentId)
@@ -32,13 +33,13 @@ Fact::Fact(int componentId, const QString &name, FactMetaData::ValueType_t type,
 {
     // qCDebug(FactLog) << Q_FUNC_INFO << this;
 
-    FactMetaData *const metaData = new FactMetaData(_type, this);
+    FactMetaData* const metaData = new FactMetaData(_type, this);
     setMetaData(metaData);
 
     _init();
 }
 
-Fact::Fact(const QString& settingsGroup, FactMetaData *metaData, QObject *parent)
+Fact::Fact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent)
     : QObject(parent)
     , _name(metaData->name())
     , _componentId(0)
@@ -62,7 +63,7 @@ Fact::Fact(const QString& settingsGroup, FactMetaData *metaData, QObject *parent
     _init();
 }
 
-Fact::Fact(const Fact &other, QObject *parent)
+Fact::Fact(const Fact& other, QObject* parent)
     : QObject(parent)
 {
     // qCDebug(FactLog) << Q_FUNC_INFO << this;
@@ -82,7 +83,7 @@ void Fact::_init()
     (void) connect(this, &Fact::containerRawValueChanged, this, &Fact::_checkForRebootMessaging);
 }
 
-const Fact &Fact::operator=(const Fact& other)
+const Fact& Fact::operator=(const Fact& other)
 {
     if (this == &other) {
         return *this;
@@ -109,7 +110,7 @@ const Fact &Fact::operator=(const Fact& other)
     return *this;
 }
 
-void Fact::forceSetRawValue(const QVariant &value)
+void Fact::forceSetRawValue(const QVariant& value)
 {
     if (_metaData) {
         QVariant typedValue;
@@ -132,7 +133,7 @@ void Fact::forceSetRawValue(const QVariant &value)
     }
 }
 
-void Fact::setRawValue(const QVariant &value)
+void Fact::setRawValue(const QVariant& value)
 {
     if (_metaData) {
         QVariant typedValue;
@@ -170,7 +171,7 @@ void Fact::setCookedValue(const QVariant& value)
     }
 }
 
-int Fact::valueIndex(const QString &value) const
+int Fact::valueIndex(const QString& value) const
 {
     if (_metaData) {
         return _metaData->enumStrings().indexOf(value);
@@ -179,7 +180,7 @@ int Fact::valueIndex(const QString &value) const
     return -1;
 }
 
-void Fact::setEnumStringValue(const QString &value)
+void Fact::setEnumStringValue(const QString& value)
 {
     const int index = valueIndex(value);
     if (index != -1) {
@@ -196,7 +197,7 @@ void Fact::setEnumIndex(int index)
     }
 }
 
-void Fact::containerSetRawValue(const QVariant &value)
+void Fact::containerSetRawValue(const QVariant& value)
 {
     QVariant cooked;
     QVariant currentRaw = value;
@@ -235,7 +236,7 @@ QVariant Fact::cookedValue() const
     return _rawValue;
 }
 
-QVariant Fact::rawToCooked(const QVariant &rawValue) const
+QVariant Fact::rawToCooked(const QVariant& rawValue) const
 {
     if (_metaData) {
         return _metaData->rawTranslator()(rawValue);
@@ -265,7 +266,7 @@ int Fact::enumIndex()
         //-- Only enums have an index
         if (!_metaData->enumValues().isEmpty()) {
             int index = 0;
-            for (const QVariant &enumValue: _metaData->enumValues()) {
+            for (const QVariant& enumValue : _metaData->enumValues()) {
                 if (enumValue == rawValue()) {
                     return index;
                 }
@@ -311,7 +312,7 @@ QVariantList Fact::enumValues() const
     }
 }
 
-void Fact::setEnumInfo(const QStringList &strings, const QVariantList &values)
+void Fact::setEnumInfo(const QStringList& strings, const QVariantList& values)
 {
     if (_metaData) {
         _metaData->setEnumInfo(strings, values);
@@ -347,7 +348,7 @@ QStringList Fact::selectedBitmaskStrings() const
         const auto values = _metaData->bitmaskValues();
         const auto strings = _metaData->bitmaskStrings();
         if (values.size() != strings.size()) {
-            qCWarning(FactLog) << "Size of bitmask value and string is different."  << name();
+            qCWarning(FactLog) << "Size of bitmask value and string is different." << name();
             return {};
         }
 
@@ -359,7 +360,7 @@ QStringList Fact::selectedBitmaskStrings() const
         }
 
         if (selected.isEmpty()) {
-            selected += "Not value selected";
+            selected += tr("No value selected");
         }
 
         return selected;
@@ -369,11 +370,11 @@ QStringList Fact::selectedBitmaskStrings() const
     }
 }
 
-QString Fact::_variantToString(const QVariant &variant, int decimalPlaces) const
+QString Fact::_variantToString(const QVariant& variant, int decimalPlaces) const
 {
     QString valueString;
 
-    const auto stripNegativeZero = [](QString &candidate) {
+    const auto stripNegativeZero = [](QString& candidate) {
         static const QRegularExpression reNegativeZero(QStringLiteral("^-0\\.0+$"));
         const auto match = reNegativeZero.match(candidate);
         if (match.hasMatch() || candidate == QStringLiteral("-0")) {
@@ -382,8 +383,7 @@ QString Fact::_variantToString(const QVariant &variant, int decimalPlaces) const
     };
 
     switch (type()) {
-    case FactMetaData::valueTypeFloat:
-    {
+    case FactMetaData::valueTypeFloat: {
         const float fValue = variant.toFloat();
         if (qIsNaN(fValue)) {
             valueString = invalidValueString(decimalPlaces);
@@ -391,10 +391,8 @@ QString Fact::_variantToString(const QVariant &variant, int decimalPlaces) const
             valueString = QStringLiteral("%1").arg(fValue, 0, 'f', decimalPlaces);
             stripNegativeZero(valueString);
         }
-    }
-        break;
-    case FactMetaData::valueTypeDouble:
-    {
+    } break;
+    case FactMetaData::valueTypeDouble: {
         const double dValue = variant.toDouble();
         if (qIsNaN(dValue)) {
             valueString = invalidValueString(decimalPlaces);
@@ -407,8 +405,7 @@ QString Fact::_variantToString(const QVariant &variant, int decimalPlaces) const
     case FactMetaData::valueTypeBool:
         valueString = variant.toBool() ? tr("true") : tr("false");
         break;
-    case FactMetaData::valueTypeElapsedTimeInSeconds:
-    {
+    case FactMetaData::valueTypeElapsedTimeInSeconds: {
         const double dValue = variant.toDouble();
         if (qIsNaN(dValue)) {
             valueString = invalidValueString(decimalPlaces);
@@ -427,15 +424,15 @@ QString Fact::_variantToString(const QVariant &variant, int decimalPlaces) const
     return valueString;
 }
 
-QString Fact::invalidValueString(int decimalPlaces) const {
+QString Fact::invalidValueString(int decimalPlaces) const
+{
     switch (type()) {
     case FactMetaData::valueTypeFloat:
     case FactMetaData::valueTypeDouble:
         if (decimalPlaces <= 0) {
             return QStringLiteral("–");
         }
-        return QStringLiteral("–.") +
-               QString(decimalPlaces, QChar(u'–'));
+        return QStringLiteral("–.") + QString(decimalPlaces, QChar(u'–'));
     case FactMetaData::valueTypeElapsedTimeInSeconds:
         return QStringLiteral("––:––:––");
     default:
@@ -739,7 +736,7 @@ QString Fact::group() const
     }
 }
 
-void Fact::setMetaData(FactMetaData *metaData, bool setDefaultFromMetaData)
+void Fact::setMetaData(FactMetaData* metaData, bool setDefaultFromMetaData)
 {
     if (_metaData) {
         (void) disconnect(_metaData, &FactMetaData::appSettingsUnitsChanged, this, &Fact::_appSettingsUnitsChanged);
@@ -747,6 +744,13 @@ void Fact::setMetaData(FactMetaData *metaData, bool setDefaultFromMetaData)
     _metaData = metaData;
     if (_metaData) {
         (void) connect(_metaData, &FactMetaData::appSettingsUnitsChanged, this, &Fact::_appSettingsUnitsChanged);
+
+        QVariant typedValue;
+        QString errorString;
+        QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
+        if (_metaData->convertAndValidateRaw(_rawValue, true /* convertOnly */, typedValue, errorString)) {
+            _rawValue = typedValue;
+        }
     }
     if (setDefaultFromMetaData && metaData->defaultValueAvailable()) {
         setRawValue(rawDefaultValue());
@@ -785,7 +789,7 @@ bool Fact::defaultValueAvailable() const
     }
 }
 
-QString Fact::validate(const QString &cookedValue, bool convertOnly)
+QString Fact::validate(const QString& cookedValue, bool convertOnly)
 {
     if (_metaData) {
         QVariant typedValue;
@@ -800,7 +804,7 @@ QString Fact::validate(const QString &cookedValue, bool convertOnly)
     }
 }
 
-QVariant Fact::clamp(const QString &cookedValue)
+QVariant Fact::clamp(const QString& cookedValue)
 {
     if (_metaData) {
         QVariant typedValue;
@@ -844,7 +848,7 @@ void Fact::setSendValueChangedSignals(bool sendValueChangedSignals)
     }
 }
 
-void Fact::_sendValueChangedSignal(const QVariant &value)
+void Fact::_sendValueChangedSignal(const QVariant& value)
 {
     if (_sendValueChangedSignals) {
         emit valueChanged(value);

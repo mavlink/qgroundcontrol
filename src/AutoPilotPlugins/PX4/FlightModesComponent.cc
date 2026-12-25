@@ -7,7 +7,8 @@
 #include "StandardModes.h"
 #include "Vehicle.h"
 
-struct SwitchListItem {
+struct SwitchListItem
+{
     const char* param;
     const char* name;
 };
@@ -15,8 +16,7 @@ struct SwitchListItem {
 FlightModesComponent::FlightModesComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownFlightModesVehicleComponent, parent)
     , _name(tr("Flight Modes"))
-{
-}
+{}
 
 QString FlightModesComponent::name(void) const
 {
@@ -40,8 +40,7 @@ QUrl FlightModesComponent::setupSource(void) const
 
 QStringList FlightModesComponent::summaryChangedTriggerList() const
 {
-    QStringList triggers{QStringLiteral("RC_MAP_FLTMODE"), QStringLiteral("RC_MAP_FLTM_BTN"),
-                         QStringLiteral("COM_FLTMODE_BOOT")};
+    QStringList triggers{QStringLiteral("RC_MAP_FLTMODE"), QStringLiteral("RC_MAP_FLTM_BTN"), QStringLiteral("COM_FLTMODE_BOOT")};
     for (int slot = 1; slot <= PX4FlightModeConfig::kModeSlotCount; slot++) {
         triggers.append(QStringLiteral("COM_FLTMODE%1").arg(slot));
     }
@@ -64,11 +63,8 @@ QString FlightModesComponent::_modeName(const QString& paramName) const
         return {};
     }
 
-    const QStringList externalNames =
-        _vehicle->standardModes() ? PX4FirmwarePlugin::externalFlightModeNames(_vehicle->standardModes()->modeList())
-                                  : QStringList();
-    const QString name = PX4FlightModeConfig::modeName(paramName, fact->enumStrings(), fact->enumValues(),
-                                                       externalNames, fact->rawValue().toInt());
+    const QStringList externalNames = _vehicle->standardModes() ? PX4FirmwarePlugin::externalFlightModeNames(_vehicle->standardModes()->modeList()) : QStringList();
+    const QString name = PX4FlightModeConfig::modeName(paramName, fact->enumStrings(), fact->enumValues(), externalNames, fact->rawValue().toInt());
 
     return name.isEmpty() ? fact->cookedValueString() : name;
 }
@@ -91,8 +87,7 @@ QList<VehicleSummaryItem> FlightModesComponent::summaryItems() const
         for (const int channel : PX4FlightModeConfig::buttonChannels(buttonMask)) {
             channels.append(tr("Ch %1").arg(channel));
         }
-        items.append({tr("Mode selection"), tr("Buttons on %1").arg(channels.join(QStringLiteral(", "))),
-                      VehicleSummaryItem::Normal});
+        items.append({tr("Mode selection"), tr("Buttons on %1").arg(channels.join(QStringLiteral(", "))), VehicleSummaryItem::Normal});
         break;
     }
     case PX4FlightModeConfig::SelectionMethod::None:

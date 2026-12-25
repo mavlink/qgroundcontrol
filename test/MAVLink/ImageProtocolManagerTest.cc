@@ -1,8 +1,5 @@
 #include "ImageProtocolManagerTest.h"
 
-#include "ImageProtocolManager.h"
-#include "MAVLinkLib.h"
-
 #include <algorithm>
 #include <cstring>
 
@@ -11,29 +8,29 @@
 #include <QtGui/QImage>
 #include <QtTest/QSignalSpy>
 
+#include "ImageProtocolManager.h"
+#include "MAVLinkLib.h"
+
 namespace {
 
-constexpr uint8_t kSystemId    = 1;
+constexpr uint8_t kSystemId = 1;
 constexpr uint8_t kComponentId = MAV_COMP_ID_AUTOPILOT1;
-constexpr uint8_t kChannel     = MAVLINK_COMM_0;
+constexpr uint8_t kChannel = MAVLINK_COMM_0;
 
 // Build a DATA_TRANSMISSION_HANDSHAKE message describing an upcoming image.
-mavlink_message_t makeHandshake(uint8_t type, uint32_t size, uint16_t width,
-                                uint16_t height, uint16_t packets, uint8_t payload,
-                                uint8_t jpgQuality = 50)
+mavlink_message_t makeHandshake(uint8_t type, uint32_t size, uint16_t width, uint16_t height, uint16_t packets, uint8_t payload, uint8_t jpgQuality = 50)
 {
     const mavlink_data_transmission_handshake_t data{
-        /*size*/    size,
-        /*width*/   width,
-        /*height*/  height,
+        /*size*/ size,
+        /*width*/ width,
+        /*height*/ height,
         /*packets*/ packets,
-        /*type*/    type,
+        /*type*/ type,
         /*payload*/ payload,
         /*jpg_quality*/ jpgQuality,
     };
     mavlink_message_t msg{};
-    (void) mavlink_msg_data_transmission_handshake_encode_chan(
-        kSystemId, kComponentId, kChannel, &msg, &data);
+    (void) mavlink_msg_data_transmission_handshake_encode_chan(kSystemId, kComponentId, kChannel, &msg, &data);
     return msg;
 }
 
@@ -47,12 +44,11 @@ mavlink_message_t makeEncapsulated(uint16_t seqnr, const uint8_t* bytes, size_t 
         std::memcpy(data.data, bytes, cap);
     }
     mavlink_message_t msg{};
-    (void) mavlink_msg_encapsulated_data_encode_chan(
-        kSystemId, kComponentId, kChannel, &msg, &data);
+    (void) mavlink_msg_encapsulated_data_encode_chan(kSystemId, kComponentId, kChannel, &msg, &data);
     return msg;
 }
 
-} // namespace
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -92,8 +88,7 @@ void ImageProtocolManagerTest::_testRequestImageRejectedWhileInProgress()
     // Prime an in-progress transmission via a handshake.
     constexpr uint8_t kPayload = 50;
     constexpr uint32_t kImageSize = 200;
-    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG,
-                                               kImageSize, 10, 20, /*packets*/4, kPayload);
+    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG, kImageSize, 10, 20, /*packets*/ 4, kPayload);
     manager.mavlinkMessageReceived(hs);
 
     // Second requestImage call while a transmission is pending is rejected.
@@ -111,7 +106,7 @@ void ImageProtocolManagerTest::_testCancelRequestEncodesZeroedHandshake()
 
     mavlink_data_transmission_handshake_t decoded{};
     mavlink_msg_data_transmission_handshake_decode(&msg, &decoded);
-    QCOMPARE(decoded.size,    0u);
+    QCOMPARE(decoded.size, 0u);
     QCOMPARE(decoded.packets, static_cast<uint16_t>(0));
     QCOMPARE(decoded.payload, static_cast<uint8_t>(0));
 }
@@ -128,7 +123,7 @@ void ImageProtocolManagerTest::_testRejectHandshakeWithZeroFields()
     expectLogMessage("MAVLink.ImageProtocolManager", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid field")));
 
     const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG,
-                                               /*size*/0, 10, 20, /*packets*/0, /*payload*/0);
+                                               /*size*/ 0, 10, 20, /*packets*/ 0, /*payload*/ 0);
     manager.mavlinkMessageReceived(hs);
     verifyExpectedLogMessage();
 
@@ -150,9 +145,8 @@ void ImageProtocolManagerTest::_testRejectHandshakeExceedingMaxImageSize()
     // 2 MB exceeds the internal 1 MB cap.
     constexpr uint32_t kOversizedImage = 2u * 1024u * 1024u;
     expectLogMessage("MAVLink.ImageProtocolManager", QtWarningMsg, QRegularExpression(QStringLiteral("Image size exceeds limit")));
-    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG,
-                                               kOversizedImage, 1024, 1024,
-                                               /*packets*/10, /*payload*/253);
+    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG, kOversizedImage, 1024, 1024,
+                                               /*packets*/ 10, /*payload*/ 253);
     manager.mavlinkMessageReceived(hs);
     verifyExpectedLogMessage();
 
@@ -167,9 +161,10 @@ void ImageProtocolManagerTest::_testRejectHandshakeWithOversizedPayload()
     // rejected to avoid buffer overruns on decode.
     const uint8_t kBogusPayload = 255;
     expectLogMessage("MAVLink.ImageProtocolManager", QtWarningMsg, QRegularExpression(QStringLiteral("payload exceeds")));
-    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG,
-                                               /*size*/500, 10, 20,
-                                               /*packets*/2, kBogusPayload);
+    const mavlink_message_t hs = makeHandshake(
+        MAVLINK_DATA_STREAM_IMG_JPEG,
+        /*size*/ 500, 10, 20,
+        /*packets*/ 2, kBogusPayload);
     manager.mavlinkMessageReceived(hs);
     verifyExpectedLogMessage();
 
@@ -200,11 +195,10 @@ void ImageProtocolManagerTest::_testEncapsulatedDataPastEndIgnored()
 {
     ImageProtocolManager manager;
 
-    constexpr uint8_t  kPayload   = 50;
-    constexpr uint16_t kPackets   = 2;
-    constexpr uint32_t kImageSize = kPayload * kPackets; // 100 bytes
-    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG,
-                                               kImageSize, 10, 10, kPackets, kPayload);
+    constexpr uint8_t kPayload = 50;
+    constexpr uint16_t kPackets = 2;
+    constexpr uint32_t kImageSize = kPayload * kPackets;  // 100 bytes
+    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_JPEG, kImageSize, 10, 10, kPackets, kPayload);
     manager.mavlinkMessageReceived(hs);
 
     // seqnr=5 → bytePosition = 5 * 50 = 250, past the 100-byte image.
@@ -231,20 +225,19 @@ void ImageProtocolManagerTest::_testCompleteImageEmitsImageReadyAndIndex()
 
     // Use RAW8U: ImageProtocolManager synthesizes a PGM P5 header from
     // width/height so any raw pixel payload will load as a valid QImage.
-    constexpr uint16_t kWidth   = 4;
-    constexpr uint16_t kHeight  = 4;
-    constexpr uint32_t kSize    = kWidth * kHeight;   // 16 bytes of grayscale
-    constexpr uint8_t  kPayload = 8;                  // 2 packets
-    constexpr uint16_t kPackets = kSize / kPayload;   // = 2
+    constexpr uint16_t kWidth = 4;
+    constexpr uint16_t kHeight = 4;
+    constexpr uint32_t kSize = kWidth * kHeight;     // 16 bytes of grayscale
+    constexpr uint8_t kPayload = 8;                  // 2 packets
+    constexpr uint16_t kPackets = kSize / kPayload;  // = 2
 
-    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_RAW8U,
-                                               kSize, kWidth, kHeight, kPackets, kPayload);
+    const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_RAW8U, kSize, kWidth, kHeight, kPackets, kPayload);
     manager.mavlinkMessageReceived(hs);
 
-    const uint8_t first[kPayload]  = { 10, 20, 30, 40, 50, 60, 70, 80 };
-    const uint8_t second[kPayload] = { 90, 100, 110, 120, 130, 140, 150, 160 };
+    const uint8_t first[kPayload] = {10, 20, 30, 40, 50, 60, 70, 80};
+    const uint8_t second[kPayload] = {90, 100, 110, 120, 130, 140, 150, 160};
 
-    manager.mavlinkMessageReceived(makeEncapsulated(0, first,  sizeof(first)));
+    manager.mavlinkMessageReceived(makeEncapsulated(0, first, sizeof(first)));
     QCOMPARE(readySpy.count(), 0);  // not yet complete
 
     manager.mavlinkMessageReceived(makeEncapsulated(1, second, sizeof(second)));
@@ -255,7 +248,7 @@ void ImageProtocolManagerTest::_testCompleteImageEmitsImageReadyAndIndex()
 
     const QImage image = readySpy.takeFirst().at(0).value<QImage>();
     QVERIFY(!image.isNull());
-    QCOMPARE(image.width(),  static_cast<int>(kWidth));
+    QCOMPARE(image.width(), static_cast<int>(kWidth));
     QCOMPARE(image.height(), static_cast<int>(kHeight));
 }
 
@@ -265,16 +258,15 @@ void ImageProtocolManagerTest::_testMultipleImagesIncrementIndexIndependently()
 
     QSignalSpy readySpy(&manager, &ImageProtocolManager::imageReady);
 
-    constexpr uint16_t kWidth   = 2;
-    constexpr uint16_t kHeight  = 2;
-    constexpr uint32_t kSize    = kWidth * kHeight;  // 4 bytes
-    constexpr uint8_t  kPayload = 4;                 // single-packet images
+    constexpr uint16_t kWidth = 2;
+    constexpr uint16_t kHeight = 2;
+    constexpr uint32_t kSize = kWidth * kHeight;  // 4 bytes
+    constexpr uint8_t kPayload = 4;               // single-packet images
     constexpr uint16_t kPackets = 1;
 
     // Transmit three single-packet images back-to-back.
     for (uint32_t i = 0; i < 3; ++i) {
-        const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_RAW8U,
-                                                   kSize, kWidth, kHeight, kPackets, kPayload);
+        const mavlink_message_t hs = makeHandshake(MAVLINK_DATA_STREAM_IMG_RAW8U, kSize, kWidth, kHeight, kPackets, kPayload);
         manager.mavlinkMessageReceived(hs);
 
         const uint8_t pixels[kPayload] = {
@@ -302,11 +294,11 @@ void ImageProtocolManagerTest::_testUnrelatedMessageIdIgnored()
 
     // HEARTBEAT is not handled by ImageProtocolManager and must be a no-op.
     mavlink_heartbeat_t hb{};
-    hb.type           = MAV_TYPE_QUADROTOR;
-    hb.autopilot      = MAV_AUTOPILOT_PX4;
-    hb.base_mode      = 0;
-    hb.custom_mode    = 0;
-    hb.system_status  = MAV_STATE_STANDBY;
+    hb.type = MAV_TYPE_QUADROTOR;
+    hb.autopilot = MAV_AUTOPILOT_PX4;
+    hb.base_mode = 0;
+    hb.custom_mode = 0;
+    hb.system_status = MAV_STATE_STANDBY;
     hb.mavlink_version = MAVLINK_VERSION;
 
     mavlink_message_t hbMsg{};
@@ -317,4 +309,4 @@ void ImageProtocolManagerTest::_testUnrelatedMessageIdIgnored()
     QCOMPARE(manager.flowImageIndex(), 0u);
 }
 
-UT_REGISTER_TEST(ImageProtocolManagerTest, TestLabel::Unit)
+UT_REGISTER_TEST(ImageProtocolManagerTest)

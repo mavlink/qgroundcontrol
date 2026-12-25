@@ -1,12 +1,11 @@
 #include "GstHwBuffersVulkanReadbackTest.h"
 
 #include <array>
+#include <memory>
+#include <string>
+
 #include <gst/gst.h>
 #include <gst/video/video.h>
-#include <memory>
-#include <rhi/qrhi.h>
-#include <rhi/qrhi_platform.h>
-#include <string>
 
 #include <QtCore/QRegularExpression>
 #include <QtGui/QGuiApplication>
@@ -17,6 +16,8 @@
 #include <QtMultimedia/QVideoSink>
 #include <QtMultimedia/private/qhwvideobuffer_p.h>
 #include <QtMultimedia/private/qvideoframe_p.h>
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #include "GStreamerTestHelpers.h"
 #include "GstDmaBufVideoBuffer.h"
@@ -70,8 +71,7 @@ QRhi* GstHwBuffersVulkanReadbackTest::_vulkanRhi()
     }
     GstDmaBufVulkan::probeDevice(*_rhi);
     if (!GstDmaBufVulkan::importDevice()) {
-        _rhiUnavailable =
-            QStringLiteral("The Vulkan device (%1) doesn't import dma-bufs").arg(_rhi->driverInfo().deviceName);
+        _rhiUnavailable = QStringLiteral("The Vulkan device (%1) doesn't import dma-bufs").arg(_rhi->driverInfo().deviceName);
         _rhi.reset();
     }
     return _rhi.get();
@@ -113,10 +113,9 @@ private:
 
 /// Where @p frame, imported into @p rhi and converted there, differs from the CPU conversion of @p reference; empty
 /// when they match. Also a mismatch when the import fails: toImage() would then quietly convert the CPU map.
-QString vulkanImportMismatch(std::unique_ptr<GstDmaBufVideoBuffer> frame, QRhi& rhi, GstSample* reference,
-                             const GstVideoInfo& referenceInfo, bool subsampled)
+QString vulkanImportMismatch(std::unique_ptr<GstDmaBufVideoBuffer> frame, QRhi& rhi, GstSample* reference, const GstVideoInfo& referenceInfo, bool subsampled)
 {
-    const QVideoFrameFormat format = frame->format();
+    const QVideoFrameFormat format = frame->surfaceFormat();
     {
         QVideoFrameTexturesUPtr none;
         const QVideoFrameTexturesUPtr textures = frame->mapTextures(rhi, none);
@@ -124,16 +123,9 @@ QString vulkanImportMismatch(std::unique_ptr<GstDmaBufVideoBuffer> frame, QRhi& 
             return QStringLiteral("the frame did not import into the Vulkan QRhi");
         }
     }
-    const quint64 failuresBefore =
-        GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
-    QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(frame), &rhi)).toImage();
-    // Qt's converter draws its quad without QRhi::clipSpaceCorrMatrix(), so under Vulkan, whose clip space points
-    // down, the image comes out upside down.
-    if (!rhi.isYUpInNDC()) {
-        actual.flip(Qt::Vertical);
-    }
-    if (GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures) !=
-        failuresBefore) {
+    const quint64 failuresBefore = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
+    const QImage actual = GstTest::rhiBoundFrame(std::move(frame), &rhi).toImage();
+    if (GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures) != failuresBefore) {
         return QStringLiteral("the frame was converted from its CPU map, not from the imported textures");
     }
     const QImage expected = GstTest::cpuImage(mapCpuFrame(gst_sample_get_buffer(reference), referenceInfo, format));
@@ -155,16 +147,11 @@ void GstHwBuffersVulkanReadbackTest::_testVaFrameToImage_data()
     const QString decoder = QStringLiteral("vah264dec");
     const QString postprocessor = QStringLiteral("vapostproc");
     QTest::newRow("NV12, decoded") << int(GST_VIDEO_FORMAT_NV12) << int(QVideoFrameFormat::Format_NV12)
-                                   << (raw.arg(QStringLiteral("NV12")) + QStringLiteral(" ! vah264enc ! h264parse"))
-                                   << decoder;
-    QTest::newRow("I420") << int(GST_VIDEO_FORMAT_I420) << int(QVideoFrameFormat::Format_YUV420P)
-                          << raw.arg(QStringLiteral("I420")) << postprocessor;
-    QTest::newRow("P010") << int(GST_VIDEO_FORMAT_P010_10LE) << int(QVideoFrameFormat::Format_P010)
-                          << raw.arg(QStringLiteral("P010_10LE")) << postprocessor;
-    QTest::newRow("RGBA") << int(GST_VIDEO_FORMAT_RGBA) << int(QVideoFrameFormat::Format_RGBA8888)
-                          << raw.arg(QStringLiteral("RGBA")) << postprocessor;
-    QTest::newRow("BGRA") << int(GST_VIDEO_FORMAT_BGRA) << int(QVideoFrameFormat::Format_BGRA8888)
-                          << raw.arg(QStringLiteral("BGRA")) << postprocessor;
+                                   << (raw.arg(QStringLiteral("NV12")) + QStringLiteral(" ! vah264enc ! h264parse")) << decoder;
+    QTest::newRow("I420") << int(GST_VIDEO_FORMAT_I420) << int(QVideoFrameFormat::Format_YUV420P) << raw.arg(QStringLiteral("I420")) << postprocessor;
+    QTest::newRow("P010") << int(GST_VIDEO_FORMAT_P010_10LE) << int(QVideoFrameFormat::Format_P010) << raw.arg(QStringLiteral("P010_10LE")) << postprocessor;
+    QTest::newRow("RGBA") << int(GST_VIDEO_FORMAT_RGBA) << int(QVideoFrameFormat::Format_RGBA8888) << raw.arg(QStringLiteral("RGBA")) << postprocessor;
+    QTest::newRow("BGRA") << int(GST_VIDEO_FORMAT_BGRA) << int(QVideoFrameFormat::Format_BGRA8888) << raw.arg(QStringLiteral("BGRA")) << postprocessor;
 }
 
 void GstHwBuffersVulkanReadbackTest::_testVaFrameToImage()
@@ -199,14 +186,11 @@ void GstHwBuffersVulkanReadbackTest::_testVaFrameToImage()
     GstVideoInfo cpuInfo;
     QVERIFY(gst_video_info_from_caps(&cpuInfo, gst_sample_get_caps(frames.cpu.get())));
     auto frame = std::make_unique<GstDmaBufVideoBuffer>(
-        frames.gpu.get(), gpuInfo,
-        QVideoFrameFormat(QSize(320, 240), static_cast<QVideoFrameFormat::PixelFormat>(qtFormat)), EGL_NO_DISPLAY);
-    const GStreamer::GCharPtr negotiated =
-        GStreamer::adoptGChar(gst_caps_to_string(gst_sample_get_caps(frames.gpu.get())));
+        frames.gpu.get(), gpuInfo, QVideoFrameFormat(QSize(320, 240), static_cast<QVideoFrameFormat::PixelFormat>(qtFormat)), EGL_NO_DISPLAY);
+    const GStreamer::GCharPtr negotiated = GStreamer::adoptGChar(gst_caps_to_string(gst_sample_get_caps(frames.gpu.get())));
     QVERIFY2(frame->validatePlaneHandles(), negotiated.get());
 
-    const QString mismatch =
-        vulkanImportMismatch(std::move(frame), *rhi, frames.cpu.get(), cpuInfo, GST_VIDEO_INFO_IS_YUV(&cpuInfo));
+    const QString mismatch = vulkanImportMismatch(std::move(frame), *rhi, frames.cpu.get(), cpuInfo, GST_VIDEO_INFO_IS_YUV(&cpuInfo));
     QVERIFY2(mismatch.isEmpty(), qPrintable(QStringLiteral("%1 (%2)").arg(mismatch, QLatin1String(negotiated.get()))));
 }
 
@@ -219,8 +203,7 @@ void GstHwBuffersVulkanReadbackTest::_testVaStreamTakesDmaBufPath()
     GSTTEST_SKIP_UNLESS_FACTORIES("vah264enc", "vah264dec");
     const ScopedVulkanSnapshot vulkanSceneGraph;
     // What the sink reads once Qt Quick's Vulkan scene graph runs on this device.
-    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::Vulkan},
-                                              .dmaBufDisplay = GstDmaBufVulkan::importDevice()};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::Vulkan}, .dmaBufDisplay = GstDmaBufVulkan::importDevice()};
     GstDmaBufVideoBuffer::resetCachedState();
 
     QVideoSink videoSink;
@@ -232,12 +215,12 @@ void GstHwBuffersVulkanReadbackTest::_testVaStreamTakesDmaBufPath()
         }
     });
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin =
-        GstQgcTest::launchIntoSinkBin(pipeline,
-                                      QStringLiteral("videotestsrc num-buffers=10 ! "
-                                                     "video/x-raw,format=NV12,width=320,height=240,framerate=30/1 ! "
-                                                     "vah264enc ! h264parse ! vah264dec"),
-                                      {.gpuZeroCopy = true, .environment = environment});
+    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
+        pipeline,
+        QStringLiteral("videotestsrc num-buffers=10 ! "
+                       "video/x-raw,format=NV12,width=320,height=240,framerate=30/1 ! "
+                       "vah264enc ! h264parse ! vah264dec"),
+        {.gpuZeroCopy = true, .environment = environment});
     if (!sinkBin) {
         QSKIP(qPrintable(QStringLiteral("VA pipeline parse skipped: %1").arg(pipeline.error())));
     }
@@ -257,8 +240,7 @@ void GstHwBuffersVulkanReadbackTest::_testVaStreamTakesDmaBufPath()
         QSKIP(qPrintable(QStringLiteral("VA driver exports no layout the Vulkan device imports: %1").arg(negotiated)));
     }
 
-    QVERIFY_TRUE_WAIT(GstQgc::sinkStats(qvideosink.get()).frames(HwVideoBufferPath::DmaBuf) > 0,
-                      TestTimeout::shortMs());
+    QVERIFY_TRUE_WAIT(GstQgc::sinkStats(qvideosink.get()).frames(HwVideoBufferPath::DmaBuf) > 0, TestTimeout::shortMs());
     QVERIFY_TRUE_WAIT(frame.isValid(), TestTimeout::shortMs());
     QHwVideoBuffer* const buffer = QVideoFramePrivate::hwBuffer(frame);
     QVERIFY2(dynamic_cast<GstDmaBufVideoBuffer*>(buffer), "the frame did not take the DMABuf path");
@@ -267,4 +249,4 @@ void GstHwBuffersVulkanReadbackTest::_testVaStreamTakesDmaBufPath()
     QVERIFY2(textures, qPrintable(QStringLiteral("the delivered frame did not import (%1)").arg(negotiated)));
 }
 
-UT_REGISTER_TEST(GstHwBuffersVulkanReadbackTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersVulkanReadbackTest)

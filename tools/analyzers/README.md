@@ -1,197 +1,118 @@
 # QGC Static Analyzers
 
-Backends for [`tools/analyze.py`](../analyze.py) and QGC-specific static analyzers for C++ code.
-For `analyze.py` usage and compiler-analysis prerequisites, see
-[tools/README.md](../README.md#analyzepy); for CI planning, sharding, and result caching, see
-[the CI notes](../../.github/ci-notes/platforms.md#code-analysis).
+Backends for [`tools/analyze.py`](../analyze.py) and QGC-specific C++ checks. Usage and compiler-analysis
+prerequisites are in [tools/README.md](../README.md#analyzepy); CI sharding and caching in the
+[CI notes](../../.github/ci-notes/platforms.md#code-analysis).
 
 ## Check Policy
 
-[`.clang-tidy`](../../.clang-tidy) enables clang-tidy's `bugprone-*`, `clang-analyzer-*`, and
-`performance-*` checks: likely defects and avoidable cost. A few bug classes are errors
-(`WarningsAsErrors`); the rest are advisory warnings. Six checks are off because here they report
-ordinary code: `bugprone-signed-bitwise` (`1 << n` flag values),
-`bugprone-throwing-static-initialization` (static Qt objects and logging categories),
-`performance-enum-size` (enums wider than one byte, including those QML and MAVLink use),
-`bugprone-easily-swappable-parameters`, `bugprone-exception-escape`, and
-`clang-analyzer-cplusplus.NewDeleteLeaks` (QObjects that their parent deletes).
+[`.clang-tidy`](../../.clang-tidy) enables `bugprone-*`, `clang-analyzer-*`, and `performance-*`: likely
+defects and avoidable cost. A few bug classes are errors (`WarningsAsErrors`); the rest are advisory. These
+are off because here they report ordinary code:
 
-clang-tidy does not enforce style: naming, includes, and modern C++ usage follow
-[CODING_STYLE.md](../../CODING_STYLE.md). The `readability-*`, `modernize-*`,
-`cppcoreguidelines-*`, and `misc-include-cleaner` checks are off; they were 90% of a full scan's
-24,187 warnings (November 2026) and hid the rest. To try other checks on a file, name them on the
-command line, which keeps `.clang-tidy`'s other settings:
+| Check | Reports |
+| --- | --- |
+| `bugprone-signed-bitwise` | `1 << n` flag values |
+| `bugprone-throwing-static-initialization` | Static Qt objects and logging categories |
+| `performance-enum-size` | Enums wider than a byte, including QML and MAVLink ones |
+| `clang-analyzer-cplusplus.NewDeleteLeaks` | QObjects that their parent deletes |
+| `bugprone-reserved-identifier` | Names with a leading underscore |
+| `bugprone-switch-missing-default-case`, `bugprone-unhandled-code-paths` | Switches over the message IDs a class handles |
+| `bugprone-branch-clone` | Cases that share a body |
+| `bugprone-multi-level-implicit-pointer-conversion` | C calls that take a `void*` |
+| `clang-analyzer-optin.core.EnumCastOutOfRange` | Combined flags of a C or Qt enum |
+| `clang-analyzer-optin.performance.Padding` | Structs ordered for reading |
+
+`bugprone-easily-swappable-parameters` and `bugprone-exception-escape` are off too.
+`bugprone-narrowing-conversions` skips conversions to floating point and from Qt and standard container
+sizes. Clazy leaves out `non-pod-global-static` (logging categories) and `no-module-include` (the
+`QtQmlIntegration` include).
+
+`cppcheck.py` reports cppcheck's errors and warnings, without `dangerousTypeCast` (C casts), `duplInheritedMember`
+(QObject members that hide a base class's), `noCopyConstructor` and `noOperatorEq` (private structs that nothing
+copies), and `virtualCallInConstructor`. When it reports `unknownMacro`, define the macro in
+[`cppcheck.h`](../configs/cppcheck.h).
+
+Style follows [CODING_STYLE.md](../../CODING_STYLE.md), not clang-tidy. `readability-*`, `modernize-*`,
+`cppcoreguidelines-*`, and `misc-include-cleaner` are off; they were 90% of a full scan's 24,187 warnings
+(November 2026) and hid the rest. To try other checks on a file:
 
 ```bash
 clang-tidy -p build --checks='-*,modernize-*' src/Vehicle/Vehicle.cc
 ```
 
-`tools/analyze.py` reports and fixes headers only in this checkout's `src/`, `test/`, and `tools/`:
-it passes a `--header-filter` anchored to the checkout. `.clang-tidy`'s `HeaderFilterRegex` cannot
-name the checkout, so a plain `clang-tidy` run also reports dependency headers below a directory
-of those names, such as MAVLink's `test/` dialect in the build tree or CPM sources.
+`analyze.py` reports and fixes headers only in this checkout's `src/`, `test/`, and `tools/`. A plain
+`clang-tidy` run also reports dependency headers under directories with those names.
 
-On pull requests, findings on changed lines appear in the Build Results comment, and the likely
-bugs among them as inline review comments
-([reporting notes](../../.github/ci-notes/reporting.md#build-results)).
+On pull requests, findings on changed lines appear in the Build Results comment, likely bugs also as inline
+review comments ([reporting notes](../../.github/ci-notes/reporting.md#build-results)).
 
 ## Compiler Analysis Output
 
-Compiler analysis (clang-tidy, Clazy) writes these files to the build directory:
+clang-tidy and Clazy write to the build directory (cppcheck and `qmllint --qml-build` only the two JSON reports):
 
-- `<tool>-progress.jsonl` records each file's duration and status as it completes, so
-  interrupted CI jobs retain partial timing evidence.
-- `<tool>-timings.json` adds selection, elapsed and accumulated worker time, shard coverage,
-  result-cache statistics, and (when profiling) per-check costs.
-- `<tool>-diagnostics.json` lists each unique diagnostic once (line, column, severity, and check,
-  by file relative to the checkout, or `build/...` for generated files), so reports can count a
-  header's warnings once across translation units and shards. `commit` names the checkout whose
-  line numbers they use (`GITHUB_SHA`, which on a pull request is GitHub's merge commit rather
-  than the PR head, else `git rev-parse HEAD`; absent when neither is known). With `PR_HEAD_SHA`
-  set (Code Analysis on a pull request), `changed` repeats those on lines the pull request changed
-  (`common.git.changed_ranges` against the PR's diff base).
-- `<tool>-raw.txt` keeps every translation unit's full output; the console shows each identical
-  diagnostic block once.
+| File | Contents |
+| --- | --- |
+| `<tool>-progress.jsonl` | Per-file duration and status, written as each completes |
+| `<tool>-timings.json` | Selection, timing, shard coverage, cache statistics, and per-check costs when profiling |
+| `<tool>-diagnostics.json` | Each unique diagnostic once, the commit its line numbers refer to, and on pull requests those on changed lines (`changed`) |
+| `<tool>-raw.txt` | Full output of every translation unit |
 
-`--cache-dir` (`result_cache.py`) replays results whose tool, configuration, compile command, and
-preprocessed inputs are unchanged; tool failures, timeouts, and crashes always run again.
+`--cache-dir` replays results whose tool, configuration, compile command, and preprocessed inputs are
+unchanged (it needs `clang-scan-deps`); failures, timeouts, and crashes always rerun.
 
-Per-check profiling adds substantial overhead and is disabled by default. Use
+Per-check profiling is slow, so narrow the path:
 `python tools/analyze.py --tool clang-tidy --profile-checks src/LogManager/LogEntryTableModel.cc`
-or the manual workflow's `profile_checks` input with a narrow path and `analyze_all: false`.
-Profiled runs print the most expensive checks and archive the original profiles under
-`clang-tidy-profiles/`. Check costs are summed across translation units and overlap with parallel
-work. Ordinary runs retain per-file timing and progress without instrumenting individual checks.
+(or the manual workflow's `profile_checks` input with `analyze_all: false`). Profiles are kept in
+`clang-tidy-profiles/`.
 
 ## clang-tidy Fixes
 
-`python tools/analyze.py --tool clang-tidy --fix [PATH...]` runs clang-tidy with
-`--export-fixes` for each selected translation unit, writing `clang-tidy-fixes/*.yaml` in the build
-directory, then merges them with `clang-apply-replacements --ignore-insert-conflict`. Headers shared
-by several translation units therefore receive each fix once, which running `clang-tidy --fix` in
-parallel cannot guarantee. The `clang-apply-replacements` beside `clang-tidy` is preferred (both ship
-in LLVM packages and the pinned `clang-tidy` PyPI wheel), then `PATH`.
+`analyze.py --tool clang-tidy --fix [PATH...]` exports fixes to `clang-tidy-fixes/*.yaml` in the build
+directory and merges them with `clang-apply-replacements` (beside `clang-tidy`, else from `PATH`), so a
+header shared by several files is fixed once.
 
-- Fix runs bypass `--cache-dir`: a replayed result would export no fixes.
-- Header fixes are limited to this checkout's `src/`, `test/`, and `tools/`, as the findings are
-  ([Check Policy](#check-policy)).
-- Fixes from translation units that failed to compile are discarded, as `clang-tidy --fix` does.
-- Fixed code is not reformatted; run `just format-fix`, review with `git diff`, and rerun without
-  `--fix` for findings that have no automatic fix.
-- `analyze.py` refuses `--tool clang-tidy --fix` when `CI` or `GITHUB_ACTIONS` is set; CI only
-  reports findings.
+- Fix runs bypass `--cache-dir`, and discard fixes from files that failed to compile.
+- Fixes aren't reformatted: run `just format-fix`, review with `git diff`, and rerun without `--fix` for the
+  remaining findings.
+- Refused when `CI` or `GITHUB_ACTIONS` is set; CI only reports.
 
-## clang-format Hook
+## clang-format
 
-`clang_format.py` also runs as the `clang-format` pre-commit hook
-(`python3 tools/analyzers/clang_format.py [--fix] FILE...`). It checks, or with `--fix` formats, only
-the lines that differ from the PR merge base (pre-commit's `PRE_COMMIT_FROM_REF` and
-`PRE_COMMIT_TO_REF`) or, locally, from `HEAD`. New files are checked in full and deletion-only
-changes are skipped, as in `analyze.py --tool clang-format`.
+The `clang-format` pre-commit hook runs `clang_format.py` and checks each selected file in full
+(`--fix` formats). `analyze.py --tool clang-format` can limit checks to changed lines; files under
+`tools/coding-style/` are always checked in full.
 
-## Vehicle Null-Check Analyzer
+## QGC Checks
 
-Detects unsafe patterns where `activeVehicle()` results are used without null checks.
-
-### Usage
+Both run as pre-commit hooks, and take files or directories and `--json`:
 
 ```bash
-# Analyze specific files
-python3 tools/analyzers/vehicle_null_check.py src/Vehicle/*.cc
-
-# Analyze directory recursively
 python3 tools/analyzers/vehicle_null_check.py src/
-
-# JSON output for CI/editor integration
-python3 tools/analyzers/vehicle_null_check.py --json src/
-
-# Show help
-python3 tools/analyzers/vehicle_null_check.py --help
+python3 tools/analyzers/qt_translate_noop_check.py src/
 ```
 
-### Detected Patterns
-
-| Pattern | Risk | Example |
-| --- | --- | --- |
-| `unsafe_active_vehicle_direct` | High | `activeVehicle()->method()` |
-| `unsafe_active_vehicle_use` | High | Variable used after `activeVehicle()` without check |
-
-### Example Output
-
-```text
-src/Example.cc:42:15: warning: unsafe_active_vehicle_direct
-  activeVehicle()->parameterManager()->getParameter(...);
-  Suggestion: Add null check before using activeVehicle():
-  Vehicle *vehicle = MultiVehicleManager::instance()->activeVehicle();
-  if (!vehicle) return;
-```
-
-### JSON Output Format
-
-```json
-[
-  {
-    "file": "src/Example.cc",
-    "line": 42,
-    "column": 15,
-    "pattern": "unsafe_active_vehicle_direct",
-    "code": "activeVehicle()->parameterManager()->...",
-    "suggestion": "Add null check before using activeVehicle():..."
-  }
-]
-```
-
-### Pre-commit Integration
-
-Already configured in `.pre-commit-config.yaml`. Runs automatically on C++ files.
-
-```bash
-# Run manually on all files
-prek run vehicle-null-check --all-files
-```
-
-### Suppressing False Positives
-
-The analyzer looks back 10 lines for null checks. If you have a valid null check that isn't detected, restructure your code to have the check closer to the usage, or add a comment explaining why it's safe.
-
-```cpp
-// Safe: null check is visible to analyzer
-Vehicle *vehicle = MultiVehicleManager::instance()->activeVehicle();
-if (!vehicle) {
-    return;
-}
-vehicle->doSomething();  // OK - analyzer sees the check above
-```
-
-## QT_TRANSLATE_NOOP Check
-
-`qt_translate_noop_check.py` reports `QT_TRANSLATE_NOOP`/`QT_TR_NOOP` results that are returned
-or used as runtime strings (for example in `.arg()` or `QString(...)`). These macros only mark
-strings for extraction; translate at the call site with `QCoreApplication::translate()` or `tr()`.
-It runs as the `qt-translate-noop-check` pre-commit hook and, like the null-check analyzer, takes
-files or directories and `--json`.
+- `vehicle_null_check.py` (`vehicle-null-check`) flags `activeVehicle()->...` and variables assigned from
+  `activeVehicle()` that are dereferenced without a null check. It looks back only 10 lines, so keep the
+  check close to the use; comments don't suppress it.
+- `qt_translate_noop_check.py` (`qt-translate-noop-check`) flags `QT_TRANSLATE_NOOP`/`QT_TR_NOOP` results
+  used as runtime strings. Those macros only mark strings for extraction; translate at the call site with
+  `QCoreApplication::translate()` or `tr()`.
 
 ## qmlformat Check
 
-`qmlformat.py` runs Qt's `qmlformat` (from `PATH`, like qmllint) on each file in stdout mode with the
-nearest `.qmlformat.ini` and prints a unified diff where the output differs; it never rewrites files.
-It backs `analyze.py --tool qmlformat` and the manual-stage `qmlformat` hook
-(`prek run qmlformat --hook-stage manual --files <file.qml>`). Apply a result with `qmlformat -i`.
-
-## Shared Utilities
-
-`base.py` defines `AnalysisResult` and `AnalyzerBase` for `analyze.py` backends, and
-`run_line_check_cli()`, the shared command line (paths and `--json`) of the two line-based checks.
-File discovery uses `file_traversal.py` from [`tools/common/`](../common/README.md).
+`qmlformat.py` runs Qt's `qmlformat` (from `PATH`) with the nearest `.qmlformat.ini` and prints a diff; it
+never rewrites files. It backs `analyze.py --tool qmlformat` and the manual-stage `qmlformat` hook. Apply a
+result with `qmlformat -i`.
 
 ## Adding New Analyzers
 
-1. Create a new Python script in `tools/analyzers/` and bootstrap imports as
-   `vehicle_null_check.py` does (see [Bootstrapping Imports](../common/README.md#bootstrapping-imports))
-2. Use `find_cpp_files()` from `common.file_traversal`
-3. For an `analyze.py --tool`, subclass `analyzers.base.AnalyzerBase` and add one entry to
-   `ANALYZERS` in `tools/analyze.py`
-4. For a line-based check, fill `AnalysisResult.findings` and define
-   `main(argv)` as `run_line_check_cli(YourAnalyzer, argv)`
-5. Add tests under `tools/tests/`, and add to `.pre-commit-config.yaml` if appropriate, running it
-   through `uv run --frozen --project tools --group scripts python` like the other hooks
+1. Add a script in `tools/analyzers/`, bootstrapped like `vehicle_null_check.py`
+   ([Bootstrapping Imports](../common/README.md#bootstrapping-imports)).
+2. Find files with `common.file_traversal.find_cpp_files()`.
+3. For an `analyze.py --tool`, subclass `AnalyzerBase` (`base.py`) and add it to `ANALYZERS` in
+   `tools/analyze.py`.
+4. For a line-based check, fill `AnalysisResult.findings` and define `main(argv)` as
+   `run_line_check_cli(YourAnalyzer, argv)`.
+5. Add tests under `tools/tests/analyzers/`, and a hook in `.pre-commit-config.yaml` if appropriate, run through
+   `uv run --frozen --project tools --group scripts python` like the others.

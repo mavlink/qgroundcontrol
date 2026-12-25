@@ -16,6 +16,7 @@ class LoggingCategoryModelTest : public UnitTest
 
 private slots:
     void _testWorkerRegistrationUpdatesManagerModels();
+    void _testQtPrintsNoStreamUrls();
     void _testItemConstructionDisabled();
     void _testItemConstructionEnabled();
     void _testSetEnabledFromManagerEmitsSignal();

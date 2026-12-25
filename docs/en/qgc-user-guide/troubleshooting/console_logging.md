@@ -19,6 +19,8 @@ The most commonly used logging categories are listed below.
 | `FactSystem.ParameterManager:debugCacheFailure`                                                                         | Debug parameter cache crc misses.                                                              |
 | `PlanManager.PlanManager`, `PlanManager.MissionManager`, `PlanManager.GeoFenceManager`, `PlanManager.RallyPointManager` | Debug Plan upload/download issues.                                                             |
 | `AutoPilotPlugins.RadioComponentController`                                                                             | Debug Radio calibration issues.                                                                |
+| `Joystick.JoystickSDL`                                                                                                  | Debug joystick discovery and gamepad mapping issues.                                           |
+| `RemoteControl.RemoteControlCalibrationController`                                                                      | Debug Joystick calibration issues.                                                             |
 
 ## Logging from the Command Line
 

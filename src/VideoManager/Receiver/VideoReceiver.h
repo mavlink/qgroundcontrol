@@ -12,6 +12,8 @@
 #include <QtMultimedia/QMediaRecorder>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "PictureOrientation.h"
+#include "StreamCertificateTrust.h"
 #include "VideoScreenshot.h"
 #include "VideoStreamStats.h"
 
@@ -61,17 +63,29 @@ public:
         std::chrono::seconds timeout{3};
         bool lowLatency = false;
         int rtpJitterLatencyMs = 80;
+        /// Play the stream's audio: only the GStreamer receiver does, and only for RTSP.
+        bool audio = false;
         /// Frames a software decoder decodes at once, each on a thread of its own; above 1, each delays the picture
         /// by a frame at most. For the software decoders of the GStreamer receiver (libav) and of the FFmpeg receiver.
         int softwareDecoderThreads = 1;
-        /// Reconnect with backoff after a failure. Applies at once; changing any other field restarts the stream.
+        /// Play an rtsps:// stream whose server has a self-signed certificate, as StreamCertificateTrust says. Not Qt
+        /// Multimedia's receiver, whose player can't be told to.
+        bool acceptSelfSignedCertificate = false;
+        /// The certificate trusted for the URI's server, as StreamCertificateTrust::Policy has it. Used from the next
+        /// connection on.
+        QString trustedCertificate{};
+        /// Reconnect with backoff after a failure. Applies at once; changing any other field but trustedCertificate
+        /// restarts the stream.
         bool autoReconnect = true;
 
-        /// @p other describes the stream this one does: they differ in autoReconnect at most.
+        StreamCertificateTrust::Policy certificatePolicy() const { return {.acceptSelfSigned = acceptSelfSignedCertificate, .trustedDigest = trustedCertificate}; }
+
+        /// @p other describes the stream this one does: they differ in autoReconnect and trustedCertificate at most.
         bool sameStreamAs(const Config& other) const
         {
             Config same = other;
             same.autoReconnect = autoReconnect;
+            same.trustedCertificate = trustedCertificate;
             return same == *this;
         }
 
@@ -85,7 +99,7 @@ public:
         /// Frames keep non-square pixels instead of being scaled to square ones: for a picture its output stretches
         /// to a forced ratio.
         bool disablePixelAspectRatio = false;
-        bool gpuZeroCopy = true;       ///< Off when the CPU video path or a software decoder is forced.
+        bool gpuZeroCopy = true;  ///< Off when the CPU video path or a software decoder is forced.
 
         friend bool operator==(const DisplayConfig&, const DisplayConfig&) = default;
     };
@@ -109,6 +123,13 @@ public:
     /// The comment every receiver's recordings carry: the application and its version.
     static QString recordingComment();
     static bool isValidFileFormat(int format);
+    /// The errorOccurred() message of a stream whose server's certificate was refused, as @p verdict says.
+    static QString refusedCertificateMessage(StreamCertificateTrust::Verdict verdict);
+    /// The errorOccurred() messages of a stream that is received but not shown, for @p cause; of a recording that failed
+    /// with @p error; and of one asked for after the stream stopped for good.
+    static QString undecodableMessage(const QString& cause);
+    static QString recordingFailedMessage(const QString& error);
+    static QString recordingStoppedStreamMessage();
     /// The size @p frame is presented at: its format's viewport (the picture without decoder padding or crop), else the
     /// whole frame, turned by the rotation Qt presents it with. Invalid for an invalid frame. A valid @p pictureSize
     /// stands in for the viewport's, which is smaller where it leaves out the padding of a squeezed texture.
@@ -140,10 +161,16 @@ public:
     /// The size of the frames as they are presented, before the orientation the VideoOutput adds.
     QSize videoSize() const { return _videoSize; }
 
+    /// How the stream itself says its picture is to be turned and mirrored, as its frames are: not at all for one shown
+    /// as it is coded, and from a receiver that doesn't follow what a stream says.
+    PictureOrientation pictureOrientation() const { return _pictureOrientation; }
+
+    bool pictureOriented() const { return _pictureOrientation != PictureOrientation{}; }
+
     /// The stream's health, measured about once a second while it streams; invalid while it doesn't.
     VideoStreamStats stats() const { return _stats; }
 
-    /// Stores @p config. While active, a change to anything but autoReconnect restarts the stream; an empty URI stops
+    /// Stores @p config. While active, a change that makes it another stream (Config::sameStreamAs()) restarts it; an empty URI stops
     /// it until a URI is set again.
     void setConfig(const Config& config);
 
@@ -186,9 +213,10 @@ public:
 
     /// Saves the frame on display to @p file as shown: cropped to its format's viewport, rotated and mirrored as the
     /// frame and then the VideoOutput (its orientation and mirrored properties) say, and stretched to the ratio the
-    /// output forces (its forcedAspectRatio property), with @p exif for a JPEG. The frame is converted here; it is
-    /// stretched, encoded and written on the thread pool. Returns false, with a warning logged, when
-    /// there is no output or no frame. A file that can't be written is reported later, through errorOccurred().
+    /// output forces (its forcedAspectRatio property), with @p exif for a JPEG. The frame is converted here, or on
+    /// the render thread (convertsOnRenderThread()); it is stretched, encoded and written on the thread pool. Returns
+    /// false, with a warning logged, when there is no output or no frame. A photo that can't be converted there or
+    /// written is reported later, through errorOccurred().
     /// A receiver that takes photos saves one instead: see onTakeScreenshot().
     bool takeScreenshot(const QString& file, const VideoScreenshot::Exif& exif = {});
 
@@ -202,11 +230,15 @@ signals:
     /// A recording file closed. @p error is empty when the file was finalized cleanly.
     void recordingFinished(const QString& file, const QString& error);
     void videoSizeChanged(QSize size);
+    void pictureOrientationChanged();
     void statsChanged(const VideoStreamStats& stats);
     /// A failure worth telling the user about (stream error with autoReconnect off, a stream that is received but
     /// can't be decoded, recording error, a screenshot that couldn't be saved). Not emitted for failures the receiver
     /// recovers from by reconnecting.
     void errorOccurred(const QString& message);
+    /// The stream plays from a server whose self-signed certificate, of @p digest, was accepted as the first one of
+    /// its @p endpoint: to be the config's trustedCertificate from now on (StreamCertificateTrust).
+    void certificateTrusted(const QString& endpoint, const QString& digest);
 
 protected:
     virtual void onConfigChanged() = 0;
@@ -220,6 +252,9 @@ protected:
     /// takeScreenshot() with an output set: saves the frame on display, unless overridden.
     virtual bool onTakeScreenshot(const QString& file, const VideoScreenshot::Exif& exif);
 
+    /// Whether only the thread that draws the output's window can convert @p frame to an image, for a screenshot.
+    virtual bool convertsOnRenderThread([[maybe_unused]] const QVideoFrame& frame) const { return false; }
+
     /// The VideoOutput's QVideoSink, or nullptr.
     QVideoSink* videoSink() const;
 
@@ -228,6 +263,7 @@ protected:
     void setDecoding(bool decoding);
     void setRecording(bool recording);
     void setVideoSize(QSize size);
+    void setPictureOrientation(PictureOrientation orientation);
     /// Backends publish a new measurement, and an invalid one once the stream stops or reconnects.
     void setStats(const VideoStreamStats& stats);
 
@@ -244,5 +280,6 @@ private:
     bool _decoding = false;
     bool _recording = false;
     QSize _videoSize;
+    PictureOrientation _pictureOrientation;
     VideoStreamStats _stats;
 };

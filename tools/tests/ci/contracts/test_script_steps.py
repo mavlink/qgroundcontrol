@@ -7,8 +7,8 @@ import functools
 import re
 from typing import TYPE_CHECKING, Any
 
-from ..._helpers import REPO_ROOT, get_steps, load_action
-from .._workflows import local_action, step_groups
+from ..._helpers import REPO_ROOT
+from .._workflows import expanded_steps, step_groups
 from ..test_bootstrap_sparse_checkout import NAMED_FILE
 
 if TYPE_CHECKING:
@@ -16,9 +16,6 @@ if TYPE_CHECKING:
 
 INPUT_NAME = re.compile(r"INPUT_[A-Z0-9_]+")
 CMAKE_HELPER = "tools/ci/compile/cmake_helper.py"
-# What may continue after a failed CTest run, as (label, step name), or (label, None) for a job
-# that continues on error as a whole: none.
-MAY_IGNORE_CTEST_FAILURE: frozenset[tuple[str, str | None]] = frozenset()
 
 
 def _script_calls(step: dict[str, Any]) -> list[tuple[str, list[str]]]:
@@ -131,13 +128,11 @@ def test_steps_set_exactly_the_input_variables_their_scripts_read() -> None:
 
 def _runs_ctest(step: dict[str, Any]) -> bool:
     """Whether *step* runs `cmake_helper.py ctest`, itself or through the local action it uses."""
-    if any(
+    return any(
         script == CMAKE_HELPER and arguments[:1] == ["ctest"]
-        for script, arguments in _script_calls(step)
-    ):
-        return True
-    name = local_action(step)
-    return name is not None and any(map(_runs_ctest, get_steps(load_action(name))))
+        for expanded in expanded_steps([step])
+        for script, arguments in _script_calls(expanded)
+    )
 
 
 def _ignored_ctest_failures(
@@ -165,7 +160,7 @@ def test_no_step_or_job_continues_after_a_failed_ctest_run() -> None:
         label == "actions/run-unit-tests" and any(map(_runs_ctest, steps))
         for label, _, steps in groups
     )
-    assert _ignored_ctest_failures(groups) == MAY_IGNORE_CTEST_FAILURE
+    assert not _ignored_ctest_failures(groups)
 
 
 def test_the_ctest_sweep_sees_a_step_and_a_job_that_continue_on_error() -> None:

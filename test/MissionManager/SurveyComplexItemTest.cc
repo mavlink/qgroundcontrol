@@ -8,6 +8,8 @@
 #include <QtTest/QSignalSpy>
 
 #include "CoordFixtures.h"
+#include "FirmwarePlugin.h"
+#include "FirmwarePluginManager.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "MultiSignalSpy.h"
@@ -15,6 +17,13 @@
 #include "QGCGeo.h"
 #include "SurveyComplexItem.h"
 #include "TransectStyleComplexItem.h"
+
+namespace {
+
+/// Hits every multiple of 45 degrees, where the grid flips, and angles in between
+constexpr double kGridAngleStep = 15.0;
+
+}  // namespace
 
 SurveyComplexItemTest::SurveyComplexItemTest()
 {
@@ -113,7 +122,7 @@ double SurveyComplexItemTest::_clampGridAngle180(double gridAngle)
 
 void SurveyComplexItemTest::_testGridAngle()
 {
-    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle++) {
+    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle += kGridAngleStep) {
         _surveyItem->gridAngle()->setRawValue(gridAngle);
         QVariantList gridPoints = _surveyItem->visualTransectPoints();
         QGeoCoordinate firstTransectEntry = gridPoints[0].value<QGeoCoordinate>();
@@ -128,7 +137,7 @@ void SurveyComplexItemTest::_testGridAngle()
 
 void SurveyComplexItemTest::_testEntryLocation()
 {
-    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle++) {
+    for (double gridAngle = -360.0; gridAngle <= 360.0; gridAngle += kGridAngleStep) {
         _surveyItem->gridAngle()->setRawValue(gridAngle);
         // Validate that each entry location is unique
         QList<QGeoCoordinate> rgSeenEntryCoords;
@@ -144,7 +153,8 @@ void SurveyComplexItemTest::_testEntryLocation()
 
 void SurveyComplexItemTest::_testItemCount()
 {
-    struct TestCase_t {
+    struct TestCase_t
+    {
         bool hoverAndCapture;
         bool triggerInTurnAround;
         bool refly90;
@@ -168,8 +178,8 @@ void SurveyComplexItemTest::_testItemCount()
     }
     QList<MissionItem*> items;
     for (const TestCase_t& testCase : rgTestCases) {
-        qCDebug(UnitTestLog) << "hoverAndCapture:triggerInTurnAround:refly90:hasTurnaround" << testCase.hoverAndCapture
-                 << testCase.triggerInTurnAround << testCase.refly90 << testCase.hasTurnaround;
+        qCDebug(UnitTestLog) << "hoverAndCapture:triggerInTurnAround:refly90:hasTurnaround" << testCase.hoverAndCapture << testCase.triggerInTurnAround << testCase.refly90
+                             << testCase.hasTurnaround;
         _surveyItem->hoverAndCapture()->setRawValue(testCase.hoverAndCapture);
         _surveyItem->cameraTriggerInTurnAround()->setRawValue(testCase.triggerInTurnAround);
         _surveyItem->refly90Degrees()->setRawValue(testCase.refly90);
@@ -206,13 +216,10 @@ QList<MAV_CMD> SurveyComplexItemTest::_createExpectedCommands(bool hasTurnaround
     return expectedCommands;
 }
 
-void SurveyComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround,
-                                                      bool useConditionGate, const QList<MAV_CMD>& expectedCommands)
+void SurveyComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands)
 {
-    qCDebug(UnitTestLog) << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3")
-                    .arg(imagesInTurnaround)
-                    .arg(hasTurnaround)
-                    .arg(useConditionGate);
+    qCDebug(UnitTestLog)
+        << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3").arg(imagesInTurnaround).arg(hasTurnaround).arg(useConditionGate);
     _surveyItem->turnAroundDistance()->setRawValue(hasTurnaround ? 50 : 0);
     _surveyItem->cameraTriggerInTurnAround()->setRawValue(imagesInTurnaround);
     _planViewSettings->useConditionGate()->setRawValue(useConditionGate);
@@ -229,7 +236,8 @@ void SurveyComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, b
 void SurveyComplexItemTest::_testItemGeneration()
 {
     // Test all the combinations of: cameraTriggerInTurnAround: false, hasTurnAround: *, useConditionGate: *
-    struct TestCase_t {
+    struct TestCase_t
+    {
         bool hasTurnaround;
         bool useConditionGate;
     };
@@ -241,8 +249,8 @@ void SurveyComplexItemTest::_testItemGeneration()
         {true, true},
     };
     for (const TestCase_t& testCase : rgTestCases) {
-        _testItemGenerationWorker(false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate,
-                                  _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
+        _testItemGenerationWorker(
+            false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate, _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
     }
     // Test cameraTriggerInTurnAround = true cases
     QList<MAV_CMD> imagesInTurnaroundWithTurnaroundDistanceCommands = {
@@ -261,14 +269,12 @@ void SurveyComplexItemTest::_testItemGeneration()
         MAV_CMD_CONDITION_GATE,         // Final turnaround
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,
     };
-    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */,
-                              imagesInTurnaroundWithTurnaroundDistanceCommands);
+    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */, imagesInTurnaroundWithTurnaroundDistanceCommands);
     // Switch to non CONDITION_GATE usage
     for (MAV_CMD& cmd : imagesInTurnaroundWithTurnaroundDistanceCommands) {
         cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
     }
-    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */,
-                              imagesInTurnaroundWithTurnaroundDistanceCommands);
+    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */, imagesInTurnaroundWithTurnaroundDistanceCommands);
     QList<MAV_CMD> imagesInTurnaroundWithoutTurnaroundDistanceCommands = {
         // Transect 1
         MAV_CMD_CONDITION_GATE,         // Survey entry
@@ -280,14 +286,12 @@ void SurveyComplexItemTest::_testItemGeneration()
         MAV_CMD_CONDITION_GATE,         // Survey exit
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,  // Camera trigger stop for entire survey
     };
-    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, true /* useConditionGate */,
-                              imagesInTurnaroundWithoutTurnaroundDistanceCommands);
+    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, true /* useConditionGate */, imagesInTurnaroundWithoutTurnaroundDistanceCommands);
     // Switch to non CONDITION_GATE usage
     for (MAV_CMD& cmd : imagesInTurnaroundWithoutTurnaroundDistanceCommands) {
         cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
     }
-    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, false /* useConditionGate */,
-                              imagesInTurnaroundWithoutTurnaroundDistanceCommands);
+    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, false /* useConditionGate */, imagesInTurnaroundWithoutTurnaroundDistanceCommands);
 }
 
 void SurveyComplexItemTest::_testHoverCaptureItemGeneration()
@@ -313,10 +317,8 @@ void SurveyComplexItemTest::_testHoverCaptureItemGeneration()
     double triggerDistance = (polyHeightDistance / 3.0) + 1.0;
     _surveyItem->cameraCalc()->adjustedFootprintFrontal()->setRawValue(triggerDistance);
     _surveyItem->hoverAndCapture()->setRawValue(true);
-    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */,
-                              expectedCommands);
-    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */,
-                              expectedCommands);
+    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */, expectedCommands);
+    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */, expectedCommands);
 }
 
 void SurveyComplexItemTest::_testCameraShots()
@@ -337,8 +339,7 @@ void SurveyComplexItemTest::_testCameraShots()
     transectObject[QStringLiteral("CameraShots")] = 0;
     surveyObject[QStringLiteral("TransectStyleComplexItem")] = transectObject;
     QString errorString;
-    SurveyComplexItem* loadedItem =
-        new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    SurveyComplexItem* loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     QVERIFY(loadedItem->load(surveyObject, 10, errorString));
     QCOMPARE(loadedItem->cameraShots(), expectedShots);
     loadedItem->deleteLater();
@@ -347,9 +348,7 @@ void SurveyComplexItemTest::_testCameraShots()
     _surveyItem->hoverAndCapture()->setRawValue(true);
     QList<MissionItem*> missionItems;
     _surveyItem->appendMissionItems(missionItems, this);
-    const auto imageCount = std::count_if(missionItems.cbegin(), missionItems.cend(), [](const MissionItem* item) {
-        return item->command() == MAV_CMD_IMAGE_START_CAPTURE;
-    });
+    const auto imageCount = std::count_if(missionItems.cbegin(), missionItems.cend(), [](const MissionItem* item) { return item->command() == MAV_CMD_IMAGE_START_CAPTURE; });
     QCOMPARE(_surveyItem->cameraShots(), static_cast<int>(imageCount));
     QCOMPARE(_surveyItem->cameraShots(), expectedShots);
 }
@@ -382,8 +381,7 @@ QPolygonF SurveyComplexItemTest::_concaveTestPolygon()
 {
     // 100m square with a 20m wide, 60m deep notch cut into the north edge
     return {
-        {0.0, 0.0},   {100.0, 0.0}, {100.0, 100.0}, {60.0, 100.0},
-        {60.0, 40.0}, {40.0, 40.0}, {40.0, 100.0},  {0.0, 100.0},
+        {0.0, 0.0}, {100.0, 0.0}, {100.0, 100.0}, {60.0, 100.0}, {60.0, 40.0}, {40.0, 40.0}, {40.0, 100.0}, {0.0, 100.0},
     };
 }
 
@@ -489,8 +487,7 @@ void SurveyComplexItemTest::_testSplitConcavePolygon()
     }
 
     _surveyItem->cameraCalc()->adjustedFootprintSide()->setRawValue(1e9);
-    ignoreLogMessage("Plan.SurveyComplexItem", QtWarningMsg,
-                     QRegularExpression("Unable to limit split transect count.*joining fragments"));
+    ignoreLogMessage("Plan.SurveyComplexItem", QtWarningMsg, QRegularExpression("Unable to limit split transect count.*joining fragments"));
     _setLocalSurveyPolygon(combPolygon);
     const int fallbackTransectCount = _surveyItem->_transectCount();
     QVERIFY(fallbackTransectCount > 0);
@@ -544,8 +541,7 @@ void SurveyComplexItemTest::_testSplitConcaveTurnarounds()
         if (std::abs(crossProduct) <= (1e-3 * firstLength * secondLength)) {
             collinearLegCount++;
             const double dotProduct = (firstLeg.x() * secondLeg.x()) + (firstLeg.y() * secondLeg.y());
-            QVERIFY2(dotProduct > 0.0,
-                     qPrintable(QStringLiteral("Flight path reverses at waypoint %1").arg(index - 1)));
+            QVERIFY2(dotProduct > 0.0, qPrintable(QStringLiteral("Flight path reverses at waypoint %1").arg(index - 1)));
         }
     }
     QVERIFY(collinearLegCount > 0);
@@ -576,8 +572,7 @@ void SurveyComplexItemTest::_testSplitConcaveVisualIndices()
     QJsonArray items;
     _surveyItem->save(items);
     QString errorString;
-    SurveyComplexItem* loadedItem =
-        new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    SurveyComplexItem* loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     QVERIFY(loadedItem->load(items[0].toObject(), 10, errorString));
     QCOMPARE(loadedItem->visualTransectPoints().size(), points.size());
     QVERIFY(loadedItem->visualTransectEntryIndices().isEmpty());
@@ -605,8 +600,7 @@ void SurveyComplexItemTest::_testSplitConcaveSaveLoad()
     _surveyItem->save(items);
 
     QString errorString;
-    SurveyComplexItem* loadedItem =
-        new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    SurveyComplexItem* loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     QVERIFY(loadedItem->load(items[0].toObject(), 10, errorString));
     QVERIFY2(errorString.isEmpty(), qPrintable(errorString));
     QVERIFY(loadedItem->splitConcavePolygons()->rawValue().toBool());
@@ -630,8 +624,7 @@ void SurveyComplexItemTest::_testSplitConcaveLegacyLoad()
 
     // New items start from the last used setting, which must not carry over to surveys saved before splitting existed
     QString errorString;
-    SurveyComplexItem* loadedItem =
-        new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    SurveyComplexItem* loadedItem = new SurveyComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     loadedItem->splitConcavePolygons()->setRawValue(true);
     QVERIFY(loadedItem->load(version4Object, 10, errorString));
     QVERIFY2(errorString.isEmpty(), qPrintable(errorString));
@@ -639,4 +632,26 @@ void SurveyComplexItemTest::_testSplitConcaveLegacyLoad()
     loadedItem->deleteLater();
 }
 
-UT_REGISTER_TEST(SurveyComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+void SurveyComplexItemTest::_testConditionGateFirmwareSupport()
+{
+    // ArduPilot rejects MAV_CMD_CONDITION_GATE at mission upload, so the gate
+    // setting must only make patterns use gates on PX4
+    _planViewSettings->useConditionGate()->setRawValue(true);
+
+    // No ArduPilot plugin exists for the generic vehicle type. Patterns ask the vehicle's own plugin about
+    // VehicleClassGeneric, so each plugin is checked with both its own class and the generic one.
+    static const QList<QGCMAVLink::VehicleClass_t> vehicleClasses = {
+        QGCMAVLink::VehicleClassFixedWing, QGCMAVLink::VehicleClassMultiRotor, QGCMAVLink::VehicleClassVTOL, QGCMAVLink::VehicleClassRoverBoat, QGCMAVLink::VehicleClassSub,
+    };
+    for (const QGCMAVLink::VehicleClass_t vehicleClass : vehicleClasses) {
+        const MAV_TYPE mavType = QGCMAVLink::vehicleClassToMavType(vehicleClass);
+        const FirmwarePlugin* const apmPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(MAV_AUTOPILOT_ARDUPILOTMEGA, mavType);
+        const FirmwarePlugin* const px4Plugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(MAV_AUTOPILOT_PX4, mavType);
+        for (const QGCMAVLink::VehicleClass_t queryClass : {vehicleClass, QGCMAVLink::VehicleClassGeneric}) {
+            QVERIFY(!apmPlugin->supportedMissionCommands(queryClass).contains(MAV_CMD_CONDITION_GATE));
+            QVERIFY(px4Plugin->supportedMissionCommands(queryClass).contains(MAV_CMD_CONDITION_GATE));
+        }
+    }
+}
+
+UT_REGISTER_TEST(SurveyComplexItemTest)

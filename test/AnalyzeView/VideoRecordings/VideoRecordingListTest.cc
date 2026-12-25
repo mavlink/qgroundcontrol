@@ -12,10 +12,10 @@
 
 namespace {
 
-/// Creates @p name in @p dir, last modified @p secondsAgo seconds ago.
-bool createFile(const QTemporaryDir& dir, const QString& name, int secondsAgo, const QByteArray& content = "data")
+/// Creates the file @p path, last modified @p secondsAgo seconds ago.
+bool createFile(const QString& path, int secondsAgo, const QByteArray& content = "data")
 {
-    QFile file(dir.filePath(name));
+    QFile file(path);
     // Flushed first: writing later would set the time again.
     if (!file.open(QIODevice::WriteOnly) || (file.write(content) != content.size()) || !file.flush()) {
         return false;
@@ -36,32 +36,28 @@ QStringList names(const QVariantList& recordings)
 
 void VideoRecordingListTest::_testListsRecordingsNewestFirst()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    QVERIFY(createFile(dir, QStringLiteral("old.mp4"), 300));
-    QVERIFY(createFile(dir, QStringLiteral("new.mkv"), 100, "longer data"));
-    QVERIFY(createFile(dir, QStringLiteral("new.ass"), 100));
-    QVERIFY(createFile(dir, QStringLiteral("middle.mov"), 200));
-    QVERIFY(createFile(dir, QStringLiteral("notes.txt"), 0));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("old.mp4")), 300));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("new.mkv")), 100, "longer data"));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("new.ass")), 100));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("middle.mov")), 200));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("notes.txt")), 0));
 
     VideoRecordingList list;
     QSignalSpy directorySpy(&list, &VideoRecordingList::directoryChanged);
-    list.setDirectory(dir.path());
+    list.setDirectory(tempDirPath());
     QCOMPARE(directorySpy.count(), 1);
-    QCOMPARE(names(list.recordings()),
-             (QStringList{QStringLiteral("new.mkv"), QStringLiteral("middle.mov"), QStringLiteral("old.mp4")}));
+    QCOMPARE(names(list.recordings()), (QStringList{QStringLiteral("new.mkv"), QStringLiteral("middle.mov"), QStringLiteral("old.mp4")}));
 
     const QVariantMap newest = list.recordings().at(0).toMap();
-    QCOMPARE(newest.value(QStringLiteral("path")).toString(), dir.filePath(QStringLiteral("new.mkv")));
-    QCOMPARE(newest.value(QStringLiteral("url")).toUrl(), QUrl::fromLocalFile(dir.filePath(QStringLiteral("new.mkv"))));
+    QCOMPARE(newest.value(QStringLiteral("path")).toString(), tempFilePath(QStringLiteral("new.mkv")));
+    QCOMPARE(newest.value(QStringLiteral("url")).toUrl(), QUrl::fromLocalFile(tempFilePath(QStringLiteral("new.mkv"))));
     QCOMPARE(newest.value(QStringLiteral("size")).toLongLong(), 11);
-    QCOMPARE(newest.value(QStringLiteral("subtitles")).toUrl(),
-             QUrl::fromLocalFile(dir.filePath(QStringLiteral("new.ass"))));
+    QCOMPARE(newest.value(QStringLiteral("subtitles")).toUrl(), QUrl::fromLocalFile(tempFilePath(QStringLiteral("new.ass"))));
     QVERIFY(list.recordings().at(1).toMap().value(QStringLiteral("subtitles")).toUrl().isEmpty());
 
     // A recording starting in the directory joins the list.
     QSignalSpy recordingsSpy(&list, &VideoRecordingList::recordingsChanged);
-    QVERIFY(createFile(dir, QStringLiteral("latest.mp4"), 0));
+    QVERIFY(createFile(tempFilePath(QStringLiteral("latest.mp4")), 0));
     QVERIFY(recordingsSpy.wait(TestTimeout::mediumMs()));
     QCOMPARE(names(list.recordings()).first(), QStringLiteral("latest.mp4"));
 }
@@ -70,9 +66,9 @@ void VideoRecordingListTest::_testRemove()
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    QVERIFY(createFile(dir, QStringLiteral("flight.mp4"), 100));
-    QVERIFY(createFile(dir, QStringLiteral("flight.ass"), 100));
-    QVERIFY(createFile(dir, QStringLiteral("other.mp4"), 200));
+    QVERIFY(createFile(dir.filePath(QStringLiteral("flight.mp4")), 100));
+    QVERIFY(createFile(dir.filePath(QStringLiteral("flight.ass")), 100));
+    QVERIFY(createFile(dir.filePath(QStringLiteral("other.mp4")), 200));
 
     VideoRecordingList list;
     list.setDirectory(dir.path());
@@ -87,17 +83,15 @@ void VideoRecordingListTest::_testRemove()
     // Only recordings in its directory.
     QTemporaryDir elsewhere;
     QVERIFY(elsewhere.isValid());
-    QVERIFY(createFile(elsewhere, QStringLiteral("keep.mp4"), 0));
-    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Not a recording")));
+    QVERIFY(createFile(elsewhere.filePath(QStringLiteral("keep.mp4")), 0));
+    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg, QRegularExpression(QStringLiteral("Not a recording")));
     QVERIFY(!list.remove(elsewhere.filePath(QStringLiteral("keep.mp4"))));
     verifyExpectedLogMessage();
     QVERIFY(QFile::exists(elsewhere.filePath(QStringLiteral("keep.mp4"))));
 
-    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to delete")));
+    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to delete")));
     QVERIFY(!list.remove(dir.filePath(QStringLiteral("gone.mp4"))));
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST(VideoRecordingListTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST(VideoRecordingListTest)

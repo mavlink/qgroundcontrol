@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions for PX4FailsafesComponent.qml, in the PX4ConfigRows.js schema plus:
+// Row definitions for PX4FailsafesComponent.qml, in the ConfigRows.js schema plus:
 // Row:  warnOnly?   the failsafe only warns
 // Cell: severity?   marks an action. A string for a fixed action, or a map of the parameter's raw values to a
 //                   severity: none, warning, fallback, hold, return, land or terminate
@@ -183,7 +183,9 @@ function failsafeRows() {
                 { param: "COM_FAIL_ACT_T", label: qsTr("Hold before action"),
                   note: qsTr("0 disables. The pilot can switch modes but not take over with the sticks during this time.") },
                 { param: "COM_RC_OVERRIDE", label: qsTr("Stick override"), vehicles: ["multiRotor", "vtol"] },
-                { param: "COM_RC_STICK_OV", label: qsTr("Override threshold"), vehicles: ["multiRotor", "vtol"] }
+                { param: "COM_RC_STICK_OV", label: qsTr("Override threshold"), vehicles: ["multiRotor", "vtol"] },
+                { param: "MAN_OVERRIDE_SPD", label: qsTr("Override stick speed"), vehicles: ["multiRotor", "vtol"],
+                  note: qsTr("Negative disables. At 1, moving a stick half its range in about half a second takes over.") }
             ]
         },
 
@@ -205,13 +207,16 @@ function failsafeRows() {
 
         {
             id: "attitude", group: qsTr("Vehicle Health"), title: qsTr("Attitude failure"),
-            description: qsTr("Roll or pitch beyond the limits. Disarms shortly after takeoff, otherwise warns unless flight termination is enabled."),
-            activeWhenAny: [[{ param: "FD_FAIL_R", op: "gt", value: 0 }], [{ param: "FD_FAIL_P", op: "gt", value: 0 }]],
+            description: qsTr("Roll or pitch beyond the limits, or tilt too far from the setpoint. Disarms shortly after takeoff, otherwise warns unless flight termination is enabled."),
+            activeWhenAny: [[{ param: "FD_FAIL_R", op: "gt", value: 0 }], [{ param: "FD_FAIL_P", op: "gt", value: 0 }],
+                            [{ param: "FD_TILT_ERROR", op: "gt", value: 0 }]],
             cells: [
                 { param: "FD_FAIL_R", label: qsTr("Max roll"), note: qsTr("0 disables.") },
                 { param: "FD_FAIL_R_TTRI", label: qsTr("Roll trigger time") },
                 { param: "FD_FAIL_P", label: qsTr("Max pitch"), note: qsTr("0 disables.") },
                 { param: "FD_FAIL_P_TTRI", label: qsTr("Pitch trigger time") },
+                { param: "FD_TILT_ERROR", label: qsTr("Max tilt error"), note: qsTr("0 or negative disables.") },
+                { param: "FD_TILT_ERROR_T", label: qsTr("Tilt trigger time") },
                 { param: "COM_LKDOWN_TKO", label: qsTr("Lockdown window after takeoff"),
                   note: qsTr("0 or negative disables.") }
             ]
@@ -285,14 +290,4 @@ function failsafeRows() {
             ]
         }
     ]
-}
-
-/// Severity key for an action cell: none, warning, fallback, hold, return, land or terminate.
-/// rawValue is the parameter's raw value, ignored for a fixed action.
-function actionSeverity(cell, rawValue) {
-    if (typeof cell.severity === "string") {
-        return cell.severity
-    }
-    var severity = cell.severity ? cell.severity[rawValue] : undefined
-    return severity === undefined ? "none" : severity
 }

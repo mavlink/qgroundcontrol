@@ -1,8 +1,8 @@
-#include <QtCore/QStringList>
-#include <QtCore/QJsonArray>
-
 #include "MissionItem.h"
-#include "GeoJsonHelper.h"
+
+#include <QtCore/QJsonArray>
+#include <QtCore/QStringList>
+
 #include "JsonParsing.h"
 #include "VisualMissionItem.h"
 
@@ -11,16 +11,16 @@ MissionItem::MissionItem(QObject* parent)
     , _sequenceNumber(0)
     , _doJumpId(-1)
     , _isCurrentItem(false)
-    , _autoContinueFact             (0, "AutoContinue",                 FactMetaData::valueTypeUint32)
-    , _commandFact                  (0, "",                             FactMetaData::valueTypeUint32)
-    , _frameFact                    (0, "",                             FactMetaData::valueTypeUint32)
-    , _param1Fact                   (0, "Param1:",                      FactMetaData::valueTypeDouble)
-    , _param2Fact                   (0, "Param2:",                      FactMetaData::valueTypeDouble)
-    , _param3Fact                   (0, "Param3:",                      FactMetaData::valueTypeDouble)
-    , _param4Fact                   (0, "Param4:",                      FactMetaData::valueTypeDouble)
-    , _param5Fact                   (0, "Latitude:",                    FactMetaData::valueTypeDouble)
-    , _param6Fact                   (0, "Longitude:",                   FactMetaData::valueTypeDouble)
-    , _param7Fact                   (0, "Altitude:",                    FactMetaData::valueTypeDouble)
+    , _autoContinueFact(0, "AutoContinue", FactMetaData::valueTypeUint32)
+    , _commandFact(0, "", FactMetaData::valueTypeUint32)
+    , _frameFact(0, "", FactMetaData::valueTypeUint32)
+    , _param1Fact(0, "Param1:", FactMetaData::valueTypeDouble)
+    , _param2Fact(0, "Param2:", FactMetaData::valueTypeDouble)
+    , _param3Fact(0, "Param3:", FactMetaData::valueTypeDouble)
+    , _param4Fact(0, "Param4:", FactMetaData::valueTypeDouble)
+    , _param5Fact(0, "Latitude:", FactMetaData::valueTypeDouble)
+    , _param6Fact(0, "Longitude:", FactMetaData::valueTypeDouble)
+    , _param7Fact(0, "Altitude:", FactMetaData::valueTypeDouble)
 {
     // Need a good command and frame before we start passing signals around
     _commandFact.setRawValue(MAV_CMD_NAV_WAYPOINT);
@@ -33,32 +33,21 @@ MissionItem::MissionItem(QObject* parent)
     connect(&_param3Fact, &Fact::rawValueChanged, this, &MissionItem::_param3Changed);
 }
 
-MissionItem::MissionItem(int             sequenceNumber,
-                         MAV_CMD         command,
-                         MAV_FRAME       frame,
-                         double          param1,
-                         double          param2,
-                         double          param3,
-                         double          param4,
-                         double          param5,
-                         double          param6,
-                         double          param7,
-                         bool            autoContinue,
-                         bool            isCurrentItem,
-                         QObject*        parent)
+MissionItem::MissionItem(int sequenceNumber, MAV_CMD command, MAV_FRAME frame, double param1, double param2, double param3, double param4, double param5, double param6,
+                         double param7, bool autoContinue, bool isCurrentItem, QObject* parent)
     : QObject(parent)
     , _sequenceNumber(sequenceNumber)
     , _doJumpId(-1)
     , _isCurrentItem(isCurrentItem)
-    , _commandFact                  (0, "",                             FactMetaData::valueTypeUint32)
-    , _frameFact                    (0, "",                             FactMetaData::valueTypeUint32)
-    , _param1Fact                   (0, "Param1:",                      FactMetaData::valueTypeDouble)
-    , _param2Fact                   (0, "Param2:",                      FactMetaData::valueTypeDouble)
-    , _param3Fact                   (0, "Param3:",                      FactMetaData::valueTypeDouble)
-    , _param4Fact                   (0, "Param4:",                      FactMetaData::valueTypeDouble)
-    , _param5Fact                   (0, "Lat/X:",                       FactMetaData::valueTypeDouble)
-    , _param6Fact                   (0, "Lon/Y:",                       FactMetaData::valueTypeDouble)
-    , _param7Fact                   (0, "Alt/Z:",                       FactMetaData::valueTypeDouble)
+    , _commandFact(0, "", FactMetaData::valueTypeUint32)
+    , _frameFact(0, "", FactMetaData::valueTypeUint32)
+    , _param1Fact(0, "Param1:", FactMetaData::valueTypeDouble)
+    , _param2Fact(0, "Param2:", FactMetaData::valueTypeDouble)
+    , _param3Fact(0, "Param3:", FactMetaData::valueTypeDouble)
+    , _param4Fact(0, "Param4:", FactMetaData::valueTypeDouble)
+    , _param5Fact(0, "Lat/X:", FactMetaData::valueTypeDouble)
+    , _param6Fact(0, "Lon/Y:", FactMetaData::valueTypeDouble)
+    , _param7Fact(0, "Alt/Z:", FactMetaData::valueTypeDouble)
 {
     // Need a good command and frame before we start passing signals around
     _commandFact.setRawValue(MAV_CMD_NAV_WAYPOINT);
@@ -85,15 +74,15 @@ MissionItem::MissionItem(const MissionItem& other, QObject* parent)
     , _sequenceNumber(0)
     , _doJumpId(-1)
     , _isCurrentItem(false)
-    , _commandFact                  (0, "",                             FactMetaData::valueTypeUint32)
-    , _frameFact                    (0, "",                             FactMetaData::valueTypeUint32)
-    , _param1Fact                   (0, "Param1:",                      FactMetaData::valueTypeDouble)
-    , _param2Fact                   (0, "Param2:",                      FactMetaData::valueTypeDouble)
-    , _param3Fact                   (0, "Param3:",                      FactMetaData::valueTypeDouble)
-    , _param4Fact                   (0, "Param4:",                      FactMetaData::valueTypeDouble)
-    , _param5Fact                   (0, "Lat/X:",                       FactMetaData::valueTypeDouble)
-    , _param6Fact                   (0, "Lon/Y:",                       FactMetaData::valueTypeDouble)
-    , _param7Fact                   (0, "Alt/Z:",                       FactMetaData::valueTypeDouble)
+    , _commandFact(0, "", FactMetaData::valueTypeUint32)
+    , _frameFact(0, "", FactMetaData::valueTypeUint32)
+    , _param1Fact(0, "Param1:", FactMetaData::valueTypeDouble)
+    , _param2Fact(0, "Param2:", FactMetaData::valueTypeDouble)
+    , _param3Fact(0, "Param3:", FactMetaData::valueTypeDouble)
+    , _param4Fact(0, "Param4:", FactMetaData::valueTypeDouble)
+    , _param5Fact(0, "Lat/X:", FactMetaData::valueTypeDouble)
+    , _param6Fact(0, "Lon/Y:", FactMetaData::valueTypeDouble)
+    , _param7Fact(0, "Alt/Z:", FactMetaData::valueTypeDouble)
 {
     // Need a good command and frame before we start passing signals around
     _commandFact.setRawValue(MAV_CMD_NAV_WAYPOINT);
@@ -126,10 +115,7 @@ const MissionItem& MissionItem::operator=(const MissionItem& other)
     return *this;
 }
 
-MissionItem::~MissionItem()
-{
-
-}
+MissionItem::~MissionItem() {}
 
 void MissionItem::save(QJsonObject& json) const
 {
@@ -139,18 +125,18 @@ void MissionItem::save(QJsonObject& json) const
     json[_jsonAutoContinueKey] = autoContinue();
     json[_jsonDoJumpIdKey] = _sequenceNumber;
 
-    QJsonArray rgParams =  { param1(), param2(), param3(), param4(), param5(), param6(), param7() };
+    QJsonArray rgParams = {param1(), param2(), param3(), param4(), param5(), param6(), param7()};
     json[_jsonParamsKey] = rgParams;
 }
 
-bool MissionItem::load(QTextStream &loadStream)
+bool MissionItem::load(QTextStream& loadStream)
 {
-    const QStringList &wpParams = loadStream.readLine().split("\t");
+    const QStringList& wpParams = loadStream.readLine().split("\t");
     if (wpParams.size() == 12) {
-        setCommand((MAV_CMD)wpParams[3].toInt());   // Has to be first since it triggers defaults to be set, which are then override by below set calls
+        setCommand((MAV_CMD) wpParams[3].toInt());  // Has to be first since it triggers defaults to be set, which are then override by below set calls
         setSequenceNumber(wpParams[0].toInt());
         setIsCurrentItem(wpParams[1].toInt() == 1 ? true : false);
-        setFrame((MAV_FRAME)wpParams[2].toInt());
+        setFrame((MAV_FRAME) wpParams[2].toInt());
         setParam1(wpParams[4].toDouble());
         setParam2(wpParams[5].toDouble());
         setParam3(wpParams[6].toDouble());
@@ -177,6 +163,7 @@ bool MissionItem::_convertJsonV1ToV2(const QJsonObject& json, QJsonObject& v2Jso
         return true;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
         { VisualMissionItem::jsonTypeKey,   QJsonValue::String, true },
         { _jsonParam1Key,                   QJsonValue::Double, true },
@@ -184,6 +171,7 @@ bool MissionItem::_convertJsonV1ToV2(const QJsonObject& json, QJsonObject& v2Jso
         { _jsonParam3Key,                   QJsonValue::Double, true },
         { _jsonParam4Key,                   QJsonValue::Double, true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }
@@ -192,7 +180,7 @@ bool MissionItem::_convertJsonV1ToV2(const QJsonObject& json, QJsonObject& v2Jso
         v2Json[VisualMissionItem::jsonTypeKey] = VisualMissionItem::jsonTypeSimpleItemValue;
     }
 
-    QJsonArray rgParams =  { json[_jsonParam1Key].toDouble(),  json[_jsonParam2Key].toDouble(), json[_jsonParam3Key].toDouble(), json[_jsonParam4Key].toDouble() };
+    QJsonArray rgParams = {json[_jsonParam1Key].toDouble(), json[_jsonParam2Key].toDouble(), json[_jsonParam3Key].toDouble(), json[_jsonParam4Key].toDouble()};
     v2Json[_jsonParamsKey] = rgParams;
     v2Json.remove(_jsonParam1Key);
     v2Json.remove(_jsonParam2Key);
@@ -213,14 +201,14 @@ bool MissionItem::_convertJsonV2ToV3(QJsonObject& json, QString& errorString)
     }
 
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { _jsonCoordinateKey, QJsonValue::Array, true },
+        {_jsonCoordinateKey, QJsonValue::Array, true},
     };
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }
 
     QGeoCoordinate coordinate;
-    if (!GeoJsonHelper::loadGeoCoordinate(json[_jsonCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(json[_jsonCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
         return false;
     }
 
@@ -245,6 +233,7 @@ bool MissionItem::load(const QJsonObject& json, int sequenceNumber, QString& err
         return false;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
         { VisualMissionItem::jsonTypeKey,   QJsonValue::String, true },
         { _jsonFrameKey,                    QJsonValue::Double, true },
@@ -253,6 +242,7 @@ bool MissionItem::load(const QJsonObject& json, int sequenceNumber, QString& err
         { _jsonAutoContinueKey,             QJsonValue::Bool,   true },
         { _jsonDoJumpIdKey,                 QJsonValue::Double, false },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(convertedJson, keyInfoList, errorString)) {
         return false;
     }
@@ -268,16 +258,16 @@ bool MissionItem::load(const QJsonObject& json, int sequenceNumber, QString& err
         return false;
     }
 
-    for (int i=0; i<4; i++) {
+    for (int i = 0; i < 4; i++) {
         if (rgParams[i].type() != QJsonValue::Double && rgParams[i].type() != QJsonValue::Null) {
-            errorString = tr("Param %1 incorrect type %2, must be double or null").arg(i+1).arg(rgParams[i].type());
+            errorString = tr("Param %1 incorrect type %2, must be double or null").arg(i + 1).arg(rgParams[i].type());
             return false;
         }
     }
 
     // Make sure to set these first since they can signal other changes
-    setCommand((MAV_CMD)convertedJson[_jsonCommandKey].toInt());
-    setFrame((MAV_FRAME)convertedJson[_jsonFrameKey].toInt());
+    setCommand((MAV_CMD) convertedJson[_jsonCommandKey].toInt());
+    setFrame((MAV_FRAME) convertedJson[_jsonFrameKey].toInt());
 
     _doJumpId = -1;
     if (convertedJson.contains(_jsonDoJumpIdKey)) {
@@ -298,7 +288,6 @@ bool MissionItem::load(const QJsonObject& json, int sequenceNumber, QString& err
     return true;
 }
 
-
 void MissionItem::setSequenceNumber(int sequenceNumber)
 {
     if (_sequenceNumber != sequenceNumber) {
@@ -309,7 +298,7 @@ void MissionItem::setSequenceNumber(int sequenceNumber)
 
 void MissionItem::setCommand(MAV_CMD command)
 {
-    if ((MAV_CMD)this->command() != command) {
+    if ((MAV_CMD) this->command() != command) {
         _commandFact.setRawValue(command);
     }
 }
@@ -387,7 +376,7 @@ void MissionItem::setParam7(double param)
 
 QGeoCoordinate MissionItem::coordinate(void) const
 {
-    if(!std::isfinite(param5()) || !std::isfinite(param6())) {
+    if (!std::isfinite(param5()) || !std::isfinite(param6())) {
         //-- If either of these are NAN, return an invalid (QGeoCoordinate::isValid() == false) coordinate
         return QGeoCoordinate();
     }

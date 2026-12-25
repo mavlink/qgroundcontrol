@@ -16,7 +16,7 @@
     - [视频](qgc-user-guide/fly_view/video.md)
     - [视频覆盖](qgc-user-guide/fly_view/video_overlay.md)
   - [3D View](qgc-user-guide/viewer_3d/viewer_3d.md)
-  - [GeoMap Engine (Tech Preview)](qgc-user-guide/fly_view/geoview.md)
+  - [Fly View Map](qgc-user-guide/fly_view/geoview.md)
 
 - [Plan](qgc-user-guide/plan_view/plan_view.md)
   - [GeoFence](qgc-user-guide/plan_view/plan_geofence.md)
@@ -99,6 +99,7 @@
     - [Setup Problems](qgc-user-guide/troubleshooting/qgc_setup.md)
     - [Usage Problems](qgc-user-guide/troubleshooting/qgc_usage.md)
       - [Connection problems](qgc-user-guide/troubleshooting/vehicle_connection.md)
+      - [Joystick Calibration failures](qgc-user-guide/troubleshooting/joystick_calibration.md)
       - [Parameter Download failures](qgc-user-guide/troubleshooting/parameter_download.md)
       - [Plan Upload/Download failures](qgc-user-guide/troubleshooting/plan_upload_download.md)
       - [Resume Mission failures](qgc-user-guide/troubleshooting/resume_mission.md)

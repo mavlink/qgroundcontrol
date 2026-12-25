@@ -14,21 +14,30 @@
 
 struct VehicleTypes
 {
-    typedef enum {
-        MavCmdResultCommandResultOnly,          ///< commandResult specifies full success/fail info
-        MavCmdResultFailureNoResponseToCommand, ///< No response from vehicle to command
-        MavCmdResultFailureDuplicateCommand,    ///< Unable to send command since duplicate is already being waited on for response
+    typedef enum
+    {
+        MavCmdResultCommandResultOnly,           ///< commandResult specifies full success/fail info
+        MavCmdResultFailureNoResponseToCommand,  ///< No response from vehicle to command
+        MavCmdResultFailureDuplicateCommand,     ///< Unable to send command since duplicate is already being waited on for response
     } MavCmdResultFailureCode_t;
 
-    typedef enum {
+    typedef enum
+    {
         RequestMessageNoFailure,
         RequestMessageFailureCommandError,
         RequestMessageFailureCommandNotAcked,
         RequestMessageFailureMessageNotReceived,
-        RequestMessageFailureDuplicate,           ///< Exact duplicate request already active or queued for this component/message id
+        RequestMessageFailureDuplicate,  ///< Exact duplicate request already active or queued for this component/message id
     } RequestMessageResultHandlerFailureCode_t;
 
     static const int versionNotSetValue = -1;
+
+    /// MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN params 1-4 of ArduPilot's legacy form of
+    /// REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER
+    static constexpr float kApmLegacyRomBootloaderParam1 = 42;
+    static constexpr float kApmLegacyRomBootloaderParam2 = 24;
+    static constexpr float kApmLegacyRomBootloaderParam3 = 71;
+    static constexpr float kApmLegacyRomBootloaderParam4 = 99;
 
     /// Callback for sendMavCommandWithHandler which handles MAV_RESULT_IN_PROGRESS acks.
     typedef void (*MavCmdProgressHandler)(void* progressHandlerData, int compId, const mavlink_command_ack_t& ack);
@@ -37,13 +46,15 @@ struct VehicleTypes
     typedef void (*MavCmdResultHandler)(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
 
     /// Callback info bundle for sendMavCommandWithHandler.
-    typedef struct MavCmdAckHandlerInfo_s {
-        MavCmdResultHandler     resultHandler;          ///< nullptr for no handler
-        void*                   resultHandlerData;
-        MavCmdProgressHandler   progressHandler;
-        void*                   progressHandlerData;    ///< nullptr for no handler
+    typedef struct MavCmdAckHandlerInfo_s
+    {
+        MavCmdResultHandler resultHandler;  ///< nullptr for no handler
+        void* resultHandlerData;
+        MavCmdProgressHandler progressHandler;
+        void* progressHandlerData;  ///< nullptr for no handler
     } MavCmdAckHandlerInfo_t;
 
     /// Callback for requestMessage — delivered when the ack/message pair resolves or a failure occurs.
-    typedef void (*RequestMessageResultHandler)(void* resultHandlerData, MAV_RESULT commandResult, RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message);
+    typedef void (*RequestMessageResultHandler)(void* resultHandlerData, MAV_RESULT commandResult, RequestMessageResultHandlerFailureCode_t failureCode,
+                                                const mavlink_message_t& message);
 };

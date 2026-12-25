@@ -15,6 +15,7 @@ For complete worked examples, see the reference files:
 - [Comments](#comments)
 - [Naming Conventions](#naming-conventions)
 - [C++ Style](#c-style)
+  - [Namespaces](#namespaces)
   - [Headers](#headers)
   - [Class Declaration Order](#class-declaration-order)
   - [Constructor Initializer Lists](#constructor-initializer-lists)
@@ -37,7 +38,13 @@ For complete worked examples, see the reference files:
 - **Indentation**: 4 spaces (no tabs)
 - **Line endings**: LF (Unix-style)
 - **File encoding**: UTF-8
-- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`)
+- **Max line length**: 180 columns for C++, QML, and CMake. Break shorter lines when it improves readability;
+  formatters may leave lines longer when they cannot wrap them.
+  - **C++**: `.clang-format` sets the limit. Protect intentional formatting with `// clang-format off` and
+    `// clang-format on` when clang-format would otherwise remove it.
+  - **QML**: `.qmlformat.ini` sets the limit for qmlformat, whose check is currently manual.
+  - **CMake**: `tools/configs/cmake-format.yaml` sets the limit. Protect intentional formatting with
+    `# cmake-format: off` and `# cmake-format: on` when needed.
 - **Avoid overengineering**: Prefer the smallest focused solution that satisfies current requirements.
   Do not add abstractions, extensibility, or speculative handling without a concrete need.
 
@@ -67,6 +74,11 @@ over narration.
 
 ## C++ Style
 
+### Namespaces
+
+Do not indent namespace contents. clang-format surrounds namespace bodies with blank lines, except
+around directly nested namespaces and empty namespaces.
+
 ### Headers
 
 ```cpp
@@ -76,7 +88,10 @@ over narration.
 #include <algorithm>
 #include <span>
 
-// Qt headers second (use full paths)
+// Third-party library headers second (GStreamer, GLib, FFmpeg, ...)
+#include <gst/gst.h>
+
+// Qt headers third (use full paths)
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
@@ -163,8 +178,10 @@ static constexpr int MaxRetries = 5;
 
 ### Defensive Coding
 
-Always use braces (`{}`) for `if`, `else if`, and `else` bodies, even when the body contains only one
-statement. Put the body on separate lines.
+Always use braces (`{}`) for `if`, `else if`, `else`, `for`, and `while` bodies, even when the body
+contains only one statement. Put the body on separate lines. clang-format inserts missing braces, but
+its changes require review because it does not have complete semantic information. Align `case` and
+`default` labels with their `switch`.
 
 ```cpp
 // Always null-check pointers
@@ -218,6 +235,16 @@ qDebug() << "..."; // Wrong - never use uncategorized logging
 
 ### Exposing C++ to QML
 
+Keep each `Q_PROPERTY` on one line, even if it exceeds the line limit. Manually align property type,
+name, and attribute columns within each block, and protect the block with `// clang-format off` and
+`// clang-format on`. Put `CONSTANT` properties first, followed by a blank line and the other
+properties; align each group independently. Leave a blank line before and after the protected block,
+except immediately after an access label.
+Prefer short comments after the declaration; longer explanations may go immediately above it.
+`Q_PROPERTY` declarations inside preprocessor macros are excluded from this rule. Keep comments with
+their properties, and check property-order dependencies before moving declarations: reordering changes
+Qt meta-object property indices.
+
 ```cpp
 class MyClass : public QObject
 {
@@ -228,8 +255,12 @@ class MyClass : public QObject
 
     Q_MOC_INCLUDE("Vehicle.h")     // For forward-declared types in Q_PROPERTY
 
-    Q_PROPERTY(int value READ value WRITE setValue NOTIFY valueChanged)
+    // clang-format off
     Q_PROPERTY(Vehicle* vehicle READ vehicle CONSTANT)
+
+    Q_PROPERTY(int value READ value WRITE setValue NOTIFY valueChanged)
+    // clang-format on
+
 };
 ```
 
@@ -359,7 +390,7 @@ enabled: vehicle && vehicle.armed
 
 Tool configuration:
 
-- `.clang-format` - C++ formatting (the `clang-format` pre-commit hook and `just format`/`format-fix` check changed regions)
+- `.clang-format` - C++ formatting (the pre-commit hook checks whole selected files; `just format`/`format-fix` use changed regions)
 - `.clang-tidy` - C++ static analysis (`just analyze`)
 - `ruff.toml` - Python linting and formatting (the report-only `ruff-check` and `ruff-format` hooks; `just format-fix-python` applies the fixes)
 - `.qmlformat.ini` - QML formatting (`qmlformat`; the manual-stage `qmlformat` hook reports differences)
@@ -371,6 +402,9 @@ Do not run a formatter over an entire existing file as part of an otherwise focu
 the lines or regions you modify and preserve the surrounding style; whole-file formatting creates unrelated
 diffs that make contributions harder to review. Put intentional broad formatting changes in a dedicated
 commit or pull request. Whole-file formatting is appropriate for new files.
+
+For tabular data and aligned declarations where columns aid readability, align the columns manually and
+surround the block with `// clang-format off` and `// clang-format on`.
 
 Run the pre-commit hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml) with `just lint`; see
 [tools/README.md](tools/README.md) for all commands.

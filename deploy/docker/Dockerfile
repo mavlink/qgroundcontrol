@@ -11,7 +11,7 @@
 # inspect` when bumping); BASE_REF/SETUP_BASE overridden for non-Ubuntu distros.
 # Official images come from their ECR Public mirror (same digests as Docker Hub),
 # so anonymous pulls are not held to Docker Hub's anonymous pull limit.
-ARG BASE_REF=public.ecr.aws/docker/library/ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
+ARG BASE_REF=public.ecr.aws/docker/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 ARG TARGETARCH
 FROM ${BASE_REF} AS base
 
@@ -46,7 +46,7 @@ RUN if [ -n "${CC_PIN}" ]; then \
 # Locked Python environment for generators, Qt installation, and build tools. uv installs the
 # Python named in .python-version, the same on every variant, under /opt: its default directory is
 # in root's home, which the entrypoint's non-root user cannot read.
-COPY --from=ghcr.io/astral-sh/uv:0.12.8 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/qgc-python
 COPY tools/.python-version /opt/qgc-tools/
 RUN uv python install --no-bin --project /opt/qgc-tools
@@ -84,8 +84,6 @@ SHELL ["/bin/bash", "-lc"]
 # Debian; fedora = dnf; arch = pacman). Non-Ubuntu distros set it via build args.
 FROM base AS linux
 ARG DEP_PLATFORM=debian
-# Persist for entrypoint.sh: Fedora/Arch builds skip the appimagelint compat check.
-ENV QGC_DEP_PLATFORM=${DEP_PLATFORM}
 # aqt serves arm64 desktop Qt under host linux_arm64, not linux.
 RUN case "$(uname -m)" in \
         x86_64) qt_host=linux; qt_arch=linux_gcc_64; qt_dir=gcc_64 ;; \
@@ -97,8 +95,18 @@ RUN case "$(uname -m)" in \
     { echo "export QT_ROOT_DIR=/opt/Qt/${QT_VERSION}/${qt_dir}"; \
       echo 'export PATH=$QT_ROOT_DIR/bin:$PATH'; } > /etc/profile.d/qt.sh
 COPY tools/setup/install_dependencies/ /tmp/tools/setup/install_dependencies/
+COPY tools/setup/build_gstreamer.py /tmp/tools/setup/
+COPY tools/setup/gstreamer/ /tmp/tools/setup/gstreamer/
+# Non-empty builds build-config.json's gstreamer.version.sdk from source, which entrypoint.py configures with. Ubuntu
+# 22.04 and Debian 12 need it: their own is older than gstreamer.version.minimum.
+ARG BUILD_GSTREAMER=""
 RUN python3 /tmp/tools/setup/install_dependencies --platform "${DEP_PLATFORM}" && \
-    rm -rf /var/lib/apt/lists/* /var/cache/dnf /var/cache/pacman/pkg /tmp/tools /tmp/.github
+    if [ -n "${BUILD_GSTREAMER}" ]; then \
+        python3 /tmp/tools/setup/install_dependencies --platform "${DEP_PLATFORM}" --category gstreamer_build && \
+        python3 /tmp/tools/setup/build_gstreamer.py --platform linux --work-dir /tmp/gstreamer --prefix /opt/gstreamer && \
+        echo 'export GSTREAMER_ROOT_DIR=/opt/gstreamer' > /etc/profile.d/qgc-gstreamer.sh || exit 1; \
+    fi && \
+    rm -rf /var/lib/apt/lists/* /var/cache/dnf /var/cache/pacman/pkg /tmp/gstreamer /tmp/tools /tmp/.github
 COPY deploy/docker/entrypoint.sh deploy/docker/entrypoint.py /
 ENTRYPOINT ["/bin/bash", "-l", "/entrypoint.sh"]
 CMD ["Release"]
@@ -111,16 +119,16 @@ COPY .github/build-config.json /tmp/.github/
 COPY tools/_bootstrap.py /tmp/tools/
 COPY tools/common/ /tmp/tools/common/
 COPY tools/qgc_tools/ /tmp/tools/qgc_tools/
-COPY tools/setup/read_config.py tools/setup/install_qt.py /tmp/tools/setup/
+COPY tools/setup/install_android.py tools/setup/install_qt.py /tmp/tools/setup/
 COPY tools/setup/qt_installer/ /tmp/tools/setup/qt_installer/
 COPY tools/setup/install_dependencies/ /tmp/tools/setup/install_dependencies/
-COPY deploy/docker/install_android_sdk.sh /tmp/deploy/docker/
 RUN python3 /tmp/tools/setup/install_dependencies --platform debian --category android && \
-    bash /tmp/deploy/docker/install_android_sdk.sh /etc/profile.d/qgc-android.sh && \
+    python3 /tmp/tools/setup/install_android.py --accept-licenses --system-jdk \
+        --sdk-root /opt/android-sdk --env-file /etc/profile.d/qgc-android.sh && \
     for kit in android_arm64_v8a android_armv7 android_x86_64; do \
         python3 /tmp/tools/setup/install_qt.py install --from-config --host all_os --target android --arch "${kit}" --outdir /opt/Qt || exit 1; \
     done && \
-    rm -rf /var/lib/apt/lists/* /tmp/tools /tmp/.github /tmp/deploy
+    rm -rf /var/lib/apt/lists/* /tmp/tools /tmp/.github
 
 FROM linux AS devcontainer-android-arm64
 
@@ -202,8 +210,10 @@ RUN python3 /tmp/tools/setup/install_dependencies --platform debian --category a
 
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV ANDROID_HOME=$ANDROID_SDK_ROOT
-COPY deploy/docker/install_android_sdk.sh /tmp/deploy/docker/
-RUN bash /tmp/deploy/docker/install_android_sdk.sh /etc/profile.d/qgc.sh
+COPY tools/setup/install_android.py /tmp/tools/setup/
+# The profile script sorts before qgc.sh, whose PATH below uses its variables.
+RUN python3 /tmp/tools/setup/install_android.py --accept-licenses --system-jdk \
+        --sdk-root "$ANDROID_SDK_ROOT" --env-file /etc/profile.d/qgc-android.sh
 
 ENV QT_PATH="/opt/Qt"
 ENV QT_HOST="linux"
@@ -218,9 +228,9 @@ RUN python3 /tmp/tools/setup/install_qt.py install --from-config --host "$QT_HOS
     echo "export QT_ROOT_DIR_ARM64=$QT_PATH/$QT_VERSION/$QT_TARGET_ARCH_ARM64" >> /etc/profile.d/qgc.sh && \
     echo "export QT_HOST_PATH=$QT_PATH/$QT_VERSION/$QT_HOST_DIR" >> /etc/profile.d/qgc.sh
 
-RUN echo 'export PATH=$JAVA_HOME/bin:/usr/lib/ccache:$QT_HOST_PATH/bin:$QT_ROOT_DIR_ARM64/bin:$PATH:$ANDROID_SDK_ROOT/tools:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_BUILD_TOOLS_DIR:$ANDROID_NDK_ROOT' >> /etc/profile.d/qgc.sh
+RUN echo 'export PATH=$JAVA_HOME/bin:$QT_HOST_PATH/bin:$QT_ROOT_DIR_ARM64/bin:$PATH:$ANDROID_SDK_ROOT/tools:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_BUILD_TOOLS_DIR:$ANDROID_NDK_ROOT' >> /etc/profile.d/qgc.sh
 
-RUN rm -rf /tmp/tools /tmp/.github /tmp/deploy
+RUN rm -rf /tmp/tools /tmp/.github
 COPY deploy/docker/entrypoint.sh deploy/docker/entrypoint.py /
 ENTRYPOINT ["/bin/bash", "-l", "/entrypoint.sh"]
 CMD ["Release"]

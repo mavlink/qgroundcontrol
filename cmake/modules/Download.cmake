@@ -23,9 +23,7 @@ function(qgc_parse_expected_hash _hash_value _out_algo _out_expected)
     )
     string(REGEX MATCH "^([A-Za-z0-9_]+)=(.+)$" _match "${_hash_value}")
     if(NOT _match)
-        message(
-            FATAL_ERROR "qgc_parse_expected_hash: Invalid EXPECTED_HASH format '${_hash_value}' (expected ALGO=hex)"
-        )
+        message(FATAL_ERROR "qgc_parse_expected_hash: Invalid EXPECTED_HASH format '${_hash_value}' (expected ALGO=hex)")
     endif()
     set(${_out_algo}
         "${CMAKE_MATCH_1}"
@@ -176,9 +174,7 @@ function(qgc_resilient_download)
         endif()
         set(_attempt 1)
         while(_attempt LESS_EQUAL ARG_RETRIES)
-            message(
-                STATUS "${ARG_LOG_TAG}: Downloading ${ARG_FILENAME} from ${_url} (attempt ${_attempt}/${ARG_RETRIES})"
-            )
+            message(STATUS "${ARG_LOG_TAG}: Downloading ${ARG_FILENAME} from ${_url} (attempt ${_attempt}/${ARG_RETRIES})")
             file(
                 DOWNLOAD "${_url}" "${_tmp}"
                 STATUS _status
@@ -197,8 +193,9 @@ function(qgc_resilient_download)
                         if(ARG_ALLOW_FAILURE)
                             # Optional artifact: soft-fail like a network error rather than
                             # abort, but still don't shop mirrors with a pinned checksum.
-                            message(WARNING "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
-                                            "(expected ${_expected}, got ${_actual_hash}); skipping (failure allowed)."
+                            message(
+                                WARNING "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
+                                        "(expected ${_expected}, got ${_actual_hash}); skipping (failure allowed)."
                             )
                             set(${ARG_RESULT_VAR}
                                 ""
@@ -206,9 +203,9 @@ function(qgc_resilient_download)
                             )
                             return()
                         endif()
-                        message(FATAL_ERROR "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
-                                            "(expected ${_expected}, got ${_actual_hash}). Refusing to fall back to "
-                                            "other mirrors with a pinned checksum."
+                        message(
+                            FATAL_ERROR "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
+                                        "(expected ${_expected}, got ${_actual_hash}). Refusing to fall back to " "other mirrors with a pinned checksum."
                         )
                     endif()
                 endif()
@@ -223,16 +220,12 @@ function(qgc_resilient_download)
             file(REMOVE "${_tmp}")
             if(_attempt LESS ARG_RETRIES)
                 math(EXPR _backoff "${_attempt} * ${ARG_RETRY_BACKOFF}")
-                message(WARNING "${ARG_LOG_TAG}: attempt ${_attempt}/${ARG_RETRIES} failed for ${ARG_FILENAME} from "
-                                "${_url}: ${_error}. Retrying in ${_backoff}s..."
-                )
+                message(WARNING "${ARG_LOG_TAG}: attempt ${_attempt}/${ARG_RETRIES} failed for ${ARG_FILENAME} from " "${_url}: ${_error}. Retrying in ${_backoff}s...")
                 if(_backoff GREATER 0)
                     execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep "${_backoff}")
                 endif()
             else()
-                message(WARNING "${ARG_LOG_TAG}: Failed to download ${ARG_FILENAME} from ${_url} after ${ARG_RETRIES} "
-                                "attempts: ${_error}"
-                )
+                message(WARNING "${ARG_LOG_TAG}: Failed to download ${ARG_FILENAME} from ${_url} after ${ARG_RETRIES} " "attempts: ${_error}")
             endif()
             math(EXPR _attempt "${_attempt} + 1")
         endwhile()
@@ -240,10 +233,7 @@ function(qgc_resilient_download)
     endforeach()
 
     if(ARG_ALLOW_FAILURE)
-        message(
-            STATUS
-                "${ARG_LOG_TAG}: All download URLs failed for ${ARG_FILENAME} (allowing failure). Tried: ${_tried_urls}"
-        )
+        message(STATUS "${ARG_LOG_TAG}: All download URLs failed for ${ARG_FILENAME} (allowing failure). Tried: ${_tried_urls}")
         set(${ARG_RESULT_VAR}
             ""
             PARENT_SCOPE

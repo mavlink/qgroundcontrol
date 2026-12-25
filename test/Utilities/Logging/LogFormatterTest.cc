@@ -1,12 +1,13 @@
 #include "LogFormatterTest.h"
-#include "LogEntry.h"
-#include "LogFormatter.h"
-#include "LogTestHelpers.h"
-#include "UnitTest.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+
+#include "LogEntry.h"
+#include "LogFormatter.h"
+#include "LogTestHelpers.h"
+#include "UnitTest.h"
 
 using LogTestHelpers::makeEntry;
 
@@ -92,7 +93,7 @@ void LogFormatterTest::_entryToJsonRemoteSchema()
     QVERIFY(obj.contains("m"));
     QCOMPARE(obj["l"].toInt(), static_cast<int>(LogEntry::Critical));
     QCOMPARE(obj["m"].toString(), QStringLiteral("remote test"));
-    QVERIFY(obj["t"].isDouble()); // msecs since epoch
+    QVERIFY(obj["t"].isDouble());  // msecs since epoch
 }
 
 void LogFormatterTest::_formatDispatch()
@@ -116,4 +117,4 @@ void LogFormatterTest::_formatDispatch()
     QVERIFY(QJsonDocument::fromJson(jsonl.split('\n').first()).isObject());
 }
 
-UT_REGISTER_TEST(LogFormatterTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogFormatterTest)

@@ -1,7 +1,8 @@
 #pragma once
 
-#include <QtCore/QJsonObject>
+#include <QtCore/QByteArray>
 #include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 class QGCCachedFileDownload;
@@ -10,7 +11,7 @@ class ComponentInformationTranslation : public QObject
 {
     Q_OBJECT
 #ifdef QGC_UNITTEST_BUILD
-    friend class ComponentInformationTranslationTest; // Unit test
+    friend class ComponentInformationTranslationTest;  // Unit test
 #endif
 
 public:
@@ -24,22 +25,25 @@ public:
     /// @return true: Asynchronous download has started, false: Download initialization failed
     bool downloadAndTranslate(const QString& summaryJsonFile, const QString& toTranslateJsonFile, int maxCacheAgeSec, const QString& componentName);
 
-    QString translateJsonUsingTS(const QString& toTranslateJsonFile, const QString& tsFile);
+    /// @param tsData Content of a translation file (.ts)
+    /// @return Path of the translated file, empty on failure
+    QString translateJsonUsingTS(const QString& toTranslateJsonFile, const QByteArray& tsData);
 
 signals:
     void downloadComplete(QString translatedJsonTempFile, QString errorMsg);
 
 private slots:
-    void onDownloadCompleted(bool success, const QString &localFile, QString errorMsg, bool fromCache);
+    void onDownloadCompleted(bool success, const QString& localFile, QString errorMsg, bool fromCache);
+
 private:
     QString getUrlFromSummaryJson(const QString& summaryJsonFile, const QString& locale, const QString& componentName);
 
     static QJsonObject translate(const QJsonObject& translationObj, const QHash<QString, QString>& translations, QJsonObject doc);
 
-    static QJsonObject translateItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj,
-                                      const QHash<QString, QString>& translations, QJsonObject jsonData);
-    static QJsonValue translateTranslationItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj,
-                                                const QHash<QString, QString>& translations, QJsonValue jsonData);
+    static QJsonObject translateItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj, const QHash<QString, QString>& translations,
+                                      QJsonObject jsonData);
+    static QJsonValue translateTranslationItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj, const QHash<QString, QString>& translations,
+                                                QJsonValue jsonData);
     static QString getRefName(const QString& ref);
 
     QGCCachedFileDownload* _cachedFileDownload = nullptr;

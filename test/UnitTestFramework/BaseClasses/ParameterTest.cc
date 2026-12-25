@@ -1,7 +1,5 @@
 #include "ParameterTest.h"
 
-#include <QtTest/QSignalSpy>
-
 #include "Fact.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
@@ -9,7 +7,8 @@
 
 QGC_LOGGING_CATEGORY(ParameterTestLog, "Test.ParameterTest")
 
-ParameterTest::ParameterTest(QObject* parent) : VehicleTest(parent)
+ParameterTest::ParameterTest(QObject* parent)
+    : VehicleTest(parent)
 {
     setWaitForParameters(true);
 }
@@ -49,25 +48,4 @@ bool ParameterTest::parameterExists(const QString& name, int componentId) const
     }
 
     return parameterManager()->parameterExists(componentId, name);
-}
-
-bool ParameterTest::waitForParameterUpdate(const QString& name, int timeoutMs)
-{
-    if (!parameterManager()) {
-        qCWarning(ParameterTestLog) << "waitForParameterUpdate: no parameter manager";
-        return false;
-    }
-
-    if (timeoutMs <= 0) {
-        timeoutMs = TestTimeout::mediumMs();
-    }
-
-    Fact* fact = getFact(name);
-    if (!fact) {
-        qCWarning(ParameterTestLog) << "waitForParameterUpdate: parameter not found:" << name;
-        return false;
-    }
-
-    QSignalSpy spy(fact, &Fact::rawValueChanged);
-    return UnitTest::waitForSignal(spy, timeoutMs, QStringLiteral("Fact::rawValueChanged"));
 }

@@ -13,13 +13,12 @@ import QGroundControl
 import QGroundControl.GeoMap
 
 /// Mission-item overlay for the GeoMap: instantiates the GeoMap-native visual
-/// declared by each item's VisualMissionItem.geoMapVisualQML (mirrors the
-/// existing mapVisualQML dispatch consumed by src/PlanView/MissionItemMapVisual.qml
-/// — every item type states its own visual, simple items included, rather
-/// than special-casing GeoMapWaypointItem outside the dispatch). Items with
+/// declared by each item's VisualMissionItem.geoMapVisualQML (every item
+/// type states its own visual, simple items included, rather than
+/// special-casing GeoMapWaypointItem outside the dispatch). Items with
 /// no GeoMap-native visual render nothing: the home item, already shown via
 /// its own GeoMapPin, and any item that declares none.
-/// Overlapping waypoint markers are grouped (MissionItemIndicatorGroup parity): a
+/// Overlapping waypoint markers are grouped: a
 /// click reports the whole group in either mode, and settled top-down 2D also
 /// collapses each group into one badged marker.
 Item {
@@ -33,8 +32,8 @@ Item {
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
     property var mapView               ///< GeoMapView for the polygon tools of the items edited by an area
 
-    /// Screen distance within which waypoint markers are grouped: a small marker's radius, as
-    /// MissionItemIndicatorGroup. 0 while no waypoint marker is loaded.
+    /// Screen distance within which waypoint markers are grouped: a small marker's radius. 0 while no waypoint
+    /// marker is loaded.
     readonly property real groupingDistance: _sizeMarker ? _sizeMarker.smallIndicatorSize / 2 : 0
 
     // A loaded waypoint marker, for the size of the markers
@@ -113,7 +112,6 @@ Item {
             return []
         }
         const points = markers.map(marker => marker.mapToItem(root, marker.anchorPoint.x, marker.anchorPoint.y))
-        // A small marker's radius, as MissionItemIndicatorGroup
         const representatives = MapMarkerGrouping.representatives(points, markers[0].smallIndicatorSize / 2)
         const groups = []
         const groupsByRepresentative = {}
@@ -194,6 +192,13 @@ Item {
             asynchronous: true
             active: object.geoMapVisualQML !== ""
 
+            // A mission reload can retire this delegate while its visual is still loading.
+            Component.onDestruction: {
+                if (status === Loader.Loading) {
+                    active = false
+                }
+            }
+
             Component.onCompleted: {
                 if (active) {
                     setSource(object.geoMapVisualQML, {
@@ -219,7 +224,8 @@ Item {
                     visual.node3DOpacity = Qt.binding(() => root.opacity)
                 }
                 if (visual.draggable !== undefined) {
-                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem)
+                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem
+                                                    && !(object.homePositionFromVehicle && object.launchTakeoffAtSameLocation))
                 }
                 if (visual.hasOwnProperty("mapView")) {
                     visual.mapView = Qt.binding(() => root.mapView)

@@ -1,5 +1,9 @@
 #include "LogManager.h"
 
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
@@ -9,16 +13,13 @@
 #include <QtCore/QSaveFile>
 #include <QtCore/QThread>
 #include <QtQml/QJSEngine>
-#include <atomic>
-#include <cstdio>
-#include <cstring>
 
+#include "AppSettings.h"
 #include "LogFormatter.h"
+#include "LogManagerSettings.h"
 #include "LogModel.h"
 #include "QGCFileWriter.h"
 #include "QGCLoggingCategory.h"
-#include "AppSettings.h"
-#include "LogManagerSettings.h"
 #include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(LogManagerLog, "Utilities.LogManager")
@@ -34,7 +35,11 @@ static QMutex s_captureMutex;
 static QList<LogEntry> s_capturedMessages;
 
 // Elapsed timer started at static-init time (matches Qt's %{time process} epoch).
-static QElapsedTimer s_elapsedTimer = []() { QElapsedTimer t; t.start(); return t; }();
+static QElapsedTimer s_elapsedTimer = []() {
+    QElapsedTimer t;
+    t.start();
+    return t;
+}();
 
 // ---------------------------------------------------------------------------
 // Qt message handler
@@ -89,14 +94,15 @@ LogManager* LogManager::create(QQmlEngine*, QJSEngine*)
     return inst;
 }
 
-LogManager::LogManager(QObject* parent) : QObject(parent)
+LogManager::LogManager(QObject* parent)
+    : QObject(parent)
 {
     s_instance.store(this, std::memory_order_release);
     _model = new LogModel(this);
     _fileWriter = new QGCFileWriter(this);
 
-    (void)connect(_fileWriter, &QGCFileWriter::errorOccurred, this, [this](const QString& msg) { _setIoError(msg); });
-    (void)connect(_fileWriter, &QGCFileWriter::fileSizeChanged, this, [this](qint64 size) {
+    (void) connect(_fileWriter, &QGCFileWriter::errorOccurred, this, [this](const QString& msg) { _setIoError(msg); });
+    (void) connect(_fileWriter, &QGCFileWriter::fileSizeChanged, this, [this](qint64 size) {
         if (size >= _maxLogFileSize) {
             _rotateLogs();
         }
@@ -104,7 +110,7 @@ LogManager::LogManager(QObject* parent) : QObject(parent)
 
     _flushTimer.setInterval(kFlushIntervalMSecs);
     _flushTimer.setSingleShot(false);
-    (void)connect(&_flushTimer, &QTimer::timeout, this, &LogManager::_flushToDisk);
+    (void) connect(&_flushTimer, &QTimer::timeout, this, &LogManager::_flushToDisk);
     _flushTimer.start();
 }
 
@@ -129,14 +135,17 @@ LogManager::~LogManager()
 
 void LogManager::installHandler(bool logOutput)
 {
-    Q_ASSERT(!s_instance.load(std::memory_order_relaxed));
+    if (s_instance.load(std::memory_order_relaxed)) {
+        qCCritical(LogManagerLog) << "LogManager is already initialized";
+        return;
+    }
     auto* mgr = new LogManager();
     Q_UNUSED(mgr)
     s_echoToStderr.store(logOutput, std::memory_order_release);
 
-    qSetMessagePattern(
-        QStringLiteral("%{time process}%{if-warning} Warning:%{endif}%{if-critical} Critical:%{endif} %{message} - "
-                       "%{category} - (%{function}:%{line})"));
+    qSetMessagePattern(QStringLiteral(
+        "%{time process}%{if-warning} Warning:%{endif}%{if-critical} Critical:%{endif} %{message} - "
+        "%{category} - (%{function}:%{line})"));
     s_defaultHandler = qInstallMessageHandler(&LogManager::msgHandler);
 }
 
@@ -179,29 +188,24 @@ void LogManager::init()
 
     // --- Log directory ---
     setLogDirectory(appSettings->logSavePath());
-    (void)connect(appSettings, &AppSettings::savePathsChanged, this, [this, appSettings]() {
-        setLogDirectory(appSettings->logSavePath());
-    });
+    (void) connect(appSettings, &AppSettings::savePathsChanged, this, [this, appSettings]() { setLogDirectory(appSettings->logSavePath()); });
 
     // --- Disk logging settings ---
     _setDiskLoggingEnabled(logSettings->diskLoggingEnabled()->rawValue().toBool());
-    (void)connect(logSettings->diskLoggingEnabled(), &Fact::rawValueChanged, this, [this, logSettings]() {
-        _setDiskLoggingEnabled(logSettings->diskLoggingEnabled()->rawValue().toBool());
-    });
+    (void) connect(
+        logSettings->diskLoggingEnabled(), &Fact::rawValueChanged, this, [this, logSettings]() { _setDiskLoggingEnabled(logSettings->diskLoggingEnabled()->rawValue().toBool()); });
 
     // --- Disk log rotation settings ---
     _maxLogFileSize = logSettings->diskLoggingMaxFileSizeMB()->rawValue().toInt() * 1024 * 1024;
-    (void)connect(logSettings->diskLoggingMaxFileSizeMB(), &Fact::rawValueChanged, this, [this, logSettings]() {
-        _maxLogFileSize = logSettings->diskLoggingMaxFileSizeMB()->rawValue().toInt() * 1024 * 1024;
-    });
+    (void) connect(logSettings->diskLoggingMaxFileSizeMB(), &Fact::rawValueChanged, this,
+                   [this, logSettings]() { _maxLogFileSize = logSettings->diskLoggingMaxFileSizeMB()->rawValue().toInt() * 1024 * 1024; });
 
     _maxBackupFiles = logSettings->diskLoggingMaxBackupFiles()->rawValue().toInt();
-    (void)connect(logSettings->diskLoggingMaxBackupFiles(), &Fact::rawValueChanged, this, [this, logSettings]() {
-        _maxBackupFiles = logSettings->diskLoggingMaxBackupFiles()->rawValue().toInt();
-    });
+    (void) connect(logSettings->diskLoggingMaxBackupFiles(), &Fact::rawValueChanged, this,
+                   [this, logSettings]() { _maxBackupFiles = logSettings->diskLoggingMaxBackupFiles()->rawValue().toInt(); });
 
     // --- Elapsed time display setting ---
-    (void)connect(appSettings->showAppLogTimestampAsElapsedTime(), &Fact::rawValueChanged, _model, [this]() {
+    (void) connect(appSettings->showAppLogTimestampAsElapsedTime(), &Fact::rawValueChanged, _model, [this]() {
         const int rows = _model->rowCount();
         if (rows > 0) {
             const auto col = static_cast<int>(LogEntry::TimestampColumn);
@@ -336,13 +340,6 @@ void LogManager::clearError()
     }
 }
 
-void LogManager::flush()
-{
-    Q_ASSERT(QThread::currentThread() == thread());
-    _flushToDisk();
-    _fileWriter->flush();
-}
-
 void LogManager::_setDiskLoggingEnabled(bool enabled)
 {
     if (_diskLoggingEnabled != enabled) {
@@ -397,15 +394,15 @@ void LogManager::_rotateLogs()
         const QString from = QStringLiteral("%1/%2.%3.%4").arg(dir, name).arg(i).arg(ext);
         const QString to = QStringLiteral("%1/%2.%3.%4").arg(dir, name).arg(i + 1).arg(ext);
         if (QFile::exists(to)) {
-            (void)QFile::remove(to);
+            (void) QFile::remove(to);
         }
         if (QFile::exists(from)) {
-            (void)QFile::rename(from, to);
+            (void) QFile::rename(from, to);
         }
     }
 
     const QString firstBackup = QStringLiteral("%1/%2.1.%3").arg(dir, name, ext);
-    (void)QFile::rename(path, firstBackup);
+    (void) QFile::rename(path, firstBackup);
 
     _fileWriter->setFilePath(path);
 }
@@ -438,8 +435,7 @@ void LogManager::_exportEntries(QList<LogEntry> entries, const QString& destFile
         bool success = false;
         QSaveFile file(destFile);
         if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            const int fmt = destFile.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive)
-                ? LogFormatter::CSV : LogFormatter::PlainText;
+            const int fmt = destFile.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive) ? LogFormatter::CSV : LogFormatter::PlainText;
             const QByteArray content = LogFormatter::format(entries, fmt);
             file.write(content);
             success = file.commit();

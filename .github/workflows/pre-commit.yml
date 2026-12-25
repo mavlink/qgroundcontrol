@@ -1,8 +1,7 @@
-name: pre-commit
+name: pre-commit-required
 
 # Every path, including docs and translations: the hooks select their own files, and a changed docs lint
-# configuration also rechecks every English page. With no path filter the check reports on every pull
-# request and merge group, so a ruleset can require it (none does today).
+# configuration also rechecks every English page.
 on:
   push:
     branches:
@@ -20,16 +19,17 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -73,7 +73,7 @@ jobs:
 
       # Later steps run after hook failures through their !cancelled()/always() conditions.
       - name: Run pre-commit
-        run: python3 ./tools/pre_commit.py --ci --changed --results-dir pre-commit-results
+        run: python3 ./tools/pre_commit.py --ci --changed --category required --results-dir pre-commit-results
 
       # Pull requests restore the base branch's environments without adding cache entries. prek
       # installs only the environments of hooks that run, so a push that misses the cache prepares
@@ -106,3 +106,45 @@ jobs:
           name: pre-commit-results
           path: pre-commit-results
           retention-days: 7
+
+  # The hooks whose failures neither fail this workflow nor change the build results verdict.
+  advisory:
+    name: pre-commit-${{ matrix.category }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        category: [required-wip, optional]
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+        with:
+          groups: dev
+
+      - name: Restore prek environments
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/prek
+            !~/.cache/prek/cache
+          key: prek-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml') }}
+          restore-keys: |
+            prek-v1-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Run pre-commit
+        env:
+          CATEGORY: ${{ matrix.category }}
+        run: python3 ./tools/pre_commit.py --ci --changed --category "${CATEGORY}"

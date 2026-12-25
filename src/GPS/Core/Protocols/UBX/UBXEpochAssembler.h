@@ -17,6 +17,8 @@ class EpochAssembler
 {
 public:
     static constexpr std::chrono::microseconds MAX_AGE = std::chrono::milliseconds(200);
+    /// A receiver that learns the time can jump by any amount, so a new timeline may start once nothing was published for this long.
+    static constexpr std::chrono::microseconds TIMELINE_TIMEOUT = std::chrono::seconds(5);
 
     struct Epoch
     {
@@ -43,6 +45,7 @@ private:
 
     std::array<std::optional<Epoch>, 2> _epochs;
     std::optional<uint32_t> _lastPublished;
+    uint64_t _lastPublishedReceipt = 0;
 };
 
 }  // namespace UBX

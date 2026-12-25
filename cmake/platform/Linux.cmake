@@ -9,10 +9,7 @@ endif()
 # ----------------------------------------------------------------------------
 # Linux-Specific Definitions
 # ----------------------------------------------------------------------------
-target_compile_definitions(${CMAKE_PROJECT_NAME}
-    PRIVATE
-        _GNU_SOURCE
-)
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE _GNU_SOURCE)
 
 # ----------------------------------------------------------------------------
 # Linux Desktop Integration

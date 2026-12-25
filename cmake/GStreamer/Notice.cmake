@@ -4,6 +4,7 @@
 include_guard(GLOBAL)
 
 include("${CMAKE_CURRENT_LIST_DIR}/Layout.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/Platform.cmake")
 
 # qgc_gst_write_notice(<dir> [PLUGINS <plugin>...])
 # Writes LGPL-2.1.txt and NOTICE.txt into <dir> for GStreamer_VERSION. When the layout records AUTO_DOWNLOADED,
@@ -24,15 +25,10 @@ function(qgc_gst_write_notice dir)
     if(_gst_auto_downloaded AND QGC_GST_RESOLVED_PACKAGES)
         set(_binaries "The libraries and plugins come from the official GStreamer packages")
         foreach(_package IN LISTS QGC_GST_RESOLVED_PACKAGES)
-            string(REPLACE "|" ";" _package "${_package}")
-            list(GET _package 0 _url)
-            list(GET _package 1 _sha256)
+            _qgc_gst_split_record("${_package}" _url _sha256)
             string(APPEND _binaries "\n    ${_url} (SHA-256 ${_sha256})")
         endforeach()
-        string(
-            APPEND _binaries "\nbuilt by Cerbero, which also builds the libraries GStreamer uses:\n"
-            "    https://gitlab.freedesktop.org/gstreamer/cerbero/-/tree/${_release}"
-        )
+        string(APPEND _binaries "\nbuilt by Cerbero, which also builds the libraries GStreamer uses:\n" "    https://gitlab.freedesktop.org/gstreamer/cerbero/-/tree/${_release}")
     else()
         string(
             CONCAT _binaries "The libraries and plugins come from the GStreamer installation QGroundControl was "
@@ -42,39 +38,28 @@ function(qgc_gst_write_notice dir)
 
     # <plugin>|<library>|<license>|<source>
     set(_ffmpeg "FFmpeg (libavcodec, libavformat, libavutil and their companions)")
-    set(_libraries
-        "libav|${_ffmpeg}|LGPL-2.1-or-later|https://ffmpeg.org/download.html"
-        "vpx|libvpx|BSD-3-Clause|https://chromium.googlesource.com/webm/libvpx"
-        "dav1d|dav1d|BSD-2-Clause|https://code.videolan.org/videolan/dav1d"
-        "openh264|OpenH264|BSD-2-Clause|https://github.com/cisco/openh264"
+    set(_libraries "libav|${_ffmpeg}|LGPL-2.1-or-later|https://ffmpeg.org/download.html" "vpx|libvpx|BSD-3-Clause|https://chromium.googlesource.com/webm/libvpx"
+                   "dav1d|dav1d|BSD-2-Clause|https://code.videolan.org/videolan/dav1d" "openh264|OpenH264|BSD-2-Clause|https://github.com/cisco/openh264"
     )
     if(NOT LINUX)
         list(APPEND _libraries "|OpenSSL (TLS for GIO)|Apache-2.0|https://openssl-library.org/source/")
     endif()
     set(_third_party "")
     foreach(_entry IN LISTS _libraries)
-        string(REPLACE "|" ";" _entry "${_entry}")
-        list(GET _entry 0 _plugin)
-        list(GET _entry 1 _library)
-        list(GET _entry 2 _license)
-        list(GET _entry 3 _source)
+        _qgc_gst_split_record("${_entry}" _plugin _library _license _source)
         if(_plugin AND NOT _plugin IN_LIST ARG_PLUGINS)
             continue()
         endif()
         string(APPEND _third_party "    ${_library}, ${_license}: ${_source}\n")
         if(_plugin STREQUAL "openh264")
             string(
-                APPEND _third_party
-                "      Cisco's H.264 (AVC) patent license covers only the OpenH264 binaries Cisco distributes; the "
+                APPEND _third_party "      Cisco's H.264 (AVC) patent license covers only the OpenH264 binaries Cisco distributes; the "
                 "official\n      GStreamer SDKs build their own, which it does not cover.\n"
             )
         endif()
     endforeach()
     if(_third_party)
-        string(
-            PREPEND _third_party "\nThe GStreamer plugins QGroundControl ships use these third-party libraries, under "
-            "their own licenses:\n"
-        )
+        string(PREPEND _third_party "\nThe GStreamer plugins QGroundControl ships use these third-party libraries, under " "their own licenses:\n")
     endif()
 
     set(_relink "")

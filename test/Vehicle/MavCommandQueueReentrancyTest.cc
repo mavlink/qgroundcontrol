@@ -6,8 +6,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 
-void MavCommandQueueReentrancyTest::_closeVehicleResultHandler(void* resultHandlerData, int compId,
-                                                               const mavlink_command_ack_t& ack,
+void MavCommandQueueReentrancyTest::_closeVehicleResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack,
                                                                Vehicle::MavCmdResultFailureCode_t failureCode)
 {
     auto* self = static_cast<MavCommandQueueReentrancyTest*>(resultHandlerData);
@@ -26,8 +25,7 @@ void MavCommandQueueReentrancyTest::_closeVehicleResultHandler(void* resultHandl
 void MavCommandQueueReentrancyTest::_testCloseVehicleFromGiveUpHandler()
 {
     TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression("Giving up sending command after max retries:"));
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
 
     _resultHandlerCallCount = 0;
 
@@ -39,8 +37,7 @@ void MavCommandQueueReentrancyTest::_testCloseVehicleFromGiveUpHandler()
     Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
     handlerInfo.resultHandler = _closeVehicleResultHandler;
     handlerInfo.resultHandlerData = this;
-    vehicle()->sendMavCommandWithHandler(&handlerInfo, MAV_COMP_ID_AUTOPILOT1,
-                                         MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE_NO_RETRY);
+    vehicle()->sendMavCommandWithHandler(&handlerInfo, MAV_COMP_ID_AUTOPILOT1, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE_NO_RETRY);
 
     // _responseTimeoutCheck walks the list backwards. The no-retry command (index 1) gives
     // up first; its result handler closes the vehicle which clears the pending list. The
@@ -53,4 +50,4 @@ void MavCommandQueueReentrancyTest::_testCloseVehicleFromGiveUpHandler()
     QTRY_VERIFY_WITH_TIMEOUT(MultiVehicleManager::instance()->activeVehicle() == nullptr, TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(MavCommandQueueReentrancyTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MavCommandQueueReentrancyTest)

@@ -13,9 +13,7 @@ constexpr std::chrono::milliseconds COMMAND_TIMEOUT{1000};
 /// Appends @a command, which the receiver echoes as "$R: <command>" when it accepts it.
 void add(GPSCommandSequence& sequence, const QByteArray& command, GPSCommandOptions options = {})
 {
-    sequence.steps.emplace_back(
-        gpsCommand(command + '\n', COMMAND_TIMEOUT,
-                   GPSCommandSequence::RawReply{.accepted = "$R: " + command, .rejected = "$R?"}, std::move(options)));
+    sequence.steps.emplace_back(gpsCommand(command + '\n', COMMAND_TIMEOUT, GPSCommandSequence::RawReply{.accepted = "$R: " + command, .rejected = "$R?"}, std::move(options)));
 }
 
 }  // namespace
@@ -54,9 +52,8 @@ GPSCommandSequence base(QByteArrayView port, const GPSBaseStationConfig& base)
     if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&base.mode)) {
         const auto& position = fixed->position;
         add(result,
-            "setStaticPosGeodetic, Geodetic1, " + gpsFixedDecimal(position.latitudeDegrees, 9) + ", " +
-                gpsFixedDecimal(position.longitudeDegrees, 9) + ", " + gpsFixedDecimal(position.altitudeMeters, 4) +
-                ", WGS84",
+            "setStaticPosGeodetic, Geodetic1, " + gpsFixedDecimal(position.latitudeDegrees, 9) + ", " + gpsFixedDecimal(position.longitudeDegrees, 9) + ", " +
+                gpsFixedDecimal(position.altitudeMeters, 4) + ", WGS84",
             {.label = "setStaticPosGeodetic (fixed position)"});
         add(result, "setAntennaOffset, Main, 0.000000, 0.000000, 0.000000");
         add(result, "setReceiverDynamics, Low, Static");
@@ -65,6 +62,19 @@ GPSCommandSequence base(QByteArrayView port, const GPSBaseStationConfig& base)
         add(result, "setPVTMode, Static, All, auto");
     }
     add(result, "setSBFOutput, Stream1, " + name + ", +PVTGeodetic, msec500");
+    return result;
+}
+
+GPSCommandSequence status(QByteArrayView port)
+{
+    const QByteArray name = port.toByteArray();
+    GPSCommandSequence result;
+    // One command each, because a receiver without one of these blocks rejects the whole command.
+    add(result, "setSBFOutput, Stream1, " + name + ", +ReceiverStatus, msec500", {.required = false});
+    add(result, "setSBFOutput, Stream1, " + name + ", +RFStatus, msec500", {.required = false});
+    // The last stream, as the first ones are more likely to be in use on another connection.
+    add(result, "setNMEAOutput, Stream10, " + name + ", GSV+GSA, sec1", {.required = false});
+    add(result, "setDataInOut, " + name + ", , +NMEA", {.required = false});
     return result;
 }
 

@@ -25,7 +25,8 @@ class JoystickSDL : public Joystick
     friend class MockJoystick;
 
 public:
-    explicit JoystickSDL(const QString &name, const QList<int> &gamepadAxes, const QList<int> &nonGamepadAxes, int buttonCount, int hatCount, int instanceId, QObject *parent = nullptr);
+    explicit JoystickSDL(const QString& name, const QList<int>& gamepadAxes, const QList<int>& nonGamepadAxes, int buttonCount, int hatCount, int instanceId,
+                         bool rawJoystickMode = false, QObject* parent = nullptr);
     ~JoystickSDL() override;
 
     // Instance management
@@ -40,7 +41,7 @@ public:
     void rumble(quint16 lowFreq, quint16 highFreq, quint32 durationMs) override;
     void rumbleTriggers(quint16 left, quint16 right, quint32 durationMs) override;
     void setLED(quint8 red, quint8 green, quint8 blue) override;
-    bool sendEffect(const QByteArray &data) override;
+    bool sendEffect(const QByteArray& data) override;
 
     // Device identity
     QString guid() const override;
@@ -64,6 +65,13 @@ public:
     // Gamepad type
     bool isGamepad() const override;
     QString gamepadType() const override;
+    bool gamepadMappingAvailable() const override;
+
+    bool rawJoystickMode() const override { return _rawJoystickMode; }
+
+    bool gamepadMappingSuspect() const override { return _gamepadMappingSuspect; }
+
+    QList<int> halfRangeTriggerChannels() const override;
 
     // Control labels
     QString axisLabel(int axis) const override;
@@ -71,7 +79,7 @@ public:
 
     // Mapping management
     QString getMapping() const override;
-    bool addMapping(const QString &mapping) override;
+    bool addMapping(const QString& mapping) override;
     QVariantMap getAxisBinding(int axis) const override;
     QVariantMap getButtonBinding(int button) const override;
 
@@ -113,7 +121,7 @@ public:
     void hapticRumbleStop() override;
 
     // Mapping utilities
-    QString getMappingForGUID(const QString &guid) const override;
+    QString getMappingForGUID(const QString& guid) const override;
 
     // Virtual joystick control
     bool setVirtualAxis(int axis, int value) override;
@@ -135,7 +143,7 @@ public:
     QVariantMap getAxisInitialState(int axis) const override;
 
     // Per-device custom mapping
-    bool setMapping(const QString &mapping) override;
+    bool setMapping(const QString& mapping) override;
 
     [[nodiscard]] static bool init();
     static void shutdown(bool deleteDiscoveryCache = true);
@@ -153,16 +161,24 @@ private:
     bool _getHat(int hat, int idx) const final;
 
     quint64 _getProperties() const;
-    bool _checkVirtualJoystick(const char *methodName) const;
-    bool _hasGamepadCapability(const char *propertyName) const;
+    bool _checkVirtualJoystick(const char* methodName) const;
+    bool _hasGamepadCapability(const char* propertyName) const;
+
+    /// RC transmitters that enumerate as gamepads: SDL's synthesized mapping binds their
+    /// full-range sticks to half-range trigger outputs, so they need the raw joystick path
+    static bool _isKnownRCTransmitter(quint16 vendorId, quint16 productId);
+    /// Raw-joystick mode for the device: the per-device setting when explicitly stored,
+    /// otherwise the built-in RC transmitter list. false for non-gamepads.
+    static bool _effectiveRawJoystickMode(const QString& name, int instanceId);
 
     QList<int> _gamepadAxes;
     QList<int> _nonGamepadAxes;
     int _instanceId = -1;
+    bool _rawJoystickMode = false;
 
-    SDL_Joystick *_sdlJoystick = nullptr;
-    SDL_Gamepad *_sdlGamepad = nullptr;
-    SDL_Haptic *_sdlHaptic = nullptr;
+    SDL_Joystick* _sdlJoystick = nullptr;
+    SDL_Gamepad* _sdlGamepad = nullptr;
+    SDL_Haptic* _sdlHaptic = nullptr;
 
     // Cached sensor data (updated from events)
     // Note: These are accessed from main thread only (via Qt::QueuedConnection)
@@ -179,10 +195,13 @@ private:
     QVector<int> _initialAxisValues;
     bool _driftWarningEmitted = false;
 
+    // Written on the polling thread in _open(), read from QML
+    std::atomic<bool> _gamepadMappingSuspect{false};
+
 public:
     // Called by JoystickManager when sensor events are received
-    void updateCachedGyroData(const QVector3D &data);
-    void updateCachedAccelData(const QVector3D &data);
+    void updateCachedGyroData(const QVector3D& data);
+    void updateCachedAccelData(const QVector3D& data);
     void checkConnectionStateChanged();
 
     /// Check for axis drift (significant deviation from center at rest)
@@ -191,5 +210,5 @@ public:
 
 signals:
     /// Emitted when significant axis drift is detected on open
-    void axisDriftDetected(const QVariantList &driftingAxes);
+    void axisDriftDetected(const QVariantList& driftingAxes);
 };

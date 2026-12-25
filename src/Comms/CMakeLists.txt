@@ -6,7 +6,8 @@
 # ----------------------------------------------------------------------------
 # Core Communication Sources
 # ----------------------------------------------------------------------------
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         LinkConfiguration.cc
         LinkConfiguration.h

@@ -128,8 +128,7 @@ void APMDataFlashUtilityTest::_testParseValueInvalid()
     QFETCH(int, size);
     QFETCH(bool, nullData);
     const QByteArray bytes(64, '\0');
-    const QString warning = format == '?' ? QStringLiteral("^Unsupported DataFlash format character:")
-                                          : QStringLiteral("^Missing or truncated DataFlash value for format:");
+    const QString warning = format == '?' ? QStringLiteral("^Unsupported DataFlash format character:") : QStringLiteral("^Missing or truncated DataFlash value for format:");
     expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg, QRegularExpression(warning));
     QVERIFY(!APMDataFlashUtility::parseValue(nullData ? nullptr : bytes.constData(), size, format).isValid());
     verifyExpectedLogMessage();
@@ -153,8 +152,7 @@ void APMDataFlashUtilityTest::_testParseValueStrings()
     char z64[64] = {};
     memset(z64, 0, sizeof(z64));
     strcpy(z64, "This is a longer test string");
-    QCOMPARE(APMDataFlashUtility::parseValue(z64, sizeof(z64), 'Z').toString(),
-             QStringLiteral("This is a longer test string"));
+    QCOMPARE(APMDataFlashUtility::parseValue(z64, sizeof(z64), 'Z').toString(), QStringLiteral("This is a longer test string"));
 }
 
 // ============================================================================
@@ -304,8 +302,7 @@ void APMDataFlashUtilityTest::_testParseFmtMessages()
 
 void APMDataFlashUtilityTest::_testParseFmtMessagesInstanceColumn()
 {
-    const auto appendFmt = [](QByteArray& data, uint8_t type, uint8_t length, const char* name, const char* format,
-                              const char* columns) {
+    const auto appendFmt = [](QByteArray& data, uint8_t type, uint8_t length, const char* name, const char* format, const char* columns) {
         QByteArray payload(86, '\0');
         payload[0] = static_cast<char>(type);
         payload[1] = static_cast<char>(length);
@@ -357,16 +354,13 @@ void APMDataFlashUtilityTest::_testParseFmtMessagesInvalidLength()
     data.append(static_cast<char>(0x95));
     data.append(static_cast<char>(150));
 
-    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Ignoring FMT with invalid length:")));
+    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg, QRegularExpression(QStringLiteral("^Ignoring FMT with invalid length:")));
     QMap<uint8_t, APMDataFlashUtility::MessageFormat> formats;
     QVERIFY(!APMDataFlashUtility::parseFmtMessages(data.constData(), data.size(), formats));
     verifyExpectedLogMessage();
     QVERIFY(!formats.contains(150));
-    QCOMPARE(APMDataFlashUtility::iterateMessages(
-                 data.constData(), data.size(), formats,
-                 [](uint8_t, const char*, int, const APMDataFlashUtility::MessageFormat&) { return true; }),
-             0);
+    QCOMPARE(
+        APMDataFlashUtility::iterateMessages(data.constData(), data.size(), formats, [](uint8_t, const char*, int, const APMDataFlashUtility::MessageFormat&) { return true; }), 0);
 }
 
 // ============================================================================
@@ -408,8 +402,7 @@ void APMDataFlashUtilityTest::_testParseMessageTruncated()
     fmt.format = QStringLiteral("QBb");
     fmt.columns = {QStringLiteral("TimeUS"), QStringLiteral("Value1"), QStringLiteral("Value2")};
     const QByteArray payload = QByteArray::fromHex("d2029649000000002af6");
-    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Missing or truncated DataFlash value for format:")));
+    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg, QRegularExpression(QStringLiteral("^Missing or truncated DataFlash value for format:")));
     QVERIFY(APMDataFlashUtility::parseMessage(payload.constData(), size, fmt).isEmpty());
     verifyExpectedLogMessage();
 }
@@ -434,8 +427,7 @@ void APMDataFlashUtilityTest::_testParseMessageUnsupportedFormat()
         fmt.columns.append(QString::number(i));
     }
     const QByteArray payload = QByteArray::fromHex("010000002a000000");
-    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Unsupported DataFlash format character:")));
+    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg, QRegularExpression(QStringLiteral("^Unsupported DataFlash format character:")));
     QVERIFY(APMDataFlashUtility::parseMessage(payload.constData(), payload.size(), fmt).isEmpty());
     verifyExpectedLogMessage();
 }
@@ -491,12 +483,11 @@ void APMDataFlashUtilityTest::_testIterateMessages()
     int messageCount = 0;
     QList<uint8_t> msgTypes;
 
-    APMDataFlashUtility::iterateMessages(data.constData(), data.size(), formats,
-                                      [&](uint8_t msgType, const char*, int, const APMDataFlashUtility::MessageFormat&) {
-                                          ++messageCount;
-                                          msgTypes.append(msgType);
-                                          return true;
-                                      });
+    APMDataFlashUtility::iterateMessages(data.constData(), data.size(), formats, [&](uint8_t msgType, const char*, int, const APMDataFlashUtility::MessageFormat&) {
+        ++messageCount;
+        msgTypes.append(msgType);
+        return true;
+    });
 
     // Should have found 2 TEST messages (FMT messages are only used to build format table)
     QCOMPARE(messageCount, 2);
@@ -545,13 +536,11 @@ void APMDataFlashUtilityTest::_testIterateMessagesProgress()
 
     APMDataFlashUtility::iterateMessages(
         data.constData(), data.size(), formats,
-        [&](uint8_t, const char *, int, const APMDataFlashUtility::MessageFormat &) {
+        [&](uint8_t, const char*, int, const APMDataFlashUtility::MessageFormat&) {
             ++messageCount;
             return true;
         },
-        [&](float v) {
-            progressValues.append(v);
-        });
+        [&](float v) { progressValues.append(v); });
 
     QCOMPARE(messageCount, 2000);
 
@@ -570,4 +559,4 @@ void APMDataFlashUtilityTest::_testIterateMessagesProgress()
     }
 }
 
-UT_REGISTER_TEST(APMDataFlashUtilityTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(APMDataFlashUtilityTest)

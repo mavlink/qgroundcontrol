@@ -1,9 +1,10 @@
 #pragma once
 
-#include <QtCore/QByteArray>
 #include <array>
 #include <cstddef>
 #include <cstring>
+
+#include <QtCore/QByteArray>
 
 #if defined(_WIN32)
 #include <windows.h>

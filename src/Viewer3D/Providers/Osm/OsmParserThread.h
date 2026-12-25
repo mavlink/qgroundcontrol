@@ -1,13 +1,13 @@
 #pragma once
 
+#include <vector>
+
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
 #include <QtGui/QVector2D>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
-
-#include <vector>
 
 class QThread;
 
@@ -29,14 +29,14 @@ public:
         float height = 0;
         float levels = 0;
 
-        void append(const std::vector<QGeoCoordinate> &newPoints, bool isInner);
-        void append(const std::vector<QVector2D> &newPoints, bool isInner);
+        void append(const std::vector<QGeoCoordinate>& newPoints, bool isInner);
+        void append(const std::vector<QVector2D>& newPoints, bool isInner);
     };
 
-    explicit OsmParserThread(QObject *parent = nullptr);
+    explicit OsmParserThread(QObject* parent = nullptr);
     ~OsmParserThread();
 
-    void start(const QString &filePath);
+    void start(const QString& filePath);
 
     const QGeoCoordinate& gpsRefPoint() const { return _gpsRefPoint; }
     const QMap<uint64_t, QGeoCoordinate>& mapNodes() const { return _mapNodes; }
@@ -46,10 +46,10 @@ public:
 
 signals:
     void fileParsed(bool isValid);
-    void startThread(const QString &filePath);
+    void startThread(const QString& filePath);
 
 private:
-    void _parseOsmFile(const QString &filePath);
+    void _parseOsmFile(const QString& filePath);
 
     QGeoCoordinate _gpsRefPoint;
     QMap<uint64_t, QGeoCoordinate> _mapNodes;
@@ -57,8 +57,9 @@ private:
     QGeoCoordinate _coordinateMin;
     QGeoCoordinate _coordinateMax;
 
-    QThread *_workerThread = nullptr;
+    QThread* _workerThread = nullptr;
 
+    // clang-format off
     const QStringList _singleStoreyBuildings = {
         QStringLiteral("bungalow"),
         QStringLiteral("shed"),
@@ -70,6 +71,7 @@ private:
         QStringLiteral("sports_hall"),
         QStringLiteral("sauna")
     };
+    // clang-format on
 
     bool _mapLoadedFlag = false;
 };

@@ -39,8 +39,7 @@ public:
     GuardedTransition(const SignalSender<Func>* sender, Func signalFn, Guard guard)
         : QSignalTransition(sender, signalFn)
         , _guard(std::move(guard))
-    {
-    }
+    {}
 
 protected:
     /// Override to check guard before allowing transition

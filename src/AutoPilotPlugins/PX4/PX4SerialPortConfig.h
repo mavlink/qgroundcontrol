@@ -46,8 +46,7 @@ QString baudParamName(int portId);
 QString functionLabel(const QString& paramName, const QString& shortDescription);
 
 /// value is the function parameter's value. currentPortId is defaultPortId when it is Disabled.
-Function makeFunction(const QString& paramName, const QString& shortDescription, const QVariantList& enumValues,
-                      const QStringList& enumStrings, int value);
+Function makeFunction(const QString& paramName, const QString& shortDescription, const QVariantList& enumValues, const QStringList& enumStrings, int value);
 
 /// Every port any function can run on, in port id order
 QList<Port> ports(const QList<Function>& functions);

@@ -39,8 +39,7 @@ void VehicleFirmwareUpdateTest::_acknowledgementAppliesToMatchingConnectedVehicl
     const SharedLinkInterfacePtr secondLink = createMockLink(QStringLiteral("Second"));
     auto* const secondMockLink = qobject_cast<MockLink*>(secondLink.get());
     QVERIFY(secondMockLink);
-    QTRY_VERIFY_WITH_TIMEOUT(MultiVehicleManager::instance()->getVehicleById(secondMockLink->vehicleId()),
-                             TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(MultiVehicleManager::instance()->getVehicleById(secondMockLink->vehicleId()), TestTimeout::longMs());
     verifyExpectedLogMessage();
     Vehicle* const second = MultiVehicleManager::instance()->getVehicleById(secondMockLink->vehicleId());
     QVERIFY(second != first);
@@ -55,4 +54,4 @@ void VehicleFirmwareUpdateTest::_acknowledgementAppliesToMatchingConnectedVehicl
     QVERIFY(second->newStableFirmwareVersionAcknowledged());
 }
 
-UT_REGISTER_TEST(VehicleFirmwareUpdateTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleFirmwareUpdateTest)

@@ -1,18 +1,20 @@
 #include "DataFlashParser.h"
+
+#include <cmath>
+
+#include <QtCore/QCoreApplication>
+
 #include "APMDataFlashUtility.h"
 #include "GeoTagData.h"
 #include "QGCLoggingCategory.h"
 
-#include <cmath>
-
 QGC_LOGGING_CATEGORY(DataFlashParserLog, "AnalyzeView.DataFlashParser")
 
-namespace DataFlashParser
-{
+namespace DataFlashParser {
 
 namespace {
 
-GeoTagData extractGeoTagData(const QMap<QString, QVariant> &fields)
+GeoTagData extractGeoTagData(const QMap<QString, QVariant>& fields)
 {
     GeoTagData feedback;
 
@@ -75,21 +77,21 @@ GeoTagData extractGeoTagData(const QMap<QString, QVariant> &fields)
     return feedback;
 }
 
-} // namespace
+}  // namespace
 
-bool getTagsFromLog(const char *data, qint64 size, QList<GeoTagData> &cameraFeedback, QString &errorMessage)
+bool getTagsFromLog(const char* data, qint64 size, QList<GeoTagData>& cameraFeedback, QString& errorMessage)
 {
     cameraFeedback.clear();
 
     if (!APMDataFlashUtility::isValidHeader(data, size)) {
-        errorMessage = QStringLiteral("Invalid DataFlash log format");
+        errorMessage = QCoreApplication::translate("DataFlashParser", "Invalid DataFlash log format");
         return false;
     }
 
     // First pass: Parse FMT messages to learn message formats
     QMap<uint8_t, APMDataFlashUtility::MessageFormat> formats;
     if (!APMDataFlashUtility::parseFmtMessages(data, size, formats)) {
-        errorMessage = QStringLiteral("No message formats found in log");
+        errorMessage = QCoreApplication::translate("DataFlashParser", "No message formats found in log");
         return false;
     }
 
@@ -98,37 +100,34 @@ bool getTagsFromLog(const char *data, qint64 size, QList<GeoTagData> &cameraFeed
     for (auto it = formats.constBegin(); it != formats.constEnd(); ++it) {
         if (it.value().name == QStringLiteral("CAM")) {
             camMessageType = it.key();
-            qCDebug(DataFlashParserLog) << "Found CAM format:" << it.value().format
-                                        << "columns:" << it.value().columns;
+            qCDebug(DataFlashParserLog) << "Found CAM format:" << it.value().format << "columns:" << it.value().columns;
             break;
         }
     }
 
     if (camMessageType == 0) {
-        errorMessage = QStringLiteral("No CAM (camera) messages found in log");
+        errorMessage = QCoreApplication::translate("DataFlashParser", "No CAM (camera) messages found in log");
         return false;
     }
 
     // Second pass: Extract CAM messages using iterator
-    APMDataFlashUtility::iterateMessages(
-        data, size, formats,
-        [&](uint8_t msgType, const char* payload, int payloadSize, const APMDataFlashUtility::MessageFormat& fmt) {
-            if (msgType == camMessageType) {
-                const QMap<QString, QVariant> fields = APMDataFlashUtility::parseMessage(payload, payloadSize, fmt);
-                if (fields.isEmpty()) {
-                    return true;
-                }
-                GeoTagData feedback = extractGeoTagData(fields);
-
-                if (feedback.coordinate.isValid()) {
-                    cameraFeedback.append(feedback);
-                }
+    APMDataFlashUtility::iterateMessages(data, size, formats, [&](uint8_t msgType, const char* payload, int payloadSize, const APMDataFlashUtility::MessageFormat& fmt) {
+        if (msgType == camMessageType) {
+            const QMap<QString, QVariant> fields = APMDataFlashUtility::parseMessage(payload, payloadSize, fmt);
+            if (fields.isEmpty()) {
+                return true;
             }
-            return true;  // Continue iteration
-        });
+            GeoTagData feedback = extractGeoTagData(fields);
+
+            if (feedback.coordinate.isValid()) {
+                cameraFeedback.append(feedback);
+            }
+        }
+        return true;  // Continue iteration
+    });
 
     if (cameraFeedback.isEmpty()) {
-        errorMessage = QStringLiteral("No valid camera capture events found in log");
+        errorMessage = QCoreApplication::translate("DataFlashParser", "No valid camera capture events found in log");
         return false;
     }
 
@@ -137,4 +136,4 @@ bool getTagsFromLog(const char *data, qint64 size, QList<GeoTagData> &cameraFeed
     return true;
 }
 
-} // namespace DataFlashParser
+}  // namespace DataFlashParser

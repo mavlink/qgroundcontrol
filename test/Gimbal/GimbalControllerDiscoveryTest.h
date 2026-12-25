@@ -27,8 +27,7 @@ private slots:
 private:
     /// Starts a PX4 MockLink with gimbal, letting the caller tweak the config and the mock gimbal before
     /// the initial connect sequence completes.
-    void _startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure,
-                              const std::function<void(MockLinkGimbal*)>& prepareGimbal);
+    void _startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure, const std::function<void(MockLinkGimbal*)>& prepareGimbal);
 
     GimbalController* gimbalController() const;
     Gimbal* activeGimbal() const;

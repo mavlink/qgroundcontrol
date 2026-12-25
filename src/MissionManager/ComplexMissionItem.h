@@ -2,10 +2,10 @@
 
 #include <QtCore/QMap>
 
-#include "QGroundControlQmlGlobal.h"
-#include "VisualMissionItem.h"
-#include "QmlObjectListModel.h"
 #include "FlightPathSegment.h"
+#include "QGroundControlQmlGlobal.h"
+#include "QmlObjectListModel.h"
+#include "VisualMissionItem.h"
 
 class FactMetaData;
 class PlanMasterController;
@@ -21,18 +21,21 @@ public:
 
     const ComplexMissionItem& operator=(const ComplexMissionItem& other);
 
-    Q_PROPERTY(QString              patternName         READ patternName            NOTIFY patternNameChanged)
-    Q_PROPERTY(double               complexDistance     READ complexDistance        NOTIFY complexDistanceChanged)
-    Q_PROPERTY(bool                 presetsSupported    READ presetsSupported       CONSTANT)
-    Q_PROPERTY(QStringList          presetNames         READ presetNames            NOTIFY presetNamesChanged)
-    Q_PROPERTY(bool                 isIncomplete        READ isIncomplete           NOTIFY isIncompleteChanged)
-    Q_PROPERTY(double               minAMSLAltitude     READ minAMSLAltitude        NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude of all coordinates in item
-    Q_PROPERTY(double               maxAMSLAltitude     READ maxAMSLAltitude        NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude of all coordinates in item
-    Q_PROPERTY(bool                 isSingleItem        READ isSingleItem           CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  flightPathSegments  READ flightPathSegments     CONSTANT)
-    Q_PROPERTY(bool                 terrainCollision    READ terrainCollision       NOTIFY terrainCollisionChanged)
+    // clang-format off
+    Q_PROPERTY(bool                presetsSupported   READ presetsSupported   CONSTANT)
+    Q_PROPERTY(bool                isSingleItem       READ isSingleItem       CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* flightPathSegments READ flightPathSegments CONSTANT)
 
-    QmlObjectListModel* flightPathSegments  (void) { return &_flightPathSegments; }
+    Q_PROPERTY(QString     patternName      READ patternName      NOTIFY patternNameChanged)
+    Q_PROPERTY(double      complexDistance  READ complexDistance  NOTIFY complexDistanceChanged)
+    Q_PROPERTY(QStringList presetNames      READ presetNames      NOTIFY presetNamesChanged)
+    Q_PROPERTY(bool        isIncomplete     READ isIncomplete     NOTIFY isIncompleteChanged)
+    Q_PROPERTY(double      minAMSLAltitude  READ minAMSLAltitude  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude of all coordinates in item
+    Q_PROPERTY(double      maxAMSLAltitude  READ maxAMSLAltitude  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude of all coordinates in item
+    Q_PROPERTY(bool        terrainCollision READ terrainCollision NOTIFY terrainCollisionChanged)
+    // clang-format on
+
+    QmlObjectListModel* flightPathSegments(void) { return &_flightPathSegments; }
 
     virtual QString patternName(void) const = 0;
 
@@ -69,12 +72,11 @@ public:
 
     Q_INVOKABLE void deletePreset(const QString& name);
 
-
     /// Get the point of complex mission item furthest away from a coordinate
     ///     @param other QGeoCoordinate to which distance is calculated
     /// @return the greatest distance from any point of the complex item to some coordinate
     /// Signals greatestDistanceToChanged
-    virtual double greatestDistanceTo(const QGeoCoordinate &other) const = 0;
+    virtual double greatestDistanceTo(const QGeoCoordinate& other) const = 0;
 
     /// Returns the list of currently saved presets for this complex item type.
     ///     @param name User visible name for preset. Will replace existing preset if already exists.
@@ -92,38 +94,42 @@ public:
     ///     @param prevAltFrame     Altitude frame of the previous mission item
     ///     @param prevAltitude     Altitude of the previous mission item
     virtual void applyPreviousAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame prevAltFrame, double prevAltitude)
-        { Q_UNUSED(prevAltFrame); Q_UNUSED(prevAltitude); }
+    {
+        Q_UNUSED(prevAltFrame);
+        Q_UNUSED(prevAltitude);
+    }
 
-    bool presetsSupported   (void) { return !presetsSettingsGroup().isEmpty(); }
-    bool isIncomplete       (void) const { return _isIncomplete; }
+    bool presetsSupported(void) { return !presetsSettingsGroup().isEmpty(); }
+    bool isIncomplete(void) const { return _isIncomplete; }
 
     /// This mission item attribute specifies the type of the complex item.
     static constexpr const char* jsonComplexItemTypeKey = "complexItemType";
 
 signals:
-    void patternNameChanged         (void);
-    void complexDistanceChanged     (void);
-    void boundingCubeChanged        (void);
-    void greatestDistanceToChanged  (void);
-    void presetNamesChanged         (void);
-    void isIncompleteChanged        (void);
-    void minAMSLAltitudeChanged     (void);
-    void maxAMSLAltitudeChanged     (void);
-    void terrainCollisionChanged    (bool terrainCollision);
+    void patternNameChanged(void);
+    void complexDistanceChanged(void);
+    void boundingCubeChanged(void);
+    void greatestDistanceToChanged(void);
+    void presetNamesChanged(void);
+    void isIncompleteChanged(void);
+    void minAMSLAltitudeChanged(void);
+    void maxAMSLAltitudeChanged(void);
+    void terrainCollisionChanged(bool terrainCollision);
 
 protected slots:
-    virtual void _segmentTerrainCollisionChanged (bool terrainCollision);
+    virtual void _segmentTerrainCollisionChanged(bool terrainCollision);
 
 protected:
-    void        _savePresetJson         (const QString& name, QJsonObject& presetObject);
-    QJsonObject _loadPresetJson         (const QString& name);
-    void        _appendFlightPathSegment(FlightPathSegment::SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2, double coord2AMSLAlt);
+    void _savePresetJson(const QString& name, QJsonObject& presetObject);
+    QJsonObject _loadPresetJson(const QString& name);
+    void _appendFlightPathSegment(FlightPathSegment::SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2,
+                                  double coord2AMSLAlt);
 
-    bool                _isIncomplete =                 true;
-    int                 _cTerrainCollisionSegments =    0;
-    QmlObjectListModel  _flightPathSegments;                // Contains FlightPathSegment items
+    bool _isIncomplete = true;
+    int _cTerrainCollisionSegments = 0;
+    QmlObjectListModel _flightPathSegments;  // Contains FlightPathSegment items
 
     QMap<QString, FactMetaData*> _metaDataMap;
 
-    static constexpr const char* _presetSettingsKey =        "_presets";
+    static constexpr const char* _presetSettingsKey = "_presets";
 };

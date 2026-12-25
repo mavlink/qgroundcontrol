@@ -3,8 +3,8 @@
 #include <QtCore/QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "QmlObjectListModel.h"
 #include "FactPanelController.h"
+#include "QmlObjectListModel.h"
 
 class APMAirframeModel;
 class APMAirframeType;
@@ -17,28 +17,21 @@ class APMAirframeComponentController : public FactPanelController
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(QmlObjectListModel *frameClassModel MEMBER _frameClassModel CONSTANT)
-#ifdef QGC_UNITTEST_BUILD
-    friend class APMAirframeComponentControllerTest; // Unit test
-#endif
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* frameClassModel MEMBER _frameClassModel CONSTANT)
+    // clang-format on
 
 public:
-    explicit APMAirframeComponentController(QObject *parent = nullptr);
+    explicit APMAirframeComponentController(QObject* parent = nullptr);
     ~APMAirframeComponentController();
-
-    Q_INVOKABLE void loadParameters(const QString &paramFile);
-
-private slots:
-    void _githubJsonDownloadComplete(bool success, const QString &localFile, const QString &errorMsg);
-    void _paramFileDownloadComplete(bool success, const QString &localFile, const QString &errorMsg);
 
 private:
     void _fillFrameClasses();
-    void _loadParametersFromDownloadFile(const QString &downloadedParamFile);
 
-    Fact *_frameClassFact = nullptr;
-    Fact *_frameTypeFact = nullptr;
-    QmlObjectListModel *_frameClassModel = nullptr;
+    Fact* _frameClassFact = nullptr;
+    Fact* _frameTypeFact = nullptr;
+    QmlObjectListModel* _frameClassModel = nullptr;
 };
 
 /*===========================================================================*/
@@ -46,18 +39,22 @@ private:
 class APMFrameClass : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QString      name                    MEMBER _name                    CONSTANT)
-    Q_PROPERTY(int          frameClass              MEMBER _frameClass              CONSTANT)
-    Q_PROPERTY(int          frameType               READ   frameType                NOTIFY frameTypeChanged)
-    Q_PROPERTY(QStringList  frameTypeEnumStrings    MEMBER _frameTypeEnumStrings    CONSTANT)
-    Q_PROPERTY(QVariantList frameTypeEnumValues     MEMBER _frameTypeEnumValues     CONSTANT)
-    Q_PROPERTY(int          defaultFrameType        MEMBER _defaultFrameType        CONSTANT)
-    Q_PROPERTY(QString      imageResource           READ   imageResource            NOTIFY imageResourceChanged)
-    Q_PROPERTY(QString      imageResourceDefault    MEMBER _imageResourceDefault    CONSTANT)
-    Q_PROPERTY(bool         frameTypeSupported      MEMBER _frameTypeSupported      CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QString      name                 MEMBER _name                 CONSTANT)
+    Q_PROPERTY(int          frameClass           MEMBER _frameClass           CONSTANT)
+    Q_PROPERTY(QStringList  frameTypeEnumStrings MEMBER _frameTypeEnumStrings CONSTANT)
+    Q_PROPERTY(QVariantList frameTypeEnumValues  MEMBER _frameTypeEnumValues  CONSTANT)
+    Q_PROPERTY(int          defaultFrameType     MEMBER _defaultFrameType     CONSTANT)
+    Q_PROPERTY(QString      imageResourceDefault MEMBER _imageResourceDefault CONSTANT)
+    Q_PROPERTY(bool         frameTypeSupported   MEMBER _frameTypeSupported   CONSTANT)
+
+    Q_PROPERTY(int     frameType     READ frameType     NOTIFY frameTypeChanged)
+    Q_PROPERTY(QString imageResource READ imageResource NOTIFY imageResourceChanged)
+    // clang-format on
 
 public:
-    explicit APMFrameClass(const QString &name, bool copter, int frameClass, Fact *frameTypeFact, QObject *parent = nullptr);
+    explicit APMFrameClass(const QString& name, bool copter, int frameClass, Fact* frameTypeFact, QObject* parent = nullptr);
     ~APMFrameClass();
 
     int frameType() const;
@@ -80,11 +77,12 @@ signals:
 private:
     /// Returns the image resource for the frameClass, frameType pair
     ///     @param[in,out] frameType Specified frame type, or -1 to match first item in list (frameType found will be returned)
-    static QString _findImageResourceCopter(int frameClass, int &frameType);
+    static QString _findImageResourceCopter(int frameClass, int& frameType);
     static QString _findImageResourceRover(int frameClass, int frameType);
 
-    const Fact *_frameTypeFact = nullptr;
+    const Fact* _frameTypeFact = nullptr;
 
+    // clang-format off
     // These should match the ArduCopter FRAME_CLASS parameter enum meta data
     #define FRAME_CLASS_UNDEFINED       0
     #define FRAME_CLASS_QUAD            1
@@ -124,13 +122,17 @@ private:
     #define FRAME_TYPE_OMNI3        1
     #define FRAME_TYPE_OMNIX        2
     #define FRAME_TYPE_OMNIPLUS     3
+    // clang-format on
 
-    struct FrameToImageInfo {
+    struct FrameToImageInfo
+    {
         const int frameClass;
         const int frameType;
-        const char *imageResource;
+        const char* imageResource;
     };
+
     static constexpr const FrameToImageInfo _rgFrameToImageCopter[] = {
+        // clang-format off
         { FRAME_CLASS_QUAD,         FRAME_TYPE_X,       "QuadRotorX" },             // Default
         { FRAME_CLASS_QUAD,         FRAME_TYPE_PLUS,    "QuadRotorPlus" },
         { FRAME_CLASS_QUAD,         FRAME_TYPE_V,       "QuadRotorWide" },
@@ -161,4 +163,5 @@ private:
         { FRAME_CLASS_HELI,         -1,                 "Helicopter" },
         { FRAME_CLASS_TRI,          -1,                 "YPlus" },
     };
+    // clang-format on
 };

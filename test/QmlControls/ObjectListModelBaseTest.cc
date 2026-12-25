@@ -2,138 +2,38 @@
 
 #include "QmlObjectListModel.h"
 
-// ===========================================================================
-// index() overrides
-// ===========================================================================
-
-void ObjectListModelBaseTest::_indexValidRow()
+void ObjectListModelBaseTest::_emptyModel()
 {
-    QmlObjectListModel model;
-    QObject a, b;
-    model.append(&a);
-    model.append(&b);
-
-    const QModelIndex idx0 = model.index(0, 0);
-    QVERIFY(idx0.isValid());
-    QCOMPARE(idx0.row(), 0);
-    QCOMPARE(idx0.column(), 0);
-
-    const QModelIndex idx1 = model.index(1, 0);
-    QVERIFY(idx1.isValid());
-    QCOMPARE(idx1.row(), 1);
-}
-
-void ObjectListModelBaseTest::_indexInvalidRow()
-{
-    QmlObjectListModel model;
-    QObject a;
-    model.append(&a);
-
-    // Negative row
-    QVERIFY(!model.index(-1, 0).isValid());
-
-    // Beyond count
-    QVERIFY(!model.index(1, 0).isValid());
-    QVERIFY(!model.index(100, 0).isValid());
-}
-
-void ObjectListModelBaseTest::_indexNonZeroColumnInvalid()
-{
-    QmlObjectListModel model;
-    QObject a;
-    model.append(&a);
-
-    // Column must be 0 for a list model
-    QVERIFY(!model.index(0, 1).isValid());
-    QVERIFY(!model.index(0, 2).isValid());
-}
-
-void ObjectListModelBaseTest::_indexWithValidParentInvalid()
-{
-    QmlObjectListModel model;
-    QObject a, b;
-    model.append(&a);
-    model.append(&b);
-
-    const QModelIndex parentIdx = model.index(0, 0);
-    QVERIFY(parentIdx.isValid());
-
-    // A flat list model should return invalid for any child of a valid parent
-    QVERIFY(!model.index(0, 0, parentIdx).isValid());
-}
-
-// ===========================================================================
-// parent() override
-// ===========================================================================
-
-void ObjectListModelBaseTest::_parentAlwaysInvalid()
-{
-    QmlObjectListModel model;
-    QObject a;
-    model.append(&a);
-
-    const QModelIndex idx = model.index(0, 0);
-    QVERIFY(idx.isValid());
-
-    // parent() should always return invalid for a flat list
-    QVERIFY(!model.parent(idx).isValid());
-}
-
-// ===========================================================================
-// columnCount() override
-// ===========================================================================
-
-void ObjectListModelBaseTest::_columnCountAlwaysOne()
-{
-    QmlObjectListModel model;
-
-    // Empty model
+    const QmlObjectListModel model;
     QCOMPARE(model.columnCount(), 1);
-    QCOMPARE(model.columnCount(QModelIndex()), 1);
-
-    // With items
-    QObject a;
-    model.append(&a);
-    QCOMPARE(model.columnCount(), 1);
-
-    // With a valid parent index — still 1
-    const QModelIndex idx = model.index(0, 0);
-    QCOMPARE(model.columnCount(idx), 1);
-}
-
-// ===========================================================================
-// hasChildren() override
-// ===========================================================================
-
-void ObjectListModelBaseTest::_hasChildrenRootEmpty()
-{
-    QmlObjectListModel model;
-
-    // Root of an empty list has no children
     QVERIFY(!model.hasChildren(QModelIndex()));
+    QVERIFY(!model.index(0, 0).isValid());
 }
 
-void ObjectListModelBaseTest::_hasChildrenRootWithItems()
+/// A flat list has one column, and only its root has children
+void ObjectListModelBaseTest::_flatList()
 {
     QmlObjectListModel model;
-    QObject a;
+    QObject a, b;
     model.append(&a);
+    model.append(&b);
 
-    // Root of a non-empty list has children
+    QCOMPARE(model.columnCount(), 1);
     QVERIFY(model.hasChildren(QModelIndex()));
+    for (int row = 0; row < 2; row++) {
+        const QModelIndex index = model.index(row, 0);
+        QVERIFY(index.isValid());
+        QCOMPARE(index.row(), row);
+        QCOMPARE(index.column(), 0);
+        QVERIFY(!model.parent(index).isValid());
+        QVERIFY(!model.hasChildren(index));
+        QCOMPARE(model.columnCount(index), 1);
+        QVERIFY(!model.index(0, 0, index).isValid());
+    }
+
+    QVERIFY(!model.index(-1, 0).isValid());
+    QVERIFY(!model.index(2, 0).isValid());
+    QVERIFY(!model.index(0, 1).isValid());
 }
 
-void ObjectListModelBaseTest::_hasChildrenNonRootAlwaysFalse()
-{
-    QmlObjectListModel model;
-    QObject a;
-    model.append(&a);
-
-    const QModelIndex idx = model.index(0, 0);
-    QVERIFY(idx.isValid());
-
-    // Non-root item should never have children in a flat list
-    QVERIFY(!model.hasChildren(idx));
-}
-
-UT_REGISTER_TEST(ObjectListModelBaseTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(ObjectListModelBaseTest)

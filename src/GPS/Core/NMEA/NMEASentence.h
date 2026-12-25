@@ -16,12 +16,15 @@
 #include "GPSReceiverReports.h"
 
 namespace NMEA {
+
 constexpr int DECIMAL_BASE = 10;
 constexpr int HEX_BASE = 16;
 constexpr int CHECKSUM_DIGITS = 2;
 constexpr double MINUTES_PER_DEGREE = 60.0;
+constexpr double KNOTS_TO_METERS_PER_SECOND = 0.5144444444444445;
 
 namespace Field {
+
 constexpr size_t UTC_TIME = 1;
 constexpr size_t GGA_LATITUDE = 2;
 constexpr size_t GGA_LATITUDE_HEMISPHERE = 3;
@@ -35,6 +38,12 @@ constexpr size_t GGA_ALTITUDE_UNITS = 10;
 constexpr size_t GGA_GEOID_SEPARATION = 11;
 constexpr size_t GGA_GEOID_UNITS = 12;
 constexpr size_t GGA_MIN_FIELDS = GGA_GEOID_UNITS + 1;
+constexpr size_t GGA_CORRECTION_AGE = GGA_GEOID_UNITS + 1;
+// GNS shares the GGA coordinates, satellite count, HDOP and altitude, but omits the unit fields.
+constexpr size_t GNS_MODE = 6;
+constexpr size_t GNS_GEOID_SEPARATION = 10;
+constexpr size_t GNS_CORRECTION_AGE = 11;
+constexpr size_t GNS_MIN_FIELDS = 13;  ///< Through the reference station ID, which may be empty.
 constexpr size_t RMC_STATUS = 2;
 constexpr size_t RMC_LATITUDE = 3;
 constexpr size_t RMC_LATITUDE_HEMISPHERE = 4;
@@ -62,6 +71,10 @@ constexpr size_t VTG_TRUE_COURSE = 1;
 constexpr size_t VTG_SPEED_KNOTS = 5;
 constexpr size_t VTG_SPEED_KMH = 7;
 constexpr size_t VTG_MIN_FIELDS = VTG_SPEED_KMH + 1;
+// HDT and THS share their layout: the heading, then the letter T or a mode.
+constexpr size_t HEADING_TRUE = 1;
+constexpr size_t THS_MODE = 2;
+constexpr size_t HEADING_MIN_FIELDS = THS_MODE + 1;
 constexpr size_t ZDA_DAY = 2;
 constexpr size_t ZDA_MONTH = 3;
 constexpr size_t ZDA_YEAR = 4;
@@ -69,9 +82,11 @@ constexpr size_t ZDA_MIN_FIELDS = ZDA_YEAR + 1;
 constexpr size_t GST_LATITUDE_ERROR = 6;
 constexpr size_t GST_LONGITUDE_ERROR = 7;
 constexpr size_t GST_ALTITUDE_ERROR = 8;
+
 }  // namespace Field
 
 namespace GgaQuality {
+
 constexpr unsigned INVALID = 0;
 constexpr unsigned GPS = 1;
 constexpr unsigned DIFFERENTIAL = 2;
@@ -80,12 +95,16 @@ constexpr unsigned RTK_FLOAT = 5;
 constexpr unsigned ESTIMATED = 6;
 /// Manual input: the position a base station was fixed at.
 constexpr unsigned MANUAL = 7;
-constexpr unsigned MAX_VALUE = 8;
+constexpr unsigned SIMULATION = 8;
+constexpr unsigned MAX_VALUE = SIMULATION;
+
 }  // namespace GgaQuality
 
 namespace FixDimension {
+
 constexpr unsigned NO_FIX = 1;
 constexpr unsigned THREE_D = 3;
+
 }  // namespace FixDimension
 
 /// Autonomous GGA does not distinguish 2D/3D; the caller supplies its independently resolved quality.
@@ -117,8 +136,7 @@ template <class T>
         // Qt parses floating point in the C locale on every platform; libc++ before 20 has no floating-point
         // from_chars. Qt skips surrounding whitespace, which a field must not carry.
         constexpr std::string_view WHITESPACE = " \t\n\v\f\r";
-        if (WHITESPACE.find(field.front()) != std::string_view::npos ||
-            WHITESPACE.find(field.back()) != std::string_view::npos) {
+        if (WHITESPACE.find(field.front()) != std::string_view::npos || WHITESPACE.find(field.back()) != std::string_view::npos) {
             return std::nullopt;
         }
         bool ok = false;
@@ -168,7 +186,7 @@ struct Sentence
 [[nodiscard]] std::optional<uint32_t> hexNumber(std::string_view digits);
 
 /// Preserve empty fields, including the final field. Return zero on storage overflow.
-size_t splitFields(std::string_view text, std::span<std::string_view> fields);
+size_t splitFields(std::string_view text, std::span<std::string_view> fields, char separator = ',');
 
 /// Views into a single wire frame; the caller owns the backing bytes.
 struct Frame
@@ -193,7 +211,7 @@ struct Frame
 
 [[nodiscard]] std::optional<double> coordinate(std::string_view field, std::string_view hemisphere, bool latitude);
 
-struct GGA
+struct Fix
 {
     double latitude = NAN;
     double longitude = NAN;
@@ -202,10 +220,17 @@ struct GGA
     double hdop = NAN;
     unsigned quality = GgaQuality::INVALID;
     std::optional<unsigned> satellitesUsed = std::nullopt;
+    /// Seconds, with a quality that uses corrections.
+    std::optional<double> correctionAge = std::nullopt;
 };
+
+using GGA = Fix;
 
 /// Quality zero is a valid fix-loss observation with empty coordinates and optional hemisphere fields.
 [[nodiscard]] std::optional<GGA> gga(const Sentence& input);
+
+/// A GNS fix in GGA units, with the strongest mode across constellations. A mode-less supplement carries no fix.
+[[nodiscard]] std::optional<Fix> gns(const Sentence& input);
 
 std::optional<int> utcMilliseconds(std::string_view field);
 
@@ -246,6 +271,9 @@ struct VTG
 
 [[nodiscard]] std::optional<VTG> vtg(const Sentence& input);
 
+/// The heading of an HDT or THS sentence in degrees from true north, NaN when the receiver reports that it has none.
+[[nodiscard]] std::optional<double> trueHeading(const Sentence& input);
+
 struct ZDA
 {
     std::optional<int> utcMilliseconds;
@@ -258,11 +286,20 @@ struct NavigationStatus
 {
     bool valid = false;
     std::optional<int> utcMilliseconds;
+    std::optional<Fix> fix = std::nullopt;
+    std::optional<int> systemId = std::nullopt;
 };
 
 /// Receiver-declared validity, independent of coordinate availability. A valid flag alone is not a usable fix.
 /// GSA is untimed; malformed/unsupported status fields return no observation.
 [[nodiscard]] std::optional<NavigationStatus> navigationStatus(const Sentence& input);
+
+/// Both assemblers consume the same parsed fix and receiver status during one input line.
+struct NavigationSentence
+{
+    const Sentence& sentence;
+    std::optional<NavigationStatus> status = navigationStatus(sentence);
+};
 
 struct GST
 {
@@ -271,9 +308,11 @@ struct GST
 };
 
 [[nodiscard]] std::optional<GST> gst(const Sentence& input);
+
 }  // namespace NMEA
 
 namespace NMEAUtils {
+
 /// @a body as one "$<body>*hh\r\n" sentence, with uppercase checksum digits.
 [[nodiscard]] QByteArray frame(QByteArrayView body);
 

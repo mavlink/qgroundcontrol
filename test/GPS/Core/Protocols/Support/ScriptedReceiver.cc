@@ -36,8 +36,7 @@ std::optional<QByteArray> ScriptedReceiver::Model::takeLine(QByteArray& pending)
     return command;
 }
 
-GPSWriteResult ScriptedReceiver::Model::handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                                      const WriteContext& context)
+GPSWriteResult ScriptedReceiver::Model::handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const WriteContext& context)
 {
     Q_UNUSED(receiver)
     Q_UNUSED(context)
@@ -135,18 +134,14 @@ GPSReadResult ScriptedReceiver::read(std::span<uint8_t> buffer, std::chrono::mil
 
 GPSRuntimeIO ScriptedReceiver::makeIO(GPSRuntimeIO io)
 {
-    io.read = [this](std::span<uint8_t> bytes, GPSDeadline deadline) {
-        return _read(bytes, std::chrono::milliseconds::zero(), deadline);
-    };
+    io.read = [this](std::span<uint8_t> bytes, GPSDeadline deadline) { return _read(bytes, std::chrono::milliseconds::zero(), deadline); };
     io.write = [this](std::span<const uint8_t> bytes, GPSDeadline deadline) {
         WriteContext context;
         context.protocolDeadline = deadline;
         context.hasProtocolDeadline = true;
         return _write(QByteArrayView(bytes).toByteArray(), context);
     };
-    io.setBaudrate = [this](unsigned baudrate) {
-        return _setBaudrate(baudrate) ? GPSBaudStatus::Configured : GPSBaudStatus::Unsupported;
-    };
+    io.setBaudrate = [this](unsigned baudrate) { return _setBaudrate(baudrate) ? GPSBaudStatus::Configured : GPSBaudStatus::Unsupported; };
     return io;
 }
 
@@ -184,8 +179,16 @@ GPSWriteResult ScriptedReceiver::writeData(QByteArrayView bytes, QDeadlineTimer 
     return _write(bytes.toByteArray(), context);
 }
 
-GPSReadResult ScriptedReceiver::_read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout,
-                                      std::optional<GPSDeadline> deadline)
+GPSWriteResult ScriptedReceiver::writeExpired(QByteArrayView bytes)
+{
+    // GPSDriver already checked the virtual deadline. Host preemption cannot advance a scripted clock.
+    if (!_clock) {
+        return GPSTransport::writeExpired(bytes);
+    }
+    return writeData(bytes, QDeadlineTimer(configurationWriteTimeout(), Qt::PreciseTimer));
+}
+
+GPSReadResult ScriptedReceiver::_read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout, std::optional<GPSDeadline> deadline)
 {
     ++_reads;
     if (_readHandler) {
@@ -243,8 +246,7 @@ GPSWriteResult ScriptedReceiver::_write(const QByteArray& bytes, const WriteCont
         _commands.append(*command);
         if (_baudrateMatches()) {
             const auto result = _model->handleCommand(*this, *command, context);
-            if (result.status != GPSWriteStatus::Completed || result.acceptedBytes != command->size() ||
-                result.writtenBytes != command->size()) {
+            if (result.status != GPSWriteStatus::Completed || result.acceptedBytes != command->size() || result.writtenBytes != command->size()) {
                 return result;
             }
         }

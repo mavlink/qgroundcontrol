@@ -14,10 +14,13 @@ class FailureInjection : public QObject
     Q_OBJECT
     QML_NAMED_ELEMENT(FailureInjection)
     QML_SINGLETON
+
+    // clang-format off
     Q_PROPERTY(QVariantList units READ units CONSTANT)  ///< [{ name, unit }]
     Q_PROPERTY(QVariantList types READ types CONSTANT)  ///< [{ name, type }]
-    Q_PROPERTY(QVariantList activity READ activity NOTIFY
-                   activityChanged)  ///< newest first: [{ time, unitName, typeName, instance, result }]
+
+    Q_PROPERTY(QVariantList activity READ activity NOTIFY activityChanged)  ///< newest first: [{ time, unitName, typeName, instance, result }]
+    // clang-format on
 
 public:
     explicit FailureInjection(QObject* parent = nullptr);
@@ -30,11 +33,9 @@ public:
 
     /// Add a log row (prepended, newest first, result "pending") without tracking the unit for Reset.
     /// instanceLabel is a display descriptor for the affected instance(s), e.g. "all", "2", "1, 3, 5".
-    Q_INVOKABLE void logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel,
-                            const QString& time);
+    Q_INVOKABLE void logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel, const QString& time);
     /// Record one injected failure: adds a log row and remembers the unit so Reset can restore it.
-    Q_INVOKABLE void logInjection(const QString& unitName, const QString& typeName, int unitEnum,
-                                  const QString& instanceLabel, const QString& time);
+    Q_INVOKABLE void logInjection(const QString& unitName, const QString& typeName, int unitEnum, const QString& instanceLabel, const QString& time);
     /// Resolve the oldest still-pending injection with a MAV_RESULT ack code; sets the row result.
     /// failureCode (Vehicle::MavCmdResultFailureCode_t) carries the reason when the command never
     /// reached the vehicle, which ackResult alone cannot express.
@@ -49,9 +50,6 @@ public:
     /// Note the active vehicle's system id; a switch to a different vehicle clears the session so Reset all
     /// can't target the wrong vehicle. Id 0 (no vehicle: transient disconnect/reboot) is ignored.
     Q_INVOKABLE void notifyActiveVehicle(quint32 vehicleId);
-    /// Vehicle parameters that refine how a (unit, type) failure manifests, e.g. BATTERY+WRONG ->
-    /// SYS_FAIL_BAT_LVL. Returns [{ param, label }]; empty when the combo has no detail parameters.
-    Q_INVOKABLE QVariantList detailParams(int unitEnum, int typeEnum) const;
 
 signals:
     void activityChanged(void);

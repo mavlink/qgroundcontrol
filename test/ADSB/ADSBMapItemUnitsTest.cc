@@ -2,7 +2,6 @@
 
 #include <memory>
 
-#include <QtCore/QScopeGuard>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
@@ -30,9 +29,6 @@ QString labelText(QObject* item)
 void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
-    const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     QQmlEngine engine;
@@ -56,4 +52,4 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
     QCOMPARE(labelText(item.get()), QStringLiteral("328 ft\nTEST"));
 }
 
-UT_REGISTER_TEST(ADSBMapItemUnitsTest, TestLabel::Unit)
+UT_REGISTER_TEST(ADSBMapItemUnitsTest)

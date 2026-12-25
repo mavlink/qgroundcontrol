@@ -1,18 +1,22 @@
 {
   "$schema": "build-config.schema.json",
   "qt": {
-    "version": "6.12.0",
-    "minimum_version": "6.12.0",
-    "modules": "qtgraphs qtlocation qtpositioning qtspeech qtmultimedia qtserialport qtimageformats qtshadertools qtconnectivity qtquick3d qtsensors qtscxml qtwebsockets qthttpserver"
+    "version": "6.12.1",
+    "minimum_version": "6.12.1",
+    "modules": "qtgraphs qtpositioning qtspeech qtmultimedia qtserialport qtimageformats qtshadertools qtconnectivity qtquick3d qtsensors qtscxml qtwebsockets qthttpserver"
   },
   "android": {
     "platform": "36",
     "min_sdk": "28",
     "build_tools": "36.0.0",
     "cmdline_tools": "14742923",
-    "cmdline_tools_sha256": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
-    "ndk_version": "r27c",
-    "ndk_full_version": "27.2.12479018",
+    "cmdline_tools_sha256": {
+      "linux": "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7",
+      "mac": "ed304c5ede3718541e4f978e4ae870a4d853db74af6c16d920588d48523b9dee",
+      "win": "cc610ccbe83faddb58e1aa68e8fc8743bb30aa5e83577eceb4cc168dae95f9ee"
+    },
+    "ndk_version": "r30",
+    "ndk_full_version": "30.0.16248370",
     "java_version": "21",
     "openssl_version": "3.5.9",
     "openssl_sha256": "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
@@ -25,13 +29,11 @@
   },
   "build": {
     "cmake_minimum_version": "3.28",
-    "cmake_version": "4.4.2",
-    "ninja_version": "1.13.2",
     "platform_workflows": "Linux,Windows,MacOS,Android,iOS"
   },
   "gstreamer": {
     "version": {
-      "minimum": "1.20.0",
+      "minimum": "1.24.0",
       "sdk": "1.28.9"
     },
     "package_url": "https://gstreamer.freedesktop.org/data/pkg",
@@ -47,6 +49,10 @@
     "plugins": {
       "common": [
         "app",
+        "audioconvert",
+        "audioparsers",
+        "audioresample",
+        "autodetect",
         "coreelements",
         "coretracers",
         "isomp4",
@@ -67,27 +73,30 @@
         "udp",
         "videoparsersbad",
         "vpx",
-        "videoconvertscale",
-        "videoconvert",
-        "videoscale"
+        "videoconvertscale"
       ],
       "android": [
         "androidmedia",
-        "dav1d"
+        "dav1d",
+        "opensles"
       ],
       "apple": [
         "applemedia",
-        "dav1d"
+        "dav1d",
+        "osxaudio"
       ],
       "windows": [
         "d3d",
         "d3d11",
         "d3d12",
         "dav1d",
-        "nvcodec"
+        "nvcodec",
+        "wasapi"
       ],
       "linux": [
+        "alsa",
         "nvcodec",
+        "pulseaudio",
         "qsv",
         "switchbin",
         "va"
@@ -107,9 +116,6 @@
     "ca_bundle_sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285"
   },
   "gstreamer_plugin_policy": {
-    "alternates": [
-      "videoconvertscale|videoconvert+videoscale"
-    ],
     "bundle_required": [
       "coreelements",
       "isomp4",
@@ -181,13 +187,6 @@
         "x86_64": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
         "aarch64": "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
       }
-    },
-    "appimagelint": {
-      "repository": "TheAssassin/appimagelint",
-      "tag": "continuous",
-      "sha256": {
-        "x86_64": "61dc4ec2d5697249644bb559ac917bd60196bc2eebb9752582f976f717ab7869"
-      }
     }
   },
   "analysis": {
@@ -203,37 +202,41 @@
   "tools": {
     "ccache": {
       "repository": "ccache/ccache",
-      "version": "4.13.6",
+      "version": "4.14.4",
       "sha256": {
-        "linux-x86_64-glibc": "508b2a1217dc6e04a23e967c7b95a0fb45d8a7e16fde9e180919698f2e2be060",
-        "linux-aarch64-glibc": "9cdd30c768a5b06d27bea8ec28b138735c30910c1e845b66f522687ae950dadc",
-        "windows-x86_64": "3d7cebb05850ad704e197b3f1d3f0f924ab6c9fdfc561578e146184fe9d89380",
-        "windows-aarch64": "bec01846b06d6d87bf35eda50544d7c8bf9b9a4859f218417a7081aa45d7fd47",
-        "darwin": "0274210ec9c9936ed5711d59b0de3167a51216a588ddde35f6bc828f366fe6d9"
+        "linux-x86_64-glibc": "dbc51b98cf6813a9c46b410d1859a010043a20e161f762e483079f87af6f34ba",
+        "linux-aarch64-glibc": "c39dee23d2c9f65d1cfff62d44d93511d7f618978b4b436da806b137fe9799b4",
+        "windows-x86_64": "e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e",
+        "windows-aarch64": "e69a95ddc9772eb14dda60fd1e0cbb7b4b16f8a92f130654139f7f3edebc2b15",
+        "darwin": "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72"
       }
     },
     "mold": {
       "repository": "rui314/mold",
-      "version": "2.41.0",
+      "version": "3.0.0",
       "sha256": {
-        "x86_64": "a3696680d99e692970590a178bc3a33d78d60d1c6dc9db7a11b557b02b751f5d",
-        "aarch64": "946de2774b06a71346bd59b55fddba610b65b8d93c3a4a1559cc84e103472710"
-      }
-    },
-    "sccache": {
-      "repository": "mozilla/sccache",
-      "version": "0.18.0",
-      "sha256": {
-        "x86_64": "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89",
-        "aarch64": "2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a"
+        "x86_64": "6c90d4a474c7c0409dfb575be03a5345878ac14fdba18de8b40fa58c60121189",
+        "aarch64": "52c759d3689babaea4c42af2f31062a74ab83e17ffb5a8090232534c67b70577"
       }
     },
     "grype": {
       "repository": "anchore/grype",
-      "version": "0.110.0",
+      "version": "0.122.1",
       "sha256": {
-        "x86_64": "aaa98d27d2d7efd9317c6a1ad6d9b15f3e65bab320e7d03bde41e251387bb71c",
-        "aarch64": "804041ee69f119022e3e866741a558eae6f2df372a5dc1a5376d456d16f8c931"
+        "linux-x86_64": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
+        "linux-aarch64": "819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da"
+      }
+    },
+    "syft": {
+      "repository": "anchore/syft",
+      "version": "1.57.2",
+      "sha256": {
+        "linux-x86_64": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+        "linux-aarch64": "8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6",
+        "darwin-x86_64": "73c6100bc43fbcc1c99aed3428d859c6289c4076be7e296dde7e427324c15908",
+        "darwin-aarch64": "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224",
+        "windows-x86_64": "0a10e03ffd124c304fd7e7491262dba2e5f68eb12378b106d7525146675b2e3a",
+        "windows-aarch64": "7f3cace29c2a7d2478de834aaa42663b8dbf82c9e8abc6a0917b437584ea54e1"
       }
     },
     "packer": {
@@ -253,18 +256,30 @@
         "linux-x86_64": "c3bffa3ab059464c757e40ceec04550628e42b46d12ee4ce873742c4022bfdc5",
         "linux-aarch64": "2117505f9701ef84f6f7257024d91ef86da3659d6e55a6b1d6b65f15de592dda",
         "darwin-x86_64": "25a87a0f2694853765cfa7cb3827fb6748ce9835d4384954615f1b42ea6e2ca7",
-        "darwin-aarch64": "9c26b071fbdfb2f4d8fa77fa30875b6ee1b5687c11bf30b5fe6148b80206a0df"
+        "darwin-aarch64": "9c26b071fbdfb2f4d8fa77fa30875b6ee1b5687c11bf30b5fe6148b80206a0df",
+        "windows-x86_64": "b9e2a96eee42c86800310e25515b639a0d14098eeb0ade0e36a9a3eb8e8dd8ba",
+        "windows-aarch64": "828e8868b7910975fcc5c399a0c21f0b72cf17e0d84c8782e7c4d30290df1ac1"
       }
     },
-    "clang_build_analyzer": {
-      "repository": "aras-p/ClangBuildAnalyzer",
-      "version": "1.6.0",
+    "uv": {
+      "repository": "astral-sh/uv",
       "sha256": {
-        "linux-x86_64": "afbb05054712228bfde56ed388f634706e123c2be39290f0c86c1e336a31fa12"
+        "linux-x86_64": "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab",
+        "linux-aarch64": "9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767",
+        "windows-x86_64": "acd56d3aa1f34368c52f7f5d3230abdf3e17f43247c396c0096821f5219b5c6c",
+        "windows-aarch64": "3992b7145b046670430ef0b7797c6df30072f934c944cc3cd0ef67630eef2055",
+        "darwin-x86_64": "75e3ab5a3697d6dcc63c1a164d22e1737b7f3d14f81ee0a139eae6727f95def5",
+        "darwin-aarch64": "fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
       }
     },
-    "bloaty": {
-      "revision": "87082741b1cc0a97cd84bd17cd4ee41d70a42fc6"
+    "jdk": {
+      "repository": "adoptium/temurin21-binaries",
+      "tag": "jdk-21.0.13.1+2",
+      "sha256": {
+        "linux-x86_64": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e",
+        "darwin-x86_64": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d",
+        "darwin-aarch64": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14"
+      }
     }
   }
 }

@@ -16,6 +16,7 @@ class VideoSettings;
 
 /// Maps the video settings and a camera's advertised stream to what a stream source's VideoReceiver plays.
 namespace VideoStreamResolver {
+
 Q_NAMESPACE
 QML_NAMED_ELEMENT(VideoSourceRole)
 
@@ -31,7 +32,7 @@ enum class Role : uint8_t
 };
 Q_ENUM_NS(Role)
 
-/// The video settings that resolve(), forcedAspectRatio() and displayConfig() read.
+/// The video settings that resolve(), forcedAspectRatio(), rotation() and displayConfig() read.
 struct Settings
 {
     QString videoSource;
@@ -41,11 +42,16 @@ struct Settings
     uint32_t rtspTimeoutSec = 8;
     bool lowLatency = false;
     int rtpJitterLatencyMs = 80;
+    bool audio = false;
     int softwareDecoderThreads = 1;
     bool autoReconnect = true;
+    bool acceptSelfSignedCertificates = false;
+    QString trustedCertificates;
     QByteArray conversionElement;
-    /// Width over height the configured source is stretched to; 0 for the video's own.
+    /// Width over height the configured source is stretched to, before rotation turns it; 0 for the video's own.
     double forcedAspectRatio = 0;
+    /// Clockwise degrees the configured source is turned by: 0, 90, 180 or 270.
+    int rotation = 0;
     bool forceCpuVideoPath = false;
     VideoDecoderOption forceVideoDecoder = VideoDecoderOption::Default;
 };
@@ -57,9 +63,14 @@ Settings snapshot(VideoSettings* videoSettings);
 /// arguments: a camera's stream never changes the user's settings.
 std::optional<VideoReceiver::Config> resolve(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role);
 
-/// Width over height the picture of the source of @p role is stretched to; 0 for the video's own. Only the manually
-/// configured stream has one: a camera says what its streams are.
+/// Width over height the picture of the source of @p role is stretched to, as shown: the other way round for one that
+/// rotation() puts on its side. 0 for the video's own. Only the manually configured stream has one: a camera says what
+/// its streams are.
 double forcedAspectRatio(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role);
+
+/// Clockwise degrees the picture of the source of @p role is turned by, on top of the rotation its camera reports. As
+/// for forcedAspectRatio(), only the manually configured stream has one.
+int rotation(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role);
 
 /// The display sink settings of the source of @p role: GPU zero-copy unless the CPU path or a software decoder is
 /// forced, and no scaling to square pixels for a picture that is stretched to a forced ratio anyway.

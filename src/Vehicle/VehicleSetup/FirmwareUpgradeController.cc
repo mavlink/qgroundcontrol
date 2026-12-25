@@ -1,164 +1,86 @@
 ﻿#include "FirmwareUpgradeController.h"
-#include "PX4FirmwareUpgradeThread.h"
-#include "Bootloader.h"
-#include "QGCFileDownload.h"
-#include "QGCOptions.h"
-#include "QGCCorePlugin.h"
+
+#include <algorithm>
+
+#include <QtCore/QVersionNumber>
+
+#include "AppMessages.h"
+#include "Fact.h"
+#include "FirmwareCatalog.h"
+#include "FirmwareImage.h"
 #include "FirmwarePluginManager.h"
 #include "FirmwareUpgradeSettings.h"
-#include "SettingsManager.h"
-#include "JsonParsing.h"
 #include "LinkManager.h"
 #include "MultiVehicleManager.h"
-#include "FirmwareImage.h"
-#include "Fact.h"
+#include "PX4FirmwareUpgradeThread.h"
+#include "QGCCorePlugin.h"
+#include "QGCFileDownload.h"
 #include "QGCLoggingCategory.h"
-
-#include <QtCore/QDir>
+#include "QGCOptions.h"
+#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(FirmwareUpgradeControllerLog, "Vehicle.VehicleSetup.FirmwareUpgradeController")
-#include <QtCore/QStandardPaths>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
-#include <QtCore/QJsonArray>
 
-struct FirmwareToUrlElement_t {
-    FirmwareUpgradeController::AutoPilotStackType_t     stackType;
-    FirmwareUpgradeController::FirmwareBuildType_t      firmwareType;
-    FirmwareUpgradeController::FirmwareVehicleType_t    vehicleType;
-    QString                                             url;
+namespace {
+
+constexpr FirmwareUpgradeController::FirmwareBuildType_t kDownloadedBuildTypes[] = {
+    FirmwareUpgradeController::StableFirmware,
+    FirmwareUpgradeController::BetaFirmware,
+    FirmwareUpgradeController::DeveloperFirmware,
 };
 
-// See PX4 Bootloader board_types.txt - https://raw.githubusercontent.com/PX4/PX4-Bootloader/master/board_types.txt
-static QMap<int, QString> px4_board_name_map {
-    {9, "px4_fmu-v2_default"},
-    {255, "px4_fmu-v3_default"}, // Simulated board id for V3 which is a V2 board which supports larger flash space
-    {11, "px4_fmu-v4_default"},
-    {13, "px4_fmu-v4pro_default"},
-    {20, "uvify_core_default"},
-    {50, "px4_fmu-v5_default"},
-    {51, "px4_fmu-v5x_default"},
-    {52, "px4_fmu-v6_default"},
-    {53, "px4_fmu-v6x_default"},
-    {54, "px4_fmu-v6u_default"},
-    {56, "px4_fmu-v6c_default"},
-    {57, "ark_fmu-v6x_default"},
-    {59, "ark_fpv_default"},
-    {35, "px4_fmu-v6xrt_default"},
-    {55, "sky-drones_smartap-airlink_default"},
-    {88, "airmind_mindpx-v2_default"},
-    {12, "bitcraze_crazyflie_default"},
-    {14, "bitcraze_crazyflie21_default"},
-    {42, "omnibus_f4sd_default"},
-    {33, "mro_x21_default"},
-    {65, "intel_aerofc-v1_default"},
-    {123, "holybro_kakutef7_default"},
-    {41775, "modalai_fc-v1_default"},
-    {41776, "modalai_fc-v2_default"},
-    {78, "holybro_pix32v5_default"},
-    {79, "holybro_can-gps-v1_default"},
-    {28, "nxp_fmuk66-v3_default"},
-    {30, "nxp_fmuk66-e_default"},
-    {31, "nxp_fmurt1062-v1_default"},
-    {37, "nxp_mr-tropic_default"},
-    {85, "freefly_can-rtk-gps_default"},
-    {120, "cubepilot_cubeyellow_default"},
-    {136, "mro_x21-777_default"},
-    {139, "holybro_durandal-v1_default"},
-    {140, "cubepilot_cubeorange_default"},
-    {1063, "cubepilot_cubeorangeplus_default"},
-    {141, "mro_ctrl-zero-f7_default"},
-    {142, "mro_ctrl-zero-f7-oem_default"},
-    {212, "thepeach_k1_default"},
-    {213, "thepeach_r1_default"},
-    {1009, "cuav_nora_default"},
-    {1010, "cuav_x7pro_default"},
-    {1017, "mro_pixracerpro_default"},
-    {1022, "mro_ctrl-zero-classic_default"},
-    {1023, "mro_ctrl-zero-h7_default"},
-    {1024, "mro_ctrl-zero-h7-oem_default"},
-    {1048, "holybro_kakuteh7_default"},
-    {1053, "holybro_kakuteh7v2_default"},
-    {1054, "holybro_kakuteh7mini_default"},
-    {1058, "holybro_kakuteh7mini_default"},
-    {1105, "holybro_kakuteh7-wing_default"},
-    {1110, "jfb_jfb110_default"},
-    {1200, "jfb_jfb200_default"},
-    {1209, "gearup_airbrainh743_default"},
-    {1218, "amovlab_flycore_default"},
-    {1198, "aedrox_aedroxh7_default"},
-    {1123, "siyi_n7_default"},
-    {1124, "3dr_ctrl-zero-h7-oem-revg_default"},
-    {1949, "agam_fmu-v6xrt_default"},
-    {5600, "zeroone_x6_default"},
-    {6110, "svehicle_e2_default"},
-    {7000, "cuav_7-nano_default"},
-    {7001, "cuav_fmu-v6x_default"},
-    {7002, "cuav_x25-evo_default"},
-    {7003, "cuav_x25-super_default"},
-    {7004, "cuav_x25-mega_default"},
-    {7120, "accton-godwit_ga1_default"},
-    {7122, "accton-godwit_gfh7_default"},
-	{1183, "narinfc_h7_default"}
-};
-
-uint qHash(const FirmwareUpgradeController::FirmwareIdentifier& firmwareId)
+/// @return true: this build of the application supports vehicles which run the flight stack
+bool stackSupported(FirmwareUpgradeController::AutoPilotStackType_t stack)
 {
-    return static_cast<uint>(( firmwareId.autopilotStackType |
-                               (firmwareId.firmwareType << 8) |
-                               (firmwareId.firmwareVehicleType << 16) ));
+    return FirmwarePluginManager::instance()->firmwareClassSupported(
+        stack == FirmwareUpgradeController::AutoPilotStackAPM ? QGCMAVLink::FirmwareClassArduPilot : QGCMAVLink::FirmwareClassPX4);
 }
+
+}  // namespace
 
 /// @Brief Constructs a new FirmwareUpgradeController Widget. This widget is used within the PX4VehicleConfig set of screens.
 FirmwareUpgradeController::FirmwareUpgradeController(void)
-    : _singleFirmwareURL                (QGCCorePlugin::instance()->options()->firmwareUpgradeSingleURL())
-    , _singleFirmwareMode               (!_singleFirmwareURL.isEmpty())
-    , _downloadingFirmwareList          (false)
-    , _statusLog                        (nullptr)
-    , _selectedFirmwareBuildType        (StableFirmware)
-    , _image                            (nullptr)
-    , _apmBoardDescriptionReplaceText   ("<APMBoardDescription>")
-    , _apmChibiOSSetting                (SettingsManager::instance()->firmwareUpgradeSettings()->apmChibiOS())
-    , _apmVehicleTypeSetting            (SettingsManager::instance()->firmwareUpgradeSettings()->apmVehicleType())
+    : _singleFirmwareURL(QGCCorePlugin::instance()->options()->firmwareUpgradeSingleURL())
+    , _singleFirmwareMode(!_singleFirmwareURL.isEmpty())
+    , _catalog(new FirmwareCatalog(this))
+    , _image(nullptr)
+    , _apmVehicleTypeSetting(SettingsManager::instance()->firmwareUpgradeSettings()->apmVehicleType())
 {
-    _manifestMavFirmwareVersionTypeToFirmwareBuildTypeMap["OFFICIAL"] =  StableFirmware;
-    _manifestMavFirmwareVersionTypeToFirmwareBuildTypeMap["BETA"] =      BetaFirmware;
-    _manifestMavFirmwareVersionTypeToFirmwareBuildTypeMap["DEV"] =       DeveloperFirmware;
-
-    _manifestMavTypeToFirmwareVehicleTypeMap["Copter"] =        CopterFirmware;
-    _manifestMavTypeToFirmwareVehicleTypeMap["HELICOPTER"] =    HeliFirmware;
-    _manifestMavTypeToFirmwareVehicleTypeMap["FIXED_WING"] =    PlaneFirmware;
-    _manifestMavTypeToFirmwareVehicleTypeMap["GROUND_ROVER"] =  RoverFirmware;
-    _manifestMavTypeToFirmwareVehicleTypeMap["SUBMARINE"] =     SubFirmware;
-
     _threadController = new PX4FirmwareUpgradeThreadController(this);
     Q_CHECK_PTR(_threadController);
 
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::foundBoard,             this, &FirmwareUpgradeController::_foundBoard);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::noBoardFound,           this, &FirmwareUpgradeController::_noBoardFound);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::boardGone,              this, &FirmwareUpgradeController::_boardGone);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::foundBoardInfo,         this, &FirmwareUpgradeController::_foundBoardInfo);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::error,                  this, &FirmwareUpgradeController::_error);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::updateProgress,         this, &FirmwareUpgradeController::_updateProgress);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::status,                 this, &FirmwareUpgradeController::_status);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::eraseStarted,           this, &FirmwareUpgradeController::_eraseStarted);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::eraseComplete,          this, &FirmwareUpgradeController::_eraseComplete);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::flashComplete,          this, &FirmwareUpgradeController::_flashComplete);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::updateProgress,         this, &FirmwareUpgradeController::_updateProgress);
-    connect(_threadController, &PX4FirmwareUpgradeThreadController::portsAvailable,         this, &FirmwareUpgradeController::_portsAvailable);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::foundBoard, this, &FirmwareUpgradeController::_foundBoard);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::boardGone, this, &FirmwareUpgradeController::_boardGone);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::foundBoardInfo, this, &FirmwareUpgradeController::_foundBoardInfo);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::error, this, &FirmwareUpgradeController::_error);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::updateProgress, this, &FirmwareUpgradeController::_updateProgress);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::status, this, &FirmwareUpgradeController::_status);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::eraseStarted, this, &FirmwareUpgradeController::_eraseStarted);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::eraseComplete, this, &FirmwareUpgradeController::_eraseComplete);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::programStarted, this, [this] { _enterFlashState(FlashState::Programming); });
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::verifyStarted, this, [this] { _enterFlashState(FlashState::Verifying); });
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::rebootStarted, this, [this] { _enterFlashState(FlashState::Rebooting); });
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::flashComplete, this, &FirmwareUpgradeController::_flashComplete);
+    connect(_threadController, &PX4FirmwareUpgradeThreadController::portsAvailable, this, &FirmwareUpgradeController::_portsAvailable);
 
     connect(&_eraseTimer, &QTimer::timeout, this, &FirmwareUpgradeController::_eraseProgressTick);
 
-    // Only offer ArduPilot firmware when an ArduPilot plugin factory is registered
-    if (FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot)) {
-        connect(_apmChibiOSSetting,     &Fact::rawValueChanged, this, &FirmwareUpgradeController::_buildAPMFirmwareNames);
-        connect(_apmVehicleTypeSetting, &Fact::rawValueChanged, this, &FirmwareUpgradeController::_buildAPMFirmwareNames);
-    }
+    connect(_apmVehicleTypeSetting, &Fact::rawValueChanged, this, &FirmwareUpgradeController::_updateReleases);
+    connect(_catalog, &FirmwareCatalog::px4VersionsChanged, this, &FirmwareUpgradeController::_updateReleases);
+    connect(_catalog, &FirmwareCatalog::arduPilotManifestChanged, this, &FirmwareUpgradeController::_updateReleases);
+    connect(_catalog, &FirmwareCatalog::arduPilotNotesChanged, this, &FirmwareUpgradeController::_updateReleaseNotes);
+    connect(_catalog, &FirmwareCatalog::arduPilotManifestChanged, this, &FirmwareUpgradeController::preparedFirmwareChanged);
+    connect(_catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged, this, &FirmwareUpgradeController::_updateReleases);
+    connect(_catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged, this, &FirmwareUpgradeController::downloadingFirmwareListChanged);
 
-    _determinePX4StableVersion();
-
-    if (FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot)) {
-        _downloadArduPilotManifest();
+    // Tests must not depend on the firmware servers
+    if (!QGC::runningUnitTests()) {
+        if (stackSupported(AutoPilotStackAPM)) {
+            _catalog->downloadArduPilotManifest();
+        }
+        if (stackSupported(AutoPilotStackPX4)) {
+            _catalog->downloadPX4Versions();
+        }
     }
 }
 
@@ -167,7 +89,7 @@ FirmwareUpgradeController::~FirmwareUpgradeController()
     LinkManager::instance()->setConnectionsAllowed();
 }
 
-void FirmwareUpgradeController::startBoardSearch(void)
+void FirmwareUpgradeController::_suspendConnections()
 {
     LinkManager::instance()->setConnectionsSuspended(tr("Connect not allowed during Firmware Upgrade."));
 
@@ -176,94 +98,167 @@ void FirmwareUpgradeController::startBoardSearch(void)
         // We have to disconnect any inactive links
         LinkManager::instance()->disconnectAll();
     }
+}
 
+void FirmwareUpgradeController::startBoardSearch(void)
+{
+    _suspendConnections();
+
+    _setFlashState(FlashState::Idle);
     _bootloaderFound = false;
-    _startFlashWhenBootloaderFound = false;
     _threadController->startFindBoardLoop();
 }
 
-void FirmwareUpgradeController::flash(AutoPilotStackType_t stackType,
-                                      FirmwareBuildType_t firmwareType,
-                                      FirmwareVehicleType_t vehicleType)
+void FirmwareUpgradeController::prepareFirmware(const QString& source)
 {
-    qCDebug(FirmwareUpgradeControllerLog) << "FirmwareUpgradeController::flash stackType:firmwareType:vehicleType" << stackType << firmwareType << vehicleType;
-    FirmwareIdentifier firmwareId = FirmwareIdentifier(stackType, firmwareType, vehicleType);
-    if (_bootloaderFound) {
-        _getFirmwareFile(firmwareId);
-    } else {
-        // We haven't found the bootloader yet. Need to wait until then to flash
-        _startFlashWhenBootloaderFound = true;
-        _startFlashWhenBootloaderFoundFirmwareIdentity = firmwareId;
-        _firmwareFilename.clear();
+    if (!_bootloaderFound || _flashing()) {
+        return;
     }
+    _firmwareFilename = source;
+    _downloadFirmware();
 }
 
-void FirmwareUpgradeController::flashFirmwareUrl(QString firmwareFlashUrl)
+void FirmwareUpgradeController::chooseFirmware()
 {
-    _firmwareFilename = firmwareFlashUrl;
-    if (_bootloaderFound) {
-        _downloadFirmware();
-    } else {
-        // We haven't found the bootloader yet. Need to wait until then to flash
-        _startFlashWhenBootloaderFound = true;
+    if (!_bootloaderFound || _flashing()) {
+        return;
     }
-}
-
-void FirmwareUpgradeController::flash(const FirmwareIdentifier& firmwareId)
-{
-    flash(firmwareId.autopilotStackType, firmwareId.firmwareType, firmwareId.firmwareVehicleType);
-}
-
-void FirmwareUpgradeController::flashSingleFirmwareMode(FirmwareBuildType_t firmwareType)
-{
-    flash(SingleFirmwareMode, firmwareType, DefaultVehicleFirmware);
+    _abandonDownload();
+    _discardPreparedFirmware();
+    _setFlashState(FlashState::SelectingFirmware);
 }
 
 void FirmwareUpgradeController::cancel(void)
 {
-    _eraseTimer.stop();
-    _flashCancelled = true;
-    if (_activeDownloader) {
-        _activeDownloader->cancel();
+    if (_flashState == FlashState::Idle || _flashing()) {
+        return;
     }
+    _stopUpgrade();
+    _setFlashState(FlashState::Idle);
+}
+
+void FirmwareUpgradeController::_stopUpgrade()
+{
+    _eraseTimer.stop();
+    _abandonDownload();
+    _discardPreparedFirmware();
+    _bootloaderFound = false;
     _threadController->cancel();
+}
+
+void FirmwareUpgradeController::_abandonDownload()
+{
+    // Cancelling reports the download as finished, which must not count as a failure
+    QGCFileDownload* const downloader = _activeDownloader;
+    _activeDownloader = nullptr;
+    if (downloader) {
+        downloader->cancel();
+    }
+}
+
+void FirmwareUpgradeController::_discardPreparedFirmware()
+{
+    if (_image) {
+        delete _image;
+        _image = nullptr;
+        emit preparedFirmwareChanged();
+    }
+}
+
+void FirmwareUpgradeController::_setFlashState(FlashState state)
+{
+    if (_flashState == state) {
+        return;
+    }
+    qCDebug(FirmwareUpgradeControllerLog) << _flashState << "->" << state;
+
+    if (state == FlashState::Failed) {
+        _failedState = _flashState;
+    } else {
+        _failedState = FlashState::Idle;
+        _errorString.clear();
+    }
+    _flashState = state;
+    emit flashStateChanged();
+
+    switch (state) {
+    case FlashState::WaitingForBootloader:
+    case FlashState::Downloading:
+    case FlashState::Erasing:
+    case FlashState::Programming:
+    case FlashState::Verifying:
+        _setProgress(0);
+        break;
+    case FlashState::Complete:
+        _setProgress(1);
+        break;
+    default:
+        break;
+    }
+}
+
+/// Follows the worker thread through the flash. What it reports is queued, so it can arrive after the flash has ended.
+void FirmwareUpgradeController::_enterFlashState(FlashState state)
+{
+    if (_flashing()) {
+        _setFlashState(state);
+    }
+}
+
+void FirmwareUpgradeController::_setProgress(double progress)
+{
+    if (_progress != progress) {
+        _progress = progress;
+        emit progressChanged();
+    }
+}
+
+QString FirmwareUpgradeController::preparedFirmwareIdentity() const
+{
+    return _image ? _image->identity() : QString();
+}
+
+QString FirmwareUpgradeController::preparedFirmwareVersion() const
+{
+    const QString identity = preparedFirmwareIdentity();
+    const QString number = identity.startsWith(QLatin1Char('v')) ? identity.mid(1) : identity;
+    // A commit hash can start with digits, but has no dots
+    if (QVersionNumber::fromString(number).segmentCount() > 1) {
+        return identity;
+    }
+    return _catalog->arduPilotVersionForCommit(identity, _bootloaderBoardID);
+}
+
+quint32 FirmwareUpgradeController::preparedFirmwareSize() const
+{
+    return _image ? _image->imageSize() : 0;
 }
 
 void FirmwareUpgradeController::flashPort(const QString& systemLocation)
 {
     qCDebug(FirmwareUpgradeControllerLog) << "flashPort" << systemLocation;
+    if (flashActive()) {
+        return;
+    }
+    // The end of a previous flash allowed connections again
+    _suspendConnections();
     _bootloaderFound = false;
-    _startFlashWhenBootloaderFound = false;
+    _setFlashState(FlashState::WaitingForBootloader);
     _threadController->setTargetPort(systemLocation);
 }
 
 void FirmwareUpgradeController::_portsAvailable(const QVariantList& ports)
 {
-    _availablePorts = ports;
-    emit availablePortsChanged();
-}
-
-QStringList FirmwareUpgradeController::availableBoardsName(void)
-{
-    QGCSerialPortInfo::BoardType_t boardType;
-    QString boardName;
-    QStringList names;
-
-    auto ports = QGCSerialPortInfo::availablePorts();
-    for (const auto& info : ports) {
-        if(info.canFlash()) {
-            info.getBoardInfo(boardType, boardName);
-            names.append(boardName);
-        }
+    if (_availablePorts != ports) {
+        _availablePorts = ports;
+        emit availablePortsChanged();
     }
-
-    return names;
 }
 
 void FirmwareUpgradeController::_foundBoard(bool firstAttempt, const QSerialPortInfo& info, int boardType, QString boardName)
 {
-    _boardInfo      = info;
-    _boardType      = static_cast<QGCSerialPortInfo::BoardType_t>(boardType);
+    _boardInfo = info;
+    _boardType = static_cast<QGCSerialPortInfo::BoardType_t>(boardType);
     if (!boardName.isEmpty()) {
         _boardTypeName = boardName;
     } else if (!info.description().isEmpty()) {
@@ -272,29 +267,10 @@ void FirmwareUpgradeController::_foundBoard(bool firstAttempt, const QSerialPort
         _boardTypeName = info.portName();
     }
 
-    qDebug() << info.manufacturer() << info.description();
-
-    _startFlashWhenBootloaderFound = false;
-
-    if (_boardType == QGCSerialPortInfo::BoardTypeSiKRadio) {
-        if (!firstAttempt) {
-            // Radio always flashes latest firmware, so we can start right away without
-            // any further user input.
-            _startFlashWhenBootloaderFound = true;
-            _startFlashWhenBootloaderFoundFirmwareIdentity = FirmwareIdentifier(SiKRadio,
-                                                                                StableFirmware,
-                                                                                DefaultVehicleFirmware);
-        }
-    }
+    _replugRequired = firstAttempt;
 
     qCDebug(FirmwareUpgradeControllerLog) << _boardType << _boardTypeName;
     emit boardFound();
-}
-
-
-void FirmwareUpgradeController::_noBoardFound(void)
-{
-    emit noBoardFound();
 }
 
 void FirmwareUpgradeController::_boardGone(void)
@@ -306,92 +282,46 @@ void FirmwareUpgradeController::_boardGone(void)
 ///         to the next step.
 void FirmwareUpgradeController::_foundBoardInfo(int bootloaderVersion, int boardID, int flashSize)
 {
-    _bootloaderFound            = true;
-    _bootloaderVersion          = static_cast<uint32_t>(bootloaderVersion);
-    _bootloaderBoardID          = static_cast<uint32_t>(boardID);
-    _bootloaderBoardFlashSize   = static_cast<uint32_t>(flashSize);
+    if (_flashState != FlashState::WaitingForBootloader) {
+        // Crossed with a cancel
+        return;
+    }
+
+    _bootloaderFound = true;
+    _bootloaderVersion = static_cast<uint32_t>(bootloaderVersion);
+    _bootloaderBoardID = static_cast<uint32_t>(boardID);
+    _bootloaderBoardFlashSize = static_cast<uint32_t>(flashSize);
 
     _appendStatusLog(tr("Connected to bootloader:"));
     _appendStatusLog(tr("  Version: %1").arg(_bootloaderVersion));
     _appendStatusLog(tr("  Board ID: %1").arg(_bootloaderBoardID));
     _appendStatusLog(tr("  Flash size: %1").arg(_bootloaderBoardFlashSize));
 
-    if (_startFlashWhenBootloaderFound) {
-        flash(_startFlashWhenBootloaderFoundFirmwareIdentity);
-    } else {
-        if (_rgManifestFirmwareInfo.length()) {
-            _buildAPMFirmwareNames();
-        }
-        emit showFirmwareSelectDlg();
-    }
-}
-
-/// @brief Called when the findBootloader process is unable to sync to the bootloader. Moves the state
-///         machine to the appropriate error state.
-void FirmwareUpgradeController::_bootloaderSyncFailed(void)
-{
-    _errorCancel(tr("Unable to sync with bootloader."));
-}
-
-QHash<FirmwareUpgradeController::FirmwareIdentifier, QString>* FirmwareUpgradeController::_firmwareHashForBoardId(int boardId)
-{
-    _rgFirmwareDynamic.clear();
-
-    switch (boardId) {
-    case Bootloader::boardIDSiKRadio1000:
-    {
-        FirmwareToUrlElement_t element = { SiKRadio, StableFirmware, DefaultVehicleFirmware, "https://firmware.ardupilot.org/SiK/stable/radio~hm_trp.ihx" };
-        _rgFirmwareDynamic.insert(FirmwareIdentifier(element.stackType, element.firmwareType, element.vehicleType), element.url);
-    }
-        break;
-    case Bootloader::boardIDSiKRadio1060:
-    {
-        FirmwareToUrlElement_t element = { SiKRadio, StableFirmware, DefaultVehicleFirmware, "https://firmware.ardupilot.org/SiK/stable/radio~hb1060.ihx" };
-        _rgFirmwareDynamic.insert(FirmwareIdentifier(element.stackType, element.firmwareType, element.vehicleType), element.url);
-    }
-        break;
-    default:
-        if (px4_board_name_map.contains(boardId)) {
-            const QString px4Url{"http://px4-travis.s3.amazonaws.com/Firmware/%1/%2.px4"};
-
-            _rgFirmwareDynamic.insert(FirmwareIdentifier(AutoPilotStackPX4, StableFirmware,    DefaultVehicleFirmware), px4Url.arg("stable").arg(px4_board_name_map.value(boardId)));
-            _rgFirmwareDynamic.insert(FirmwareIdentifier(AutoPilotStackPX4, BetaFirmware,      DefaultVehicleFirmware), px4Url.arg("beta").arg(px4_board_name_map.value(boardId)));
-            _rgFirmwareDynamic.insert(FirmwareIdentifier(AutoPilotStackPX4, DeveloperFirmware, DefaultVehicleFirmware), px4Url.arg("master").arg(px4_board_name_map.value(boardId)));
-        }
-        break;
-    }
-
-    return &_rgFirmwareDynamic;
-}
-
-void FirmwareUpgradeController::_getFirmwareFile(FirmwareIdentifier firmwareId)
-{
-    QHash<FirmwareIdentifier, QString>* prgFirmware = _firmwareHashForBoardId(static_cast<int>(_bootloaderBoardID));
-    if (firmwareId.firmwareType == CustomFirmware) {
-        _firmwareFilename = QString();
-        _errorCancel(tr("Custom firmware selected but no filename given."));
-    } else {
-        if (prgFirmware->contains(firmwareId)) {
-            _firmwareFilename = prgFirmware->value(firmwareId);
-        } else {
-            _errorCancel(tr("Unable to find specified firmware for board type"));
+    // Known before the choice starts, or it would begin with what another board had
+    _updateReleases();
+    _setFlashState(FlashState::SelectingFirmware);
+    if (sikRadio()) {
+        // There is only one firmware for a radio
+        const QList<FirmwareCatalog::Entry> entries = _catalog->entries(SiKRadio, StableFirmware, DefaultVehicleFirmware, _bootloaderBoardID);
+        if (entries.isEmpty()) {
+            _errorCancel(tr("There is no firmware for this radio (board ID %1).").arg(_bootloaderBoardID));
             return;
         }
-    }
-
-    if (_firmwareFilename.isEmpty()) {
-        _errorCancel(tr("No firmware file selected"));
-    } else {
-        _downloadFirmware();
+        prepareFirmware(entries.first().url);
     }
 }
 
 /// @brief Begins the process of downloading the selected firmware file.
 void FirmwareUpgradeController::_downloadFirmware(void)
 {
-    Q_ASSERT(!_firmwareFilename.isEmpty());
+    if (_firmwareFilename.isEmpty()) {
+        _errorCancel(tr("No firmware file selected"));
+        return;
+    }
 
-    _flashCancelled = false;
+    _abandonDownload();
+    _discardPreparedFirmware();
+    _setFlashState(FlashState::Downloading);
 
     const bool isRemote = _firmwareFilename.startsWith(QStringLiteral("http"), Qt::CaseInsensitive);
     if (isRemote) {
@@ -403,7 +333,12 @@ void FirmwareUpgradeController::_downloadFirmware(void)
     QGCFileDownload* downloader = new QGCFileDownload(this);
     _activeDownloader = downloader;
     connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-    connect(downloader, &QGCFileDownload::finished, this, &FirmwareUpgradeController::_firmwareDownloadComplete);
+    connect(downloader, &QGCFileDownload::finished, this, [this, downloader](bool success, const QString& localFile, const QString& errorMsg) {
+        // An abandoned download still finishes
+        if (downloader == _activeDownloader) {
+            _firmwareDownloadComplete(success, localFile, errorMsg);
+        }
+    });
     connect(downloader, &QGCFileDownload::downloadProgress, this, &FirmwareUpgradeController::_firmwareDownloadProgress);
     if (!downloader->start(_firmwareFilename)) {
         downloader->deleteLater();
@@ -418,39 +353,41 @@ void FirmwareUpgradeController::_firmwareDownloadProgress(qint64 curr, qint64 to
 {
     // Take care of cases where 0 / 0 is emitted as error return value
     if (total > 0) {
-        _progressBar->setProperty("value", static_cast<float>(curr) / static_cast<float>(total));
+        _setProgress(static_cast<double>(curr) / static_cast<double>(total));
     }
 }
 
 /// @brief Called when the firmware download completes.
-void FirmwareUpgradeController::_firmwareDownloadComplete(bool success, const QString &localFile, const QString &errorMsg)
+void FirmwareUpgradeController::_firmwareDownloadComplete(bool success, const QString& localFile, const QString& errorMsg)
 {
     _activeDownloader = nullptr;
 
-    if (_flashCancelled) {
-        // User cancelled while the download was in flight; ignore late completion.
-        return;
-    }
-
     if (success) {
+        _setFlashState(FlashState::CheckingFirmware);
+
         const bool isRemote = _firmwareFilename.startsWith(QStringLiteral("http"), Qt::CaseInsensitive);
         if (isRemote) {
             _appendStatusLog(tr("Download complete"));
         }
 
-        FirmwareImage* image = new FirmwareImage(this);
-
-        connect(image, &FirmwareImage::statusMessage, this, &FirmwareUpgradeController::_status);
-        connect(image, &FirmwareImage::errorMessage, this, &FirmwareUpgradeController::_error);
-
-        if (!image->load(localFile, _bootloaderBoardID)) {
-            _errorCancel(tr("Image load failed"));
+        if (!sikRadio() && localFile.endsWith(QStringLiteral(".ihx"), Qt::CaseInsensitive)) {
+            // The file does not state a board, so nothing would be wrong with it until the board was erased
+            _errorCancel(tr("This is firmware for a SiK radio. It can't be installed on a flight controller."));
             return;
         }
 
-        // We can't proceed unless we have the bootloader
-        if (!_bootloaderFound) {
-            _errorCancel(tr("Bootloader not found"));
+        _image = new FirmwareImage(this);
+        FirmwareImage* const image = _image;
+
+        // The last status before a failed load says what is wrong with the file
+        QString lastStatus;
+        connect(image, &FirmwareImage::statusMessage, this, &FirmwareUpgradeController::_status);
+        const QMetaObject::Connection lastStatusConnection = connect(image, &FirmwareImage::statusMessage, this, [&lastStatus](const QString& status) { lastStatus = status; });
+        const bool loaded = image->load(localFile, _bootloaderBoardID);
+        disconnect(lastStatusConnection);
+
+        if (!loaded) {
+            _errorCancel(tr("Image load failed"), lastStatus);
             return;
         }
 
@@ -459,33 +396,36 @@ void FirmwareUpgradeController::_firmwareDownloadComplete(bool success, const QS
             return;
         }
 
-        _threadController->flash(image);
-    } else if (!errorMsg.isEmpty()) {
-        _errorCancel(errorMsg);
+        emit preparedFirmwareChanged();
+        _setFlashState(FlashState::FirmwareReady);
+    } else {
+        _errorCancel(errorMsg.isEmpty() ? tr("Download failed") : errorMsg);
     }
 }
 
-/// @brief returns firmware type as a string
-QString FirmwareUpgradeController::firmwareTypeAsString(FirmwareBuildType_t type) const
+void FirmwareUpgradeController::flashPreparedFirmware()
 {
-    switch (type) {
-    case StableFirmware:
-        return "stable";
-    case DeveloperFirmware:
-        return "developer";
-    case BetaFirmware:
-        return "beta";
-    default:
-        return "custom";
+    if (_flashState != FlashState::FirmwareReady) {
+        qCWarning(FirmwareUpgradeControllerLog) << "No firmware is ready to flash";
+        return;
     }
+    _setFlashState(FlashState::StartingFlash);
+    _threadController->flash(_image);
 }
 
 /// @brief Signals completion of one of the specified bootloader commands. Moves the state machine to the
 ///         appropriate next step.
 void FirmwareUpgradeController::_flashComplete(void)
 {
-    delete _image;
-    _image = nullptr;
+    if (!flashActive()) {
+        return;
+    }
+    if (_image) {
+        _image->cacheMetaData();
+    }
+    _discardPreparedFirmware();
+    _bootloaderFound = false;
+    _setFlashState(FlashState::Complete);
 
     _appendStatusLog(tr("Upgrade complete"), true);
     emit flashComplete();
@@ -494,10 +434,11 @@ void FirmwareUpgradeController::_flashComplete(void)
 
 void FirmwareUpgradeController::_error(const QString& errorString)
 {
-    delete _image;
-    _image = nullptr;
-
-    _errorCancel(tr("Error: %1").arg(errorString));
+    if (!flashActive()) {
+        // Crossed with a cancel
+        return;
+    }
+    _errorCancel(tr("Error: %1").arg(errorString), errorString);
 }
 
 void FirmwareUpgradeController::_status(const QString& statusString)
@@ -510,7 +451,7 @@ void FirmwareUpgradeController::_updateProgress(int curr, int total)
 {
     // Take care of cases where 0 / 0 is emitted as error return value
     if (total > 0) {
-        _progressBar->setProperty("value", static_cast<float>(curr) / static_cast<float>(total));
+        _setProgress(static_cast<double>(curr) / static_cast<double>(total));
     }
 }
 
@@ -518,34 +459,30 @@ void FirmwareUpgradeController::_updateProgress(int curr, int total)
 void FirmwareUpgradeController::_eraseProgressTick(void)
 {
     _eraseTickCount++;
-    _progressBar->setProperty("value", static_cast<float>(_eraseTickCount*_eraseTickMsec) / static_cast<float>(_eraseTotalMsec));
+    _setProgress(qMin(1.0, static_cast<double>(_eraseTickCount * _eraseTickMsec) / _eraseTotalMsec));
 }
 
-/// Appends the specified text to the status log area in the ui
 void FirmwareUpgradeController::_appendStatusLog(const QString& text, bool critical)
 {
-    Q_ASSERT(_statusLog);
-
-    QString varText;
-
-    if (critical) {
-        varText = QString("<b>%1</b>").arg(text);
-    } else {
-        varText = text;
-    }
-
-    QMetaObject::invokeMethod(_statusLog,
-                              "append",
-                              Q_ARG(QString, varText));
+    qCDebug(FirmwareUpgradeControllerLog) << text;
+    emit statusMessage(text, critical);
 }
 
-void FirmwareUpgradeController::_errorCancel(const QString& msg)
+void FirmwareUpgradeController::_errorCancel(const QString& msg, const QString& reason)
 {
     _appendStatusLog(msg, false);
-    _appendStatusLog(tr("Upgrade cancelled"), true);
+    if (_bootloaderFound && (_flashState == FlashState::Downloading || _flashState == FlashState::CheckingFirmware)) {
+        // The board did not take part in this, so it can wait for another try
+        _abandonDownload();
+        _discardPreparedFirmware();
+    } else {
+        _appendStatusLog(tr("Upgrade cancelled"), true);
+        _stopUpgrade();
+        LinkManager::instance()->setConnectionsAllowed();
+    }
+    _errorString = reason.isEmpty() ? msg : reason;
+    _setFlashState(FlashState::Failed);
     emit error();
-    cancel();
-    LinkManager::instance()->setConnectionsAllowed();
 }
 
 void FirmwareUpgradeController::_eraseStarted(void)
@@ -553,7 +490,7 @@ void FirmwareUpgradeController::_eraseStarted(void)
     // We set up our own progress bar for erase since the erase command does not provide one
     _eraseTickCount = 0;
     _eraseTimer.start(_eraseTickMsec);
-    emit eraseStarted();
+    _enterFlashState(FlashState::Erasing);
 }
 
 void FirmwareUpgradeController::_eraseComplete(void)
@@ -561,258 +498,108 @@ void FirmwareUpgradeController::_eraseComplete(void)
     _eraseTimer.stop();
 }
 
-void FirmwareUpgradeController::setSelectedFirmwareBuildType(FirmwareBuildType_t firmwareType)
+void FirmwareUpgradeController::setSelectedStack(AutoPilotStackType_t stack)
 {
-    _selectedFirmwareBuildType = firmwareType;
-    emit selectedFirmwareBuildTypeChanged(_selectedFirmwareBuildType);
-    _buildAPMFirmwareNames();
+    if (_selectedStack != stack) {
+        _selectedStack = stack;
+        _updateReleases();
+    }
 }
 
-void FirmwareUpgradeController::_buildAPMFirmwareNames(void)
+void FirmwareUpgradeController::_updateReleases()
 {
-    if (!FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot)) {
-        return;
-    }
-
-    bool                    chibios =           _apmChibiOSSetting->rawValue().toInt() == 0;
-    FirmwareVehicleType_t   vehicleType =       static_cast<FirmwareVehicleType_t>(_apmVehicleTypeSetting->rawValue().toInt());
-    QString                 boardDescription =  _boardInfo.description();
-    quint16                 boardVID =          _boardInfo.vendorIdentifier();
-    quint16                 boardPID =          _boardInfo.productIdentifier();
-    uint32_t                rawBoardId =        _bootloaderBoardID == Bootloader::boardIDPX4FMUV3 ? Bootloader::boardIDPX4FMUV2 : _bootloaderBoardID;
-
-    qCDebug(FirmwareUpgradeControllerLog) << QStringLiteral("_buildAPMFirmwareNames description(%1) vid(%2/0x%3) pid(%4/0x%5)").arg(boardDescription).arg(boardVID).arg(boardVID, 1, 16).arg(boardPID).arg(boardPID, 1, 16);
-
-    _apmFirmwareNames.clear();
-    _apmFirmwareNamesBestIndex = -1;
-    _apmFirmwareUrls.clear();
-
-    QString apmDescriptionSuffix("-BL");
-    QString boardDescriptionPrefix;
-    bool    bootloaderMatch = boardDescription.endsWith(apmDescriptionSuffix);
-
-    int currentIndex = 0;
-    for (const ManifestFirmwareInfo_t& firmwareInfo: _rgManifestFirmwareInfo) {
-        bool match = false;
-        if (firmwareInfo.firmwareBuildType == _selectedFirmwareBuildType && firmwareInfo.chibios == chibios && firmwareInfo.vehicleType == vehicleType && firmwareInfo.boardId == rawBoardId) {
-            if (firmwareInfo.fmuv2 && _bootloaderBoardID == Bootloader::boardIDPX4FMUV3) {
-                qCDebug(FirmwareUpgradeControllerLog) << "Skipping fmuv2 manifest entry for fmuv3 board:" << firmwareInfo.friendlyName << boardDescription << firmwareInfo.rgBootloaderPortString << firmwareInfo.url << firmwareInfo.vehicleType;
-            } else {
-                qCDebug(FirmwareUpgradeControllerLog) << "Board id match:" << firmwareInfo.friendlyName << boardDescription << firmwareInfo.rgBootloaderPortString << firmwareInfo.url << firmwareInfo.vehicleType;
-                match = true;
-                if (bootloaderMatch && _apmFirmwareNamesBestIndex == -1 && firmwareInfo.rgBootloaderPortString.contains(boardDescription)) {
-                    _apmFirmwareNamesBestIndex = currentIndex;
-                    qCDebug(FirmwareUpgradeControllerLog) << "Bootloader best match:" << firmwareInfo.friendlyName << boardDescription << firmwareInfo.rgBootloaderPortString << firmwareInfo.url << firmwareInfo.vehicleType;
+    const auto hasFirmware = [this](AutoPilotStackType_t stack) {
+        if (!stackSupported(stack)) {
+            return false;
+        }
+        for (const FirmwareBuildType_t buildType : kDownloadedBuildTypes) {
+            for (int vehicleType = CopterFirmware; vehicleType <= DefaultVehicleFirmware; vehicleType++) {
+                if (!_catalog->entries(stack, buildType, static_cast<FirmwareVehicleType_t>(vehicleType), _bootloaderBoardID).isEmpty()) {
+                    return true;
                 }
             }
         }
-
-        if (match) {
-            _apmFirmwareNames.append(firmwareInfo.friendlyName);
-            _apmFirmwareUrls.append(firmwareInfo.url);
-            currentIndex++;
-        }
-    }
-
-    if (_apmFirmwareNamesBestIndex == -1) {
-        _apmFirmwareNamesBestIndex++;
-        if (_apmFirmwareNames.length() > 1) {
-            _apmFirmwareNames.prepend(tr("Choose board type"));
-            _apmFirmwareUrls.prepend(QString());
-        }
-    }
-
-    emit apmFirmwareNamesChanged();
-}
-
-FirmwareUpgradeController::FirmwareVehicleType_t FirmwareUpgradeController::vehicleTypeFromFirmwareSelectionIndex(int index)
-{
-    if (index < 0 || index >= _apmVehicleTypeFromCurrentVersionList.length()) {
-        qWarning() << "Invalid index, index:count" << index << _apmVehicleTypeFromCurrentVersionList.length();
-        return CopterFirmware;
-    }
-
-    return _apmVehicleTypeFromCurrentVersionList[index];
-}
-
-void FirmwareUpgradeController::_determinePX4StableVersion(void)
-{
-    QGCFileDownload* downloader = new QGCFileDownload(this);
-    connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-    connect(downloader, &QGCFileDownload::finished, this, &FirmwareUpgradeController::_px4ReleasesGithubDownloadComplete);
-    if (!downloader->start(QStringLiteral("https://api.github.com/repos/PX4/Firmware/releases"))) {
-        qCWarning(FirmwareUpgradeControllerLog) << "PX4 releases github download did not start:" << downloader->errorString();
-        downloader->deleteLater();
-        return;
-    }
-}
-
-void FirmwareUpgradeController::_px4ReleasesGithubDownloadComplete(bool success, const QString &localFile, const QString &errorMsg)
-{
-    if (success) {
-        QFile jsonFile(localFile);
-        if (!jsonFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            qCWarning(FirmwareUpgradeControllerLog) << "Unable to open github px4 releases json file" << localFile << jsonFile.errorString();
-            return;
-        }
-        QByteArray bytes = jsonFile.readAll();
-        jsonFile.close();
-
-        QJsonParseError jsonParseError;
-        QJsonDocument doc = QJsonDocument::fromJson(bytes, &jsonParseError);
-        if (jsonParseError.error != QJsonParseError::NoError) {
-            qCWarning(FirmwareUpgradeControllerLog) <<  "Unable to open px4 releases json document" << localFile << jsonParseError.errorString();
-            return;
-        }
-
-        // Json should be an array of release objects
-        if (!doc.isArray()) {
-            qCWarning(FirmwareUpgradeControllerLog) <<  "px4 releases json document is not an array" << localFile;
-            return;
-        }
-        QJsonArray releases = doc.array();
-
-        // The first release marked prerelease=false is stable
-        // The first release marked prerelease=true is beta
-        bool foundStable = false;
-        bool foundBeta = false;
-        for (int i=0; i<releases.count() && (!foundStable || !foundBeta); i++) {
-            QJsonObject release = releases[i].toObject();
-            if (!foundStable && !release["prerelease"].toBool()) {
-                _px4StableVersion = release["name"].toString();
-                emit px4StableVersionChanged(_px4StableVersion);
-                qCDebug(FirmwareUpgradeControllerLog()) << "Found px4 stable version" << _px4StableVersion;
-                foundStable = true;
-            } else if (!foundBeta && release["prerelease"].toBool()) {
-                _px4BetaVersion = release["name"].toString();
-                emit px4BetaVersionChanged(_px4BetaVersion);
-                qCDebug(FirmwareUpgradeControllerLog()) << "Found px4 beta version" << _px4BetaVersion;
-                foundBeta = true;
-            }
-        }
-
-        if (!foundStable) {
-            qCDebug(FirmwareUpgradeControllerLog()) << "Unable to find px4 stable version" << localFile;
-        }
-        if (!foundBeta) {
-            qCDebug(FirmwareUpgradeControllerLog()) << "Unable to find px4 beta version" << localFile;
-        }
-    } else if (!errorMsg.isEmpty()) {
-        qCWarning(FirmwareUpgradeControllerLog) << "PX4 releases github download failed" << errorMsg;
-    }
-}
-
-void FirmwareUpgradeController::_downloadArduPilotManifest(void)
-{
-    _downloadingFirmwareList = true;
-    emit downloadingFirmwareListChanged(true);
-
-    QGCFileDownload* downloader = new QGCFileDownload(this);
-    connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-    connect(downloader, &QGCFileDownload::finished, this, &FirmwareUpgradeController::_ardupilotManifestDownloadComplete);
-    // Use autoDecompress to stream-decompress directly during download
-    downloader->setAutoDecompress(true);
-    if (!downloader->start(QStringLiteral("https://firmware.ardupilot.org/manifest.json.gz"))) {
-        qCWarning(FirmwareUpgradeControllerLog) << "ArduPilot Manifest download did not start:" << downloader->errorString();
-        downloader->deleteLater();
-        _downloadingFirmwareList = false;
-        emit downloadingFirmwareListChanged(false);
-    }
-}
-
-void FirmwareUpgradeController::_ardupilotManifestDownloadComplete(bool success, const QString &localFile, const QString &errorMsg)
-{
-    const auto clearDownloadState = [this]() {
-        if (_downloadingFirmwareList) {
-            _downloadingFirmwareList = false;
-            emit downloadingFirmwareListChanged(false);
-        }
+        return false;
     };
+    const bool px4Available = hasFirmware(AutoPilotStackPX4);
+    const bool arduPilotAvailable = stackSupported(AutoPilotStackAPM) && (!_catalog->arduPilotManifestKnown() || hasFirmware(AutoPilotStackAPM));
+    if (px4Available != _px4Available || arduPilotAvailable != _arduPilotAvailable) {
+        _px4Available = px4Available;
+        _arduPilotAvailable = arduPilotAvailable;
+        // Can select another stack, which updates the releases
+        emit availableStacksChanged();
+    }
 
-    if (success) {
-        qCDebug(FirmwareUpgradeControllerLog) << "_ardupilotManifestDownloadFinished" << localFile;
-
-        // localFile is already decompressed (autoDecompress=true streams directly to .json)
-        QString         errorString;
-        QJsonDocument   doc;
-        if (!JsonParsing::isJsonFile(localFile, doc, errorString)) {
-            qCWarning(FirmwareUpgradeControllerLog) << "Json file read failed" << errorString;
-            clearDownloadState();
-            return;
+    _releases.clear();
+    if (_singleFirmwareMode) {
+        const QVariantMap build{{"name", QString()}, {"platform", QString()}, {"version", QString()}, {"olderThanStable", false}, {"url", _singleFirmwareURL}};
+        _releases.append(QVariantMap{{"buildType", StableFirmware}, {"builds", QVariantList{build}}, {"bestBuild", 0}});
+    } else if (stackSupported(_selectedStack)) {
+        for (const FirmwareBuildType_t buildType : kDownloadedBuildTypes) {
+            _releases.append(_release(buildType));
         }
+    }
+    // Tests must not depend on the servers
+    if (_bootloaderFound && !sikRadio() && _selectedStack == AutoPilotStackAPM && !_singleFirmwareMode && !QGC::runningUnitTests()) {
+        _catalog->downloadArduPilotNotes(_selectedVehicleType());
+    }
+    _updateReleaseNotes();
+    emit releasesChanged();
+}
 
-        QJsonObject json =          doc.object();
-        QJsonArray  rgFirmware =    json[_manifestFirmwareJsonKey].toArray();
+void FirmwareUpgradeController::_updateReleaseNotes()
+{
+    const FirmwareVehicleType_t vehicleType = _selectedVehicleType();
 
-        for (int i=0; i<rgFirmware.count(); i++) {
-            const QJsonObject& firmwareJson = rgFirmware[i].toObject();
-
-            FirmwareVehicleType_t   firmwareVehicleType =   _manifestMavTypeToFirmwareVehicleType(firmwareJson[_manifestMavTypeJsonKey].toString());
-            FirmwareBuildType_t     firmwareBuildType =     _manifestMavFirmwareVersionTypeToFirmwareBuildType(firmwareJson[_manifestMavFirmwareVersionTypeJsonKey].toString());
-            QString                 format =                firmwareJson[_manifestFormatJsonKey].toString();
-            QString                 platform =              firmwareJson[_manifestPlatformKey].toString();
-
-            if (firmwareVehicleType != DefaultVehicleFirmware && firmwareBuildType != CustomFirmware && (format == QStringLiteral("apj") || format == QStringLiteral("px4"))) {
-                if (platform.contains("-heli") && firmwareVehicleType != HeliFirmware) {
-                    continue;
-                }
-
-                _rgManifestFirmwareInfo.append(ManifestFirmwareInfo_t());
-                ManifestFirmwareInfo_t& firmwareInfo = _rgManifestFirmwareInfo.last();
-
-                firmwareInfo.boardId =              static_cast<uint32_t>(firmwareJson[_manifestBoardIdJsonKey].toInt());
-                firmwareInfo.firmwareBuildType =    firmwareBuildType;
-                firmwareInfo.vehicleType =          firmwareVehicleType;
-                firmwareInfo.url =                  firmwareJson[_manifestUrlJsonKey].toString();
-                firmwareInfo.version =              firmwareJson[_manifestMavFirmwareVersionJsonKey].toString();
-                firmwareInfo.chibios =              format == QStringLiteral("apj");                firmwareInfo.fmuv2 =                platform.contains(QStringLiteral("fmuv2"));
-
-                QJsonArray bootloaderArray = firmwareJson[_manifestBootloaderStrJsonKey].toArray();
-                for (int j=0; j<bootloaderArray.count(); j++) {
-                    firmwareInfo.rgBootloaderPortString.append(bootloaderArray[j].toString());
-                }
-
-                QJsonArray usbidArray = firmwareJson[_manifestUSBIDJsonKey].toArray();
-                for (int j=0; j<usbidArray.count(); j++) {
-                    QStringList vidpid = usbidArray[j].toString().split('/');
-                    QString vid = vidpid[0];
-                    QString pid = vidpid[1];
-
-                    bool ok;
-                    firmwareInfo.rgVID.append(vid.right(vid.length() - 2).toInt(&ok, 16));
-                    firmwareInfo.rgPID.append(pid.right(pid.length() - 2).toInt(&ok, 16));
-                }
-
-                QString brandName = firmwareJson[_manifestBrandNameKey].toString();
-                firmwareInfo.friendlyName = QStringLiteral("%1 - %2").arg(brandName.isEmpty() ? platform : brandName).arg(firmwareInfo.version);
+    _releaseNotes.clear();
+    for (const QVariant& value : std::as_const(_releases)) {
+        const QVariantMap release = value.toMap();
+        if (_singleFirmwareMode || release["buildType"].toInt() == DeveloperFirmware) {
+            continue;
+        }
+        const QVariantList builds = release["builds"].toList();
+        for (const QVariant& build : builds) {
+            const QString version = build.toMap()["version"].toString();
+            if (version.isEmpty() || _releaseNotes.contains(version)) {
+                continue;
             }
+            const FirmwareCatalog::ReleaseNotes notes = _catalog->releaseNotes(_selectedStack, vehicleType, version);
+            _releaseNotes.insert(version, QVariantMap{{"text", notes.text}, {"richText", notes.richText}, {"url", notes.url}});
         }
-
-        if (_bootloaderFound) {
-            _buildAPMFirmwareNames();
-        }
-
-        clearDownloadState();
-    } else if (!errorMsg.isEmpty()) {
-        qCWarning(FirmwareUpgradeControllerLog) << "ArduPilot Manifest download failed" << errorMsg;
-        clearDownloadState();
     }
+    _downloadingReleaseNotes = _selectedStack == AutoPilotStackAPM && _catalog->downloadingArduPilotNotes(vehicleType);
+    emit releaseNotesChanged();
 }
 
-FirmwareUpgradeController::FirmwareBuildType_t FirmwareUpgradeController::_manifestMavFirmwareVersionTypeToFirmwareBuildType(const QString& manifestMavFirmwareVersionType)
+FirmwareUpgradeController::FirmwareVehicleType_t FirmwareUpgradeController::_selectedVehicleType() const
 {
-    if (_manifestMavFirmwareVersionTypeToFirmwareBuildTypeMap.contains(manifestMavFirmwareVersionType)) {
-        return _manifestMavFirmwareVersionTypeToFirmwareBuildTypeMap[manifestMavFirmwareVersionType];
-    } else {
-        return CustomFirmware;
-    }
+    return _selectedStack == AutoPilotStackAPM ? static_cast<FirmwareVehicleType_t>(_apmVehicleTypeSetting->rawValue().toInt()) : DefaultVehicleFirmware;
 }
 
-FirmwareUpgradeController::FirmwareVehicleType_t FirmwareUpgradeController::_manifestMavTypeToFirmwareVehicleType(const QString& manifestMavType)
+QVariantMap FirmwareUpgradeController::_release(FirmwareBuildType_t buildType) const
 {
-    if (_manifestMavTypeToFirmwareVehicleTypeMap.contains(manifestMavType)) {
-        return _manifestMavTypeToFirmwareVehicleTypeMap[manifestMavType];
-    } else {
-        return DefaultVehicleFirmware;
+    const QList<FirmwareCatalog::Entry> entries = _catalog->entries(_selectedStack, buildType, _selectedVehicleType(), _bootloaderBoardID);
+    const QString description = _boardInfo.description();
+
+    QVariantList builds;
+    int bestBuild = entries.size() == 1 ? 0 : -1;
+    for (const FirmwareCatalog::Entry& entry : entries) {
+        if (bestBuild == -1 && description.endsWith(QStringLiteral("-BL")) && entry.bootloaderNames.contains(description)) {
+            bestBuild = static_cast<int>(builds.size());
+        }
+        const bool nameShared = std::ranges::count(entries, entry.boardName, &FirmwareCatalog::Entry::boardName) > 1;
+        builds.append(QVariantMap{
+            {"name", nameShared ? QStringLiteral("%1 (%2)").arg(entry.boardName, entry.platform) : entry.boardName},
+            {"platform", entry.platform},
+            {"version", entry.version},
+            {"olderThanStable", entry.olderThanStable},
+            {"url", entry.url},
+        });
     }
+    return {{"buildType", buildType}, {"builds", builds}, {"bestBuild", bestBuild}};
+}
+
+bool FirmwareUpgradeController::downloadingFirmwareList() const
+{
+    return _catalog->downloadingArduPilotManifest();
 }

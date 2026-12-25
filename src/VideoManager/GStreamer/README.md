@@ -25,7 +25,8 @@ The backend is split into focused components, by folder:
 
 The includes point one way: `GStreamerVideoBackend` and `SelfTest/`, then `Pipeline/`, then `Source/` and
 `Sink/QGCQVideoSinkController`, then `Runtime/`. `HwBuffers/` and `Sink/gstqgc/` are the static library
-`QGCGStreamer`, which is not a unity build; of the folders above they include one header, `Runtime/GstScoped.h`.
+`QGCGStreamer`, which is not a unity build; from outside they include only the headers `Runtime/GstScoped.h`,
+`Runtime/GstFrameTiming.h` and `../Receiver/Stats/FrameDelays.h`.
 Everything else is compiled into the application, which CI builds in unity batches
 ([CODING_STYLE.md](../../../CODING_STYLE.md#common-pitfalls)).
 
@@ -44,6 +45,9 @@ The components, in the order of their folders: `Pipeline/`, `Source/`, `Sink/`, 
 | `PipelineStatsProbe` | What the session measures for the stream statistics apart from its branches: bytes, keyframe times, RTP counters, latency and codec. |
 | `GstBusPump` | The session's bus: a sync handler for what can't wait, the other messages popped on the worker, and a detach after which nothing reaches the session. |
 | `DecodingBranch` | Display branch behind the tee: inserts `decodebin3` once the source streams and a video sink waits for it, replaces a decoder that fails or stalls, gives up one that keeps failing, and drops frames rather than hold up the tee. |
+| `OrientationTagger` | Tags the stream on its way to the decoder with the display orientation its H.264/H.265 frames tell. |
+| `FrameOrderHinter` | In low-latency mode, tells the decoder that an H.264 stream's frames come in display order, where the stream leaves it open, and of the frame buffers with which it holds none back (`H264FrameOrderHint`): the fewest for Android's and macOS's decoders, one to spare for the stateless ones (va, d3d11, nv). |
+| `HeldFrameDrainer` | Has Apple's decoders give out each H.265 frame at once instead of holding back 16, where the stream tells that no frame is reordered (`h265FramesKeepOrder()`), and in low-latency mode unless one is. |
 | `RecordingBranch` | Recording branch behind the tee: a `parser ! muxer ! filesink` bin for each file (`RecordingSink`), started at a keyframe, continued in parts, synced to the disk, and ended rather than stall the display. |
 | `RecordingSink` | `GStreamer::RecordingSink::create()`, the bin that writes one recording file, with its parser and muxer: MP4 and MOV stay playable after a crash up to the last header update, and Matroska is synced to the disk as often. `containerFor()` names the container that holds a stream's codec. |
 | `TeeBranchHead` | The `tee ! queue ! valve` head both branches start with, which also turns a push that fails behind it into its branch's own `ERROR`. |
@@ -53,9 +57,9 @@ The components, in the order of their folders: `Pipeline/`, `Source/`, `Sink/`, 
 | `PipelineDotDumper` | Writes the pipeline's `.dot` graphs; see [Pipeline Observability](#pipeline-observability). |
 | `GstSourceFactory` | Builds the source bin for the transport the stream URI's scheme selects, with its RTP jitter-buffer policy. |
 | `GstRtpPacketProbe` | Counts the RTP packets a pad pushes: those `udpsrc` receives, for RTP over UDP. |
-| `RtpPacketCounter` | The packets received and lost in one RTP stream, as RFC 3550 counts them, and its interarrival jitter. No GStreamer types. |
+| `RtpPacketCounter` | The packets received and lost in one RTP stream, as RFC 3550 counts them, and its interarrival jitter (`Receiver/Stats/RtpJitterMeter`). `Receiver/Stream/RtpSequenceTracker`, which the FFmpeg receiver has too, tells losses, late packets and restarts apart. No GStreamer types. |
 | `GstRtspSource` | The `rtspsrc` the source factory builds: URI check, transports, timeouts, retransmission, video-only stream selection and TEARDOWN. |
-| `GstH26xSetup` | H.264/H.265 setup for depayloaders and parsers: parameter sets repeated at every IDR, keyframe requests after loss, output held until a full parameter set arrives, and the check that a buffer begins an access unit. |
+| `GstH26xSetup` | H.264/H.265 setup for depayloaders and parsers: parameter sets repeated at every IDR, keyframe requests after loss, every keyframe request repeated while none comes, output held until a full parameter set arrives, and the check that a buffer begins an access unit. |
 | `QGCQVideoSinkController` | GUI-thread companion of the display sink, with `createVideoSink()` and `setupQVideoSinkElement()`, which build the sink bin and bind it to a `QVideoSink`; see [`gstqgc`](#gstqgc--qgcs-video-sink). |
 | `GStreamer` | The facade QGC calls, through `VideoBackend` where it must also build without GStreamer: initialization, and what follows the main window's graphics device. |
 | `GStreamerEnvironment` | Process-wide environment setup run before `gst_init()`; see [Runtime Environment Setup](#runtime-environment-setup). |
@@ -123,9 +127,9 @@ it has no element factory.
   translations and flips are applied, and the sink asks no element for the meta. glcolorconvert squeezes the
   decoder's padded buffer into a texture of the caps' size, so that viewport is smaller than the picture (1072 rows
   for 1080p): `GstQgc::sinkPictureSize()` gives the picture's own size, which the receiver reports as the video size.
-  Frames carry the rotation and mirroring of the stream's `image-orientation` tag, as a camera mounted sideways sends
-  it. The `VideoOutput` showing them adds the rotation a MAVLink camera
-  reports for the stream (`VideoStreamController::rotation`) on top, as its `orientation`.
+  Frames carry the rotation and mirroring of the stream's `image-orientation` tag, which `OrientationTagger` makes from
+  the display orientation messages of a camera mounted sideways. The `VideoOutput` showing any other
+  stream turns it as its MAVLink camera reports (`VideoStreamController::rotation`), as its `orientation`.
   The sink has no properties of its own: QGC's C++ drives it through the functions of `gstqgcqvideosink.h`. Made
   with `gpuZeroCopy` (`GstQgc::makeVideoSink()`, which the bin passes it to), it imports GPU memory without a copy.
   `GstQgc::sinkStats()` returns that sink's own frame counts as a `GstQgc::SinkStats`: per delivery path, GPU
@@ -146,7 +150,7 @@ it has no element factory.
     memory to square pixels; nothing in the bin scales GPU memory (d3d12convert aside), so a decoder whose pixels
     aren't square negotiates system memory.
   - With `gpuZeroCopy`, ahead of it, only the GPU memory the renderer Qt Quick uses can import. Under OpenGL: DMA_DRM
-    and DMABuf on EGL while the DMABuf import works (see
+    and DMABuf on EGL while the stream's DMABuf import works (see
     [DMABuf zero-copy diagnostics](#dmabuf-zero-copy-diagnostics)), AHardwareBuffer on EGL (Android), and GLMemory,
     which reaches Qt through the GL share group, on EGL or GLX. Under Direct3D11: D3D11Memory, and ahead of it NV12
     and P010 D3D12Memory once Qt's device is known to open it (see D3D12 frames under Direct3D 11). Under
@@ -169,9 +173,9 @@ it has no element factory.
   its sink as a `GstQgc::SinkBin`, which the receiver hands its worker and the decoding branch keeps) —
   `converter ! qgcqvideosink`, with `glupload ! glcolorconvert` in between for the glupload variant and
   `d3d12upload ! d3d12convert` for the d3d12convert variant. The converter is the configured conversion element, else
-  `imxvideoconvert_g2d` or `nvvidconv` when present, else `videoconvertscale` (`videoconvert ! videoscale` before
-  GStreamer 1.22). It scales non-square pixels to square ones, converts formats the
-  sink doesn't take (such as a software decoder's `Y444`), and passes GPU memory through. When Qt renders with
+  `imxvideoconvert_g2d` or `nvvidconv` when present, else `videoconvertscale`. It scales non-square pixels to square
+  ones, converts formats the sink doesn't take (such as a software decoder's `Y444`), and passes GPU memory through.
+  When Qt renders with
   Direct3D 11, an override that names a filter of GStreamer's `d3d11` plugin other than `d3d11upload` and
   `d3d11download` (such as `d3d11convert` or `d3d11deinterlace`) is ignored: a pipeline's d3d11 elements share the
   device Qt renders with, and such a filter draws on its immediate context, whose state Qt caches. Decoders and the
@@ -284,9 +288,8 @@ the layout that keeps their contents (`dmabuf/GstDmaBufVulkanImport`):
 - **Build options**: `HwBuffers/CMakeLists.txt` probes one table row per path; `QGC_GST_ENABLE_GPU_PATHS`, the switch
   that compiles the paths in or out, is described in [`cmake/README.md`](../../../cmake/README.md#gstreamer). Windows
   builds leave out the GLMemory path: Qt 6's OpenGL there is WGL, which gst-gl can't share. The DMABuf path is built on
-  Linux with the GLMemory path and GStreamer 1.24 or later, whose DMA_DRM caps it reads; such a build compiles both GPU
-  bins and the one that picks between them per stream, see [GPU bin selection](#gpu-bin-selection). An older GStreamer
-  shows its DMABuf frames through glupload.
+  Linux with the GLMemory path; such a build compiles both GPU bins and the one that picks between them per stream, see
+  [GPU bin selection](#gpu-bin-selection).
 - **Opt-in AHardwareBuffer path**: `android/` is compiled only with `QGC_GST_ENABLE_AHARDWAREBUFFER=ON`, because no
   stream reaches it: Android's glupload bin offers only GLMemory. It is written against `<gst/android/gstandroid.h>`
   (`gst_ahardware_buffer_memory_get_buffer()`), which no GStreamer release has, so `QGC_GST_ENABLE_AHARDWAREBUFFER=ON`
@@ -314,11 +317,11 @@ stream is. The Fly View toolbar's video indicator shows those of `VideoManager::
 `VideoManager::degraded` tells that a source falls short (`VideoStreamStats::degraded()`). While the stream is
 `Streaming`, `GstReceiverWorker` samples
 its `PipelineSession` on each watchdog tick (once a second) through `VideoStreamStatsSampler`
-(`../Receiver/VideoStreamStatsSampler.h`, shared with the Qt Multimedia receiver): its `VideoStreamStatsMeter`, a pure
+(`../Receiver/Stats/VideoStreamStatsSampler.h`, shared with the Qt Multimedia receiver): its `VideoStreamStatsMeter`, a pure
 class with an injectable clock, turns the cumulative counters into rates, and it adds the session's fields below. The first sample is the rates'
 baseline, so stats are valid from the second one on. The worker hands them to the receiver like its other reports, so
 `statsChanged` is emitted on the GUI thread, and sends invalid stats when its session stops: on a stop, a reconnect or a
-failure. The streaming threads only add to atomic counters, with no lock and no allocation per frame or packet;
+failure. The streaming threads only add to counters, with no allocation and no lock held for longer than that per frame or packet;
 everything else is read on the worker.
 
 | Field | Measured from |
@@ -326,13 +329,13 @@ everything else is read on the worker.
 | `fps` | Frames the display sink delivered to the `QVideoSink` (its `GstQgc::SinkStats` counts per path) less those it superseded, per second over the last `VideoStreamStatsMeter::kRateWindowIntervals` samples. |
 | `bitrateKbps` | The compressed elementary stream reaching the tee, after the depayloader or demuxer and the parser, counted by the tee's buffer probe, over the same window as `fps`. |
 | `framesDropped`, `droppedFps` | Since the stream started, and per second over the last interval: buffers the display queue leaked (its `overrun`s, counted once the buffer after them comes out marked `DISCONT`, which tells that the queue did leak), delta frames its keyframe gate dropped, and superseded frames. A frame that arrives too late for its time is not among them: the display sink shows it at once (it is decoded and uploaded by then, so dropping it would not help a decoder that fell behind to catch up). |
-| `packetsLost`, `lossPercent`, `jitterMs` | RTSP: the `stats` of every `rtpjitterbuffer` in the source bin, which are `rtspsrc`'s internal ones: `num-lost` since the stream started, `num-lost` against `num-pushed` over the last second, and `avg-jitter`. Lost are also the packets a jitter buffer drops on arrival to stay within its latency (`drop-on-latency`), as after a burst: they are in none of its `stats`, so the source factory has it post a `drop-msg` element message for each (`post-drop-messages`), whose `num-drop-on-latency` `PipelineStatsProbe` adds up from the bus. RTP over UDP: the source bin's `GstRtpPacketProbe` counts the packets `udpsrc` receives (below), in both modes. Its jitter buffer's `num-lost` is not used: when a sender starts over, it counts the sequence numbers the sender skipped, up to its `max-dropout-time` of packets, as lost (`rtpbin`, which `rtspsrc` uses, has a jitter buffer for each sender). The jitter buffer adds the packets it dropped, `num-late` and those dropped on latency, and its `num-pushed` is the packets that got through; without one, in low-latency mode, the jitter is the counter's too. -1 for MPEG-TS, which carries no RTP. |
-| `latencyMs` | The minimum latency of a latency query on the pipeline, as logged when it reaches PLAYING. 0 in low-latency mode, whose display sink doesn't sync, so the frames a decoder's frame threads hold back are not in it. |
+| `packetsLost`, `lossPercent`, `jitterMs` | RTSP: the `stats` of every `rtpjitterbuffer` in the source bin, which are `rtspsrc`'s internal ones: `num-lost` since the stream started, `num-lost` against `num-pushed` over the last second, and `avg-jitter`. Lost are also the packets a jitter buffer drops on arrival to stay within its latency (`drop-on-latency`), as after a burst: they are in none of its `stats`, so the source factory has it post a `drop-msg` element message for each (`post-drop-messages`), whose `num-drop-on-latency` `PipelineStatsProbe` adds up from the bus. RTP over UDP: the source bin's `GstRtpPacketProbe` counts the packets `udpsrc` receives (below), in both modes. Its jitter buffer's `num-lost` is not used: when a sender starts over, it counts the sequence numbers the sender skipped, up to its `max-dropout-time` of packets, as lost (`rtpbin`, which `rtspsrc` uses, has a jitter buffer for each sender). The packets the jitter buffer dropped, `num-late` and those dropped on latency, count as lost instead of received. Its `num-pushed` is not used either: it lags the packets that arrive by the buffer's latency. Without a jitter buffer, in low-latency mode, the jitter is the counter's too. -1 for MPEG-TS, which carries no RTP. |
+| `latencyMs` | From a frame's arrival to its handover to the `QVideoSink`, averaged since the previous sample: how far the pipeline's clock was past the frames' timestamps at the display sink (`GstQgc::SinkStats::pastTimestamp`), less the same at the tee. RTP is stamped as it arrives, so for RTP the time in the jitter buffer counts too; MPEG-TS counts from the tee, without the demuxer. -1 while no frame is shown. |
 | `decoder`, `hardwareDecoder` | The decoder factory decodebin3 plugged last, and `GStreamer::isHardwareDecoderFactory()`. Empty and false while no decoder is inserted: without a video output, and while a decoder is being replaced. |
 | `gpuPath` | The delivery path most frames took since the previous sample, as `GstHw::toString()` names it: `CPU`, `DMABuf`, `GL`, `D3D11`, `D3D12`, `IOSurface` or `AHWBuf`. Empty for a display sink other than the sink bin. |
 | `codec` | The caps on the tee: `H.264`, `H.265`, `AV1`, `VP8`, `VP9`, `MJPEG`, `MPEG-2`, ... |
 | `packetsLate`, `packetsDuplicate`, `rtxRequested`, `rtxRecovered` | The same jitter buffers' `num-late`, `num-duplicates`, `rtx-count` and `rtx-success-count`, since the stream started. -1 without a jitter buffer, which alone tells them: MPEG-TS, and UDP RTP in low-latency mode. |
-| `keyframeIntervalMs` | The tee's buffer probe (`PipelineStatsProbe`) and `../Receiver/KeyframeIntervalMeter`, shared with the FFmpeg receiver: the average time between the timestamps (PTS, else DTS) of the last five buffers without `DELTA_UNIT`, so the arrival times a stream without a jitter buffer is stamped with don't swing it. -1 until two keyframes arrived, so a stream without keyframes, such as one with intra refresh, never has one. |
+| `keyframeIntervalMs` | The tee's buffer probe (`PipelineStatsProbe`) and `../Receiver/Stats/KeyframeIntervalMeter`, shared with the FFmpeg receiver: the average time between the timestamps (PTS, else DTS) of the last five buffers without `DELTA_UNIT`, so the arrival times a stream without a jitter buffer is stamped with don't swing it. -1 until two keyframes arrived, so a stream without keyframes, such as one with intra refresh, never has one. |
 | `gpuFallbacks` | The display sink's GPU fallbacks (`GstQgc::SinkStats::gpuFallbacks`) since the stream started, the sinks a decoder restart replaced included. |
 | `decoderRestarts` | Decoders `DecodingBranch::restartDecoder()` replaced since the stream started. |
 | `uptimeMs`, `reconnects` | The worker's `StreamSupervisor`: the time since the session reported its first frame, and the sessions that streamed since the stream was started or restarted, less one. |
@@ -355,26 +358,6 @@ packets lost in between. The jitter is the interarrival jitter of appendix A.8 f
 `KeyframeIntervalMeterTest` the keyframe interval, `RtpPacketCounterTest` the packet counter,
 `GstVideoReceiverComponentsTest` its probe, `GstVideoReceiverStatsTest` the stats of real streams.
 
-### Qt defects worked around
-
-The video code works around three defects and one missing option in Qt Multimedia, as found in Qt 6.12.0. Qt
-locations are relative to `qtmultimedia/src/`, QGC locations to this directory. The comment at each workaround names
-the defect.
-
-| Qt problem | Qt location | QGC workaround | Remove when |
-| --- | --- | --- | --- |
-| A `VideoOutput` never emits `windowChanged` and its `Window.window` goes stale, because `QQuickVideoOutput::itemChange()` never calls `QQuickItem::itemChange()`. | `multimediaquick/qquickvideooutput.cpp` | `../Qml/VideoStreamOutput.qml` follows its parent's window and registers again after it moved to another one. `QGCQVideoSinkController::followWindowVisibility()` (`Sink/QGCQVideoSinkController.cc`) takes the output's window at each registration. | The minimum Qt's `VideoOutput` emits `windowChanged`. The controller then connects to it, and the QML needs no second registration. |
-| The V4L2 camera reads the focus range into its exposure compensation range and never sets its focus range, so `QCamera::setFocusDistance()` and `setExposureCompensation()` set wrong values. | `QV4L2Camera::initV4L2Controls()` in `plugins/multimedia/ffmpeg/qv4l2camera.cpp` | `kExposureAndFocusControls` in `../UVC/UVCCameraController.cc` turns the exposure and focus controls off on Linux. | The minimum Qt has qtmultimedia commit `b7f6f39957` ("v4l2: QV4L2Camera fixes"). It is on the 6.12 branch after 6.12.0, so Qt 6.12.1 should have it. |
-| The DMABuf fourcc table names `Format_BGRA8888`, `Format_BGRA8888_Premultiplied` and `Format_BGRX8888` as `ABGR8888`, which is the bytes R,G,B,A. Qt renders these formats without swapping channels, so red and blue are exchanged. Their bytes B,G,R,A are `ARGB8888`. | `dmaBufFourccFromPixelFormat()` in `multimedia/video/qmultimedia_drm_support_p.h` | `GstQtDmaBufImport::planeFourccs()` (`HwBuffers/dmabuf/GstQtDmaBufImport.cc`) names these three formats itself. | The minimum Qt's table gives them `ARGB8888`. `planeFourccs()` then only copies that table. |
-| A `QMediaPlayer`'s RTSP transport can only be chosen with the `QT_FFMPEG_RTSP_TRANSPORT` environment variable, which is process-wide and read on a worker thread while the source loads. `QPlaybackOptions` has no transport. | `loadMedia()` in `plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp` | `setRtspTransport()` in `../QtMultimedia/QtMultimediaVideoReceiver.cc` sets the variable before an open that needs another transport than it names, so receivers that open at the same time can get each other's transport. | `QPlaybackOptions` carries the transport. The receiver then sets it there. |
-
-This project has reported none of these to Qt. As of November 2026:
-
-- The V4L2 defect is already fixed upstream, by the commit in the table (`fdcdec2d8c` on `dev`).
-- QTBUG-117074 (open) asks for a way to choose the RTSP transport. QTBUG-147533 (closed) added the environment variable
-  in Qt 6.12.
-- A search of Qt's bug tracker found no report of the `VideoOutput` or the DMABuf defect.
-
 ## Build Configuration
 
 - **Enable/disable**: Set the `QGC_ENABLE_GST_VIDEOSTREAMING` CMake option to `ON`/`OFF`. With `OFF`, streams play
@@ -382,8 +365,8 @@ This project has reported none of these to Qt. As of November 2026:
 - **Versions, checksums and plugins**: `gstreamer.version`, `gstreamer.checksums`, `gstreamer.plugins` and the iOS CA-bundle pin live in [`.github/build-config.json`](../../../.github/build-config.json), read through `qgc_config_read` ([`cmake/modules/BuildConfigReader.cmake`](../../../cmake/modules/BuildConfigReader.cmake)). The packages are data there too: `gstreamer.packages` holds each one's path under `gstreamer.package_url`, with `{version}` for the release, and `gstreamer.package_mirror_url` names the QGC S3 mirror that is the fallback. [`cmake/GStreamer/Packages.cmake`](../../../cmake/GStreamer/Packages.cmake) and the tools (`tools/common/gstreamer.py`) read that one table; a package is verified against its checksum pinned in `gstreamer.checksums` whichever host serves it, and configure fails for a version without one; `just update-gstreamer <version>` pins a release's version and checksums. Each download attempt may take 1200 s, or `QGC_DOWNLOAD_TIMEOUT` seconds when that is longer (the packages are up to 1.2 GB and a failed attempt starts over, so raise it on a link slower than about 8 Mbit/s); the inactivity timeout and retries are the shared `QGC_DOWNLOAD_INACTIVITY_TIMEOUT` and `QGC_DOWNLOAD_RETRIES`. [`mirror-gstreamer.yml`](../../../.github/workflows/mirror-gstreamer.yml) fills the mirror whenever a master push changes `build-config.json`. Linux uses the system GStreamer and treats `gstreamer.version.minimum` as its floor; every other platform downloads the official SDK of the release `gstreamer.version.sdk`, or accepts one at least that new in `GStreamer_ROOT_DIR`.
 - **Configure options**:
   - `GStreamer_ROOT_DIR`: the SDK to use (on Linux, a prefix whose `lib*/pkgconfig` or `lib/<multiarch>/pkgconfig` holds `gstreamer-1.0.pc`). On Linux the system's pkg-config files stay visible beside that prefix, for GLib and the like, but its GStreamer is another one: a GStreamer library found only there (`gstreamer-rtsp-server-1.0`, say) is not used, with a warning, and configure fails if it is a mandatory one. Configure never writes it; the SDK it selected is recorded as `QGC_GST_RESOLVED_ROOT` in `CMakeCache.txt`. pkg-config prints paths unquoted, so an SDK path with spaces fails configure, except on iOS, which reads its SDK without pkg-config. SDKs are downloaded to `CPM_SOURCE_CACHE`, which defaults to `.cache/CPM` in the source tree: when its path has spaces, a Windows host downloads through its 8.3 short path, and configure fails on other hosts, or where the volume has no short names, until `CPM_SOURCE_CACHE` is set to a path without spaces.
-- **Plugin allowlist**: `gstreamer.plugins` (`common` plus the platform's key) decides what is registered and bundled. Android links the requested plugins that have a static archive into `libgstreamer_android.so`; iOS registers only the requested plugins found in its merged archive, so the archive's other plugins (some GPL) stay out of the app; desktop installs bundle the allowlisted plugins found in the SDK and check after install that those and the bundle-required ones arrived. The plugin policy is `gstreamer_plugin_policy` in `.github/build-config.json` (`bundle_required`, `optional_decoders`, `mock_server_debug`, `gpl_denylist`, `alternates`, each described by the file's schema), outside the `gstreamer` section that keys CI's SDK caches; `PluginPolicy.cmake` reads it. Debug mobile builds add its `mock_server_debug` plugins (`videotestsrc`, `mpegtsmux`) for MockLink's test stream, which `MockVideoStreamServer` encodes with `openh264enc` (H.265 only where a desktop GStreamer has `x265enc`).
-- **GPL**: QGC ships LGPL GStreamer only. The policy's `gpl_denylist` names the GPL plugins and libraries of the official SDKs (`x264`, `x265`, `a52dec`, `dvdread`, ...); a desktop install that would ship one fails. CI's [artifact report](../../../.github/ci-notes/reporting.md#artifact-report) also fails a package that ships one anywhere in it, or an Android or iOS binary with x264 or x265 linked in; the Linux AppImage only warns, a known issue: Ubuntu's `libavcodec`, which the bundled `libav` plugin loads, pulls in GPL `libx264` and `libx265`. A missing bundle-required plugin fails a mobile configure. Configure warns once about allowlist names the SDK or system does not ship as plugins (misspelled, not built for the platform, or not installed) and once about shipped ones a static build cannot link; missing hardware-specific or alternative decoders (the policy's `optional_decoders`, e.g. `qsv`, `va`, `libav`, `dav1d`) only appear in a status line, as do optional components (`RtspServer`, `Gl`, ...) that were not found.
+- **Plugin allowlist**: `gstreamer.plugins` (`common` plus the platform's key) decides what is registered and bundled. Android links the requested plugins that have a static archive into `libgstreamer_android.so`; iOS registers only the requested plugins found in its merged archive, so the archive's other plugins (some GPL) stay out of the app; desktop installs bundle the allowlisted plugins found in the SDK and check after install that those and the bundle-required ones arrived. The plugin policy is `gstreamer_plugin_policy` in `.github/build-config.json` (`bundle_required`, `optional_decoders`, `mock_server_debug`, `gpl_denylist`, each described by the file's schema), outside the `gstreamer` section that keys CI's SDK caches; `PluginPolicy.cmake` reads it. Debug mobile builds add its `mock_server_debug` plugins (`videotestsrc`, `mpegtsmux`) for MockLink's test stream, which `MockVideoStreamServer` encodes with `openh264enc` (H.265 only where a desktop GStreamer has `x265enc`).
+- **GPL**: QGC ships LGPL GStreamer only. The policy's `gpl_denylist` names the GPL plugins and libraries of the official SDKs (`x264`, `x265`, `a52dec`, `dvdread`, ...); a desktop install that would ship one fails. CI's [artifact report](../../../.github/ci-notes/reporting.md#artifact-report) also fails a package that ships one anywhere in it, or an Android or iOS binary with x264 or x265 linked in. An AppImage built with Ubuntu's GStreamer does: the bundled `libav` plugin loads Ubuntu's `libavcodec`, which pulls in GPL `libx264` and `libx265`. The released ones are built with [our own](../../../tools/README.md#building-gstreamer). A missing bundle-required plugin fails a mobile configure. Configure warns once about allowlist names the SDK or system does not ship as plugins (misspelled, not built for the platform, or not installed) and once about shipped ones a static build cannot link; missing hardware-specific or alternative decoders (the policy's `optional_decoders`, e.g. `qsv`, `va`, `libav`, `dav1d`) only appear in a status line, as do optional components (`RtspServer`, `Gl`, ...) that were not found.
 - **License notice**: configure writes `LGPL-2.1.txt` and a `NOTICE.txt` naming the GStreamer version, its source code and, for an auto-downloaded SDK, the official packages and their SHA-256 (`Notice.cmake`). It also names the third-party libraries the shipped plugins bring (FFmpeg for `libav`, libvpx, dav1d, OpenH264 with a note on Cisco's patent license, and OpenSSL outside Linux) and, on iOS, which links GStreamer statically, how to relink the app with a modified GStreamer. They ship in `share/licenses/gstreamer/` of desktop installs (macOS: `QGroundControl.app/Contents/Resources/licenses/gstreamer/`) and under `licenses/gstreamer/` in the Android APK assets and the iOS app bundle. The dependency SBOM CI attaches to each package ([`generate_cpm_sbom.py`](../../../tools/ci/security/generate_cpm_sbom.py)) lists GStreamer from the same `QGC_GST_RESOLVED_*` cache entries.
 - **CMake modules** ([`cmake/GStreamer/`](../../../cmake/GStreamer/)): `Orchestrator.cmake` is the entry point this directory's `CMakeLists.txt` includes; its header lists inputs and outputs. `platform/<platform>.cmake` discovers each platform's SDK, and `Acquire.cmake` downloads its packages (`Packages.cmake` names them and their checksums) and extracts them with the platform's extractor in `acquire/<platform>.cmake`. `Targets.cmake` creates the targets the way Qt's `FindGStreamer.cmake` does, one `pkg_check_modules(IMPORTED_TARGET)` per library: `GStreamer::Core`, `GStreamer::<Component>` (`Base`, `Video`, `Gl`, `RtspServer`, ...) and `GStreamer::GStreamer`, which QGC links. The other modules are the helpers it includes, each described in its header. `tests/` holds script tests and a fake-SDK configure fixture, run with `ctest -L GStreamer`.
 
@@ -395,7 +378,7 @@ QGC configures GStreamer runtime paths before `gst_init()`:
 - **Linux AppImage**: the same Linux bundle detection applies to the AppImage's `usr/lib`; it is skipped when the user already set a `GST_PLUGIN_PATH*` or `GST_PLUGIN_SYSTEM_PATH*` variable. [`deploy/linux/AppRun`](../../../deploy/linux/AppRun) only sets the library, GIO and Qt environment.
 - **Plugin search path**: The bundled plugin directory is set as `GST_PLUGIN_SYSTEM_PATH*`, which replaces GStreamer's default system and user plugin directories. `GST_PLUGIN_PATH*` is cleared, because it would only rescan the same directory.
 - **Plugin scanner**: On desktop, GStreamer loads each new or changed plugin in its `gst-plugin-scanner` helper process, as it does by default, so a plugin that crashes while loading (a GPU driver probe, say) is blacklisted instead of taking QGC down on every launch. One scanner process loads every plugin of a scan, and GStreamer starts a new one only after such a crash. QGC points `GST_PLUGIN_SCANNER*` at the bundled scanner, and on Windows puts the app directory on `PATH` so the scanner finds the GStreamer DLLs. A missing, non-executable or failing scanner only logs a warning: GStreamer then loads the plugins in-process (the [boot self-test](#boot-self-test) fails on it). Android and iOS set `GST_REGISTRY_FORK=no`: their plugins are static, they ship no scanner, and iOS forbids `fork()`.
-- **TLS certificates**: GStreamer's TLS users (RTSP over TLS, HTTPS sources) verify against GIO's default TLS database. On macOS and Windows, the bundled `gioopenssl` fills it from the system trust store (the Keychain's trust settings, the Windows `ROOT` and `CA` certificate stores), so roots an administrator or user added keep working; QGC leaves it alone and installs no CA bundle there. On Android and iOS, `gioopenssl` only knows OpenSSL's compiled-in certificate paths, which don't exist on the device, so the static plugin init makes the bundled `ca-certificates.crt` (`CA_CERTIFICATES`) the default database. On Linux, `libgiognutls` reads GnuTLS's system trust store.
+- **TLS certificates**: GStreamer's TLS users (RTSP over TLS, HTTPS sources) verify against GIO's default TLS database. On macOS and Windows, the bundled `gioopenssl` fills it from the system trust store (the Keychain's trust settings, the Windows `ROOT` and `CA` certificate stores), so roots an administrator or user added keep working; QGC leaves it alone and installs no CA bundle there. On Android and iOS, `gioopenssl` only knows OpenSSL's compiled-in certificate paths, which don't exist on the device, so the static plugin init makes the bundled `ca-certificates.crt` (`CA_CERTIFICATES`) the default database. On Linux, `libgiognutls` reads GnuTLS's system trust store. For an `rtsps://` stream, `StreamCertificateTrust` decides about a certificate that fails there: a self-signed one plays once the user accepts them.
 - **Decoder ranks**: QGC's decoder rank changes (the video decoder setting, the zero-copy preferences) skip the features named in `GST_PLUGIN_FEATURE_RANK`, which keep the user's rank.
 - **Plugin checks**: After `gst_init()`, `GStreamer::completeInit()` checks the elements each feature needs, as Qt's `qGstErrorMessageIfElementsNotAvailable` does. Only the display core is required: `decodebin3`, `tee`, `queue`, `valve`, `capsfilter`, a video converter, and the RTP/UDP source with its H.264/H.265 depayloaders and parsers. Without it, initialization fails: QGC says so in a message, and plays the streams through Qt Multimedia instead. A missing optional element logs one warning naming the feature it disables: RTSP (`rtspsrc`), MPEG-TS (`tsdemux`), TCP (`tcpclientsrc`), MKV recording (`matroskamux`) or MP4/MOV recording (`mp4mux`, `qtmux`). When any element is missing, a warning also names each plugin file GStreamer blacklisted, as one it could not load.
 
@@ -413,7 +396,7 @@ Debug builds also use `libgstrtspserver-1.0-dev`, when present, for MockLink's R
 
 Configure finds GStreamer with pkg-config (`PKG_CONFIG_PATH`, or the toolchain's sysroot setup in cross builds) and takes its layout from `gstreamer-1.0.pc`: the plugin directory from `pluginsdir`, the plugin scanner's from `pluginscannerdir`, and the GIO modules' from `gio-2.0.pc`'s `giomoduledir`.
 
-Installs, AppImages and the DEB, RPM and Arch packages bundle the system's allowlisted plugins, the plugin scanner and only the GIO modules for TLS and proxies (`libgiognutls`, `libgiolibproxy`, `libdconfsettings`). The packages depend on the libraries those plugins load: DEB and RPM find them by scanning the package, and the Arch package names them ([`CreateArchPackage.cmake`](../../../cmake/install/CreateArchPackage.cmake)). libproxy reads GNOME's and KDE's proxy settings itself; glib-networking's GNOME resolver (`libgiognomeproxy`) stays out because it aborts QGC wherever the `org.gnome.system.proxy` GSettings schema isn't installed. The VFS modules stay out: the AppImage, and a bundle on GLib 2.76+, run GIO with `GIO_USE_VFS=local`.
+Installs, AppImages and the DEB, RPM and Arch packages bundle the system's allowlisted plugins, the plugin scanner and only the GIO modules for TLS and proxies (`libgiognutls`, `libgiolibproxy`, `libdconfsettings`). The packages depend on the libraries those plugins load: DEB and RPM find them by scanning the package, and the Arch package names them ([`CreateArchPackage.cmake`](../../../cmake/install/CreateArchPackage.cmake)). With `GStreamer_ROOT_DIR`, they bundle that GStreamer's libraries too. libproxy reads GNOME's and KDE's proxy settings itself; glib-networking's GNOME resolver (`libgiognomeproxy`) stays out because it aborts QGC wherever the `org.gnome.system.proxy` GSettings schema isn't installed. The VFS modules stay out: the AppImage, and a bundle on GLib 2.76+, run GIO with `GIO_USE_VFS=local`.
 
 `udpsrc` before gst-plugins-good 1.24.10 (Ubuntu 24.04 ships 1.24.2) corrupts the heap when a UDP stream stops right after it starts: its `unlock()` cancels a `GCancellable` that `unlock_stop()` frees on the streaming thread. `GStreamer::completeInit()` serializes the two for those versions, as the upstream fix ([gstreamer!7897](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/7897)) does.
 
@@ -476,10 +459,11 @@ textures, and then until the GPU has finished drawing with them where EGL export
   that modifier. Plain vendor tilings (Intel X/Y/4, AMD without DCC) qualify; compressed layouts and those with
   auxiliary planes (Intel CCS, AMD DCC, Arm AFBC, Qualcomm UBWC) don't. Buffers negotiated with plain
   `memory:DMABuf` caps import without a modifier, leaving the layout to the driver.
-- `EGL_BAD_MATCH` (a broken EGL/driver pairing, QTBUG-112312), or 30 failed imports in a row of one layout (modifier,
-  format and size, so that another stream's imports don't end the run), turn the path off until the scene graph is
-  recreated: the sink stops offering DMABuf and DMA_DRM caps and asks upstream to renegotiate. Until upstream has,
-  LINEAR frames take the CPU path. An import the driver refused counts, and so does any failed import of a tiled
+- An import Qt calls unrecoverable (`EGL_BAD_MATCH` from a broken EGL/driver pairing, QTBUG-112312, and some
+  `EGL_BAD_PARAMETER`), or 30 failed imports in a row, turn the path off for the stream's layout (modifier, format and
+  size) until the scene graph is recreated: the sinks of streams in that layout stop offering DMABuf and DMA_DRM caps
+  and ask upstream to renegotiate, and other streams go on importing. Until upstream has, LINEAR frames take the CPU
+  path. An import the driver refused counts, and so does any failed import of a tiled
   frame, which nothing else can show.
 - A tiled frame (a DMA_DRM modifier other than LINEAR) has no CPU layout: when no import takes it, it is dropped rather
   than shown scrambled, and counted in the sink's `tiled-drops` frame stat. One whose import fails on the render
@@ -536,7 +520,7 @@ GStreamer SDKs are auto-downloaded during CMake configure. To use a local instal
 
 On macOS, configure uses the SDK in `GStreamer_ROOT_DIR` when that is set, and otherwise the one it downloads; CI's macOS jobs build, test and package with the download. A `GStreamer.framework` installed in `/Library/Frameworks` is not used. Homebrew's GStreamer is refused as `GStreamer_ROOT_DIR`: its libraries and plugins load each other by absolute paths under its prefix, so an app bundle made from them would not carry its own GStreamer.
 
-Windows and macOS installs bundle the allowlisted plugins, the GIO modules and the helpers, and only the SDK libraries that those and QGC itself load, which `install(RUNTIME_DEPENDENCY_SET)` resolves at install time (libproxy's backends, which are loaded with `dlopen`, are installed as files too; a macOS bundle has them in `Contents/Frameworks/libproxy`, where libproxy loads them as `@rpath/libproxy/<backend>`).
+Windows and macOS installs bundle the allowlisted plugins, the GIO modules and the helpers, and only the SDK libraries that those and QGC itself load, which `install(RUNTIME_DEPENDENCY_SET)` resolves at install time (libproxy's backends, which are loaded with `dlopen`, are installed as files too; a macOS bundle has them in `Contents/Frameworks/libproxy`, where libproxy loads them as `@rpath/libproxy/<backend>`). To run a Windows build without installing it, put the SDK's `bin` and `lib\libproxy` on `PATH`; CTest does this for the tests.
 
 On iOS only the `GStreamerMobile` framework links the SDK's merged static archive; `GStreamer::GStreamer` carries just its headers, defines and system-framework links. The app takes every GStreamer function from the framework, which exports those its registered plugins use plus `QGC_GST_APP_CORE_SYMBOLS` (`Mobile.cmake`). A new core call that no plugin uses therefore fails the app's link with an undefined-symbol error naming it: add the symbol to that list. The framework exports GStreamer's and GLib's API only (an exported-symbols list of name patterns, `platform/IOS.cmake`): the merged archive also holds FFmpeg, libpng, libjpeg and zlib, and the app's Qt code must link to Qt's own, which for FFmpeg are the frameworks `qt_add_ios_ffmpeg_libraries()` adds ([`cmake/platform/Apple.cmake`](../../../cmake/platform/Apple.cmake)). A post-build check (`SingleCoreCheck.cmake`) fails if the app still ends up defining core symbols. The plugin descriptors the configure reads from the merged archive (over 1 GB per `GStreamer.xcframework` slice) with `nm` are cached in the build directory, keyed on the archive's path, size and modification time. From 1.28.8 on, the iOS download is a tarball holding a `GStreamer.xcframework` instead of a `.pkg`, and only the xcframework's iOS slices are extracted, skipping its ~2 GB of tvOS slices.
 
@@ -589,10 +573,10 @@ gst-launch-1.0 udpsrc port=5600 caps='application/x-rtp, media=(string)video, cl
 - `tcp://`: MPEG-TS over TCP. `tcpclientsrc` connects inside the state change, on the receiver's worker, so it
   has a `timeout` of 3 s: without one it waits as long as the OS does for a host that doesn't answer.
 
-Both MPEG-TS sources store the parsed caps on the stream object that `tsdemux` sends with the stream. `decodebin3`
-picks the decoder by that object's caps when the stream starts, and stores the parsed caps on it only then, on
-another thread; `tsdemux` gives it those of the unparsed stream, which no decoder takes, and the parser leaves them.
-On a busy machine `decodebin3` could read them first and end the stream for want of a decoder.
+Both MPEG-TS sources hide the stream objects and the stream collection that `tsdemux` sends, so `decodebin3` makes its
+own, as for RTP. It picks the decoder by the caps on the stream's object, to which `tsdemux` gives those of the
+unparsed stream, which no decoder takes: on a busy machine `decodebin3` could read them before it stored the parsed
+ones, and end the stream for want of a decoder.
 
 An H.264 or H.265 stream in MPEG-TS gets its parser in `parsebin`'s place, behind a filter that declares
 `alignment=au`. `tsdemux` hands on a buffer for each PES packet and tells nothing of their alignment, so a parser
@@ -602,79 +586,63 @@ withdrawn with a warning and the parser finds the frames' ends itself, as it doe
 
 ### Automated tests
 
-A test is in `test/VideoManager` at the path its source has in `src/VideoManager`
-([the video module's README](../README.md#tests)). Code in a `common` folder is tested from its parent's folder.
-Support that several folders share is in their nearest common parent: `GStreamerTestBase` and `GStreamerTestHelpers`
-in `test/VideoManager/GStreamer/`, `VideoTestHelpers.h` in `test/VideoManager/`. A GPU path's tests are in that path's
-folder (`HwBuffers/dmabuf/GstHwBuffersDmaBufTest.cc`), in a class that is built only where the path is compiled: a test
-that skips tells of the host, not of the build. Where a class tests several paths, the slots of one are under that
-path's definition in its header.
+Tests mirror the source paths under `test/VideoManager` ([the video module's README](../README.md#tests)); code in a
+`common` folder is tested from its parent's folder, and shared support (`GStreamerTestBase`, `GStreamerTestHelpers`,
+`VideoTestHelpers.h`) sits in the nearest common parent. A GPU path's tests are in a class built only where the path is
+compiled, so a skip tells of the host, not the build.
 
-Each class has a line here; the comment on the class in its header says more.
+Each class has a line here (the header comment says more); `windows.yml`'s test regex must match every name.
 
 | Test | Label | Covers |
 | --- | --- | --- |
-| `GStreamerEnvironmentTest` | Unit | The environment `prepareEnvironment()` sets, and the bundled runtime's private plugin registry. |
-| `GStreamerInitTest` | Unit | Init policy: log routing, missing elements, decoder ranks, and the boot self-test's verdict on the plugin scanner and a bundle's plugins. |
-| `GStreamerTest` | Unit | The `GStreamer` facade without a running pipeline: decoder classification, init and the `VideoBackend` that forwards to it. |
-| `GstQgcSinkTest` | Unit | `qgcqvideosink` and the sink bin as elements, without a pipeline, and the sink's parts on their own: the GPU bin's choice, a frame's geometry. |
-| `GstQgcSinkControllerTest` | Unit | `QGCQVideoSinkController` binding `qgcqvideosink` to a `QVideoSink`. |
+| `GStreamerEnvironmentTest` | Unit | `prepareEnvironment()` and the bundled runtime's private plugin registry. |
+| `GStreamerInitTest` | Unit | Init policy: log routing, missing elements, decoder ranks, the self-test's plugin verdicts. |
+| `GStreamerTest` | Unit | The `GStreamer` facade and `VideoBackend` without a running pipeline. |
+| `GstQgcSinkTest` | Unit | `qgcqvideosink`, the sink bin and the sink's parts, without a pipeline. |
+| `GstQgcSinkControllerTest` | Unit | `QGCQVideoSinkController` binding the sink to a `QVideoSink`. |
 | `GstQgcVideoFormatsTest` | Unit | The sink's format tables. |
 | `GstSourceFactoryTest` | Unit | The source bin built for each URI, without a stream. |
-| `RtpPacketCounterTest` | Unit | `RtpPacketCounter` on sequence numbers, timestamps and arrival times given by hand. |
-| `GstHwBuffersTest` | Unit | What the `HwBuffers` paths share, without a pipeline or a GPU. |
-| `GstHwFrameTexturesTest` | Unit | The textures a GPU path hands Qt through its native handles, on the Null QRhi. Built with any GPU path. |
-| `GstHwBuffersDmaBufTest` | Unit | The DMABuf path without a pipeline or a GPU. Built with the path. |
-| `GstQgcSinkHarnessTest` | Unit | The sink bin under GstHarness, bound to a `QVideoSink`. |
-| `GstSourceFactoryHarnessTest` | Unit | The parameter-set gate under GstHarness: on NAL units pushed by hand, and on a real H.264/H.265 depayloader. |
-| `GstVideoReceiverComponentsTest` | Unit | The receiver's components on their own, without a running pipeline. |
-| `GstQgcSinkPipelineTest` | Integration | `videotestsrc` pipelines played into the sink bin bound to a `QVideoSink`. |
-| `GstSourceFactoryStreamTest` | Integration | Source bins receiving real streams on loopback. |
-| `GstRecordingSinkTest` | Integration | The recording file sink fed by running pipelines, with each file played back. |
-| `GStreamerHelpersTest` | Integration | The pipeline helpers, and the `TeeBranchHead` every tee branch starts with. |
-| `GstSelfTestPipelineTest` | Integration | The [boot self-test](#boot-self-test) against the GStreamer the tests run on. |
-| `GstHwBuffersGlTest` | Integration, GPU | gst-gl pipelines into the sink: GLMemory, and software frames through the glupload bin. |
-| `GstHwBuffersDmaBufPipelineTest` | Integration, GPU | The DMABuf path fed by pipelines. Built with the path. |
-| `GstHwBuffersD3DTest` | Integration, GPU | The Direct3D 11 and 12 paths fed by pipelines. Built on Windows with the Direct3D path. |
-| `GstHwBuffersIOSurfaceTest` | Integration, GPU | The IOSurface path fed by VideoToolbox. Built on macOS with the path. |
-| `GstHwBuffersGlReadbackTest` | Integration, GPU | GPU frames imported into a GL QRhi and read back (xcb with `xcb_egl`). Built on Linux with the DMABuf or the GLMemory path. |
-| `GstHwBuffersRhiCaptureTest` | Integration | `QGCRhiCapture` under a real scene graph (OpenGL, threaded render loop): the device is published again when the scene graph is initialised anew, and the decoders wait for it while the scene graph is down. Built on Linux with a GPU path. |
-| `GstHwBuffersVulkanReadbackTest` | Integration, GPU | DMABuf frames imported into a Vulkan QRhi (xcb). Built with the DMABuf import under Vulkan. |
-| `GstVideoReceiverPipelineTest` | Integration | `GstVideoReceiver` end to end: states, display, restarts, decoders and screenshots. |
-| `GstVideoReceiverReconnectTest` | Integration | How `GstVideoReceiver` gives up on, or reconnects to, a stream that fails or stops, and what it reports of a stuck worker. |
-| `GstVideoReceiverRecordingTest` | Integration | `GstVideoReceiver`'s recordings: playable files across errors, reconnects, slow or hung storage and teardown. |
-| `GstVideoReceiverStatsTest` | Integration | The stream statistics measured from real H.264 and H.265 streams. |
-
-A build without GStreamer (`QGC_ENABLE_GST_VIDEOSTREAMING=OFF`) has none of these classes:
-`test/VideoManager/GStreamer` isn't added to it. The classes derived from `GStreamerTestBase` fail in `initTestCase()`
-when `GStreamer::completeInit()` fails, as it does when an element video needs is missing, and their tests skip where
-GStreamer can't be initialized at all. A test skips, rather than fails, when an optional
-element it uses is missing (`GSTTEST_SKIP_UNLESS_FACTORIES` in `GStreamerTestHelpers.h`). The two `*HarnessTest`
-classes use GstHarness from gst-check (`gstreamer-check-1.0`), which test builds request as an optional GStreamer
-component (`Check`); they compile only where the SDK or distribution ships it. Receivers and servers in every
-`GstVideoReceiver*Test` listen on port 0, so parallel runs never collide. Each class runs in its own process, so a
-crash in a GPU path only fails its own class; `-LE GPU` leaves out the classes that use the host's GPU.
-
-No test needs a software encoder: the streams they send are the short 320x240 H.264 and H.265 files, and a 160x120
-H.264 one a stream switches to mid-way, in [`SelfTest/Media/`](SelfTest/Media/), which the app's self-test embeds too
-(its `generate.sh` regenerates them), split into access units and paced through `appsrc`. Only three cases encode in
-software: `GstVideoReceiverPipelineTest`'s `_testDecodesMockLinkStreams` and `_testDecoderThreads`, as MockLink's
-stream server does (`openh264enc`, falling back to `x264enc`; `x265enc` for H.265), and
-`GstVideoReceiverRecordingTest::_testCodecMp4CannotHoldIsRecordedAsMatroska`, which sends MPEG-2 video (libav's
-`avenc_mpeg2video`) and skips without that encoder; the VA-API cases encode with the host's `vah264enc`.
+| `RtpPacketCounterTest` | Unit | `RtpPacketCounter` on hand-given packets. |
+| `GstHwBuffersTest` | Unit | What the `HwBuffers` paths share, without a pipeline or GPU. |
+| `GstHwFrameTexturesTest` | Unit | Textures handed to Qt through native handles, on the Null QRhi. Built with any GPU path. |
+| `GstHwBuffersDmaBufTest` | Unit | The DMABuf path without a pipeline or GPU. |
+| `GstQgcSinkHarnessTest` | Unit | The sink bin under GstHarness. |
+| `GstSourceFactoryHarnessTest` | Unit | The parameter-set gate under GstHarness. |
+| `GstVideoReceiverComponentsTest` | Unit | The receiver's components without a running pipeline. |
+| `GstAudioBranchTest` | Integration | `AudioBranch` in a running pipeline, fed by hand. |
+| `GstQgcSinkPipelineTest` | Integration | `videotestsrc` pipelines into the sink bin. |
+| `GstSourceFactoryStreamTest` | Integration | Source bins receiving real loopback streams. |
+| `GstRecordingSinkTest` | Integration | The recording file sink; each file is played back. |
+| `GStreamerHelpersTest` | Integration | Pipeline helpers and `TeeBranchHead`. |
+| `GstSelfTestPipelineTest` | Integration | The [boot self-test](#boot-self-test). |
+| `GstHwBuffersGlTest` | Integration, GPU | GLMemory and glupload pipelines into the sink. |
+| `GstHwBuffersDmaBufPipelineTest` | Integration, GPU | The DMABuf path fed by pipelines. |
+| `GstHwBuffersD3DTest` | Integration, GPU | Direct3D 11 and 12 paths (Windows). |
+| `GstHwBuffersIOSurfaceTest` | Integration, GPU | The IOSurface path fed by VideoToolbox (macOS). |
+| `GstHwBuffersGlReadbackTest` | Integration, GPU | GPU frames imported into a GL QRhi and read back (Linux, xcb with `xcb_egl`). |
+| `GstHwBuffersRhiCaptureTest` | Integration | `QGCRhiCapture` across scene graph re-initialisation (Linux with a GPU path). |
+| `GstHwBuffersVulkanReadbackTest` | Integration, GPU | DMABuf frames imported into a Vulkan QRhi (xcb). |
+| `GstVideoReceiverPipelineTest` | Integration | `GstVideoReceiver` end to end: states, display, restarts, decoders, screenshots. |
+| `GstVideoReceiverReconnectTest` | Integration | Giving up on or reconnecting to a failing stream; stuck-worker reports. |
+| `GstVideoReceiverRecordingTest` | Integration | Recordings stay playable across errors, reconnects, slow storage and teardown. |
+| `GstVideoReceiverStatsTest` | Integration | Stream statistics from real H.264 and H.265 streams. |
 
 ```bash
-ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure
+ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure  # -LE GPU skips GPU classes
 ```
 
-CI runs these classes in the Linux coverage and sanitizer jobs and the macOS Debug leg with the rest of the suite, and
-on Windows in `windows.yml`'s `gstreamer-tests` job, a Debug build that runs only the GStreamer and video classes
-against the SDK's shipped plugins plus the sources and encoders the tests send streams with, with the D3D tests on WARP.
-The packages are checked beyond their boot test: every DLL the Windows install imports must ship or come with Windows
-(`pe_dependency_audit.py`), every library a Mach-O file in the macOS bundle loads must resolve inside the bundle or to
-macOS (`macho_bundle_audit.py`), and the AppImage must boot in clean Ubuntu 24.04 and Debian 13 containers without
-GStreamer or Qt (`appimage_container_boot.py`); see
-[`.github/ci-notes/platforms.md`](../../../.github/ci-notes/platforms.md#platform-notes).
+- Builds with `QGC_ENABLE_GST_VIDEOSTREAMING=OFF` have none of these classes. `GStreamerTestBase` classes fail when
+  `GStreamer::completeInit()` fails and skip when GStreamer can't initialize at all; tests needing an optional element
+  skip (`GSTTEST_SKIP_UNLESS_FACTORIES`).
+- The `*HarnessTest` classes compile only where gst-check (optional component `Check`) is available.
+- Receivers and servers in `GstVideoReceiver*Test` listen on port 0, so parallel runs don't collide.
+- No test needs a software encoder: they stream the sample files in [`SelfTest/Media/`](SelfTest/Media/) (regenerate with
+  its `generate.sh`) through `appsrc`. The exceptions are `_testDecodesMockLinkStreams` and `_testDecoderThreads`
+  (`openh264enc`/`x264enc`, `x265enc`), `_testCodecMp4CannotHoldIsRecordedAsMatroska` (`avenc_mpeg2video`, else skips)
+  and the VA-API cases (`vah264enc`).
+- CI runs these classes in the Linux coverage and sanitizer jobs, the macOS Debug leg, and `windows.yml`'s
+  `debug-tests` job (D3D tests on WARP). Package checks beyond the boot test are in the
+  [platform notes](../../../.github/ci-notes/platforms.md#platform-notes).
 
 ### Boot self-test
 

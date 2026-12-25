@@ -1194,12 +1194,6 @@
         <message>
             <extracomment>.groups[Tile Cache].keywords[2]</extracomment>
             <location filename="../src/AppSettings/pages/Maps.SettingsUI.json" />
-            <source>memory size</source>
-            <translation>[m̃ėm̃ǒŕẏ ŝıżė____]</translation>
-        </message>
-        <message>
-            <extracomment>.groups[Tile Cache].keywords[3]</extracomment>
-            <location filename="../src/AppSettings/pages/Maps.SettingsUI.json" />
             <source>tile cache</source>
             <translation>[ṫıĺė ċȧċħė___]</translation>
         </message>
@@ -1364,24 +1358,6 @@
             <location filename="../src/AppSettings/pages/PlanView.SettingsUI.json" />
             <source>waypoint</source>
             <translation>[ẇȧẏṗǒıńṫ___]</translation>
-        </message>
-        <message>
-            <extracomment>.groups[Experimental].heading</extracomment>
-            <location filename="../src/AppSettings/pages/PlanView.SettingsUI.json" />
-            <source>Experimental</source>
-            <translation>[Ėẋṗėŕım̃ėńṫȧĺ____]</translation>
-        </message>
-        <message>
-            <extracomment>.groups[Experimental].keywords[0]</extracomment>
-            <location filename="../src/AppSettings/pages/PlanView.SettingsUI.json" />
-            <source>geomap</source>
-            <translation>[ġėǒm̃ȧṗ__]</translation>
-        </message>
-        <message>
-            <extracomment>.groups[Experimental].keywords[1]</extracomment>
-            <location filename="../src/AppSettings/pages/PlanView.SettingsUI.json" />
-            <source>3d map</source>
-            <translation>[3ḋ m̃ȧṗ_]</translation>
         </message>
     </context>
     <context>
@@ -2429,6 +2405,18 @@
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
             <source>tiles</source>
             <translation>[ṫıĺėŝ__]</translation>
+        </message>
+        <message>
+            <extracomment>.groups[Settings].keywords[12]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>audio</source>
+            <translation>[ȧũḋıǒ__]</translation>
+        </message>
+        <message>
+            <extracomment>.groups[Settings].keywords[13]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>sound</source>
+            <translation>[ŝǒũńḋ__]</translation>
         </message>
         <message>
             <extracomment>.groups[Video Display].heading</extracomment>
@@ -5359,6 +5347,18 @@
             <translation>[Ȧċṫũȧṫǒŕ 4___]</translation>
         </message>
         <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param5.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 5</source>
+            <translation>[Ȧċṫũȧṫǒŕ 5___]</translation>
+        </message>
+        <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param6.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 6</source>
+            <translation>[Ȧċṫũȧṫǒŕ 6___]</translation>
+        </message>
+        <message>
             <extracomment>.mavCmdInfo[MAV_CMD_DO_FLIGHTTERMINATION].friendlyName</extracomment>
             <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
             <source>Flight termination</source>
@@ -7772,18 +7772,6 @@
             <translation>[ĠėǒM̃ȧṗ ċȧm̃ėŕȧ m̃ǒḋė______]</translation>
         </message>
         <message>
-            <extracomment>.QGC.MetaData.Facts[geoMapCameraHeading].shortDesc</extracomment>
-            <location filename="../src/Settings/FlyView.SettingsGroup.json" />
-            <source>Heading the GeoMap engine Fly View map was last left at.</source>
-            <translation>[Ħėȧḋıńġ ṫħė ĠėǒM̃ȧṗ ėńġıńė Ƒĺẏ V̇ıėẇ m̃ȧṗ ẇȧŝ ĺȧŝṫ ĺėƒṫ ȧṫ.________________]</translation>
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[geoMapCameraHeading].label</extracomment>
-            <location filename="../src/Settings/FlyView.SettingsGroup.json" />
-            <source>GeoMap camera heading</source>
-            <translation>[ĠėǒM̃ȧṗ ċȧm̃ėŕȧ ħėȧḋıńġ_______]</translation>
-        </message>
-        <message>
             <extracomment>.QGC.MetaData.Facts[geoMapCameraTilt].shortDesc</extracomment>
             <location filename="../src/Settings/FlyView.SettingsGroup.json" />
             <source>Tilt from top-down the GeoMap engine Fly View map was last left at.</source>
@@ -8297,6 +8285,12 @@
             <translation>[Ĵǒẏŝṫıċķ ċȧĺıƀŕȧṫėḋ______]</translation>
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[rawJoystick].shortDesc, .QGC.MetaData.Facts[rawJoystick].label</extracomment>
+            <location filename="../src/Settings/Joystick.SettingsGroup.json" />
+            <source>Use as raw joystick (ignore gamepad mapping)</source>
+            <translation>[Ũŝė ȧŝ ŕȧẇ ĵǒẏŝṫıċķ (ıġńǒŕė ġȧm̃ėṗȧḋ m̃ȧṗṗıńġ)_____________]</translation>
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[circleCorrection].shortDesc, .QGC.MetaData.Facts[circleCorrection].label</extracomment>
             <location filename="../src/Settings/Joystick.SettingsGroup.json" />
             <source>Enable circle correction for joystick input</source>
@@ -8526,25 +8520,6 @@
             <location filename="../src/Settings/Maps.SettingsGroup.json" />
             <source>cache,disk size,tile cache</source>
             <translation>[ċȧċħė,ḋıŝķ ŝıżė,ṫıĺė ċȧċħė________]</translation>
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[maxCacheMemorySize].shortDesc</extracomment>
-            <location filename="../src/Settings/Maps.SettingsGroup.json" />
-            <source>Maximum RAM in megabytes for caching map tiles in memory.</source>
-            <translation>[M̃ȧẋım̃ũm̃ ŔȦM̃ ıń m̃ėġȧƀẏṫėŝ ƒǒŕ ċȧċħıńġ m̃ȧṗ ṫıĺėŝ ıń m̃ėm̃ǒŕẏ.________________]</translation>
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[maxCacheMemorySize].label</extracomment>
-            <location filename="../src/Settings/Maps.SettingsGroup.json" />
-            <source>Max memory cache</source>
-            <translation>[M̃ȧẋ m̃ėm̃ǒŕẏ ċȧċħė_____]</translation>
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[maxCacheMemorySize].keywords</extracomment>
-            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
-            <location filename="../src/Settings/Maps.SettingsGroup.json" />
-            <source>cache,memory size,tile cache</source>
-            <translation>[ċȧċħė,m̃ėm̃ǒŕẏ ŝıżė,ṫıĺė ċȧċħė________]</translation>
         </message>
     </context>
     <context>
@@ -9033,14 +9008,14 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[useConditionGate].shortDesc</extracomment>
             <location filename="../src/Settings/PlanView.SettingsGroup.json" />
-            <source>Use MAV_CMD_CONDITION_GATE for mission pattern transitions instead of standard waypoints.</source>
-            <translation>[Ũŝė M̃ȦV̇_ĊM̃Ḋ_ĊǑŃḊİṪİǑŃ_ĠȦṪĖ ƒǒŕ m̃ıŝŝıǒń ṗȧṫṫėŕń ṫŕȧńŝıṫıǒńŝ ıńŝṫėȧḋ ǒƒ ŝṫȧńḋȧŕḋ ẇȧẏṗǒıńṫŝ.___________________________]</translation>
+            <source>Use MAV_CMD_CONDITION_GATE for mission pattern transitions instead of standard waypoints. PX4 only: ArduPilot does not support MAV_CMD_CONDITION_GATE.</source>
+            <translation>[Ũŝė M̃ȦV̇_ĊM̃Ḋ_ĊǑŃḊİṪİǑŃ_ĠȦṪĖ ƒǒŕ m̃ıŝŝıǒń ṗȧṫṫėŕń ṫŕȧńŝıṫıǒńŝ ıńŝṫėȧḋ ǒƒ ŝṫȧńḋȧŕḋ ẇȧẏṗǒıńṫŝ. ṖẊ4 ǒńĺẏ: ȦŕḋũṖıĺǒṫ ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ M̃ȦV̇_ĊM̃Ḋ_ĊǑŃḊİṪİǑŃ_ĠȦṪĖ.___________________________________________]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[useConditionGate].label</extracomment>
             <location filename="../src/Settings/PlanView.SettingsGroup.json" />
-            <source>Use MAV_CMD_CONDITION_GATE for pattern generation</source>
-            <translation>[Ũŝė M̃ȦV̇_ĊM̃Ḋ_ĊǑŃḊİṪİǑŃ_ĠȦṪĖ ƒǒŕ ṗȧṫṫėŕń ġėńėŕȧṫıǒń_______________]</translation>
+            <source>Use MAV_CMD_CONDITION_GATE for pattern generation (PX4 only)</source>
+            <translation>[Ũŝė M̃ȦV̇_ĊM̃Ḋ_ĊǑŃḊİṪİǑŃ_ĠȦṪĖ ƒǒŕ ṗȧṫṫėŕń ġėńėŕȧṫıǒń (ṖẊ4 ǒńĺẏ)_________________]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[useConditionGate].keywords</extracomment>
@@ -9075,23 +9050,35 @@
             <translation>[v̇ṫǒĺ ṫŕȧńŝıṫıǒń_____]</translation>
         </message>
         <message>
-            <extracomment>.QGC.MetaData.Facts[useGeoMapEngine].shortDesc</extracomment>
+            <extracomment>.QGC.MetaData.Facts[geoMapCameraMode].shortDesc</extracomment>
             <location filename="../src/Settings/PlanView.SettingsGroup.json" />
-            <source>Use the experimental GeoMap 2D/3D engine for the Plan View map (preview feature). Waypoints, rally points and fences can be edited on the map, but pattern editing on the map is not supported yet.</source>
-            <translation>[Ũŝė ṫħė ėẋṗėŕım̃ėńṫȧĺ ĠėǒM̃ȧṗ 2Ḋ/3Ḋ ėńġıńė ƒǒŕ ṫħė Ṗĺȧń V̇ıėẇ m̃ȧṗ (ṗŕėv̇ıėẇ ƒėȧṫũŕė). Ẇȧẏṗǒıńṫŝ, ŕȧĺĺẏ ṗǒıńṫŝ ȧńḋ ƒėńċėŝ ċȧń ƀė ėḋıṫėḋ ǒń ṫħė m̃ȧṗ, ƀũṫ ṗȧṫṫėŕń ėḋıṫıńġ ǒń ṫħė m̃ȧṗ ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ ẏėṫ.______________________________________________________]</translation>
+            <source>2D or 3D mode the GeoMap engine Plan View map was last left in.</source>
+            <translation>[2Ḋ ǒŕ 3Ḋ m̃ǒḋė ṫħė ĠėǒM̃ȧṗ ėńġıńė Ṗĺȧń V̇ıėẇ m̃ȧṗ ẇȧŝ ĺȧŝṫ ĺėƒṫ ıń.________________]</translation>
         </message>
         <message>
-            <extracomment>.QGC.MetaData.Facts[useGeoMapEngine].label</extracomment>
-            <location filename="../src/Settings/PlanView.SettingsGroup.json" />
-            <source>Use GeoMap engine (preview)</source>
-            <translation>[Ũŝė ĠėǒM̃ȧṗ ėńġıńė (ṗŕėv̇ıėẇ)________]</translation>
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[useGeoMapEngine].keywords</extracomment>
+            <extracomment>.QGC.MetaData.Facts[geoMapCameraMode].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/PlanView.SettingsGroup.json" />
-            <source>geomap 3d map engine preview experimental plan</source>
-            <translation>[ġėǒm̃ȧṗ 3ḋ m̃ȧṗ ėńġıńė ṗŕėv̇ıėẇ ėẋṗėŕım̃ėńṫȧĺ ṗĺȧń______________]</translation>
+            <source>2D,3D</source>
+            <translation>[2Ḋ,3Ḋ_]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[geoMapCameraMode].label</extracomment>
+            <location filename="../src/Settings/PlanView.SettingsGroup.json" />
+            <source>GeoMap camera mode</source>
+            <translation>[ĠėǒM̃ȧṗ ċȧm̃ėŕȧ m̃ǒḋė______]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[geoMapCameraTilt].shortDesc</extracomment>
+            <location filename="../src/Settings/PlanView.SettingsGroup.json" />
+            <source>Tilt from top-down the GeoMap engine Plan View map was last left at.</source>
+            <translation>[Ṫıĺṫ ƒŕǒm̃ ṫǒṗ-ḋǒẇń ṫħė ĠėǒM̃ȧṗ ėńġıńė Ṗĺȧń V̇ıėẇ m̃ȧṗ ẇȧŝ ĺȧŝṫ ĺėƒṫ ȧṫ.___________________]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[geoMapCameraTilt].label</extracomment>
+            <location filename="../src/Settings/PlanView.SettingsGroup.json" />
+            <source>GeoMap camera tilt</source>
+            <translation>[ĠėǒM̃ȧṗ ċȧm̃ėŕȧ ṫıĺṫ______]</translation>
         </message>
     </context>
     <context>
@@ -10292,6 +10279,31 @@
             <translation>[ŕṫṗ,ĵıṫṫėŕ,ĺȧṫėńċẏ,ŕṫŝṗ,ŕṫẋ,ŕėṫŕȧńŝm̃ıŝŝıǒń,ȧḋv̇ȧńċėḋ________________]</translation>
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[audioEnabled].shortDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Plays the audio of an RTSP video stream.</source>
+            <translation>[Ṗĺȧẏŝ ṫħė ȧũḋıǒ ǒƒ ȧń ŔṪŜṖ v̇ıḋėǒ ŝṫŕėȧm̃.___________]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[audioEnabled].longDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Plays the first audio stream an RTSP video stream offers (AAC, Opus, G.711 or another codec GStreamer decodes) on the default audio output, as soon as it arrives rather than in sync with the picture. Audio that can't be decoded or played is left out, and the video goes on. Only the GStreamer backend plays audio, and it doesn't go into recordings. Changing it restarts the video stream.</source>
+            <translation>[Ṗĺȧẏŝ ṫħė ƒıŕŝṫ ȧũḋıǒ ŝṫŕėȧm̃ ȧń ŔṪŜṖ v̇ıḋėǒ ŝṫŕėȧm̃ ǒƒƒėŕŝ (ȦȦĊ, Ǒṗũŝ, Ġ.711 ǒŕ ȧńǒṫħėŕ ċǒḋėċ ĠŜṫŕėȧm̃ėŕ ḋėċǒḋėŝ) ǒń ṫħė ḋėƒȧũĺṫ ȧũḋıǒ ǒũṫṗũṫ, ȧŝ ŝǒǒń ȧŝ ıṫ ȧŕŕıv̇ėŝ ŕȧṫħėŕ ṫħȧń ıń ŝẏńċ ẇıṫħ ṫħė ṗıċṫũŕė. Ȧũḋıǒ ṫħȧṫ ċȧń'ṫ ƀė ḋėċǒḋėḋ ǒŕ ṗĺȧẏėḋ ıŝ ĺėƒṫ ǒũṫ, ȧńḋ ṫħė v̇ıḋėǒ ġǒėŝ ǒń. Ǒńĺẏ ṫħė ĠŜṫŕėȧm̃ėŕ ƀȧċķėńḋ ṗĺȧẏŝ ȧũḋıǒ, ȧńḋ ıṫ ḋǒėŝń'ṫ ġǒ ıńṫǒ ŕėċǒŕḋıńġŝ. Ċħȧńġıńġ ıṫ ŕėŝṫȧŕṫŝ ṫħė v̇ıḋėǒ ŝṫŕėȧm̃.__________________________________________________________________________________________________________]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[audioEnabled].label</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Play Audio</source>
+            <translation>[Ṗĺȧẏ Ȧũḋıǒ___]</translation>
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[audioEnabled].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>audio,sound,rtsp,aac</source>
+            <translation>[ȧũḋıǒ,ŝǒũńḋ,ŕṫŝṗ,ȧȧċ______]</translation>
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[rtspAutoReconnect].shortDesc</extracomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
             <source>Reconnects a lost or failed video stream of any transport: RTSP, UDP, TCP or MPEG-TS.</source>
@@ -11098,14 +11110,14 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ecuIndex].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Ecu Index</source>
-            <translation>[Ėċũ İńḋėẋ___]</translation>
+            <source>ECU Index</source>
+            <translation>[ĖĊŨ İńḋėẋ___]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[rpm].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Rpm</source>
-            <translation>[Ŕṗm̃_]</translation>
+            <source>RPM</source>
+            <translation>[ŔṖM̃_]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[fuelConsumed].shortDesc</extracomment>
@@ -11140,8 +11152,8 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[baroPress].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>BarometricPressure</source>
-            <translation>[Ɓȧŕǒm̃ėṫŕıċṖŕėŝŝũŕė______]</translation>
+            <source>Barometric Pressure</source>
+            <translation>[Ɓȧŕǒm̃ėṫŕıċ Ṗŕėŝŝũŕė______]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[intakePress].shortDesc</extracomment>

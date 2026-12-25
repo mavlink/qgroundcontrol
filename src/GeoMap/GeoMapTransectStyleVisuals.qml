@@ -9,7 +9,7 @@ import QGroundControl.GeoMap
 
 import "GeoMapAltitude.js" as GeoMapAltitude
 
-/// GeoMap counterpart of TransectStyleMapVisuals, used by Survey and as the base of GeoMapCorridorScanVisual: the
+/// Map visuals of a transect style item, used by Survey and as the base of GeoMapCorridorScanVisual: the
 /// survey area polygon, editable while the item is being edited, the transects (all of them for the current item,
 /// otherwise only the entry and exit ones of a survey with turnarounds), their direction arrows and the entry and
 /// exit markers. The area is draped over the terrain; the transects and markers are at the flight altitude.

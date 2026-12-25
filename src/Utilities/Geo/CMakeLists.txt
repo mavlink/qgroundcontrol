@@ -1,5 +1,7 @@
 qt_add_library(
     QGCGeoMath STATIC
+    GeomagneticField.cc
+    GeomagneticField.h
     QGCGeo.cc
     QGCGeo.h
     QGCPlanarGeometry.cc
@@ -46,5 +48,14 @@ target_link_libraries(
 target_include_directories(QGCGeoMath PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCGeoMath)
+
+qt_add_resources(
+    QGCGeoMath magnetic_model
+    PREFIX "/magnetic"
+    BASE Magnetic
+    FILES
+        Magnetic/wmm2025.wmm
+        Magnetic/wmm2025.wmm.cof
+)
 
 add_subdirectory(Formats)

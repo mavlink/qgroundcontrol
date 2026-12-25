@@ -38,7 +38,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -50,7 +50,7 @@ jobs:
       # Each mode runs one half of the action: with download_translations off it never pushes a
       # branch or opens a pull request, so the localization settings apply only to downloads.
       - name: Sync with Crowdin (${{ env.SYNC_MODE }})
-        uses: crowdin/github-action@d651c77756acbe11a31d77a6fb79d8a239e1e05a # v3.6.0
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           config: 'docs/crowdin_docs.yml'
           upload_sources: ${{ env.SYNC_MODE == 'upload' }}

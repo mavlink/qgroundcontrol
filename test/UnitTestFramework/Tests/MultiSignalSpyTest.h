@@ -18,7 +18,6 @@ private slots:
     void _testInitWithSpecificSignals();
     void _testInitWithEmptySignalList();
     void _testInitWithInvalidSignalName();
-    void _testInitMaxSignalLimit();
     void _testReInitCleansUp();
 
     // Constants tests
@@ -35,7 +34,6 @@ private slots:
     void _testCheckOnlySignal();
     void _testCheckNoSignal();
     void _testCheckNoSignals();
-
 
     // Clear tests
     void _testClearSignal();
@@ -59,16 +57,6 @@ private slots:
     void _testTotalEmissions();
     void _testUniqueSignalsEmitted();
 
-    // Expectation API tests
-    void _testExpectOnce();
-    void _testExpectAtLeastOnce();
-    void _testExpectNever();
-    void _testExpectTimes();
-
     // Argument extraction tests
     void _testArgumentExtraction();
-
-    // Fluent API extended tests
-    void _testExpectWait();
-    void _testExpectClear();
 };

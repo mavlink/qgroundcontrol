@@ -25,8 +25,7 @@ inline constexpr std::string_view UNICORE_VERSION =
     "#VERSIONA,79,GPS,FINE,2326,378237000,15434,0,18,889;"
     "\"UM982\",\"R4.10Build15434\",\"HRPT00-S10C-P\","
     "\"2310415000012-LR23A2225208904\",\"ff2740966a10124c\",\"2024/08/08\"*769fd54f\r\n";
-inline constexpr std::string_view UNICORE_MODE_ROVER =
-    "#MODE,81,GPS,FINE,2230,547967000,0,0,18,518;MODE ROVER SURVEY,*1B\r\n";
+inline constexpr std::string_view UNICORE_MODE_ROVER = "#MODE,81,GPS,FINE,2230,547967000,0,0,18,518;MODE ROVER SURVEY,*1B\r\n";
 
 inline std::string unicoreChecked(std::string body, bool crc)
 {
@@ -51,16 +50,12 @@ inline std::string unicoreChecked(std::string body, bool crc)
     return body + tail.data();
 }
 
-inline std::string unicoreNative(std::string_view name, std::string_view body, uint32_t tow = 378238000,
-                                 unsigned week = 2326)
+inline std::string unicoreNative(std::string_view name, std::string_view body, uint32_t tow = 378238000, unsigned week = 2326)
 {
-    return unicoreChecked("#" + std::string(name) + ",79,GPS,FINE," + std::to_string(week) + ',' + std::to_string(tow) +
-                              ",15434,0,18,0;" + std::string(body),
-                          name != "MODE");
+    return unicoreChecked("#" + std::string(name) + ",79,GPS,FINE," + std::to_string(week) + ',' + std::to_string(tow) + ",15434,0,18,0;" + std::string(body), name != "MODE");
 }
 
-inline std::string unicorePosition(std::string_view type, const std::array<double, 3>& coordinates,
-                                   uint32_t tow = 378238000, unsigned week = 2326)
+inline std::string unicorePosition(std::string_view type, const std::array<double, 3>& coordinates, uint32_t tow = 378238000, unsigned week = 2326)
 {
     std::ostringstream body;
     body.imbue(std::locale::classic());
@@ -87,6 +82,7 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
     std::string faultCommand;
     std::string version{UNICORE_VERSION};
     std::string role = "MODE ROVER SURVEY";
+    std::string fixedModeLog = "MODE BASE";
     std::string positionType = "SINGLE";
     std::array<double, 3> coordinates{-2160489.0276, 4383620.1006, 4084738.1110};
     size_t chunk = 7;
@@ -144,10 +140,7 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
 
     std::optional<QByteArray> takeCommand(QByteArray& pending) override { return takeLine(pending); }
 
-    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override
-    {
-        events.serveRead(receiver, queued, deadline, 100);
-    }
+    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override { events.serveRead(receiver, queued, deadline, 100); }
 
     int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override
     {
@@ -162,12 +155,10 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
         return true;
     }
 
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& input,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& input, const ScriptedReceiver::WriteContext& context) override
     {
         const std::string wire(input.constData(), static_cast<size_t>(input.size()));
-        if (!wire.ends_with("\r\n") ||
-            (context.hasProtocolDeadline && context.protocolDeadline.untilUs <= clock.nowUs())) {
+        if (!wire.ends_with("\r\n") || (context.hasProtocolDeadline && context.protocolDeadline.untilUs <= clock.nowUs())) {
             ModelViolations::record("Invalid Unicore command framing or deadline: " + wire);
             return {GPSWriteStatus::Error};
         }
@@ -194,9 +185,11 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
         } else if (command == "MODE") {
             reply = ack;
             if (!omitModeReadback) {
+                // clang-format off
                 reply += modeMismatch                  ? unicoreNative("MODE", "MODE HEADING2,")
                          : role == "MODE ROVER SURVEY" ? std::string(UNICORE_MODE_ROVER)
-                                                       : unicoreNative("MODE", role + ',');
+                                                       : unicoreNative("MODE", (role == "MODE BASE" ? fixedModeLog : role) + ',');
+                // clang-format on
             }
         } else if (command.starts_with("MODE ")) {
             const auto generation = ++modeGeneration;

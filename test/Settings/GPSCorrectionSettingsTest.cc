@@ -20,6 +20,7 @@ void GPSCorrectionSettingsTest::_storageNamespace_data()
     QTest::addColumn<QString>("name");
     QTest::addColumn<QVariant>("savedValue");
     QTest::addColumn<QVariant>("replacement");
+    QTest::newRow("correction-vehicles") << "correctionVehicles" << QVariant(0U) << QVariant(1U);
     QTest::newRow("udp-enabled") << "rtcmUdpInputEnabled" << QVariant(false) << QVariant(true);
     QTest::newRow("udp-port") << "rtcmUdpInputPort" << QVariant(13321U) << QVariant(13322U);
 }
@@ -67,8 +68,9 @@ void GPSCorrectionSettingsTest::_metadataPartition()
         return result;
     };
     const QStringList corrections = names(QStringLiteral(":/json/GPSCorrection.SettingsGroup.json"));
-    QCOMPARE(corrections, QStringList({"correctionSource", "rtcmUdpInputEnabled", "rtcmUdpInputPort",
-                                       "rtcmUdpOutputAddress", "rtcmUdpOutputEnabled", "rtcmUdpOutputPort"}));
+    QCOMPARE(corrections,
+             QStringList({"correctionSource", "correctionVehicles", "rtcmCasterEnabled", "rtcmCasterPassword", "rtcmCasterPort", "rtcmUdpInputEnabled", "rtcmUdpInputPort",
+                          "rtcmUdpOutputAddress", "rtcmUdpOutputEnabled", "rtcmUdpOutputPort"}));
     const QStringList ntrip = names(QStringLiteral(":/json/NTRIP.SettingsGroup.json"));
     QVERIFY(!ntrip.isEmpty());
     NTRIPSettings ntripSettings;
@@ -82,8 +84,7 @@ void GPSCorrectionSettingsTest::_metadataPartition()
 
 void GPSCorrectionSettingsTest::_udpOutputKeysMigrate()
 {
-    const QStringList legacyKeys = {QStringLiteral("ntripUdpForwardEnabled"), QStringLiteral("ntripUdpTargetAddress"),
-                                    QStringLiteral("ntripUdpTargetPort")};
+    const QStringList legacyKeys = {QStringLiteral("ntripUdpForwardEnabled"), QStringLiteral("ntripUdpTargetAddress"), QStringLiteral("ntripUdpTargetPort")};
     QSettings storage;
     storage.beginGroup(QStringLiteral("NTRIP"));
     storage.setValue(QStringLiteral("ntripUdpForwardEnabled"), true);
@@ -105,8 +106,7 @@ void GPSCorrectionSettingsTest::_removedSettingsAreDropped_data()
     QTest::addColumn<QString>("key");
     QTest::addColumn<QVariant>("value");
     QTest::newRow("all-sources-choice") << QStringLiteral("correctionSource") << QVariant(4);
-    QTest::newRow("stream-pin") << QStringLiteral("correctionSourceInstance")
-                                << QVariant(QStringLiteral("ntrip://caster.example.com:2101/MOUNT"));
+    QTest::newRow("stream-pin") << QStringLiteral("correctionSourceInstance") << QVariant(QStringLiteral("ntrip://caster.example.com:2101/MOUNT"));
 }
 
 void GPSCorrectionSettingsTest::_removedSettingsAreDropped()
@@ -141,10 +141,8 @@ void GPSCorrectionSettingsTest::_qmlRegistration()
     QVERIFY2(object, qPrintable(engine.lastError()));
     QCOMPARE(object->property("corrections").value<QObject*>(), settings->gpsCorrectionSettings());
     QCOMPARE(object->property("port").value<Fact*>(), settings->gpsCorrectionSettings()->rtcmUdpInputPort());
-    QCOMPARE(object->property("sourceFact").value<SettingsFact*>(),
-             qobject_cast<SettingsFact*>(settings->gpsCorrectionSettings()->correctionSource()));
-    QCOMPARE(object->property("sourceVisible").toBool(),
-             settings->gpsCorrectionSettings()->correctionSource()->property("userVisible").toBool());
+    QCOMPARE(object->property("sourceFact").value<SettingsFact*>(), qobject_cast<SettingsFact*>(settings->gpsCorrectionSettings()->correctionSource()));
+    QCOMPARE(object->property("sourceVisible").toBool(), settings->gpsCorrectionSettings()->correctionSource()->property("userVisible").toBool());
     QCOMPARE(object->property("highestPriority").toInt(), int(GPSCorrectionSettings::HighestPriority));
     QCOMPARE(object->property("udp").toInt(), int(GPSCorrectionSettings::Udp));
 }
@@ -154,6 +152,8 @@ void GPSCorrectionSettingsTest::_routingDefaults()
     GPSCorrectionSettings corrections;
     QCOMPARE(corrections.correctionSource()->rawValue().toInt(), int(GPSCorrectionSettings::HighestPriority));
     QCOMPARE(corrections.correctionSource()->enumValues(), QVariantList({0U, 1U, 2U, 3U}));
+    QCOMPARE(corrections.correctionVehicles()->rawValue().toInt(), int(GPSCorrectionSettings::AllVehicles));
+    QCOMPARE(corrections.correctionVehicles()->enumValues(), QVariantList({0U, 1U}));
 }
 
-UT_REGISTER_TEST(GPSCorrectionSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(GPSCorrectionSettingsTest)

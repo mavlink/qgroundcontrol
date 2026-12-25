@@ -1,7 +1,5 @@
 #include "QGCFileHelper.h"
 
-#include "QGCLoggingCategory.h"
-
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -12,11 +10,13 @@
 #include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(QGCFileHelperLog, "Utilities.QGCFileHelper")
 
 namespace QGCFileHelper {
 
-QByteArray readFile(const QString &filePath, QString *errorString, qint64 maxBytes)
+QByteArray readFile(const QString& filePath, QString* errorString, qint64 maxBytes)
 {
     if (filePath.isEmpty()) {
         if (errorString != nullptr) {
@@ -43,14 +43,8 @@ QByteArray readFile(const QString &filePath, QString *errorString, qint64 maxByt
     return data;
 }
 
-size_t optimalBufferSize(const QString &path)
+static size_t bufferSizeFor(const QString& path)
 {
-    // Cache the result - only compute once per process
-    static size_t cachedSize = 0;
-    if (cachedSize != 0) {
-        return cachedSize;
-    }
-
     qint64 blockSize = 0;
 
     // Try to get block size from specified path
@@ -67,26 +61,28 @@ size_t optimalBufferSize(const QString &path)
     }
 
     if (blockSize <= 0) {
-        cachedSize = kBufferSizeDefault;
-    } else {
-        // Use 16 blocks, clamped to min/max bounds
-        // Typical: 4KB block × 16 = 64KB
-        cachedSize = static_cast<size_t>(
-            qBound(static_cast<qint64>(kBufferSizeMin),
-                   blockSize * 16,
-                   static_cast<qint64>(kBufferSizeMax))
-        );
+        return kBufferSizeDefault;
     }
 
+    // Use 16 blocks, clamped to min/max bounds
+    // Typical: 4KB block × 16 = 64KB
+    return static_cast<size_t>(qBound(static_cast<qint64>(kBufferSizeMin), blockSize * 16, static_cast<qint64>(kBufferSizeMax)));
+}
+
+size_t optimalBufferSize(const QString& path)
+{
+    // Computed once per process, for the first path asked about. A static local is initialized by one thread
+    // only, also when worker threads ask at the same time
+    static const size_t cachedSize = bufferSizeFor(path);
     return cachedSize;
 }
 
-bool exists(const QString &path)
+bool exists(const QString& path)
 {
     return isQtResource(path) || QFile::exists(path);
 }
 
-QString joinPath(const QString &dir, const QString &name)
+QString joinPath(const QString& dir, const QString& name)
 {
     if (dir.isEmpty()) {
         return name;
@@ -97,7 +93,83 @@ QString joinPath(const QString &dir, const QString &name)
     return dir + QLatin1Char('/') + name;
 }
 
-bool ensureDirectoryExists(const QString &path)
+QString safeFileName(const QString& nameOrPath)
+{
+    const qsizetype separatorIndex = qMax(nameOrPath.lastIndexOf(QLatin1Char('/')), nameOrPath.lastIndexOf(QLatin1Char('\\')));
+    QString fileName = nameOrPath.mid(separatorIndex + 1);
+    if (fileName == QLatin1String(".") || fileName == QLatin1String("..")) {
+        return {};
+    }
+
+    // Windows resolves a name with a drive specifier ("C:name") against that drive's current directory, and Qt a
+    // name with a leading colon as a resource: neither stays in the directory it is joined to
+    const QChar first = fileName.isEmpty() ? QChar() : fileName.at(0);
+    const bool driveSpecifier = (fileName.size() >= 2) && (fileName.at(1) == QLatin1Char(':')) && (first.unicode() < 128) && first.isLetter();
+    if (driveSpecifier || (first == QLatin1Char(':'))) {
+        return {};
+    }
+    return fileName;
+}
+
+bool isInDirectory(const QString& directoryPath, const QString& path)
+{
+    if (path == directoryPath) {
+        return true;
+    }
+    // A root ("/", "E:/") is the one directory whose clean path ends in the separator
+    return path.startsWith(directoryPath.endsWith(QLatin1Char('/')) ? directoryPath : directoryPath + QLatin1Char('/'));
+}
+
+namespace {
+
+/// Whether a file name, without its extension, names a device on Windows, which then opens the device instead of a
+/// file. Windows ignores spaces before the extension
+bool isWindowsDeviceFileName(QStringView name)
+{
+    QStringView stem = name.left(name.indexOf(QLatin1Char('.')));
+    while (stem.endsWith(QLatin1Char(' '))) {
+        stem.chop(1);
+    }
+    for (const QLatin1StringView device :
+         {QLatin1StringView("CON"), QLatin1StringView("PRN"), QLatin1StringView("AUX"), QLatin1StringView("NUL"), QLatin1StringView("CONIN$"), QLatin1StringView("CONOUT$")}) {
+        if (stem.compare(device, Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    // COM and LPT with a digit, also a superscript one
+    if ((stem.size() != 4) || !(stem.startsWith(QLatin1StringView("COM"), Qt::CaseInsensitive) || stem.startsWith(QLatin1StringView("LPT"), Qt::CaseInsensitive))) {
+        return false;
+    }
+    const char16_t digit = stem.at(3).unicode();
+    return ((digit >= u'0') && (digit <= u'9')) || (digit == u'\u00B9') || (digit == u'\u00B2') || (digit == u'\u00B3');
+}
+
+}  // namespace
+
+FileNameIssue fileNameIssue(QStringView name)
+{
+    if (name.isEmpty()) {
+        return FileNameIssue::Empty;
+    }
+    for (const QChar character : name) {
+        if ((character.unicode() < 0x20) || QStringView(u"<>:\"|?*/\\").contains(character)) {
+            return FileNameIssue::ForbiddenCharacter;
+        }
+    }
+    if (name.endsWith(QLatin1Char('.')) || name.endsWith(QLatin1Char(' '))) {
+        return FileNameIssue::TrailingDotOrSpace;
+    }
+    if (isWindowsDeviceFileName(name)) {
+        return FileNameIssue::DeviceName;
+    }
+    // UTF-8 takes at least one byte for each UTF-16 unit
+    if ((name.size() > kMaxFileNameBytes) || (name.toUtf8().size() > kMaxFileNameBytes)) {
+        return FileNameIssue::TooLong;
+    }
+    return FileNameIssue::None;
+}
+
+bool ensureDirectoryExists(const QString& path)
 {
     QDir dir(path);
     if (dir.exists()) {
@@ -106,12 +178,12 @@ bool ensureDirectoryExists(const QString &path)
     return dir.mkpath(path);
 }
 
-bool ensureParentExists(const QString &filePath)
+bool ensureParentExists(const QString& filePath)
 {
     return ensureDirectoryExists(QFileInfo(filePath).absolutePath());
 }
 
-bool copyDirectoryRecursively(const QString &sourcePath, const QString &destPath)
+bool copyDirectoryRecursively(const QString& sourcePath, const QString& destPath)
 {
     QDir sourceDir(sourcePath);
     if (!sourceDir.exists()) {
@@ -126,7 +198,7 @@ bool copyDirectoryRecursively(const QString &sourcePath, const QString &destPath
 
     // Copy files
     const QStringList files = sourceDir.entryList(QDir::Files | QDir::NoDotAndDotDot);
-    for (const QString &fileName : files) {
+    for (const QString& fileName : files) {
         const QString srcFilePath = joinPath(sourcePath, fileName);
         const QString dstFilePath = joinPath(destPath, fileName);
         if (!QFile::copy(srcFilePath, dstFilePath)) {
@@ -137,7 +209,7 @@ bool copyDirectoryRecursively(const QString &sourcePath, const QString &destPath
 
     // Recursively copy subdirectories
     const QStringList dirs = sourceDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QString &dirName : dirs) {
+    for (const QString& dirName : dirs) {
         const QString srcSubDir = joinPath(sourcePath, dirName);
         const QString dstSubDir = joinPath(destPath, dirName);
         if (!copyDirectoryRecursively(srcSubDir, dstSubDir)) {
@@ -148,7 +220,7 @@ bool copyDirectoryRecursively(const QString &sourcePath, const QString &destPath
     return true;
 }
 
-bool moveFileOrCopy(const QString &sourcePath, const QString &destPath)
+bool moveFileOrCopy(const QString& sourcePath, const QString& destPath)
 {
     if (sourcePath.isEmpty() || destPath.isEmpty()) {
         qCWarning(QGCFileHelperLog) << "moveFileOrCopy: empty path";
@@ -185,7 +257,7 @@ bool moveFileOrCopy(const QString &sourcePath, const QString &destPath)
     return copySuccess;
 }
 
-bool atomicWrite(const QString &filePath, const QByteArray &data)
+bool atomicWrite(const QString& filePath, const QByteArray& data)
 {
     if (filePath.isEmpty()) {
         qCWarning(QGCFileHelperLog) << "atomicWrite: file path is empty";
@@ -201,8 +273,7 @@ bool atomicWrite(const QString &filePath, const QByteArray &data)
     // QSaveFile writes to temp file, then atomically renames on commit()
     QSaveFile file(filePath);
     if (!file.open(QIODevice::WriteOnly)) {
-        qCWarning(QGCFileHelperLog) << "atomicWrite: failed to open:" << filePath
-                                    << "-" << file.errorString();
+        qCWarning(QGCFileHelperLog) << "atomicWrite: failed to open:" << filePath << "-" << file.errorString();
         return false;
     }
 
@@ -220,7 +291,7 @@ bool atomicWrite(const QString &filePath, const QByteArray &data)
     return true;
 }
 
-qint64 availableDiskSpace(const QString &path)
+qint64 availableDiskSpace(const QString& path)
 {
     if (path.isEmpty()) {
         return -1;
@@ -238,10 +309,11 @@ qint64 availableDiskSpace(const QString &path)
         return -1;
     }
 
-    return storage.bytesAvailable();
+    // Some network and virtual file systems tell no size, and report nothing free either
+    return (storage.bytesTotal() > 0) ? storage.bytesAvailable() : -1;
 }
 
-bool hasSufficientDiskSpace(const QString &path, qint64 requiredBytes, double margin)
+bool hasSufficientDiskSpace(const QString& path, qint64 requiredBytes, double margin)
 {
     if (requiredBytes <= 0) {
         return true;  // Nothing to check or unknown size
@@ -271,7 +343,13 @@ bool hasSufficientDiskSpace(const QString &path, qint64 requiredBytes, double ma
 // URL/Path Utilities
 // ============================================================================
 
-QString toLocalPath(const QString &urlOrPath)
+/// True for a Windows path such as C:/logs, whose drive QUrl takes for a scheme.
+static bool startsWithDrive(const QString& path)
+{
+    return (path.size() >= 2) && (path[1] == QLatin1Char(':')) && path[0].isLetter();
+}
+
+QString toLocalPath(const QString& urlOrPath)
 {
     if (urlOrPath.isEmpty()) {
         return urlOrPath;
@@ -279,6 +357,10 @@ QString toLocalPath(const QString &urlOrPath)
 
     // Already a Qt resource path in :/ format (qrc:// URLs need conversion below)
     if (urlOrPath.startsWith(QLatin1String(":/"))) {
+        return urlOrPath;
+    }
+
+    if (startsWithDrive(urlOrPath)) {
         return urlOrPath;
     }
 
@@ -292,7 +374,7 @@ QString toLocalPath(const QString &urlOrPath)
     return urlOrPath;
 }
 
-QString toLocalPath(const QUrl &url)
+QString toLocalPath(const QUrl& url)
 {
     if (!url.isValid()) {
         // QUrl(":/resource") is invalid but still carries the usable path.
@@ -329,14 +411,14 @@ QString toLocalPath(const QUrl &url)
     return url.toString();
 }
 
-bool isLocalPath(const QString &urlOrPath)
+bool isLocalPath(const QString& urlOrPath)
 {
     if (urlOrPath.isEmpty()) {
         return false;
     }
 
     // Qt resource paths are "local" (accessible via QFile)
-    if (isQtResource(urlOrPath)) {
+    if (isQtResource(urlOrPath) || startsWithDrive(urlOrPath)) {
         return true;
     }
 
@@ -344,25 +426,23 @@ bool isLocalPath(const QString &urlOrPath)
     QUrl url(urlOrPath);
     if (url.isValid() && !url.scheme().isEmpty()) {
         const QString scheme = url.scheme().toLower();
-        return scheme == QLatin1String("file") ||
-               scheme == QLatin1String("qrc");
+        return scheme == QLatin1String("file") || scheme == QLatin1String("qrc");
     }
 
     // Plain filesystem path
     return true;
 }
 
-bool isQtResource(const QString &path)
+bool isQtResource(const QString& path)
 {
-    return path.startsWith(QLatin1String(":/")) ||
-           path.startsWith(QLatin1String("qrc:/"), Qt::CaseInsensitive);
+    return path.startsWith(QLatin1String(":/")) || path.startsWith(QLatin1String("qrc:/"), Qt::CaseInsensitive);
 }
 
 // ============================================================================
 // Checksum Utilities
 // ============================================================================
 
-QString computeFileHash(const QString &filePath, QCryptographicHash::Algorithm algorithm)
+QString computeFileHash(const QString& filePath, QCryptographicHash::Algorithm algorithm)
 {
     if (filePath.isEmpty()) {
         qCWarning(QGCFileHelperLog) << "computeFileHash: empty file path";
@@ -371,8 +451,7 @@ QString computeFileHash(const QString &filePath, QCryptographicHash::Algorithm a
 
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        qCWarning(QGCFileHelperLog) << "computeFileHash: failed to open file:" << filePath
-                                    << "-" << file.errorString();
+        qCWarning(QGCFileHelperLog) << "computeFileHash: failed to open file:" << filePath << "-" << file.errorString();
         return QString();
     }
 
@@ -385,13 +464,12 @@ QString computeFileHash(const QString &filePath, QCryptographicHash::Algorithm a
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QString computeHash(const QByteArray &data, QCryptographicHash::Algorithm algorithm)
+QString computeHash(const QByteArray& data, QCryptographicHash::Algorithm algorithm)
 {
     return QString::fromLatin1(QCryptographicHash::hash(data, algorithm).toHex());
 }
 
-bool verifyFileHash(const QString &filePath, const QString &expectedHash,
-                    QCryptographicHash::Algorithm algorithm)
+bool verifyFileHash(const QString& filePath, const QString& expectedHash, QCryptographicHash::Algorithm algorithm)
 {
     if (expectedHash.isEmpty()) {
         qCWarning(QGCFileHelperLog) << "verifyFileHash: empty expected hash";
@@ -405,8 +483,7 @@ bool verifyFileHash(const QString &filePath, const QString &expectedHash,
 
     const bool match = (actualHash.compare(expectedHash, Qt::CaseInsensitive) == 0);
     if (!match) {
-        qCWarning(QGCFileHelperLog) << "verifyFileHash: hash mismatch for" << filePath
-                                    << "- expected:" << expectedHash.left(16) << "..."
+        qCWarning(QGCFileHelperLog) << "verifyFileHash: hash mismatch for" << filePath << "- expected:" << expectedHash.left(16) << "..."
                                     << "actual:" << actualHash.left(16) << "...";
     }
     return match;
@@ -415,26 +492,46 @@ bool verifyFileHash(const QString &filePath, const QString &expectedHash,
 QString hashAlgorithmName(QCryptographicHash::Algorithm algorithm)
 {
     switch (algorithm) {
-    case QCryptographicHash::Md4:        return QStringLiteral("MD4");
-    case QCryptographicHash::Md5:        return QStringLiteral("MD5");
-    case QCryptographicHash::Sha1:       return QStringLiteral("SHA-1");
-    case QCryptographicHash::Sha224:     return QStringLiteral("SHA-224");
-    case QCryptographicHash::Sha256:     return QStringLiteral("SHA-256");
-    case QCryptographicHash::Sha384:     return QStringLiteral("SHA-384");
-    case QCryptographicHash::Sha512:     return QStringLiteral("SHA-512");
-    case QCryptographicHash::Sha3_224:   return QStringLiteral("SHA3-224");
-    case QCryptographicHash::Sha3_256:   return QStringLiteral("SHA3-256");
-    case QCryptographicHash::Sha3_384:   return QStringLiteral("SHA3-384");
-    case QCryptographicHash::Sha3_512:   return QStringLiteral("SHA3-512");
-    case QCryptographicHash::Blake2b_160: return QStringLiteral("BLAKE2b-160");
-    case QCryptographicHash::Blake2b_256: return QStringLiteral("BLAKE2b-256");
-    case QCryptographicHash::Blake2b_384: return QStringLiteral("BLAKE2b-384");
-    case QCryptographicHash::Blake2b_512: return QStringLiteral("BLAKE2b-512");
-    case QCryptographicHash::Blake2s_128: return QStringLiteral("BLAKE2s-128");
-    case QCryptographicHash::Blake2s_160: return QStringLiteral("BLAKE2s-160");
-    case QCryptographicHash::Blake2s_224: return QStringLiteral("BLAKE2s-224");
-    case QCryptographicHash::Blake2s_256: return QStringLiteral("BLAKE2s-256");
-    default: return QStringLiteral("Unknown");
+    case QCryptographicHash::Md4:
+        return QStringLiteral("MD4");
+    case QCryptographicHash::Md5:
+        return QStringLiteral("MD5");
+    case QCryptographicHash::Sha1:
+        return QStringLiteral("SHA-1");
+    case QCryptographicHash::Sha224:
+        return QStringLiteral("SHA-224");
+    case QCryptographicHash::Sha256:
+        return QStringLiteral("SHA-256");
+    case QCryptographicHash::Sha384:
+        return QStringLiteral("SHA-384");
+    case QCryptographicHash::Sha512:
+        return QStringLiteral("SHA-512");
+    case QCryptographicHash::Sha3_224:
+        return QStringLiteral("SHA3-224");
+    case QCryptographicHash::Sha3_256:
+        return QStringLiteral("SHA3-256");
+    case QCryptographicHash::Sha3_384:
+        return QStringLiteral("SHA3-384");
+    case QCryptographicHash::Sha3_512:
+        return QStringLiteral("SHA3-512");
+    case QCryptographicHash::Blake2b_160:
+        return QStringLiteral("BLAKE2b-160");
+    case QCryptographicHash::Blake2b_256:
+        return QStringLiteral("BLAKE2b-256");
+    case QCryptographicHash::Blake2b_384:
+        return QStringLiteral("BLAKE2b-384");
+    case QCryptographicHash::Blake2b_512:
+        return QStringLiteral("BLAKE2b-512");
+    case QCryptographicHash::Blake2s_128:
+        return QStringLiteral("BLAKE2s-128");
+    case QCryptographicHash::Blake2s_160:
+        return QStringLiteral("BLAKE2s-160");
+    case QCryptographicHash::Blake2s_224:
+        return QStringLiteral("BLAKE2s-224");
+    case QCryptographicHash::Blake2s_256:
+        return QStringLiteral("BLAKE2s-256");
+    default:
+        return QStringLiteral("Unknown");
     }
 }
 
@@ -446,7 +543,7 @@ namespace {
 
 /// Normalize template name for QTemporaryFile
 /// Ensures the template has a XXXXXX placeholder and uses default if empty
-QString normalizeTemplateName(const QString &templateName)
+QString normalizeTemplateName(const QString& templateName)
 {
     QString name = templateName.isEmpty() ? QStringLiteral("qgc_XXXXXX") : templateName;
 
@@ -462,14 +559,14 @@ QString normalizeTemplateName(const QString &templateName)
     return name;
 }
 
-} // namespace
+}  // namespace
 
 QString tempDirectory()
 {
     return QStandardPaths::writableLocation(QStandardPaths::TempLocation);
 }
 
-QString uniqueTempPath(const QString &templateName)
+QString uniqueTempPath(const QString& templateName)
 {
     const QString name = normalizeTemplateName(templateName);
 
@@ -487,7 +584,7 @@ QString uniqueTempPath(const QString &templateName)
     return path;
 }
 
-std::unique_ptr<QTemporaryFile> createTempFile(const QByteArray &data, const QString &templateName)
+std::unique_ptr<QTemporaryFile> createTempFile(const QByteArray& data, const QString& templateName)
 {
     const QString name = normalizeTemplateName(templateName);
 
@@ -505,12 +602,11 @@ std::unique_ptr<QTemporaryFile> createTempFile(const QByteArray &data, const QSt
     // Seek to beginning for reading
     temp->seek(0);
 
-    qCDebug(QGCFileHelperLog) << "createTempFile: created" << temp->fileName()
-                              << "with" << data.size() << "bytes";
+    qCDebug(QGCFileHelperLog) << "createTempFile: created" << temp->fileName() << "with" << data.size() << "bytes";
     return temp;
 }
 
-std::unique_ptr<QTemporaryFile> createTempCopy(const QString &sourcePath, const QString &templateName)
+std::unique_ptr<QTemporaryFile> createTempCopy(const QString& sourcePath, const QString& templateName)
 {
     if (sourcePath.isEmpty()) {
         qCWarning(QGCFileHelperLog) << "createTempCopy: source path is empty";
@@ -519,8 +615,7 @@ std::unique_ptr<QTemporaryFile> createTempCopy(const QString &sourcePath, const 
 
     QFile source(sourcePath);
     if (!source.open(QIODevice::ReadOnly)) {
-        qCWarning(QGCFileHelperLog) << "createTempCopy: failed to open source:" << sourcePath
-                                    << "-" << source.errorString();
+        qCWarning(QGCFileHelperLog) << "createTempCopy: failed to open source:" << sourcePath << "-" << source.errorString();
         return nullptr;
     }
 
@@ -537,7 +632,7 @@ std::unique_ptr<QTemporaryFile> createTempCopy(const QString &sourcePath, const 
     return temp;
 }
 
-bool replaceFileFromTemp(QTemporaryFile *tempFile, const QString &targetPath, const QString &backupPath)
+bool replaceFileFromTemp(QTemporaryFile* tempFile, const QString& targetPath, const QString& backupPath)
 {
     if (!tempFile || !tempFile->isOpen()) {
         qCWarning(QGCFileHelperLog) << "replaceFileFromTemp: temp file is null or not open";
@@ -586,4 +681,4 @@ bool replaceFileFromTemp(QTemporaryFile *tempFile, const QString &targetPath, co
     return true;
 }
 
-} // namespace QGCFileHelper
+}  // namespace QGCFileHelper

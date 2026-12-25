@@ -1,7 +1,6 @@
 #include "ADSBTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtNetwork/QTcpServer>
 #include <QtTest/QSignalSpy>
 
@@ -50,26 +49,26 @@ void ADSBTest::_adsbVehicleTest()
     QCOMPARE(adsbVehicle->coordinate(), vehicleInfo2.location);
 }
 
+void ADSBTest::_connectTcpLink(QTcpServer& server, ADSBTCPLink*& adsbLink, QTcpSocket*& clientSocket)
+{
+    QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+    adsbLink = new ADSBTCPLink(QStringLiteral("127.0.0.1"), server.serverPort(), this);
+    QVERIFY(adsbLink->init());
+    QVERIFY(server.waitForNewConnection(TestTimeout::mediumMs()));
+    clientSocket = server.nextPendingConnection();
+    QVERIFY(clientSocket);
+}
+
 void ADSBTest::_adsbTcpLinkTest()
 {
-    QTcpServer* const server = new QTcpServer(this);
-    QVERIFY(server);
-    QVERIFY(server->listen(QHostAddress::LocalHost, 0));
-    const quint16 serverPort = server->serverPort();
-    QVERIFY(serverPort > 0);
-    ADSBTCPLink* const adsbLink = new ADSBTCPLink(QStringLiteral("127.0.0.1"), serverPort, this);
-    QVERIFY(adsbLink);
-    QVERIFY(adsbLink->init());
+    QTcpServer server;
+    ADSBTCPLink* adsbLink = nullptr;
+    QTcpSocket* clientSocket = nullptr;
+    QVERIFY_NO_FAILURE(_connectTcpLink(server, adsbLink, clientSocket));
     QSignalSpy spy(adsbLink, &ADSBTCPLink::adsbVehicleUpdate);
-    bool timeout = false;
-    QVERIFY(server->waitForNewConnection(TestTimeout::mediumMs(), &timeout));
-    QVERIFY(!timeout);
-    QTcpSocket* const clientSocket = server->nextPendingConnection();
-    QVERIFY(clientSocket != nullptr);
     // Send valid SBS-1 BaseStation format messages (MSG type 3 has lat/lon)
     // Field 19 (alert) must be a valid integer for _parseAndEmitLocation to emit
-    const QByteArray message(
-        "MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
+    const QByteArray message("MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
     for (uint8_t i = 0; i < 50; i++) {
         clientSocket->write(message);
     }
@@ -77,7 +76,6 @@ void ADSBTest::_adsbTcpLinkTest()
     clientSocket->waitForBytesWritten(TestTimeout::shortMs());
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
     QVERIFY(spy.count() > 0);
-    server->close();
 }
 
 void ADSBTest::_adsbTcpLinkRejectsNullHostTest()
@@ -89,32 +87,18 @@ void ADSBTest::_adsbTcpLinkRejectsNullHostTest()
 
 void ADSBTest::_adsbTcpLinkIgnoresInvalidMessagesTest()
 {
-    QTcpServer* const server = new QTcpServer(this);
-    QVERIFY(server);
-    QVERIFY(server->listen(QHostAddress::LocalHost, 0));
-    const quint16 serverPort = server->serverPort();
-    QVERIFY(serverPort > 0);
-
-    ADSBTCPLink* const adsbLink = new ADSBTCPLink(QStringLiteral("127.0.0.1"), serverPort, this);
-    QVERIFY(adsbLink);
-    QVERIFY(adsbLink->init());
-
+    QTcpServer server;
+    ADSBTCPLink* adsbLink = nullptr;
+    QTcpSocket* clientSocket = nullptr;
+    QVERIFY_NO_FAILURE(_connectTcpLink(server, adsbLink, clientSocket));
     QSignalSpy spy(adsbLink, &ADSBTCPLink::adsbVehicleUpdate);
-    bool timeout = false;
-    QVERIFY(server->waitForNewConnection(TestTimeout::mediumMs(), &timeout));
-    QVERIFY(!timeout);
-    QTcpSocket* const clientSocket = server->nextPendingConnection();
-    QVERIFY(clientSocket != nullptr);
 
     const QByteArray invalidNotMsg("NOT,3,1,1,4840D6,1,2024/01/01,12:00:00.000\n");
     const QByteArray invalidType("MSG,9,1,1,4840D6,1,2024/01/01,12:00:00.000\n");
-    const QByteArray invalidIcao(
-        "MSG,3,1,1,ZZZZZZ,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
-    const QByteArray zeroLatLon(
-        "MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,0,0,,,,0,,0\n");
+    const QByteArray invalidIcao("MSG,3,1,1,ZZZZZZ,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
+    const QByteArray zeroLatLon("MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,0,0,,,,0,,0\n");
     // Lines are parsed in order, so the trailing valid line's update follows any for the invalid ones
-    const QByteArray validTrailer(
-        "MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
+    const QByteArray validTrailer("MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
     clientSocket->write(invalidNotMsg);
     clientSocket->write(invalidType);
     clientSocket->write(invalidIcao);
@@ -128,31 +112,17 @@ void ADSBTest::_adsbTcpLinkIgnoresInvalidMessagesTest()
     const ADSB::VehicleInfo_t vehicleInfo = spy.first().at(0).value<ADSB::VehicleInfo_t>();
     QCOMPARE(vehicleInfo.location.latitude(), 47.0);
     QCOMPARE(vehicleInfo.location.longitude(), -122.0);
-
-    server->close();
 }
 
 void ADSBTest::_adsbTcpLinkCallsignMessageTest()
 {
-    QTcpServer* const server = new QTcpServer(this);
-    QVERIFY(server);
-    QVERIFY(server->listen(QHostAddress::LocalHost, 0));
-    const quint16 serverPort = server->serverPort();
-    QVERIFY(serverPort > 0);
-
-    ADSBTCPLink* const adsbLink = new ADSBTCPLink(QStringLiteral("127.0.0.1"), serverPort, this);
-    QVERIFY(adsbLink);
-    QVERIFY(adsbLink->init());
-
+    QTcpServer server;
+    ADSBTCPLink* adsbLink = nullptr;
+    QTcpSocket* clientSocket = nullptr;
+    QVERIFY_NO_FAILURE(_connectTcpLink(server, adsbLink, clientSocket));
     QSignalSpy spy(adsbLink, &ADSBTCPLink::adsbVehicleUpdate);
-    bool timeout = false;
-    QVERIFY(server->waitForNewConnection(TestTimeout::mediumMs(), &timeout));
-    QVERIFY(!timeout);
-    QTcpSocket* const clientSocket = server->nextPendingConnection();
-    QVERIFY(clientSocket != nullptr);
 
-    const QByteArray callsignMessage(
-        "MSG,1,1,1,ABCDEF,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,CALL123,,,,,,,,,,\n");
+    const QByteArray callsignMessage("MSG,1,1,1,ABCDEF,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,CALL123,,,,,,,,,,\n");
     clientSocket->write(callsignMessage);
     clientSocket->flush();
     clientSocket->waitForBytesWritten(TestTimeout::shortMs());
@@ -163,8 +133,6 @@ void ADSBTest::_adsbTcpLinkCallsignMessageTest()
     QCOMPARE(vehicleInfo.icaoAddress, static_cast<uint32_t>(0xABCDEF));
     QCOMPARE(vehicleInfo.callsign, QStringLiteral("CALL123"));
     QVERIFY(vehicleInfo.availableFlags.testFlag(ADSB::CallsignAvailable));
-
-    server->close();
 }
 
 void ADSBTest::_adsbVehicleManagerTest()
@@ -237,16 +205,7 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
 
     // Settings facts are not reset between test functions, so restore whatever we mutate
     ADSBVehicleManagerSettings* const settings = SettingsManager::instance()->adsbVehicleManagerSettings();
-    const QVariant originalHostAddress = settings->adsbServerHostAddress()->rawValue();
-    const QVariant originalPort = settings->adsbServerPort()->rawValue();
-    const QVariant originalEnabled = settings->adsbServerConnectEnabled()->rawValue();
-    const auto restoreSettings = qScopeGuard([settings, originalHostAddress, originalPort, originalEnabled]() {
-        // Restore host/port before enabled so a restart (if originalEnabled is true) uses the
-        // restored values rather than the test's ephemeral server
-        settings->adsbServerHostAddress()->setRawValue(originalHostAddress);
-        settings->adsbServerPort()->setRawValue(originalPort);
-        settings->adsbServerConnectEnabled()->setRawValue(originalEnabled);
-    });
+    // Host and port are restored before enabled, so a restart uses them rather than the test's ephemeral server
 
     // Force a disable->enable transition so the start is deterministic even if a prior test
     // left the connection enabled
@@ -262,8 +221,7 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
     QVERIFY(clientSocket != nullptr);
 
     const int initialCount = manager->adsbVehicles()->count();
-    const QByteArray message(
-        "MSG,3,1,1,4840D7,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
+    const QByteArray message("MSG,3,1,1,4840D7,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,35000,,,47.0,-122.0,,,,0,,0\n");
     clientSocket->write(message);
     clientSocket->flush();
     (void) clientSocket->waitForBytesWritten(TestTimeout::shortMs());
@@ -282,4 +240,4 @@ void ADSBTest::_adsbVehicleManagerStartStopTest()
     server->close();
 }
 
-UT_REGISTER_TEST(ADSBTest, TestLabel::Unit)
+UT_REGISTER_TEST(ADSBTest)

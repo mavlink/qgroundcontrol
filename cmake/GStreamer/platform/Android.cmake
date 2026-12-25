@@ -23,49 +23,26 @@
 
 include_guard(GLOBAL)
 
-# Single source of truth for Android ABI → cerbero dir, textrel flag and 16 KB page alignment.
-# Sets, in PARENT_SCOPE: <prefix>_DIR, <prefix>_NEEDS_TEXTREL_ERROR, <prefix>_16KB_PAGES.
-# <prefix>_16KB_PAGES follows Qt's android_16kb_pages feature (the 64-bit ABIs), for which Qt::Platform links every
-# Qt-linked target with -z max-page-size=16384.
-# cmake-lint: disable=C0103
+include("${CMAKE_CURRENT_LIST_DIR}/../Platform.cmake")
+
+# _qgc_gst_android_abi_info(<abi> <prefix>)
+# Sets, in the caller's scope, <prefix>_DIR to the SDK's directory for the Android <abi> and <prefix>_64BIT to whether that
+# is a 64-bit one. Fails configure on an ABI the SDK does not have.
+# cmake-lint: disable=C0103,E1121
 function(_qgc_gst_android_abi_info abi prefix)
-    if(abi STREQUAL "armeabi-v7a")
-        set(_dir "armv7")
-        set(_textrel TRUE)
-        set(_16kb_pages FALSE)
-    elseif(abi STREQUAL "arm64-v8a")
-        set(_dir "arm64")
-        set(_textrel FALSE)
-        set(_16kb_pages TRUE)
-    elseif(abi STREQUAL "x86")
-        set(_dir "x86")
-        set(_textrel TRUE)
-        set(_16kb_pages FALSE)
-    elseif(abi STREQUAL "x86_64")
-        set(_dir "x86_64")
-        set(_textrel FALSE)
-        set(_16kb_pages TRUE)
-    else()
-        message(FATAL_ERROR "Unsupported Android ABI: ${abi}")
-    endif()
-    set(${prefix}_DIR
-        "${_dir}"
-        PARENT_SCOPE
-    )
-    set(${prefix}_NEEDS_TEXTREL_ERROR
-        "${_textrel}"
-        PARENT_SCOPE
-    )
-    set(${prefix}_16KB_PAGES
-        "${_16kb_pages}"
-        PARENT_SCOPE
-    )
+    foreach(_info IN ITEMS "armeabi-v7a|armv7|FALSE" "arm64-v8a|arm64|TRUE" "x86|x86|FALSE" "x86_64|x86_64|TRUE")
+        _qgc_gst_split_record("${_info}" _abi ${prefix}_DIR ${prefix}_64BIT)
+        if(_abi STREQUAL abi)
+            return(PROPAGATE ${prefix}_DIR ${prefix}_64BIT)
+        endif()
+    endforeach()
+    message(FATAL_ERROR "Unsupported Android ABI: ${abi}")
 endfunction()
 
 # _qgc_gst_android_sdk_pkg_config(<root> <host> <out_var>)
 # Sets <out_var> to the pkg-config the Android SDK at <root> bundles for the build <host> (windows or macos; cerbero's
 # pkg-config-dist recipe puts them in share/gst-android/ndk-build/tools/<host>/), else to "": a Linux host uses its
-# own, and a macOS host Homebrew's when the SDK has none for it.
+# own, and a macOS host qgc_find_apple_pkg_config's when the SDK has none for it.
 function(_qgc_gst_android_sdk_pkg_config root host out_var)
     set(_tools "${root}/share/gst-android/ndk-build/tools")
     set(_pkg_config "")
@@ -90,10 +67,7 @@ function(_qgc_gst_android_abi_root root abi out_root)
     if(NOT EXISTS "${_root}/${_pc}")
         _qgc_gst_android_abi_info("${abi}" _abi)
         if(NOT EXISTS "${_root}/${_abi_DIR}/${_pc}")
-            message(
-                FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${root}' is neither an Android SDK tree (no ${_pc}) nor a "
-                            "universal SDK with an ${_abi_DIR}/ tree for ${abi}."
-            )
+            message(FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${root}' is neither an Android SDK tree (no ${_pc}) nor a " "universal SDK with an ${_abi_DIR}/ tree for ${abi}.")
         endif()
         string(APPEND _root "/${_abi_DIR}")
     endif()
@@ -115,10 +89,14 @@ function(_qgc_gst_discover_android_sdk)
         _qgc_gst_android_abi_info("${CMAKE_ANDROID_ARCH_ABI}" _gst_android_abi)
         _qgc_gst_space_free_download_cache()
         _qgc_gst_acquire_android_sdk(${_gst_android_abi_DIR} GStreamer_ROOT_DIR)
-        set(GStreamer_AUTO_DOWNLOADED TRUE)
+        qgc_gst_layout_set(AUTO_DOWNLOADED TRUE)
     endif()
 
     qgc_gst_resolve_layout(SDK_ROOT "${GStreamer_ROOT_DIR}")
+    qgc_gst_layout_get(ROOT_DIR _gst_root)
+    qgc_gst_layout_get(LIB_PATH _gst_lib_path)
+    qgc_gst_layout_get(PLUGIN_PATH _gst_plugin_path)
+    qgc_gst_layout_get(GIO_MODULE_PATH _gst_gio_module_path)
 
     if(CMAKE_HOST_WIN32)
         set(_host windows)
@@ -127,22 +105,19 @@ function(_qgc_gst_discover_android_sdk)
     else()
         set(_host linux)
     endif()
-    _qgc_gst_android_sdk_pkg_config("${GStreamer_ROOT_DIR}" ${_host} _sdk_pkg_config)
+    _qgc_gst_android_sdk_pkg_config("${_gst_root}" ${_host} _sdk_pkg_config)
     set(_pkg_config_args "")
     if(_sdk_pkg_config)
         list(APPEND _pkg_config_args PKG_CONFIG_EXE "${_sdk_pkg_config}")
     elseif(CMAKE_HOST_APPLE)
-        _qgc_gst_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+        qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
     endif()
     # The Windows pkg-config redefines prefix from each .pc file's location by default.
     if(CMAKE_HOST_WIN32)
         list(APPEND _pkg_config_args DONT_DEFINE_PREFIX)
     endif()
-    qgc_gst_apply_pkgconfig_env(
-        MODE SDK ${_pkg_config_args} LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig"
-                                            "${GSTREAMER_GIO_MODULE_PATH}/pkgconfig"
-    )
-    _qgc_gst_return_discovery()
+    qgc_gst_apply_pkgconfig_env(MODE SDK ${_pkg_config_args} LIBDIR "${_gst_lib_path}/pkgconfig" "${_gst_plugin_path}/pkgconfig" "${_gst_gio_module_path}/pkgconfig")
+    _qgc_gst_return_pkgconfig()
 endfunction()
 
 # _qgc_gst_android_link_archive(<target> <name> <archive>)
@@ -188,9 +163,7 @@ function(_qgc_gst_android_hide_archives target)
     set(_archives "")
     foreach(_item IN LISTS _items)
         cmake_path(GET _item FILENAME _name)
-        if(_name MATCHES "\\.a$" AND NOT _name MATCHES
-                                     "^lib(gst[a-z0-9]+-1\\.0|glib-2\\.0|gobject-2\\.0|gio-2\\.0|gmodule-2\\.0)\\.a$"
-        )
+        if(_name MATCHES "\\.a$" AND NOT _name MATCHES "^lib(gst[a-z0-9]+-1\\.0|glib-2\\.0|gobject-2\\.0|gio-2\\.0|gmodule-2\\.0)\\.a$")
             list(APPEND _archives "${_name}")
         endif()
     endforeach()
@@ -238,11 +211,7 @@ function(_qgc_gst_android_stage_sdk_files ndk_build)
 
     set(_legacy_copies "")
     foreach(_file IN LISTS _files)
-        string(REPLACE "|" ";" _file "${_file}")
-        list(GET _file 0 _source)
-        list(GET _file 1 _staging_dir)
-        list(GET _file 2 _package_dir)
-        list(GET _file 3 _relative)
+        _qgc_gst_split_record("${_file}" _source _staging_dir _package_dir _relative)
         set(_output "${_staging_dir}/${_relative}")
         cmake_path(GET _output PARENT_PATH _output_dir)
         file(MAKE_DIRECTORY "${_output_dir}")
@@ -254,10 +223,7 @@ function(_qgc_gst_android_stage_sdk_files ndk_build)
     endforeach()
 
     if(_legacy_copies)
-        message(
-            STATUS "GStreamer: removing files earlier builds copied into the Android package sources: "
-                   "${_legacy_copies}"
-        )
+        message(STATUS "GStreamer: removing files earlier builds copied into the Android package sources: " "${_legacy_copies}")
         file(REMOVE ${_legacy_copies})
     endif()
 endfunction()
@@ -302,10 +268,8 @@ function(_qgc_gst_create_android_mobile_target)
     # GStreamer.java (not used, see this file's header) anchors the ndk-build layout whatever the plugin selection.
     if(NOT EXISTS "${_ndk_build}/GStreamer.java")
         message(
-            FATAL_ERROR
-                "GStreamer Android SDK not found at ${_ndk_build} "
-                "(expected ndk-build layout anchor GStreamer.java is missing). "
-                "Verify GStreamer Android SDK installation."
+            FATAL_ERROR "GStreamer Android SDK not found at ${_ndk_build} " "(expected ndk-build layout anchor GStreamer.java is missing). "
+                        "Verify GStreamer Android SDK installation."
         )
     endif()
 
@@ -320,10 +284,7 @@ function(_qgc_gst_create_android_mobile_target)
         endif()
     endforeach()
 
-    cmake_path(
-        SET _jni_state NORMALIZE
-        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../src/VideoManager/GStreamer/Platform/gst_android_jni.c"
-    )
+    cmake_path(SET _jni_state NORMALIZE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../src/VideoManager/GStreamer/Platform/gst_android_jni.c")
     qgc_gst_add_mobile_library(SOURCES "${_jni_state}" PLUGINS ${_plugins})
     set_target_properties(
         GStreamerMobile
@@ -345,16 +306,15 @@ function(_qgc_gst_create_android_mobile_target)
     endforeach()
 
     # Cerbero's gstreamer-1.0.mk link flags: -Bsymbolic keeps FFmpeg's page-relative relocations valid (every ABI), -z
-    # text hard-errors residual text relocations (armv7/x86).
+    # text hard-errors residual text relocations (the 32-bit ABIs).
     _qgc_gst_android_abi_info("${CMAKE_ANDROID_ARCH_ABI}" _abi)
     target_link_options(GStreamerMobile PRIVATE "LINKER:-Bsymbolic")
-    if(_abi_NEEDS_TEXTREL_ERROR)
-        target_link_options(GStreamerMobile PRIVATE "LINKER:-z,text")
-    endif()
-    # The library links no Qt target, so it does not get Qt::Platform's 16 KB alignment; a 4 KB-aligned library does
-    # not load on a device with 16 KB pages, and Google Play rejects it.
-    if(_abi_16KB_PAGES)
+    if(_abi_64BIT)
+        # The library links no Qt target, so it does not get the 16 KB alignment Qt::Platform gives the 64-bit ABIs; a
+        # 4 KB-aligned library does not load on a device with 16 KB pages, and Google Play rejects it.
         target_link_options(GStreamerMobile PRIVATE "LINKER:-z,max-page-size=16384")
+    else()
+        target_link_options(GStreamerMobile PRIVATE "LINKER:-z,text")
     endif()
     _qgc_gst_android_hide_archives(GStreamerMobile)
 

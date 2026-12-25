@@ -1,6 +1,6 @@
 about Saved base role and matching survey settings
 request type=quectel role=rtk-base mode=survey-in accuracy=15.0000m duration=10s compact=0 persistent=0 baud=0
-configure configured=1 baud=0->460800 failure=none ready=1 elapsed=223ms
+configure configured=1 baud=0->460800 failure=none ready=1 elapsed=225ms
   identity "LG290P03AANR01A03S"
   baud 460800 configured
   write "PQTMVERNO" 15 readback-verified required
@@ -35,6 +35,10 @@ configure configured=1 baud=0->460800 failure=none ready=1 elapsed=223ms
     text "$PQTMCFGMSGRATE,W,RTCM3-107X,1,0*2F\r\n"
   write "PQTMCFGMSGRATE,R,RTCM3-107X,0" 35 readback-verified required
     text "$PQTMCFGMSGRATE,R,RTCM3-107X,0*37\r\n"
+  write "PQTMCFGMSGRATE,W,RTCM3-1230,1" 35 acknowledged optional
+    text "$PQTMCFGMSGRATE,W,RTCM3-1230,1*5D\r\n"
+  write "PQTMCFGMSGRATE,R,RTCM3-1230" 33 readback-verified optional
+    text "$PQTMCFGMSGRATE,R,RTCM3-1230*45\r\n"
   write "PQTMCFGMSGRATE,W,GGA,1" 28 acknowledged required
     text "$PQTMCFGMSGRATE,W,GGA,1*0A\r\n"
   write "PQTMCFGMSGRATE,R,GGA" 26 readback-verified required
@@ -91,7 +95,7 @@ stream failure=none ready=1
   survey active=0 valid=1 duration=10s accuracy=1.2500 lat=0.00000000 lon=90.00000000 alt=100.0000 receipt=1
   usage used=8 receipt=1
   position fix=3d lat=48.11730000 lon=11.51666667 msl=545.4000 ellipsoid=592.3000 hacc=nan vacc=nan hdop=0.900 vdop=nan speed=nan course=nan used=8 utc=0 velocity=0 receipt=1
-  rtcm type=1005 size=25 fnv=f8e3bb62
+  rtcm type=1005 size=25 fnv=f8e3bb62 forwarded=1
   survey active=0 valid=1 duration=10s accuracy=1.2500 lat=0.00000000 lon=90.00000000 alt=100.0000 receipt=1
   usage used=8 receipt=1
   position fix=3d lat=48.11730000 lon=11.51666667 msl=545.4000 ellipsoid=592.3000 hacc=nan vacc=nan hdop=0.900 vdop=nan speed=nan course=nan used=8 utc=0 velocity=0 receipt=1

@@ -11,9 +11,7 @@ import QGroundControl.Controls
 import QGroundControl.GeoMap
 
 /// Small height-value annotation anchored at a coordinate, top-center (label
-/// grows down from the point) — a simplified GeoMap-native stand-in for
-/// src/QmlControls/HeightIndicator.qml, which relies on QtLocation map-style
-/// light/dark detection (QGCMapPalette/QGCMapLabel) not available on GeoMap.
+/// grows down from the point).
 GeoMapItem {
     id: root
 

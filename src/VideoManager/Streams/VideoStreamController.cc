@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include <QtMultimedia/QVideoSink>
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
@@ -18,14 +19,14 @@ namespace {
 QString nameForRole(VideoStreamResolver::Role role)
 {
     switch (role) {
-        case VideoStreamResolver::Role::Primary:
-            break;
-        case VideoStreamResolver::Role::Thermal:
-            return QStringLiteral("thermalVideo");
-        case VideoStreamResolver::Role::Camera:
-            return QStringLiteral("uvcCamera");
-        case VideoStreamResolver::Role::Tile:
-            return QStringLiteral("videoTile");
+    case VideoStreamResolver::Role::Primary:
+        break;
+    case VideoStreamResolver::Role::Thermal:
+        return QStringLiteral("thermalVideo");
+    case VideoStreamResolver::Role::Camera:
+        return QStringLiteral("uvcCamera");
+    case VideoStreamResolver::Role::Tile:
+        return QStringLiteral("videoTile");
     }
     return QStringLiteral("videoContent");
 }
@@ -46,23 +47,26 @@ int shownRotation(const QGCVideoStreamInfo* streamInfo)
 
 }  // namespace
 
-VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent,
-                                             VideoReceiver* ownReceiver)
+VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent, VideoReceiver* ownReceiver)
     : QObject(parent)
     , _role(role)
     , _name(nameForRole(role))
     , _videoSettings(videoSettings)
     , _idle(role == Role::Thermal)
 {
-    _updateForcedAspectRatio();
     (void) connect(_videoSettings->forcedAspectRatio(), &Fact::rawValueChanged, this, [this] {
         _updateForcedAspectRatio();
         // The sink of a stretched picture is built without the scaling to square pixels.
         scheduleApply();
     });
+    _updateConfiguredRotation();
+    (void) connect(_videoSettings->videoRotation(), &Fact::rawValueChanged, this, &VideoStreamController::_updateConfiguredRotation);
     _idleTimer.setSingleShot(true);
     _idleTimer.setInterval(kIdleGrace);
     (void) connect(&_idleTimer, &QTimer::timeout, this, &VideoStreamController::_onIdleTimeout);
+    _frozenTimer.setSingleShot(true);
+    _frozenTimer.setInterval(kFrozenAfter);
+    (void) connect(&_frozenTimer, &QTimer::timeout, this, [this] { _setFrozen(true); });
     if (ownReceiver) {
         setReceiver(ownReceiver);
         _hasOwnReceiver = true;
@@ -78,7 +82,7 @@ void VideoStreamController::setRole(Role role)
     }
     _role = role;
     emit roleChanged();
-    _updateForcedAspectRatio();
+    _updateConfiguredRotation();
     scheduleApply();
 }
 
@@ -126,6 +130,9 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     const bool wasDecoding = decoding();
     const bool wasRecording = recording();
     const bool wasEncoding = encodesRecordings();
+    const int oldRotation = rotation();
+    const int oldPictureRotation = pictureRotation();
+    const bool oldPictureMirrored = pictureMirrored();
     const QSize oldVideoSize = videoSize();
     const VideoStreamStats oldStats = stats();
 
@@ -155,6 +162,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
                 _decoded = true;
             }
             _updateReconnecting();
+            _watchFrames();
             emit decodingChanged();
         });
         (void) connect(_receiver, &VideoReceiver::stateChanged, this, &VideoStreamController::_onReceiverStateChanged);
@@ -170,18 +178,26 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
             emit videoSizeChanged();
             emit aspectRatioChanged();
         });
+        (void) connect(_receiver, &VideoReceiver::pictureOrientationChanged, this, [this] {
+            emit orientationChanged();
+            if (_rotation != 0) {
+                emit rotationChanged();
+                emit videoSizeChanged();
+                emit aspectRatioChanged();
+            }
+        });
         (void) connect(_receiver, &VideoReceiver::statsChanged, this, &VideoStreamController::statsChanged);
         (void) connect(_receiver, &VideoReceiver::recordingStarted, this, &VideoStreamController::recordingStarted);
-        (void) connect(_receiver, &VideoReceiver::recordingFinished, this,
-                       [this](const QString& file, const QString& error) {
-                           // A recording that failed before it began tells of its end this way alone.
-                           if (!error.isEmpty() && !recording()) {
-                               _recordingRequested = false;
-                               _updateInUse();
-                           }
-                           emit recordingFinished(file, error);
-                       });
+        (void) connect(_receiver, &VideoReceiver::recordingFinished, this, [this](const QString& file, const QString& error) {
+            // A recording that failed before it began tells of its end this way alone.
+            if (!error.isEmpty() && !recording()) {
+                _recordingRequested = false;
+                _updateInUse();
+            }
+            emit recordingFinished(file, error);
+        });
         (void) connect(_receiver, &VideoReceiver::errorOccurred, this, &VideoStreamController::errorOccurred);
+        (void) connect(_receiver, &VideoReceiver::certificateTrusted, this, &VideoStreamController::certificateTrusted);
         _receiver->setDisplayConfig(_resolvedDisplayConfig());
         _receiver->setVideoOutput(_displaySuspended ? nullptr : _videoOutput.data());
         _apply();
@@ -196,6 +212,12 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     if (encodesRecordings() != wasEncoding) {
         emit encodesRecordingsChanged();
     }
+    if (rotation() != oldRotation) {
+        emit rotationChanged();
+    }
+    if ((pictureRotation() != oldPictureRotation) || (pictureMirrored() != oldPictureMirrored)) {
+        emit orientationChanged();
+    }
     if (videoSize() != oldVideoSize) {
         emit videoSizeChanged();
         emit aspectRatioChanged();
@@ -204,6 +226,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
         emit statsChanged();
     }
     _updateReconnecting();
+    _watchFrames();
     _updateInUse();
 }
 
@@ -223,8 +246,7 @@ void VideoStreamController::setStreamInfo(QGCVideoStreamInfo* streamInfo)
     }
     _streamInfo = streamInfo;
     if (_streamInfo) {
-        (void) connect(_streamInfo, &QGCVideoStreamInfo::infoChanged, this,
-                       &VideoStreamController::_onStreamInfoChanged);
+        (void) connect(_streamInfo, &QGCVideoStreamInfo::infoChanged, this, &VideoStreamController::_onStreamInfoChanged);
         (void) connect(_streamInfo, &QObject::destroyed, this, &VideoStreamController::_onStreamInfoChanged);
     }
     _onStreamInfoChanged();
@@ -233,10 +255,13 @@ void VideoStreamController::setStreamInfo(QGCVideoStreamInfo* streamInfo)
 void VideoStreamController::_onStreamInfoChanged()
 {
     emit streamInfoChanged();
-    if (const int rotation = shownRotation(_streamInfo); rotation != _rotation) {
-        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation;
-        _rotation = rotation;
+    const int previous = rotation();
+    _rotation = shownRotation(_streamInfo);
+    _configuredRotation = VideoStreamResolver::rotation(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    if (rotation() != previous) {
+        qCDebug(VideoStreamControllerLog) << name() << "rotation" << rotation();
         emit rotationChanged();
+        emit orientationChanged();
         emit videoSizeChanged();
     }
     emit aspectRatioChanged();
@@ -249,12 +274,14 @@ void VideoStreamController::setTransform(int rotation, bool mirrored)
     if (rotation != _rotation) {
         _rotation = rotation;
         emit rotationChanged();
+        emit orientationChanged();
         emit videoSizeChanged();
         emit aspectRatioChanged();
     }
     if (mirrored != _mirrored) {
         _mirrored = mirrored;
         emit mirroredChanged();
+        emit orientationChanged();
     }
 }
 
@@ -294,12 +321,25 @@ VideoReceiver::DisplayConfig VideoStreamController::_resolvedDisplayConfig() con
 
 void VideoStreamController::_updateForcedAspectRatio()
 {
-    const double ratio =
-        VideoStreamResolver::forcedAspectRatio(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    const double ratio = VideoStreamResolver::forcedAspectRatio(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
     if (!qFuzzyCompare(ratio + 1.0, _forcedAspectRatio + 1.0)) {
         _forcedAspectRatio = ratio;
         emit forcedAspectRatioChanged();
     }
+}
+
+void VideoStreamController::_updateConfiguredRotation()
+{
+    const int rotation = VideoStreamResolver::rotation(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    if (rotation != _configuredRotation) {
+        _configuredRotation = rotation;
+        emit rotationChanged();
+        emit orientationChanged();
+        emit videoSizeChanged();
+        emit aspectRatioChanged();
+    }
+    // A picture on its side has its forced ratio on its side too.
+    _updateForcedAspectRatio();
 }
 
 void VideoStreamController::scheduleApply()
@@ -396,12 +436,37 @@ void VideoStreamController::_forgetDecoded()
 void VideoStreamController::_updateReconnecting()
 {
     // A camera that stops ends its stream with an empty frame: one that failed has none to keep up while it is retried.
-    const bool reconnecting = (_role != Role::Camera) && _decoded && _receiver && !_receiver->decoding() &&
-                              (_receiver->state() != VideoReceiver::State::Stopped);
+    const bool reconnecting = (_role != Role::Camera) && _decoded && _receiver && !_receiver->decoding() && (_receiver->state() != VideoReceiver::State::Stopped);
     if (reconnecting != _reconnecting) {
         _reconnecting = reconnecting;
         qCDebug(VideoStreamControllerLog) << name() << "reconnecting" << reconnecting;
         emit reconnectingChanged();
+    }
+}
+
+void VideoStreamController::_watchFrames()
+{
+    (void) disconnect(_frameConnection);
+    _frozenTimer.stop();
+    _setFrozen(false);
+    QVideoSink* const sink = (decoding() && _videoOutput) ? _videoOutput->property("videoSink").value<QVideoSink*>() : nullptr;
+    if (!sink) {
+        return;
+    }
+    // Without the frame: one set on another thread would be held, with its decoder's buffer, until this thread runs.
+    _frameConnection = connect(sink, &QVideoSink::videoFrameChanged, this, [this] {
+        _frozenTimer.start();
+        _setFrozen(false);
+    });
+    _frozenTimer.start();
+}
+
+void VideoStreamController::_setFrozen(bool frozen)
+{
+    if (frozen != _frozen) {
+        _frozen = frozen;
+        qCDebug(VideoStreamControllerLog) << name() << "frozen" << frozen;
+        emit frozenChanged();
     }
 }
 
@@ -451,9 +516,7 @@ void VideoStreamController::registerVideoOutput(QQuickItem* videoOutput)
         return;
     }
 
-    qCDebug(VideoStreamControllerLog) << name()
-                                      << ((videoOutput == _videoOutput) ? "re-attaching video output" : "video output")
-                                      << videoOutput;
+    qCDebug(VideoStreamControllerLog) << name() << ((videoOutput == _videoOutput) ? "re-attaching video output" : "video output") << videoOutput;
     _videoOutput = videoOutput;
     // An output that goes away without a word leaves the stream out of use as well.
     (void) connect(videoOutput, &QObject::destroyed, this, &VideoStreamController::_updateInUse, Qt::UniqueConnection);
@@ -461,6 +524,7 @@ void VideoStreamController::registerVideoOutput(QQuickItem* videoOutput)
     if (_receiver && !_displaySuspended) {
         _receiver->setVideoOutput(videoOutput);
     }
+    _watchFrames();
     _updateInUse();
 }
 
@@ -511,8 +575,7 @@ bool VideoStreamController::canRecord() const
     return _receiver && _enabled && configured();
 }
 
-void VideoStreamController::startRecording(const QString& file, VideoReceiver::FileFormat format,
-                                           const VideoReceiver::RecordingEncoding& encoding)
+void VideoStreamController::startRecording(const QString& file, VideoReceiver::FileFormat format, const VideoReceiver::RecordingEncoding& encoding)
 {
     if (!_receiver) {
         return;
@@ -559,10 +622,32 @@ bool VideoStreamController::recording() const
     return _receiver && _receiver->recording();
 }
 
+int VideoStreamController::rotation() const
+{
+    const int reported = (_receiver && _receiver->pictureOriented()) ? 0 : _rotation;
+    return (reported + _configuredRotation) % 360;
+}
+
+int VideoStreamController::pictureRotation() const
+{
+    if (!_receiver || !_receiver->pictureOriented()) {
+        return rotation();
+    }
+    const PictureOrientation orientation = _receiver->pictureOrientation();
+    // The outputs turn a picture the stream has mirrored already, which is mirroring it after the opposite turn.
+    const int configured = orientation.mirrored ? (360 - _configuredRotation) : _configuredRotation;
+    return (static_cast<int>(orientation.rotation) + configured) % 360;
+}
+
+bool VideoStreamController::pictureMirrored() const
+{
+    return (_receiver && _receiver->pictureOriented()) ? _receiver->pictureOrientation().mirrored : _mirrored;
+}
+
 QSize VideoStreamController::videoSize() const
 {
     const QSize size = _receiver ? _receiver->videoSize() : QSize();
-    return ((_rotation % 180) != 0) ? size.transposed() : size;
+    return ((rotation() % 180) != 0) ? size.transposed() : size;
 }
 
 double VideoStreamController::aspectRatio() const
@@ -573,7 +658,7 @@ double VideoStreamController::aspectRatio() const
     }
     if (_streamInfo && !_streamInfo->resolution().isEmpty()) {
         const double advertised = _streamInfo->aspectRatio();
-        return ((_rotation % 180) != 0) ? (1.0 / advertised) : advertised;
+        return ((rotation() % 180) != 0) ? (1.0 / advertised) : advertised;
     }
     return 1.0;
 }

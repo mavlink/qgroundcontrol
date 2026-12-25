@@ -1,18 +1,19 @@
 #include "ParameterMetaData.h"
-#include "JsonParsing.h"
-#include "QGCCompression.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QThread>
 
+#include "Compression.h"
+#include "JsonParsing.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(ParameterMetaDataLog, "FirmwarePlugin.ParameterMetaData")
 
 const FactMetaData::DefineMap_t ParameterMetaData::kEmptyDefines;
 
-ParameterMetaData::ParameterMetaData(QObject *parent)
+ParameterMetaData::ParameterMetaData(QObject* parent)
     : QObject(parent)
 {
     qCDebug(ParameterMetaDataLog) << this;
@@ -23,7 +24,7 @@ ParameterMetaData::~ParameterMetaData()
     qCDebug(ParameterMetaDataLog) << this;
 }
 
-void ParameterMetaData::loadParameterFactMetaDataFile(const QString &metaDataFile)
+void ParameterMetaData::loadParameterFactMetaDataFile(const QString& metaDataFile)
 {
     if (Q_UNLIKELY(QThread::currentThread() != thread())) {
         qCCritical(ParameterMetaDataLog) << "loadParameterFactMetaDataFile called from wrong thread";
@@ -51,18 +52,18 @@ void ParameterMetaData::loadParameterFactMetaDataFile(const QString &metaDataFil
     parseParameterJson(doc.object());
 }
 
-FactMetaData *ParameterMetaData::getMetaDataForFact(const QString &name, FactMetaData::ValueType_t type)
+FactMetaData* ParameterMetaData::getMetaDataForFact(const QString& name, FactMetaData::ValueType_t type)
 {
     if (Q_UNLIKELY(QThread::currentThread() != thread())) {
         qCCritical(ParameterMetaDataLog) << "getMetaDataForFact called from wrong thread";
         return nullptr;
     }
 
-    if (FactMetaData *cached = _cachedMetaData.value(name)) {
+    if (FactMetaData* cached = _cachedMetaData.value(name)) {
         return cached;
     }
 
-    FactMetaData *metaData = _lookupMetaData(name, type);
+    FactMetaData* metaData = _lookupMetaData(name, type);
     if (!metaData) {
         metaData = _createDefaultMetaData(name, type);
     }
@@ -72,12 +73,12 @@ FactMetaData *ParameterMetaData::getMetaDataForFact(const QString &name, FactMet
     return metaData;
 }
 
-QVersionNumber ParameterMetaData::versionFromJsonData(const QByteArray &jsonData)
+QVersionNumber ParameterMetaData::versionFromJsonData(const QByteArray& jsonData)
 {
     return versionFromJsonData(jsonData, nullptr);
 }
 
-QVersionNumber ParameterMetaData::versionFromJsonData(const QByteArray &jsonData, bool *validJson)
+QVersionNumber ParameterMetaData::versionFromJsonData(const QByteArray& jsonData, bool* validJson)
 {
     QJsonDocument doc;
     QString errorString;
@@ -107,19 +108,19 @@ QVersionNumber ParameterMetaData::versionFromJsonData(const QByteArray &jsonData
     return {};
 }
 
-QVersionNumber ParameterMetaData::versionFromMetaDataFile(const QString &metaDataFile)
+QVersionNumber ParameterMetaData::versionFromMetaDataFile(const QString& metaDataFile)
 {
-    QString errorString;
-    const QByteArray data = QGCCompression::readFile(metaDataFile, &errorString);
+    QByteArray data;
+    const Compression::Outcome read = Compression::decompressFileToMemory(metaDataFile, data, Compression::kMaxMetadataBytes);
     if (data.isEmpty()) {
-        qCWarning(ParameterMetaDataLog) << "Failed to read parameter meta data file:" << metaDataFile << errorString;
+        qCWarning(ParameterMetaDataLog) << "Failed to read parameter meta data file:" << metaDataFile << read.description();
         return {};
     }
 
     return versionFromJsonData(data);
 }
 
-QVersionNumber ParameterMetaData::versionFromFileName(const QString &fileName)
+QVersionNumber ParameterMetaData::versionFromFileName(const QString& fileName)
 {
     static const QRegularExpression regex(QStringLiteral("\\.(\\d+)\\.(\\d+)\\.json$"));
     const QRegularExpressionMatch match = regex.match(fileName);
@@ -129,26 +130,26 @@ QVersionNumber ParameterMetaData::versionFromFileName(const QString &fileName)
     return {};
 }
 
-FactMetaData *ParameterMetaData::_lookupMetaData(const QString &name, FactMetaData::ValueType_t type)
+FactMetaData* ParameterMetaData::_lookupMetaData(const QString& name, FactMetaData::ValueType_t type)
 {
     Q_UNUSED(name)
     Q_UNUSED(type)
     return nullptr;
 }
 
-FactMetaData *ParameterMetaData::_createDefaultMetaData(const QString &name, FactMetaData::ValueType_t type)
+FactMetaData* ParameterMetaData::_createDefaultMetaData(const QString& name, FactMetaData::ValueType_t type)
 {
     Q_UNUSED(name)
     return new FactMetaData(type, this);
 }
 
-void ParameterMetaData::_postProcessMetaData(const QString &name, FactMetaData *metaData)
+void ParameterMetaData::_postProcessMetaData(const QString& name, FactMetaData* metaData)
 {
     Q_UNUSED(name)
     Q_UNUSED(metaData)
 }
 
-bool ParameterMetaData::setRawConvertedValue(FactMetaData *metaData, const QString &rawText, void (FactMetaData::*setter)(const QVariant &))
+bool ParameterMetaData::setRawConvertedValue(FactMetaData* metaData, const QString& rawText, void (FactMetaData::*setter)(const QVariant&))
 {
     QVariant converted;
     QString errorString;
@@ -160,7 +161,7 @@ bool ParameterMetaData::setRawConvertedValue(FactMetaData *metaData, const QStri
     return false;
 }
 
-void ParameterMetaData::setEnumFromPairs(FactMetaData *metaData, const QList<ValueDescPair> &pairs)
+void ParameterMetaData::setEnumFromPairs(FactMetaData* metaData, const QList<ValueDescPair>& pairs)
 {
     QStringList enumStrings;
     QVariantList enumValues;
@@ -169,7 +170,7 @@ void ParameterMetaData::setEnumFromPairs(FactMetaData *metaData, const QList<Val
     // values (e.g. 0 = Disabled) outside the operating min/max range.
     FactMetaData typeMetaData(metaData->type());
 
-    for (const auto &[code, description] : pairs) {
+    for (const auto& [code, description] : pairs) {
         QVariant enumValue;
         QString errorString;
         if (typeMetaData.convertAndValidateRaw(code, false, enumValue, errorString)) {
@@ -185,12 +186,12 @@ void ParameterMetaData::setEnumFromPairs(FactMetaData *metaData, const QList<Val
     }
 }
 
-void ParameterMetaData::setBitmaskFromPairs(FactMetaData *metaData, const QList<ValueDescPair> &pairs)
+void ParameterMetaData::setBitmaskFromPairs(FactMetaData* metaData, const QList<ValueDescPair>& pairs)
 {
     QStringList bitmaskStrings;
     QVariantList bitmaskValues;
 
-    for (const auto &[bitIndexStr, description] : pairs) {
+    for (const auto& [bitIndexStr, description] : pairs) {
         bool ok = false;
         const uint bitIndex = bitIndexStr.toUInt(&ok);
         if (!ok) {

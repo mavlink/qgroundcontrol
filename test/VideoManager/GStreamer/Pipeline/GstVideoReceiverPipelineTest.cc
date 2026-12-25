@@ -2,14 +2,14 @@
 
 #include <algorithm>
 #include <atomic>
-#include <gst/base/gstbasesink.h>
-#include <gst/pbutils/missing-plugins.h>
 #include <memory>
 #include <utility>
 
+#include <gst/base/gstbasesink.h>
+#include <gst/pbutils/missing-plugins.h>
+
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtMultimedia/QVideoSink>
 #include <QtNetwork/QHostAddress>
@@ -73,15 +73,10 @@ class StubDecoderRegistration
 {
 public:
     explicit StubDecoderRegistration(GstTest::StubDecoderFailure failure = GstTest::StubDecoderFailure::None)
-        : _registered(GstTest::registerStubDecoder(failure) &&
-                      GStreamer::DecoderRankApplier::instance().setRank(gst_registry_get(), kStubDecoderName,
-                                                                        GST_RANK_PRIMARY + 100))
+        : _registered(GstTest::registerStubDecoder(failure) && GStreamer::DecoderRankApplier::instance().setRank(gst_registry_get(), kStubDecoderName, GST_RANK_PRIMARY + 100))
     {}
 
-    ~StubDecoderRegistration()
-    {
-        (void) GStreamer::DecoderRankApplier::instance().setRank(gst_registry_get(), kStubDecoderName, GST_RANK_NONE);
-    }
+    ~StubDecoderRegistration() { (void) GStreamer::DecoderRankApplier::instance().setRank(gst_registry_get(), kStubDecoderName, GST_RANK_NONE); }
 
     StubDecoderRegistration(const StubDecoderRegistration&) = delete;
     StubDecoderRegistration& operator=(const StubDecoderRegistration&) = delete;
@@ -176,9 +171,9 @@ GstPadProbeReturn gatedStreamProbe([[maybe_unused]] GstPad* pad, GstPadProbeInfo
 bool stageDisplayQueue(GstVideoReceiver* receiver, const std::shared_ptr<DisplayQueueScenario>& scenario)
 {
     const auto addProbe = [&scenario](GstPad* pad, GstPadProbeCallback probe) {
-        return pad && gst_pad_add_probe(
-                          pad, GST_PAD_PROBE_TYPE_BUFFER, probe, new std::shared_ptr<DisplayQueueScenario>(scenario),
-                          [](gpointer data) { delete static_cast<std::shared_ptr<DisplayQueueScenario>*>(data); });
+        return pad && gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, probe, new std::shared_ptr<DisplayQueueScenario>(scenario), [](gpointer data) {
+                   delete static_cast<std::shared_ptr<DisplayQueueScenario>*>(data);
+               });
     };
     bool staged = false;
     (void) GstVideoReceiverTestBase::runOnPipeline(receiver, [&staged, &addProbe](GstElement* pipeline) {
@@ -196,10 +191,25 @@ bool stageDisplayQueue(GstVideoReceiver* receiver, const std::shared_ptr<Display
     return staged && QTest::qWaitFor([&scenario]() { return scenario->gateOpen.load(); }, TestTimeout::mediumMs());
 }
 
+/// Marks a buffer twice a second as the display queue does after it leaked a frame, as on a host too busy to keep up.
+GstPadProbeReturn leakingQueueProbe(GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    constexpr int kBuffersPerLeak = GstReceiverTest::kFrameRate / 2;
+    if ((++*static_cast<int*>(data) % kBuffersPerLeak) != 0) {
+        return GST_PAD_PROBE_OK;
+    }
+    // The tee shares its buffer with the recording branch.
+    GstBuffer* const buffer = gst_buffer_make_writable(GST_PAD_PROBE_INFO_BUFFER(info));
+    GST_PAD_PROBE_INFO_DATA(info) = buffer;
+    GST_BUFFER_FLAG_SET(buffer, GST_BUFFER_FLAG_DISCONT);
+    const GStreamer::GstElementPtr queue = GStreamer::adoptElement(gst_pad_get_parent_element(pad));
+    g_signal_emit_by_name(queue.get(), "overrun");
+    return GST_PAD_PROBE_OK;
+}
+
 /// Buffer probe that fails the push with not-negotiated and posts nothing, as qtmux does for a caps change it refuses
 /// and a decoder for an output format it can't negotiate.
-GstPadProbeReturn refuseBufferSilently([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info,
-                                       [[maybe_unused]] gpointer data)
+GstPadProbeReturn refuseBufferSilently([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, [[maybe_unused]] gpointer data)
 {
     gst_buffer_unref(GST_PAD_PROBE_INFO_BUFFER(info));
     GST_PAD_PROBE_INFO_FLOW_RETURN(info) = GST_FLOW_NOT_NEGOTIATED;
@@ -234,8 +244,7 @@ void GstVideoReceiverPipelineTest::_testStreamingStatesAndDisplay()
     QVERIFY(stream.errorSpy.isEmpty());
 
     QUdpSocket rebind;
-    QVERIFY2(rebind.bind(QHostAddress::LocalHost, port, QAbstractSocket::DontShareAddress),
-             "Stopped receiver still holds its UDP port");
+    QVERIFY2(rebind.bind(QHostAddress::LocalHost, port, QAbstractSocket::DontShareAddress), "Stopped receiver still holds its UDP port");
 }
 
 void GstVideoReceiverPipelineTest::_testStaticSourcePadWaitsForData()
@@ -280,20 +289,19 @@ void GstVideoReceiverPipelineTest::_testDecodesMockLinkStreams()
 
     // Servers listen on a free port; for UDP the receiver does, and the server sends to it.
     MockVideoStreamServer server;
-    const bool receiverListens =
-        (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
+    const bool receiverListens = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
     QString uri;
     if (receiverListens) {
-        const QLatin1StringView scheme = (type == StreamType::RtpUdpH264)   ? QLatin1StringView("udp")
-                                         : (type == StreamType::RtpUdpH265) ? QLatin1StringView("udp265")
-                                                                            : QLatin1StringView("mpegts");
+        const QLatin1StringView scheme = (type == StreamType::RtpUdpH264) ? QLatin1StringView("udp")
+            : (type == StreamType::RtpUdpH265)
+            ? QLatin1StringView("udp265")
+            : QLatin1StringView("mpegts");
         uri = loopbackUri(scheme, 0);
     } else {
         QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), 0));
         uri = server.servedUri();
         // As in QtMultimediaVideoReceiverStreamTest: a gst-rtsp-server defect, seen on a loaded macOS host.
-        ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
+        ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
     }
 
     // The frame rate below is measured over a fifth of a second rather than a whole one.
@@ -339,6 +347,60 @@ void GstVideoReceiverPipelineTest::_testDecodesMockLinkStreams()
     TEST_DEBUG(measured);
     QVERIFY2(shown, qPrintable(measured));
     QVERIFY(stream.receiver->videoSize().isValid());
+}
+
+void GstVideoReceiverPipelineTest::_testRtspAudioPlaysBesideVideo()
+{
+    using StreamType = MockVideoStreamServer::StreamType;
+    if (!MockVideoStreamServer::isStreamTypeAvailable(StreamType::RtspH264Audio)) {
+        QSKIP("This GStreamer install lacks gst-rtsp-server, an H.264 encoder or audiotestsrc");
+    }
+    GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample", "autoaudiosink");
+
+    const GstTest::DecoderRankSnapshot decoderRanks;
+    GStreamer::setCodecPriorities(VideoDecoderOption::Software);
+
+    MockVideoStreamServer server;
+    QVERIFY(server.start(StreamType::RtspH264Audio, QStringLiteral("127.0.0.1"), 0));
+    // As in _testDecodesMockLinkStreams: a gst-rtsp-server defect, seen on a loaded macOS host.
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
+    // A host without an audio device or sound server: the sink that autoaudiosink tries warns, the audio stops and the
+    // video goes on, which the test checks below.
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("GStreamer warning: .*autoaudiosink\\d*-actual-sink")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("The audio of .* stops, the video goes on")));
+
+    // Outlives the receiver, whose pipeline holds the probe counting into it.
+    std::atomic<int> audioBuffers{0};
+    Receiver stream(server.servedUri());
+    VideoReceiver::Config config = stream.receiver->config();
+    config.audio = true;
+    stream.receiver->setConfig(config);
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForState(State::Streaming));
+    QVERIFY(stream.display());
+
+    // The decoded audio reaches the player's audioconvert, in a bin of the audio branch.
+    bool probed = false;
+    const auto probeAudio = [&audioBuffers, &probed](GstElement* pipeline) {
+        const GStreamer::GstElementPtr convert = GstTest::findByFactory(pipeline, "audioconvert");
+        if (!convert || (GStreamer::branchOf(GST_OBJECT(convert.get())) != GStreamer::PipelineBranch::Audio)) {
+            return;
+        }
+        const GStreamer::GstPadPtr sink = GStreamer::adoptPad(gst_element_get_static_pad(convert.get(), "sink"));
+        probed = (gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &audioBuffers, nullptr) != 0);
+    };
+    QVERIFY(UnitTest::waitForCondition(
+        [&stream, &probeAudio, &probed] {
+            (void) GstVideoReceiverTestBase::runOnPipeline(stream.receiver.get(), probeAudio);
+            return probed;
+        },
+        TestTimeout::mediumDuration(), u"audio player"));
+    QVERIFY_TRUE_WAIT(audioBuffers.load() > 0, TestTimeout::mediumMs());
+
+    // The video plays on.
+    QVERIFY_TRUE_WAIT(stream.receiver->stats().valid && (stream.receiver->stats().fps > 10.0), TestTimeout::longMs());
+    QCOMPARE(stream.receiver->state(), State::Streaming);
+    QVERIFY(stream.errorSpy.isEmpty());
 }
 
 void GstVideoReceiverPipelineTest::_testConfigChangeRestarts()
@@ -406,8 +468,7 @@ void GstVideoReceiverPipelineTest::_testRestartRebuildsVideoSink()
     Receiver stream;
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
-    const GStreamer::GstElementPtr firstSink =
-        GStreamer::adoptElement(GST_ELEMENT(gst_object_ref(displaySink(stream.receiver.get()))));
+    const GStreamer::GstElementPtr firstSink = GStreamer::adoptElement(GST_ELEMENT(gst_object_ref(displaySink(stream.receiver.get()))));
     const GStreamer::GstElementPtr firstPipeline = stream.pipeline();
 
     stream.receiver->restart();
@@ -461,11 +522,9 @@ void GstVideoReceiverPipelineTest::_testDecoderDecodesVideoStreamsOnly()
         if (!decoder) {
             return;
         }
-        const GStreamer::GstObjectPtr collection =
-            GStreamer::adoptObject(GST_OBJECT_CAST(gst_stream_collection_new("test")));
+        const GStreamer::GstObjectPtr collection = GStreamer::adoptObject(GST_OBJECT_CAST(gst_stream_collection_new("test")));
         const auto selected = [&decoder, &collection](GstStreamType type) {
-            const GStreamer::GstObjectPtr candidate =
-                GStreamer::adoptObject(GST_OBJECT_CAST(gst_stream_new(nullptr, nullptr, type, GST_STREAM_FLAG_NONE)));
+            const GStreamer::GstObjectPtr candidate = GStreamer::adoptObject(GST_OBJECT_CAST(gst_stream_new(nullptr, nullptr, type, GST_STREAM_FLAG_NONE)));
             gint answer = -1;
             g_signal_emit_by_name(decoder.get(), "select-stream", collection.get(), candidate.get(), &answer);
             return answer;
@@ -532,8 +591,7 @@ void GstVideoReceiverPipelineTest::_testDecoderThreads()
     int decoderMaxThreads = -1;
     QVERIFY(runOnPipeline(stream.receiver.get(), [&decoderThreadType, &decoderMaxThreads](GstElement* pipeline) {
         const GStreamer::GstElementPtr decoder = GstTest::findByFactory(pipeline, "avdec_h264");
-        GParamSpec* const spec =
-            decoder ? g_object_class_find_property(G_OBJECT_GET_CLASS(decoder.get()), "thread-type") : nullptr;
+        GParamSpec* const spec = decoder ? g_object_class_find_property(G_OBJECT_GET_CLASS(decoder.get()), "thread-type") : nullptr;
         if (!spec || !G_IS_PARAM_SPEC_FLAGS(spec)) {
             return;
         }
@@ -566,8 +624,7 @@ void GstVideoReceiverPipelineTest::_testDisplaySinkHasLatencyOnceLinked()
         const GStreamer::GstElementPtr sink = displayVideoSink(stream.receiver.get());
         return sink ? GST_TIME_AS_MSECONDS(gst_base_sink_get_latency(GST_BASE_SINK(sink.get()))) : guint64(0);
     };
-    QVERIFY_TRUE_WAIT(sinkLatencyMs() >= static_cast<guint64>(stream.receiver->config().rtpJitterLatencyMs),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(sinkLatencyMs() >= static_cast<guint64>(stream.receiver->config().rtpJitterLatencyMs), TestTimeout::mediumMs());
 }
 
 void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext_data()
@@ -577,6 +634,8 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext_
     QTest::newRow("fails at its first frame") << int(GstTest::StubDecoderFailure::AtFirstFrame);
     // As VideoToolbox's hardware decoder in a VM without one: it has not taken the stream's caps when it fails.
     QTest::newRow("refuses the stream's caps") << int(GstTest::StubDecoderFailure::AtCaps);
+    // As VideoToolbox's decoder at times after it failed so: its output thread goes on waiting for frames.
+    QTest::newRow("doesn't stop unless flushed") << int(GstTest::StubDecoderFailure::AtStop);
 }
 
 void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext()
@@ -591,14 +650,12 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext(
     QVERIFY(failingDecoder.registered());
 
     // The failure as GStreamer logs it and as the session reports it: for the first decoder and for its replacement.
-    ignoreLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Simulated hardware decoder failure")));
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Decoder error from .*Simulated hardware decoder failure")));
-    expectLogMessage(
-        "Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-        QRegularExpression(
-            QStringLiteral("^The hardware decoder \"%1\" brought no frame").arg(QLatin1StringView(kStubDecoderName))));
+    ignoreLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg, QRegularExpression(QStringLiteral("Simulated hardware decoder failure")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Decoder error from .*Simulated hardware decoder failure")));
+    // GStreamer's own warning, seen on a macOS CI host when decodebin3 swapped the decoder at the first frame.
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("Sticky event misordering, got 'segment' before 'caps'")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("^The hardware decoder \"%1\" brought no frame").arg(QLatin1StringView(kStubDecoderName))));
 
     Receiver stream;
     QVERIFY(stream.startStreaming());
@@ -609,8 +666,19 @@ void GstVideoReceiverPipelineTest::_testFailingHardwareDecoderGivesWayToTheNext(
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
+void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneStall_data()
+{
+    QTest::addColumn<bool>("leaking");
+
+    QTest::newRow("steady stream") << false;
+    // Each leak keeps the stream from the decoder until the next keyframe, which must not give it all its time again.
+    QTest::newRow("display queue leaks frames") << true;
+}
+
 void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneStall()
 {
+    QFETCH(bool, leaking);
+
     GSTTEST_SKIP_UNLESS_FACTORIES("avdec_h264");
     // Without the host's hardware decoders, so the decoder ranked after the silent one is the same everywhere.
     const GstTest::DecoderRankSnapshot decoderRanks;
@@ -618,10 +686,8 @@ void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneSta
     const StubDecoderRegistration silentDecoder;
     QVERIFY(silentDecoder.registered());
 
-    expectLogMessage(
-        "Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-        QRegularExpression(
-            QStringLiteral("^The hardware decoder \"%1\" brought no frame").arg(QLatin1StringView(kStubDecoderName))));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("^The hardware decoder \"%1\" brought no frame").arg(QLatin1StringView(kStubDecoderName))));
 
     // The decoder got the stream's keyframes and showed nothing for twice the stream's timeout. It isn't given
     // as long again: the first decoder to replace it is the next one.
@@ -629,6 +695,13 @@ void GstVideoReceiverPipelineTest::_testSilentHardwareDecoderGivesWayAfterOneSta
     stream.window.show();
     stream.receiver->setVideoOutput(stream.output);
     QVERIFY(stream.startStreaming());
+    if (leaking) {
+        QVERIFY(GstVideoReceiverTestBase::runOnPipeline(stream.receiver.get(), [](GstElement* pipeline) {
+            const GStreamer::GstElementPtr queue = branchHead(pipeline, GStreamer::PipelineBranch::Decoding, "queue");
+            const GStreamer::GstPadPtr sink = GStreamer::adoptPad(gst_element_get_static_pad(queue.get(), "sink"));
+            (void) gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, leakingQueueProbe, new int(0), [](gpointer data) { delete static_cast<int*>(data); });
+        }));
+    }
     QVERIFY_TRUE_WAIT(stream.receiver->decoding(), TestTimeout::longMs());
     verifyExpectedLogMessage();
     // Statistics that name the decoder which decodes were measured after the last replacement.
@@ -646,8 +719,7 @@ void GstVideoReceiverPipelineTest::_testFailedDecoderLeavesAutoplugOnlyForAnothe
     const QString h264 = QStringLiteral("video/x-h264, stream-format=(string)byte-stream, alignment=(string)au");
     QTest::newRow("another decoder takes the stream") << h264 << QByteArray() << true;
     // Only the stub's template is wide enough for it. Without its decoder the stream would not decode at all.
-    QTest::newRow("no other decoder takes the stream")
-        << QStringLiteral("video/x-h264, stream-format=(string)qgc-test") << QByteArray() << false;
+    QTest::newRow("no other decoder takes the stream") << QStringLiteral("video/x-h264, stream-format=(string)qgc-test") << QByteArray() << false;
     QTest::newRow("ranked by the user") << h264 << QByteArray(kStubDecoderName) + ":MAX" << false;
 }
 
@@ -667,8 +739,7 @@ void GstVideoReceiverPipelineTest::_testFailedDecoderLeavesAutoplugOnlyForAnothe
     QVERIFY(streamCaps);
     QCOMPARE(GStreamer::demoteFailedDecoder(kStubDecoderName, streamCaps.get()), demoted);
 
-    const GStreamer::GstFeaturePtr stub =
-        GStreamer::adoptFeature(gst_registry_lookup_feature(gst_registry_get(), kStubDecoderName));
+    const GStreamer::GstFeaturePtr stub = GStreamer::adoptFeature(gst_registry_lookup_feature(gst_registry_get(), kStubDecoderName));
     QVERIFY(stub);
     QCOMPARE(gst_plugin_feature_get_rank(stub.get()), guint(demoted ? GST_RANK_NONE : GST_RANK_PRIMARY + 100));
 }
@@ -706,15 +777,12 @@ void GstVideoReceiverPipelineTest::_testLostGraphicsDeviceRestartsTheStream()
     QVERIFY(stream.display());
     // Held, so that what replaces them can't get their addresses.
     const GStreamer::GstElementPtr pipeline = stream.pipeline();
-    const GStreamer::GstElementPtr sink =
-        GStreamer::adoptElement(GST_ELEMENT(gst_object_ref(displaySink(stream.receiver.get()))));
+    const GStreamer::GstElementPtr sink = GStreamer::adoptElement(GST_ELEMENT(gst_object_ref(displaySink(stream.receiver.get()))));
 
     // What HwBuffers::onGraphicsDeviceRemoved() posts on a pipeline that was given the device: its GPU elements and
     // its video sink hold a device that is gone.
     QVERIFY(runOnPipeline(stream.receiver.get(), [](GstElement* running) {
-        (void) gst_element_post_message(
-            running, gst_message_new_element(GST_OBJECT(running),
-                                             gst_structure_new_empty(HwBuffers::kGraphicsDeviceLostMessage)));
+        (void) gst_element_post_message(running, gst_message_new_element(GST_OBJECT(running), gst_structure_new_empty(HwBuffers::kGraphicsDeviceLostMessage)));
     }));
 
     // Not a failure: the stream is back at once, on a new pipeline and a new video sink.
@@ -743,15 +811,11 @@ void GstVideoReceiverPipelineTest::_testDecoderFailingOnALostGraphicsDeviceKeeps
     const GstHwPathRegistry::ScopedPathsForTest paths({&kLostDevicePath});
     QVERIFY(HwBuffers::graphicsDeviceLost());
 
-    ignoreLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Simulated hardware decoder failure")));
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Decoder error from .*Simulated hardware decoder failure")));
+    ignoreLogMessage("Video.GStreamer.GStreamerAPI", QtWarningMsg, QRegularExpression(QStringLiteral("Simulated hardware decoder failure")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Decoder error from .*Simulated hardware decoder failure")));
     // No decoder works on a device that is gone, so none is taken out of autoplug for failing on it: the decoder the
     // stream began with is given up, where the next one would otherwise have taken over.
-    expectLogMessage(
-        "Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-        QRegularExpression(QStringLiteral("^Video stream without a picture:.*Simulated hardware decoder failure")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:.*Simulated hardware decoder failure")));
 
     Receiver stream;
     stream.window.show();
@@ -761,8 +825,7 @@ void GstVideoReceiverPipelineTest::_testDecoderFailingOnALostGraphicsDeviceKeeps
     verifyExpectedLogMessage();
     QCOMPARE(stream.receiver->state(), State::Streaming);
 
-    const GStreamer::GstFeaturePtr stub =
-        GStreamer::adoptFeature(gst_registry_lookup_feature(gst_registry_get(), kStubDecoderName));
+    const GStreamer::GstFeaturePtr stub = GStreamer::adoptFeature(gst_registry_lookup_feature(gst_registry_get(), kStubDecoderName));
     QVERIFY(stub);
     QCOMPARE(gst_plugin_feature_get_rank(stub.get()), guint(GST_RANK_PRIMARY + 100));
 }
@@ -803,11 +866,9 @@ void GstVideoReceiverPipelineTest::_testKeyframeGateOpensWithoutKeyframe()
 
     // The gate closes for the leaked frame and asks for a keyframe, which this stream never sends: UDP carries no
     // request to the sender, and every frame from here on is a delta frame.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^No keyframe within \\d+ ms of the request")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within \\d+ ms of the request")));
     scenario->armed.store(true);
-    QVERIFY_TRUE_WAIT(stream.receiver->stats().framesDropped >= (droppedBefore + GstReceiverTest::kFrameRate),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(stream.receiver->stats().framesDropped >= (droppedBefore + GstReceiverTest::kFrameRate), TestTimeout::mediumMs());
 
     // Rather than hold the picture for good, the gate opens again after its two seconds, and says why.
     frameSpy.clear();
@@ -846,16 +907,14 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
         QVERIFY(runOnPipeline(stream.receiver.get(), [&linked, &otherPad](GstElement* pipeline) {
             // The source pad of the display branch's valve is where the decoder goes.
             const GStreamer::GstElementPtr valve = branchHead(pipeline, GStreamer::PipelineBranch::Decoding, "valve");
-            const GStreamer::GstPadPtr src =
-                GStreamer::adoptPad(valve ? gst_element_get_static_pad(valve.get(), "src") : nullptr);
+            const GStreamer::GstPadPtr src = GStreamer::adoptPad(valve ? gst_element_get_static_pad(valve.get(), "src") : nullptr);
             linked = src && (gst_pad_link(src.get(), otherPad.get()) == GST_PAD_LINK_OK);
         }));
         QVERIFY(linked);
     }
     const QRegularExpression insertionWarning(warning);
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, insertionWarning);
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Video stream without a picture:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:")));
     // Each later try that fails warns again: as many as it takes this test to clear the decoder's way.
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, insertionWarning);
 
@@ -885,13 +944,10 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
 
 void GstVideoReceiverPipelineTest::_testScreenshotSavesDisplayedFrame()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     Receiver stream;
-    const QString path = tempDir.filePath(QStringLiteral("screenshot.png"));
+    const QString path = tempFilePath(QStringLiteral("screenshot.png"));
 
-    expectLogMessage("Video.VideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^No video output to take a screenshot from")));
+    expectLogMessage("Video.VideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No video output to take a screenshot from")));
     QVERIFY(!stream.receiver->takeScreenshot(path));
     verifyExpectedLogMessage();
 
@@ -900,7 +956,6 @@ void GstVideoReceiverPipelineTest::_testScreenshotSavesDisplayedFrame()
     QVERIFY_TRUE_WAIT(stream.videoSink()->videoFrame().isValid(), TestTimeout::mediumMs());
 
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     QVERIFY(stream.receiver->takeScreenshot(path));
     // Written off the GUI thread.
     QTRY_COMPARE_WITH_TIMEOUT(QImage(path).size(), QSize(kFrameWidth, kFrameHeight), TestTimeout::mediumMs());
@@ -949,21 +1004,16 @@ void GstVideoReceiverPipelineTest::_testMissingDecoderIsNamed()
     stream.stateSpy.clear();
     stream.decodingSpy.clear();
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Missing GStreamer plugin: .*H\\.265")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Decoder error from ")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Video stream without a picture:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Missing GStreamer plugin: .*H\\.265")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Decoder error from ")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:")));
     // What decodebin3 posts for a stream no installed decoder takes: which one is missing, then that one is.
     QVERIFY(runOnPipeline(stream.receiver.get(), [](GstElement* pipeline) {
         const GStreamer::GstElementPtr decoder = GstTest::findByFactory(pipeline, "decodebin3");
         const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_new_empty_simple("video/x-h265"));
         (void) gst_element_post_message(decoder.get(), gst_missing_decoder_message_new(decoder.get(), caps.get()));
-        GError* const error = g_error_new_literal(GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN,
-                                                  "Your GStreamer installation is missing a plug-in.");
-        (void) gst_element_post_message(decoder.get(),
-                                        gst_message_new_error(GST_OBJECT(decoder.get()), error, nullptr));
+        GError* const error = g_error_new_literal(GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN, "Your GStreamer installation is missing a plug-in.");
+        (void) gst_element_post_message(decoder.get(), gst_message_new_error(GST_OBJECT(decoder.get()), error, nullptr));
         g_error_free(error);
     }));
 
@@ -996,33 +1046,27 @@ void GstVideoReceiverPipelineTest::_testSilentFlowErrorStaysInItsBranch()
 {
     QFETCH(bool, recorder);
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
     Receiver stream;
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
     if (recorder) {
-        QVERIFY(stream.record(tempDir.filePath(QStringLiteral("flow-error.mp4"))));
+        QVERIFY(stream.record(tempFilePath(QStringLiteral("flow-error.mp4"))));
     }
     const GStreamer::GstElementPtr pipeline = stream.pipeline();
     const qsizetype decodingChanges = stream.decodingSpy.count();
     stream.stateSpy.clear();
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(recorder ? QStringLiteral("^Recording error: .*Internal data stream error")
-                                                 : QStringLiteral("^Decoder error from .*Internal data stream error")));
+    expectLogMessage(
+        "Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+        QRegularExpression(recorder ? QStringLiteral("^Recording error: .*Internal data stream error") : QStringLiteral("^Decoder error from .*Internal data stream error")));
     bool refusing = false;
     QVERIFY(runOnPipeline(stream.receiver.get(), [&refusing, recorder](GstElement* streamPipeline) {
         // Behind the sink pad the branch's valve pushes into: the first pad inside the part the branch can replace.
         const GStreamer::GstElementPtr part =
-            recorder ? GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(streamPipeline), "sinkbin"))
-                     : GstTest::findByFactory(streamPipeline, "decodebin3");
-        const GStreamer::GstPadPtr entrance =
-            GStreamer::adoptPad(part ? gst_element_get_static_pad(part.get(), "sink") : nullptr);
-        const GStreamer::GstPadPtr inside =
-            GStreamer::adoptPad(entrance ? gst_ghost_pad_get_target(GST_GHOST_PAD(entrance.get())) : nullptr);
-        refusing = inside && (gst_pad_add_probe(inside.get(), GST_PAD_PROBE_TYPE_BUFFER, refuseBufferSilently, nullptr,
-                                                nullptr) != 0);
+            recorder ? GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(streamPipeline), "sinkbin")) : GstTest::findByFactory(streamPipeline, "decodebin3");
+        const GStreamer::GstPadPtr entrance = GStreamer::adoptPad(part ? gst_element_get_static_pad(part.get(), "sink") : nullptr);
+        const GStreamer::GstPadPtr inside = GStreamer::adoptPad(entrance ? gst_ghost_pad_get_target(GST_GHOST_PAD(entrance.get())) : nullptr);
+        refusing = inside && (gst_pad_add_probe(inside.get(), GST_PAD_PROBE_TYPE_BUFFER, refuseBufferSilently, nullptr, nullptr) != 0);
     }));
     QVERIFY(refusing);
 
@@ -1043,4 +1087,4 @@ void GstVideoReceiverPipelineTest::_testSilentFlowErrorStaysInItsBranch()
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-UT_REGISTER_TEST(GstVideoReceiverPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverPipelineTest)

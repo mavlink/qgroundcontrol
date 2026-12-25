@@ -23,18 +23,15 @@ QString PX4FailsafesComponent::iconResource() const
 QStringList PX4FailsafesComponent::searchKeywords() const
 {
     return {
-        tr("RC loss"),           tr("Joystick loss"), tr("Radio"),          tr("Signal loss"),
-        tr("Data link loss"),    tr("Telemetry"),     tr("Ground station"), tr("GCS"),
-        tr("Geofence"),          tr("Fence"),         tr("Breach"),         tr("Low battery"),
-        tr("Critical battery"),  tr("GPS loss"),      tr("Wind"),           tr("Flight time"),
+        tr("RC loss"),           tr("Joystick loss"), tr("Radio"),  tr("Signal loss"), tr("Data link loss"),   tr("Telemetry"), tr("Ground station"), tr("GCS"),
+        tr("Geofence"),          tr("Fence"),         tr("Breach"), tr("Low battery"), tr("Critical battery"), tr("GPS loss"),  tr("Wind"),           tr("Flight time"),
         tr("Traffic avoidance"),
     };
 }
 
 QUrl PX4FailsafesComponent::setupSource() const
 {
-    return QUrl::fromUserInput(
-        QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml"));
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml"));
 }
 
 QStringList PX4FailsafesComponent::summaryChangedTriggerList() const
@@ -52,8 +49,7 @@ QList<VehicleSummaryItem> PX4FailsafesComponent::summaryItems() const
         if (!fact) {
             return;
         }
-        items.append({caption, fact->enumStringValue(),
-                      fact->rawValue().toInt() == offValue ? VehicleSummaryItem::Muted : VehicleSummaryItem::Normal});
+        items.append({caption, fact->enumStringValue(), fact->rawValue().toInt() == offValue ? VehicleSummaryItem::Muted : VehicleSummaryItem::Normal});
     };
 
     addAction("COM_LOW_BAT_ACT", tr("Low Battery"), std::nullopt);

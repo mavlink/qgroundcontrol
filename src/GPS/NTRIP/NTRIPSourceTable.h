@@ -10,42 +10,79 @@
 #include <QtCore/qnumeric.h>
 #include <QtPositioning/QGeoCoordinate>
 
-/// True once an ENDSOURCETABLE line arrives, with CRLF, LF, or no final line ending. When the first @a checkedSize
-/// bytes were already checked, only a terminator that may have completed since is searched for.
-[[nodiscard]] bool ntripSourceTableComplete(QByteArrayView body, qsizetype checkedSize = 0);
+/// Only accept a terminator without a line ending once @a ended is true. The first @a checkedSize bytes have
+/// already been searched, but a terminator may straddle the boundary.
+[[nodiscard]] bool ntripSourceTableComplete(QByteArrayView body, qsizetype checkedSize = 0, bool ended = false);
 
-/// The parsed fields of an NTRIP source-table STR row that the mountpoint list shows or sorts by. All fields are
-/// immutable after parse except distanceKm, which is recomputed by updateDistances(). Each property is a model role of
-/// the same name.
+/// The parsed fields of an NTRIP source-table STR row that the mountpoint list shows, sorts or filters by. All fields
+/// are immutable after parse except distanceKm, which is recomputed by updateDistances(). Each property is a model role
+/// of the same name. Only the mountpoint name is required: a field the row does not have is empty, zero or unknown.
+/// The text is the caster's, so no field holds a character that would not show as itself: a control character, a line
+/// or paragraph separator, or one that sets the direction of the text after it.
 struct NTRIPMountpoint
 {
     Q_GADGET
+
+    // clang-format off
     Q_PROPERTY(QString mountpoint MEMBER mountpoint FINAL)
-    Q_PROPERTY(QString format MEMBER format FINAL)
-    Q_PROPERTY(QString navSystem MEMBER navSystem FINAL)
-    Q_PROPERTY(QString country MEMBER country FINAL)
-    Q_PROPERTY(int bitrate MEMBER bitrate FINAL)
-    Q_PROPERTY(double distanceKm MEMBER distanceKm FINAL)
-    /// The format, navigation systems, country, bitrate and distance that are known, as one line.
-    Q_PROPERTY(QString details READ details FINAL)
+    Q_PROPERTY(QString format     MEMBER format     FINAL)
+    Q_PROPERTY(QString navSystem  MEMBER navSystem  FINAL)
+    Q_PROPERTY(QString country    MEMBER country    FINAL)
+    Q_PROPERTY(int     bitrate    MEMBER bitrate    FINAL)
+    Q_PROPERTY(double  distanceKm MEMBER distanceKm FINAL)
+    Q_PROPERTY(QString details    READ   details    FINAL)
+    Q_PROPERTY(QString notes      READ   notes      FINAL)
+    Q_PROPERTY(QString problem    READ   problem    FINAL)
+    // clang-format on
 
 public:
+    /// The carrier phases the corrections cover. Without them a rover gets a differential fix at best, not an RTK one.
+    enum class Carrier
+    {
+        Unknown,
+        None,
+        L1,
+        L1L2,
+    };
+
+    /// How the caster lets a client have the stream.
+    enum class Authentication
+    {
+        Unknown,
+        None,
+        Basic,
+        /// HTTP Digest, which this client does not offer.
+        Digest,
+    };
+
     QString mountpoint;
+    /// The caster's description of the source, usually the nearest town.
+    QString identifier;
     QString format;
+    /// The stream's messages as the caster lists them, such as "1005(10),1077(1)": each with its interval in seconds.
+    QString messages;
+    Carrier carrier = Carrier::Unknown;
     QString navSystem;
     QString country;
+    /// The caster serves the stream only to a client that reports its position (NMEA GGA), as a network RTK (VRS)
+    /// mountpoint does.
+    bool needsPosition = false;
+    Authentication authentication = Authentication::Unknown;
     int bitrate = 0;
     double distanceKm = -1.0;
-    double latitude = qQNaN();
-    double longitude = qQNaN();
+    /// Invalid when the row has no usable position.
+    QGeoCoordinate coordinate;
 
-    /// Parses one source-table line ("STR;..."); none unless it is a valid STR row.
+    /// Parses one source-table line ("STR;..."); none unless it is an STR row that names a mountpoint, by a name that
+    /// shows as it is. The characters that would not show are left out of the other fields.
     static std::optional<NTRIPMountpoint> fromSourceTableLine(const QString& line);
 
     /// Recompute distanceKm, or mark it unknown for invalid reference/mountpoint coordinates.
     void updateDistance(const QGeoCoordinate& from);
 
     QString details() const;
+    QString notes() const;
+    QString problem() const;
 };
 
 template <>
@@ -55,11 +92,14 @@ struct QRangeModel::RowOptions<NTRIPMountpoint>
 };
 
 /// Read-only list model over the parsed source table in caster order; NTRIPSourceTableSortModel orders it by
-/// distance. QML binds to the NTRIPMountpoint property names.
+/// distance and filters it by name. QML binds to the NTRIPMountpoint property names.
 class NTRIPSourceTableModel : public QRangeModel
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    // clang-format on
 
 public:
     /// Roles follow the NTRIPMountpoint property order, as QRangeModel assigns them.
@@ -72,11 +112,16 @@ public:
         BitrateRole,
         DistanceKmRole,
         DetailsRole,
+        NotesRole,
+        ProblemRole,
     };
 
     explicit NTRIPSourceTableModel(QObject* parent = nullptr);
 
     int count() const { return static_cast<int>(_mountpoints.size()); }
+
+    /// The rows in caster order.
+    const QList<NTRIPMountpoint>& mountpoints() const { return _mountpoints; }
 
     /// Publish the parsed rows and their distances in a single reset.
     void parseSourceTable(const QString& raw, const QGeoCoordinate& from = {});
@@ -92,20 +137,26 @@ private:
 };
 
 /// Distance-ordered view of a source table: known distances ascending, unknown distances last, and caster order
-/// among equal distances. Distance updates reorder rows without resetting the view.
+/// among equal distances. Distance updates reorder rows without resetting the view. A name filter narrows the view
+/// to the mountpoints that match it.
 class NTRIPSourceTableSortModel : public QSortFilterProxyModel
 {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     explicit NTRIPSourceTableSortModel(NTRIPSourceTableModel* source, QObject* parent = nullptr);
 
-    int count() const { return rowCount(); }
+    const QString& nameFilter() const { return _nameFilter; }
 
-signals:
-    void countChanged();
+    /// Lists only the mountpoints whose name or identifier contains @a text, whatever the case of either; text
+    /// without anything but spaces lists them all.
+    void setNameFilter(const QString& text);
 
 protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
     bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
+
+private:
+    NTRIPSourceTableModel* const _source;
+    QString _nameFilter;
 };

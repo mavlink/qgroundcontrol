@@ -1,9 +1,9 @@
 #include "GeoMapProjectedPathTest.h"
 
+#include <cmath>
+
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoMapProjectedPath.h"
@@ -23,11 +23,9 @@ void setupCamera(GeoMapCamera& camera, qreal tilt = 0)
     camera.lookAt(kCenter, 0, tilt, 2000);
 }
 
-QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate,
-                       double altitude)
+QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate, double altitude)
 {
-    const auto screen =
-        camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
+    const auto screen = camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
     return screen.value();
 }
 
@@ -80,6 +78,19 @@ void GeoMapProjectedPathTest::_projectsAbsolute()
     QCOMPARE(path.screenPoints().count(), 2);
     QCOMPARE_LT(screenError(path.screenPoints()[0], expectedScreen(camera, scene, kCenter, 0)), 0.01);
     QCOMPARE_LT(screenError(path.screenPoints()[1], expectedScreen(camera, scene, elevated, 150.0)), 0.01);
+
+    // A path over the antimeridian is one short line across it, whichever side the view is on
+    const QRectF viewport(QPointF(0, 0), kViewport);
+    for (const double centerLongitude : {179.999, -179.999}) {
+        camera.lookAt(QGeoCoordinate(0.0, centerLongitude), 0, 0, 2000);
+        path.setCoordinates(coordinateList({QGeoCoordinate(0.0, 179.998, 0.0), QGeoCoordinate(0.0, -179.998, 0.0)}));
+        QVERIFY(path.projected());
+        QCOMPARE(path.screenPoints().count(), 2);
+        QCOMPARE(path.screenLines().count(), 1);
+        for (const QVariant& point : path.screenPoints()) {
+            QVERIFY(viewport.contains(point.toPointF()));
+        }
+    }
 }
 
 void GeoMapProjectedPathTest::_clampToGroundTracksTerrain()
@@ -160,8 +171,7 @@ void GeoMapProjectedPathTest::_linesAreCutWhereTheyCannotBeDrawn_data()
     QTest::newRow("passes behind the camera") << coordinateList({kCenter, behind, east}) << QList<int>{2, 2};
     QTest::newRow("starts behind the camera") << coordinateList({behind, kCenter, east}) << QList<int>{3};
     QTest::newRow("all behind the camera") << coordinateList({behind, farBehind}) << QList<int>{};
-    QTest::newRow("invalid coordinate between two lines")
-        << coordinateList({kCenter, north, QGeoCoordinate(), east, kCenter}) << QList<int>{2, 2};
+    QTest::newRow("invalid coordinate between two lines") << coordinateList({kCenter, north, QGeoCoordinate(), east, kCenter}) << QList<int>{2, 2};
     QTest::newRow("single point") << coordinateList({kCenter}) << QList<int>{};
 }
 
@@ -312,4 +322,4 @@ void GeoMapProjectedPathTest::_circleCoordinates()
     QVERIFY(GeoMapProjectedPath::circleCoordinates(center, radius, 2).isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapProjectedPathTest, TestLabel::Unit)
+UT_REGISTER_TEST(GeoMapProjectedPathTest)

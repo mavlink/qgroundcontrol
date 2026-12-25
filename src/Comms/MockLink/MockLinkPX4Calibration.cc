@@ -1,21 +1,22 @@
 #include "MockLinkPX4Calibration.h"
-#include "MAVLinkLib.h"
-#include "MockLink.h"
 
 #include <algorithm>
 
+#include "MAVLinkLib.h"
+#include "MockLink.h"
+
 // Side names in PX4 detect_orientation_return order (see PX4 detect_orientation_str())
-static constexpr const char *kSideNames[MockLinkPX4Calibration::kSideCount] = {
-    "back",     // tail down
-    "front",    // nose down
-    "left",
-    "right",
-    "up",       // upside down
-    "down",     // right side up
+static constexpr const char* kSideNames[MockLinkPX4Calibration::kSideCount] = {
+    "back",   // tail down
+    "front",  // nose down
+    "left",  "right",
+    "up",     // upside down
+    "down",   // right side up
 };
 
 // Ideal accel readings per side, same order as kSideNames (see PX4 accel_calibration_worker())
-static constexpr const char *kSideAccelResults[MockLinkPX4Calibration::kSideCount] = {
+// clang-format off
+static constexpr const char* kSideAccelResults[MockLinkPX4Calibration::kSideCount] = {
     "[9.810 0.000 0.000]",
     "[-9.810 0.000 0.000]",
     "[0.000 9.810 0.000]",
@@ -23,6 +24,7 @@ static constexpr const char *kSideAccelResults[MockLinkPX4Calibration::kSideCoun
     "[0.000 0.000 9.810]",
     "[0.000 0.000 -9.810]",
 };
+// clang-format on
 
 // Device ids stored in CAL_MAG0_ID/CAL_ACC0_ID after a successful calibration,
 // matching the values in PX4MockLink.params
@@ -33,10 +35,9 @@ static constexpr int32_t kGyroDeviceId = 2293772;
 static constexpr float kLevelRollOffsetDeg = 1.5f;
 static constexpr float kLevelPitchOffsetDeg = -0.8f;
 
-MockLinkPX4Calibration::MockLinkPX4Calibration(MockLink *mockLink)
+MockLinkPX4Calibration::MockLinkPX4Calibration(MockLink* mockLink)
     : _mockLink(mockLink)
-{
-}
+{}
 
 void MockLinkPX4Calibration::startMagCalibration()
 {
@@ -51,7 +52,7 @@ void MockLinkPX4Calibration::startAccelCalibration()
 void MockLinkPX4Calibration::startBaroCalibration(bool fails)
 {
     {
-        QMutexLocker locker(&_mutex);
+        QGCMutexLocker locker(_mutex);
         _baroFails = fails;
     }
     _startCalibration(CalType::Baro);
@@ -60,7 +61,7 @@ void MockLinkPX4Calibration::startBaroCalibration(bool fails)
 void MockLinkPX4Calibration::startLevelCalibration(bool fails)
 {
     {
-        QMutexLocker locker(&_mutex);
+        QGCMutexLocker locker(_mutex);
         _levelFails = fails;
     }
     _startCalibration(CalType::Level);
@@ -69,7 +70,7 @@ void MockLinkPX4Calibration::startLevelCalibration(bool fails)
 void MockLinkPX4Calibration::startGyroCalibration(bool fails)
 {
     {
-        QMutexLocker locker(&_mutex);
+        QGCMutexLocker locker(_mutex);
         _gyroFails = fails;
     }
     _startCalibration(CalType::Gyro);
@@ -77,32 +78,32 @@ void MockLinkPX4Calibration::startGyroCalibration(bool fails)
 
 void MockLinkPX4Calibration::setInlineCalibrationStalls(bool stalls)
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
     _inlineStalls = stalls;
 }
 
 QString MockLinkPX4Calibration::_calTypeName(CalType calType)
 {
     switch (calType) {
-        case CalType::Mag:
-            return QStringLiteral("mag");
-        case CalType::Accel:
-            return QStringLiteral("accel");
-        case CalType::Baro:
-            return QStringLiteral("baro");
-        case CalType::Level:
-            return QStringLiteral("level");
-        case CalType::Gyro:
-            return QStringLiteral("gyro");
-        case CalType::None:
-            break;
+    case CalType::Mag:
+        return QStringLiteral("mag");
+    case CalType::Accel:
+        return QStringLiteral("accel");
+    case CalType::Baro:
+        return QStringLiteral("baro");
+    case CalType::Level:
+        return QStringLiteral("level");
+    case CalType::Gyro:
+        return QStringLiteral("gyro");
+    case CalType::None:
+        break;
     }
     return QString();
 }
 
 void MockLinkPX4Calibration::_startCalibration(CalType calType)
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
 
     _calType = calType;
     _requestedPose = -1;
@@ -112,13 +113,12 @@ void MockLinkPX4Calibration::_startCalibration(CalType calType)
     _finishTickCount = (calType == CalType::Baro || calType == CalType::Level || calType == CalType::Gyro) ? 0 : -1;
     std::fill(std::begin(_sideDone), std::end(_sideDone), false);
 
-    _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO,
-                                     QStringLiteral("[cal] calibration started: 2 %1").arg(_calTypeName(calType)));
+    _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] calibration started: 2 %1").arg(_calTypeName(calType)));
 }
 
 bool MockLinkPX4Calibration::cancel()
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
 
     if (_calType == CalType::None) {
         return false;
@@ -135,7 +135,7 @@ bool MockLinkPX4Calibration::cancel()
 
 bool MockLinkPX4Calibration::fail()
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
 
     if (_calType == CalType::None) {
         return false;
@@ -153,19 +153,19 @@ bool MockLinkPX4Calibration::fail()
 
 bool MockLinkPX4Calibration::calibrationActive() const
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
     return _calType != CalType::None;
 }
 
 void MockLinkPX4Calibration::setPose(Pose pose)
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
     _requestedPose = static_cast<int>(pose);
 }
 
 void MockLinkPX4Calibration::run10HzTasks()
 {
-    QMutexLocker locker(&_mutex);
+    QGCMutexLocker locker(_mutex);
 
     if (_calType == CalType::None) {
         return;
@@ -198,8 +198,7 @@ void MockLinkPX4Calibration::run10HzTasks()
 void MockLinkPX4Calibration::_finishCalibration(CalType calType)
 {
     if (calType == CalType::Baro && _baroFails) {
-        _mockLink->sendStatusTextMessage(MAV_SEVERITY_CRITICAL,
-                                         QStringLiteral("[cal] calibration failed: GPS required for baro cal"));
+        _mockLink->sendStatusTextMessage(MAV_SEVERITY_CRITICAL, QStringLiteral("[cal] calibration failed: GPS required for baro cal"));
         return;
     }
 
@@ -208,11 +207,9 @@ void MockLinkPX4Calibration::_finishCalibration(CalType calType)
         const bool fails = (calType == CalType::Level) ? _levelFails : _gyroFails;
         if (fails) {
             // The firmware reports the reason as a plain message, then the failure
-            const QString reason = (calType == CalType::Level) ? QStringLiteral("motion during calibration")
-                                                               : QStringLiteral("ERROR: Motion during calibration");
+            const QString reason = (calType == CalType::Level) ? QStringLiteral("motion during calibration") : QStringLiteral("ERROR: Motion during calibration");
             _mockLink->sendStatusTextMessage(MAV_SEVERITY_CRITICAL, reason);
-            _mockLink->sendStatusTextMessage(MAV_SEVERITY_CRITICAL,
-                                             QStringLiteral("[cal] calibration failed: %1").arg(_calTypeName(calType)));
+            _mockLink->sendStatusTextMessage(MAV_SEVERITY_CRITICAL, QStringLiteral("[cal] calibration failed: %1").arg(_calTypeName(calType)));
             return;
         }
     }
@@ -220,32 +217,29 @@ void MockLinkPX4Calibration::_finishCalibration(CalType calType)
     // Store the calibration result like the firmware does, before reporting
     // done so the subsequent param refresh by QGC picks it up
     switch (calType) {
-        case CalType::Mag:
-            _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_MAG0_ID"), kMagDeviceId);
-            // The mag fit calculation reports its own final progress
-            _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] progress <100>"));
-            break;
-        case CalType::Accel:
-            _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_ACC0_ID"), kAccelDeviceId);
-            break;
-        case CalType::Baro:
-            _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_BARO0_ID"), kBaroDeviceId);
-            break;
-        case CalType::Level:
-            _mockLink->setFloatParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SENS_BOARD_X_OFF"),
-                                          kLevelRollOffsetDeg);
-            _mockLink->setFloatParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SENS_BOARD_Y_OFF"),
-                                          kLevelPitchOffsetDeg);
-            break;
-        case CalType::Gyro:
-            _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_GYRO0_ID"), kGyroDeviceId);
-            break;
-        case CalType::None:
-            return;
+    case CalType::Mag:
+        _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_MAG0_ID"), kMagDeviceId);
+        // The mag fit calculation reports its own final progress
+        _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] progress <100>"));
+        break;
+    case CalType::Accel:
+        _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_ACC0_ID"), kAccelDeviceId);
+        break;
+    case CalType::Baro:
+        _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_BARO0_ID"), kBaroDeviceId);
+        break;
+    case CalType::Level:
+        _mockLink->setFloatParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SENS_BOARD_X_OFF"), kLevelRollOffsetDeg);
+        _mockLink->setFloatParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("SENS_BOARD_Y_OFF"), kLevelPitchOffsetDeg);
+        break;
+    case CalType::Gyro:
+        _mockLink->setInt32ParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("CAL_GYRO0_ID"), kGyroDeviceId);
+        break;
+    case CalType::None:
+        return;
     }
 
-    _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO,
-                                     QStringLiteral("[cal] calibration done: %1").arg(_calTypeName(calType)));
+    _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] calibration done: %1").arg(_calTypeName(calType)));
 }
 
 int MockLinkPX4Calibration::_doneCount() const
@@ -266,7 +260,7 @@ void MockLinkPX4Calibration::_detectPose()
     if ((pose < 0) || (pose >= kSideCount)) {
         return;
     }
-    _requestedPose = -1; // consume
+    _requestedPose = -1;  // consume
 
     if (_sideDone[pose]) {
         _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side already completed").arg(QLatin1String(kSideNames[pose])));
@@ -332,7 +326,8 @@ void MockLinkPX4Calibration::_accelSideTick()
     }
 
     _sideDone[_activeSide] = true;
-    _mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side result: %2").arg(QLatin1String(kSideNames[_activeSide]), QLatin1String(kSideAccelResults[_activeSide])));
+    _mockLink->sendStatusTextMessage(
+        MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side result: %2").arg(QLatin1String(kSideNames[_activeSide]), QLatin1String(kSideAccelResults[_activeSide])));
     // Same progress calculation as PX4 accel_calibration_worker(): 17 * doneCount.
     // Intentionally reaches 102 after the final side, matching firmware; the UI
     // progress bar clamps it to 100%.

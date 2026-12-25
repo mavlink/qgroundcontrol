@@ -1,17 +1,24 @@
 #include "RTCMConformanceTest.h"
 
+#include <bit>
+#include <cmath>
 #include <optional>
 #include <span>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QEvent>
 #include <QtCore/QList>
 
 #include "Checksums.h"
+#include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
+#include "Protocols/fixtures/GPSFixtureExpectations.h"
+#include "RTCM/Support/RTCMTestFrames.h"
 #include "RTCMFramer.h"
+#include "RTCMMsmHeader.h"
+#include "RTCMStationPosition.h"
 
 namespace {
+
 // Fixed CRCs keep expectations independent of the framing implementation.
 const QByteArray SHORT_FRAME = QByteArray::fromHex("d300023ed0a4e000");
 const QByteArray LONG_FRAME = QByteArray::fromHex("d300134350000102030405060708090a0b0c0d0e0f10955042");
@@ -26,6 +33,20 @@ QByteArray maximumFrame()
     }
     return frame + QByteArray::fromHex("eebabe");
 }
+
+QByteArray recordedFrame(size_t index, unsigned messageId)
+{
+    const auto recording = GPSTest::fixtureBytes("mixed.gps");
+    if (!recording || index >= std::size(GPSFixture::corrections)) {
+        return {};
+    }
+    const auto& slice = GPSFixture::corrections[index];
+    if (slice.id != messageId || recording->size() < slice.offset + slice.size) {
+        return {};
+    }
+    return GPSTest::toByteArray(std::span<const uint8_t>(*recording).subspan(slice.offset, slice.size));
+}
+
 }  // namespace
 
 void RTCMConformanceTest::_crc24q_data()
@@ -45,8 +66,7 @@ void RTCMConformanceTest::_crc24q()
 {
     QFETCH(QByteArray, bytes);
     QFETCH(quint32, expected);
-    QCOMPARE(QGC::crc24q({reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size())}),
-             expected);
+    QCOMPARE(QGC::crc24q({reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size())}), expected);
 }
 
 void RTCMConformanceTest::_sharedCorpus_data()
@@ -59,18 +79,12 @@ void RTCMConformanceTest::_sharedCorpus_data()
     QTest::addColumn<QList<qint64>>("expectedRejectionTimes");
     QTest::addColumn<qint64>("chunkIntervalMs");
 
-    const auto addCase = [](const char* name, QList<QByteArray> chunks, QList<QByteArray> frames,
-                            QList<qint64> receiptTimes, QList<QByteArray> rejected = {},
-                            QList<qint64> rejectionTimes = {}, QList<int> resetBefore = {},
-                            qint64 chunkIntervalMs = 1000) {
-        QTest::newRow(name) << chunks << resetBefore << frames << receiptTimes << rejected << rejectionTimes
-                            << chunkIntervalMs;
+    const auto addCase = [](const char* name, QList<QByteArray> chunks, QList<QByteArray> frames, QList<qint64> receiptTimes, QList<QByteArray> rejected = {},
+                            QList<qint64> rejectionTimes = {}, QList<int> resetBefore = {}, qint64 chunkIntervalMs = 1000) {
+        QTest::newRow(name) << chunks << resetBefore << frames << receiptTimes << rejected << rejectionTimes << chunkIntervalMs;
     };
     addCase("short-frame", {SHORT_FRAME}, {SHORT_FRAME}, {1000});
-    addCase(
-        "split-header-payload-crc",
-        {LONG_FRAME.first(1), LONG_FRAME.mid(1, 2), LONG_FRAME.mid(3, 7), LONG_FRAME.mid(10, 12), LONG_FRAME.last(3)},
-        {LONG_FRAME}, {1000});
+    addCase("split-header-payload-crc", {LONG_FRAME.first(1), LONG_FRAME.mid(1, 2), LONG_FRAME.mid(3, 7), LONG_FRAME.mid(10, 12), LONG_FRAME.last(3)}, {LONG_FRAME}, {1000});
 
     QList<QByteArray> individualBytes;
     for (const char byte : LONG_FRAME) {
@@ -83,67 +97,48 @@ void RTCMConformanceTest::_sharedCorpus_data()
     addCase("bad-crc", {badCrc}, {}, {}, {badCrc}, {1000});
     addCase("recover-after-bad-crc", {badCrc + LONG_FRAME}, {LONG_FRAME}, {1000}, {badCrc}, {1000});
     addCase("skip-noise", {QByteArray::fromHex("00b562ff010203") + SHORT_FRAME}, {SHORT_FRAME}, {1000});
-    addCase("repeated-frames", {SHORT_FRAME + LONG_FRAME + SHORT_FRAME}, {SHORT_FRAME, LONG_FRAME, SHORT_FRAME},
-            {1000, 1000, 1000});
+    addCase("repeated-frames", {SHORT_FRAME + LONG_FRAME + SHORT_FRAME}, {SHORT_FRAME, LONG_FRAME, SHORT_FRAME}, {1000, 1000, 1000});
     addCase("reset-partial-header", {LONG_FRAME.first(2), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {}, {}, {1});
     addCase("reset-partial-payload", {LONG_FRAME.first(12), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {}, {}, {1});
-    addCase("reset-partial-crc", {LONG_FRAME.first(LONG_FRAME.size() - 1), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {}, {},
-            {1});
+    addCase("reset-partial-crc", {LONG_FRAME.first(LONG_FRAME.size() - 1), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {}, {}, {1});
     const QByteArray maximum = maximumFrame();
-    addCase("maximum-payload-and-next-frame",
-            {maximum.first(300), maximum.mid(300, 700), maximum.mid(1000) + SHORT_FRAME}, {maximum, SHORT_FRAME},
-            {1000, 3000});
-    addCase("stray-preamble", {QByteArray::fromHex("d3") + SHORT_FRAME}, {SHORT_FRAME}, {1000},
-            {QByteArray::fromHex("d3d3")}, {1000});
-    addCase("stray-preamble-across-chunks", {QByteArray::fromHex("d3"), SHORT_FRAME.first(1), SHORT_FRAME.mid(1)},
-            {SHORT_FRAME}, {2000}, {QByteArray::fromHex("d3d3")}, {1000});
-    addCase("invalid-nonzero-advertised-length", {QByteArray::fromHex("d3fcff"), SHORT_FRAME}, {SHORT_FRAME}, {2000},
-            {QByteArray::fromHex("d3fc")}, {1000});
+    addCase("maximum-payload-and-next-frame", {maximum.first(300), maximum.mid(300, 700), maximum.mid(1000) + SHORT_FRAME}, {maximum, SHORT_FRAME}, {1000, 3000});
+    addCase("stray-preamble", {QByteArray::fromHex("d3") + SHORT_FRAME}, {SHORT_FRAME}, {1000}, {QByteArray::fromHex("d3d3")}, {1000});
+    addCase("stray-preamble-across-chunks", {QByteArray::fromHex("d3"), SHORT_FRAME.first(1), SHORT_FRAME.mid(1)}, {SHORT_FRAME}, {2000}, {QByteArray::fromHex("d3d3")}, {1000});
+    addCase("invalid-nonzero-advertised-length", {QByteArray::fromHex("d3fcff"), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {QByteArray::fromHex("d3fc")}, {1000});
     for (int bit = 2; bit < 8; ++bit) {
         QByteArray header = QByteArray::fromHex("d303ff");
         header[1] = static_cast<char>((1 << bit) | 3);
         const QByteArray name = "reserved-bit-" + QByteArray::number(bit);
         addCase(name.constData(), {header, SHORT_FRAME}, {SHORT_FRAME}, {2000}, {header.first(2)}, {1000});
     }
-    addCase("zero-length", {QByteArray::fromHex("d30000"), SHORT_FRAME}, {SHORT_FRAME}, {2000},
-            {QByteArray::fromHex("d30000")}, {1000});
-    addCase("one-byte-length", {QByteArray::fromHex("d30001"), SHORT_FRAME}, {SHORT_FRAME}, {2000},
-            {QByteArray::fromHex("d30001")}, {1000});
+    addCase("zero-length", {QByteArray::fromHex("d30000"), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {QByteArray::fromHex("d30000")}, {1000});
+    addCase("one-byte-length", {QByteArray::fromHex("d30001"), SHORT_FRAME}, {SHORT_FRAME}, {2000}, {QByteArray::fromHex("d30001")}, {1000});
     addCase("preambles-in-valid-payload", {PREAMBLE_PAYLOAD}, {PREAMBLE_PAYLOAD}, {1000});
-    addCase("complete-frame-in-valid-payload", {NESTED_PAYLOAD.first(13), NESTED_PAYLOAD.mid(13)}, {NESTED_PAYLOAD},
-            {1000});
+    addCase("complete-frame-in-valid-payload", {NESTED_PAYLOAD.first(13), NESTED_PAYLOAD.mid(13)}, {NESTED_PAYLOAD}, {1000});
 
     QByteArray badLength = SHORT_FRAME;
     badLength[2] = 3;
-    addCase("corrupt-length-consumes-next-preamble", {badLength, LONG_FRAME.first(1), LONG_FRAME.mid(1)}, {LONG_FRAME},
-            {2000}, {badLength + LONG_FRAME.first(1)}, {1000});
-    addCase("interrupted-crc", {SHORT_FRAME.first(7), LONG_FRAME}, {LONG_FRAME}, {2000},
-            {SHORT_FRAME.first(7) + LONG_FRAME.first(1)}, {1000});
+    addCase("corrupt-length-consumes-next-preamble", {badLength, LONG_FRAME.first(1), LONG_FRAME.mid(1)}, {LONG_FRAME}, {2000}, {badLength + LONG_FRAME.first(1)}, {1000});
+    addCase("interrupted-crc", {SHORT_FRAME.first(7), LONG_FRAME}, {LONG_FRAME}, {2000}, {SHORT_FRAME.first(7) + LONG_FRAME.first(1)}, {1000});
     const QByteArray interrupted = LONG_FRAME.first(5) + SHORT_FRAME + SHORT_FRAME + QByteArray(4, '\0');
-    addCase("recover-multiple-buffered-frames",
-            {LONG_FRAME.first(5), SHORT_FRAME.first(3), SHORT_FRAME.mid(3), SHORT_FRAME, QByteArray(4, '\0')},
-            {SHORT_FRAME, SHORT_FRAME}, {2000, 4000}, {interrupted}, {1000});
-    const QByteArray interruptedWithFalseHeader =
-        QByteArray::fromHex("d300134350d300023ed0a4e000d303ffd300023ed0a4e00000");
+    addCase("recover-multiple-buffered-frames", {LONG_FRAME.first(5), SHORT_FRAME.first(3), SHORT_FRAME.mid(3), SHORT_FRAME, QByteArray(4, '\0')}, {SHORT_FRAME, SHORT_FRAME},
+            {2000, 4000}, {interrupted}, {1000});
+    const QByteArray interruptedWithFalseHeader = QByteArray::fromHex("d300134350d300023ed0a4e000d303ffd300023ed0a4e00000");
     individualBytes.clear();
     for (const char byte : interruptedWithFalseHeader) {
         individualBytes.append(QByteArray(1, byte));
     }
-    addCase("recover-past-false-header-between-frames", individualBytes, {SHORT_FRAME, SHORT_FRAME}, {1005, 1016},
-            {interruptedWithFalseHeader}, {1000}, {}, 1);
-    addCase("recover-past-false-header-across-chunks",
-            {interruptedWithFalseHeader.first(5), interruptedWithFalseHeader.mid(5, 11),
-             interruptedWithFalseHeader.mid(16)},
+    addCase("recover-past-false-header-between-frames", individualBytes, {SHORT_FRAME, SHORT_FRAME}, {1005, 1016}, {interruptedWithFalseHeader}, {1000}, {}, 1);
+    addCase("recover-past-false-header-across-chunks", {interruptedWithFalseHeader.first(5), interruptedWithFalseHeader.mid(5, 11), interruptedWithFalseHeader.mid(16)},
             {SHORT_FRAME, SHORT_FRAME}, {2000, 3000}, {interruptedWithFalseHeader}, {1000});
     const QByteArray interruptedWithOuterPrefix = LONG_FRAME.first(5) + SHORT_FRAME + NESTED_PAYLOAD.first(12);
-    addCase("preserve-outer-beyond-rejected-evidence",
-            {LONG_FRAME.first(5), SHORT_FRAME, NESTED_PAYLOAD.first(12), NESTED_PAYLOAD.mid(12)},
-            {SHORT_FRAME, NESTED_PAYLOAD}, {2000, 3000}, {interruptedWithOuterPrefix}, {1000});
-    addCase("reset-retained-recovery", {interruptedWithOuterPrefix, SHORT_FRAME + NESTED_PAYLOAD},
-            {SHORT_FRAME, SHORT_FRAME, NESTED_PAYLOAD}, {1000, 2000, 2000}, {interruptedWithOuterPrefix}, {1000}, {1});
+    addCase("preserve-outer-beyond-rejected-evidence", {LONG_FRAME.first(5), SHORT_FRAME, NESTED_PAYLOAD.first(12), NESTED_PAYLOAD.mid(12)}, {SHORT_FRAME, NESTED_PAYLOAD},
+            {2000, 3000}, {interruptedWithOuterPrefix}, {1000});
+    addCase("reset-retained-recovery", {interruptedWithOuterPrefix, SHORT_FRAME + NESTED_PAYLOAD}, {SHORT_FRAME, SHORT_FRAME, NESTED_PAYLOAD}, {1000, 2000, 2000},
+            {interruptedWithOuterPrefix}, {1000}, {1});
     const QByteArray rejectedSuffixes = LONG_FRAME.first(5) + badCrc + QByteArray(12, '\0');
-    addCase("discard-known-bad-suffixes", {rejectedSuffixes, SHORT_FRAME}, {SHORT_FRAME}, {2000}, {rejectedSuffixes},
-            {1000});
+    addCase("discard-known-bad-suffixes", {rejectedSuffixes, SHORT_FRAME}, {SHORT_FRAME}, {2000}, {rejectedSuffixes}, {1000});
 
     QByteArray corruptMaximum(RTCMFramer::MAX_FRAME_SIZE, '\0');
     corruptMaximum.replace(0, 3, QByteArray::fromHex("d303ff"));
@@ -152,9 +147,8 @@ void RTCMConformanceTest::_sharedCorpus_data()
     corruptMaximum.replace(200, 3, QByteArray::fromHex("d303ff"));
     corruptMaximum.replace(1000, SHORT_FRAME.size(), SHORT_FRAME);
     addCase("maximum-recovery-skips-false-preamble",
-            {QByteArray(RTCMFramer::MAX_FRAME_SIZE + 17, '\0'), corruptMaximum.first(100), corruptMaximum.mid(100, 1),
-             corruptMaximum.mid(101)},
-            {SHORT_FRAME, SHORT_FRAME}, {3000, 4000}, {corruptMaximum}, {2000});
+            {QByteArray(RTCMFramer::MAX_FRAME_SIZE + 17, '\0'), corruptMaximum.first(100), corruptMaximum.mid(100, 1), corruptMaximum.mid(101)}, {SHORT_FRAME, SHORT_FRAME},
+            {3000, 4000}, {corruptMaximum}, {2000});
 }
 
 void RTCMConformanceTest::_sharedCorpus()
@@ -185,10 +179,8 @@ void RTCMConformanceTest::_sharedCorpus()
         for (const char rawByte : chunks[chunkIndex]) {
             const auto byte = static_cast<uint8_t>(rawByte);
             int resultCount = 0;
-            for (auto decoded = decoder.addByte(byte, 1000 + chunkIndex * chunkIntervalMs); decoded;
-                 decoded = decoder.nextFrame()) {
+            for (auto decoded = decoder.addByte(byte, 1000 + chunkIndex * chunkIntervalMs); decoded; decoded = decoder.nextFrame()) {
                 QVERIFY(++resultCount <= RTCMFramer::MAX_FRAME_SIZE);
-                QVERIFY(!decoded->filtered);
                 if (decoded->valid) {
                     decodedFrames.append(decoded->data);
                     decodedIds.append(decoded->messageId);
@@ -200,8 +192,7 @@ void RTCMConformanceTest::_sharedCorpus()
             }
             for (bool complete = framer.addByte(byte); complete; complete = framer.nextFrame()) {
                 const auto view = framer.frame();
-                const QByteArray candidate(reinterpret_cast<const char*>(view.data()),
-                                           static_cast<qsizetype>(view.size()));
+                const QByteArray candidate(reinterpret_cast<const char*>(view.data()), static_cast<qsizetype>(view.size()));
                 if (framer.valid()) {
                     framedFrames.append(candidate);
                     framedIds.append(framer.messageId());
@@ -232,14 +223,12 @@ void RTCMConformanceTest::_strictValidation_data()
 void RTCMConformanceTest::_strictValidation()
 {
     QFETCH(QByteArray, candidate);
-    const auto crc =
-        QGC::crc24q({reinterpret_cast<const uint8_t*>(candidate.constData()), static_cast<size_t>(candidate.size())});
+    const auto crc = QGC::crc24q({reinterpret_cast<const uint8_t*>(candidate.constData()), static_cast<size_t>(candidate.size())});
     candidate.append(static_cast<char>(crc >> 16));
     candidate.append(static_cast<char>(crc >> 8));
     candidate.append(static_cast<char>(crc));
     QVERIFY(!RTCMFramer::isValidFrame(candidate));
-    QVERIFY(!RTCMFramer::isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(candidate.constData()),
-                                                               static_cast<size_t>(candidate.size()))));
+    QVERIFY(!RTCMFramer::isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(candidate.constData()), static_cast<size_t>(candidate.size()))));
 }
 
 void RTCMConformanceTest::_frameFields_data()
@@ -283,42 +272,55 @@ void RTCMConformanceTest::_frameFields()
     QVERIFY(!framer.valid());
 }
 
-void RTCMConformanceTest::_fragmentReceiptAndFiltering()
+void RTCMConformanceTest::_stationPosition_data()
 {
-    RTCMFrameDecoder decoder;
-    decoder.setWhitelist({1077, 1077});
-    QVERIFY(!decoder.addByte(RTCMFramer::PREAMBLE, 500));
-    const auto rejected = decoder.addByte(0x04, 500);
-    QVERIFY(rejected && !rejected->valid && !rejected->filtered);
-    QVERIFY(!decoder.nextFrame());
-    for (const char byte : SHORT_FRAME.first(4)) {
-        QVERIFY(!decoder.addByte(static_cast<uint8_t>(byte), 1000));
+    QTest::addColumn<QByteArray>("frame");
+    QTest::addColumn<double>("latitude");
+    QTest::addColumn<double>("longitude");
+    QTest::addColumn<double>("height");
+    QTest::addColumn<double>("antennaHeight");
+    QTest::addColumn<bool>("nonPhysical");
+
+    QTest::newRow("1005-recorded") << GPSTest::rtcmStation1005() << 32.0658325449 << 34.7738190354 << 72.1342 << qQNaN() << false;
+    // Independently encoded WGS84 positions with the neighbouring indicator bits set.
+    QTest::newRow("1005") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd")) << 47.3977419 << 8.5455938 << 488.2 << qQNaN() << true;
+    QTest::newRow("1005-negative-y-z") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc41b2b4f31f44b7c611ff7dc44f313")) << -33.4488897 << -70.6692655 << 570.0 << qQNaN()
+                                       << true;
+    QTest::newRow("1006-negative-x-z") << GPSTest::rtcmStation1006() << -33.8688197 << 151.2092955 << 58.5 << 3.2769 << true;
+    QTest::newRow("1006-zero-height") << GPSTest::rtcmBytes(QByteArray::fromHex("3eefffff8ed9aa7890c000000000c0000000000000")) << 0.0 << 0.0 << 0.0 << 0.0 << false;
+}
+
+void RTCMConformanceTest::_stationPosition()
+{
+    QFETCH(QByteArray, frame);
+    QFETCH(double, latitude);
+    QFETCH(double, longitude);
+    QFETCH(double, height);
+    QFETCH(double, antennaHeight);
+    QFETCH(bool, nonPhysical);
+    const auto station = RTCMStationPosition::fromFrame(frame);
+    QVERIFY(station);
+    QCOMPARE(station->nonPhysical, nonPhysical);
+    QVERIFY(std::abs(station->position.latitudeDegrees - latitude) < 1e-8);
+    QVERIFY(std::abs(station->position.longitudeDegrees - longitude) < 1e-8);
+    QVERIFY(std::abs(station->position.altitudeMeters - height) < 0.001);
+    QCOMPARE(station->antennaHeightMeters.has_value(), !std::isnan(antennaHeight));
+    if (station->antennaHeightMeters) {
+        QCOMPARE(*station->antennaHeightMeters, antennaHeight);
     }
-    std::optional<RTCMDecodedFrame> decoded;
-    for (const char byte : SHORT_FRAME.sliced(4)) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 8000);
-    }
-    QVERIFY(decoded && decoded->valid && decoded->filtered);
-    QCOMPARE(decoded->messageId, 1005);
-    QCOMPARE(decoded->receivedAtMs, qint64(1000));
-    QCOMPARE(decoded->data, SHORT_FRAME);
-    for (const char byte : LONG_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 8500);
-    }
-    QVERIFY(decoded && decoded->valid && !decoded->filtered);
-    QCOMPARE(decoded->messageId, 1077);
-    decoder.reset();
-    for (const char byte : SHORT_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 9000);
-    }
-    QVERIFY(decoded && decoded->valid && decoded->filtered);
-    QCOMPARE(decoded->receivedAtMs, qint64(9000));
-    decoder.setWhitelist({});
-    for (const char byte : SHORT_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 10000);
-    }
-    QVERIFY(decoded && decoded->valid && !decoded->filtered);
-    QCOMPARE(decoded->receivedAtMs, qint64(10000));
+}
+
+void RTCMConformanceTest::_invalidStationPosition()
+{
+    const auto payload = QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd");
+    auto badCrc = GPSTest::rtcmBytes(payload);
+    badCrc.back() ^= 1;
+    QVERIFY(!RTCMStationPosition::fromFrame(badCrc));
+    QVERIFY(!RTCMStationPosition::fromFrame({}));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(payload + QByteArray(2, '\0'))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ee0") + payload.sliced(2))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ed0") + QByteArray(17, '\0'))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ef0") + payload.sliced(2))));
 }
 
 void RTCMConformanceTest::_repeatedMalformedPreambles()
@@ -331,7 +333,6 @@ void RTCMConformanceTest::_repeatedMalformedPreambles()
         } else {
             QVERIFY(result);
             QVERIFY(!result->valid);
-            QVERIFY(!result->filtered);
             QCOMPARE(result->data, QByteArray::fromHex("d3d3"));
             QCOMPARE(result->receivedAtMs, index + 999);
         }
@@ -346,22 +347,97 @@ void RTCMConformanceTest::_repeatedMalformedPreambles()
     QCOMPARE(result->receivedAtMs, qint64(9000));
 }
 
-void RTCMConformanceTest::_queuedResultDelivery()
+void RTCMConformanceTest::_msmHeader_data()
 {
-    QObject receiver;
-    std::optional<RTCMDecodedFrame> received;
-    connect(
-        this, &RTCMConformanceTest::decoded, &receiver,
-        [&received](const RTCMDecodedFrame& result) { received = result; }, Qt::QueuedConnection);
-    emit decoded({SHORT_FRAME, 1005, 1234, true, true});
-    QVERIFY(!received);
-    QCoreApplication::sendPostedEvents(&receiver, QEvent::MetaCall);
-    QVERIFY(received);
-    QCOMPARE(received->data, SHORT_FRAME);
-    QCOMPARE(received->messageId, 1005);
-    QCOMPARE(received->receivedAtMs, qint64(1234));
-    QVERIFY(received->valid);
-    QVERIFY(received->filtered);
+    QTest::addColumn<QByteArray>("frame");
+    QTest::addColumn<bool>("decoded");
+    QTest::addColumn<GPSConstellation>("constellation");
+    QTest::addColumn<int>("msmType");
+    QTest::addColumn<int>("stationId");
+    QTest::addColumn<quint32>("epochTime");
+    QTest::addColumn<bool>("moreMessages");
+    QTest::addColumn<quint64>("satelliteMask");
+    QTest::addColumn<quint32>("signalMask");
+
+    using GPSTest::RtcmMsmFields;
+    const auto valid = [](const char* name, uint16_t messageId, GPSConstellation constellation, int msmType, const RtcmMsmFields& fields) {
+        QTest::newRow(name) << GPSTest::rtcmMsmFrame(messageId, fields) << true << constellation << msmType << int(fields.stationId) << fields.epochTime << fields.moreMessages
+                            << quint64(fields.satelliteMask) << fields.signalMask;
+    };
+    // Each field with its first and its last bit set, between neighbours that have all their bits set.
+    const RtcmMsmFields edges{.satelliteMask = 0x8000000000000001, .signalMask = 0x80000001, .epochTime = 0x20000001, .moreMessages = false, .stationId = 0x801};
+    valid("gps-msm1", 1071, GPSConstellation::GPS, 1, edges);
+    valid("gps-msm7", 1077, GPSConstellation::GPS, 7, edges);
+    valid("glonass-msm4", 1084, GPSConstellation::GLONASS, 4, edges);
+    valid("galileo-msm5", 1095, GPSConstellation::Galileo, 5, edges);
+    valid("sbas-msm6", 1106, GPSConstellation::SBAS, 6, edges);
+    valid("qzss-msm2", 1112, GPSConstellation::QZSS, 2, edges);
+    valid("beidou-msm3", 1123, GPSConstellation::BeiDou, 3, edges);
+    valid("navic-msm7", 1137, GPSConstellation::NavIC, 7, edges);
+    valid("more-messages", 1077, GPSConstellation::GPS, 7,
+          {.satelliteMask = 0x4000000000000002, .signalMask = 0x40000002, .epochTime = 0x1ffffffe, .moreMessages = true, .stationId = 0x7fe});
+    valid("no-satellites", 1077, GPSConstellation::GPS, 7, {.satelliteMask = 0, .signalMask = 0});
+    // Sixteen satellites with four signals each are the 64 cells the standard allows.
+    valid("most-cells", 1077, GPSConstellation::GPS, 7, {.satelliteMask = GPSTest::rtcmMsmSatellites(16), .signalMask = 0xf0000000});
+
+    // The MSM7 frames of the recording, with the values a decoder written apart from QGC reads.
+    const auto recorded =
+        [](const char* name, size_t index, unsigned messageId, GPSConstellation constellation, quint32 epochTime, bool moreMessages, quint64 satelliteMask, quint32 signalMask) {
+            QTest::newRow(name) << recordedFrame(index, messageId) << true << constellation << 7 << 0 << epochTime << moreMessages << satelliteMask << signalMask;
+        };
+    recorded("recorded-gps", 2, 1077, GPSConstellation::GPS, 204137001, true, 0x0a8eb00400000000, 0x40010000);
+    recorded("recorded-glonass", 3, 1087, GPSConstellation::GLONASS, 310554457, true, 0x380e020000000000, 0x41000000);
+    recorded("recorded-galileo", 4, 1097, GPSConstellation::Galileo, 204137001, true, 0x0300082400000000, 0x40020000);
+    recorded("recorded-beidou", 5, 1127, GPSConstellation::BeiDou, 204123001, false, 0x02c0121109200000, 0x40040000);
+
+    const auto invalid = [](const char* name, const QByteArray& frame) {
+        QTest::newRow(name) << frame << false << GPSConstellation::Unknown << 0 << 0 << quint32(0) << false << quint64(0) << quint32(0);
+    };
+    // The numbers around those of the MSM messages.
+    for (const uint16_t messageId : {1070, 1078, 1080, 1138, 1141}) {
+        invalid(qPrintable(QStringLiteral("message-%1").arg(messageId)), GPSTest::rtcmMsmFrame(messageId, edges));
+    }
+    invalid("station-message", GPSTest::rtcmStation1005());
+    invalid("sixty-five-cells", GPSTest::rtcmMsmFrame(1077, {.satelliteMask = GPSTest::rtcmMsmSatellites(13), .signalMask = 0xf8000000}));
+    const auto fullMask = GPSTest::rtcmMsmFrame(1077, {.satelliteMask = GPSTest::rtcmMsmSatellites(16), .signalMask = 0xf0000000});
+    invalid("cell-mask-cut-short", GPSTest::rtcmTruncatedPayload(fullMask, 27));
+    invalid("masks-without-measurements", GPSTest::rtcmTruncatedPayload(GPSTest::rtcmMsmFrame(1077, 9), 23));
+    for (uint16_t id = 1071; id <= 1077; ++id) {
+        const auto frame = GPSTest::rtcmMsmFrame(id, {.satelliteMask = 7, .signalMask = 3, .cellMask = 0b001101});
+        invalid(qPrintable(QStringLiteral("short-measurements-%1").arg(id)), GPSTest::rtcmTruncatedPayload(frame, frame.size() - 7));
+    }
+    // 168 bits, one short of the header.
+    invalid("header-cut-short", GPSTest::rtcmMessage(1077, 19));
+    QByteArray badCrc = GPSTest::rtcmMsmFrame(1077, edges);
+    badCrc.back() = static_cast<char>(badCrc.back() ^ 1);
+    invalid("bad-crc", badCrc);
+    invalid("empty", {});
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMConformanceTest, TestLabel::Unit)
+void RTCMConformanceTest::_msmHeader()
+{
+    QFETCH(QByteArray, frame);
+    QFETCH(bool, decoded);
+    QFETCH(GPSConstellation, constellation);
+    QFETCH(int, msmType);
+    QFETCH(int, stationId);
+    QFETCH(quint32, epochTime);
+    QFETCH(bool, moreMessages);
+    QFETCH(quint64, satelliteMask);
+    QFETCH(quint32, signalMask);
+    const auto header = RTCMMsmHeader::fromFrame(frame);
+    QCOMPARE(header.has_value(), decoded);
+    if (!decoded) {
+        return;
+    }
+    QCOMPARE(header->constellation, constellation);
+    QCOMPARE(int(header->msmType), msmType);
+    QCOMPARE(int(header->stationId), stationId);
+    QCOMPARE(header->epochTime, epochTime);
+    QCOMPARE(header->moreMessages, moreMessages);
+    QCOMPARE(quint64(header->satelliteMask), satelliteMask);
+    QCOMPARE(header->signalMask, signalMask);
+    QCOMPARE(header->satelliteCount(), std::popcount(satelliteMask));
+}
+
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMConformanceTest)

@@ -1,8 +1,4 @@
 #include "VehicleComponent.h"
-#include "Fact.h"
-#include "ParameterManager.h"
-#include "QGCLoggingCategory.h"
-#include "Vehicle.h"
 
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
@@ -11,9 +7,14 @@
 #include <QtQml/QQmlContext>
 #include <QtQuick/QQuickItem>
 
+#include "Fact.h"
+#include "ParameterManager.h"
+#include "QGCLoggingCategory.h"
+#include "Vehicle.h"
+
 QGC_LOGGING_CATEGORY(VehicleComponentLog, "AutoPilotPlugins.VehicleComponent");
 
-VehicleComponent::VehicleComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent, QObject *parent)
+VehicleComponent::VehicleComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent, QObject* parent)
     : QObject(parent)
     , _vehicle(vehicle)
     , _autopilot(autopilot)
@@ -41,17 +42,18 @@ QStringList VehicleComponent::sectionIds() const
         return _expandedSectionIds;
     }
 
-    auto *pm = _vehicle ? _vehicle->parameterManager() : nullptr;
+    auto* pm = _vehicle ? _vehicle->parameterManager() : nullptr;
     if (!pm) {
         return _expandedSectionIds;
     }
 
     QStringList result = _expandedSectionIds;
-    for (const auto &filter : _repeatFilters) {
+    for (const auto& filter : _repeatFilters) {
         bool hasDisabled = false;
         for (int i = 0; i < filter.sectionIds.size(); i++) {
-            if (!pm->parameterExists(ParameterManager::defaultComponentId, filter.paramNames[i]))
+            if (!pm->parameterExists(ParameterManager::defaultComponentId, filter.paramNames[i])) {
                 continue;
+            }
             if (pm->getParameter(ParameterManager::defaultComponentId, filter.paramNames[i])->rawValue().toInt() == filter.disabledValue) {
                 result.removeAll(filter.sectionIds[i]);
                 hasDisabled = true;
@@ -103,7 +105,7 @@ void VehicleComponent::_ensureSectionsCached() const
     const QJsonObject constants = root.value("constants").toObject();
     const QJsonArray sectionsArray = root.value("sections").toArray();
 
-    auto resolveConstantInt = [&](const QString &ref) -> int {
+    auto resolveConstantInt = [&](const QString& ref) -> int {
         if (constants.contains(ref)) {
             const QJsonValue v = constants.value(ref);
             return v.isDouble() ? v.toInt() : v.toString().toInt();
@@ -112,7 +114,7 @@ void VehicleComponent::_ensureSectionsCached() const
         return ref.toInt();
     };
 
-    for (const QJsonValue &val : sectionsArray) {
+    for (const QJsonValue& val : sectionsArray) {
         const QJsonObject secObj = val.toObject();
         const QString name = secObj.value("title").toString();
         if (name.isEmpty()) {
@@ -124,10 +126,10 @@ void VehicleComponent::_ensureSectionsCached() const
         QStringList terms;
         terms.append(name);
         const QJsonArray kwArray = secObj.value("keywords").toArray();
-        for (const QJsonValue &kw : kwArray) {
+        for (const QJsonValue& kw : kwArray) {
             terms.append(kw.toString());
         }
-        for (const QJsonValue &ctrl : secObj.value("controls").toArray()) {
+        for (const QJsonValue& ctrl : secObj.value("controls").toArray()) {
             const QString label = ctrl.toObject().value("label").toString();
             if (!label.isEmpty()) {
                 terms.append(label);
@@ -158,18 +160,25 @@ void VehicleComponent::_ensureSectionsCached() const
             int count = 0;
             if (indexing == QStringLiteral("apm_battery")) {
                 auto battPrefix = [&](int i) -> QString {
-                    if (i == 0) return paramPrefix + QStringLiteral("_");
-                    if (i <= 8) return paramPrefix + QString::number(i + 1) + QStringLiteral("_");
+                    if (i == 0) {
+                        return paramPrefix + QStringLiteral("_");
+                    }
+                    if (i <= 8) {
+                        return paramPrefix + QString::number(i + 1) + QStringLiteral("_");
+                    }
                     return paramPrefix + QChar('A' + i - 9) + QStringLiteral("_");
                 };
                 auto battLabel = [](int i) -> QString {
-                    if (i <= 8) return QString::number(i + 1);
+                    if (i <= 8) {
+                        return QString::number(i + 1);
+                    }
                     return QString(QChar('A' + i - 9));
                 };
                 for (int i = 0; i < 16; i++) {
                     const QString probeParam = battPrefix(i) + probePostfix;
-                    if (!_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, probeParam))
+                    if (!_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, probeParam)) {
                         break;
+                    }
                     count++;
                 }
                 if (count <= 1) {
@@ -191,11 +200,12 @@ void VehicleComponent::_ensureSectionsCached() const
                     }
                 }
             } else {
-                for (int i = startIndex; ; i++) {
+                for (int i = startIndex;; i++) {
                     const QString idx = (firstOmits && i == startIndex) ? QString() : QString::number(i);
                     const QString probeParam = paramPrefix + idx + probePostfix;
-                    if (!_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, probeParam))
+                    if (!_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, probeParam)) {
                         break;
+                    }
                     count++;
                 }
 
@@ -233,7 +243,7 @@ void VehicleComponent::_ensureSectionsCached() const
     }
 }
 
-void VehicleComponent::addSummaryQmlComponent(QQmlContext *context, QQuickItem *parent)
+void VehicleComponent::addSummaryQmlComponent(QQmlContext* context, QQuickItem* parent)
 {
     if (!context) {
         qCWarning(VehicleComponentLog) << "Internal error";
@@ -246,7 +256,7 @@ void VehicleComponent::addSummaryQmlComponent(QQmlContext *context, QQuickItem *
         return;
     }
 
-    QQuickItem *const item = qobject_cast<QQuickItem*>(component.create(context));
+    QQuickItem* const item = qobject_cast<QQuickItem*>(component.create(context));
     if (!item) {
         qCWarning(VehicleComponentLog) << "Internal error";
         return;
@@ -259,27 +269,26 @@ void VehicleComponent::addSummaryQmlComponent(QQmlContext *context, QQuickItem *
 void VehicleComponent::setupTriggerSignals()
 {
     // Watch for changed on trigger list params
-    for (const QString &paramName: setupCompleteChangedTriggerList()) {
+    for (const QString& paramName : setupCompleteChangedTriggerList()) {
         if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, paramName)) {
-            Fact *const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
+            Fact* const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
             (void) connect(fact, &Fact::valueChanged, this, &VehicleComponent::_triggerUpdated);
         }
     }
 
     for (const QString& paramName : summaryChangedTriggerList()) {
         if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, paramName)) {
-            Fact* const fact =
-                _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
+            Fact* const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
             (void) connect(fact, &Fact::valueChanged, this, &VehicleComponent::summaryItemsChanged);
         }
     }
 
     // Watch enableParam facts so the sections list updates when items are enabled/disabled
     _ensureSectionsCached();
-    for (const auto &filter : _repeatFilters) {
-        for (const QString &paramName : filter.paramNames) {
+    for (const auto& filter : _repeatFilters) {
+        for (const QString& paramName : filter.paramNames) {
             if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, paramName)) {
-                Fact *const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
+                Fact* const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, paramName);
                 (void) connect(fact, &Fact::valueChanged, this, &VehicleComponent::sectionIdsChanged);
             }
         }
@@ -300,4 +309,24 @@ QString VehicleComponent::_valueWithUnits(const Fact* fact)
 {
     const QString units = fact->cookedUnits();
     return units.isEmpty() ? fact->cookedValueString() : fact->cookedValueString() + QLatin1Char(' ') + units;
+}
+
+VehicleSummaryItem VehicleComponent::_bitmaskSummaryItem(const Fact* fact, const QString& caption, const QString& noneText, VehicleSummaryItem::State noneState)
+{
+    if (fact->rawValue().toInt() == 0) {
+        return {caption, noneText, noneState};
+    }
+    return {caption, fact->selectedBitmaskStrings().join(QStringLiteral(", "))};
+}
+
+QString VehicleComponent::_centimetersWithUnits(const Fact* fact)
+{
+    const double distance = FactMetaData::metersToAppSettingsHorizontalDistanceUnits(fact->rawValue().toDouble() / 100.0).toDouble();
+    return QStringLiteral("%1 %2").arg(QString::number(distance, 'f', 1), FactMetaData::appSettingsHorizontalDistanceUnitsString());
+}
+
+QString VehicleComponent::_centimetersPerSecondWithUnits(const Fact* fact)
+{
+    const double speed = FactMetaData::metersSecondToAppSettingsSpeedUnits(fact->rawValue().toDouble() / 100.0).toDouble();
+    return QStringLiteral("%1 %2").arg(QString::number(speed, 'f', 1), FactMetaData::appSettingsSpeedUnitsString());
 }

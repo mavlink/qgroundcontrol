@@ -3,10 +3,10 @@
 
 #include "QGCMath.h"
 
-#include <QtCore/QtNumeric>
-
 #include <cmath>
 #include <float.h>
+
+#include <QtCore/QtNumeric>
 
 #include "CRC32.h"
 
@@ -14,22 +14,17 @@ namespace QGC {
 
 float limitAngleToPMPIf(double angle)
 {
-    if ((angle > (-20*M_PI)) && (angle < (20*M_PI)))
-    {
-        while (angle > ((float)M_PI+FLT_EPSILON))
-        {
-            angle -= 2.0f * (float)M_PI;
+    if ((angle > (-20 * M_PI)) && (angle < (20 * M_PI))) {
+        while (angle > ((float) M_PI + FLT_EPSILON)) {
+            angle -= 2.0f * (float) M_PI;
         }
 
-        while (angle <= -((float)M_PI+FLT_EPSILON))
-        {
-            angle += 2.0f * (float)M_PI;
+        while (angle <= -((float) M_PI + FLT_EPSILON)) {
+            angle += 2.0f * (float) M_PI;
         }
-    }
-    else
-    {
+    } else {
         // Approximate
-        angle = fmodf(angle, (float)M_PI);
+        angle = fmodf(angle, (float) M_PI);
     }
 
     return angle;
@@ -37,25 +32,17 @@ float limitAngleToPMPIf(double angle)
 
 double limitAngleToPMPId(double angle)
 {
-    if ((angle > (-20*M_PI)) && (angle < (20*M_PI)))
-    {
-        if (angle < -M_PI)
-        {
-            while (angle < -M_PI)
-            {
+    if ((angle > (-20 * M_PI)) && (angle < (20 * M_PI))) {
+        if (angle < -M_PI) {
+            while (angle < -M_PI) {
                 angle += 2.0f * M_PI;
             }
-        }
-        else if (angle > M_PI)
-        {
-            while (angle > M_PI)
-            {
+        } else if (angle > M_PI) {
+            while (angle > M_PI) {
                 angle -= 2.0f * M_PI;
             }
         }
-    }
-    else
-    {
+    } else {
         // Approximate
         angle = fmod(angle, M_PI);
     }
@@ -63,7 +50,7 @@ double limitAngleToPMPId(double angle)
     return angle;
 }
 
-quint32 crc32(const quint8 *src, unsigned len, unsigned state)
+quint32 crc32(const quint8* src, unsigned len, unsigned state)
 {
     return crc32Update({src, len}, state);
 }
@@ -116,4 +103,4 @@ bool fuzzyCompare(float value1, float value2, float tolerance)
     }
 }
 
-}
+}  // namespace QGC

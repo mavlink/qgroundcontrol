@@ -10,8 +10,7 @@
 
 QGC_LOGGING_CATEGORY(APMDataFlashUtilityLog, "Utilities.APMDataFlashUtility")
 
-namespace APMDataFlashUtility
-{
+namespace APMDataFlashUtility {
 
 // ============================================================================
 // Format Character Functions
@@ -20,29 +19,43 @@ namespace APMDataFlashUtility
 int formatCharSize(char c)
 {
     switch (c) {
-    case 'b': case 'B': case 'M':
+    case 'b':
+    case 'B':
+    case 'M':
         return 1;
-    case 'h': case 'H': case 'c': case 'C': case 'g':  // g = half-precision float
+    case 'h':
+    case 'H':
+    case 'c':
+    case 'C':
+    case 'g':  // g = half-precision float
         return 2;
-    case 'i': case 'I': case 'e': case 'E': case 'L': case 'f':
+    case 'i':
+    case 'I':
+    case 'e':
+    case 'E':
+    case 'L':
+    case 'f':
         return 4;
-    case 'd': case 'q': case 'Q':
+    case 'd':
+    case 'q':
+    case 'Q':
         return 8;
     case 'n':
         return 4;
     case 'N':
         return 16;
-    case 'Z': case 'a':  // Z = 64-char string, a = 64-byte array (32 int16)
+    case 'Z':
+    case 'a':  // Z = 64-char string, a = 64-byte array (32 int16)
         return 64;
     default:
         return 0;
     }
 }
 
-int calculatePayloadSize(const QString &format)
+int calculatePayloadSize(const QString& format)
 {
     int size = 0;
-    for (const QChar &ch : format) {
+    for (const QChar& ch : format) {
         size += formatCharSize(ch.toLatin1());
     }
     return size;
@@ -73,8 +86,7 @@ QVariant parseValue(const char* data, qint64 size, char formatChar)
         return {};
     }
 
-    const std::span<const uint8_t> bytes{reinterpret_cast<const uint8_t*>(data),
-                                         static_cast<std::size_t>(requiredSize)};
+    const std::span<const uint8_t> bytes{reinterpret_cast<const uint8_t*>(data), static_cast<std::size_t>(requiredSize)};
     switch (formatChar) {
     case 'b':
         return *LittleEndian::read<int8_t>(bytes);
@@ -182,20 +194,18 @@ QMap<QString, QVariant> parseMessage(const char* data, qint64 size, const Messag
 // Header and Message Detection
 // ============================================================================
 
-bool isValidHeader(const char *data, qint64 size)
+bool isValidHeader(const char* data, qint64 size)
 {
     if (size < 3) {
         return false;
     }
-    return static_cast<uint8_t>(data[0]) == kHeaderByte1 &&
-           static_cast<uint8_t>(data[1]) == kHeaderByte2;
+    return static_cast<uint8_t>(data[0]) == kHeaderByte1 && static_cast<uint8_t>(data[1]) == kHeaderByte2;
 }
 
-qint64 findNextHeader(const char *data, qint64 size, qint64 offset)
+qint64 findNextHeader(const char* data, qint64 size, qint64 offset)
 {
     while (offset + 2 < size) {
-        if (static_cast<uint8_t>(data[offset]) == kHeaderByte1 &&
-            static_cast<uint8_t>(data[offset + 1]) == kHeaderByte2) {
+        if (static_cast<uint8_t>(data[offset]) == kHeaderByte1 && static_cast<uint8_t>(data[offset + 1]) == kHeaderByte2) {
             return offset;
         }
         ++offset;
@@ -207,7 +217,7 @@ qint64 findNextHeader(const char *data, qint64 size, qint64 offset)
 // FMT Message Parsing
 // ============================================================================
 
-MessageFormat parseFmtPayload(const char *data)
+MessageFormat parseFmtPayload(const char* data)
 {
     MessageFormat fmt;
     fmt.type = static_cast<uint8_t>(data[0]);
@@ -219,7 +229,7 @@ MessageFormat parseFmtPayload(const char *data)
     return fmt;
 }
 
-bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat> &formats)
+bool parseFmtMessages(const char* data, qint64 size, QMap<uint8_t, MessageFormat>& formats)
 {
     formats.clear();
 
@@ -232,8 +242,7 @@ bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat
 
     while (pos + 3 <= size) {
         // Find next message header
-        if (static_cast<uint8_t>(data[pos]) != kHeaderByte1 ||
-            static_cast<uint8_t>(data[pos + 1]) != kHeaderByte2) {
+        if (static_cast<uint8_t>(data[pos]) != kHeaderByte1 || static_cast<uint8_t>(data[pos + 1]) != kHeaderByte2) {
             ++pos;
             continue;
         }
@@ -248,8 +257,7 @@ bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat
 
             const MessageFormat fmt = parseFmtPayload(data + pos);
             if (fmt.length < 3) {
-                qCWarning(APMDataFlashUtilityLog)
-                    << "Ignoring FMT with invalid length:" << fmt.name << static_cast<int>(fmt.length);
+                qCWarning(APMDataFlashUtilityLog) << "Ignoring FMT with invalid length:" << fmt.name << static_cast<int>(fmt.length);
             } else {
                 formats[fmt.type] = fmt;
             }
@@ -263,8 +271,7 @@ bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat
                     const QMap<QString, QVariant> values = parseMessage(data + pos, payloadSize, msgFmt);
                     const QVariant fmtType = values.value(QStringLiteral("FmtType"));
                     if (fmtType.isValid()) {
-                        unitsByType.insert(static_cast<uint8_t>(fmtType.toUInt()),
-                                           values.value(QStringLiteral("UnitIds")).toString());
+                        unitsByType.insert(static_cast<uint8_t>(fmtType.toUInt()), values.value(QStringLiteral("UnitIds")).toString());
                     }
                 }
                 pos += payloadSize;
@@ -293,18 +300,14 @@ bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat
 // Message Iteration
 // ============================================================================
 
-int iterateMessages(const char *data, qint64 size,
-                    const QMap<uint8_t, MessageFormat> &formats,
-                    const MessageCallback &callback,
-                    const std::function<void(float)> &progressCallback)
+int iterateMessages(const char* data, qint64 size, const QMap<uint8_t, MessageFormat>& formats, const MessageCallback& callback, const std::function<void(float)>& progressCallback)
 {
     int count = 0;
     qint64 pos = 0;
 
     while (pos + 3 <= size) {
         // Find next message header
-        if (static_cast<uint8_t>(data[pos]) != kHeaderByte1 ||
-            static_cast<uint8_t>(data[pos + 1]) != kHeaderByte2) {
+        if (static_cast<uint8_t>(data[pos]) != kHeaderByte1 || static_cast<uint8_t>(data[pos + 1]) != kHeaderByte2) {
             ++pos;
             continue;
         }
@@ -316,7 +319,7 @@ int iterateMessages(const char *data, qint64 size,
             continue;
         }
 
-        const MessageFormat &fmt = formats[msgType];
+        const MessageFormat& fmt = formats[msgType];
         const int payloadSize = fmt.length - 3;
 
         if (pos + payloadSize > size) {
@@ -338,4 +341,4 @@ int iterateMessages(const char *data, qint64 size,
     return count;
 }
 
-} // namespace APMDataFlashUtility
+}  // namespace APMDataFlashUtility

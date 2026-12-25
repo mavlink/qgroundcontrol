@@ -1,12 +1,13 @@
 #include "SDLJoystick.h"
-#include "QGCLoggingCategory.h"
+
+#include <SDL3/SDL.h>
 
 #include <QtCore/QFile>
 #include <QtCore/QHash>
-#include <QtCore/QTextStream>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTextStream>
 
-#include <SDL3/SDL.h>
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(SDLJoystickLog, "qgc.utilities.sdl.joystick")
 
@@ -20,7 +21,7 @@ static QHash<int, QString> s_virtualJoystickNames;
 
 static void loadGamepadMappings()
 {
-    const auto loadMappingsFromFile = [](const QString &path, const char *description) {
+    const auto loadMappingsFromFile = [](const QString& path, const char* description) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             return false;
@@ -50,10 +51,9 @@ static void loadGamepadMappings()
     }
 
     // Load user custom mappings
-    const QString userMappingsPath = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-                                   + QStringLiteral("/gamecontrollerdb.txt");
+    const QString userMappingsPath = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/gamecontrollerdb.txt");
     if (loadMappingsFromFile(userMappingsPath, "user config")) {
-        qCInfo(SDLJoystickLog) << "Loaded user gamepad mappings from" << userMappingsPath;
+        qCDebug(SDLJoystickLog) << "Loaded user gamepad mappings from" << userMappingsPath;
     }
 }
 
@@ -201,11 +201,11 @@ void unlockJoysticks()
 
 QString gamepadTypeToString(int type)
 {
-    const char *str = SDL_GetGamepadStringForType(static_cast<SDL_GamepadType>(type));
+    const char* str = SDL_GetGamepadStringForType(static_cast<SDL_GamepadType>(type));
     return str ? QString::fromUtf8(str) : QString();
 }
 
-int gamepadTypeFromString(const QString &str)
+int gamepadTypeFromString(const QString& str)
 {
     if (str.isEmpty()) {
         return SDL_GAMEPAD_TYPE_UNKNOWN;
@@ -243,11 +243,11 @@ QString gamepadTypeDisplayName(int type)
 
 QString gamepadAxisToString(int axis)
 {
-    const char *str = SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(axis));
+    const char* str = SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(axis));
     return str ? QString::fromUtf8(str) : QString();
 }
 
-int gamepadAxisFromString(const QString &str)
+int gamepadAxisFromString(const QString& str)
 {
     if (str.isEmpty()) {
         return SDL_GAMEPAD_AXIS_INVALID;
@@ -257,11 +257,11 @@ int gamepadAxisFromString(const QString &str)
 
 QString gamepadButtonToString(int button)
 {
-    const char *str = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button));
+    const char* str = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button));
     return str ? QString::fromUtf8(str) : QString();
 }
 
-int gamepadButtonFromString(const QString &str)
+int gamepadButtonFromString(const QString& str)
 {
     if (str.isEmpty()) {
         return SDL_GAMEPAD_BUTTON_INVALID;
@@ -289,7 +289,7 @@ QString connectionStateToString(int state)
 // GUID Utilities
 // ============================================================================
 
-QVariantMap getGUIDInfo(const QString &guid)
+QVariantMap getGUIDInfo(const QString& guid)
 {
     QVariantMap result;
     result[QStringLiteral("valid")] = false;
@@ -315,14 +315,14 @@ QVariantMap getGUIDInfo(const QString &guid)
     return result;
 }
 
-QString getMappingForGUID(const QString &guid)
+QString getMappingForGUID(const QString& guid)
 {
     if (guid.isEmpty()) {
         return QString();
     }
 
     SDL_GUID sdlGuid = SDL_StringToGUID(qPrintable(guid));
-    char *mapping = SDL_GetGamepadMappingForGUID(sdlGuid);
+    char* mapping = SDL_GetGamepadMappingForGUID(sdlGuid);
     if (mapping) {
         QString result = QString::fromUtf8(mapping);
         SDL_free(mapping);
@@ -335,7 +335,7 @@ QString getMappingForGUID(const QString &guid)
 // Mapping Management
 // ============================================================================
 
-int addMappingsFromFile(const QString &filePath)
+int addMappingsFromFile(const QString& filePath)
 {
     if (filePath.isEmpty()) {
         return -1;
@@ -350,7 +350,7 @@ int addMappingsFromFile(const QString &filePath)
     return count;
 }
 
-bool addMapping(const QString &mapping)
+bool addMapping(const QString& mapping)
 {
     if (mapping.isEmpty()) {
         return false;
@@ -368,11 +368,10 @@ bool addMapping(const QString &mapping)
 
 QString userMappingsFilePath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-           + QStringLiteral("/gamecontrollerdb.txt");
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/gamecontrollerdb.txt");
 }
 
-bool addMappingPersistent(const QString &mapping)
+bool addMappingPersistent(const QString& mapping)
 {
     if (mapping.isEmpty()) {
         return false;
@@ -422,7 +421,7 @@ bool addMappingPersistent(const QString &mapping)
     QTextStream out(&file);
     out << "# QGroundControl User Gamepad Mappings\n";
     out << "# Generated automatically - edit with caution\n\n";
-    for (const QString &line : existingMappings) {
+    for (const QString& line : existingMappings) {
         if (!line.isEmpty()) {
             out << line << "\n";
         }
@@ -453,13 +452,13 @@ bool reloadMappings()
 
 int getInstanceIdFromPlayerIndex(int playerIndex)
 {
-    SDL_Gamepad *gamepad = SDL_GetGamepadFromPlayerIndex(playerIndex);
+    SDL_Gamepad* gamepad = SDL_GetGamepadFromPlayerIndex(playerIndex);
     if (gamepad) {
         SDL_JoystickID id = SDL_GetGamepadID(gamepad);
         return static_cast<int>(id);
     }
 
-    SDL_Joystick *joystick = SDL_GetJoystickFromPlayerIndex(playerIndex);
+    SDL_Joystick* joystick = SDL_GetJoystickFromPlayerIndex(playerIndex);
     if (joystick) {
         SDL_JoystickID id = SDL_GetJoystickID(joystick);
         return static_cast<int>(id);
@@ -474,7 +473,7 @@ int getInstanceIdFromPlayerIndex(int playerIndex)
 
 QString getNameForInstanceId(int instanceId)
 {
-    const char *name = SDL_GetGamepadNameForID(static_cast<SDL_JoystickID>(instanceId));
+    const char* name = SDL_GetGamepadNameForID(static_cast<SDL_JoystickID>(instanceId));
     if (name && *name) {
         return QString::fromUtf8(name);
     }
@@ -489,7 +488,7 @@ QString getNameForInstanceId(int instanceId)
 
 QString getPathForInstanceId(int instanceId)
 {
-    const char *path = SDL_GetGamepadPathForID(static_cast<SDL_JoystickID>(instanceId));
+    const char* path = SDL_GetGamepadPathForID(static_cast<SDL_JoystickID>(instanceId));
     if (path) {
         return QString::fromUtf8(path);
     }
@@ -567,7 +566,7 @@ QString getConnectionStateForInstanceId(int instanceId)
 // Virtual Joystick
 // ============================================================================
 
-int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, int hatCount)
+int createVirtualJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, quint16 vendorId, quint16 productId, quint32 gamepadAxisMask)
 {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -575,6 +574,9 @@ int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, i
     desc.naxes = static_cast<Uint16>(axisCount);
     desc.nbuttons = static_cast<Uint16>(buttonCount);
     desc.nhats = static_cast<Uint16>(hatCount);
+    desc.vendor_id = vendorId;
+    desc.product_id = productId;
+    desc.axis_mask = gamepadAxisMask;
     const QByteArray utf8Name = name.toUtf8();
     desc.name = utf8Name.constData();
 
@@ -616,7 +618,7 @@ bool isVirtualJoystick(int instanceId)
 // Gamepad Binding Utilities
 // ============================================================================
 
-void populateBindingResult(QVariantMap &result, const SDL_GamepadBinding *binding)
+void populateBindingResult(QVariantMap& result, const SDL_GamepadBinding* binding)
 {
     result[QStringLiteral("valid")] = true;
     result[QStringLiteral("inputType")] = static_cast<int>(binding->input_type);
@@ -632,8 +634,7 @@ void populateBindingResult(QVariantMap &result, const SDL_GamepadBinding *bindin
     }
 }
 
-QVariantMap findBinding(SDL_Gamepad *gamepad,
-                        const std::function<bool(const SDL_GamepadBinding *)> &matchFunc)
+QVariantMap findBinding(SDL_Gamepad* gamepad, const std::function<bool(const SDL_GamepadBinding*)>& matchFunc)
 {
     QVariantMap result;
     result[QStringLiteral("valid")] = false;
@@ -643,13 +644,13 @@ QVariantMap findBinding(SDL_Gamepad *gamepad,
     }
 
     int bindingCount = 0;
-    SDL_GamepadBinding **bindings = SDL_GetGamepadBindings(gamepad, &bindingCount);
+    SDL_GamepadBinding** bindings = SDL_GetGamepadBindings(gamepad, &bindingCount);
     if (!bindings) {
         return result;
     }
 
     for (int i = 0; i < bindingCount; ++i) {
-        SDL_GamepadBinding *binding = bindings[i];
+        SDL_GamepadBinding* binding = bindings[i];
         if (binding && matchFunc(binding)) {
             populateBindingResult(result, binding);
             SDL_free(bindings);
@@ -661,4 +662,4 @@ QVariantMap findBinding(SDL_Gamepad *gamepad,
     return result;
 }
 
-} // namespace SDLJoystick
+}  // namespace SDLJoystick

@@ -13,11 +13,17 @@ target_sources(
         APMAirspeedComponent.cc
         APMAirspeedComponent.h
         APMAutoPilotPlugin.cc
+        APMAutoPilotPlugin.h
+        APMBatteryComponent.cc
+        APMBatteryComponent.h
+        APMCollisionComponent.cc
+        APMCollisionComponent.h
         APMESCComponent.cc
         APMESCComponent.h
-        APMAutoPilotPlugin.h
         APMFailsafesComponent.cc
         APMFailsafesComponent.h
+        APMFlightBehaviorComponent.cc
+        APMFlightBehaviorComponent.h
         APMFlightModesComponent.cc
         APMFlightModesComponent.h
         APMFlightModesComponentController.cc
@@ -40,14 +46,14 @@ target_sources(
         APMMotorIdentificationController.h
         APMServoComponent.cc
         APMServoComponent.h
-        APMPowerComponent.cc
-        APMPowerComponent.h
+        APMPortsComponent.cc
+        APMPortsComponent.h
         APMRadioComponent.cc
         APMRadioComponent.h
         APMRemoteSupportComponent.cc
         APMRemoteSupportComponent.h
-        APMFlightSafetyComponent.cc
-        APMFlightSafetyComponent.h
+        APMReturnLandComponent.cc
+        APMReturnLandComponent.h
         APMSensorsComponent.cc
         APMSensorsComponent.h
         APMSensorsComponentController.cc
@@ -65,32 +71,9 @@ target_sources(
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
-# Code-generation: produce QML config pages from VehicleConfig.json definitions
-# ----------------------------------------------------------------------------
-
-set(APM_CONFIG_PAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/VehicleConfig")
-set(APM_CONFIG_QML_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
-
-# Each <Name>.VehicleConfig.json produces <Name>Component.qml; the generator lists them
-file(GLOB _apm_config_page_definitions CONFIGURE_DEPENDS "${APM_CONFIG_PAGES_DIR}/*.VehicleConfig.json")
-
-qgc_add_qml_codegen(
-    GenerateConfigQmlAPM GENERATE_AT_CONFIGURE LIST_OUTPUTS
-    GENERATOR_MODULE tools.generators.config_qml.generate_pages
-    OUTPUT_DIR "${APM_CONFIG_QML_GEN_DIR}"
-    EXTRA_ARGS --pages-dir "${APM_CONFIG_PAGES_DIR}"
-    DEPENDS ${_apm_config_page_definitions}
-    COMMENT "Generating APM QML config pages from VehicleConfig.json definitions"
-)
-set(_apm_config_generated_qml ${GenerateConfigQmlAPM_OUTPUTS})
-
-# ----------------------------------------------------------------------------
 # APM QML Module
 # ----------------------------------------------------------------------------
 qt_add_library(AutoPilotPluginsAPMModule STATIC)
-
-# Ensure generated files exist before the module is built
-add_dependencies(AutoPilotPluginsAPMModule GenerateConfigQmlAPM)
 
 qt_add_qml_module(
     AutoPilotPluginsAPMModule
@@ -98,20 +81,23 @@ qt_add_qml_module(
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
-        # Generated from VehicleConfig.json definitions (output in build tree)
-        ${_apm_config_generated_qml}
-        # Hand-coded pages and components
         APMAirframeComponent.qml
         APMAirframeComponentSummary.qml
         APMAirspeedComponent.qml
         APMAirspeedComponentSummary.qml
-        APMBatteryParams.qml
+        APMBatteryComponent.qml
+        APMBatteryRows.js
         APMCalcAmpsPerVoltDialog.qml
         APMCalcVoltageDividerDialog.qml
+        APMCollisionComponent.qml
+        APMCollisionRows.js
+        APMConfigRowsPage.qml
         APMESCComponent.qml
-        APMESCComponentSummary.qml
-        APMFailsafesComponentSummary.qml
-        APMFailsafesComponentSummarySub.qml
+        APMEscRows.js
+        APMFailsafeRows.js
+        APMFailsafesComponent.qml
+        APMFlightBehaviorComponent.qml
+        APMFlightBehaviorRows.js
         APMFlightModesComponent.qml
         APMFlightModesComponentSummary.qml
         APMFollowComponent.qml
@@ -122,33 +108,65 @@ qt_add_qml_module(
         APMHeliComponent.qml
         APMLightsComponent.qml
         APMLightsComponentSummary.qml
+        APMLoggingComponent.qml
+        APMLoggingRows.js
         APMMotorComponent.qml
         APMMotorIdentification.qml
         APMServoComponent.qml
         APMNotSupported.qml
-        APMPowerComponentSummary.qml
+        APMPortsComponent.qml
+        APMPortsRows.js
         APMRadioComponentSummary.qml
         APMRemoteSupportComponent.qml
-        APMFlightSafetyComponentSub.qml
-        APMFlightSafetyComponentSummary.qml
-        APMFlightSafetyComponentSummarySub.qml
+        APMReturnLandComponent.qml
+        APMReturnLandRows.js
         APMSensorsComponent.qml
         APMSensorsComponentSummary.qml
         APMSensorIdDecoder.qml
+        APMSerialBaud.js
         APMSensorParams.qml
         APMSubFrameComponent.qml
         APMSubFrameComponentSummary.qml
         APMSubMotorComponent.qml
+        APMTuningComponent.qml
+        APMTuningRows.js
         APMAutoTuneChannelSelector.qml
         APMAdvancedTuningCopterComponent.qml
-    RESOURCES
-        VehicleConfig/APMFailsafes.VehicleConfig.json
-        VehicleConfig/APMLogging.VehicleConfig.json
-        VehicleConfig/APMPower.VehicleConfig.json
-        VehicleConfig/APMFlightSafety.VehicleConfig.json
-        VehicleConfig/APMTuningCopter.VehicleConfig.json
     NO_PLUGIN
 )
+
+# ----------------------------------------------------------------------------
+# Code-generation: produce QML config pages from VehicleConfig.json definitions
+# ----------------------------------------------------------------------------
+# No page uses the generator at the moment; adding a <Name>.VehicleConfig.json to VehicleConfig/ turns it back on
+
+set(APM_CONFIG_PAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/VehicleConfig")
+set(APM_CONFIG_QML_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
+# Each <Name>.VehicleConfig.json produces <Name>Component.qml; the generator lists them
+file(GLOB _apm_config_page_definitions CONFIGURE_DEPENDS "${APM_CONFIG_PAGES_DIR}/*.VehicleConfig.json")
+
+if(_apm_config_page_definitions)
+    qgc_add_qml_codegen(
+        GenerateConfigQmlAPM GENERATE_AT_CONFIGURE LIST_OUTPUTS
+        GENERATOR_MODULE tools.generators.config_qml.generate_pages
+        OUTPUT_DIR "${APM_CONFIG_QML_GEN_DIR}"
+        EXTRA_ARGS --pages-dir "${APM_CONFIG_PAGES_DIR}"
+        DEPENDS ${_apm_config_page_definitions}
+        COMMENT "Generating APM QML config pages from VehicleConfig.json definitions"
+    )
+
+    # Ensure generated files exist before the module is built
+    add_dependencies(AutoPilotPluginsAPMModule GenerateConfigQmlAPM)
+
+    # VehicleComponent::vehicleConfigJson() reads each definition at runtime
+    file(
+        GLOB _apm_config_page_resources
+        RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+        "${APM_CONFIG_PAGES_DIR}/*.VehicleConfig.json"
+    )
+    qt_target_qml_sources(AutoPilotPluginsAPMModule QML_FILES ${GenerateConfigQmlAPM_OUTPUTS} RESOURCES ${_apm_config_page_resources})
+endif()
 
 # ----------------------------------------------------------------------------
 # APM Component Metadata

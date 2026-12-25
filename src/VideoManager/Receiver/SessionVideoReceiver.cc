@@ -14,6 +14,8 @@ constexpr std::chrono::milliseconds kSessionSampleInterval{1000};
 /// up to 5 s (its default analyzeduration) before it decodes, and decoding starts at the stream's next keyframe, which
 /// a camera may send seconds apart.
 constexpr std::chrono::milliseconds kSessionFirstFrameGrace{5000};
+/// The watchdog finds a stall up to a sample after the timeout, and the session's own timeout must run out later still.
+constexpr std::chrono::milliseconds kNetworkTimeoutMargin = 2 * kSessionSampleInterval;
 
 }  // namespace
 
@@ -24,18 +26,23 @@ SessionVideoReceiver::SessionVideoReceiver(LogCategory log, PacketsNoted packets
     , _log(log)
     , _packetsNoted(packetsNoted)
 {
-    (void) connect(_supervisor, &StreamSupervisor::stateChanged, this, &SessionVideoReceiver::setState);
+    (void) connect(_supervisor, &StreamSupervisor::stateChanged, this, [this](State state) {
+        if (state == State::Streaming) {
+            _reportTrustedCertificate();
+        }
+        setState(state);
+    });
     (void) connect(_supervisor, &StreamSupervisor::reconnectDue, this, &SessionVideoReceiver::start);
     _sampleTimer.setInterval(kSessionSampleInterval);
     (void) connect(&_sampleTimer, &QTimer::timeout, this, &SessionVideoReceiver::_sample);
+    (void) connect(&_certificateCheck, &StreamCertificateCheck::finished, this, &SessionVideoReceiver::_onCertificateChecked);
 }
 
 void SessionVideoReceiver::onConfigChanged()
 {
     // autoReconnect alone applies at once: a reconnect it no longer allows is dropped.
-    if ((hasSession() || _supervisor->reconnectPending()) && config().sameStreamAs(_sessionConfig)) {
-        if (_supervisor->autoReconnectChanged(config().autoReconnect) ==
-            StreamSupervisor::AutoReconnectChange::Halted) {
+    if ((hasSession() || _certificateCheck.running() || _supervisor->reconnectPending()) && config().sameStreamAs(_sessionConfig)) {
+        if (_supervisor->autoReconnectChanged(config().autoReconnect) == StreamSupervisor::AutoReconnectChange::Halted) {
             _onHalted(_supervisor->lastFailure());
         }
         return;
@@ -64,7 +71,7 @@ void SessionVideoReceiver::onReconnectRequested()
 void SessionVideoReceiver::onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding)
 {
     if (_supervisor->halted()) {
-        emit errorOccurred(tr("Unable to record video: the video stream has stopped."));
+        emit errorOccurred(recordingStoppedStreamMessage());
         return;
     }
     beginRecording(file, format, encoding);
@@ -103,16 +110,19 @@ void SessionVideoReceiver::open()
 {
     // Stopped or restarted meanwhile: that start() reported or opens it.
     const std::optional<VideoStreamUri::FFmpegSource> source = VideoStreamUri::ffmpegSource(config().uri);
-    if (hasSession() || !active() || !source) {
+    if (hasSession() || _certificateCheck.running() || !active() || !source) {
         return;
     }
 
     _sessionConfig = config();
+    if (canTrustCertificate() && _trustedServer.certificate.isNull() && !_certificateChecked && !_sessionConfig.trustedCertificate.isEmpty()) {
+        _checkCertificate(QString());
+        return;
+    }
     // A UDP port waits for its sender for as long as it takes; a server that sends nothing has failed.
     const bool listens = source->transport && VideoStreamUri::listens(*source->transport);
     const bool serverWatched = (_packetsNoted == PacketsNoted::Yes) && !listens;
-    _watchdog.start(_sessionConfig.timeout, serverWatched ? std::optional(kSessionFirstFrameGrace) : std::nullopt,
-                    {.timeouts = 1, .firstFrameGrace = kSessionFirstFrameGrace});
+    _watchdog.start(_sessionConfig.timeout, serverWatched ? std::optional(kSessionFirstFrameGrace) : std::nullopt, {.timeouts = 1, .firstFrameGrace = kSessionFirstFrameGrace});
     const qint64 now = StreamWatchdog::now();
     _watchdog.startSinkClock(now);
     // Starts the clock of the first packet now, rather than with the first sample.
@@ -128,10 +138,26 @@ void SessionVideoReceiver::open()
 void SessionVideoReceiver::_stopSession()
 {
     _sampleTimer.stop();
+    _certificateCheck.cancel();
     closeSession();
+    _trustedServer = {};
+    _certificateChecked = false;
     (void) _statsSampler.reset();
     setDecoding(false);
     setStats(_statsSampler.stats());
+}
+
+void SessionVideoReceiver::noteShownFrame(const QVideoFrame& frame)
+{
+    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
+    setVideoSize(presentedSize(frame));
+    _supervisor->sessionStreaming();
+    setDecoding(true);
+}
+
+std::chrono::milliseconds SessionVideoReceiver::networkTimeout() const
+{
+    return _sessionConfig.timeout + kNetworkTimeoutMargin;
 }
 
 QString SessionVideoReceiver::redactedUri() const
@@ -143,9 +169,8 @@ bool SessionVideoReceiver::_awaitingSender() const
 {
     const std::optional<VideoStreamUri::Transport> transport = VideoStreamUri::transportFor(QUrl(_sessionConfig.uri));
     // A session that ends sooner than its timeout didn't run out of patience: its port is taken, or it can't play.
-    return transport && VideoStreamUri::listens(*transport) &&
-           (_supervisor->phase() == StreamSupervisor::Phase::Connecting) &&
-           (_sinceOpened.durationElapsed() >= _sessionConfig.timeout);
+    return transport && VideoStreamUri::listens(*transport) && (_supervisor->phase() == StreamSupervisor::Phase::Connecting) &&
+        (_sinceOpened.durationElapsed() >= _sessionConfig.timeout);
 }
 
 void SessionVideoReceiver::fail(const QString& reason, bool permanent)
@@ -159,11 +184,56 @@ void SessionVideoReceiver::fail(const QString& reason, bool permanent)
         start();
         return;
     }
+    // A server that refuses the connection, or whose certificate is refused, does so before the session times out.
+    const QUrl url(_sessionConfig.uri);
+    const bool certificateInDoubt = !permanent && _trustedServer.certificate.isNull() && StreamCertificateCheck::appliesTo(url) &&
+        (_supervisor->phase() == StreamSupervisor::Phase::Connecting) && (_sinceOpened.durationElapsed() < _sessionConfig.timeout);
     _stopSession();
-    const QString message = tr("Video stream failed: %1").arg(reason);
-    const StreamSupervisor::FailureOutcome outcome = _supervisor->sessionFailed(
-        message, permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient,
-        config().autoReconnect);
+    if (certificateInDoubt) {
+        _checkCertificate(reason);
+        return;
+    }
+    _sessionFailed(tr("Video stream failed: %1").arg(reason), reason, permanent);
+}
+
+void SessionVideoReceiver::_checkCertificate(const QString& failure)
+{
+    _uncheckedFailure = failure;
+    _certificateCheck.start(QUrl(_sessionConfig.uri), canTrustCertificate() ? config().certificatePolicy() : StreamCertificateTrust::Policy{}, _sessionConfig.timeout);
+}
+
+void SessionVideoReceiver::_onCertificateChecked(const StreamCertificateCheck::Result& result)
+{
+    using StreamCertificateTrust::Verdict;
+
+    if (result.verdict != Verdict::Accepted) {
+        // No use in telling of a setting that this receiver doesn't follow.
+        _sessionFailed(refusedCertificateMessage(canTrustCertificate() ? result.verdict : Verdict::NotTrusted), result.reason, true);
+    } else if (!result.certificate.isNull()) {
+        qCDebug(_log) << name() << "accepting the server's self-signed certificate:" << result.reason;
+        // The supervisor is still connecting.
+        _trustedServer = result;
+        openWhenReady();
+    } else if (_uncheckedFailure.isEmpty() && result.failure.isEmpty()) {
+        _certificateChecked = true;
+        openWhenReady();
+    } else {
+        const QString& reason = _uncheckedFailure.isEmpty() ? result.failure : _uncheckedFailure;
+        _sessionFailed(tr("Video stream failed: %1").arg(reason), reason, false);
+    }
+}
+
+void SessionVideoReceiver::_reportTrustedCertificate()
+{
+    if (!_trustedServer.certificate.isNull() && config().trustedCertificate.isEmpty()) {
+        emit certificateTrusted(StreamCertificateTrust::endpoint(QUrl(_sessionConfig.uri)), StreamCertificateTrust::digest(_trustedServer.certificate));
+    }
+}
+
+void SessionVideoReceiver::_sessionFailed(const QString& message, const QString& reason, bool permanent)
+{
+    const StreamSupervisor::FailureOutcome outcome =
+        _supervisor->sessionFailed(message, permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient, config().autoReconnect);
     if (outcome.halted) {
         qCDebug(_log) << name() << "failed:" << reason;
         _onHalted(message);
@@ -185,14 +255,14 @@ void SessionVideoReceiver::_sample()
     }
     const StreamWatchdog::Result stalled = _watchdog.check(StreamWatchdog::now(), pictureDue());
     switch (stalled.stall) {
-        case StreamWatchdog::Stall::None:
-            break;
-        case StreamWatchdog::Stall::Source:
-            fail(tr("no video received for %1 s").arg(stalled.silentMs / 1000));
-            return;
-        case StreamWatchdog::Stall::Decoder:
-            fail(tr("no picture for %1 s").arg(stalled.silentMs / 1000));
-            return;
+    case StreamWatchdog::Stall::None:
+        break;
+    case StreamWatchdog::Stall::Source:
+        fail(tr("no video received for %1 s").arg(stalled.silentMs / 1000));
+        return;
+    case StreamWatchdog::Stall::Decoder:
+        fail(tr("no picture for %1 s").arg(stalled.silentMs / 1000));
+        return;
     }
     sampleSession();
 }

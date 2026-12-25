@@ -1,17 +1,17 @@
 #include "SettingsManagerTest.h"
 
-#include "SettingsManager.h"
-#include "Viewer3DSettings.h"
-
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 
-UT_REGISTER_TEST(SettingsManagerTest, TestLabel::Unit)
+#include "SettingsManager.h"
+#include "Viewer3DSettings.h"
+
+UT_REGISTER_TEST(SettingsManagerTest)
 
 void SettingsManagerTest::_registerCustomGroup()
 {
     SettingsManager settingsManager;
-    auto *group = new Viewer3DSettings(nullptr);
+    auto* group = new Viewer3DSettings(nullptr);
 
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), group);
 
@@ -30,13 +30,13 @@ void SettingsManagerTest::_registerRejectsBuiltInAccessorCollision()
     verifyExpectedLogMessage();
 
     QVERIFY(!settingsManager.contains(QStringLiteral("appSettings")));
-    QVERIFY(group.isNull()); // Rejected group is deleted
+    QVERIFY(group.isNull());  // Rejected group is deleted
 }
 
 void SettingsManagerTest::_registerRejectsDuplicateAccessor()
 {
     SettingsManager settingsManager;
-    auto *firstGroup = new Viewer3DSettings(nullptr);
+    auto* firstGroup = new Viewer3DSettings(nullptr);
     QPointer<Viewer3DSettings> secondGroup = new Viewer3DSettings(nullptr);
 
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), firstGroup);
@@ -46,7 +46,7 @@ void SettingsManagerTest::_registerRejectsDuplicateAccessor()
     verifyExpectedLogMessage();
 
     QCOMPARE(settingsManager.value(QStringLiteral("myCustomSettings")).value<QObject*>(), firstGroup);
-    QVERIFY(secondGroup.isNull()); // Rejected group is deleted
+    QVERIFY(secondGroup.isNull());  // Rejected group is deleted
 }
 
 void SettingsManagerTest::_registerSamePointerTwiceKeepsGroupAlive()
@@ -60,7 +60,7 @@ void SettingsManagerTest::_registerSamePointerTwiceKeepsGroupAlive()
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), group);
     verifyExpectedLogMessage();
 
-    QVERIFY(!group.isNull()); // The stored group must not be deleted
+    QVERIFY(!group.isNull());  // The stored group must not be deleted
     QCOMPARE(settingsManager.value(QStringLiteral("myCustomSettings")).value<QObject*>(), group.data());
 }
 
@@ -72,7 +72,7 @@ void SettingsManagerTest::_registerRejectsInvalidArguments()
     expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid accessor name or null group")));
     settingsManager.registerCustomSettingsGroup(QString(), group);
     verifyExpectedLogMessage();
-    QVERIFY(group.isNull()); // Rejected group is deleted
+    QVERIFY(group.isNull());  // Rejected group is deleted
 
     expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid accessor name or null group")));
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), nullptr);
@@ -91,12 +91,12 @@ void SettingsManagerTest::_registerRejectsInvalidQmlIdentifier()
         QStringLiteral("MySettings"),
         QStringLiteral("my settings"),
     };
-    for (const QString &accessor : badAccessors) {
+    for (const QString& accessor : badAccessors) {
         QPointer<Viewer3DSettings> group = new Viewer3DSettings(nullptr);
         expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid accessor name or null group")));
         settingsManager.registerCustomSettingsGroup(accessor, group);
         verifyExpectedLogMessage();
         QVERIFY2(!settingsManager.contains(accessor), qPrintable(accessor));
-        QVERIFY2(group.isNull(), qPrintable(accessor)); // Rejected group is deleted
+        QVERIFY2(group.isNull(), qPrintable(accessor));  // Rejected group is deleted
     }
 }

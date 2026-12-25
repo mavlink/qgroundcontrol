@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Boot the built QGC app in a disposable iOS simulator and verify its smoke test.
 
-Simulator failures (creating, booting, installing, or a launch that never starts QGC) are retried
-on a fresh device; QGC failures are not. A cleanup failure after a passing test only warns. Every
+Simulator failures (creating, booting, installing, a launch that never starts QGC, or a stall
+during QGC's GStreamer self-test) are retried on a fresh device; QGC failures are not. A cleanup failure after a passing test only warns. Every
 failed attempt saves the simulator's and CoreSimulator's recent logs and QGC's crash reports beside
 the log. A failure ends in an error annotation naming the phase and attempt, and every run writes a
 Boot test job-summary section.
@@ -21,7 +21,10 @@ import time
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 DEFAULT_APP_TIMEOUT = 600
 DEFAULT_BOOT_TIMEOUT = 600
@@ -36,6 +39,10 @@ LOG_WINDOW = "10m"
 SUMMARY_TAIL_LINES = 40
 # QGC's startup and its GStreamer self-test, which names the decoders it found, as the other platforms' boot tests log.
 BOOT_LOGGING_CATEGORIES = "Main,API.QGCApplication,Video.VideoManager,Video.GStreamer"
+# The self-test stops itself after 15 s (kBudget in GStreamerSelfTest.cc) and passes in about 1 s, so one that failed
+# after twice its budget ran on a stalled simulator, or hangs and fails again on the next one.
+SELF_TEST_STALL_MS = 30_000
+SELF_TEST_FAILURE = re.compile(r"GStreamer self-test failed \d+ check\(s\) in (\d+) ms")
 CRASH_REPORT_DIR = Path("~/Library/Logs/DiagnosticReports")
 SIMULATOR_LOG_PREDICATE = (
     'process BEGINSWITH "QGroundControl" OR process == "SpringBoard" OR process == "installd"'
@@ -44,6 +51,14 @@ SIMULATOR_LOG_PREDICATE = (
 HOST_LOG_PREDICATE = (
     'subsystem BEGINSWITH "com.apple.CoreSimulator" OR process BEGINSWITH "CoreSimulator"'
 )
+
+
+class SmokeTestError(RuntimeError):
+    """QGC ran without reporting a successful smoke test."""
+
+    def __init__(self, output: str) -> None:
+        super().__init__("QGC did not report a successful simple boot test")
+        self.output = output
 
 
 @dataclass
@@ -181,15 +196,19 @@ def _cleanup(log: Path, device: str) -> Exception | None:
 
 
 def _is_simulator_failure(phase: str, failure: Exception) -> bool:
-    if not isinstance(failure, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+    if isinstance(failure, SmokeTestError):
+        output = failure.output
+    elif isinstance(failure, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+        if phase in ("boot", "install"):
+            return True
+        output = _decode(failure.stdout) + _decode(failure.stderr)
+    else:
         return False
-    if phase in ("boot", "install"):
+    self_test = SELF_TEST_FAILURE.search(output)
+    if self_test and int(self_test[1]) >= SELF_TEST_STALL_MS:
         return True
     # QGC logs within a second of starting, so a silent launch timeout means it never ran.
-    return (
-        isinstance(failure, subprocess.TimeoutExpired)
-        and not (_decode(failure.stdout) + _decode(failure.stderr)).strip()
-    )
+    return isinstance(failure, subprocess.TimeoutExpired) and not output.strip()
 
 
 def _validate_options(
@@ -208,15 +227,24 @@ def _validate_options(
         raise ValueError("Total timeout must be positive")
 
 
-def select_device(devices: dict[str, Any]) -> tuple[str, str]:
+def runtimes_without(arch: str, runtimes: dict[str, Any]) -> set[str]:
+    """Return the runtimes that cannot run *arch* apps, such as Xcode's arm64-only variants for x86_64."""
+    return {
+        runtime["identifier"]
+        for runtime in runtimes["runtimes"]
+        if arch not in runtime.get("supportedArchitectures", [arch])
+    }
+
+
+def select_device(devices: dict[str, Any], excluded: Collection[str] = ()) -> tuple[str, str]:
     for runtime, candidates in sorted(devices["devices"].items(), reverse=True):
-        if ".iOS-" not in runtime:
+        if ".iOS-" not in runtime or runtime in excluded:
             continue
         for device in candidates:
             if device.get("isAvailable") and device["name"].startswith("iPhone"):
                 return runtime, device["deviceTypeIdentifier"]
     raise RuntimeError(
-        "No available iPhone simulator runtime; install the pinned Xcode iOS runtime"
+        "No available iPhone simulator runtime for the app; install the pinned Xcode iOS runtime"
     )
 
 
@@ -228,9 +256,13 @@ def boot_test(
     boot_timeout: int = DEFAULT_BOOT_TIMEOUT,
     boot_attempts: int = MAX_BOOT_ATTEMPTS,
     total_timeout: int = DEFAULT_TOTAL_TIMEOUT,
+    arch: str = "",
     progress: Progress | None = None,
 ) -> None:
-    """Run the smoke test; *total_timeout* caps every attempt's simulator commands together."""
+    """Run the smoke test; *total_timeout* caps every attempt's simulator commands together.
+
+    *arch* limits the choice of simulator to runtimes that can run the app.
+    """
     _validate_options(timeout, boot_timeout, boot_attempts, total_timeout)
     progress = progress if progress is not None else Progress()
     progress.attempts = boot_attempts
@@ -243,8 +275,16 @@ def boot_test(
         bundle = plistlib.load(stream)["CFBundleIdentifier"]
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text("", encoding="utf-8")
+    excluded = (
+        runtimes_without(
+            arch, json.loads(simctl(log, "list", "runtimes", "--json", stdout_only=True))
+        )
+        if arch
+        else ()
+    )
     runtime, device_type = select_device(
-        json.loads(simctl(log, "list", "devices", "available", "--json", stdout_only=True))
+        json.loads(simctl(log, "list", "devices", "available", "--json", stdout_only=True)),
+        excluded,
     )
     progress.simulator = f"{device_type.rsplit('.', 1)[-1]} ({runtime.rsplit('.', 1)[-1]})"
     for attempt in range(1, boot_attempts + 1):
@@ -284,7 +324,7 @@ def boot_test(
                 timeout=within_budget(timeout),
             )
             if "Simple boot test completed" not in output or "Simple boot test failed" in output:
-                raise RuntimeError("QGC did not report a successful simple boot test")
+                raise SmokeTestError(output)
         except (
             subprocess.CalledProcessError,
             subprocess.TimeoutExpired,
@@ -373,6 +413,9 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         required=True,
         help="Boot log; failed attempts save their diagnostics beside it",
+    )
+    parser.add_argument(
+        "--arch", default="", help="App architecture the simulator must run (default: not checked)"
     )
     parser.add_argument(
         "--timeout",

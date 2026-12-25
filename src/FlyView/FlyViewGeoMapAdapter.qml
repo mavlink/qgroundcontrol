@@ -8,7 +8,6 @@
  ****************************************************************************/
 
 import QtQuick
-import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
@@ -28,6 +27,8 @@ Item {
     property var planMasterController
     property bool pipMode: false // true: map is shown in a small pip mode
     property rect viewportRect: Qt.rect(0, 0, width, height)  // Map area the vehicle is kept within
+    // Map area a mission is fit to, see MapFitFunctions. viewportRect is in the full view whichever map shows there.
+    readonly property rect centerViewport: pipMode ? Qt.rect(0, 0, width, height) : viewportRect
     property var occluders: []                               // Rects within the viewport covered by UI
     property real chromeTopMargin: 0     // Map controls on the right edge start below this
     property real chromeBottomMargin: 0  // Map overlays on the bottom left stay above this
@@ -94,7 +95,7 @@ Item {
         geoMapControl.sharedZoom = Qt.binding(() => !root.pipMode)
     }
 
-    // MapFitFunctions contract (FlightMap.setVisibleRegion parity)
+    // MapFitFunctions contract
     function setVisibleRegion(region) {
         geoMapControl.setVisibleRegion(region)
         // PiP zoom is otherwise never shared: save the fit so the swap back keeps it
@@ -115,6 +116,7 @@ Item {
     FlyViewGeoMap {
         id: geoMapControl
         anchors.fill: parent
+        pipMode: root.pipMode
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
 
@@ -179,6 +181,33 @@ Item {
         map: root
         usePlannedHomePosition: false
         planMasterController: root.planMasterController
+    }
+
+    function fitRtkBase() {
+        const coordinates = geoMapControl.rtkFitCoordinates
+        if (coordinates.length === 0) {
+            return
+        }
+        const camera = geoMapControl.camera
+        if (coordinates.length === 1) {
+            geoMapControl.completeCameraAnimations()
+            camera.center = coordinates[0]
+            return
+        }
+        geoMapControl.positionTracker.pauseFollowing()
+        mapFitFunctions.fitMapViewportToAllCoordinates(coordinates)
+
+        // The region fit uses the pivot plane. Leave room for both markers at their rendered heights.
+        const margin = ScreenTools.defaultFontPixelHeight * 3.5
+        const area = root.centerViewport
+        const bounds = Qt.rect(area.x + margin, area.y + margin, area.width - 2 * margin, area.height - 2 * margin)
+        const scale = geoMapControl.scene.verticalScale * geoMapControl.scene.terrainScale
+        let distance = camera.distance
+        for (const point of coordinates) {
+            const z = Number.isFinite(point.altitude) ? point.altitude * scale : 0
+            distance = Math.max(distance, camera.distanceToFitPoint(point, z, bounds))
+        }
+        camera.distance = distance
     }
 
     // Zoom to a mission downloaded from the vehicle

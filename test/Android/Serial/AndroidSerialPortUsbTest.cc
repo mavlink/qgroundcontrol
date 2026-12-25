@@ -19,6 +19,7 @@
 using GPSTest::PseudoTerminal;
 
 namespace {
+
 /// A wait the simulated Java side answers at once; short, so a wait that has to expire keeps the test fast.
 constexpr int SHORT_WAIT_MS = 10;
 /// A wait a stalled write spends whole; long enough to tell one stall from two.
@@ -40,22 +41,22 @@ enum class Setting
 bool applySetting(QSerialPort& port, Setting setting, int value)
 {
     switch (setting) {
-        case Setting::BaudRate:
-            return port.setBaudRate(value);
-        case Setting::DataBits:
-            return port.setDataBits(static_cast<QSerialPort::DataBits>(value));
-        case Setting::Parity:
-            return port.setParity(static_cast<QSerialPort::Parity>(value));
-        case Setting::StopBits:
-            return port.setStopBits(static_cast<QSerialPort::StopBits>(value));
-        case Setting::FlowControl:
-            return port.setFlowControl(static_cast<QSerialPort::FlowControl>(value));
-        case Setting::DataTerminalReady:
-            return port.setDataTerminalReady(value != 0);
-        case Setting::RequestToSend:
-            return port.setRequestToSend(value != 0);
-        case Setting::Break:
-            return port.setBreakEnabled(value != 0);
+    case Setting::BaudRate:
+        return port.setBaudRate(value);
+    case Setting::DataBits:
+        return port.setDataBits(static_cast<QSerialPort::DataBits>(value));
+    case Setting::Parity:
+        return port.setParity(static_cast<QSerialPort::Parity>(value));
+    case Setting::StopBits:
+        return port.setStopBits(static_cast<QSerialPort::StopBits>(value));
+    case Setting::FlowControl:
+        return port.setFlowControl(static_cast<QSerialPort::FlowControl>(value));
+    case Setting::DataTerminalReady:
+        return port.setDataTerminalReady(value != 0);
+    case Setting::RequestToSend:
+        return port.setRequestToSend(value != 0);
+    case Setting::Break:
+        return port.setBreakEnabled(value != 0);
     }
 
     return false;
@@ -66,26 +67,27 @@ int deviceSetting(Setting setting)
 {
     const AndroidSerialFake& device = java();
     switch (setting) {
-        case Setting::BaudRate:
-            return device.parameters ? device.parameters->baudRate : -1;
-        case Setting::DataBits:
-            return device.parameters ? int(device.parameters->dataBits) : -1;
-        case Setting::Parity:
-            return device.parameters ? int(device.parameters->parity) : -1;
-        case Setting::StopBits:
-            return device.parameters ? int(device.parameters->stopBits) : -1;
-        case Setting::FlowControl:
-            return device.flowControl ? int(*device.flowControl) : -1;
-        case Setting::DataTerminalReady:
-            return device.dataTerminalReady ? int(*device.dataTerminalReady) : -1;
-        case Setting::RequestToSend:
-            return device.requestToSend ? int(*device.requestToSend) : -1;
-        case Setting::Break:
-            return device.breakEnabled ? int(*device.breakEnabled) : -1;
+    case Setting::BaudRate:
+        return device.parameters ? device.parameters->baudRate : -1;
+    case Setting::DataBits:
+        return device.parameters ? int(device.parameters->dataBits) : -1;
+    case Setting::Parity:
+        return device.parameters ? int(device.parameters->parity) : -1;
+    case Setting::StopBits:
+        return device.parameters ? int(device.parameters->stopBits) : -1;
+    case Setting::FlowControl:
+        return device.flowControl ? int(*device.flowControl) : -1;
+    case Setting::DataTerminalReady:
+        return device.dataTerminalReady ? int(*device.dataTerminalReady) : -1;
+    case Setting::RequestToSend:
+        return device.requestToSend ? int(*device.requestToSend) : -1;
+    case Setting::Break:
+        return device.breakEnabled ? int(*device.breakEnabled) : -1;
     }
 
     return -1;
 }
+
 }  // namespace
 
 void AndroidSerialPortUsbTest::init()
@@ -198,15 +200,12 @@ void AndroidSerialPortUsbTest::_controlLineSettersTellAChangeWithoutAskingTheDev
     QSerialPort port(AndroidSerialFake::usbPortName);
     QVERIFY(port.open(QIODevice::ReadWrite));
     QSignalSpy changed(&port, dtr ? &QSerialPort::dataTerminalReadyChanged : &QSerialPort::requestToSendChanged);
-    const auto setLine = [&port, dtr](bool set) {
-        return dtr ? port.setDataTerminalReady(set) : port.setRequestToSend(set);
-    };
+    const auto setLine = [&port, dtr](bool set) { return dtr ? port.setDataTerminalReady(set) : port.setRequestToSend(set); };
 
     // The port has not set the line since it opened, so the first set that the device takes is a change.
     AndroidSerial::Result& result = dtr ? java().dtrResult : java().rtsResult;
     result = AndroidSerial::Result::IoError;
-    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Failed to set (DTR|RTS) on ")));
+    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to set (DTR|RTS) on ")));
     QVERIFY(!setLine(false));
     verifyExpectedLogMessage();
     QCOMPARE(changed.size(), 0);
@@ -240,8 +239,7 @@ void AndroidSerialPortUsbTest::_controlLinesAreReadFromTheDevice()
     QVERIFY(port.setRequestToSend(false));
 
     // A caller that asks hears how the device's lines are, not what the port last set them to.
-    java().controlLines =
-        QSerialPort::DataTerminalReadySignal | QSerialPort::RequestToSendSignal | QSerialPort::ClearToSendSignal;
+    java().controlLines = QSerialPort::DataTerminalReadySignal | QSerialPort::RequestToSendSignal | QSerialPort::ClearToSendSignal;
     QVERIFY(port.isDataTerminalReady());
     QVERIFY(port.isRequestToSend());
     QCOMPARE(port.pinoutSignals(), java().controlLines);
@@ -378,8 +376,7 @@ void AndroidSerialPortUsbTest::_readWaitKeepsWriting()
     elapsed.start();
     QVERIFY(!port.waitForReadyRead(STALL_MS));
     QCOMPARE(java().writeCalls, 3);
-    QVERIFY2(elapsed.elapsed() < STALL_MS + TestTimeout::shortMs(),
-             qPrintable(QStringLiteral("waited %1 ms").arg(elapsed.elapsed())));
+    QVERIFY2(elapsed.elapsed() < STALL_MS + TestTimeout::shortMs(), qPrintable(QStringLiteral("waited %1 ms").arg(elapsed.elapsed())));
     QCOMPARE(port.bytesToWrite(), 3);
 
     java().port->newDataArrived("in", 2);
@@ -629,8 +626,7 @@ void AndroidSerialPortUsbTest::_traceShowsWhatCrossesThePort()
 
     const auto expectTrace = [this](const QString& line) {
         expectLogMessage("Android.AndroidSerialPort:trace", QtDebugMsg,
-                         QRegularExpression(QRegularExpression::anchoredPattern(
-                             QRegularExpression::escape(AndroidSerialFake::usbPortName + QLatin1Char(' ') + line))));
+                         QRegularExpression(QRegularExpression::anchoredPattern(QRegularExpression::escape(AndroidSerialFake::usbPortName + QLatin1Char(' ') + line))));
     };
     QSerialPort port(AndroidSerialFake::usbPortName);
     QVERIFY(port.open(QIODevice::ReadWrite));
@@ -764,11 +760,9 @@ void AndroidSerialPortUsbTest::_incomingDataIsDeliveredOnOwnerThread()
     QVERIFY(java().port);
     QCOMPARE(QString::fromLatin1(port.metaObject()->className()), QStringLiteral("QGCAndroidTestSerialPort"));
     std::atomic<QThread*> notifiedThread = nullptr;
-    connect(
-        &port, &QIODevice::readyRead, &port, [&] { notifiedThread = QThread::currentThread(); }, Qt::DirectConnection);
+    connect(&port, &QIODevice::readyRead, &port, [&] { notifiedThread = QThread::currentThread(); }, Qt::DirectConnection);
     const QByteArray payload("worker-delivered data");
-    std::thread producer(
-        [javaPort = java().port, payload] { javaPort->newDataArrived(payload.constData(), payload.size()); });
+    std::thread producer([javaPort = java().port, payload] { javaPort->newDataArrived(payload.constData(), payload.size()); });
     producer.join();
     QTRY_COMPARE_WITH_TIMEOUT(notifiedThread.load(), port.thread(), TestTimeout::shortMs());
     QCOMPARE(port.readAll(), payload);
@@ -853,8 +847,7 @@ void AndroidSerialPortUsbTest::_unchangedParametersAreNotSentAgain()
 
     // A set that failed is not what the device has, so repeating it tries again.
     java().setParametersResult = AndroidSerial::Result::IoError;
-    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Failed to set baud rate on ")));
+    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to set baud rate on ")));
     QVERIFY(!port.setBaudRate(115200));
     verifyExpectedLogMessage();
     java().setParametersResult = AndroidSerial::Result::Ok;
@@ -882,8 +875,7 @@ void AndroidSerialPortUsbTest::_readThreadIsTrackedWithoutAskingTheBackend()
 
     // Java reports a resource error when its read thread has ended.
     QSignalSpy errors(&port, &QSerialPort::errorOccurred);
-    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Resource error on ")));
+    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(QStringLiteral("^Resource error on ")));
     java().port->resourceErrorArrived(AndroidSerial::ResourceErrorReason::ReadFailed);
     QTRY_COMPARE_WITH_TIMEOUT(errors.size(), 1, TestTimeout::shortMs());
     verifyExpectedLogMessage();
@@ -947,4 +939,4 @@ void AndroidSerialPortUsbTest::_clearDiscardsWhatTheDeviceHoldsInTheDirectionsGi
     QCOMPARE(java().purgedDirections, QSerialPort::Directions(directions));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbTest)

@@ -1,28 +1,30 @@
 #pragma once
 
-#include "Fact.h"
-
-#include <QtCore/QString>
 #include <QtCore/QJsonValue>
+#include <QtCore/QString>
 #include <QtGui/QVector3D>
+
+#include "Fact.h"
 
 class ParameterManager;
 
 /**
  * Represents a per-channel or per-item vehicle configuration parameter
  */
-struct Parameter {
-    enum class DisplayOption {
+struct Parameter
+{
+    enum class DisplayOption
+    {
         Default,
-        BoolTrueIfPositive, ///< Show checkbox for float/int value
-        Bitset,             ///< integer displayed as boolean (checkbox), where the index defines the bit
+        BoolTrueIfPositive,  ///< Show checkbox for float/int value
+        Bitset,              ///< integer displayed as boolean (checkbox), where the index defines the bit
     };
 
     QString label{};
-    QString name{};                                       ///< vehicle parameter name, this may have an index in the form '${i}'
-    int indexOffset{};                                    ///< extra offset to the ${i} index, or bitset shift offset
+    QString name{};        ///< vehicle parameter name, this may have an index in the form '${i}'
+    int indexOffset{};     ///< extra offset to the ${i} index, or bitset shift offset
     DisplayOption displayOption{DisplayOption::Default};
-    bool advanced{false};                                 ///< whether this should only be shown as advanced option
+    bool advanced{false};  ///< whether this should only be shown as advanced option
 
     void parse(const QJsonValue& jsonValue);
 };
@@ -41,6 +43,7 @@ public:
 private slots:
     void onIntegerFactChanged();
     void onThisFactChanged();
+
 private:
     Fact* _integerFact{nullptr};
     const int _offset;
@@ -61,6 +64,7 @@ public:
 private slots:
     void onFloatFactChanged();
     void onThisFactChanged();
+
 private:
     Fact* _floatFact{nullptr};
     bool _ignoreChange{false};
@@ -72,15 +76,16 @@ private:
 class Condition
 {
 public:
-    enum class Operation {
+    enum class Operation
+    {
         AlwaysTrue,
         AlwaysFalse,
-        GreaterThan,  // >
-        GreaterEqual, // >=
-        Equal,        // ==
-        NotEqual,     // !=
-        LessThan,     // <
-        LessEqual     // <=
+        GreaterThan,   // >
+        GreaterEqual,  // >=
+        Equal,         // ==
+        NotEqual,      // !=
+        LessThan,      // <
+        LessEqual      // <=
     };
 
     Condition() = default;
@@ -109,19 +114,20 @@ private:
     Fact* _fact{nullptr};
 };
 
-
 /**
  * Actuator used for rendering
  */
 struct ActuatorGeometry
 {
-    enum class Type {
+    enum class Type
+    {
         Motor,
         Servo,
         Other
     };
 
-    enum class SpinDirection {
+    enum class SpinDirection
+    {
         Unspecified,
         ClockWise,
         CounterClockWise,
@@ -129,13 +135,17 @@ struct ActuatorGeometry
 
     static Type typeFromStr(const QString& type);
 
-    struct RenderOptions {
+    struct RenderOptions
+    {
         bool highlight{false};
     };
 
-    ActuatorGeometry(Type type_=Type::Other, int index_=0, QVector3D position_={},
-            SpinDirection spinDirection_=SpinDirection::Unspecified)
-    : type(type_), index(index_), position(position_), spinDirection(spinDirection_) { }
+    ActuatorGeometry(Type type_ = Type::Other, int index_ = 0, QVector3D position_ = {}, SpinDirection spinDirection_ = SpinDirection::Unspecified)
+        : type(type_)
+        , index(index_)
+        , position(position_)
+        , spinDirection(spinDirection_)
+    {}
 
     Type type;
     int index;

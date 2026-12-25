@@ -38,11 +38,14 @@ class FenceWallGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
-    Q_PROPERTY(QVariantList coordinates READ coordinates WRITE setCoordinates NOTIFY coordinatesChanged)
-    Q_PROPERTY(qreal heightAglMeters READ heightAglMeters WRITE setHeightAglMeters NOTIFY heightAglMetersChanged)
-    Q_PROPERTY(QGeoCoordinate anchorCoordinate READ anchorCoordinate NOTIFY anchorCoordinateChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoScene*          scene            READ scene            WRITE setScene           NOTIFY sceneChanged)
+    Q_PROPERTY(SurfacePatchModel* surfaceModel     READ surfaceModel     WRITE setSurfaceModel    NOTIFY surfaceModelChanged)
+    Q_PROPERTY(QVariantList       coordinates      READ coordinates      WRITE setCoordinates     NOTIFY coordinatesChanged)
+    Q_PROPERTY(qreal              heightAglMeters  READ heightAglMeters  WRITE setHeightAglMeters NOTIFY heightAglMetersChanged)
+    Q_PROPERTY(QGeoCoordinate     anchorCoordinate READ anchorCoordinate                          NOTIFY anchorCoordinateChanged)
+    // clang-format on
 
 public:
     explicit FenceWallGeometry(QQuick3DObject* parent = nullptr);

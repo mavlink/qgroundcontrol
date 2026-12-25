@@ -1,7 +1,6 @@
 #include "QtMultimediaVideoReceiverTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtTest/QSignalSpy>
 
@@ -36,8 +35,7 @@ void QtMultimediaVideoReceiverTest::_testUnplayableUri()
 {
     // The URI's credentials stay out of the log and the message.
     ReceiverUnderTest stream(QStringLiteral("udp://user:secret@0.0.0.0"));
-    expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^(?!.*secret).*can't play")));
+    expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^(?!.*secret).*can't play")));
     stream.receiver->setActive(true);
     verifyExpectedLogMessage();
     QCOMPARE(stream.receiver->state(), VideoReceiver::State::Stopped);
@@ -47,9 +45,7 @@ void QtMultimediaVideoReceiverTest::_testUnplayableUri()
 
 void QtMultimediaVideoReceiverTest::_testRecordingNeedsActiveStream()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString file = dir.filePath(QStringLiteral("stream.mkv"));
+    const QString file = tempFilePath(QStringLiteral("stream.mkv"));
 
     ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
     expectLogMessage("Video.VideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("not active")));
@@ -62,24 +58,21 @@ void QtMultimediaVideoReceiverTest::_testRecordingNeedsActiveStream()
 
 void QtMultimediaVideoReceiverTest::_testStartWhileRecordingIsRefused()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString second = dir.filePath(QStringLiteral("second.mkv"));
+    const QString second = tempFilePath(QStringLiteral("second.mkv"));
 
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
     // Nobody sends the stream, so the recorder waits for its first frame.
     ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
     stream.receiver->setActive(true);
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv);
     const QtVideoRecorder* const recorder = stream.receiver->_recorder;
     QVERIFY(recorder->active());
     const QUrl recorded = recorder->mediaRecorder()->outputLocation();
 
     // Whoever asks for another recording meanwhile is told that its file isn't recorded: the first one goes on.
     QSignalSpy finishedSpy(stream.receiver.get(), &VideoReceiver::recordingFinished);
-    expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("recording already")));
+    expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("recording already")));
     stream.receiver->startRecording(second, VideoReceiver::FileFormat::Mkv);
     verifyExpectedLogMessage();
     QCOMPARE(finishedSpy.count(), 1);
@@ -94,9 +87,7 @@ void QtMultimediaVideoReceiverTest::_testStartWhileRecordingIsRefused()
 
 void QtMultimediaVideoReceiverTest::_testClosingEndsRecordingNotStarted()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString file = dir.filePath(QStringLiteral("first.mkv"));
+    const QString file = tempFilePath(QStringLiteral("first.mkv"));
 
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
@@ -114,21 +105,17 @@ void QtMultimediaVideoReceiverTest::_testClosingEndsRecordingNotStarted()
 
 void QtMultimediaVideoReceiverTest::_testRecordingUsesEncodingSet()
 {
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
     // The last of the codecs Qt encodes here: not the one a recording tries first when none is set.
     const QStringList codecs = QtVideoRecorder::recordingCodecs();
     QVERIFY(!codecs.isEmpty());
-    const VideoReceiver::RecordingEncoding encoding{.codec = QtVideoRecorder::recordingCodec(codecs.last()),
-                                                    .quality = QMediaRecorder::LowQuality};
+    const VideoReceiver::RecordingEncoding encoding{.codec = QtVideoRecorder::recordingCodec(codecs.last()), .quality = QMediaRecorder::LowQuality};
 
     _ignorePlayerLogs();
     _ignoreEncoderFallbacks();
     // Nobody sends the stream, so the recorder waits for its first frame, set up as the recording was started.
     ReceiverUnderTest stream(QStringLiteral("udp://127.0.0.1:%1").arg(freeUdpPort()));
     stream.receiver->setActive(true);
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv,
-                                    encoding);
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("first.mkv")), VideoReceiver::FileFormat::Mkv, encoding);
     const QtVideoRecorder* const recorder = stream.receiver->_recorder;
     QVERIFY(recorder->active());
     QCOMPARE(recorder->mediaRecorder()->mediaFormat().videoCodec(), encoding.codec);
@@ -137,11 +124,9 @@ void QtMultimediaVideoReceiverTest::_testRecordingUsesEncodingSet()
     // The next recording is encoded as it is told, not as the one before.
     stream.receiver->stopRecording();
     QTRY_VERIFY_WITH_TIMEOUT(!recorder->active(), TestTimeout::mediumMs());
-    stream.receiver->startRecording(dir.filePath(QStringLiteral("next.mkv")), VideoReceiver::FileFormat::Mkv,
-                                    {.quality = QMediaRecorder::VeryHighQuality});
+    stream.receiver->startRecording(tempFilePath(QStringLiteral("next.mkv")), VideoReceiver::FileFormat::Mkv, {.quality = QMediaRecorder::VeryHighQuality});
     QVERIFY(recorder->active());
-    QCOMPARE(recorder->mediaRecorder()->mediaFormat().videoCodec(),
-             QtVideoRecorder::recordingFormats(QMediaFormat::Matroska).first().videoCodec());
+    QCOMPARE(recorder->mediaRecorder()->mediaFormat().videoCodec(), QtVideoRecorder::recordingFormats(QMediaFormat::Matroska).first().videoCodec());
     QCOMPARE(recorder->mediaRecorder()->quality(), QMediaRecorder::VeryHighQuality);
     QVERIFY(stream.errorSpy.isEmpty());
 }
@@ -155,23 +140,16 @@ void QtMultimediaVideoReceiverTest::_testRecordingTimes_data()
     QTest::addColumn<qint64>("expectedUs");
 
     QTest::newRow("first frame") << qint64(-1) << qint64(-1) << qint64(5000000) << qint64(0) << qint64(0);
-    QTest::newRow("stream spacing") << qint64(100000) << qint64(5000000) << qint64(5033333) << qint64(140000)
-                                    << qint64(133333);
+    QTest::newRow("stream spacing") << qint64(100000) << qint64(5000000) << qint64(5033333) << qint64(140000) << qint64(133333);
     // Frames the GUI thread took together keep the stream's spacing.
-    QTest::newRow("arrived together") << qint64(100000) << qint64(5000000) << qint64(5033333) << qint64(100010)
-                                      << qint64(133333);
+    QTest::newRow("arrived together") << qint64(100000) << qint64(5000000) << qint64(5033333) << qint64(100010) << qint64(133333);
     // A jump in the stream's times, or a frame without one, goes by its arrival...
-    QTest::newRow("stream jumped") << qint64(100000) << qint64(5000000) << qint64(90000000) << qint64(400000)
-                                   << qint64(400000);
-    QTest::newRow("stream went back") << qint64(100000) << qint64(5000000) << qint64(0) << qint64(400000)
-                                      << qint64(400000);
-    QTest::newRow("no stream time") << qint64(100000) << qint64(5000000) << qint64(-1) << qint64(140000)
-                                    << qint64(140000);
+    QTest::newRow("stream jumped") << qint64(100000) << qint64(5000000) << qint64(90000000) << qint64(400000) << qint64(400000);
+    QTest::newRow("stream went back") << qint64(100000) << qint64(5000000) << qint64(0) << qint64(400000) << qint64(400000);
+    QTest::newRow("no stream time") << qint64(100000) << qint64(5000000) << qint64(-1) << qint64(140000) << qint64(140000);
     // ...but never sooner than a millisecond after the last frame, which the encoder couldn't tell apart.
-    QTest::newRow("no time to tell apart")
-        << qint64(100000) << qint64(-1) << qint64(-1) << qint64(100000) << qint64(101000);
-    QTest::newRow("same stream time") << qint64(100000) << qint64(5000000) << qint64(5000000) << qint64(100000)
-                                      << qint64(101000);
+    QTest::newRow("no time to tell apart") << qint64(100000) << qint64(-1) << qint64(-1) << qint64(100000) << qint64(101000);
+    QTest::newRow("same stream time") << qint64(100000) << qint64(5000000) << qint64(5000000) << qint64(100000) << qint64(101000);
 }
 
 void QtMultimediaVideoReceiverTest::_testRecordingTimes()
@@ -185,4 +163,4 @@ void QtMultimediaVideoReceiverTest::_testRecordingTimes()
     QCOMPARE(QtMultimediaVideoReceiver::recordingTimeUs(lastRecordedUs, lastStreamUs, streamUs, arrivalUs), expectedUs);
 }
 
-UT_REGISTER_TEST(QtMultimediaVideoReceiverTest, TestLabel::Integration)
+UT_REGISTER_TEST(QtMultimediaVideoReceiverTest)

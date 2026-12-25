@@ -42,11 +42,13 @@ bool generateULog(const QString& filename, const QList<CameraCaptureEvent>& even
 
         // Define camera_capture message format
         // Fields ordered by decreasing size to avoid padding
+        // clang-format off
         std::vector<ulog_cpp::Field> fields = {
             {"uint64_t", "timestamp"}, {"uint64_t", "timestamp_utc"}, {"double", "lat"},        {"double", "lon"},
             {"float", "alt"},          {"float", "ground_distance"},  {"float", "q", 4},  // Array of 4 floats
             {"uint32_t", "seq"},       {"int8_t", "result"},          {"uint8_t", "camera_id"},
         };
+        // clang-format on
         writer.writeMessageFormat("camera_capture", fields);
 
         // Complete header
@@ -103,9 +105,10 @@ QList<CameraCaptureEvent> generateSampleEvents(int count, uint64_t startTimestam
         event.seq = static_cast<uint32_t>(i);
 
         // Move slightly for each capture
-        event.coordinate = QGeoCoordinate(startLat + (i * 0.0001),  // ~11m per step
-                                          startLon + (i * 0.0001),
-                                          altitude + (i * 0.5)      // Slight altitude variation
+        event.coordinate = QGeoCoordinate(
+            startLat + (i * 0.0001),  // ~11m per step
+            startLon + (i * 0.0001),
+            altitude + (i * 0.5)      // Slight altitude variation
         );
 
         event.groundDistance = static_cast<float>(altitude);

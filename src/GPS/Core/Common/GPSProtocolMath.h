@@ -10,9 +10,13 @@
 #include <QtCore/QByteArray>
 
 #include "GPSReceiverConfig.h"
+#include "GPSReceiverReports.h"
 
 /// Unit conversions and geodesy shared by receiver families and their callers.
 namespace GPSProtocolMath {
+
+/// Compare WGS84 positions in three dimensions, including ellipsoid height.
+[[nodiscard]] GPSFixedBaseCheck checkFixedBase(const GPSEllipsoidPosition& fixed, const GPSEllipsoidPosition& measured);
 
 inline constexpr double DEG_TO_RAD = std::numbers::pi / 180.0;
 inline constexpr double RAD_TO_DEG = 180.0 / std::numbers::pi;
@@ -23,6 +27,12 @@ inline constexpr time_t UTC_PLAUSIBILITY_FLOOR_SECS = static_cast<time_t>(123456
 [[nodiscard]] constexpr double degreesFromE7(int32_t value)
 {
     return value * 1e-7;
+}
+
+/// The nearest value in 1e-7 degree units; @a degrees must be a valid latitude or longitude.
+[[nodiscard]] inline int32_t degreesToE7(double degrees)
+{
+    return static_cast<int32_t>(std::llround(degrees * 1e7));
 }
 
 [[nodiscard]] constexpr double metersFromMillimeters(int32_t value)
@@ -60,6 +70,14 @@ struct Ecef
 [[nodiscard]] inline double distance(const Ecef& left, const Ecef& right)
 {
     return std::hypot(left.x - right.x, left.y - right.y, left.z - right.z);
+}
+
+inline constexpr double EARTH_SURFACE_MAX_RADIUS_METERS = 7000000.;
+
+/// Subtracting Earth-centered coordinates can introduce nanometer-scale error at a distance limit.
+[[nodiscard]] constexpr bool exceedsDistanceLimit(double distanceMeters, double limitMeters)
+{
+    return distanceMeters > limitMeters + 1e-8;
 }
 
 /// Whether @a position lies 6000 to 7000 km from the Earth's centre, as a receiver's coordinates do; false for the

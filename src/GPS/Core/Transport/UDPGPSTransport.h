@@ -21,12 +21,13 @@ class UDPGPSTransport : public GPSDeviceTransport
 public:
     static constexpr std::chrono::milliseconds PEER_IDLE_TIMEOUT{5000};
 
-    UDPGPSTransport(quint16 port, GPSCancelToken cancelToken,
-                    std::chrono::milliseconds peerIdleTimeout = PEER_IDLE_TIMEOUT);
+    UDPGPSTransport(quint16 port, GPSCancelToken cancelToken, std::chrono::milliseconds peerIdleTimeout = PEER_IDLE_TIMEOUT);
     ~UDPGPSTransport() override;
 
     GPSOpenResult open() override;
     bool fatalError() const override;
+
+    bool queueCorrection(QByteArrayView) override { return false; }
 
     /// Datagrams carry no line rate; drivers see the bridge rate.
     unsigned fixedBaudrate() const override { return BRIDGE_BAUDRATE; }

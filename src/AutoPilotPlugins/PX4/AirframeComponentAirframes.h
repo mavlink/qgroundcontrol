@@ -9,12 +9,14 @@
 class AirframeComponentAirframes
 {
 public:
-    typedef struct {
+    typedef struct
+    {
         QString name;
-        int         autostartId;
+        int autostartId;
     } AirframeInfo_t;
 
-    typedef struct {
+    typedef struct
+    {
         QString name;
         QString imageResource;
         QString category;  ///< Copter, Plane, VTOL, Rover or Other

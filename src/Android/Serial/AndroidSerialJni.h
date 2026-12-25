@@ -16,6 +16,7 @@ Q_DECLARE_LOGGING_CATEGORY(AndroidSerialLog)
 /// The USB serial ports of the Android device, as QGCUsbSerialManager.java provides them. A function that
 /// calls a Java method has the name of that method.
 namespace AndroidSerial {
+
 /// The flow control a USB serial driver may have, by the code that flowControlCode() in
 /// QGCUsbSerialManager.java gives it. QSerialPort::FlowControl names only three of them.
 enum class FlowControl
@@ -161,8 +162,7 @@ int writeWithProgress(PortHandle handle, const char* data, int length, std::chro
 /// sent. If the device is lost instead, its resourceErrorArrived() follows.
 int writeAsync(PortHandle handle, const char* data, int length);
 
-Result setParameters(PortHandle handle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                     QSerialPort::Parity parity);
+Result setParameters(PortHandle handle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity);
 /// None also if the port cannot be asked.
 FlowControl getFlowControl(PortHandle handle);
 Result setFlowControl(PortHandle handle, QSerialPort::FlowControl flowControl);
@@ -194,9 +194,9 @@ bool isControlLineSupported(PortHandle handle, QSerialPort::PinoutSignal line);
 /// Has Java call each of its callbacks once, on the calling thread: the listener of the handle gets the first
 /// deliveredLength of the length bytes of data, a report of this many written bytes and a resource error with
 /// this reason and detail, and DeviceWatcher emits its signal.
-Result echoToCallbacks(PortHandle handle, const char* data, int length, int deliveredLength, int written,
-                       ResourceErrorReason reason, const QString& detail);
+Result echoToCallbacks(PortHandle handle, const char* data, int length, int deliveredLength, int written, ResourceErrorReason reason, const QString& detail);
 /// What C++ binds and JNI did not find in Java, each by its kind, name and JNI signature: the class alone if
 /// that is missing, else every such method and field. Nothing if all is bound.
 QStringList unboundJavaNames();
+
 }  // namespace AndroidSerial

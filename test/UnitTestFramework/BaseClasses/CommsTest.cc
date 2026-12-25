@@ -1,20 +1,21 @@
-#include "QmlObjectListModel.h"
 #include "CommsTest.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "LinkManager.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
 #include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(CommsTestLog, "Test.CommsTest")
 
-CommsTest::CommsTest(QObject* parent) : UnitTest(parent)
-{
-}
+CommsTest::CommsTest(QObject* parent)
+    : UnitTest(parent)
+{}
 
 void CommsTest::init()
 {
@@ -45,11 +46,12 @@ LinkManager* CommsTest::linkManager() const
     return LinkManager::instance();
 }
 
-SharedLinkInterfacePtr CommsTest::createMockLink(const QString& name, bool highLatency)
+SharedLinkInterfacePtr CommsTest::createMockLink(const QString& name, bool highLatency, quint32 systemId)
 {
     MockConfiguration* mockConfig = new MockConfiguration(name);
     mockConfig->setDynamic(true);
     mockConfig->setHighLatency(highLatency);
+    mockConfig->setSystemId(systemId);
 
     SharedLinkConfigurationPtr sharedConfig(mockConfig);
 
@@ -94,6 +96,11 @@ Vehicle* CommsTest::createMockLinkAndWaitForVehicle(const QString& name, MAV_AUT
     return MultiVehicleManager::instance()->activeVehicle();
 }
 
+std::pair<Vehicle*, MockLink*> CommsTest::createAdditionalMockVehicle(const QString& name)
+{
+    return connectAdditionalVehicle([this, &name] { return qobject_cast<MockLink*>(createMockLink(name).get()); });
+}
+
 void CommsTest::disconnectAllLinks()
 {
     if (LinkManager::instance()->links().count() > 0) {
@@ -101,9 +108,7 @@ void CommsTest::disconnectAllLinks()
 
         // QSignalSpy::wait returns immediately once the test has failed, so poll
         MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-        if (!QTest::qWaitFor(
-                [vehicleMgr] { return (vehicleMgr->vehicles()->count() == 0) && !vehicleMgr->activeVehicle(); },
-                TestTimeout::mediumMs())) {
+        if (!QTest::qWaitFor([vehicleMgr] { return (vehicleMgr->vehicles()->count() == 0) && !vehicleMgr->activeVehicle(); }, TestTimeout::mediumMs())) {
             qCWarning(CommsTestLog) << "Timeout waiting for vehicles to be removed";
         }
     }
@@ -133,46 +138,10 @@ Vehicle* CommsTest::waitForVehicleConnect(int timeoutMs)
             break;
         }
 
-        if ((MultiVehicleManager::instance()->vehicles()->count() > 0) &&
-            (MultiVehicleManager::instance()->activeVehicle() != nullptr)) {
+        if ((MultiVehicleManager::instance()->vehicles()->count() > 0) && (MultiVehicleManager::instance()->activeVehicle() != nullptr)) {
             return MultiVehicleManager::instance()->activeVehicle();
         }
     }
 
     return nullptr;
-}
-
-bool CommsTest::waitForAllVehiclesDisconnect(int timeoutMs)
-{
-    if (timeoutMs <= 0) {
-        timeoutMs = TestTimeout::longMs();
-    }
-
-    if ((MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-        (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
-        return true;
-    }
-
-    QSignalSpy spy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-
-    while (waitTimer.elapsed() < timeoutMs) {
-        if ((MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-            (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
-            return true;
-        }
-
-        const int remaining = timeoutMs - static_cast<int>(waitTimer.elapsed());
-        if (remaining <= 0) {
-            break;
-        }
-
-        if (!UnitTest::waitForSignal(spy, remaining, QStringLiteral("activeVehicleChanged"))) {
-            break;
-        }
-    }
-
-    return (MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-           (MultiVehicleManager::instance()->activeVehicle() == nullptr);
 }

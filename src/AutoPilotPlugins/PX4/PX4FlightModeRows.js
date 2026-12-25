@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions and RC math for PX4FlightModes.qml. Rows and cells use the PX4ConfigRows.js schema, plus:
+// Row definitions and RC math for PX4FlightModes.qml. Rows and cells use the ConfigRows.js schema, plus:
 // Row:  kind?          "method" (mode selection method), "slots" (mode slots) or "switch". These rows add their own
 //                      controls; plain parameter rows have no kind.
 //       channelParam   (switch) channel mapping parameter

@@ -6,10 +6,15 @@
 class TestDirtyObject : public QObject
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(bool dirty READ dirty WRITE setDirty NOTIFY dirtyChanged)
+    // clang-format on
 
 public:
-    explicit TestDirtyObject(QObject* parent = nullptr) : QObject(parent) {}
+    explicit TestDirtyObject(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 
     bool dirty() const { return _dirty; }
     void setDirty(bool dirty)

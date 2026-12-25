@@ -8,28 +8,24 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 
 from ._helpers import (
     REPO_ROOT,
     TOOLS_DIR,
-    action_names,
-    get_steps,
-    load_action,
     load_workflow,
     workflow_names,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
+from .ci._workflows import expanded_steps, step_groups
 
 PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     # Run by jobs without setup-python (test_jobs_without_setup_python_run_only_listed_scripts).
     "deploy/docker/smoke_devcontainer.py",  # runs inside the devcontainer image it tests
     "deploy/multipass/run_multipass.py",
     "deploy/vagrant/run_vagrant.py",
+    "tools/analyze.py",  # analysis.yml's cppcheck job
     "tools/ci/cache/gh_cache_cleanup.py",
     "tools/ci/gstreamer/mirror_gstreamer.py",
     "tools/ci/planning/analysis_matrix.py",
@@ -45,15 +41,18 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "tools/ci/reporting/download_artifacts.py",
     "tools/ci/reporting/gh_pr_size_label.py",
     "tools/ci/reporting/report_context.py",
+    "tools/ci/reporting/rerun_transient.py",
     "tools/ci/runner/apt_install_retry.py",
     "tools/ci/runner/enable_kvm.py",
     "tools/ci/runner/install_multipass.py",
     "tools/ci/runner/runner_image.py",
-    "tools/ci/security/install_grype.py",
+    "tools/ci/security/install_anchore_tool.py",
     "tools/setup/read_config.py",
     "tools/update_px4_metadata.py",
+    "tools/update_tool.py",
     # Run before a later or conditional setup-python.
     "tools/ci/publish/release_branch_check.py",  # release.yml checks the tag before installing
+    "tools/ci/packaging/check_notarization.py",  # macos.yml checks the account before its setup
     "tools/ci/runner/install_dependencies_helper.py",  # install-dependencies sets up Python on Windows only
     "tools/ci/runner/build_setup.py",  # build-setup plans before its setup-python
     "tools/setup/install_dependencies/__main__.py",
@@ -61,6 +60,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "tools/setup/install_python.py",  # setup-python's own installer
     "tools/setup/install_uv.py",  # VM and runner-image provisioning
     # Local setup scripts, run with the host python3 before tools/.venv exists.
+    "tools/pre_commit.py",
     "tools/setup/build_gstreamer.py",
 )
 
@@ -76,8 +76,8 @@ _VENV_ACTION_SCRIPTS = frozenset({"tools/ci/reporting/junit_report.py"})  # defu
 
 def _action_python3_scripts() -> set[str]:
     scripts = set()
-    for name in action_names():
-        for step in get_steps(load_action(name)):
+    for _, _, steps in step_groups(workflows=False):
+        for step in steps:
             inputs = step.get("with") or {}
             shell = [step.get("run", ""), inputs.get("command", ""), inputs.get("script", "")]
             scripts.update(_ACTION_PYTHON3_RE.findall("\n".join(shell)))
@@ -91,6 +91,7 @@ STDLIB_ONLY_SCRIPTS = sorted(
 # Packages behind those scripts, under tools/; every module is probed, not only those the script
 # imports today.
 STDLIB_ONLY_PACKAGES: tuple[str, ...] = (
+    "analyzers",  # analyze.py
     "moccache",  # moccache_launcher.py
     "setup.gstreamer",  # build_gstreamer.py
 )
@@ -113,7 +114,6 @@ _MODULE_PROBE = (
 )
 
 _SCRIPT_RE = re.compile(r"(?<![\w-])(?:tools|deploy)/[\w./-]+")
-_LOCAL_ACTION_PREFIX = "./.github/actions/"
 
 
 @pytest.mark.parametrize("script", STDLIB_ONLY_SCRIPTS)
@@ -143,19 +143,6 @@ def test_package_modules_import_without_site_packages(module: str) -> None:
     assert result.returncode == 0, result.stderr
 
 
-def _expanded_steps(
-    steps: list[dict[str, Any]] | None, seen: tuple[str, ...] = ()
-) -> Iterator[dict[str, Any]]:
-    """Yield a job's steps with local composite actions expanded in place."""
-    for step in steps or []:
-        yield step
-        uses = str(step.get("uses", ""))
-        if uses.startswith(_LOCAL_ACTION_PREFIX):
-            name = uses.removeprefix(_LOCAL_ACTION_PREFIX).strip("/")
-            if name not in seen:
-                yield from _expanded_steps(get_steps(load_action(name)), (*seen, name))
-
-
 def _scripts_run_by(step: dict[str, Any]) -> set[str]:
     text = f"{step.get('run', '')}\n{(step.get('with') or {}).get('command', '')}"
     scripts = set()
@@ -171,7 +158,7 @@ def test_jobs_without_setup_python_run_only_listed_scripts() -> None:
     unlisted = []
     for workflow in workflow_names():
         for job_name, job in (load_workflow(workflow).get("jobs") or {}).items():
-            steps = list(_expanded_steps(job.get("steps")))
+            steps = list(expanded_steps(job.get("steps")))
             if any("setup-python" in str(step.get("uses", "")) for step in steps):
                 continue
             unlisted += [

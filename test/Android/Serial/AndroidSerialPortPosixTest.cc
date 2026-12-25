@@ -16,8 +16,10 @@
 using GPSTest::PseudoTerminal;
 
 namespace {
+
 /// Short, so a wait that has to expire keeps the test fast.
 constexpr int SHORT_WAIT_MS = 10;
+
 }  // namespace
 
 void AndroidSerialPortPosixTest::_writeTimeoutReportsProgress()
@@ -107,8 +109,7 @@ void AndroidSerialPortPosixTest::_unsupportedSettingKeepsItsError()
     QSignalSpy errors(&port, &QSerialPort::errorOccurred);
     expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(warning));
     // termios can set neither one and a half stop bits nor nine data bits, for which the port has no value.
-    QVERIFY(!(stopBits ? port.setStopBits(QSerialPort::OneAndHalfStop)
-                       : port.setDataBits(static_cast<QSerialPort::DataBits>(9))));
+    QVERIFY(!(stopBits ? port.setStopBits(QSerialPort::OneAndHalfStop) : port.setDataBits(static_cast<QSerialPort::DataBits>(9))));
     verifyExpectedLogMessage();
     QCOMPARE(errors.size(), 1);
     QCOMPARE(port.error(), QSerialPort::UnsupportedOperationError);
@@ -132,8 +133,7 @@ void AndroidSerialPortPosixTest::_setsRatesAndParitiesWithoutAConstant()
     // the parity, though it drops the one that turns parity on, for which it has no use.
     const auto parityChoice = [&terminal]() {
         struct termios settings{};
-        return (::tcgetattr(terminal.masterHandle(), &settings) == 0) ? (settings.c_cflag & (PARODD | CMSPAR))
-                                                                      : tcflag_t(~0U);
+        return (::tcgetattr(terminal.masterHandle(), &settings) == 0) ? (settings.c_cflag & (PARODD | CMSPAR)) : tcflag_t(~0U);
     };
     QVERIFY(port.setParity(QSerialPort::MarkParity));
     QCOMPARE(parityChoice(), tcflag_t(PARODD | CMSPAR));
@@ -184,8 +184,7 @@ void AndroidSerialPortPosixTest::_openRefusesARateOfZeroOrLess()
     QSerialPort port(terminal.slavePath());
     // A closed port keeps whatever rate it is given, so the open is what has to refuse this one.
     QVERIFY(port.setBaudRate(baudRate));
-    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Unsupported baud rate")));
+    expectLogMessage("Android.AndroidSerialPort", QtWarningMsg, QRegularExpression(QStringLiteral("^Unsupported baud rate")));
     QVERIFY(!port.open(QIODevice::ReadWrite));
     verifyExpectedLogMessage();
     QCOMPARE(port.error(), QSerialPort::UnsupportedOperationError);
@@ -231,8 +230,7 @@ void AndroidSerialPortPosixTest::_waitForReadyRead()
     elapsed.start();
     QVERIFY(!port.waitForReadyRead(TestTimeout::longMs()));
     verifyExpectedLogMessage();
-    QVERIFY2(elapsed.elapsed() < TestTimeout::longMs(),
-             qPrintable(QStringLiteral("waited %1 ms").arg(elapsed.elapsed())));
+    QVERIFY2(elapsed.elapsed() < TestTimeout::longMs(), qPrintable(QStringLiteral("waited %1 ms").arg(elapsed.elapsed())));
     QCOMPARE(port.error(), QSerialPort::ResourceError);
     QVERIFY(port.isOpen());
 }
@@ -362,4 +360,4 @@ void AndroidSerialPortPosixTest::_controlLineUnsupported()
     QVERIFY(port.isOpen());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortPosixTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortPosixTest)

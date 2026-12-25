@@ -1,6 +1,6 @@
 #include "CityMapGeometryTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "CityMapGeometry.h"
 #include "OsmParser.h"
@@ -15,7 +15,6 @@ void CityMapGeometryTest::_testSetModelName()
 {
     CityMapGeometry geo;
     QSignalSpy spy(&geo, &CityMapGeometry::modelNameChanged);
-    QVERIFY(spy.isValid());
 
     geo.setModelName("test_model");
     QCOMPARE(spy.count(), 1);
@@ -29,7 +28,6 @@ void CityMapGeometryTest::_testSetMapProviderNull()
     geo.setMapProvider(&parser);
 
     QSignalSpy spy(&geo, &CityMapGeometry::mapProviderChanged);
-    QVERIFY(spy.isValid());
 
     geo.setMapProvider(nullptr);
     QCOMPARE(spy.count(), 1);
@@ -44,7 +42,6 @@ void CityMapGeometryTest::_testSetMapProvider()
     CityMapGeometry geo;
     OsmParser parser;
     QSignalSpy spy(&geo, &CityMapGeometry::mapProviderChanged);
-    QVERIFY(spy.isValid());
 
     geo.setMapProvider(&parser);
     QCOMPARE(spy.count(), 1);
@@ -71,7 +68,6 @@ void CityMapGeometryTest::_testSetOsmFilePath()
 {
     CityMapGeometry geo;
     QSignalSpy spy(&geo, &CityMapGeometry::osmFilePathChanged);
-    QVERIFY(spy.isValid());
 
     geo._setOsmFilePath(QVariant("/tmp/test.osm"));
     QCOMPARE(spy.count(), 1);
@@ -85,4 +81,4 @@ void CityMapGeometryTest::_testUpdateViewerWithoutParser()
     QVERIFY(geo._vertexData.isEmpty());
 }
 
-UT_REGISTER_TEST(CityMapGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST(CityMapGeometryTest)

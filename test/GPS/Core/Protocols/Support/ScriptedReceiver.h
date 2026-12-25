@@ -36,8 +36,7 @@ public:
 
         virtual void reset(ScriptedReceiver& receiver);
         virtual std::optional<QByteArray> takeCommand(QByteArray& pending);
-        virtual GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                             const WriteContext& context);
+        virtual GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const WriteContext& context);
         virtual std::optional<bool> handleBaudrate(ScriptedReceiver& receiver, unsigned baudrate);
         virtual void onTransportReadWait(ScriptedReceiver& receiver, std::chrono::milliseconds timeout);
         virtual void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline);
@@ -85,25 +84,13 @@ public:
 
     void setOpenHandler(std::function<std::optional<GPSOpenResult>()> handler) { _openHandler = std::move(handler); }
 
-    void setReadHandler(std::function<std::optional<GPSReadResult>(uint8_t*, int, std::chrono::milliseconds)> handler)
-    {
-        _readHandler = std::move(handler);
-    }
+    void setReadHandler(std::function<std::optional<GPSReadResult>(uint8_t*, int, std::chrono::milliseconds)> handler) { _readHandler = std::move(handler); }
 
-    void setWriteHandler(std::function<std::optional<GPSWriteResult>(const QByteArray&, const WriteContext&)> handler)
-    {
-        _writeHandler = std::move(handler);
-    }
+    void setWriteHandler(std::function<std::optional<GPSWriteResult>(const QByteArray&, const WriteContext&)> handler) { _writeHandler = std::move(handler); }
 
-    void setConfigurationWriteTimeoutHandler(std::function<std::chrono::milliseconds()> handler)
-    {
-        _configurationWriteTimeoutHandler = std::move(handler);
-    }
+    void setConfigurationWriteTimeoutHandler(std::function<std::chrono::milliseconds()> handler) { _configurationWriteTimeoutHandler = std::move(handler); }
 
-    void setBaudrateHandler(std::function<std::optional<bool>(unsigned)> handler)
-    {
-        _baudrateHandler = std::move(handler);
-    }
+    void setBaudrateHandler(std::function<std::optional<bool>(unsigned)> handler) { _baudrateHandler = std::move(handler); }
 
     void queueReply(const QByteArray& bytes);
     void clearReplies();
@@ -133,10 +120,10 @@ public:
 
 protected:
     GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
+    GPSWriteResult writeExpired(QByteArrayView bytes) override;
 
 private:
-    GPSReadResult _read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout,
-                        std::optional<GPSDeadline> deadline);
+    GPSReadResult _read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout, std::optional<GPSDeadline> deadline);
     GPSWriteResult _write(const QByteArray& bytes, const WriteContext& context);
     bool _setBaudrate(unsigned baudrate);
     GPSReadResult _readOne(std::span<uint8_t> buffer);
@@ -184,31 +171,18 @@ public:
 
     std::optional<QByteArray> takeCommand(QByteArray& pending) override { return _model.takeCommand(pending); }
 
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override
     {
         return _model.handleCommand(receiver, command, context);
     }
 
-    std::optional<bool> handleBaudrate(ScriptedReceiver& receiver, unsigned baudrate) override
-    {
-        return _model.handleBaudrate(receiver, baudrate);
-    }
+    std::optional<bool> handleBaudrate(ScriptedReceiver& receiver, unsigned baudrate) override { return _model.handleBaudrate(receiver, baudrate); }
 
-    void onTransportReadWait(ScriptedReceiver& receiver, std::chrono::milliseconds timeout) override
-    {
-        _model.onTransportReadWait(receiver, timeout);
-    }
+    void onTransportReadWait(ScriptedReceiver& receiver, std::chrono::milliseconds timeout) override { _model.onTransportReadWait(receiver, timeout); }
 
-    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override
-    {
-        _model.onProtocolReadWait(receiver, deadline);
-    }
+    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override { _model.onProtocolReadWait(receiver, deadline); }
 
-    int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override
-    {
-        return _model.readChunkSize(receiver, requested, available);
-    }
+    int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override { return _model.readChunkSize(receiver, requested, available); }
 
     bool coalesceReads(const ScriptedReceiver& receiver) const override { return _model.coalesceReads(receiver); }
 

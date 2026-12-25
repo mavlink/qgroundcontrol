@@ -14,7 +14,7 @@
 
 using namespace Qt::StringLiterals;
 
-static QJsonObject _makeParam(const QString &name, const QString &type, const QJsonObject &extra = {})
+static QJsonObject _makeParam(const QString& name, const QString& type, const QJsonObject& extra = {})
 {
     QJsonObject obj;
     obj[u"name"_s] = name;
@@ -25,7 +25,7 @@ static QJsonObject _makeParam(const QString &name, const QString &type, const QJ
     return obj;
 }
 
-static QJsonObject _makeRoot(const QJsonArray &params, int version = 1)
+static QJsonObject _makeRoot(const QJsonArray& params, int version = 1)
 {
     QJsonObject root;
     root[u"version"_s] = version;
@@ -33,7 +33,7 @@ static QJsonObject _makeRoot(const QJsonArray &params, int version = 1)
     return root;
 }
 
-static PX4ParameterMetaData *_loadFromJson(const QJsonArray &params, QObject *parent, int version = 1)
+static PX4ParameterMetaData* _loadFromJson(const QJsonArray& params, QObject* parent, int version = 1)
 {
     const QByteArray data = QJsonDocument(_makeRoot(params, version)).toJson(QJsonDocument::Compact);
     return loadMetaDataFromJson<PX4ParameterMetaData>(data, parent);
@@ -57,7 +57,7 @@ void PX4ParameterMetaDataTest::_parseBasicParameter()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_PARAM"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->name(), "TEST_PARAM");
     QCOMPARE(fact->group(), "TEST");
@@ -89,7 +89,7 @@ void PX4ParameterMetaDataTest::_parseEnumValues()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_ENUM"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_ENUM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_ENUM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->enumStrings().count(), 3);
     QCOMPARE(fact->enumStrings()[0], "Disabled");
@@ -114,7 +114,7 @@ void PX4ParameterMetaDataTest::_parseBitmask()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_BITMASK"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_BITMASK", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_BITMASK", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->bitmaskStrings().count(), 3);
     QCOMPARE(fact->bitmaskStrings()[0], "First");
@@ -134,7 +134,7 @@ void PX4ParameterMetaDataTest::_parseVolatileReadonly()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_VOL"_s, u"Float"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_VOL", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_VOL", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QVERIFY(fact->readOnly());
     QVERIFY(fact->volatileValue());
@@ -148,7 +148,7 @@ void PX4ParameterMetaDataTest::_parseNonVolatileNotReadonly()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_NORMAL"_s, u"Float"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_NORMAL", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_NORMAL", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QVERIFY(!fact->readOnly());
     QVERIFY(!fact->volatileValue());
@@ -163,7 +163,7 @@ void PX4ParameterMetaDataTest::_parseNewlineReplacement()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_NL"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_NL", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_NL", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->shortDescription(), "Line one Line two");
     QCOMPARE(fact->longDescription(), "First Second Third");
@@ -178,7 +178,7 @@ void PX4ParameterMetaDataTest::_parseFloatDefault()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_FLOAT"_s, u"Float"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_FLOAT", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_FLOAT", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QVERIFY(fact->defaultValueAvailable());
     QVERIFY(qAbs(fact->rawDefaultValue().toDouble() - 3.14) < 0.001);
@@ -187,24 +187,23 @@ void PX4ParameterMetaDataTest::_parseFloatDefault()
 void PX4ParameterMetaDataTest::_skipMissingNameOrType()
 {
     QJsonArray params = {
-        QJsonObject({{u"type"_s, u"Int32"_s}}),                        // missing name
-        QJsonObject({{u"name"_s, u"NO_TYPE"_s}}),                      // missing type
-        _makeParam(u"GOOD_PARAM"_s, u"Int32"_s),                       // valid
+        QJsonObject({{u"type"_s, u"Int32"_s}}),    // missing name
+        QJsonObject({{u"name"_s, u"NO_TYPE"_s}}),  // missing type
+        _makeParam(u"GOOD_PARAM"_s, u"Int32"_s),   // valid
     };
 
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson(params, nullptr));
     QVERIFY(meta);
 
     // Invalid entries skipped, valid one parsed
-    FactMetaData *good = meta->getMetaDataForFact("GOOD_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* good = meta->getMetaDataForFact("GOOD_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(good);
     QCOMPARE(good->name(), "GOOD_PARAM");
 
     // Metadata is built on first lookup, so the invalid entry is reported then and falls back to generic
     expectLogMessage("FactSystem.FactMetaData", QtWarningMsg, QRegularExpression("required keys are missing"));
-    expectLogMessage("FirmwarePlugin.PX4ParameterMetaData", QtWarningMsg,
-                     QRegularExpression("Skipping invalid parameter metadata: \"NO_TYPE\""));
-    FactMetaData *noType = meta->getMetaDataForFact("NO_TYPE", FactMetaData::valueTypeInt32);
+    expectLogMessage("FirmwarePlugin.PX4ParameterMetaData", QtWarningMsg, QRegularExpression("Skipping invalid parameter metadata: \"NO_TYPE\""));
+    FactMetaData* noType = meta->getMetaDataForFact("NO_TYPE", FactMetaData::valueTypeInt32);
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QVERIFY(noType);
@@ -220,7 +219,7 @@ void PX4ParameterMetaDataTest::_parseRebootRequired()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_PARAM"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QVERIFY(fact->vehicleRebootRequired());
 }
@@ -234,7 +233,7 @@ void PX4ParameterMetaDataTest::_parseDecimalPlaces()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_PARAM"_s, u"Float"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QCOMPARE(fact->decimalPlaces(), 2);
 }
@@ -248,7 +247,7 @@ void PX4ParameterMetaDataTest::_parseIncrement()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_PARAM"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->rawIncrement(), 1.0);
 }
@@ -273,11 +272,11 @@ void PX4ParameterMetaDataTest::_parseMultipleGroups()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson(params, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *factA = meta->getMetaDataForFact("GRPA_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* factA = meta->getMetaDataForFact("GRPA_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(factA);
     QCOMPARE(factA->group(), "GRP_A");
 
-    FactMetaData *factB = meta->getMetaDataForFact("GRPB_PARAM", FactMetaData::valueTypeFloat);
+    FactMetaData* factB = meta->getMetaDataForFact("GRPB_PARAM", FactMetaData::valueTypeFloat);
     QVERIFY(factB);
     QCOMPARE(factB->group(), "GRP_B");
 }
@@ -292,7 +291,7 @@ void PX4ParameterMetaDataTest::_rejectOldVersion()
     verifyExpectedLogMessage();
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("OLD_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("OLD_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QVERIFY(fact->name().isEmpty());
 }
@@ -303,9 +302,8 @@ void PX4ParameterMetaDataTest::_rejectInvalidType()
     QVERIFY(meta);
 
     expectLogMessage("FactSystem.FactMetaData", QtWarningMsg, QRegularExpression("Unknown type \"BADTYPE\""));
-    expectLogMessage("FirmwarePlugin.PX4ParameterMetaData", QtWarningMsg,
-                     QRegularExpression("Skipping invalid parameter metadata: \"TEST_BAD\""));
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_BAD", FactMetaData::valueTypeInt32);
+    expectLogMessage("FirmwarePlugin.PX4ParameterMetaData", QtWarningMsg, QRegularExpression("Skipping invalid parameter metadata: \"TEST_BAD\""));
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_BAD", FactMetaData::valueTypeInt32);
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QVERIFY(fact);
@@ -332,7 +330,7 @@ void PX4ParameterMetaDataTest::_handleDuplicateParam()
     verifyExpectedLogMessage();
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("DUP_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("DUP_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->shortDescription(), "Second");
     QCOMPARE(fact->rawDefaultValue().toInt(), 2);
@@ -346,7 +344,7 @@ void PX4ParameterMetaDataTest::_getMetaDataFallback()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_PARAM"_s, u"Int32"_s, extra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("NONEXISTENT", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta->getMetaDataForFact("NONEXISTENT", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QCOMPARE(fact->type(), FactMetaData::valueTypeFloat);
 }
@@ -355,18 +353,14 @@ void PX4ParameterMetaDataTest::_getParameterMetaDataVersionInfo()
 {
     // Schema-only version (no parameter_version_major/minor) → null
     const QByteArray schemaData = QJsonDocument(_makeRoot({}, 1)).toJson(QJsonDocument::Compact);
-    QTemporaryFile schemaFile;
-    QVERIFY(writeJsonToTempFile(schemaFile, schemaData));
-    QVERIFY(ParameterMetaData::versionFromMetaDataFile(schemaFile.fileName()).isNull());
+    QVERIFY(ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("schema.json"), schemaData)).isNull());
 
     // Explicit parameter catalog version → extracted
     QJsonObject versioned = _makeRoot({}, 1);
     versioned[u"parameter_version_major"_s] = 1;
     versioned[u"parameter_version_minor"_s] = 15;
     const QByteArray versionedData = QJsonDocument(versioned).toJson(QJsonDocument::Compact);
-    QTemporaryFile versionedFile;
-    QVERIFY(writeJsonToTempFile(versionedFile, versionedData));
-    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(versionedFile.fileName());
+    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("versioned.json"), versionedData));
     QCOMPARE(version.majorVersion(), 1);
     QCOMPARE(version.minorVersion(), 15);
 }
@@ -380,14 +374,14 @@ void PX4ParameterMetaDataTest::_parseCategory()
     QScopedPointer<PX4ParameterMetaData> meta(_loadFromJson({_makeParam(u"TEST_CAT"_s, u"Int32"_s, devExtra)}, nullptr));
     QVERIFY(meta);
 
-    FactMetaData *fact = meta->getMetaDataForFact("TEST_CAT", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = meta->getMetaDataForFact("TEST_CAT", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->category(), "Developer");
 
     // Default category should be "Standard"
     QScopedPointer<PX4ParameterMetaData> meta2(_loadFromJson({_makeParam(u"TEST_STD"_s, u"Int32"_s)}, nullptr));
     QVERIFY(meta2);
-    FactMetaData *fact2 = meta2->getMetaDataForFact("TEST_STD", FactMetaData::valueTypeInt32);
+    FactMetaData* fact2 = meta2->getMetaDataForFact("TEST_STD", FactMetaData::valueTypeInt32);
     QVERIFY(fact2);
     QCOMPARE(fact2->category(), "Standard");
 }
@@ -395,21 +389,14 @@ void PX4ParameterMetaDataTest::_parseCategory()
 void PX4ParameterMetaDataTest::_getVersionInfoMissingFile()
 {
     expectLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg, QRegularExpression("Failed to read parameter meta data file:"));
-    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(
-        QStringLiteral("/nonexistent/path/file.json"));
+    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(QStringLiteral("/nonexistent/path/file.json"));
     verifyExpectedLogMessage();
     QVERIFY(version.isNull());
 }
 
 void PX4ParameterMetaDataTest::_getVersionInfoInvalidJson()
 {
-    QTemporaryFile tmpFile;
-    tmpFile.setFileTemplate(QStringLiteral("XXXXXX.json"));
-    QVERIFY(tmpFile.open());
-    tmpFile.write("not valid json{{{");
-    tmpFile.close();
-
-    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(tmpFile.fileName());
+    const QVersionNumber version = ParameterMetaData::versionFromMetaDataFile(writeTempFile(QStringLiteral("invalid.json"), "not valid json{{{"));
     QVERIFY(version.isNull());
 }
 
@@ -424,7 +411,7 @@ void PX4ParameterMetaDataTest::_loadGuard()
     // Second load should be ignored — _parameterMetaDataLoaded guard
     first->loadParameterFactMetaDataFile(QStringLiteral("nonexistent.json"));
 
-    FactMetaData *fact = first->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
+    FactMetaData* fact = first->getMetaDataForFact("TEST_PARAM", FactMetaData::valueTypeInt32);
     QVERIFY(fact);
     QCOMPARE(fact->name(), "TEST_PARAM");
 }
@@ -436,7 +423,7 @@ void PX4ParameterMetaDataTest::_loadMissingFile()
     meta.loadParameterFactMetaDataFile(QStringLiteral("/nonexistent/path/file.json"));
     verifyExpectedLogMessage();
 
-    FactMetaData *fact = meta.getMetaDataForFact("ANY_PARAM", FactMetaData::valueTypeFloat);
+    FactMetaData* fact = meta.getMetaDataForFact("ANY_PARAM", FactMetaData::valueTypeFloat);
     QVERIFY(fact);
     QVERIFY(fact->name().isEmpty());
 }
@@ -446,10 +433,8 @@ void PX4ParameterMetaDataTest::_rejectOtherThread()
     PX4ParameterMetaData meta;
     bool factRejected = false;
 
-    expectLogMessage("FirmwarePlugin.ParameterMetaData", QtCriticalMsg,
-                     QRegularExpression("loadParameterFactMetaDataFile called from wrong thread"));
-    expectLogMessage("FirmwarePlugin.ParameterMetaData", QtCriticalMsg,
-                     QRegularExpression("getMetaDataForFact called from wrong thread"));
+    expectLogMessage("FirmwarePlugin.ParameterMetaData", QtCriticalMsg, QRegularExpression("loadParameterFactMetaDataFile called from wrong thread"));
+    expectLogMessage("FirmwarePlugin.ParameterMetaData", QtCriticalMsg, QRegularExpression("getMetaDataForFact called from wrong thread"));
     const std::unique_ptr<QThread> thread(QThread::create([&meta, &factRejected]() {
         meta.loadParameterFactMetaDataFile(QStringLiteral("/nonexistent/path/file.json"));
         factRejected = (meta.getMetaDataForFact("ANY_PARAM", FactMetaData::valueTypeFloat) == nullptr);
@@ -478,12 +463,12 @@ void PX4ParameterMetaDataTest::_loadBundledPX4MetaData()
     QVERIFY(version.isNull());
 
     // Spot-check well-known PX4 parameters
-    FactMetaData *adsb = meta.getMetaDataForFact("ADSB_CALLSIGN_1", FactMetaData::valueTypeInt32);
+    FactMetaData* adsb = meta.getMetaDataForFact("ADSB_CALLSIGN_1", FactMetaData::valueTypeInt32);
     QVERIFY(adsb);
     QCOMPARE(adsb->name(), "ADSB_CALLSIGN_1");
     QVERIFY(adsb->vehicleRebootRequired());
 
-    FactMetaData *emergc = meta.getMetaDataForFact("ADSB_EMERGC", FactMetaData::valueTypeInt32);
+    FactMetaData* emergc = meta.getMetaDataForFact("ADSB_EMERGC", FactMetaData::valueTypeInt32);
     QVERIFY(emergc);
     QCOMPARE(emergc->rawMin().toInt(), 0);
     QCOMPARE(emergc->rawMax().toInt(), 6);
@@ -515,28 +500,39 @@ void PX4ParameterMetaDataTest::_verifyFullPX4Parse()
     int withBitmask = 0;
     int withReboot = 0;
 
-    for (const QJsonValue &paramVal : parameters) {
+    for (const QJsonValue& paramVal : parameters) {
         const QJsonObject param = paramVal.toObject();
         const QString name = param.value(u"name").toString();
         const QString type = param.value(u"type").toString();
 
         bool unknownType = false;
         const FactMetaData::ValueType_t valueType = FactMetaData::stringToType(type, unknownType);
-        if (unknownType) continue;
+        if (unknownType) {
+            continue;
+        }
 
-        FactMetaData *fact = meta.getMetaDataForFact(name, valueType);
+        FactMetaData* fact = meta.getMetaDataForFact(name, valueType);
         QVERIFY2(fact, qPrintable(QString("getMetaDataForFact returned null for %1").arg(name)));
         QCOMPARE(fact->name(), name);
 
-        if (!fact->shortDescription().isEmpty()) withDesc++;
-        if (!fact->rawMin().isNull() && !fact->maxIsDefaultForType()) withMinMax++;
-        if (!fact->enumStrings().isEmpty()) withEnum++;
-        if (!fact->bitmaskStrings().isEmpty()) withBitmask++;
-        if (fact->vehicleRebootRequired()) withReboot++;
+        if (!fact->shortDescription().isEmpty()) {
+            withDesc++;
+        }
+        if (!fact->rawMin().isNull() && !fact->maxIsDefaultForType()) {
+            withMinMax++;
+        }
+        if (!fact->enumStrings().isEmpty()) {
+            withEnum++;
+        }
+        if (!fact->bitmaskStrings().isEmpty()) {
+            withBitmask++;
+        }
+        if (fact->vehicleRebootRequired()) {
+            withReboot++;
+        }
     }
 
-    QVERIFY2(withDesc > parameters.count() / 2,
-             qPrintable(QString("Only %1/%2 params have descriptions").arg(withDesc).arg(parameters.count())));
+    QVERIFY2(withDesc > parameters.count() / 2, qPrintable(QString("Only %1/%2 params have descriptions").arg(withDesc).arg(parameters.count())));
     QVERIFY2(withMinMax > 0, "Expected at least one PX4 parameter with min/max metadata");
     QVERIFY2(withEnum > 0, "Expected at least one PX4 parameter with enum metadata");
     QVERIFY2(withBitmask > 0, "Expected at least one PX4 parameter with bitmask metadata");
@@ -545,12 +541,9 @@ void PX4ParameterMetaDataTest::_verifyFullPX4Parse()
 
 void PX4ParameterMetaDataTest::_versionFromFileName()
 {
-    QCOMPARE(ParameterMetaData::versionFromFileName("ParameterFactMetaData_3.4.7.json"),
-             QVersionNumber(4, 7));
-    QCOMPARE(ParameterMetaData::versionFromFileName("Foo.1.0.json"),
-             QVersionNumber(1, 0));
-    QCOMPARE(ParameterMetaData::versionFromFileName("cache/PX4.12.34.json"),
-             QVersionNumber(12, 34));
+    QCOMPARE(ParameterMetaData::versionFromFileName("ParameterFactMetaData_3.4.7.json"), QVersionNumber(4, 7));
+    QCOMPARE(ParameterMetaData::versionFromFileName("Foo.1.0.json"), QVersionNumber(1, 0));
+    QCOMPARE(ParameterMetaData::versionFromFileName("cache/PX4.12.34.json"), QVersionNumber(12, 34));
 }
 
 void PX4ParameterMetaDataTest::_versionFromFileNameNoMatch()
@@ -583,4 +576,4 @@ void PX4ParameterMetaDataTest::_versionFromJsonDataNoVersion()
     QVERIFY(ParameterMetaData::versionFromJsonData("not json{{{").isNull());
 }
 
-UT_REGISTER_TEST(PX4ParameterMetaDataTest, TestLabel::Unit)
+UT_REGISTER_TEST(PX4ParameterMetaDataTest)

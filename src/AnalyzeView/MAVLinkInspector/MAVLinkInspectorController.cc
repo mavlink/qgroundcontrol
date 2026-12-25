@@ -1,4 +1,7 @@
 #include "MAVLinkInspectorController.h"
+
+#include <QtQml/QQmlEngine>
+
 #include "MAVLinkChartController.h"
 #include "MAVLinkMessage.h"
 #include "MAVLinkProtocol.h"
@@ -8,41 +11,35 @@
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
 
-#include <QtQml/QQmlEngine>
-
 QGC_LOGGING_CATEGORY(MAVLinkInspectorControllerLog, "AnalyzeView.MAVLinkInspectorController")
 
-MAVLinkInspectorController::TimeScale_st::TimeScale_st(const QString &label_, uint32_t timeScale_)
+MAVLinkInspectorController::TimeScale_st::TimeScale_st(const QString& label_, uint32_t timeScale_)
     : label(label_)
     , timeScale(timeScale_)
-{
-
-}
+{}
 
 /*===========================================================================*/
 
-MAVLinkInspectorController::Range_st::Range_st(const QString &label_, qreal range_)
+MAVLinkInspectorController::Range_st::Range_st(const QString& label_, qreal range_)
     : label(label_)
     , range(range_)
-{
-
-}
+{}
 
 /*===========================================================================*/
 
-MAVLinkInspectorController::MAVLinkInspectorController(QObject *parent)
+MAVLinkInspectorController::MAVLinkInspectorController(QObject* parent)
     : QObject(parent)
     , _updateFrequencyTimer(new QTimer(this))
     , _systems(new QmlObjectListModel(this))
 {
     // qCDebug(MAVLinkInspectorControllerLog) << Q_FUNC_INFO << this;
 
-    MultiVehicleManager *const multiVehicleManager = MultiVehicleManager::instance();
-    (void) connect(multiVehicleManager, &MultiVehicleManager::vehicleAdded,   this, &MAVLinkInspectorController::_vehicleAdded);
+    MultiVehicleManager* const multiVehicleManager = MultiVehicleManager::instance();
+    (void) connect(multiVehicleManager, &MultiVehicleManager::vehicleAdded, this, &MAVLinkInspectorController::_vehicleAdded);
     (void) connect(multiVehicleManager, &MultiVehicleManager::vehicleRemoved, this, &MAVLinkInspectorController::_vehicleRemoved);
     (void) connect(multiVehicleManager, &MultiVehicleManager::activeVehicleChanged, this, &MAVLinkInspectorController::_setActiveVehicle);
 
-    MAVLinkProtocol *const mavlinkProtocol = MAVLinkProtocol::instance();
+    MAVLinkProtocol* const mavlinkProtocol = MAVLinkProtocol::instance();
     (void) connect(mavlinkProtocol, &MAVLinkProtocol::messageReceived, this, &MAVLinkInspectorController::_receiveMessage);
     (void) connect(_updateFrequencyTimer, &QTimer::timeout, this, &MAVLinkInspectorController::_refreshFrequency);
 
@@ -50,23 +47,23 @@ MAVLinkInspectorController::MAVLinkInspectorController(QObject *parent)
     _updateFrequencyTimer->setSingleShot(false);
     _updateFrequencyTimer->start();
 
-    _timeScaleSt.append(new TimeScale_st(tr("5 Sec"),    5 * 1000));
-    _timeScaleSt.append(new TimeScale_st(tr("10 Sec"),  10 * 1000));
-    _timeScaleSt.append(new TimeScale_st(tr("30 Sec"),  30 * 1000));
-    _timeScaleSt.append(new TimeScale_st(tr("60 Sec"),  60 * 1000));
-    _timeScaleSt.append(new TimeScale_st(tr("2 Min"),  120 * 1000));
-    _timeScaleSt.append(new TimeScale_st(tr("5 Min"),  300 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("5 Sec"), 5 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("10 Sec"), 10 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("30 Sec"), 30 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("60 Sec"), 60 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("2 Min"), 120 * 1000));
+    _timeScaleSt.append(new TimeScale_st(tr("5 Min"), 300 * 1000));
 
-    _rangeSt.append(new Range_st(tr("Auto"),    0));
-    _rangeSt.append(new Range_st(tr("10,000"),  10000));
-    _rangeSt.append(new Range_st(tr("1,000"),   1000));
-    _rangeSt.append(new Range_st(tr("100"),     100));
-    _rangeSt.append(new Range_st(tr("10"),      10));
-    _rangeSt.append(new Range_st(tr("1"),       1));
-    _rangeSt.append(new Range_st(tr("0.1"),     0.1));
-    _rangeSt.append(new Range_st(tr("0.01"),    0.01));
-    _rangeSt.append(new Range_st(tr("0.001"),   0.001));
-    _rangeSt.append(new Range_st(tr("0.0001"),  0.0001));
+    _rangeSt.append(new Range_st(tr("Auto"), 0));
+    _rangeSt.append(new Range_st(tr("10,000"), 10000));
+    _rangeSt.append(new Range_st(tr("1,000"), 1000));
+    _rangeSt.append(new Range_st(tr("100"), 100));
+    _rangeSt.append(new Range_st(tr("10"), 10));
+    _rangeSt.append(new Range_st(tr("1"), 1));
+    _rangeSt.append(new Range_st(tr("0.1"), 0.1));
+    _rangeSt.append(new Range_st(tr("0.01"), 0.01));
+    _rangeSt.append(new Range_st(tr("0.001"), 0.001));
+    _rangeSt.append(new Range_st(tr("0.0001"), 0.0001));
 }
 
 MAVLinkInspectorController::~MAVLinkInspectorController()
@@ -82,7 +79,7 @@ QStringList MAVLinkInspectorController::systemNames() const
 {
     QStringList names;
     for (int i = 0; i < _systems->count(); i++) {
-        const QGCMAVLinkSystem *const system = qobject_cast<const QGCMAVLinkSystem*>(_systems->get(i));
+        const QGCMAVLinkSystem* const system = qobject_cast<const QGCMAVLinkSystem*>(_systems->get(i));
         if (system) {
             names << tr("System %1").arg(system->id());
         }
@@ -93,7 +90,7 @@ QStringList MAVLinkInspectorController::systemNames() const
 QStringList MAVLinkInspectorController::timeScales()
 {
     if (_timeScales.isEmpty()) {
-        for (const TimeScale_st *timeScale : _timeScaleSt) {
+        for (const TimeScale_st* timeScale : _timeScaleSt) {
             _timeScales << timeScale->label;
         }
     }
@@ -104,7 +101,7 @@ QStringList MAVLinkInspectorController::timeScales()
 QStringList MAVLinkInspectorController::rangeList()
 {
     if (_rangeList.isEmpty()) {
-        for (const Range_st *range : _rangeSt) {
+        for (const Range_st* range : _rangeSt) {
             _rangeList << range->label;
         }
     }
@@ -112,7 +109,7 @@ QStringList MAVLinkInspectorController::rangeList()
     return _rangeList;
 }
 
-void MAVLinkInspectorController::_setActiveVehicle(Vehicle *vehicle)
+void MAVLinkInspectorController::_setActiveVehicle(Vehicle* vehicle)
 {
     if (vehicle) {
         QGCMAVLinkSystem* const system = _findVehicle(vehicle->id());
@@ -131,7 +128,7 @@ void MAVLinkInspectorController::_setActiveVehicle(Vehicle *vehicle)
 QGCMAVLinkSystem* MAVLinkInspectorController::_findVehicle(quint32 id)
 {
     for (int i = 0; i < _systems->count(); i++) {
-        QGCMAVLinkSystem *const system = qobject_cast<QGCMAVLinkSystem*>(_systems->get(i));
+        QGCMAVLinkSystem* const system = qobject_cast<QGCMAVLinkSystem*>(_systems->get(i));
         if (system && (system->id() == id)) {
             return system;
         }
@@ -143,13 +140,13 @@ QGCMAVLinkSystem* MAVLinkInspectorController::_findVehicle(quint32 id)
 void MAVLinkInspectorController::_refreshFrequency()
 {
     for (int i = 0; i < _systems->count(); i++) {
-        QGCMAVLinkSystem *const system = qobject_cast<QGCMAVLinkSystem*>(_systems->get(i));
+        QGCMAVLinkSystem* const system = qobject_cast<QGCMAVLinkSystem*>(_systems->get(i));
         if (!system) {
             continue;
         }
 
         for (int messageIndex = 0; messageIndex < system->messages()->count(); messageIndex++) {
-            QGCMAVLinkMessage *const msg = qobject_cast<QGCMAVLinkMessage*>(system->messages()->get(messageIndex));
+            QGCMAVLinkMessage* const msg = qobject_cast<QGCMAVLinkMessage*>(system->messages()->get(messageIndex));
             if (msg) {
                 msg->updateFreq();
             }
@@ -157,7 +154,7 @@ void MAVLinkInspectorController::_refreshFrequency()
     }
 }
 
-void MAVLinkInspectorController::_vehicleAdded(Vehicle *vehicle)
+void MAVLinkInspectorController::_vehicleAdded(Vehicle* vehicle)
 {
     QGCMAVLinkSystem* sys = _findVehicle(vehicle->id());
 
@@ -170,7 +167,7 @@ void MAVLinkInspectorController::_vehicleAdded(Vehicle *vehicle)
 
     (void) connect(vehicle, &Vehicle::mavlinkMsgIntervalsChanged, sys, [sys](uint8_t compid, uint16_t msgId, int32_t rate) {
         for (int i = 0; i < sys->messages()->count(); i++) {
-            QGCMAVLinkMessage *const msg = qobject_cast<QGCMAVLinkMessage*>(sys->messages()->get(i));
+            QGCMAVLinkMessage* const msg = qobject_cast<QGCMAVLinkMessage*>(sys->messages()->get(i));
             if ((msg->compId() == compid) && (msg->id() == msgId)) {
                 msg->setTargetRateHz(rate);
                 break;
@@ -181,7 +178,7 @@ void MAVLinkInspectorController::_vehicleAdded(Vehicle *vehicle)
     emit systemsChanged();
 }
 
-void MAVLinkInspectorController::_vehicleRemoved(const Vehicle *vehicle)
+void MAVLinkInspectorController::_vehicleRemoved(const Vehicle* vehicle)
 {
     QGCMAVLinkSystem* const system = _findVehicle(vehicle->id());
     if (!system) {
@@ -194,12 +191,12 @@ void MAVLinkInspectorController::_vehicleRemoved(const Vehicle *vehicle)
     emit systemsChanged();
 }
 
-void MAVLinkInspectorController::_receiveMessage(LinkInterface *link, const mavlink_message_t &message)
+void MAVLinkInspectorController::_receiveMessage(LinkInterface* link, const mavlink_message_t& message)
 {
     Q_UNUSED(link);
 
-    QGCMAVLinkMessage *msg = nullptr;
-    QGCMAVLinkSystem *system = _findVehicle(message.sysid);
+    QGCMAVLinkMessage* msg = nullptr;
+    QGCMAVLinkSystem* system = _findVehicle(message.sysid);
     const QString instanceValue = QGCMAVLinkMessage::extractInstanceValue(message);
 
     if (!system) {
@@ -225,7 +222,7 @@ void MAVLinkInspectorController::_receiveMessage(LinkInterface *link, const mavl
 
 void MAVLinkInspectorController::setActiveSystem(quint32 systemId)
 {
-    QGCMAVLinkSystem *const system = _findVehicle(systemId);
+    QGCMAVLinkSystem* const system = _findVehicle(systemId);
     if (system != _activeSystem) {
         _activeSystem = system;
         emit activeSystemChanged();
@@ -238,7 +235,7 @@ void MAVLinkInspectorController::setMessageInterval(int32_t rate) const
         return;
     }
 
-    MultiVehicleManager *const multiVehicleManager = MultiVehicleManager::instance();
+    MultiVehicleManager* const multiVehicleManager = MultiVehicleManager::instance();
     if (!multiVehicleManager) {
         return;
     }
@@ -248,12 +245,12 @@ void MAVLinkInspectorController::setMessageInterval(int32_t rate) const
         return;
     }
 
-    Vehicle *const vehicle = multiVehicleManager->getVehicleById(sysId);
+    Vehicle* const vehicle = multiVehicleManager->getVehicleById(sysId);
     if (!vehicle) {
         return;
     }
 
-    const QGCMAVLinkMessage *const msg = _activeSystem->selectedMsg();
+    const QGCMAVLinkMessage* const msg = _activeSystem->selectedMsg();
     if (!msg) {
         return;
     }
@@ -274,6 +271,6 @@ quint32 MAVLinkInspectorController::_selectedSystemID() const
 
 uint8_t MAVLinkInspectorController::_selectedComponentID() const
 {
-    const QGCMAVLinkMessage *const msg = _activeSystem ? _activeSystem->selectedMsg() : nullptr;
+    const QGCMAVLinkMessage* const msg = _activeSystem ? _activeSystem->selectedMsg() : nullptr;
     return (msg ? msg->compId() : 0);
 }

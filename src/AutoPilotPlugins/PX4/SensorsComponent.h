@@ -11,8 +11,10 @@ class SensorsComponent : public VehicleComponent
 public:
     SensorsComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
-    Q_PROPERTY(bool airspeedCalSupported    READ _airspeedCalSupported  STORED false NOTIFY setupCompleteChanged)
-    Q_PROPERTY(bool airspeedCalRequired     READ _airspeedCalRequired   STORED false NOTIFY setupCompleteChanged)
+    // clang-format off
+    Q_PROPERTY(bool airspeedCalSupported READ _airspeedCalSupported STORED false NOTIFY setupCompleteChanged)
+    Q_PROPERTY(bool airspeedCalRequired  READ _airspeedCalRequired  STORED false NOTIFY setupCompleteChanged)
+    // clang-format on
 
     // Virtuals from VehicleComponent
     QStringList setupCompleteChangedTriggerList(void) const override;
@@ -34,15 +36,15 @@ public:
     QStringList summaryChangedTriggerList() const override;
 
 private:
-    bool _airspeedCalSupported  (void) const;
-    bool _airspeedCalRequired   (void) const;
+    bool _airspeedCalSupported(void) const;
+    bool _airspeedCalRequired(void) const;
     bool _airspeedVehicle(void) const;
     bool _airspeedLegacyFirmware(void) const;
     bool _airspeedParamExists(const char* name) const;
     Fact* _airspeedParam(const char* name) const;
 
     const QString _name;
-    QStringList     _deviceIds;
+    QStringList _deviceIds;
 
     static constexpr const char* _airspeedCalParam = "SENS_DPRES_OFF";
     static constexpr const char* _airspeedPresentParam = "SYS_HAS_NUM_ASPD";

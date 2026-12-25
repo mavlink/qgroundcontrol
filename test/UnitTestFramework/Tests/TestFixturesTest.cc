@@ -15,81 +15,56 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "Fixtures/TestFixtures.h"
+#include "MockLink.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategoryManager.h"
+#include "QGCMAVLink.h"
 #include "SettingsManager.h"
 #include "SignalEmitter.h"
 #include "UnitTest.h"
+#include "UnitTestCoords.h"
 using namespace TestFixtures;
 
 // ============================================================================
 // Coordinate Fixtures Tests
 // ============================================================================
-void TestFixturesTest::_testCoordOrigin()
+void TestFixturesTest::_testCoordinateComparisons_data()
 {
+    QTest::addColumn<QGeoCoordinate>("actual");
+    QTest::addColumn<QGeoCoordinate>("expected");
+    QTest::addColumn<bool>("matches");
+
     const QGeoCoordinate origin = Coord::origin();
-    QCOMPARE(origin.latitude(), 0.0);
-    QCOMPARE(origin.longitude(), 0.0);
-    QCOMPARE(origin.altitude(), 0.0);
-    QVERIFY(origin.isValid());
+    QTest::newRow("invalid actual") << QGeoCoordinate() << origin << false;
+    QTest::newRow("invalid expected") << origin << QGeoCoordinate() << false;
+    QTest::newRow("both invalid") << QGeoCoordinate() << QGeoCoordinate() << false;
+    QTest::newRow("within tolerance") << origin.atDistanceAndAzimuth(0.5, 0) << origin << true;
+    QTest::newRow("outside tolerance") << origin.atDistanceAndAzimuth(2.0, 0) << origin << false;
 }
 
-void TestFixturesTest::_testCoordStandardLocations()
+void TestFixturesTest::_testCoordinateComparisons()
 {
-    // Zurich
-    const QGeoCoordinate zurich = Coord::zurich();
-    QVERIFY(zurich.isValid());
-    QVERIFY(zurich.latitude() > 47.0 && zurich.latitude() < 48.0);
-    QVERIFY(zurich.longitude() > 8.0 && zurich.longitude() < 9.0);
-    // San Francisco
-    const QGeoCoordinate sf = Coord::sanFrancisco();
-    QVERIFY(sf.isValid());
-    QVERIFY(sf.latitude() > 37.0 && sf.latitude() < 38.0);
-    QVERIFY(sf.longitude() > -123.0 && sf.longitude() < -122.0);
-}
+    QFETCH(QGeoCoordinate, actual);
+    QFETCH(QGeoCoordinate, expected);
+    QFETCH(bool, matches);
 
-void TestFixturesTest::_testCoordEdgeCases()
-{
-    // North pole
-    const QGeoCoordinate northPole = Coord::northPole();
-    QCOMPARE(northPole.latitude(), 90.0);
-    QVERIFY(northPole.isValid());
-    // South pole
-    const QGeoCoordinate southPole = Coord::southPole();
-    QCOMPARE(southPole.latitude(), -90.0);
-    QVERIFY(southPole.isValid());
-    // Date line
-    const QGeoCoordinate dateLinePlus = Coord::dateLinePlus();
-    QCOMPARE(dateLinePlus.longitude(), 180.0);
-    QVERIFY(dateLinePlus.isValid());
-    const QGeoCoordinate dateLineMinus = Coord::dateLineMinus();
-    QCOMPARE(dateLineMinus.longitude(), -180.0);
-    QVERIFY(dateLineMinus.isValid());
-}
-
-void TestFixturesTest::_testCoordPolygon()
-{
-    const QGeoCoordinate center = Coord::zurich();
-    // Test triangle
-    const QList<QGeoCoordinate> triangle = Coord::polygon(center, 3, 100.0);
-    QCOMPARE(triangle.count(), 3);
-    for (const QGeoCoordinate& coord : triangle) {
-        QVERIFY(coord.isValid());
-        // Each vertex should be approximately 100m from center
-        const double distance = center.distanceTo(coord);
-        QVERIFY(distance > 95.0 && distance < 105.0);
+    QString message;
+    QCOMPARE(QTest::compareCoords(actual, expected, 1.0, message), matches);
+    if (!matches) {
+        QEXPECT_FAIL("", "Coordinates must not compare equal", Continue);
     }
-    // Test square
-    const QList<QGeoCoordinate> square = Coord::polygon(center, 4, 200.0);
-    QCOMPARE(square.count(), 4);
-    // Test hexagon
-    const QList<QGeoCoordinate> hexagon = Coord::polygon(center, 6, 50.0);
-    QCOMPARE(hexagon.count(), 6);
-    // Simple shortcuts
-    const QList<QGeoCoordinate> simpleSquare = Coord::simpleSquare();
-    QCOMPARE(simpleSquare.count(), 4);
-    const QList<QGeoCoordinate> simpleTriangle = Coord::simpleTriangle();
-    QCOMPARE(simpleTriangle.count(), 3);
+    QCOMPARE_COORDS(actual, expected, 1.0);
+    if (!matches) {
+        QEXPECT_FAIL("", "Coordinates must not compare equal", Continue);
+    }
+    QVERIFY_COORDS_NEAR(actual, expected, 1.0);
+    if (matches) {
+        QCOMPARE_COORDS(actual, expected, 0.0);
+        QEXPECT_FAIL("", "Zero tolerance requires identical coordinates", Continue);
+        QVERIFY_COORDS_NEAR(actual, expected, 0.0);
+    }
 }
 
 void TestFixturesTest::_testCoordWaypointPath()
@@ -103,11 +78,7 @@ void TestFixturesTest::_testCoordWaypointPath()
     // Each subsequent waypoint should be ~100m from previous
     for (int i = 1; i < path.count(); ++i) {
         const double distance = path[i - 1].distanceTo(path[i]);
-        QVERIFY2(distance > 95.0 && distance < 105.0,
-                 qPrintable(QString("Distance between waypoints %1 and %2 is %3m, expected ~100m")
-                                .arg(i - 1)
-                                .arg(i)
-                                .arg(distance)));
+        QVERIFY2(distance > 95.0 && distance < 105.0, qPrintable(QString("Distance between waypoints %1 and %2 is %3m, expected ~100m").arg(i - 1).arg(i).arg(distance)));
     }
     // Test with different heading
     const QList<QGeoCoordinate> eastPath = Coord::waypointPath(start, 3, 200.0, 90.0);
@@ -118,84 +89,30 @@ void TestFixturesTest::_testCoordWaypointPath()
 }
 
 // ============================================================================
-// TempFile/TempDir Fixtures Tests
+// Temporary Folder Tests
 // ============================================================================
-void TestFixturesTest::_testTempFileFixture()
+void TestFixturesTest::_testTempFolder_data()
 {
-    QString filePath;
-    {
-        TempFileFixture tempFile;
-        QVERIFY(tempFile.isValid());
-        filePath = tempFile.path();
-        QVERIFY(!filePath.isEmpty());
-        QVERIFY(QFile::exists(filePath));
-        // Write and read back
-        const QByteArray testData = "Hello, World!";
-        QVERIFY(tempFile.write(testData));
-        QCOMPARE(tempFile.readAll(), testData);
+    // The folder of the first row must be gone in the second
+    QTest::addColumn<bool>("first");
+    QTest::newRow("first") << true;
+    QTest::newRow("second") << false;
+}
+
+void TestFixturesTest::_testTempFolder()
+{
+    static QString firstFolder;
+    QFETCH(bool, first);
+    const QString path = writeTempFile(QStringLiteral("subdir/test.txt"), "File content");
+    QCOMPARE(path, tempFilePath(QStringLiteral("subdir/test.txt")));
+    QVERIFY(path.startsWith(tempDirPath()));
+    QCOMPARE(TestFixtures::readFile(path), QByteArray("File content"));
+    if (first) {
+        firstFolder = tempDirPath();
+    } else {
+        QVERIFY(!firstFolder.isEmpty() && (firstFolder != tempDirPath()));
+        QVERIFY(!QFile::exists(firstFolder));
     }
-    // File should be deleted after fixture goes out of scope
-    QVERIFY(!QFile::exists(filePath));
-}
-
-void TestFixturesTest::_testTempFileFixtureWithTemplate()
-{
-    TempFileFixture tempFile("testfile_XXXXXX.txt");
-    QVERIFY(tempFile.isValid());
-    const QString path = tempFile.path();
-    QVERIFY(path.contains("testfile_"));
-    QVERIFY(path.endsWith(".txt"));
-    // Write QString content
-    QVERIFY(tempFile.write(QString("Test content")));
-    QCOMPARE(tempFile.readAll(), QByteArray("Test content"));
-}
-
-void TestFixturesTest::_testTempJsonFileFixture()
-{
-    TempJsonFileFixture tempJson;
-    QVERIFY(tempJson.isValid());
-    QVERIFY(tempJson.path().endsWith(".json"));
-
-    const QJsonObject object = {
-        {QStringLiteral("name"), QStringLiteral("qgc")},
-        {QStringLiteral("value"), 42}
-    };
-    QVERIFY(tempJson.writeJson(object));
-
-    QJsonParseError error {};
-    const QJsonDocument parsed = tempJson.readJson(&error);
-    QCOMPARE(error.error, QJsonParseError::NoError);
-    QCOMPARE(parsed.object().value(QStringLiteral("name")).toString(), QStringLiteral("qgc"));
-    QCOMPARE(parsed.object().value(QStringLiteral("value")).toInt(), 42);
-}
-
-void TestFixturesTest::_testTempDirFixture()
-{
-    QString dirPath;
-    {
-        TempDirFixture tempDir;
-        QVERIFY(tempDir.isValid());
-        dirPath = tempDir.path();
-        QVERIFY(!dirPath.isEmpty());
-        QVERIFY(QDir(dirPath).exists());
-    }
-    // Directory should be deleted after fixture goes out of scope
-    QVERIFY(!QDir(dirPath).exists());
-}
-
-void TestFixturesTest::_testTempDirFixtureCreateFile()
-{
-    TempDirFixture tempDir;
-    QVERIFY(tempDir.isValid());
-    // Create a file in the temp directory
-    const QByteArray content = "File content";
-    const QString filePath = tempDir.createFile("subdir/test.txt", content);
-    QVERIFY(!filePath.isEmpty());
-    QVERIFY(QFile::exists(filePath));
-    // Verify content
-    QFile file(filePath);
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    QCOMPARE(file.readAll(), content);
 }
 
 void TestFixturesTest::_testNetworkReplyFixture()
@@ -221,8 +138,7 @@ void TestFixturesTest::_testSingleInstanceLockFixture()
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     QSKIP("Single-instance lock fixture is only relevant on desktop targets");
 #else
-    const QString key = QStringLiteral("SingleInstanceLockFixtureTest_%1")
-                            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const QString key = QStringLiteral("SingleInstanceLockFixtureTest_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
 
     SingleInstanceLockFixture primary(key);
     QVERIFY(primary.isLocked());
@@ -243,7 +159,6 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 {
     TestFixturesSignalEmitter emitter;
     QSignalSpy spy(&emitter, &TestFixturesSignalEmitter::valueChanged);
-    QVERIFY(spy.isValid());
 
     QTimer::singleShot(20, &emitter, [&emitter]() { emitter.emitValueChanged(1); });
     QTimer::singleShot(40, &emitter, [&emitter]() { emitter.emitValueChanged(2); });
@@ -257,40 +172,48 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 }
 
 // ============================================================================
-// SettingsFixture Tests
+// UnitTest Isolation Tests
 // ============================================================================
-void TestFixturesTest::_testSettingsFixtureRestore()
+void TestFixturesTest::_testSettingsRestored_data()
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    Fact* firmwareFact = appSettings->offlineEditingFirmwareClass();
-    // Get original value
-    const QVariant originalValue = firmwareFact->rawValue();
-    {
-        SettingsFixture settings;
-        // Change firmware type
-        settings.setOfflineFirmware(MAV_AUTOPILOT_ARDUPILOTMEGA);
-        // Verify it changed
-        QVERIFY(firmwareFact->rawValue() != originalValue);
-    }
-    // After fixture destruction, original value should be restored
-    QCOMPARE(firmwareFact->rawValue(), originalValue);
+    // Whichever row runs second sees what the first one left
+    QTest::addColumn<int>("run");
+    QTest::newRow("first") << 1;
+    QTest::newRow("second") << 2;
 }
 
-void TestFixturesTest::_testSettingsFixtureFactValue()
+void TestFixturesTest::_testSettingsRestored()
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    Fact* testFact = appSettings->offlineEditingVehicleClass();
-    const QVariant originalValue = testFact->rawValue();
-    const QVariant newValue = (originalValue.toInt() + 1) % 5;  // Cycle to a different value
-    {
-        SettingsFixture settings;
-        // Set a fact value
-        settings.setFactValue(testFact, newValue);
-        // Verify it changed
-        QCOMPARE(testFact->rawValue(), newValue);
-    }
-    // After fixture destruction, original value should be restored
-    QCOMPARE(testFact->rawValue(), originalValue);
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    Fact* const firmwareClass = appSettings->offlineEditingFirmwareClass();
+    QCOMPARE(firmwareClass->rawValue(), firmwareClass->rawDefaultValue());
+    firmwareClass->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
+    QVERIFY(firmwareClass->rawValue() != firmwareClass->rawDefaultValue());
+
+    // Set at boot, not to its default
+    Fact* const savePath = appSettings->savePath();
+    QVERIFY(savePath->rawValue() != savePath->rawDefaultValue());
+    static const QVariant bootSavePath = savePath->rawValue();
+    QCOMPARE(savePath->rawValue(), bootSavePath);
+    savePath->setRawValue(QDir::tempPath());
+}
+
+void TestFixturesTest::_testLeftoversNameVehiclesAndLinks()
+{
+    QVERIFY(leftovers().isEmpty());
+
+    MultiVehicleManager::instance()->init();
+    const QPointer<MockLink> mockLink = MockLink::startNoInitialConnectMockLink();
+    QVERIFY(mockLink);
+    const auto disconnect = qScopeGuard([&mockLink] {
+        if (mockLink) {
+            mockLink->disconnect();
+        }
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(leftovers().contains(QStringLiteral("vehicle")), TestTimeout::longMs());
+    QVERIFY(leftovers().contains(QStringLiteral("link")));
+    // A link which a fixture keeps is not a leftover, and neither is its vehicle
+    QCOMPARE(leftovers(mockLink), QString());
 }
 
 // ============================================================================
@@ -313,4 +236,4 @@ void TestFixturesTest::_testLoggingCategoryFixtureRestore()
     }
 }
 
-UT_REGISTER_TEST(TestFixturesTest, TestLabel::Unit)
+UT_REGISTER_TEST(TestFixturesTest)

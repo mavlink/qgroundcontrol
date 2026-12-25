@@ -18,8 +18,7 @@ public:
     /// How long open() keeps retrying a device it is not permitted to open yet.
     static constexpr std::chrono::milliseconds OPEN_TIMEOUT{30000};
 
-    SerialGPSTransport(QString device, GPSCancelToken cancelToken,
-                       std::chrono::milliseconds openTimeout = OPEN_TIMEOUT);
+    SerialGPSTransport(QString device, GPSCancelToken cancelToken, std::chrono::milliseconds openTimeout = OPEN_TIMEOUT);
     ~SerialGPSTransport() override;
 
     /// Open the device, retrying briefly while it settles after startup. Aborts the
@@ -30,6 +29,7 @@ public:
     bool fatalError() const override;
 
     bool setBaudrate(unsigned baudrate) override;
+    bool discardInput() override;
 
 protected:
     QIODevice* device() const override;

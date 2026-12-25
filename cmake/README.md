@@ -8,8 +8,8 @@ entry point for normal builds.
 
 | Path | Purpose |
 | --- | --- |
-| `*.cmake` | Build options (`CustomOptions.cmake`), shared helpers (`Helpers.cmake`), and test registration (`QGCTest.cmake`) |
-| `*.in` | Templates configured into the build directory: `CTestCustom.cmake.in` (Valgrind memcheck) and `ccache-launcher.cmd.in` (Windows ccache launcher) |
+| `*.cmake` | Build options (`CustomOptions.cmake`), shared helpers (`Helpers.cmake`), the compiler, moc and rcc launchers (`Launchers.cmake`), and test registration (`QGCTest.cmake`) |
+| `*.in` | Template configured into the build directory: `CTestCustom.cmake.in` (test and output filters) |
 | `GStreamer/` | GStreamer discovery, download, validation, installation, and pure-CMake tests |
 | `install/` | Runtime deployment and package assembly |
 | `modules/` | Reusable project modules and dependency helpers |
@@ -43,20 +43,15 @@ are pinned at their call. Besides Qt, the Android toolchain and GStreamer, it pi
 
 - `android.openssl_version` and `android.openssl_sha256`: the OpenSSL release `modules/AndroidOpenSSL.cmake` builds
   from source for the APK.
-- `appimage.linuxdeploy`, `appimage.appimagetool` and `appimage.appimagelint`: the release tag and per-processor
-  SHA-256 of each tool `install/CreateAppImage.cmake` downloads. appimagelint publishes only a `continuous` release
-  that is rebuilt in place, so its digest pins one reviewed build: once upstream replaces it, a build that runs the
-  lint warns, skips it and names the new digest to review and pin. The lint (`QGC_RUN_APPIMAGELINT`, default `ON`
-  except on Fedora and Arch) runs only in local packaging: CI's `cmake-configure` action and the Docker and VM builds
-  (`deploy/docker/entrypoint.py`, `deploy/multipass/build_in_vm.py`) pass `-DQGC_RUN_APPIMAGELINT=OFF`, so no CI job
-  downloads or checks appimagelint.
+- `appimage.linuxdeploy` and `appimage.appimagetool`: the release tag and per-processor SHA-256 of each tool
+  `install/CreateAppImage.cmake` downloads.
 
 ArduPilot's parameter metadata has no releases, so `src/FirmwarePlugin/APM/CMakeLists.txt` pins a commit of its `main`
 branch. `qgc_git_sparse_checkout()` (`modules/GitSparseCheckout.cmake`) fetches that commit alone and checks out only
 the parameter definitions, into a directory of the CPM source cache named for the commit.
 
-Renovate proposes updates for all of these; which wait for approval, which need digests added by hand, and which are
-not updated (appimagelint) is described in the [dependency notes](../.github/ci-notes/dependencies.md#renovate), and
+Renovate proposes updates for all of these; which wait for approval and which need digests added by hand is described in
+the [dependency notes](../.github/ci-notes/dependencies.md#renovate), and
 adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-dependency). CI keys its CPM source
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
@@ -82,7 +77,7 @@ launcher is newer than its output.
 `modules/PythonVenv.cmake` points `Python3_EXECUTABLE` at the tools environment (`tools/.venv`, or `QGC_PYTHON_ENV`).
 When the environment is missing or fails `install_python.py scripts --check` (which includes an interpreter older than
 `requires-python`), it runs the installer through uv, which supplies the Python named in `tools/.python-version`; the
-host needs uv but no particular `python3`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
+host needs no particular `python3`, and without uv configure downloads the pinned release into `.cache/uv`. `QGC_AUTO_PYTHON_VENV=OFF` turns that off: an existing environment is used
 as is, and without one configure looks for a system Python of at least that version.
 
 `QGC_USE_LLD_LINK` (default `OFF`) links MSVC builds with `lld-link` through `CMAKE_LINKER_TYPE` (CMake 3.29+). It
@@ -91,12 +86,20 @@ and multi-config builds, which keep `link.exe`. CMake must find `lld-link` when 
 `cl.exe` or on `PATH`: install LLVM, or add `VC\Tools\Llvm\x64\bin` from Visual Studio's "C++ Clang tools"), or take
 it from `-DCMAKE_LINKER_LLD=<path>` on a fresh configure; otherwise configure keeps `link.exe`.
 
+`QGC_USE_RELEASE_QT` (default `OFF`) links MSVC Debug builds to the release Qt and C++ runtime, as Debug builds on
+other platforms do. QGC's own code stays a Debug build; Qt's internal assertions and the debug runtime's heap and
+iterator checks are lost. Change it only on a fresh configure.
+
 Run the CMake lint hooks on the files you change:
 
 ```bash
 prek run cmake-format --files path/to/file.cmake
 prek run cmake-lint --files path/to/file.cmake
 ```
+
+`cmake-format` and `cmake-lint` use the 180-column limit in [`tools/configs/cmake-format.yaml`](../tools/configs/cmake-format.yaml).
+The optional `gersemi` formatter also uses 180 columns, configured in
+[`tools/configs/gersemirc.yaml`](../tools/configs/gersemirc.yaml).
 
 The manual-stage `gersemi` hook trials [gersemi](https://github.com/BlankSpruce/gersemi) as a cmakelang
 replacement: `prek run gersemi --hook-stage manual --files path/to/file.cmake` prints the diff it would apply
@@ -105,29 +108,20 @@ cmake-format and cmake-lint remain the enforced checks.
 
 ## Tests
 
-After configuring a build with tests enabled, run the shared-module (`tests/`) and GStreamer (`GStreamer/tests/`,
-also labelled `GStreamer`) script and fixture tests with:
+With tests enabled, `ctest --test-dir build --output-on-failure -L CMake` runs the script and fixture tests of the
+shared modules (`tests/`) and of GStreamer (`GStreamer/tests/`, also labelled `GStreamer`).
 
-```bash
-ctest --test-dir build --output-on-failure -L CMake
-```
-
-Use `just configure`, `just build`, and the relevant CTest labels for the final validation described
-in the root [AGENTS.md](../AGENTS.md).
-
-`QGCTest.cmake` provides `add_qgc_test()` (see [test/README.md](../test/README.md#register-in-cmakeliststxt)), the
-`check*` convenience targets, and these cache options:
+`QGCTest.cmake` provides `add_qgc_test_suites()` and `add_qgc_test()`
+([registering a test](../test/README.md#register-in-cmakeliststxt)), the `check*` targets, and these cache options.
+The timeouts and sanitizer behavior are described in [test/README.md](../test/README.md#labels-and-timeouts).
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | Per-label CTest timeouts in seconds; sanitizer builds raise them |
-| `QGC_TEST_PARALLEL_LEVEL` | Logical cores | Parallelism of the `check*` targets |
+| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer, coverage and MSVC Debug builds raise them |
+| `QGC_TEST_PARALLEL_LEVEL` | 2 × logical cores | CTest slots of the `check*` targets |
 | `QGC_TEST_FLAKY_REPEAT` | 3 | `check-flaky` repeat count |
 | `QGC_TEST_ONSCREEN` | `OFF` | Run tests on the native display instead of offscreen |
 | `QGC_TEST_DETECT_LEAKS` | `OFF` | Let ASan run LSan leak detection, which needs `ptrace` permission |
-
-Sanitizer builds set each enabled sanitizer's `*SAN_OPTIONS` (with `halt_on_error=1`) on every CTest test, so
-findings fail the test; the values replace any set in the calling environment.
 
 ## GStreamer
 
@@ -143,8 +137,8 @@ Vulkan Qt Quick and GLMemory on Linux, GLMemory on Android, IOSurface on Apple p
 together on Windows. `QGC_GST_ENABLE_AHARDWAREBUFFER` (Android, OFF by default) adds the AHardwareBuffer path: no
 sink bin can reach it at runtime, and no GStreamer SDK has the header it is written against ("Opt-in AHardwareBuffer
 path" in the [GStreamer README](../src/VideoManager/GStreamer/README.md#hwbuffers--gpu-paths)). A path whose
-GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only. CI
-compiles the GStreamer module once more with the paths off.
+GStreamer pieces configure doesn't find is left out, and a build with none shows video through the CPU only, as
+`Linux-custom` does.
 
 ## Presets
 
@@ -187,9 +181,15 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 
 - `Linux-coverage` — Debug with tests and `QGC_ENABLE_COVERAGE=ON`, in `build/Linux-coverage`.
 - `Linux-sanitizers` — Debug with tests, ASan + UBSan and `QGC_TEST_DETECT_LEAKS=ON`, in `build/Linux-sanitizers`;
-  its test preset also excludes `NoSanitizer`. `cmake --workflow --preset Linux-sanitizers` reproduces CI's
-  sanitizer job.
+  its test preset also excludes `NoSanitizer`. The one preset that builds the optional compression formats
+  (`QGC_ENABLE_7ZIP`, `QGC_ENABLE_TAR`, ...), so their tests run in CI. `cmake --workflow --preset Linux-sanitizers`
+  reproduces CI's sanitizer job.
+- `Linux-tsan` — Debug with tests and ThreadSanitizer, in `build/Linux-tsan`; its test preset also excludes
+  `NoSanitizer` and `NoThreadSanitizer`.
+- `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.
 - `iOS-simulator` — x86_64 simulator Debug build without tests.
+
+`macOS-ci-debug` and `Windows-ci-debug` are the unity Debug builds whose tests CI runs on those platforms.
 
 The `just configure` and `just build` recipes use the matching `default*` configure and build
 presets for `BUILD_TYPE`. `just test` always uses the `default` test preset and passes `BUILD_TYPE`

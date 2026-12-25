@@ -6,7 +6,6 @@
 
 #include "QGCSqlHelper.h"
 #include "UnitTestList.h"
-#include <QtCore/QTemporaryDir>
 
 void QGCSqlHelperTest::_escapeLikePattern()
 {
@@ -31,8 +30,7 @@ void QGCSqlHelperTest::_escapeLikePattern()
 
 void QGCSqlHelperTest::_scopedConnectionOpen()
 {
-    QTemporaryDir tempDir;
-    const QString dbPath = tempDir.filePath(QStringLiteral("test.db"));
+    const QString dbPath = tempFilePath(QStringLiteral("test.db"));
 
     {
         QGCSqlHelper::ScopedConnection conn(dbPath);
@@ -56,8 +54,7 @@ void QGCSqlHelperTest::_scopedConnectionOpen()
 
 void QGCSqlHelperTest::_scopedConnectionReadOnly()
 {
-    QTemporaryDir tempDir;
-    const QString dbPath = tempDir.filePath(QStringLiteral("readonly.db"));
+    const QString dbPath = tempFilePath(QStringLiteral("readonly.db"));
 
     // Create a database with data first
     {
@@ -92,8 +89,7 @@ void QGCSqlHelperTest::_scopedConnectionInvalidPath()
 
 void QGCSqlHelperTest::_scopedConnectionUniqueNames()
 {
-    QTemporaryDir tempDir;
-    const QString dbPath = tempDir.filePath(QStringLiteral("unique.db"));
+    const QString dbPath = tempFilePath(QStringLiteral("unique.db"));
 
     // Open two connections simultaneously — should not conflict
     QGCSqlHelper::ScopedConnection conn1(dbPath);
@@ -112,8 +108,7 @@ void QGCSqlHelperTest::_scopedConnectionUniqueNames()
 
 void QGCSqlHelperTest::_scopedConnectionCleanup()
 {
-    QTemporaryDir tempDir;
-    const QString dbPath = tempDir.filePath(QStringLiteral("cleanup.db"));
+    const QString dbPath = tempFilePath(QStringLiteral("cleanup.db"));
     const int beforeCount = QSqlDatabase::connectionNames().size();
 
     {
@@ -128,8 +123,7 @@ void QGCSqlHelperTest::_scopedConnectionCleanup()
 
 void QGCSqlHelperTest::_applySqlitePragmas()
 {
-    QTemporaryDir tempDir;
-    const QString dbPath = tempDir.filePath(QStringLiteral("pragma.db"));
+    const QString dbPath = tempFilePath(QStringLiteral("pragma.db"));
 
     // ScopedConnection applies pragmas automatically, verify them
     QGCSqlHelper::ScopedConnection conn(dbPath);
@@ -147,4 +141,4 @@ void QGCSqlHelperTest::_applySqlitePragmas()
     QCOMPARE(q.value(0).toInt(), 1);
 }
 
-UT_REGISTER_TEST(QGCSqlHelperTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCSqlHelperTest)

@@ -1,17 +1,18 @@
 #include "LinkManager.h"
-#include "LogReplayLink.h"
-#include "QGCNetworkHelper.h"
-#include "MAVLinkProtocol.h"
-#include "MultiVehicleManager.h"
+
 #include "AppMessages.h"
+#include "AutoConnectSettings.h"
+#include "BluetoothLink.h"
+#include "LogReplayLink.h"
+#include "MAVLinkProtocol.h"
+#include "MavlinkSettings.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkHelper.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
-#include "MavlinkSettings.h"
-#include "AutoConnectSettings.h"
 #include "TCPLink.h"
 #include "UDPLink.h"
-#include "BluetoothLink.h"
 
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialAutoConnect.h"
@@ -39,7 +40,7 @@ QGC_LOGGING_CATEGORY(LinkManagerVerboseLog, "Comms.LinkManager:verbose")
 
 Q_APPLICATION_STATIC(LinkManager, _linkManagerInstance);
 
-LinkManager::LinkManager(QObject *parent)
+LinkManager::LinkManager(QObject* parent)
     : QObject(parent)
     , _portListTimer(new QTimer(this))
     , _qmlConfigurations(new QmlObjectListModel(this))
@@ -50,11 +51,9 @@ LinkManager::LinkManager(QObject *parent)
     (void) qRegisterMetaType<LinkInterface*>("LinkInterface*");
 #ifndef QGC_NO_SERIAL_LINK
     (void) qRegisterMetaType<QGCSerialPortInfo>("QGCSerialPortInfo");
-    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, this,
-                   &LinkManager::_updateSerialPorts);
+    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, this, &LinkManager::_updateSerialPorts);
     // On Android the user's answer to a request for USB permission starts a scan of the ports.
-    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, this,
-                   &LinkManager::_connectLinkAwaitingUsbPermission);
+    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, this, &LinkManager::_connectLinkAwaitingUsbPermission);
 #endif
 }
 
@@ -63,7 +62,7 @@ LinkManager::~LinkManager()
     qCDebug(LinkManagerLog) << this;
 }
 
-LinkManager *LinkManager::instance()
+LinkManager* LinkManager::instance()
 {
     return _linkManagerInstance();
 }
@@ -84,32 +83,30 @@ void LinkManager::init()
     });
 #endif
     if (!_serialAutoConnect) {
-        _serialAutoConnect = std::make_unique<SerialAutoConnect>(
-            *SerialPortManager::instance(),
-            [this](SharedLinkConfigurationPtr& config) { createConnectedLink(config); });
+        _serialAutoConnect = std::make_unique<SerialAutoConnect>(*SerialPortManager::instance(), [this](SharedLinkConfigurationPtr& config) { createConnectedLink(config); });
     }
 #endif
 
     if (!QGC::runningUnitTests()) {
         (void) connect(_portListTimer, &QTimer::timeout, this, &LinkManager::_updateAutoConnectLinks);
-        _portListTimer->start(_autoconnectUpdateTimerMSecs); // timeout must be long enough to get past bootloader on second pass
+        _portListTimer->start(_autoconnectUpdateTimerMSecs);  // timeout must be long enough to get past bootloader on second pass
     }
 }
 
 QList<SharedLinkInterfacePtr> LinkManager::links()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
     return _rgLinks;
 }
 
-QmlObjectListModel *LinkManager::_qmlLinkConfigurations()
+QmlObjectListModel* LinkManager::_qmlLinkConfigurations()
 {
     return _qmlConfigurations;
 }
 
-void LinkManager::createConnectedLink(const LinkConfiguration *config)
+void LinkManager::createConnectedLink(const LinkConfiguration* config)
 {
-    for (SharedLinkConfigurationPtr &sharedConfig : _rgLinkConfigs) {
+    for (SharedLinkConfigurationPtr& sharedConfig : _rgLinkConfigs) {
         if (sharedConfig.get() == config) {
             sharedConfig->setAutoConnectStarted(true);
             sharedConfig->resetReconnectBackoff();
@@ -126,7 +123,7 @@ void LinkManager::createConnectedLink(const LinkConfiguration *config)
     }
 }
 
-void LinkManager::disconnectLink(LinkInterface *link)
+void LinkManager::disconnectLink(LinkInterface* link)
 {
     if (!link) {
         return;
@@ -161,9 +158,7 @@ bool LinkManager::_serialPortInUseMsg(const LinkConfiguration& config)
         if (SerialPortManager::instance()->isSamePort(linkSerialConfig->portName(), port)) {
             // Said in so many words: a link that was connected automatically is named after what QGC takes the
             // device for, which the user may not know it by.
-            QGC::showAppMessage(
-                tr("Cannot connect '%1': its serial port is already open as the link '%2'. Disconnect that link first.")
-                    .arg(config.name(), linkConfig->name()));
+            QGC::showAppMessage(tr("Cannot connect '%1': its serial port is already open as the link '%2'. Disconnect that link first.").arg(config.name(), linkConfig->name()));
             return true;
         }
     }
@@ -235,7 +230,7 @@ void LinkManager::_connectLinkAwaitingUsbPermission()
 }
 #endif
 
-void LinkManager::disconnectLinkConfiguration(LinkConfiguration *config)
+void LinkManager::disconnectLinkConfiguration(LinkConfiguration* config)
 {
     if (!config) {
         return;
@@ -243,32 +238,32 @@ void LinkManager::disconnectLinkConfiguration(LinkConfiguration *config)
 
     config->setSuppressAutoReconnect(true);
 
-    if (LinkInterface *const link = config->link()) {
+    if (LinkInterface* const link = config->link()) {
         link->disconnect();
     }
 }
 
-bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr &config)
+bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
 {
     config->setSuppressAutoReconnect(false);
 
     SharedLinkInterfacePtr link = nullptr;
 
-    switch(config->type()) {
+    switch (config->type()) {
 #ifndef QGC_NO_SERIAL_LINK
-        case LinkConfiguration::TypeSerial: {
-            const auto* serialConfig = qobject_cast<const SerialConfiguration*>(config.get());
-            if (!serialConfig) {
-                return false;
-            }
-            auto reservation = SerialPortManager::instance()->reservePort(serialConfig->portName());
-            if (!reservation) {
-                qCDebug(LinkManagerLog) << "Serial port is already reserved:" << serialConfig->portName();
-                return false;
-            }
-            link = std::make_shared<SerialLink>(config, std::move(reservation));
-            break;
+    case LinkConfiguration::TypeSerial: {
+        const auto* serialConfig = qobject_cast<const SerialConfiguration*>(config.get());
+        if (!serialConfig) {
+            return false;
         }
+        auto reservation = SerialPortManager::instance()->reservePort(serialConfig->portName());
+        if (!reservation) {
+            qCDebug(LinkManagerLog) << "Serial port is already reserved:" << serialConfig->portName();
+            return false;
+        }
+        link = std::make_shared<SerialLink>(config, std::move(reservation));
+        break;
+    }
 #endif
     case LinkConfiguration::TypeUdp:
         link = std::make_shared<UDPLink>(config);
@@ -322,7 +317,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr &config)
     }
 
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
         _rgLinks.append(link);
     }
     config->setLink(link);
@@ -332,7 +327,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr &config)
 
 void LinkManager::_linkConnected()
 {
-    const LinkInterface *const link = qobject_cast<LinkInterface*>(sender());
+    const LinkInterface* const link = qobject_cast<LinkInterface*>(sender());
     const SharedLinkConfigurationPtr config = link ? link->linkConfiguration() : nullptr;
     if (config) {
         config->noteConnected();
@@ -346,9 +341,9 @@ void LinkManager::_linkConnected()
     }
 }
 
-void LinkManager::_communicationError(const QString &title, const QString &error)
+void LinkManager::_communicationError(const QString& title, const QString& error)
 {
-    const LinkInterface *const link = qobject_cast<LinkInterface*>(sender());
+    const LinkInterface* const link = qobject_cast<LinkInterface*>(sender());
     const SharedLinkConfigurationPtr config = link ? link->linkConfiguration() : nullptr;
 
     // Auto-connect links retry on a timer; a popup per failed attempt is just noise. Log only.
@@ -368,9 +363,9 @@ void LinkManager::_communicationError(const QString &title, const QString &error
 
 SharedLinkInterfacePtr LinkManager::mavlinkForwardingLink()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
-    for (const SharedLinkInterfacePtr &link : _rgLinks) {
+    for (const SharedLinkInterfacePtr& link : _rgLinks) {
         const SharedLinkConfigurationPtr linkConfig = link->linkConfiguration();
         if (linkConfig && (linkConfig->type() == LinkConfiguration::TypeUdp) && (linkConfig->name() == _mavlinkForwardingLinkName)) {
             return link;
@@ -382,9 +377,9 @@ SharedLinkInterfacePtr LinkManager::mavlinkForwardingLink()
 
 SharedLinkInterfacePtr LinkManager::mavlinkForwardingSupportLink()
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
-    for (const SharedLinkInterfacePtr &link : _rgLinks) {
+    for (const SharedLinkInterfacePtr& link : _rgLinks) {
         const SharedLinkConfigurationPtr linkConfig = link->linkConfiguration();
         if (linkConfig && (linkConfig->type() == LinkConfiguration::TypeUdp) && (linkConfig->name() == _mavlinkForwardingSupportLinkName)) {
             return link;
@@ -398,11 +393,11 @@ void LinkManager::disconnectAll()
 {
     QList<SharedLinkInterfacePtr> links;
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
         links = _rgLinks;
     }
 
-    for (const SharedLinkInterfacePtr &sharedLink: links) {
+    for (const SharedLinkInterfacePtr& sharedLink : links) {
         sharedLink->disconnect();
     }
 }
@@ -418,7 +413,7 @@ void LinkManager::_linkDisconnected()
     SharedLinkInterfacePtr linkToCleanup;
     SharedLinkConfigurationPtr config;
     {
-        QMutexLocker locker(&_linksMutex);
+        QGCMutexLocker locker(_linksMutex);
 
         for (auto it = _rgLinks.begin(); it != _rgLinks.end(); ++it) {
             if (it->get() == link) {
@@ -441,8 +436,7 @@ void LinkManager::_linkDisconnected()
         config->noteDisconnected();
         config->setLink(nullptr);
 
-        if (config->isDynamic() && (config->name() == _mavlinkForwardingSupportLinkName) &&
-            _mavlinkSupportForwardingEnabled) {
+        if (config->isDynamic() && (config->name() == _mavlinkForwardingSupportLinkName) && _mavlinkSupportForwardingEnabled) {
             _mavlinkSupportForwardingEnabled = false;
             emit mavlinkSupportForwardingEnabledChanged();
         }
@@ -457,11 +451,11 @@ void LinkManager::_linkDisconnected()
     link->_freeMavlinkChannel();
 }
 
-SharedLinkInterfacePtr LinkManager::sharedLinkInterfacePointerForLink(const LinkInterface *link)
+SharedLinkInterfacePtr LinkManager::sharedLinkInterfacePointerForLink(const LinkInterface* link)
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
-    for (const SharedLinkInterfacePtr &sharedLink: _rgLinks) {
+    for (const SharedLinkInterfacePtr& sharedLink : _rgLinks) {
         if (sharedLink.get() == link) {
             return sharedLink;
         }
@@ -544,7 +538,7 @@ void LinkManager::loadLinkConfigurationList()
             }
 
             LinkConfiguration* link = nullptr;
-            switch(type) {
+            switch (type) {
 #ifndef QGC_NO_SERIAL_LINK
             case LinkConfiguration::TypeSerial:
                 link = new SerialConfiguration(name);
@@ -613,8 +607,7 @@ void LinkManager::_addMAVLinkForwardingLink()
 
     _retryDynamicUdpLink(_mavlinkForwardingLinkName, [](UDPConfiguration& udpConfig) {
         udpConfig.setForwarding(true);
-        udpConfig.addHost(
-            SettingsManager::instance()->mavlinkSettings()->forwardMavlinkHostName()->rawValue().toString());
+        udpConfig.addHost(SettingsManager::instance()->mavlinkSettings()->forwardMavlinkHostName()->rawValue().toString());
     });
 }
 
@@ -646,8 +639,7 @@ SharedLinkConfigurationPtr LinkManager::_findDynamicUdpConfiguration(const QStri
 {
     // User-created links may use the same name; those must never be reused
     for (const SharedLinkConfigurationPtr& config : _rgLinkConfigs) {
-        if (config && config->isDynamic() && (config->type() == LinkConfiguration::TypeUdp) &&
-            (config->name() == name)) {
+        if (config && config->isDynamic() && (config->type() == LinkConfiguration::TypeUdp) && (config->name() == name)) {
             return config;
         }
     }
@@ -657,7 +649,7 @@ SharedLinkConfigurationPtr LinkManager::_findDynamicUdpConfiguration(const QStri
 
 void LinkManager::_reconnectAutoConnectLinks()
 {
-    for (SharedLinkConfigurationPtr &config : _rgLinkConfigs) {
+    for (SharedLinkConfigurationPtr& config : _rgLinkConfigs) {
         if (!config || config->isDynamic() || !config->isAutoConnect()) {
             continue;
         }
@@ -695,9 +687,9 @@ void LinkManager::_updateAutoConnectLinks()
 
 #ifndef QGC_NO_SERIAL_LINK
     if (_serialAutoConnect) {
-        _serialAutoConnect->update(ports, {_autoConnectSettings->autoConnectPixhawk()->rawValue().toBool(),
-                                           _autoConnectSettings->autoConnectSiKRadio()->rawValue().toBool(),
-                                           _autoConnectSettings->autoConnectLibrePilot()->rawValue().toBool()});
+        _serialAutoConnect->update(ports,
+                                   {_autoConnectSettings->autoConnectPixhawk()->rawValue().toBool(), _autoConnectSettings->autoConnectSiKRadio()->rawValue().toBool(),
+                                    _autoConnectSettings->autoConnectLibrePilot()->rawValue().toBool()});
     }
 #endif
 }
@@ -739,7 +731,7 @@ QStringList LinkManager::linkTypeStrings() const
     return list;
 }
 
-void LinkManager::endConfigurationEditing(LinkConfiguration *config, LinkConfiguration *editedConfig)
+void LinkManager::endConfigurationEditing(LinkConfiguration* config, LinkConfiguration* editedConfig)
 {
     if (!config || !editedConfig) {
         qCWarning(LinkManagerLog) << "Internal error";
@@ -757,7 +749,7 @@ void LinkManager::endConfigurationEditing(LinkConfiguration *config, LinkConfigu
     delete editedConfig;
 }
 
-void LinkManager::endCreateConfiguration(LinkConfiguration *config)
+void LinkManager::endCreateConfiguration(LinkConfiguration* config)
 {
     if (!config) {
         qCWarning(LinkManagerLog) << "Internal error";
@@ -772,7 +764,7 @@ void LinkManager::endCreateConfiguration(LinkConfiguration *config)
     saveLinkConfigurationList();
 }
 
-LinkConfiguration *LinkManager::createConfiguration(int type, const QString &name)
+LinkConfiguration* LinkManager::createConfiguration(int type, const QString& name)
 {
 #ifndef QGC_NO_SERIAL_LINK
     if (static_cast<LinkConfiguration::LinkType>(type) == LinkConfiguration::TypeSerial) {
@@ -783,7 +775,7 @@ LinkConfiguration *LinkManager::createConfiguration(int type, const QString &nam
     return LinkConfiguration::createSettings(type, name);
 }
 
-LinkConfiguration *LinkManager::startConfigurationEditing(LinkConfiguration *config)
+LinkConfiguration* LinkManager::startConfigurationEditing(LinkConfiguration* config)
 {
     if (!config) {
         qCWarning(LinkManagerLog) << "Internal error";
@@ -803,7 +795,7 @@ LinkConfiguration *LinkManager::startConfigurationEditing(LinkConfiguration *con
     return editedConfig;
 }
 
-void LinkManager::removeConfiguration(LinkConfiguration *config)
+void LinkManager::removeConfiguration(LinkConfiguration* config)
 {
     if (!config) {
         qCWarning(LinkManagerLog) << "Internal error";
@@ -829,8 +821,7 @@ void LinkManager::createMavlinkForwardingSupportLink()
     UDPConfiguration udpConfig(_mavlinkForwardingSupportLinkName);
     udpConfig.setDynamic(true);
     udpConfig.setForwarding(true);
-    udpConfig.addHost(
-        SettingsManager::instance()->mavlinkSettings()->forwardMavlinkAPMSupportHostName()->rawValue().toString());
+    udpConfig.addHost(SettingsManager::instance()->mavlinkSettings()->forwardMavlinkAPMSupportHostName()->rawValue().toString());
 
     if (config) {
         config->copyFrom(&udpConfig);
@@ -847,7 +838,7 @@ void LinkManager::createMavlinkForwardingSupportLink()
     emit mavlinkSupportForwardingEnabledChanged();
 }
 
-void LinkManager::_removeConfiguration(const LinkConfiguration *config)
+void LinkManager::_removeConfiguration(const LinkConfiguration* config)
 {
     (void) _qmlConfigurations->removeOne(config);
 
@@ -866,11 +857,11 @@ bool LinkManager::isBluetoothAvailable()
     return QGCNetworkHelper::isBluetoothAvailable();
 }
 
-bool LinkManager::containsLink(const LinkInterface *link)
+bool LinkManager::containsLink(const LinkInterface* link)
 {
-    QMutexLocker locker(&_linksMutex);
+    QGCMutexLocker locker(_linksMutex);
 
-    for (const SharedLinkInterfacePtr &sharedLink : _rgLinks) {
+    for (const SharedLinkInterfacePtr& sharedLink : _rgLinks) {
         if (sharedLink.get() == link) {
             return true;
         }
@@ -879,7 +870,7 @@ bool LinkManager::containsLink(const LinkInterface *link)
     return false;
 }
 
-SharedLinkConfigurationPtr LinkManager::addConfiguration(LinkConfiguration *config)
+SharedLinkConfigurationPtr LinkManager::addConfiguration(LinkConfiguration* config)
 {
     (void) _qmlConfigurations->append(config);
     (void) _rgLinkConfigs.append(SharedLinkConfigurationPtr(config));
@@ -889,14 +880,12 @@ SharedLinkConfigurationPtr LinkManager::addConfiguration(LinkConfiguration *conf
 
 bool LinkManager::containsConfiguration(const QString& name) const
 {
-    return std::ranges::any_of(_rgLinkConfigs, [&name](const SharedLinkConfigurationPtr& config) {
-        return config && (config->name() == name);
-    });
+    return std::ranges::any_of(_rgLinkConfigs, [&name](const SharedLinkConfigurationPtr& config) { return config && (config->name() == name); });
 }
 
 void LinkManager::startAutoConnectedLinks()
 {
-    for (SharedLinkConfigurationPtr &sharedConfig : _rgLinkConfigs) {
+    for (SharedLinkConfigurationPtr& sharedConfig : _rgLinkConfigs) {
         if (sharedConfig->isAutoConnect()) {
             sharedConfig->setAutoConnectStarted(true);
             createConnectedLink(sharedConfig);
@@ -934,7 +923,7 @@ void LinkManager::freeMavlinkChannel(uint8_t channel)
     _mavlinkChannelsUsedBitMask &= ~(1 << channel);
 }
 
-LogReplayLink *LinkManager::startLogReplay(const QString &logFile)
+LogReplayLink* LinkManager::startLogReplay(const QString& logFile)
 {
     LogReplayConfiguration* const linkConfig = new LogReplayConfiguration(tr("Log Replay"));
     linkConfig->setLogFilename(logFile);
@@ -948,7 +937,7 @@ LogReplayLink *LinkManager::startLogReplay(const QString &logFile)
     return nullptr;
 }
 
-bool LinkManager::isLinkUSBDirect([[maybe_unused]] const LinkInterface *link)
+bool LinkManager::isLinkUSBDirect([[maybe_unused]] const LinkInterface* link)
 {
 #ifndef QGC_NO_SERIAL_LINK
     const SerialLink* const serialLink = qobject_cast<const SerialLink*>(link);
@@ -970,7 +959,7 @@ bool LinkManager::isLinkUSBDirect([[maybe_unused]] const LinkInterface *link)
     return false;
 }
 
-#ifndef QGC_NO_SERIAL_LINK // Serial Only Functions
+#ifndef QGC_NO_SERIAL_LINK  // Serial Only Functions
 
 void LinkManager::_updateSerialPorts()
 {
@@ -981,10 +970,13 @@ void LinkManager::_updateSerialPorts()
         portList += SerialPortManager::instance()->persistentName(info.systemLocation);
         displayList += info.displayName.isEmpty() ? info.portName : info.displayName;
     }
-    const bool portsChanged = _commPortList != portList;
+    // Listed at each scan: udev makes a port's links just after the port appears
+    QStringList linkList = SerialPortManager::instance()->portLinks();
+    const bool portsChanged = (_commPortList != portList) || (_commPortLinkList != linkList);
     const bool displayChanged = _commPortDisplayList != displayList;
     _commPortList = std::move(portList);
     _commPortDisplayList = std::move(displayList);
+    _commPortLinkList = std::move(linkList);
     if (portsChanged) {
         emit commPortsChanged();
     }
@@ -1034,10 +1026,20 @@ QStringList LinkManager::serialBaudRates()
     return SerialConfiguration::supportedBaudRates();
 }
 
+QString LinkManager::serialPortLinkTo(const QString& portName) const
+{
+    for (const QString& link : _commPortLinkList) {
+        if (SerialPortManager::instance()->isSamePort(link, portName)) {
+            return link;
+        }
+    }
+    return {};
+}
+
 bool LinkManager::serialPortHasFlowControl(const QString& portName) const
 {
     const std::optional<SerialPortManager::Port> port = SerialPortManager::instance()->port(portName);
     return !port || port->hardwareFlowControl;
 }
 
-#endif // QGC_NO_SERIAL_LINK
+#endif  // QGC_NO_SERIAL_LINK

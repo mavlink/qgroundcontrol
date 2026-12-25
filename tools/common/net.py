@@ -32,9 +32,14 @@ class DownloadTimeLimitError(RuntimeError):
     """A download outlasted its time limit; with a pinned digest its partial file is kept."""
 
 
+def _request(url: str) -> urllib.request.Request:
+    # Some servers, such as Grype's database host, refuse urllib's default name with a 403.
+    return urllib.request.Request(url, headers={"User-Agent": "ci-tools/1.0"})
+
+
 def read_url_text(url: str, *, timeout: int = 60, encoding: str = "utf-8") -> str:
     """Fetch a small text response using the dependency-free CI HTTP boundary."""
-    with urllib.request.urlopen(urllib.request.Request(url), timeout=timeout) as response:
+    with urllib.request.urlopen(_request(url), timeout=timeout) as response:
         return response.read().decode(encoding)
 
 
@@ -58,7 +63,7 @@ def fetch_bytes(
     last: HTTPException | OSError | None = None
     for attempt in range(1, attempts + 1):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url), timeout=timeout) as response:
+            with urllib.request.urlopen(_request(url), timeout=timeout) as response:
                 return response.read()
         except (HTTPException, OSError) as error:
             if not _is_transient(error):
@@ -82,7 +87,7 @@ def _fetch_into(
     url: str, staging: Path, offset: int, timeout: float, deadline: float | None
 ) -> None:
     """Write url to staging, continuing after its first offset bytes when the server allows."""
-    request = urllib.request.Request(url)
+    request = _request(url)
     if offset:
         request.add_header("Range", f"bytes={offset}-")
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -221,10 +226,15 @@ def download_file(
 def fetch_release_member(url: str, sha256: str, member: str, staging: Path) -> Path:
     """Download a SHA-256-pinned release archive into *staging*, extract it, and return *member*.
 
+    A corrupted download is fetched once more: these archives are small, and CI has received one.
     The member must be a regular file; a symlink could point the install outside the archive.
     """
     archive = staging / url.rsplit("/", 1)[-1]
-    download_file(url, archive, expected_sha256=sha256)
+    try:
+        download_file(url, archive, expected_sha256=sha256)
+    except ChecksumMismatchError as error:
+        print(f"{error}; downloading it again", file=sys.stderr)
+        download_file(url, archive, expected_sha256=sha256)
     if archive.name.endswith(".zip"):
         extract_zip_safe(archive, staging)
     else:

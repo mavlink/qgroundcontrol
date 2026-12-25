@@ -5,5 +5,5 @@
 
 void MobileScreenMgr::setKeepScreenOn(bool keepScreenOn)
 {
-    [[UIApplication sharedApplication] setIdleTimerDisabled: (keepScreenOn ? YES : NO)];
+    [[UIApplication sharedApplication] setIdleTimerDisabled:(keepScreenOn ? YES : NO)];
 }

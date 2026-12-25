@@ -7,9 +7,8 @@ the same-named artifact of the newest successful master run of this workflow: pa
 size with their change, files added and removed, and the largest size changes, in the job summary.
 A size change beyond --size-threshold percent is a warning; a missing baseline only leaves the
 comparison out. Files named after a GPL-denylisted library or plugin (build-config.json's
-gstreamer_plugin_policy.gpl_denylist), and mobile binaries
-containing a GPL encoder's markers, fail the step; with --gpl-findings warn they are warnings, for a
-package type with a known issue (KNOWN_GPL_ISSUES).
+gstreamer_plugin_policy.gpl_denylist), and mobile binaries containing a GPL encoder's markers, fail
+the step.
 """
 
 from __future__ import annotations
@@ -37,6 +36,7 @@ from common.format import format_bytes, format_count
 from common.gh_actions import (
     download_artifact_zip,
     env_default,
+    env_flag,
     gh_api_json,
     gh_error,
     gh_warning,
@@ -59,15 +59,6 @@ TOOL_TIMEOUT_SECONDS = 600
 DEFAULT_THRESHOLD_PERCENT = 10.0
 DEFAULT_TOP = 10
 MAX_GPL_ANNOTATIONS = 10
-GPL_FINDINGS_MODES = ("fail", "warn")
-# Why a package type ships GPL code; --gpl-findings warn reports its findings as this known issue.
-KNOWN_GPL_ISSUES = {
-    ".appimage": (
-        "Ubuntu's `libavcodec`, which the bundled gst-libav plugin (`libgstlibav.so`) loads, links "
-        "the GPL x264 and x265 encoders, so the AppImage's dependency deployment bundles `libx264` "
-        "and `libx265`"
-    ),
-}
 # Static mobile builds link GStreamer plugins into a few binaries, so the denylisted names never
 # show as files there: look for the GPL encoders' entry points and the banners they write into
 # every stream (stripped binaries keep the banners). QGC itself names x264enc/x265enc, so element
@@ -218,13 +209,19 @@ def _list_dmg(package: Path, work_dir: Path) -> dict[str, int]:
         return _walk(mount_point)
 
 
-def _list_appimage(package: Path, work_dir: Path) -> dict[str, int]:
+def extract_appimage(package: Path, work_dir: Path) -> Path:
+    """Extract *package* into *work_dir* and return the directory that holds its files."""
     work_dir.mkdir(parents=True, exist_ok=True)
     package.chmod(package.stat().st_mode | stat.S_IXUSR)
     _run_tool([str(package.resolve()), "--appimage-extract"], cwd=work_dir)
     root = work_dir / "squashfs-root"
     if not root.is_dir():
         raise RuntimeError(f"{package.name} --appimage-extract wrote no squashfs-root")
+    return root
+
+
+def _list_appimage(package: Path, work_dir: Path) -> dict[str, int]:
+    root = extract_appimage(package, work_dir)
     files = _walk(root)
     shutil.rmtree(root, ignore_errors=True)
     return files
@@ -432,7 +429,9 @@ def _largest_changes(changed: dict[str, tuple[int, int]], top: int, branch: str)
     return f"**Largest size changes** ({_count(len(changed), 'file')} changed)\n\n{table}"
 
 
-def _sizes_table(current: Listing, reference: Listing | None, branch: str) -> str:
+def _sizes_table(
+    current: Listing, reference: Listing | None, branch: str, contents_only: bool
+) -> str:
     rows: list[list[str]] = [
         ["Package", format_bytes(current.size)],
         [
@@ -443,7 +442,8 @@ def _sizes_table(current: Listing, reference: Listing | None, branch: str) -> st
     headers = ["Size", "This build"]
     if reference is not None:
         headers += [branch, "Change"]
-        rows[0] += [format_bytes(reference.size), _change(current.size, reference.size)]
+        change = _change(current.size, reference.size)
+        rows[0] += [format_bytes(reference.size), "not compared" if contents_only else change]
         rows[1] += [
             f"{format_bytes(reference.contents_size)} in {_count(len(reference.files), 'file')}",
             _change(current.contents_size, reference.contents_size),
@@ -459,7 +459,7 @@ def render_report(
     *,
     branch: str,
     top: int,
-    gpl_findings: str = "fail",
+    contents_only: bool = False,
 ) -> str:
     """Return the job summary's Artifact report section."""
     reference = baseline.listing if isinstance(baseline, Baseline) else None
@@ -470,30 +470,17 @@ def render_report(
             baseline_fact += f" at {code_span(baseline.head_sha[:9])}"
     else:
         baseline_fact = f"none: {escape_text(baseline)}"
-    warn_only = gpl_findings == "warn"
-    if not findings:
-        result = "passed"
-    elif warn_only:
-        result = f"passed with {_count(len(findings), 'GPL finding')} (known issue, warnings only)"
-    else:
-        result = f"failed: {_count(len(findings), 'GPL finding')}"
+    result = f"failed: {_count(len(findings), 'GPL finding')}" if findings else "passed"
     facts: list[tuple[str, object]] = [
         ("Result", result),
         ("Package", code_span(package_name)),
         ("Baseline", baseline_fact),
     ]
-    sections = [_sizes_table(current, reference, branch)]
+    sections = [_sizes_table(current, reference, branch, contents_only)]
     collapsed = []
     if findings:
         rows = [(code_span(path), reason) for path, reason in findings]
         heading = "**GPL-licensed files** (QGC's GStreamer notice covers LGPL only)"
-        if warn_only:
-            heading = (
-                "**GPL-licensed files: known issue, reported as warnings** "
-                "(QGC's GStreamer notice covers LGPL only)"
-            )
-            if note := KNOWN_GPL_ISSUES.get(Path(package_name).suffix.lower()):
-                heading += f". {note}."
         sections.insert(0, f"{heading}\n\n" + md_table(["Path", "Finding"], rows, markdown=True))
     if reference is not None:
         diff = compare(current, reference)
@@ -524,13 +511,19 @@ def render_report(
 
 
 def warn_size_changes(
-    package_name: str, current: Listing, baseline: Listing, threshold: float, branch: str
+    package_name: str,
+    current: Listing,
+    baseline: Listing,
+    threshold: float,
+    branch: str,
+    *,
+    contents_only: bool = False,
 ) -> None:
     """Warn when the package or its contents grew or shrank by more than *threshold* percent."""
-    for label, new, old in (
-        ("package", current.size, baseline.size),
-        ("contents", current.contents_size, baseline.contents_size),
-    ):
+    sizes = [("contents", current.contents_size, baseline.contents_size)]
+    if not contents_only:
+        sizes.insert(0, ("package", current.size, baseline.size))
+    for label, new, old in sizes:
         percent = _percent(new, old)
         if percent is not None and abs(percent) > threshold:
             gh_warning(
@@ -541,27 +534,16 @@ def warn_size_changes(
             )
 
 
-def report_gpl_findings(package_name: str, findings: list[tuple[str, str]], mode: str) -> None:
-    """Annotate the GPL findings as errors, or as warnings naming the known issue in warn mode."""
-    annotate = gh_warning if mode == "warn" else gh_error
-    note = KNOWN_GPL_ISSUES.get(Path(package_name).suffix.lower(), "") if mode == "warn" else ""
-    title = "GPL check (known issue)" if mode == "warn" else "GPL check"
+def report_gpl_findings(package_name: str, findings: list[tuple[str, str]]) -> None:
+    """Annotate the GPL findings as errors."""
     for path, reason in findings[:MAX_GPL_ANNOTATIONS]:
         message = f"{package_name} ships GPL-licensed code: {path} ({reason})"
-        if mode == "warn":
-            message += f". Known issue: {note}" if note else ", reported as a warning"
-        annotate(message.replace("`", ""), title=title)
+        gh_error(message.replace("`", ""), title="GPL check")
     if len(findings) > MAX_GPL_ANNOTATIONS:
-        annotate(
+        gh_error(
             f"{more_items(len(findings) - MAX_GPL_ANNOTATIONS)} GPL findings in {package_name}",
-            title=title,
+            title="GPL check",
         )
-
-
-def _gpl_findings_mode(value: str) -> str:
-    if value not in GPL_FINDINGS_MODES:
-        raise argparse.ArgumentTypeError(f"must be one of {', '.join(GPL_FINDINGS_MODES)}: {value}")
-    return value
 
 
 def _positive_float(value: str) -> float:
@@ -586,10 +568,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Size change in percent above which the report warns (default: %(default)s)",
     )
     parser.add_argument(
-        "--gpl-findings",
-        type=_gpl_findings_mode,
-        default=env_default("INPUT_GPL_FINDINGS", "fail"),
-        help="fail on GPL findings, or warn for a known issue (default: %(default)s)",
+        "--contents-only",
+        action="store_true",
+        default=env_flag("INPUT_CONTENTS_ONLY"),
+        help="Do not compare the package's own size: it is compressed differently from the baseline",
     )
     parser.add_argument("--top", type=int, default=DEFAULT_TOP, help="Files listed per table")
     parser.add_argument("--repo", default=env_default("GITHUB_REPOSITORY"), help="owner/repo")
@@ -643,7 +625,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if isinstance(baseline, Baseline):
         print(f"Baseline: {args.branch} run #{baseline.run_number} {baseline.run_url}")
-        warn_size_changes(package.name, current, baseline.listing, args.size_threshold, args.branch)
+        warn_size_changes(
+            package.name,
+            current,
+            baseline.listing,
+            args.size_threshold,
+            args.branch,
+            contents_only=args.contents_only,
+        )
     else:
         print(f"No baseline: {baseline}")
     write_step_summary(
@@ -654,11 +643,11 @@ def main(argv: list[str] | None = None) -> int:
             findings,
             branch=args.branch,
             top=args.top,
-            gpl_findings=args.gpl_findings,
+            contents_only=args.contents_only,
         )
     )
-    report_gpl_findings(package.name, findings, args.gpl_findings)
-    return 1 if findings and args.gpl_findings == "fail" else 0
+    report_gpl_findings(package.name, findings)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

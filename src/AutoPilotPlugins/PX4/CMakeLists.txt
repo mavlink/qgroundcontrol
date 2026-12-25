@@ -84,23 +84,16 @@ qt_add_qml_module(
     URI QGroundControl.AutoPilotPlugins.PX4
     VERSION 1.0
     RESOURCE_PREFIX /qml
+    DEPENDENCIES
+        QGroundControl.AutoPilotPlugins.Common
     QML_FILES
         ActuatorComponent.qml
         ActuatorFact.qml
         ActuatorSlider.qml
         AirframeComponent.qml
         BatteryParams.qml
-        BatteryThresholdBar.qml
         CalcAmpsPerVoltDialog.qml
         CalcVoltageDividerDialog.qml
-        ConfigChoiceComboBox.qml
-        ConfigGroupHeader.qml
-        ConfigNote.qml
-        ConfigParamCell.qml
-        ConfigRow.qml
-        ConfigRowGroups.qml
-        ConfigRowsFilterBar.qml
-        ConfigRowsPanel.qml
         ESCCalibrationDialog.qml
         FailureInjectionComponent.qml
         FailureInjectionInstances.js
@@ -108,7 +101,6 @@ qt_add_qml_module(
         PX4BatteryRows.js
         PX4CollisionComponent.qml
         PX4CollisionRows.js
-        PX4ConfigRows.js
         PX4EscComponent.qml
         PX4EscRows.js
         PX4FailsafeRows.js

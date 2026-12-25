@@ -41,9 +41,8 @@ void JsonParsingTest::_testValidateKeyTypesSuccess()
     };
 
     QString errorString;
-    QVERIFY(JsonParsing::validateKeyTypes(object, {"count", "label", "enabled", "optional"},
-                                          {QJsonValue::Double, QJsonValue::String, QJsonValue::Bool, QJsonValue::Array},
-                                          errorString));
+    QVERIFY(JsonParsing::validateKeyTypes(
+        object, {"count", "label", "enabled", "optional"}, {QJsonValue::Double, QJsonValue::String, QJsonValue::Bool, QJsonValue::Array}, errorString));
     QVERIFY(errorString.isEmpty());
 }
 
@@ -140,4 +139,4 @@ void JsonParsingTest::_testIsJsonFileMissingPath()
     QVERIFY(!errorString.isEmpty());
 }
 
-UT_REGISTER_TEST(JsonParsingTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(JsonParsingTest)

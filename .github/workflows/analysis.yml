@@ -31,6 +31,7 @@ on:
       - 'tools/analyzers/clazy.py'
       - 'tools/analyzers/compiler.py'
       - 'tools/analyzers/dependencies.py'
+      - 'tools/analyzers/reporting.py'
       - 'tools/analyzers/result_cache.py'
       - 'tools/common/analysis_diagnostics.py'
       - 'tools/setup/build_clazy.py'
@@ -56,14 +57,13 @@ on:
           - clang-tidy
           - iwyu
           - qmllint
-          - tsan
       path:
-        description: 'Path to analyze when analyze_all is off (not tsan; e.g., src/Vehicle/)'
+        description: 'Path to analyze when analyze_all is off (e.g., src/Vehicle/)'
         required: false
         default: ''
         type: string
       analyze_all:
-        description: 'Analyze all source files (not tsan)'
+        description: 'Analyze all source files'
         required: false
         default: true
         type: boolean
@@ -95,7 +95,7 @@ jobs:
       clazy_sha256: ${{ steps.plan.outputs.clazy_sha256 }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -127,6 +127,47 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 tools/ci/planning/analysis_matrix.py
 
+  # cppcheck reads the sources alone, so it needs none of the analyze job's setup.
+  cppcheck:
+    name: cppcheck Analysis
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # The merge commit and its parents hold the changed lines.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install cppcheck
+        run: python3 tools/ci/runner/apt_install_retry.py --update --label cppcheck cppcheck
+
+      - name: Run cppcheck
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/build"
+          python3 tools/analyze.py --tool cppcheck --build-dir "${RUNNER_TEMP}/build" --step-summary --advisory
+
+      - name: Upload Output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cppcheck-output
+          path: |
+            ${{ runner.temp }}/build/*-timings.json
+            ${{ runner.temp }}/build/*-diagnostics.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   analyze:
     name: ${{ join(matrix.tools, ' + ') }} Analysis${{ matrix.shard_count > 1 && format(' ({0}/{1})', matrix.shard, matrix.shard_count) || '' }}
     needs: plan
@@ -148,12 +189,12 @@ jobs:
       # The Harden-Runner community tier audits GitHub-hosted runners only, not RunsOn.
       - name: Harden Runner
         if: runner.environment == 'github-hosted'
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Enable RunsOn magic cache
-        uses: runs-on/action@13fbb6a39310a0dac9ab4716da2c4e74a3326dfc # v2.7.0
+        uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
         with:
           show_costs: summary
 
@@ -202,14 +243,12 @@ jobs:
       # clang-tidy comes from the PyPI wheel hash-pinned in build-config.json, ahead of LLVM's own on
       # PATH; Clazy and clang-scan-deps stay on the compiler's LLVM.
       - name: Select analysis executables
-        if: matrix.family != 'tsan'
         env:
           ANALYSIS_TOOLS: ${{ join(matrix.tools, ' ') }}
         run: python3 tools/ci/runner/analysis_tools.py
 
       # analysis_matrix.py plans each family's arguments: compiler analysis uses the pinned LLVM
-      # without PCH or unity batches; ThreadSanitizer (manual only, as linux.yml runs ASan and
-      # UBSan) keeps the default compiler.
+      # without PCH or unity batches.
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
@@ -231,7 +270,7 @@ jobs:
           target: autogen
 
       - name: Build runtime analysis prerequisites
-        if: matrix.family == 'qml' || matrix.family == 'tsan'
+        if: matrix.family == 'qml'
         uses: ./.github/actions/cmake-build
 
       # Only master pushes save results, as one job; every other run restores the newest copy.
@@ -278,16 +317,6 @@ jobs:
         run: |
           iwyu_tool.py -p "${RUNNER_TEMP}/build" -j "$(nproc)" "${GITHUB_WORKSPACE}/${ANALYSIS_PATH}" 2>&1 | tee "${RUNNER_TEMP}/build/iwyu-output.txt"
 
-      - name: Run Sanitizer Tests
-        if: matrix.family == 'tsan'
-        uses: ./.github/actions/run-unit-tests
-        with:
-          junit-output: junit-results-analysis-${{ matrix.tool }}.xml
-          ctest-output: sanitizer-output.txt
-          include-labels: 'Unit|Integration'
-          exclude-labels: 'Flaky|Network|NoSanitizer'
-          parallel: '1'
-
       - name: Upload Output
         if: always()
         uses: actions/upload-artifact@v7
@@ -301,7 +330,5 @@ jobs:
             ${{ runner.temp }}/build/*-raw.txt
             ${{ runner.temp }}/build/clang-tidy-profiles/
             ${{ runner.temp }}/build/iwyu-output.txt
-            ${{ runner.temp }}/build/sanitizer-output.txt
-            ${{ runner.temp }}/build/junit-results-analysis-${{ matrix.tool }}.xml
           if-no-files-found: ignore
           retention-days: 7

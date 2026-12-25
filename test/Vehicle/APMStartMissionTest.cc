@@ -10,7 +10,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(APMStartMissionTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMStartMissionTest)
 
 void APMStartMissionTest::init()
 {
@@ -23,23 +23,7 @@ void APMStartMissionTest::init()
 
 void APMStartMissionTest::_connectAPMVehicle(bool plane)
 {
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY2(spyVehicle.isValid(), "Failed to create spy for activeVehicleChanged");
-
-    _mockLink = plane ? MockLink::startAPMArduPlaneMockLink() : MockLink::startAPMArduCopterMockLink();
-    QVERIFY2(_mockLink, "Failed to start MockLink");
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")),
-             "Timeout waiting for vehicle connection");
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY2(_vehicle, "Vehicle should not be null after connection");
-
-    QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-    QVERIFY2(spyConnect.isValid(), "Failed to create spy for initialConnectComplete");
-    QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")),
-             "Timeout waiting for initial connect");
-
+    QVERIFY_NO_FAILURE(_connectMockLink([plane] { return plane ? MockLink::startAPMArduPlaneMockLink() : MockLink::startAPMArduCopterMockLink(); }));
     mockLink()->clearReceivedMavCommandCounts();
 }
 
@@ -54,28 +38,18 @@ void APMStartMissionTest::_verifyNoMissionStartSent()
 {
     // Flush the command queue with a tracked no-op so any MISSION_START would already be counted
     vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED, false /* showError */);
-    QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED) == 1, TestTimeout::mediumMs());
     QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_MISSION_START), 0);
 }
 
 void APMStartMissionTest::_flyingCopterSwitchesToAuto()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     // Takeoff raises the mock altitude, which drives both underway signals (HEARTBEAT
     // MAV_STATE_ACTIVE for ArduPilot and EXTENDED_SYS_STATE IN_AIR).
-    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend.
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
     mockLink()->setArmed(true);
-    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */,
-                              0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
+    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
     QVERIFY_TRUE_WAIT(vehicle()->underway(), TestTimeout::mediumMs());
 
     vehicle()->startMission();
@@ -86,10 +60,7 @@ void APMStartMissionTest::_flyingCopterSwitchesToAuto()
 
 void APMStartMissionTest::_disarmedCopterArmsInGuidedThenMissionStart()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     QVERIFY(!vehicle()->armed());
     vehicle()->startMission();
@@ -103,10 +74,7 @@ void APMStartMissionTest::_disarmedCopterArmsInGuidedThenMissionStart()
 
 void APMStartMissionTest::_armedCopterSendsMissionStart()
 {
-    _connectAPMVehicle(false /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(false /* plane */));
 
     _setArmedOnGround();
     const QString flightModeBefore = vehicle()->flightMode();
@@ -120,10 +88,7 @@ void APMStartMissionTest::_armedCopterSendsMissionStart()
 
 void APMStartMissionTest::_disarmedPlaneSwitchesToAutoThenArms()
 {
-    _connectAPMVehicle(true /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(true /* plane */));
 
     QVERIFY(!vehicle()->armed());
     vehicle()->startMission();
@@ -135,10 +100,7 @@ void APMStartMissionTest::_disarmedPlaneSwitchesToAutoThenArms()
 
 void APMStartMissionTest::_armedPlaneSwitchesToAuto()
 {
-    _connectAPMVehicle(true /* plane */);
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_connectAPMVehicle(true /* plane */));
 
     _setArmedOnGround();
 

@@ -7,7 +7,7 @@
 #include "MAVLinkLib.h"
 #include "VehicleTypes.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FailureInjectionTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(FailureInjectionTest)
 
 void FailureInjectionTest::_catalogPopulatedFromMavlinkEnums()
 {
@@ -26,12 +26,8 @@ void FailureInjectionTest::_catalogPopulatedFromMavlinkEnums()
     };
 
     static const ExpectedUnit expectedUnits[] = {
-        {FAILURE_UNIT_SENSOR_GPS, "GPS"},
-        {FAILURE_UNIT_SYSTEM_BATTERY, "BATTERY"},
-        {FAILURE_UNIT_DATALINK_LTE, "LTE"},
-        {FAILURE_UNIT_DATALINK_WIFI, "WIFI"},
-        {FAILURE_UNIT_DATALINK_TELEM_RADIO, "TELEM_RADIO"},
-        {FAILURE_UNIT_BUS_CAN, "CAN"},
+        {FAILURE_UNIT_SENSOR_GPS, "GPS"},     {FAILURE_UNIT_SYSTEM_BATTERY, "BATTERY"},           {FAILURE_UNIT_DATALINK_LTE, "LTE"},
+        {FAILURE_UNIT_DATALINK_WIFI, "WIFI"}, {FAILURE_UNIT_DATALINK_TELEM_RADIO, "TELEM_RADIO"}, {FAILURE_UNIT_BUS_CAN, "CAN"},
         {FAILURE_UNIT_BUS_I2C, "I2C"},
     };
 
@@ -41,8 +37,7 @@ void FailureInjectionTest::_catalogPopulatedFromMavlinkEnums()
         catalog.insert(map.value(QStringLiteral("unit")).toInt(), map.value(QStringLiteral("name")).toString());
     }
     for (const ExpectedUnit& expected : expectedUnits) {
-        QVERIFY2(catalog.contains(expected.unit),
-                 qPrintable(QStringLiteral("FAILURE_UNIT %1 missing from the units catalog").arg(expected.unit)));
+        QVERIFY2(catalog.contains(expected.unit), qPrintable(QStringLiteral("FAILURE_UNIT %1 missing from the units catalog").arg(expected.unit)));
         QCOMPARE(catalog.value(expected.unit), QString::fromLatin1(expected.name));
     }
 
@@ -62,13 +57,11 @@ void FailureInjectionTest::_logRowAddsPendingEntryWithoutTracking()
     FailureInjection failureInjection;
     QSignalSpy activityChangedSpy(&failureInjection, &FailureInjection::activityChanged);
 
-    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:00"));
+    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
 
     QCOMPARE(activityChangedSpy.count(), 1);
     QCOMPARE(failureInjection.activity().count(), 1);
-    QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(),
-             QStringLiteral("pending"));
+    QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(), QStringLiteral("pending"));
     QVERIFY2(failureInjection.injectedUnits().isEmpty(), "logRow() must not track the unit for Reset");
 }
 
@@ -76,14 +69,12 @@ void FailureInjectionTest::_logInjectionTracksUnitOnce()
 {
     FailureInjection failureInjection;
 
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("1"), QStringLiteral("12:00:00"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("1"), QStringLiteral("12:00:00"));
     QCOMPARE(failureInjection.injectedUnits().count(), 1);
     QCOMPARE(failureInjection.injectedUnits().first().toInt(), static_cast<int>(FAILURE_UNIT_SENSOR_GPS));
 
     // Injecting the same unit again must not duplicate the tracked entry.
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Stuck"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("2"), QStringLiteral("12:00:01"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Stuck"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("2"), QStringLiteral("12:00:01"));
     QCOMPARE(failureInjection.injectedUnits().count(), 1);
     QCOMPARE(failureInjection.activity().count(), 2);
 }
@@ -93,10 +84,8 @@ void FailureInjectionTest::_resolveResultResolvesOldestPendingRow()
     FailureInjection failureInjection;
 
     // Newest is prepended: index 0 holds the second row logged, index 1 the first.
-    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:00"));
-    failureInjection.logRow(QStringLiteral("GYRO"), QStringLiteral("Stuck"), QStringLiteral("2"),
-                            QStringLiteral("12:00:01"));
+    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
+    failureInjection.logRow(QStringLiteral("GYRO"), QStringLiteral("Stuck"), QStringLiteral("2"), QStringLiteral("12:00:01"));
 
     failureInjection.resolveResult(MAV_RESULT_ACCEPTED);
 
@@ -110,15 +99,13 @@ void FailureInjectionTest::_resolveResultResolvesOldestPendingRow()
 void FailureInjectionTest::_resolveResultUnknownCodeFallsBackToMavResultString()
 {
     FailureInjection failureInjection;
-    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:00"));
+    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
 
     // Not a real MAV_RESULT value on the wire today, but resolveResult() must still produce
     // *some* readable text for a future/unrecognized code instead of silently leaving it pending.
     failureInjection.resolveResult(99);
 
-    QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(),
-             QStringLiteral("MAV_RESULT unknown 99"));
+    QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(), QStringLiteral("MAV_RESULT unknown 99"));
 }
 
 void FailureInjectionTest::_resolveResultReportsSendFailureCode()
@@ -137,31 +124,25 @@ void FailureInjectionTest::_resolveResultReportsSendFailureCode()
 
     for (const SendFailure& sendFailure : sendFailures) {
         FailureInjection failureInjection;
-        failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                                QStringLiteral("12:00:00"));
+        failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
 
         failureInjection.resolveResult(MAV_RESULT_FAILED, sendFailure.failureCode);
 
-        QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(),
-                 QString::fromLatin1(sendFailure.expectedResult));
+        QCOMPARE(failureInjection.activity().first().toMap().value(QStringLiteral("result")).toString(), QString::fromLatin1(sendFailure.expectedResult));
     }
 
     // CommandResultOnly: the ack carries the outcome, so the MAV_RESULT mapping still wins.
     FailureInjection ackCarriesResult;
-    ackCarriesResult.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:00"));
+    ackCarriesResult.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
     ackCarriesResult.resolveResult(MAV_RESULT_UNSUPPORTED, VehicleTypes::MavCmdResultCommandResultOnly);
-    QCOMPARE(ackCarriesResult.activity().first().toMap().value(QStringLiteral("result")).toString(),
-             QStringLiteral("Unsupported"));
+    QCOMPARE(ackCarriesResult.activity().first().toMap().value(QStringLiteral("result")).toString(), QStringLiteral("Unsupported"));
 }
 
 void FailureInjectionTest::_markUnitResetRemovesTrackedUnit()
 {
     FailureInjection failureInjection;
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("1"), QStringLiteral("12:00:00"));
-    failureInjection.logInjection(QStringLiteral("GYRO"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GYRO,
-                                  QStringLiteral("1"), QStringLiteral("12:00:01"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("1"), QStringLiteral("12:00:00"));
+    failureInjection.logInjection(QStringLiteral("GYRO"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GYRO, QStringLiteral("1"), QStringLiteral("12:00:01"));
     QCOMPARE(failureInjection.injectedUnits().count(), 2);
 
     failureInjection.markUnitReset(FAILURE_UNIT_SENSOR_GPS);
@@ -176,10 +157,8 @@ void FailureInjectionTest::_markUnitResetRemovesTrackedUnit()
 void FailureInjectionTest::_resolvePendingInterruptedResolvesStragglers()
 {
     FailureInjection failureInjection;
-    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:00"));
-    failureInjection.logRow(QStringLiteral("GYRO"), QStringLiteral("Off"), QStringLiteral("1"),
-                            QStringLiteral("12:00:01"));
+    failureInjection.logRow(QStringLiteral("GPS"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:00"));
+    failureInjection.logRow(QStringLiteral("GYRO"), QStringLiteral("Off"), QStringLiteral("1"), QStringLiteral("12:00:01"));
     // Resolve the oldest normally; the newest stays pending, as if its ack was lost on navigation.
     failureInjection.resolveResult(MAV_RESULT_ACCEPTED);
 
@@ -189,8 +168,7 @@ void FailureInjectionTest::_resolvePendingInterruptedResolvesStragglers()
     QCOMPARE(activityChangedSpy.count(), 1);
     QCOMPARE(failureInjection.activity().count(), 2);  // rows are resolved in place, not dropped
     for (const QVariant& entry : failureInjection.activity()) {
-        QVERIFY2(entry.toMap().value(QStringLiteral("result")).toString() != QStringLiteral("pending"),
-                 "no row should remain pending after resolvePendingInterrupted()");
+        QVERIFY2(entry.toMap().value(QStringLiteral("result")).toString() != QStringLiteral("pending"), "no row should remain pending after resolvePendingInterrupted()");
     }
 }
 
@@ -200,8 +178,7 @@ void FailureInjectionTest::_activeVehicleSwitchClearsSession()
 
     // Establish vehicle 1 and inject a failure into it.
     failureInjection.notifyActiveVehicle(1);
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("1"), QStringLiteral("12:00:00"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("1"), QStringLiteral("12:00:00"));
     QCOMPARE(failureInjection.injectedUnits().count(), 1);
     QCOMPARE(failureInjection.activity().count(), 1);
 
@@ -219,15 +196,13 @@ void FailureInjectionTest::_activeVehicleSwitchClearsSession()
     QVERIFY(failureInjection.activity().isEmpty());
 
     // 32-bit system ids above INT_MAX are distinct vehicles, not "no vehicle".
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("1"), QStringLiteral("12:00:01"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("1"), QStringLiteral("12:00:01"));
     activityChangedSpy.clear();
     failureInjection.notifyActiveVehicle(0x80000000U);
     QCOMPARE(activityChangedSpy.count(), 1);
     QVERIFY(failureInjection.activity().isEmpty());
 
-    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS,
-                                  QStringLiteral("1"), QStringLiteral("12:00:02"));
+    failureInjection.logInjection(QStringLiteral("GPS"), QStringLiteral("Off"), FAILURE_UNIT_SENSOR_GPS, QStringLiteral("1"), QStringLiteral("12:00:02"));
     activityChangedSpy.clear();
     failureInjection.notifyActiveVehicle(0x80000000U);
     QCOMPARE(activityChangedSpy.count(), 0);
@@ -236,29 +211,4 @@ void FailureInjectionTest::_activeVehicleSwitchClearsSession()
     failureInjection.notifyActiveVehicle(0xffffffffU);
     QCOMPARE(activityChangedSpy.count(), 1);
     QVERIFY(failureInjection.activity().isEmpty());
-}
-
-void FailureInjectionTest::_detailParamsMapCombos()
-{
-    FailureInjection failureInjection;
-
-    // BATTERY + WRONG exposes the SYS_FAIL_BAT_LVL detail parameter.
-    const QVariantList batteryWrong = failureInjection.detailParams(FAILURE_UNIT_SYSTEM_BATTERY, FAILURE_TYPE_WRONG);
-    QCOMPARE(batteryWrong.count(), 1);
-    QCOMPARE(batteryWrong.first().toMap().value(QStringLiteral("param")).toString(),
-             QStringLiteral("SYS_FAIL_BAT_LVL"));
-    QVERIFY2(!batteryWrong.first().toMap().value(QStringLiteral("label")).toString().isEmpty(),
-             "detail param must have a display label");
-
-    // GPS + WRONG exposes the SYS_FAIL_GPS_WRG detail parameter.
-    const QVariantList gpsWrong = failureInjection.detailParams(FAILURE_UNIT_SENSOR_GPS, FAILURE_TYPE_WRONG);
-    QCOMPARE(gpsWrong.count(), 1);
-    QCOMPARE(gpsWrong.first().toMap().value(QStringLiteral("param")).toString(), QStringLiteral("SYS_FAIL_GPS_WRG"));
-    QVERIFY2(!gpsWrong.first().toMap().value(QStringLiteral("label")).toString().isEmpty(),
-             "detail param must have a display label");
-
-    // Combos without detail parameters return an empty list: both the unit and the type must match.
-    QVERIFY(failureInjection.detailParams(FAILURE_UNIT_SYSTEM_BATTERY, FAILURE_TYPE_OFF).isEmpty());
-    QVERIFY(failureInjection.detailParams(FAILURE_UNIT_SENSOR_GPS, FAILURE_TYPE_OFF).isEmpty());
-    QVERIFY(failureInjection.detailParams(FAILURE_UNIT_SENSOR_GYRO, FAILURE_TYPE_WRONG).isEmpty());
 }

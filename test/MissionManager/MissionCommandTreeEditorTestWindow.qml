@@ -1,13 +1,9 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
-import QtQuick.Layouts
 import QtQuick.Window
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlyView
-import QGroundControl.FlightMap
 
 ApplicationWindow {
     id:         _root
@@ -15,24 +11,13 @@ ApplicationWindow {
     visibility: Qt.WindowFullScreen
     color:      qgcPal.window
 
-    property real editorWidth:  ScreenTools.defaultFontPixelWidth * 30
+    property real editorWidth:          ScreenTools.defaultFontPixelWidth * 30
+    property int  loadedEditorCount:    0
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
-    Timer {
-        id:             timer
-        interval:       100
-        onTriggered: {
-            var success = fullImage.grabToImage(function(result) { result.saveToFile(imagePath) })
-            console.log(success)
-        }
-    }
-
-    Component.onCompleted: timer.start()
-
     Flow {
-        id:             fullImage
-        anchors.fill:   parent
+        anchors.fill: parent
 
         Repeater {
             model: missionItems
@@ -41,7 +26,8 @@ ApplicationWindow {
                 QGCLabel { text: modelData.commandName; color: "black" }
 
                 Loader {
-                    id: editorLoader
+                    id:         editorLoader
+                    onLoaded:   _root.loadedEditorCount++
                     Component.onCompleted: {
                         editorLoader.setSource(modelData.editorQml, {
                             missionItem:    modelData,

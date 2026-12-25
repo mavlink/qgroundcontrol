@@ -23,6 +23,8 @@ private slots:
     void _testItemCount();
     void _testAppendSectionItems();
     void _testScanForItems();
+    void _testDoLandStartCoordinateByFirmware_data();
+    void _testDoLandStartCoordinateByFirmware();
     void _testSaveLoad();
     void _testTurnFinalApproachKeepsItsDistance_data();
     void _testTurnFinalApproachKeepsItsDistance();
@@ -49,25 +51,11 @@ public:
     SimpleLandingComplexItem(PlanMasterController* masterController, bool flyView);
 
     // Overrides from ComplexMissionItem
-    QString patternName() const final
-    {
-        return QString();
-    }
+    QString patternName() const final { return QString(); }
 
-    bool load(const QJsonObject& /*complexObject*/, int /*sequenceNumber*/, QString& /*errorString*/) final
-    {
-        return false;
-    };
+    bool load(const QJsonObject& /*complexObject*/, int /*sequenceNumber*/, QString& /*errorString*/) final { return false; };
 
-    QString mapVisualQML() const final
-    {
-        return QStringLiteral("FWLandingPatternMapVisual.qml");
-    }
-
-    QString geoMapVisualQML() const final
-    {
-        return QStringLiteral("GeoMapFWLandingPatternVisual.qml");
-    }
+    QString geoMapVisualQML() const final { return QStringLiteral("GeoMapFWLandingPatternVisual.qml"); }
 
     // Overrides from VisualMissionItem
     void save(QJsonArray& /*missionItems*/) override {};
@@ -82,68 +70,32 @@ private slots:
     void _updateFlightPathSegmentsDontCallDirectly() override;
 
 private:
-    static LandingComplexItem* _createItem(PlanMasterController* masterController, bool flyView)
-    {
-        return new SimpleLandingComplexItem(masterController, flyView);
-    }
+    static LandingComplexItem* _createItem(PlanMasterController* masterController, bool flyView) { return new SimpleLandingComplexItem(masterController, flyView); }
 
     static bool _isValidLandItem(const MissionItem& missionItem);
 
     // Overrides from LandingComplexItem
-    const Fact* _finalApproachAltitude() const final
-    {
-        return &_finalApproachAltitudeFact;
-    }
+    const Fact* _finalApproachAltitude() const final { return &_finalApproachAltitudeFact; }
 
-    const Fact* _useDoChangeSpeed() const final
-    {
-        return &_useDoChangeSpeedFact;
-    }
+    const Fact* _useDoChangeSpeed() const final { return &_useDoChangeSpeedFact; }
 
-    const Fact* _finalApproachSpeed() const final
-    {
-        return &_finalApproachSpeedFact;
-    }
+    const Fact* _finalApproachSpeed() const final { return &_finalApproachSpeedFact; }
 
-    const Fact* _loiterRadius() const final
-    {
-        return &_loiterRadiusFact;
-    }
+    const Fact* _loiterRadius() const final { return &_loiterRadiusFact; }
 
-    const Fact* _loiterClockwise() const final
-    {
-        return &_loiterClockwiseFact;
-    }
+    const Fact* _loiterClockwise() const final { return &_loiterClockwiseFact; }
 
-    const Fact* _landingAltitude() const final
-    {
-        return &_landingAltitudeFact;
-    }
+    const Fact* _landingAltitude() const final { return &_landingAltitudeFact; }
 
-    const Fact* _landingDistance() const final
-    {
-        return &_landingDistanceFact;
-    }
+    const Fact* _landingDistance() const final { return &_landingDistanceFact; }
 
-    const Fact* _landingHeading() const final
-    {
-        return &_landingHeadingFact;
-    }
+    const Fact* _landingHeading() const final { return &_landingHeadingFact; }
 
-    const Fact* _useLoiterToAlt() const final
-    {
-        return &_useLoiterToAltFact;
-    }
+    const Fact* _useLoiterToAlt() const final { return &_useLoiterToAltFact; }
 
-    const Fact* _stopTakingPhotos() const final
-    {
-        return &_stopTakingPhotosFact;
-    }
+    const Fact* _stopTakingPhotos() const final { return &_stopTakingPhotosFact; }
 
-    const Fact* _stopTakingVideo() const final
-    {
-        return &_stopTakingVideoFact;
-    }
+    const Fact* _stopTakingVideo() const final { return &_stopTakingVideoFact; }
 
     void _calcGlideSlope() final {};
     MissionItem* _createLandItem(int seqNum, bool altRel, double lat, double lon, double alt, QObject* parent) final;

@@ -27,8 +27,7 @@ void SerialAutoConnectTest::_compositeSelection()
     QFETCH(bool, secondSelected);
     SerialPortManager ports;
     SerialAutoConnect discovery(ports, [](SharedLinkConfigurationPtr&) {});
-    SerialPortManager::Port first{QStringLiteral("/test/composite-first"), QStringLiteral("first"),
-                                  QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")};
+    SerialPortManager::Port first{QStringLiteral("/test/composite-first"), QStringLiteral("first"), QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")};
     first.physicalDeviceId = QStringLiteral("1:2:serial");
     auto second = first;
     second.systemLocation = QStringLiteral("/test/composite-second");
@@ -65,8 +64,7 @@ void SerialAutoConnectTest::_discoveryDeadlineAndRetryState()
     QList<SharedLinkConfigurationPtr> attempts;
     SerialAutoConnect discovery(ports, [&](SharedLinkConfigurationPtr& config) { attempts.append(config); });
     const QString name = QStringLiteral("/test/autoconnect");
-    const QList<SerialPortManager::Port> inventory{
-        {name, QStringLiteral("autoconnect"), QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")}};
+    const QList<SerialPortManager::Port> inventory{{name, QStringLiteral("autoconnect"), QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")}};
     const SerialAutoConnect::Options enabled{.pixhawk = true};
     discovery.update(inventory, enabled);
     QVERIFY(attempts.isEmpty());
@@ -115,15 +113,14 @@ void SerialAutoConnectTest::_discoveryDeadlineAndRetryState()
     QVERIFY(discovery._configs.isEmpty());
 }
 
-UT_REGISTER_TEST(SerialAutoConnectTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(SerialAutoConnectTest)
 
 void SerialAutoConnectTest::_replacementDeviceResetsConfiguration()
 {
     SerialPortManager ports;
     QList<SharedLinkConfigurationPtr> attempts;
     SerialAutoConnect discovery(ports, [&](SharedLinkConfigurationPtr& config) { attempts.append(config); });
-    SerialPortManager::Port port{QStringLiteral("/test/reused"), QStringLiteral("reused"),
-                                 QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Controller")};
+    SerialPortManager::Port port{QStringLiteral("/test/reused"), QStringLiteral("reused"), QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Controller")};
     port.physicalDeviceId = QStringLiteral("controller-A");
     const SerialAutoConnect::Options options{.pixhawk = true, .sikRadio = true};
     discovery.update({port}, options);

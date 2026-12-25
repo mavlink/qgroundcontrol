@@ -2,17 +2,17 @@
 
 #include <atomic>
 #include <cerrno>
-#include <gst/allocators/gstdmabuf.h>
-#include <gst/app/gstappsrc.h>
-#include <gst/gst.h>
 #include <limits>
 #include <memory>
 #include <optional>
-#include <rhi/qrhi.h>
 #include <span>
 #include <thread>
 #include <unistd.h>
 #include <vector>
+
+#include <gst/allocators/gstdmabuf.h>
+#include <gst/app/gstappsrc.h>
+#include <gst/gst.h>
 
 #include <QtCore/QMutex>
 #include <QtCore/QRegularExpression>
@@ -20,6 +20,7 @@
 #include <QtCore/QThread>
 #include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoSink>
+#include <rhi/qrhi.h>
 
 #include "Fixtures/RAIIFixtures.h"
 #include "GStreamerTestHelpers.h"
@@ -131,9 +132,7 @@ GstDmaBufVulkan::DeviceFns standInVulkanDeviceFns()
         ++s_standInVulkanDevice.imagesDestroyed;
         s_standInVulkanDevice.imageDestroyedOn = QThread::currentThreadId();
     };
-    fns.freeMemory = [](VkDevice, VkDeviceMemory, const VkAllocationCallbacks*) {
-        ++s_standInVulkanDevice.memoriesFreed;
-    };
+    fns.freeMemory = [](VkDevice, VkDeviceMemory, const VkAllocationCallbacks*) { ++s_standInVulkanDevice.memoriesFreed; };
     fns.createFence = [](VkDevice, const VkFenceCreateInfo*, const VkAllocationCallbacks*, VkFence* fence) {
         *fence = VkFence(quintptr(1));
         return VK_SUCCESS;
@@ -160,9 +159,7 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
     }
     // The sink offers DMABuf only to Qt's OpenGL over EGL.
     constexpr GstQgc::RenderTarget kDmaBufTarget{.backend = GstQgc::RenderBackend::OpenGL, .egl = true};
-    const GstQgc::SinkEnvironment environment{.target = kDmaBufTarget,
-                                              .gpuBin = {.mode = GstQgc::GpuBinMode::DirectDmaBuf},
-                                              .dmaBufDisplay = QGCRhiCapture::qtEglDisplay()};
+    const GstQgc::SinkEnvironment environment{.target = kDmaBufTarget, .gpuBin = {.mode = GstQgc::GpuBinMode::DirectDmaBuf}, .dmaBufDisplay = QGCRhiCapture::qtEglDisplay()};
 
     GSTTEST_SKIP_UNLESS_FACTORIES("vah264enc", "vah264dec", "vapostproc");
 
@@ -173,18 +170,14 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
             if (!features || !gst_caps_features_contains(features, "memory:DMABuf")) {
                 continue;
             }
-            gst_caps_append_structure_full(out, gst_structure_copy(gst_caps_get_structure(caps, i)),
-                                           gst_caps_features_copy(features));
+            gst_caps_append_structure_full(out, gst_structure_copy(gst_caps_get_structure(caps, i)), gst_caps_features_copy(features));
         }
         return GStreamer::adoptCaps(out);
     };
 
-    const GstQgc::SinkCapsPolicy dmaBufPolicy{.gpuZeroCopy = true,
-                                              .gpuBin = GstQgc::GpuBinMode::DirectDmaBuf,
-                                              .target = kDmaBufTarget,
-                                              .dmaBufDisplay = QGCRhiCapture::qtEglDisplay()};
-    const GStreamer::GstCapsPtr qgcGpuCaps =
-        GStreamer::adoptCaps(gst_caps_from_string(GstQgc::buildSinkCaps(dmaBufPolicy).c_str()));
+    const GstQgc::SinkCapsPolicy dmaBufPolicy{
+        .gpuZeroCopy = true, .gpuBin = GstQgc::GpuBinMode::DirectDmaBuf, .target = kDmaBufTarget, .dmaBufDisplay = QGCRhiCapture::qtEglDisplay()};
+    const GStreamer::GstCapsPtr qgcGpuCaps = GStreamer::adoptCaps(gst_caps_from_string(GstQgc::buildSinkCaps(dmaBufPolicy).c_str()));
     QVERIFY2(qgcGpuCaps, "QGC GPU caps did not parse");
     const GStreamer::GstCapsPtr qgcDmaBufCaps = onlyDmaBufCaps(qgcGpuCaps.get());
     QVERIFY2(!gst_caps_is_empty(qgcDmaBufCaps.get()), "QGC GPU caps did not include a DMABuf structure");
@@ -205,20 +198,20 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
         const QString failure = preflight.runToEos();
         if (!failure.isEmpty()) {
             const GStreamer::GCharPtr qgcCapsStr = GStreamer::adoptGChar(gst_caps_to_string(qgcDmaBufCaps.get()));
-            QSKIP(qPrintable(QStringLiteral("VA driver cannot produce QGC-compatible direct DMABuf caps (%1). QGC: %2")
-                                 .arg(failure, QString::fromUtf8(qgcCapsStr ? qgcCapsStr.get() : ""))));
+            QSKIP(qPrintable(
+                QStringLiteral("VA driver cannot produce QGC-compatible direct DMABuf caps (%1). QGC: %2").arg(failure, QString::fromUtf8(qgcCapsStr ? qgcCapsStr.get() : ""))));
         }
     }
 
     QVideoSink videoSink;
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin =
-        GstQgcTest::launchIntoSinkBin(pipeline,
-                                      QStringLiteral("videotestsrc num-buffers=10 ! "
-                                                     "video/x-raw,format=NV12,width=320,height=240,framerate=30/1 ! "
-                                                     "vah264enc ! h264parse ! vah264dec ! vapostproc ! "
-                                                     "capsfilter name=qgccaps"),
-                                      {.gpuZeroCopy = true, .environment = environment});
+    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
+        pipeline,
+        QStringLiteral("videotestsrc num-buffers=10 ! "
+                       "video/x-raw,format=NV12,width=320,height=240,framerate=30/1 ! "
+                       "vah264enc ! h264parse ! vah264dec ! vapostproc ! "
+                       "capsfilter name=qgccaps"),
+        {.gpuZeroCopy = true, .environment = environment});
     if (!sinkBin) {
         QSKIP(qPrintable(QStringLiteral("DMABuf pipeline parse skipped: %1").arg(pipeline.error())));
     }
@@ -267,8 +260,7 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
         const GstStructure* details = nullptr;
         gst_message_parse_error_details(msg.get(), &details);
         gint flowReturn = GST_FLOW_OK;
-        const bool notNegotiated = details && gst_structure_get_int(details, "flow-return", &flowReturn) &&
-                                   (flowReturn == GST_FLOW_NOT_NEGOTIATED);
+        const bool notNegotiated = details && gst_structure_get_int(details, "flow-return", &flowReturn) && (flowReturn == GST_FLOW_NOT_NEGOTIATED);
         // The preflight already ran the VA elements. The sink holding the direct bin's DMABuf caps when the source
         // stops with not-negotiated means the driver can't allocate any layout the sink offered (iHD: "driver set a
         // modifier different from allowed list").
@@ -277,13 +269,10 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
                                             "caps: %1")
                                  .arg(negotiatedStr)));
         }
-        QSKIP(qPrintable(
-            QStringLiteral("VA pipeline into the direct DMABuf bin failed: %1").arg(GstTest::errorText(msg.get()))));
+        QSKIP(qPrintable(QStringLiteral("VA pipeline into the direct DMABuf bin failed: %1").arg(GstTest::errorText(msg.get()))));
     }
 
-    const auto dmaBufFrames = [&qvideosink] {
-        return GstQgc::sinkStats(qvideosink.get()).frames(HwVideoBufferPath::DmaBuf);
-    };
+    const auto dmaBufFrames = [&qvideosink] { return GstQgc::sinkStats(qvideosink.get()).frames(HwVideoBufferPath::DmaBuf); };
     const int bufferCount = probe.bufferCount.load();
     const int dmaBufCount = probe.dmaBufCount.load();
     QVERIFY2(bufferCount > 0, "No buffers reached qgcqvideosink under DMABuf caps");
@@ -293,29 +282,26 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufDispatch()
                              .arg(bufferCount)
                              .arg(negotiatedStr)));
     }
-    QVERIFY2(
-        QTest::qWaitFor([&] { return dmaBufFrames() > 0; }, TestTimeout::shortDuration()),
-        qPrintable(QStringLiteral("DMABuf negotiated but the sink delivered no DmaBuf frames. Buffers: %1, caps: %2")
-                       .arg(bufferCount)
-                       .arg(negotiatedStr)));
+    QVERIFY2(QTest::qWaitFor([&] { return dmaBufFrames() > 0; }, TestTimeout::shortDuration()),
+             qPrintable(QStringLiteral("DMABuf negotiated but the sink delivered no DmaBuf frames. Buffers: %1, caps: %2").arg(bufferCount).arg(negotiatedStr)));
 }
 
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
 void GstHwBuffersDmaBufPipelineTest::_testDmaBufOrGlUploadBinRoutesByMemory()
 {
     if (!GstQgcTest::hasMemorySwitch()) {
-        QSKIP("No switchbin of GStreamer 1.24 or later: the bin is the glupload variant");
+        QSKIP("No switchbin: the bin is the glupload variant");
     }
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "glupload", "glcolorconvert");
     // A stand-in for Qt's EGLDisplay makes the sink offer DMABuf. Nothing imports with it: no QVideoSink is bound, so
     // the sink drops each frame once it has arrived.
-    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true},
-                                              .gpuBin = {.mode = GstQgc::GpuBinMode::DmaBufOrGlUpload},
-                                              .dmaBufDisplay = reinterpret_cast<void*>(quintptr(1))};
+    const GstQgc::SinkEnvironment environment{
+        .target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true},
+        .gpuBin = {.mode = GstQgc::GpuBinMode::DmaBufOrGlUpload},
+        .dmaBufDisplay = reinterpret_cast<void*>(quintptr(1))};
 
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
-        pipeline, QStringLiteral("appsrc name=src format=time"), {.gpuZeroCopy = true, .environment = environment});
+    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(pipeline, QStringLiteral("appsrc name=src format=time"), {.gpuZeroCopy = true, .environment = environment});
     QVERIFY2(sinkBin, qPrintable(pipeline.error()));
     const GStreamer::GstElementPtr source = pipeline.element("src");
     QVERIFY(source);
@@ -338,8 +324,7 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufOrGlUploadBinRoutesByMemory()
             GstMemory* const memory = gst_buffer_peek_memory(GST_PAD_PROBE_INFO_BUFFER(info), 0);
             const char* const type = (memory && memory->allocator) ? memory->allocator->mem_type : nullptr;
             const QMutexLocker lock(&seen->mutex);
-            seen->memory +=
-                gst_is_dmabuf_memory(memory) ? 'D' : ((type && g_str_has_prefix(type, "GLMemory")) ? 'G' : '?');
+            seen->memory += gst_is_dmabuf_memory(memory) ? 'D' : ((type && g_str_has_prefix(type, "GLMemory")) ? 'G' : '?');
             return GST_PAD_PROBE_OK;
         },
         &arrivals));
@@ -348,15 +333,12 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufOrGlUploadBinRoutesByMemory()
         GstTest::SamplePtr sample;
         GstVideoInfo info;
         if (memory == 'D') {
-            sample =
-                makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info,
-                                      "video/x-raw(memory:DMABuf), format=NV12, width=64, height=64, framerate=30/1");
+            sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, "video/x-raw(memory:DMABuf), format=NV12, width=64, height=64, framerate=30/1");
         } else {
             gst_video_info_set_format(&info, GST_VIDEO_FORMAT_BGRA, 64, 64);
             GstBuffer* const buffer = gst_buffer_new_allocate(nullptr, GST_VIDEO_INFO_SIZE(&info), nullptr);
             gst_buffer_memset(buffer, 0, 0x80, GST_VIDEO_INFO_SIZE(&info));
-            const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(
-                gst_caps_from_string("video/x-raw, format=BGRA, width=64, height=64, framerate=30/1"));
+            const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string("video/x-raw, format=BGRA, width=64, height=64, framerate=30/1"));
             sample.reset(gst_sample_new(buffer, caps.get(), nullptr, nullptr));
             gst_buffer_unref(buffer);
         }
@@ -379,8 +361,7 @@ void GstHwBuffersDmaBufPipelineTest::_testDmaBufOrGlUploadBinRoutesByMemory()
         if (GST_MESSAGE_TYPE(message.get()) == GST_MESSAGE_ERROR) {
             const QString failure = GstTest::errorText(message.get());
             // glupload needs a GL context, which a headless runner may not have.
-            if (failure.contains(QStringLiteral("egl"), Qt::CaseInsensitive) ||
-                failure.contains(QStringLiteral("gl context"), Qt::CaseInsensitive)) {
+            if (failure.contains(QStringLiteral("egl"), Qt::CaseInsensitive) || failure.contains(QStringLiteral("gl context"), Qt::CaseInsensitive)) {
                 QSKIP(qPrintable(QStringLiteral("glupload needs a GL context (headless env): %1").arg(failure)));
             }
             QFAIL(qPrintable(failure));
@@ -439,8 +420,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportsEveryPlaneOfOfferedFormats()
         }
     }
     // BGRA's bytes are B,G,R,A: DRM ARGB8888, which samples red as red.
-    QCOMPARE(GstQtDmaBufImport::planeFourccs(QVideoFrameFormat::Format_BGRA8888).fourcc[0],
-             quint32(GST_MAKE_FOURCC('A', 'R', '2', '4')));
+    QCOMPARE(GstQtDmaBufImport::planeFourccs(QVideoFrameFormat::Format_BGRA8888).fourcc[0], quint32(GST_MAKE_FOURCC('A', 'R', '2', '4')));
 }
 
 void GstHwBuffersDmaBufTest::_testDmaBufPathNeedsQtEglDisplay()
@@ -456,9 +436,8 @@ void GstHwBuffersDmaBufTest::_testDmaBufPathNeedsQtEglDisplay()
     const GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info);
     QVERIFY(sample);
     HwVideoBufferPath path = HwVideoBufferPath::DmaBuf;
-    const auto hwBuffer =
-        makeHwVideoBuffer(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info,
-                          QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), context, path, nullptr);
+    const auto hwBuffer = makeHwVideoBuffer(
+        gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), context, path, nullptr);
     QVERIFY(!hwBuffer);
     QCOMPARE(path, HwVideoBufferPath::None);
 }
@@ -473,8 +452,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufPathResumesOnceDisplayIsKnown()
     HwResolvedPathCache cache;
     const auto pathTaken = [&](const HwVideoBufferContext& context) {
         HwVideoBufferPath path = HwVideoBufferPath::None;
-        const auto hwBuffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()),
-                                                info, format, context, path, &cache);
+        const auto hwBuffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, format, context, path, &cache);
         return path;
     };
 
@@ -493,24 +471,20 @@ void GstHwBuffersDmaBufTest::_testDmaBufMapTexturesRejectsForeignRhi()
     GstVideoInfo info;
     GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info);
     QVERIFY(sample);
-    GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12),
-                               EGL_NO_DISPLAY);
+    GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
     sample.reset();
-    const quint64 failuresBefore =
-        GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
+    const quint64 failuresBefore = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
 
     // Warned once, and once more after each reset: a recreated scene graph reports its failures again.
     QVideoFrameTexturesUPtr none;
     for (int sceneGraph = 0; sceneGraph < 2; ++sceneGraph) {
         GstDmaBufVideoBuffer::resetCachedState();
-        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("QRhi backend is")));
+        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("QRhi backend is")));
         QVERIFY2(!frame.mapTextures(*rhi, none), "Only a GL or Vulkan QRhi can import a DMABuf frame");
         verifyExpectedLogMessage();
         QVERIFY(!frame.mapTextures(*rhi, none));
     }
-    QCOMPARE(GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures),
-             failuresBefore + 4);
+    QCOMPARE(GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures), failuresBefore + 4);
 }
 
 void GstHwBuffersDmaBufTest::_testHwBufferFactoryCacheRejectsMemoryTypeChange()
@@ -549,8 +523,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufTiledFrameRefusesCpuMap()
     const QVideoFrameFormat format(QSize(64, 64), QVideoFrameFormat::Format_NV12);
     GstVideoInfo info;
 
-    GstTest::SamplePtr linearSample = makeMemfdDmaBufSample(
-        GST_VIDEO_FORMAT_NV12, info, "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12,width=64,height=64");
+    GstTest::SamplePtr linearSample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12,width=64,height=64");
     QVERIFY(linearSample);
     GstDmaBufVideoBuffer linear(linearSample.get(), info, format, EGL_NO_DISPLAY);
     linearSample.reset();
@@ -558,15 +531,14 @@ void GstHwBuffersDmaBufTest::_testDmaBufTiledFrameRefusesCpuMap()
     linear.unmap();
 
     // Reading Y-tiled memory as rows would show scrambled pixels.
-    GstTest::SamplePtr tiledSample =
-        makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info,
-                              "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12:0x0100000000000002,"
-                              "width=64,height=64");
+    GstTest::SamplePtr tiledSample = makeMemfdDmaBufSample(
+        GST_VIDEO_FORMAT_NV12, info,
+        "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12:0x0100000000000002,"
+        "width=64,height=64");
     QVERIFY(tiledSample);
     GstDmaBufVideoBuffer tiled(tiledSample.get(), info, format, EGL_NO_DISPLAY);
     tiledSample.reset();
-    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("tiled DMABuf frame has no CPU layout")));
+    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("tiled DMABuf frame has no CPU layout")));
     QCOMPARE(tiled.map(QVideoFrame::ReadOnly).planeCount, 0);
     verifyExpectedLogMessage();
     QVERIFY2(!tiled.validatePlaneHandles(), "A tiled frame imports only through EGL modifier attributes");
@@ -595,29 +567,23 @@ void GstHwBuffersDmaBufTest::_testDmaBufTiledFrameDroppedWithoutImport()
 
     GstDmaBufVideoBuffer::resetCachedState();
     const auto resetLatch = qScopeGuard([] { GstDmaBufVideoBuffer::resetCachedState(); });
-    if (importDisabled) {
-        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
-        GstDmaBufVideoBuffer::recordImportFailureForTest(/*unrecoverable=*/true);
-        verifyExpectedLogMessage();
-        ignoreLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("plane-handle validation")));
-    }
-
     GstVideoInfo info;
-    const QByteArray caps = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=%1,width=64,height=64")
-                                .arg(drmFormat)
-                                .toLatin1();
+    const QByteArray caps = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=%1,width=64,height=64").arg(drmFormat).toLatin1();
     const GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, caps.constData());
     QVERIFY(sample);
+    if (importDisabled) {
+        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
+        GstDmaBufVideoBuffer::recordImportFailureForTest(GstHw::dmaBufLayout(gst_sample_get_caps(sample.get()), info));
+        verifyExpectedLogMessage();
+        ignoreLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg, QRegularExpression(QStringLiteral("plane-handle validation")));
+    }
 
     HwVideoBufferContext context;
     context.gpuEnabled = true;
     // Never reaches EGL: the disabled importer refuses the frame first.
     context.dmaBufImporter = qtDisplay ? reinterpret_cast<EGLDisplay>(quintptr(1)) : EGL_NO_DISPLAY;
     const MappedFrame mapped =
-        mapSampleToFrame(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info,
-                         QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), context);
+        mapSampleToFrame(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), context);
 
     QCOMPARE(mapped.gpuPath, HwVideoBufferPath::None);
     QCOMPARE(mapped.frame.isValid(), cpuFrame);
@@ -648,19 +614,15 @@ void GstHwBuffersDmaBufTest::_testDmaBufFailedImportKeepsShownTextures()
     const std::unique_ptr<QRhi> rhi = GstTest::makeNullRhi();
     QVERIFY(rhi);
     GstVideoInfo info;
-    const QByteArray caps = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=%1,width=64,height=64")
-                                .arg(drmFormat)
-                                .toLatin1();
+    const QByteArray caps = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=%1,width=64,height=64").arg(drmFormat).toLatin1();
     GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, caps.constData());
     QVERIFY(sample);
     QVERIFY(gst_video_info_set_format(&info, GST_VIDEO_FORMAT_NV12, 64, static_cast<guint>(mappedRows)));
-    GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12),
-                               EGL_NO_DISPLAY);
+    GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
     sample.reset();
 
     // The import fails, as under any renderer but OpenGL and Vulkan.
-    ignoreLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("QRhi backend is")));
+    ignoreLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("QRhi backend is")));
     QVideoFrameTexturesUPtr replaced = std::make_unique<ReplacedFrameTextures>();
     QVideoFrameTextures* const shown = replaced.get();
     const QVideoFrameTexturesUPtr textures = frame.mapTextures(*rhi, replaced);
@@ -680,26 +642,18 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch_data()
     const int limit = GstDmaBufVideoBuffer::kMaxConsecutiveImportFailures;
     const int never = 0;
     const QString failed = QStringLiteral("Every recent DMABuf import of a stream failed");
-    QTest::newRow("EGL_BAD_MATCH disables at once")
-        << int(Outcome::Unrecoverable) << false << int(ImportedBetween::Nothing) << 1
-        << QStringLiteral("EGL_BAD_MATCH");
-    QTest::newRow("a run of rejected imports disables")
-        << int(Outcome::Rejected) << false << int(ImportedBetween::Nothing) << limit << failed;
+    QTest::newRow("EGL_BAD_MATCH disables at once") << int(Outcome::Unrecoverable) << false << int(ImportedBetween::Nothing) << 1 << QStringLiteral("EGL_BAD_MATCH");
+    QTest::newRow("a run of rejected imports disables") << int(Outcome::Rejected) << false << int(ImportedBetween::Nothing) << limit << failed;
     // Two streams import in turn on the render thread.
-    QTest::newRow("another stream's imports don't end the run")
-        << int(Outcome::Rejected) << false << int(ImportedBetween::OtherStream) << limit << failed;
-    QTest::newRow("the stream's own import ends the run")
-        << int(Outcome::Rejected) << false << int(ImportedBetween::SameStream) << never << QString();
-    QTest::newRow("a LINEAR frame the QRhi can't import is left to the CPU map")
-        << int(Outcome::NotImportable) << false << int(ImportedBetween::Nothing) << never << QString();
+    QTest::newRow("another stream's imports don't end the run") << int(Outcome::Rejected) << false << int(ImportedBetween::OtherStream) << limit << failed;
+    QTest::newRow("the stream's own import ends the run") << int(Outcome::Rejected) << false << int(ImportedBetween::SameStream) << never << QString();
+    QTest::newRow("a LINEAR frame the QRhi can't import is left to the CPU map") << int(Outcome::NotImportable) << false << int(ImportedBetween::Nothing) << never << QString();
     // The process is out of file descriptors, which is not the driver's refusal.
     QTest::newRow("a LINEAR frame whose fd can't be duplicated is left to the CPU map")
         << int(Outcome::FdDupFailed) << false << int(ImportedBetween::Nothing) << never << QString();
-    QTest::newRow("a tiled frame the QRhi can't import has no other way out")
-        << int(Outcome::NotImportable) << true << int(ImportedBetween::Nothing) << limit << failed;
+    QTest::newRow("a tiled frame the QRhi can't import has no other way out") << int(Outcome::NotImportable) << true << int(ImportedBetween::Nothing) << limit << failed;
     QTest::newRow("a tiled frame whose fd can't be duplicated has no other way out either")
-        << int(Outcome::FdDupFailed) << true << int(ImportedBetween::Nothing) << limit
-        << QStringLiteral("could not be duplicated");
+        << int(Outcome::FdDupFailed) << true << int(ImportedBetween::Nothing) << limit << QStringLiteral("could not be duplicated");
 }
 
 void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
@@ -715,24 +669,19 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
     const auto resetGuard = qScopeGuard([] { GstDmaBufVideoBuffer::resetCachedState(); });
 
     GstVideoInfo info;
-    GstTest::SamplePtr sample = makeMemfdDmaBufSample(
-        GST_VIDEO_FORMAT_NV12, info,
-        tiled ? "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12:0x0100000000000002,width=64,height=64"
-              : nullptr);
+    GstTest::SamplePtr sample =
+        makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info, tiled ? "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12:0x0100000000000002,width=64,height=64" : nullptr);
     QVERIFY(sample);
-    const GstDmaBufVideoBuffer frame(sample.get(), info,
-                                     QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
+    const GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
+    const GstHw::DmaBufLayout layout = GstHw::dmaBufLayout(gst_sample_get_caps(sample.get()), info);
     sample.reset();
     GstVideoInfo otherInfo;
     GstTest::SamplePtr otherSample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_RGBA, otherInfo);
     QVERIFY(otherSample);
-    const GstDmaBufVideoBuffer otherStream(otherSample.get(), otherInfo,
-                                           QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_RGBA8888),
-                                           EGL_NO_DISPLAY);
+    const GstDmaBufVideoBuffer otherStream(otherSample.get(), otherInfo, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_RGBA8888), EGL_NO_DISPLAY);
     otherSample.reset();
 
-    const int attempts =
-        (failuresToDisable > 0) ? failuresToDisable : (2 * GstDmaBufVideoBuffer::kMaxConsecutiveImportFailures);
+    const int attempts = (failuresToDisable > 0) ? failuresToDisable : (2 * GstDmaBufVideoBuffer::kMaxConsecutiveImportFailures);
     for (int attempt = 1; attempt <= attempts; ++attempt) {
         const bool disables = (attempt == failuresToDisable);
         if (disables) {
@@ -742,7 +691,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
         if (disables) {
             verifyExpectedLogMessage();
         }
-        QCOMPARE(GstDmaBufVideoBuffer::importDisabled(), disables);
+        QCOMPARE(HwBuffers::dmaBufImportDisabled(layout), disables);
         if (importedBetween == int(ImportedBetween::OtherStream)) {
             otherStream.noteImportOutcomeForTest(Outcome::Imported);
         } else if (importedBetween == int(ImportedBetween::SameStream)) {
@@ -752,6 +701,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufImportFailureLatch()
     if (failuresToDisable > 0) {
         QVERIFY2(!frame.validatePlaneHandles(), "A disabled importer must send frames to the CPU path");
     }
+    QVERIFY2(otherStream.validatePlaneHandles(), "One stream's failed imports must not disable another's");
 }
 
 void GstHwBuffersDmaBufTest::_testDmaBufProducerWaitNeedsSignalledFences_data()
@@ -787,8 +737,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufProducerWaitNeedsSignalledFences()
 
     GstDmaBufVideoBuffer::resetCachedState();
     if (hungUp) {
-        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("producer fence wait failed")));
+        expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("producer fence wait failed")));
     }
     QCOMPARE(GstDmaBufVideoBuffer::waitForProducerWritesForTest(buffer), !hungUp);
     if (hungUp) {
@@ -836,8 +785,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanImportNeedsProbedDevice()
     GstVideoInfo info;
     GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info);
     QVERIFY(sample);
-    const GstDmaBufVideoBuffer frame(sample.get(), info,
-                                     QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
+    const GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
     sample.reset();
 
     QCOMPARE(frame.validatePlaneHandles(), expectAccepted);
@@ -893,16 +841,14 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanFdDupFailureIsNotARefusal()
     GstDmaBufVideoBuffer::resetCachedState();
     s_standInVulkanDevice.restart();
     s_standInVulkanDevice.refusesImages = true;
-    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("vkCreateImage failed")));
+    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg, QRegularExpression(QStringLiteral("vkCreateImage failed")));
     QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::Rejected);
     verifyExpectedLogMessage();
 
     // Warned about once, with the errno, until the scene graph is recreated.
     GstDmaBufVideoBuffer::resetCachedState();
     s_standInVulkanDevice.restart();
-    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("dma-buf fd failed: errno %1 ").arg(EBADF)));
+    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg, QRegularExpression(QStringLiteral("dma-buf fd failed: errno %1 ").arg(EBADF)));
     QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
     verifyExpectedLogMessage();
     QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
@@ -911,8 +857,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanFdDupFailureIsNotARefusal()
     GstVideoInfo info;
     GstTest::SamplePtr sample = makeMemfdDmaBufSample(GST_VIDEO_FORMAT_NV12, info);
     QVERIFY(sample);
-    const GstDmaBufVideoBuffer frame(sample.get(), info,
-                                     QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
+    const GstDmaBufVideoBuffer frame(sample.get(), info, QVideoFrameFormat(QSize(64, 64), QVideoFrameFormat::Format_NV12), EGL_NO_DISPLAY);
     sample.reset();
     const GstHwPathTelemetry::Snapshot before = GstHwPathTelemetry::snapshot();
     frame.noteImportOutcomeForTest(GstDmaBufVideoBuffer::ImportOutcome::FdDupFailed);
@@ -937,7 +882,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanRetiredBufferNeedsNoLaterFrame()
     StandInVulkanDevice& device = s_standInVulkanDevice;
     device.restart();
     // Lets the buffer's waiter go when the test fails before the GPU is done.
-    const auto gpuGuard = qScopeGuard([&device] { device.finishGpuWork(); });
+    const auto gpuGuard = qScopeGuard([] { s_standInVulkanDevice.finishGpuWork(); });
     GstBuffer* const buffer = gst_buffer_new();
     const auto bufferGuard = qScopeGuard([buffer] { gst_buffer_unref(buffer); });
     const auto bufferRefs = [buffer] { return GST_MINI_OBJECT_REFCOUNT_VALUE(buffer); };
@@ -949,7 +894,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanRetiredBufferNeedsNoLaterFrame()
     if (rhiDestroyedFirst) {
         // The teardown waits for the GPU, which finishes meanwhile.
         std::thread gpu;
-        rhi->addCleanupCallback([&gpu, &device](QRhi*) { gpu = std::thread([&device] { device.finishGpuWork(); }); });
+        rhi->addCleanupCallback([&gpu](QRhi*) { gpu = std::thread([] { s_standInVulkanDevice.finishGpuWork(); }); });
         rhi.reset();
         gpu.join();
         QCOMPARE(bufferRefs(), 1);
@@ -974,8 +919,7 @@ void GstHwBuffersDmaBufTest::_testVulkanOwnedFrameTexturesReleaseOnDestroy()
 
     // Any non-null handle: the Null QRhi wraps it without touching Vulkan, while a null one is left unwrapped.
     const auto image = VkImage(quintptr(1));
-    auto bundle = std::make_unique<GstVulkanOwnedFrameTextures>(
-        rhi.get(), QSize(64, 64), QVideoFrameFormat::Format_RGBA8888, std::span<const VkImage>(&image, 1));
+    auto bundle = std::make_unique<GstVulkanOwnedFrameTextures>(rhi.get(), QSize(64, 64), QVideoFrameFormat::Format_RGBA8888, std::span<const VkImage>(&image, 1));
     QVERIFY(bundle->allPlanesValid());
     int releases = 0;
     bundle->adoptVulkanResources([&releases] { ++releases; });
@@ -993,5 +937,5 @@ void GstHwBuffersDmaBufTest::_testVulkanOwnedFrameTexturesReleaseOnDestroy()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersDmaBufTest, TestLabel::Unit)
-UT_REGISTER_TEST(GstHwBuffersDmaBufPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersDmaBufTest)
+UT_REGISTER_TEST(GstHwBuffersDmaBufPipelineTest)

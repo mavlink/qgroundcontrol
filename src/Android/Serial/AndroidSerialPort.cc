@@ -38,22 +38,22 @@ QString tracedTransfer(const char* direction, const char* bytes, qint64 length)
 QString errorText(QSerialPort::SerialPortError error)
 {
     switch (error) {
-        case QSerialPort::NoError:
-            return QSerialPort::tr("No error");
-        case QSerialPort::OpenError:
-            return QSerialPort::tr("Device is already open");
-        case QSerialPort::NotOpenError:
-            return QSerialPort::tr("Device is not open");
-        case QSerialPort::TimeoutError:
-            return QSerialPort::tr("Operation timed out");
-        case QSerialPort::ReadError:
-            return QSerialPort::tr("Error reading from device");
-        case QSerialPort::WriteError:
-            return QSerialPort::tr("Error writing to device");
-        case QSerialPort::ResourceError:
-            return QSerialPort::tr("Device disappeared from the system");
-        default:
-            return QString();
+    case QSerialPort::NoError:
+        return QSerialPort::tr("No error");
+    case QSerialPort::OpenError:
+        return QSerialPort::tr("Device is already open");
+    case QSerialPort::NotOpenError:
+        return QSerialPort::tr("Device is not open");
+    case QSerialPort::TimeoutError:
+        return QSerialPort::tr("Operation timed out");
+    case QSerialPort::ReadError:
+        return QSerialPort::tr("Error reading from device");
+    case QSerialPort::WriteError:
+        return QSerialPort::tr("Error writing to device");
+    case QSerialPort::ResourceError:
+        return QSerialPort::tr("Device disappeared from the system");
+    default:
+        return QString();
     }
 }
 
@@ -518,9 +518,7 @@ bool QSerialPort::_admitInputLocked()
     }
 
     const qsizetype hidden = _hiddenSizeLocked();
-    _admitted += (_readBufferMaxSize > 0)
-                     ? static_cast<qsizetype>(qMin<qint64>(hidden, _readBufferMaxSize - bytesAvailable()))
-                     : hidden;
+    _admitted += (_readBufferMaxSize > 0) ? static_cast<qsizetype>(qMin<qint64>(hidden, _readBufferMaxSize - bytesAvailable())) : hidden;
     return true;
 }
 
@@ -688,8 +686,7 @@ bool QSerialPort::waitForBytesWritten(int msecs)
         return true;
     }
 
-    qCDebug(AndroidSerialPortLog) << "Write timed out on" << _systemLocation << "with" << bytesToWrite()
-                                  << "bytes left";
+    qCDebug(AndroidSerialPortLog) << "Write timed out on" << _systemLocation << "with" << bytesToWrite() << "bytes left";
     _setError(TimeoutError, tr("Timeout while writing data"));
     return false;
 }
@@ -750,8 +747,7 @@ bool QSerialPort::_pumpWrites()
             succeeded = false;
         } else {
             if (taken > 0) {
-                qCDebug(AndroidSerialPortTraceLog).noquote()
-                    << _systemLocation << tracedTransfer("TX", _output.constData(), taken);
+                qCDebug(AndroidSerialPortTraceLog).noquote() << _systemLocation << tracedTransfer("TX", _output.constData(), taken);
             }
             _output.remove(0, static_cast<qsizetype>(taken));
             _bytesInFlight += taken;

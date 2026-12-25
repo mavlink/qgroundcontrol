@@ -145,8 +145,7 @@ void QGCMathTest::_crc32KnownVector_test()
 {
     // Standard CRC-32 of "123456789": init=0xFFFFFFFF, final XOR=0xFFFFFFFF -> 0xCBF43926
     const QByteArray data = QByteArrayLiteral("123456789");
-    const quint32 crc = QGC::crc32(reinterpret_cast<const quint8 *>(data.constData()),
-                                    static_cast<unsigned>(data.size()), 0xFFFFFFFF) ^ 0xFFFFFFFF;
+    const quint32 crc = QGC::crc32(reinterpret_cast<const quint8*>(data.constData()), static_cast<unsigned>(data.size()), 0xFFFFFFFF) ^ 0xFFFFFFFF;
     QCOMPARE(crc, 0xCBF43926u);
 }
 
@@ -154,11 +153,10 @@ void QGCMathTest::_crc32Incremental_test()
 {
     // Incremental CRC must produce the same result as single-pass
     const QByteArray data = QByteArrayLiteral("123456789");
-    quint32 crc = QGC::crc32(reinterpret_cast<const quint8 *>(data.constData()), 4, 0xFFFFFFFF);
-    crc = QGC::crc32(reinterpret_cast<const quint8 *>(data.constData() + 4),
-                      static_cast<unsigned>(data.size() - 4), crc);
+    quint32 crc = QGC::crc32(reinterpret_cast<const quint8*>(data.constData()), 4, 0xFFFFFFFF);
+    crc = QGC::crc32(reinterpret_cast<const quint8*>(data.constData() + 4), static_cast<unsigned>(data.size() - 4), crc);
     crc ^= 0xFFFFFFFF;
     QCOMPARE(crc, 0xCBF43926u);
 }
 
-QGC_REGISTER_PORTABLE_TEST(QGCMathTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(QGCMathTest)

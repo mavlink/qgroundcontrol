@@ -12,13 +12,11 @@
 namespace LittleEndian {
 
 template <typename T>
-concept Scalar = ((std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>) || std::floating_point<T>) &&
-                 (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8);
+concept Scalar =
+    ((std::integral<T> && !std::same_as<std::remove_cv_t<T>, bool>) || std::floating_point<T>) && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8);
 
 template <Scalar T>
-using Bits = std::conditional_t<
-    sizeof(T) == 1, uint8_t,
-    std::conditional_t<sizeof(T) == 2, uint16_t, std::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>>>;
+using Bits = std::conditional_t<sizeof(T) == 1, uint8_t, std::conditional_t<sizeof(T) == 2, uint16_t, std::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>>>;
 
 /// Decode an unaligned little-endian scalar, returning nullopt when its bytes are unavailable.
 template <Scalar T>

@@ -6,16 +6,21 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
+#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
 #include "GeoFenceController.h"
+#include "GeoFenceManager.h"
 #include "MissionController.h"
 #include "MissionManager.h"
+#include "MockLink.h"
 #include "MultiSignalSpy.h"
 #include "MultiVehicleManager.h"
+#include "PlanCreator.h"
 #include "PlanMasterController.h"
+#include "QGCCorePlugin.h"
+#include "QGCFenceCircle.h"
 #include "QGCMapCircle.h"
 #include "QGCMapPolygon.h"
 #include "QGroundControlQmlGlobal.h"
@@ -25,8 +30,10 @@
 #include "RallyPointManager.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "StructureScanPlanCreator.h"
 #include "SurveyPlanCreator.h"
 #include "TakeoffMissionItem.h"
+#include "UnitTestCoords.h"
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
@@ -45,6 +52,384 @@ void PlanMasterControllerTest::cleanup()
     _masterController = nullptr;
     _disconnectMockLink();
     UnitTest::cleanup();
+}
+
+void PlanMasterControllerTest::_testKeptPlanFollowsCurrentVehicleHome_data()
+{
+    QTest::addColumn<bool>("initiallyDirty");
+    QTest::addColumn<bool>("initialPlanComplete");
+    QTest::addColumn<bool>("linkedTakeoff");
+    QTest::addColumn<bool>("altitudeOnly");
+    QTest::addColumn<QString>("planElement");
+    QTest::newRow("clean-pending") << false << false << true << false << QStringLiteral("mission");
+    QTest::newRow("clean-loaded") << false << true << true << false << QStringLiteral("mission");
+    QTest::newRow("dirty-pending") << true << false << true << false << QStringLiteral("mission");
+    QTest::newRow("dirty-loaded") << true << true << true << false << QStringLiteral("mission");
+    QTest::newRow("saved-waypoint-pending") << false << false << false << false << QStringLiteral("mission");
+    QTest::newRow("saved-waypoint-loaded") << false << true << false << false << QStringLiteral("mission");
+    QTest::newRow("saved-waypoint-altitude-only") << false << true << false << true << QStringLiteral("mission");
+    QTest::newRow("saved-fence") << false << true << false << false << QStringLiteral("fence");
+    QTest::newRow("saved-return-point") << false << true << false << false << QStringLiteral("return");
+    QTest::newRow("saved-rally") << false << true << false << false << QStringLiteral("rally");
+}
+
+void PlanMasterControllerTest::_testKeptPlanFollowsCurrentVehicleHome()
+{
+    QFETCH(bool, initiallyDirty);
+    QFETCH(bool, initialPlanComplete);
+    QFETCH(bool, linkedTakeoff);
+    QFETCH(bool, altitudeOnly);
+    QFETCH(QString, planElement);
+
+    MissionController* const mission = _masterController->missionController();
+    Vehicle* const firstVehicle = _masterController->managerVehicle();
+    QGeoCoordinate firstHome(47.3977, 8.5456, 488.0);
+    firstVehicle->_setHomePosition(firstHome);
+    firstVehicle->_setUnderway(true);
+    QVERIFY(mission->homePositionFromVehicle());
+    QVERIFY(!_masterController->dirtyForSave());
+    TakeoffMissionItem* takeoff = nullptr;
+    if (linkedTakeoff) {
+        takeoff = qobject_cast<TakeoffMissionItem*>(mission->insertTakeoffItem(firstHome, 1));
+        QVERIFY(takeoff);
+        QVERIFY(takeoff->launchTakeoffAtSameLocation());
+    } else if (planElement == QStringLiteral("mission")) {
+        QVERIFY(mission->insertSimpleMissionItem(firstHome.atDistanceAndAzimuth(100, 0), 1));
+    } else if (planElement == QStringLiteral("fence")) {
+        _masterController->geoFenceController()->addInclusionCircle(firstHome.atDistanceAndAzimuth(200, 315), firstHome.atDistanceAndAzimuth(200, 135));
+    } else if (planElement == QStringLiteral("return")) {
+        _masterController->geoFenceController()->setBreachReturnPoint(firstHome);
+    } else {
+        _masterController->rallyPointController()->addPoint(firstHome);
+    }
+    QVERIFY(_masterController->dirtyForSave());
+    if (!initiallyDirty) {
+        QVERIFY(_masterController->saveToFile(tempFilePath(QStringLiteral("plan.plan"))));
+        QVERIFY(!_masterController->dirtyForSave());
+    }
+
+    PlanMasterController otherController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    Vehicle* const secondVehicle = otherController.controllerVehicle();
+    QGeoCoordinate secondHome = altitudeOnly ? QGeoCoordinate(firstHome.latitude(), firstHome.longitude(), 500.0) : QGeoCoordinate(48.0, 9.0, 500.0);
+    secondVehicle->_setHomePosition(secondHome);
+    secondVehicle->_setUnderway(true);
+    if (initialPlanComplete) {
+        secondVehicle->forceInitialPlanRequestComplete();
+    }
+    _masterController->_activeVehicleChanged(secondVehicle);
+    QCOMPARE(mission->plannedHomePosition(), secondHome);
+    QVERIFY(mission->homePositionFromVehicle());
+    QVERIFY(!_masterController->isEmpty());
+    QVERIFY(_masterController->dirtyForSave());
+    if (takeoff) {
+        QCOMPARE(takeoff->coordinate().latitude(), secondHome.latitude());
+        QCOMPARE(takeoff->coordinate().longitude(), secondHome.longitude());
+    }
+
+    firstVehicle->_setUnderway(false);
+    QCOMPARE(mission->plannedHomePosition(), secondHome);
+    QVERIFY(mission->homePositionFromVehicle());
+
+    if (!initialPlanComplete) {
+        secondVehicle->forceInitialPlanRequestComplete();
+    }
+    QVERIFY(!_masterController->isEmpty());
+
+    QVERIFY(_masterController->saveToFile(tempFilePath(QStringLiteral("plan.plan"))));
+    QVERIFY(!_masterController->dirtyForSave());
+    secondVehicle->_setHomePosition(secondHome);
+    QVERIFY(!_masterController->dirtyForSave());
+    secondHome.setAltitude(secondHome.altitude() + 10.0);
+    secondVehicle->_setHomePosition(secondHome);
+    QCOMPARE(mission->plannedHomePosition(), secondHome);
+    QVERIFY(_masterController->dirtyForSave());
+
+    _masterController->_activeVehicleChanged(nullptr);
+    QVERIFY(!_masterController->isEmpty());
+    QVERIFY(!mission->homePositionFromVehicle());
+    QCOMPARE(mission->plannedHomePosition(), secondHome);
+}
+
+void PlanMasterControllerTest::_testInitialDownloadPreservesEdits_data()
+{
+    QTest::addColumn<QString>("editTarget");
+    QTest::addColumn<bool>("deferredDirty");
+    QTest::addColumn<int>("switchAfterEdit");
+    QTest::addColumn<bool>("removeEdit");
+    QTest::addColumn<bool>("clearPlan");
+    QTest::addColumn<bool>("dirtyBeforeConnect");
+    QTest::newRow("no edits") << QString() << false << 0 << false << false << false;
+    QTest::newRow("dirty empty before connect") << QString() << false << 0 << false << false << true;
+    QTest::newRow("clear editor") << QStringLiteral("mission") << false << 0 << false << true << false;
+    QTest::newRow("home before connect") << QStringLiteral("home before connect") << false << 0 << false << false << false;
+    QTest::newRow("home") << QStringLiteral("home") << false << 0 << false << false << false;
+    QTest::newRow("home disconnect") << QStringLiteral("home") << false << 1 << false << false << false;
+    QTest::newRow("home vehicle switch") << QStringLiteral("home") << false << 2 << false << false << false;
+    QTest::newRow("home clear editor") << QStringLiteral("home") << false << 0 << false << true << false;
+    QTest::newRow("home clear editor vehicle switch") << QStringLiteral("home") << false << 2 << false << true << false;
+    for (const QString& target : {QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
+        QTest::newRow(qPrintable(target)) << target << false << 0 << false << false << false;
+        QTest::newRow(qPrintable(target + QStringLiteral(" removed"))) << target << false << 0 << true << false << false;
+        QTest::newRow(qPrintable(target + QStringLiteral(" deferred dirty"))) << target << true << 0 << false << false << false;
+        QTest::newRow(qPrintable(target + QStringLiteral(" disconnect"))) << target << false << 1 << false << false << false;
+        QTest::newRow(qPrintable(target + QStringLiteral(" vehicle switch"))) << target << true << 2 << false << false << false;
+    }
+}
+
+void PlanMasterControllerTest::_testInitialDownloadPreservesEdits()
+{
+    QFETCH(QString, editTarget);
+    QFETCH(bool, deferredDirty);
+    QFETCH(int, switchAfterEdit);
+    QFETCH(bool, removeEdit);
+    QFETCH(bool, clearPlan);
+    QFETCH(bool, dirtyBeforeConnect);
+
+    MissionController* const mission = _masterController->missionController();
+    GeoFenceController* const fence = _masterController->geoFenceController();
+    RallyPointController* const rally = _masterController->rallyPointController();
+    const QGeoCoordinate center(47.3977, 8.5456);
+    if (editTarget == QStringLiteral("home before connect")) {
+        mission->setHomePosition(center);
+    }
+    if (dirtyBeforeConnect) {
+        QVERIFY(mission->insertSimpleMissionItem(center, 1, false));
+        mission->removeVisualItem(1);
+        QVERIFY(_masterController->isEmpty());
+        QVERIFY(_masterController->dirtyForSave());
+    }
+    PlanMasterController otherController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    Vehicle* const vehicle = otherController.controllerVehicle();
+    const auto disconnectVehicle = qScopeGuard([this] { _masterController->_activeVehicleChanged(nullptr); });
+    _masterController->_activeVehicleChanged(vehicle);
+    QCOMPARE(_masterController->initialPlanLoadPending(), !dirtyBeforeConnect && editTarget != QStringLiteral("home before connect"));
+
+    QSignalSpy missionLoadSpy(mission, &MissionController::newItemsFromVehicle);
+    QSignalSpy fenceLoadSpy(fence, &GeoFenceController::loadComplete);
+    QSignalSpy rallyLoadSpy(rally, &RallyPointController::loadComplete);
+    emit vehicle->missionManager()->newMissionItemsAvailable(false);
+    emit vehicle->geoFenceManager()->loadComplete();
+    QCOMPARE(missionLoadSpy.count(), 0);
+    QCOMPARE(fenceLoadSpy.count(), 0);
+    QCOMPARE(rallyLoadSpy.count(), 0);
+
+    if (dirtyBeforeConnect) {
+        emit vehicle->rallyPointManager()->loadComplete();
+        QCOMPARE(missionLoadSpy.count(), 0);
+        QCOMPARE(fenceLoadSpy.count(), 0);
+        QCOMPARE(rallyLoadSpy.count(), 0);
+        QVERIFY(_masterController->isEmpty());
+        QVERIFY(_masterController->dirtyForSave());
+        _masterController->_activeVehicleChanged(nullptr);
+        return;
+    }
+
+    if (editTarget == QStringLiteral("mission")) {
+        QVERIFY(mission->insertSimpleMissionItem(center, 1, false));
+    } else if (editTarget == QStringLiteral("fence")) {
+        fence->addInclusionCircle(center.atDistanceAndAzimuth(300, 315), center.atDistanceAndAzimuth(300, 135));
+    } else if (editTarget == QStringLiteral("rally")) {
+        rally->addPoint(center);
+    } else if (editTarget == QStringLiteral("home")) {
+        mission->setHomePosition(center);
+        QCOMPARE(mission->plannedHomePosition(), center);
+        QVERIFY(!_masterController->dirtyForSave());
+    }
+    if (removeEdit) {
+        if (editTarget == QStringLiteral("mission")) {
+            mission->removeVisualItem(1);
+        } else if (editTarget == QStringLiteral("fence")) {
+            fence->deleteCircle(0);
+        } else {
+            rally->removePoint(rally->points()->get(0));
+        }
+        QVERIFY(_masterController->isEmpty());
+    }
+    if (clearPlan) {
+        _masterController->removeAll();
+        QVERIFY(_masterController->isEmpty());
+        QVERIFY(!_masterController->dirtyForSave());
+    }
+    if (deferredDirty) {
+        _masterController->_setDirtyForSaveUnitTest(false);
+    }
+
+    if (switchAfterEdit) {
+        PlanMasterController thirdController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+        const auto disconnectThird = qScopeGuard([this] { _masterController->_activeVehicleChanged(nullptr); });
+        _masterController->_activeVehicleChanged(switchAfterEdit == 1 ? nullptr : thirdController.controllerVehicle());
+        if (editTarget == QStringLiteral("home")) {
+            QVERIFY(!_masterController->dirtyForSave());
+            QVERIFY(!_masterController->containsItems());
+            if (!clearPlan) {
+                QCOMPARE(mission->plannedHomePosition(), center);
+            }
+            if (switchAfterEdit == 2) {
+                thirdController.controllerVehicle()->forceInitialPlanRequestComplete();
+                if (!clearPlan) {
+                    QCOMPARE(mission->plannedHomePosition(), center);
+                }
+                QCOMPARE(missionLoadSpy.count(), clearPlan ? 1 : 0);
+            }
+        } else {
+            QVERIFY(_masterController->dirtyForSave());
+            QVERIFY(_masterController->containsItems());
+        }
+        _masterController->_activeVehicleChanged(nullptr);
+        return;
+    }
+
+    emit vehicle->rallyPointManager()->loadComplete();
+
+    if (editTarget.isEmpty()) {
+        QVERIFY(!_masterController->dirtyForSave());
+        QCOMPARE(missionLoadSpy.count(), 1);
+        QCOMPARE(fenceLoadSpy.count(), 1);
+        QCOMPARE(rallyLoadSpy.count(), 1);
+    } else {
+        QCOMPARE(_masterController->dirtyForSave(), !clearPlan && editTarget != QStringLiteral("home") && editTarget != QStringLiteral("home before connect"));
+        QCOMPARE(missionLoadSpy.count(), 0);
+        QCOMPARE(fenceLoadSpy.count(), 0);
+        QCOMPARE(rallyLoadSpy.count(), 0);
+        QCOMPARE(mission->containsItems(), !removeEdit && !clearPlan && editTarget == QStringLiteral("mission"));
+        QCOMPARE(fence->containsItems(), !removeEdit && !clearPlan && editTarget == QStringLiteral("fence"));
+        QCOMPARE(rally->containsItems(), !removeEdit && !clearPlan && editTarget == QStringLiteral("rally"));
+        if ((editTarget == QStringLiteral("home") || editTarget == QStringLiteral("home before connect")) && !clearPlan) {
+            QCOMPARE(mission->plannedHomePosition(), center);
+        }
+    }
+
+    _masterController->_activeVehicleChanged(nullptr);
+}
+
+void PlanMasterControllerTest::_testKeptPlanRemainsUnchangedAfterSave_data()
+{
+    QTest::addColumn<QString>("planElement");
+    QTest::addColumn<QString>("action");
+    for (const QString& element : {QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("return point"), QStringLiteral("rally")}) {
+        for (const QString& action : {QStringLiteral("vehicle switch"), QStringLiteral("clean vehicle switch"), QStringLiteral("different vehicle type"),
+                                      QStringLiteral("pending download"), QStringLiteral("open before completion"), QStringLiteral("save before completion")}) {
+            QTest::newRow(qPrintable(element + QLatin1Char(' ') + action)) << element << action;
+        }
+    }
+    QTest::newRow("fence after mission removal different vehicle type") << QStringLiteral("fence after mission removal") << QStringLiteral("different vehicle type");
+}
+
+void PlanMasterControllerTest::_testKeptPlanRemainsUnchangedAfterSave()
+{
+    QFETCH(QString, planElement);
+    QFETCH(QString, action);
+
+    MissionController* const mission = _masterController->missionController();
+    GeoFenceController* const fence = _masterController->geoFenceController();
+    RallyPointController* const rally = _masterController->rallyPointController();
+    const QGeoCoordinate coordinate(47.3977, 8.5456);
+    const QString planFile = tempFilePath(QStringLiteral("kept.plan"));
+    const auto addItem = [&]() {
+        if (planElement == QStringLiteral("mission")) {
+            mission->insertSimpleMissionItem(coordinate, 1, false);
+        } else if (planElement == QStringLiteral("fence") || planElement == QStringLiteral("fence after mission removal")) {
+            fence->addInclusionCircle(coordinate.atDistanceAndAzimuth(300, 315), coordinate.atDistanceAndAzimuth(300, 135));
+            if (planElement == QStringLiteral("fence after mission removal")) {
+                mission->insertSimpleMissionItem(coordinate, 1, false);
+                mission->removeVisualItem(1);
+            }
+        } else if (planElement == QStringLiteral("return point")) {
+            fence->setBreachReturnPoint(coordinate);
+        } else {
+            rally->addPoint(coordinate);
+        }
+    };
+    const bool differentVehicleType = action == QStringLiteral("different vehicle type");
+    if (action == QStringLiteral("vehicle switch") || action == QStringLiteral("clean vehicle switch") || differentVehicleType ||
+        action == QStringLiteral("open before completion")) {
+        addItem();
+    }
+    if (action == QStringLiteral("clean vehicle switch") || differentVehicleType) {
+        QVERIFY(_masterController->saveToFile(planFile));
+    }
+    if (action == QStringLiteral("open before completion")) {
+        QVERIFY(_masterController->saveToFile(planFile));
+        _masterController->removeAll();
+    }
+
+    const MAV_AUTOPILOT originalFirmware = _masterController->controllerVehicle()->firmwareType();
+    const MAV_TYPE originalType = _masterController->controllerVehicle()->vehicleType();
+    const bool openDifferentType = action == QStringLiteral("open before completion");
+    const MAV_AUTOPILOT otherFirmware = (differentVehicleType || openDifferentType) && originalFirmware == MAV_AUTOPILOT_PX4 ? MAV_AUTOPILOT_ARDUPILOTMEGA : MAV_AUTOPILOT_PX4;
+    const MAV_TYPE otherType = (differentVehicleType || openDifferentType) && originalType != MAV_TYPE_FIXED_WING ? MAV_TYPE_FIXED_WING : MAV_TYPE_QUADROTOR;
+    PlanMasterController otherController(otherFirmware, otherType);
+    Vehicle* const vehicle = otherController.controllerVehicle();
+    const auto disconnectVehicle = qScopeGuard([this] { _masterController->_activeVehicleChanged(nullptr); });
+    if (differentVehicleType) {
+        AppSettings* const settings = SettingsManager::instance()->appSettings();
+        settings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(otherFirmware));
+        settings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(otherType));
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), originalFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), originalType);
+    }
+    _masterController->_activeVehicleChanged(vehicle);
+    if (differentVehicleType) {
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), originalFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), originalType);
+    }
+    if (action == QStringLiteral("pending download") || action == QStringLiteral("save before completion")) {
+        addItem();
+    } else if (action == QStringLiteral("open before completion")) {
+        _masterController->loadFromFile(planFile);
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), originalFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), originalType);
+    }
+    if (action == QStringLiteral("pending download")) {
+        vehicle->forceInitialPlanRequestComplete();
+    }
+    if (action != QStringLiteral("open before completion") && action != QStringLiteral("clean vehicle switch") && !differentVehicleType) {
+        QVERIFY(_masterController->dirtyForSave());
+        QVERIFY(_masterController->saveToFile(planFile));
+    }
+    QVERIFY(!_masterController->dirtyForSave());
+
+    QSignalSpy missionLoadSpy(mission, &MissionController::newItemsFromVehicle);
+    QSignalSpy fenceLoadSpy(fence, &GeoFenceController::loadComplete);
+    QSignalSpy rallyLoadSpy(rally, &RallyPointController::loadComplete);
+    emit vehicle->missionManager()->newMissionItemsAvailable(false);
+    emit vehicle->geoFenceManager()->loadComplete();
+    emit vehicle->rallyPointManager()->loadComplete();
+    emit vehicle->missionManager()->removeAllComplete(false);
+    emit vehicle->geoFenceManager()->removeAllComplete(false);
+    emit vehicle->rallyPointManager()->removeAllComplete(false);
+    if (!vehicle->initialPlanRequestComplete()) {
+        vehicle->forceInitialPlanRequestComplete();
+    }
+    QCOMPARE(missionLoadSpy.count(), 0);
+    QCOMPARE(fenceLoadSpy.count(), 0);
+    QCOMPARE(rallyLoadSpy.count(), 0);
+    QCOMPARE(mission->containsItems(), planElement == QStringLiteral("mission"));
+    QCOMPARE(fence->containsItems(), planElement == QStringLiteral("fence") || planElement == QStringLiteral("fence after mission removal"));
+    QCOMPARE(rally->containsItems(), planElement == QStringLiteral("rally"));
+    QCOMPARE(fence->breachReturnPoint().isValid(), planElement == QStringLiteral("return point"));
+    QCOMPARE(_masterController->currentPlanFile(), planFile);
+    QVERIFY(!_masterController->dirtyForSave());
+
+    _masterController->_showPlanFromManagerVehicle();
+    if (differentVehicleType) {
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), otherFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), otherType);
+    }
+    QVERIFY(!missionLoadSpy.isEmpty());
+    QVERIFY(!fenceLoadSpy.isEmpty());
+    QVERIFY(!rallyLoadSpy.isEmpty());
+    QVERIFY(!_masterController->containsItems());
+    QVERIFY(!fence->breachReturnPoint().isValid());
+    if (differentVehicleType) {
+        AppSettings* const settings = SettingsManager::instance()->appSettings();
+        settings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(originalFirmware));
+        settings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(originalType));
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), originalFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), originalType);
+    }
+
+    _masterController->_activeVehicleChanged(nullptr);
 }
 
 void PlanMasterControllerTest::_testMissionPlannerFileLoad()
@@ -82,12 +467,9 @@ void PlanMasterControllerTest::_testTakeoffTextFileLoad_data()
     QTest::addColumn<int>("vehicleClass");
     QTest::addColumn<int>("takeoffCommand");
 
-    QTest::newRow("ArduPilot takeoff")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassMultiRotor) << int(MAV_CMD_NAV_TAKEOFF);
-    QTest::newRow("PX4 VTOL multicopter takeoff")
-        << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassVTOL) << int(MAV_CMD_NAV_TAKEOFF);
-    QTest::newRow("PX4 VTOL takeoff")
-        << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassVTOL) << int(MAV_CMD_NAV_VTOL_TAKEOFF);
+    QTest::newRow("ArduPilot takeoff") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassMultiRotor) << int(MAV_CMD_NAV_TAKEOFF);
+    QTest::newRow("PX4 VTOL multicopter takeoff") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassVTOL) << int(MAV_CMD_NAV_TAKEOFF);
+    QTest::newRow("PX4 VTOL takeoff") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassVTOL) << int(MAV_CMD_NAV_VTOL_TAKEOFF);
 }
 
 void PlanMasterControllerTest::_testTakeoffTextFileLoad()
@@ -98,15 +480,14 @@ void PlanMasterControllerTest::_testTakeoffTextFileLoad()
 
     // Plain-text mission file with home position, takeoff and one waypoint (#13167)
     const QByteArray takeoffMission = QByteArray(
-        "QGC WPL 110\r\n"
-        "0\t1\t0\t16\t0\t0\t0\t0\t34.577822\t-112.469101\t584.380005\t1\r\n"
-        "1\t0\t3\t") + QByteArray::number(takeoffCommand) + QByteArray(
-        "\t20.000000\t0.000000\t0.000000\t0.000000\t0.000000\t0.000000\t30.000000\t1\r\n"
-        "2\t0\t3\t16\t0.000000\t0.000000\t0.000000\t0.000000\t34.469587\t-112.534801\t90.000000\t1\r\n");
+                                          "QGC WPL 110\r\n"
+                                          "0\t1\t0\t16\t0\t0\t0\t0\t34.577822\t-112.469101\t584.380005\t1\r\n"
+                                          "1\t0\t3\t") +
+        QByteArray::number(takeoffCommand) +
+        QByteArray("\t20.000000\t0.000000\t0.000000\t0.000000\t0.000000\t0.000000\t30.000000\t1\r\n"
+                   "2\t0\t3\t16\t0.000000\t0.000000\t0.000000\t0.000000\t34.469587\t-112.534801\t90.000000\t1\r\n");
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString filename = tempDir.filePath(QStringLiteral("TakeoffMission.waypoints"));
+    const QString filename = tempFilePath(QStringLiteral("TakeoffMission.waypoints"));
     QFile file(filename);
     // No QIODevice::Text: write the CRLF line endings verbatim on all platforms to match
     // the original repro file from the issue.
@@ -120,7 +501,7 @@ void PlanMasterControllerTest::_testTakeoffTextFileLoad()
     _masterController->loadFromFile(filename);
 
     QmlObjectListModel* visualItems = _masterController->missionController()->visualItems();
-    QCOMPARE(visualItems->count(), 3); // Mission settings, takeoff, waypoint
+    QCOMPARE(visualItems->count(), 3);  // Mission settings, takeoff, waypoint
 
     // The original bug caused the takeoff item to consume the following waypoint line,
     // resulting in a single takeoff item carrying the waypoint's values.
@@ -140,8 +521,7 @@ void PlanMasterControllerTest::_testActiveVehicleChanged()
 {
     // The test emits missionManager->error() twice to verify signal propagation.
     // Each emission triggers a showAppMessage debug log via PlanMasterController and a Vehicle warning.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression("Mission transfer failed"));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Mission transfer failed"));
     ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("Mission transfer failed"));
     // There was a defect where the PlanMasterController would, upon a new active vehicle,
     // overzelously disconnect all subscribers interested in the outgoing active vechicle.
@@ -168,6 +548,373 @@ void PlanMasterControllerTest::_testActiveVehicleChanged()
     QVERIFY(spyMissionManager.onlyEmittedOnce("error"));
 }
 
+void PlanMasterControllerTest::_testEmptyPlanLoadsVehicleOnce_data()
+{
+    QTest::addColumn<bool>("transferInProgress");
+    QTest::addColumn<bool>("editDuringTransfer");
+    QTest::newRow("idle") << false << false;
+    QTest::newRow("vehicle transfer in progress") << true << false;
+    QTest::newRow("edit during vehicle transfer") << true << true;
+}
+
+void PlanMasterControllerTest::_testEmptyPlanLoadsVehicleOnce()
+{
+    QFETCH(bool, transferInProgress);
+    QFETCH(bool, editDuringTransfer);
+    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+
+    RallyPointManager* const manager = _vehicle->rallyPointManager();
+    const QGeoCoordinate coordinate(47.1, 8.1, 10);
+    QSignalSpy sendSpy(manager, &RallyPointManager::sendComplete);
+    QSignalSpy loadSpy(manager, &RallyPointManager::loadComplete);
+    manager->sendToVehicle({{coordinate, MAV_FRAME_GLOBAL_RELATIVE_ALT}});
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, TestTimeout::longMs());
+    QVERIFY(!sendSpy.first().at(0).toBool());
+    manager->loadFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(loadSpy.count(), 1, TestTimeout::longMs());
+    QVERIFY(_masterController->isEmpty());
+
+    if (transferInProgress) {
+        manager->loadFromVehicle();
+        QVERIFY(manager->inProgress());
+    }
+    _masterController->_activeVehicleChanged(nullptr);
+    _masterController->_activeVehicleChanged(_vehicle);
+    RallyPointController* const rally = _masterController->rallyPointController();
+    if (editDuringTransfer) {
+        rally->addPoint(QGeoCoordinate(47.2, 8.2));
+        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->initialPlanLoadPending(), TestTimeout::longMs());
+        QCOMPARE(rally->points()->count(), 1);
+        QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate().latitude(), 47.2);
+        QVERIFY(_masterController->dirtyForSave());
+    } else {
+        QTRY_COMPARE_WITH_TIMEOUT(rally->points()->count(), 1, TestTimeout::longMs());
+        QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate(), coordinate);
+        QVERIFY(!_masterController->dirtyForSave());
+
+        rally->addPoint(QGeoCoordinate(47.2, 8.2));
+        QCOMPARE(rally->points()->count(), 2);
+    }
+    _masterController->loadFromVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+    QCOMPARE(rally->points()->count(), 1);
+    QCOMPARE(rally->points()->value<RallyPoint*>(0)->coordinate(), coordinate);
+}
+
+void PlanMasterControllerTest::_initialVehicleMissionRespectsEditor_data()
+{
+    QTest::addColumn<bool>("editorHasPlan");
+    QTest::newRow("empty editor") << false;
+    QTest::newRow("edited plan") << true;
+}
+
+void PlanMasterControllerTest::_initialVehicleMissionRespectsEditor()
+{
+    QFETCH(bool, editorHasPlan);
+    MissionController* const mission = _masterController->missionController();
+    const QGeoCoordinate editorPoint(47.5, 8.6);
+    if (editorHasPlan) {
+        QVERIFY(mission->insertSimpleMissionItem(editorPoint, 1, false));
+    }
+
+    QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLinkWithMission(); }, WaitFor::Vehicle));
+    Vehicle* const vehicle = _vehicle;
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(_masterController->managerVehicle(), vehicle, TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->initialPlanLoadPending(), TestTimeout::longMs());
+    QVERIFY(vehicle->missionManager()->missionItems().count() > 0);
+
+    if (editorHasPlan) {
+        QCOMPARE(mission->visualItems()->count(), 2);
+        QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), editorPoint, 1.0);
+        QVERIFY(_masterController->dirtyForSave());
+    } else {
+        QVERIFY(mission->visualItems()->count() > 1);
+        QVERIFY(!_masterController->dirtyForSave());
+        const MAV_AUTOPILOT originalFirmware = _masterController->controllerVehicle()->firmwareType();
+        const MAV_TYPE originalType = _masterController->controllerVehicle()->vehicleType();
+        PlanMasterController otherController(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_FIXED_WING);
+        const auto restoreVehicle = qScopeGuard([this, vehicle] { _masterController->_activeVehicleChanged(vehicle); });
+        _masterController->_activeVehicleChanged(otherController.controllerVehicle());
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), originalFirmware);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), originalType);
+        _masterController->_activeVehicleChanged(vehicle);
+    }
+    const int count = mission->visualItems()->count();
+    _mockLink->disconnect();
+    QTRY_VERIFY_WITH_TIMEOUT(_masterController->offline(), TestTimeout::longMs());
+    QCOMPARE(mission->visualItems()->count(), count);
+}
+
+void PlanMasterControllerTest::_vehicleSwitchKeepsPlanUntilDownload_data()
+{
+    QTest::addColumn<bool>("differentVehicleType");
+    QTest::newRow("same vehicle type") << false;
+    QTest::newRow("different vehicle type") << true;
+}
+
+void PlanMasterControllerTest::_vehicleSwitchKeepsPlanUntilDownload()
+{
+    QFETCH(bool, differentVehicleType);
+    _connectMockLink(MAV_AUTOPILOT_PX4);
+    auto* const vehicles = MultiVehicleManager::instance();
+    Vehicle* const firstVehicle = _vehicle;
+    const auto [secondVehicle, secondLink] =
+        connectAdditionalVehicle([differentVehicleType] { return differentVehicleType ? MockLink::startAPMArduPlaneMockLink() : MockLink::startPX4MockLink(); });
+    QVERIFY(secondVehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(secondVehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+    vehicles->setActiveVehicle(secondVehicle);
+    QTRY_COMPARE_WITH_TIMEOUT(_masterController->managerVehicle(), secondVehicle, TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+
+    MissionController* const mission = _masterController->missionController();
+    GeoFenceController* const fence = _masterController->geoFenceController();
+    RallyPointController* const rally = _masterController->rallyPointController();
+    const QGeoCoordinate vehiclePoint(47.3977, 8.5456, 50.0);
+    mission->setHomePosition(vehiclePoint);
+    QVERIFY(mission->insertSimpleMissionItem(vehiclePoint, 1, false));
+    fence->addInclusionCircle(vehiclePoint.atDistanceAndAzimuth(100, 315), vehiclePoint.atDistanceAndAzimuth(100, 135));
+    fence->circles()->value<QGCFenceCircle*>(0)->radius()->setRawValue(100.0);
+    rally->addPoint(vehiclePoint);
+    _masterController->sendToVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+    QVERIFY(!_masterController->dirtyForUpload());
+
+    _masterController->removeAll();
+    const QGeoCoordinate editorPoint(47.5, 8.6, 80.0);
+    mission->setHomePosition(editorPoint);
+    QVERIFY(mission->insertSimpleMissionItem(editorPoint, 1, false));
+    fence->addInclusionCircle(editorPoint.atDistanceAndAzimuth(200, 315), editorPoint.atDistanceAndAzimuth(200, 135));
+    fence->circles()->value<QGCFenceCircle*>(0)->radius()->setRawValue(200.0);
+    rally->addPoint(editorPoint);
+    QVERIFY(_masterController->dirtyForSave());
+
+    for (Vehicle* target : {firstVehicle, secondVehicle}) {
+        vehicles->setActiveVehicle(target);
+        QTRY_COMPARE_WITH_TIMEOUT(_masterController->managerVehicle(), target, TestTimeout::mediumMs());
+        QCOMPARE(mission->visualItems()->count(), 2);
+        QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), editorPoint, 1.0);
+        QCOMPARE(fence->circles()->count(), 1);
+        QVERIFY(qAbs(fence->circles()->value<QGCFenceCircle*>(0)->radius()->rawValue().toDouble() - 200.0) < 1.0);
+        QCOMPARE(rally->points()->count(), 1);
+        QVERIFY_COORDS_NEAR(rally->points()->value<RallyPoint*>(0)->coordinate(), editorPoint, 1.0);
+        QVERIFY(_masterController->dirtyForSave());
+    }
+
+    _masterController->loadFromVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+    QCOMPARE(mission->visualItems()->count(), 2);
+    QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), vehiclePoint, 1.0);
+    QCOMPARE(fence->circles()->count(), 1);
+    QVERIFY(qAbs(fence->circles()->value<QGCFenceCircle*>(0)->radius()->rawValue().toDouble() - 100.0) < 1.0);
+    QCOMPARE(rally->points()->count(), 1);
+    QVERIFY_COORDS_NEAR(rally->points()->value<RallyPoint*>(0)->coordinate(), vehiclePoint, 1.0);
+    QVERIFY(!_masterController->dirtyForSave());
+
+    secondLink->disconnect();
+    QTRY_COMPARE_WITH_TIMEOUT(_masterController->managerVehicle(), firstVehicle, TestTimeout::longMs());
+    QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), vehiclePoint, 1.0);
+    QCOMPARE(fence->circles()->count(), 1);
+    QCOMPARE(rally->points()->count(), 1);
+    if (differentVehicleType) {
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), MAV_AUTOPILOT_ARDUPILOTMEGA);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), MAV_TYPE_FIXED_WING);
+        _masterController->loadFromVehicle();
+        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+        QCOMPARE(_masterController->controllerVehicle()->firmwareType(), MAV_AUTOPILOT_PX4);
+        QCOMPARE(_masterController->controllerVehicle()->vehicleType(), MAV_TYPE_QUADROTOR);
+        QVERIFY(_masterController->isEmpty());
+    }
+}
+
+void PlanMasterControllerTest::_flyViewClearKeepsPlanView()
+{
+    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+    PlanMasterController flyController;
+    flyController.setFlyView(true);
+    flyController.start();
+
+    MissionController* const mission = _masterController->missionController();
+    GeoFenceController* const fence = _masterController->geoFenceController();
+    RallyPointController* const rally = _masterController->rallyPointController();
+    const QGeoCoordinate point(47.3977, 8.5456, 50.0);
+    mission->setHomePosition(point);
+    QVERIFY(mission->insertSimpleMissionItem(point, 1, false));
+    fence->addInclusionCircle(point.atDistanceAndAzimuth(100, 315), point.atDistanceAndAzimuth(100, 135));
+    rally->addPoint(point);
+    _masterController->sendToVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+    QVERIFY(!_masterController->dirtyForUpload());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        flyController.missionController()->containsItems() && flyController.geoFenceController()->containsItems() && flyController.rallyPointController()->containsItems(),
+        TestTimeout::longMs());
+
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Mission transfer failed")));
+    ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression(QStringLiteral("Mission transfer failed")));
+    _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailReadRequest0ErrorAck, MAV_MISSION_ERROR);
+    QSignalSpy missionError(_vehicle->missionManager(), &MissionManager::error);
+    flyController.missionController()->loadFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(missionError.count(), 1, TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!_vehicle->missionManager()->inProgress(), TestTimeout::longMs());
+    QCOMPARE(mission->visualItems()->count(), 2);
+    QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), point, 1.0);
+    QCOMPARE(fence->circles()->count(), 1);
+    QCOMPARE(rally->points()->count(), 1);
+    QVERIFY(_masterController->dirtyForSave());
+
+    _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED);
+    flyController.missionController()->loadFromVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!flyController.missionController()->syncInProgress() && flyController.missionController()->containsItems(), TestTimeout::longMs());
+
+    QSignalSpy missionClear(_vehicle->missionManager(), &MissionManager::removeAllComplete);
+    flyController.missionController()->removeAllFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(missionClear.count(), 1, TestTimeout::longMs());
+    QVERIFY(!missionClear.first().at(0).toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!flyController.missionController()->containsItems(), TestTimeout::longMs());
+    QVERIFY(_masterController->dirtyForUpload());
+    _masterController->_setDirtyForUploadUnitTest(false);
+
+    QSignalSpy fenceClear(_vehicle->geoFenceManager(), &GeoFenceManager::removeAllComplete);
+    flyController.geoFenceController()->removeAllFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(fenceClear.count(), 1, TestTimeout::longMs());
+    QVERIFY(!fenceClear.first().at(0).toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!flyController.geoFenceController()->containsItems(), TestTimeout::longMs());
+    QVERIFY(_masterController->dirtyForUpload());
+    _masterController->_setDirtyForUploadUnitTest(false);
+
+    QSignalSpy rallyClear(_vehicle->rallyPointManager(), &RallyPointManager::removeAllComplete);
+    flyController.rallyPointController()->removeAllFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(rallyClear.count(), 1, TestTimeout::longMs());
+    QVERIFY(!rallyClear.first().at(0).toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!flyController.rallyPointController()->containsItems(), TestTimeout::longMs());
+    QVERIFY(_masterController->dirtyForUpload());
+
+    QCOMPARE(mission->visualItems()->count(), 2);
+    QVERIFY_COORDS_NEAR(mission->visualItems()->value<VisualMissionItem*>(1)->coordinate(), point, 1.0);
+    QCOMPARE(fence->circles()->count(), 1);
+    QCOMPARE(rally->points()->count(), 1);
+    QVERIFY_COORDS_NEAR(rally->points()->value<RallyPoint*>(0)->coordinate(), point, 1.0);
+    QVERIFY(_masterController->dirtyForSave());
+}
+
+void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty_data()
+{
+    QTest::addColumn<QString>("transfer");
+    QTest::newRow("background download") << QStringLiteral("background");
+    QTest::newRow("upload without edits") << QStringLiteral("upload");
+    QTest::newRow("upload unsaved plan") << QStringLiteral("upload unsaved");
+    QTest::newRow("home changes during upload") << QStringLiteral("upload home");
+    QTest::newRow("home altitude changes during upload") << QStringLiteral("upload home altitude");
+    QTest::newRow("save home change during upload") << QStringLiteral("upload home saved");
+    QTest::newRow("home change during failed upload") << QStringLiteral("upload home error");
+    QTest::newRow("failed upload without edits") << QStringLiteral("upload error");
+    QTest::newRow("explicit download without edits") << QStringLiteral("download");
+    QTest::newRow("home changes during explicit download") << QStringLiteral("download home");
+    QTest::newRow("home changes after empty mission download") << QStringLiteral("download home empty mission");
+    QTest::newRow("fence changes during explicit download") << QStringLiteral("download fence");
+}
+
+void PlanMasterControllerTest::_testEditsDuringBackgroundTransferAreDirty()
+{
+    QFETCH(QString, transfer);
+    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+    if (transfer.startsWith(QStringLiteral("upload home")) || transfer == QStringLiteral("download home")) {
+        QGeoCoordinate home(47.3977, 8.5456, 488.0);
+        _vehicle->_setHomePosition(home);
+        _vehicle->_setUnderway(true);
+    }
+    _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
+
+    QVERIFY(_masterController->saveToFile(tempFilePath(QStringLiteral("plan.plan"))));
+
+    MissionController* const mission = _masterController->missionController();
+    const int originalCount = mission->visualItems()->count();
+    QSignalSpy missionError(_vehicle->missionManager(), &MissionManager::error);
+    if (transfer == QStringLiteral("upload unsaved")) {
+        QVERIFY(mission->insertSimpleMissionItem(QGeoCoordinate(47.662, -122.100), originalCount, false));
+    }
+    if (transfer.startsWith(QStringLiteral("download"))) {
+        GeoFenceController* const fence = _masterController->geoFenceController();
+        const QGeoCoordinate center(47.3977, 8.5456);
+        if (transfer == QStringLiteral("download home empty mission")) {
+            mission->removeAll();
+        }
+        fence->addInclusionCircle(center.atDistanceAndAzimuth(200, 315), center.atDistanceAndAzimuth(200, 135));
+        _masterController->sendToVehicle();
+        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+        if (transfer == QStringLiteral("download home empty mission")) {
+            _masterController->removeAll();
+        }
+        QGeoCoordinate newHome(48.0, 9.0, 500.0);
+        bool editApplied = transfer == QStringLiteral("download");
+        const auto missionConnection = connect(mission, &MissionController::newItemsFromVehicle, this, [&] {
+            if (transfer == QStringLiteral("download home")) {
+                _vehicle->_setUnderway(true);
+                _vehicle->_setHomePosition(newHome);
+                editApplied = mission->plannedHomePosition() == newHome;
+            } else if (transfer == QStringLiteral("download home empty mission")) {
+                mission->setHomePosition(newHome);
+                editApplied = mission->plannedHomePosition() == newHome;
+            }
+        });
+        const auto fenceConnection = connect(fence, &GeoFenceController::loadComplete, this, [&] {
+            if (transfer == QStringLiteral("download fence")) {
+                fence->addInclusionCircle(center.atDistanceAndAzimuth(300, 315), center.atDistanceAndAzimuth(300, 135));
+                editApplied = fence->circles()->count() == 2;
+            }
+        });
+        const auto disconnectGuard = qScopeGuard([&] {
+            disconnect(missionConnection);
+            disconnect(fenceConnection);
+        });
+        _masterController->loadFromVehicle();
+        QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+        QVERIFY(editApplied);
+        QCOMPARE(_masterController->dirtyForSave(), transfer != QStringLiteral("download"));
+        QCOMPARE(_masterController->dirtyForUpload(), transfer != QStringLiteral("download"));
+        return;
+    }
+    if (transfer == QStringLiteral("background")) {
+        _vehicle->missionManager()->loadFromVehicle();
+        QVERIFY(_masterController->syncInProgress());
+        _masterController->_loadSequence = PlanMasterController::SyncSequence::InitialPlanLoad;
+        QVERIFY(mission->insertSimpleMissionItem(QGeoCoordinate(47.662, -122.100), originalCount, false));
+    } else {
+        if (transfer.endsWith(QStringLiteral("error"))) {
+            ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Mission transfer failed")));
+            ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression(QStringLiteral("Mission transfer failed")));
+            _mockLink->setMissionItemFailureMode(MockLinkMissionItemHandler::FailWriteRequest0ErrorAck, MAV_MISSION_ERROR);
+        }
+        _masterController->sendToVehicle();
+        QVERIFY(_masterController->syncInProgress());
+        if (transfer.startsWith(QStringLiteral("upload home"))) {
+            QGeoCoordinate home = transfer == QStringLiteral("upload home altitude") ? QGeoCoordinate(47.3977, 8.5456, 500.0) : QGeoCoordinate(48.0, 9.0, 500.0);
+            _vehicle->_setHomePosition(home);
+            if (transfer == QStringLiteral("upload home saved")) {
+                QVERIFY(_masterController->saveToFile(tempFilePath(QStringLiteral("plan.plan"))));
+                // The mock vehicle's own home would mark the plan as edited again
+                _vehicle->_setUnderway(false);
+            }
+        }
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!_masterController->syncInProgress(), TestTimeout::longMs());
+    if (transfer.endsWith(QStringLiteral("error"))) {
+        QCOMPARE(missionError.count(), 1);
+    }
+    QCOMPARE(mission->visualItems()->count(), originalCount + (transfer == QStringLiteral("background") || transfer == QStringLiteral("upload unsaved") ? 1 : 0));
+    QCOMPARE(
+        _masterController->dirtyForSave(), transfer != QStringLiteral("upload") && transfer != QStringLiteral("upload home saved") && transfer != QStringLiteral("upload error"));
+    QCOMPARE(_masterController->dirtyForUpload(), transfer != QStringLiteral("upload") && transfer != QStringLiteral("upload unsaved"));
+    if (transfer == QStringLiteral("upload unsaved")) {
+        // The plan is still unsaved, so the next edit does not change dirtyForSave
+        QVERIFY(mission->insertSimpleMissionItem(QGeoCoordinate(47.663, -122.099), originalCount + 1, false));
+        QVERIFY(_masterController->dirtyForUpload());
+    }
+}
+
 void PlanMasterControllerTest::_testDirtyFlagsMatrix_data()
 {
     // Dirty-state transition matrix ("unchanged" means preserve prior value):
@@ -190,7 +937,8 @@ void PlanMasterControllerTest::_testDirtyFlagsMatrix_data()
     QTest::addColumn<int>("expectedDirtyForSave");
     QTest::addColumn<int>("expectedDirtyForUpload");
 
-    struct ScenarioExpectation {
+    struct ScenarioExpectation
+    {
         DirtyScenario scenario;
         const char* name;
         DirtyState expectedDirtyForSave;
@@ -226,16 +974,13 @@ void PlanMasterControllerTest::_testDirtyFlagsMatrix_data()
                     expectedDirtyForUpload = DirtyStateUnchanged;
                 }
 
-                const QString rowName = QStringLiteral("%1 [init save=%2 upload=%3]")
-                                            .arg(expectation.name)
-                                            .arg(initialDirtyForSave == DirtyStateTrue ? QStringLiteral("true") : QStringLiteral("false"))
-                                            .arg(initialDirtyForUpload == DirtyStateTrue ? QStringLiteral("true") : QStringLiteral("false"));
+                const QString rowName =
+                    QStringLiteral("%1 [init save=%2 upload=%3]")
+                        .arg(expectation.name)
+                        .arg(initialDirtyForSave == DirtyStateTrue ? QStringLiteral("true") : QStringLiteral("false"))
+                        .arg(initialDirtyForUpload == DirtyStateTrue ? QStringLiteral("true") : QStringLiteral("false"));
                 QTest::newRow(rowName.toLatin1().constData())
-                    << +expectation.scenario
-                    << +initialDirtyForSave
-                    << +initialDirtyForUpload
-                    << +expectedDirtyForSave
-                    << +expectedDirtyForUpload;
+                    << +expectation.scenario << +initialDirtyForSave << +initialDirtyForUpload << +expectedDirtyForSave << +expectedDirtyForUpload;
             }
         }
     }
@@ -264,7 +1009,7 @@ void PlanMasterControllerTest::_testDirtyFlagsMatrix()
         case DirtyStateTrue:
             return true;
         default:
-            Q_ASSERT(false); // Invalid test data
+            Q_ASSERT(false);  // Invalid test data
             return false;
         }
     };
@@ -279,44 +1024,43 @@ void PlanMasterControllerTest::_testDirtyFlagsMatrix()
     QSignalSpy dirtyForUploadChangedSpy(_masterController, &PlanMasterController::dirtyForUploadChanged);
 
     switch (scenario) {
-        case UploadPreservesSaveDirty:
-            _masterController->_sendSequence = PlanMasterController::SyncSequence::RallyPoints;
-            _masterController->_sendRallyPointsComplete();
-            break;
-        case UploadFalseOnPlanClear:
-            _masterController->removeAll();
-            break;
-        case UploadTrueWhenSaveTrue:
-            _masterController->_setDirtyForSave(true);
-            break;
-        case UploadTrueOnNewPlanLoad:
-            _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
-            break;
-        case SaveToFilePreservesUploadDirty: {
-            const QString saveFile = QDir::temp().filePath(
-                QStringLiteral("qgc_planmaster_test_%1.plan").arg(QDateTime::currentMSecsSinceEpoch()));
-            QVERIFY(_masterController->saveToFile(saveFile));
-            QFile::remove(saveFile);
-            break;
-        }
-        case SaveFalseOnSuccessfulLoad:
-            _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
-            break;
-        case ClearSaveDirtyPreservesUpload:
-            _masterController->_setDirtyForSave(false);
-            break;
-        case DownloadWithItemsNotDirtyForSave: {
-            QVERIFY(_masterController->containsItems());
-            _masterController->_loadSequence = PlanMasterController::SyncSequence::RallyPoints;
-            _masterController->_loadRallyPointsComplete();
-            break;
-        }
-        case DownloadEmptyNotDirtyForSave: {
-            QVERIFY(!_masterController->containsItems());
-            _masterController->_loadSequence = PlanMasterController::SyncSequence::RallyPoints;
-            _masterController->_loadRallyPointsComplete();
-            break;
-        }
+    case UploadPreservesSaveDirty:
+        _masterController->_sendSequence = PlanMasterController::SyncSequence::RallyPoints;
+        _masterController->_sendRallyPointsComplete();
+        break;
+    case UploadFalseOnPlanClear:
+        _masterController->removeAll();
+        break;
+    case UploadTrueWhenSaveTrue:
+        _masterController->_setDirtyForSave(true);
+        break;
+    case UploadTrueOnNewPlanLoad:
+        _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
+        break;
+    case SaveToFilePreservesUploadDirty: {
+        const QString saveFile = QDir::temp().filePath(QStringLiteral("qgc_planmaster_test_%1.plan").arg(QDateTime::currentMSecsSinceEpoch()));
+        QVERIFY(_masterController->saveToFile(saveFile));
+        QFile::remove(saveFile);
+        break;
+    }
+    case SaveFalseOnSuccessfulLoad:
+        _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
+        break;
+    case ClearSaveDirtyPreservesUpload:
+        _masterController->_setDirtyForSave(false);
+        break;
+    case DownloadWithItemsNotDirtyForSave: {
+        QVERIFY(_masterController->containsItems());
+        _masterController->_loadSequence = PlanMasterController::SyncSequence::RallyPoints;
+        _masterController->_loadRallyPointsComplete();
+        break;
+    }
+    case DownloadEmptyNotDirtyForSave: {
+        QVERIFY(!_masterController->containsItems());
+        _masterController->_loadSequence = PlanMasterController::SyncSequence::RallyPoints;
+        _masterController->_loadRallyPointsComplete();
+        break;
+    }
     }
 
     const auto resolveExpected = [](int expectedState, bool unchangedValue) -> bool {
@@ -373,17 +1117,15 @@ void PlanMasterControllerTest::_testFileAssociationSetOnLoad()
 
 void PlanMasterControllerTest::_testFailedLoadClearsFileAssociation()
 {
-    struct MalformedFileCase {
+    struct MalformedFileCase
+    {
         const char* fileName;
         const char* contents;
     };
     const QList<MalformedFileCase> malformedCases = {
-        { "Malformed.waypoints", "not a mission file" }, // Text parse failure
-        { "Malformed.plan",      "{ not valid json" },   // JSON validation failure
+        {"Malformed.waypoints", "not a mission file"},  // Text parse failure
+        {"Malformed.plan", "{ not valid json"},         // JSON validation failure
     };
-
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
 
     for (const MalformedFileCase& malformedCase : malformedCases) {
         const QString context = QString::fromLatin1(malformedCase.fileName);
@@ -391,15 +1133,14 @@ void PlanMasterControllerTest::_testFailedLoadClearsFileAssociation()
         _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
         QVERIFY2(!_masterController->currentPlanFile().isEmpty(), qPrintable(context));
 
-        const QString malformedPath = tempDir.filePath(context);
+        const QString malformedPath = tempFilePath(context);
         QFile malformedFile(malformedPath);
         QVERIFY2(malformedFile.open(QIODevice::WriteOnly), qPrintable(context));
         QVERIFY2(malformedFile.write(malformedCase.contents) != -1, qPrintable(context));
         malformedFile.close();
 
         // A failed load clears the file association
-        expectLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                         QRegularExpression("Error loading Plan file"));
+        expectLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Error loading Plan file"));
         _masterController->loadFromFile(malformedPath);
         verifyExpectedLogMessage();
 
@@ -470,14 +1211,14 @@ void PlanMasterControllerTest::_testStaleInitialPlanLoadRallyCompletePreservesPl
 void PlanMasterControllerTest::_testShowPlanFromVehicleClearsFileAssociation()
 {
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_masterController->managerVehicle()->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_masterController->managerVehicle()->initialPlanRequestComplete(), TestTimeout::longMs());
 
     _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
     QVERIFY(!_masterController->currentPlanFile().isEmpty());
 
     // Showing the vehicle's plan replaces the editor contents, so the previous file
     // association no longer describes them
-    _masterController->showPlanFromManagerVehicle();
+    _masterController->_showPlanFromManagerVehicle();
 
     QVERIFY(_masterController->currentPlanFile().isEmpty());
     QVERIFY(!_masterController->dirtyForSave());
@@ -519,8 +1260,7 @@ void PlanMasterControllerTest::_testSaveUpdatesFileName()
     QCOMPARE(_masterController->currentPlanFileName(), QStringLiteral("MissionPlanner"));
 
     // Save to a completely different path
-    const QString saveFile = QDir::temp().filePath(
-        QStringLiteral("qgc_planmaster_rename_%1.plan").arg(QDateTime::currentMSecsSinceEpoch()));
+    const QString saveFile = QDir::temp().filePath(QStringLiteral("qgc_planmaster_rename_%1.plan").arg(QDateTime::currentMSecsSinceEpoch()));
     QVERIFY(_masterController->saveToFile(saveFile));
 
     // Name should now reflect the new file base name
@@ -588,6 +1328,14 @@ void PlanMasterControllerTest::_testTemplateModeRestoredOnIndividualItemRemoval(
     QVERIFY(!_masterController->containsItems());
     QVERIFY(_masterController->showCreateFromTemplate());
     QCOMPARE(spyShow.count(), 1);
+
+    // A template replaces the whole plan, which a breach return point alone already is
+    _masterController->geoFenceController()->setBreachReturnPoint(QGeoCoordinate(47.0, -122.0, 50.0));
+    QVERIFY(!_masterController->showCreateFromTemplate());
+    QCOMPARE(spyShow.count(), 2);
+    _masterController->geoFenceController()->setBreachReturnPoint(QGeoCoordinate());
+    QVERIFY(_masterController->showCreateFromTemplate());
+    QCOMPARE(spyShow.count(), 3);
 }
 
 void PlanMasterControllerTest::_testManualCreationHidesTemplates()
@@ -653,23 +1401,38 @@ void PlanMasterControllerTest::_testManualCreationRestoredOnIndividualItemRemova
 
 void PlanMasterControllerTest::_testPlanCreatorsFiltered()
 {
-    // MultiRotor supports StructureScan — expect all 4 creators
     PlanMasterController multiRotorController(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     multiRotorController.setFlyView(false);
     multiRotorController.start();
-    QVERIFY(multiRotorController.planCreators() != nullptr);
-    const int multiRotorCount = multiRotorController.planCreators()->count();
-    QVERIFY(multiRotorCount > 0);
 
-    // FixedWing does not support StructureScan — expect one fewer creator
     PlanMasterController fixedWingController(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
     fixedWingController.setFlyView(false);
     fixedWingController.start();
-    QVERIFY(fixedWingController.planCreators() != nullptr);
-    const int fixedWingCount = fixedWingController.planCreators()->count();
-    QVERIFY(fixedWingCount > 0);
 
-    QCOMPARE(fixedWingCount, multiRotorCount - 1);
+    StructureScanPlanCreator structureScan(&multiRotorController);
+    QVERIFY(structureScan.supportsVehicleClass(QGCMAVLink::VehicleClassMultiRotor));
+    QVERIFY(structureScan.supportsVehicleClass(QGCMAVLink::VehicleClassVTOL));
+    QVERIFY(!structureScan.supportsVehicleClass(QGCMAVLink::VehicleClassFixedWing));
+
+    for (PlanMasterController* controller : {&multiRotorController, &fixedWingController}) {
+        const QList<PlanCreator*> creators = QGCCorePlugin::instance()->planCreators(controller);
+        QStringList expectedNames;
+        for (const PlanCreator* creator : creators) {
+            if (creator->supportsVehicleClass(controller->managerVehicle()->vehicleClass())) {
+                expectedNames.append(creator->property("name").toString());
+            }
+        }
+        qDeleteAll(creators);
+
+        QVERIFY(controller->planCreators());
+        QStringList actualNames;
+        for (int i = 0; i < controller->planCreators()->count(); i++) {
+            const PlanCreator* creator = controller->planCreators()->value<PlanCreator*>(i);
+            QVERIFY(creator);
+            actualNames.append(creator->property("name").toString());
+        }
+        QCOMPARE(actualNames, expectedNames);
+    }
 }
 
 void PlanMasterControllerTest::_testEditMarksDirtyForSave_data()
@@ -679,10 +1442,8 @@ void PlanMasterControllerTest::_testEditMarksDirtyForSave_data()
 
     for (const bool reload : {false, true}) {
         for (const QString& target :
-             {QStringLiteral("waypoint"), QStringLiteral("fencePolygon"), QStringLiteral("fenceCircle"),
-              QStringLiteral("rallyPoint"), QStringLiteral("rallyPointFact")}) {
-            QTest::newRow(qPrintable(QStringLiteral("%1, %2").arg(reload ? "after load" : "after save", target)))
-                << reload << target;
+             {QStringLiteral("waypoint"), QStringLiteral("fencePolygon"), QStringLiteral("fenceCircle"), QStringLiteral("rallyPoint"), QStringLiteral("rallyPointFact")}) {
+            QTest::newRow(qPrintable(QStringLiteral("%1, %2").arg(reload ? "after load" : "after save", target))) << reload << target;
         }
     }
 }
@@ -698,16 +1459,12 @@ void PlanMasterControllerTest::_testEditMarksDirtyForSave()
     RallyPointController* const rallyPointController = _masterController->rallyPointController();
     missionController->setHomePosition(center);
     QVERIFY(missionController->insertSimpleMissionItem(center.atDistanceAndAzimuth(200, 0), 1, false));
-    geoFenceController->addInclusionPolygon(center.atDistanceAndAzimuth(500, 315),
-                                            center.atDistanceAndAzimuth(500, 135));
-    geoFenceController->addInclusionCircle(center.atDistanceAndAzimuth(300, 315),
-                                           center.atDistanceAndAzimuth(300, 135));
+    geoFenceController->addInclusionPolygon(center.atDistanceAndAzimuth(500, 315), center.atDistanceAndAzimuth(500, 135));
+    geoFenceController->addInclusionCircle(center.atDistanceAndAzimuth(300, 315), center.atDistanceAndAzimuth(300, 135));
     rallyPointController->addPoint(center.atDistanceAndAzimuth(100, 180));
     QVERIFY(_masterController->dirtyForSave());
 
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString planFile = tempDir.filePath(QStringLiteral("edit.plan"));
+    const QString planFile = tempFilePath(QStringLiteral("edit.plan"));
     QVERIFY(_masterController->saveToFile(planFile));
     if (reloadAfterSave) {
         _masterController->removeAll();
@@ -762,15 +1519,10 @@ void PlanMasterControllerTest::_testRallyPointFileFrames_data()
                {"coordinate":[47.2,8.2,500],"frame":0},
                {"coordinate":[47.3,8.3,20],"frame":10}]})")
                                                 << true << QList<int>{relative, absolute, terrain};
-    QTest::newRow("version 2 has no frames so it is relative")
-        << QByteArray(R"({"version":2,"points":[[47.1,8.1,10],[47.2,8.2,20]]})") << true
-        << QList<int>{relative, relative};
-    QTest::newRow("version 3 unsupported frame")
-        << QByteArray(R"({"version":3,"points":[{"coordinate":[47.1,8.1,10],"frame":1}]})") << false << QList<int>{};
-    QTest::newRow("version 3 missing frame")
-        << QByteArray(R"({"version":3,"points":[{"coordinate":[47.1,8.1,10]}]})") << false << QList<int>{};
-    QTest::newRow("version 3 point is not an object")
-        << QByteArray(R"({"version":3,"points":[[47.1,8.1,10]]})") << false << QList<int>{};
+    QTest::newRow("version 2 has no frames so it is relative") << QByteArray(R"({"version":2,"points":[[47.1,8.1,10],[47.2,8.2,20]]})") << true << QList<int>{relative, relative};
+    QTest::newRow("version 3 unsupported frame") << QByteArray(R"({"version":3,"points":[{"coordinate":[47.1,8.1,10],"frame":1}]})") << false << QList<int>{};
+    QTest::newRow("version 3 missing frame") << QByteArray(R"({"version":3,"points":[{"coordinate":[47.1,8.1,10]}]})") << false << QList<int>{};
+    QTest::newRow("version 3 point is not an object") << QByteArray(R"({"version":3,"points":[[47.1,8.1,10]]})") << false << QList<int>{};
     QTest::newRow("newer version") << QByteArray(R"({"version":4,"points":[]})") << false << QList<int>{};
 }
 
@@ -800,10 +1552,8 @@ void PlanMasterControllerTest::_testRallyPointFileFrames()
 void PlanMasterControllerTest::_testRallyPointFramesSurviveSave()
 {
     RallyPointController* const rallyPointController = _masterController->rallyPointController();
-    rallyPointController->points()->append(new RallyPoint(
-        QGeoCoordinate(47.1, 8.1, 10), QGroundControlQmlGlobal::AltitudeFrameRelative, rallyPointController));
-    rallyPointController->points()->append(new RallyPoint(
-        QGeoCoordinate(47.2, 8.2, 500), QGroundControlQmlGlobal::AltitudeFrameAbsolute, rallyPointController));
+    rallyPointController->points()->append(new RallyPoint(QGeoCoordinate(47.1, 8.1, 10), QGroundControlQmlGlobal::AltitudeFrameRelative, rallyPointController));
+    rallyPointController->points()->append(new RallyPoint(QGeoCoordinate(47.2, 8.2, 500), QGroundControlQmlGlobal::AltitudeFrameAbsolute, rallyPointController));
 
     QJsonObject json;
     rallyPointController->save(json);
@@ -826,18 +1576,15 @@ void PlanMasterControllerTest::_testRallyPointDefaultAltitude_data()
     QTest::addColumn<double>("expectedAltitude");
     QTest::addColumn<int>("expectedFrame");
 
-    const double missionAltitude =
-        SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble();
+    const double missionAltitude = SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble();
 
     // ArduPilot altitudes are flight altitudes: the first point uses the default mission altitude and the next
     // point starts from the previous one
     QTest::newRow("ArduPilot first point uses the default mission altitude, then copies the previous")
-        << int(MAV_AUTOPILOT_ARDUPILOTMEGA) << missionAltitude << 77.0
-        << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute);
+        << int(MAV_AUTOPILOT_ARDUPILOTMEGA) << missionAltitude << 77.0 << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute);
     // PX4 altitudes are ground heights that differ per point, so the previous value must not be reused
-    QTest::newRow("PX4 starts every point from the default")
-        << int(MAV_AUTOPILOT_PX4) << RallyPoint::getDefaultFactAltitude() << RallyPoint::getDefaultFactAltitude()
-        << int(QGroundControlQmlGlobal::AltitudeFrameRelative);
+    QTest::newRow("PX4 starts every point from the default") << int(MAV_AUTOPILOT_PX4) << RallyPoint::getDefaultFactAltitude() << RallyPoint::getDefaultFactAltitude()
+                                                             << int(QGroundControlQmlGlobal::AltitudeFrameRelative);
 }
 
 void PlanMasterControllerTest::_testRallyPointDefaultAltitude()
@@ -847,8 +1594,7 @@ void PlanMasterControllerTest::_testRallyPointDefaultAltitude()
     QFETCH(double, expectedAltitude);
     QFETCH(int, expectedFrame);
 
-    PlanMasterController* const masterController =
-        new PlanMasterController(static_cast<MAV_AUTOPILOT>(firmwareType), MAV_TYPE_QUADROTOR, this);
+    PlanMasterController* const masterController = new PlanMasterController(static_cast<MAV_AUTOPILOT>(firmwareType), MAV_TYPE_QUADROTOR, this);
     RallyPointController* const rallyPointController = masterController->rallyPointController();
     const QGeoCoordinate coordinate(47.3977, 8.5456);
 
@@ -872,7 +1618,7 @@ void PlanMasterControllerTest::_testRallyPointDefaultAltitude()
 void PlanMasterControllerTest::_testRallyPointFramesSurviveVehicleRoundTrip()
 {
     _connectMockLink(MAV_AUTOPILOT_PX4);
-    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
 
     RallyPointManager* const rallyPointManager = _vehicle->rallyPointManager();
     QSignalSpy sendSpy(rallyPointManager, &RallyPointManager::sendComplete);
@@ -883,12 +1629,12 @@ void PlanMasterControllerTest::_testRallyPointFramesSurviveVehicleRoundTrip()
         {QGeoCoordinate(47.2, 8.2, 500), MAV_FRAME_GLOBAL},
     };
     rallyPointManager->sendToVehicle(sentPoints);
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, TestTimeout::longMs());
     QVERIFY(!sendSpy.first().at(0).toBool());
 
     loadSpy.clear();
     rallyPointManager->loadFromVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!loadSpy.isEmpty(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!loadSpy.isEmpty(), TestTimeout::longMs());
 
     const QList<RallyPointData> loadedPoints = rallyPointManager->points();
     QCOMPARE(loadedPoints.count(), sentPoints.count());
@@ -917,8 +1663,7 @@ void PlanMasterControllerTest::_testFencePolygonTraceBlocksSaveAndUpload()
 {
     const QGeoCoordinate center(47.3977, 8.5456);
     GeoFenceController* const geoFenceController = _masterController->geoFenceController();
-    geoFenceController->addInclusionPolygon(center.atDistanceAndAzimuth(500, 315),
-                                            center.atDistanceAndAzimuth(500, 135));
+    geoFenceController->addInclusionPolygon(center.atDistanceAndAzimuth(500, 315), center.atDistanceAndAzimuth(500, 135));
     QCOMPARE(_masterController->readyForSaveState(), int(VisualMissionItem::ReadyForSave));
 
     // Tracing starts by clearing the polygon, so a save or upload meanwhile would drop the fence
@@ -933,4 +1678,4 @@ void PlanMasterControllerTest::_testFencePolygonTraceBlocksSaveAndUpload()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(PlanMasterControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(PlanMasterControllerTest)

@@ -30,6 +30,33 @@ void JsonResourceAuditTest::_collectWarnings(const QString& jsonPath, const QStr
     }
 }
 
+/// Every JSON resource must parse. Parsed once here, as the largest ones have no fileType and no language to audit.
+void JsonResourceAuditTest::initTestCase()
+{
+    UnitTest::initTestCase();
+
+    QDirIterator it(QStringLiteral(":/"), {QStringLiteral("*.json")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString jsonPath = it.next();
+
+        // Unit test fixtures may be deliberately malformed
+        if (jsonPath.startsWith(QStringLiteral(":/unittest/"))) {
+            continue;
+        }
+
+        QFile file(jsonPath);
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(jsonPath));
+        QJsonParseError parseError;
+        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+        QVERIFY2(parseError.error == QJsonParseError::NoError, qPrintable(QStringLiteral("%1: %2 at offset %3").arg(jsonPath, parseError.errorString()).arg(parseError.offset)));
+        // Files without a fileType, and non-object roots, which cannot carry one, are out of audit scope
+        const QString fileType = doc.object().value(QStringLiteral("fileType")).toString();
+        if (!fileType.isEmpty()) {
+            _resourceFiles.append({jsonPath, fileType});
+        }
+    }
+}
+
 void JsonResourceAuditTest::_allResourceJsonParsesClean_test_data()
 {
     QTest::addColumn<QString>("translationFile");
@@ -61,32 +88,7 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test()
     QMap<QString, int> filesCheckedPerType;
     QStringList failures;
 
-    QDirIterator it(QStringLiteral(":/"), {QStringLiteral("*.json")}, QDir::Files, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        const QString jsonPath = it.next();
-
-        // Unit test fixtures may be deliberately malformed
-        if (jsonPath.startsWith(QStringLiteral(":/unittest/"))) {
-            continue;
-        }
-
-        QFile file(jsonPath);
-        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(jsonPath));
-        QJsonParseError parseError;
-        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-        QVERIFY2(parseError.error == QJsonParseError::NoError,
-                 qPrintable(QStringLiteral("%1: %2 at offset %3")
-                                .arg(jsonPath, parseError.errorString())
-                                .arg(parseError.offset)));
-        // Non-object roots cannot carry a fileType and are out of audit scope
-        if (!doc.isObject()) {
-            continue;
-        }
-        const QString fileType = doc.object().value(QStringLiteral("fileType")).toString();
-        if (fileType.isEmpty()) {
-            continue;
-        }
-
+    for (const auto& [jsonPath, fileType] : std::as_const(_resourceFiles)) {
         LogManager::clearCapturedMessages();
 
         if (fileType == QLatin1String(FactMetaData::qgcFileType)) {
@@ -122,13 +124,9 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test()
         filesCheckedPerType[fileType]++;
     }
 
-    QVERIFY2(filesCheckedPerType.value(QLatin1String(FactMetaData::qgcFileType)) > 0,
-             "No FactMetaData JSON found in resources - resource iteration is broken");
-    QVERIFY2(filesCheckedPerType.value(QLatin1String(MissionCommandList::qgcFileType)) > 0,
-             "No MavCmdInfo JSON found in resources - resource iteration is broken");
-    QVERIFY2(
-        failures.isEmpty(),
-        qPrintable(QStringLiteral("Warnings parsing resource JSON:\n  %1").arg(failures.join(QStringLiteral("\n  ")))));
+    QVERIFY2(filesCheckedPerType.value(QLatin1String(FactMetaData::qgcFileType)) > 0, "No FactMetaData JSON found in resources - resource iteration is broken");
+    QVERIFY2(filesCheckedPerType.value(QLatin1String(MissionCommandList::qgcFileType)) > 0, "No MavCmdInfo JSON found in resources - resource iteration is broken");
+    QVERIFY2(failures.isEmpty(), qPrintable(QStringLiteral("Warnings parsing resource JSON:\n  %1").arg(failures.join(QStringLiteral("\n  ")))));
 }
 
-UT_REGISTER_TEST(JsonResourceAuditTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST(JsonResourceAuditTest)

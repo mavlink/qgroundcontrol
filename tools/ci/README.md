@@ -1,33 +1,26 @@
 # CI Scripts
 
-`tools/ci/` contains the Python entrypoints that GitHub Actions workflows and composite actions run
-by file path (`python3 "${GITHUB_WORKSPACE}/tools/ci/<package>/<script>.py"`). Each subpackage
-groups one CI concern; put reusable helpers with multiple consumers in
-[`tools/common/`](../common/README.md) or [`tools/qgc_tools/`](../qgc_tools/README.md). What CI
-runs and how to change it is in the [CI overview](../../.github/ci-overview.md); the composite
-actions are indexed in [`.github/actions/README.md`](../../.github/actions/README.md).
+Python entry points that workflows and composite actions run by path
+(`python3 "${GITHUB_WORKSPACE}/tools/ci/<package>/<script>.py"`). Put helpers with several consumers in
+[`tools/common/`](../common/README.md) or [`tools/qgc_tools/`](../qgc_tools/README.md). What CI runs and how
+to change it is in the [CI overview](../../.github/ci-overview.md); composite actions are indexed in
+[`.github/actions/README.md`](../../.github/actions/README.md).
 
 ## Script Index
 
-One section per package and one row per script, generated from the module docstrings: a package's
-scope is the first paragraph of its `__init__.py` docstring, and a script's purpose the first
-paragraph of its own. "Used by" lists the workflows, local actions (`actions/<name>`), and hook
-and recipe files that name the script's path, then the CI scripts that import it. A script's full
-docstring describes its options and behavior; design notes are in
-[`.github/ci-notes/`](../../.github/ci-notes/).
-
-After adding, moving, or redescribing a script, or changing what runs it, regenerate the index:
+Generated from module docstrings; a script's full docstring describes its options and behavior, and design
+notes are in [`.github/ci-notes/`](../../.github/ci-notes/). After adding, moving, or redescribing a script,
+or changing what runs it, regenerate:
 
 ```bash
 uv run --frozen --project tools python tools/ci_script_index.py
 ```
 
-[`test_scripts_docs.py`](../tests/ci/contracts/test_scripts_docs.py) fails when the committed
-index is out of date (`tools/ci_script_index.py --check`), when a script or package has no module
-docstring, and when a script and its test do not pair one to one.
+[`test_scripts_docs.py`](../tests/ci/contracts/test_scripts_docs.py) fails when the index is out of date,
+when a script or package has no module docstring, or when scripts and tests don't pair one to one.
 
-Subpackage names avoid `build*` and `release`: `.gitignore` ignores directories with those names,
-and Ruff skips `build` directories.
+Subpackage names avoid `build*` and `release`: `.gitignore` ignores such directories, and Ruff skips `build`
+directories.
 
 <!-- ci-script-index:start -->
 
@@ -35,16 +28,15 @@ and Ruff skips `build` directories.
 
 ### `android/`
 
-Android SDK setup, build retry, and emulator smoke tests.
+Android SDK setup and emulator smoke tests.
 
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `android/android_apk_check.py` | Check the native libraries an Android APK ships. | `android.yml` |
 | `android/android_boot_test.py` | Run Android emulator boot smoke test for QGroundControl. | `actions/android-emulator-test` |
-| `android/android_build_retry.py` | Retry an Android build after a known intermittent Qt deployment-settings JSON truncation. Exits non-zero if the original failure was unrelated, so non-retriable errors surface fast. | `android.yml` |
 | `android/android_collect_diagnostics.py` | Collect Android emulator failure diagnostics for upload as a CI artifact. | `actions/android-emulator-test` |
 | `android/android_lint.py` | Run Android Lint on the Gradle project that androiddeployqt generated and report its errors. | `android.yml` |
-| `android/android_sdk_helper.py` | Install the Android SDK platform, build tools and NDK, retrying failed sdkmanager downloads. Exports the NDK paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
+| `android/android_sdk_helper.py` | Install the pinned Android SDK and NDK into $ANDROID_SDK_ROOT with setup/install_android.py. Exports their paths to later steps and runs the Gradle wrapper once; `debug-keystore` instead creates the throwaway signing key for builds that have no release keystore. | `android.yml`, `actions/build-setup` |
 
 ### `cache/`
 
@@ -53,10 +45,10 @@ Compiler, moc, CPM, and GitHub Actions cache planning and maintenance.
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `cache/build_cache_artifact.py` | Retain compiler caches outside GitHub's shared dependency-cache eviction pool. | `actions/cache`, `cache/cache_plan.py`, `cache/ccache_helper.py`, `cache/gh_cache_cleanup.py` |
-| `cache/cache_backend.py` | Detect the Actions cache backend for setup-python and export it to $GITHUB_ENV. | `actions/setup-python` |
-| `cache/cache_plan.py` | Plan the cache action: save policy, cache scope, keys, and job environment. | `actions/cache` |
-| `cache/ccache_helper.py` | Ccache helper for CI: install compiler tools and plan build cache saves. | `actions/cache`, `actions/save-build-cache` |
-| `cache/cpm_helper.py` | CPM helper for CI: dependency fingerprints, cache paths, and runner image seeds. | `actions/cache`, `cache/cache_plan.py` |
+| `cache/cache_backend.py` | Detect the Actions cache backend for setup-python and export it to $GITHUB_ENV. | `actions/scan-image`, `actions/setup-python` |
+| `cache/cache_plan.py` | Plan the cache action: save policy, cache scope, keys, and job environment. | `actions/cache`, `cache/ccache_helper.py` |
+| `cache/ccache_helper.py` | Ccache helper for CI: install compiler tools, track cache use and plan build cache saves. | `actions/cache`, `actions/save-build-cache` |
+| `cache/cpm_helper.py` | CPM helper for CI: the GStreamer SDK fingerprint, cache paths, and runner image seeds. | `actions/cache`, `cache/cache_plan.py` |
 | `cache/gh_cache_cleanup.py` | List and optionally delete GitHub Actions caches and superseded compiler-cache snapshots. | `cache-cleanup.yml` |
 
 ### `compile/`
@@ -91,9 +83,11 @@ Locate, validate, and boot-test packaged build outputs.
 
 | Script | Purpose | Used by |
 | --- | --- | --- |
+| `packaging/appimage_abi_audit.py` | Check that an AppImage runs on the oldest distribution it supports, without running it there. | `packaging/verify_executable.py` |
 | `packaging/appimage_container_boot.py` | Boot-test an AppImage in a clean container of a distribution it supports. | `linux.yml` |
 | `packaging/artifact_link.py` | Link an uploaded workflow artifact from the job summary. | `android.yml`, `ios.yml`, `actions/android-emulator-test`, `actions/cmake-build`, `actions/cmake-configure`, `actions/run-unit-tests`, `actions/verify-executable` |
-| `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report` |
+| `packaging/artifact_report.py` | Report a package's contents against master's artifact and check it for GPL-licensed GStreamer. | `actions/artifact-report`, `packaging/appimage_abi_audit.py` |
+| `packaging/check_notarization.py` | Fail early when Apple refuses to notarize for the signing account. | `macos.yml` |
 | `packaging/find_artifact.py` | Find exactly one build artifact by glob pattern and emit its path. | `android.yml`, `docker.yml` |
 | `packaging/macho_bundle_audit.py` | Audit a macOS app bundle's code signature and the libraries its Mach-O files load. | `packaging/verify_executable.py` |
 | `packaging/pe_dependency_audit.py` | Check that every DLL an installed Windows QGroundControl imports ships with it or is part of Windows. | `windows.yml` |
@@ -111,6 +105,7 @@ Change detection and build-matrix planners.
 | `planning/detect_changes.py` | Decide which platforms the current GitHub event builds, for plan_platform.py. | `planning/plan_docker_builds.py`, `planning/plan_platform.py` |
 | `planning/plan_docker_builds.py` | Select the Docker workflow's build legs for plan_platform.py. | `planning/plan_platform.py` |
 | `planning/plan_platform.py` | Plan a platform workflow's builds for the current GitHub event. | `_detect-changes.yml` |
+| `planning/windows_matrix.py` | The Windows workflow's package legs, for plan_platform.py. | `planning/plan_platform.py` |
 
 ### `publish/`
 
@@ -138,16 +133,17 @@ Build-results comments and reviews, job summaries, size and coverage reports, an
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `reporting/analysis_review.py` | Post a pull request's Code Analysis findings on its changed lines as one inline review. | `build-results.yml` |
-| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml` |
+| `reporting/collect_build_status.py` | Collect the latest platform, pre-commit, Code Analysis, and other workflow status for a head SHA. | `build-results.yml`, `reporting/rerun_transient.py` |
 | `reporting/download_artifacts.py` | Download build artifacts from completed platform workflow runs. | `build-results.yml` |
 | `reporting/generate_build_results_comment.py` | Generate the Build Results PR comment. | `build-results.yml` |
 | `reporting/gh_pr_size_label.py` | Apply the size/* label for a pull request's changed lines. | `pr-checks.yml` |
 | `reporting/junit_report.py` | Summarize CTest JUnit results in the job summary and annotate failed and slow tests. | `actions/run-unit-tests`, `reporting/generate_build_results_comment.py` |
 | `reporting/report_context.py` | Resolve a completed pull_request build's PR, and publish its build-results comment. | `build-results.yml`, `reporting/analysis_review.py` |
+| `reporting/rerun_transient.py` | Rerun a master push build's failed jobs once when all of them failed for a transient reason. | `rerun-transient.yml` |
 | `reporting/setup_summary.py` | Write the job summary's Setup section for build-setup. | `actions/build-setup` |
-| `reporting/size_analysis.py` | Analyze binary size using bloaty and standard tools. | `linux.yml` |
+| `reporting/size_analysis.py` | Analyze binary size using binutils. | `linux.yml` |
 | `reporting/verify_coverage_thresholds.py` | Verify a gcovr JSON coverage summary meets line and branch coverage thresholds. | `linux.yml` |
-| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py` |
+| `reporting/workflow_runs.py` | Shared helpers for selecting and grouping GitHub workflow runs. | `reporting/analysis_review.py`, `reporting/collect_build_status.py`, `reporting/download_artifacts.py`, `reporting/generate_build_results_comment.py`, `reporting/report_context.py`, `reporting/rerun_transient.py` |
 
 ### `runner/`
 
@@ -172,131 +168,63 @@ Dependency SBOM generation and vulnerability-scanner installation.
 | Script | Purpose | Used by |
 | --- | --- | --- |
 | `security/generate_cpm_sbom.py` | Generate a CycloneDX or SPDX SBOM from a CMake build directory's CPM package metadata. | `docker.yml`, `publish/attest_helper.py` |
-| `security/install_grype.py` | Install verified Linux Grype assets into the scan action's runner tool cache. | `devcontainer.yml`, `docker.yml` |
+| `security/install_anchore_tool.py` | Install a pinned, verified Grype or Syft where Anchore's scan and SBOM actions look for it. | `devcontainer.yml`, `actions/attest-and-upload`, `actions/scan-image` |
 
 <!-- ci-script-index:end -->
 
 ## Shared Code and Bootstrapping
 
-Entrypoints bootstrap like `tools/setup/` scripts: insert the `tools/` directory into `sys.path`
-with one bare statement, import `_bootstrap` for the CI debug hooks, then import from the module
-that owns the symbol ([details](../common/README.md#bootstrapping-imports)). Scripts import each
-other as package modules:
+- Entry points bootstrap as in [Bootstrapping Imports](../common/README.md#bootstrapping-imports), and import
+  each other as package modules (`from ci.planning.detect_changes import detect_builds`).
+- `ci` is the top import-linter layer: no other `tools/` package may import it. Its subpackages are
+  independent (only `publish/attest_helper.py` reuses `security/generate_cpm_sbom.py`); move shared code to
+  `common` or `qgc_tools`. Keep `__init__.py` files import-free.
+- `cache/cache_backend.py`, `runner/apt_install_retry.py`, `runner/enable_kvm.py`,
+  `runner/install_multipass.py`, `runner/runner_image.py`, `packaging/validate_native_package.py`, and
+  `ios/ios_boot_test.py` are standalone: standard library only, no bootstrap.
 
-```python
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+**Sparse checkouts** take directories, not single scripts, with `sparse-checkout-cone-mode: false`:
+`tools/_bootstrap.py`, `tools/ci`, `tools/common`, and `tools/qgc_tools`. Jobs using `setup-python` add
+`.github/actions`, `tools/setup`, `tools/.python-version`, `tools/pyproject.toml`, and `tools/uv.lock`.
+[`test_bootstrap_sparse_checkout.py`](../tests/ci/test_bootstrap_sparse_checkout.py) checks scripts, imports,
+and actions, but not data files read at run time (`.github/build-config.json`,
+`deploy/docker/variants.json`): list those by hand.
 
-import _bootstrap as _bootstrap
-from common.gh_actions import write_github_output
-from qgc_tools.release_tag_check import check_release_tag
-
-from ci.planning.detect_changes import detect_builds
-```
-
-`ci` is the top import-linter layer: it may import the other `tools/` packages, and none of them may
-import it. Its subpackages are independent of each other (only `publish/attest_helper.py` reuses
-`security/generate_cpm_sbom.py`); move code that several of them need into `common` or `qgc_tools`.
-Keep package `__init__.py` files import-free.
-
-Sparse-checkout jobs check out directories, not single scripts: `tools/_bootstrap.py`, `tools/ci`,
-`tools/common`, and `tools/qgc_tools`, plus `.github/actions`, `tools/setup`, and the Python
-environment files (`tools/.python-version`, `tools/pyproject.toml`, `tools/uv.lock`) where a job
-uses `setup-python`, always with `sparse-checkout-cone-mode: false`.
-[`test_bootstrap_sparse_checkout.py`](../tests/ci/test_bootstrap_sparse_checkout.py) fails when a
-script a job runs, a module it imports, a local action, or a file that action names is outside the
-checkout, and when a workflow or action names a script that does not exist. It does not see data
-files a script reads at run time (`.github/build-config.json`, `deploy/docker/variants.json`), so
-list those by hand.
-
-`cache/cache_backend.py`, `runner/apt_install_retry.py`, `runner/enable_kvm.py`,
-`runner/install_multipass.py`, `runner/runner_image.py`, `packaging/validate_native_package.py`,
-and `ios/ios_boot_test.py` are standalone: they import only the standard library and skip the
-bootstrap.
-
-Scripts that run before `setup-python`, or in jobs without it, use the runner's system interpreter
-and must import only the standard library and stdlib-only `tools/` modules (`tools/common`,
-`tools/qgc_tools`, and shared `ci` library modules such as `reporting/workflow_runs.py`).
-`PRE_SETUP_PYTHON_SCRIPTS` in [`tools/tests/test_stdlib_only.py`](../tests/test_stdlib_only.py)
-lists them; the test imports each one under `python -I -S`, and every module of the packages in
-`STDLIB_ONLY_PACKAGES`, and fails when a job without `setup-python` runs a script missing from the
-list. The runner images' interpreter versions are in
-[runners.md](../../.github/ci-notes/runners.md#the-runners-python).
-
-`setup-python` puts `tools/.venv` first on `PATH`; on Windows `install_python.py` also copies
-the venv's `python.exe` to `python3.exe`, so later `python3` steps run in the venv on every OS.
-As a fallback for a runner whose `PATH` still prefers its own interpreter, the test also holds every
-script that a composite action runs as `python3` to the same rule; `_VENV_ACTION_SCRIPTS` exempts
-the few that need third-party packages.
+**System Python:** scripts that run before `setup-python`, or in jobs without it, may import only the standard
+library and stdlib-only `tools/` modules. List them in `PRE_SETUP_PYTHON_SCRIPTS` in
+[`test_stdlib_only.py`](../tests/test_stdlib_only.py), which imports each under `python -I -S`. The same rule
+applies to scripts a composite action runs as `python3`, in case a runner's `PATH` prefers its own
+interpreter over the venv; `_VENV_ACTION_SCRIPTS` exempts those needing third-party packages. Runner
+interpreter versions are in [runners.md](../../.github/ci-notes/runners.md#the-runners-python).
 
 ## Tests
 
-Add `tools/tests/ci/test_<script>.py` with every new production script; every test there must match
-a script. Entry scripts define `main(argv: list[str] | None = None) -> int`
-(`tools/tests/test_bootstrap.py` checks the signature), so tests call `main([...])` instead of
-patching `sys.argv`.
+Run CI's suite with `just test-python`; it installs CI's dependency groups, so nothing skips for lack of them.
 
-Tests of workflows, composite actions, presets, and deploy files go in
-`tools/tests/ci/contracts/`. A contract test must state a cross-file invariant, sweep every
-workflow or action, or run code; a test that restates one workflow's steps, names, or conditions
-only breaks when that workflow is edited on purpose, and is not accepted. Match actions by name,
-never by version (`uses_action(step, "actions/checkout")`), so a version bump changes no test. The
-helpers for sweeps are in [`tools/tests/ci/_workflows.py`](../tests/ci/_workflows.py):
-`step_groups()` yields the steps of every workflow job and local action, `uses_action()` and
-`local_action()` identify a step's action, `uses_references()` yields each file's `uses:` values
-with the comment after them (the version of an action pinned to a commit SHA, which YAML parsing
-drops), and `path_filter_covers()` tests a trigger's `paths` against a file. The invariants
-contributors most often meet are tabulated with their tests in the
-[CI overview](../../.github/ci-overview.md#invariants).
+- Every production script needs `tools/tests/ci/<package>/test_<script>.py`, and every test there must match a
+  script. Entry scripts define `main(argv)` so tests call it instead of patching `sys.argv`.
+- **Contract tests** (workflows, actions, presets, packaging) go in `tools/tests/ci/contracts/`. One must
+  state a cross-file invariant, sweep every workflow or action, or run code; restating one workflow's steps,
+  names, or conditions is not accepted. Match actions by name, never by version
+  (`uses_action(step, "actions/checkout")`). Sweep helpers are in [`_workflows.py`](../tests/ci/_workflows.py);
+  invariants are tabulated in the [CI overview](../../.github/ci-overview.md#invariants).
 
-Load repository YAML through `tools/tests/_helpers.py`
-(`load_workflow()`, `load_action()`, `load_yaml()`, `get_steps()`, `get_step()`): it parses each
-file once with libyaml, keys workflow triggers under `"on"`, and returns a private copy;
-`workflow_names()` and `action_names()` enumerate them. Build temporary git repositories with the
-`git_repo` fixture, `_helpers.git()` and `commit_files()`, which ignore user and system git
-configuration. Point `GITHUB_OUTPUT`, `GITHUB_ENV`, `GITHUB_PATH` and `GITHUB_STEP_SUMMARY` at
-empty temporary files with the `gh_output`, `gh_env`, `gh_path` and `gh_summary` fixtures, and
-parse what a script wrote with `read_github_file()`, which also reads `name<<DELIMITER` blocks.
-`workflow_run_event(**fields)` points `GITHUB_EVENT_PATH` at a `workflow_run` payload.
-Import scripts outside the `tools/` packages with `load_script()`. A test reads the repository files
-it checks directly, without skipping when they are missing: a file absent from a CI sparse checkout
-fails the test. Mark the tests of each script that `windows.yml` runs on Windows, and of other
-Windows-specific code paths, with `pytestmark = pytest.mark.windows`; the Windows CI job runs
-`pytest -q -rs -n 2 --durations=15 -m windows tools/tests` (two xdist workers are a trial; revert to
-serial if CI shows it slower).
+**Helpers** ([`_helpers.py`](../tests/_helpers.py) and its fixtures):
 
-Run the same suite as CI (`pytest -q -rs -n auto tools/tests`):
+- YAML: `load_workflow()`, `load_action()`, `load_yaml()` (triggers are under `"on"`).
+- Git repositories isolated from your configuration: `git_repo`, `git()`, `commit_files()`.
+- Step output: `gh_output`, `gh_env`, `gh_path`, `gh_summary`, `read_github_file()`, `workflow_run_event()`.
+- Scripts outside the `tools/` packages: `load_script()`.
+- Fake commands with pytest-subprocess's `fp` fixture, not by patching `subprocess.run`. Hypothesis and syrupy
+  are available (`--snapshot-update`, then review the diff).
 
-```bash
-just test-python
-```
+**Gotchas:**
 
-The recipe installs the dependency groups CI's Python test job installs: `test`, `terrain`,
-`simulation`, and `release` (git-cliff), so the terrain pipeline, mock vehicle, and release-notes
-tests run instead of skipping. `test` includes the `cmake` package, whose presets schema
-`test_validate_cmake_presets.py` checks the presets against. The `dev` profile has all of them
-but `terrain`, which uv adds when the recipe runs; its rasterio needs a wheel for the platform or
-GDAL to build from source.
-`ci-scripts.yml` runs the suite on Linux on changes to `.github/`,
-`tools/`, `deploy/`, CMake files, and other tooling configuration. Its test jobs use sparse
-checkouts, and `empty_parameter_set_mark = "fail_at_collect"` in `tools/pyproject.toml` makes a
-test that parametrizes over repository files (such as the `*.VehicleConfig.json` pages) fail
-collection when it finds none, so add such inputs to both checkouts and to the workflow's `paths`
-(a contract test fails when a checked-out file does not trigger the workflow).
-
-Tests run in parallel (pytest-xdist) and in random order (pytest-randomly, which also reseeds
-`random`), so a test must not depend on another test's side effects. The run ends with
-`Reproduce the test order with --randomly-seed=N`; replay that order serially with
-`just test-python -n 0 --randomly-seed=N`, or run in file order with `-p no:randomly`.
-`tools/tests/conftest.py` restores `os.environ` after each test, and for the whole session removes
-the runner's context (`CI`, `GITHUB_*`, `RUNNER_*`, `ACTIONS_*`, `RUNS_ON_*`, `QGC_CI_DEBUG`,
-`QGC_ACTIONS_CACHE_BACKEND`), so tests behave the same in CI as locally and never write to the
-job's real output or summary files; a test that needs one of these variables sets it.
-pytest-timeout fails any test that runs longer than 60 s. The `test` group also provides:
-
-- pytest-subprocess's `fp` fixture for sequences of faked commands (`fp.register()`); prefer it
-  over patching `subprocess.run` when the code under test runs real commands.
-- Hypothesis for property tests (`@given`); `conftest.py` disables its per-example deadline.
-  Hypothesis keeps failing examples in `.cache/hypothesis/` (set in `conftest.py`) and replays them
-  first on the next run.
-- syrupy's `snapshot` fixture for rendered output; snapshots live in `__snapshots__/*.ambr` next
-  to the test. After an intended change, refresh them with `--snapshot-update` and review the diff.
+- Don't skip when a checked repository file is missing. `ci-scripts.yml` uses sparse checkouts, and
+  `empty_parameter_set_mark = "fail_at_collect"` fails a parametrization that finds no files: add inputs to
+  both checkouts and to the workflow's `paths`.
+- Tests run in parallel in random order. Replay one with `just test-python -n 0 --randomly-seed=N`.
+- `conftest.py` removes the runner's environment (`CI`, `GITHUB_*`, `RUNNER_*`, ...); set what a test needs.
+  Each test times out after 60 s.
+- Mark tests of Windows-only paths, and of scripts `windows.yml` runs, with
+  `pytestmark = pytest.mark.windows`.

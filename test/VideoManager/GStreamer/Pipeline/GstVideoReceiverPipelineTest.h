@@ -12,6 +12,7 @@ private slots:
     void _testStaticSourcePadWaitsForData();
     void _testDecodesMockLinkStreams_data();
     void _testDecodesMockLinkStreams();
+    void _testRtspAudioPlaysBesideVideo();
     void _testConfigChangeRestarts();
     void _testOutputDetachKeepsPipeline();
     void _testRestartRebuildsVideoSink();
@@ -22,6 +23,7 @@ private slots:
     void _testDisplaySinkHasLatencyOnceLinked();
     void _testFailingHardwareDecoderGivesWayToTheNext_data();
     void _testFailingHardwareDecoderGivesWayToTheNext();
+    void _testSilentHardwareDecoderGivesWayAfterOneStall_data();
     void _testSilentHardwareDecoderGivesWayAfterOneStall();
     void _testFailedDecoderLeavesAutoplugOnlyForAnother_data();
     void _testFailedDecoderLeavesAutoplugOnlyForAnother();

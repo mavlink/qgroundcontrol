@@ -41,8 +41,7 @@ set_target_properties(
         MACOSX_BUNDLE_COPYRIGHT "${QGC_APP_COPYRIGHT}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${_qgc_bundle_identifier}"
         MACOSX_BUNDLE_INFO_STRING "${CMAKE_PROJECT_DESCRIPTION}"
-        MACOSX_BUNDLE_LONG_VERSION_STRING
-        "${CMAKE_PROJECT_VERSION_MAJOR}.${CMAKE_PROJECT_VERSION_MINOR}.${CMAKE_PROJECT_VERSION_PATCH}"
+        MACOSX_BUNDLE_LONG_VERSION_STRING "${CMAKE_PROJECT_VERSION_MAJOR}.${CMAKE_PROJECT_VERSION_MINOR}.${CMAKE_PROJECT_VERSION_PATCH}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${_qgc_bundle_short_version}"
 )
 
@@ -150,9 +149,7 @@ elseif(IOS)
             message(FATAL_ERROR "QGC_IOS_APP_STORE_BUILD requires the Xcode generator")
         endif()
         if(NOT QGC_IOS_DEVELOPMENT_TEAM OR NOT QGC_IOS_PROVISIONING_PROFILE)
-            message(
-                FATAL_ERROR "QGC_IOS_APP_STORE_BUILD requires QGC_IOS_DEVELOPMENT_TEAM and QGC_IOS_PROVISIONING_PROFILE"
-            )
+            message(FATAL_ERROR "QGC_IOS_APP_STORE_BUILD requires QGC_IOS_DEVELOPMENT_TEAM and QGC_IOS_PROVISIONING_PROFILE")
         endif()
 
         set_target_properties(
@@ -186,9 +183,7 @@ elseif(IOS)
         endif()
 
         file(GLOB_RECURSE _qgc_ios_bundle_inputs CONFIGURE_DEPENDS "${_qgc_ios_asset_catalog}/*")
-        list(APPEND _qgc_ios_bundle_inputs "${_qgc_ios_launch_screen}"
-             "${CMAKE_SOURCE_DIR}/deploy/ios/prepare_bundle.py"
-        )
+        list(APPEND _qgc_ios_bundle_inputs "${_qgc_ios_launch_screen}" "${CMAKE_SOURCE_DIR}/deploy/ios/prepare_bundle.py")
         set_property(
             TARGET ${CMAKE_PROJECT_NAME}
             APPEND
@@ -198,8 +193,8 @@ elseif(IOS)
         add_custom_command(
             TARGET ${CMAKE_PROJECT_NAME}
             POST_BUILD
-            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/deploy/ios/prepare_bundle.py"
-                    "$<TARGET_BUNDLE_DIR:${CMAKE_PROJECT_NAME}>" "${QGC_IOS_DEPLOYMENT_TARGET}" "${_qgc_ios_platform}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/deploy/ios/prepare_bundle.py" "$<TARGET_BUNDLE_DIR:${CMAKE_PROJECT_NAME}>" "${QGC_IOS_DEPLOYMENT_TARGET}"
+                    "${_qgc_ios_platform}"
             COMMENT "Compiling iOS launch screen and asset catalog"
             VERBATIM
         )
@@ -224,9 +219,7 @@ elseif(IOS)
             )
             foreach(xcframework IN LISTS _ffmpeg_xcframeworks)
                 cmake_path(GET xcframework STEM _framework_name)
-                set(_xcframework_slice_args XCFRAMEWORK "${xcframework}" PLATFORM "${_qgc_ios_platform}" OUT_VAR
-                                            _framework_slice
-                )
+                set(_xcframework_slice_args XCFRAMEWORK "${xcframework}" PLATFORM "${_qgc_ios_platform}" OUT_VAR _framework_slice)
                 if(CMAKE_OSX_ARCHITECTURES)
                     list(APPEND _xcframework_slice_args ARCHITECTURES ${CMAKE_OSX_ARCHITECTURES})
                 endif()
@@ -258,9 +251,7 @@ elseif(IOS)
     # GStreamerMobile is created while processing add_subdirectory(src),
     # so register its compatibility source and embedding after the root
     # directory is complete.
-    cmake_language(
-        DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_ios_finalize_gstreamer_mobile "${CMAKE_PROJECT_NAME}"
-    )
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_ios_finalize_gstreamer_mobile "${CMAKE_PROJECT_NAME}")
 
     message(STATUS "QGC: iOS platform configuration applied")
 endif()

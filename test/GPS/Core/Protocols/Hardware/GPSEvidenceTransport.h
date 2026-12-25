@@ -13,12 +13,18 @@ struct GPSReceiverConfig;
 class GPSEvidenceTransport final : public GPSTransport
 {
 public:
-    GPSEvidenceTransport(GPSTransport& transport, GPSCancelToken cancelToken);
+    enum class Access
+    {
+        Configure,
+        Inspect
+    };
+    GPSEvidenceTransport(GPSTransport& transport, GPSCancelToken cancelToken, Access access);
 
     GPSOpenResult open() override;
     bool fatalError() const override;
     unsigned fixedBaudrate() const override;
     bool setBaudrate(unsigned baudrate) override;
+    bool discardInput() override;
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
     std::chrono::milliseconds configurationWriteTimeout() const override;
 
@@ -33,6 +39,7 @@ private:
     void _recordWrite(QByteArrayView bytes, const GPSWriteResult& result);
 
     GPSTransport& _transport;
+    const Access _access;
     QByteArray _incoming;
     QByteArray _outgoing;
     QJsonArray _frames;

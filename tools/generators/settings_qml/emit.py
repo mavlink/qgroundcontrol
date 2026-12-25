@@ -357,6 +357,7 @@ def generate_pages_model_qml(pages_json_path: Path, custom_pages_dir: Path | Non
                         {
                             "index": grp_idx,
                             "name": qml_tr(section_name, page_def_name),
+                            "name_key": section_name,
                             "search_terms": f"[{', '.join(search_terms)}]",
                             "visible": visible,
                         }

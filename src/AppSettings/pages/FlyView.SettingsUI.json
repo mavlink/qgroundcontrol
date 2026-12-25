@@ -25,6 +25,9 @@
                     "setting": "flyViewSettings.keepMapCenteredOnVehicle"
                 },
                 {
+                    "setting": "flyViewSettings.showRtkBaseStation"
+                },
+                {
                     "setting": "flyViewSettings.showLogReplayStatusBar"
                 },
                 {

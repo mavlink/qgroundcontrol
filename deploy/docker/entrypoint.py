@@ -77,6 +77,24 @@ def initialize_caches(source: Path) -> None:
     )
 
 
+def check_result_args(source: Path) -> list[str]:
+    """Let CI's configure reuse saved check results, told apart by this image's packages."""
+    if not os.environ.get("QGC_CHECK_RESULT_CACHE_DIR"):
+        return []
+    sys.path.insert(0, str(source / "tools"))
+    from qgc_tools.configure_inputs import planned_check_result_cache_args
+
+    return planned_check_result_cache_args()
+
+
+def evict_unused_objects() -> None:
+    """Drop the objects this CI job did not use; a local build sets no start and keeps them all."""
+    start = os.environ.get("QGC_CACHE_USE_START")
+    if start and shutil.which("ccache"):
+        age = max(0, int(time.time()) - int(start))
+        subprocess.run(["ccache", "--evict-older-than", f"{age}s"], check=False)
+
+
 def write_performance_report(
     source: Path, output: Path, timings: dict[str, float], success: bool
 ) -> None:
@@ -121,7 +139,14 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
     parallel = ["--parallel", os.environ["JOBS"]] if os.environ.get("JOBS") else ["--parallel"]
     source = Path("/project/source")
     output = Path("/project/build")
-    common = ["-S", str(source), "-B", str(output), "-DPython3_EXECUTABLE=/opt/qgc-venv/bin/python"]
+    common = [
+        "-S",
+        str(source),
+        "-B",
+        str(output),
+        "-DPython3_EXECUTABLE=/opt/qgc-venv/bin/python",
+        *check_result_args(source),
+    ]
     android = bool(os.environ.get("ANDROID_SDK_ROOT"))
     cross = not android and bool(os.environ.get("SYSROOT"))
     if android:
@@ -154,6 +179,8 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
             f"-DANDROID_SDK_ROOT={os.environ['ANDROID_SDK_ROOT']}",
             "-DQT_ANDROID_SIGN_APK=OFF",
         ]
+        if lto_cache := os.environ.get("QGC_LTO_CACHE_DIR"):
+            configure.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     elif cross:
         require_env("QT_HOST_PATH", "QT_ROOT_DIR", "SYSROOT")
         toolchain = source / "cmake/platform/Linux-aarch64-toolchain.cmake"
@@ -189,9 +216,10 @@ def build(build_type: str, timings: dict[str, float] | None = None) -> None:
         else:
             # preset-exception: Linux has no platform-specific MinSizeRel preset.
             configure = ["qt-cmake", *common, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={build_type}"]
-        # As in CI's cmake-configure action: appimagelint only warns, and its Launchpad lookup
-        # holds up packaging for minutes when that host is unreachable.
-        configure.append("-DQGC_RUN_APPIMAGELINT=OFF")
+        if gstreamer := os.environ.get("GSTREAMER_ROOT_DIR"):
+            configure.append(f"-DGStreamer_ROOT_DIR={gstreamer}")
+        if create_appimage := os.environ.get("QGC_CREATE_APPIMAGE"):
+            configure.append(f"-DQGC_CREATE_APPIMAGE={create_appimage}")
     run_phase("configure", configure, timings)
     run_phase(
         "build",
@@ -229,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         initialize_caches(Path("/project/source"))
         build(args.build_type, timings)
         success = True
+        evict_unused_objects()
         print("Build complete!")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

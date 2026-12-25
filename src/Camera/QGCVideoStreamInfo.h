@@ -13,24 +13,28 @@ class QGCVideoStreamInfo : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(QString  uri         READ uri            NOTIFY infoChanged)
-    Q_PROPERTY(QString  name        READ name           NOTIFY infoChanged)
-    Q_PROPERTY(quint8   streamID    READ streamID       NOTIFY infoChanged)
-    Q_PROPERTY(quint8   type        READ type           NOTIFY infoChanged)
-    Q_PROPERTY(qreal    aspectRatio READ aspectRatio    NOTIFY infoChanged)
-    Q_PROPERTY(quint16  hfov        READ hfov           NOTIFY infoChanged)
-    Q_PROPERTY(bool     isThermal   READ isThermal      NOTIFY infoChanged)
-    Q_PROPERTY(bool     isActive    READ isActive       NOTIFY infoChanged)
-    Q_PROPERTY(QSize    resolution  READ resolution     NOTIFY infoChanged)
-    Q_PROPERTY(quint8   encoding    READ encoding       NOTIFY infoChanged)
-    Q_PROPERTY(quint16  rotation    READ rotation       NOTIFY infoChanged)
-    Q_PROPERTY(quint32  bitrate     READ bitrate        NOTIFY infoChanged)
-    Q_PROPERTY(qreal    framerate   READ framerate      NOTIFY infoChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString uri         READ uri         NOTIFY infoChanged)
+    Q_PROPERTY(QString name        READ name        NOTIFY infoChanged)
+    Q_PROPERTY(quint8  streamID    READ streamID    NOTIFY infoChanged)
+    Q_PROPERTY(quint8  type        READ type        NOTIFY infoChanged)
+    Q_PROPERTY(qreal   aspectRatio READ aspectRatio NOTIFY infoChanged)
+    Q_PROPERTY(quint16 hfov        READ hfov        NOTIFY infoChanged)
+    Q_PROPERTY(bool    isThermal   READ isThermal   NOTIFY infoChanged)
+    Q_PROPERTY(bool    isActive    READ isActive    NOTIFY infoChanged)
+    Q_PROPERTY(QSize   resolution  READ resolution  NOTIFY infoChanged)
+    Q_PROPERTY(quint8  encoding    READ encoding    NOTIFY infoChanged)
+    Q_PROPERTY(quint16 rotation    READ rotation    NOTIFY infoChanged)
+    Q_PROPERTY(quint32 bitrate     READ bitrate     NOTIFY infoChanged)
+    Q_PROPERTY(qreal   framerate   READ framerate   NOTIFY infoChanged)
+    // clang-format on
+
     Q_ENUM(VIDEO_STREAM_TYPE)
     Q_ENUM(VIDEO_STREAM_ENCODING)
 
 public:
-    explicit QGCVideoStreamInfo(const mavlink_video_stream_information_t &info, QObject *parent = nullptr);
+    explicit QGCVideoStreamInfo(const mavlink_video_stream_information_t& info, QObject* parent = nullptr);
 
     QString uri() const;
     QString name() const;
@@ -46,7 +50,7 @@ public:
     uint32_t bitrate() const { return _streamInfo.bitrate; }
     qreal framerate() const { return _streamInfo.framerate; }
 
-    bool update(const mavlink_video_stream_status_t &info);
+    bool update(const mavlink_video_stream_status_t& info);
     /// Takes what the camera announced anew for the stream. True, with infoChanged(), when anything differs.
     bool update(const mavlink_video_stream_information_t& info);
 

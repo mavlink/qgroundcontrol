@@ -1,19 +1,22 @@
 #pragma once
 
+#include <QtCore/QMutex>
+#include <QtNetwork/QAbstractSocket>
+
 #include "FirmwarePlugin.h"
 #include "FollowMe.h"
 #include "QGCMAVLink.h"
 
-#include <QtCore/QMutex>
-#include <QtNetwork/QAbstractSocket>
-
 struct APMCustomMode
 {
-    enum Mode : uint32_t {
+    enum Mode : uint32_t
+    {
+        // clang-format off
         AUTO        = 3,
         GUIDED      = 4,
         RTL         = 6,
         SMART_RTL   = 21
+        // clang-format on
     };
 };
 
@@ -25,65 +28,67 @@ class APMFirmwarePlugin : public FirmwarePlugin
 
 public:
     QList<MAV_CMD> supportedMissionCommands(QGCMAVLink::VehicleClass_t vehicleClass) const override;
-    AutoPilotPlugin *autopilotPlugin(Vehicle* vehicle) const override;
-    bool isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const override;
-    void setGuidedMode(Vehicle *vehicle, bool guidedMode) const override;
-    void guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const override;
-    bool guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const override;
-    double minimumTakeoffAltitudeMeters(Vehicle *vehicle) const override;
-    void startTakeoff(Vehicle *vehicle) const override;
-    void startMission(Vehicle *vehicle) const override;
+    AutoPilotPlugin* autopilotPlugin(Vehicle* vehicle) const override;
+    bool isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const override;
+    void setGuidedMode(Vehicle* vehicle, bool guidedMode) const override;
+    void guidedModeTakeoff(Vehicle* vehicle, double altitudeRel) const override;
+    bool guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const override;
+    double minimumTakeoffAltitudeMeters(Vehicle* vehicle) const override;
+    void startTakeoff(Vehicle* vehicle) const override;
+    void startMission(Vehicle* vehicle) const override;
     VehicleReadiness* createVehicleReadiness(Vehicle* vehicle) const override;
-    QStringList flightModes(Vehicle *vehicle) const override;
+    QStringList flightModes(Vehicle* vehicle) const override;
     QString flightMode(uint8_t base_mode, uint32_t custom_mode) const override;
-    bool setFlightMode(const QString &flightMode, uint8_t *base_mode, uint32_t *custom_mode) const override;
+    bool setFlightMode(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode) const override;
     bool MAV_CMD_DO_SET_MODE_is_supported() const override { return true; }
-    bool isGuidedMode(const Vehicle *vehicle) const override;
+    bool isGuidedMode(const Vehicle* vehicle) const override;
     QString gotoFlightMode() const override { return guidedFlightMode(); }
     QString rtlFlightMode() const override;
     QString smartRTLFlightMode() const override;
     QString missionFlightMode() const override;
     virtual QString guidedFlightMode() const;
-    void pauseVehicle(Vehicle *vehicle) const override;
-    void guidedModeRTL(Vehicle *vehicle, bool smartRTL) const override;
-    void guidedModeChangeAltitude(Vehicle *vehicle, double altitudeChange, bool pauseVehicle) override;
-    void guidedModeChangeHeading(Vehicle *vehicle, const QGeoCoordinate &headingCoord) const override;
-    bool adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message) override;
-    void adjustOutgoingMavlinkMessageThreadSafe(Vehicle *vehicle, LinkInterface *outgoingLink, mavlink_message_t *message) override;
-    virtual void initializeStreamRates(Vehicle *vehicle);
-    void initializeVehicle(Vehicle *vehicle) override;
+    void pauseVehicle(Vehicle* vehicle) const override;
+    void guidedModeRTL(Vehicle* vehicle, bool smartRTL) const override;
+    void guidedModeChangeAltitude(Vehicle* vehicle, double altitudeChange, bool pauseVehicle) override;
+    void guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate& headingCoord) const override;
+    bool adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message) override;
+    void adjustOutgoingMavlinkMessageThreadSafe(Vehicle* vehicle, LinkInterface* outgoingLink, mavlink_message_t* message) override;
+    virtual void initializeStreamRates(Vehicle* vehicle);
+    void initializeVehicle(Vehicle* vehicle) override;
     bool sendHomePositionToVehicle() const override { return true; }
+
+    bool expectsComponentMetadata() const override { return false; }
 
     bool supportsFenceHomeCircle(const Vehicle* vehicle) const override;
     bool supportsFenceBreachReturnPoint(const Vehicle* vehicle) const override;
     QString missionCommandOverrides(QGCMAVLink::VehicleClass_t vehicleClass) const override;
     QString _internalParameterMetaDataFile(const Vehicle* vehicle) const override;
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_ARDUPILOTMEGA; }
-    ParameterMetaData *_createParameterMetaData() override;
-    QString getHobbsMeter(Vehicle *vehicle) const override;
-    bool hasGripper(const Vehicle *vehicle) const override;
+    ParameterMetaData* _createParameterMetaData() override;
+    QString getHobbsMeter(Vehicle* vehicle) const override;
+    bool hasGripper(const Vehicle* vehicle) const override;
     bool supportsSplineWaypoints(const Vehicle* vehicle) const override;
-    const QVariantList &toolIndicators(const Vehicle *vehicle) override;
-    double maximumEquivalentAirspeed(Vehicle *vehicle) const override;
-    double minimumEquivalentAirspeed(Vehicle *vehicle) const override;
-    bool fixedWingAirSpeedLimitsAvailable(Vehicle *vehicle) const override;
+    const QVariantList& toolIndicators(const Vehicle* vehicle) override;
+    double maximumEquivalentAirspeed(Vehicle* vehicle) const override;
+    double minimumEquivalentAirspeed(Vehicle* vehicle) const override;
+    bool fixedWingAirSpeedLimitsAvailable(Vehicle* vehicle) const override;
     void guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle* vehicle, double airspeed_equiv) const override;
-    void sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimatationCapabilities) const override;
-    QVariant expandedToolbarIndicatorSource  (const Vehicle* vehicle, const QString& indicatorName) const override;
+    void sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimatationCapabilities) const override;
+    QVariant expandedToolbarIndicatorSource(const Vehicle* vehicle, const QString& indicatorName) const override;
 
     // support for changing speed in Copter guide mode:
-    bool mulirotorSpeedLimitsAvailable(Vehicle *vehicle) const override;
-    double maximumHorizontalSpeedMultirotorMetersSecond(Vehicle *vehicle) const override;
-    void guidedModeChangeGroundSpeedMetersSecond(Vehicle *vehicle, double speed) const override;
+    bool mulirotorSpeedLimitsAvailable(Vehicle* vehicle) const override;
+    double maximumHorizontalSpeedMultirotorMetersSecond(Vehicle* vehicle) const override;
+    void guidedModeChangeGroundSpeedMetersSecond(Vehicle* vehicle, double speed) const override;
 
-    static QPair<QMetaObject::Connection,QMetaObject::Connection> startCompensatingBaro(Vehicle *vehicle);
-    static bool stopCompensatingBaro(const Vehicle *vehicle, QPair<QMetaObject::Connection,QMetaObject::Connection> updaters);
+    static QPair<QMetaObject::Connection, QMetaObject::Connection> startCompensatingBaro(Vehicle* vehicle);
+    static bool stopCompensatingBaro(const Vehicle* vehicle, QPair<QMetaObject::Connection, QMetaObject::Connection> updaters);
     static qreal calcAltOffsetPT(uint32_t atmospheric1, qreal temperature1, uint32_t atmospheric2, qreal temperature2);
     static qreal calcAltOffsetP(uint32_t atmospheric1, uint32_t atmospheric2);
 
 protected:
     /// All access to singleton is through stack specific implementation
-    explicit APMFirmwarePlugin(QObject *parent = nullptr);
+    explicit APMFirmwarePlugin(QObject* parent = nullptr);
     virtual ~APMFirmwarePlugin();
 
     void setSupportedModes(QList<APMCustomMode> supportedModes) { _supportedModes = supportedModes; }
@@ -97,47 +102,47 @@ private slots:
     void _artooSocketError(QAbstractSocket::SocketError socketError);
 
 private:
-    void _adjustCalibrationMessageSeverity(mavlink_message_t *message) const;
-    void _setInfoSeverity(mavlink_message_t *message) const;
-    void _handleIncomingParamValue(Vehicle *vehicle, mavlink_message_t *message);
-    bool _handleIncomingStatusText(Vehicle *vehicle, mavlink_message_t *message);
-    void _handleIncomingHeartbeat(Vehicle *vehicle, mavlink_message_t *message);
-    void _handleOutgoingParamSetThreadSafe(Vehicle *vehicle, LinkInterface *outgoingLink, mavlink_message_t *message);
+    void _adjustCalibrationMessageSeverity(mavlink_message_t* message) const;
+    void _setInfoSeverity(mavlink_message_t* message) const;
+    void _handleIncomingParamValue(Vehicle* vehicle, mavlink_message_t* message);
+    bool _handleIncomingStatusText(Vehicle* vehicle, mavlink_message_t* message);
+    void _handleIncomingHeartbeat(Vehicle* vehicle, mavlink_message_t* message);
+    void _handleOutgoingParamSetThreadSafe(Vehicle* vehicle, LinkInterface* outgoingLink, mavlink_message_t* message);
     void _soloVideoHandshake();
-    bool _guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const;
-    void _handleRCChannels(Vehicle *vehicle, mavlink_message_t* message);
-    void _handleRCChannelsRaw(Vehicle *vehicle, mavlink_message_t* message);
-    QString _getLatestVersionFileUrl(Vehicle *vehicle) const final;
+    bool _guidedModeTakeoff(Vehicle* vehicle, double altitudeRel) const;
+    void _handleRCChannels(Vehicle* vehicle, mavlink_message_t* message);
+    void _handleRCChannelsRaw(Vehicle* vehicle, mavlink_message_t* message);
+    QString _getLatestVersionFileUrl(Vehicle* vehicle) const final;
     QString _versionRegex() const final { return QStringLiteral(" V([0-9,\\.]*)$"); }
     QString _vehicleClassToString(QGCMAVLink::VehicleClass_t vehicleClass) const;
 
-    static void _setBaroGndTemp(Vehicle *vehicle, qreal temperature);
-    static void _setBaroAltOffset(Vehicle *vehicle, qreal offset);
+    static void _setBaroGndTemp(Vehicle* vehicle, qreal temperature);
+    static void _setBaroAltOffset(Vehicle* vehicle, qreal offset);
 
     // Any instance data here must be global to all vehicles
     // Vehicle specific data should go into APMFirmwarePluginInstanceData
 
     QVariantList _toolIndicatorList;
     QList<APMCustomMode> _supportedModes;
-    QMap<quint32 /* vehicle id */, QMap<int /* componentId */, bool /* true: component is part of ArduPilot stack */>>
-        _ardupilotComponentMap;
+    QMap<quint32 /* vehicle id */, QMap<int /* componentId */, bool /* true: component is part of ArduPilot stack */>> _ardupilotComponentMap;
 
     QMutex _adjustOutgoingMavlinkMutex;
 
-    static constexpr const char *_artooIP = "10.1.1.1"; ///< IP address of ARTOO controller
-    static constexpr int _artooVideoHandshakePort = 5502;       ///< Port for video handshake on ARTOO controller
+    static constexpr const char* _artooIP = "10.1.1.1";    ///< IP address of ARTOO controller
+    static constexpr int _artooVideoHandshakePort = 5502;  ///< Port for video handshake on ARTOO controller
 
     static uint8_t _reencodeMavlinkChannel();
-    static QMutex &_reencodeMavlinkChannelMutex();
+    static QMutex& _reencodeMavlinkChannelMutex();
 
-    struct FirmwareParameterHeader {
+    struct FirmwareParameterHeader
+    {
         MAV_AUTOPILOT firmwareType = MAV_AUTOPILOT_GENERIC;
         MAV_TYPE vehicleType = MAV_TYPE_GENERIC;
         QVersionNumber versionNumber;
         FIRMWARE_VERSION_TYPE versionType;
         QString gitRevision;
     };
-    static FirmwareParameterHeader _parseParamsHeader(const QString &filePath);
+    static FirmwareParameterHeader _parseParamsHeader(const QString& filePath);
 };
 
 /*===========================================================================*/
@@ -149,7 +154,6 @@ class APMFirmwarePluginInstanceData : public FirmwarePluginInstanceData
     using FirmwarePluginInstanceData::FirmwarePluginInstanceData;
 
 public:
-
     // anyVersionSupportsCommand returns
     // CommandSupportedResult::SUPPORTED if any version of the
     // firmware has supported cmd.  It return UNSUPPORTED if no

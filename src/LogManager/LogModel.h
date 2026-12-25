@@ -1,13 +1,14 @@
 #pragma once
 
+#include <chrono>
+#include <deque>
+#include <vector>
+
 #include <QtCore/QChronoTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
-#include <chrono>
-#include <deque>
-#include <vector>
 
 #include "LogEntryTableModel.h"
 
@@ -17,14 +18,16 @@ class LogModel : public LogEntryTableModel
     QML_ELEMENT
     QML_UNCREATABLE("")
 
-    Q_PROPERTY(int          totalCount          READ totalCount                                 NOTIFY totalCountChanged)
-    Q_PROPERTY(int          maxEntries          READ maxEntries         WRITE setMaxEntries     NOTIFY maxEntriesChanged)
-    Q_PROPERTY(QStringList  categoriesList      READ categoriesList                             NOTIFY categoriesChanged)
-    Q_PROPERTY(int          filterLevel         READ filterLevel        WRITE setFilterLevel    NOTIFY filterLevelChanged)
-    Q_PROPERTY(QString      filterCategory      READ filterCategory     WRITE setFilterCategory NOTIFY filterCategoryChanged)
-    Q_PROPERTY(QString      filterText          READ filterText         WRITE setFilterText     NOTIFY filterTextChanged)
-    Q_PROPERTY(bool         filterRegex         READ filterRegex        WRITE setFilterRegex    NOTIFY filterRegexChanged)
-    Q_PROPERTY(bool         filterRegexValid    READ filterRegexValid                           NOTIFY filterRegexValidChanged)
+    // clang-format off
+    Q_PROPERTY(int         totalCount       READ totalCount                               NOTIFY totalCountChanged)
+    Q_PROPERTY(int         maxEntries       READ maxEntries       WRITE setMaxEntries     NOTIFY maxEntriesChanged)
+    Q_PROPERTY(QStringList categoriesList   READ categoriesList                           NOTIFY categoriesChanged)
+    Q_PROPERTY(int         filterLevel      READ filterLevel      WRITE setFilterLevel    NOTIFY filterLevelChanged)
+    Q_PROPERTY(QString     filterCategory   READ filterCategory   WRITE setFilterCategory NOTIFY filterCategoryChanged)
+    Q_PROPERTY(QString     filterText       READ filterText       WRITE setFilterText     NOTIFY filterTextChanged)
+    Q_PROPERTY(bool        filterRegex      READ filterRegex      WRITE setFilterRegex    NOTIFY filterRegexChanged)
+    Q_PROPERTY(bool        filterRegexValid READ filterRegexValid                         NOTIFY filterRegexValidChanged)
+    // clang-format on
 
 public:
     explicit LogModel(QObject* parent = nullptr);
@@ -106,7 +109,7 @@ private:
     QString _filterCategory;
     QString _filterText;
     bool _filterRegex = false;
-    bool _filterBypassed = true; // true when no active filter — avoids identity-map allocation
+    bool _filterBypassed = true;  // true when no active filter — avoids identity-map allocation
     QRegularExpression _compiledRegex;
 
     QSet<QString> _categoriesSet;

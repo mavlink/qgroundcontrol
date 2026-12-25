@@ -30,7 +30,7 @@ VideoOutput {
     readonly property bool _widthBound: (root._shapeRatio > 1) === root.crop
     property bool _completed: false
     property VideoStreamController _registeredStream: null
-    // Qt defect, seen in Qt 6.12.0: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
+    // Qt defect, seen in Qt 6.12.1: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
     // (qtmultimedia/src/multimediaquick/qquickvideooutput.cpp), so a VideoOutput emits no windowChanged and its own
     // Window.window goes stale. Hence the parent's window; moving to another window (PiP pop-out) needs a
     // re-registration. Once the minimum Qt has the fix, QGCQVideoSinkController can connect to windowChanged, and
@@ -49,14 +49,13 @@ VideoOutput {
         root.stream.registerVideoOutput(root)
     }
 
-    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), or the rotation and the
-    // mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation and mirroring,
-    // which qgcqvideosink takes from the stream's orientation tag: a stream that carries a tag and also reports a
-    // rotation is turned by both.
+    // The rotation the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation) and the one set for it, or the
+    // rotation and the mirroring set for the USB camera. VideoOutput applies them on top of each frame's own rotation
+    // and mirroring: for a stream that says itself how it is turned, the camera's is left out.
     orientation: root.stream.rotation
     mirrored: root.stream.mirrored
     endOfStreamPolicy: VideoOutput.KeepLastFrame
-    opacity: root.stream.decoding ? 1 : 0.5
+    opacity: (root.stream.decoding && !root.stream.frozen) ? 1 : 0.5
     // A forced ratio fills the output with the video, then scales it to the picture's size about the centre.
     fillMode: root.forcedAspectRatio > 0 ? VideoOutput.Stretch
                                          : (root.crop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit)

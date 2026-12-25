@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QtCore/QObject>
 #include <QtCore/QMap>
+#include <QtCore/QObject>
 class AutoPilotPlugin;
 
 class FactMetaData;
@@ -22,7 +22,8 @@ public:
     static QString aiframeMetaDataFile(void);
 
 private:
-    enum {
+    enum
+    {
         XmlStateNone,
         XmlStateFoundAirframes,
         XmlStateFoundVersion,
@@ -31,6 +32,6 @@ private:
         XmlStateDone
     };
 
-    static bool _airframeMetaDataLoaded;   ///< true: parameter meta data already loaded
-    static QMap<QString, FactMetaData*> _mapParameterName2FactMetaData; ///< Maps from a parameter name to FactMetaData
+    static bool _airframeMetaDataLoaded;                                 ///< true: parameter meta data already loaded
+    static QMap<QString, FactMetaData*> _mapParameterName2FactMetaData;  ///< Maps from a parameter name to FactMetaData
 };

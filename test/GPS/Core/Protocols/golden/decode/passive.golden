@@ -2,11 +2,22 @@ decoder type=passive role=passive mode=survey-in accuracy=0.0000m duration=0s co
 file corpus/gga.nmea bytes=88
     input type=passive
     usage used=6 receipt=1
-    position fix=differential lat=37.39109795 lon=-122.03782631 msl=18.8930 ellipsoid=-6.7760 hacc=nan vacc=nan hdop=1.200 vdop=nan speed=nan course=nan used=6 utc=0 velocity=0 receipt=1
+    position fix=differential lat=37.39109795 lon=-122.03782631 msl=18.8930 ellipsoid=-6.7760 hacc=nan vacc=nan hdop=1.200 vdop=nan speed=nan course=nan used=6 utc=0 velocity=0 receipt=1 correction-age=2.0..2.0
+file corpus/gns.nmea bytes=428
+    input type=passive
+    usage used=5 receipt=1
+    position fix=3d lat=-48.50000000 lon=-11.25000000 msl=100.0000 ellipsoid=90.0000 hacc=nan vacc=nan hdop=0.900 vdop=nan speed=nan course=nan used=5 utc=0 velocity=0 receipt=1
+    usage used=14 receipt=1
+    usage used=12 receipt=1
+    position fix=rtk-fixed lat=-48.50000000 lon=-11.25000000 msl=101.0000 ellipsoid=91.0000 hacc=nan vacc=nan hdop=0.800 vdop=nan speed=nan course=nan used=12 utc=0 velocity=0 receipt=1
+    satellites full=0 gps:view=0/0,use=0/1 sbas:view=0/0,use=0/1
+    usage used=0 receipt=1
+    position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=10 receipt=1
+    position fix=rtk-float lat=-48.50000000 lon=-11.25000000 msl=102.0000 ellipsoid=92.0000 hacc=nan vacc=nan hdop=1.200 vdop=nan speed=nan course=nan used=10 utc=0 velocity=0 receipt=1
 file corpus/gsv.nmea bytes=30
     input type=passive
-    expired satellites full=0 gps:view=1/1,use=-/0
-    expired satellites full=0 sbas:view=0/1,use=-/0
+    expired satellites full=0 gps:view=1/1,use=-/0,sv=[1:42@120/35:?] sbas:view=0/1,use=-/0
 file corpus/pashr-receipt-replay.nmea bytes=139
 file corpus/pashr.nmea bytes=86
 file corpus/zda-overflow.nmea bytes=33
@@ -17,30 +28,114 @@ file fixtures/gga.nmea bytes=73
     input type=passive
     usage used=6 receipt=1
     position fix=3d lat=53.45065700 lon=-2.24041033 msl=56.0000 ellipsoid=104.5000 hacc=nan vacc=nan hdop=5.880 vdop=nan speed=nan course=nan used=6 utc=0 velocity=0 receipt=1
+file fixtures/lg290p-rtk.nmea bytes=1541
+    input type=passive
+    usage used=35 receipt=1
+    position fix=rtk-float lat=13.73183416 lon=100.64473590 msl=5.9690 ellipsoid=-24.8810 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=nan course=nan used=35 utc=0 velocity=0 receipt=1 correction-age=0.2..0.2
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182827 lon=100.64473793 msl=4.2200 ellipsoid=-26.6300 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=nan course=nan used=35 utc=0 velocity=0 receipt=1 correction-age=0.3..0.3
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182824 lon=100.64473789 msl=4.2310 ellipsoid=-26.6190 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=0.0093 course=0.166330 used=35 utc=0 velocity=1 receipt=1 correction-age=0.4..0.4
+    usage used=35 receipt=1
+    position fix=rtk-fixed lat=13.73182823 lon=100.64473788 msl=4.2370 ellipsoid=-26.6130 hacc=nan vacc=nan hdop=0.380 vdop=nan speed=0.0072 course=0.166330 used=35 utc=0 velocity=1 receipt=1 correction-age=0.5..0.5
+file fixtures/lg290p-survey.gps bytes=3278
+    input type=passive
+    rtcm type=1033 size=48 fnv=8ebb899c forwarded=1
+    rtcm type=1124 size=223 fnv=91abd3ae forwarded=1
+    rtcm type=1074 size=119 fnv=03ecb1f9 forwarded=1
+    rtcm type=1084 size=80 fnv=de0b2edf forwarded=1
+    rtcm type=1094 size=135 fnv=87af4ef9 forwarded=1
+    rtcm type=1114 size=69 fnv=26a95baa forwarded=1
+    rtcm type=1134 size=44 fnv=8c6e7ccd forwarded=1
+    rtcm type=1005 size=25 fnv=cd2b2bf4 forwarded=1
+    rtcm type=1033 size=48 fnv=8ebb899c forwarded=1
+    rtcm type=1124 size=223 fnv=0d1d5880 forwarded=1
+    rtcm type=1074 size=119 fnv=38f8eaef forwarded=1
+    rtcm type=1084 size=80 fnv=f741fd78 forwarded=1
+    rtcm type=1094 size=135 fnv=19905814 forwarded=1
+    rtcm type=1114 size=69 fnv=7902c9da forwarded=1
+    rtcm type=1134 size=44 fnv=a5fc6b42 forwarded=1
+    rtcm type=1005 size=25 fnv=cd2b2bf4 forwarded=1
+    rtcm type=1033 size=48 fnv=8ebb899c forwarded=1
+    rtcm type=1124 size=223 fnv=c6ba30e1 forwarded=1
+    rtcm type=1074 size=119 fnv=e22cbd9e forwarded=1
+    rtcm type=1084 size=80 fnv=c06d8968 forwarded=1
+    rtcm type=1094 size=135 fnv=1443ec21 forwarded=1
+    rtcm type=1114 size=69 fnv=8e05ff89 forwarded=1
+    rtcm type=1134 size=44 fnv=543b39f3 forwarded=1
 file fixtures/mixed.gps bytes=1227
     input type=passive
-    rtcm type=1005 size=25 fnv=10f31c27
-    rtcm type=4072 size=68 fnv=7e7e465c
-    rtcm type=1077 size=275 fnv=cd768728
-    rtcm type=1087 size=201 fnv=8e7a608a
-    rtcm type=1097 size=151 fnv=b3c8e5d2
-    rtcm type=1127 size=275 fnv=bd1fa343
-    rtcm type=1230 size=10 fnv=204e816a
+    rtcm type=1005 size=25 fnv=10f31c27 forwarded=1
+    rtcm type=4072 size=68 fnv=7e7e465c forwarded=1
+    rtcm type=1077 size=275 fnv=cd768728 forwarded=1
+    rtcm type=1087 size=201 fnv=8e7a608a forwarded=1
+    rtcm type=1097 size=151 fnv=b3c8e5d2 forwarded=1
+    rtcm type=1127 size=275 fnv=bd1fa343 forwarded=1
+    rtcm type=1230 size=10 fnv=204e816a forwarded=1
     expired input type=ublox
-    expired position fix=3d lat=32.06583250 lon=34.77381900 msl=54.6420 ellipsoid=72.1340 hacc=0.6850 vacc=0.4840 hdop=nan vdop=nan speed=0.0000 course=5.063867 used=31 utc=1644309719000360 velocity=1 receipt=1
+    expired position fix=static lat=32.06583250 lon=34.77381900 msl=54.6420 ellipsoid=72.1340 hacc=0.6850 vacc=0.4840 hdop=nan vdop=nan speed=0.0000 course=5.063867 used=31 utc=1644309719000360 velocity=1 receipt=1
+file fixtures/mosaic-g5-rtk.sbf bytes=8172
+    input type=septentrio
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    usage used=23 receipt=1
+    position fix=3d lat=13.73183563 lon=100.64473725 msl=2.4079 ellipsoid=-24.9698 hacc=1.9200 vacc=2.8800 hdop=nan vdop=nan speed=0.0004 course=nan used=23 utc=0 velocity=1 receipt=1
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    usage used=23 receipt=1
+    position fix=3d lat=13.73183563 lon=100.64473726 msl=2.4067 ellipsoid=-24.9709 hacc=1.9200 vacc=2.8800 hdop=nan vdop=nan speed=0.0009 course=nan used=23 utc=0 velocity=1 receipt=1
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    usage used=23 receipt=1
+    position fix=3d lat=13.73183565 lon=100.64473725 msl=2.4028 ellipsoid=-24.9749 hacc=1.9300 vacc=2.8850 hdop=nan vdop=nan speed=0.0013 course=nan used=23 utc=0 velocity=1 receipt=1
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    usage used=24 receipt=1
+    position fix=rtk-fixed lat=13.73183982 lon=100.64472049 msl=4.8608 ellipsoid=-22.5169 hacc=0.0050 vacc=0.0100 hdop=nan vdop=nan speed=0.0005 course=nan used=24 utc=0 velocity=1 receipt=1 correction-age=1.0..1.0
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    usage used=25 receipt=1
+    position fix=rtk-fixed lat=13.73183981 lon=100.64472048 msl=4.8680 ellipsoid=-22.5097 hacc=0.0050 vacc=0.0100 hdop=nan vdop=nan speed=0.0013 course=nan used=25 utc=0 velocity=1 receipt=1 correction-age=1.0..1.0
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+file fixtures/mosaic-g5-status.sbf bytes=4836
+    input type=septentrio
+    integrity receipt=1 jamming=unknown/0 spoofing=unknown/0 antenna=unknown/1 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=none/1 antenna=unknown/1 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=none/1 antenna=unknown/1 output-overflow=0
+    integrity receipt=1 jamming=ok/1 spoofing=none/1 antenna=unknown/1 output-overflow=0
+file fixtures/synthetic-correction-age.nmea bytes=207
+    input type=passive
+    usage used=0 receipt=1
+    position fix=3d lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=0 receipt=1
+    position fix=rtk-fixed lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1 correction-age=1.2..1.2
+    usage used=0 receipt=1
+    position fix=rtk-float lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
 file fixtures/synthetic-gga.nmea bytes=398
     input type=passive
     usage used=0 receipt=1
     position fix=3d lat=0.00000000 lon=0.00000000 msl=0.0000 ellipsoid=0.0000 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
-    usage used=- receipt=1
-    position fix=rtk-fixed lat=12.50000000 lon=-45.25000000 msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=- utc=0 velocity=0 receipt=1
-    usage used=12 receipt=1
-    position fix=rtk-float lat=-12.50000000 lon=-45.25000000 msl=-15.5000 ellipsoid=-45.7500 hacc=nan vacc=nan hdop=0.000 vdop=nan speed=nan course=nan used=12 utc=0 velocity=0 receipt=1
-    usage used=8 receipt=1
-    position fix=differential lat=12.50000000 lon=45.25000000 msl=0.0000 ellipsoid=nan hacc=nan vacc=nan hdop=0.750 vdop=nan speed=nan course=nan used=8 utc=0 velocity=0 receipt=1
     usage used=0 receipt=1
     position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
     usage used=0 receipt=1
     position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
 file fixtures/synthetic-gst.nmea bytes=145
     input type=passive
+file fixtures/synthetic-heading.nmea bytes=134
+    input type=passive
+    heading degrees=123.45000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=234.56000 accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+    heading degrees=nan accuracy=nan receipt=1
+file fixtures/um980-bestnavxyz.gps bytes=1921
+file fixtures/um980-nmea.nmea bytes=2757
+    input type=passive
+    usage used=0 receipt=1
+    position fix=none lat=nan lon=nan msl=nan ellipsoid=nan hacc=nan vacc=nan hdop=nan vdop=nan speed=nan course=nan used=0 utc=0 velocity=0 receipt=1
+    usage used=0 receipt=1
+    usage used=0 receipt=1
+    satellites full=0 gps:view=0/1,use=0/1 sbas:view=0/1,use=0/1
+    usage used=12 receipt=1
+    position fix=3d lat=13.73181932 lon=100.64473075 msl=4.7153 ellipsoid=-26.1156 hacc=nan vacc=nan hdop=1.300 vdop=nan speed=0.0340 course=0.651008 used=12 utc=0 velocity=1 receipt=1
+    satellites full=0 glonass:view=1/1,use=-/0,sv=[6:52@245/52:?] galileo:view=2/1,use=2/1,sv=[21:42@211/23:?,29:48@198/53:?],usedIds=[21,29] beidou:view=14/1,use=10/1,sv=[2:50@233/65:?,3:48@141/71:?,5:44@254/39:?,7:48@180/62:?,9:34@175/17:?,10:49@206/69:?,13:35@333/44:?,16:37@153/23:?,20:43@235/14:?,27:47@6/72:?,28:49@120/53:?,32:48@282/59:?,39:38@145/27:?,40:44@159/55:?],usedIds=[2,7,10,13,16,20,27,28,32,40]
+    usage used=12 receipt=1
+    position fix=3d lat=13.73181933 lon=100.64473073 msl=4.7346 ellipsoid=-26.0963 hacc=nan vacc=nan hdop=1.300 vdop=nan speed=0.0226 course=0.664970 used=12 utc=0 velocity=1 receipt=1
+    expired satellites full=0 gps:view=3/1,use=-/0,sv=[15:46@336/80:?,24:40@163/28:?,29:46@296/61:?] glonass:view=2/1,use=-/0,sv=[5:40@353/56:?,6:52@245/52:?] galileo:view=2/1,use=2/1,sv=[21:43@211/23:?,29:50@198/53:?],usedIds=[21,29] beidou:view=15/1,use=10/1,sv=[2:50@233/65:?,3:48@141/71:?,5:44@254/39:?,7:48@180/62:?,9:35@175/17:?,10:49@206/69:?,13:41@333/44:?,16:38@153/23:?,20:46@235/14:?,27:47@6/72:?,28:49@120/53:?,32:50@283/59:?,39:40@145/27:?,40:48@159/55:?,60:52@241/62:?],usedIds=[2,7,10,13,16,20,27,28,32,40] qzss:view=1/1,use=-/0,sv=[7:37@115/55:?] sbas:view=0/1,use=-/0

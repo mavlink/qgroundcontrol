@@ -75,7 +75,9 @@ if(LINUX OR WIN32)
         qsqlmimer
     )
     if(LINUX)
-        list(APPEND _deploy_exclude_plugins qtiff)
+        # Qt's arm64 package has a GStreamer backend for Qt Multimedia, which uses FFmpeg by default. Its GStreamer
+        # libraries (gstplay, gstphotography) don't ship, so it could not load.
+        list(APPEND _deploy_exclude_plugins qtiff gstreamermediaplugin)
     endif()
 endif()
 
@@ -93,9 +95,16 @@ qt_generate_deploy_qml_app_script(
     ${_deploy_exclude_plugins}
 )
 
-# macdeployqt spawns install_name_tool/otool/strip tens of thousands of times by bare name; the
-# /usr/bin xcrun shims add ~6 ms per spawn, so resolve the active toolchain directly for the deploy.
+# macdeployqt spawns install_name_tool/otool/strip thousands of times by bare name; the /usr/bin
+# xcrun shims add ~6 ms per spawn, so resolve the active toolchain directly for the deploy, and
+# batch install_name_tool's changes.
 if(MACOS)
+    install(
+        CODE "
+        include(\"${CMAKE_CURRENT_LIST_DIR}/DeferInstallNames.cmake\")
+        set(_qgc_install_names_dir \"${CMAKE_BINARY_DIR}/install-names\")
+    "
+    )
     install(
         CODE [[
         set(_qgc_saved_path "$ENV{PATH}")
@@ -109,6 +118,7 @@ if(MACOS)
         if(_qgc_xcrun_rc EQUAL 0 AND EXISTS "${_qgc_install_name_tool}")
             cmake_path(GET _qgc_install_name_tool PARENT_PATH _qgc_toolchain_bin)
             set(ENV{PATH} "${_qgc_toolchain_bin}:$ENV{PATH}")
+            qgc_defer_install_names("${_qgc_install_name_tool}" "${_qgc_install_names_dir}")
         endif()
     ]]
     )
@@ -118,7 +128,14 @@ install(SCRIPT "${_deploy_script}")
 message(STATUS "QGC: Qt deployment script: ${_deploy_script}")
 
 if(MACOS)
-    install(CODE [[set(ENV{PATH} "${_qgc_saved_path}")]])
+    install(
+        CODE [[
+        set(ENV{PATH} "${_qgc_saved_path}")
+        if(_qgc_xcrun_rc EQUAL 0 AND EXISTS "${_qgc_install_name_tool}")
+            qgc_apply_install_names("${_qgc_install_name_tool}" "${_qgc_install_names_dir}" "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+        endif()
+    ]]
+    )
 endif()
 
 # Strip unused SQL-driver/TIFF plugins whose missing backing libs would abort
@@ -216,29 +233,21 @@ elseif(LINUX)
         RENAME ${CMAKE_PROJECT_NAME}.svg
     )
     configure_file("${QGC_APPIMAGE_METADATA_PATH}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" @ONLY)
-    install(
-        FILES "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo/"
-    )
+    install(FILES "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo/")
     configure_file("${QGC_APPIMAGE_APPRUN_PATH}" "${CMAKE_BINARY_DIR}/AppRun" COPYONLY)
 
     # Non-fatal lint of the generated .desktop/appstream metadata: runs only when
     # the linters are present, so hosts without them aren't gated.
     find_program(QGC_DESKTOP_FILE_VALIDATE desktop-file-validate)
     if(QGC_DESKTOP_FILE_VALIDATE)
-        execute_process(
-            COMMAND "${QGC_DESKTOP_FILE_VALIDATE}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.desktop"
-            RESULT_VARIABLE _qgc_desktop_lint
-        )
+        execute_process(COMMAND "${QGC_DESKTOP_FILE_VALIDATE}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.desktop" RESULT_VARIABLE _qgc_desktop_lint)
         if(NOT _qgc_desktop_lint EQUAL 0)
             message(WARNING "QGC: desktop-file-validate reported issues for ${QGC_PACKAGE_NAME}.desktop")
         endif()
     endif()
     find_program(QGC_APPSTREAMCLI appstreamcli)
     if(QGC_APPSTREAMCLI)
-        execute_process(
-            COMMAND "${QGC_APPSTREAMCLI}" validate --no-net "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml"
-            RESULT_VARIABLE _qgc_appstream_lint
-        )
+        execute_process(COMMAND "${QGC_APPSTREAMCLI}" validate --no-net "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" RESULT_VARIABLE _qgc_appstream_lint)
         if(NOT _qgc_appstream_lint EQUAL 0)
             message(WARNING "QGC: appstreamcli validate reported issues for ${QGC_PACKAGE_NAME}.appdata.xml")
         endif()
@@ -253,7 +262,6 @@ elseif(LINUX)
         set(QGC_PACKAGE_NAME \"${QGC_PACKAGE_NAME}\")
         set(QGC_BUILD_DIR \"${CMAKE_BINARY_DIR}\")
         set(CMAKE_SYSTEM_PROCESSOR \"${CMAKE_SYSTEM_PROCESSOR}\")
-        set(QGC_RUN_APPIMAGELINT \"${QGC_RUN_APPIMAGELINT}\")
         set(QGC_APPIMAGE_UPDATE_INFORMATION \"${QGC_APPIMAGE_UPDATE_INFORMATION}\")
         set(QGC_LINUX_DISTRO_FAMILY \"${QGC_LINUX_DISTRO_FAMILY}\")
     "
@@ -272,10 +280,7 @@ elseif(LINUX)
 elseif(MACOS)
     # macdeployqt ignores INCLUDE_PLUGINS — manually deploy offscreen plugin
     if(TARGET Qt6::QOffscreenIntegrationPlugin)
-        install(
-            FILES "$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>"
-            DESTINATION "${CMAKE_PROJECT_NAME}.app/Contents/PlugIns/platforms"
-        )
+        install(FILES "$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>" DESTINATION "${CMAKE_PROJECT_NAME}.app/Contents/PlugIns/platforms")
     endif()
 
     install(CODE "set(QGC_STAGING_BUNDLE_PATH \"${CMAKE_BINARY_DIR}/staging/${CMAKE_PROJECT_NAME}.app\")")
@@ -305,11 +310,21 @@ elseif(MACOS)
     find_program(CREATE_DMG_PROGRAM create-dmg)
     if(NOT CREATE_DMG_PROGRAM)
         message(STATUS "QGC: Fetching create-dmg tool via CPM")
+        include(CPMPatchCache)
+        set(_create_dmg_patch "${CMAKE_CURRENT_LIST_DIR}/create-dmg-wait-for-volume.patch")
+        qgc_cpm_patch_cache_key(
+            _create_dmg_cache_key
+            GIT_REPOSITORY "https://github.com/create-dmg/create-dmg.git"
+            GIT_TAG v1.2.3
+            PATCHES "${_create_dmg_patch}"
+        )
         CPMAddPackage(
             NAME create-dmg
             GITHUB_REPOSITORY create-dmg/create-dmg
             GIT_TAG v1.2.3
+            CUSTOM_CACHE_KEY "${_create_dmg_cache_key}"
             DOWNLOAD_ONLY YES
+            PATCHES "${_create_dmg_patch}"
         )
         set(CREATE_DMG_PROGRAM "${create-dmg_SOURCE_DIR}/create-dmg")
     endif()
@@ -349,10 +364,7 @@ else()
 endif()
 
 if(NOT QGC_CPACK_GENERATOR STREQUAL "" AND NOT QGC_CPACK_GENERATOR IN_LIST _qgc_platform_cpack_generators)
-    message(
-        FATAL_ERROR "QGC: QGC_CPACK_GENERATOR='${QGC_CPACK_GENERATOR}' is unavailable on ${CMAKE_SYSTEM_NAME}. "
-                    "Supported generators: ${_qgc_platform_cpack_generators}"
-    )
+    message(FATAL_ERROR "QGC: QGC_CPACK_GENERATOR='${QGC_CPACK_GENERATOR}' is unavailable on ${CMAKE_SYSTEM_NAME}. " "Supported generators: ${_qgc_platform_cpack_generators}")
 endif()
 
 set(_qgc_cpack_module "")
@@ -373,10 +385,7 @@ elseif(QGC_CPACK_GENERATOR STREQUAL "productbuild")
 elseif(QGC_CPACK_GENERATOR STREQUAL "TXZ")
     set(_qgc_cpack_module "CPack/CreateCPackArchive.cmake")
 elseif(NOT QGC_CPACK_GENERATOR STREQUAL "")
-    message(
-        FATAL_ERROR "QGC: unsupported QGC_CPACK_GENERATOR='${QGC_CPACK_GENERATOR}'. "
-                    "Choose DEB, RPM, NSIS, IFW, DragNDrop, Bundle, productbuild, TXZ, or empty."
-    )
+    message(FATAL_ERROR "QGC: unsupported QGC_CPACK_GENERATOR='${QGC_CPACK_GENERATOR}'. " "Choose DEB, RPM, NSIS, IFW, DragNDrop, Bundle, productbuild, TXZ, or empty.")
 endif()
 
 # Warn when the host can't actually build the selected Linux native package.
@@ -385,28 +394,21 @@ if(QGC_CPACK_GENERATOR STREQUAL "DEB"
    AND NOT QGC_LINUX_DISTRO_FAMILY STREQUAL ""
    AND NOT QGC_LINUX_DISTRO_FAMILY STREQUAL "debian"
 )
-    message(
-        WARNING "QGC: QGC_CPACK_GENERATOR=DEB on a non-Debian host (${QGC_LINUX_DISTRO}); "
-                "cpack needs dpkg-dev/dpkg-shlibdeps to build the .deb."
-    )
+    message(WARNING "QGC: QGC_CPACK_GENERATOR=DEB on a non-Debian host (${QGC_LINUX_DISTRO}); " "cpack needs dpkg-dev/dpkg-shlibdeps to build the .deb.")
 elseif(
     QGC_CPACK_GENERATOR STREQUAL "RPM"
     AND DEFINED QGC_LINUX_DISTRO_FAMILY
     AND NOT QGC_LINUX_DISTRO_FAMILY STREQUAL ""
     AND NOT QGC_LINUX_DISTRO_FAMILY STREQUAL "rhel"
 )
-    message(
-        WARNING "QGC: QGC_CPACK_GENERATOR=RPM on a non-RPM host (${QGC_LINUX_DISTRO}); "
-                "cpack needs rpmbuild to build the .rpm."
-    )
+    message(WARNING "QGC: QGC_CPACK_GENERATOR=RPM on a non-RPM host (${QGC_LINUX_DISTRO}); " "cpack needs rpmbuild to build the .rpm.")
 endif()
 
 if(_qgc_cpack_module)
     include("${CMAKE_SOURCE_DIR}/cmake/install/${_qgc_cpack_module}")
     add_custom_target(
         qgc-package
-        COMMAND "${CMAKE_COMMAND}" "-DQGC_NATIVE_PACKAGE_VERSION=${PROJECT_VERSION}" -P
-                "${CMAKE_SOURCE_DIR}/cmake/install/ValidatePackageVersion.cmake"
+        COMMAND "${CMAKE_COMMAND}" "-DQGC_NATIVE_PACKAGE_VERSION=${PROJECT_VERSION}" -P "${CMAKE_SOURCE_DIR}/cmake/install/ValidatePackageVersion.cmake"
         COMMAND "${CMAKE_CPACK_COMMAND}" -G "${QGC_CPACK_GENERATOR}" -C "$<CONFIG>"
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         DEPENDS ${CMAKE_PROJECT_NAME}

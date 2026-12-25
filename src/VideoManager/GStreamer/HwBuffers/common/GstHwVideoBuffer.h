@@ -3,17 +3,18 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <memory>
+#include <type_traits>
+
 #include <gst/gst.h>
 #include <gst/video/video-info.h>
-#include <memory>
-#include <private/qhwvideobuffer_p.h>
-#include <type_traits>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QSize>
 #include <QtCore/qglobal.h>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <private/qhwvideobuffer_p.h>
 
 #include "GstHwFrameMapping.h"
 #include "GstHwTypes.h"
@@ -101,7 +102,9 @@ public:
     GstHwVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, QVideoFrameFormat format);
     ~GstHwVideoBuffer() override;
 
-    QVideoFrameFormat format() const override { return _format; }
+    /// The format to make this buffer's frame with, through QVideoFramePrivate::createFrame(): QHwVideoBuffer::format()
+    /// is always invalid, and so is a QVideoFrame constructed from the buffer alone.
+    const QVideoFrameFormat& surfaceFormat() const noexcept { return _format; }
 
     /// The GPU path this buffer imports through, which its timing and failures are counted for.
     virtual HwVideoBufferPath path() const = 0;
@@ -132,14 +135,13 @@ protected:
     /// nothing else: an import may read them, and take their handles only once its own textures exist.
     virtual QVideoFrameTexturesUPtr importTextures(QRhi& rhi, QVideoFrameTexturesUPtr& oldTextures) = 0;
 
-    /// Qt's textures of @p handles in @p rhi, for format(), which then own @p handles. Null when a plane doesn't
+    /// Qt's textures of @p handles in @p rhi, for surfaceFormat(), which then own @p handles. Null when a plane doesn't
     /// wrap, which is warned of on @p log once per path. @p successTag names the path in a line logged at its first
     /// import.
-    QVideoFrameTexturesUPtr wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles,
-                                         const QLoggingCategory& log, const char* successTag = nullptr) const;
+    QVideoFrameTexturesUPtr wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles, const QLoggingCategory& log, const char* successTag = nullptr) const;
 
-    /// False for a frame whose memory can't be read as format() describes it: an external-OES frame (Qt would read it
-    /// as RGBA8), or one whose format() advertises another pixel format than its memory holds (Qt would upload it in
+    /// False for a frame whose memory can't be read as surfaceFormat() describes it: an external-OES frame (Qt would read it
+    /// as RGBA8), or one whose surfaceFormat() advertises another pixel format than its memory holds (Qt would upload it in
     /// the wrong format or read past it).
     virtual bool hasCpuLayout() const;
 
@@ -147,25 +149,28 @@ protected:
     template <class PlanePred>
     bool validatePlanes(PlanePred&& planePred) const
     {
-        if (!_sample)
+        if (!_sample) {
             return false;
+        }
         GstBuffer* buffer = gst_sample_get_buffer(_sample);
-        if (!buffer)
+        if (!buffer) {
             return false;
+        }
         const int memCount = (std::min) (int(gst_buffer_n_memory(buffer)), GstHw::kMaxPlanes);
-        if (memCount <= 0)
+        if (memCount <= 0) {
             return false;
+        }
         for (int i = 0; i < memCount; ++i) {
             GstMemory* mem = gst_buffer_peek_memory(buffer, i);
-            if (!planePred(mem))
+            if (!planePred(mem)) {
                 return false;
+            }
         }
         return true;
     }
 
     /// Shared importTextures() preamble; warns once per cause, returns false on first failure.
-    bool checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat,
-                               GstBuffer*& outBuffer) const;
+    bool checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat, GstBuffer*& outBuffer) const;
 
     GstSample* _sample = nullptr;
     GstVideoInfo _videoInfo = {};
@@ -173,7 +178,7 @@ protected:
 
 private:
     /// Pixel format of the sample's memory, as constructed. A subclass may advertise another in _format for its GPU
-    /// import (the DMABuf eglfs YUYV/UYVY-as-RGBA quirk); such frames have no CPU layout matching format().
+    /// import (the DMABuf eglfs YUYV/UYVY-as-RGBA quirk); such frames have no CPU layout matching surfaceFormat().
     QVideoFrameFormat::PixelFormat _memoryPixelFormat;
     GstHw::FrameMapping _cpuView;
 };

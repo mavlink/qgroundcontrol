@@ -23,8 +23,7 @@ void MAVLinkEnumsQmlTest::_metaObjectExposesEveryEnumerator()
     QVERIFY(index >= 0);
     const QMetaEnum chargeState = metaObject.enumerator(index);
     QCOMPARE(chargeState.keyToValue("MAV_BATTERY_CHARGE_STATE_OK"), static_cast<int>(MAV_BATTERY_CHARGE_STATE_OK));
-    QCOMPARE(chargeState.keyToValue("MAV_BATTERY_CHARGE_STATE_CRITICAL"),
-             static_cast<int>(MAV_BATTERY_CHARGE_STATE_CRITICAL));
+    QCOMPARE(chargeState.keyToValue("MAV_BATTERY_CHARGE_STATE_CRITICAL"), static_cast<int>(MAV_BATTERY_CHARGE_STATE_CRITICAL));
 
 #ifdef HAVE_ENUM_EFI_PERFORMANCE_STATUS_FLAGS
     const QMetaEnum efiFlags = QMetaEnum::fromType<MAVLinkEnums::EFI_PERFORMANCE_STATUS_FLAGS>();
@@ -73,4 +72,4 @@ void MAVLinkEnumsQmlTest::_qmlReadsMavlinkValues()
     QCOMPARE(valueOf("sensorMask"), static_cast<qlonglong>(MAV_SYS_STATUS_SENSOR_3D_GYRO | MAV_SYS_STATUS_SENSOR_GPS));
 }
 
-UT_REGISTER_TEST(MAVLinkEnumsQmlTest, TestLabel::Unit)
+UT_REGISTER_TEST(MAVLinkEnumsQmlTest)

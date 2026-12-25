@@ -33,8 +33,7 @@ QString stripPrefix(const QString& key, const QStringList& prefixesLongestFirst)
 
 /// Builds a {name, value} catalog from the Q_ENUM_NS-exposed enum on MAVLinkEnums::staticMetaObject,
 /// looked up by name.
-QVariantList buildCatalog(const char* enumName, const QStringList& prefixesLongestFirst,
-                          QVariantMap (*makeEntry)(const QString&, int))
+QVariantList buildCatalog(const char* enumName, const QStringList& prefixesLongestFirst, QVariantMap (*makeEntry)(const QString&, int))
 {
     QVariantList list;
     const QMetaObject& enumsMetaObject = MAVLinkEnums::staticMetaObject;
@@ -53,12 +52,12 @@ QVariantList buildCatalog(const char* enumName, const QStringList& prefixesLonge
 QString failureCodeReason(int failureCode)
 {
     switch (failureCode) {
-        case VehicleTypes::MavCmdResultFailureNoResponseToCommand:
-            return FailureInjection::tr("No response");
-        case VehicleTypes::MavCmdResultFailureDuplicateCommand:
-            return FailureInjection::tr("Duplicate command");
-        default:
-            return QString();
+    case VehicleTypes::MavCmdResultFailureNoResponseToCommand:
+        return FailureInjection::tr("No response");
+    case VehicleTypes::MavCmdResultFailureDuplicateCommand:
+        return FailureInjection::tr("Duplicate command");
+    default:
+        return QString();
     }
 }
 
@@ -68,26 +67,19 @@ FailureInjection::FailureInjection(QObject* parent)
     : QObject(parent)
 {
     _units = buildCatalog("FAILURE_UNIT",
-                          {QStringLiteral("FAILURE_UNIT_SENSOR_"), QStringLiteral("FAILURE_UNIT_SYSTEM_"),
-                           QStringLiteral("FAILURE_UNIT_DATALINK_"), QStringLiteral("FAILURE_UNIT_BUS_"),
-                           QStringLiteral("FAILURE_UNIT_")},
+                          {QStringLiteral("FAILURE_UNIT_SENSOR_"), QStringLiteral("FAILURE_UNIT_SYSTEM_"), QStringLiteral("FAILURE_UNIT_DATALINK_"),
+                           QStringLiteral("FAILURE_UNIT_BUS_"), QStringLiteral("FAILURE_UNIT_")},
                           makeUnit);
     _types = buildCatalog("FAILURE_TYPE", {QStringLiteral("FAILURE_TYPE_")}, makeType);
 }
 
-void FailureInjection::logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel,
-                              const QString& time)
+void FailureInjection::logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel, const QString& time)
 {
-    _activity.prepend(QVariantMap{{"time", time},
-                                  {"unitName", unitName},
-                                  {"typeName", typeName},
-                                  {"instance", instanceLabel},
-                                  {"result", QStringLiteral("pending")}});
+    _activity.prepend(QVariantMap{{"time", time}, {"unitName", unitName}, {"typeName", typeName}, {"instance", instanceLabel}, {"result", QStringLiteral("pending")}});
     emit activityChanged();
 }
 
-void FailureInjection::logInjection(const QString& unitName, const QString& typeName, int unitEnum,
-                                    const QString& instanceLabel, const QString& time)
+void FailureInjection::logInjection(const QString& unitName, const QString& typeName, int unitEnum, const QString& instanceLabel, const QString& time)
 {
     logRow(unitName, typeName, instanceLabel, time);
     if (!_injectedUnits.contains(unitEnum)) {
@@ -113,28 +105,28 @@ void FailureInjection::resolveResult(int ackResult, int failureCode)
     QString reason = failureCodeReason(failureCode);
     if (reason.isEmpty()) {
         switch (ackResult) {
-            // Not tr()'d: FailureInjectionComponent.qml matches this exact literal to style the row green.
-            case MAV_RESULT_ACCEPTED:
-                reason = QStringLiteral("accepted");
-                break;
-            case MAV_RESULT_TEMPORARILY_REJECTED:
-                reason = tr("Temporarily rejected");
-                break;
-            case MAV_RESULT_DENIED:
-                reason = tr("Denied");
-                break;
-            case MAV_RESULT_UNSUPPORTED:
-                reason = tr("Unsupported");
-                break;
-            case MAV_RESULT_FAILED:
-                reason = tr("Failed");
-                break;
-            case MAV_RESULT_CANCELLED:
-                reason = tr("Cancelled");
-                break;
-            default:
-                reason = QGCMAVLink::mavResultToString(static_cast<uint8_t>(ackResult));
-                break;
+        // Not tr()'d: FailureInjectionComponent.qml matches this exact literal to style the row green.
+        case MAV_RESULT_ACCEPTED:
+            reason = QStringLiteral("accepted");
+            break;
+        case MAV_RESULT_TEMPORARILY_REJECTED:
+            reason = tr("Temporarily rejected");
+            break;
+        case MAV_RESULT_DENIED:
+            reason = tr("Denied");
+            break;
+        case MAV_RESULT_UNSUPPORTED:
+            reason = tr("Unsupported");
+            break;
+        case MAV_RESULT_FAILED:
+            reason = tr("Failed");
+            break;
+        case MAV_RESULT_CANCELLED:
+            reason = tr("Cancelled");
+            break;
+        default:
+            reason = QGCMAVLink::mavResultToString(static_cast<uint8_t>(ackResult));
+            break;
         }
     }
 
@@ -184,31 +176,4 @@ void FailureInjection::notifyActiveVehicle(quint32 vehicleId)
     _injectedUnits.clear();
     _activity.clear();
     emit activityChanged();
-}
-
-QVariantList FailureInjection::detailParams(int unitEnum, int typeEnum) const
-{
-    // Vehicle parameters that refine how a failure manifests, keyed by (unit, type). The page shows
-    // an editor per entry, but only when the connected vehicle actually exposes the parameter.
-    // Adding a new combo is one more table line.
-    struct DetailParam
-    {
-        int unitEnum;
-        int typeEnum;
-        const char* param;
-        const char* label;
-    };
-
-    static const DetailParam table[] = {
-        {FAILURE_UNIT_SENSOR_GPS, FAILURE_TYPE_WRONG, "SYS_FAIL_GPS_WRG", QT_TR_NOOP("GPS fix type")},
-        {FAILURE_UNIT_SYSTEM_BATTERY, FAILURE_TYPE_WRONG, "SYS_FAIL_BAT_LVL", QT_TR_NOOP("Battery level")},
-    };
-
-    QVariantList list;
-    for (const DetailParam& entry : table) {
-        if (entry.unitEnum == unitEnum && entry.typeEnum == typeEnum) {
-            list.append(QVariantMap{{"param", QString::fromLatin1(entry.param)}, {"label", tr(entry.label)}});
-        }
-    }
-    return list;
 }

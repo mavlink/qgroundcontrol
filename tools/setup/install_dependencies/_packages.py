@@ -101,6 +101,8 @@ DEBIAN_PACKAGES: dict[str, list[str]] = {
         # Backing lib for Qt's speechd TextToSpeech plugin so CPackDeb's
         # dpkg-shlibdeps resolves it into a runtime Depends instead of erroring.
         "libspeechd2",
+        # The library and voices of Qt's flite TextToSpeech plugin, for the AppImage.
+        "libflite1",
     ],
     "misc": [
         "libvulkan-dev",
@@ -129,6 +131,9 @@ DEBIAN_PACKAGES: dict[str, list[str]] = {
         "libjpeg-dev",
         "libvpx-dev",
         "libopenh264-dev",
+        # The alsa and pulseaudio plugins.
+        "libasound2-dev",
+        "libpulse-dev",
     ],
     # Cerbero's Android GStreamer builds (build_gstreamer.py --platform android);
     # Cerbero bootstraps the NDK and target toolchain itself, and installs more packages with apt
@@ -381,22 +386,41 @@ ARCH_PACKAGES: dict[str, list[str]] = {
     ],
 }
 
-MACOS_PACKAGES: list[str] = [
-    "cmake",
-    "ninja",
-    "ccache",
-    "git",
-    "pkgconf",
-    "create-dmg",
-    "nasm",
-]
+# In the default set, but not needed to build and test QGC: AppImage packaging, debugging, Android's x86
+# OpenSSL (nasm), what CI, the Docker images and the VMs use, and the build tools that tools/.venv
+# has at their pinned versions. The "build" category leaves them out.
+NOT_NEEDED_TO_BUILD = frozenset(
+    {
+        "appstream",
+        "ccache",
+        "cmake",
+        "file",
+        "fuse-libs",
+        "fuse2",
+        "fuse3",
+        "gdb",
+        "gettext",
+        "libfuse2",
+        "libtool",
+        "nasm",
+        "ninja",
+        "ninja-build",
+        "patchelf",
+        "rpm-build",
+        "rsync",
+        "unzip",
+        "valgrind",
+        "wget",
+        "zsync",
+    }
+)
 
-# --platform's packages by category; macOS has one uncategorized Homebrew list, Windows none.
+# --platform's packages by category; macOS and Windows have none.
 PACKAGE_TABLES: dict[str, dict[str, list[str]]] = {
     "debian": DEBIAN_PACKAGES,
     "fedora": FEDORA_PACKAGES,
     "arch": ARCH_PACKAGES,
-    "macos": {"homebrew": MACOS_PACKAGES},
+    "macos": {},
     "windows": {},
 }
 
@@ -420,9 +444,12 @@ def get_packages(platform: str, category: str | None = None) -> list[str]:
 
     Debian's "android" is core plus Gradle's JDK. Qt's Android host tools link only QtCore, QtQml
     and QtNetwork, so the desktop Qt, GStreamer and audio libraries are not needed.
+    "build" is the default set without NOT_NEEDED_TO_BUILD, for a developer's machine.
     """
     if platform == "debian" and category == "android":
         return [*DEBIAN_PACKAGES["core"], debian_jdk_package()]
+    if category == "build":
+        return [package for package in get_packages(platform) if package not in NOT_NEEDED_TO_BUILD]
     table = PACKAGE_TABLES[platform]
     if category:
         return list(table.get(category, []))
@@ -455,7 +482,7 @@ __all__ = [
     "ARCH_PACKAGES",
     "DEBIAN_PACKAGES",
     "FEDORA_PACKAGES",
-    "MACOS_PACKAGES",
+    "NOT_NEEDED_TO_BUILD",
     "OPTIONAL_DEBIAN_PACKAGES",
     "PACKAGE_NAME_RE",
     "PACKAGE_TABLES",

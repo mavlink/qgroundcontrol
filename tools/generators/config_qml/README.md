@@ -1,11 +1,13 @@
 # Vehicle Config QML Generator
 
-Generates QML vehicle configuration pages from JSON definitions.
-
-Each `<Name>.VehicleConfig.json` file in a `VehicleConfig/` directory is
-converted to `<Name>Component.qml` in the build tree at CMake configure time.
+Generates vehicle setup pages from JSON. Each `<Name>.VehicleConfig.json` becomes
+`<Name>Component.qml` in the build tree. CMake does this for
+`src/AutoPilotPlugins/APM/VehicleConfig/`. Wiring up a new page is described in
+[Generated Vehicle Config Pages](../../../docs/en/qgc-dev-guide/views/vehicle_config_generation.md).
 
 ## Quick start
+
+From the repository root (needs Jinja2):
 
 ```bash
 python3 tools/generators/config_qml/generate_pages.py \
@@ -13,211 +15,135 @@ python3 tools/generators/config_qml/generate_pages.py \
     --output-dir build/generated-config-qml
 ```
 
-`--dry-run` prints the generated QML instead of writing files. `--list-outputs` prints the QML file
-names that would be generated; CMake uses it to compute the output list.
-
-`tools/tests/test_config_qml_snapshots.py` pins the QML generated from every
+`tools/tests/generators/test_config_qml_snapshots.py` pins the QML generated from every
 `src/AutoPilotPlugins/*/VehicleConfig/*.VehicleConfig.json`. After an intended page or generator
-change, refresh it with
-`uv run --frozen --project tools --group test pytest -q tools/tests/test_config_qml_snapshots.py --snapshot-update`
-and review the `.ambr` diff.
+change, refresh it and review the `.ambr` diff:
 
----
+```bash
+uv run --frozen --project tools --group test pytest -q tools/tests/generators/test_config_qml_snapshots.py --snapshot-update
+```
 
 ## JSON schema
 
+Unknown keys at the top level and in `params`, sections, controls, `repeat` and `disabledSection`
+fail the build; these also accept `comment`. Titles, labels,
+keywords and headings must not contain `"`, `\` or newlines. Values called "expression" are emitted
+as raw QML.
+
 ### Top-level object
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `fileType` | `"VehicleConfig"` | yes | Must be `"VehicleConfig"` |
-| `version` | `1` | yes | Schema version, currently `1` |
-| `constants` | object | no | Named literal values reusable in QML expressions |
-| `params` | object | no | Named parameter fact declarations (see [params](#params)) |
-| `bindings` | object | no | Named QML property bindings available to the page |
-| `imports` | array of strings | no | Extra QML `import` lines to emit |
-| `controllerType` | string | no | QML type for the controller; default `FactPanelController` |
-| `sections` | array of [Section](#section) | yes | Page sections, rendered top-to-bottom |
+| Key | Description |
+| --- | --- |
+| `fileType` | `"VehicleConfig"` |
+| `version` | `1` |
+| `constants` | Object of name → literal, emitted as read-only properties |
+| `params` | Object of name → [parameter declaration](#params) |
+| `bindings` | Object of name → expression, emitted as properties |
+| `imports` | Extra QML modules to `import` |
+| `controllerType` | Controller QML type; default `FactPanelController` |
+| `sections` | Array of [sections](#section), rendered top to bottom |
 
 ### `params`
 
-Declares parameter facts the page needs. Each key becomes a QML property; each
-value is either a parameter name string or an object:
+Each key becomes a property. The value is a parameter name, or an object:
 
 ```json
 "params": {
     "rateParam": "LOG_FILE_RATEMAX",
-    "backendParam": {
-        "name": "LOG_BACKEND_TYPE",
-        "required": false,
-        "existsOnly": false
-    }
+    "backendParam": { "name": "LOG_BACKEND_TYPE", "required": true }
 }
 ```
 
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `name` | string | — | MAVLink parameter name |
-| `required` | bool | `false` | `true` → `getParameterFact(-1, name)` (reports the parameter as missing); `false` → `getParameterFact(-1, name, false)` (silently returns null) |
-| `existsOnly` | bool | `false` | `true` → `parameterExists(-1, name)` — exposes a boolean instead of a fact |
+| Key | Default | Description |
+| --- | --- | --- |
+| `name` | (required) | MAVLink parameter name |
+| `required` | `false` | `true` reports the parameter as missing if absent; `false` silently gives null |
+| `existsOnly` | `false` | `true` gives a boolean (does the parameter exist) instead of a fact |
 
-Shorthand: `"rateParam": "LOG_FILE_RATEMAX"` is equivalent to `{ "name": "LOG_FILE_RATEMAX", "required": false }`.
-
-Parameter names, here and in a control's `param`, must match `[A-Za-z0-9_]+`, optionally prefixed
-with `noremap.`; repeat `paramPrefix`/`probePostfix`/`enableParam` and `linkedParams` keys follow
-the same rule.
-
----
+Parameter names (here, in `param`, `linkedParams` keys, and repeat `paramPrefix`, `probePostfix` and
+`enableParam`) must match `[A-Za-z0-9_]+`.
 
 ### `section`
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `title` | string | yes | Section heading (translatable) |
-| `image` | string | no | `qrc:` path for a section icon |
-| `showWhen` | string | no | QML expression; section hidden when falsy |
-| `keywords` | array of strings | no | Extra search terms for the section filter |
-| `controls` | array of [Control](#control) | yes* | Controls to render |
-| `component` | string | no | Escape hatch — name of a hand-written QML component to embed instead of generating controls |
-| `repeat` | [Repeat](#repeat) | no | Repeat this section for each indexed parameter instance |
-
-\* Not required when `component` is set.
-
----
+| Key | Description |
+| --- | --- |
+| `title` | Section heading (translatable). It is also the section ID that `VehicleComponent` reads from this file |
+| `image` | `qrc:` path of a section icon |
+| `showWhen` | Expression; section hidden when falsy |
+| `keywords` | Array of extra search terms |
+| `controls` | Array of [controls](#control) |
+| `component` | Hand-written QML component to use instead of `controls`; it receives `controller` |
+| `repeat` | [Repeat](#repeat) the section per indexed parameter instance |
 
 ### `control`
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `param` | string | one of `param`/`setting`/`component`/`actionButton` | MAVLink parameter name |
-| `setting` | string | — | Settings fact path, e.g. `"flyViewSettings.showAltimeter"` |
-| `label` | string | no | Override label; empty → uses `fact.shortDescription` |
-| `control` | string | no | Control type (see [Control types](#control-types)); default `textfield` |
-| `optional` | bool | see description | Parameter may not exist. Uses `getParameterFact(-1, name, false)`. Control is hidden (`visible: fact !== null`) when the parameter is absent. Set automatically unless `params` declares the parameter `required: true`. |
-| `showWhen` | string | no | Extra QML visibility expression. When combined with `optional: true`, the control is only visible when both the parameter exists *and* this expression is truthy. |
-| `enableWhen` | string | no | QML expression bound to `enabled` |
-| `indent` | bool | `false` | Indent control with `Layout.leftMargin` |
-| `warning` | bool | `false` | (label only) Render text in warning color |
-| `smallFont` | bool | `false` | (label only) Use smaller font |
-| `component` | string | no | Inline escape hatch — hand-written QML component name (with `"control": "component"`) |
+| Key | Description |
+| --- | --- |
+| `param` | MAVLink parameter name |
+| `setting` | Settings fact instead of `param`, e.g. `flyViewSettings.showAltimeter` |
+| `control` | [Control type](#control-types); default `textfield` |
+| `label` | Label; defaults to the fact's `shortDescription` |
+| `optional` | The parameter may not exist; the control is then hidden. Already the case for every `param` unless `params` declares it `required: true` |
+| `showWhen` | Visibility expression, applied on top of the existence check |
+| `enableWhen` | `enabled` expression |
+| `indent` | `true` indents the control |
 
----
+The other control keys belong to one type and are listed below.
 
 ### Control types
 
-The `control` key selects the generated widget. When omitted, the generator
-emits a text field; it does not auto-detect a widget from parameter metadata.
+The type is never auto-detected from parameter metadata. An unrecognized type, or a type whose
+required object is missing, silently becomes a text field.
 
-| `control` value | Widget | Extra keys |
+| `control` | Widget | Type-specific keys |
 | --- | --- | --- |
-| *(omitted)* | `LabelledFactTextField` (same as `textfield`) | — |
-| `combobox` | `LabelledFactComboBox` | `enumValues` for manual value/label list |
-| `textfield` | `LabelledFactTextField` | `description` for optional help text below the field |
-| `checkbox` | `FactCheckBoxSlider` | — |
+| `textfield` (default) | `LabelledFactTextField` | `description` (help text below) |
+| `combobox` | `LabelledFactComboBox` | `enumValues` |
+| `checkbox` | `FactCheckBoxSlider` | |
 | `toggleCheckbox` | `QGCCheckBoxSlider` with custom logic | `toggleCheckbox` |
-| `slider` | Slider with optional enable-checkbox and adjacent button | `sliderMin`, `sliderMax`, `enableCheckbox`, `button` |
-| `factslider` | `FactSlider` in a `QGCGroupBox` | `sliderFrom`, `sliderTo`, `majorTickStepSize`, `decimalPlaces`, `description`, `linkedParams` |
-| `radiogroup` | Label + radio buttons | `options`, `raw` |
-| `bitmask` | `FactBitmask` | `firstEntryIsAll` |
+| `slider` | Slider with optional enable checkbox and button | `sliderMin`, `sliderMax`, `enableCheckbox`, `button` |
+| `factslider` | `FactSlider` in a group box | `sliderFrom`, `sliderTo`, `majorTickStepSize`, `decimalPlaces`, `description` (help text above), `linkedParams` |
+| `radiogroup` | Label and radio buttons | `options`, `raw` |
+| `bitmask` | `FactBitmask` (ignores `label`, which is still searchable) | `firstEntryIsAll` |
 | `bitmaskCheckbox` | `FactBitMaskCheckBoxSlider` | `bitMask` |
-| `dialogButton` | Button that opens a popup dialog | `dialogButton` |
-| `actionButton` | Standalone button calling a controller method | `actionButton` |
-| `label` | Static text label | `warning`, `smallFont` |
-| `component` | Hand-written QML component | `component` |
+| `dialogButton` | Button opening a popup dialog; with `param`, beside a text field | `dialogButton` |
+| `actionButton` | Button calling a method | `actionButton` |
+| `label` | Static text from `label` | `warning`, `smallFont` |
+| `component` | Hand-written component, given `controller`; only `showWhen` and `indent` apply | `component` |
 
-#### `combobox` with `enumValues`
-
-When a parameter has no enum metadata (e.g. the firmware doesn't expose it),
-supply a manual value/label list:
-
-```json
-{
-    "param": "EK3_LOG_LEVEL",
-    "control": "combobox",
-    "optional": true,
-    "enumValues": [
-        { "value": 0, "label": "Full logging" },
-        { "value": 1, "label": "XKF4 scaled innovations only" },
-        { "value": 2, "label": "XKF4 and GSF" },
-        { "value": 3, "label": "Disabled" }
-    ]
-}
-```
-
-`value` must be a number or string. `label` must be a string.
-
-#### `textfield` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `description` | string | Help text rendered below the field in small font. Wraps the control in a `ColumnLayout`. |
-
-#### `factslider` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `sliderFrom` | number | Minimum value override |
-| `sliderTo` | number | Maximum value override |
-| `majorTickStepSize` | number | Tick interval |
-| `decimalPlaces` | number | Decimal precision |
-| `description` | string | Help text rendered above the slider |
-| `linkedParams` | object | `{ "PARAM_NAME": "expression" }` — params updated `onValueChanged` |
-
-`linkedParams` expression: `value` refers to the slider's current value.
-
-```json
-"linkedParams": {
-    "ATC_RAT_PIT_P": "value",
-    "ATC_RAT_PIT_I": "value * 2"
-}
-```
-
-#### `slider` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `sliderMin` | number | Minimum value override |
-| `sliderMax` | number | Maximum value override |
-| `enableCheckbox` | object | `{ "checked": "expr", "onClicked": "body" }` |
-| `button` | object | `{ "text": "label", "onClicked": "body", "enabled": "expr" }` |
-
-#### `radiogroup` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `options` | array | `[ { "text": "Label", "value": 0 } ]` |
-| `raw` | bool | Use `rawValue` instead of `value` for comparisons |
-
-#### `bitmask` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `firstEntryIsAll` | bool | First checkbox acts as an "all/none" toggle |
-
-#### `bitmaskCheckbox` keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `bitMask` | number | The specific bitmask value this checkbox controls |
-
----
+| Key | Value |
+| --- | --- |
+| `enumValues` | `[ { "value": 0, "label": "Disabled" } ]`, for parameters without enum metadata; `value` is a number or string |
+| `sliderMin`, `sliderMax`, `sliderFrom`, `sliderTo` | Number; overrides the range |
+| `majorTickStepSize` | Number; defaults to the fact's increment |
+| `decimalPlaces` | Number |
+| `linkedParams` | `{ "PARAM_NAME": "expression" }`, written when the slider changes; `value` is the slider value |
+| `enableCheckbox`, `button` | Same shapes as [in settings pages](../settings_qml/README.md#slider-and-info-objects) |
+| `options` | `[ { "label": "RTL", "value": "expr", "checked": "expr" } ]`; `value` is what a click writes |
+| `raw` | `true` writes `rawValue` instead of `value` |
+| `firstEntryIsAll` | `true` makes the first checkbox all/none |
+| `bitMask` | The bit this checkbox controls |
+| `toggleCheckbox` | `{ "checked": "expr", "onChecked": "body", "onUnchecked": "body" }` |
+| `dialogButton` | `{ "text": "label", "dialogComponent": "Type", "dialogParams": { "name": "expr" }, "buttonAfter": true }`; `buttonAfter: false` puts the button before the text field |
+| `actionButton` | `{ "text": "label", "onClicked": "body" }` |
+| `warning`, `smallFont` | `true` for warning color or small text |
 
 ### `repeat`
 
-Repeats a section for each indexed parameter instance (e.g. `BAT1_…`, `BAT2_…`).
+Repeats a section per instance (`BAT1_…`, `BAT2_…`). Inside it, `param` is a suffix such as
+`_SOURCE`, and expressions can build the full name with `_fullParamName()`. The section `title` must
+not contain `{index}`.
 
-| Key | Type | Description |
-| --- | --- | --- |
-| `paramPrefix` | string | Parameter prefix, e.g. `"BAT"` |
-| `probePostfix` | string | Postfix used to discover instance count, e.g. `"_SOURCE"` |
-| `startIndex` | number | First index (default `1`) |
-| `firstIndexOmitsNumber` | bool | When `true`, index 1 → `"BAT"` not `"BAT1"` |
-| `indexing` | string | Custom indexing mode (e.g. `"apm_battery"`) |
-| `enableParam` | string | Param that must differ from `disabledParamValue` for section to show |
-| `disabledParamValue` | string | Binding name for the "disabled" value |
-| `disabledSection` | object | Companion section shown for disabled instances |
-
----
+| Key | Description |
+| --- | --- |
+| `paramPrefix` | e.g. `"BAT"` |
+| `probePostfix` | Suffix probed to count instances, e.g. `"_SOURCE"` |
+| `startIndex` | First index; default `1` |
+| `firstIndexOmitsNumber` | `true` names the first instance `BAT`, not `BAT1` |
+| `indexing` | `"apm_battery"` for `BATT_`, `BATT2_` … `BATT9_`, `BATTA_` … (ignores the two keys above) |
+| `enableParam` | Hide instances whose value equals `disabledParamValue` |
+| `disabledParamValue` | The "disabled" value, usually a binding or constant name; required with `enableParam` |
+| `disabledSection` | With `enableParam`, a section listing disabled instances: `heading`, and optional `enabledParamValue` (a checkbox writes it; without it a combobox is shown) |
 
 ## Complete example
 
@@ -230,17 +156,8 @@ Repeats a section for each indexed parameter instance (e.g. `BAT1_…`, `BAT2_�
             "title": "Storage",
             "keywords": ["logging", "log", "sd card"],
             "controls": [
-                {
-                    "param": "LOG_BACKEND_TYPE",
-                    "label": "Logging backends",
-                    "optional": true,
-                    "control": "bitmask"
-                },
-                {
-                    "param": "LOG_MAX_FILES",
-                    "label": "Maximum retained log files",
-                    "optional": true
-                }
+                { "param": "LOG_BACKEND_TYPE", "control": "bitmask" },
+                { "param": "LOG_MAX_FILES", "label": "Maximum retained log files" }
             ]
         },
         {
@@ -249,7 +166,6 @@ Repeats a section for each indexed parameter instance (e.g. `BAT1_…`, `BAT2_�
                 {
                     "param": "EK3_LOG_LEVEL",
                     "label": "EKF3 logging verbosity",
-                    "optional": true,
                     "control": "combobox",
                     "enumValues": [
                         { "value": 0, "label": "Full logging" },

@@ -15,8 +15,26 @@ You can further configure video display using controls on the switcher:
   (once detached, you can move and resize the window just like any other in your OS).
   If you close the detached window the switcher will re-lock to the QGC Fly view.
 
+## Full Screen
+
+Press the button in the top right corner of the video, or double-click the video, to hide the toolbar, the map and the
+tools around it. The button is there while the video is in the foreground, with or without a vehicle connected. Press
+it, or double-click, again to bring everything back.
+
+Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
+to the vehicle is lost, or when there is no video to show any more.
+
+::: warning
+The virtual joysticks are hidden as well: don't use full screen while you fly with them.
+:::
+
+## When There Is No Picture
+
 When a stream is lost, its last picture stays on screen, dimmed, under **VIDEO LOST - RECONNECTING** until the video
 returns. A stream you stop or change is cleared instead.
+
+When no new picture has arrived for 2 seconds, the last one is dimmed under **VIDEO FROZEN**, in full screen too: don't
+steer by it. The video goes on with the next picture, or counts as lost if none arrives.
 
 A video view without a picture says why: **WAITING FOR VIDEO** until the stream arrives, **VIDEO DISABLED WHILE
 DISARMED** while [Disable Video Stream When Disarmed](../settings_view/video.md#settings) keeps it off for a disarmed
@@ -83,14 +101,15 @@ Tap a tile to make it the main picture:
   aren't connected to again.
 - The USB camera becomes the main picture, and the stream takes the camera's tile. Tap the stream's tile to change them
   back. This choice is saved: the camera is the main picture again the next time _QGroundControl_ starts, and each time
-  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**.
+  it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**. Meanwhile, taps, drags
+  and pinches on the video don't move the gimbal or control the vehicle's camera, whose picture it isn't.
 
-A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO LOST - RECONNECTING** while its stream is lost, as
-the main picture does. The tiles are not shown in the video switcher window. While the video is there, their streams
-aren't decoded, and once it has been there for 15 seconds they are disconnected, so that tiles nobody sees take none
-of the link's bandwidth. Back in the foreground within that time, the video finds its tiles playing. After it, and
-when _QGroundControl_ starts with the video in the switcher window, the tiles connect once the video is in the
-foreground. A USB camera in a tile is turned off and on the same way.
+A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO FROZEN** or **VIDEO LOST - RECONNECTING** over a
+picture that isn't live, as the main picture does. The tiles are not shown in the video switcher window. While the video
+is there, their streams aren't decoded, and once it has been there for 15 seconds they are disconnected, so that tiles
+nobody sees take none of the link's bandwidth. Back in the foreground within that time, the video finds its tiles
+playing. After it, and when _QGroundControl_ starts with the video in the switcher window, the tiles connect once the
+video is in the foreground. A USB camera in a tile is turned off and on the same way.
 
 The vehicle is asked to send each stream that has a tile, and to stop it once it has none, so every tile takes some of
 the link's bandwidth, as well as a video decoder on the ground station.
@@ -109,7 +128,7 @@ dropdown shows, about once a second:
   user name, password or query values.
 - **Camera stream**: the name of the stream a MAVLink camera advertises.
 - **Frame rate**: frames shown per second, averaged over the last three seconds.
-- **Dropped**: frames dropped since the stream started because display couldn't keep up.
+- **Dropped**: frames dropped since the stream started because decoding or display couldn't keep up.
 - **Bitrate**: compressed video received, averaged over the last three seconds.
 - **Video**: resolution and video format, such as H.264.
 - **Keyframe interval**: the time between the last two keyframes. A long interval makes the picture take longer to
@@ -120,16 +139,22 @@ dropdown shows, about once a second:
   takes over. It gets its turn again when the decoder setting changes or QGroundControl restarts.
 - **Display path**: how decoded frames reach the screen: `CPU`, or the zero-copy GPU path (for example `DMABuf`, `GL`
   or `D3D11`). **GPU fallbacks** counts frames the GPU path couldn't import, which took the CPU path instead.
-- **Latency**: the delay the video pipeline adds on top of the network (mostly the RTP jitter buffer, and the frames
-  that [Software decoder threads](../settings_view/video.md#settings) above 1 hold).
+- **Latency**: how long a frame takes from its arrival to being handed to the display, measured over the last second:
+  mostly the RTP jitter buffer, and the frames the decoder holds back, as with
+  [Software decoder threads](../settings_view/video.md#settings) above 1. The delays of the camera, the network and
+  the screen come on top, so it isn't the whole delay from the camera to your eyes. Not shown with the Qt Multimedia
+  video backend.
 - **Packet loss** and **Jitter** (RTP streams only: UDP h.264/h.265 and RTSP): the share of packets lost over the last
   second (with the number lost since the stream started), and the variation in packet arrival times.
   Lost are the packets that never arrived, and those dropped on arrival: too late for the **RTP jitter latency**, or
   because more came at once than it holds, as after a link stalls.
-  They are not shown for MPEG-TS streams. A UDP stream's packets are counted as they arrive, so one that arrives out of
-  order counts as lost until it arrives; in **Low Latency Mode** there is also no jitter buffer to wait for it.
+  They are not shown for MPEG-TS streams, nor for RTSP streams with the FFmpeg video backend. A UDP stream's packets
+  are counted as they arrive, so one that arrives out of order counts as lost until it arrives; in **Low Latency Mode**
+  there is also no jitter buffer to wait for it. The FFmpeg video backend counts one as lost when it stops waiting for
+  it, after 20 ms at most in that mode.
 - **Late / duplicate packets** (RTP streams only): packets that arrived after their playout time, and packets that
-  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them.
+  arrived twice. They are not shown for UDP streams in **Low Latency Mode**, which has no jitter buffer to tell them, nor
+  with the FFmpeg video backend.
 - **Retransmissions** (RTSP): lost packets QGroundControl asked the camera to send again, and how many arrived in time.
 - **Uptime**: how long the stream has played since it last connected. **Reconnects** counts the times it came back
   after a loss.

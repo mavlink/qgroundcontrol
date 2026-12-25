@@ -72,10 +72,8 @@ void GPSCommandChannel::failControl(const QString& detail)
 
 QString GPSCommandChannel::_commandFailure(const QByteArray& label, GPSCommandOutcome outcome) const
 {
-    const QString verb =
-        outcome == GPSCommandOutcome::Rejected ? QStringLiteral("rejected") : QStringLiteral("did not acknowledge");
-    return QStringLiteral("%1 receiver %2 '%3'")
-        .arg(gpsReceiverName(_runtime.family().type), verb, QString::fromUtf8(label));
+    const QString verb = outcome == GPSCommandOutcome::Rejected ? QStringLiteral("rejected") : QStringLiteral("did not acknowledge");
+    return QStringLiteral("%1 receiver %2 '%3'").arg(gpsReceiverName(_runtime.family().type), verb, QString::fromUtf8(label));
 }
 
 void GPSCommandChannel::failSequence(const GPSCommandSequence::Result& result)
@@ -85,8 +83,7 @@ void GPSCommandChannel::failSequence(const GPSCommandSequence::Result& result)
 
 void GPSCommandChannel::_describeFailure()
 {
-    if (!_errorDetail.isEmpty() || _error == GPSProtocolError::Cancelled || _command.command.isEmpty() ||
-        _command.succeeded()) {
+    if (!_errorDetail.isEmpty() || _error == GPSProtocolError::Cancelled || _command.command.isEmpty() || _command.succeeded()) {
         return;
     }
     _errorDetail = _commandFailure(_command.command, _command.outcome);
@@ -95,23 +92,35 @@ void GPSCommandChannel::_describeFailure()
 void GPSCommandChannel::failNoAnswer(std::span<const unsigned> rates)
 {
     const QString receiver = gpsReceiverName(_runtime.family().type);
-    failControl(rates.empty()
-                    ? QStringLiteral("The %1 receiver link cannot run at the requested baud rate").arg(receiver)
-                    : QStringLiteral("No %1 receiver answered at %2 baud").arg(receiver, gpsRateList(rates)));
+    failControl(rates.empty() ? QStringLiteral("The %1 receiver link cannot run at the requested baud rate").arg(receiver)
+                              : QStringLiteral("No %1 receiver answered at %2 baud").arg(receiver, gpsRateList(rates)));
+}
+
+bool GPSCommandChannel::acceptModel(const QByteArray& model, const QString& identity, const GPSKnownReceiver& expected)
+{
+    if (expected.matchesModel(QString::fromUtf8(model))) {
+        return true;
+    }
+    if (!failed()) {
+        failControl(GPSProtocolError::DifferentReceiver);
+        setErrorDetail(gpsDifferentReceiverText(identity, expected));
+    }
+    return false;
 }
 
 GPSCommandOutcome GPSCommandChannel::failureOutcome() const
 {
     switch (_error) {
-        case GPSProtocolError::None:
-            return GPSCommandOutcome::Pending;
-        case GPSProtocolError::Cancelled:
-            return GPSCommandOutcome::Cancelled;
-        case GPSProtocolError::Transport:
-        case GPSProtocolError::Protocol:
-        case GPSProtocolError::InvalidArgument:
-        case GPSProtocolError::ConsentRequired:
-            return GPSCommandOutcome::TransportError;
+    case GPSProtocolError::None:
+        return GPSCommandOutcome::Pending;
+    case GPSProtocolError::Cancelled:
+        return GPSCommandOutcome::Cancelled;
+    case GPSProtocolError::Transport:
+    case GPSProtocolError::Protocol:
+    case GPSProtocolError::InvalidArgument:
+    case GPSProtocolError::ConsentRequired:
+    case GPSProtocolError::DifferentReceiver:
+        return GPSCommandOutcome::TransportError;
     }
     return GPSCommandOutcome::TransportError;
 }
@@ -119,6 +128,7 @@ GPSCommandOutcome GPSCommandChannel::failureOutcome() const
 void GPSCommandChannel::_resetError()
 {
     _error = GPSProtocolError::None;
+    _baudSearchExhausted = false;
     _errorDetail.clear();
 }
 
@@ -145,8 +155,7 @@ void GPSCommandChannel::beginCommand(GPSConfigurationStep step)
     _command.startedAtUs = nowUs();
     _command.command = std::move(step.command);
     _command.required = step.required;
-    _commandDeadline.untilUs =
-        std::min(_operationDeadline.untilUs, GPSDeadline::after(_command.startedAtUs, step.timeout).untilUs);
+    _commandDeadline.untilUs = std::min(_operationDeadline.untilUs, GPSDeadline::after(_command.startedAtUs, step.timeout).untilUs);
     _commandCompleted = false;
 }
 
@@ -168,11 +177,9 @@ int GPSCommandChannel::read(std::span<uint8_t> buffer, std::chrono::milliseconds
     if (failed() || !buffer.data() || buffer.empty()) {
         return failed() ? -1 : 0;
     }
-    const auto result =
-        _runtime._io.read(buffer, {std::min(_operationDeadline.untilUs, GPSDeadline::after(nowUs(), timeout).untilUs)});
+    const auto result = _runtime._io.read(buffer, {std::min(_operationDeadline.untilUs, GPSDeadline::after(nowUs(), timeout).untilUs)});
     _errorDetail = result.detail;
-    if (result.status == GPSReadStatus::Data && result.bytesRead >= 0 &&
-        static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+    if (result.status == GPSReadStatus::Data && result.bytesRead >= 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
         return result.bytesRead;
     }
     if (result.status == GPSReadStatus::TimedOut && result.bytesRead == 0) {
@@ -180,9 +187,7 @@ int GPSCommandChannel::read(std::span<uint8_t> buffer, std::chrono::milliseconds
     }
     _error = result.status == GPSReadStatus::Cancelled ? GPSProtocolError::Cancelled : GPSProtocolError::Transport;
     if (_error != GPSProtocolError::Cancelled) {
-        qCWarning(logCategory()).noquote() << QStringLiteral("Receiver read failed (status %1): %2")
-                                                  .arg(static_cast<int>(result.status))
-                                                  .arg(_errorDetail);
+        qCWarning(logCategory()).noquote() << QStringLiteral("Receiver read failed (status %1): %2").arg(static_cast<int>(result.status)).arg(_errorDetail);
     }
     return -1;
 }
@@ -207,19 +212,16 @@ bool GPSCommandChannel::write(QByteArrayView bytes)
         _error = GPSProtocolError::InvalidArgument;
         return false;
     }
-    const uint64_t deadline =
-        std::min(_operationDeadline.untilUs, _commandCompleted ? UINT64_MAX : _commandDeadline.untilUs);
+    const uint64_t deadline = std::min(_operationDeadline.untilUs, _commandCompleted ? UINT64_MAX : _commandDeadline.untilUs);
     // A late command that wrote nothing just times out. A late later part goes to the transport, whose sticky failure
     // stops the session rather than leave a torn frame on the link.
     if (nowUs() >= deadline && (_commandCompleted || _command.acceptedBytes == 0)) {
         finishCommand(GPSCommandOutcome::TimedOut);
         return false;
     }
-    const auto result =
-        _runtime._io.cancelToken.isCancelled()
-            ? GPSWriteResult{GPSWriteStatus::Cancelled}
-            : _runtime._io.write({reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())},
-                                 {deadline});
+    const auto result = _runtime._io.cancelToken.isCancelled()
+        ? GPSWriteResult{GPSWriteStatus::Cancelled}
+        : _runtime._io.write({reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())}, {deadline});
     const auto length = bytes.size();
     _errorDetail = result.detail;
     // A write outside an attempt belongs to no reported evidence.
@@ -227,8 +229,7 @@ bool GPSCommandChannel::write(QByteArrayView bytes)
         _command.acceptedBytes += result.acceptedBytes;
         _command.writtenBytes += result.writtenBytes;
     }
-    if (result.status == GPSWriteStatus::Completed && result.acceptedBytes == length && result.writtenBytes == length &&
-        result.uncertainBytes() == 0) {
+    if (result.status == GPSWriteStatus::Completed && result.acceptedBytes == length && result.writtenBytes == length && result.uncertainBytes() == 0) {
         return true;
     }
     if (result.status == GPSWriteStatus::Unsupported && result.acceptedBytes == 0 && result.writtenBytes == 0) {
@@ -236,8 +237,7 @@ bool GPSCommandChannel::write(QByteArrayView bytes)
         return false;
     }
     // The transport found the command late before taking any of its bytes, as the check above can just miss.
-    if (result.status == GPSWriteStatus::TimedOut && result.acceptedBytes == 0 && result.writtenBytes == 0 &&
-        (_commandCompleted || _command.acceptedBytes == 0)) {
+    if (result.status == GPSWriteStatus::TimedOut && result.acceptedBytes == 0 && result.writtenBytes == 0 && (_commandCompleted || _command.acceptedBytes == 0)) {
         finishCommand(GPSCommandOutcome::TimedOut);
         return false;
     }
@@ -253,8 +253,7 @@ bool GPSCommandChannel::write(QByteArrayView bytes)
             _errorDetail = QStringLiteral("Could not write '%2' to the %1 receiver").arg(receiver, command);
         }
     }
-    finishCommand(result.status == GPSWriteStatus::Cancelled ? GPSCommandOutcome::Cancelled
-                                                             : GPSCommandOutcome::TransportError);
+    finishCommand(result.status == GPSWriteStatus::Cancelled ? GPSCommandOutcome::Cancelled : GPSCommandOutcome::TransportError);
     return false;
 }
 
@@ -269,8 +268,7 @@ GPSBaudStatus GPSCommandChannel::_setBaudrate(unsigned baudrate)
         return GPSBaudStatus::Error;
     }
     _errorDetail.clear();
-    const auto status =
-        _runtime._io.cancelToken.isCancelled() ? GPSBaudStatus::Cancelled : _runtime._io.setBaudrate(baudrate);
+    const auto status = _runtime._io.cancelToken.isCancelled() ? GPSBaudStatus::Cancelled : _runtime._io.setBaudrate(baudrate);
     if (status == GPSBaudStatus::Cancelled) {
         _error = GPSProtocolError::Cancelled;
     } else if (status == GPSBaudStatus::Error) {
@@ -333,8 +331,7 @@ void GPSCommandChannel::_clearReply()
     _replyMatcher = {};
 }
 
-GPSConfigurationEvidence GPSCommandChannel::_transact(GPSConfigurationStep step, QByteArrayView bytes,
-                                                      ReplyMatcher matcher)
+GPSConfigurationEvidence GPSCommandChannel::_transact(GPSConfigurationStep step, QByteArrayView bytes, ReplyMatcher matcher)
 {
     const auto guard = qScopeGuard([this] { _clearReply(); });
     _replyMatcher = std::move(matcher);
@@ -393,8 +390,7 @@ GPSCommandSequence::Result GPSCommandChannel::runSequence(const GPSCommandSequen
             }
         }
         if (!result.succeeded() && (command.step.required || failed())) {
-            return GPSCommandSequence::Result{
-                .failedStep = index, .failedLabel = command.step.command, .outcome = result.outcome};
+            return GPSCommandSequence::Result{.failedStep = index, .failedLabel = command.step.command, .outcome = result.outcome};
         }
     }
     return GPSCommandSequence::Result{};
@@ -409,8 +405,7 @@ bool GPSCommandChannel::runRequired(const GPSCommandSequence& sequence)
     return result.succeeded();
 }
 
-GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candidates, unsigned baud,
-                                               GPSBaudProbeFunction probe)
+GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candidates, unsigned baud, GPSBaudProbeFunction probe)
 {
     std::vector<unsigned> order;
     if (baud) {
@@ -421,10 +416,14 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             // Detection may recognise a receiver by its traffic at a rate the family does not list.
             std::erase(order, _detectedBaud);
             order.insert(order.begin(), _detectedBaud);
+        } else if (const auto match = std::ranges::find(order, _preferredBaud); match != order.end()) {
+            std::rotate(order.begin(), match, match + 1);
         }
     }
     GPSBaudDetection result{.baud = baud};
+    unsigned index = 0;
     for (const unsigned candidate : order) {
+        ++index;
         result.baud = candidate;
         const GPSBaudStatus status = _setBaudrate(candidate);
         if (status == GPSBaudStatus::Unsupported && !baud) {
@@ -435,6 +434,9 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             return result;
         }
         result.probed.push_back(candidate);
+        if (_runtime._observer.baudProbeStarted) {
+            _runtime._observer.baudProbeStarted(candidate, index, static_cast<unsigned>(order.size()));
+        }
         const GPSBaudProbe outcome = probe();
         if (outcome == GPSBaudProbe::Found) {
             result.found = true;
@@ -444,6 +446,7 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             return result;
         }
     }
+    _baudSearchExhausted = true;
     return result;
 }
 

@@ -1,11 +1,12 @@
 #include "ActuatorComponent.h"
-#include "MAVLinkLib.h"
-#include "QGCApplication.h"
-#include "GeometryImage.h"
-#include "Actuators/Actuators.h"
-#include "Vehicle.h"
 
 #include <QtQml/QQmlApplicationEngine>
+
+#include "Actuators/Actuators.h"
+#include "GeometryImage.h"
+#include "MAVLinkLib.h"
+#include "QGCApplication.h"
+#include "Vehicle.h"
 
 static bool imageProviderAdded{false};
 
@@ -102,8 +103,7 @@ QList<VehicleSummaryItem> ActuatorComponent::summaryItems() const
     const QMap<int, QStringList> channels = _actuators.channelsByFunction();
     for (auto it = channels.cbegin(); it != channels.cend(); ++it) {
         const QString label = mixer->getSpecificLabelForFunction(it.key());
-        items.append({label.isEmpty() ? tr("Function %1").arg(it.key()) : label,
-                      it.value().join(QStringLiteral(", ")), VehicleSummaryItem::Normal, groupTitle(it.key())});
+        items.append({label.isEmpty() ? tr("Function %1").arg(it.key()) : label, it.value().join(QStringLiteral(", ")), VehicleSummaryItem::Normal, groupTitle(it.key())});
     }
 
     return items;

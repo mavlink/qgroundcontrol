@@ -4,21 +4,13 @@
 # Support/ beside the suites that share them; includes are rooted here.
 # ============================================================================
 
-# Adds each suite, <path>.cc and <path>.h, to the application and registers it with CTest under its file name and
-# @a labels. File-local helpers reuse names across suites (Receiver, SCENARIOS, ...), so the suites stay out of unity
-# batches. The GPS label is passed explicitly: the directory's label does not reach add_qgc_test(); a check below
-# enforces it.
+# Adds each suite with add_qgc_test_suites(), under @a labels. File-local helpers reuse names across suites (Receiver,
+# SCENARIOS, ...), so the suites stay out of unity batches. The GPS label is passed explicitly: the directory's label
+# does not reach add_qgc_test(); a check below enforces it.
 function(qgc_add_gps_suites labels)
+    add_qgc_test_suites(${ARGN} LABELS ${labels} GPS)
     foreach(_suite IN LISTS ARGN)
-        get_filename_component(_suite_name "${_suite}" NAME)
-        target_sources(
-            QGCUnitTests
-            PRIVATE
-                ${_suite}.cc
-                ${_suite}.h
-        )
         set_property(SOURCE ${_suite}.cc TARGET_DIRECTORY QGCUnitTests PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
-        add_qgc_test(${_suite_name} LABELS ${labels} GPS)
     endforeach()
 endfunction()
 
@@ -26,30 +18,42 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_sources(
     QGCUnitTests
     PRIVATE
+        Corrections/Support/CorrectionFixture.h
+        Corrections/Support/ScriptedCorrectionLink.h
         NTRIP/Support/CasterSession.h
         NTRIP/Support/MockNTRIPTransport.h
+        NTRIP/Support/NTRIPTestBase.h
         NTRIP/Support/NTRIPTestHelpers.h
         NTRIP/Support/NTRIPTlsTestFixtures.h
         NTRIP/Support/ScriptedNTRIPCaster.h
+        Qml/Support/GPSBaseStationMapFixture.h
         Qml/Support/GPSPanelFixtures.h
         Receiver/Support/GPSReceiverTestSupport.h
+        Receiver/Support/PassiveSerialTransport.h
         Receiver/Support/ScriptedReceiverWorker.h
         Support/GPSQmlTestHelpers.h
         Support/GPSTestHelpers.h
+        Support/RTKTestSites.h
 )
 
 set(_qgc_gps_suites
     GPSManagerTest
-    GPSReceiverSettingsBindingTest
+    GPSSettingsBindingsTest
+    Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
     Corrections/GPSCorrectionSelectorTest
+    Corrections/RTCMCasterTest
     Corrections/RTCMMAVLinkPacketTest
     Corrections/RTCMMAVLinkTest
     Corrections/RTCMUdpInputTest
-    NTRIP/HTTP/NTRIPConfigurationTest
+    NTRIP/HTTP/NTRIPConnectionConfigTest
     NTRIP/HTTP/NTRIPHttpCodecTest
     NTRIP/HTTP/NTRIPHttpSessionTest
+    NTRIP/NTRIPCaptureTest
+    NTRIP/NTRIPCasterSelectorTest
+    NTRIP/NTRIPConnectionPolicyTest
     NTRIP/NTRIPConnectionStatsTest
+    NTRIP/NTRIPFailoverTest
     NTRIP/NTRIPGgaReporterTest
     NTRIP/NTRIPHttpTransportTest
     NTRIP/NTRIPManagerTest
@@ -58,16 +62,26 @@ set(_qgc_gps_suites
     NTRIP/NTRIPTlsTest
     Positioning/GPSSourceHealthTest
     Positioning/PositionManagerTest
+    Qml/GNSSPageTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
+    Qml/GPSPositionReceiverTest
     Qml/GPSReceiverSettingsTest
+    Qml/GPSSatelliteChartsTest
+    Qml/GPSSatelliteViewTest
+    Qml/NTRIPMountpointBrowserTest
+    Qml/NTRIPSavedCastersTest
     Receiver/GPSBaseStationSettingsTest
     Receiver/GPSReceiverConnectionPolicyTest
+    Receiver/GPSReceiverDiagnosticsTest
     Receiver/GPSReceiverFactGroupTest
+    Receiver/GPSReceiverRecorderTest
     Receiver/GPSReceiverTest
+    Receiver/GPSSiteAveragingTest
+    Receiver/GPSSolutionHistoryTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
-qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest)
+qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest Qml/GPSBaseStationMapTest)
 
 add_subdirectory(Core)
 add_subdirectory(NTRIP/HTTP/Fuzz)

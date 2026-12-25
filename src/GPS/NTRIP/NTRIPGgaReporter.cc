@@ -14,43 +14,40 @@
 QGC_LOGGING_CATEGORY(NTRIPGgaReporterLog, "GPS.NTRIPGgaProvider")
 
 namespace {
+
 QString sourceName(NTRIPGgaReporter::PositionSource source)
 {
-    return QString::fromLatin1(
-        QMetaEnum::fromType<NTRIPGgaReporter::PositionSource>().valueToKey(static_cast<int>(source)));
+    return QString::fromLatin1(QMetaEnum::fromType<NTRIPGgaReporter::PositionSource>().valueToKey(static_cast<int>(source)));
 }
 
 unsigned ggaQuality(GPSFixQuality quality)
 {
     using Quality = GPSFixQuality;
     switch (quality) {
-        case Quality::NoFix:
-            return NMEA::GgaQuality::INVALID;
-        case Quality::Differential:
-            return NMEA::GgaQuality::DIFFERENTIAL;
-        case Quality::RTKFloat:
-            return NMEA::GgaQuality::RTK_FLOAT;
-        case Quality::RTKFixed:
-            return NMEA::GgaQuality::RTK_FIXED;
-        case Quality::Extrapolated:
-        case Quality::Unknown:
-            return NMEA::GgaQuality::ESTIMATED;
-        case Quality::Fix2D:
-        case Quality::Fix3D:
-            return NMEA::GgaQuality::GPS;
+    case Quality::NoFix:
+        return NMEA::GgaQuality::INVALID;
+    case Quality::Differential:
+        return NMEA::GgaQuality::DIFFERENTIAL;
+    case Quality::RTKFloat:
+        return NMEA::GgaQuality::RTK_FLOAT;
+    case Quality::RTKFixed:
+        return NMEA::GgaQuality::RTK_FIXED;
+    case Quality::Extrapolated:
+    case Quality::Unknown:
+        return NMEA::GgaQuality::ESTIMATED;
+    case Quality::Fix2D:
+    case Quality::Fix3D:
+    case Quality::Static:
+        return NMEA::GgaQuality::GPS;
     }
     return NMEA::GgaQuality::INVALID;
 }
 
 bool reportable(const std::optional<GPSObservation>& observation)
 {
-    if (!observation || observation->altitudeDatum != GPSAltitudeDatum::MeanSeaLevel ||
-        observation->fixQuality == GPSFixQuality::NoFix) {
-        return false;
-    }
-    const QGeoCoordinate coordinate = observation->position.coordinate();
-    return coordinate.isValid() && qIsFinite(coordinate.altitude());
+    return observation && observation->receiverFixValid.value_or(true) && observation->fixQuality != GPSFixQuality::NoFix && observation->position.coordinate().isValid();
 }
+
 }  // namespace
 
 NTRIPGgaReporter::NTRIPGgaReporter(QObject* parent, RuntimeScheduler* scheduler)
@@ -62,16 +59,16 @@ NTRIPGgaReporter::NTRIPGgaReporter(QObject* parent, RuntimeScheduler* scheduler)
 QString NTRIPGgaReporter::_sourceLabel(PositionSource source)
 {
     switch (source) {
-        case PositionSource::VehicleGPS:
-            return tr("Vehicle GPS");
-        case PositionSource::VehicleEKF:
-            return tr("Vehicle EKF");
-        case PositionSource::RTKReceiver:
-            return tr("RTK Receiver");
-        case PositionSource::GCSPosition:
-            return tr("GCS Position");
-        case PositionSource::Auto:
-            break;
+    case PositionSource::VehicleGPS:
+        return tr("Vehicle GPS");
+    case PositionSource::VehicleEKF:
+        return tr("Vehicle EKF");
+    case PositionSource::RTKReceiver:
+        return tr("RTK Receiver");
+    case PositionSource::GCSPosition:
+        return tr("GCS Position");
+    case PositionSource::Auto:
+        break;
     }
     return {};
 }
@@ -156,17 +153,16 @@ void NTRIPGgaReporter::_sendGGA()
 
     const GPSObservation& position = *selection.position;
     const QGeoCoordinate coordinate = position.position.coordinate();
+    const double altitude = position.altitudeMslMeters().value_or(qQNaN());
+    const double ellipsoid = position.altitudeEllipsoidMeters.value_or(qQNaN());
     const NMEA::GGA fix{
         .latitude = coordinate.latitude(),
         .longitude = coordinate.longitude(),
-        .altitude = coordinate.altitude(),
-        .hdop = position.horizontalDop && qIsFinite(*position.horizontalDop) && *position.horizontalDop >= 0
-                    ? *position.horizontalDop
-                    : qQNaN(),
+        .altitude = altitude,
+        .geoidSeparation = qIsFinite(ellipsoid) ? ellipsoid - altitude : qQNaN(),
+        .hdop = position.horizontalDop && qIsFinite(*position.horizontalDop) && *position.horizontalDop >= 0 ? *position.horizontalDop : qQNaN(),
         .quality = ggaQuality(position.fixQuality),
-        .satellitesUsed = position.satellitesUsed && *position.satellitesUsed >= 0
-                              ? std::optional<unsigned>(static_cast<unsigned>(*position.satellitesUsed))
-                              : std::nullopt,
+        .satellitesUsed = position.satellitesUsed && *position.satellitesUsed >= 0 ? std::optional<unsigned>(static_cast<unsigned>(*position.satellitesUsed)) : std::nullopt,
     };
     const QByteArray gga = NMEAUtils::makeGGA(fix, QDateTime::currentDateTimeUtc().time());
     _transport->sendNMEA(gga);
@@ -207,13 +203,11 @@ void NTRIPGgaReporter::_logSelection(PositionSource requested, const SelectedPos
         return;
     }
     if (!selection.position) {
-        qCDebug(NTRIPGgaReporterLog).noquote()
-            << QStringLiteral("GGA source selection: requested=%1 no eligible source").arg(sourceName(requested));
+        qCDebug(NTRIPGgaReporterLog).noquote() << QStringLiteral("GGA source selection: requested=%1 no eligible source").arg(sourceName(requested));
         return;
     }
     const bool fallback = requested == PositionSource::Auto && selection.source != PositionSource::VehicleGPS;
     const QString fallbackText = fallback ? QStringLiteral("yes") : QStringLiteral("no");
     qCDebug(NTRIPGgaReporterLog).noquote()
-        << QStringLiteral("GGA source selection: requested=%1 provider=%2 fallback=%3")
-               .arg(sourceName(requested), sourceName(selection.source), fallbackText);
+        << QStringLiteral("GGA source selection: requested=%1 provider=%2 fallback=%3").arg(sourceName(requested), sourceName(selection.source), fallbackText);
 }

@@ -4,6 +4,8 @@
 #include <QtQml/QQmlContext>
 #include <QtQml/QQmlEngine>
 #include <QtQml/QQmlError>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 
 #include "SerialLink.h"
 
@@ -15,18 +17,20 @@ struct SerialSettingsPage
     /// Leaves page null, and error telling why, if the page cannot be made.
     void create(SerialConfiguration& config)
     {
-        engine.addImportPath(QStringLiteral("qrc:/qml"));
-        QQmlComponent inventoryComponent(&engine);
+        QQmlComponent inventoryComponent(UnitTest::sharedQmlEngine());
         inventoryComponent.setData(R"(
             import QtQml
             QtObject {
                 property var serialPorts: []
                 property var serialPortStrings: []
+                property var serialPortLinks: []
                 property var serialBaudRates: ["57600"]
                 property var portsWithoutFlowControl: []
+                property var portLinks: ({})
                 signal commPortsChanged()
                 signal commPortStringsChanged()
                 function serialPortHasFlowControl(name) { return portsWithoutFlowControl.indexOf(name) < 0 }
+                function serialPortLinkTo(name) { return portLinks[name] || "" }
             }
         )",
                                    QUrl());
@@ -35,23 +39,21 @@ struct SerialSettingsPage
             error = inventoryComponent.errorString();
             return;
         }
-        engine.rootContext()->setContextProperty(QStringLiteral("subEditConfig"), &config);
+        context.setContextProperty(QStringLiteral("subEditConfig"), &config);
         for (const auto* name : {"_rowSpacing", "_colSpacing", "_secondColumnWidth"}) {
-            engine.rootContext()->setContextProperty(QString::fromLatin1(name), 100);
+            context.setContextProperty(QString::fromLatin1(name), 100);
         }
-        QQmlComponent component(&engine,
-                                QUrl(QStringLiteral("qrc:/qml/QGroundControl/AppSettings/SerialSettings.qml")));
+        QQmlComponent component(UnitTest::sharedQmlEngine(), QUrl(QStringLiteral("qrc:/qml/QGroundControl/AppSettings/SerialSettings.qml")));
         (void) QTest::qWaitFor([&component] { return !component.isLoading(); }, TestTimeout::mediumMs());
         if (component.isReady()) {
-            page.reset(component.createWithInitialProperties(
-                {{QStringLiteral("linkManager"), QVariant::fromValue(inventory.get())}}));
+            page.reset(component.createWithInitialProperties({{QStringLiteral("linkManager"), QVariant::fromValue(inventory.get())}}, &context));
         }
         if (!page) {
             error = component.errorString();
         }
     }
 
-    QQmlEngine engine;
+    QQmlContext context{UnitTest::sharedQmlEngine()->rootContext()};
     std::unique_ptr<QObject> inventory;
     std::unique_ptr<QObject> page;
     QString error;
@@ -69,7 +71,9 @@ void SerialSettingsTest::_hotplugKeepsPortIdentity()
     QObject* const page = settings.page.get();
     auto* combo = page->findChild<QObject*>(QStringLiteral("serialPortCombo"));
     QVERIFY(combo);
-    QVERIFY(!combo->property("enabled").toBool());
+    // With no port to choose, the box is used only where a path can be typed
+    const bool editable = combo->property("editable").toBool();
+    QCOMPARE(combo->property("enabled").toBool(), editable);
     const auto update = [&](const QStringList& paths, const QStringList& labels) {
         inventory->setProperty("serialPorts", paths);
         inventory->setProperty("serialPortStrings", labels);
@@ -88,7 +92,7 @@ void SerialSettingsTest::_hotplugKeepsPortIdentity()
     QCOMPARE(config.portName(), QStringLiteral("/test/B"));
     QVERIFY(update({}, {}));
     QCOMPARE(config.portName(), QStringLiteral("/test/B"));
-    QVERIFY(!combo->property("enabled").toBool());
+    QCOMPARE(combo->property("enabled").toBool(), editable);
 }
 
 void SerialSettingsTest::_portWithoutFlowControlGetsNone()
@@ -139,7 +143,7 @@ void SerialSettingsTest::_losingItsConfigurationIsQuiet()
     SerialConfiguration config(QStringLiteral("Settings test"));
     QStringList warnings;
     SerialSettingsPage settings;
-    (void) connect(&settings.engine, &QQmlEngine::warnings, this, [&warnings](const QList<QQmlError>& errors) {
+    (void) connect(UnitTest::sharedQmlEngine(), &QQmlEngine::warnings, &settings.context, [&warnings](const QList<QQmlError>& errors) {
         for (const QQmlError& error : errors) {
             warnings.append(error.toString());
         }
@@ -148,9 +152,207 @@ void SerialSettingsTest::_losingItsConfigurationIsQuiet()
     QVERIFY2(settings.page, qPrintable(settings.error));
 
     // The link editor gives up the configuration it edits before its page is gone.
-    settings.engine.rootContext()->setContextProperty(QStringLiteral("subEditConfig"),
-                                                      QVariant::fromValue<QObject*>(nullptr));
+    settings.context.setContextProperty(QStringLiteral("subEditConfig"), QVariant::fromValue<QObject*>(nullptr));
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 
-UT_REGISTER_TEST(SerialSettingsTest, TestLabel::Unit, TestLabel::Comms)
+void SerialSettingsTest::_portCanBeTypedOrChosenAsALink()
+{
+    SerialConfiguration config(QStringLiteral("Settings test"));
+    SerialSettingsPage settings;
+    settings.create(config);
+    QVERIFY2(settings.page, qPrintable(settings.error));
+    QObject* const inventory = settings.inventory.get();
+    QObject* const page = settings.page.get();
+    auto* combo = page->findChild<QObject*>(QStringLiteral("serialPortCombo"));
+    QVERIFY(combo);
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QVERIFY(combo->property("editable").toBool());
+
+    const QString port = QStringLiteral("/dev/ttyACM4");
+    const QString link = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_Pixhawk6X_0123-if00");
+    inventory->setProperty("serialPorts", QStringList{port});
+    inventory->setProperty("serialPortStrings", QStringList{QStringLiteral("ttyACM4")});
+    inventory->setProperty("serialPortLinks", QStringList{link});
+    inventory->setProperty("portLinks", QVariantMap{{port, link}});
+    QVERIFY(QMetaObject::invokeMethod(inventory, "commPortsChanged"));
+
+    // Links to ports are offered first, as the paths that a link keeps, and a new link takes the first port by one
+    QCOMPARE(combo->property("count").toInt(), 2);
+    QCOMPARE(config.portName(), link);
+    QCOMPARE(combo->property("currentIndex").toInt(), 0);
+    QCOMPARE(combo->property("editText").toString(), link);
+
+    // The port itself can still be chosen
+    QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, 1)));
+    QCOMPARE(config.portName(), port);
+    QCOMPARE(combo->property("editText").toString(), QStringLiteral("ttyACM4"));
+
+    // A typed path is kept, and then listed
+    const QString alias = QStringLiteral("/dev/pixhawk");
+    QVERIFY(combo->setProperty("editText", QStringLiteral(" %1 ").arg(alias)));
+    QVERIFY(QMetaObject::invokeMethod(combo, "accepted"));
+    QCOMPARE(config.portName(), alias);
+    QCOMPARE(combo->property("currentText").toString(), alias);
+    QCOMPARE(combo->property("count").toInt(), 3);
+
+    // The name of a listed port, typed, is that port
+    QVERIFY(combo->setProperty("editText", QStringLiteral("ttyACM4")));
+    QVERIFY(QMetaObject::invokeMethod(combo, "accepted"));
+    QCOMPARE(config.portName(), port);
+
+    // Ok takes a path still being typed
+    const QString byPath = QStringLiteral("/dev/serial/by-path/pci-0000:00:14.0-usb-0:2:1.0");
+    QVERIFY(combo->setProperty("editText", byPath));
+    QVERIFY(QMetaObject::invokeMethod(page, "saveSettings"));
+    QCOMPARE(config.portName(), byPath);
+
+    // Empty text changes nothing
+    QVERIFY(combo->setProperty("editText", QString()));
+    QVERIFY(QMetaObject::invokeMethod(page, "saveSettings"));
+    QCOMPARE(config.portName(), byPath);
+#else
+    // Ports are chosen from the list only, which has no links
+    QVERIFY(!combo->property("editable").toBool());
+    inventory->setProperty("serialPorts", QStringList{QStringLiteral("COM3")});
+    inventory->setProperty("serialPortStrings", QStringList{QStringLiteral("COM3")});
+    inventory->setProperty("serialPortLinks", QStringList{QStringLiteral("/dev/serial/by-id/x")});
+    QVERIFY(QMetaObject::invokeMethod(inventory, "commPortsChanged"));
+    QCOMPARE(combo->property("count").toInt(), 1);
+#endif
+}
+
+void SerialSettingsTest::_pathCanBeTypedWithNoPortPluggedIn()
+{
+    SerialConfiguration config(QStringLiteral("Settings test"));
+    SerialSettingsPage settings;
+    settings.create(config);
+    QVERIFY2(settings.page, qPrintable(settings.error));
+    auto* combo = settings.page->findChild<QObject*>(QStringLiteral("serialPortCombo"));
+    QVERIFY(combo);
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    const QString unplugged = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_CubeOrange_4567-if00");
+    QCOMPARE(combo->property("count").toInt(), 0);
+    QVERIFY(combo->property("enabled").toBool());
+    QVERIFY(combo->setProperty("editText", unplugged));
+    QVERIFY(QMetaObject::invokeMethod(combo, "accepted"));
+    QCOMPARE(config.portName(), unplugged);
+    QCOMPARE(combo->property("currentText").toString(), unplugged);
+#else
+    QVERIFY(!combo->property("enabled").toBool());
+#endif
+}
+
+void SerialSettingsTest::_defaultBecomesALinkOnceItAppears()
+{
+    const QString port = QStringLiteral("/dev/ttyACM4");
+    const QString link = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_Pixhawk6X_0123-if00");
+    const auto plugIn = [&](QObject* inventory) {
+        inventory->setProperty("serialPorts", QStringList{port});
+        inventory->setProperty("serialPortStrings", QStringList{QStringLiteral("ttyACM4")});
+        return QMetaObject::invokeMethod(inventory, "commPortsChanged");
+    };
+    const auto linkAppears = [&](QObject* inventory) {
+        inventory->setProperty("serialPortLinks", QStringList{link});
+        inventory->setProperty("portLinks", QVariantMap{{port, link}});
+        return QMetaObject::invokeMethod(inventory, "commPortsChanged");
+    };
+
+    // Plugged in while the editor of a new link is open, before udev has made the port's link
+    SerialConfiguration config(QStringLiteral("Settings test"));
+    SerialSettingsPage settings;
+    settings.create(config);
+    QVERIFY2(settings.page, qPrintable(settings.error));
+    QVERIFY(plugIn(settings.inventory.get()));
+    QCOMPARE(config.portName(), port);
+    QVERIFY(linkAppears(settings.inventory.get()));
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QCOMPARE(config.portName(), link);
+
+    // A port that the user chose is kept
+    auto* combo = settings.page->findChild<QObject*>(QStringLiteral("serialPortCombo"));
+    QVERIFY(combo);
+    QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, 1)));
+    QCOMPARE(config.portName(), port);
+    QVERIFY(QMetaObject::invokeMethod(settings.inventory.get(), "commPortsChanged"));
+    QCOMPARE(config.portName(), port);
+#else
+    QCOMPARE(config.portName(), port);
+#endif
+
+    // So is the port of an existing link
+    SerialConfiguration existing(QStringLiteral("Existing"));
+    existing.setPortName(port);
+    SerialSettingsPage existingSettings;
+    existingSettings.create(existing);
+    QVERIFY2(existingSettings.page, qPrintable(existingSettings.error));
+    QVERIFY(plugIn(existingSettings.inventory.get()));
+    QVERIFY(linkAppears(existingSettings.inventory.get()));
+    QCOMPARE(existing.portName(), port);
+}
+
+void SerialSettingsTest::_caseOnlyMatchesKeepTheExactPath()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // Two devices whose links differ only in case
+    const QString upper = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_ABC-if00");
+    const QString lower = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_abc-if00");
+    SerialConfiguration config(QStringLiteral("Settings test"));
+    config.setPortName(lower);
+    SerialSettingsPage settings;
+    settings.create(config);
+    QVERIFY2(settings.page, qPrintable(settings.error));
+    QObject* const inventory = settings.inventory.get();
+    inventory->setProperty("serialPorts", QStringList{QStringLiteral("/dev/ttyACM4"), QStringLiteral("/dev/ttyACM5")});
+    inventory->setProperty("serialPortStrings", QStringList{QStringLiteral("ttyACM4"), QStringLiteral("ttyACM5")});
+    inventory->setProperty("serialPortLinks", QStringList{upper, lower});
+    QVERIFY(QMetaObject::invokeMethod(inventory, "commPortsChanged"));
+
+    // In a window, for focus to move as the user moves it
+    QQuickWindow window;
+    auto* page = qobject_cast<QQuickItem*>(settings.page.get());
+    QVERIFY(page);
+    page->setParentItem(window.contentItem());
+    QQuickItem elsewhere(window.contentItem());
+    window.show();
+    window.requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(&window, TestTimeout::mediumMs()));
+    auto* combo = page->findChild<QQuickItem*>(QStringLiteral("serialPortCombo"));
+    QVERIFY(combo);
+    auto* field = combo->property("contentItem").value<QQuickItem*>();
+    QVERIFY(field);
+    QCOMPARE(combo->property("editText").toString(), lower);
+
+    // Leaving the field without editing it
+    field->forceActiveFocus();
+    QVERIFY(field->hasActiveFocus());
+    elsewhere.forceActiveFocus();
+    QVERIFY(!field->hasActiveFocus());
+    QCOMPARE(config.portName(), lower);
+    QCOMPARE(combo->property("editText").toString(), lower);
+
+    // Enter
+    field->forceActiveFocus();
+    QTest::keyClick(&window, Qt::Key_Return);
+    QCOMPARE(config.portName(), lower);
+    QCOMPARE(combo->property("editText").toString(), lower);
+
+    // A typed path that differs from a listed one only in case, and is left
+    const QString typed = QStringLiteral("/dev/serial/by-id/usb-ArduPilot_Abc-if00");
+    QVERIFY(combo->setProperty("editText", typed));
+    elsewhere.forceActiveFocus();
+    QCOMPARE(config.portName(), typed);
+
+    // The keys still choose the other device
+    config.setPortName(lower);
+    field->forceActiveFocus();
+    QTest::keyClick(&window, Qt::Key_Up);
+    QCOMPARE(config.portName(), upper);
+    elsewhere.forceActiveFocus();
+    QCOMPARE(config.portName(), upper);
+#else
+    QSKIP("Ports are typed only on Linux");
+#endif
+}
+
+UT_REGISTER_TEST(SerialSettingsTest)

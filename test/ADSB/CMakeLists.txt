@@ -3,23 +3,10 @@
 # Tests for ADS-B traffic detection and collision avoidance
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        ADSBMapItemUnitsTest.cc
-        ADSBMapItemUnitsTest.h
-        ADSBTest.cc
-        ADSBTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-# TODO: Enable ADSB simulator test resources
-# qt_add_resources(${CMAKE_PROJECT_NAME} "ADSBTest_res"
-#     PREFIX "/unittest"
-#     FILES
-#         ADSB_Simulator.py
-# )
-
-add_qgc_test(ADSBMapItemUnitsTest LABELS Unit)
-add_qgc_test(ADSBTest LABELS Unit)
+add_qgc_test_suites(
+    ADSBMapItemUnitsTest
+    ADSBTest
+    LABELS Unit
+)

@@ -1,15 +1,16 @@
 #include "OnboardLogEntry.h"
+
+#include <QtCore/QtMath>
+
 #include "MAVLinkLib.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
-
-#include <QtCore/QtMath>
 
 QGC_LOGGING_CATEGORY(OnboardLogEntryLog, "AnalyzeView.QGCOnboardLogEntry")
 
 const uint32_t OnboardLogDownloadData::kChunkSize = OnboardLogDownloadData::kTableBins * MAVLINK_MSG_LOG_DATA_FIELD_DATA_LEN;
 
-OnboardLogDownloadData::OnboardLogDownloadData(QGCOnboardLogEntry * const logEntry)
+OnboardLogDownloadData::OnboardLogDownloadData(QGCOnboardLogEntry* const logEntry)
     : ID(logEntry->id())
     , entry(logEntry)
 {
@@ -46,7 +47,7 @@ bool OnboardLogDownloadData::chunkEquals(const bool val) const
 
 /*===========================================================================*/
 
-QGCOnboardLogEntry::QGCOnboardLogEntry(uint logId, const QDateTime &dateTime, uint logSize, bool received, QObject *parent)
+QGCOnboardLogEntry::QGCOnboardLogEntry(uint logId, const QDateTime& dateTime, uint logSize, bool received, QObject* parent)
     : QObject(parent)
     , _logID(logId)
     , _logSize(logSize)

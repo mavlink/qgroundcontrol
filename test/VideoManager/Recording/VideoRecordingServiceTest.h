@@ -10,7 +10,9 @@ class VideoRecordingService;
 class VideoStreamController;
 
 namespace VideoTestHelpers {
+
 class FactRestorer;
+
 }
 
 class VideoRecordingServiceTest : public UnitTest

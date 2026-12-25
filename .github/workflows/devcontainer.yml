@@ -10,27 +10,31 @@ on:
     branches: [master]
     # GitHub skips path filters for tag pushes, so every release tag starts a run.
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-    # Every file the Dockerfile copies into the base, linux, and devcontainer* stages;
-    # tools/tests/ci/contracts/test_devcontainer_workflow.py keeps the list complete.
+    # Every file the Dockerfile copies into the base, linux, and devcontainer* stages, and what
+    # scans the image; tools/tests/ci/contracts/test_devcontainer_workflow.py keeps the list complete.
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/scan-image/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
       - 'deploy/docker/entrypoint.py'
       - 'deploy/docker/entrypoint.sh'
-      - 'deploy/docker/install_android_sdk.sh'
       - 'deploy/docker/lib/**'
       - 'deploy/docker/qgc-android.sh'
       - 'deploy/docker/smoke_devcontainer.py'
       - 'tools/.python-version'
       - 'tools/_bootstrap.py'
+      - 'tools/ci/security/install_anchore_tool.py'
       - 'tools/common/**'
       - 'tools/pyproject.toml'
       - 'tools/qgc_tools/**'
       - 'tools/setup/build_clazy.py'
+      - 'tools/setup/build_gstreamer.py'
+      - 'tools/setup/gstreamer/**'
       - 'tools/setup/install_analysis_tools.py'
+      - 'tools/setup/install_android.py'
       - 'tools/setup/install_ccache.py'
       - 'tools/setup/install_dependencies/**'
       - 'tools/setup/install_qt.py'
@@ -44,21 +48,25 @@ on:
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/scan-image/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
       - 'deploy/docker/entrypoint.py'
       - 'deploy/docker/entrypoint.sh'
-      - 'deploy/docker/install_android_sdk.sh'
       - 'deploy/docker/lib/**'
       - 'deploy/docker/qgc-android.sh'
       - 'deploy/docker/smoke_devcontainer.py'
       - 'tools/.python-version'
       - 'tools/_bootstrap.py'
+      - 'tools/ci/security/install_anchore_tool.py'
       - 'tools/common/**'
       - 'tools/qgc_tools/**'
       - 'tools/setup/build_clazy.py'
+      - 'tools/setup/build_gstreamer.py'
+      - 'tools/setup/gstreamer/**'
       - 'tools/setup/install_analysis_tools.py'
+      - 'tools/setup/install_android.py'
       - 'tools/setup/install_ccache.py'
       - 'tools/setup/install_dependencies/**'
       - 'tools/setup/install_qt.py'
@@ -95,7 +103,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -150,19 +158,21 @@ jobs:
       # The Harden-Runner community tier audits GitHub-hosted runners only, not RunsOn.
       - name: Harden Runner
         if: runner.environment == 'github-hosted'
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       # On RunsOn, the type=gha Buildx cache goes to S3.
       - name: Enable RunsOn magic cache
-        uses: runs-on/action@13fbb6a39310a0dac9ab4716da2c4e74a3326dfc # v2.7.0
+        uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
         with:
           show_costs: summary
 
+      # Depth 2 includes a pull request merge commit's first parent, the base branch.
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Free Disk Space
@@ -176,6 +186,20 @@ jobs:
             ${{ github.event_name == 'push' && github.repository == 'mavlink/qgroundcontrol' &&
             (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
         run: echo "publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
+
+      # Pull requests skip the scan unless they change it: a broken scan would otherwise first show
+      # on master, where it stops the image from being published.
+      - name: Decide scanning
+        id: scan
+        run: |
+          pins() { jq -S '.tools | [.grype, .syft]'; }
+          scan=true
+          if [[ "${GITHUB_EVENT_NAME}" == pull_request ]] &&
+            git diff --quiet HEAD^1 HEAD -- .github/actions/scan-image tools/ci/security/install_anchore_tool.py &&
+            [[ "$(git show HEAD^1:.github/build-config.json | pins)" == "$(pins < .github/build-config.json)" ]]; then
+            scan=false
+          fi
+          echo "scan=${scan}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -218,40 +242,11 @@ jobs:
           push: never
           runCmd: qtpaths --qt-version && test -f .vscode/settings.json
 
-      # Pushes and manual runs inventory and scan the image; pull requests skip it.
-      - name: Generate image SBOM
-        if: github.event_name != 'pull_request'
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+      - name: Scan image
+        if: steps.scan.outputs.scan == 'true'
+        uses: ./.github/actions/scan-image
         with:
           image: qgc-dev:ci
-          format: cyclonedx-json
-          output-file: image-sbom.cdx.json
-          upload-artifact: false
-          upload-release-assets: false
-
-      - name: Install Grype
-        if: github.event_name != 'pull_request'
-        id: install-grype
-        timeout-minutes: 5
-        run: python3 tools/ci/security/install_grype.py
-
-      - name: Scan image
-        if: github.event_name != 'pull_request'
-        id: grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
-        with:
-          grype-version: ${{ steps.install-grype.outputs.version }}
-          sbom: image-sbom.cdx.json
-          fail-build: false
-          severity-cutoff: high
-          only-fixed: true
-          output-format: sarif
-
-      - name: Upload image scan to GitHub Security
-        if: github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: ${{ steps.grype.outputs.sarif }}
           category: grype-image-devcontainer-${{ matrix.arch }}
 
       - name: Login to GHCR
@@ -330,7 +325,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -377,7 +372,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

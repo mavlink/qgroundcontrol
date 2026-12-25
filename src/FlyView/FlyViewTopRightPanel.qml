@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 
 import QGroundControl
-import QGroundControl.FactControls
 import QGroundControl.Controls
 import QGroundControl.FlyView
 import QGroundControl.FlightMap
@@ -13,8 +12,11 @@ Rectangle {
     height:         Math.max(contentHeight, minimumHeight)
     color:          qgcPal.toolbarBackground
     radius:         ScreenTools.defaultFontPixelHeight / 2
-    visible:        !QGroundControl.videoManager.fullScreen && _multipleVehicles && _settingEnableMVPanel
+    visible:        !QGroundControl.videoManager.fullScreen && inUse
     clip:           true
+
+    /// The panel has the top right corner, also while full screen video hides it.
+    readonly property bool inUse:           _multipleVehicles && _settingEnableMVPanel
 
     property bool _settingEnableMVPanel:    QGroundControl.settingsManager.appSettings.enableMultiVehiclePanel.value
     property bool  _multipleVehicles:       QGroundControl.multiVehicleManager.vehicles.count > 1

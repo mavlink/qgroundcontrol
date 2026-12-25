@@ -1,20 +1,19 @@
 import QtQuick
-import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap that speaks the interface of the QtLocation FlightMap, so the views and controls written against
-/// FlightMap (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, isSatelliteMap, ...) work unchanged.
+/// GeoMap with the interface the views and map controls are written against: center, zoomLevel,
+/// toCoordinate/fromCoordinate, setVisibleRegion, isSatelliteMap, ...
 /// It also keeps the map view shared with the other views (QGroundControl.flightMapPosition/flightMapZoom/
 /// flightMapHeading) and can show the camera controls and map scale itself. The 2D/3D mode and the tilt are each
 /// view's own. Views add their own content on top.
 GeoMap {
     id: root
 
-    // Writable like FlightMap's: assignments move the camera, camera moves are echoed back
+    // Writable: assignments move the camera, camera moves are echoed back
     property var center
     property real zoomLevel: 0
 
@@ -26,21 +25,34 @@ GeoMap {
     /// shared heading applies again when this is set back.
     property bool sharedHeading: true
 
+    /// false: camera moves are never saved back to the shared view (QGroundControl.flightMapPosition/Zoom/Heading);
+    /// the shared view is still restored when the map opens. For a map that must not disturb the view of the other
+    /// views, such as the offline maps editor.
+    property bool saveSharedView: true
+
+    /// false: the shared view is restored when the map is created only, not each time it is shown again. For a map
+    /// that keeps its own view while hidden, such as the Log Viewer's on a tab.
+    property bool restoreSharedViewWhenShown: true
+
     /// Camera controls (2D/3D toggle and compass), optionally followed by the map scale, at the top left
     property bool showControls: false
     property bool showScale: false
     property real controlsLeftMargin: ScreenTools.defaultFontPixelWidth * 0.75
     property real controlsTopMargin: ScreenTools.defaultFontPixelWidth * 0.75
 
-    readonly property bool isSatelliteMap: _mapTypeSetting.indexOf("Satellite") > -1 || _mapTypeSetting.indexOf("Hybrid") > -1
+    /// A polygon or polyline on this map is being traced with its tools: map clicks add its vertices
+    property bool tracing: false
 
-    readonly property string _mapTypeSetting: QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+    readonly property bool isSatelliteMap: mapType.indexOf("Satellite") > -1 || mapType.indexOf("Hybrid") > -1
+
+    /// GCS position for the map controls (CenterMapDropButton), the last known one while there is no current one
+    readonly property var gcsPosition: QGroundControl.positionManager.gcsMarkerPosition
 
     // Breaks the center/zoomLevel <-> camera cycle: camera moves echo into them and must not be written back
     property bool _echoingCamera: false
 
     // Screen point -> coordinate of the rendered terrain surface under it, invalid on a sky pick.
-    // clipToViewPort is accepted for FlightMap parity and ignored: every caller passes false.
+    // clipToViewPort is accepted for the callers written with it and ignored: every caller passes false.
     function toCoordinate(point, clipToViewPort) {
         return root.surfaceCoordinateAt(point)
     }
@@ -55,6 +67,11 @@ GeoMap {
     // MapFitFunctions contract
     function setVisibleRegion(region) {
         root.fitToRegion(region)
+    }
+
+    // CenterMapDropButton contract
+    function centerToSpecifiedLocation() {
+        specifyMapPositionDialogFactory.open()
     }
 
     // Zoom level to distance depends on the viewport size, so this also runs on every resize
@@ -109,7 +126,7 @@ GeoMap {
     }
 
     onVisibleChanged: {
-        if (visible) {
+        if (visible && restoreSharedViewWhenShown) {
             _restoreSharedView()
         }
     }
@@ -134,20 +151,20 @@ GeoMap {
         function onCenterChanged() {
             root._echoCameraCenter()
             // Hidden: don't overwrite the position another view is sharing
-            if (root.visible) {
+            if (root.visible && root.saveSharedView) {
                 QGroundControl.flightMapPosition = root.camera.center
             }
         }
 
         function onDistanceChanged() {
             root._echoCameraZoom()
-            if (root.visible && root.sharedZoom && root._viewportValid()) {
+            if (root.visible && root.saveSharedView && root.sharedZoom && root._viewportValid()) {
                 QGroundControl.flightMapZoom = root.zoomLevel
             }
         }
 
         function onHeadingChanged() {
-            if (root.visible && root.sharedHeading) {
+            if (root.visible && root.saveSharedView && root.sharedHeading) {
                 QGroundControl.flightMapHeading = root.camera.heading
             }
         }
@@ -187,6 +204,21 @@ GeoMap {
                 // The scale is ill-defined under the 3D tilt; isTopDown keeps it hidden until the 3D->2D tilt animation lands
                 visible: root.showScale && root.camera.mode === GeoMapCamera.Mode2D && root.camera.isTopDown
             }
+        }
+    }
+
+    QGCPopupDialogFactory {
+        id: specifyMapPositionDialogFactory
+        dialogComponent: specifyMapPositionDialogComponent
+    }
+
+    Component {
+        id: specifyMapPositionDialogComponent
+
+        EditPositionDialog {
+            title: qsTr("Specify Position")
+            coordinate: root.center
+            onCoordinateChanged: root.center = coordinate
         }
     }
 

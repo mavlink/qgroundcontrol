@@ -4,12 +4,21 @@
     "QGC.MetaData.Facts": [
         {
             "name": "correctionSource",
-            "shortDesc": "Highest priority sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP. Choosing a source never falls back to another. UDP forwarding sends the same stream.",
+            "shortDesc": "Highest priority sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP. Choosing a source never falls back to another. UDP forwarding and the NTRIP caster send the same stream.",
             "type": "uint8",
             "enumStrings": "Highest priority,Local base station,NTRIP,UDP",
             "enumValues": "0,1,2,3",
             "default": 0,
             "label": "Vehicle correction source"
+        },
+        {
+            "name": "correctionVehicles",
+            "shortDesc": "Send corrections on all eligible primary links or only the active vehicle's primary link. Other vehicles on the same link can also receive them.",
+            "type": "uint8",
+            "enumStrings": "All vehicles,Active vehicle only",
+            "enumValues": "0,1",
+            "default": 0,
+            "label": "Send corrections to"
         },
         {
             "name": "rtcmUdpInputEnabled",
@@ -53,6 +62,32 @@
             "default": 0,
             "label": "UDP output port",
             "keywords": "udp forward,relay"
+        },
+        {
+            "name": "rtcmCasterEnabled",
+            "shortDesc": "Let other devices on the network receive the correction stream selected for vehicles as NTRIP clients.",
+            "type": "bool",
+            "default": false,
+            "label": "Share corrections over NTRIP",
+            "keywords": "caster,ntrip server,share base"
+        },
+        {
+            "name": "rtcmCasterPort",
+            "shortDesc": "TCP port that NTRIP clients connect to.",
+            "type": "uint16",
+            "default": 2101,
+            "min": 1024,
+            "max": 65535,
+            "label": "Caster port",
+            "keywords": "caster,ntrip server"
+        },
+        {
+            "name": "rtcmCasterPassword",
+            "shortDesc": "Password that NTRIP clients need. They can use any username.",
+            "type": "string",
+            "default": "",
+            "label": "Caster password",
+            "keywords": "caster,ntrip server"
         }
     ]
 }

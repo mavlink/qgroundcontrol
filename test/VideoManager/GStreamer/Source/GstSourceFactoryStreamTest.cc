@@ -1,8 +1,9 @@
 #include "GstSourceFactoryStreamTest.h"
 
 #include <atomic>
-#include <gst/gst.h>
 #include <thread>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
@@ -48,14 +49,10 @@ bool watchH264Depayloading(GstElement* source, DepayloaderOutput* output)
 {
     const GStreamer::GstElementPtr depayloader = GstTest::findByFactory(source, "rtph264depay");
     const GStreamer::GstElementPtr parser = GstTest::findByFactory(source, "h264parse");
-    const GStreamer::GstPadPtr depayloaderSink =
-        GStreamer::adoptPad(depayloader ? gst_element_get_static_pad(depayloader.get(), "sink") : nullptr);
-    const GStreamer::GstPadPtr parserSink =
-        GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
-    return depayloaderSink && parserSink &&
-           gst_pad_add_probe(depayloaderSink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers,
-                             &output->packetsIn, nullptr) &&
-           gst_pad_add_probe(parserSink.get(), GST_PAD_PROBE_TYPE_BUFFER, recordDepayloaderUnit, output, nullptr);
+    const GStreamer::GstPadPtr depayloaderSink = GStreamer::adoptPad(depayloader ? gst_element_get_static_pad(depayloader.get(), "sink") : nullptr);
+    const GStreamer::GstPadPtr parserSink = GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
+    return depayloaderSink && parserSink && gst_pad_add_probe(depayloaderSink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &output->packetsIn, nullptr) &&
+        gst_pad_add_probe(parserSink.get(), GST_PAD_PROBE_TYPE_BUFFER, recordDepayloaderUnit, output, nullptr);
 }
 
 /// An RTP packet (payload type 96) carrying a slice of an H.264 picture that isn't a keyframe.
@@ -113,8 +110,7 @@ private:
                 if (pending.size() < 4) {
                     return;
                 }
-                const qsizetype length =
-                    4 + GST_READ_UINT16_BE(reinterpret_cast<const guint8*>(pending.constData()) + 2);
+                const qsizetype length = 4 + GST_READ_UINT16_BE(reinterpret_cast<const guint8*>(pending.constData()) + 2);
                 if (pending.size() < length) {
                     return;
                 }
@@ -143,9 +139,7 @@ private:
                 const QByteArray sdp =
                     "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=QGC\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\n"
                     "m=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:trackID=1\r\n";
-                reply += "Content-Base: " + uri().toUtf8() +
-                         "/\r\nContent-Type: application/sdp\r\nContent-Length: " + QByteArray::number(sdp.size()) +
-                         "\r\n\r\n" + sdp;
+                reply += "Content-Base: " + uri().toUtf8() + "/\r\nContent-Type: application/sdp\r\nContent-Length: " + QByteArray::number(sdp.size()) + "\r\n\r\n" + sdp;
             } else {
                 reply += "Session: 12345678\r\n\r\n";
             }
@@ -178,8 +172,7 @@ public:
         }
         (void) g_signal_connect(source.get(), "pad-added", G_CALLBACK(linkSourcePadToSink), sink);
         sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(sink, "sink"));
-        if (!gst_pad_add_probe(sinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &frames, nullptr) ||
-            !_receiver.play()) {
+        if (!gst_pad_add_probe(sinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &frames, nullptr) || !_receiver.play()) {
             return QStringLiteral("the receiver doesn't play");
         }
         gint port = 0;
@@ -215,12 +208,9 @@ public:
     QByteArray parserInputAlignment(const char* parserFactory = "h264parse") const
     {
         const GStreamer::GstElementPtr parser = GstTest::findByFactory(source.get(), parserFactory);
-        const GStreamer::GstPadPtr parserSink =
-            GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
-        const GStreamer::GstCapsPtr caps =
-            GStreamer::adoptCaps(parserSink ? gst_pad_get_current_caps(parserSink.get()) : nullptr);
-        return caps ? QByteArray(gst_structure_get_string(gst_caps_get_structure(caps.get(), 0), "alignment"))
-                    : QByteArray();
+        const GStreamer::GstPadPtr parserSink = GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
+        const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(parserSink ? gst_pad_get_current_caps(parserSink.get()) : nullptr);
+        return caps ? QByteArray(gst_structure_get_string(gst_caps_get_structure(caps.get(), 0), "alignment")) : QByteArray();
     }
 
     GStreamer::GstElementPtr source;
@@ -240,18 +230,18 @@ void GstSourceFactoryStreamTest::_testSourceFactoryRtspSetsUpOnlyVideoStream()
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
 
     // Audio listed first, as on many IP cameras; rtspsrc sets streams up in SDP order.
-    GstTest::FakeRtspServer server(
-        QByteArrayLiteral("v=0\r\n"
-                          "o=- 0 0 IN IP4 127.0.0.1\r\n"
-                          "s=QGC select-stream test\r\n"
-                          "c=IN IP4 127.0.0.1\r\n"
-                          "t=0 0\r\n"
-                          "m=audio 0 RTP/AVP 97\r\n"
-                          "a=rtpmap:97 OPUS/48000/2\r\n"
-                          "a=control:trackID=0\r\n"
-                          "m=video 0 RTP/AVP 96\r\n"
-                          "a=rtpmap:96 H264/90000\r\n"
-                          "a=control:trackID=1\r\n"));
+    GstTest::FakeRtspServer server(QByteArrayLiteral(
+        "v=0\r\n"
+        "o=- 0 0 IN IP4 127.0.0.1\r\n"
+        "s=QGC select-stream test\r\n"
+        "c=IN IP4 127.0.0.1\r\n"
+        "t=0 0\r\n"
+        "m=audio 0 RTP/AVP 97\r\n"
+        "a=rtpmap:97 OPUS/48000/2\r\n"
+        "a=control:trackID=0\r\n"
+        "m=video 0 RTP/AVP 96\r\n"
+        "a=rtpmap:96 H264/90000\r\n"
+        "a=control:trackID=1\r\n"));
     QVERIFY(server.listen());
 
     GstTest::TestPipeline pipeline(gst_pipeline_new("rtsp-select-stream-test"));
@@ -265,8 +255,7 @@ void GstSourceFactoryStreamTest::_testSourceFactoryRtspSetsUpOnlyVideoStream()
 
     QVERIFY_TRUE_WAIT(!server.setupUrls().isEmpty(), TestTimeout::mediumMs());
     QVERIFY2(server.setupUrls().first().endsWith("/trackID=1"),
-             qPrintable(QStringLiteral("first SETUP must target the video track, got %1")
-                            .arg(QString::fromUtf8(server.setupUrls().first()))));
+             qPrintable(QStringLiteral("first SETUP must target the video track, got %1").arg(QString::fromUtf8(server.setupUrls().first()))));
 }
 
 void GstSourceFactoryStreamTest::_testSourceFactoryRtspEndsSessionWithoutPause()
@@ -285,15 +274,13 @@ void GstSourceFactoryStreamTest::_testSourceFactoryRtspEndsSessionWithoutPause()
     // 2 s a receiver that is destroyed gives its pipeline to stop.
     guint64 teardownTimeout = 0;
     g_object_get(GstTest::findByFactory(bin.get(), "rtspsrc").get(), "teardown-timeout", &teardownTimeout, nullptr);
-    QVERIFY2((teardownTimeout >= 500 * GST_MSECOND) && (teardownTimeout <= GST_SECOND),
-             qPrintable(QString::number(teardownTimeout)));
+    QVERIFY2((teardownTimeout >= 500 * GST_MSECOND) && (teardownTimeout <= GST_SECOND), qPrintable(QString::number(teardownTimeout)));
 
     // rtspsrc tells in a PROGRESS message when it is done with a PLAY or PAUSE request.
     const GStreamer::GstBusPtr bus = GStreamer::adoptBus(gst_element_get_bus(pipeline.get()));
     int completed = 0;
     const auto requestsCompleted = [&bus, &completed]() {
-        while (const GStreamer::GstMessagePtr message =
-                   GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_PROGRESS))) {
+        while (const GStreamer::GstMessagePtr message = GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_PROGRESS))) {
             GstProgressType type = GST_PROGRESS_TYPE_START;
             gchar* rawCode = nullptr;
             gchar* rawText = nullptr;
@@ -394,8 +381,7 @@ void GstSourceFactoryStreamTest::_testStatsCountPacketsDroppedOnLatency()
     QUdpSocket sender;
     int sent = 0;
     const auto sendPacket = [&sender, &sent, port]() {
-        const QByteArray packet =
-            makeH264RtpPacket(static_cast<quint16>(100 + sent), static_cast<quint32>(sent) * kPacketSpacing);
+        const QByteArray packet = makeH264RtpPacket(static_cast<quint16>(100 + sent), static_cast<quint32>(sent) * kPacketSpacing);
         ++sent;
         return sender.writeDatagram(packet, QHostAddress::LocalHost, static_cast<quint16>(port)) == packet.size();
     };
@@ -404,13 +390,12 @@ void GstSourceFactoryStreamTest::_testStatsCountPacketsDroppedOnLatency()
     const GStreamer::GstBusPtr bus = GStreamer::adoptBus(gst_element_get_bus(receiver.get()));
     PipelineStatsProbe probe;
     const auto packetsLost = [&]() {
-        while (const GStreamer::GstMessagePtr message =
-                   GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_ELEMENT))) {
+        while (const GStreamer::GstMessagePtr message = GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_ELEMENT))) {
             PipelineStatsProbe::noteElementMessage(message.get());
         }
         VideoStreamStatsMeter::Counters counters;
         VideoStreamStats stats;
-        probe.sample(nullptr, source.get(), nullptr, counters, stats);
+        probe.sample(source.get(), nullptr, std::nullopt, counters, stats);
         return counters.rtp ? counters.rtp->packetsLost : 0;
     };
     // A burst, as after a stalled link: the packets of many seconds arrive within the two that the jitter buffer holds
@@ -427,7 +412,7 @@ void GstSourceFactoryStreamTest::_testStatsCountPacketsDroppedOnLatency()
     QCOMPARE(neverArrived, guint64(0));
 }
 
-void GstSourceFactoryStreamTest::_testMpegTsStreamObjectCarriesParsedCaps()
+void GstSourceFactoryStreamTest::_testMpegTsHidesDemuxerStreams()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "mpegtsmux", "tsdemux");
 
@@ -437,28 +422,28 @@ void GstSourceFactoryStreamTest::_testMpegTsStreamObjectCarriesParsedCaps()
 
     // The test stream in MPEG-TS, all of it at once.
     QString loadError;
-    const QList<GstTest::AccessUnit> units =
-        GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &loadError);
+    const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &loadError);
     QVERIFY2(!units.isEmpty(), qPrintable(loadError));
     for (qsizetype i = 0; i < units.size(); ++i) {
         QVERIFY(loopback.send(units.at(i).bytes, i));
     }
     QVERIFY_TRUE_WAIT(loopback.frames.load() > 0, TestTimeout::mediumMs());
 
-    // decodebin3 picks the decoder by the caps on the stream object. tsdemux's has those of the unparsed stream,
-    // which no decoder takes.
-    const GStreamer::GstEventPtr streamStart =
-        GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_START, 0));
+    // decodebin3 plugs the decoder of a stream it announces itself: from tsdemux's object it could read the caps of the
+    // unparsed stream. The rest of the event stays.
+    const GStreamer::GstEventPtr streamStart = GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_START, 0));
     QVERIFY(streamStart);
     GstStream* rawStream = nullptr;
     gst_event_parse_stream(streamStart.get(), &rawStream);
     const GStreamer::GstObjectPtr stream = GStreamer::adoptObject(GST_OBJECT_CAST(rawStream));
-    QVERIFY2(stream, "tsdemux sent no stream object");
-    const GStreamer::GstCapsPtr streamCaps = GStreamer::adoptCaps(gst_stream_get_caps(GST_STREAM_CAST(stream.get())));
-    const GStreamer::GstCapsPtr padCaps = GStreamer::adoptCaps(gst_pad_get_current_caps(loopback.sinkPad.get()));
-    QVERIFY(streamCaps && padCaps);
-    const GStreamer::GCharPtr streamCapsText = GStreamer::adoptGChar(gst_caps_to_string(streamCaps.get()));
-    QVERIFY2(gst_caps_is_equal(streamCaps.get(), padCaps.get()), streamCapsText.get());
+    QVERIFY2(!stream, "tsdemux's stream object is passed on");
+    const GStreamer::GstEventPtr collection = GStreamer::adoptEvent(gst_pad_get_sticky_event(loopback.sinkPad.get(), GST_EVENT_STREAM_COLLECTION, 0));
+    QVERIFY2(!collection, "tsdemux's stream collection is passed on");
+    const gchar* streamId = nullptr;
+    gst_event_parse_stream_start(streamStart.get(), &streamId);
+    QVERIFY(streamId && *streamId);
+    guint groupId = 0;
+    QVERIFY(gst_event_parse_group_id(streamStart.get(), &groupId));
 }
 
 void GstSourceFactoryStreamTest::_testMpegTsFrameLeavesBeforeTheNextArrives_data()
@@ -467,10 +452,8 @@ void GstSourceFactoryStreamTest::_testMpegTsFrameLeavesBeforeTheNextArrives_data
     QTest::addColumn<QByteArray>("mediaType");
     QTest::addColumn<QByteArray>("parser");
 
-    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArrayLiteral("video/x-h264")
-                          << QByteArrayLiteral("h264parse");
-    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArrayLiteral("video/x-h265")
-                          << QByteArrayLiteral("h265parse");
+    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArrayLiteral("video/x-h264") << QByteArrayLiteral("h264parse");
+    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArrayLiteral("video/x-h265") << QByteArrayLiteral("h265parse");
 }
 
 void GstSourceFactoryStreamTest::_testMpegTsFrameLeavesBeforeTheNextArrives()
@@ -507,13 +490,11 @@ void GstSourceFactoryStreamTest::_testMpegTsPacketWithinFrameEndsAlignment()
     QVERIFY2(startError.isEmpty(), qPrintable(startError));
 
     QString loadError;
-    const QList<GstTest::AccessUnit> units =
-        GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &loadError);
+    const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &loadError);
     QVERIFY2(units.size() > 3, qPrintable(loadError));
 
     // A sender that cuts a frame in two PES packets: the second one starts within the frame.
-    expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("starts within a frame")));
+    expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg, QRegularExpression(QStringLiteral("starts within a frame")));
     const QByteArray& cut = units.at(1).bytes;
     QVERIFY(loopback.send(units.at(0).bytes, 0));
     QVERIFY(loopback.send(cut.left(cut.size() / 2), 1));
@@ -523,8 +504,7 @@ void GstSourceFactoryStreamTest::_testMpegTsPacketWithinFrameEndsAlignment()
     }
 
     // The parser is no longer told that each packet holds whole frames, so it finds their ends itself.
-    QVERIFY_TRUE_WAIT((loopback.frames.load() > 2) && loopback.parserInputAlignment().isEmpty(),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT((loopback.frames.load() > 2) && loopback.parserInputAlignment().isEmpty(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
 }
 
@@ -540,8 +520,7 @@ void GstSourceFactoryStreamTest::_testUdpSourceRefusesPortInUse()
     QVERIFY(port > 0);
 
     // A second listener on the port would get some streams' packets, the first one the others', and neither an error.
-    const GstTest::TestPipeline second(
-        GStreamer::SourceFactory::create(QStringLiteral("udp://127.0.0.1:%1").arg(port), config));
+    const GstTest::TestPipeline second(GStreamer::SourceFactory::create(QStringLiteral("udp://127.0.0.1:%1").arg(port), config));
     QVERIFY(second.get());
     QCOMPARE(gst_element_set_state(second.get(), GST_STATE_READY), GST_STATE_CHANGE_FAILURE);
 }
@@ -559,11 +538,10 @@ void GstSourceFactoryStreamTest::_testUdpSourceStopsRightAfterPlaying()
     // elements delay the source's own state change and hide the race, so the source runs bare.
     for (int cycle = 0; cycle < kImmediateStopCycles; ++cycle) {
         GstTest::TestPipeline pipeline;
-        QVERIFY2(pipeline.launch(QStringLiteral("udpsrc address=127.0.0.1 port=0 ! fakesink")),
-                 qPrintable(pipeline.error()));
+        QVERIFY2(pipeline.launch(QStringLiteral("udpsrc address=127.0.0.1 port=0 ! fakesink")), qPrintable(pipeline.error()));
         QVERIFY(pipeline.play());
         QCOMPARE(gst_element_set_state(pipeline.get(), GST_STATE_NULL), GST_STATE_CHANGE_SUCCESS);
     }
 }
 
-UT_REGISTER_TEST(GstSourceFactoryStreamTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstSourceFactoryStreamTest)

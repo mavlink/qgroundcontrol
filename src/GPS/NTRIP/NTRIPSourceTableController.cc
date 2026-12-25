@@ -25,12 +25,15 @@ struct NTRIPSourceTableController::FetchAttempt
     QByteArray body;
 };
 
-NTRIPSourceTableController::NTRIPSourceTableController(QObject* parent, RuntimeScheduler* scheduler)
+NTRIPSourceTableController::NTRIPSourceTableController(QObject* parent, RuntimeScheduler* scheduler, std::shared_ptr<NTRIPCasterVersions> casterVersions)
     : QObject(parent)
     , _model(new NTRIPSourceTableModel(this))
     , _sortedModel(new NTRIPSourceTableSortModel(_model, this))
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
-{}
+    , _casterVersions(std::move(casterVersions))
+{
+    connect(_model, &NTRIPSourceTableModel::countChanged, this, &NTRIPSourceTableController::mountpointCountChanged);
+}
 
 NTRIPSourceTableController::~NTRIPSourceTableController()
 {
@@ -43,12 +46,30 @@ QAbstractItemModel* NTRIPSourceTableController::mountpointModel() const
     return _sortedModel;
 }
 
+int NTRIPSourceTableController::mountpointCount() const
+{
+    return _model->count();
+}
+
+QString NTRIPSourceTableController::mountpointFilter() const
+{
+    return _sortedModel->nameFilter();
+}
+
+void NTRIPSourceTableController::setMountpointFilter(const QString& filter)
+{
+    if (filter != _sortedModel->nameFilter()) {
+        _sortedModel->setNameFilter(filter);
+        emit mountpointFilterChanged();
+    }
+}
+
 void NTRIPSourceTableController::fetch(const NTRIPConnectionConfig& config, const QGeoCoordinate& sortCoord)
 {
     auto casterConfig = config;
     casterConfig.mountpoint.clear();
     const bool sameCaster = casterConfig == _lastFetchConfig;
-    const QString error = config.validationError();
+    const QString error = casterConfig.validationError();
 
     if (error.isEmpty() && _attempt && sameCaster) {
         _sortCoord = sortCoord;
@@ -65,11 +86,13 @@ void NTRIPSourceTableController::fetch(const NTRIPConnectionConfig& config, cons
         const auto nowUs = _scheduler->nowUs();
         if (MonotonicClock::fresh(*_cacheStoredAtUs, nowUs, CACHE_TTL)) {
             qCDebug(NTRIPSourceTableControllerLog) << "Source table cache hit, age:"
-                                                   << std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                          *MonotonicClock::age(*_cacheStoredAtUs, nowUs));
+                                                   << std::chrono::duration_cast<std::chrono::milliseconds>(*MonotonicClock::age(*_cacheStoredAtUs, nowUs));
             _sortCoord = sortCoord;
+            const auto generation = _fetchGeneration;
             _model->updateDistances(_sortCoord);
-            _setFetchState(FetchStatus::Success, QString());
+            if (generation == _fetchGeneration) {
+                _setFetchState(FetchStatus::Success, QString());
+            }
             return;
         }
     }
@@ -98,15 +121,17 @@ void NTRIPSourceTableController::_startFetch()
     auto* session = new NTRIPHttpSession(this, _scheduler, NTRIPHttpPurpose::SourceTable);
     _attempt->session = session;
     // _abortFetch() retires the session, which disconnects it, so these run only for the live attempt.
-    connect(session, &NTRIPHttpSession::certificatePinned, this, &NTRIPSourceTableController::certificatePinned);
+    connect(session, &NTRIPHttpSession::certificatePinned, this, [this](const QString& pin) {
+        _lastFetchConfig.pinnedCertificate = pin;
+        emit certificatePinned(pin);
+    });
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPSourceTableController::_armFetchTimeout);
     connect(session, &NTRIPHttpSession::bodyReceived, this, &NTRIPSourceTableController::_readReply);
-    connect(session, &NTRIPHttpSession::failed, this,
-            [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
-    connect(session, &NTRIPHttpSession::finished, this,
-            [this]() { _finishFetch(tr("Response does not contain a valid source table")); });
+    connect(session, &NTRIPHttpSession::failed, this, [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
+    // Some casters omit the terminator. Only a cleanly framed response can finish that way.
+    connect(session, &NTRIPHttpSession::finished, this, [this]() { _finishFetch({}, ntripSourceTableComplete(_attempt->body, 0, true)); });
     _armFetchTimeout();
-    if (const QString openError = session->open(_lastFetchConfig); !openError.isEmpty()) {
+    if (const QString openError = session->open(_lastFetchConfig, _casterVersions); !openError.isEmpty()) {
         _finishFetch(openError);
     }
 }
@@ -116,16 +141,20 @@ void NTRIPSourceTableController::_armFetchTimeout()
     // An inactivity timeout: a large table on a slow link keeps the fetch alive while bytes arrive.
     _attempt->timeout.schedule(FETCH_TIMEOUT, [this]() {
         // A refusal the caster is still explaining ends on its own deadline.
-        if (!_attempt->session || !_attempt->session->awaitingErrorBody()) {
-            _finishFetch(tr("Source table request timed out"));
+        if (_attempt->session && _attempt->session->awaitingErrorBody()) {
+            return;
         }
+        // A caster that sent the terminator without a line ending, and since then neither more nor a close, has
+        // ended its table there.
+        const bool terminated = ntripSourceTableComplete(_attempt->body, 0, true);
+        _finishFetch(terminated ? QString() : tr("Source table request timed out"));
     });
 }
 
 void NTRIPSourceTableController::_readReply(const QByteArray& bytes)
 {
     _armFetchTimeout();
-    if (_attempt->body.size() + bytes.size() >= MAX_SOURCE_TABLE_BYTES) {
+    if (bytes.size() > MAX_SOURCE_TABLE_BYTES - _attempt->body.size()) {
         _finishFetch(tr("Source table too large (exceeds %1 MB)").arg(MAX_SOURCE_TABLE_BYTES / (1024 * 1024)));
         return;
     }
@@ -137,7 +166,7 @@ void NTRIPSourceTableController::_readReply(const QByteArray& bytes)
     }
 }
 
-void NTRIPSourceTableController::_finishFetch(const QString& error)
+void NTRIPSourceTableController::_finishFetch(const QString& error, bool terminated)
 {
     if (!_attempt) {
         return;
@@ -145,15 +174,26 @@ void NTRIPSourceTableController::_finishFetch(const QString& error)
     const QByteArray body = _attempt->body;
     _abortFetch();
     if (error.isEmpty()) {
-        _onSourceTableReceived(QString::fromUtf8(body));
+        _onSourceTableReceived(QString::fromUtf8(body), terminated);
     } else {
         _onFetchError(error);
     }
 }
 
-void NTRIPSourceTableController::_onSourceTableReceived(const QString& table)
+void NTRIPSourceTableController::_onSourceTableReceived(const QString& table, bool terminated)
 {
+    // Model notifications can synchronously clear the caster or start another fetch.
+    const auto generation = _fetchGeneration;
     _model->parseSourceTable(table, _sortCoord);
+    if (generation != _fetchGeneration) {
+        return;
+    }
+    if (_model->count() == 0) {
+        // An empty list alone would look as if nothing had been fetched. Without the terminator, only a mountpoint
+        // tells a table from what any other server answers.
+        _onFetchError(terminated ? tr("The caster's source table lists no mountpoints") : tr("Response does not contain a valid source table"));
+        return;
+    }
     _cacheStoredAtUs = _scheduler->nowUs();
     _setFetchState(FetchStatus::Success, QString());
 }
@@ -161,8 +201,11 @@ void NTRIPSourceTableController::_onSourceTableReceived(const QString& table)
 void NTRIPSourceTableController::_onFetchError(const QString& error)
 {
     _cacheStoredAtUs.reset();
+    const auto generation = _fetchGeneration;
     _model->clear();
-    _setFetchState(FetchStatus::Error, error);
+    if (generation == _fetchGeneration) {
+        _setFetchState(FetchStatus::Error, error);
+    }
 }
 
 void NTRIPSourceTableController::_setFetchState(FetchStatus status, const QString& error)
@@ -179,6 +222,7 @@ void NTRIPSourceTableController::_setFetchState(FetchStatus status, const QStrin
 
 void NTRIPSourceTableController::_abortFetch()
 {
+    ++_fetchGeneration;
     if (!_attempt) {
         return;
     }
@@ -187,6 +231,29 @@ void NTRIPSourceTableController::_abortFetch()
         _attempt->session->retire();
     }
     _attempt.reset();
+}
+
+void NTRIPSourceTableController::clearIfCasterChanged(NTRIPConnectionConfig caster)
+{
+    caster.mountpoint.clear();
+    if (_fetchStatus == FetchStatus::Idle || caster == _lastFetchConfig) {
+        return;
+    }
+    _abortFetch();
+    _cacheStoredAtUs.reset();
+    const bool hadWarning = !securityWarning().isEmpty();
+    _lastFetchConfig = {};
+    const auto generation = _fetchGeneration;
+    _model->clear();
+    if (generation == _fetchGeneration) {
+        setMountpointFilter({});
+    }
+    if (generation == _fetchGeneration) {
+        _setFetchState(FetchStatus::Idle, {});
+    }
+    if (hadWarning) {
+        emit securityWarningChanged();
+    }
 }
 
 void NTRIPSourceTableController::cancel()

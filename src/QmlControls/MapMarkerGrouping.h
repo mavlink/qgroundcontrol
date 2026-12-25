@@ -6,8 +6,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 /// Groups map markers drawn too close together on screen to click individually,
-/// for the overlapping-marker picker of both map engines (MissionItemIndicatorGroup
-/// and GeoMapMissionItems).
+/// for the overlapping-marker picker (GeoMapMissionItems).
 class MapMarkerGrouping : public QObject
 {
     Q_OBJECT

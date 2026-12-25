@@ -24,5 +24,5 @@ private slots:
 private:
     /// Start the APM MockLink for \a vehicleKey (Copter/Plane/Rover/Sub) with
     /// \a options and wait for connect + parameters ready.
-    void _connectAPMMockLink(const QString &vehicleKey, MockConfiguration::Options options);
+    void _connectAPMMockLink(const QString& vehicleKey, MockConfiguration::Options options);
 };

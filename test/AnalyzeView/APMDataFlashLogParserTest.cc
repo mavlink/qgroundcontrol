@@ -1,16 +1,16 @@
 #include "APMDataFlashLogParserTest.h"
 
-#include "APMDataFlashLogParser.h"
+#include <cstring>
 
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryFile>
 
-#include <cstring>
+#include "APMDataFlashLogParser.h"
 
 namespace {
 
-QByteArray makeFmtPayload(uint8_t type, uint8_t length, const char *name, const char *format, const char *columns)
+QByteArray makeFmtPayload(uint8_t type, uint8_t length, const char* name, const char* format, const char* columns)
 {
     QByteArray payload(86, '\0');
     payload[0] = static_cast<char>(type);
@@ -21,7 +21,7 @@ QByteArray makeFmtPayload(uint8_t type, uint8_t length, const char *name, const 
     return payload;
 }
 
-void appendMessage(QByteArray &bytes, uint8_t type, const QByteArray &payload)
+void appendMessage(QByteArray& bytes, uint8_t type, const QByteArray& payload)
 {
     bytes.append(static_cast<char>(0xA3));
     bytes.append(static_cast<char>(0x95));
@@ -29,9 +29,9 @@ void appendMessage(QByteArray &bytes, uint8_t type, const QByteArray &payload)
     bytes.append(payload);
 }
 
-QByteArray makeParamPayload(const char *name, float value)
+QByteArray makeParamPayload(const char* name, float value)
 {
-    QByteArray payload(20, '\0'); // Nf = 16 bytes + 4 bytes
+    QByteArray payload(20, '\0');  // Nf = 16 bytes + 4 bytes
     memcpy(payload.data(), name, qMin<int>(16, static_cast<int>(strlen(name))));
     memcpy(payload.data() + 16, &value, sizeof(value));
     return payload;
@@ -39,7 +39,7 @@ QByteArray makeParamPayload(const char *name, float value)
 
 QByteArray makeModePayload(uint64_t timeUs, uint8_t mode)
 {
-    QByteArray payload(9, '\0'); // QB = 8 + 1
+    QByteArray payload(9, '\0');  // QB = 8 + 1
     memcpy(payload.data(), &timeUs, sizeof(timeUs));
     payload[8] = static_cast<char>(mode);
     return payload;
@@ -47,13 +47,13 @@ QByteArray makeModePayload(uint64_t timeUs, uint8_t mode)
 
 QByteArray makeEventPayload(uint64_t timeUs, uint16_t eventId)
 {
-    QByteArray payload(10, '\0'); // QH = 8 + 2
+    QByteArray payload(10, '\0');  // QH = 8 + 2
     memcpy(payload.data(), &timeUs, sizeof(timeUs));
     memcpy(payload.data() + 8, &eventId, sizeof(eventId));
     return payload;
 }
 
-} // namespace
+}  // namespace
 
 void APMDataFlashLogParserTest::_parseMinimalLogTest()
 {
@@ -96,4 +96,4 @@ void APMDataFlashLogParserTest::_parseInvalidLogTest()
     QVERIFY(!parser.parseError().isEmpty());
 }
 
-UT_REGISTER_TEST(APMDataFlashLogParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(APMDataFlashLogParserTest)

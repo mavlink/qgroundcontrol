@@ -1,8 +1,8 @@
 #pragma once
 
-#include "CompInfo.h"
-
 #include <QtCore/QObject>
+
+#include "CompInfo.h"
 
 class FactMetaData;
 class Vehicle;

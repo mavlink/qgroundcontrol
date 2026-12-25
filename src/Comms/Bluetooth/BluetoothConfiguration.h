@@ -1,7 +1,5 @@
 #pragma once
 
-#include "LinkConfiguration.h"
-
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceDiscoveryAgent>
 #include <QtBluetooth/QBluetoothDeviceInfo>
@@ -14,6 +12,8 @@
 #include <QtCore/QVariantList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "LinkConfiguration.h"
+
 /*===========================================================================*/
 
 class BluetoothConfiguration : public LinkConfiguration
@@ -21,29 +21,33 @@ class BluetoothConfiguration : public LinkConfiguration
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(BluetoothMode mode            READ mode            WRITE setMode           NOTIFY modeChanged)
-    Q_PROPERTY(QString       deviceName      READ deviceName                              NOTIFY deviceChanged)
-    Q_PROPERTY(QString       address         READ address                                 NOTIFY deviceChanged)
-    Q_PROPERTY(QVariantList  devicesModel    READ devicesModel                            NOTIFY devicesModelChanged)
-    Q_PROPERTY(bool          scanning        READ scanning                                NOTIFY scanningChanged)
-    Q_PROPERTY(QString       serviceUuid     READ serviceUuid     WRITE setServiceUuid    NOTIFY serviceUuidChanged)
-    Q_PROPERTY(QString       readUuid        READ readUuid        WRITE setReadUuid       NOTIFY readUuidChanged)
-    Q_PROPERTY(QString       writeUuid       READ writeUuid       WRITE setWriteUuid      NOTIFY writeUuidChanged)
-    Q_PROPERTY(qint16        connectedRssi   READ connectedRssi                           NOTIFY connectedRssiChanged)
-    Q_PROPERTY(qint16        selectedRssi    READ selectedRssi                            NOTIFY selectedRssiChanged)
-    Q_PROPERTY(bool          adapterAvailable READ isAdapterAvailable                     NOTIFY adapterStateChanged)
-    Q_PROPERTY(bool          adapterPoweredOn READ isAdapterPoweredOn                     NOTIFY adapterStateChanged)
-    Q_PROPERTY(bool          adapterDiscoverable READ isDiscoverable                      NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       adapterName     READ getAdapterName                          NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       adapterAddress  READ getAdapterAddress                       NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       hostMode        READ getHostMode                             NOTIFY adapterStateChanged)
+
+    // clang-format off
+    Q_PROPERTY(BluetoothMode mode                READ mode               WRITE setMode        NOTIFY modeChanged)
+    Q_PROPERTY(QString       deviceName          READ deviceName                              NOTIFY deviceChanged)
+    Q_PROPERTY(QString       address             READ address                                 NOTIFY deviceChanged)
+    Q_PROPERTY(QVariantList  devicesModel        READ devicesModel                            NOTIFY devicesModelChanged)
+    Q_PROPERTY(bool          scanning            READ scanning                                NOTIFY scanningChanged)
+    Q_PROPERTY(QString       serviceUuid         READ serviceUuid        WRITE setServiceUuid NOTIFY serviceUuidChanged)
+    Q_PROPERTY(QString       readUuid            READ readUuid           WRITE setReadUuid    NOTIFY readUuidChanged)
+    Q_PROPERTY(QString       writeUuid           READ writeUuid          WRITE setWriteUuid   NOTIFY writeUuidChanged)
+    Q_PROPERTY(qint16        connectedRssi       READ connectedRssi                           NOTIFY connectedRssiChanged)
+    Q_PROPERTY(qint16        selectedRssi        READ selectedRssi                            NOTIFY selectedRssiChanged)
+    Q_PROPERTY(bool          adapterAvailable    READ isAdapterAvailable                      NOTIFY adapterStateChanged)
+    Q_PROPERTY(bool          adapterPoweredOn    READ isAdapterPoweredOn                      NOTIFY adapterStateChanged)
+    Q_PROPERTY(bool          adapterDiscoverable READ isDiscoverable                          NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       adapterName         READ getAdapterName                          NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       adapterAddress      READ getAdapterAddress                       NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       hostMode            READ getHostMode                             NOTIFY adapterStateChanged)
+    // clang-format on
 
 public:
-    explicit BluetoothConfiguration(const QString &name, QObject *parent = nullptr);
-    explicit BluetoothConfiguration(const BluetoothConfiguration *copy, QObject *parent = nullptr);
+    explicit BluetoothConfiguration(const QString& name, QObject* parent = nullptr);
+    explicit BluetoothConfiguration(const BluetoothConfiguration* copy, QObject* parent = nullptr);
     ~BluetoothConfiguration() override;
 
-    enum class BluetoothMode {
+    enum class BluetoothMode
+    {
         ModeClassic,
         ModeLowEnergy
     };
@@ -51,14 +55,14 @@ public:
 
     Q_INVOKABLE void startScan();
     Q_INVOKABLE void stopScan();
-    Q_INVOKABLE void setDevice(const QString &name);
-    Q_INVOKABLE void setDeviceByAddress(const QString &address);
+    Q_INVOKABLE void setDevice(const QString& name);
+    Q_INVOKABLE void setDeviceByAddress(const QString& address);
 
     // Pairing support (Classic Bluetooth only)
-    Q_INVOKABLE void requestPairing(const QString &address);
-    Q_INVOKABLE void removePairing(const QString &address);
-    Q_INVOKABLE QString getPairingStatus(const QString &address) const;
-    [[nodiscard]] Q_INVOKABLE bool isPaired(const QString &address) const;
+    Q_INVOKABLE void requestPairing(const QString& address);
+    Q_INVOKABLE void removePairing(const QString& address);
+    Q_INVOKABLE QString getPairingStatus(const QString& address) const;
+    [[nodiscard]] Q_INVOKABLE bool isPaired(const QString& address) const;
     [[nodiscard]] Q_INVOKABLE bool isDiscoverable() const;
 
     // Adapter information
@@ -72,13 +76,13 @@ public:
     Q_INVOKABLE void powerOffAdapter();
     Q_INVOKABLE void setAdapterDiscoverable(bool discoverable);
     Q_INVOKABLE QVariantList getAllAvailableAdapters();
-    Q_INVOKABLE void selectAdapter(const QString &address);
+    Q_INVOKABLE void selectAdapter(const QString& address);
     Q_INVOKABLE QString getHostMode() const;
 
     LinkType type() const override { return LinkConfiguration::TypeBluetooth; }
-    void copyFrom(const LinkConfiguration *source) override;
-    void loadSettings(QSettings &settings, const QString &root) override;
-    void saveSettings(QSettings &settings, const QString &root) const override;
+    void copyFrom(const LinkConfiguration* source) override;
+    void loadSettings(QSettings& settings, const QString& root) override;
+    void saveSettings(QSettings& settings, const QString& root) const override;
     QString settingsURL() const override { return QStringLiteral("BluetoothSettings.qml"); }
     QString settingsTitle() const override;
 
@@ -96,11 +100,11 @@ public:
 
     // BLE specific settings
     QString serviceUuid() const { return _serviceUuid.toString(); }
-    void setServiceUuid(const QString &uuid);
+    void setServiceUuid(const QString& uuid);
     QString readUuid() const { return _readCharacteristicUuid.toString(); }
-    void setReadUuid(const QString &uuid);
+    void setReadUuid(const QString& uuid);
     QString writeUuid() const { return _writeCharacteristicUuid.toString(); }
-    void setWriteUuid(const QString &uuid);
+    void setWriteUuid(const QString& uuid);
 
     const QBluetoothUuid& readCharacteristicUuid() const { return _readCharacteristicUuid; }
     const QBluetoothUuid& writeCharacteristicUuid() const { return _writeCharacteristicUuid; }
@@ -124,34 +128,34 @@ signals:
     void writeUuidChanged();
     void connectedRssiChanged();
     void selectedRssiChanged();
-    void errorOccurred(const QString &errorString);
+    void errorOccurred(const QString& errorString);
     void adapterStateChanged();
     void pairingStatusChanged();
 
 private slots:
-    void _deviceDiscovered(const QBluetoothDeviceInfo &info);
+    void _deviceDiscovered(const QBluetoothDeviceInfo& info);
     void _onDiscoveryErrorOccurred(QBluetoothDeviceDiscoveryAgent::Error error);
     void _onDiscoveryFinished();
-    void _deviceUpdated(const QBluetoothDeviceInfo &info, QBluetoothDeviceInfo::Fields updatedFields);
+    void _deviceUpdated(const QBluetoothDeviceInfo& info, QBluetoothDeviceInfo::Fields updatedFields);
 
     // QBluetoothLocalDevice slots
     void _onHostModeStateChanged(QBluetoothLocalDevice::HostMode mode);
-    void _onDeviceConnected(const QBluetoothAddress &address);
-    void _onDeviceDisconnected(const QBluetoothAddress &address);
-    void _onPairingFinished(const QBluetoothAddress &address, QBluetoothLocalDevice::Pairing pairing);
+    void _onDeviceConnected(const QBluetoothAddress& address);
+    void _onDeviceDisconnected(const QBluetoothAddress& address);
+    void _onPairingFinished(const QBluetoothAddress& address, QBluetoothLocalDevice::Pairing pairing);
     void _onLocalDeviceErrorOccurred(QBluetoothLocalDevice::Error error);
 
 private:
     void _initDeviceDiscoveryAgent();
     void _refreshAvailableAdaptersAsync();
-    void _updateAvailableAdapters(const QList<QBluetoothHostInfo> &hosts);
+    void _updateAvailableAdapters(const QList<QBluetoothHostInfo>& hosts);
     bool _ensureLocalDevice();
     void _requestHostMode(QBluetoothLocalDevice::HostMode mode);
     void _updateDeviceList();
-    void _applySelectedDevice(const QBluetoothDeviceInfo &info);
-    bool _createLocalDevice(const QBluetoothAddress &address);
+    void _applySelectedDevice(const QBluetoothDeviceInfo& info);
+    bool _createLocalDevice(const QBluetoothAddress& address);
     void _connectLocalDeviceSignals();
-    bool _isDeviceCompatibleWithMode(const QBluetoothDeviceInfo &info) const;
+    bool _isDeviceCompatibleWithMode(const QBluetoothDeviceInfo& info) const;
 
     BluetoothMode _mode = BluetoothMode::ModeClassic;
     QBluetoothDeviceInfo _device;

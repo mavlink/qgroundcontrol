@@ -8,7 +8,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtTest/QTest>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "NTRIPHttpCodec.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
@@ -23,12 +23,10 @@ void NTRIPHttpCodecTest::_parseStatusLine_data()
     QTest::newRow("http-200") << QByteArray("HTTP/1.1 200 OK") << true << 200 << QStringLiteral("OK");
     QTest::newRow("icy-200") << QByteArray("ICY 200 OK") << true << 200 << QStringLiteral("OK");
     QTest::newRow("source-table") << QByteArray("SOURCETABLE 200 OK") << true << 200 << QStringLiteral("OK");
-    QTest::newRow("unauthorized") << QByteArray("HTTP/1.0 401 Unauthorized") << true << 401
-                                  << QStringLiteral("Unauthorized");
+    QTest::newRow("unauthorized") << QByteArray("HTTP/1.0 401 Unauthorized") << true << 401 << QStringLiteral("Unauthorized");
     QTest::newRow("not-found") << QByteArray("HTTP/1.1 404 Not Found") << true << 404 << QStringLiteral("Not Found");
     QTest::newRow("created") << QByteArray("HTTP/1.1 201 Created") << true << 201 << QStringLiteral("Created");
-    QTest::newRow("server-error") << QByteArray("HTTP/1.0 500 Internal Server Error") << true << 500
-                                  << QStringLiteral("Internal Server Error");
+    QTest::newRow("server-error") << QByteArray("HTTP/1.0 500 Internal Server Error") << true << 500 << QStringLiteral("Internal Server Error");
     QTest::newRow("no-reason") << QByteArray("HTTP/1.1 400") << true << 400 << QString();
     QTest::newRow("empty") << QByteArray() << false << 0 << QString();
     QTest::newRow("garbage") << QByteArray("garbage data") << false << 0 << QString();
@@ -56,15 +54,10 @@ void NTRIPHttpCodecTest::_buildRequest_data()
     for (const bool useTls : {false, true}) {
         const char* suffix = useTls ? "tls" : "plaintext";
         QTest::addRow("anonymous-%s", suffix) << QString{} << QString{} << QByteArray{} << useTls;
-        QTest::addRow("username-and-password-%s", suffix)
-            << QStringLiteral("user") << QStringLiteral("pass") << QByteArray("dXNlcjpwYXNz") << useTls;
-        QTest::addRow("username-only-%s", suffix)
-            << QStringLiteral("user") << QString{} << QByteArray("dXNlcjo=") << useTls;
-        QTest::addRow("password-only-%s", suffix)
-            << QString{} << QStringLiteral("pass") << QByteArray("OnBhc3M=") << useTls;
-        QTest::addRow("utf8-credentials-%s", suffix)
-            << QString::fromUtf8("Us\xc3\xa9r") << QString::fromUtf8("Pa\xc3\x9fs") << QByteArray("VXPDqXI6UGHDn3M=")
-            << useTls;
+        QTest::addRow("username-and-password-%s", suffix) << QStringLiteral("user") << QStringLiteral("pass") << QByteArray("dXNlcjpwYXNz") << useTls;
+        QTest::addRow("username-only-%s", suffix) << QStringLiteral("user") << QString{} << QByteArray("dXNlcjo=") << useTls;
+        QTest::addRow("password-only-%s", suffix) << QString{} << QStringLiteral("pass") << QByteArray("OnBhc3M=") << useTls;
+        QTest::addRow("utf8-credentials-%s", suffix) << QString::fromUtf8("Us\xc3\xa9r") << QString::fromUtf8("Pa\xc3\x9fs") << QByteArray("VXPDqXI6UGHDn3M=") << useTls;
     }
 }
 
@@ -89,10 +82,10 @@ void NTRIPHttpCodecTest::_buildRequest()
     QCOMPARE(config.credentialsInClearWarning().isEmpty(), encoded.isEmpty() || useTls);
     QCOMPARE(request.bytes,
              "GET /MixedCase_1 HTTP/1.1\r\n"
-             "Host: caster.example.com:2101\r\n"
-             "Ntrip-Version: Ntrip/2.0\r\n"
              "User-Agent: NTRIP " +
-                 QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n" + authorization + "\r\n");
+                 QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n" + authorization +
+                 "Host: caster.example.com:2101\r\n"
+                 "Ntrip-Version: Ntrip/2.0\r\n\r\n");
 }
 
 void NTRIPHttpCodecTest::_buildRequestAuthority_data()
@@ -103,6 +96,11 @@ void NTRIPHttpCodecTest::_buildRequestAuthority_data()
     QTest::newRow("hostname") << QStringLiteral("Caster.Example.com") << 2101 << QByteArray("caster.example.com:2101");
     QTest::newRow("ipv4") << QStringLiteral("127.0.0.1") << 8080 << QByteArray("127.0.0.1:8080");
     QTest::newRow("ipv6") << QStringLiteral("::1") << 2101 << QByteArray("[::1]:2101");
+    QTest::newRow("ipv6-long-form") << QStringLiteral("2001:DB8:0:0:0:0:0:1") << 2101 << QByteArray("[2001:db8::1]:2101");
+    // The zone of a link-local address says which interface of this computer leads there, and nothing to the caster.
+    QTest::newRow("ipv6-zone") << QStringLiteral("fe80::1%eth0") << 2101 << QByteArray("[fe80::1]:2101");
+    QTest::newRow("ipv6-zone-index") << QStringLiteral("fe80::1%2") << 2101 << QByteArray("[fe80::1]:2101");
+    QTest::newRow("ipv6-bracketed-zone") << QStringLiteral("[fe80::1%2]") << 2101 << QByteArray("[fe80::1]:2101");
 }
 
 void NTRIPHttpCodecTest::_buildRequestAuthority()
@@ -165,44 +163,31 @@ void NTRIPHttpCodecTest::_framing_data()
     const QByteArray ok = "HTTP/1.1 200 OK\r\n";
     QTest::newRow("close-delimited") << ok + "\r\nabc" << QByteArray("abc") << true << -1;
     QTest::newRow("content-length") << ok + "Content-Length: 3\r\n\r\nabc" << QByteArray("abc") << true << -1;
-    QTest::newRow("duplicate-length") << ok + "Content-Length: 3, 03\r\ncontent-length: 3\r\n\r\nabc"
-                                      << QByteArray("abc") << true << -1;
+    QTest::newRow("duplicate-length") << ok + "Content-Length: 3, 03\r\ncontent-length: 3\r\n\r\nabc" << QByteArray("abc") << true << -1;
     QTest::newRow("zero-length") << ok + "Content-Length: 0\r\n\r\n" << QByteArray() << true << -1;
     QTest::newRow("empty-status") << QByteArray("HTTP/1.1 204 No Content\r\n\r\n") << QByteArray() << true << -1;
-    QTest::newRow("informational") << QByteArray("HTTP/1.1 100 Continue\r\n\r\n") + ok + "\r\nabc" << QByteArray("abc")
-                                   << true << -1;
+    QTest::newRow("informational") << QByteArray("HTTP/1.1 100 Continue\r\n\r\n") + ok + "\r\nabc" << QByteArray("abc") << true << -1;
     const QByteArray binary = QByteArray::fromHex("d30000");
     QTest::newRow("bare-icy") << QByteArray("ICY 200 OK\r\n") + binary << binary << true << -1;
     QTest::newRow("icy-separator") << QByteArray("ICY 200 OK\r\n\r\n") + binary << binary << true << -1;
-    QTest::newRow("icy-headers") << QByteArray("icy 200 OK\r\nServer: legacy\r\nContent-Length: 3\r\n\r\n") + binary
-                                 << binary << true << -1;
-    QTest::newRow("icy-non-header-prefix") << QByteArray("ICY 200 OK\r\n Content-Length: 3\r\n\r\n")
-                                           << QByteArray(" Content-Length: 3\r\n\r\n") << true << -1;
-    QTest::newRow("icy-missing-separator")
-        << QByteArray("ICY 200 OK\r\nContent-Length: 3\r\n") + binary << binary << true << -1;
-    QTest::newRow("source-table") << QByteArray("SOURCETABLE 200 OK\r\nSTR;MP\r\n") << QByteArray() << false
-                                  << mountpoint;
-    QTest::newRow("source-content-type") << ok + "Content-Type: gnss/sourcetable; charset=utf-8\r\n\r\n"
-                                         << QByteArray() << false << mountpoint;
+    QTest::newRow("icy-headers") << QByteArray("icy 200 OK\r\nServer: legacy\r\nContent-Length: 3\r\n\r\n") + binary << binary << true << -1;
+    QTest::newRow("icy-non-header-prefix") << QByteArray("ICY 200 OK\r\n Content-Length: 3\r\n\r\n") << QByteArray(" Content-Length: 3\r\n\r\n") << true << -1;
+    QTest::newRow("icy-missing-separator") << QByteArray("ICY 200 OK\r\nContent-Length: 3\r\n") + binary << binary << true << -1;
+    QTest::newRow("source-table") << QByteArray("SOURCETABLE 200 OK\r\nSTR;MP\r\n") << QByteArray() << false << mountpoint;
+    QTest::newRow("source-content-type") << ok + "Content-Type: gnss/sourcetable; charset=utf-8\r\n\r\n" << QByteArray() << false << mountpoint;
     const QByteArray chunked = ok + "Transfer-Encoding: chunked\r\n\r\n";
-    QTest::newRow("chunks") << chunked + "1;name=\"escaped\\\"value\"\r\na\r\n2\r\nbc\r\n0\r\nX-End: yes\r\n\r\n"
-                            << QByteArray("abc") << true << -1;
-    QTest::newRow("chunk-extension-whitespace") << chunked + "3 \t; name = value ;flag\r\nabc\r\n0\r\n\r\n"
-                                                << QByteArray("abc") << true << -1;
-    QTest::newRow("malformed-chunk-extensions-ignored")
-        << chunked + "1;=x\r\na\r\n1;x=\"\r\nb\r\n1;x=\vvalue\r\nc\r\n0\r\n\r\n"
-        << QByteArray("abc") << true << -1;
+    QTest::newRow("chunks") << chunked + "1;name=\"escaped\\\"value\"\r\na\r\n2\r\nbc\r\n0\r\nX-End: yes\r\n\r\n" << QByteArray("abc") << true << -1;
+    QTest::newRow("chunk-extension-whitespace") << chunked + "3 \t; name = value ;flag\r\nabc\r\n0\r\n\r\n" << QByteArray("abc") << true << -1;
+    QTest::newRow("malformed-chunk-extensions-ignored") << chunked + "1;=x\r\na\r\n1;x=\"\r\nb\r\n1;x=\vvalue\r\nc\r\n0\r\n\r\n" << QByteArray("abc") << true << -1;
     QTest::newRow("truncated-status") << QByteArray("HTTP/1.1 20") << QByteArray() << false << invalid;
     QTest::newRow("truncated-headers") << ok + "Server: x\r\n" << QByteArray() << false << invalid;
     QTest::newRow("truncated-length") << ok + "Content-Length: 4\r\n\r\nabc" << QByteArray("abc") << true << invalid;
-    QTest::newRow("maximum-length-streamed")
-        << ok + "Content-Length: 18446744073709551615\r\n\r\nabc" << QByteArray("abc") << true << invalid;
+    QTest::newRow("maximum-length-streamed") << ok + "Content-Length: 18446744073709551615\r\n\r\nabc" << QByteArray("abc") << true << invalid;
     QTest::newRow("extra-body") << ok + "Content-Length: 2\r\n\r\nabc" << QByteArray("ab") << true << invalid;
     QTest::newRow("truncated-chunk") << chunked + "4\r\nabc" << QByteArray("abc") << true << invalid;
     QTest::newRow("truncated-chunk-end") << chunked + "3\r\nabc\r" << QByteArray("abc") << true << invalid;
     QTest::newRow("missing-last-chunk") << chunked + "3\r\nabc\r\n" << QByteArray("abc") << true << invalid;
-    QTest::newRow("truncated-trailer") << chunked + "3\r\nabc\r\n0\r\nX-End: yes\r\n"
-                                       << QByteArray("abc") << true << invalid;
+    QTest::newRow("truncated-trailer") << chunked + "3\r\nabc\r\n0\r\nX-End: yes\r\n" << QByteArray("abc") << true << invalid;
     QTest::newRow("bad-chunk-end") << chunked + "3\r\nabc!\n" << QByteArray("abc") << true << invalid;
     QTest::newRow("bad-trailer") << chunked + "0\r\nFolded: x\r\n y\r\n\r\n" << QByteArray() << true << invalid;
     QTest::newRow("framing-trailer") << chunked + "0\r\nContent-Length: 3\r\n\r\n" << QByteArray() << true << invalid;
@@ -210,56 +195,47 @@ void NTRIPHttpCodecTest::_framing_data()
     for (const QByteArray size : {"-1", "+1", " 1", "1 ", "0x1", "1000001", "10000000000000000", "g;x"}) {
         QTest::addRow("chunk-%s", size.constData()) << chunked + size + "\r\n" << QByteArray() << true << invalid;
     }
-    for (const QByteArray header : {"Content-Length: -1",
-                                    "Content-Length: +1",
-                                    "Content-Length: 1.0",
-                                    "Content-Length:",
-                                    "Content-Length: 18446744073709551616",
-                                    "Content-Length: 3,4",
-                                    "Content-Length: 3\r\nContent-Length: 4",
-                                    "Content-Length: 3\r\nTransfer-Encoding: chunked",
-                                    "Transfer-Encoding: chunked\r\nContent-Length: 3",
-                                    "Transfer-Encoding: gzip, chunked",
-                                    "Transfer-Encoding: identity",
-                                    "Transfer-Encoding: chunked, chunked",
-                                    "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked",
-                                    "Content-Encoding: gzip",
-                                    "Bad Header: x",
-                                    "Content-Length : 3",
-                                    " Content-Length: 3",
-                                    "X: value\r\n folded",
-                                    "X: value\nOther: value",
-                                    "X: bad\rvalue",
-                                    "X: bad\x01value"}) {
+    for (const QByteArray header :
+         {"Content-Length: -1",
+          "Content-Length: +1",
+          "Content-Length: 1.0",
+          "Content-Length:",
+          "Content-Length: 18446744073709551616",
+          "Content-Length: 3,4",
+          "Content-Length: 3\r\nContent-Length: 4",
+          "Content-Length: 3\r\nTransfer-Encoding: chunked",
+          "Transfer-Encoding: chunked\r\nContent-Length: 3",
+          "Transfer-Encoding: gzip, chunked",
+          "Transfer-Encoding: identity",
+          "Transfer-Encoding: chunked, chunked",
+          "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked",
+          "Content-Encoding: gzip",
+          "Bad Header: x",
+          "Content-Length : 3",
+          " Content-Length: 3",
+          "X: value\r\n folded",
+          "X: value\nOther: value",
+          "X: bad\rvalue",
+          "X: bad\x01value"}) {
         QTest::newRow(header.constData()) << ok + header + "\r\n\r\n" << QByteArray() << false << invalid;
     }
     QTest::newRow("nul-header") << ok + QByteArray("X: a\0b\r\n\r\n", 10) << QByteArray() << false << invalid;
     QTest::newRow("del-header") << ok + "X: value\x7f\r\n\r\n" << QByteArray() << false << invalid;
-    for (const QByteArray status : {"garbage", "noise\r\nHTTP/1.1 200 OK", "HTTP/2 200 OK", "HTTP/1.1 600 Bad",
-                                    "HTTP/1.1 2000 OK", "HTTP/1.1\t200 OK"}) {
+    for (const QByteArray status : {"garbage", "noise\r\nHTTP/1.1 200 OK", "HTTP/2 200 OK", "HTTP/1.1 600 Bad", "HTTP/1.1 2000 OK", "HTTP/1.1\t200 OK"}) {
         QTest::newRow(status.constData()) << status + "\r\n\r\n" << QByteArray() << false << invalid;
     }
-    QTest::newRow("switching-protocol") << QByteArray("HTTP/1.1 101 Switching Protocols\r\n\r\n") << QByteArray()
-                                        << false << invalid;
-    QTest::newRow("too-many-informationals")
-        << QByteArray("HTTP/1.1 100 Continue\r\n\r\n").repeated(5) << QByteArray() << false << invalid;
-    QTest::newRow("http10-chunked") << QByteArray("HTTP/1.0 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
-                                    << QByteArray() << false << invalid;
-    QTest::newRow("line-limit") << ok + "X: " + QByteArray(NTRIPHttpDecoder::MAX_LINE_BYTES - 5, 'x') + "\r\n\r\n"
-                                << QByteArray() << true << -1;
-    QTest::newRow("oversized-line") << ok + "X: " + QByteArray(NTRIPHttpDecoder::MAX_LINE_BYTES - 4, 'x') + "\r\n\r\n"
-                                    << QByteArray() << false << oversized;
+    QTest::newRow("switching-protocol") << QByteArray("HTTP/1.1 101 Switching Protocols\r\n\r\n") << QByteArray() << false << invalid;
+    QTest::newRow("too-many-informationals") << QByteArray("HTTP/1.1 100 Continue\r\n\r\n").repeated(5) << QByteArray() << false << invalid;
+    QTest::newRow("http10-chunked") << QByteArray("HTTP/1.0 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n") << QByteArray() << false << invalid;
+    QTest::newRow("line-limit") << ok + "X: " + QByteArray(NTRIPHttpDecoder::MAX_LINE_BYTES - 5, 'x') + "\r\n\r\n" << QByteArray() << true << -1;
+    QTest::newRow("oversized-line") << ok + "X: " + QByteArray(NTRIPHttpDecoder::MAX_LINE_BYTES - 4, 'x') + "\r\n\r\n" << QByteArray() << false << oversized;
     const QByteArray largeHeader = "X: " + QByteArray(8187, 'x') + "\r\n";
     const QByteArray nearLimit = ok + largeHeader.repeated(3);
     const auto remaining = NTRIPHttpDecoder::MAX_HEADER_BYTES - nearLimit.size() - 7;
-    QTest::newRow("header-limit") << nearLimit + "X: " + QByteArray(remaining, 'x') + "\r\n\r\n"
-                                  << QByteArray() << true << -1;
-    QTest::newRow("oversized-header") << nearLimit + "X: " + QByteArray(remaining + 1, 'x') + "\r\n\r\n"
-                                      << QByteArray() << false << oversized;
-    QTest::newRow("header-count-limit") << ok + QByteArray("X: y\r\n").repeated(128) + "\r\n"
-                                        << QByteArray() << true << -1;
-    QTest::newRow("too-many-headers") << ok + QByteArray("X: y\r\n").repeated(129) + "\r\n"
-                                      << QByteArray() << false << oversized;
+    QTest::newRow("header-limit") << nearLimit + "X: " + QByteArray(remaining, 'x') + "\r\n\r\n" << QByteArray() << true << -1;
+    QTest::newRow("oversized-header") << nearLimit + "X: " + QByteArray(remaining + 1, 'x') + "\r\n\r\n" << QByteArray() << false << oversized;
+    QTest::newRow("header-count-limit") << ok + QByteArray("X: y\r\n").repeated(128) + "\r\n" << QByteArray() << true << -1;
+    QTest::newRow("too-many-headers") << ok + QByteArray("X: y\r\n").repeated(129) + "\r\n" << QByteArray() << false << oversized;
 }
 
 void NTRIPHttpCodecTest::_framing()
@@ -315,24 +291,21 @@ void NTRIPHttpCodecTest::_errorDiagnostics_data()
     QTest::newRow("content-length") << denied + length + html << rejected << preview << 0;
     QTest::newRow("close-delimited") << denied + "\r\n" + html << rejected << preview << 0;
     QTest::newRow("truncated-length") << denied + "Content-Length: 1000\r\n\r\n" + html << rejected << preview << 0;
-    QTest::newRow("bad-request") << QByteArray("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n") << rejected
-                                 << QStringLiteral("HTTP 400") << 0;
-    QTest::newRow("not-found") << QByteArray("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n") << http
-                               << QStringLiteral("HTTP 404") << 0;
-    const QByteArray chunks =
-        unavailable + "Transfer-Encoding: chunked\r\n\r\n" + QByteArray::number(html.size(), 16) + "\r\n" + html;
+    QTest::newRow("bad-request") << QByteArray("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n") << rejected << QStringLiteral("HTTP 400") << 0;
+    const int missing = static_cast<int>(NTRIPError::InvalidMountpoint);
+    QTest::newRow("not-found") << QByteArray("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n") << missing << QStringLiteral("HTTP 404") << 0;
+    QTest::newRow("gone") << QByteArray("HTTP/1.1 410 Gone\r\nContent-Length: 0\r\n\r\n") << missing << QStringLiteral("HTTP 410") << 0;
+    QTest::newRow("redirect") << QByteArray("HTTP/1.1 307 Temporary Redirect\r\nLocation: /OTHER\r\n\r\n") << rejected << QStringLiteral("307") << 0;
+    const QByteArray chunks = unavailable + "Transfer-Encoding: chunked\r\n\r\n" + QByteArray::number(html.size(), 16) + "\r\n" + html;
     QTest::newRow("chunked") << chunks + "\r\n0\r\n\r\n" << http << preview << 120000;
     QTest::newRow("malformed-error-chunk") << chunks + "!\n" << http << preview << 120000;
     QTest::newRow("binary-error-body") << denied + "\r\n" + GPSTest::rtcmMessage(1005) << rejected << QString() << 0;
-    QTest::newRow("control-characters") << denied + "\r\nAccess\x01 denied\nRetry later" << rejected
-                                        << QStringLiteral("Access denied Retry later") << 0;
-    QTest::newRow("compressed-authentication")
-        << QByteArray("HTTP/1.1 401 Unauthorized\r\nContent-Encoding: gzip\r\nContent-Length: 20\r\n\r\n") +
-               QByteArray::fromHex("1f8b080000000000000303000000000000000000")
-        << static_cast<int>(NTRIPError::AuthFailed) << QString() << 0;
+    QTest::newRow("control-characters") << denied + "\r\nAccess\x01 denied\nRetry later" << rejected << QStringLiteral("Access denied Retry later") << 0;
+    QTest::newRow("compressed-authentication") << QByteArray("HTTP/1.1 401 Unauthorized\r\nContent-Encoding: gzip\r\nContent-Length: 20\r\n\r\n") +
+            QByteArray::fromHex("1f8b080000000000000303000000000000000000")
+                                               << static_cast<int>(NTRIPError::AuthFailed) << QString() << 0;
     QTest::newRow("compressed-retry") << unavailable + "Content-Encoding: gzip\r\n\r\n" << http << QString() << 120000;
-    QTest::newRow("unsupported-error-transfer") << unavailable + "Transfer-Encoding: gzip, chunked\r\n\r\n"
-                                                << http << QString() << 120000;
+    QTest::newRow("unsupported-error-transfer") << unavailable + "Transfer-Encoding: gzip, chunked\r\n\r\n" << http << QString() << 120000;
 }
 
 void NTRIPHttpCodecTest::_errorDiagnostics()
@@ -355,8 +328,7 @@ void NTRIPHttpCodecTest::_errorDiagnostics()
             }
         };
         for (qsizetype offset = 0; offset < wire.size(); offset += fragment) {
-            consume(decoder.feed(QByteArrayView(wire).sliced(offset, std::min(fragment, wire.size() - offset)),
-                                 QDateTime::currentDateTimeUtc()));
+            consume(decoder.feed(QByteArrayView(wire).sliced(offset, std::min(fragment, wire.size() - offset)), QDateTime::currentDateTimeUtc()));
         }
         consume(decoder.finish());
         QCOMPARE(failures, 1);
@@ -374,6 +346,14 @@ void NTRIPHttpCodecTest::_errorDiagnostics()
     }
 }
 
+void NTRIPHttpCodecTest::_missingSourceTable()
+{
+    NTRIPHttpDecoder decoder(NTRIPHttpPurpose::SourceTable);
+    const auto result = decoder.feed("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", {});
+    QVERIFY(result.failure);
+    QCOMPARE(result.failure->code, NTRIPError::HttpError);
+}
+
 void NTRIPHttpCodecTest::_errorBodyBounds()
 {
     NTRIPHttpDecoder decoder;
@@ -387,8 +367,7 @@ void NTRIPHttpCodecTest::_errorBodyBounds()
     QVERIFY(result.failure);
     QVERIFY(!decoder.awaitingErrorBody());
     QVERIFY(result.body.isEmpty());
-    QCOMPARE(result.failure->detail, QStringLiteral("HTTP 403: Forbidden \u2014 ") +
-                                         QString(NTRIPHttpDecoder::MAX_ERROR_PREVIEW_CHARS, QLatin1Char('x')));
+    QCOMPARE(result.failure->detail, QStringLiteral("HTTP 403: Forbidden \u2014 ") + QString(NTRIPHttpDecoder::MAX_ERROR_PREVIEW_CHARS, QLatin1Char('x')));
     QVERIFY(!decoder.feed("must not be appended", {}).failure);
 }
 
@@ -435,4 +414,4 @@ void NTRIPHttpCodecTest::_retryAfter()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpCodecTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpCodecTest)

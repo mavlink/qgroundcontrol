@@ -1,8 +1,8 @@
 #include "BluetoothEmulatedAdapterTest.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QProcess>
 #include <QtCore/QString>
-#include <QtCore/QByteArray>
 
 void BluetoothEmulatedAdapterTest::_testOptionalEmulatorHarness()
 {
@@ -27,9 +27,7 @@ void BluetoothEmulatedAdapterTest::_testOptionalEmulatorHarness()
 
     // Give the emulator up to 1s to exit early with an error; if it is still
     // Running when the timeout expires, fall through and verify that below.
-    (void) QTest::qWaitFor([&process]() {
-        return process.state() == QProcess::NotRunning;
-    }, 1000);
+    (void) QTest::qWaitFor([&process]() { return process.state() == QProcess::NotRunning; }, 1000);
 
     if (process.state() != QProcess::Running) {
         (void) process.waitForFinished(2000);
@@ -37,9 +35,7 @@ void BluetoothEmulatedAdapterTest::_testOptionalEmulatorHarness()
         const QString stdoutText = QString::fromLocal8Bit(process.readAllStandardOutput()).trimmed();
         const QString reason = !stderrText.isEmpty() ? stderrText : stdoutText;
 
-        const QByteArray skipMsg = QStringLiteral("Emulator exited early; likely missing caps/tools. cmd='%1' reason='%2'")
-                                       .arg(command, reason)
-                                       .toUtf8();
+        const QByteArray skipMsg = QStringLiteral("Emulator exited early; likely missing caps/tools. cmd='%1' reason='%2'").arg(command, reason).toUtf8();
         QSKIP(skipMsg.constData());
     }
 
@@ -52,4 +48,4 @@ void BluetoothEmulatedAdapterTest::_testOptionalEmulatorHarness()
     QCOMPARE(process.state(), QProcess::NotRunning);
 }
 
-UT_REGISTER_TEST(BluetoothEmulatedAdapterTest, TestLabel::Integration, TestLabel::Comms)
+UT_REGISTER_TEST(BluetoothEmulatedAdapterTest)

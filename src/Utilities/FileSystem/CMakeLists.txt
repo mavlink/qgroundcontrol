@@ -12,8 +12,10 @@ target_include_directories(QGCFileSystem PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(
     QGCFileSystem
-    PUBLIC Qt6::Core
-    PRIVATE QGCLogging
+    PUBLIC
+        QGCConcurrency
+        Qt6::Core
+    PRIVATE QGCLoggingCategory
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCFileSystem)

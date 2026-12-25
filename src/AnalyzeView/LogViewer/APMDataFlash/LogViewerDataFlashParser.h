@@ -9,5 +9,7 @@
 // Returns a filled LogParseResult on success (result.ok == true) or an error
 // message in result.errorMessage on failure.
 namespace DataFlashParser {
-    LogParseResult parseFile(const QString &filePath, const ProgressCallback &progressCallback = nullptr, const CancelToken &cancelToken = nullptr);
+
+LogParseResult parseFile(const QString& filePath, const ProgressCallback& progressCallback = nullptr, const CancelCheck& isCancelled = nullptr);
+
 }

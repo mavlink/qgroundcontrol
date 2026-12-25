@@ -1,6 +1,6 @@
 #include "Viewer3DTerrainGeometryTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "Viewer3DTerrainGeometry.h"
 
@@ -200,4 +200,4 @@ void Viewer3DTerrainGeometryTest::_testPropertySetters()
     }
 }
 
-UT_REGISTER_TEST(Viewer3DTerrainGeometryTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DTerrainGeometryTest)

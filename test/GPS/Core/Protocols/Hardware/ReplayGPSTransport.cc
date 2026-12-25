@@ -11,11 +11,13 @@ QGC_LOGGING_CATEGORY(ReplayGPSTransportLog, "Test.GPS.Transport.ReplayGPSTranspo
 namespace GPSTest {
 
 namespace {
+
 /// A start bit, eight data bits and a stop bit.
 constexpr qint64 BITS_PER_BYTE = 10;
 constexpr qint64 MICROSECONDS_PER_SECOND = 1'000'000;
 /// Waits sleep in slices this long so a stop request ends them promptly.
 constexpr std::chrono::milliseconds SLEEP_SLICE{20};
+
 }  // namespace
 
 ReplayGPSTransport::ReplayGPSTransport(QString path, GPSCancelToken cancelToken, unsigned baudrate, int chunkBytes)
@@ -48,8 +50,7 @@ GPSOpenResult ReplayGPSTransport::open()
     _failed = false;
     _finished = _size == 0;
     _clock.start();
-    qCDebug(ReplayGPSTransportLog) << "Replaying" << _size << "bytes from" << _file.fileName() << "at baud"
-                                   << _baudrate;
+    qCDebug(ReplayGPSTransportLog) << "Replaying" << _size << "bytes from" << _file.fileName() << "at baud" << _baudrate;
     return {GPSOpenStatus::Opened};
 }
 
@@ -137,8 +138,7 @@ QDeadlineTimer ReplayGPSTransport::_nextByteDue() const
 void ReplayGPSTransport::_sleepUntil(QDeadlineTimer deadline) const
 {
     while (!isCancelled() && !deadline.hasExpired()) {
-        std::this_thread::sleep_for(
-            std::min<std::chrono::nanoseconds>(deadline.remainingTimeAsDuration(), SLEEP_SLICE));
+        std::this_thread::sleep_for(std::min<std::chrono::nanoseconds>(deadline.remainingTimeAsDuration(), SLEEP_SLICE));
     }
 }
 

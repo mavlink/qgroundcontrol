@@ -1,16 +1,17 @@
 #include "BluetoothLink.h"
-#include "BluetoothWorker.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QPermissions>
 #include <QtCore/QThread>
 
+#include "BluetoothWorker.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(BluetoothLinkLog, "Comms.Bluetooth.BluetoothLink")
 
 /*===========================================================================*/
 
-BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr &config, QObject *parent)
+BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent)
     : LinkInterface(config, parent)
     , _bluetoothConfig(qobject_cast<BluetoothConfiguration*>(config.get()))
     , _workerThread(new QThread(this))
@@ -24,8 +25,7 @@ BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr &config, QObject *parent
 
     qCDebug(BluetoothLinkLog) << this;
 
-    const QString threadName = (_bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy)
-        ? QStringLiteral("BLE_%1") : QStringLiteral("Bluetooth_%1");
+    const QString threadName = (_bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy) ? QStringLiteral("BLE_%1") : QStringLiteral("Bluetooth_%1");
     _workerThread->setObjectName(threadName.arg(_bluetoothConfig->name()));
 
     _worker->moveToThread(_workerThread.data());
@@ -96,7 +96,7 @@ void BluetoothLink::_onDisconnected()
     }
 }
 
-void BluetoothLink::_onErrorOccurred(const QString &errorString)
+void BluetoothLink::_onErrorOccurred(const QString& errorString)
 {
     qCWarning(BluetoothLinkLog) << "Communication error:" << errorString;
 
@@ -105,21 +105,17 @@ void BluetoothLink::_onErrorOccurred(const QString &errorString)
         return;
     }
 
-    const QString linkType = (_bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy)
-        ? tr("Bluetooth Low Energy") : tr("Bluetooth");
+    const QString linkType = (_bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy) ? tr("Bluetooth Low Energy") : tr("Bluetooth");
 
-    emit communicationError(tr("%1 Link Error").arg(linkType),
-                           tr("Link %1: (Device: %2) %3").arg(_bluetoothConfig->name(),
-                                                              _bluetoothConfig->device().name(),
-                                                              errorString));
+    emit communicationError(tr("%1 Link Error").arg(linkType), tr("Link %1: (Device: %2) %3").arg(_bluetoothConfig->name(), _bluetoothConfig->device().name(), errorString));
 }
 
-void BluetoothLink::_onDataReceived(const QByteArray &data)
+void BluetoothLink::_onDataReceived(const QByteArray& data)
 {
     emit bytesReceived(this, data);
 }
 
-void BluetoothLink::_onDataSent(const QByteArray &data)
+void BluetoothLink::_onDataSent(const QByteArray& data)
 {
     emit bytesSent(this, data);
 }
@@ -131,7 +127,7 @@ void BluetoothLink::_onRssiUpdated(qint16 rssi)
     }
 }
 
-void BluetoothLink::_writeBytes(const QByteArray &bytes)
+void BluetoothLink::_writeBytes(const QByteArray& bytes)
 {
     if (_worker) {
         (void) QMetaObject::invokeMethod(_worker.data(), "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
@@ -145,9 +141,7 @@ void BluetoothLink::_checkPermission()
 
     const Qt::PermissionStatus permissionStatus = QCoreApplication::instance()->checkPermission(permission);
     if (permissionStatus == Qt::PermissionStatus::Undetermined) {
-        QCoreApplication::instance()->requestPermission(permission, this, [this](const QPermission &perm) {
-            _handlePermissionStatus(perm.status());
-        });
+        QCoreApplication::instance()->requestPermission(permission, this, [this](const QPermission& perm) { _handlePermissionStatus(perm.status()); });
     } else {
         _handlePermissionStatus(permissionStatus);
     }

@@ -19,10 +19,14 @@ public:
     TakeoffMissionItem(MAV_CMD takeoffCmd, PlanMasterController* masterController, bool flyView, MissionSettingsItem* settingsItem, bool forLoad);
     TakeoffMissionItem(const MissionItem& missionItem, PlanMasterController* masterController, bool flyView, MissionSettingsItem* settingsItem, bool forLoad);
 
-    Q_PROPERTY(QGeoCoordinate   launchCoordinate            READ launchCoordinate               WRITE _setLaunchCoordinate              NOTIFY launchCoordinateChanged)
-    Q_PROPERTY(bool             launchTakeoffAtSameLocation READ launchTakeoffAtSameLocation    WRITE _setLaunchTakeoffAtSameLocation   NOTIFY launchTakeoffAtSameLocationChanged)
+    // clang-format off
+    Q_PROPERTY(QGeoCoordinate launchCoordinate            READ launchCoordinate            WRITE _setLaunchCoordinate            NOTIFY launchCoordinateChanged)
+    Q_PROPERTY(bool           launchTakeoffAtSameLocation READ launchTakeoffAtSameLocation WRITE _setLaunchTakeoffAtSameLocation NOTIFY launchTakeoffAtSameLocationChanged)
+    Q_PROPERTY(bool           homePositionFromVehicle     READ homePositionFromVehicle                                           NOTIFY homePositionFromVehicleChanged)
+    // clang-format on
 
     QGeoCoordinate launchCoordinate(void) const;
+    bool homePositionFromVehicle(void) const;
     bool launchTakeoffAtSameLocation(void) const { return _launchTakeoffAtSameLocation; }
 
     /// Puts the takeoff where a new one starts for its altitude: on the launch position, or at the climb out point away
@@ -42,17 +46,17 @@ public:
     double specifiedFlightSpeed(void) final { return std::numeric_limits<double>::quiet_NaN(); }
     double specifiedGimbalYaw(void) final { return std::numeric_limits<double>::quiet_NaN(); }
     double specifiedGimbalPitch(void) final { return std::numeric_limits<double>::quiet_NaN(); }
-    QString mapVisualQML(void) const override { return QStringLiteral("TakeoffItemMapVisual.qml"); }
 
     // Overrides from SimpleMissionItem
-    bool load(QTextStream &loadStream) final;
+    bool load(QTextStream& loadStream) final;
     bool load(const QJsonObject& json, int sequenceNumber, QString& errorString) final;
 
-    //void setDirty(bool dirty) final;
+    // void setDirty(bool dirty) final;
 
 signals:
     void launchCoordinateChanged(const QGeoCoordinate& launchCoordinate);
     void launchTakeoffAtSameLocationChanged(bool launchTakeoffAtSameLocation);
+    void homePositionFromVehicleChanged(bool homePositionFromVehicle);
 
 private:
     void _init(bool forLoad);
@@ -60,7 +64,7 @@ private:
     void _setLaunchCoordinate(const QGeoCoordinate& launchCoordinate);
     QGeoCoordinate _defaultTakeoffCoordinate(const QGeoCoordinate& launchCoordinate);
     void _setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSameLocation);
-
+    void _followVehicleHomePosition(void);
 
     MissionSettingsItem* _settingsItem;
     bool _launchTakeoffAtSameLocation = true;

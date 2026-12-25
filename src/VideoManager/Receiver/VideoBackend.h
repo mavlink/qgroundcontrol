@@ -77,6 +77,10 @@ public:
     /// at startup. @p softwareRendering: the user asked for software rendering (--swrast), which it must keep.
     virtual void configureQtGraphics([[maybe_unused]] bool softwareRendering) {}
 
+    /// Qt Multimedia setup its player needs, whichever the backend; call it before the QGuiApplication exists, as Qt
+    /// reads it once, when its media plugin loads.
+    static void configureQtMultimedia();
+
     /// GUI thread, before initialize().
     virtual EnvPrepResult prepareEnvironment() { return {}; }
 

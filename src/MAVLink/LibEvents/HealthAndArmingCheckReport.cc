@@ -1,13 +1,14 @@
 #include "HealthAndArmingCheckReport.h"
+
 #include "EventHandler.h"
-#include "QmlObjectListModel.h"
 #include "LibEvents.h"
 #include "MAVLinkEnums.h"
 #include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
 
 QGC_LOGGING_CATEGORY(HealthAndArmingCheckReportLog, "MAVLink.LibEvents.HealthAndArmingCheckReport")
 
-HealthAndArmingCheckProblem::HealthAndArmingCheckProblem(const QString& message, const QString& description, const QString& severity, QObject *parent)
+HealthAndArmingCheckProblem::HealthAndArmingCheckProblem(const QString& message, const QString& description, const QString& severity, QObject* parent)
     : QObject(parent)
     , _message(message)
     , _description(description)
@@ -26,7 +27,7 @@ void HealthAndArmingCheckProblem::setAcknowledged(bool acknowledged)
 
 /*===========================================================================*/
 
-HealthAndArmingCheckReport::HealthAndArmingCheckReport(QObject *parent)
+HealthAndArmingCheckReport::HealthAndArmingCheckReport(QObject* parent)
     : QObject(parent)
     , _problemsForCurrentMode(new QmlObjectListModel(this))
 {
@@ -38,7 +39,7 @@ HealthAndArmingCheckReport::~HealthAndArmingCheckReport()
     _problemsForCurrentMode->clearAndDeleteContents();
 }
 
-void HealthAndArmingCheckReport::update(uint8_t compid, const EventHandler &eventHandler, int flightModeGroup)
+void HealthAndArmingCheckReport::update(uint8_t compid, const EventHandler& eventHandler, int flightModeGroup)
 {
     if (compid != MAV_COMP_ID_AUTOPILOT1) {
         return;
@@ -54,7 +55,7 @@ void HealthAndArmingCheckReport::update(uint8_t compid, const EventHandler &even
     }
     _supported = true;
 
-    const events::HealthAndArmingChecks::Results &results = eventHandler.healthAndArmingChecks()->results();
+    const events::HealthAndArmingChecks::Results& results = eventHandler.healthAndArmingChecks()->results();
 
     QList<Check> checks;
     for (const auto& check : results.checks()) {
@@ -89,10 +90,8 @@ void HealthAndArmingCheckReport::update(uint8_t compid, const EventHandler &even
             _modeGroupResults.canRun |= modeGroupBit;
         }
     }
-    qCDebug(HealthAndArmingCheckReportLog)
-        << "currentModeGroup:" << flightModeGroup << "canArm:" << Qt::hex << _modeGroupResults.canArm
-        << "canRun:" << _modeGroupResults.canRun << Qt::dec << "checks:" << checks.count()
-        << "currentModeProblems:" << _problemsForCurrentMode->count();
+    qCDebug(HealthAndArmingCheckReportLog) << "currentModeGroup:" << flightModeGroup << "canArm:" << Qt::hex << _modeGroupResults.canArm << "canRun:" << _modeGroupResults.canRun
+                                           << Qt::dec << "checks:" << checks.count() << "currentModeProblems:" << _problemsForCurrentMode->count();
 
     const auto& healthComponents = results.healthComponents().health_components;
 

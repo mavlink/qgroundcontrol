@@ -1,12 +1,17 @@
 #include "PipelineSession.h"
 
+#include <chrono>
+#include <optional>
+#include <utility>
+
 #include <gst/gst.h>
 #include <gst/pbutils/missing-plugins.h>
-#include <utility>
 
 #include <QtCore/QDeadlineTimer>
 
 #include "GStreamerHelpers.h"
+#include "GstFrameTiming.h"
+#include "GstRtspSource.h"
 #include "GstSourceFactory.h"
 #include "GstVideoReceiver.h"
 #include "HwBuffers/HwBuffers.h"
@@ -28,8 +33,7 @@ void logBusWarning(GstMessage* message)
     // GStreamer posts WARNING for caps mismatches, decoder fallbacks, clock drift: surfacing keeps these visible
     // without failing the stream.
     const auto [error, debug] = GStreamer::parseMessageError(message);
-    qCWarning(GstVideoReceiverLog) << "GStreamer warning:" << (error ? error->message : "(no message)")
-                                   << "debug:" << (debug ? debug.get() : "(none)");
+    qCWarning(GstVideoReceiverLog) << "GStreamer warning:" << (error ? error->message : "(no message)") << "debug:" << (debug ? debug.get() : "(none)");
 }
 
 /// rtspsrc reports the steps of its connection (open, connect, request, close) as progress messages, and a stream
@@ -52,14 +56,12 @@ void logSourceProgress(GstMessage* message)
     const GStreamer::GCharPtr text = GStreamer::adoptGChar(rawText);
     // The connect step's text is "Connecting to <address>", and the log shows that address redacted.
     const bool connect = (g_strcmp0(code.get(), "connect") == 0);
-    qCDebug(GstVideoReceiverLog) << "Source progress:" << (code ? code.get() : "(none)")
-                                 << (connect ? "Connecting" : (text ? text.get() : ""));
+    qCDebug(GstVideoReceiverLog) << "Source progress:" << (code ? code.get() : "(none)") << (connect ? "Connecting" : (text ? text.get() : ""));
 }
 
 bool isRecoverableH265PaciError(GstMessage* msg, const GError* error, const gchar* debug)
 {
-    if (!msg || !error || (error->domain != GST_STREAM_ERROR) || (error->code != GST_STREAM_ERROR_FORMAT) || !debug ||
-        !g_strrstr(debug, "NAL unit type 50 not supported yet")) {
+    if (!msg || !error || (error->domain != GST_STREAM_ERROR) || (error->code != GST_STREAM_ERROR_FORMAT) || !debug || !g_strrstr(debug, "NAL unit type 50 not supported yet")) {
         return false;
     }
     return g_strcmp0(GStreamer::factoryNameOf(GST_MESSAGE_SRC(msg)), "rtph265depay") == 0;
@@ -76,6 +78,12 @@ bool isUnauthorizedError(const GError* error)
     return g_error_matches(error, GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_NOT_AUTHORIZED);
 }
 
+/// Why the source refused the certificate of the RTSP server, if it did.
+std::optional<StreamCertificateTrust::Verdict> certificateRefusal(GstMessage* message)
+{
+    return postedByRtspSrc(message) ? GStreamer::SourceFactory::certificateRefusal(GST_ELEMENT(GST_MESSAGE_SRC(message))) : std::nullopt;
+}
+
 /// Errors that a reconnect can't fix.
 bool isPermanentError(GstMessage* message, const GError* error)
 {
@@ -84,7 +92,7 @@ bool isPermanentError(GstMessage* message, const GError* error)
         // is missing, and the next attempt may get one.
         return !postedByRtspSrc(message);
     }
-    return g_error_matches(error, GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) || isUnauthorizedError(error);
+    return g_error_matches(error, GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) || isUnauthorizedError(error) || certificateRefusal(message);
 }
 
 /// What the element added, in the debug string, to the text of its error's code: all there is to tell a refused
@@ -112,8 +120,7 @@ QString rtspStatus(GstMessage* message)
 
 /// @p text, the text of an error's code, followed by what is known of the cause: @p missingPlugin when given, else the
 /// RTSP status the error is about, else what the element added in @p debug.
-QString describeError(GstMessage* message, const QString& text, const gchar* debug,
-                      const QString& missingPlugin = QString())
+QString describeError(GstMessage* message, const QString& text, const gchar* debug, const QString& missingPlugin = QString())
 {
     QString cause = missingPlugin;
     if (cause.isEmpty()) {
@@ -140,15 +147,13 @@ bool pipelineEnteredPlaying(GstMessage* message)
 
 QString messageSourcePath(GstMessage* message)
 {
-    const GStreamer::GCharPtr path = GStreamer::adoptGChar(
-        GST_MESSAGE_SRC(message) ? gst_object_get_path_string(GST_MESSAGE_SRC(message)) : nullptr);
+    const GStreamer::GCharPtr path = GStreamer::adoptGChar(GST_MESSAGE_SRC(message) ? gst_object_get_path_string(GST_MESSAGE_SRC(message)) : nullptr);
     return QString::fromUtf8(path ? path.get() : "(unknown)");
 }
 
 }  // namespace
 
-PipelineSession::PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog,
-                                 const PipelineDotDumper& dotDumper, QObject* parent)
+PipelineSession::PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, const PipelineDotDumper& dotDumper, QObject* parent)
     : QObject(parent)
     , _settings(settings)
     , _listener(listener)
@@ -179,9 +184,7 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
     _tee = GStreamer::addToBin(_pipeline.get(), GStreamer::makeElement("tee"), "tee");
     const GStreamer::GstPadPtr teeSink = GStreamer::adoptPad(_tee ? gst_element_get_static_pad(_tee, "sink") : nullptr);
     if (!teeSink) {
-        return Failure{.reason = QStringLiteral("tee creation failed"),
-                       .message = tr("Unable to create the video pipeline."),
-                       .permanent = true};
+        return Failure{.reason = QStringLiteral("tee creation failed"), .message = tr("Unable to create the video pipeline."), .permanent = true};
     }
     // The probe feeds the watchdog.
     (void) _teeFrameProbe.add(teeSink.get(), GST_PAD_PROBE_TYPE_BUFFER, _teeProbe, this);
@@ -195,31 +198,30 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
         .timings = _settings.timings,
         .post = [this](std::function<void()> task) { _post(std::move(task)); },
     };
-    _decoding =
-        std::make_unique<DecodingBranch>(context, _listener, _settings.lowLatency, _settings.softwareDecoderThreads);
+    _decoding = std::make_unique<DecodingBranch>(context, _listener, _settings.lowLatency, _settings.softwareDecoderThreads);
     _recording = std::make_unique<RecordingBranch>(context, _listener);
     if (!_decoding->build() || !_recording->build()) {
-        return Failure{.reason = QStringLiteral("branch creation failed"),
-                       .message = tr("Unable to create the video pipeline."),
-                       .permanent = true};
+        return Failure{.reason = QStringLiteral("branch creation failed"), .message = tr("Unable to create the video pipeline."), .permanent = true};
     }
     _displayValve = _decoding->valve();
     _recordingValve = _recording->valve();
 
     GStreamer::SourceFactory::Config sourceConfig;
-    sourceConfig.jitterBuffer = _settings.lowLatency ? GStreamer::SourceFactory::JitterBuffer::None
-                                                     : GStreamer::SourceFactory::JitterBuffer::DropOnLatency;
+    sourceConfig.jitterBuffer = _settings.lowLatency ? GStreamer::SourceFactory::JitterBuffer::None : GStreamer::SourceFactory::JitterBuffer::DropOnLatency;
     sourceConfig.latencyMs = _settings.rtpJitterLatencyMs;
-    sourceConfig.doRetransmission = (_settings.rtpJitterLatencyMs >= kMinRetransmissionLatencyMs) &&
-                                    (sourceConfig.jitterBuffer != GStreamer::SourceFactory::JitterBuffer::None);
+    sourceConfig.doRetransmission = (_settings.rtpJitterLatencyMs >= kMinRetransmissionLatencyMs) && (sourceConfig.jitterBuffer != GStreamer::SourceFactory::JitterBuffer::None);
     sourceConfig.rtspTcpTimeout = _settings.timings.rtspTcpTimeout;
+    sourceConfig.audio = _settings.audio;
+    sourceConfig.certificatePolicy = _settings.certificatePolicy;
+    if (_settings.audio) {
+        _audio = std::make_unique<AudioBranch>(_pipeline.get(), _settings.redactedUri);
+    }
     // Floating: the pipeline takes it over.
     _source = GStreamer::SourceFactory::create(_settings.uri, sourceConfig);
     if (!_source || !gst_bin_add(GST_BIN(_pipeline.get()), _source)) {
         _source = nullptr;
         return Failure{.reason = QStringLiteral("no source for the URI"),
-                       .message = tr("The video stream %1 is not supported, or a GStreamer plugin it needs is missing.")
-                                      .arg(_settings.redactedUri),
+                       .message = tr("The video stream %1 is not supported, or a GStreamer plugin it needs is missing.").arg(_settings.redactedUri),
                        .permanent = true};
     }
 
@@ -233,9 +235,7 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
     if (gst_element_set_state(_pipeline.get(), GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
         const QString error = _takeStartError();
         qCWarning(GstVideoReceiverLog) << "Failed to start" << _settings.redactedUri;
-        return Failure{.reason = QStringLiteral("start failure"),
-                       .message = tr("Unable to start the video stream: %1").arg(error),
-                       .permanent = false};
+        return Failure{.reason = QStringLiteral("start failure"), .message = tr("Unable to start the video stream: %1").arg(error), .permanent = false};
     }
 
     _dotDumper.dump(_pipeline.get(), "pipeline-started");
@@ -276,8 +276,10 @@ GstQgc::PathStats PipelineSession::sinkPathStats() const
 
 void PipelineSession::sampleStats(VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats)
 {
+    std::optional<double> displayedPastTimestampMs;
     if (_decoding) {
         const DecodingBranch::StatsSample display = _decoding->sampleStats();
+        displayedPastTimestampMs = display.pastTimestampMs;
         counters.framesDisplayed = display.framesDisplayed;
         counters.framesDropped = display.framesDropped;
         stats.gpuPath = display.displayPath;
@@ -287,7 +289,7 @@ void PipelineSession::sampleStats(VideoStreamStatsMeter::Counters& counters, Vid
         stats.decoderRestarts = static_cast<qint64>(display.decoderRestarts);
     }
 
-    _statsProbe.sample(_pipeline.get(), _source, _tee, counters, stats);
+    _statsProbe.sample(_source, _tee, displayedPastTimestampMs, counters, stats);
 }
 
 void PipelineSession::snapshot(const QString& tag) const
@@ -306,8 +308,8 @@ void PipelineSession::shutdown()
         // Handles the recorder's messages until it is finalized. The pump discards every other type: while tearing
         // down, _handleMessage() would only log rtspsrc's progress from them.
         _bus.pumpUntil(
-            static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_ELEMENT),
-            [this]() { return !_recording->finalizing(); }, QDeadlineTimer(RecordingBranch::kFinalizeTimeout));
+            static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_ELEMENT), [this]() { return !_recording->finalizing(); },
+            QDeadlineTimer(RecordingBranch::kFinalizeTimeout));
         _recording->completeTeardown();
     }
     // From here on, work queued by streaming threads is stale.
@@ -340,6 +342,7 @@ void PipelineSession::shutdown()
         qCDebug(GstVideoReceiverLog) << "Stopped" << _settings.redactedUri;
     }
     _pipeline.reset();
+    _audio.reset();
     _tee = nullptr;
     _source = nullptr;
 }
@@ -371,43 +374,43 @@ void PipelineSession::_handleMessage(GstMessage* message)
         return;
     }
     switch (GST_MESSAGE_TYPE(message)) {
-        case GST_MESSAGE_ERROR:
-            _onBusError(message);
-            break;
-        case GST_MESSAGE_WARNING:
-            if (!_tearingDown()) {
-                logBusWarning(message);
+    case GST_MESSAGE_ERROR:
+        _onBusError(message);
+        break;
+    case GST_MESSAGE_WARNING:
+        if (!_tearingDown()) {
+            logBusWarning(message);
+        }
+        break;
+    case GST_MESSAGE_ELEMENT:
+        if (gst_message_has_name(message, HwBuffers::kGraphicsDeviceLostMessage)) {
+            if (_phase == Phase::Running) {
+                qCDebug(GstVideoReceiverLog) << "The graphics device is gone" << _settings.redactedUri;
+                _post([this]() { _listener.onSessionGraphicsDeviceLost(); });
             }
             break;
-        case GST_MESSAGE_ELEMENT:
-            if (gst_message_has_name(message, HwBuffers::kGraphicsDeviceLostMessage)) {
-                if (_phase == Phase::Running) {
-                    qCDebug(GstVideoReceiverLog) << "The graphics device is gone" << _settings.redactedUri;
-                    _post([this]() { _listener.onSessionGraphicsDeviceLost(); });
-                }
-                break;
-            }
-            _noteMissingPlugin(message);
-            PipelineStatsProbe::noteElementMessage(message);
-            _recording->onBusElement(message);
-            logSourceProgress(message);
-            break;
-        case GST_MESSAGE_PROGRESS:
-            logSourceProgress(message);
-            break;
-        case GST_MESSAGE_STATE_CHANGED:
-            if (!_tearingDown() && pipelineEnteredPlaying(message)) {
-                _logLatency();
-            }
-            break;
-        case GST_MESSAGE_LATENCY:
-            // Recalculation hands the sinks their new latency in a LATENCY event.
-            if (!_tearingDown()) {
-                (void) gst_bin_recalculate_latency(GST_BIN(_pipeline.get()));
-            }
-            break;
-        default:
-            break;
+        }
+        _noteMissingPlugin(message);
+        PipelineStatsProbe::noteElementMessage(message);
+        _recording->onBusElement(message);
+        logSourceProgress(message);
+        break;
+    case GST_MESSAGE_PROGRESS:
+        logSourceProgress(message);
+        break;
+    case GST_MESSAGE_STATE_CHANGED:
+        if (!_tearingDown() && pipelineEnteredPlaying(message)) {
+            _logLatency();
+        }
+        break;
+    case GST_MESSAGE_LATENCY:
+        // Recalculation hands the sinks their new latency in a LATENCY event.
+        if (!_tearingDown()) {
+            (void) gst_bin_recalculate_latency(GST_BIN(_pipeline.get()));
+        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -426,25 +429,27 @@ void PipelineSession::_onBusError(GstMessage* message)
         _recording->onBusError(message, error.get(), text, debug.get());
         return;
     }
+    if (branch == GStreamer::PipelineBranch::Audio) {
+        if (_audio) {
+            _audio->onError(text, debug.get());
+        }
+        return;
+    }
 
     const char* const debugText = debug ? debug.get() : "(none)";
     if (_phase != Phase::Running) {
         qCDebug(GstVideoReceiverLog) << "Ignoring an error after the stream ended:" << text << "debug:" << debugText;
         return;
     }
-    const bool namesMissingPlugin =
-        g_error_matches(error.get(), GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) && (branch == _missingPluginBranch);
-    const QString description =
-        describeError(message, text, debug.get(), namesMissingPlugin ? _missingPlugin : QString());
+    const bool namesMissingPlugin = g_error_matches(error.get(), GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) && (branch == _missingPluginBranch);
+    const QString description = describeError(message, text, debug.get(), namesMissingPlugin ? _missingPlugin : QString());
 
     if (branch == GStreamer::PipelineBranch::Decoding) {
         if (!_decoding->isCurrent(GST_MESSAGE_SRC(message))) {
-            qCDebug(GstVideoReceiverLog) << "Ignoring an error from a replaced decoder:" << text
-                                         << "debug:" << debugText;
+            qCDebug(GstVideoReceiverLog) << "Ignoring an error from a replaced decoder:" << text << "debug:" << debugText;
             return;
         }
-        qCWarning(GstVideoReceiverLog) << "Decoder error from" << messageSourcePath(message) << ":" << text
-                                       << "debug:" << debugText;
+        qCWarning(GstVideoReceiverLog) << "Decoder error from" << messageSourcePath(message) << ":" << text << "debug:" << debugText;
         // Either way the stream goes on, for a recording if not for the display. A plugin one decoder misses, the
         // next one misses too.
         if (isPermanentError(message, error.get())) {
@@ -455,16 +460,17 @@ void PipelineSession::_onBusError(GstMessage* message)
         return;
     }
 
-    qCWarning(GstVideoReceiverLog) << "GStreamer error from" << messageSourcePath(message) << ":" << text
-                                   << "debug:" << debugText;
+    qCWarning(GstVideoReceiverLog) << "GStreamer error from" << messageSourcePath(message) << ":" << text << "debug:" << debugText;
     _dotDumper.snapshot(_pipeline.get(), QStringLiteral("pipeline-error"));
-    const QString userMessage =
-        isUnauthorizedError(error.get())
-            ? tr("The video stream refused the connection: its user name or password is missing or wrong.")
-            : tr("Video stream error: %1").arg(description);
-    _fail({.reason = QStringLiteral("pipeline error"),
-           .message = userMessage,
-           .permanent = isPermanentError(message, error.get())});
+    QString userMessage;
+    if (isUnauthorizedError(error.get())) {
+        userMessage = tr("The video stream refused the connection: its user name or password is missing or wrong.");
+    } else if (const auto refusal = certificateRefusal(message)) {
+        userMessage = VideoReceiver::refusedCertificateMessage(*refusal);
+    } else {
+        userMessage = tr("Video stream error: %1").arg(description);
+    }
+    _fail({.reason = QStringLiteral("pipeline error"), .message = userMessage, .permanent = isPermanentError(message, error.get())});
 }
 
 QString PipelineSession::_takeStartError()
@@ -477,8 +483,7 @@ QString PipelineSession::_takeStartError()
     }
     const auto [error, debug] = GStreamer::parseMessageError(message.get());
     const QString text = QString::fromUtf8(error ? error->message : "(no message)");
-    qCWarning(GstVideoReceiverLog) << "GStreamer error from" << messageSourcePath(message.get()) << ":" << text
-                                   << "debug:" << (debug ? debug.get() : "(none)");
+    qCWarning(GstVideoReceiverLog) << "GStreamer error from" << messageSourcePath(message.get()) << ":" << text << "debug:" << (debug ? debug.get() : "(none)");
     return describeError(message.get(), text, debug.get());
 }
 
@@ -490,8 +495,7 @@ void PipelineSession::_noteMissingPlugin(GstMessage* message)
     const GStreamer::GCharPtr description = GStreamer::adoptGChar(gst_missing_plugin_message_get_description(message));
     _missingPlugin = QString::fromUtf8(description ? description.get() : "");
     _missingPluginBranch = GStreamer::branchOf(GST_MESSAGE_SRC(message));
-    qCWarning(GstVideoReceiverLog) << "Missing GStreamer plugin:" << _missingPlugin << "for"
-                                   << messageSourcePath(message);
+    qCWarning(GstVideoReceiverLog) << "Missing GStreamer plugin:" << _missingPlugin << "for" << messageSourcePath(message);
 }
 
 void PipelineSession::_linkSourcePad(GstPad* pad)
@@ -505,6 +509,19 @@ void PipelineSession::_linkSourcePad(GstPad* pad)
     // Streaming is reported from the first frame, not from here: a static source pad exists before any data does.
     (void) _sourceEos.add(pad, GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, _sourceEosProbe, this);
     _dotDumper.dump(_pipeline.get(), "pipeline-with-new-source-pad");
+}
+
+void PipelineSession::_linkAudioPad(GstPad* pad)
+{
+    if (_audio) {
+        (void) _audio->link(pad);
+    }
+    _dotDumper.dump(_pipeline.get(), "pipeline-with-audio");
+}
+
+QString PipelineSession::acceptedCertificate() const
+{
+    return _source ? GStreamer::SourceFactory::acceptedCertificate(_source) : QString();
 }
 
 void PipelineSession::_onFirstFrame()
@@ -523,20 +540,23 @@ void PipelineSession::_logLatency()
 {
     GstClockTime min = 0, max = 0;
     (void) PipelineStatsProbe::queryLatency(_pipeline.get(), min, max);
-    qCDebug(GstVideoReceiverLog).noquote()
-        << "Pipeline PLAYING:" << _settings.redactedUri << "min-latency:" << GST_TIME_AS_MSECONDS(min) << "ms"
-        << "max-latency:" << GST_TIME_AS_MSECONDS(max) << "ms";
+    qCDebug(GstVideoReceiverLog).noquote() << "Pipeline PLAYING:" << _settings.redactedUri << "min-latency:" << GST_TIME_AS_MSECONDS(min) << "ms"
+                                           << "max-latency:" << GST_TIME_AS_MSECONDS(max) << "ms";
 }
 
 GstBusSyncReply PipelineSession::_onBusSync(GstMessage* message)
 {
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
+        // Pinned now, while the source is still in its branch: an element that fails to start is taken out of the
+        // pipeline before the message is handled, and would then be blamed on the pipeline.
+        const GStreamer::PipelineBranch branch = GStreamer::pinBranch(GST_MESSAGE_SRC(message));
         // Closed now, before the failing element returns its flow error: the valve reports OK for a push that fails
         // after drop was set, which keeps the error out of the tee and so out of the other branch.
-        const GStreamer::PipelineBranch branch = GStreamer::branchOf(GST_MESSAGE_SRC(message));
+        // clang-format off
         GstElement* const valve = (branch == GStreamer::PipelineBranch::Decoding)
                                       ? _displayValve
                                       : ((branch == GStreamer::PipelineBranch::Recording) ? _recordingValve : nullptr);
+        // clang-format on
         if (valve) {
             g_object_set(valve, "drop", TRUE, nullptr);
         }
@@ -550,17 +570,28 @@ void PipelineSession::_onSourcePadAdded(GstElement* source, GstPad* pad, gpointe
 
     // Runs on a streaming thread; the pipeline is only changed on the worker.
     self->_post(GStreamer::holdPadUntilLinked(pad, [self, padSource = GStreamer::shareObject(source)](GstPad* newPad) {
-        if (padSource.get() == self->_source) {
+        if (padSource.get() != self->_source) {
+            return;
+        }
+        if (GStreamer::SourceFactory::isAudioPad(newPad)) {
+            self->_linkAudioPad(newPad);
+        } else {
             self->_linkSourcePad(newPad);
         }
     }));
 }
 
-GstPadProbeReturn PipelineSession::_teeProbe(GstPad* /*pad*/, GstPadProbeInfo* info, gpointer data)
+GstPadProbeReturn PipelineSession::_teeProbe(GstPad* pad, GstPadProbeInfo* info, gpointer data)
 {
     auto* const self = static_cast<PipelineSession*>(data);
     if (GstBuffer* const buffer = GST_PAD_PROBE_INFO_BUFFER(info)) {
-        self->_statsProbe.noteBuffer(buffer);
+        std::optional<std::chrono::nanoseconds> pastTimestamp;
+        if (const GStreamer::GstEventPtr segment = GStreamer::adoptEvent(gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0))) {
+            const GstSegment* timing = nullptr;
+            gst_event_parse_segment(segment.get(), &timing);
+            pastTimestamp = GStreamer::delayPastTimestamp(self->_tee, *timing, buffer);
+        }
+        self->_statsProbe.noteBuffer(buffer, pastTimestamp);
     }
     const quint64 frames = self->_watchdog.noteSourceFrame(StreamWatchdog::now());
     if (frames == 1) {
@@ -576,11 +607,7 @@ GstPadProbeReturn PipelineSession::_sourceEosProbe(GstPad* /*pad*/, GstPadProbeI
     const GstEvent* const event = gst_pad_probe_info_get_event(info);
     if (event && (GST_EVENT_TYPE(event) == GST_EVENT_EOS)) {
         auto* const self = static_cast<PipelineSession*>(data);
-        self->_post([self]() {
-            self->_fail({.reason = QStringLiteral("end of stream"),
-                         .message = tr("The video stream ended."),
-                         .permanent = false});
-        });
+        self->_post([self]() { self->_fail({.reason = QStringLiteral("end of stream"), .message = tr("The video stream ended."), .permanent = false}); });
     }
     return GST_PAD_PROBE_OK;
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GeoTagData.h"
+#include <atomic>
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFileInfo>
@@ -8,22 +8,23 @@
 #include <QtCore/QFutureWatcher>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include <atomic>
+#include "GeoTagData.h"
+#include "QGCMutex.h"
 
 class GeoTagImageModel;
 
 /// Result of timestamp-based calibration/matching
-struct CalibrationResult {
-    QList<int> imageIndices;      ///< Matched image indices (parallel with triggerIndices)
-    QList<int> triggerIndices;    ///< Matched trigger indices (parallel with imageIndices)
-    QList<int> unmatchedImages;   ///< Image indices with no matching trigger
-    int skippedTriggers = 0;      ///< Triggers skipped due to invalid data
+struct CalibrationResult
+{
+    QList<int> imageIndices;     ///< Matched image indices (parallel with triggerIndices)
+    QList<int> triggerIndices;   ///< Matched trigger indices (parallel with imageIndices)
+    QList<int> unmatchedImages;  ///< Image indices with no matching trigger
+    int skippedTriggers = 0;     ///< Triggers skipped due to invalid data
 };
 
 namespace GeoTagCalibrator {
@@ -34,12 +35,9 @@ namespace GeoTagCalibrator {
 /// @param timeOffsetSecs Offset to apply to image timestamps (camera clock drift)
 /// @param toleranceSecs Maximum time difference for a valid match
 /// @return CalibrationResult with matched and unmatched indices
-CalibrationResult calibrate(const QList<qint64> &imageTimestamps,
-                            const QList<GeoTagData> &triggers,
-                            qint64 timeOffsetSecs,
-                            qint64 toleranceSecs);
+CalibrationResult calibrate(const QList<qint64>& imageTimestamps, const QList<GeoTagData>& triggers, qint64 timeOffsetSecs, qint64 toleranceSecs);
 
-} // namespace GeoTagCalibrator
+}  // namespace GeoTagCalibrator
 
 /// \brief Controller for GeoTagPage.qml. Supports geotagging images based on logfile camera tags.
 ///
@@ -52,23 +50,26 @@ class GeoTagController : public QObject
     QML_SINGLETON
     Q_MOC_INCLUDE("GeoTagImageModel.h")
 
-    Q_PROPERTY(QString           logFile         READ logFile        WRITE setLogFile        NOTIFY logFileChanged)
-    Q_PROPERTY(QString           imageDirectory  READ imageDirectory WRITE setImageDirectory NOTIFY imageDirectoryChanged)
-    Q_PROPERTY(QString           saveDirectory   READ saveDirectory  WRITE setSaveDirectory  NOTIFY saveDirectoryChanged)
-    Q_PROPERTY(QString           errorMessage    READ errorMessage                           NOTIFY errorMessageChanged)
-    Q_PROPERTY(double            progress        READ progress                               NOTIFY progressChanged)
-    Q_PROPERTY(bool              inProgress      READ inProgress                             NOTIFY inProgressChanged)
-    Q_PROPERTY(int               taggedCount     READ taggedCount                            NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(int               skippedCount    READ skippedCount                           NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(int               failedCount     READ failedCount                            NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(double            timeOffsetSecs  READ timeOffsetSecs  WRITE setTimeOffsetSecs  NOTIFY timeOffsetSecsChanged)
-    Q_PROPERTY(double            toleranceSecs   READ toleranceSecs   WRITE setToleranceSecs   NOTIFY toleranceSecsChanged)
-    Q_PROPERTY(bool              previewMode     READ previewMode     WRITE setPreviewMode     NOTIFY previewModeChanged)
-    Q_PROPERTY(bool              recursiveScan   READ recursiveScan   WRITE setRecursiveScan   NOTIFY recursiveScanChanged)
-    Q_PROPERTY(GeoTagImageModel* imageModel      READ imageModel                             CONSTANT)
+    // clang-format off
+    Q_PROPERTY(GeoTagImageModel* imageModel READ imageModel CONSTANT)
+
+    Q_PROPERTY(QString logFile        READ logFile        WRITE setLogFile        NOTIFY logFileChanged)
+    Q_PROPERTY(QString imageDirectory READ imageDirectory WRITE setImageDirectory NOTIFY imageDirectoryChanged)
+    Q_PROPERTY(QString saveDirectory  READ saveDirectory  WRITE setSaveDirectory  NOTIFY saveDirectoryChanged)
+    Q_PROPERTY(QString errorMessage   READ errorMessage                           NOTIFY errorMessageChanged)
+    Q_PROPERTY(double  progress       READ progress                               NOTIFY progressChanged)
+    Q_PROPERTY(bool    inProgress     READ inProgress                             NOTIFY inProgressChanged)
+    Q_PROPERTY(int     taggedCount    READ taggedCount                            NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(int     skippedCount   READ skippedCount                           NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(int     failedCount    READ failedCount                            NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(double  timeOffsetSecs READ timeOffsetSecs WRITE setTimeOffsetSecs NOTIFY timeOffsetSecsChanged)
+    Q_PROPERTY(double  toleranceSecs  READ toleranceSecs  WRITE setToleranceSecs  NOTIFY toleranceSecsChanged)
+    Q_PROPERTY(bool    previewMode    READ previewMode    WRITE setPreviewMode    NOTIFY previewModeChanged)
+    Q_PROPERTY(bool    recursiveScan  READ recursiveScan  WRITE setRecursiveScan  NOTIFY recursiveScanChanged)
+    // clang-format on
 
 public:
-    explicit GeoTagController(QObject *parent = nullptr);
+    explicit GeoTagController(QObject* parent = nullptr);
     ~GeoTagController() override;
 
     Q_INVOKABLE void startTagging();
@@ -89,21 +90,21 @@ public:
     bool recursiveScan() const { return _recursiveScan; }
     GeoTagImageModel* imageModel() const { return _imageModel; }
 
-    void setLogFile(const QString &file);
-    void setImageDirectory(const QString &dir);
-    void setSaveDirectory(const QString &dir);
+    void setLogFile(const QString& file);
+    void setImageDirectory(const QString& dir);
+    void setSaveDirectory(const QString& dir);
     void setTimeOffsetSecs(double offset);
     void setToleranceSecs(double tolerance);
     void setPreviewMode(bool preview);
     void setRecursiveScan(bool recursive);
 
 signals:
-    void logFileChanged(const QString &logFile);
-    void imageDirectoryChanged(const QString &imageDirectory);
-    void saveDirectoryChanged(const QString &saveDirectory);
+    void logFileChanged(const QString& logFile);
+    void imageDirectoryChanged(const QString& imageDirectory);
+    void saveDirectoryChanged(const QString& saveDirectory);
     void progressChanged(double progress);
     void inProgressChanged();
-    void errorMessageChanged(const QString &errorMessage);
+    void errorMessageChanged(const QString& errorMessage);
     void taggingCompleteChanged();
     void timeOffsetSecsChanged(double timeOffsetSecs);
     void toleranceSecsChanged(double toleranceSecs);
@@ -112,7 +113,8 @@ signals:
 
 private:
     // Processing stages for async state machine
-    enum class Stage {
+    enum class Stage
+    {
         Idle,
         LoadingImages,
         ParsingExif,
@@ -124,13 +126,15 @@ private:
 
     static const char* stageName(Stage stage);
 
-    struct ExifResult {
+    struct ExifResult
+    {
         qint64 timestamp = 0;
         QString errorMessage;
         bool success = false;
     };
 
-    struct TagResult {
+    struct TagResult
+    {
         int imageIndex = -1;
         QString fileName;
         QString errorMessage;
@@ -138,7 +142,8 @@ private:
         bool success = false;
     };
 
-    struct TagTask {
+    struct TagTask
+    {
         int imageIndex = -1;
         QFileInfo imageInfo;
         GeoTagData geoTag;
@@ -147,10 +152,10 @@ private:
     };
 
     // State machine control
-    void _setErrorMessage(const QString &errorMsg);
+    void _setErrorMessage(const QString& errorMsg);
     void _setProgress(double progress);
     void _transitionTo(Stage stage);
-    void _finishWithError(const QString &errorMsg);
+    void _finishWithError(const QString& errorMsg);
     void _finishSuccess();
 
     // Stage implementations
@@ -167,18 +172,18 @@ private:
     void _onTagFinished();
 
     // Synchronous helpers (called from stage implementations)
-    bool _loadImages(QString &errorMsg);
-    bool _parseLogs(QString &errorMsg);
-    bool _calibrate(QString &errorMsg);
-    bool _validateOutputDirectory(const QString &outputDir, QString &errorMsg);
-    QList<TagTask> _buildTagTasks(const QString &outputDir, bool preview, QString &errorMsg);
+    bool _loadImages(QString& errorMsg);
+    bool _parseLogs(QString& errorMsg);
+    bool _calibrate(QString& errorMsg);
+    bool _validateOutputDirectory(const QString& outputDir, QString& errorMsg);
+    QList<TagTask> _buildTagTasks(const QString& outputDir, bool preview, QString& errorMsg);
     qint64 _estimateOutputSize() const;
 
-    ExifResult _parseExifForImage(const QFileInfo &imageInfo);
-    TagResult _tagImage(const TagTask &task);
+    ExifResult _parseExifForImage(const QFileInfo& imageInfo);
+    TagResult _tagImage(const TagTask& task);
 
     // Image buffer cache (thread-safe)
-    QByteArray _readImageCached(const QString &path, QString *errorString = nullptr);
+    QByteArray _readImageCached(const QString& path, QString* errorString = nullptr);
     void _evictUnmatchedImages();
     void _clearImageCache();
 
@@ -197,7 +202,8 @@ private:
     bool _recursiveScan = false;
 
     // Processing state
-    struct ProcessingState {
+    struct ProcessingState
+    {
         QFileInfoList imageList;
         QList<qint64> imageTimestamps;
         QList<GeoTagData> triggerList;
@@ -206,7 +212,8 @@ private:
         int skippedCount = 0;
         int failedCount = 0;
 
-        void clear() {
+        void clear()
+        {
             imageList.clear();
             imageTimestamps.clear();
             triggerList.clear();
@@ -230,11 +237,11 @@ private:
     ProcessingState _state;
 
     // Image model for QML display
-    GeoTagImageModel *_imageModel = nullptr;
+    GeoTagImageModel* _imageModel = nullptr;
 
     // Image buffer cache to avoid reading files twice
-    mutable QMutex _bufferMutex;
-    QHash<QString, QByteArray> _imageBuffers;
+    mutable QGCMutex _bufferMutex;
+    QHash<QString, QByteArray> _imageBuffers QGC_GUARDED_BY(_bufferMutex);
 
     // Progress calculation constants
     static constexpr double kLoadImagesEnd = 20.0;

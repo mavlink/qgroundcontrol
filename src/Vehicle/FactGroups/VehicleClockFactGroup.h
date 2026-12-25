@@ -5,16 +5,19 @@
 class VehicleClockFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *currentTime    READ currentTime    CONSTANT)
-    Q_PROPERTY(Fact *currentUTCTime READ currentUTCTime CONSTANT)
-    Q_PROPERTY(Fact *currentDate    READ currentDate    CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* currentTime    READ currentTime    CONSTANT)
+    Q_PROPERTY(Fact* currentUTCTime READ currentUTCTime CONSTANT)
+    Q_PROPERTY(Fact* currentDate    READ currentDate    CONSTANT)
+    // clang-format on
 
 public:
-    explicit VehicleClockFactGroup(QObject *parent = nullptr);
+    explicit VehicleClockFactGroup(QObject* parent = nullptr);
 
-    Fact *currentTime() { return &_currentTimeFact; }
-    Fact *currentUTCTime() { return &_currentUTCTimeFact; }
-    Fact *currentDate() { return &_currentDateFact; }
+    Fact* currentTime() { return &_currentTimeFact; }
+    Fact* currentUTCTime() { return &_currentUTCTimeFact; }
+    Fact* currentDate() { return &_currentDateFact; }
 
 private slots:
     void _updateAllValues() final;

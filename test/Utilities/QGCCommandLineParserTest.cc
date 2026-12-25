@@ -11,7 +11,7 @@ void QGCCommandLineParserTest::_testDefaultResult()
     // drift in defaults would silently change app behaviour. Lock them down.
     CommandLineParseResult result;
 
-    QCOMPARE(result.statusCode,          CommandLineParseResult::Status::Ok);
+    QCOMPARE(result.statusCode, CommandLineParseResult::Status::Ok);
     QVERIFY(!result.systemId.has_value());
     QVERIFY(!result.errorString.has_value());
     QVERIFY(result.helpText.isEmpty());
@@ -20,26 +20,26 @@ void QGCCommandLineParserTest::_testDefaultResult()
     QVERIFY(result.unknownOptions.isEmpty());
 
     QCOMPARE(result.clearSettingsOptions, false);
-    QCOMPARE(result.clearCache,           false);
+    QCOMPARE(result.clearCache, false);
     QVERIFY(!result.loggingOptions.has_value());
-    QCOMPARE(result.logOutput,            false);
-    QCOMPARE(result.simpleBootTest,       false);
+    QCOMPARE(result.logOutput, false);
+    QCOMPARE(result.simpleBootTest, false);
 
-    QCOMPARE(result.runningUnitTests,     false);
+    QCOMPARE(result.runningUnitTests, false);
     QVERIFY(result.unitTests.isEmpty());
-    QCOMPARE(result.stressUnitTests,      false);
+    QCOMPARE(result.stressUnitTests, false);
     QCOMPARE(result.stressUnitTestsCount, 0u);
     QVERIFY(!result.unitTestOutput.has_value());
     QCOMPARE(result.unitTestShardIndex, 0u);
     QCOMPARE(result.unitTestShardCount, 0u);
     QVERIFY(!result.labelFilter.has_value());
-    QCOMPARE(result.listTests,            false);
+    QCOMPARE(result.listTests, false);
 
-    QCOMPARE(result.fakeMobile,           false);
-    QCOMPARE(result.allowMultiple,        false);
+    QCOMPARE(result.fakeMobile, false);
+    QCOMPARE(result.allowMultiple, false);
 
-    QCOMPARE(result.useSwRast,            false);
-    QCOMPARE(result.quietWindowsAsserts,  false);
+    QCOMPARE(result.useSwRast, false);
+    QCOMPARE(result.quietWindowsAsserts, false);
 }
 
 void QGCCommandLineParserTest::_testDetermineAppMode_Gui()
@@ -63,7 +63,7 @@ void QGCCommandLineParserTest::_testDetermineAppMode_Test()
     // simpleBootTest, so set simpleBootTest too to prove precedence.
     CommandLineParseResult result;
     result.runningUnitTests = true;
-    result.simpleBootTest   = true;
+    result.simpleBootTest = true;
     QCOMPARE(QGCCommandLineParser::determineAppMode(result), AppMode::Test);
 #else
     QSKIP("Test mode only exists in QGC_UNITTEST_BUILD");
@@ -75,9 +75,9 @@ void QGCCommandLineParserTest::_testDetermineAppMode_ListTests()
 #ifdef QGC_UNITTEST_BUILD
     // listTests must win over both runningUnitTests and simpleBootTest.
     CommandLineParseResult result;
-    result.listTests        = true;
+    result.listTests = true;
     result.runningUnitTests = true;
-    result.simpleBootTest   = true;
+    result.simpleBootTest = true;
     QCOMPARE(QGCCommandLineParser::determineAppMode(result), AppMode::ListTests);
 #else
     QSKIP("ListTests mode only exists in QGC_UNITTEST_BUILD");
@@ -115,8 +115,7 @@ void QGCCommandLineParserTest::_testHandleParseResult_VersionReturnsZero()
 
 void QGCCommandLineParserTest::_testNormalizeArgs_UnittestSpaceSeparatedValue()
 {
-    const QStringList out = QGCCommandLineParser::normalizeArgs(
-        {QStringLiteral("qgc"), QStringLiteral("--unittest"), QStringLiteral("FooTest")});
+    const QStringList out = QGCCommandLineParser::normalizeArgs({QStringLiteral("qgc"), QStringLiteral("--unittest"), QStringLiteral("FooTest")});
     QCOMPARE(out, QStringList({QStringLiteral("qgc"), QStringLiteral("--unittest"), QStringLiteral("FooTest")}));
 }
 
@@ -134,8 +133,7 @@ void QGCCommandLineParserTest::_testNormalizeArgs_UnittestBare()
 
 void QGCCommandLineParserTest::_testNormalizeArgs_UnittestBareFollowedByOption()
 {
-    const QStringList out = QGCCommandLineParser::normalizeArgs(
-        {QStringLiteral("--unittest"), QStringLiteral("--allow-multiple")});
+    const QStringList out = QGCCommandLineParser::normalizeArgs({QStringLiteral("--unittest"), QStringLiteral("--allow-multiple")});
     QCOMPARE(out, QStringList({QStringLiteral("--unittest"), QString(), QStringLiteral("--allow-multiple")}));
 }
 
@@ -149,9 +147,8 @@ void QGCCommandLineParserTest::_testNormalizeArgs_GStreamerOptionsLeftToGStreame
 {
 #ifdef QGC_GST_STREAMING
     // Not split at its colon, and not handed to QGC's parser, which knows none of them.
-    const QStringList out =
-        QGCCommandLineParser::normalizeArgs({QStringLiteral("qgc"), QStringLiteral("--gst-debug=rtspsrc:5"),
-                                             QStringLiteral("--clear-cache"), QStringLiteral("--gst-debug-no-color")});
+    const QStringList out = QGCCommandLineParser::normalizeArgs(
+        {QStringLiteral("qgc"), QStringLiteral("--gst-debug=rtspsrc:5"), QStringLiteral("--clear-cache"), QStringLiteral("--gst-debug-no-color")});
     QCOMPARE(out, QStringList({QStringLiteral("qgc"), QStringLiteral("--clear-cache")}));
 #else
     QSKIP("Built without GStreamer: its options are unknown options");
@@ -223,4 +220,4 @@ void QGCCommandLineParserTest::_testParseUnitTestShard()
     }
 }
 
-QGC_REGISTER_PORTABLE_TEST(QGCCommandLineParserTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(QGCCommandLineParserTest)

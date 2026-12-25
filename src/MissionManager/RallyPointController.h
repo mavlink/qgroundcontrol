@@ -19,33 +19,36 @@ public:
     explicit RallyPointController(PlanMasterController* masterController, QObject* parent = nullptr);
     ~RallyPointController();
 
-    Q_PROPERTY(QmlObjectListModel*  points                  READ points                                             CONSTANT)
-    Q_PROPERTY(QString              editorQml               READ editorQml                                          CONSTANT)
-    Q_PROPERTY(QObject*             currentRallyPoint       READ currentRallyPoint      WRITE setCurrentRallyPoint  NOTIFY currentRallyPointChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* points    READ points    CONSTANT)
+    Q_PROPERTY(QString             editorQml READ editorQml CONSTANT)
 
-    Q_INVOKABLE void addPoint       (QGeoCoordinate point);
-    Q_INVOKABLE void removePoint    (QObject* rallyPoint);
+    Q_PROPERTY(QObject* currentRallyPoint READ currentRallyPoint WRITE setCurrentRallyPoint NOTIFY currentRallyPointChanged)
+    // clang-format on
 
-    void start                      (bool flyView) final;
-    bool supported                  (void) const final;
-    void save                       (QJsonObject& json) final;
-    bool load                       (const QJsonObject& json, QString& errorString) final;
-    void loadFromVehicle            (void) final;
-    void sendToVehicle              (void) final;
-    void removeAll                  (void) final;
-    void removeAllFromVehicle       (void) final;
-    bool syncInProgress             (void) const final;
-    bool dirty                      (void) const final { return _dirty; }
-    void setDirty                   (bool dirty) final;
-    bool containsItems              (void) const final;
-    bool showPlanFromManagerVehicle (void) final;
+    Q_INVOKABLE void addPoint(QGeoCoordinate point);
+    Q_INVOKABLE void removePoint(QObject* rallyPoint);
 
-    QmlObjectListModel* points                  (void) { return &_points; }
-    QString             editorQml               (void) const;
-    QObject*            currentRallyPoint       (void) const { return _currentRallyPoint; }
+    void start(bool flyView) final;
+    bool supported(void) const final;
+    void save(QJsonObject& json) final;
+    bool load(const QJsonObject& json, QString& errorString) final;
+    void loadFromVehicle(void) final;
+    void sendToVehicle(void) final;
+    void removeAll(void) final;
+    void removeAllFromVehicle(void) final;
+    bool syncInProgress(void) const final;
+    bool dirty(void) const final { return _dirty; }
+    void setDirty(bool dirty) final;
+    bool containsItems(void) const final;
+    bool showPlanFromManagerVehicle(void) final;
 
-    void setCurrentRallyPoint   (QObject* rallyPoint);
-    bool isEmpty                (void) const;
+    QmlObjectListModel* points(void) { return &_points; }
+    QString editorQml(void) const;
+    QObject* currentRallyPoint(void) const { return _currentRallyPoint; }
+
+    void setCurrentRallyPoint(QObject* rallyPoint);
+    bool isEmpty(void) const;
 
     /// true: a rally point is still waiting on terrain data for its altitude
     bool terrainQueryPending(void) const;
@@ -55,20 +58,20 @@ signals:
     void loadComplete(void);
 
 private slots:
-    void _managerLoadComplete       (void);
-    void _managerSendComplete       (bool error);
-    void _managerRemoveAllComplete  (bool error);
-    void _setFirstPointCurrent      (void);
-    void _managerVehicleChanged     (Vehicle* managerVehicle);
-    void _pointsDirtyChanged        (bool dirty);
+    void _managerLoadComplete(void);
+    void _managerSendComplete(bool error);
+    void _managerRemoveAllComplete(bool error);
+    void _setFirstPointCurrent(void);
+    void _managerVehicleChanged(Vehicle* managerVehicle);
+    void _pointsDirtyChanged(bool dirty);
 
 private:
-    Vehicle*            _managerVehicle =       nullptr;
-    RallyPointManager*  _rallyPointManager =    nullptr;
-    bool                _dirty =                false;
-    QmlObjectListModel  _points;
-    QObject*            _currentRallyPoint =    nullptr;
-    bool                _itemsRequested =       false;
+    Vehicle* _managerVehicle = nullptr;
+    RallyPointManager* _rallyPointManager = nullptr;
+    bool _dirty = false;
+    QmlObjectListModel _points;
+    QObject* _currentRallyPoint = nullptr;
+    bool _itemsRequested = false;
 
     static constexpr int _jsonCurrentVersion = 3;
     static constexpr int _jsonOldestSupportedVersion = 2;

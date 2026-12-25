@@ -2,9 +2,9 @@
 """Summarize CTest JUnit results in the job summary and annotate failed and slow tests.
 
 The section lists counts, each failure with its first report lines, the tests that passed only
-on retry, and the slowest tests. Failed tests become error annotations; with --slow-warnings,
-tests over the threshold become warnings. The parser itself is common.junit, shared with the
-build-results comment.
+on retry, the slowest tests, and the skipped tests and test functions. Failed tests become error
+annotations; with --slow-warnings, tests over the threshold become warnings. The parser itself is
+common.junit, shared with the build-results comment.
 """
 
 from __future__ import annotations
@@ -18,7 +18,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.format import clip, format_count, format_duration
-from common.gh_actions import env_default, env_flag, gh_error, gh_warning, write_step_summary
+from common.gh_actions import (
+    env_default,
+    env_flag,
+    gh_error,
+    gh_warning,
+    write_step_summary,
+)
 from common.junit import JUnitCase, failure_excerpt, parse_junit
 from common.markdown import code_block, code_span, md_table, more_items, summary_section
 from common.xml import XMLParseError, xml_parse
@@ -71,6 +77,15 @@ def _failure_output(cases: Sequence[JUnitCase]) -> str:
     )
 
 
+def _skipped_functions(cases: Sequence[JUnitCase]) -> str:
+    lines = [
+        f"- {code_span(case.name)}: {format_count(case.skipped_functions)}"
+        + "".join(f"\n  - {code_span(reason)}" for reason in case.skip_reasons)
+        for case in cases
+    ]
+    return "\n".join(lines)
+
+
 def build_summary(
     title: str,
     cases: list[JUnitCase],
@@ -83,6 +98,8 @@ def build_summary(
     """Render the job-summary section for one JUnit report; *retried* is passed_on_retry()'s."""
     failed = [case for case in cases if case.outcome == "failed"]
     skipped = [case for case in cases if case.outcome == "skipped"]
+    partly = [case for case in cases if case.skipped_functions]
+    functions = sum(case.skipped_functions for case in partly)
     ran = sorted(
         (case for case in cases if case.outcome != "skipped"),
         key=lambda case: case.seconds,
@@ -97,7 +114,10 @@ def build_summary(
         (
             "Tests",
             f"{format_count(count(cases, 'passed'))} passed, {format_count(len(failed))} failed, "
-            f"{format_count(len(skipped))} skipped",
+            f"{format_count(len(skipped))} skipped"
+            + (
+                f" (and {format_count(functions)} functions in tests that ran)" if functions else ""
+            ),
         ),
         ("Time", format_duration(wall if wall is not None else sum(c.seconds for c in cases))),
         (
@@ -129,6 +149,7 @@ def build_summary(
             ("First failure of the tests that passed on retry", _failure_output(retried)),
             (f"Slowest tests (top {min(top_n, len(ran))})", slow_table if ran else ""),
             (f"Skipped tests ({len(skipped)})", skipped_list),
+            (f"Skipped test functions ({functions})", _skipped_functions(partly)),
         ],
     )
 

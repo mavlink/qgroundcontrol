@@ -4,7 +4,7 @@ import QtQuick
 
 import QGroundControl.GeoMap
 
-/// GeoMap counterpart of CorridorScanMapVisual: the corridor boundary lines and, while the item is being edited, the
+/// Map visuals of a Corridor Scan: the corridor boundary lines and, while the item is being edited, the
 /// editable centerline with the polyline tools, on top of the Survey-style transects and entry/exit markers of
 /// GeoMapTransectStyleVisuals. The boundaries and the centerline are draped over the terrain like the area.
 GeoMapTransectStyleVisuals {

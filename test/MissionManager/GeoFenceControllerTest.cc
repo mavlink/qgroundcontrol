@@ -3,7 +3,6 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "CoordFixtures.h"
@@ -43,30 +42,24 @@ GeoFenceControllerTest::GeoFenceControllerTest(QObject* parent)
     setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
 }
 
-void GeoFenceControllerTest::_testHomeCircleSupportedVersion_data()
-{
-    QTest::addColumn<int>("major");
-    QTest::addColumn<int>("minor");
-    QTest::addColumn<int>("patch");
-    QTest::addColumn<bool>("supported");
-
-    QTest::newRow("4.7.9") << 4 << 7 << 9 << false;
-    QTest::newRow("4.8.0") << 4 << 8 << 0 << true;
-    QTest::newRow("5.0.0") << 5 << 0 << 0 << true;
-}
-
 void GeoFenceControllerTest::_testHomeCircleSupportedVersion()
 {
-    QFETCH(int, major);
-    QFETCH(int, minor);
-    QFETCH(int, patch);
-    QFETCH(bool, supported);
+    struct Version
+    {
+        int major;
+        int minor;
+        int patch;
+        bool supported;
+    };
 
     QSignalSpy spy(geoFenceController(), &GeoFenceController::homeCircleSupportedChanged);
-    vehicle()->setFirmwareVersion(major, minor, patch);
-    QVERIFY(spy.count() >= 1);
-    QCOMPARE(geoFenceController()->homeCircleSupported(), supported);
-    QVERIFY(!vehicle()->firmwarePlugin()->supportsFenceHomeCircle(nullptr));
+    for (const Version& version : {Version{4, 7, 9, false}, Version{4, 8, 0, true}, Version{5, 0, 0, true}}) {
+        spy.clear();
+        vehicle()->setFirmwareVersion(version.major, version.minor, version.patch);
+        QVERIFY(spy.count() >= 1);
+        QVERIFY2(geoFenceController()->homeCircleSupported() == version.supported, qPrintable(QStringLiteral("%1.%2.%3").arg(version.major).arg(version.minor).arg(version.patch)));
+        QVERIFY(!vehicle()->firmwarePlugin()->supportsFenceHomeCircle(nullptr));
+    }
 }
 
 void GeoFenceControllerTest::_testHomeCircleVehicleRoundTrip()
@@ -108,6 +101,8 @@ void GeoFenceControllerTest::_testHomeCircleVehicleRoundTrip()
     QCOMPARE(circle->radius()->rawValue().toDouble(), 75.0);
     QCOMPARE_COORDS(circle->center(), home2D());
     QVERIFY(!controller->dirty());
+    circle->radius()->setRawValue(80.0);
+    QVERIFY(controller->dirty());
 }
 
 void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
@@ -120,11 +115,8 @@ void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
 
     // Start from a plan that is clean for both upload and save
     planController()->sendToVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!planController()->syncInProgress() && !planController()->dirtyForUpload(),
-                             TestTimeout::mediumMs());
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    QVERIFY(planController()->saveToFile(tempDir.filePath(QStringLiteral("home.plan"))));
+    QTRY_VERIFY_WITH_TIMEOUT(!planController()->syncInProgress() && !planController()->dirtyForUpload(), TestTimeout::mediumMs());
+    QVERIFY(planController()->saveToFile(tempFilePath(QStringLiteral("home.plan"))));
     QVERIFY(!planController()->dirtyForSave());
 
     // Fly view reloaded the fence from the vehicle after the upload
@@ -136,9 +128,9 @@ void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
 
     // PlanMasterController latches the plan dirty on any of these, even if later cleared
     QSignalSpy dirtySpy(controller, &GeoFenceController::dirtyChanged);
-    const QGeoCoordinate newHome = TestFixtures::Coord::zurich().atDistanceAndAzimuth(500, 0);
+    QGeoCoordinate newHome = TestFixtures::Coord::zurich().atDistanceAndAzimuth(500, 0);
     Vehicle* const flyVehicle = vehicle();
-    emit flyVehicle->homePositionChanged(newHome);
+    flyVehicle->_setHomePosition(newHome);
 
     QCOMPARE_COORDS(homeCircle->center(), newHome);
     QCOMPARE(fixedCircle->center(), fixedCenter);
@@ -269,4 +261,4 @@ void GeoFenceControllerTest::_testBreachReturnPointNotSentWhenUnsupported()
     QVERIFY(!manager->breachReturnPoint().isValid());
 }
 
-UT_REGISTER_TEST(GeoFenceControllerTest, TestLabel::Integration, TestLabel::MissionManager)
+UT_REGISTER_TEST(GeoFenceControllerTest)

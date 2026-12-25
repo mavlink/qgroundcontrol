@@ -102,8 +102,7 @@ QSqlDatabase ScopedConnection::database() const
 Transaction::Transaction(QSqlDatabase db)  // NOLINT(performance-unnecessary-value-param)
     : _db(db)
     , _active(_db.transaction())
-{
-}
+{}
 
 Transaction::~Transaction()
 {
@@ -121,4 +120,4 @@ bool Transaction::commit()
     return _committed;
 }
 
-} // namespace QGCSqlHelper
+}  // namespace QGCSqlHelper

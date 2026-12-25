@@ -21,9 +21,9 @@ struct Exif
 
 /// @p frame as displayed: the format's viewport (crop), the frame's rotation and mirroring, then those of the
 /// VideoOutput showing it (@p outputRotation, @p outputMirrored), in the order Qt displays them. Null for an invalid
-/// frame. Convert a stream's frame on the GUI thread: its GPU buffers check the thread that maps them.
-QImage displayedImage(const QVideoFrame& frame, QtVideo::Rotation outputRotation = QtVideo::Rotation::None,
-                      bool outputMirrored = false);
+/// frame. Convert a stream's frame on the GUI thread, or on the render thread where its receiver says so
+/// (VideoReceiver::convertsOnRenderThread()): its GPU buffers check the thread that maps them.
+QImage displayedImage(const QVideoFrame& frame, QtVideo::Rotation outputRotation = QtVideo::Rotation::None, bool outputMirrored = false);
 /// @p image stretched to @p aspectRatio, width over height, as an output that forces that ratio shows it: widened or
 /// heightened, so that no pixel is lost. @p image itself for a ratio of 0 or less, and for a null image.
 QImage stretched(const QImage& image, double aspectRatio);
@@ -32,7 +32,6 @@ QImage stretched(const QImage& image, double aspectRatio);
 /// a null image or a file that can't be written.
 bool saveImage(const QImage& image, const QString& file, const Exif& exif = {});
 /// displayedImage() of @p frame, then saveImage().
-bool save(const QVideoFrame& frame, const QString& file, const Exif& exif = {},
-          QtVideo::Rotation outputRotation = QtVideo::Rotation::None, bool outputMirrored = false);
+bool save(const QVideoFrame& frame, const QString& file, const Exif& exif = {}, QtVideo::Rotation outputRotation = QtVideo::Rotation::None, bool outputMirrored = false);
 
 }  // namespace VideoScreenshot

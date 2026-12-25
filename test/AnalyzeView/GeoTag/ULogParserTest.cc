@@ -1,49 +1,25 @@
 #include "ULogParserTest.h"
 
-#include <QtCore/QDir>
-#include <QtCore/QTemporaryFile>
 #include <QtTest/QTest>
 
+#include "FileFixtures.h"
 #include "GeoTagData.h"
 #include "ULogParser.h"
 #include "ULogTestGenerator.h"
-#include <QtCore/QTemporaryDir>
 
 namespace {
 
-QByteArray generateTestULog(const QString& tempDirPath, int numEvents = 20)
+/// Writes a log with generated camera events to @a path and returns its content
+QByteArray generateTestULog(const QString& path, int numEvents)
 {
-    QTemporaryFile tempFile(QDir(tempDirPath).filePath(QStringLiteral("ulog_parser_XXXXXX.ulg")));
-    tempFile.setAutoRemove(false);  // Don't auto-remove on close
-    if (!tempFile.open()) {
-        return QByteArray();
-    }
-    const QString tempPath = tempFile.fileName();
-    tempFile.close();
-
-    const auto events = ULogTestGenerator::generateSampleEvents(numEvents);
-    if (!ULogTestGenerator::generateULog(tempPath, events)) {
-        QFile::remove(tempPath);
-        return QByteArray();
-    }
-
-    QFile file(tempPath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        QFile::remove(tempPath);
-        return QByteArray();
-    }
-    const QByteArray data = file.readAll();
-    file.close();
-    QFile::remove(tempPath);  // Clean up after reading
-    return data;
+    return ULogTestGenerator::generateULog(path, ULogTestGenerator::generateSampleEvents(numEvents)) ? TestFixtures::readFile(path) : QByteArray();
 }
 
 }  // namespace
 
 void ULogParserTest::_getTagsFromLogTest()
 {
-    QTemporaryDir tempDir;
-    const QByteArray logBuffer = generateTestULog(tempDir.path(), 20);
+    const QByteArray logBuffer = generateTestULog(tempFilePath(QStringLiteral("log.ulg")), 20);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -80,8 +56,7 @@ void ULogParserTest::_getTagsFromLogInvalidTest()
 
 void ULogParserTest::_parseGeoTagDataFieldsTest()
 {
-    QTemporaryDir tempDir;
-    const QByteArray logBuffer = generateTestULog(tempDir.path(), 20);
+    const QByteArray logBuffer = generateTestULog(tempFilePath(QStringLiteral("log.ulg")), 20);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -111,13 +86,12 @@ void ULogParserTest::_parseGeoTagDataFieldsTest()
 
 void ULogParserTest::_generatedULogTest()
 {
-    QTemporaryDir tempDir;
     // Generate test ULog with valid camera captures
     const int numEvents = 20;
     const auto events = ULogTestGenerator::generateSampleEvents(numEvents);
     QCOMPARE(events.size(), numEvents);
 
-    const QString generatedPath = tempDir.filePath(QStringLiteral("generated.ulg"));
+    const QString generatedPath = tempFilePath(QStringLiteral("generated.ulg"));
     QVERIFY(ULogTestGenerator::generateULog(generatedPath, events));
 
     // Read back and verify
@@ -125,7 +99,6 @@ void ULogParserTest::_generatedULogTest()
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray logBuffer = file.readAll();
     file.close();
-    QFile::remove(generatedPath);  // Clean up after reading
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -156,8 +129,7 @@ void ULogParserTest::_generatedULogTest()
 
 void ULogParserTest::_benchmarkGetTagsFromLog()
 {
-    QTemporaryDir tempDir;
-    const QByteArray logBuffer = generateTestULog(tempDir.path(), 50);
+    const QByteArray logBuffer = generateTestULog(tempFilePath(QStringLiteral("log.ulg")), 50);
     QVERIFY(!logBuffer.isEmpty());
 
     QList<GeoTagData> cameraFeedback;
@@ -167,10 +139,10 @@ void ULogParserTest::_benchmarkGetTagsFromLog()
     {
         cameraFeedback.clear();
         errorMessage.clear();
-        (void)ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
+        (void) ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
     }
 
     QVERIFY(!cameraFeedback.isEmpty());
 }
 
-UT_REGISTER_TEST(ULogParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(ULogParserTest)

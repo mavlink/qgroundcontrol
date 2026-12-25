@@ -7,6 +7,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.Context;
 import android.database.Cursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -297,6 +298,16 @@ public class QGCActivity extends QtActivity {
     public static String getDocumentsPath() {
         final QGCStoragePermissionController controller = storagePermissionController();
         return (controller == null) ? "" : controller.getDocumentsPath();
+    }
+
+    /** Has Android index a photo or a recording, which it doesn't do on its own for a file an app writes by its path. */
+    public static void scanMediaFile(final String path) {
+        final QGCActivity activity = m_instance;
+        if (activity == null) {
+            QGCLogger.e(TAG, "Activity instance is null");
+            return;
+        }
+        MediaScannerConnection.scanFile(activity.getApplicationContext(), new String[] {path}, null, null);
     }
 
     /**

@@ -6,8 +6,10 @@
 #include "Vehicle.h"
 
 namespace {
+
 const QGeoCoordinate kRoiCoord(47.3977419, 8.5455938);
 constexpr double kRelativeAltitudeMeters = 10.0;
+
 }  // namespace
 
 void GuidedModeROITest::_px4SendsAmslConvertedAltitude()
@@ -15,8 +17,7 @@ void GuidedModeROITest::_px4SendsAmslConvertedAltitude()
     QVERIFY(vehicle());
 
     // Home position arrives on MockLink's first 1Hz tick and is required for the PX4 AMSL conversion
-    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()),
-                      TestTimeout::shortMs());
+    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()), TestTimeout::shortMs());
 
     mockLink()->clearReceivedMavCommandCounts();
     QCOMPARE(vehicle()->roiRelativeAltitudeMeters(), 0.0);
@@ -57,5 +58,5 @@ void GuidedModeROIAPMTest::_apmSendsRelativeAltitude()
     QCOMPARE(command.z, static_cast<float>(kRelativeAltitudeMeters));
 }
 
-UT_REGISTER_TEST(GuidedModeROITest, TestLabel::Integration, TestLabel::Vehicle)
-UT_REGISTER_TEST(GuidedModeROIAPMTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GuidedModeROITest)
+UT_REGISTER_TEST(GuidedModeROIAPMTest)

@@ -1,6 +1,7 @@
 #include "SimulatedCameraControl.h"
-#include "FlyViewSettings.h"
+
 #include "AppMessages.h"
+#include "FlyViewSettings.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
@@ -8,7 +9,7 @@
 
 QGC_LOGGING_CATEGORY(SimulatedCameraControlLog, "Camera.SimulatedCameraControl")
 
-SimulatedCameraControl::SimulatedCameraControl(Vehicle *vehicle, QObject *parent)
+SimulatedCameraControl::SimulatedCameraControl(Vehicle* vehicle, QObject* parent)
     : MavlinkCameraControlInterface(vehicle, parent)
 {
     qCDebug(SimulatedCameraControlLog) << this;
@@ -34,9 +35,9 @@ SimulatedCameraControl::SimulatedCameraControl(Vehicle *vehicle, QObject *parent
 
     (void) connect(SettingsManager::instance()->flyViewSettings()->showSimpleCameraControl(), &Fact::rawValueChanged, this, &SimulatedCameraControl::infoChanged);
 
-    if (capturesVideo()) {
+    if (canRecordVideo()) {
         _cameraMode = CAM_MODE_VIDEO;
-    } else if (capturesPhotos()) {
+    } else if (canTakePhoto()) {
         _cameraMode = CAM_MODE_PHOTO;
     } else {
         _cameraMode = CAM_MODE_UNDEFINED;
@@ -66,15 +67,15 @@ void SimulatedCameraControl::setCameraMode(CameraMode cameraMode)
     }
 
     switch (cameraMode) {
-        case CAM_MODE_VIDEO:
-            _setCameraMode(CAM_MODE_VIDEO);
-            break;
-        case CAM_MODE_PHOTO:
-            _setCameraMode(CAM_MODE_PHOTO);
-            break;
-        default:
-            qCWarning(SimulatedCameraControlLog) << "Invalid mode" << cameraMode;
-            break;
+    case CAM_MODE_VIDEO:
+        _setCameraMode(CAM_MODE_VIDEO);
+        break;
+    case CAM_MODE_PHOTO:
+        _setCameraMode(CAM_MODE_PHOTO);
+        break;
+    default:
+        qCWarning(SimulatedCameraControlLog) << "Invalid mode" << cameraMode;
+        break;
     }
 }
 
@@ -94,7 +95,7 @@ void SimulatedCameraControl::toggleCameraMode()
     }
     if ((_cameraMode == CAM_MODE_PHOTO) || (_cameraMode == CAM_MODE_SURVEY)) {
         setCameraModeVideo();
-    } else if(_cameraMode == CAM_MODE_VIDEO) {
+    } else if (_cameraMode == CAM_MODE_VIDEO) {
         setCameraModePhoto();
     }
 }
@@ -126,7 +127,7 @@ void SimulatedCameraControl::setCameraModePhoto()
 
 bool SimulatedCameraControl::takePhoto()
 {
-    if (!capturesPhotos()) {
+    if (!canTakePhoto()) {
         qCWarning(SimulatedCameraControlLog) << "Camera does not handle image capture";
         return false;
     }
@@ -146,7 +147,10 @@ bool SimulatedCameraControl::takePhoto()
         _vehicle->triggerSimpleCamera();
         _photoCaptureStatusValue = PHOTO_CAPTURE_IN_PROGRESS;
         emit photoCaptureStatusChanged();
-        QTimer::singleShot(500, this, [this]() { _photoCaptureStatusValue = PHOTO_CAPTURE_IDLE; emit photoCaptureStatusChanged(); });
+        QTimer::singleShot(500, this, [this]() {
+            _photoCaptureStatusValue = PHOTO_CAPTURE_IDLE;
+            emit photoCaptureStatusChanged();
+        });
         return true;
     case PHOTO_CAPTURE_TIMELAPSE:
         QGC::showAppMessage(tr("Time lapse capture not supported by this camera"));
@@ -159,7 +163,7 @@ bool SimulatedCameraControl::takePhoto()
 
 bool SimulatedCameraControl::startVideoRecording()
 {
-    if (!capturesVideo()) {
+    if (!canRecordVideo()) {
         qCWarning(SimulatedCameraControlLog) << "Camera does not handle video capture";
         return false;
     }
@@ -195,20 +199,19 @@ quint32 SimulatedCameraControl::recordTime() const
     return (_videoRecordTimeUpdateTimer.isActive() ? _videoRecordTimeElapsedTimer.elapsed() : 0);
 }
 
-bool SimulatedCameraControl::capturesVideo() const
+bool SimulatedCameraControl::canRecordVideo() const
 {
     return VideoManager::instance()->hasVideo();
 }
 
-bool SimulatedCameraControl::capturesPhotos() const
+bool SimulatedCameraControl::canTakePhoto() const
 {
     return SettingsManager::instance()->flyViewSettings()->showSimpleCameraControl()->rawValue().toBool();
 }
 
-
 bool SimulatedCameraControl::hasModes() const
 {
-    return (capturesPhotos() && capturesVideo());
+    return (canTakePhoto() && canRecordVideo());
 }
 
 bool SimulatedCameraControl::hasVideoStream() const
@@ -218,7 +221,7 @@ bool SimulatedCameraControl::hasVideoStream() const
 
 MavlinkCameraControlInterface::CaptureVideoState SimulatedCameraControl::captureVideoState() const
 {
-    if (!capturesVideo()) {
+    if (!canRecordVideo()) {
         return CaptureVideoStateDisabled;
     }
     if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING || VideoManager::instance()->recording()) {
@@ -238,7 +241,7 @@ MavlinkCameraControlInterface::CapturePhotosState SimulatedCameraControl::captur
     if (_photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IN_PROGRESS || _photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IDLE) {
         return CapturePhotosStateCapturingMultiplePhotos;
     }
-    return capturesPhotos() ? CapturePhotosStateIdle : CapturePhotosStateDisabled;
+    return canTakePhoto() ? CapturePhotosStateIdle : CapturePhotosStateDisabled;
 }
 
 void SimulatedCameraControl::setPhotoCaptureMode(MavlinkCameraControlInterface::PhotoCaptureMode photoCaptureMode)

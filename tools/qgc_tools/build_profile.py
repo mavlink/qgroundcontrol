@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-import json
+import re
 import shutil
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from common.format import format_count, format_duration
+from common.format import format_count, format_duration, format_list
 from common.io import read_json, write_json
 from common.markdown import code_span, md_table
+from common.proc import run_captured
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @dataclass(frozen=True)
@@ -46,6 +51,8 @@ class NinjaSummary:
     slowest_edges: list[BuildEdge]
     generated_edges: list[BuildEdge]
     rebuilt_outputs: list[RebuiltOutput]
+    # The files a slow output was compiled from, for CMake's unity units.
+    unity_sources: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -55,6 +62,65 @@ class TimeTrace:
     path: Path
     total_ms: float
     top_events: list[tuple[str, float]]
+    unity_sources: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Hotspot:
+    """Compile time of one header, template, or function, summed over every file that pays it."""
+
+    name: str
+    total_ms: float = 0.0
+    count: int = 0
+    # Headers only: how often each file was the one that included it.
+    included_by: Counter[str] = field(default_factory=Counter)
+
+    def add(self, duration_us: float) -> None:
+        self.total_ms += duration_us / 1000.0
+        self.count += 1
+
+
+HOTSPOT_TITLES = {
+    "headers": "Expensive Headers",
+    "templates": "Expensive Templates",
+    "template_families": "Expensive Template Families",
+    "functions": "Expensive Functions",
+}
+
+
+@dataclass
+class TraceSummary:
+    """Every time trace of a build, slowest first, and the costs summed across them."""
+
+    traces: list[TimeTrace] = field(default_factory=list)
+    frontend_ms: float = 0.0
+    backend_ms: float = 0.0
+    hotspots: dict[str, dict[str, Hotspot]] = field(
+        default_factory=lambda: {kind: {} for kind in HOTSPOT_TITLES}
+    )
+
+    def hotspot(self, kind: str, name: str) -> Hotspot:
+        return self.hotspots[kind].setdefault(name, Hotspot(name))
+
+    def slowest(self, kind: str, limit: int) -> list[Hotspot]:
+        return sorted(self.hotspots[kind].values(), key=lambda item: item.total_ms, reverse=True)[
+            :limit
+        ]
+
+
+def read_unity_sources(artifact: Path) -> list[str]:
+    """Name the files in the CMake unity unit that *artifact*, its object or time trace, came from."""
+    if not artifact.name.startswith("unity_"):
+        return []
+    try:
+        unit = artifact.with_suffix("").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return [Path(name).name for name in re.findall(r'^#include "(.+)"$', unit, re.MULTILINE)]
+
+
+def _unity_suffix(sources: list[str]) -> str:
+    return f" ({format_list(sources)})" if sources else ""
 
 
 def parse_ninja_log(path: Path) -> list[BuildEdge]:
@@ -119,8 +185,10 @@ def classify_output(output: str) -> str:
     return "other"
 
 
-def summarize_ninja_log(edges: list[BuildEdge], *, limit: int) -> NinjaSummary:
-    """Build a sorted summary from Ninja log edges."""
+def summarize_ninja_log(
+    edges: list[BuildEdge], *, limit: int, build_dir: Path | None = None
+) -> NinjaSummary:
+    """Build a sorted summary from Ninja log edges; *build_dir* names the files in unity units."""
     # Ninja logs every output of a command, including absolute/relative aliases.
     # Count each execution once; otherwise large autogen rules dominate totals.
     commands: dict[tuple[int, int, str], BuildEdge] = {}
@@ -158,11 +226,16 @@ def summarize_ninja_log(edges: list[BuildEdge], *, limit: int) -> NinjaSummary:
         slowest_edges=slowest,
         generated_edges=generated,
         rebuilt_outputs=rebuilt[:limit],
+        unity_sources={
+            edge.output: sources
+            for edge in (*slowest, *generated)
+            if build_dir and (sources := read_unity_sources(build_dir / edge.output))
+        },
     )
 
 
-def parse_time_trace(path: Path, *, event_limit: int = 8) -> TimeTrace:
-    """Parse one Clang -ftime-trace JSON file."""
+def _read_trace_events(path: Path) -> list[dict[str, Any]]:
+    """Return a Clang -ftime-trace file's timed events."""
     data = read_json(path)
     if not isinstance(data, dict):
         raise ValueError(f"Not a Clang time-trace file: {path}")
@@ -170,14 +243,37 @@ def parse_time_trace(path: Path, *, event_limit: int = 8) -> TimeTrace:
     if not isinstance(events, list):
         raise ValueError(f"Not a Clang time-trace file: {path}")
 
-    complete_events = [
-        event
-        for event in events
-        if event.get("ph") == "X" and isinstance(event.get("dur"), int | float)
-    ]
+    complete_events: list[dict[str, Any]] = []
+    # Newer Clang versions write each header as a begin and an end event, older ones as one event.
+    begun: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+    for event in events:
+        phase = event.get("ph")
+        key = (event.get("name"), event.get("id"))
+        if phase == "X" and isinstance(event.get("dur"), int | float):
+            complete_events.append(event)
+        elif phase == "b":
+            begun.setdefault(key, []).append(event)
+        elif phase == "e" and begun.get(key):
+            begin = begun[key].pop()
+            complete_events.append({**begin, "ph": "X", "dur": event["ts"] - begin["ts"]})
     if not complete_events:
         raise ValueError(f"No complete time-trace events found: {path}")
+    return complete_events
 
+
+def parse_time_trace(path: Path, *, event_limit: int = 8) -> TimeTrace:
+    """Parse one Clang -ftime-trace JSON file."""
+    return _summarize_trace(path, _read_trace_events(path), event_limit=event_limit)
+
+
+def _event_detail(event: dict[str, Any]) -> str:
+    args = event.get("args")
+    return str(args.get("detail") or "") if isinstance(args, dict) else ""
+
+
+def _summarize_trace(
+    path: Path, complete_events: list[dict[str, Any]], *, event_limit: int = 8
+) -> TimeTrace:
     total_us = max(
         (
             event["dur"]
@@ -192,29 +288,95 @@ def parse_time_trace(path: Path, *, event_limit: int = 8) -> TimeTrace:
         name = str(event.get("name", "unknown"))
         if name in {"ExecuteCompiler", "Total ExecuteCompiler"} or name.startswith("Total "):
             continue
-        args = event.get("args") if isinstance(event.get("args"), dict) else {}
-        detail = args.get("detail") if isinstance(args, dict) else None
+        detail = _event_detail(event)
         label = f"{name}: {detail}" if detail else name
         detail_events.append((label, event["dur"] / 1000.0))
 
     detail_events.sort(key=lambda item: item[1], reverse=True)
-    return TimeTrace(path=path, total_ms=total_us / 1000.0, top_events=detail_events[:event_limit])
+    return TimeTrace(
+        path=path,
+        total_ms=total_us / 1000.0,
+        top_events=detail_events[:event_limit],
+        unity_sources=read_unity_sources(path),
+    )
 
 
-def find_time_traces(root: Path) -> list[TimeTrace]:
-    """Find and parse Clang time-trace JSON files below *root*."""
-    traces: list[TimeTrace] = []
+def template_family(name: str) -> str:
+    """Replace a template's arguments, so that every instantiation has the same name."""
+    family: list[str] = []
+    depth = 0
+    for char in name:
+        if char == "<":
+            if depth == 0:
+                family.append("<$>")
+            depth += 1
+        elif char == ">" and depth:
+            depth -= 1
+        elif depth == 0:
+            family.append(char)
+    return "".join(family)
+
+
+def _add_headers(summary: TraceSummary, events: list[dict[str, Any]]) -> None:
+    enclosing: list[tuple[float, str]] = []
+    for event in sorted(events, key=lambda event: (event.get("ts", 0), -event["dur"])):
+        name, start = _event_detail(event), event.get("ts", 0)
+        while enclosing and enclosing[-1][0] <= start:
+            enclosing.pop()
+        # A header that includes itself indirectly is already counted by its outer event.
+        if all(name != outer for _end, outer in enclosing):
+            header = summary.hotspot("headers", name)
+            header.add(event["dur"])
+            if enclosing:
+                header.included_by[enclosing[-1][1]] += 1
+        enclosing.append((start + event["dur"], name))
+
+
+def _add_hotspots(summary: TraceSummary, events: list[dict[str, Any]]) -> None:
+    for event in events:
+        name, duration = event.get("name"), event["dur"]
+        if name == "Frontend":
+            summary.frontend_ms += duration / 1000.0
+        elif name == "Backend":
+            summary.backend_ms += duration / 1000.0
+        elif name in {"InstantiateClass", "InstantiateFunction"}:
+            template = _event_detail(event)
+            summary.hotspot("templates", template).add(duration)
+            summary.hotspot("template_families", template_family(template)).add(duration)
+        elif name == "OptFunction":
+            summary.hotspot("functions", _event_detail(event)).add(duration)
+    _add_headers(summary, [event for event in events if event.get("name") == "Source"])
+
+
+def find_time_traces(root: Path) -> TraceSummary:
+    """Find, parse, and sum up Clang time-trace JSON files below *root*."""
+    summary = TraceSummary()
     if not root.exists():
-        return traces
+        return summary
 
     for path in root.rglob("*.json"):
         try:
-            traces.append(parse_time_trace(path))
-        except (OSError, ValueError, json.JSONDecodeError):
+            events = _read_trace_events(path)
+        except (OSError, ValueError):
             continue
+        summary.traces.append(_summarize_trace(path, events))
+        _add_hotspots(summary, events)
 
-    traces.sort(key=lambda trace: trace.total_ms, reverse=True)
-    return traces
+    summary.traces.sort(key=lambda trace: trace.total_ms, reverse=True)
+    return summary
+
+
+def demangle(names: Iterable[str]) -> dict[str, str]:
+    """Map C++ symbols to readable names; without a demangler, each maps to itself."""
+    symbols = list(names)
+    tool = shutil.which("c++filt") or shutil.which("llvm-cxxfilt")
+    if tool and symbols:
+        # -n: Clang's traces never add the underscore that macOS object files put before a symbol.
+        result = run_captured([tool, "-n", *symbols], timeout=30)
+        readable = result.stdout.splitlines()
+        if result.returncode == 0 and len(readable) == len(symbols):
+            return dict(zip(symbols, readable, strict=True))
+    return {symbol: symbol for symbol in symbols}
 
 
 def format_ms(duration_ms: int | float) -> str:
@@ -222,7 +384,7 @@ def format_ms(duration_ms: int | float) -> str:
     return f"{duration_ms / 1000.0:.2f}s"
 
 
-def build_report(summary: NinjaSummary, traces: list[TimeTrace], *, limit: int) -> str:
+def build_report(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: int) -> str:
     """Build a Markdown-style text report."""
     lines: list[str] = [
         "# Build Profile Report",
@@ -231,14 +393,14 @@ def build_report(summary: NinjaSummary, traces: list[TimeTrace], *, limit: int) 
         "",
     ]
 
-    lines.extend(_edge_section("Slowest Ninja Edges", summary.slowest_edges))
-    lines.extend(_edge_section("Generated Step Hotspots", summary.generated_edges))
+    lines.extend(_edge_section("Slowest Ninja Edges", summary.slowest_edges, summary))
+    lines.extend(_edge_section("Generated Step Hotspots", summary.generated_edges, summary))
     links = sorted(
         (edge for edge in summary.edges if classify_output(edge.output) == "link/archive"),
         key=lambda edge: edge.duration_ms,
         reverse=True,
     )
-    lines.extend(_edge_section("Link and Archive Hotspots", links[:limit]))
+    lines.extend(_edge_section("Link and Archive Hotspots", links[:limit], summary))
     lines.extend(
         [
             "## Task Time by Category",
@@ -264,42 +426,102 @@ def build_report(summary: NinjaSummary, traces: list[TimeTrace], *, limit: int) 
     lines.append("")
 
     lines.extend(["## Slowest Time Traces"])
-    if traces:
-        for trace in traces[:limit]:
-            lines.append(f"- {format_ms(trace.total_ms)}: `{trace.path}`")
+    if trace_summary.traces:
+        for trace in trace_summary.traces[:limit]:
+            files = _unity_suffix(trace.unity_sources)
+            lines.append(f"- {format_ms(trace.total_ms)}: `{trace.path}`{files}")
             for label, duration_ms in trace.top_events[:3]:
                 lines.append(f"  - {format_ms(duration_ms)}: {label}")
     else:
         lines.append("- No Clang time-trace JSON files found.")
     lines.append("")
+    if trace_summary.traces:
+        lines.extend(_hotspot_sections(trace_summary, limit=limit))
 
     return "\n".join(lines)
 
 
-def _edge_section(title: str, edges: list[BuildEdge]) -> list[str]:
+def _shorten(name: str, width: int = 200) -> str:
+    return name if len(name) <= width else f"{name[: width - 3]}..."
+
+
+def _hotspot_sections(trace_summary: TraceSummary, *, limit: int) -> list[str]:
+    lines = [
+        "## Compile Time",
+        "",
+        "Summed over all files. Headers and templates also count what they include or instantiate.",
+        "",
+        f"- Parsing (frontend): {format_ms(trace_summary.frontend_ms)}",
+        f"- Code generation (backend): {format_ms(trace_summary.backend_ms)}",
+        "",
+    ]
+    for kind, title in HOTSPOT_TITLES.items():
+        items = trace_summary.slowest(kind, limit)
+        readable = demangle(item.name for item in items) if kind == "functions" else {}
+        lines.append(f"## {title}")
+        for item in items:
+            name = _shorten(readable.get(item.name, item.name))
+            line = (
+                f"- {format_ms(item.total_ms)} "
+                f"({item.count}x, avg {item.total_ms / item.count:.1f} ms): `{name}`"
+            )
+            if item.included_by:
+                line += f", most often from `{item.included_by.most_common(1)[0][0]}`"
+            lines.append(line)
+        if not items:
+            lines.append("- None recorded.")
+        lines.append("")
+    return lines
+
+
+def _edge_section(title: str, edges: list[BuildEdge], summary: NinjaSummary) -> list[str]:
     lines = [f"## {title}"]
     if not edges:
         lines.append("- No matching Ninja edges.")
     else:
         for edge in edges:
             category = classify_output(edge.output)
-            lines.append(f"- {format_ms(edge.duration_ms)} [{category}]: `{edge.output}`")
+            files = _unity_suffix(summary.unity_sources.get(edge.output, []))
+            lines.append(f"- {format_ms(edge.duration_ms)} [{category}]: `{edge.output}`{files}")
     lines.append("")
     return lines
 
 
-def build_json(summary: NinjaSummary, traces: list[TimeTrace], *, limit: int) -> dict[str, Any]:
+def _hotspots_to_json(trace_summary: TraceSummary, *, limit: int) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    for kind in HOTSPOT_TITLES:
+        items = trace_summary.slowest(kind, limit)
+        readable = demangle(item.name for item in items) if kind == "functions" else {}
+        payload[kind] = [
+            {
+                "name": readable.get(item.name, item.name),
+                "total_ms": item.total_ms,
+                "count": item.count,
+                **(
+                    {"included_by": dict(item.included_by.most_common(5))}
+                    if kind == "headers"
+                    else {}
+                ),
+            }
+            for item in items
+        ]
+    return payload
+
+
+def build_json(summary: NinjaSummary, trace_summary: TraceSummary, *, limit: int) -> dict[str, Any]:
     """Build a machine-readable report payload."""
     return {
         "edge_count": len(summary.edges),
         "categories": category_totals(summary.edges),
         "link_edges": [
-            _edge_to_json(edge)
+            _edge_to_json(edge, summary)
             for edge in sorted(summary.edges, key=lambda edge: edge.duration_ms, reverse=True)
             if classify_output(edge.output) == "link/archive"
         ][:limit],
-        "slowest_edges": [_edge_to_json(edge) for edge in summary.slowest_edges[:limit]],
-        "generated_edges": [_edge_to_json(edge) for edge in summary.generated_edges[:limit]],
+        "slowest_edges": [_edge_to_json(edge, summary) for edge in summary.slowest_edges[:limit]],
+        "generated_edges": [
+            _edge_to_json(edge, summary) for edge in summary.generated_edges[:limit]
+        ],
         "rebuilt_outputs": [
             {
                 "output": item.output,
@@ -312,20 +534,27 @@ def build_json(summary: NinjaSummary, traces: list[TimeTrace], *, limit: int) ->
         "time_traces": [
             {
                 "path": str(trace.path),
+                "unity_sources": trace.unity_sources,
                 "total_ms": trace.total_ms,
                 "top_events": [
                     {"label": label, "duration_ms": duration_ms}
                     for label, duration_ms in trace.top_events
                 ],
             }
-            for trace in traces[:limit]
+            for trace in trace_summary.traces[:limit]
         ],
+        "compile_time": {
+            "frontend_ms": trace_summary.frontend_ms,
+            "backend_ms": trace_summary.backend_ms,
+        },
+        "hotspots": _hotspots_to_json(trace_summary, limit=limit),
     }
 
 
-def _edge_to_json(edge: BuildEdge) -> dict[str, Any]:
+def _edge_to_json(edge: BuildEdge, summary: NinjaSummary) -> dict[str, Any]:
     return {
         "output": edge.output,
+        "unity_sources": summary.unity_sources.get(edge.output, []),
         "duration_ms": edge.duration_ms,
         "start_ms": edge.start_ms,
         "end_ms": edge.end_ms,
@@ -362,9 +591,9 @@ def write_snapshot(
             # Ninja may compact its accumulated log before starting a build.
             old = set(previous)
             edges = [edge for edge in edges if edge not in old]
-    summary = summarize_ninja_log(edges, limit=limit)
-    report = build_report(summary, [], limit=limit)
-    payload = build_json(summary, [], limit=limit)
+    summary = summarize_ninja_log(edges, limit=limit, build_dir=build_dir)
+    report = build_report(summary, TraceSummary(), limit=limit)
+    payload = build_json(summary, TraceSummary(), limit=limit)
     payload["wall_seconds"] = wall_seconds
     output_dir.mkdir(parents=True, exist_ok=True)
     # A non-hidden name is uploaded by actions/upload-artifact without opting
@@ -390,7 +619,10 @@ def snapshot_summary(
         ["Output", "Kind", "Time"],
         [
             [
-                code_span(str(edge.get("output", ""))[-100:]),
+                code_span(
+                    format_list(edge.get("unity_sources") or [])
+                    or str(edge.get("output", ""))[-100:]
+                ),
                 str(edge.get("category", "")),
                 format_duration(int(edge.get("duration_ms", 0)) / 1000),
             ]

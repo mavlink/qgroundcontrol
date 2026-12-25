@@ -21,7 +21,8 @@ private slots:
     void _incrementalReset();
     void _lineFraming_data();
     void _lineFraming();
-    void _navigationFreshnessBoundaries();
+    void _navigationMetadataBeforePosition();
+    void _malformedNavigationFollowers();
     void _navigationFixLoss_data();
     void _navigationFixLoss();
     void _fixQuality_data();
@@ -32,6 +33,9 @@ private slots:
     void _gstFieldCounts();
     void _satelliteIds_data();
     void _satelliteIds();
+    void _repeatedGsa_data();
+    void _repeatedGsa();
+    void _largeMultipartGsv();
     void _coordinateNumbers_data();
     void _coordinateNumbers();
     void _numberFields_data();
@@ -39,6 +43,9 @@ private slots:
     void _nmeaWireContract();
     void _ggaValidity_data();
     void _ggaValidity();
+    void _gnsModes_data();
+    void _gnsModes();
+    void _gnsMeasurements();
     void _navigationStatus_data();
     void _navigationStatus();
     void _fixtureSentences();

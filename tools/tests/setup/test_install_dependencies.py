@@ -1,0 +1,735 @@
+"""Tests for tools/setup/install_dependencies."""
+
+from __future__ import annotations
+
+import io
+from email.message import Message
+from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, call, patch
+from urllib.error import HTTPError
+
+import pytest
+from setup.install_dependencies import _cli, _debian, _linux, _macos, _windows
+from setup.install_dependencies import _common as install_common
+from setup.install_dependencies._cli import parse_args
+from setup.install_dependencies._common import (
+    detect_platform,
+    download_file,
+    get_apt_install_command,
+    get_apt_update_command,
+    run_apt_install_with_retry,
+)
+from setup.install_dependencies._debian import drop_unavailable_optional
+from setup.install_dependencies._packages import (
+    DEBIAN_PACKAGES,
+    NOT_NEEDED_TO_BUILD,
+    PACKAGE_TABLES,
+    debian_jdk_package,
+    get_debian_packages,
+    get_packages,
+    validate_extra_packages,
+)
+
+from .._helpers import completed
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+pytestmark = pytest.mark.windows
+
+
+def test_debian_packages_not_empty() -> None:
+    assert DEBIAN_PACKAGES
+    for category, pkgs in DEBIAN_PACKAGES.items():
+        assert pkgs, f"Category '{category}' is empty"
+
+
+def test_debian_packages_no_duplicates_within_category() -> None:
+    for category, pkgs in DEBIAN_PACKAGES.items():
+        assert len(pkgs) == len(set(pkgs)), f"Duplicates in category '{category}'"
+
+
+def test_get_debian_packages_android_is_core_plus_the_build_config_jdk() -> None:
+    from common.build_config import get_build_config_value
+
+    jdk = f"openjdk-{get_build_config_value('android.java_version')}-jdk"
+    assert debian_jdk_package() == jdk
+    assert get_debian_packages("android") == [*DEBIAN_PACKAGES["core"], jdk]
+    assert jdk not in get_debian_packages()
+
+
+def test_debian_jdk_package_rejects_a_missing_java_version() -> None:
+    with (
+        patch("common.build_config.get_build_config_value", return_value=""),
+        pytest.raises(ValueError, match="java_version"),
+    ):
+        debian_jdk_package()
+
+
+def test_install_debian_android_installs_core_and_jdk_with_build_tools() -> None:
+    with (
+        patch.object(_debian, "enable_universe") as universe,
+        patch.object(_debian._c, "run_command", return_value=True) as run_command,
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "install_build_tools", return_value=True) as build_tools,
+    ):
+        assert _debian.install_debian(dry_run=False, category="android") is True
+    universe.assert_not_called()
+    apt.assert_called_once_with(get_debian_packages("android"), False, sudo=True)
+    run_command.assert_called_once_with(_debian._c.get_apt_update_command(), False, sudo=True)
+    build_tools.assert_called_once_with(False)
+
+
+def test_apt_install_asks_no_questions() -> None:
+    command = get_apt_install_command(["tzdata"])
+    assert command.index("DEBIAN_FRONTEND=noninteractive") < command.index("apt-get")
+
+
+@pytest.mark.parametrize(("results", "installs"), [([False, True], True), ([False, False], False)])
+def test_install_debian_waits_out_a_mirror_mid_sync(results: list[bool], installs: bool) -> None:
+    with (
+        patch.object(_debian._c, "run_command", side_effect=results) as run_command,
+        patch.object(_debian._c.time, "sleep") as sleep,
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "install_build_tools", return_value=True),
+    ):
+        assert _debian.install_debian(category="android") is installs
+    assert [call.args[0] for call in run_command.call_args_list] == [get_apt_update_command()] * 2
+    sleep.assert_called_once_with(60)
+    assert apt.called is installs
+
+
+def test_install_debian_enables_universe_then_updates_once_and_cleans() -> None:
+    events: list[object] = []
+    with (
+        patch.object(
+            _debian,
+            "enable_universe",
+            side_effect=lambda dry_run: events.append("universe") or True,
+        ),
+        patch.object(
+            _debian._c,
+            "run_command",
+            side_effect=lambda command, *args, **kwargs: events.append(command) or True,
+        ),
+        patch.object(_debian._c, "check_apt_package_available", return_value=False),
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "install_build_tools", return_value=True),
+    ):
+        assert _debian.install_debian() is True
+    assert events == ["universe", get_apt_update_command(), ["apt-get", "clean"]]
+    optional = "libgstreamer-plugins-good1.0-dev"
+    assert apt.call_args.args[0] == [pkg for pkg in get_debian_packages() if pkg != optional]
+
+
+def test_install_debian_stops_when_universe_cannot_be_enabled() -> None:
+    with (
+        patch.object(_debian, "enable_universe", return_value=False),
+        patch.object(_debian._c, "run_command") as run_command,
+    ):
+        assert _debian.install_debian() is False
+    run_command.assert_not_called()
+
+
+def test_install_debian_unknown_category_returns_false() -> None:
+    with patch.object(_debian._c, "run_command") as run_command:
+        assert _debian.install_debian(category="bogus") is False
+    run_command.assert_not_called()
+
+
+def test_get_debian_packages_category_core() -> None:
+    pkgs = get_debian_packages("core")
+    assert "cmake" in pkgs
+    assert "git" in pkgs
+    assert "ninja-build" in pkgs
+
+
+def test_get_debian_packages_category_qt() -> None:
+    pkgs = get_debian_packages("qt")
+    assert any("libxcb" in p for p in pkgs)
+
+
+def test_cross_arm64_excluded_from_aggregate() -> None:
+    aggregate = set(get_debian_packages())
+    cross = get_debian_packages("cross_arm64")
+    assert cross
+    assert not (set(cross) & aggregate & {"libc6", "libstdc++6", "libgcc-s1"})
+
+
+def test_gstreamer_build_excluded_from_aggregate() -> None:
+    others = {
+        pkg
+        for category, pkgs in DEBIAN_PACKAGES.items()
+        if category != "gstreamer_build"
+        for pkg in pkgs
+    }
+    only_gstreamer_build = set(get_debian_packages("gstreamer_build")) - others
+    assert {"libva-dev", "libopenh264-dev"} <= only_gstreamer_build
+    assert not only_gstreamer_build & set(get_debian_packages())
+
+
+def test_gstreamer_build_android_is_opt_in() -> None:
+    android = set(get_debian_packages("gstreamer_build_android"))
+    assert {"python3-venv", "bison", "flex", "autoconf", "automake"} <= android
+    assert not {"python3-venv", "bison", "flex"} & set(get_debian_packages())
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_unavailable_optional_packages_are_dropped(available: bool) -> None:
+    # Debian 12 has no libgstreamer-plugins-good1.0-dev; an unknown name makes apt abort the install.
+    packages = ["cmake", "libgstreamer-plugins-good1.0-dev"]
+    with patch.object(_debian._c, "check_apt_package_available", return_value=available) as check:
+        assert drop_unavailable_optional(packages) == (packages if available else ["cmake"])
+    check.assert_called_once_with("libgstreamer-plugins-good1.0-dev")
+
+
+def test_dry_run_keeps_optional_packages_without_querying_apt() -> None:
+    with patch.object(_debian._c, "check_apt_package_available") as check:
+        assert drop_unavailable_optional(["libgstreamer-plugins-good1.0-dev"], dry_run=True) == [
+            "libgstreamer-plugins-good1.0-dev"
+        ]
+    check.assert_not_called()
+
+
+class TestEnableUniverse:
+    @pytest.fixture(autouse=True)
+    def ubuntu(self):
+        with patch.object(_debian._c, "is_ubuntu", return_value=True):
+            yield
+
+    def test_existing_repository_skips_apt(self, tmp_path):
+        (tmp_path / "sources.list.d").mkdir()
+        (tmp_path / "sources.list.d" / "ubuntu.sources").write_text(
+            "Components: main universe restricted\n"
+        )
+        with patch.object(_debian._c, "run_command") as run:
+            assert _debian.enable_universe(apt_dir=tmp_path) is True
+        run.assert_not_called()
+
+    @pytest.mark.parametrize("has_add_apt_repository", [True, False])
+    def test_missing_repository_is_added_without_a_refresh(self, tmp_path, has_add_apt_repository):
+        (tmp_path / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n")
+        with (
+            patch.object(_debian._c, "has_command", return_value=has_add_apt_repository),
+            patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+            patch.object(_debian._c, "run_command", return_value=True) as run,
+        ):
+            assert _debian.enable_universe(apt_dir=tmp_path) is True
+        run.assert_called_once_with(
+            ["add-apt-repository", "-y", "-n", "universe"], False, sudo=True
+        )
+        assert apt.called is not has_add_apt_repository
+
+
+@pytest.mark.parametrize("platform", ["debian", "fedora", "arch"])
+def test_build_category_is_the_default_set_without_packaging_and_debugging_tools(platform) -> None:
+    build = get_packages(platform, "build")
+    assert set(get_packages(platform)) - set(build) == NOT_NEEDED_TO_BUILD & set(
+        get_packages(platform)
+    )
+    assert {"git", "mold"} <= set(build)
+    assert not {"gdb", "valgrind", "patchelf", "ccache", "cmake"} & set(build)
+
+
+def test_build_exclusions_name_real_packages() -> None:
+    assert {p for name in ("debian", "fedora", "arch") for p in get_packages(name)} >= (
+        NOT_NEEDED_TO_BUILD
+    )
+
+
+@pytest.mark.parametrize("category", [None, "build", "qt"])
+def test_install_debian_desktop_sets_enable_universe_and_build_tools(category) -> None:
+    desktop = category != "qt"
+    with (
+        patch.object(_debian, "enable_universe", return_value=True) as universe,
+        patch.object(_debian._c, "run_apt_update_with_retry", return_value=True),
+        patch.object(_debian._c, "run_apt_install_with_retry", return_value=True) as apt,
+        patch.object(_debian._c, "check_apt_package_available", return_value=True),
+        patch.object(_debian._c, "install_build_tools", return_value=True) as build_tools,
+        patch.object(_debian._c, "install_ccache", return_value=True) as ccache,
+        patch.object(_debian._c, "run_command", return_value=True),
+    ):
+        assert _debian.install_debian(category=category) is True
+    assert apt.call_args.args[0] == get_packages("debian", category)
+    assert (universe.called, build_tools.called) == (desktop, desktop)
+    # The other sets install the distribution's.
+    assert ccache.called is (category == "build")
+
+
+@pytest.mark.parametrize("ccache_error", [None, RuntimeError("bad checksum")])
+def test_install_macos_puts_ccache_beside_the_build_tools(
+    ccache_error, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("QGC_PYTHON_ENV", str(tmp_path))
+    with (
+        patch.object(_macos._c, "install_build_tools", return_value=True) as build_tools,
+        patch("setup.install_ccache.install", side_effect=ccache_error) as ccache,
+    ):
+        assert _macos.install_macos() is (ccache_error is None)
+    build_tools.assert_called_once_with(False)
+    ccache.assert_called_once_with(tmp_path)
+
+
+def test_install_macos_dry_run_downloads_nothing() -> None:
+    with (
+        patch.object(_macos._c, "install_build_tools", return_value=True) as build_tools,
+        patch("setup.install_ccache.install") as ccache,
+    ):
+        assert _macos.install_macos(dry_run=True) is True
+    build_tools.assert_called_once_with(True)
+    ccache.assert_not_called()
+
+
+def test_get_fedora_packages_categories() -> None:
+    assert "cmake" in get_packages("fedora", "core")
+    assert any("gstreamer1" in p for p in get_packages("fedora", "gstreamer"))
+    assert get_packages("fedora", "nonexistent") == []
+
+
+def test_get_arch_packages_categories() -> None:
+    assert "cmake" in get_packages("arch", "core")
+    assert "base-devel" in get_packages("arch", "core")
+    assert "gstreamer" in get_packages("arch", "gstreamer")
+    assert get_packages("arch", "nonexistent") == []
+
+
+@pytest.mark.parametrize("platform", list(PACKAGE_TABLES))
+def test_list_prints_every_platform(platform: str, capsys) -> None:
+    _cli.list_packages(platform)
+    out = capsys.readouterr().out
+    assert out.startswith(f"{_cli.PLATFORM_LABELS[platform]}:\n")
+    for packages in PACKAGE_TABLES[platform].values():
+        assert all(f"  - {package}\n" in out for package in packages)
+    assert out.strip().splitlines()[-1]
+
+
+def test_list_without_platform_covers_them_all(capsys) -> None:
+    _cli.list_packages()
+    out = capsys.readouterr().out
+    assert [label for label in _cli.PLATFORM_LABELS.values() if f"{label}:\n" in out] == list(
+        _cli.PLATFORM_LABELS.values()
+    )
+    assert _cli.PLATFORM_LABELS.keys() == PACKAGE_TABLES.keys()
+
+
+@pytest.mark.parametrize("platform", ["fedora", "arch"])
+def test_print_packages_uses_the_platform_table(platform: str, capsys) -> None:
+    _cli.print_packages(platform)
+    assert capsys.readouterr().out.split() == get_packages(platform)
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_print_packages_rejects_platforms_without_packages(platform: str) -> None:
+    with pytest.raises(SystemExit):
+        _cli.print_packages(platform)
+
+
+_OS_RELEASE = "setup.install_dependencies._common._os_release_ids"
+
+
+@pytest.mark.parametrize(
+    ("system", "os_release", "debian_version", "expected"),
+    [
+        ("linux", {"debian"}, True, "debian"),
+        ("linux", {"ubuntu", "debian"}, True, "debian"),
+        ("linux", {"fedora"}, False, "fedora"),
+        ("linux", {"arch"}, False, "arch"),
+        ("linux", set(), False, "linux"),
+        ("darwin", set(), False, "macos"),
+        ("win32", set(), False, "windows"),
+    ],
+)
+def test_detect_platform(
+    system: str, os_release: set[str], debian_version: bool, expected: str
+) -> None:
+    with (
+        patch("sys.platform", system),
+        patch("pathlib.Path.exists", return_value=debian_version),
+        patch(_OS_RELEASE, return_value=os_release),
+    ):
+        assert detect_platform() == expected
+
+
+@pytest.mark.parametrize("flag", ["vulkan", "nsis"])
+def test_parse_args_windows_options(flag: str) -> None:
+    args = parse_args(["--platform", "windows", f"--{flag}"])
+    assert getattr(args, flag) is True
+
+
+def test_validate_extra_packages_rejects_invalid_names() -> None:
+    with pytest.raises(ValueError, match="Invalid package name"):
+        validate_extra_packages(["good", "bad;rm"])
+
+
+def test_download_file_dry_run(tmp_path: Path) -> None:
+    dest = tmp_path / "test.bin"
+    result = download_file("https://example.com/test.bin", dest, dry_run=True)
+    assert result is True
+    assert not dest.exists()
+
+
+def test_download_file_network_error(tmp_path: Path) -> None:
+    dest = tmp_path / "test.bin"
+    with (
+        patch("urllib.request.urlopen", side_effect=OSError("unreachable")) as request,
+        patch("common.net.time.sleep") as sleep,
+        patch.object(install_common, "log_error") as error,
+    ):
+        result = download_file("https://example.com/test.bin", dest, retries=2)
+    assert result is False
+    assert request.call_count == 3
+    assert sleep.call_count == 2
+    assert error.call_count == 1
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("recover", [False, True])
+def test_download_file_retries_http_error(tmp_path: Path, recover: bool) -> None:
+    url = "https://example.com/just.tar.gz"
+    dest = tmp_path / "just.tar.gz"
+    failure = HTTPError(url, 500, "Internal Server Error", Message(), None)
+    response = io.BytesIO(b"archive") if recover else failure
+    with (
+        patch("urllib.request.urlopen", side_effect=[failure, response]) as request,
+        patch("common.net.time.sleep") as sleep,
+    ):
+        assert download_file(url, dest, retries=1, timeout=1.5) is recover
+    assert request.call_count == 2
+    assert all(call.kwargs["timeout"] == 1.5 for call in request.call_args_list)
+    sleep.assert_called_once_with(5.0)
+    if recover:
+        assert dest.read_bytes() == b"archive"
+    else:
+        assert not dest.exists()
+
+
+def test_run_apt_install_with_retry_success_first_try() -> None:
+    with patch("setup.install_dependencies._common.run_command", return_value=True) as mock_run:
+        result = run_apt_install_with_retry(["cmake"], dry_run=False, sudo=True, max_attempts=2)
+
+    assert result is True
+    mock_run.assert_called_once_with(get_apt_install_command(["cmake"]), False, sudo=True)
+
+
+@pytest.mark.parametrize(
+    ("install", "refresh", "message"),
+    [
+        (
+            install_common.run_dnf_install_with_retry,
+            ["dnf", "makecache"],
+            "  dnf install failed (attempt 1/2); retrying...",
+        ),
+        (
+            install_common.run_pacman_install_with_retry,
+            ["pacman", "-Syy", "--noconfirm"],
+            "  pacman install failed (attempt 1/2); refreshing...",
+        ),
+    ],
+)
+def test_install_with_retry_stops_when_refresh_fails(install, refresh, message, capsys) -> None:
+    with patch(
+        "setup.install_dependencies._common.run_command", side_effect=[False, False]
+    ) as mock_run:
+        assert install(["cmake"], dry_run=False, sudo=True) is False
+
+    assert mock_run.call_count == 2
+    assert mock_run.call_args_list[1] == call(refresh, False, sudo=True)
+    assert capsys.readouterr().out.splitlines() == [message]
+
+
+def test_install_build_tools_uses_locked_profile(tmp_path: Path) -> None:
+    with patch("qgc_tools.python_env.sync_groups", return_value=tmp_path) as sync:
+        assert install_common.install_build_tools(dry_run=True)
+    sync.assert_called_once_with("build", dry_run=True)
+
+
+def test_install_build_tools_propagates_setup_failure() -> None:
+    with patch("qgc_tools.python_env.sync_groups", side_effect=FileNotFoundError("uv missing")):
+        assert not install_common.install_build_tools()
+
+
+@pytest.mark.parametrize("ci", [True, False])
+def test_install_build_tools_puts_the_environment_first_on_path(
+    tmp_path: Path, monkeypatch, capsys, ci: bool
+) -> None:
+    from qgc_tools.python_env import executable
+
+    scripts = str(executable("cmake", tmp_path).parent)
+    monkeypatch.setenv("PATH", "/usr/bin")
+    with (
+        patch("qgc_tools.python_env.sync_groups", return_value=tmp_path),
+        patch.object(install_common, "is_ci", return_value=ci),
+        patch.object(install_common, "append_github_path") as github_path,
+    ):
+        assert install_common.install_build_tools()
+    assert install_common.os.environ["PATH"] == f"{scripts}{install_common.os.pathsep}/usr/bin"
+    assert github_path.called is ci
+    assert (f"activate it with . {scripts}/activate" in capsys.readouterr().out) is not ci
+
+
+def test_install_windows_nsis_dry_run() -> None:
+    with (
+        patch.object(_windows._c, "download_file", return_value=True) as dl,
+        patch.object(_windows._c, "run_command", return_value=True) as rc,
+    ):
+        assert _windows.install_windows_nsis(dry_run=True) is True
+    dl.assert_called_once()
+    rc.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("install", "url", "sha256"),
+    [
+        ("install_windows_nsis", "WINDOWS_NSIS_URL", "WINDOWS_NSIS_SHA256"),
+        ("install_windows_vulkan", "WINDOWS_VULKAN_URL", "WINDOWS_VULKAN_SHA256"),
+    ],
+)
+def test_windows_installers_are_pinned_and_verified(install: str, url: str, sha256: str) -> None:
+    pinned_url = getattr(_windows, url)
+    assert "latest" not in pinned_url
+    with patch.object(_windows._c, "download_file", return_value=False) as dl:
+        assert getattr(_windows, install)() is False
+    assert dl.call_args.args[0] == pinned_url
+    assert dl.call_args.kwargs["expected_sha256"] == getattr(_windows, sha256)
+
+
+def test_install_windows_nsis_already_installed(monkeypatch, tmp_path: Path) -> None:
+    makensis = tmp_path / "NSIS" / "makensis.exe"
+    makensis.parent.mkdir(parents=True)
+    makensis.write_text("")
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    with patch.object(_windows._c, "download_file") as dl:
+        assert _windows.install_windows_nsis() is True
+    dl.assert_not_called()
+
+
+def test_install_windows_nsis_missing_after_install(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    with (
+        patch.object(_windows._c, "download_file", return_value=True),
+        patch.object(_windows._c, "run_command", return_value=True),
+    ):
+        assert _windows.install_windows_nsis(dry_run=False) is False
+
+
+def test_install_windows_msvc_arm64_adds_component() -> None:
+    captured: list[list[str]] = []
+    with (
+        patch.object(_windows, "_msvc_preinstalled", return_value=False),
+        patch.object(_windows._c, "download_file", return_value=True),
+        patch.object(
+            _windows._c,
+            "run_command",
+            side_effect=lambda cmd, *a, **kw: captured.append(cmd) or True,
+        ),
+        patch.object(_windows, "_verify_msvc", return_value=True),
+    ):
+        assert _windows.install_windows_msvc(dry_run=False, arm64=True) is True
+    assert "Microsoft.VisualStudio.Workload.VCTools" in captured[0]
+    assert "Microsoft.VisualStudio.Component.VC.Tools.ARM64" in captured[0]
+
+
+def test_install_windows_msvc_skips_preinstalled_toolchain() -> None:
+    with (
+        patch.object(_windows, "_msvc_preinstalled", return_value=True) as preinstalled,
+        patch.object(_windows, "_windows_sdk_installed", return_value=True) as sdk,
+        patch.object(_windows._c, "download_file") as dl,
+    ):
+        assert _windows.install_windows_msvc(dry_run=False, arm64=True) is True
+    preinstalled.assert_called_once_with(True)
+    sdk.assert_called_once_with(True)
+    dl.assert_not_called()
+
+
+def test_install_windows_msvc_installs_when_compiler_lacks_sdk() -> None:
+    with (
+        patch.object(_windows, "_msvc_preinstalled", return_value=True),
+        patch.object(_windows, "_windows_sdk_installed", return_value=False),
+        patch.object(_windows._c, "download_file", return_value=False) as dl,
+    ):
+        assert _windows.install_windows_msvc(dry_run=False, arm64=False) is False
+    dl.assert_called_once()
+
+
+def _write_windows_sdk(root: Path, version: str, targets: list[str], rc: bool = True) -> None:
+    kits = root / "Windows Kits" / "10"
+    (kits / "Include" / version / "um").mkdir(parents=True)
+    (kits / "Include" / version / "um" / "Windows.h").write_text("")
+    if rc:
+        (kits / "bin" / version / "x64").mkdir(parents=True)
+        (kits / "bin" / version / "x64" / "rc.exe").write_text("")
+    for target in targets:
+        (kits / "Lib" / version / "um" / target).mkdir(parents=True)
+        (kits / "Lib" / version / "um" / target / "kernel32.Lib").write_text("")
+
+
+@pytest.mark.parametrize(
+    ("targets", "rc", "arm64", "expected"),
+    [
+        (["x64"], True, False, True),
+        (["x64"], True, True, False),
+        (["x64", "arm64"], True, True, True),
+        (["x64"], False, False, False),
+    ],
+)
+def test_windows_sdk_installed_requires_headers_rc_and_target_libraries(
+    monkeypatch, tmp_path: Path, targets: list[str], rc: bool, arm64: bool, expected: bool
+) -> None:
+    _write_windows_sdk(tmp_path, "10.0.22621.0", targets, rc)
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    assert _windows._windows_sdk_installed(arm64) is expected
+
+
+@pytest.mark.parametrize(("stdout", "expected"), [("C:\\VS\n", True), ("", False)])
+def test_msvc_preinstalled_requires_all_components_in_one_instance(
+    monkeypatch, tmp_path: Path, stdout: str, expected: bool
+) -> None:
+    vswhere = tmp_path / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    vswhere.parent.mkdir(parents=True)
+    vswhere.write_text("")
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    with patch.object(_windows._c, "run_captured", return_value=completed(stdout)) as run:
+        assert _windows._msvc_preinstalled(arm64=True) is expected
+    args = run.call_args.args[0]
+    version = args.index("-version")
+    assert args[version + 1] == "[17.0,"
+    requires = args.index("-requires")
+    assert args[requires + 1 : requires + 3] == [
+        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "Microsoft.VisualStudio.Component.VC.Tools.ARM64",
+    ]
+
+
+def test_msvc_preinstalled_false_without_vswhere(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    with patch.object(_windows._c, "run_captured") as run:
+        assert _windows._msvc_preinstalled(arm64=False) is False
+    run.assert_not_called()
+
+
+def test_install_windows_msvc_verification_failure() -> None:
+    with (
+        patch.object(_windows, "_msvc_preinstalled", return_value=False),
+        patch.object(_windows._c, "download_file", return_value=True),
+        patch.object(_windows._c, "run_command", return_value=True),
+        patch.object(_windows, "_verify_msvc", return_value=False),
+    ):
+        assert _windows.install_windows_msvc(dry_run=False) is False
+
+
+def test_verify_msvc_skips_when_vswhere_absent(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    assert _windows._verify_msvc(arm64=False) is True
+
+
+def test_verify_msvc_fails_when_component_missing(monkeypatch, tmp_path: Path) -> None:
+    vswhere = tmp_path / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    vswhere.parent.mkdir(parents=True)
+    vswhere.write_text("")
+    monkeypatch.setenv("PROGRAMFILES(X86)", str(tmp_path))
+    with patch.object(_windows._c, "run_captured", return_value=completed()):
+        assert _windows._verify_msvc(arm64=False) is False
+
+
+def test_install_windows_dispatch_invokes_msvc_and_nsis() -> None:
+    with (
+        patch.object(_windows, "install_windows_msvc", return_value=True) as msvc,
+        patch.object(_windows, "install_windows_nsis", return_value=True) as nsis,
+        patch.object(_windows, "install_windows_vulkan", return_value=True),
+    ):
+        assert (
+            _windows.install_windows(
+                dry_run=False,
+                msvc=True,
+                msvc_arm64=True,
+                nsis=True,
+            )
+            is True
+        )
+    msvc.assert_called_once_with(False, True)
+    nsis.assert_called_once_with(False)
+
+
+@pytest.mark.parametrize("category", [None, "build"])
+@pytest.mark.parametrize(
+    ("platform", "refresh", "clean"),
+    [
+        ("fedora", None, ["dnf", "clean", "all"]),
+        ("arch", ["pacman", "-Syu", "--noconfirm"], ["pacman", "-Sc", "--noconfirm"]),
+    ],
+)
+def test_install_linux_refreshes_installs_builds_then_cleans(
+    platform, refresh, clean, category
+) -> None:
+    installer = MagicMock(return_value=True)
+    manager = _linux.PACKAGE_MANAGERS[platform]
+    with (
+        patch.dict(_linux.PACKAGE_MANAGERS, {platform: manager._replace(install=installer)}),
+        patch.object(_linux._c, "install_build_tools", return_value=True) as build_tools,
+        patch.object(_linux._c, "install_ccache", return_value=True) as ccache,
+        patch.object(_linux._c, "run_command", return_value=True) as run_command,
+    ):
+        assert _linux.install_linux(platform, category=category) is True
+    installer.assert_called_once_with(get_packages(platform, category), False, sudo=True)
+    build_tools.assert_called_once_with(False)
+    assert ccache.called is (category == "build")
+    assert [entry.args[0] for entry in run_command.call_args_list] == [
+        *([refresh] if refresh else []),
+        clean,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("platform", "install"),
+    [("fedora", "run_dnf_install_with_retry"), ("arch", "run_pacman_install_with_retry")],
+)
+def test_package_managers_install_with_retry(platform, install) -> None:
+    assert _linux.PACKAGE_MANAGERS[platform].install is getattr(_linux._c, install)
+
+
+@pytest.mark.parametrize("platform", ["fedora", "arch"])
+def test_install_linux_category_skips_build_tools_and_cleanup(platform) -> None:
+    manager = _linux.PACKAGE_MANAGERS[platform]
+    with (
+        patch.dict(
+            _linux.PACKAGE_MANAGERS, {platform: manager._replace(install=lambda *a, **k: True)}
+        ),
+        patch.object(_linux._c, "install_build_tools") as build_tools,
+        patch.object(_linux._c, "run_command", return_value=True) as run_command,
+    ):
+        assert _linux.install_linux(platform, category="gstreamer") is True
+    build_tools.assert_not_called()
+    assert manager.clean not in [entry.args[0] for entry in run_command.call_args_list]
+
+
+@pytest.mark.parametrize("platform", ["fedora", "arch"])
+def test_install_linux_stops_when_the_package_manager_fails(platform) -> None:
+    manager = _linux.PACKAGE_MANAGERS[platform]
+    with (
+        patch.dict(
+            _linux.PACKAGE_MANAGERS, {platform: manager._replace(install=lambda *a, **k: False)}
+        ),
+        patch.object(_linux._c, "install_build_tools") as build_tools,
+        patch.object(_linux._c, "run_command", return_value=True),
+    ):
+        assert _linux.install_linux(platform) is False
+    build_tools.assert_not_called()
+
+
+def test_install_linux_unknown_category_returns_false() -> None:
+    with patch.object(_linux._c, "run_command") as run_command:
+        assert _linux.install_linux("arch", category="bogus") is False
+    run_command.assert_not_called()
+
+
+def test_install_arch_aborts_when_sync_fails() -> None:
+    manager = _linux.PACKAGE_MANAGERS["arch"]
+    with (
+        patch.dict(
+            _linux.PACKAGE_MANAGERS, {"arch": manager._replace(install=lambda *a, **k: True)}
+        ),
+        patch.object(_linux._c, "run_command", return_value=False),
+        patch.object(_linux._c, "install_build_tools") as build_tools,
+    ):
+        assert _linux.install_linux("arch") is False
+    build_tools.assert_not_called()

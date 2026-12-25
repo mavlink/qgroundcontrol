@@ -71,8 +71,7 @@ protected:
     /// Has the tile cache record the published version, deleting the provider's tiles and the
     /// offline tile sets if they belong to another one.
     /// Reports what was deleted, or nothing if the cache failed.
-    virtual void _updateCachedVersion(const QString& version,
-                                      std::function<void(std::optional<TerrainCacheUpdate> update)> done);
+    virtual void _updateCachedVersion(const QString& version, std::function<void(std::optional<TerrainCacheUpdate> update)> done);
 
 private:
     void _finishCheck(bool versionChecked);

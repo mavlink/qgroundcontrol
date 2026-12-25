@@ -20,92 +20,91 @@
 QGC_LOGGING_CATEGORY(StructureScanComplexItemLog, "Plan.StructureScanComplexItem")
 
 StructureScanComplexItem::StructureScanComplexItem(PlanMasterController* masterController, bool flyView, const QString& kmlOrShpFile)
-    : ComplexMissionItem        (masterController, flyView)
-    , _metaDataMap              (FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/StructureScan.SettingsGroup.json"), this /* QObject parent */))
-    , _sequenceNumber           (0)
-    , _entryVertex              (0)
-, _ignoreRecalc             (false)
-    , _scanDistance             (0.0)
-    , _cameraShots              (0)
-    , _cameraCalc               (masterController, settingsGroup)
-    , _scanBottomAltFact        (settingsGroup, _metaDataMap[scanBottomAltName])
-    , _structureHeightFact      (settingsGroup, _metaDataMap[structureHeightName])
-    , _layersFact               (settingsGroup, _metaDataMap[layersName])
-    , _gimbalPitchFact          (settingsGroup, _metaDataMap[gimbalPitchName])
-    , _startFromTopFact         (settingsGroup, _metaDataMap[startFromTopName])
-    , _entranceAltFact          (settingsGroup, _metaDataMap[_entranceAltName])
+    : ComplexMissionItem(masterController, flyView)
+    , _metaDataMap(FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/StructureScan.SettingsGroup.json"), this /* QObject parent */))
+    , _sequenceNumber(0)
+    , _entryVertex(0)
+    , _ignoreRecalc(false)
+    , _scanDistance(0.0)
+    , _cameraShots(0)
+    , _cameraCalc(masterController, settingsGroup)
+    , _scanBottomAltFact(settingsGroup, _metaDataMap[scanBottomAltName])
+    , _structureHeightFact(settingsGroup, _metaDataMap[structureHeightName])
+    , _layersFact(settingsGroup, _metaDataMap[layersName])
+    , _gimbalPitchFact(settingsGroup, _metaDataMap[gimbalPitchName])
+    , _startFromTopFact(settingsGroup, _metaDataMap[startFromTopName])
+    , _entranceAltFact(settingsGroup, _metaDataMap[_entranceAltName])
 {
     _editorQml = "qrc:/qml/QGroundControl/PlanView/StructureScanEditor.qml";
 
     _entranceAltFact.setRawValue(SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue());
 
-    connect(&_entranceAltFact,      &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
-    connect(&_scanBottomAltFact,    &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
-    connect(&_layersFact,           &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
-    connect(&_gimbalPitchFact,      &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
-    connect(&_startFromTopFact,     &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
+    connect(&_entranceAltFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
+    connect(&_scanBottomAltFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
+    connect(&_layersFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
+    connect(&_gimbalPitchFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
+    connect(&_startFromTopFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_setDirty);
 
-    connect(&_startFromTopFact,     &Fact::valueChanged, this, &StructureScanComplexItem::_signalTopBottomAltChanged);
-    connect(&_layersFact,           &Fact::valueChanged, this, &StructureScanComplexItem::_signalTopBottomAltChanged);
+    connect(&_startFromTopFact, &Fact::valueChanged, this, &StructureScanComplexItem::_signalTopBottomAltChanged);
+    connect(&_layersFact, &Fact::valueChanged, this, &StructureScanComplexItem::_signalTopBottomAltChanged);
 
-    connect(&_structureHeightFact,                  &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcLayerInfo);
-    connect(&_scanBottomAltFact,                    &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcLayerInfo);
+    connect(&_structureHeightFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcLayerInfo);
+    connect(&_scanBottomAltFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcLayerInfo);
     connect(_cameraCalc.adjustedFootprintFrontal(), &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcLayerInfo);
 
     connect(&_entranceAltFact, &Fact::rawValueChanged, this, &StructureScanComplexItem::_updateCoordinateAltitudes);
 
-    connect(&_structurePolygon, &QGCMapPolygon::dirtyChanged,   this, &StructureScanComplexItem::_polygonDirtyChanged);
-    connect(&_structurePolygon, &QGCMapPolygon::pathChanged,    this, &StructureScanComplexItem::_rebuildFlightPolygon);
+    connect(&_structurePolygon, &QGCMapPolygon::dirtyChanged, this, &StructureScanComplexItem::_polygonDirtyChanged);
+    connect(&_structurePolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_rebuildFlightPolygon);
     connect(&_structurePolygon, &QGCMapPolygon::isValidChanged, this, &StructureScanComplexItem::readyForSaveStateChanged);
-    connect(&_structurePolygon, &QGCMapPolygon::isValidChanged,     this, &StructureScanComplexItem::_updateWizardMode);
-    connect(&_structurePolygon, &QGCMapPolygon::traceModeChanged,   this, &StructureScanComplexItem::_updateWizardMode);
+    connect(&_structurePolygon, &QGCMapPolygon::isValidChanged, this, &StructureScanComplexItem::_updateWizardMode);
+    connect(&_structurePolygon, &QGCMapPolygon::traceModeChanged, this, &StructureScanComplexItem::_updateWizardMode);
 
-    connect(&_structurePolygon, &QGCMapPolygon::countChanged,   this, &StructureScanComplexItem::_updateLastSequenceNumber);
-    connect(&_layersFact,       &Fact::valueChanged,            this, &StructureScanComplexItem::_updateLastSequenceNumber);
-    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this,
-            &StructureScanComplexItem::_updateLastSequenceNumber);
+    connect(&_structurePolygon, &QGCMapPolygon::countChanged, this, &StructureScanComplexItem::_updateLastSequenceNumber);
+    connect(&_layersFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateLastSequenceNumber);
+    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &StructureScanComplexItem::_updateLastSequenceNumber);
 
-    connect(&_flightPolygon,    &QGCMapPolygon::pathChanged,    this, &StructureScanComplexItem::_flightPathChanged);
+    connect(&_flightPolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_flightPathChanged);
     connect(&_flightPolygon, &QGCMapPolygon::countChanged, this, &StructureScanComplexItem::_updateLastSequenceNumber);
     connect(&_flightPolygon, &QGCMapPolygon::isValidChanged, this, &StructureScanComplexItem::readyForSaveStateChanged);
 
-    connect(_cameraCalc.distanceToSurface(),    &Fact::rawValueChanged,             this, &StructureScanComplexItem::_rebuildFlightPolygon);
+    connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &StructureScanComplexItem::_rebuildFlightPolygon);
 
-    connect(&_flightPolygon,                        &QGCMapPolygon::pathChanged,    this, &StructureScanComplexItem::_recalcCameraShots);
-    connect(_cameraCalc.adjustedFootprintSide(),    &Fact::rawValueChanged,         this, &StructureScanComplexItem::_recalcCameraShots);
-    connect(&_layersFact,                           &Fact::valueChanged,            this, &StructureScanComplexItem::_recalcCameraShots);
+    connect(&_flightPolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_recalcCameraShots);
+    connect(_cameraCalc.adjustedFootprintSide(), &Fact::rawValueChanged, this, &StructureScanComplexItem::_recalcCameraShots);
+    connect(&_layersFact, &Fact::valueChanged, this, &StructureScanComplexItem::_recalcCameraShots);
 
     connect(&_cameraCalc, &CameraCalc::isManualCameraChanged, this, &StructureScanComplexItem::_updateGimbalPitch);
 
-    connect(&_layersFact,                           &Fact::valueChanged,            this, &StructureScanComplexItem::_recalcScanDistance);
-    connect(&_flightPolygon,                        &QGCMapPolygon::pathChanged,    this, &StructureScanComplexItem::_recalcScanDistance);
+    connect(&_layersFact, &Fact::valueChanged, this, &StructureScanComplexItem::_recalcScanDistance);
+    connect(&_flightPolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_recalcScanDistance);
 
     connect(this, &StructureScanComplexItem::wizardModeChanged, this, &StructureScanComplexItem::readyForSaveStateChanged);
 
-    connect(this,               &StructureScanComplexItem::coordinateChanged,       this, &StructureScanComplexItem::entryCoordinateChanged);
-    connect(this,               &StructureScanComplexItem::coordinateChanged,       this, &StructureScanComplexItem::exitCoordinateChanged);
+    connect(this, &StructureScanComplexItem::coordinateChanged, this, &StructureScanComplexItem::entryCoordinateChanged);
+    connect(this, &StructureScanComplexItem::coordinateChanged, this, &StructureScanComplexItem::exitCoordinateChanged);
 
-    connect(&_entranceAltFact,  &Fact::valueChanged,                                this, &StructureScanComplexItem::_amslEntryAltChanged);
-    connect(this,               &StructureScanComplexItem::amslEntryAltChanged,     this, &StructureScanComplexItem::amslExitAltChanged);
+    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::_amslEntryAltChanged);
+    connect(this, &StructureScanComplexItem::amslEntryAltChanged, this, &StructureScanComplexItem::amslExitAltChanged);
 
-    connect(this,               &StructureScanComplexItem::topFlightAltChanged,     this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(this,               &StructureScanComplexItem::topFlightAltChanged,     this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
-    connect(this,               &StructureScanComplexItem::bottomFlightAltChanged,  this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(this,               &StructureScanComplexItem::bottomFlightAltChanged,  this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
-    connect(&_entranceAltFact,  &Fact::valueChanged,                                this, &StructureScanComplexItem::minAMSLAltitudeChanged);
-    connect(&_entranceAltFact,  &Fact::valueChanged,                                this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
+    connect(this, &StructureScanComplexItem::topFlightAltChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
+    connect(this, &StructureScanComplexItem::topFlightAltChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
+    connect(this, &StructureScanComplexItem::bottomFlightAltChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
+    connect(this, &StructureScanComplexItem::bottomFlightAltChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
+    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::minAMSLAltitudeChanged);
+    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::maxAMSLAltitudeChanged);
 
-    connect(&_flightPolygon,                        &QGCMapPolygon::pathChanged,                    this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(&_startFromTopFact,                     &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(&_structureHeightFact,                  &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(&_scanBottomAltFact,                    &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(_cameraCalc.adjustedFootprintFrontal(), &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(&_entranceAltFact,                      &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(&_layersFact,                           &Fact::valueChanged,                            this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
-    connect(_missionController,                     &MissionController::plannedHomePositionChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_flightPolygon, &QGCMapPolygon::pathChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_startFromTopFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_structureHeightFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_scanBottomAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(_cameraCalc.adjustedFootprintFrontal(), &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_entranceAltFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(&_layersFact, &Fact::valueChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal);
 
     // The follow is used to compress multiple recalc calls in a row to into a single call.
-    connect(this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal, this, &StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly,   Qt::QueuedConnection);
+    connect(this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal, this, &StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly, Qt::QueuedConnection);
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&StructureScanComplexItem::_updateFlightPathSegmentsSignal));
 
     _recalcLayerInfo();
@@ -162,26 +161,24 @@ int StructureScanComplexItem::lastSequenceNumber(void) const
 bool StructureScanComplexItem::_wpNextOffsetROISupported(void) const
 {
     // An empty list means every command is supported
-    const QList<MAV_CMD> supportedCommands =
-        _controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric);
+    const QList<MAV_CMD> supportedCommands = _controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric);
     return supportedCommands.isEmpty() || supportedCommands.contains(MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET);
 }
 
-MissionItem* StructureScanComplexItem::_createGimbalPitchItem(int seqNum, double pitch,
-                                                              QObject* missionItemParent) const
+MissionItem* StructureScanComplexItem::_createGimbalPitchItem(int seqNum, double pitch, QObject* missionItemParent) const
 {
-    return new MissionItem(seqNum, MAV_CMD_DO_MOUNT_CONTROL, MAV_FRAME_MISSION, pitch,
-                           0,        // Roll stays in standard orientation
-                           0,        // Yaw follows the vehicle heading
-                           0, 0, 0,  // param 4-6 not used
-                           MAV_MOUNT_MODE_MAVLINK_TARGETING,
-                           true,     // autoContinue
-                           false,    // isCurrentItem
-                           missionItemParent);
+    return new MissionItem(
+        seqNum, MAV_CMD_DO_MOUNT_CONTROL, MAV_FRAME_MISSION, pitch,
+        0,        // Roll stays in standard orientation
+        0,        // Yaw follows the vehicle heading
+        0, 0, 0,  // param 4-6 not used
+        MAV_MOUNT_MODE_MAVLINK_TARGETING,
+        true,     // autoContinue
+        false,    // isCurrentItem
+        missionItemParent);
 }
 
-void StructureScanComplexItem::_appendLegCameraItems(QList<MissionItem*>& items, int& seqNum,
-                                                     const QGeoCoordinate& legStart, const QGeoCoordinate& legEnd,
+void StructureScanComplexItem::_appendLegCameraItems(QList<MissionItem*>& items, int& seqNum, const QGeoCoordinate& legStart, const QGeoCoordinate& legEnd,
                                                      QObject* missionItemParent) const
 {
     // ArduCopter resets the heading when it starts the next waypoint, which happens after it runs the first command
@@ -191,14 +188,15 @@ void StructureScanComplexItem::_appendLegCameraItems(QList<MissionItem*>& items,
     // Face the structure, which is on the inside of the flight path, square on to the leg
     const double structureSide = _flightPolygon.isClockwise() ? 90.0 : -90.0;
     const double heading = std::fmod(legStart.azimuthTo(legEnd) + structureSide + 360.0, 360.0);
-    items.append(new MissionItem(seqNum++, MAV_CMD_CONDITION_YAW, MAV_FRAME_MISSION, heading,
-                                 0,        // Default turn rate
-                                 0,        // Shortest turn
-                                 0,        // Absolute heading
-                                 0, 0, 0,  // param 5-7 not used
-                                 true,     // autoContinue
-                                 false,    // isCurrentItem
-                                 missionItemParent));
+    items.append(new MissionItem(
+        seqNum++, MAV_CMD_CONDITION_YAW, MAV_FRAME_MISSION, heading,
+        0,        // Default turn rate
+        0,        // Shortest turn
+        0,        // Absolute heading
+        0, 0, 0,  // param 5-7 not used
+        true,     // autoContinue
+        false,    // isCurrentItem
+        missionItemParent));
 }
 
 void StructureScanComplexItem::setDirty(bool dirty)
@@ -209,21 +207,21 @@ void StructureScanComplexItem::setDirty(bool dirty)
     }
 }
 
-void StructureScanComplexItem::save(QJsonArray&  missionItems)
+void StructureScanComplexItem::save(QJsonArray& missionItems)
 {
     QJsonObject saveObject;
 
     // Header
-    saveObject[JsonParsing::jsonVersionKey] =                    3;
-    saveObject[VisualMissionItem::jsonTypeKey] =                VisualMissionItem::jsonTypeComplexItemValue;
-    saveObject[ComplexMissionItem::jsonComplexItemTypeKey] =    jsonComplexItemTypeValue;
+    saveObject[JsonParsing::jsonVersionKey] = 3;
+    saveObject[VisualMissionItem::jsonTypeKey] = VisualMissionItem::jsonTypeComplexItemValue;
+    saveObject[ComplexMissionItem::jsonComplexItemTypeKey] = jsonComplexItemTypeValue;
 
-    saveObject[_entranceAltName] =      _entranceAltFact.rawValue().toDouble();
-    saveObject[scanBottomAltName] =     _scanBottomAltFact.rawValue().toDouble();
-    saveObject[structureHeightName] =   _structureHeightFact.rawValue().toDouble();
-    saveObject[layersName] =            _layersFact.rawValue().toDouble();
-    saveObject[gimbalPitchName] =       _gimbalPitchFact.rawValue().toDouble();
-    saveObject[startFromTopName] =      _startFromTopFact.rawValue().toBool();
+    saveObject[_entranceAltName] = _entranceAltFact.rawValue().toDouble();
+    saveObject[scanBottomAltName] = _scanBottomAltFact.rawValue().toDouble();
+    saveObject[structureHeightName] = _structureHeightFact.rawValue().toDouble();
+    saveObject[layersName] = _layersFact.rawValue().toDouble();
+    saveObject[gimbalPitchName] = _gimbalPitchFact.rawValue().toDouble();
+    saveObject[startFromTopName] = _startFromTopFact.rawValue().toBool();
 
     QJsonObject cameraCalcObject;
     _cameraCalc.save(cameraCalcObject);
@@ -245,8 +243,9 @@ void StructureScanComplexItem::setSequenceNumber(int sequenceNumber)
 
 bool StructureScanComplexItem::load(const QJsonObject& complexObject, int sequenceNumber, QString& errorString)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,                   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,                  QJsonValue::Double, true },
         { VisualMissionItem::jsonTypeKey,               QJsonValue::String, true },
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
         { QGCMapPolygon::jsonPolygonKey,                QJsonValue::Array,  true },
@@ -258,6 +257,7 @@ bool StructureScanComplexItem::load(const QJsonObject& complexObject, int sequen
         { gimbalPitchName,                              QJsonValue::Double, true },
         { startFromTopName,                             QJsonValue::Bool,   true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(complexObject, keyInfoList, errorString)) {
         return false;
     }
@@ -284,12 +284,12 @@ bool StructureScanComplexItem::load(const QJsonObject& complexObject, int sequen
         return false;
     }
 
-    _scanBottomAltFact.setRawValue      (complexObject[scanBottomAltName].toDouble());
-    _layersFact.setRawValue             (complexObject[layersName].toDouble());
-    _structureHeightFact.setRawValue    (complexObject[structureHeightName].toDouble());
-    _startFromTopFact.setRawValue       (complexObject[startFromTopName].toBool());
-    _entranceAltFact.setRawValue        (complexObject[_entranceAltName].toDouble());
-    _gimbalPitchFact.setRawValue        (complexObject[gimbalPitchName].toDouble());
+    _scanBottomAltFact.setRawValue(complexObject[scanBottomAltName].toDouble());
+    _layersFact.setRawValue(complexObject[layersName].toDouble());
+    _structureHeightFact.setRawValue(complexObject[structureHeightName].toDouble());
+    _startFromTopFact.setRawValue(complexObject[startFromTopName].toBool());
+    _entranceAltFact.setRawValue(complexObject[_entranceAltName].toDouble());
+    _gimbalPitchFact.setRawValue(complexObject[gimbalPitchName].toDouble());
 
     if (!_structurePolygon.loadFromJson(complexObject, true /* required */, errorString)) {
         _structurePolygon.clear();
@@ -301,29 +301,8 @@ bool StructureScanComplexItem::load(const QJsonObject& complexObject, int sequen
 
 void StructureScanComplexItem::_flightPathChanged(void)
 {
-    // Calc bounding cubetopFlightAlt
-    double north = 0.0;
-    double south = 180.0;
-    double east  = 0.0;
-    double west  = 360.0;
-    double bottom = 100000.;
-    double top = 0.;
-    QList<QGeoCoordinate> vertices = _flightPolygon.coordinateList();
-    for (int i = 0; i < vertices.count(); i++) {
-        QGeoCoordinate vertex = vertices[i];
-        double lat = vertex.latitude()  + 90.0;
-        double lon = vertex.longitude() + 180.0;
-        north   = fmax(north, lat);
-        south   = fmin(south, lat);
-        east    = fmax(east,  lon);
-        west    = fmin(west,  lon);
-        bottom  = fmin(bottom, vertex.altitude());
-        top     = fmax(top, vertex.altitude());
-    }
     //-- Update bounding cube for airspace management control
-    _setBoundingCube(QGCGeoBoundingCube(
-                         QGeoCoordinate(north - 90.0, west - 180.0, bottom),
-                         QGeoCoordinate(south - 90.0, east - 180.0, top)));
+    _setBoundingCube(QGCGeoBoundingCube::around(_flightPolygon.coordinateList()));
 
     emit coordinateChanged(coordinate());
     emit greatestDistanceToChanged();
@@ -334,12 +313,12 @@ void StructureScanComplexItem::_flightPathChanged(void)
     }
 }
 
-double StructureScanComplexItem::greatestDistanceTo(const QGeoCoordinate &other) const
+double StructureScanComplexItem::greatestDistanceTo(const QGeoCoordinate& other) const
 {
     double greatestDistance = 0.0;
     QList<QGeoCoordinate> vertices = _flightPolygon.coordinateList();
 
-    for (int i=0; i<vertices.count(); i++) {
+    for (int i = 0; i < vertices.count(); i++) {
         QGeoCoordinate vertex = vertices[i];
         double distance = vertex.distanceTo(other);
         if (distance > greatestDistance) {
@@ -352,56 +331,54 @@ double StructureScanComplexItem::greatestDistanceTo(const QGeoCoordinate &other)
 
 void StructureScanComplexItem::appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent)
 {
-    int     seqNum =        _sequenceNumber;
-    bool    startFromTop =  _startFromTopFact.rawValue().toBool();
-    double  startAltitude = (startFromTop ? _structureHeightFact.rawValue().toDouble() : _scanBottomAltFact.rawValue().toDouble());
+    int seqNum = _sequenceNumber;
+    bool startFromTop = _startFromTopFact.rawValue().toBool();
+    double startAltitude = (startFromTop ? _structureHeightFact.rawValue().toDouble() : _scanBottomAltFact.rawValue().toDouble());
     const bool wpNextOffsetROI = _wpNextOffsetROISupported();
 
     MissionItem* item = nullptr;
 
     // Entrance waypoint
     QGeoCoordinate entranceExitCoord = _flightPolygon.vertexCoordinate(_entryVertex);
-    item = new MissionItem(seqNum++,
-                           MAV_CMD_NAV_WAYPOINT,
-                           MAV_FRAME_GLOBAL_RELATIVE_ALT,
-                           0,                                          // No hold time
-                           0.0,                                        // No acceptance radius specified
-                           0.0,                                        // Pass through waypoint
-                           std::numeric_limits<double>::quiet_NaN(),   // Yaw unchanged
-                           entranceExitCoord.latitude(),
-                           entranceExitCoord.longitude(),
-                           _entranceAltFact.rawValue().toDouble(),
-                           true,                                       // autoContinue
-                           false,                                      // isCurrentItem
-                           missionItemParent);
+    item = new MissionItem(
+        seqNum++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT,
+        0,                                         // No hold time
+        0.0,                                       // No acceptance radius specified
+        0.0,                                       // Pass through waypoint
+        std::numeric_limits<double>::quiet_NaN(),  // Yaw unchanged
+        entranceExitCoord.latitude(), entranceExitCoord.longitude(), _entranceAltFact.rawValue().toDouble(),
+        true,                                      // autoContinue
+        false,                                     // isCurrentItem
+        missionItemParent);
     items.append(item);
 
     // Point camera at structure. Without ROI_WPNEXT_OFFSET only the gimbal pitch is set here, and each leg
     // sets the heading.
     if (wpNextOffsetROI) {
-        item = new MissionItem(seqNum++, MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET, MAV_FRAME_MISSION, 0, 0, 0,
-                               0,      // param 1-4 not used
-                               _gimbalPitchFact.rawValue().toDouble(),
-                               0,      // Roll stays in standard orientation
-                               90,     // 90 degree yaw offset to point to structure
-                               true,   // autoContinue
-                               false,  // isCurrentItem
-                               missionItemParent);
+        item = new MissionItem(
+            seqNum++, MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET, MAV_FRAME_MISSION, 0, 0, 0,
+            0,      // param 1-4 not used
+            _gimbalPitchFact.rawValue().toDouble(),
+            0,      // Roll stays in standard orientation
+            90,     // 90 degree yaw offset to point to structure
+            true,   // autoContinue
+            false,  // isCurrentItem
+            missionItemParent);
         items.append(item);
     } else {
         items.append(_createGimbalPitchItem(seqNum++, _gimbalPitchFact.rawValue().toDouble(), missionItemParent));
     }
 
     // Set up for the first layer
-    double  layerAltitude = startAltitude;
-    double  halfLayerHeight = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
+    double layerAltitude = startAltitude;
+    double halfLayerHeight = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
     if (startFromTop) {
         layerAltitude -= halfLayerHeight;
     } else {
         layerAltitude += halfLayerHeight;
     }
 
-    for (int layer=0; layer<_layersFact.rawValue().toInt(); layer++) {
+    for (int layer = 0; layer < _layersFact.rawValue().toInt(); layer++) {
         bool addTriggerStart = true;
 
         bool done = false;
@@ -410,34 +387,30 @@ void StructureScanComplexItem::appendMissionItems(QList<MissionItem*>& items, QO
         do {
             QGeoCoordinate vertexCoord = _flightPolygon.vertexCoordinate(currentVertex);
 
-            item = new MissionItem(seqNum++,
-                                   MAV_CMD_NAV_WAYPOINT,
-                                   MAV_FRAME_GLOBAL_RELATIVE_ALT,
-                                   0,                                          // No hold time
-                                   0.0,                                        // No acceptance radius specified
-                                   0.0,                                        // Pass through waypoint
-                                   std::numeric_limits<double>::quiet_NaN(),   // Yaw unchanged
-                                   vertexCoord.latitude(),
-                                   vertexCoord.longitude(),
-                                   layerAltitude,
-                                   true,                                       // autoContinue
-                                   false,                                      // isCurrentItem
-                                   missionItemParent);
+            item = new MissionItem(
+                seqNum++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT,
+                0,                                         // No hold time
+                0.0,                                       // No acceptance radius specified
+                0.0,                                       // Pass through waypoint
+                std::numeric_limits<double>::quiet_NaN(),  // Yaw unchanged
+                vertexCoord.latitude(), vertexCoord.longitude(), layerAltitude,
+                true,                                      // autoContinue
+                false,                                     // isCurrentItem
+                missionItemParent);
             items.append(item);
 
             // Start camera triggering after first waypoint in layer
             if (addTriggerStart) {
                 addTriggerStart = false;
-                item = new MissionItem(seqNum++,
-                                       MAV_CMD_DO_SET_CAM_TRIGG_DIST,
-                                       MAV_FRAME_MISSION,
-                                       _cameraCalc.adjustedFootprintSide()->rawValue().toDouble(),  // trigger distance
-                                       0,                                                           // shutter integration (ignore)
-                                       1,                                                           // trigger immediately when starting
-                                       0, 0, 0, 0,                                                  // param 4-7 unused
-                                       true,                                                        // autoContinue
-                                       false,                                                       // isCurrentItem
-                                       missionItemParent);
+                item = new MissionItem(
+                    seqNum++, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION,
+                    _cameraCalc.adjustedFootprintSide()->rawValue().toDouble(),  // trigger distance
+                    0,                                                           // shutter integration (ignore)
+                    1,                                                           // trigger immediately when starting
+                    0, 0, 0, 0,                                                  // param 4-7 unused
+                    true,                                                        // autoContinue
+                    false,                                                       // isCurrentItem
+                    missionItemParent);
                 items.append(item);
             }
 
@@ -452,22 +425,20 @@ void StructureScanComplexItem::appendMissionItems(QList<MissionItem*>& items, QO
             done = processedVertices == _flightPolygon.count() + 1;
 
             if (!wpNextOffsetROI && !done) {
-                _appendLegCameraItems(items, seqNum, vertexCoord, _flightPolygon.vertexCoordinate(currentVertex),
-                                      missionItemParent);
+                _appendLegCameraItems(items, seqNum, vertexCoord, _flightPolygon.vertexCoordinate(currentVertex), missionItemParent);
             }
         } while (!done);
 
         // Stop camera triggering after last waypoint in layer
-        item = new MissionItem(seqNum++,
-                               MAV_CMD_DO_SET_CAM_TRIGG_DIST,
-                               MAV_FRAME_MISSION,
-                               0,           // stop triggering
-                               0,           // shutter integration (ignore)
-                               0,           // trigger immediately when starting
-                               0, 0, 0, 0,  // param 4-7 unused
-                               true,        // autoContinue
-                               false,       // isCurrentItem
-                               missionItemParent);
+        item = new MissionItem(
+            seqNum++, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION,
+            0,           // stop triggering
+            0,           // shutter integration (ignore)
+            0,           // trigger immediately when starting
+            0, 0, 0, 0,  // param 4-7 unused
+            true,        // autoContinue
+            false,       // isCurrentItem
+            missionItemParent);
         items.append(item);
 
         // Move to next layer altitude
@@ -491,21 +462,17 @@ void StructureScanComplexItem::appendMissionItems(QList<MissionItem*>& items, QO
     items.append(item);
 
     // Exit waypoint
-    item = new MissionItem(seqNum++,
-                           MAV_CMD_NAV_WAYPOINT,
-                           MAV_FRAME_GLOBAL_RELATIVE_ALT,
-                           0,                                          // No hold time
-                           0.0,                                        // No acceptance radius specified
-                           0.0,                                        // Pass through waypoint
-                           std::numeric_limits<double>::quiet_NaN(),   // Yaw unchanged
-                           entranceExitCoord.latitude(),
-                           entranceExitCoord.longitude(),
-                           _entranceAltFact.rawValue().toDouble(),
-                           true,                                       // autoContinue
-                           false,                                      // isCurrentItem
-                           missionItemParent);
+    item = new MissionItem(
+        seqNum++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT,
+        0,                                         // No hold time
+        0.0,                                       // No acceptance radius specified
+        0.0,                                       // Pass through waypoint
+        std::numeric_limits<double>::quiet_NaN(),  // Yaw unchanged
+        entranceExitCoord.latitude(), entranceExitCoord.longitude(), _entranceAltFact.rawValue().toDouble(),
+        true,                                      // autoContinue
+        false,                                     // isCurrentItem
+        missionItemParent);
     items.append(item);
-
 }
 
 int StructureScanComplexItem::cameraShots(void) const
@@ -551,7 +518,7 @@ void StructureScanComplexItem::setCoordinate(const QGeoCoordinate& coordinate)
 
     QList<QGeoCoordinate> translatedVertices;
     translatedVertices.reserve(vertices.count());
-    for (const QGeoCoordinate& vertex: vertices) {
+    for (const QGeoCoordinate& vertex : vertices) {
         translatedVertices.append(vertex.atDistanceAndAzimuth(distanceMeters, azimuthDegrees));
     }
 
@@ -610,8 +577,7 @@ void StructureScanComplexItem::_rebuildFlightPolygon(void)
 
     const bool offsetFailed = !offsetSucceeded && _structurePolygon.isValid();
     if (offsetFailed && !_flightPolygonOffsetFailed) {
-        QGC::showAppMessage(
-            tr("Structure Scan: Unable to calculate a flight path at the specified distance from the structure."));
+        QGC::showAppMessage(tr("Structure Scan: Unable to calculate a flight path at the specified distance from the structure."));
     }
     _flightPolygonOffsetFailed = offsetFailed;
 
@@ -639,7 +605,7 @@ void StructureScanComplexItem::_recalcCameraShots(void)
 
     // Determine the distance for each polygon traverse
     double distance = 0;
-    for (int i=0; i<_flightPolygon.count(); i++) {
+    for (int i = 0; i < _flightPolygon.count(); i++) {
         QGeoCoordinate coord1 = _flightPolygon.vertexCoordinate(i);
         QGeoCoordinate coord2 = _flightPolygon.vertexCoordinate(i + 1 == _flightPolygon.count() ? 0 : i + 1);
         distance += coord1.distanceTo(coord2);
@@ -672,24 +638,26 @@ double StructureScanComplexItem::bottomFlightAlt(void) const
 {
     if (_startFromTopFact.rawValue().toBool()) {
         // Structure Height minus the topmost layers
-        double  layerIncrement = (_cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0) + ((_layersFact.rawValue().toInt() - 1) * _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble());
+        double layerIncrement = (_cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0) +
+            ((_layersFact.rawValue().toInt() - 1) * _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble());
         return _structureHeightFact.rawValue().toDouble() - layerIncrement;
     } else {
         // Bottom alt plus half the height of a layer
-        double  layerIncrement = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
+        double layerIncrement = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
         return _scanBottomAltFact.rawValue().toDouble() + layerIncrement;
     }
 }
 
-double StructureScanComplexItem:: topFlightAlt(void) const
+double StructureScanComplexItem::topFlightAlt(void) const
 {
     if (_startFromTopFact.rawValue().toBool()) {
         // Structure Height minus half the layer height
-        double  layerIncrement = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
+        double layerIncrement = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
         return _structureHeightFact.rawValue().toDouble() - layerIncrement;
     } else {
         // Bottom alt plus all layers
-        double  layerIncrement = (_cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0) + ((_layersFact.rawValue().toInt() - 1) * _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble());
+        double layerIncrement = (_cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0) +
+            ((_layersFact.rawValue().toInt() - 1) * _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble());
         return _scanBottomAltFact.rawValue().toDouble() + layerIncrement;
     }
 }
@@ -706,8 +674,8 @@ void StructureScanComplexItem::_recalcScanDistance()
 
     if (_flightPolygon.count() > 2) {
         QList<QGeoCoordinate> vertices = _flightPolygon.coordinateList();
-        for (int i=0; i<vertices.count() - 1; i++) {
-            scanDistance += vertices[i].distanceTo(vertices[i+1]);
+        for (int i = 0; i < vertices.count() - 1; i++) {
+            scanDistance += vertices[i].distanceTo(vertices[i + 1]);
         }
         scanDistance += vertices.last().distanceTo(vertices.first());
 
@@ -716,8 +684,7 @@ void StructureScanComplexItem::_recalcScanDistance()
         double surfaceHeight = qMax(_structureHeightFact.rawValue().toDouble() - _scanBottomAltFact.rawValue().toDouble(), 0.0);
         scanDistance += surfaceHeight;
 
-        qCDebug(StructureScanComplexItemLog) << "StructureScanComplexItem--_recalcScanDistance layers: "
-                                             << _layersFact.rawValue().toInt() << " structure height: " << surfaceHeight
+        qCDebug(StructureScanComplexItemLog) << "StructureScanComplexItem--_recalcScanDistance layers: " << _layersFact.rawValue().toInt() << " structure height: " << surfaceHeight
                                              << " scanDistance: " << _scanDistance;
     }
 
@@ -725,7 +692,6 @@ void StructureScanComplexItem::_recalcScanDistance()
         _scanDistance = scanDistance;
         emit complexDistanceChanged();
     }
-
 }
 
 StructureScanComplexItem::ReadyForSaveState StructureScanComplexItem::readyForSaveState(void) const
@@ -774,14 +740,13 @@ void StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
     _flightPathSegments.clearAndDeleteContents();
 
     if (_flightPolygon.count() > 2) {
-
-        bool    startFromTop =  _startFromTopFact.rawValue().toBool();
-        double  startAltitude = (startFromTop ? _structureHeightFact.rawValue().toDouble() : _scanBottomAltFact.rawValue().toDouble());
+        bool startFromTop = _startFromTopFact.rawValue().toBool();
+        double startAltitude = (startFromTop ? _structureHeightFact.rawValue().toDouble() : _scanBottomAltFact.rawValue().toDouble());
 
         // Set up for the first layer
-        double  prevLayerAltitude = 0;
-        double  layerAltitude = startAltitude;
-        double  halfLayerHeight = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
+        double prevLayerAltitude = 0;
+        double layerAltitude = startAltitude;
+        double halfLayerHeight = _cameraCalc.adjustedFootprintFrontal()->rawValue().toDouble() / 2.0;
         if (startFromTop) {
             layerAltitude -= halfLayerHeight;
         } else {
@@ -796,20 +761,21 @@ void StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly(void)
         _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, layerEntranceCoord, entranceAlt, layerEntranceCoord, layerAltitude);
 
         // Segments for each layer
-        for (int layerIndex=0; layerIndex<_layersFact.rawValue().toInt(); layerIndex++) {
+        for (int layerIndex = 0; layerIndex < _layersFact.rawValue().toInt(); layerIndex++) {
             // Move from one layer to the next
             if (layerIndex != 0) {
                 _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, layerEntranceCoord, prevLayerAltitude, layerEntranceCoord, layerAltitude);
             }
 
             QGeoCoordinate prevCoord = QGeoCoordinate();
-            for (const QGeoCoordinate& coord: _flightPolygon.coordinateList()) {
+            for (const QGeoCoordinate& coord : _flightPolygon.coordinateList()) {
                 if (prevCoord.isValid()) {
                     _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, prevCoord, layerAltitude, coord, layerAltitude);
                 }
                 prevCoord = coord;
             }
-            _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, _flightPolygon.coordinateList().last(), layerAltitude, _flightPolygon.coordinateList().first(), layerAltitude);
+            _appendFlightPathSegment(
+                FlightPathSegment::SegmentTypeGeneric, _flightPolygon.coordinateList().last(), layerAltitude, _flightPolygon.coordinateList().first(), layerAltitude);
 
             // Move to next layer altitude
             prevLayerAltitude = layerAltitude;

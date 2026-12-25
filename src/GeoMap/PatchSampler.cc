@@ -20,8 +20,7 @@ double PatchSampler::heightAtUV(const ElevationTilePyramid::Grid& grid, double u
     return bilinearAtUV(grid.width, grid.height, u, v, at);
 }
 
-PatchSampler::PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize,
-                           EdgeStep* edgeStep)
+PatchSampler::PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize, EdgeStep* edgeStep)
     : _pyramid(pyramid)
     , _key(key)
     , _gridSize(gridSize)
@@ -96,17 +95,25 @@ float PatchSampler::_viewHeight(const ElevationTilePyramid::View& view, qint64 n
 }
 
 /// Cells at kMaxZoom touching a vertex position on one axis, east/south side
-/// first; a vertex not exactly on a cell boundary lies in a single cell
-int PatchSampler::_touchingCells(qint64 s, qint64 (&cells)[2]) const
+/// first; a vertex not exactly on a cell boundary lies in a single cell. The
+/// world repeats east-west, so with \a wraps a vertex on the world's edge
+/// touches the cell at the opposite edge too: both edges are the antimeridian.
+int PatchSampler::_touchingCells(qint64 s, qint64 (&cells)[2], bool wraps) const
 {
     const qint64 cellCount = qint64(1) << TileMath::kMaxZoom;
     int count = 0;
     const qint64 cell = s / _gridSize;
     if (cell < cellCount) {
         cells[count++] = cell;
+    } else if (wraps) {
+        cells[count++] = 0;
     }
-    if (((s % _gridSize) == 0) && (cell > 0)) {
-        cells[count++] = cell - 1;
+    if ((s % _gridSize) == 0) {
+        if (cell > 0) {
+            cells[count++] = cell - 1;
+        } else if (wraps) {
+            cells[count++] = cellCount - 1;
+        }
     }
     return count;
 }
@@ -119,8 +126,7 @@ ElevationTilePyramid::View PatchSampler::_resolveCell(qint64 cx, qint64 cy)
             return memo.view;
         }
     }
-    const ElevationTilePyramid::View view =
-        _pyramid.bestTileFor(TileMath::TileKey{int(cx), int(cy), TileMath::kMaxZoom});
+    const ElevationTilePyramid::View view = _pyramid.bestTileFor(TileMath::TileKey{int(cx), int(cy), TileMath::kMaxZoom});
     if (!_pyramid.hasDescendant(tile) && (_memos.size() < _memos.capacity())) {
         _memos.append({tile, view});
     }
@@ -131,8 +137,20 @@ PatchSampler::BoundaryVertex PatchSampler::_boundaryVertex(qint64 n, qint64 m, f
 {
     qint64 xCells[2];
     qint64 yCells[2];
-    const int xCount = _touchingCells(n << _shiftToMax, xCells);
-    const int yCount = _touchingCells(m << _shiftToMax, yCells);
+    const int xCount = _touchingCells(n << _shiftToMax, xCells, true /* wraps */);
+    const int yCount = _touchingCells(m << _shiftToMax, yCells, false /* wraps */);
+    // A vertex on the antimeridian is at the west edge of its east cell and the east edge of its west cell
+    const qint64 lastCell = (qint64(1) << TileMath::kMaxZoom) - 1;
+    const qint64 eastEdge = (qint64(1) << _key.zoom) * _gridSize;
+    const auto positionIn = [&](qint64 cell) {
+        if ((n == eastEdge) && (cell == 0)) {
+            return qint64(0);
+        }
+        if ((n == 0) && (cell == lastCell)) {
+            return eastEdge;
+        }
+        return n;
+    };
 
     // Fixed candidate order derived purely from the position: every patch
     // sharing this vertex walks the same cells and returns the first
@@ -143,7 +161,7 @@ PatchSampler::BoundaryVertex PatchSampler::_boundaryVertex(qint64 n, qint64 m, f
         for (int xi = 0; xi < xCount; xi++) {
             const ElevationTilePyramid::View view = _resolveCell(xCells[xi], yCells[yi]);
             if (view.isValid()) {
-                vertex.height = _viewHeight(view, n, m);
+                vertex.height = _viewHeight(view, positionIn(xCells[xi]), m);
                 vertex.zoom = view.key.zoom;
                 break;
             }
@@ -165,8 +183,7 @@ float PatchSampler::_interiorCorrection(int row, int col) const
     const double south = weight(_gridSize - row);
     const double west = weight(col);
     const double east = weight(_gridSize - col);
-    const double sum = (north * _north[col].mismatch) + (south * _south[col].mismatch) + (west * _west[row].mismatch) +
-                       (east * _east[row].mismatch);
+    const double sum = (north * _north[col].mismatch) + (south * _south[col].mismatch) + (west * _west[row].mismatch) + (east * _east[row].mismatch);
     return static_cast<float>(sum / (north + south + west + east));
 }
 
@@ -181,10 +198,12 @@ void PatchSampler::_trackEdgeStep(const QList<float>& corrections)
             if (std::min(along, _gridSize - along) < cornerSpan) {
                 continue;
             }
+            // clang-format off
             const BoundaryVertex& vertex = (row == 0)           ? _north[col]
                                            : (row == _gridSize) ? _south[col]
                                            : (col == 0)         ? _west[row]
                                                                 : _east[row];
+            // clang-format on
             // Same-zoom neighbors differ only by edge clamping of real data: not a cliff
             if (vertex.zoom == ownZoom) {
                 continue;

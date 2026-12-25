@@ -47,17 +47,20 @@ public:
     /// frame it stalls after @p timeout plus @p firstFrameGrace, or never without one (nullopt).
     void start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace, SinkLimits sink);
     /// With the default SinkLimits.
-    void start(std::chrono::seconds timeout,
-               std::optional<std::chrono::milliseconds> firstFrameGrace = std::chrono::milliseconds{0});
+    void start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace = std::chrono::milliseconds{0});
 
     /// Returns the number of source frames since start().
     quint64 noteSourceFrame(qint64 nowMs);
     /// Returns true for the first sink frame since startSinkClock().
     bool noteSinkFrame(qint64 nowMs);
 
-    /// The sink owes no frame until @p nowMs, so its silence counts from here: one was kept from the decoder, as by
-    /// the display's keyframe gate, or there was no output to show it.
+    /// The sink owes no frame until @p nowMs, so its silence counts from here: there was no output to show one.
     void excuseSinkSilence(qint64 nowMs);
+
+    /// The sink's silence doesn't count the last @p ms, for which the stream was kept from the decoder, as by the
+    /// display's keyframe gate. What came before still counts: a gate that closes time and again would otherwise hide
+    /// a decoder that gives nothing.
+    void pauseSinkClock(qint64 ms);
 
     /// The sink's frames are due from @p nowMs, as a decoder starts displaying: its silence counts from here, and the
     /// next sink frame is the first.

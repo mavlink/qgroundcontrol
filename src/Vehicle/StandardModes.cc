@@ -9,20 +9,19 @@
 
 QGC_LOGGING_CATEGORY(StandardModesLog, "Vehicle.StandardModes")
 
-static void requestMessageResultHandler(void *resultHandlerData, MAV_RESULT result,
-                                        VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
-                                        const mavlink_message_t &message)
+static void requestMessageResultHandler(void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
+                                        const mavlink_message_t& message)
 {
     StandardModes* standardModes = static_cast<StandardModes*>(resultHandlerData);
     standardModes->gotMessage(result, failureCode, message);
 }
 
-StandardModes::StandardModes(QObject *parent, Vehicle *vehicle)
-        : QObject(parent), _vehicle(vehicle)
-{
-}
+StandardModes::StandardModes(QObject* parent, Vehicle* vehicle)
+    : QObject(parent)
+    , _vehicle(vehicle)
+{}
 
-void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t &message)
+void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message)
 {
     _requestActive = false;
     if (_wantReset) {
@@ -42,8 +41,7 @@ void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageRe
                 ++_sequenceRestartCount;
 
                 if (_sequenceRestartCount > kMaxSequenceRestarts) {
-                    qCWarning(StandardModesLog) << "AVAILABLE_MODES sequence kept changing; giving up after"
-                                                << kMaxSequenceRestarts << "restarts";
+                    qCWarning(StandardModesLog) << "AVAILABLE_MODES sequence kept changing; giving up after" << kMaxSequenceRestarts << "restarts";
 
                     _requestSeq = 0;
                     _modeList.clear();
@@ -51,8 +49,7 @@ void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageRe
                     return;
                 }
 
-                qCDebug(StandardModesLog) << "AVAILABLE_MODES sequence changed during download, restarting"
-                                          << _sequenceRestartCount << "of" << kMaxSequenceRestarts;
+                qCDebug(StandardModesLog) << "AVAILABLE_MODES sequence changed during download, restarting" << _sequenceRestartCount << "of" << kMaxSequenceRestarts;
 
                 startRequest();
                 return;
@@ -61,47 +58,41 @@ void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageRe
 
         bool cannotBeSet = availableModes.properties & MAV_MODE_PROPERTY_NOT_USER_SELECTABLE;
         bool advanced = availableModes.properties & MAV_MODE_PROPERTY_ADVANCED;
-        availableModes.mode_name[sizeof(availableModes.mode_name)-1] = '\0';
+        availableModes.mode_name[sizeof(availableModes.mode_name) - 1] = '\0';
         QString name = availableModes.mode_name;
         switch (availableModes.standard_mode) {
-            case MAV_STANDARD_MODE_POSITION_HOLD:
-                name = "Position";
-                break;
-            case MAV_STANDARD_MODE_ORBIT:
-                name = "Orbit";
-                cannotBeSet = true; // These are exposed in the UI as separate buttons
-                break;
-            case MAV_STANDARD_MODE_CRUISE:
-                name = "Cruise";
-                break;
-            case MAV_STANDARD_MODE_ALTITUDE_HOLD:
-                name = "Altitude";
-                break;
-            case MAV_STANDARD_MODE_SAFE_RECOVERY:
-                name = "Safe Recovery";
-                break;
-            case MAV_STANDARD_MODE_MISSION:
-                name = "Mission";
-                break;
-            case MAV_STANDARD_MODE_LAND:
-                name = "Land";
-                break;
-            case MAV_STANDARD_MODE_TAKEOFF:
-                name = "Takeoff";
-                break;
+        case MAV_STANDARD_MODE_POSITION_HOLD:
+            name = "Position";
+            break;
+        case MAV_STANDARD_MODE_ORBIT:
+            name = "Orbit";
+            cannotBeSet = true;  // These are exposed in the UI as separate buttons
+            break;
+        case MAV_STANDARD_MODE_CRUISE:
+            name = "Cruise";
+            break;
+        case MAV_STANDARD_MODE_ALTITUDE_HOLD:
+            name = "Altitude";
+            break;
+        case MAV_STANDARD_MODE_SAFE_RECOVERY:
+            name = "Safe Recovery";
+            break;
+        case MAV_STANDARD_MODE_MISSION:
+            name = "Mission";
+            break;
+        case MAV_STANDARD_MODE_LAND:
+            name = "Land";
+            break;
+        case MAV_STANDARD_MODE_TAKEOFF:
+            name = "Takeoff";
+            break;
         }
 
-        qCDebug(StandardModesLog) << "Available mode received - name:" << name <<
-            "index:" << availableModes.mode_index <<
-            "standard_mode:" << availableModes.standard_mode <<
-            "advanced:" << advanced <<
-            "cannotBeSet:" << cannotBeSet <<
-            "custom_mode:" << availableModes.custom_mode;
+        qCDebug(StandardModesLog) << "Available mode received - name:" << name << "index:" << availableModes.mode_index << "standard_mode:" << availableModes.standard_mode
+                                  << "advanced:" << advanced << "cannotBeSet:" << cannotBeSet << "custom_mode:" << availableModes.custom_mode;
 
         const auto existingMode =
-            std::find_if(_modeList.cbegin(), _modeList.cend(), [&availableModes](const FirmwareFlightMode& mode) {
-                return mode.custom_mode == availableModes.custom_mode;
-            });
+            std::find_if(_modeList.cbegin(), _modeList.cend(), [&availableModes](const FirmwareFlightMode& mode) { return mode.custom_mode == availableModes.custom_mode; });
         if (existingMode == _modeList.cend()) {
             _modeList += FirmwareFlightMode{
                 name, availableModes.standard_mode, availableModes.custom_mode, !cannotBeSet, advanced,
@@ -109,15 +100,13 @@ void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageRe
                 true   // multi-rotor - Since we don't know at this point we assume multi-rotor support as well
             };
         } else if (existingMode->mode_name == name) {
-            qCDebug(StandardModesLog) << "Ignoring duplicate mode - name:" << name
-                                      << "custom_mode:" << availableModes.custom_mode;
+            qCDebug(StandardModesLog) << "Ignoring duplicate mode - name:" << name << "custom_mode:" << availableModes.custom_mode;
         } else {
-            qCWarning(StandardModesLog) << "Ignoring mode with conflicting name - custom_mode:"
-                                        << availableModes.custom_mode << "existing:" << existingMode->mode_name
+            qCWarning(StandardModesLog) << "Ignoring mode with conflicting name - custom_mode:" << availableModes.custom_mode << "existing:" << existingMode->mode_name
                                         << "new:" << name;
         }
 
-        if (availableModes.mode_index >= availableModes.number_modes) { // We are done
+        if (availableModes.mode_index >= availableModes.number_modes) {  // We are done
             qCDebug(StandardModesLog) << "Completed, num modes:" << availableModes.number_modes;
             if (_requestSeq != 0) {
                 // An AVAILABLE_MODES_MONITOR with this seq then needs no new download
@@ -173,11 +162,7 @@ void StandardModes::startRequest()
 void StandardModes::requestMode(int modeIndex)
 {
     _requestActive = true;
-    _vehicle->requestMessage(
-            requestMessageResultHandler,
-            this,
-            MAV_COMP_ID_AUTOPILOT1,
-            MAVLINK_MSG_ID_AVAILABLE_MODES, modeIndex);
+    _vehicle->requestMessage(requestMessageResultHandler, this, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_AVAILABLE_MODES, modeIndex);
 }
 
 void StandardModes::availableModesMonitorReceived(uint8_t seq)

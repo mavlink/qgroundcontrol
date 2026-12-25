@@ -1,6 +1,6 @@
 #include "QGCVideoStreamInfoTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "QGCVideoStreamInfo.h"
 
@@ -24,7 +24,7 @@ mavlink_video_stream_information_t _makeVideoStreamInfo()
     return info;
 }
 
-mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video_stream_information_t &info)
+mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video_stream_information_t& info)
 {
     mavlink_video_stream_status_t status{};
     status.stream_id = info.stream_id;
@@ -38,7 +38,7 @@ mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video
     return status;
 }
 
-} // namespace
+}  // namespace
 
 void QGCVideoStreamInfoTest::_aspectRatioFromResolution_test()
 {
@@ -109,7 +109,6 @@ void QGCVideoStreamInfoTest::_updateNoChange_test()
     QGCVideoStreamInfo streamInfo(info);
 
     QSignalSpy spy(&streamInfo, &QGCVideoStreamInfo::infoChanged);
-    QVERIFY(spy.isValid());
 
     const bool changed = streamInfo.update(_makeVideoStreamStatusFromInfo(info));
     QVERIFY(!changed);
@@ -122,7 +121,6 @@ void QGCVideoStreamInfoTest::_updateChangedFieldsEmitsSignal_test()
     QGCVideoStreamInfo streamInfo(info);
 
     QSignalSpy spy(&streamInfo, &QGCVideoStreamInfo::infoChanged);
-    QVERIFY(spy.isValid());
 
     mavlink_video_stream_status_t updated = _makeVideoStreamStatusFromInfo(info);
     updated.flags = VIDEO_STREAM_STATUS_FLAGS_RUNNING | VIDEO_STREAM_STATUS_FLAGS_THERMAL;
@@ -145,4 +143,4 @@ void QGCVideoStreamInfoTest::_updateChangedFieldsEmitsSignal_test()
     QVERIFY(streamInfo.isThermal());
 }
 
-UT_REGISTER_TEST(QGCVideoStreamInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCVideoStreamInfoTest)

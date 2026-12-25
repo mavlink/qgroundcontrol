@@ -49,7 +49,7 @@ The configuration options are:
 
 ### Geofence {#geofence_copter}
 
-This panel sets the parameters for the cylindrical [Simple Geofence](http://ardupilot.org/copter/docs/ac2_simple_geofence.html).
+This panel sets the parameters for the cylindrical [Simple Geofence](https://ardupilot.org/copter/docs/common-ac2_simple_geofence.html).
 You can set whether the fence radius or height are enabled, the maximum values for causing a breach, and the action in the event of a breach.
 
 The configuration options are:
@@ -78,7 +78,7 @@ The configuration options are:
 
 ### 解锁检查{#arming_checks_copter}
 
-此面板用于设置启用哪些[预启动安全检查](http://ardupilot.org/copter/docs/prearm_safety_check.html)。
+This panel sets which [Pre-ARM Safety Checks](https://ardupilot.org/copter/docs/common-prearm-safety-checks.html) are enabled.
 
 The configuration options are:
 

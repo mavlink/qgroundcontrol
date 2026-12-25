@@ -8,12 +8,12 @@ import QGroundControl.GeoMap
 
 import "GeoMapAltitude.js" as GeoMapAltitude
 
-/// GeoMap counterpart of StructureScanMapVisual: the structure polygon, editable with the polygon tools while the
+/// Map visuals of a Structure Scan: the structure polygon, editable with the polygon tools while the
 /// item is being edited, the path flown around it and the entry/exit marker. The structure polygon is draped over
 /// the terrain. The path is at the altitudes flown: the flight polygon once for each layer, and the way up or down
 /// from the entrance altitude to the layers and back, which is where the mission path arrives and leaves. It is
 /// drawn in the scene like the mission path, so the terrain hides what is behind it. Seen from above the layers are
-/// the one outline that StructureScanMapVisual draws. While the item is current, arrows show which way around the
+/// one outline. While the item is current, arrows show which way around the
 /// first and the last layer are flown, as GeoMapTransectStyleVisuals does for its transects; the terrain hides them
 /// with the path they are on.
 Item {

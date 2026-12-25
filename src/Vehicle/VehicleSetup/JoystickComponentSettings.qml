@@ -60,6 +60,36 @@ ColumnLayout {
             visible: globals.activeVehicle.supports.negativeThrust && fact.userVisible
         }
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            visible: joystick.gamepadMappingAvailable
+
+            QGCCheckBoxSlider {
+                Layout.fillWidth: true
+                text: qsTr("Use as raw joystick")
+                checked: joystick.rawJoystickMode
+                onClicked: joystick.setRawJoystickMode(checked)
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                font.pointSize: ScreenTools.smallFontPointSize
+                wrapMode: Text.WordWrap
+                text: qsTr("Ignores the gamepad mapping. Turn this on if some axes only show half their range (common for RC transmitters like OpenTX/EdgeTX radios). Changing it requires recalibration.")
+            }
+
+            QGCLabel {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                font.pointSize: ScreenTools.smallFontPointSize
+                wrapMode: Text.WordWrap
+                visible: joystick.gamepadMappingSuspect && !joystick.rawJoystickMode
+                text: qsTr("Some inputs rest off-center in a way typical of a misdetected RC transmitter. If calibration fails, turn this on.")
+            }
+        }
+
         QGCCheckBoxSlider {
             id: advancedSettingsCheckbox
             Layout.fillWidth: true

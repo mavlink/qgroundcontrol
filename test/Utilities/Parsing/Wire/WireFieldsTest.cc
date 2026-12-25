@@ -12,6 +12,7 @@
 #include "WireFields.h"
 
 namespace {
+
 struct WireFieldsTestBlock
 {
     uint16_t value;
@@ -41,9 +42,11 @@ struct WireFieldsTestForeign
 {
     uint16_t value;
 };
+
 }  // namespace
 
 namespace Wire {
+
 template <>
 struct Layout<WireFieldsTestBlock>
 {
@@ -58,8 +61,7 @@ struct Layout<WireFieldsTestRecord>
 {
     using T = WireFieldsTestRecord;
     static constexpr size_t SIZE = 18;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::id, 0>{}, Field<&T::delta, 4>{}, Field<&T::scale, 6>{}, Field<&T::blocks, 10>{}};
+    static constexpr auto FIELDS = std::tuple{Field<&T::id, 0>{}, Field<&T::delta, 4>{}, Field<&T::scale, 6>{}, Field<&T::blocks, 10>{}};
 };
 
 template <>
@@ -84,14 +86,14 @@ struct Layout<WireFieldsTestForeign>
     static constexpr size_t SIZE = 2;
     static constexpr auto FIELDS = std::tuple{Field<&WireFieldsTestBlock::value, 0>{}};
 };
+
 }  // namespace Wire
 
 namespace {
-constexpr WireFieldsTestRecord SAMPLE{
-    .id = 0x04030201, .delta = -2, .scale = 1.5f, .blocks = {{0x1122, {0xa1, 0xa2}}, {0x3344, {0xb1, 0xb2}}}};
 
-constexpr std::array<uint8_t, 18> SAMPLE_BYTES{0x01, 0x02, 0x03, 0x04, 0xfe, 0x00, 0x00, 0x00, 0xc0,
-                                               0x3f, 0x22, 0x11, 0xa1, 0xa2, 0x44, 0x33, 0xb1, 0xb2};
+constexpr WireFieldsTestRecord SAMPLE{.id = 0x04030201, .delta = -2, .scale = 1.5f, .blocks = {{0x1122, {0xa1, 0xa2}}, {0x3344, {0xb1, 0xb2}}}};
+
+constexpr std::array<uint8_t, 18> SAMPLE_BYTES{0x01, 0x02, 0x03, 0x04, 0xfe, 0x00, 0x00, 0x00, 0xc0, 0x3f, 0x22, 0x11, 0xa1, 0xa2, 0x44, 0x33, 0xb1, 0xb2};
 
 static_assert(Wire::SIZE<WireFieldsTestRecord> == SAMPLE_BYTES.size());
 static_assert(Wire::VALID_LAYOUT<WireFieldsTestRecord>);
@@ -101,6 +103,7 @@ static_assert(!Wire::VALID_LAYOUT<WireFieldsTestForeign>);
 static_assert(!Wire::Record<uint32_t> && !Wire::Record<WireFieldsTestRecord[2]>);
 static_assert(Wire::encode(SAMPLE) == SAMPLE_BYTES);
 static_assert(Wire::decode<WireFieldsTestRecord>(SAMPLE_BYTES).blocks[1].tag[1] == 0xb2);
+
 }  // namespace
 
 void WireFieldsTest::_roundTrip()
@@ -131,9 +134,7 @@ void WireFieldsTest::_truncatedInput()
     QFETCH(size_t, available);
 
     const auto decoded = Wire::decode<WireFieldsTestRecord>(std::span(SAMPLE_BYTES).first(available), offset);
-    const auto expected = [&](auto value, size_t end) {
-        return offset == 0 && end <= available ? value : decltype(value){};
-    };
+    const auto expected = [&](auto value, size_t end) { return offset == 0 && end <= available ? value : decltype(value){}; };
     QCOMPARE(decoded.id, expected(SAMPLE.id, 4));
     QCOMPARE(decoded.delta, expected(SAMPLE.delta, 5));
     QCOMPARE(decoded.scale, expected(SAMPLE.scale, 10));
@@ -161,4 +162,4 @@ void WireFieldsTest::_littleEndianScalars()
     QCOMPARE(std::bit_cast<uint64_t>(*LittleEndian::read<double>(output, 1)), 0x7ff8000000000001);
 }
 
-QGC_REGISTER_PORTABLE_TEST(WireFieldsTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(WireFieldsTest)

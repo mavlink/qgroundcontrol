@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtPositioning
 
 import QGroundControl
 import QGroundControl.FactControls
@@ -425,6 +426,22 @@ SetupPage {
                 id: orientationsDialogComponent
 
                 QGCPopupDialog {
+                    readonly property bool _positionNeeded: northCalibrationCheckBox.checked && !globals.activeVehicle?.coordinate.isValid
+                    readonly property bool _useGcsPosition: _positionNeeded && _gcsPosition.isValid && useGcsPositionCheckbox.checked
+                    readonly property bool _useMapPosition: _positionNeeded && !_gcsPosition.isValid && useMapPositionCheckbox.checked
+                    /// Where the vehicle looks up the magnetic field; it uses its own position for 0, 0.
+                    readonly property geoCoordinate _northCalPosition: {
+                        if (!_positionNeeded) {
+                            return QtPositioning.coordinate(0, 0)
+                        }
+                        if (_useGcsPosition) {
+                            return _gcsPosition
+                        }
+                        return _useMapPosition ? _mapPosition : QtPositioning.coordinate(parseFloat(northCalLat.text), parseFloat(northCalLon.text))
+                    }
+
+                    acceptButtonEnabled: !_positionNeeded || (_northCalPosition.isValid && (_northCalPosition.latitude !== 0 || _northCalPosition.longitude !== 0))
+
                     function compassMask () {
                         let mask = 0
                         mask |=  (0 + (sensorParams.rgCompassPrio[0].rawValue !== 0)) << 0
@@ -440,20 +457,7 @@ SetupPage {
                             if (!northCalibrationCheckBox.checked) {
                                 controller.calibrateCompass()
                             } else {
-                                let lat = parseFloat(northCalLat.text)
-                                let lon = parseFloat(northCalLon.text)
-                                if (useMapPositionCheckbox.checked) {
-                                    lat = _mapPosition.latitude
-                                    lon = _mapPosition.longitude
-                                }
-                                if (useGcsPositionCheckbox.checked) {
-                                    lat = _gcsPosition.latitude
-                                    lon = _gcsPosition.longitude
-                                }
-                                if (isNaN(lat) || isNaN(lon)) {
-                                    return
-                                }
-                                controller.calibrateCompassNorth(lat, lon, compassMask())
+                                controller.calibrateCompassNorth(_northCalPosition.latitude, _northCalPosition.longitude, compassMask())
                             }
                         }
                     }
@@ -554,33 +558,34 @@ SetupPage {
 
                             QGCCheckBox {
                                 id:             northCalibrationCheckBox
+                                objectName:     "sensorsSetup_fastCompassCalibration"
                                 visible:        northCalibrationLabel.visible
                                 text:           qsTr("Fast Calibration")
                             }
 
                             QGCLabel {
-                                id:         northCalibrationManualPosition
                                 width:      parent.width
-                                visible:    northCalibrationCheckBox.checked && !globals.activeVehicle.coordinate.isValid
+                                visible:    _positionNeeded
                                 wrapMode:   Text.WordWrap
-                                text:       qsTr("Vehicle has no Valid positon, please provide it")
+                                text:       qsTr("The vehicle has no valid position. Provide one.")
                             }
 
                             QGCCheckBox {
-                                visible:    northCalibrationManualPosition.visible && _gcsPosition.isValid
+                                visible:    _positionNeeded && _gcsPosition.isValid
                                 id:         useGcsPositionCheckbox
+                                objectName: "sensorsSetup_useGcsPosition"
                                 text:       qsTr("Use GCS position instead")
                                 checked:    _gcsPosition.isValid
                             }
                             QGCCheckBox {
-                                visible:    northCalibrationManualPosition.visible && !_gcsPosition.isValid
+                                visible:    _positionNeeded && !_gcsPosition.isValid
                                 id:         useMapPositionCheckbox
                                 text:       qsTr("Use current map position instead")
                             }
 
                             QGCLabel {
                                 width:      parent.width
-                                visible:    useMapPositionCheckbox.checked
+                                visible:    _useMapPosition
                                 wrapMode:   Text.WordWrap
                                 //: %1 is latitude, %2 is longitude
                                 text:       qsTr("Lat: %1 Lon: %2").arg(_mapPosition.latitude.toFixed(4)).arg(_mapPosition.longitude.toFixed(4))
@@ -588,17 +593,15 @@ SetupPage {
 
                             FactTextField {
                                 id:         northCalLat
-                                visible:    !useGcsPositionCheckbox.checked && !useMapPositionCheckbox.checked && northCalibrationCheckBox.checked
+                                visible:    _positionNeeded && !_useGcsPosition && !_useMapPosition
                                 text:       "0.00"
                                 textColor:  isNaN(parseFloat(text)) ? qgcPal.errorText : qgcPal.textPrimary
-                                enabled:    !useGcsPositionCheckbox.checked
                             }
                             FactTextField {
                                 id:         northCalLon
-                                visible:    !useGcsPositionCheckbox.checked && !useMapPositionCheckbox.checked && northCalibrationCheckBox.checked
+                                visible:    _positionNeeded && !_useGcsPosition && !_useMapPosition
                                 text:       "0.00"
                                 textColor:  isNaN(parseFloat(text)) ? qgcPal.errorText : qgcPal.textPrimary
-                                enabled:    !useGcsPositionCheckbox.checked
                             }
 
                         }

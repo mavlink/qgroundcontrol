@@ -1,6 +1,5 @@
 #pragma once
 
-#include "RTCMFramer.h"
 #include "UnitTest.h"
 
 /// RTCM3 framing against fixed CRC vectors and a corpus that the frame decoder and framer must agree on.
@@ -17,10 +16,10 @@ private slots:
     void _strictValidation();
     void _frameFields_data();
     void _frameFields();
-    void _fragmentReceiptAndFiltering();
+    void _msmHeader_data();
+    void _msmHeader();
+    void _stationPosition_data();
+    void _stationPosition();
+    void _invalidStationPosition();
     void _repeatedMalformedPreambles();
-    void _queuedResultDelivery();
-
-signals:
-    void decoded(RTCMDecodedFrame result);
 };

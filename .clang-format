@@ -6,12 +6,13 @@ BasedOnStyle: Google
 Language: Cpp
 
 # Line length and indentation
-ColumnLimit: 120
+ColumnLimit: 180
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
 ContinuationIndentWidth: 4
 AccessModifierOffset: -4
+IndentCaseLabels: false
 
 # Bracing - Custom QGC style
 # Functions/Classes: New line (Allman)
@@ -30,6 +31,7 @@ BraceWrapping:
   IndentBraces: false
   SplitEmptyFunction: false
   SplitEmptyRecord: true
+InsertBraces: true
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
@@ -56,19 +58,25 @@ SpacesInSquareBrackets: false
 SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^<Q.*>'      # Qt headers
+  # Third-party libraries stay ahead of Qt: GLib headers use names that Qt's keyword macros redefine.
+  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|osmium|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
+    CaseSensitive: true
     Priority: 2
+  - Regex: '^<(Q|rhi/|private/).*>'  # Qt headers, including private and RHI
+    CaseSensitive: true
+    Priority: 3
   - Regex: '^<[a-z].*>'  # System/STL headers
     CaseSensitive: true
     Priority: 1
   - Regex: '.*'          # Project headers
-    Priority: 3
+    Priority: 4
 
 # Alignment
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: None
 AlignConsecutiveDeclarations: None
-AlignOperands: Align
+AlignOperands: DontAlign
+PenaltyIndentedWhitespace: 1
 AlignTrailingComments:
   Kind: Always
   OverEmptyLines: 1
@@ -86,6 +94,7 @@ ConstructorInitializerIndentWidth: 4
 # Namespace formatting
 CompactNamespaces: false
 NamespaceIndentation: None
+WrapNamespaceBodyWithEmptyLines: Always
 
 # Other formatting
 BinPackArguments: true
@@ -93,7 +102,7 @@ BinPackParameters: true
 KeepEmptyLinesAtTheStartOfBlocks: false
 MaxEmptyLinesToKeep: 1
 ReflowComments: true
-SeparateDefinitionBlocks: Always
+SeparateDefinitionBlocks: Leave
 Standard: c++20
 
 ---
@@ -102,12 +111,13 @@ Standard: c++20
 BasedOnStyle: Google
 Language: ObjC
 
-ColumnLimit: 120
+ColumnLimit: 180
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
 ContinuationIndentWidth: 4
 AccessModifierOffset: -4
+IndentCaseLabels: false
 
 BreakBeforeBraces: Custom
 BraceWrapping:
@@ -123,6 +133,7 @@ BraceWrapping:
   IndentBraces: false
   SplitEmptyFunction: false
   SplitEmptyRecord: true
+InsertBraces: true
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
@@ -146,18 +157,23 @@ SpacesInSquareBrackets: false
 SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^<Q.*>'
+  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|osmium|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
+    CaseSensitive: true
     Priority: 2
+  - Regex: '^<(Q|rhi/|private/).*>'
+    CaseSensitive: true
+    Priority: 3
   - Regex: '^<[a-z].*>'
     CaseSensitive: true
     Priority: 1
   - Regex: '.*'
-    Priority: 3
+    Priority: 4
 
 AlignAfterOpenBracket: Align
 AlignConsecutiveAssignments: None
 AlignConsecutiveDeclarations: None
-AlignOperands: Align
+AlignOperands: DontAlign
+PenaltyIndentedWhitespace: 1
 AlignTrailingComments:
   Kind: Always
   OverEmptyLines: 1
@@ -173,11 +189,12 @@ ConstructorInitializerIndentWidth: 4
 
 CompactNamespaces: false
 NamespaceIndentation: None
+WrapNamespaceBodyWithEmptyLines: Always
 
 BinPackArguments: true
 BinPackParameters: true
 KeepEmptyLinesAtTheStartOfBlocks: false
 MaxEmptyLinesToKeep: 1
 ReflowComments: true
-SeparateDefinitionBlocks: Always
+SeparateDefinitionBlocks: Leave
 Standard: c++20

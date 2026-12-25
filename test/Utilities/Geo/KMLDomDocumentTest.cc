@@ -26,7 +26,7 @@ void KMLDomDocumentTest::_kmlColorStringPartialOpacity_test()
     // 50% opacity → alpha = 127 (0x7f)
     const QString result = KMLDomDocument::kmlColorString(QColor(255, 0, 0), 0.5);
     QVERIFY(result.startsWith(QStringLiteral("7f")));
-    QVERIFY(result.endsWith(QStringLiteral("ff"))); // red component last
+    QVERIFY(result.endsWith(QStringLiteral("ff")));  // red component last
 }
 
 void KMLDomDocumentTest::_kmlColorStringBlack_test()
@@ -168,10 +168,7 @@ void KMLDomDocumentTest::_addLineString_test()
     KMLDomDocument doc(QStringLiteral("Test"));
     QDomElement placemark = doc.addPlacemark(QStringLiteral("L1"), true);
 
-    const QList<QGeoCoordinate> coords = {
-        QGeoCoordinate(47.0, -122.0, 100.0),
-        QGeoCoordinate(47.1, -122.1, 200.0),
-        QGeoCoordinate(47.2, -122.2, 300.0)};
+    const QList<QGeoCoordinate> coords = {QGeoCoordinate(47.0, -122.0, 100.0), QGeoCoordinate(47.1, -122.1, 200.0), QGeoCoordinate(47.2, -122.2, 300.0)};
 
     const QDomElement lineString = doc.addLineString(placemark, coords);
     QCOMPARE(lineString.tagName(), QStringLiteral("LineString"));
@@ -186,7 +183,7 @@ void KMLDomDocumentTest::_addLineString_test()
     QVERIFY(!coordsElem.isNull());
     // Should contain all 3 coordinate strings separated by newlines
     const QString coordText = coordsElem.text();
-    QCOMPARE(coordText.count('\n'), 3); // 3 coords, each followed by \n
+    QCOMPARE(coordText.count('\n'), 3);  // 3 coords, each followed by \n
 }
 
 void KMLDomDocumentTest::_addPolygon_test()
@@ -194,10 +191,7 @@ void KMLDomDocumentTest::_addPolygon_test()
     KMLDomDocument doc(QStringLiteral("Test"));
     QDomElement placemark = doc.addPlacemark(QStringLiteral("Poly"), true);
 
-    const QList<QGeoCoordinate> coords = {
-        QGeoCoordinate(47.0, -122.0),
-        QGeoCoordinate(47.1, -122.1),
-        QGeoCoordinate(47.0, -122.1)};
+    const QList<QGeoCoordinate> coords = {QGeoCoordinate(47.0, -122.0), QGeoCoordinate(47.1, -122.1), QGeoCoordinate(47.0, -122.1)};
 
     const QDomElement polygon = doc.addPolygon(placemark, coords);
     QCOMPARE(polygon.tagName(), QStringLiteral("Polygon"));
@@ -222,22 +216,20 @@ void KMLDomDocumentTest::_addPolygonWithHoles_test()
     KMLDomDocument doc(QStringLiteral("Test"));
     QDomElement placemark = doc.addPlacemark(QStringLiteral("Poly"), true);
 
-    const QList<QGeoCoordinate> outer = {QGeoCoordinate(47.0, -122.0), QGeoCoordinate(47.1, -122.0),
-                                         QGeoCoordinate(47.1, -122.1), QGeoCoordinate(47.0, -122.1)};
+    const QList<QGeoCoordinate> outer = {QGeoCoordinate(47.0, -122.0), QGeoCoordinate(47.1, -122.0), QGeoCoordinate(47.1, -122.1), QGeoCoordinate(47.0, -122.1)};
     const QList<QList<QGeoCoordinate>> holes = {
         {QGeoCoordinate(47.02, -122.02), QGeoCoordinate(47.08, -122.02), QGeoCoordinate(47.08, -122.08)},
-        {QGeoCoordinate(47.03, -122.09), QGeoCoordinate(47.04, -122.09), QGeoCoordinate(47.04, -122.085)}};
+        {QGeoCoordinate(47.03, -122.09), QGeoCoordinate(47.04, -122.09), QGeoCoordinate(47.04, -122.085)},
+    };
 
     const QDomElement polygon = doc.addPolygon(placemark, outer, holes);
     QCOMPARE(polygon.firstChildElement(QStringLiteral("altitudeMode")).text(), QStringLiteral("clampToGround"));
 
-    const QDomElement outerRing =
-        polygon.firstChildElement(QStringLiteral("outerBoundaryIs")).firstChildElement(QStringLiteral("LinearRing"));
+    const QDomElement outerRing = polygon.firstChildElement(QStringLiteral("outerBoundaryIs")).firstChildElement(QStringLiteral("LinearRing"));
     QCOMPARE(outerRing.firstChildElement(QStringLiteral("coordinates")).text().count('\n'), 5);
 
     int holeCount = 0;
-    for (QDomElement inner = polygon.firstChildElement(QStringLiteral("innerBoundaryIs")); !inner.isNull();
-         inner = inner.nextSiblingElement(QStringLiteral("innerBoundaryIs"))) {
+    for (QDomElement inner = polygon.firstChildElement(QStringLiteral("innerBoundaryIs")); !inner.isNull(); inner = inner.nextSiblingElement(QStringLiteral("innerBoundaryIs"))) {
         const QDomElement holeRing = inner.firstChildElement(QStringLiteral("LinearRing"));
         QCOMPARE(holeRing.firstChildElement(QStringLiteral("coordinates")).text().count('\n'), 4);
         holeCount++;
@@ -264,7 +256,7 @@ void KMLDomDocumentTest::_addLineStyle_test()
     const QDomElement lineStyle = style.firstChildElement(QStringLiteral("LineStyle"));
     QVERIFY(!lineStyle.isNull());
     const QDomElement color = lineStyle.firstChildElement(QStringLiteral("color"));
-    QCOMPARE(color.text(), QStringLiteral("ff0000ff")); // red in AABBGGRR
+    QCOMPARE(color.text(), QStringLiteral("ff0000ff"));  // red in AABBGGRR
     const QDomElement width = lineStyle.firstChildElement(QStringLiteral("width"));
     QCOMPARE(width.text(), QStringLiteral("3"));
 }
@@ -323,4 +315,4 @@ void KMLDomDocumentTest::_addLookAt_test()
     QCOMPARE(lookAt.firstChildElement(QStringLiteral("range")).text(), QStringLiteral("2500"));
 }
 
-UT_REGISTER_TEST(KMLDomDocumentTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(KMLDomDocumentTest)

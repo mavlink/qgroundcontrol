@@ -1,16 +1,9 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Dialogs
-import QtQuick.Layouts
-
-import QtPositioning
 import QtQuick.Window
-import QtQml.Models
 
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FlyView
-import QGroundControl.FlightMap
 import QGroundControl.Toolbar
 import QGroundControl.Viewer3D
 
@@ -87,7 +80,14 @@ Item {
             id:         videoControl
             pipView:    _pipView
             topInset:   toolbar.height
-            rightInset: mapHolder.width - (widgetLayer.x + _layerOccluders.topRight.x)
+
+            // Held in full screen, so that the full screen button stays under the finger, also while the widgets it
+            // hides change their size.
+            Binding on rightInset {
+                when:           !QGroundControl.videoManager.fullScreen
+                value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) + widgetLayer.topRightWidth
+                restoreMode:    Binding.RestoreNone
+            }
         }
 
         PipView {

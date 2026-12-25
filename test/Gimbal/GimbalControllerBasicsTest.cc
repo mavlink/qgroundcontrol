@@ -1,6 +1,5 @@
 #include "GimbalControllerBasicsTest.h"
 
-#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -48,25 +47,15 @@ void GimbalControllerBasicsTest::_testDiscovery()
 
 void GimbalControllerBasicsTest::_testCapabilityFlags()
 {
-    _disconnectMockLink();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(_disconnectMockLink());
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
     MockConfiguration* const config = new MockConfiguration(QStringLiteral("Gimbal caps MockLink"));
     config->setFirmwareType(MAV_AUTOPILOT_PX4);
     config->setVehicleType(MAV_TYPE_QUADROTOR);
     config->setEnableGimbal(true);
     config->setGimbalHasYawLock(false);
     config->setGimbalHasRetract(false);
-    _mockLink = MockLink::startMockLink(config);
-    QVERIFY(_mockLink);
-    (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
-
-    QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::longMs());
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
+    QVERIFY_NO_FAILURE(_connectMockLink([config] { return MockLink::startMockLink(config); }, WaitFor::Vehicle));
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
 
     QVERIFY(!activeGimbal()->supportsYawLock());
@@ -83,8 +72,7 @@ void GimbalControllerBasicsTest::_testControlArbitration()
     QVERIFY(!gimbal->gimbalOthersHaveControl());
 
     controller->acquireGimbalControl();
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > 0,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > 0, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
     QVERIFY(!gimbal->gimbalOthersHaveControl());
 
@@ -104,8 +92,7 @@ void GimbalControllerBasicsTest::_testControlArbitration()
 
     QVERIFY(spy.emittedOnce("showAcquireGimbalControlPopup"));
     // No command may reach the gimbal
-    QVERIFY(!QTest::qWaitFor([mock, pitchYawBefore]() { return mock->lastPitchYawCommand().count > pitchYawBefore; },
-                             kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, pitchYawBefore]() { return mock->lastPitchYawCommand().count > pitchYawBefore; }, kNoCommandWindowMs));
 
     // Control released by the other GCS: a command with nobody in control acquires control implicitly
     mock->setPrimaryControl(0, 0);
@@ -116,8 +103,7 @@ void GimbalControllerBasicsTest::_testControlArbitration()
 
     controller->sendPitchBodyYaw(0.0f, 0.0f, false);
 
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > configureBefore,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > configureBefore, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(mock->lastPitchYawCommand().count > pitchYawBefore, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
 }
@@ -127,9 +113,6 @@ void GimbalControllerBasicsTest::_testWideGcsSystemIdBlocksControl()
     GimbalController* const controller = gimbalController();
     MockLinkGimbal* const mock = mockGimbal();
     Fact* const gcsSystemId = SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID();
-    const QVariant previousSystemId = gcsSystemId->rawValue();
-    const auto restoreSystemId =
-        qScopeGuard([gcsSystemId, previousSystemId]() { gcsSystemId->setRawValue(previousSystemId); });
     gcsSystemId->setRawValue(0x800001ffU);
 
     const int configureBefore = _mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE);
@@ -148,8 +131,7 @@ void GimbalControllerBasicsTest::_testWideGcsSystemIdBlocksControl()
     // No command may reach the gimbal
     QVERIFY(!QTest::qWaitFor(
         [this, mock, configureBefore, pitchYawBefore]() {
-            return (_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > configureBefore) ||
-                   (mock->lastPitchYawCommand().count > pitchYawBefore);
+            return (_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > configureBefore) || (mock->lastPitchYawCommand().count > pitchYawBefore);
         },
         kNoCommandWindowMs));
 }
@@ -284,6 +266,37 @@ void GimbalControllerBasicsTest::_testCommandPaths()
     QVERIFY(!(cmd.flags & GIMBAL_MANAGER_FLAGS_RETRACT));
 }
 
+void GimbalControllerBasicsTest::_testAngleCommandKeepsMeasuredPitch()
+{
+    GimbalController* const controller = gimbalController();
+    Gimbal* const gimbal = activeGimbal();
+    MockLinkGimbal* const mock = mockGimbal();
+    const float speed = SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toFloat();
+    const auto measuredPitch = [gimbal]() { return gimbal->absolutePitch()->rawValue().toFloat(); };
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
+
+    mock->setAttitudeDeg(0.0f, -30.0f, 0.0f);
+    mock->sendGimbalDeviceAttitudeStatusNow();
+    QVERIFY_TRUE_WAIT(_near(measuredPitch(), -30.0f), TestTimeout::mediumMs());
+
+    // absolutePitch only changes when the gimbal reports its attitude; an angle target clears a held pitch rate
+    controller->gimbalPitchStart(-1);
+    QCOMPARE(gimbal->pitchRate(), -speed);
+    controller->sendPitchBodyYaw(-60.0f, 0.0f, false);
+    QVERIFY2(_near(measuredPitch(), -30.0f), qPrintable(_describe("absolutePitch", measuredPitch(), -30.0f)));
+    QCOMPARE(gimbal->pitchRate(), 0.0f);
+    QCOMPARE(gimbal->yawRate(), 0.0f);
+
+    controller->gimbalPitchStart(1);
+    QCOMPARE(gimbal->pitchRate(), speed);
+    controller->sendPitchAbsoluteYaw(-60.0f, 90.0f, false);
+    QVERIFY2(_near(measuredPitch(), -30.0f), qPrintable(_describe("absolutePitch", measuredPitch(), -30.0f)));
+    QCOMPARE(gimbal->pitchRate(), 0.0f);
+    QCOMPARE(gimbal->yawRate(), 0.0f);
+}
+
 void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock_data()
 {
     QTest::addColumn<bool>("preserveYawLock");
@@ -305,11 +318,7 @@ void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock()
     GimbalController* const controller = gimbalController();
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
-    Fact* const preserveFact =
-        SettingsManager::instance()->gimbalControllerSettings()->preserveYawLockOnPositionCommands();
-    const QVariant previousPreserve = preserveFact->rawValue();
-    const auto restorePreserve =
-        qScopeGuard([preserveFact, previousPreserve]() { preserveFact->setRawValue(previousPreserve); });
+    Fact* const preserveFact = SettingsManager::instance()->gimbalControllerSettings()->preserveYawLockOnPositionCommands();
     preserveFact->setRawValue(preserveYawLock);
 
     PUSH_ATTITUDE(kVehicleHeadingDeg, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Unknown, 0.0f);
@@ -355,8 +364,7 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
     GimbalController* const controller = gimbalController();
     Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
-    const float speed =
-        SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toFloat();
+    const float speed = SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toFloat();
 
     controller->acquireGimbalControl();
     QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
@@ -388,8 +396,7 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
 
     // Both axes stopped: no further resends
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; },
-                             kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
 }
 
 void GimbalControllerBasicsTest::_testRateCommand()
@@ -423,12 +430,9 @@ void GimbalControllerBasicsTest::_testRateCommand()
 
     // Zero rates stop the resend timer: once the stop message lands, nothing further may arrive
     controller->sendGimbalRate(0.0f, 0.0f);
-    QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().pitchRateDegS, 0.0f) &&
-                          _near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().pitchRateDegS, 0.0f) && _near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; },
-                             kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
 }
 
-UT_REGISTER_TEST(GimbalControllerBasicsTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GimbalControllerBasicsTest)

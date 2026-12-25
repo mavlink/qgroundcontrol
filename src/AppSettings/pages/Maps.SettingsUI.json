@@ -71,13 +71,10 @@
         },
         {
             "heading": "Tile Cache",
-            "keywords": ["cache", "disk size", "memory size", "tile cache"],
+            "keywords": ["cache", "disk size", "tile cache"],
             "controls": [
                 {
                     "setting": "mapsSettings.maxCacheDiskSize"
-                },
-                {
-                    "setting": "mapsSettings.maxCacheMemorySize"
                 }
             ]
         }

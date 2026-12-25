@@ -1,121 +1,75 @@
 # QGC Simulation Tools
 
-Tools for testing QGroundControl without physical hardware. Run them from the repository root.
+Test QGroundControl without a vehicle. Run commands from the repository root; `--help` lists every option.
 
-## Quick Start
-
-| Tool | Use Case | Setup |
+| Tool | Use | Needs |
 | --- | --- | --- |
-| `mock_vehicle.py` | UI testing, quick checks | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
-| `run_arducopter_sitl.py` | Full simulation, mission testing | Docker, or an ArduPilot SITL build with `--native` |
-| `fly_plan.py` | Fly a QGC `.plan` in ArduPilot or PX4 SITL and record the track and images | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
-| `rc_transmitter.py` | RC transmitter for PX4 SITL: flight modes, switches, RC loss | `uv run --frozen --project tools python tools/setup/install_python.py simulation` (pymavlink), then activate `tools/.venv` |
-| `mock_ntrip_caster.py` | NTRIP/RTK client testing | Python standard library only |
+| [`mock_vehicle.py`](#mock-vehicle) | UI testing; no flight dynamics or missions | pymavlink |
+| [`run_arducopter_sitl.py`](#arducopter-sitl) | Full simulation: missions, geofences, all commands | Docker, or an ArduPilot build |
+| [`fly_plan.py`](#fly-a-plan) | Fly a `.plan` in ArduPilot or PX4 SITL and record the result | pymavlink, a SITL |
+| [`generate_ardupilot_mock_params.py`](#ardupilot-parameters-for-mocklink) | MockLink parameter sets from a release | ArduPilot checkout and build prerequisites, pymavlink |
+| [`rc_transmitter.py`](#virtual-rc-transmitter) | RC transmitter for PX4 SITL | pymavlink, PX4 SITL |
+| [`mock_ntrip_caster.py`](#mock-ntrip-caster) | NTRIP/RTK client testing | Standard library only |
+| [`mock_gnss_receiver.py`](#mock-gnss-receiver) | A ground station receiver with a chosen fix, or a replayed recording | Standard library only |
+| [`rtk_loopback.py`](#rtk-loopback) | A real RTK fix without a base station | u-blox F9 receiver on USB; Linux or macOS |
 
-## Mock Vehicle (Lightweight)
-
-A minimal MAVLink simulator for UI testing. Does not simulate flight dynamics.
-
-```bash
-# Run (QGC connects to UDP 14550)
-python tools/simulation/mock_vehicle.py
-
-# Multiple vehicles
-python tools/simulation/mock_vehicle.py --system-id 1 --port 14550 &
-python tools/simulation/mock_vehicle.py --system-id 2 --port 14551 &
-
-# TCP mode (SITL-style): listens for QGC's TCP comm link
-python tools/simulation/mock_vehicle.py --tcp --port 5760
-```
-
-**Features:**
-
-- Heartbeat, GPS, attitude, battery telemetry
-- Arm/disarm commands
-- Mode changes
-- Basic parameter support
-
-**Options:**
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--host` | 127.0.0.1 | Host address |
-| `--port` | 14550 | Port number |
-| `--tcp` | off | Listen on TCP instead of sending UDP |
-| `--system-id` | 1 | MAVLink system ID |
-| `--rate` | 10 | Telemetry rate (Hz) |
-| `--sitl` | off | SITL-compatible mode (listen on TCP 5760) |
-| `--lat`, `--lon`, `--alt` | `MOCK_VEHICLE_LAT`/`_LON`/`_ALT`, else 47.3977, 8.5456, 100 m | Initial position |
-
-**Limitations:** No flight dynamics, no mission execution, limited MAVLink support.
-
-Mock Vehicle auto-connects over UDP 14550. In TCP mode, add a TCP comm link in QGC to the host and
-port it listens on.
-
-## ArduCopter SITL (Full Simulation)
-
-Full ArduPilot simulation via Docker, or a [local build](#without-docker). Supports missions,
-geofences, all commands.
+Install pymavlink, then activate `tools/.venv`:
 
 ```bash
-# Run (builds image on first run, ~10-15 min)
-python tools/simulation/run_arducopter_sitl.py
-
-# With simulated network latency (Herelink-like)
-python tools/simulation/run_arducopter_sitl.py --with-latency
-
-# Connect QGC to: tcp://localhost:5760
+uv run --frozen --project tools python tools/setup/install_python.py simulation
 ```
 
-`--name` sets the container name (default `arducopter-sitl`) and `--timeout` the seconds to wait
-for the TCP listener (default 60). The launcher binds TCP port 5760 to localhost and waits for the
-guest listener without consuming its first client connection. It replaces only containers carrying
-its ownership label; remove a container created by the previous shell launcher explicitly before
-using the same name.
+## Mock Vehicle
 
-The image is built from the third-party `radarku/ardupilot-sitl-docker` Dockerfile, pinned to a
-reviewed commit (`BUILD_CONTEXT`). An existing `ardupilot-sitl-4.5.6` image is reused; remove it
-with `docker rmi ardupilot-sitl-4.5.6` to rebuild after the pin changes.
-
-Add a TCP comm link in QGC (**Application Settings → Comm Links → Add**, Host `localhost`,
-Port `5760`).
-
-**Docker Commands:**
+Sends telemetry and handles arming, mode changes, and basic parameters.
 
 ```bash
-docker logs -f arducopter-sitl   # View logs
-docker stop arducopter-sitl      # Stop simulation
-docker rm arducopter-sitl        # Remove container
+python tools/simulation/mock_vehicle.py                                 # UDP 14550; QGC auto-connects
+python tools/simulation/mock_vehicle.py --system-id 2 --port 14551      # A second vehicle
+python tools/simulation/mock_vehicle.py --tcp --port 5760               # Listen; add a TCP comm link in QGC
 ```
+
+`MOCK_VEHICLE_LAT`, `_LON`, and `_ALT` set the initial position (or `--lat`, `--lon`, `--alt`).
+
+## ArduCopter SITL
+
+```bash
+python tools/simulation/run_arducopter_sitl.py                  # Docker; first run builds the image (~10-15 min)
+python tools/simulation/run_arducopter_sitl.py --with-latency   # Herelink-like latency (Docker only)
+```
+
+In QGC, add a TCP comm link (**Application Settings → Comm Links → Add**) to `localhost:5760`.
+
+- The container is `arducopter-sitl` (`--name`); use `docker logs -f`, `docker stop`, and `docker rm` on it.
+- The launcher replaces only containers it labelled. Remove one made by the old shell launcher yourself.
+- The image is built from the third-party `radarku/ardupilot-sitl-docker` Dockerfile at a pinned commit
+  (`BUILD_CONTEXT`). An existing `ardupilot-sitl-4.5.6` image is reused; `docker rmi ardupilot-sitl-4.5.6`
+  rebuilds after the pin changes.
 
 ### Without Docker
 
-`--native` runs the SITL build in an ArduPilot checkout with the same vehicle, home position, and
-parameters as the Docker image.
+`--native` runs a SITL build from an ArduPilot checkout with the same vehicle, home, and parameters.
 
 ```bash
-# Build ArduCopter SITL once
 git clone --recurse-submodules https://github.com/ArduPilot/ardupilot.git ~/ardupilot
 cd ~/ardupilot
 Tools/environment_install/install-prereqs-ubuntu.sh -y
 ./waf configure --board sitl
 ./waf copter
 
-# Run from the QGC repository root; Ctrl+C stops it
+# From the QGC repository root; Ctrl+C stops it
 python tools/simulation/run_arducopter_sitl.py --native ~/ardupilot
 ```
 
-Without root access, skip `install-prereqs-ubuntu.sh` and install the build's Python packages into
-a virtual environment instead: `empy==3.3.4 future lxml pexpect ptyprocess dronecan`.
+Without root, skip the prerequisite script and install `empy==3.3.4 future lxml pexpect ptyprocess dronecan`
+in a virtual environment.
 
-ArduPilot SITL exits when the process that started it does, so the launcher stays in the
-foreground. Each run starts in a new temporary directory, which holds the log and the vehicle's
-parameters. SITL listens on all interfaces: QGC connects on TCP 5760, and TCP 5762 and 5763 are
-spare MAVLink ports for other tools such as `fly_plan.py`. `--with-latency` needs Docker.
+SITL runs in the foreground in a new temporary directory (log and parameters) and **listens on all
+interfaces**: QGC on TCP 5760, with 5762 and 5763 spare for tools such as `fly_plan.py`.
 
 ## PX4 SITL (SIH)
 
-PX4's simulation-in-hardware (SIH) model runs PX4 SITL with its own physics, without Gazebo.
+PX4's simulation-in-hardware model needs no Gazebo:
 
 ```bash
 git clone --recursive https://github.com/PX4/PX4-Autopilot.git ~/PX4-Autopilot
@@ -123,10 +77,8 @@ cd ~/PX4-Autopilot
 make px4_sitl sihsim_quadx
 ```
 
-QGC connects automatically over UDP 14550. Other tools, such as `fly_plan.py` and
-`rc_transmitter.py`, use the offboard link on UDP 14540. Set `PX4_SIM_SPEED_FACTOR` to run faster
-than real time, and `PX4_HOME_LAT`, `PX4_HOME_LON`, and `PX4_HOME_ALT` to start somewhere else,
-such as a plan's planned home position:
+QGC connects on UDP 14550; other tools use the offboard link on UDP 14540. `PX4_SIM_SPEED_FACTOR` runs faster
+than real time, and `PX4_HOME_LAT`, `_LON`, `_ALT` set the start, such as a plan's home position:
 
 ```bash
 PX4_SIM_SPEED_FACTOR=5 PX4_HOME_LAT=47.6335 PX4_HOME_LON=-122.0898 PX4_HOME_ALT=0 \
@@ -135,88 +87,35 @@ PX4_SIM_SPEED_FACTOR=5 PX4_HOME_LAT=47.6335 PX4_HOME_LON=-122.0898 PX4_HOME_ALT=
 
 ## Fly a Plan
 
-`fly_plan.py` checks mission generation against a real autopilot without driving the QGC user
-interface. It uploads a saved `.plan`, flies it in AUTO, and records the flown track and the
-position of every image the autopilot reports.
+Checks mission generation against a real autopilot: uploads a saved `.plan`, flies it in AUTO, and writes the
+track and image positions to `flight.json` (`--output`), plus an SVG plot with `--svg`.
 
 ```bash
-# ArduPilot SITL: a spare serial port, so QGC can stay connected on its own link
-./fly_plan.py survey.plan --connect tcp:127.0.0.1:5762 --svg flight.svg
-
-# PX4 SITL: the offboard link
-./fly_plan.py survey.plan --connect udpin:0.0.0.0:14540 --svg flight.svg
+# ArduPilot: a spare port, so QGC stays connected
+python tools/simulation/fly_plan.py survey.plan --connect tcp:127.0.0.1:5762 --svg flight.svg
+# PX4: the offboard link
+python tools/simulation/fly_plan.py survey.plan --connect udpin:0.0.0.0:14540 --svg flight.svg
 ```
 
-The plan's simple items and the mission items QGC saves for surveys and corridor scans are uploaded
-as QGC would upload them. Structure scans and landing patterns do not save their mission items, so
-upload those plans from QGC. ArduPilot takes off in GUIDED to `--takeoff-alt` before switching to
-AUTO, since it does not arm in AUTO by default; PX4 starts the mission on the ground. Afterwards the
-vehicle returns to launch unless `--no-rtl` is given.
+- Structure scans and landing patterns don't save their mission items; upload those from QGC.
+- ArduPilot takes off in GUIDED first (`--takeoff-alt`, default 10 m), since it doesn't arm in AUTO by default.
+- The vehicle returns to launch afterwards unless `--no-rtl`. Exit code 1 means the mission didn't finish
+  within `--timeout` (default 1800 s).
+- Images are reported only with a camera configured:
+  - ArduPilot: `CAM1_TYPE 1`, then reboot.
+  - PX4: `TRIG_MODE 4` and `TRIG_INTERFACE 3`, then restart or `camera_trigger start`.
 
-The JSON output has the uploaded mission, the track (position, altitude, heading and current
-mission item), the images, and the vehicle's status messages. `--svg` plots the planned path
-(dashed), the flown track, and the images. The script exits with 1 if the mission does not
-complete within `--timeout`.
+## Virtual RC Transmitter
 
-Images are only reported with a camera configured:
-
-- ArduPilot: `CAM1_TYPE 1`, then reboot. Images are reported as `CAMERA_FEEDBACK`.
-- PX4: `TRIG_MODE 4` and `TRIG_INTERFACE 3`, then restart or run `camera_trigger start`. Images
-  are reported as `CAMERA_IMAGE_CAPTURED`.
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--connect` | required | pymavlink connection to the vehicle |
-| `--output` | `flight.json` | JSON output |
-| `--svg` | off | Also plot the planned and flown paths |
-| `--takeoff-alt` | 10 | ArduPilot takeoff altitude before AUTO (m) |
-| `--timeout` | 1800 | Seconds to wait for the mission to complete |
-| `--no-rtl` | off | Do not return to launch afterwards |
-
-## Mock NTRIP Caster
-
-Serves an NTRIP source table and streams RTCM3 1005/1077 frames with valid CRC-24Q, for testing
-QGC's RTK corrections client without a real caster.
+PX4 SITL has no RC receiver. This serves a web page at <http://localhost:8080> with 18 channel sliders, sent as
+`RC_CHANNELS_OVERRIDE`, which PX4 treats as receiver input. QGC stays connected on its own link.
 
 ```bash
-python tools/simulation/mock_ntrip_caster.py                 # Listen on 127.0.0.1:2101
-python tools/simulation/mock_ntrip_caster.py --host 0.0.0.0  # Accept LAN connections
+python tools/simulation/rc_transmitter.py                                       # Local SITL, UDP 14540
+python tools/simulation/rc_transmitter.py --connect udpout:10.211.55.7:14580    # SITL in a VM or elsewhere
 ```
 
-In QGC, open **Application Settings → RTK Corrections → NTRIP Server**, set host `127.0.0.1`, port
-`2101`, and mount point `MOCK1`, then enable **Connect to NTRIP server**.
-
-`MOCK1` and `MOCK2` stream data. `MOCK_AUTH` is listed as requiring Basic auth, but authentication
-is only enforced with `--auth USER:PASS`, and then for every request. Unknown mount points return
-404.
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--host` | 127.0.0.1 | Bind address |
-| `--port` | 2101 | Port number |
-| `--auth` | off | Require Basic auth (`USER:PASS`) |
-| `--rate` | 1 | Messages per second |
-| `--error` | off | `bad_crc` corrupts every 10th frame, `drop` closes after 10 frames, `http_401`/`http_500` reject every request |
-
-## Virtual RC Transmitter (PX4 SITL)
-
-Simulates an RC transmitter for PX4 SITL, which has no RC receiver. A web page has a slider and
-1000/1500/2000 buttons for each of the 18 channels. The script streams the PWM values as
-`RC_CHANNELS_OVERRIDE`, which PX4 treats as receiver input, so mode channels, mode buttons and
-switches behave as with a real transmitter. QGC stays connected on its own link at the same time.
-
-```bash
-# SITL on this machine: uses the PX4 offboard link (UDP 14540), not QGC's 14550
-./rc_transmitter.py
-
-# SITL in a VM or on another machine: connect to its offboard link port
-./rc_transmitter.py --connect udpout:10.211.55.7:14580
-
-# Then open http://localhost:8080
-```
-
-PX4 SITL only reads MAVLink joystick input by default. Set it to use RC, and map the sticks so
-the mode channel and switches can change modes:
+PX4 SITL reads only MAVLink joystick input by default. Switch it to RC and map the sticks:
 
 ```text
 param set COM_RC_IN_MODE 0
@@ -227,33 +126,86 @@ param set RC_MAP_THROTTLE 3
 param set RC_MAP_YAW 4
 ```
 
-**Stopped** pauses sending, to test the RC loss failsafe.
+**Stopped** pauses sending to test the RC loss failsafe. PX4 declares RC lost after `COM_RC_LOSS_T` (0.5 s),
+so keep `--rate` (default 20 Hz) well above that.
 
-**Options:**
+## Mock NTRIP Caster
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `--connect` | `udpin:0.0.0.0:14540` | pymavlink connection to the vehicle |
-| `--port` | 8080 | Web page port |
-| `--rate` | 20 | Send rate (Hz). PX4 treats RC as lost after `COM_RC_LOSS_T` (0.5 s) without it |
+Serves a source table and RTCM3 1005/1077 frames for testing RTK corrections.
 
-## Comparison
+```bash
+python tools/simulation/mock_ntrip_caster.py                  # 127.0.0.1:2101
+python tools/simulation/mock_ntrip_caster.py --host 0.0.0.0   # Accept LAN connections
+```
 
-| Feature | mock_vehicle.py | ArduCopter SITL |
-| --- | --- | --- |
-| Setup time | Seconds | 10-15 min (first run) |
-| Dependencies | pymavlink | Docker or an ArduPilot build |
-| Flight dynamics | ❌ | ✓ |
-| Mission execution | ❌ | ✓ |
-| Geofence support | ❌ | ✓ |
-| All MAVLink commands | ❌ | ✓ |
-| Resource usage | Low | Medium |
-| Best for | UI testing | Integration testing |
+In QGC, open **Application Settings → RTK Corrections → NTRIP Server**, set `127.0.0.1`, port `2101`, mount
+point `MOCK1`, and enable **Connect to NTRIP server**.
+
+`MOCK1` and `MOCK2` stream data. `MOCK_AUTH` is listed as needing auth, but auth is enforced only with
+`--auth USER:PASS`, and then on every request. `--error` injects bad CRCs, drops, or HTTP 401/500.
+
+## Mock GNSS Receiver
+
+Serves NMEA over TCP with a chosen fix. QGC can average its position for a base site, but cannot configure it as a base.
+
+```bash
+python tools/simulation/mock_gnss_receiver.py               # RTK fixed, 127.0.0.1:2102
+python tools/simulation/mock_gnss_receiver.py --fix float   # Or none, 3d, dgps
+python tools/simulation/mock_gnss_receiver.py --heading 90  # A dual-antenna receiver facing east
+python tools/simulation/mock_gnss_receiver.py --replay GNSS-20260102-030405-000.gnss
+```
+
+`--replay` sends a recording from **Record receiver data** in QGC, at the pace of its UBX NAV-PVT or NMEA times.
+
+In QGC, open **Application Settings → GNSS Receiver**, set **Receiver role** to **Passive** and
+**Receiver connection** to **TCP** with host `127.0.0.1` and port `2102`.
+
+## RTK Loopback
+
+Sends a u-blox receiver's own measurements back to it as NTRIP corrections, which gives it an RTK fixed solution
+within seconds, even indoors with a weak signal. Use it to test NTRIP, averaging a base site, and starting a base.
+
+```bash
+python tools/simulation/rtk_loopback.py /dev/ttyACM0
+```
+
+Connect QGC to the receiver as for the [mock GNSS receiver](#mock-gnss-receiver), and to NTRIP server `127.0.0.1`,
+port `2101`, mount point `LOOPBACK`.
+
+- The fix says nothing about accuracy: the base position is only the receiver's position when the script started.
+- Only one program can use the serial port, so switch QGC to TCP before starting the script.
+- Once QGC sets the receiver up as a base, the loop stops. Restart the script to use it again.
+- Only the receiver's RAM is changed; unplug it to restore its settings.
+
+## ArduPilot Parameters for MockLink
+
+Saves a release's SITL parameters in MockLink's format. MockLink serves the newest set no newer than the
+firmware version it reports (`MockLink::apmParamFile()`), so tests can check version-specific parameter names.
+
+```bash
+uv run --project tools --group simulation python tools/simulation/generate_ardupilot_mock_params.py \
+    Copter-4.5.7 --ardupilot ~/ardupilot --output src/Comms/MockLink/APM/Copter.4.5.params
+```
+
+- Run `git fetch --tags` in the ArduPilot checkout first; the script clones the tag from it.
+- `--workdir` keeps the clone and build for the next run.
+- SITL runs as instance 9 (TCP 5850), so it doesn't disturb one on the default ports.
+- Releases from 4.3 get a sixth column with each parameter's default. Calibration offsets still default to 0,
+  as on real firmware.
+- uv builds on Python 3.10, and the script works around compiler errors in old releases.
+
+| Sets | Releases |
+| --- | --- |
+| `src/Comms/MockLink/APM/{Copter,Plane,Rover,Sub}.4.5.params` | 4.5.7 (`Sub` is `ArduSub-4.5.7`) |
+| `src/Comms/MockLink/APM/{Copter,Plane,Rover}.4.6.params` | 4.6.3 |
+| `src/FirmwarePlugin/APM/{Copter,Plane,Rover,Sub}.OfflineEditing.params` | 4.7.3 |
+
+The offline editing files are also the newest MockLink sets. To add a set, generate it, add it to
+`mocklink_resources` in `src/Comms/MockLink/CMakeLists.txt` and to the vehicle's table (with its release
+version) in `MockLink.cc`, and add a row to `MockLinkTest`.
 
 ## Other Simulators
 
-For more advanced simulation:
-
-- [ArduPilot SITL](https://ardupilot.org/dev/docs/sitl-simulator-software-in-the-loop.html) - Native install
-- [PX4 SITL](https://docs.px4.io/main/en/simulation/) - PX4 simulation
-- [Gazebo](https://gazebosim.org/) - 3D physics simulation
+- [ArduPilot SITL](https://ardupilot.org/dev/docs/sitl-simulator-software-in-the-loop.html)
+- [PX4 simulation](https://docs.px4.io/main/en/simulation/)
+- [Gazebo](https://gazebosim.org/)

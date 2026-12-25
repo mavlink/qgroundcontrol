@@ -66,11 +66,9 @@ void PlanarGeometryTest::_lineIntersection_test()
     QVERIFY(QGCPlanarGeometry::intersectLine(QLineF(1.0, 2e9, 1.000001, 2e9), largePolygon).isEmpty());
 
     const QPolygonF largeConcavePolygon = {
-        {0.0, 0.0}, {1e9, 0.0}, {1e9, 1e9}, {4e8 + 1.0, 1e9}, {4e8 + 1.0, 4e8},
-        {4e8, 4e8}, {4e8, 1e9}, {0.0, 1e9}, {0.0, 0.0},
+        {0.0, 0.0}, {1e9, 0.0}, {1e9, 1e9}, {4e8 + 1.0, 1e9}, {4e8 + 1.0, 4e8}, {4e8, 4e8}, {4e8, 1e9}, {0.0, 1e9}, {0.0, 0.0},
     };
-    const QList<QLineF> shortBoundaryCrossing =
-        QGCPlanarGeometry::intersectLine(QLineF(4e8 - 1e-6, 5e8, 4e8 + 1e-6, 5e8), largeConcavePolygon);
+    const QList<QLineF> shortBoundaryCrossing = QGCPlanarGeometry::intersectLine(QLineF(4e8 - 1e-6, 5e8, 4e8 + 1e-6, 5e8), largeConcavePolygon);
     QCOMPARE(shortBoundaryCrossing.size(), 1);
     QVERIFY(fuzzyPointCompare(shortBoundaryCrossing.first().p1(), QPointF(4e8 - 1e-6, 5e8), 1e-9));
     QVERIFY(fuzzyPointCompare(shortBoundaryCrossing.first().p2(), QPointF(4e8, 5e8), 1e-9));
@@ -96,8 +94,7 @@ void PlanarGeometryTest::_batchLineIntersection_test()
     QVERIFY(fuzzyPointCompare(clippedLines[2].first().p1(), QPointF(10.0, 8.0)));
     QVERIFY(fuzzyPointCompare(clippedLines[2].first().p2(), QPointF(0.0, 8.0)));
 
-    const QList<QList<QLineF>> clippedWithDistantLine =
-        QGCPlanarGeometry::intersectLines({QLineF(2.0, 5.0, 8.0, 5.0), QLineF(1e16, 1e16, 1e16 + 10.0, 1e16)}, polygon);
+    const QList<QList<QLineF>> clippedWithDistantLine = QGCPlanarGeometry::intersectLines({QLineF(2.0, 5.0, 8.0, 5.0), QLineF(1e16, 1e16, 1e16 + 10.0, 1e16)}, polygon);
     QCOMPARE(clippedWithDistantLine.size(), 2);
     QCOMPARE(clippedWithDistantLine.first(), QList<QLineF>{QLineF(2.0, 5.0, 8.0, 5.0)});
     QVERIFY(clippedWithDistantLine.last().isEmpty());
@@ -106,8 +103,7 @@ void PlanarGeometryTest::_batchLineIntersection_test()
 void PlanarGeometryTest::_concaveLineIntersection_test()
 {
     const QPolygonF polygon = {
-        {0.0, 0.0}, {10.0, 0.0}, {10.0, 10.0}, {7.0, 10.0}, {7.0, 3.0},
-        {3.0, 3.0}, {3.0, 10.0}, {0.0, 10.0},  {0.0, 0.0},
+        {0.0, 0.0}, {10.0, 0.0}, {10.0, 10.0}, {7.0, 10.0}, {7.0, 3.0}, {3.0, 3.0}, {3.0, 10.0}, {0.0, 10.0}, {0.0, 0.0},
     };
 
     const QList<QLineF> clipped = QGCPlanarGeometry::intersectLine(QLineF(-5.0, 5.0, 15.0, 5.0), polygon);
@@ -142,16 +138,14 @@ void PlanarGeometryTest::_vertexLineIntersection_test()
     QVERIFY(fuzzyPointCompare(aboveReflexVertex[1].p1(), QPointF(7.5, 7.5)));
 
     QVERIFY(QGCPlanarGeometry::intersectLine(QLineF(0.0, 0.0, 0.0, 0.0), diamond).isEmpty());
-    QVERIFY(QGCPlanarGeometry::intersectLine(QLineF(0.0, std::numeric_limits<double>::quiet_NaN(), 10.0, 5.0), diamond)
-                .isEmpty());
+    QVERIFY(QGCPlanarGeometry::intersectLine(QLineF(0.0, std::numeric_limits<double>::quiet_NaN(), 10.0, 5.0), diamond).isEmpty());
 }
 
 void PlanarGeometryTest::_largeCoordinateLineIntersection_test()
 {
     constexpr double offset = 1e9;
     const QPolygonF polygon = square(offset, offset, offset + 10.0, offset + 10.0);
-    const QList<QLineF> clipped =
-        QGCPlanarGeometry::intersectLine(QLineF(offset - 5.0, offset + 5.0, offset + 15.0, offset + 5.0), polygon);
+    const QList<QLineF> clipped = QGCPlanarGeometry::intersectLine(QLineF(offset - 5.0, offset + 5.0, offset + 15.0, offset + 5.0), polygon);
 
     QCOMPARE(clipped.size(), 1);
     QVERIFY(fuzzyPointCompare(clipped.first().p1(), QPointF(offset, offset + 5.0), 1e-6));
@@ -201,21 +195,19 @@ void PlanarGeometryTest::_polylineOffset_test()
     QVERIFY(QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0)}, 2.0).isEmpty());
     QVERIFY(QGCPlanarGeometry::offsetPolyline(polyline, std::numeric_limits<double>::infinity()).isEmpty());
 
-    const QList<QPointF> duplicatePointOffset =
-        QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(0.0, 0.0), QPointF(10.0, 0.0)}, 2.0);
+    const QList<QPointF> duplicatePointOffset = QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(0.0, 0.0), QPointF(10.0, 0.0)}, 2.0);
     QCOMPARE(duplicatePointOffset.size(), 2);
     QVERIFY(fuzzyPointCompare(duplicatePointOffset[0], QPointF(0.0, 2.0)));
     QVERIFY(fuzzyPointCompare(duplicatePointOffset[1], QPointF(10.0, 2.0)));
 
     constexpr double largeCoordinate = 1e9;
-    const QList<QPointF> largeCoordinateOffset = QGCPlanarGeometry::offsetPolyline(
-        {QPointF(largeCoordinate, largeCoordinate), QPointF(largeCoordinate + 10.0, largeCoordinate)}, 2.0);
+    const QList<QPointF> largeCoordinateOffset =
+        QGCPlanarGeometry::offsetPolyline({QPointF(largeCoordinate, largeCoordinate), QPointF(largeCoordinate + 10.0, largeCoordinate)}, 2.0);
     QCOMPARE(largeCoordinateOffset.size(), 2);
     QVERIFY(fuzzyPointCompare(largeCoordinateOffset[0], QPointF(largeCoordinate, largeCoordinate + 2.0), 1e-6));
     QVERIFY(fuzzyPointCompare(largeCoordinateOffset[1], QPointF(largeCoordinate + 10.0, largeCoordinate + 2.0), 1e-6));
 
-    const QList<QPointF> reversal = QGCPlanarGeometry::offsetPolyline(
-        {QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0), QPointF(-10.0, 0.0)}, 2.0);
+    const QList<QPointF> reversal = QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0), QPointF(-10.0, 0.0)}, 2.0);
     QCOMPARE(reversal.size(), 5);
     for (const QPointF& point : reversal) {
         QVERIFY(std::isfinite(point.x()));
@@ -245,28 +237,24 @@ void PlanarGeometryTest::_polylineOffset_test()
     QVERIFY(fuzzyPointCompare(clockwiseOffset[1], QPointF(-2.0, 12.0)));
 
     // A path out and back along the same line encloses no area, so it is offset as an open path
-    const QList<QPointF> outAndBack =
-        QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0)}, 1.0);
+    const QList<QPointF> outAndBack = QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0)}, 1.0);
     QCOMPARE(outAndBack.size(), 4);
     QVERIFY(fuzzyPointCompare(outAndBack.first(), QPointF(0.0, 1.0)));
     QVERIFY(fuzzyPointCompare(outAndBack.last(), QPointF(0.0, -1.0)));
-    const QList<QPointF> backAndForth = QGCPlanarGeometry::offsetPolyline(
-        {QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(5.0, 0.0), QPointF(8.0, 0.0), QPointF(0.0, 0.0)}, 1.0);
+    const QList<QPointF> backAndForth = QGCPlanarGeometry::offsetPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(5.0, 0.0), QPointF(8.0, 0.0), QPointF(0.0, 0.0)}, 1.0);
     QVERIFY(!backAndForth.isEmpty());
     QVERIFY(fuzzyPointCompare(backAndForth.first(), QPointF(0.0, 1.0)));
     QVERIFY(fuzzyPointCompare(backAndForth.last(), QPointF(0.0, -1.0)));
 
     // A closed path crossing itself has no consistent inside, whichever side the offset is on
-    const QList<QPointF> figureEight = {QPointF(0.0, 0.0), QPointF(10.0, 10.0), QPointF(10.0, 0.0), QPointF(0.0, 10.0),
-                                        QPointF(0.0, 0.0)};
+    const QList<QPointF> figureEight = {QPointF(0.0, 0.0), QPointF(10.0, 10.0), QPointF(10.0, 0.0), QPointF(0.0, 10.0), QPointF(0.0, 0.0)};
     QVERIFY(QGCPlanarGeometry::offsetPolyline(figureEight, 1.0).isEmpty());
     QVERIFY(QGCPlanarGeometry::offsetPolyline(figureEight, -1.0).isEmpty());
 }
 
 void PlanarGeometryTest::_polylineBuffer_test()
 {
-    const QList<QPolygonF> contours =
-        QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(10.0, 10.0)}, 2.0);
+    const QList<QPolygonF> contours = QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(10.0, 10.0)}, 2.0);
     QCOMPARE(contours.size(), 1);
     const QPolygonF& buffered = contours.first();
     QVERIFY(buffered.containsPoint(QPointF(5.0, 1.0), Qt::OddEvenFill));
@@ -295,8 +283,7 @@ void PlanarGeometryTest::_closedPolylineBuffer_test()
     QCOMPARE(QGCPlanarGeometry::joinContours({contours.first()}), contours.first());
 
     // A path out and back along the same line is buffered as an open path, without a hole
-    QCOMPARE(QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0)}, 1.0).size(),
-             1);
+    QCOMPARE(QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(10.0, 0.0), QPointF(0.0, 0.0)}, 1.0).size(), 1);
     QVERIFY(QGCPlanarGeometry::joinContours({}).isEmpty());
 }
 
@@ -316,13 +303,10 @@ void PlanarGeometryTest::_acuteCornerOffset_test()
         double nearestDistance = std::numeric_limits<double>::infinity();
         for (qsizetype index = 0; index < sliver.size(); ++index) {
             const QLineF edge(sliver[index], sliver[(index + 1) % sliver.size()]);
-            const double edgeParameter = std::clamp(
-                QPointF::dotProduct(vertex - edge.p1(), edge.p2() - edge.p1()) / (edge.length() * edge.length()), 0.0,
-                1.0);
+            const double edgeParameter = std::clamp(QPointF::dotProduct(vertex - edge.p1(), edge.p2() - edge.p1()) / (edge.length() * edge.length()), 0.0, 1.0);
             nearestDistance = (std::min) (nearestDistance, QLineF(vertex, edge.pointAt(edgeParameter)).length());
         }
-        QVERIFY2(nearestDistance <= maximumReach,
-                 qPrintable(QStringLiteral("Offset vertex is %1 from the polygon").arg(nearestDistance)));
+        QVERIFY2(nearestDistance <= maximumReach, qPrintable(QStringLiteral("Offset vertex is %1 from the polygon").arg(nearestDistance)));
     }
 }
 
@@ -344,8 +328,7 @@ void PlanarGeometryTest::_largeDistanceOffset_test()
         }
     }
 
-    const QList<QPolygonF> bufferedContours =
-        QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(1.0, 0.0)}, 100.0);
+    const QList<QPolygonF> bufferedContours = QGCPlanarGeometry::bufferPolyline({QPointF(0.0, 0.0), QPointF(1.0, 0.0)}, 100.0);
     QCOMPARE(bufferedContours.size(), 1);
     const QPolygonF& buffered = bufferedContours.first();
     QVERIFY(buffered.containsPoint(QPointF(0.5, 99.0), Qt::OddEvenFill));
@@ -374,4 +357,4 @@ void PlanarGeometryTest::_benchmarkIntersectLines()
     });
 }
 
-UT_REGISTER_TEST(PlanarGeometryTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(PlanarGeometryTest)

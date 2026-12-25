@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Analyze binary size using bloaty and standard tools.
+Analyze binary size using binutils.
 
 Usage:
-    size_analysis.py --binary PATH [--install-bloaty]
+    size_analysis.py --binary PATH
 """
 
 from __future__ import annotations
@@ -14,97 +14,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
-from common.build_config import get_build_config_value
 from common.format import format_bytes, format_count
-from common.gh_actions import gh_warning, write_step_summary
+from common.gh_actions import write_step_summary
 from common.markdown import code_block, code_span, summary_section
-from common.paths import TOOLS_DIR
 from common.proc import run_captured
-
-APT_INSTALL_RETRY = TOOLS_DIR / "ci" / "runner" / "apt_install_retry.py"
-BLOATY_BUILD_TIMEOUT_SECONDS = 120
-
-
-def install_bloaty() -> bool:
-    """Ensure bloaty is on PATH, building a pinned commit from source (Ubuntu doesn't package it)."""
-    if shutil.which("bloaty"):
-        return True
-
-    print(f"Building bloaty from source (timeout: {BLOATY_BUILD_TIMEOUT_SECONDS}s)...")
-    try:
-        run_captured(
-            [
-                sys.executable,
-                str(APT_INSTALL_RETRY),
-                "--no-install-recommends",
-                "--install-timeout",
-                "300",
-                "--label",
-                "bloaty build dependencies",
-                "libprotobuf-dev",
-                "protobuf-compiler",
-                "libre2-dev",
-                "libcapstone-dev",
-            ],
-            check=True,
-        )
-        with tempfile.TemporaryDirectory(prefix="bloaty-") as bloaty_dir:
-            run_captured(["git", "init", bloaty_dir], timeout=10, check=True)
-            run_captured(
-                [
-                    "git",
-                    "-C",
-                    bloaty_dir,
-                    "fetch",
-                    "--depth",
-                    "1",
-                    "https://github.com/google/bloaty.git",
-                    get_build_config_value("tools.bloaty.revision"),
-                ],
-                timeout=30,
-                check=True,
-            )
-            run_captured(
-                ["git", "-C", bloaty_dir, "checkout", "FETCH_HEAD"],
-                timeout=10,
-                check=True,
-            )
-            run_captured(
-                [
-                    "cmake",
-                    "-B",
-                    f"{bloaty_dir}/build",
-                    "-S",
-                    bloaty_dir,
-                    "-DCMAKE_BUILD_TYPE=Release",
-                    "-DBLOATY_ENABLE_RE2=ON",
-                ],
-                timeout=60,
-                check=True,
-            )
-            run_captured(
-                ["cmake", "--build", f"{bloaty_dir}/build", "--parallel"],
-                timeout=BLOATY_BUILD_TIMEOUT_SECONDS,
-                check=True,
-            )
-            run_captured(
-                ["sudo", "cmake", "--install", f"{bloaty_dir}/build"],
-                timeout=30,
-                check=True,
-            )
-        print("bloaty installed from source")
-        return True
-    except subprocess.TimeoutExpired:
-        gh_warning("bloaty installation timed out, size analysis will be limited")
-        return False
-    except subprocess.CalledProcessError as e:
-        gh_warning(f"bloaty installation failed: {e}")
-        return False
 
 
 class BinaryAnalyzer:
@@ -146,29 +65,39 @@ class BinaryAnalyzer:
         except (subprocess.SubprocessError, FileNotFoundError):
             return "Section sizes unavailable"
 
-    def run_bloaty(self, analysis_type: str, top_n: int = 20) -> str:
-        """
-        Run bloaty analysis on the binary.
-
-        Args:
-            analysis_type: 'symbols' or 'compileunits'
-            top_n: Number of top entries to show
-
-        Returns:
-            Bloaty output or error message.
-        """
-        if not shutil.which("bloaty"):
-            return "Bloaty not available"
-
+    def get_largest_symbols(self, limit: int = 20) -> str:
+        """Return the size and name of the symbols that take the most file space, or ``""``."""
         try:
             result = run_captured(
-                ["bloaty", "-d", analysis_type, "-n", str(top_n), str(self.binary_path)],
+                [
+                    "nm",
+                    "--print-size",
+                    "--size-sort",
+                    "--reverse-sort",
+                    "--demangle",
+                    str(self.binary_path),
+                ],
+                check=True,
             )
-            if result.returncode != 0:
-                return "Bloaty analysis skipped"
-            return result.stdout
         except (subprocess.SubprocessError, FileNotFoundError):
-            return "Bloaty analysis skipped"
+            return ""
+        file_size = self.get_binary_size()
+        sizes: Counter[str] = Counter()
+        counts: Counter[str] = Counter()
+        for line in result.stdout.splitlines():
+            _address, size, kind, name = line.split(maxsplit=3)
+            # Zero-initialized data (b) takes no file space, and the linker's _TLS_MODULE_BASE_ has a
+            # meaningless size.
+            if kind in "bB" or int(size, 16) > file_size:
+                continue
+            # Static symbols share names: rcc calls the data of every resource file qt_resource_data.
+            sizes[name] += int(size, 16)
+            counts[name] += 1
+        return "\n".join(
+            f"{size / 1024:>9,.1f} KB  {name[:200]}"
+            + (f" ({counts[name]}x)" if counts[name] > 1 else "")
+            for name, size in sizes.most_common(limit)
+        )
 
     def generate_summary(
         self,
@@ -178,14 +107,8 @@ class BinaryAnalyzer:
     ) -> str:
         """Generate the job summary's Binary size section."""
         collapsed = [("Section sizes", code_block(self.get_section_sizes()))]
-        if shutil.which("bloaty"):
-            collapsed += [
-                ("Largest symbols (top 20)", code_block(self.run_bloaty("symbols", 20))),
-                (
-                    "Size by compilation unit (top 20)",
-                    code_block(self.run_bloaty("compileunits", 20)),
-                ),
-            ]
+        if symbols := self.get_largest_symbols():
+            collapsed.append(("Largest symbols (top 20)", code_block(symbols)))
         return summary_section(
             "Binary size",
             [
@@ -204,7 +127,7 @@ class BinaryAnalyzer:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Analyze binary size using bloaty and standard tools",
+        description="Analyze binary size using binutils",
     )
     parser.add_argument(
         "--binary",
@@ -212,20 +135,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         required=True,
         help="Path to binary to analyze",
     )
-    parser.add_argument(
-        "--install-bloaty",
-        action="store_true",
-        help="Install bloaty from source",
-    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Main entry point."""
     args = parse_args(argv)
-
-    if args.install_bloaty:
-        install_bloaty()
 
     try:
         analyzer = BinaryAnalyzer(args.binary)

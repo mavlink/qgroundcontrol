@@ -3,6 +3,7 @@
 #include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 
+#include "Fact.h"
 #include "RemoteIDSettings.h"
 #include "SettingsManager.h"
 
@@ -15,60 +16,22 @@ constexpr const char* kInvalidOperatorID = "DEADBEEFDEADBEEFDEAD";
 
 }  // namespace
 
-void RemoteIDSettingsTest::init()
-{
-    UnitTest::init();
-
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
-
-    _savedOperatorIDEU = settings->operatorIDEU()->rawValue();
-    _savedOperatorIDFAA = settings->operatorIDFAA()->rawValue();
-    _savedOperatorIDType = settings->operatorIDType()->rawValue();
-    _savedRegion = settings->region()->rawValue();
-    _savedSendOperatorID = settings->sendOperatorID()->rawValue();
-    _savedLocationType = settings->locationType()->rawValue();
-    _savedBasicID = settings->basicID()->rawValue();
-    _savedBasicIDType = settings->basicIDType()->rawValue();
-    _savedBasicIDUaType = settings->basicIDUaType()->rawValue();
-}
-
-void RemoteIDSettingsTest::cleanup()
-{
-    RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY(settings);
-
-    // Restore region first: its change handler writes sendOperatorID/locationType,
-    // which are restored to their saved values afterwards.
-    settings->region()->setRawValue(_savedRegion);
-    settings->operatorIDType()->setRawValue(_savedOperatorIDType);
-    settings->operatorIDEU()->setRawValue(_savedOperatorIDEU);
-    settings->operatorIDFAA()->setRawValue(_savedOperatorIDFAA);
-    settings->sendOperatorID()->setRawValue(_savedSendOperatorID);
-    settings->locationType()->setRawValue(_savedLocationType);
-    settings->basicID()->setRawValue(_savedBasicID);
-    settings->basicIDType()->setRawValue(_savedBasicIDType);
-    settings->basicIDUaType()->setRawValue(_savedBasicIDUaType);
-
-    UnitTest::cleanup();
-}
-
 void RemoteIDSettingsTest::_euValidatorValidation_data()
 {
     QTest::addColumn<QString>("operatorID");
     QTest::addColumn<bool>("expectedAccepted");
 
     // The EU operator ID fact rejects writes which fail EN 4709-002 validation
-    QTest::newRow("valid dash form")          << "FIN87astrdge12k8-xyz" << true;
-    QTest::newRow("valid no-dash form")       << "FIN87astrdge12k8xyz"  << true;
-    QTest::newRow("empty always accepted")    << ""                     << true;
-    QTest::newRow("invalid checksum")         << "DEADBEEFDEADBEEFDEAD" << false;
-    QTest::newRow("dash at wrong position")   << "FIN87astrdge12k8x-yz" << false;
-    QTest::newRow("digit country code")       << "12387astrdge12k8-xyz" << false;
-    QTest::newRow("unicode upper country")    << "ÖST87astrdge12k8-xyz" << false;
+    QTest::newRow("valid dash form") << "FIN87astrdge12k8-xyz" << true;
+    QTest::newRow("valid no-dash form") << "FIN87astrdge12k8xyz" << true;
+    QTest::newRow("empty always accepted") << "" << true;
+    QTest::newRow("invalid checksum") << "DEADBEEFDEADBEEFDEAD" << false;
+    QTest::newRow("dash at wrong position") << "FIN87astrdge12k8x-yz" << false;
+    QTest::newRow("digit country code") << "12387astrdge12k8-xyz" << false;
+    QTest::newRow("unicode upper country") << "ÖST87astrdge12k8-xyz" << false;
     QTest::newRow("charset outside [0-9a-z]") << "FIN87astrdge12k8-x{z" << false;
-    QTest::newRow("too short")                << "FIN87astrdge12k8-x"   << false;
-    QTest::newRow("bare public part")         << "FIN87astrdge12k8"     << false;
+    QTest::newRow("too short") << "FIN87astrdge12k8-x" << false;
+    QTest::newRow("bare public part") << "FIN87astrdge12k8" << false;
 }
 
 void RemoteIDSettingsTest::_euValidatorValidation()
@@ -156,7 +119,6 @@ void RemoteIDSettingsTest::_operatorIDValidForRegionSignalEmittedOncePerTransiti
     QVERIFY(!settings->operatorIDValidForRegion());
 
     QSignalSpy spy(settings, &RemoteIDSettings::operatorIDValidForRegionChanged);
-    QVERIFY(spy.isValid());
 
     // false -> true: exactly one emission (sanitization must not cause a second)
     settings->operatorIDEU()->setRawValue(QString::fromLatin1(kValidFullOperatorID));
@@ -205,7 +167,6 @@ void RemoteIDSettingsTest::_basicIDValidSignalEmittedOncePerTransition()
     QVERIFY(!settings->basicIDValid());
 
     QSignalSpy spy(settings, &RemoteIDSettings::basicIDValidChanged);
-    QVERIFY(spy.isValid());
 
     // false -> true
     settings->basicID()->setRawValue(QStringLiteral("1234567890ABCDEF"));
@@ -246,6 +207,18 @@ void RemoteIDSettingsTest::_faaRegionForcesLiveLocation()
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::FAA));
 
     QCOMPARE(settings->locationType()->rawValue().toInt(), static_cast<int>(RemoteIDSettings::LocationType::LIVE));
+}
+
+// The takeoff location is no longer offered, so a stored one becomes the live location it was already sending
+void RemoteIDSettingsTest::_unsupportedTakeoffLocationBecomesLive()
+{
+    Fact* const locationType = SettingsManager::instance()->remoteIDSettings()->locationType();
+    QVERIFY(!locationType->enumValues().contains(QVariant(static_cast<int>(RemoteIDSettings::LocationType::TAKEOFF))));
+    locationType->setRawValue(static_cast<int>(RemoteIDSettings::LocationType::TAKEOFF));
+
+    RemoteIDSettings reloaded;
+
+    QCOMPARE(reloaded.locationType()->rawValue().toInt(), static_cast<int>(RemoteIDSettings::LocationType::LIVE));
 }
 
 // Legacy single-fact storage migrates into the matching per-region fact and removes old keys
@@ -312,4 +285,4 @@ void RemoteIDSettingsTest::_legacyOperatorIDMigration()
     QCOMPARE(settings->operatorIDFAA()->rawValue().toString(), QString());
 }
 
-UT_REGISTER_TEST(RemoteIDSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST(RemoteIDSettingsTest)

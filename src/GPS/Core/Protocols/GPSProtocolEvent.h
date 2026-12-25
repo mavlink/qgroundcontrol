@@ -1,6 +1,6 @@
 #pragma once
 
-#include <array>
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -32,53 +32,42 @@ struct GPSDecodedPosition
 
 struct GPSDecodedSatellites
 {
-    static constexpr uint16_t SAT_INFO_MAX_SATELLITES = 128;
     static constexpr uint8_t MAX_CONSTELLATIONS = 8;
 
-    struct Constellation
+    GPSSatelliteSystem* ensureConstellation(GPSConstellation constellation)
     {
-        GPSConstellation constellation = GPSConstellation::Unknown;
-        uint64_t inViewTimestampUs = 0;
-        int inView = 0;
-        uint64_t inUseTimestampUs = 0;
-        std::optional<int> inUse = std::nullopt;
-    };
-
-    Constellation* ensureConstellation(GPSConstellation constellation)
-    {
-        for (uint8_t index = 0; index < count; ++index) {
-            if (constellations[index].constellation == constellation) {
-                return &constellations[index];
-            }
+        const auto system = std::ranges::find(constellations, constellation, &GPSSatelliteSystem::constellation);
+        if (system != constellations.end()) {
+            return &*system;
         }
-        if (count >= constellations.size()) {
+        if (constellations.size() >= MAX_CONSTELLATIONS) {
             return nullptr;
         }
-        auto& report = constellations[count++];
-        report.constellation = constellation;
-        return &report;
+        auto& added = constellations.emplaceBack();
+        added.constellation = constellation;
+        return &added;
     }
 
-    /// Counts one satellite in view of @a constellation, and in use when @a used. Dropped when MAX_CONSTELLATIONS other
-    /// constellations are already present.
-    void addSatellite(GPSConstellation constellation, bool used)
+    void addSatellite(const GPSSatellite& satellite)
     {
-        if (auto* system = ensureConstellation(constellation)) {
+        if (auto* system = ensureConstellation(satellite.constellation)) {
             ++system->inView;
-            system->inUse = system->inUse.value_or(0) + (used ? 1 : 0);
+            system->inUse = system->inUse.value_or(0) + (satellite.use == GPSSatellite::Use::Used ? 1 : 0);
+            system->satellites.append(satellite);
         }
     }
 
-    // Full snapshots retire omitted constellations; deltas preserve them.
+    // Full snapshots retire omitted constellations. NMEA deltas preserve them.
     bool fullSnapshot = true;
-    uint8_t count = 0;
-    std::array<Constellation, MAX_CONSTELLATIONS> constellations{};
+    QList<GPSSatelliteSystem> constellations;
 };
 
 struct GPSDecodedSatelliteUsage
 {
     uint64_t timestampUs = 0;
     std::optional<int> usedCount = std::nullopt;
+    /// Original receipt of the fix this count amends, zero for ordinary satellite reports.
+    uint64_t positionTimestampUs = 0;
 };
 
 /// A reported used-satellite count; receivers report UINT8_MAX and above when the count is unknown.
@@ -100,8 +89,8 @@ struct GPSInputProtocol
     GPSType family = GPSType::passive;
 };
 
-using GPSProtocolEvent = std::variant<GPSDecodedPosition, GPSIntegrityReport, GPSDecodedSatellites,
-                                      GPSDecodedSatelliteUsage, GPSSurveyReport, GPSRTCMFrame, GPSInputProtocol>;
+using GPSProtocolEvent =
+    std::variant<GPSDecodedPosition, GPSIntegrityReport, GPSHeadingReport, GPSDecodedSatellites, GPSDecodedSatelliteUsage, GPSSurveyReport, GPSRTCMFrame, GPSInputProtocol>;
 
 /// Events decoded from one span of received bytes, in publication order.
 struct GPSEventBatch

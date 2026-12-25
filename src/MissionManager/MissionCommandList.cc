@@ -1,9 +1,10 @@
 #include "MissionCommandList.h"
+
+#include <QtCore/QJsonArray>
+
 #include "JsonParsing.h"
 #include "MissionCommandUIInfo.h"
 #include "QGCLoggingCategory.h"
-
-#include <QtCore/QJsonArray>
 
 QGC_LOGGING_CATEGORY(MissionCommandListLog, "MissionManager.MissionCommandList")
 
@@ -24,9 +25,7 @@ void MissionCommandList::_loadMavCmdInfoJson(const QString& jsonFilename, bool b
     QString errorString;
     int version;
     QJsonObject jsonObject = JsonParsing::openInternalQGCJsonFile(
-        jsonFilename, qgcFileType, 1, 1, version, errorString,
-        QStringList{"label", "enumStrings", "friendlyName", "description", "category"},
-        QStringList{"rawName", "comment"});
+        jsonFilename, qgcFileType, 1, 1, version, errorString, QStringList{"label", "enumStrings", "friendlyName", "description", "category"}, QStringList{"rawName", "comment"});
     if (!errorString.isEmpty()) {
         qCWarning(MissionCommandListLog) << "Internal Error: " << errorString;
         return;
@@ -40,7 +39,7 @@ void MissionCommandList::_loadMavCmdInfoJson(const QString& jsonFilename, bool b
 
     // Iterate over MissionCommandUIInfo objects
     QJsonArray jsonArray = jsonValue.toArray();
-    for(QJsonValue info: jsonArray) {
+    for (QJsonValue info : jsonArray) {
         if (!info.isObject()) {
             qCWarning(MissionCommandListLog) << jsonFilename << "mavCmdArray should contain objects";
             return;
@@ -66,7 +65,7 @@ void MissionCommandList::_loadMavCmdInfoJson(const QString& jsonFilename, bool b
     }
 
     // Build id list
-    for (MAV_CMD id: _infoMap.keys()) {
+    for (MAV_CMD id : _infoMap.keys()) {
         _ids << id;
     }
 }

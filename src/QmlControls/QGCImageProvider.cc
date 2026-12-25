@@ -1,7 +1,7 @@
 #include "QGCImageProvider.h"
 
-#include <QtGui/QPainter>
 #include <QtGui/QFont>
+#include <QtGui/QPainter>
 
 QGCImageProvider::QGCImageProvider()
     : QQuickImageProvider(QQmlImageProviderBase::ImageType::Image)
@@ -25,7 +25,7 @@ QGCImageProvider::~QGCImageProvider()
     // qCDebug(ImageProtocolManagerLog) << Q_FUNC_INFO << this;
 }
 
-QImage QGCImageProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+QImage QGCImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
 {
     Q_UNUSED(requestedSize);
 

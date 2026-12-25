@@ -9,11 +9,11 @@
 
 #include "GeoMapItem.h"
 
-#include <QtQml/QQmlComponent>
-#include <QtQuick3D/QQuick3DObject>
-
 #include <algorithm>
 #include <cmath>
+
+#include <QtQml/QQmlComponent>
+#include <QtQuick3D/QQuick3DObject>
 
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
@@ -26,7 +26,8 @@ QGC_LOGGING_CATEGORY(GeoMapItemLog, "GeoMap.GeoMapItem")
 // Far enough off-screen for any plausible viewport
 static constexpr QPointF kParkedPosition{-1e6, -1e6};
 
-GeoMapItem::GeoMapItem(QQuickItem* parent) : QQuickItem(parent)
+GeoMapItem::GeoMapItem(QQuickItem* parent)
+    : QQuickItem(parent)
 {
     connect(this, &QQuickItem::visibleChanged, this, &GeoMapItem::_updateNode3DVisibility);
 }
@@ -34,6 +35,12 @@ GeoMapItem::GeoMapItem(QQuickItem* parent) : QQuickItem(parent)
 GeoMapItem::~GeoMapItem()
 {
     delete _node3D;
+}
+
+void GeoMapItem::componentComplete()
+{
+    QQuickItem::componentComplete();
+    _rebuildNode3D();
 }
 
 void GeoMapItem::setCoordinate(const QGeoCoordinate& coordinate)
@@ -216,6 +223,11 @@ void GeoMapItem::_setScenePosition(const QVector3D& scenePosition)
 
 void GeoMapItem::_rebuildNode3D()
 {
+    // The delegate uses the item's children. An item dropped while loading loses them before the node goes.
+    if (!isComponentComplete()) {
+        return;
+    }
+
     const bool hadNode = _node3D != nullptr;
     if (_node3D) {
         // Unhook from the scene immediately; deleteLater is safer than delete
@@ -296,11 +308,10 @@ void GeoMapItem::_updatePosition()
         altitude = _surfaceModel->terrainHeightAt(_coordinate);
     }
 
-    const QPointF world = TileMath::geoToWorld(_coordinate);
+    const QPointF world = _scene->worldFor(_coordinate);
     const double sceneZ = altitude * _scene->verticalScale() * _scene->terrainScale();
     const QPointF origin = _scene->sceneOrigin();
-    _setScenePosition(QVector3D(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()),
-                                static_cast<float>(sceneZ)));
+    _setScenePosition(QVector3D(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()), static_cast<float>(sceneZ)));
 
     GeoMapCamera* const camera = _scene->camera();
     if (!camera) {

@@ -58,8 +58,10 @@ def load_variants(path: Path = VARIANTS_JSON) -> list[DockerVariant]:
         for field in _STRING_FIELDS:
             if not isinstance(value[field], str):
                 raise ValueError(f"{context}.{field} must be a string")
-            if field != "package_pattern" and not value[field].strip():
+            if not field.endswith("_pattern") and not value[field].strip():
                 raise ValueError(f"{context}.{field} must not be empty")
+        if not (value["artifact_pattern"] or value["package_pattern"]):
+            raise ValueError(f"{context} must have an artifact_pattern or a package_pattern")
         build_args = value["build_args"]
         if not isinstance(build_args, dict) or not all(
             isinstance(key, str) and isinstance(item, str) for key, item in build_args.items()

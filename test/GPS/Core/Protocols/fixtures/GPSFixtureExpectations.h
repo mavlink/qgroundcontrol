@@ -11,20 +11,32 @@ namespace GPSFixture {
 // attitude.sbf: sha256 2d675d380a1c7ba39b9260cdebb027a4d3a14a8ba2363fb4fd3c2372e04c4ffe
 // relative.ubx: sha256 7c1d08d64d094c3fd4a444740e54062b2c9ac448121061f79e088a094f60ef18
 // gga.nmea: sha256 0230fe6aeb6669ec569922146afe8029f3d1bea016510027ced0df97547bfd51
-// synthetic-integrity.ubx: sha256 d9ff3e8b3d2d12a850f2c9be5da616852f3463a52bdcbe40ed3bd40ceadb42dc
+// mosaic-g5-rtk.sbf: sha256 1564d8b39eda4e393a0265ed01ad795f840279905c8c9f35eaf825bc1c3ab871
+// mosaic-g5-status.sbf: sha256 0b511d9879a3efc5a861dd9123e87ff0475cad596a4f9ef780ccf76a4a1acb58
+// lg290p-survey.gps: sha256 90fe0bd2f63de204d87ab4b3f6bb1a242241275cd5ddbc27cef2e3cfb3980253
+// lg290p-rtk.nmea: sha256 b898d3aefd3c28c330ac4321666d352a8db86ba0b4d827a156cfefd839c5af54
+// um980-bestnavxyz.gps: sha256 d41bdef273f87fcdcd50a18962cf50a6f9f8bd992a7a45a1eae526633571fd4d
+// um980-nmea.nmea: sha256 4f3eacf260e4290ab0e055e7c1a5be1149ab300fbdda0dbb339222e3e809f4c7
+// synthetic-integrity.ubx: sha256 653337f90a68254f97fd10e919c4be45ca5f9d84fc7ade1939d4b65ca31c2010
+// synthetic-navigation.ubx: sha256 64517effaf72463fc92e939bfc555929ba3cee9bec2936d7a4f5387eb0db56c5
+// synthetic-survey.ubx: sha256 02b46307ea862fd61523d694e9cc2d74a876439c429feaaa547a84f5c4765630
+// synthetic-base-commands.ubx: sha256 0de6b3b55273141b23aa4495cdaeacb7267350fcb32549596cd994a8bc24686b
+// synthetic-heading.ubx: sha256 dfd879bf016b4ca0f65cee899ce95e862023333cb2108ec8d570493ce31f9755
+// synthetic-heading.nmea: sha256 fa8ae24be959e08f928a041154fb7fd5005547329cad02ed7c25b62ea26602ff
+// synthetic-heading.sbf: sha256 8db2d934190b7caf13937c6efc4957ee6ed2cc0bac0778c16e87c8823324e3bf
+// synthetic-correction-age.ubx: sha256 edc1fd78dbbb15bb0a4d2dc148dc974fd30dce89794986a86b235afc8d5416cb
+// synthetic-correction-age.sbf: sha256 261462b1521967372371d8fe6c250119a74d8afc12827e158ad8b25cfb8b8a07
+// synthetic-correction-age.nmea: sha256 d5a5f3706a4a3e6a41bc07c4963beb5589ba7c31ea9c765950b22be3e9da7aff
+// synthetic-rf-status.sbf: sha256 b2d723d7864e934bd5d8146fefe6caecab27b771ede0f0561c54a87baaef64cf
+// synthetic-receiver-status.sbf: sha256 bca5ad88241a8b21499c057896135c8c5bc1f7f9c838a55f6840dd73c56133d1
 // synthetic-timeutc.ubx: sha256 f568418214f6829905c5a31a0393b965fc8502554cee1676262f27a6c84c9e5a
 // synthetic-gga.nmea: sha256 ea871d5dc40380020bc73ca8e241a32279416980ec2be9feb8479be8acbb4101
 // synthetic-gst.nmea: sha256 fac5d285a1b65b93519ac747eff5de27c657295e93f38319adacba7623c4c884
-// synthetic-valid.sbf: sha256 310a9e1c8ab6465be70f8002a59baa1bb68c09bd7afd03a25bb4dcf02e39a969
+// synthetic-valid.sbf: sha256 4b35c6a16fea8439d9ba14d6ead506cc90c50bb92b7a8202311782ee49e4e70b
 // synthetic-zero.sbf: sha256 28b5d4f1bd3904c412dcec10968a3a0442990331a8e11be34df0ecf7d49fb6cc
 // synthetic-unavailable.sbf: sha256 21fcf9601a73ca6368293183463dc1617c1ae6932dede14300fd1c46642390b3
 // synthetic-error.sbf: sha256 c5a7c2bc562dc6b786401ebf56516ba8313db1f5aa61b5a7ff72b852bc4d2137
 // synthetic-invalid-time.sbf: sha256 647c6b6ba756ecdabe8432247db11a65cd06cd49c873edb6df2733014786fa44
-struct Position { unsigned offset, size; double latitude, longitude, altitude; };
-inline constexpr Position positions[] = {
-    {0, 100, 53.4507228, -2.2402855, 42.701},
-    {1870, 36, 53.4507228, -2.2402855, 42.701},
-};
 struct Satellite { unsigned gnss, id, signal; int elevation, azimuth; bool used; };
 inline constexpr Satellite satellites[] = {
     {0, 2, 31, 18, 221, true},
@@ -87,10 +99,31 @@ inline constexpr double ggaLatitude = 53.450657;
 inline constexpr double ggaLongitude = -2.2404103333;
 inline constexpr double ggaAltitude = 56.0;
 inline constexpr double ggaSatellites = 6;
-struct Integrity { unsigned offset, size, spoofing, jamming; };
+struct Navigation { const char* file; unsigned offset, size, fix; unsigned long long utc; double latitude, longitude, msl, ellipsoid, horizontalAccuracy, verticalAccuracy, hdop, vdop, speed, course, courseAccuracy, velocityDown; int satellites; };
+inline constexpr Navigation navigation[] = {
+    {"navigation.ubx", 0, 2824, 4, 1638617698999638, 53.4507228, -2.2402855, 42.701, 91.184, 1.491, 2.065, 0.58, 0.83, 0.008, 0.0, 3.141592653589793, 0.009, 26},
+    {"synthetic-navigation.ubx", 0, 138, 5, 1709251197750000, -12.3456789, 123.4567891, 56.789, -45.678, 1.234, 2.345, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+    {"synthetic-navigation.ubx", 138, 182, 6, 1709251197750000, 12.500000286, -45.250000123, 45.6785, 34.5666, 0.0141, 0.0233, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+    {"synthetic-navigation.ubx", 320, 138, 4, 0, -12.3456789, 123.4567891, 56.789, -45.678, 1.234, 2.345, 0.77, 1.44, 5.727, 4.714570467416758, 0.02181644111700392, -0.678, 21},
+};
+struct Survey { unsigned offset, size; double latitude, longitude, height, accuracy; int duration; bool valid, active; };
+inline constexpr Survey surveys[] = {
+    {0, 48, 12.499646478881894, -45.25016427904842, -105.15783339738846, 2.3456, 321, false, true},
+    {48, 48, 12.499646478881894, -45.25016427904842, -105.15783339738846, 1.2345, 600, true, false},
+};
+inline constexpr int surveyInSeconds = 321;
+inline constexpr double surveyInAccuracy = 1.25;
+inline constexpr double fixedBaseLatitude = -12.345678987;
+inline constexpr double fixedBaseLongitude = 123.456789123;
+inline constexpr double fixedBaseHeight = -45.6789;
+inline constexpr double fixedBaseAccuracy = 1.25;
+struct Integrity { unsigned offset, size, spoofing, jamming, antenna; };
 inline constexpr Integrity integrity[] = {
-    {0, 24, 2, 0},
-    {24, 60, 2, 2},
+    {0, 24, 2, 0, 0},
+    {24, 60, 2, 2, 2},
+    {116, 68, 2, 1, 3},
+    {184, 20, 2, 3, 3},
+    {204, 16, 2, 2, 3},
 };
 struct Utc { unsigned offset, size; unsigned long long microseconds; };
 inline constexpr Utc utc[] = {

@@ -32,20 +32,21 @@ HOOK_RESULT_RE = re.compile(r"\b(Passed|Failed|Skipped)\b")
 HOOK_NAME_RE = re.compile(r"^(?P<name>.*?[^.\s])\.{3,}")
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 
-DOCS_HOOKS = ("markdownlint", "typos", "vale")
+DOCS_HOOKS = ("markdownlint", "typos")
 DOCS_PATHSPECS = ("docs/en/*.md", "docs/en/**/*.md")
 # Changing these rechecks every English page, so new rules apply to unchanged pages too.
 DOCS_FULL_SCAN_PATHSPECS = (
     ".pre-commit-config.yaml",
-    ".vale.ini",
+    "tools/configs/vale.ini",
     ".markdownlint*",
-    ".typos.toml",
+    "tools/configs/typos.toml",
     "tools/pre_commit.py",
 )
-# Manual-stage validators that download pinned tools; --ci runs them on the selected files, so each runs only when
-# its own inputs change.
-CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate", "runs-on-lint")
-# TruffleHog runs only as a local commit hook; --ci skips it unless SKIP is already set.
+# Manual-stage validators that download pinned tools.
+CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate")
+WIP_HOOKS = CI_MANUAL_HOOKS
+OPTIONAL_HOOKS = ("vale",)
+# TruffleHog runs only on explicit local request; --ci skips it unless SKIP is already set.
 CI_SKIPPED_HOOKS = ("trufflehog",)
 # Hooks whose environments --prepare-cache leaves out of the CI cache: the CI-skipped hooks and the
 # Renovate validator, which installs Renovate only on the rare runs that change its config.
@@ -78,12 +79,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--ci",
         action="store_true",
-        help="Write the GitHub Actions step summary and annotation, and also run the manual-stage CI "
-        "validators on the selected files",
+        help="Write the GitHub Actions step summary and annotation",
     )
     parser.add_argument(
         "--hook", action="append", default=[], metavar="ID", help="Run only this hook (repeatable)"
     )
+    parser.add_argument("--category", choices=("required", "required-wip", "optional"))
     parser.add_argument(
         "--docs",
         action="store_true",
@@ -107,7 +108,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Only install every hook environment the CI cache keeps (all hooks but "
         f"{', '.join(CACHE_SKIPPED_HOOKS)}), then prune unused environments",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.category and (args.docs or args.hook):
+        parser.error("--category cannot be combined with --docs or --hook")
+    return args
 
 
 def repo_root() -> Path:
@@ -116,6 +120,22 @@ def repo_root() -> Path:
 
 def ensure_precommit_available() -> bool:
     return shutil.which(RUNNER) is not None
+
+
+def manual_only_hook_ids() -> set[str]:
+    import yaml
+
+    config = yaml.safe_load(Path(".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    default_stages = config.get("default_stages", ["pre-commit", "manual"])
+    ids: set[str] = set()
+    for repo in config["repos"]:
+        for hook in repo["hooks"]:
+            stages = hook.get("stages", default_stages)
+            if "manual" in stages and "pre-commit" not in stages:
+                ids.add(hook["id"])
+                if alias := hook.get("alias"):
+                    ids.add(alias)
+    return ids
 
 
 def strip_ansi(value: str) -> str:
@@ -167,6 +187,7 @@ def rerun_command(args: argparse.Namespace) -> str:
         *(["--ci"] if args.ci else []),
         *(["--docs"] if args.docs else []),
         *(["--changed"] if args.changed else []),
+        *([f"--category {args.category}"] if args.category else []),
         *(f"--hook {hook}" for hook in args.hook),
     ]
     return " ".join([RERUN_COMMAND, *options])
@@ -296,6 +317,7 @@ def write_step_summary(
     title: str = "Pre-commit",
     selection: str = "",
     rerun: str,
+    advisory: bool = False,
 ) -> None:
     failures = failed_hooks(output)
     body = ""
@@ -307,6 +329,9 @@ def write_step_summary(
             + f"Reproduce with {code_span(rerun)}."
         )
     diff = run_captured(["git", "diff", "--stat"])
+    advisory_output = strip_ansi(output) if advisory else ""
+    if len(advisory_output) > 20_000:
+        advisory_output = advisory_output[:20_000] + "\n... truncated; see the full log"
     _write_step_summary(
         summary_section(
             title,
@@ -318,6 +343,7 @@ def write_step_summary(
             body=body,
             collapsed=[
                 ("Hook results", code_block("\n".join(extract_hook_lines(output)))),
+                ("Advisory output", code_block(advisory_output) if advisory else ""),
                 ("Files modified by hooks", code_block(diff.stdout) if diff.stdout.strip() else ""),
             ],
         )
@@ -396,14 +422,29 @@ def main(argv: list[str] | None = None) -> int:
                     write_results(results_dir, 0, "")
                 return 0
 
-            runs: list[tuple[list[str], Sequence[str], str | None]] = [
-                (selection, args.hook or (DOCS_HOOKS if args.docs else ()), None)
-            ]
-            rescan = docs_rescan_selection(args)
+            category_hooks = {
+                "required-wip": WIP_HOOKS,
+                "optional": OPTIONAL_HOOKS,
+            }
+            stage = "manual" if args.category in category_hooks else None
+            if args.hook:
+                manual_ids = manual_only_hook_ids()
+                automatic = [hook for hook in args.hook if hook not in manual_ids]
+                manual = [hook for hook in args.hook if hook in manual_ids]
+                runs: list[tuple[list[str], Sequence[str], str | None]] = []
+                if automatic:
+                    runs.append((selection, automatic, None))
+                if manual:
+                    runs.append((selection, manual, "manual"))
+            else:
+                hooks = category_hooks.get(args.category, DOCS_HOOKS if args.docs else ())
+                runs = [(selection, hooks, stage)]
+            if args.docs and not args.hook:
+                runs.append((selection, OPTIONAL_HOOKS, "manual"))
+            rescan = docs_rescan_selection(args) if args.category != "required-wip" else None
             if rescan:
-                runs.append((rescan, DOCS_HOOKS, None))
-            if args.ci and not args.docs and not args.hook:
-                runs.append((selection, CI_MANUAL_HOOKS, "manual"))
+                docs_hooks = OPTIONAL_HOOKS if args.category == "optional" else DOCS_HOOKS
+                runs.append((rescan, docs_hooks, stage))
             log_info("Running pre-commit checks...")
             print()
             returncode = 0
@@ -439,9 +480,12 @@ def main(argv: list[str] | None = None) -> int:
                     selection=describe_selection(selection)
                     + ("; every English page for the docs hooks" if rescan else ""),
                     rerun=rerun_command(args),
+                    advisory=args.category == "optional",
                 )
                 if returncode != 0:
-                    gh_error("Required pre-commit checks failed; see the job summary.")
+                    gh_error(
+                        f"{args.category or 'Required'} pre-commit checks failed; see the job summary."
+                    )
 
             if returncode != 0:
                 print()

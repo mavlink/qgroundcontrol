@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "MAVLinkMessageType.h"
 #include "MockLink.h"
 #include "UnitTest.h"
@@ -43,21 +45,20 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Creates a MockLink with default configuration
-    SharedLinkInterfacePtr createMockLink(const QString& name = "TestLink", bool highLatency = false);
+    /// A nonzero system ID adds a link to the specified vehicle instead of allocating a new ID.
+    SharedLinkInterfacePtr createMockLink(const QString& name = "TestLink", bool highLatency = false, quint32 systemId = 0);
 
     /// Creates a MockLink and waits for vehicle connection
-    Vehicle* createMockLinkAndWaitForVehicle(const QString& name = "TestLink",
-                                             MAV_AUTOPILOT autopilot = MAV_AUTOPILOT_PX4);
+    Vehicle* createMockLinkAndWaitForVehicle(const QString& name = "TestLink", MAV_AUTOPILOT autopilot = MAV_AUTOPILOT_PX4);
+
+    /// Connects another vehicle without waiting for the active vehicle to change. Both pointers are borrowed.
+    std::pair<Vehicle*, MockLink*> createAdditionalMockVehicle(const QString& name);
 
     /// Disconnects all links
     void disconnectAllLinks();
 
     /// Waits for a vehicle to connect
     Vehicle* waitForVehicleConnect(int timeoutMs = 0);
-
-    /// Waits for all vehicles to disconnect
-    bool waitForAllVehiclesDisconnect(int timeoutMs = 0);
 
 private:
     QList<SharedLinkInterfacePtr> _createdLinks;

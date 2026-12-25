@@ -4,56 +4,24 @@
 target_sources(
     QGCUnitTests
     PRIVATE
-        Runtime/GStreamerEnvironmentTest.cc
-        Runtime/GStreamerEnvironmentTest.h
-        Runtime/GStreamerHelpersTest.cc
-        Runtime/GStreamerHelpersTest.h
-        Runtime/GStreamerInitTest.cc
-        Runtime/GStreamerInitTest.h
-        Runtime/GStreamerTest.cc
-        Runtime/GStreamerTest.h
         GStreamerTestBase.cc
         GStreamerTestBase.h
         GStreamerTestHelpers.cc
         GStreamerTestHelpers.h
-        SelfTest/GstSelfTestPipelineTest.cc
-        SelfTest/GstSelfTestPipelineTest.h
-        HwBuffers/GstHwBuffersTest.cc
-        HwBuffers/GstHwBuffersTest.h
         HwBuffers/GstHwImageReadback.h
-        HwBuffers/gl/GstHwBuffersGlTest.cc
-        HwBuffers/gl/GstHwBuffersGlTest.h
-        Pipeline/GstRecordingSinkTest.cc
-        Pipeline/GstRecordingSinkTest.h
-        Pipeline/GstVideoReceiverComponentsTest.cc
-        Pipeline/GstVideoReceiverComponentsTest.h
-        Pipeline/GstVideoReceiverPipelineTest.cc
-        Pipeline/GstVideoReceiverPipelineTest.h
-        Pipeline/GstVideoReceiverReconnectTest.cc
-        Pipeline/GstVideoReceiverReconnectTest.h
-        Pipeline/GstVideoReceiverRecordingTest.cc
-        Pipeline/GstVideoReceiverRecordingTest.h
-        Pipeline/GstVideoReceiverStatsTest.cc
-        Pipeline/GstVideoReceiverStatsTest.h
         Pipeline/GstVideoReceiverTestBase.cc
         Pipeline/GstVideoReceiverTestBase.h
-        Source/GstSourceFactoryStreamTest.cc
-        Source/GstSourceFactoryStreamTest.h
-        Source/GstSourceFactoryTest.cc
-        Source/GstSourceFactoryTest.h
-        Source/RtpPacketCounterTest.cc
-        Source/RtpPacketCounterTest.h
-        Sink/GstQgcSinkControllerTest.cc
-        Sink/GstQgcSinkControllerTest.h
-        Sink/gstqgc/GstQgcSinkPipelineTest.cc
-        Sink/gstqgc/GstQgcSinkPipelineTest.h
-        Sink/gstqgc/GstQgcSinkTest.cc
-        Sink/gstqgc/GstQgcSinkTest.h
         Sink/gstqgc/GstQgcTestSupport.cc
         Sink/gstqgc/GstQgcTestSupport.h
-        Sink/gstqgc/GstQgcVideoFormatsTest.cc
-        Sink/gstqgc/GstQgcVideoFormatsTest.h
 )
+
+if(QGC_ENABLE_TSAN AND LINUX)
+    target_sources(
+        QGCUnitTests
+        PRIVATE
+            GLibLocksForTsan.cc
+    )
+endif()
 
 # Sink/ makes "gstqgc/GstQgcTestSupport.h" resolve the way the sources include the sink's headers
 # ("gstqgc/GstQgcSinkPolicy.h"). The tests look into the GPU paths, whose folders only the GStreamer library has on its
@@ -86,26 +54,37 @@ qt_add_resources(
 
 # Pipeline-free cases run in the Unit pass; classes that play pipelines, open sockets or use the GPU are Integration, so
 # a crash in a GPU path only takes down its own class.
-add_qgc_test(GStreamerEnvironmentTest LABELS Unit)
-add_qgc_test(GStreamerInitTest LABELS Unit)
-add_qgc_test(GStreamerTest LABELS Unit)
-add_qgc_test(GstHwBuffersTest LABELS Unit)
-add_qgc_test(GstQgcSinkControllerTest LABELS Unit)
-add_qgc_test(GstQgcSinkTest LABELS Unit)
-add_qgc_test(GstQgcVideoFormatsTest LABELS Unit)
-add_qgc_test(GstSourceFactoryTest LABELS Unit)
-add_qgc_test(GstVideoReceiverComponentsTest LABELS Unit)
-add_qgc_test(RtpPacketCounterTest LABELS Unit)
-add_qgc_test(GStreamerHelpersTest LABELS Integration)
-add_qgc_test(GstHwBuffersGlTest LABELS Integration GPU)
-add_qgc_test(GstQgcSinkPipelineTest LABELS Integration)
-add_qgc_test(GstRecordingSinkTest LABELS Integration)
-add_qgc_test(GstSelfTestPipelineTest LABELS Integration)
-add_qgc_test(GstSourceFactoryStreamTest LABELS Integration)
-add_qgc_test(GstVideoReceiverPipelineTest LABELS Integration SHARDS 2)
-add_qgc_test(GstVideoReceiverReconnectTest LABELS Integration)
-add_qgc_test(GstVideoReceiverRecordingTest LABELS Integration SHARDS 2)
-add_qgc_test(GstVideoReceiverStatsTest LABELS Integration)
+add_qgc_test_suites(
+    Runtime/GStreamerEnvironmentTest
+    Runtime/GStreamerInitTest
+    Runtime/GStreamerTest
+    HwBuffers/GstHwBuffersTest
+    Sink/GstQgcSinkControllerTest
+    Sink/gstqgc/GstQgcSinkTest
+    Sink/gstqgc/GstQgcVideoFormatsTest
+    Source/GstSourceFactoryTest
+    Pipeline/GstVideoReceiverComponentsTest
+    Source/RtpPacketCounterTest
+    LABELS Unit
+)
+add_qgc_test_suites(
+    Runtime/GStreamerHelpersTest
+    Pipeline/GstAudioBranchTest
+    Sink/gstqgc/GstQgcSinkPipelineTest
+    Pipeline/GstRecordingSinkTest
+    SelfTest/GstSelfTestPipelineTest
+    Source/GstSourceFactoryStreamTest
+    Pipeline/GstVideoReceiverReconnectTest
+    Pipeline/GstVideoReceiverStatsTest
+    LABELS Integration
+)
+add_qgc_test_suites(HwBuffers/gl/GstHwBuffersGlTest LABELS Integration GPU)
+add_qgc_test_suites(
+    Pipeline/GstVideoReceiverPipelineTest
+    Pipeline/GstVideoReceiverRecordingTest
+    LABELS Integration
+    SHARDS 2
+)
 
 # A GPU path's tests are built only where the GStreamer layer compiled the path
 # (src/VideoManager/GStreamer/HwBuffers/CMakeLists.txt): a test that skips then tells of the host, not of the build.
@@ -146,101 +125,48 @@ if(NOT _qgc_gst_previous_definitions STREQUAL "${_qgc_gst_definitions}")
 endif()
 
 if(_qgc_test_any_gpu_path)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/GstHwFrameTexturesTest.cc
-            HwBuffers/GstHwFrameTexturesTest.h
-    )
-    add_qgc_test(GstHwFrameTexturesTest LABELS Unit)
+    add_qgc_test_suites(HwBuffers/GstHwFrameTexturesTest LABELS Unit)
 endif()
 
 if(_qgc_test_dmabuf)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/dmabuf/GstHwBuffersDmaBufTest.cc
-            HwBuffers/dmabuf/GstHwBuffersDmaBufTest.h
-    )
-    add_qgc_test(GstHwBuffersDmaBufTest LABELS Unit)
+    add_qgc_test_suites(HwBuffers/dmabuf/GstHwBuffersDmaBufTest LABELS Unit)
     add_qgc_test(GstHwBuffersDmaBufPipelineTest LABELS Integration GPU)
 endif()
 
 if(_qgc_test_d3d)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/d3d/GstHwBuffersD3DTest.cc
-            HwBuffers/d3d/GstHwBuffersD3DTest.h
-    )
-    add_qgc_test(GstHwBuffersD3DTest LABELS Integration GPU)
+    add_qgc_test_suites(HwBuffers/d3d/GstHwBuffersD3DTest LABELS Integration GPU)
 endif()
 
 # The path is iOS's too; the test decodes with VideoToolbox's desktop decoder.
 if(MACOS AND _qgc_test_iosurface)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/apple/GstHwBuffersIOSurfaceTest.cc
-            HwBuffers/apple/GstHwBuffersIOSurfaceTest.h
-    )
-    add_qgc_test(GstHwBuffersIOSurfaceTest LABELS Integration GPU)
+    add_qgc_test_suites(HwBuffers/apple/GstHwBuffersIOSurfaceTest LABELS Integration GPU)
 endif()
 
 if(LINUX AND (_qgc_test_dmabuf OR _qgc_test_glmemory))
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/GstHwBuffersGlReadbackTest.cc
-            HwBuffers/GstHwBuffersGlReadbackTest.h
-    )
     # Needs Qt on EGL, which the offscreen QPA lacks: xcb with xcb_egl, falling back to offscreen (and skipping)
     # without an X display.
-    add_qgc_test(
-        GstHwBuffersGlReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb"
-                                                                           "QT_XCB_GL_INTEGRATION=set:xcb_egl"
-    )
+    add_qgc_test_suites(HwBuffers/GstHwBuffersGlReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb" "QT_XCB_GL_INTEGRATION=set:xcb_egl")
 endif()
 
 if(LINUX AND _qgc_test_any_gpu_path)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/GstHwBuffersRhiCaptureTest.cc
-            HwBuffers/GstHwBuffersRhiCaptureTest.h
-    )
     # Qt Quick on OpenGL, on the offscreen platform with GLX (Mesa llvmpipe), as VideoStreamOutputRenderTest has it,
     # and with the threaded render loop, whose order of initialisation the test needs.
-    add_qgc_test(
-        GstHwBuffersRhiCaptureTest LABELS Integration NoSanitizer
-        ENV_MODIFICATION "QT_QUICK_BACKEND=set:rhi" "QSG_RHI_BACKEND=set:opengl" "QSG_RENDER_LOOP=set:threaded"
+    add_qgc_test_suites(
+        HwBuffers/GstHwBuffersRhiCaptureTest LABELS Integration NoSanitizer ENV_MODIFICATION "QT_QUICK_BACKEND=set:rhi" "QSG_RHI_BACKEND=set:opengl" "QSG_RENDER_LOOP=set:threaded"
     )
 endif()
 
 if(_qgc_test_dmabuf_vulkan)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            HwBuffers/GstHwBuffersVulkanReadbackTest.cc
-            HwBuffers/GstHwBuffersVulkanReadbackTest.h
-    )
     # Needs a platform plugin with Vulkan support, which the offscreen QPA lacks too.
-    add_qgc_test(
-        GstHwBuffersVulkanReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb"
-    )
+    add_qgc_test_suites(HwBuffers/GstHwBuffersVulkanReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb")
 endif()
 
 # The GstHarness tests need gst-check, which the GStreamer layer finds only for test builds and only where the SDK or
 # distribution ships it (src/VideoManager/GStreamer/CMakeLists.txt).
 if(TARGET GStreamer::Check)
-    target_sources(
-        QGCUnitTests
-        PRIVATE
-            Source/GstSourceFactoryHarnessTest.cc
-            Source/GstSourceFactoryHarnessTest.h
-            Sink/gstqgc/GstQgcSinkHarnessTest.cc
-            Sink/gstqgc/GstQgcSinkHarnessTest.h
+    add_qgc_test_suites(
+        Sink/gstqgc/GstQgcSinkHarnessTest
+        Source/GstSourceFactoryHarnessTest
+        LABELS Unit
     )
-    add_qgc_test(GstQgcSinkHarnessTest LABELS Unit)
-    add_qgc_test(GstSourceFactoryHarnessTest LABELS Unit)
 endif()

@@ -7,11 +7,24 @@ from typing import Any
 from ci.planning.detect_changes import PYTHON_ENVIRONMENT_FILES
 
 from ..._helpers import evaluate_expression, load_workflow, workflow_names
+from .._workflows import path_filter_covers
 
 # Paths that deliberately start only a push build.
 PUSH_ONLY_PATHS = {
-    # RunsOn reads runs-on.yml from the default branch, so a pull request would not exercise it.
-    "vm-builds.yml": {".github/runs-on.yml"},
+    # RunsOn reads runs-on.yml from the default branch, so a pull request would not exercise it. The
+    # rest is shared with other jobs, and the VM builds are too slow to repeat what those check.
+    "vm-builds.yml": {
+        ".github/build-config.json",
+        ".github/runs-on.yml",
+        "CMakePresets.json",
+        "cmake/presets/**",
+        "tools/ci/runner/apt_install_retry.py",
+        "tools/setup/install_dependencies/**",
+        "tools/setup/install_python.py",
+        "tools/setup/install_qt.py",
+        "tools/setup/install_uv.py",
+        "tools/setup/qt_installer/**",
+    },
     # A pull request that changes only the locked Python environment builds Linux alone.
     "devcontainer.yml": set(PYTHON_ENVIRONMENT_FILES),
 }
@@ -40,6 +53,14 @@ def test_push_and_pull_request_path_filters_agree() -> None:
         assert [path for path in push if path not in push_only] == pull_request, name
         compared.add(name)
     assert set(PUSH_ONLY_PATHS) <= compared
+
+
+def test_quick_start_tries_the_setup_that_vm_builds_leave_to_it() -> None:
+    quick_start = _triggers("quick-start.yml")["pull_request"]["paths"]
+    # Neither is part of a developer's setup: one is the runner pools, one CI's apt wrapper.
+    ci_only = {".github/runs-on.yml", "tools/ci/runner/apt_install_retry.py"}
+    for path in PUSH_ONLY_PATHS["vm-builds.yml"] - ci_only:
+        assert path_filter_covers(path.replace("**", "file"), quick_start), path
 
 
 def test_release_tags_start_every_tag_workflow_through_one_filter() -> None:

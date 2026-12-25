@@ -1,11 +1,11 @@
 #pragma once
 
 #include "Common.h"
-#include "VehicleTypes.h"
-#include "MAVLinkMessageType.h"
 #include "MAVLinkEnums.h"
+#include "MAVLinkMessageType.h"
 #include "QGCMAVLinkTypes.h"
 #include "QmlObjectListModel.h"
+#include "VehicleTypes.h"
 
 class Vehicle;
 
@@ -14,13 +14,15 @@ class Vehicle;
 
 namespace ActuatorActions {
 
-struct Config {
-    enum class Type {
-        beep = ACTUATOR_CONFIGURATION_BEEP,                            ///< beep actuator
-        set3DModeOn = ACTUATOR_CONFIGURATION_3D_MODE_ON,               ///< motors: enable 3D mode (reversible)
-        set3DModeOff = ACTUATOR_CONFIGURATION_3D_MODE_OFF,             ///< motors: disable 3D mode (reversible)
-        setSpinDirection1 = ACTUATOR_CONFIGURATION_SPIN_DIRECTION1,    ///< motors: set spin direction 1
-        setSpinDirection2 = ACTUATOR_CONFIGURATION_SPIN_DIRECTION2,    ///< motors: set spin direction 2
+struct Config
+{
+    enum class Type
+    {
+        beep = ACTUATOR_CONFIGURATION_BEEP,                          ///< beep actuator
+        set3DModeOn = ACTUATOR_CONFIGURATION_3D_MODE_ON,             ///< motors: enable 3D mode (reversible)
+        set3DModeOff = ACTUATOR_CONFIGURATION_3D_MODE_OFF,           ///< motors: disable 3D mode (reversible)
+        setSpinDirection1 = ACTUATOR_CONFIGURATION_SPIN_DIRECTION1,  ///< motors: set spin direction 1
+        setSpinDirection2 = ACTUATOR_CONFIGURATION_SPIN_DIRECTION2,  ///< motors: set spin direction 2
     };
 
     QString typeToLabel() const;
@@ -34,10 +36,11 @@ class Action : public QObject
 {
     Q_OBJECT
 public:
-    Action(QObject* parent, const Config& action, const QString& label,
-            int outputFunction, Vehicle* vehicle);
+    Action(QObject* parent, const Config& action, const QString& label, int outputFunction, Vehicle* vehicle);
 
-    Q_PROPERTY(QString label                     READ label              CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
 
@@ -62,8 +65,10 @@ class ActionGroup : public QObject
 public:
     ActionGroup(QObject* parent, const QString& label, Config::Type type);
 
-    Q_PROPERTY(QString label                     READ label              CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* actions       READ actions            CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             label   READ label   CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* actions READ actions CONSTANT)
+    // clang-format on
 
     QmlObjectListModel* actions() { return _actions; }
     const QString& label() const { return _label; }
@@ -74,8 +79,8 @@ public:
 
 private:
     const QString _label;
-    QmlObjectListModel* _actions = new QmlObjectListModel(this); ///< list of Action*
+    QmlObjectListModel* _actions = new QmlObjectListModel(this);  ///< list of Action*
     const Config::Type _type;
 };
 
-} // namespace ActuatorActions
+}  // namespace ActuatorActions

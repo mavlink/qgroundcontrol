@@ -13,6 +13,7 @@
 #include "UBX/UBXMessageSchema.h"
 
 namespace UBX {
+
 enum class Board : uint8_t
 {
     unknown = 0,
@@ -39,8 +40,8 @@ struct ReceiverProfile
     bool rtcmOutput = false;
     /// The board alone tells whether it can be a base station.
     bool baseCapabilityKnown = false;
-    /// GPS L5 is broadcast unhealthy while pre-operational; L1/L5 receivers take the L1 health flag instead.
-    bool l5HealthOverride = false;
+    /// Enable GPS L5 tracking and use the L1 health flag for L5 on these receivers.
+    bool gpsL5 = false;
     /// Measurement period (CFG-RATE-MEAS) until RTCM output starts. F9P computes 5 Hz with RTK and four constellations
     /// on firmware 1.50 and later; X20 could run at 25 Hz, but drops out at 115200 baud with RTK.
     uint16_t measurementPeriodMs = 100;
@@ -55,28 +56,12 @@ inline constexpr std::array RECEIVER_PROFILES = {
     ReceiverProfile{.board = Board::u_blox6, .hardwareVersion = "00040007", .baseCapabilityKnown = true},
     ReceiverProfile{.board = Board::u_blox7, .hardwareVersion = "00070000", .baseCapabilityKnown = true},
     ReceiverProfile{.board = Board::u_blox8, .hardwareVersion = "00080000"},
-    ReceiverProfile{
-        .board = Board::u_blox9, .hardwareVersion = "00190000", .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox9_F9P_L1L2,
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .measurementPeriodMs = 200,
-                    .protocol27 = true},
-    ReceiverProfile{
-        .board = Board::u_blox10, .hardwareVersion = "000A0000", .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5,
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .l5HealthOverride = true,
-                    .measurementPeriodMs = 200,
-                    .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9, .hardwareVersion = "00190000", .baseCapabilityKnown = true, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9_F9P_L1L2, .rtcmOutput = true, .baseCapabilityKnown = true, .measurementPeriodMs = 200, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox10, .hardwareVersion = "000A0000", .baseCapabilityKnown = true, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5, .rtcmOutput = true, .baseCapabilityKnown = true, .gpsL5 = true, .measurementPeriodMs = 200, .protocol27 = true},
     ReceiverProfile{.board = Board::u_blox10_L1L5, .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox_X20,
-                    .hardwareVersion = "000B0000",
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .l5HealthOverride = true,
-                    .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox_X20, .hardwareVersion = "000B0000", .rtcmOutput = true, .baseCapabilityKnown = true, .gpsL5 = true, .protocol27 = true},
 };
 
 [[nodiscard]] constexpr ReceiverProfile receiverProfile(Board board)
@@ -99,6 +84,7 @@ inline constexpr std::array RECEIVER_PROFILES = {
     }
     return Board::unknown;
 }
+
 }  // namespace UBX
 
 /// u-blox receiver configuration as data: the CFG-VALSET batches of protocol 27 and later, the CFG-PRT, CFG-RATE,
@@ -110,11 +96,20 @@ namespace UBX::Plan {
 inline constexpr std::chrono::milliseconds CONFIG_TIMEOUT{250};
 /// The u-blox 8 protocol has CFG commands acknowledged within one second.
 inline constexpr std::chrono::milliseconds LEGACY_REPLY_TIMEOUT{1000};
+/// Consecutive streaming services allowed to finish without settling another RTCM output.
+inline constexpr unsigned LEGACY_RTCM_STALL_LIMIT = 5;
 /// Slow factory NMEA output can delay a MON-VER response by over a second.
 inline constexpr std::chrono::milliseconds IDENTITY_TIMEOUT{2000};
+/// Reserve the last part of the same deadline for one lost read-only poll.
+inline constexpr std::chrono::milliseconds IDENTITY_RETRY_WINDOW{500};
 inline constexpr std::chrono::milliseconds PORT_TIMEOUT{2000};
 /// Traffic the baud probe drains before polling MON-VER.
 inline constexpr std::chrono::milliseconds BAUD_PROBE_DRAIN{20};
+/// CFG-RST with navBbrMask 0 and resetMode 2 restarts GNSS only, preserving settings and the connection.
+inline constexpr std::array<uint8_t, 4> GNSS_HOT_START{0x00, 0x00, 0x02, 0x00};
+inline constexpr std::chrono::milliseconds GNSS_RESTART_SETTLE{500};
+/// A 1 Hz NEO-F9P can defer NAV-SVIN until its next navigation update. Allow time for the reply to reach the host.
+inline constexpr std::chrono::milliseconds SURVEY_PROBE_TIMEOUT{1500};
 inline constexpr std::chrono::milliseconds SURVEY_STOP_TIMEOUT{3000};
 inline constexpr std::chrono::milliseconds SURVEY_STOP_POLL{100};
 /// An unwanted message is disabled at most this often; some cannot be disabled.
@@ -131,10 +126,11 @@ inline constexpr size_t VALSET_CAPACITY = 256;
 inline constexpr uint8_t NO_OUTPUT = 0;
 /// Base stations always use the stationary navigation model.
 inline constexpr uint8_t STATIONARY_DYNAMIC_MODEL = 2;
+inline constexpr uint8_t PORTABLE_DYNAMIC_MODEL = 0;
 /// NAV-SAT every tenth survey epoch.
 inline constexpr uint8_t SURVEY_SATELLITE_RATE = 10;
-/// Satellites every 2 s at the 1 Hz base rate, as during a 5 Hz survey; the survey divisor would exceed the 5 s
-/// freshness of satellite reports.
+/// Satellites every 2 s at the 1 Hz base rate, as during a 5 Hz survey; the survey divisor would leave no margin
+/// before the satellite report expires.
 inline constexpr uint8_t BASE_SATELLITE_INFO_RATE = 2;
 inline constexpr uint8_t SURVEY_STATUS_RATE = 5;
 /// RTCM output only needs 1 Hz; the survey keeps the faster navigation rate because it converges faster.
@@ -200,10 +196,17 @@ struct ValsetBatch
 /// Stops RTCM output, including observations a previous session left in the other MSM format.
 [[nodiscard]] ValsetBatch disableRTCMOutput();
 [[nodiscard]] ValsetBatch disableTimeMode();
+/// The motion model receivers ship with, instead of the stationary one of a base.
+[[nodiscard]] ValsetBatch portableNavigation();
+/// Accepts RTCM corrections. Receivers without RTK reject it.
+[[nodiscard]] ValsetBatch correctionInput();
+/// Position, satellite and accuracy output on one port. Receivers without that port reject it.
+[[nodiscard]] std::vector<ValsetBatch> positionOutput(MsgOutPort port);
 [[nodiscard]] ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed);
-/// Base output at 1 Hz: station position, observations in the selected MSM format and GLONASS biases.
-[[nodiscard]] ValsetBatch rtcmOutput(bool compactObservations);
+/// Base output at 1 Hz: station position, the observations of GPS and of the constellations @a base selects, in its
+/// MSM format, and GLONASS biases with GLONASS observations. A constellation left out has its output set to zero.
+[[nodiscard]] ValsetBatch rtcmOutput(const GPSBaseStationConfig& base);
 
 /// Messages a protocol 27+ receiver can send unasked and their CFG-MSGOUT keys, which a message ID does not imply.
 struct UnexpectedOutput
@@ -212,9 +215,8 @@ struct UnexpectedOutput
     MsgOutKey key;
 };
 
-inline constexpr std::array<UnexpectedOutput, 3> UNEXPECTED_OUTPUT{{{Msg::RXM_RAWX, Cfg::MSGOUT_UBX_RXM_RAWX},
-                                                                    {Msg::RXM_SFRBX, Cfg::MSGOUT_UBX_RXM_SFRBX},
-                                                                    {Msg::NAV_TIMEGPS, Cfg::MSGOUT_UBX_NAV_TIMEGPS}}};
+inline constexpr std::array<UnexpectedOutput, 3> UNEXPECTED_OUTPUT{
+    {{Msg::RXM_RAWX, Cfg::MSGOUT_UBX_RXM_RAWX}, {Msg::RXM_SFRBX, Cfg::MSGOUT_UBX_RXM_SFRBX}, {Msg::NAV_TIMEGPS, Cfg::MSGOUT_UBX_NAV_TIMEGPS}}};
 
 /// Disables unexpected output; the reply is not awaited.
 [[nodiscard]] ValsetBatch disableMessage(MsgOutKey key);
@@ -261,7 +263,8 @@ struct RTCMOutput
     RTCMContent content;
 };
 
-[[nodiscard]] std::array<RTCMOutput, 6> legacyRTCMOutput(bool compactObservations);
+/// Acknowledging a disabled output must not count as successful observation setup.
+[[nodiscard]] std::array<RTCMOutput, 6> legacyRTCMOutput(const GPSBaseStationConfig& base);
 [[nodiscard]] CfgTmode3 legacySurveyIn(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] CfgTmode3 legacyFixedBase(const GPSBaseStationConfig::Fixed& fixed);
 

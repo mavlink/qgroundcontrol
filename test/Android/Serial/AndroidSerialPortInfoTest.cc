@@ -4,7 +4,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QTest>
 
 #include "AndroidSerialAccess.h"
@@ -17,8 +16,7 @@ namespace {
 bool writeTreeFile(const QDir& dir, const QString& path, const QByteArray& content = QByteArray())
 {
     QFile file(dir.filePath(path));
-    return dir.mkpath(QFileInfo(file).path()) && file.open(QIODevice::WriteOnly) &&
-           (file.write(content) == content.size());
+    return dir.mkpath(QFileInfo(file).path()) && file.open(QIODevice::WriteOnly) && (file.write(content) == content.size());
 }
 
 /// Adds a tty to a sysfs tree. The kernel has a tty as a directory under its device, to which the tty links back
@@ -26,10 +24,8 @@ bool writeTreeFile(const QDir& dir, const QString& path, const QByteArray& conte
 bool addSysfsTty(const QDir& dir, const QString& device, const QString& name)
 {
     const QString tty = device + QStringLiteral("/tty/") + name;
-    return dir.mkpath(tty) && dir.mkpath(device + QStringLiteral("/driver")) &&
-           dir.mkpath(QStringLiteral("sys/class/tty")) &&
-           QFile::link(dir.filePath(device), dir.filePath(tty + QStringLiteral("/device"))) &&
-           QFile::link(dir.filePath(tty), dir.filePath(QStringLiteral("sys/class/tty/") + name));
+    return dir.mkpath(tty) && dir.mkpath(device + QStringLiteral("/driver")) && dir.mkpath(QStringLiteral("sys/class/tty")) &&
+        QFile::link(dir.filePath(device), dir.filePath(tty + QStringLiteral("/device"))) && QFile::link(dir.filePath(tty), dir.filePath(QStringLiteral("sys/class/tty/") + name));
 }
 
 }  // namespace
@@ -42,9 +38,7 @@ void AndroidSerialPortInfoTest::init()
 
 void AndroidSerialPortInfoTest::_posixPortsAreListedAndDescribedBySysfs()
 {
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
 
     for (const char* node : {"dev/ttyUSB0", "dev/ttyS1", "dev/ttyS2", "dev/ttyACM3", "dev/ttyMT1", "dev/tty0"}) {
         QVERIFY(writeTreeFile(dir, QString::fromLatin1(node)));
@@ -69,17 +63,14 @@ void AndroidSerialPortInfoTest::_posixPortsAreListedAndDescribedBySysfs()
     QVERIFY(addSysfsTty(dir, QStringLiteral("sys/devices/platform/mtk-uart"), QStringLiteral("ttyMT2")));
     // A terminal of the kernel's, which has no driver. The node ttyACM3 is one that sysfs does not know.
     QVERIFY(dir.mkpath(QStringLiteral("sys/devices/virtual/tty/tty0")));
-    QVERIFY(QFile::link(dir.filePath(QStringLiteral("sys/devices/virtual/tty/tty0")),
-                        dir.filePath(QStringLiteral("sys/class/tty/tty0"))));
+    QVERIFY(QFile::link(dir.filePath(QStringLiteral("sys/devices/virtual/tty/tty0")), dir.filePath(QStringLiteral("sys/class/tty/tty0"))));
 
-    const QList<QSerialPortInfo> ports =
-        QSerialPortInfo::posixPorts(dir.filePath(QStringLiteral("dev")), dir.filePath(QStringLiteral("sys/class/tty")));
+    const QList<QSerialPortInfo> ports = QSerialPortInfo::posixPorts(dir.filePath(QStringLiteral("dev")), dir.filePath(QStringLiteral("sys/class/tty")));
     QStringList names;
     for (const QSerialPortInfo& port : ports) {
         names.append(port.portName());
     }
-    QCOMPARE(names, QStringList({QStringLiteral("ttyACM3"), QStringLiteral("ttyMT1"), QStringLiteral("ttyS1"),
-                                 QStringLiteral("ttyUSB0")}));
+    QCOMPARE(names, QStringList({QStringLiteral("ttyACM3"), QStringLiteral("ttyMT1"), QStringLiteral("ttyS1"), QStringLiteral("ttyUSB0")}));
 
     const QSerialPortInfo& adapter = ports[3];
     QCOMPARE(adapter.systemLocation(), dir.filePath(QStringLiteral("dev/ttyUSB0")));
@@ -102,15 +93,12 @@ void AndroidSerialPortInfoTest::_posixPortsAreListedAndDescribedBySysfs()
 void AndroidSerialPortInfoTest::_posixSettingAddsToTheUsbPorts()
 {
     // A device with one serial port of its own. The machine that runs the test may have none that it may open.
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
     QVERIFY(dir.mkpath(QStringLiteral("dev")));
     QVERIFY(QFile(dir.filePath(QStringLiteral("dev/ttyS1"))).open(QIODevice::WriteOnly));
     const auto listedNames = [&dir] {
         QStringList names;
-        const QList<QSerialPortInfo> listed = QSerialPortInfo::availablePorts(
-            dir.filePath(QStringLiteral("dev")), dir.filePath(QStringLiteral("sys/class/tty")));
+        const QList<QSerialPortInfo> listed = QSerialPortInfo::availablePorts(dir.filePath(QStringLiteral("dev")), dir.filePath(QStringLiteral("sys/class/tty")));
         for (const QSerialPortInfo& port : listed) {
             names.append(port.portName());
         }
@@ -130,16 +118,17 @@ void AndroidSerialPortInfoTest::_posixSettingAddsToTheUsbPorts()
 
 void AndroidSerialPortInfoTest::_nodeOfAUsbDeviceThatJavaListsIsLeftOut()
 {
-    QTemporaryDir root;
-    QVERIFY(root.isValid());
-    const QDir dir(root.path());
+    const QDir dir(tempDirPath());
     // A serial node of a USB device that the kernel drives, on bus 1.
     const auto addUsbNode = [&dir](int deviceNumber, const QString& interface, const QString& name) {
         const QString usbDevice = QStringLiteral("sys/devices/usb1/1-%1/").arg(deviceNumber);
+        // clang-format off
         return writeTreeFile(dir, usbDevice + QStringLiteral("idVendor"), "2dae\n") &&
                writeTreeFile(dir, usbDevice + QStringLiteral("busnum"), "1\n") &&
                writeTreeFile(dir, usbDevice + QStringLiteral("devnum"), QByteArray::number(deviceNumber) + '\n') &&
-               addSysfsTty(dir, usbDevice + interface, name) && writeTreeFile(dir, QStringLiteral("dev/") + name);
+               addSysfsTty(dir, usbDevice + interface, name) &&
+               writeTreeFile(dir, QStringLiteral("dev/") + name);
+        // clang-format on
     };
     QVERIFY(addUsbNode(2, QStringLiteral("1-2:1.0"), QStringLiteral("ttyACM0")));
     QVERIFY(addUsbNode(9, QStringLiteral("1-9:1.0"), QStringLiteral("ttyACM1")));
@@ -153,15 +142,13 @@ void AndroidSerialPortInfoTest::_nodeOfAUsbDeviceThatJavaListsIsLeftOut()
         port.portName = QSerialPortInfo::portNameFromSystemLocation(location);
         return QSerialPortInfo(port);
     };
-    const QStringList usbLocations = {QStringLiteral("/dev/bus/usb/001/002"), QStringLiteral("/dev/bus/usb/001/009#p0"),
-                                      QStringLiteral("/dev/bus/usb/001/009#p1")};
+    const QStringList usbLocations = {QStringLiteral("/dev/bus/usb/001/002"), QStringLiteral("/dev/bus/usb/001/009#p0"), QStringLiteral("/dev/bus/usb/001/009#p1")};
     java().ports = {usbPort(usbLocations[0]), usbPort(usbLocations[1]), usbPort(usbLocations[2])};
     AndroidSerialAccess::setUsePosixSerial(true);
     const auto restoreSetting = qScopeGuard([] { AndroidSerialAccess::setUsePosixSerial(false); });
 
     QStringList listed;
-    const QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts(dir.filePath(QStringLiteral("dev")),
-                                                                         dir.filePath(QStringLiteral("sys/class/tty")));
+    const QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts(dir.filePath(QStringLiteral("dev")), dir.filePath(QStringLiteral("sys/class/tty")));
     for (const QSerialPortInfo& port : ports) {
         listed.append(port.systemLocation());
     }
@@ -233,4 +220,4 @@ void AndroidSerialPortInfoTest::_portInfoIsFoundByTheStableNameOfAPort()
     QVERIFY(QSerialPortInfo(QString()).isNull());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortInfoTest)

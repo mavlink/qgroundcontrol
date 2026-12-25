@@ -13,6 +13,8 @@ private slots:
     void _satelliteExpiryDoesNotRenewLiveness();
     void _passiveInputProblems_data();
     void _passiveInputProblems();
+    void _setsUpPositionBeforeListening_data();
+    void _setsUpPositionBeforeListening();
     void _inputMonitorClassification();
 #ifndef QGC_NO_SERIAL_LINK
     void _finishedReceiverReleasesReservation_data();
@@ -23,6 +25,7 @@ private slots:
     void _missingTransportReportsOpenFailure_data();
     void _missingTransportReportsOpenFailure();
     void _workerLifecycle();
+    void _exchangesDataWithPassiveReceiver();
     void _configuredReceiverReportsReadyThenLoss_data();
     void _configuredReceiverReportsReadyThenLoss();
     void _quectelConsentRefusal_data();

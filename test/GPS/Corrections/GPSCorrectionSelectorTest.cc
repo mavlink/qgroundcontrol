@@ -5,8 +5,8 @@
 #include "GPSCorrectionSelector.h"
 
 namespace {
-bool submit(GPSCorrectionSelector& selector, GPSCorrectionSettings::CorrectionSource source, qint64 now,
-            const QString& instance = {})
+
+bool submit(GPSCorrectionSelector& selector, GPSCorrectionSettings::CorrectionSource source, qint64 now, const QString& instance = {})
 {
     return selector.submit(source, instance, now, now);
 }
@@ -20,6 +20,7 @@ GPSCorrectionSettings::CorrectionSource activeSource(const GPSCorrectionSelector
 {
     return static_cast<GPSCorrectionSettings::CorrectionSource>(selectedStream(selector, now).source);
 }
+
 }  // namespace
 
 void GPSCorrectionSelectorTest::_submittedFramesAreClassified_data()
@@ -72,9 +73,7 @@ void GPSCorrectionSelectorTest::_atomicConfigurationAndReplacement()
     constexpr qint64 now = 100000;
     GPSCorrectionSelector selector;
     selector.beginSource(GPSCorrectionSettings::Ntrip, now);
-    const auto update = [&selector]() {
-        return submit(selector, GPSCorrectionSettings::Ntrip, now, QStringLiteral("caster"));
-    };
+    const auto update = [&selector]() { return submit(selector, GPSCorrectionSettings::Ntrip, now, QStringLiteral("caster")); };
     QVERIFY(update());
     selector.configure(GPSCorrectionSettings::Udp, now);
     QVERIFY(!update());
@@ -116,9 +115,7 @@ void GPSCorrectionSelectorTest::_peerSelectionDoesNotInterleave()
     qint64 now = 100000;
     GPSCorrectionSelector selector;
     selector.beginSource(GPSCorrectionSettings::Udp, now);
-    const auto observe = [&](const QString& instance) {
-        return submit(selector, GPSCorrectionSettings::Udp, now, instance);
-    };
+    const auto observe = [&](const QString& instance) { return submit(selector, GPSCorrectionSettings::Udp, now, instance); };
     QVERIFY(observe(QStringLiteral("first")));
     for (int i = 0; i < 20; ++i) {
         now += 100;
@@ -156,8 +153,7 @@ void GPSCorrectionSelectorTest::_sessionAndReceiptValidation()
     QVERIFY(!submit(selector, GPSCorrectionSettings::Ntrip, now));
     selector.beginSource(GPSCorrectionSettings::Ntrip, now);
     QVERIFY(!selector.submit(GPSCorrectionSettings::Ntrip, {}, now + 1, now));
-    QVERIFY(!selector.submit(GPSCorrectionSettings::Ntrip, {}, now - GPSCorrectionSelector::FRESHNESS_TIMEOUT.count(),
-                             now));
+    QVERIFY(!selector.submit(GPSCorrectionSettings::Ntrip, {}, now - GPSCorrectionSelector::FRESHNESS_TIMEOUT.count(), now));
     QVERIFY(!selector.selectedStream(now));
     QVERIFY(submit(selector, GPSCorrectionSettings::Ntrip, now));
 }
@@ -166,8 +162,7 @@ void GPSCorrectionSelectorTest::_endingSourcesFailsOver()
 {
     qint64 now = 100000;
     GPSCorrectionSelector selector;
-    for (const GPSCorrectionSettings::CorrectionSource source :
-         {GPSCorrectionSettings::Udp, GPSCorrectionSettings::Ntrip, GPSCorrectionSettings::LocalReceiver}) {
+    for (const GPSCorrectionSettings::CorrectionSource source : {GPSCorrectionSettings::Udp, GPSCorrectionSettings::Ntrip, GPSCorrectionSettings::LocalReceiver}) {
         selector.beginSource(source, now);
     }
     (void) submit(selector, GPSCorrectionSettings::Udp, now, QStringLiteral("peer"));
@@ -209,4 +204,4 @@ void GPSCorrectionSelectorTest::_endingSelectedSessionInvalidatesOutput()
     QVERIFY(!submit(selector, GPSCorrectionSettings::Ntrip, now));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCorrectionSelectorTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSCorrectionSelectorTest)

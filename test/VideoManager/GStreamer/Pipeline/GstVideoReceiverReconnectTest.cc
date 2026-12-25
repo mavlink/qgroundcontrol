@@ -36,10 +36,8 @@ constexpr int kBusyWorkerWindowMs = static_cast<int>(7 * kHeldWorkerHeartbeat.co
 void GstVideoReceiverReconnectTest::_testPermanentFailureStops()
 {
     Receiver stream(QStringLiteral("ftp://127.0.0.1:5600/video"), /*autoReconnect=*/true);
-    expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Unsupported URI scheme")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Video stream stopped:")));
+    expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg, QRegularExpression(QStringLiteral("^Unsupported URI scheme")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
     stream.receiver->setActive(true);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -63,10 +61,8 @@ void GstVideoReceiverReconnectTest::_testReconnectBacksOffAfterFailedStart()
     Receiver stream(loopbackUri(QLatin1StringView("udp265"), portBlocker.localPort()), /*autoReconnect=*/true);
 
     // The start fails on the bound port; the retry, once it is free, succeeds.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer error from ")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Failed to start")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to start")));
     // Timed from the start, which fails at once: the retry comes at least the first reconnect delay later however
     // late this thread sees the state changes.
     QElapsedTimer clock;
@@ -104,10 +100,8 @@ void GstVideoReceiverReconnectTest::_testUnresponsiveRtspServer()
     // Either rtspsrc gives up on the unanswered OPTIONS after its TCP timeout, a second here rather than the app's
     // five, or the first-frame watchdog fires first; which one warns depends on the host's timing, and the receiver's
     // reaction is what is checked.
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer error from |^Video stream stopped:")));
-    Receiver stream(GstReceiverTimings{.rtspTcpTimeout = std::chrono::seconds(1)}, server.uri(), autoReconnect,
-                    kShortWatchdogTimeout);
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from |^Video stream stopped:")));
+    Receiver stream(GstReceiverTimings{.rtspTcpTimeout = std::chrono::seconds(1)}, server.uri(), autoReconnect, kShortWatchdogTimeout);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(State::Connecting));
     QVERIFY_TRUE_WAIT(server.connections() == 1, TestTimeout::mediumMs());
@@ -130,17 +124,15 @@ void GstVideoReceiverReconnectTest::_testRtspUnauthorizedStops()
     server.refuseWith(QByteArrayLiteral("401 Unauthorized"));
     QVERIFY(server.listen());
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer error from ")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Video stream stopped:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
     Receiver stream(server.uri(QStringLiteral("user:wrong@")), /*autoReconnect=*/true);
     stream.receiver->setActive(true);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
-    QVERIFY2(stream.errorSpy.constFirst().constFirst().toString().contains(QLatin1String("user name or password")),
-             qPrintable(stream.errorSpy.constFirst().constFirst().toString()));
+    QVERIFY2(
+        stream.errorSpy.constFirst().constFirst().toString().contains(QLatin1String("user name or password")), qPrintable(stream.errorSpy.constFirst().constFirst().toString()));
     QVERIFY(stream.waitForState(State::Stopped));
 
     // Not asked again, though autoReconnect is on: a camera may lock an account out over repeated wrong passwords.
@@ -154,19 +146,18 @@ void GstVideoReceiverReconnectTest::_testRtspWithoutVideoStreamReconnects()
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
     // No stream the receiver sets up: rtspsrc reports that as a codec it can't find, which no codec would fix, while a
     // camera that offers its video later would.
-    GstTest::FakeRtspServer server(
-        QByteArrayLiteral("v=0\r\n"
-                          "o=- 0 0 IN IP4 127.0.0.1\r\n"
-                          "s=QGC audio-only test\r\n"
-                          "c=IN IP4 127.0.0.1\r\n"
-                          "t=0 0\r\n"
-                          "m=audio 0 RTP/AVP 97\r\n"
-                          "a=rtpmap:97 OPUS/48000/2\r\n"
-                          "a=control:trackID=0\r\n"));
+    GstTest::FakeRtspServer server(QByteArrayLiteral(
+        "v=0\r\n"
+        "o=- 0 0 IN IP4 127.0.0.1\r\n"
+        "s=QGC audio-only test\r\n"
+        "c=IN IP4 127.0.0.1\r\n"
+        "t=0 0\r\n"
+        "m=audio 0 RTP/AVP 97\r\n"
+        "a=rtpmap:97 OPUS/48000/2\r\n"
+        "a=control:trackID=0\r\n"));
     QVERIFY(server.listen());
 
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer error from ")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
     Receiver stream(server.uri(), /*autoReconnect=*/true);
     stream.receiver->setActive(true);
     QVERIFY_TRUE_WAIT(server.connections() >= 2, TestTimeout::mediumMs());
@@ -181,8 +172,7 @@ void GstVideoReceiverReconnectTest::_testFailureMessageNamesCause_data()
 
     // The element's error text alone is "Could not get/set settings from/on resource." and "Not found".
     QTest::newRow("udp port in use") << false << QStringLiteral("bind failed") << QStringLiteral("bind failed");
-    QTest::newRow("rtsp path not found") << true << QStringLiteral("Not Found \\(404\\)")
-                                         << QStringLiteral("RTSP 404 Not Found");
+    QTest::newRow("rtsp path not found") << true << QStringLiteral("Not Found \\(404\\)") << QStringLiteral("RTSP 404 Not Found");
 }
 
 void GstVideoReceiverReconnectTest::_testFailureMessageNamesCause()
@@ -201,10 +191,8 @@ void GstVideoReceiverReconnectTest::_testFailureMessageNamesCause()
     QVERIFY(server.listen());
 
     // The log has the element's whole debug string, which spans lines; the user what it says of the cause.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("(?s)^GStreamer error from .* debug: .*%1").arg(debug)));
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Failed to start|^Video stream stopped:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("(?s)^GStreamer error from .* debug: .*%1").arg(debug)));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to start|^Video stream stopped:")));
     Receiver stream(rtsp ? server.uri() : loopbackUri(QLatin1StringView("udp265"), portBlocker.localPort()),
                     /*autoReconnect=*/false);
     stream.receiver->setActive(true);
@@ -278,8 +266,7 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerKeepsMovingPicture()
     const auto gate = std::make_shared<Gate>();
     const auto openGate = qScopeGuard([gate] { gate->release(); });
     holdWorker(stream.receiver.get(), gate);
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QString::fromLatin1(kStuckWorkerWarning)));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QString::fromLatin1(kStuckWorkerWarning)));
     stream.receiver->setHeartbeatInterval(kHeldWorkerHeartbeat);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -303,8 +290,7 @@ void GstVideoReceiverReconnectTest::_testBusyWorkerIsNotReported()
     // Behind with a row of tasks that each take three checks, as stopping and connecting again to a host that answers
     // late does: twice as long in all as a stuck worker is given, and more of them than it takes their checks without
     // a task run to add up to a report.
-    const std::array gates{std::make_shared<Gate>(), std::make_shared<Gate>(), std::make_shared<Gate>(),
-                           std::make_shared<Gate>()};
+    const std::array gates{std::make_shared<Gate>(), std::make_shared<Gate>(), std::make_shared<Gate>(), std::make_shared<Gate>()};
     const auto openGates = qScopeGuard([&gates] {
         for (const std::shared_ptr<Gate>& gate : gates) {
             gate->release();
@@ -326,4 +312,4 @@ void GstVideoReceiverReconnectTest::_testBusyWorkerIsNotReported()
     QCOMPARE(stream.receiver->state(), State::Streaming);
 }
 
-UT_REGISTER_TEST(GstVideoReceiverReconnectTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstVideoReceiverReconnectTest)

@@ -1,7 +1,8 @@
 #pragma once
 
-#include <gst/gst.h>
 #include <memory>
+
+#include <gst/gst.h>
 
 /// Scoped owners for transfer-full GStreamer returns so refs can't leak on early return.
 /// Use the adopt* helpers at the transfer-full call boundary; .get() yields a non-owning view.
@@ -153,8 +154,7 @@ inline MessageError parseMessageError(GstMessage* message)
 {
     GError* error = nullptr;
     gchar* debug = nullptr;
-    const auto parse =
-        (GST_MESSAGE_TYPE(message) == GST_MESSAGE_WARNING) ? gst_message_parse_warning : gst_message_parse_error;
+    const auto parse = (GST_MESSAGE_TYPE(message) == GST_MESSAGE_WARNING) ? gst_message_parse_warning : gst_message_parse_error;
     parse(message, &error, &debug);
     return {adoptError(error), adoptGChar(debug)};
 }
@@ -239,8 +239,7 @@ public:
     PadProbe& operator=(const PadProbe&) = delete;
 
     /// gst_pad_add_probe() on @p pad, replacing the probe held so far. False when the probe wasn't added.
-    bool add(GstPad* pad, GstPadProbeType mask, GstPadProbeCallback callback, gpointer userData,
-             GDestroyNotify destroyData = nullptr)
+    bool add(GstPad* pad, GstPadProbeType mask, GstPadProbeCallback callback, gpointer userData, GDestroyNotify destroyData = nullptr)
     {
         remove();
         _id = gst_pad_add_probe(pad, mask, callback, userData, destroyData);

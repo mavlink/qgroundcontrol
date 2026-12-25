@@ -14,8 +14,7 @@ GPSProtocolRuntime::GPSProtocolRuntime(const GPSReceiverFamily& family, GPSRunti
     : GPSProtocolRuntime(family, family.create ? family.create() : nullptr, std::move(io), std::move(observer))
 {}
 
-GPSProtocolRuntime::GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol,
-                                       GPSRuntimeIO io, GPSRuntimeObserver observer)
+GPSProtocolRuntime::GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol, GPSRuntimeIO io, GPSRuntimeObserver observer)
     : _family(family)
     , _io(std::move(io))
     , _observer(std::move(observer))
@@ -38,8 +37,7 @@ GPSProtocolRuntime::GPSProtocolRuntime(const GPSReceiverFamily& family, std::uni
             const auto stopped = [&token] { return token.isCancelled(); };
             const auto until = std::chrono::steady_clock::now() + duration;
             while (!stopped() && std::chrono::steady_clock::now() < until) {
-                std::this_thread::sleep_for(
-                    std::min<std::chrono::steady_clock::duration>(until - std::chrono::steady_clock::now(), 20ms));
+                std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(until - std::chrono::steady_clock::now(), 20ms));
             }
             return !stopped();
         };
@@ -63,6 +61,7 @@ bool GPSProtocolRuntime::configure(const GPSConfig& config, unsigned& baud)
         return false;
     }
     _channel._detectedBaud = config.detectedBaud;
+    _channel._preferredBaud = config.preferredBaud;
     const bool configured = _protocol->configure(_channel, config, baud);
     _channel.finishCommand(GPSCommandOutcome::Written);
     if (configured) {

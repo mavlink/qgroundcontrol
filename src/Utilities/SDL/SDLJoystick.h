@@ -1,9 +1,9 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QString>
 #include <QtCore/QVariantMap>
-
-#include <functional>
 
 // Forward-declare SDL types so consumers don't pull <SDL3/SDL.h> through
 // this header. Both are typedef'd from struct tags of the same name.
@@ -58,7 +58,8 @@ void unlockJoysticks();
 
 /// \brief RAII lock guard for joysticks
 ///
-class JoystickLock {
+class JoystickLock
+{
 public:
     JoystickLock() { lockJoysticks(); }
     ~JoystickLock() { unlockJoysticks(); }
@@ -72,16 +73,16 @@ public:
 
 /// Gamepad type conversions
 QString gamepadTypeToString(int type);
-int gamepadTypeFromString(const QString &str);
+int gamepadTypeFromString(const QString& str);
 QString gamepadTypeDisplayName(int type);
 
 /// Gamepad axis conversions
 QString gamepadAxisToString(int axis);
-int gamepadAxisFromString(const QString &str);
+int gamepadAxisFromString(const QString& str);
 
 /// Gamepad button conversions
 QString gamepadButtonToString(int button);
-int gamepadButtonFromString(const QString &str);
+int gamepadButtonFromString(const QString& str);
 
 /// Connection state to string
 QString connectionStateToString(int state);
@@ -91,23 +92,23 @@ QString connectionStateToString(int state);
 // ============================================================================
 
 /// Parse GUID info (vendor, product, version, crc16)
-QVariantMap getGUIDInfo(const QString &guid);
+QVariantMap getGUIDInfo(const QString& guid);
 
 /// Get mapping string for a GUID
-QString getMappingForGUID(const QString &guid);
+QString getMappingForGUID(const QString& guid);
 
 // ============================================================================
 // Mapping Management
 // ============================================================================
 
 /// Add gamepad mappings from a file
-int addMappingsFromFile(const QString &filePath);
+int addMappingsFromFile(const QString& filePath);
 
 /// Add a single mapping string
-bool addMapping(const QString &mapping);
+bool addMapping(const QString& mapping);
 
 /// Add a mapping and persist it to user's config file
-bool addMappingPersistent(const QString &mapping);
+bool addMappingPersistent(const QString& mapping);
 
 /// Reload all gamepad mappings
 bool reloadMappings();
@@ -161,8 +162,15 @@ QString getConnectionStateForInstanceId(int instanceId);
 // Virtual Joystick
 // ============================================================================
 
+/// SDL_GamepadAxis bitmask covering leftx, lefty, rightx, righty, lefttrigger, righttrigger,
+/// for createVirtualJoystick's gamepadAxisMask parameter
+inline constexpr quint32 kSixAxisGamepadMask = 0x3F;
+
 /// Create a virtual joystick
-int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, int hatCount);
+/// @param vendorId/productId Optional USB ids reported by the device
+/// @param gamepadAxisMask Optional SDL_GamepadAxis bitmask; when set, SDL synthesizes a gamepad
+///                        mapping binding the virtual axes to those gamepad axes in order
+int createVirtualJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, quint16 vendorId = 0, quint16 productId = 0, quint32 gamepadAxisMask = 0);
 
 /// Destroy a virtual joystick
 bool destroyVirtualJoystick(int instanceId);
@@ -175,11 +183,10 @@ bool isVirtualJoystick(int instanceId);
 // ============================================================================
 
 /// Populate a QVariantMap with binding information from SDL_GamepadBinding
-void populateBindingResult(QVariantMap &result, const SDL_GamepadBinding *binding);
+void populateBindingResult(QVariantMap& result, const SDL_GamepadBinding* binding);
 
 /// Find a gamepad binding matching the given predicate.
 /// @return QVariantMap with binding info if found, or {"valid": false} if not.
-QVariantMap findBinding(SDL_Gamepad *gamepad,
-                        const std::function<bool(const SDL_GamepadBinding *)> &matchFunc);
+QVariantMap findBinding(SDL_Gamepad* gamepad, const std::function<bool(const SDL_GamepadBinding*)>& matchFunc);
 
-} // namespace SDLJoystick
+}  // namespace SDLJoystick

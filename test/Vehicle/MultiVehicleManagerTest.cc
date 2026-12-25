@@ -12,13 +12,11 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
 {
     // The duplicate delivery must hit the not-found guard and warn instead of
     // double-scheduling vehicle deletion.
-    expectLogMessage("Vehicle.MultiVehicleManager", QtWarningMsg,
-                     QRegularExpression("Vehicle not found in map!"));
+    expectLogMessage("Vehicle.MultiVehicleManager", QtWarningMsg, QRegularExpression("Vehicle not found in map!"));
 
     // The forced deletion below bypasses the normal closeVehicle link-release path, so
     // the MockLink teardown warns about a leftover vehicle reference.
-    ignoreLogMessage("Comms.LinkInterface", QtWarningMsg,
-                     QRegularExpression("still have vehicle references:"));
+    ignoreLogMessage("Comms.LinkInterface", QtWarningMsg, QRegularExpression("still have vehicle references:"));
 
     Vehicle* vehicle = this->vehicle();
     QVERIFY(vehicle);
@@ -27,7 +25,6 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
     simulateCommLoss(true);
 
     QSignalSpy destroyedSpy(vehicle, &QObject::destroyed);
-    QVERIFY(destroyedSpy.isValid());
 
     // Simulate the race from issue #13251 crash 2: allLinksRemoved delivered twice for
     // the same vehicle.
@@ -54,4 +51,4 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
     settleEventLoopForCleanup();
 }
 
-UT_REGISTER_TEST(MultiVehicleManagerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(MultiVehicleManagerTest)

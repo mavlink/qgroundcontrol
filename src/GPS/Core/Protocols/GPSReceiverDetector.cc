@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include <QtCore/QCoreApplication>
+
 #include "GPSDeadline.h"
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverDescriptor.h"
@@ -26,6 +28,17 @@ bool supportsRate(const GPSReceiverFamily& family, unsigned baud)
     return std::ranges::find(family.baudCandidates, baud) != family.baudCandidates.end();
 }
 
+QString unidentifiedReceiverMessage(GPSFrameKinds traffic, unsigned baud)
+{
+    if (traffic == GPSFrameKind::NMEASentence) {
+        return QCoreApplication::translate("GPSReceiverDetector", "NMEA at %1 baud. No receiver family answered. Select Passive to read NMEA positions").arg(baud);
+    }
+    if (traffic == GPSFrameKind::RTCM3) {
+        return QCoreApplication::translate("GPSReceiverDetector", "RTCM at %1 baud. No receiver family answered. Select Passive to receive corrections").arg(baud);
+    }
+    return QCoreApplication::translate("GPSReceiverDetector", "NMEA and RTCM at %1 baud. No receiver family answered. Select Passive to read positions and corrections").arg(baud);
+}
+
 }  // namespace
 
 GPSReceiverSignatures::GPSReceiverSignatures(std::span<const GPSReceiverFamily* const> families)
@@ -44,7 +57,7 @@ void GPSReceiverSignatures::reset()
 {
     _demux.reset();
     _match.reset();
-    _framedTraffic = false;
+    _framedTraffic = {};
 }
 
 void GPSReceiverSignatures::frame(const GPSFrame& frame)
@@ -58,12 +71,14 @@ void GPSReceiverSignatures::frame(const GPSFrame& frame)
             }
         }
     }
-    _framedTraffic |= frame.kind == GPSFrameKind::RTCM3 ||
-                      (frame.kind == GPSFrameKind::ASCIILine && NMEA::isStandardSentence(frame.text()));
+    if (frame.kind == GPSFrameKind::RTCM3) {
+        _framedTraffic |= GPSFrameKind::RTCM3;
+    } else if (frame.kind == GPSFrameKind::ASCIILine && NMEA::isStandardSentence(frame.text())) {
+        _framedTraffic |= GPSFrameKind::NMEASentence;
+    }
 }
 
-GPSReceiverDetector::GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io,
-                                         std::function<void(const GPSConfigurationEvidence&)> commandFinished)
+GPSReceiverDetector::GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io, std::function<void(const GPSConfigurationEvidence&)> commandFinished)
     : _families(families)
     , _signatures(families)
     , _io(std::move(io))
@@ -72,8 +87,8 @@ GPSReceiverDetector::GPSReceiverDetector(std::span<const GPSReceiverFamily* cons
     // Every byte read while detecting, probe replies included, is checked for signatures.
     _io.read = [this, read = std::move(_io.read)](std::span<uint8_t> buffer, GPSDeadline deadline) {
         const GPSReadResult result = read ? read(buffer, deadline) : GPSReadResult{GPSReadStatus::Error};
-        if (result.status == GPSReadStatus::Data && result.bytesRead > 0 &&
-            static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+        if (result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+            _receivedData = true;
             _signatures.push(buffer.first(static_cast<size_t>(result.bytesRead)));
         }
         return result;
@@ -102,13 +117,24 @@ std::vector<unsigned> GPSReceiverDetector::baudCandidates(std::span<const GPSRec
     return rates;
 }
 
-GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
+GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud, GPSReceiverHint preferred, const Progress& progress)
 {
-    const std::vector<unsigned> rates = baud ? std::vector<unsigned>{baud} : baudCandidates(_families);
+    _receivedData = false;
+    auto rates = baud ? std::vector<unsigned>{baud} : baudCandidates(_families);
+    if (const auto match = std::ranges::find(rates, preferred.baud); match != rates.end()) {
+        std::rotate(rates.begin(), match, match + 1);
+    }
+    std::vector<const GPSReceiverFamily*> probes(_families.begin(), _families.end());
+    if (const auto match = std::ranges::find(probes, preferred.family, &GPSReceiverFamily::type); match != probes.end()) {
+        std::rotate(probes.begin(), match, match + 1);
+    }
     const uint64_t untilUs = GPSDeadline::after(_io.clock.nowUs(), TIMEOUT).untilUs;
     GPSReceiverDetection result;
     std::vector<unsigned> tried;
+    std::vector<unsigned> unsupported;
+    unsigned index = 0;
     for (const unsigned rate : rates) {
+        ++index;
         if (_stopped(result)) {
             return result;
         }
@@ -117,28 +143,29 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
         }
         const GPSBaudStatus status = _io.setBaudrate ? _io.setBaudrate(rate) : GPSBaudStatus::Unsupported;
         if (status == GPSBaudStatus::Unsupported) {
+            unsupported.push_back(rate);
             qCDebug(GPSReceiverDetectorLog) << "Link cannot run at" << rate << "baud; skipped";
             continue;
         }
         if (status != GPSBaudStatus::Configured) {
-            result.error =
-                status == GPSBaudStatus::Cancelled ? GPSProtocolError::Cancelled : GPSProtocolError::Transport;
-            result.errorDetail = status == GPSBaudStatus::Cancelled
-                                     ? QString()
-                                     : QStringLiteral("Cannot set the receiver link to %1 baud").arg(rate);
+            result.error = status == GPSBaudStatus::Cancelled ? GPSProtocolError::Cancelled : GPSProtocolError::Transport;
+            result.errorDetail = status == GPSBaudStatus::Cancelled ? QString() : QStringLiteral("Cannot set the receiver link to %1 baud").arg(rate);
             return result;
         }
         tried.push_back(rate);
         _signatures.reset();
-        switch (_listen(rate, untilUs, result)) {
-            case Listen::Failed:
-                return result;
-            case Listen::Identified:
-                return _identified(*_signatures.match()->family, rate, _signatures.match()->evidence);
-            case Listen::Quiet:
-                break;
+        if (progress) {
+            progress(rate, index, static_cast<unsigned>(rates.size()), GPSType::automatic);
         }
-        for (const auto* family : _families) {
+        switch (_listen(rate, untilUs, result)) {
+        case Listen::Failed:
+            return result;
+        case Listen::Identified:
+            return _identified(*_signatures.match()->family, rate, _signatures.match()->evidence);
+        case Listen::Quiet:
+            break;
+        }
+        for (const auto* family : probes) {
             if (family->baudCandidates.empty() || (!baud && !supportsRate(*family, rate))) {
                 continue;
             }
@@ -146,8 +173,10 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
             if (now >= untilUs) {
                 break;
             }
-            qCDebug(GPSReceiverDetectorLog)
-                << "Probing" << gpsReceiverName(family->type) << "identity at" << rate << "baud";
+            if (progress) {
+                progress(rate, index, static_cast<unsigned>(rates.size()), family->type);
+            }
+            qCDebug(GPSReceiverDetectorLog) << "Probing" << gpsReceiverName(family->type) << "identity at" << rate << "baud";
             GPSProtocolRuntime runtime(*family, _io, {.commandFinished = _commandFinished});
             const bool answered = runtime.probe(GPSDeadline{untilUs}.remaining(now));
             if (runtime.error() == GPSProtocolError::Cancelled || runtime.error() == GPSProtocolError::Transport) {
@@ -162,12 +191,9 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
                 return _identified(*match->family, rate, match->evidence);
             }
         }
-        if (_signatures.framedTraffic()) {
+        if (const auto traffic = _signatures.framedTraffic()) {
             result.error = GPSProtocolError::Protocol;
-            result.errorDetail = QStringLiteral(
-                                     "The receiver sends standard NMEA or RTCM at %1 baud, but no supported "
-                                     "receiver family answered its identification query")
-                                     .arg(rate);
+            result.errorDetail = unidentifiedReceiverMessage(traffic, rate);
             qCDebug(GPSReceiverDetectorLog).noquote() << result.errorDetail;
             return result;
         }
@@ -177,12 +203,16 @@ GPSReceiverDetection GPSReceiverDetector::detect(unsigned baud)
     }
     result.error = GPSProtocolError::Protocol;
     if (tried.empty()) {
-        result.errorDetail = QStringLiteral("The receiver link cannot run at any rate a supported receiver uses");
+        result.errorDetail = QStringLiteral("The receiver link cannot run at %1 baud").arg(gpsRateList(unsupported));
     } else if (_io.clock.nowUs() >= untilUs) {
-        result.errorDetail = QStringLiteral("Receiver detection timed out after %1 s")
-                                 .arg(std::chrono::duration_cast<std::chrono::seconds>(TIMEOUT).count());
+        result.errorDetail = QStringLiteral("Receiver detection timed out after %1 s").arg(std::chrono::duration_cast<std::chrono::seconds>(TIMEOUT).count());
+    } else if (_receivedData) {
+        result.errorDetail = QStringLiteral("Received data but no supported GNSS protocol was recognized. Tried %1 baud").arg(gpsRateList(tried));
     } else {
-        result.errorDetail = QStringLiteral("No supported receiver answered at %1 baud").arg(gpsRateList(tried));
+        result.errorDetail = QStringLiteral("No data received at %1 baud").arg(gpsRateList(tried));
+    }
+    if (!unsupported.empty() && !tried.empty()) {
+        result.errorDetail += QStringLiteral(". The link does not support %1 baud").arg(gpsRateList(unsupported));
     }
     qCDebug(GPSReceiverDetectorLog).noquote() << result.errorDetail;
     return result;
@@ -201,18 +231,18 @@ GPSReceiverDetector::Listen GPSReceiverDetector::_listen(unsigned baud, uint64_t
         }
         const GPSReadResult read = _io.read(buffer, GPSDeadline{listenUntilUs});
         switch (read.status) {
-            case GPSReadStatus::Data:
-            case GPSReadStatus::TimedOut:
-                break;
-            case GPSReadStatus::Cancelled:
-                result.error = GPSProtocolError::Cancelled;
-                outcome = Listen::Failed;
-                break;
-            default:
-                result.error = GPSProtocolError::Transport;
-                result.errorDetail = read.detail;
-                outcome = Listen::Failed;
-                break;
+        case GPSReadStatus::Data:
+        case GPSReadStatus::TimedOut:
+            break;
+        case GPSReadStatus::Cancelled:
+            result.error = GPSProtocolError::Cancelled;
+            outcome = Listen::Failed;
+            break;
+        default:
+            result.error = GPSProtocolError::Transport;
+            result.errorDetail = read.detail;
+            outcome = Listen::Failed;
+            break;
         }
     }
     if (outcome == Listen::Quiet && _signatures.match()) {
@@ -233,13 +263,9 @@ bool GPSReceiverDetector::_stopped(GPSReceiverDetection& result) const
     return false;
 }
 
-GPSReceiverDetection GPSReceiverDetector::_identified(const GPSReceiverFamily& family, unsigned baud,
-                                                      QString evidence) const
+GPSReceiverDetection GPSReceiverDetector::_identified(const GPSReceiverFamily& family, unsigned baud, QString evidence) const
 {
-    qCDebug(GPSReceiverDetectorLog).noquote() << QStringLiteral("Detected %1 receiver at %2 baud from %3")
-                                                     .arg(gpsReceiverName(family.type))
-                                                     .arg(baud)
-                                                     .arg(evidence);
+    qCDebug(GPSReceiverDetectorLog).noquote() << QStringLiteral("Detected %1 receiver at %2 baud from %3").arg(gpsReceiverName(family.type)).arg(baud).arg(evidence);
     GPSReceiverDetection detection;
     detection.family = &family;
     detection.baud = baud;

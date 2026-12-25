@@ -18,6 +18,7 @@ private slots:
     void _testNativeDebugLogIsNotBridged();
     void _testBridgedLogNamesItsSource();
     void _testConfigureDebugLoggingDefaultsToDisabled();
+    void _testRedirectGLibLogging_data();
     void _testRedirectGLibLogging();
     void _testExternalPluginLoaderFailed();
     void _testMissingPluginFeatures_data();

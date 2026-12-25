@@ -24,11 +24,19 @@
 *.keystore      binary
 
 # Receiver recordings and fuzz seeds must preserve their original wire bytes.
+test/GPS/NTRIP/fixtures/*.cap binary
+test/GPS/Core/Protocols/**/*.ascii binary
 test/GPS/Core/Protocols/**/*.bin  binary
 test/GPS/Core/Protocols/**/*.gps  binary
 test/GPS/Core/Protocols/**/*.nmea binary
 test/GPS/Core/Protocols/**/*.sbf  binary
 test/GPS/Core/Protocols/**/*.ubx  binary
+
+# Coefficients of the World Magnetic Model.
+src/Utilities/Geo/Magnetic/*.cof binary
+
+# MockLink serves these beside a compressed copy that a test compares with them.
+src/Comms/MockLink/*.json text eol=lf
 
 # Encoded video the GStreamer self-test decodes and the GStreamer tests send.
 src/VideoManager/GStreamer/SelfTest/Media/*.h264 binary

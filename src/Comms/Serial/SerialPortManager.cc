@@ -1,11 +1,13 @@
 #include "SerialPortManager.h"
 
-#include <QtCore/QApplicationStatic>
-#include <QtCore/QSet>
-
 #include <algorithm>
 #include <iterator>
 #include <utility>
+
+#include <QtCore/QApplicationStatic>
+#include <QtCore/QDir>
+#include <QtCore/QFileInfo>
+#include <QtCore/QSet>
 
 #include "QGCLoggingCategory.h"
 
@@ -18,13 +20,13 @@ QGC_LOGGING_CATEGORY(SerialPortManagerLog, "Comms.Serial.SerialPortManager")
 Q_APPLICATION_STATIC(SerialPortManager, _serialPortManager)
 
 SerialPortManager::SerialPortManager(QObject* parent, Enumerator enumerator)
-    : QObject(parent), _enumerator(enumerator ? std::move(enumerator) : &_enumeratePorts)
+    : QObject(parent)
+    , _enumerator(enumerator ? std::move(enumerator) : &_enumeratePorts)
 {
 #ifdef Q_OS_ANDROID
     // Android tells when a USB device is attached, detached or permitted, so the inventory does not wait for the
     // next caller to ask for it.
-    (void) connect(AndroidSerial::DeviceWatcher::instance(), &AndroidSerial::DeviceWatcher::devicesChanged, this,
-                   &SerialPortManager::rescan);
+    (void) connect(AndroidSerial::DeviceWatcher::instance(), &AndroidSerial::DeviceWatcher::devicesChanged, this, &SerialPortManager::rescan);
 #endif
 }
 
@@ -43,18 +45,47 @@ bool SerialPortManager::isPrimaryInterface(const Port& port, QSet<QString>& seen
     return seenDevices.size() != seen;
 }
 
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+QString SerialPortManager::_usbDevicePath(const QString& sysTtyPath)
+{
+    const QString path = QFileInfo(sysTtyPath).canonicalFilePath();
+    if (path.isEmpty()) {
+        return {};
+    }
+
+    // Both ACM and USB serial drivers put the tty below the interface, at different depths.
+    // Stop at its direct parent so a missing device never groups the ports of an upstream hub.
+    QDir dir(path);
+    while (!dir.exists(QStringLiteral("bInterfaceNumber"))) {
+        if (!dir.cdUp() || dir.isRoot()) {
+            return {};
+        }
+    }
+    return dir.cdUp() && dir.exists(QStringLiteral("idVendor")) && dir.exists(QStringLiteral("idProduct")) ? dir.absolutePath() : QString();
+}
+#endif
+
+QString SerialPortManager::physicalDeviceId(const QSerialPortInfo& info)
+{
+    if (!info.hasVendorIdentifier() || !info.hasProductIdentifier()) {
+        return {};
+    }
+    if (!info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
+        return QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
+    }
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    return _usbDevicePath(QStringLiteral("/sys/class/tty/") + info.portName());
+#else
+    return {};
+#endif
+}
+
 QList<SerialPortManager::Port> SerialPortManager::_enumeratePorts()
 {
     QList<Port> ports;
     for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
         Port port;
-        if (info.hasVendorIdentifier() && info.hasProductIdentifier() && !info.serialNumber().isEmpty() &&
-            info.serialNumber() != QStringLiteral("0")) {
-            port.physicalDeviceId = QStringLiteral("%1:%2:%3")
-                                        .arg(info.vendorIdentifier())
-                                        .arg(info.productIdentifier())
-                                        .arg(info.serialNumber());
-        }
+        port.physicalDeviceId = physicalDeviceId(info);
         port.description = info.description();
         port.systemLocation = info.systemLocation().trimmed();
         port.portName = info.portName().trimmed();
@@ -130,8 +161,10 @@ SerialPortManager::ReservationPtr SerialPortManager::reservePort(const QString& 
     for (auto it = _reservations.begin(); it != _reservations.end();) {
         it = it->reservation.expired() ? _reservations.erase(it) : std::next(it);
     }
-    auto reservation = std::make_shared<const Reservation>(Reservation{.systemLocation = port, .owner = owner});
-    _reservations.insert(port, {.reservation = reservation, .listedLocation = _systemLocation(port)});
+    // Held while the device is open, which a link can stop leading to in that time
+    const QString location = deviceLocation(port);
+    auto reservation = std::make_shared<const Reservation>(Reservation{.systemLocation = location, .owner = owner});
+    _reservations.insert(location, {.reservation = reservation, .listedLocation = _systemLocation(location)});
     return reservation;
 }
 
@@ -147,14 +180,68 @@ const SerialPortManager::Port* SerialPortManager::_portNamed(const QString& name
         }
         found = &port;
     }
-    return found;
+    if (found) {
+        return found;
+    }
+    const QString target = linkTarget(name);
+    if (target.isEmpty()) {
+        return nullptr;
+    }
+    for (const Port& port : _ports) {
+        if (port.systemLocation == target) {
+            return &port;
+        }
+    }
+    return nullptr;
+}
+
+QString SerialPortManager::linkTarget([[maybe_unused]] const QString& name)
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QString path = name.trimmed();
+    if (path.isEmpty()) {
+        return {};
+    }
+    // As QSerialPortInfoPrivate::portNameToSystemLocation() on Unix
+    if (!path.startsWith(QLatin1Char('/')) && !path.startsWith(QLatin1String("./")) && !path.startsWith(QLatin1String("../"))) {
+        path.prepend(QLatin1String("/dev/"));
+    }
+    // Empty when the path, or what it leads to, does not exist
+    const QString target = QFileInfo(path).canonicalFilePath();
+    return (target == path) ? QString() : target;
+#else
+    return {};
+#endif
+}
+
+QString SerialPortManager::deviceLocation(const QString& name)
+{
+    const QString target = linkTarget(name);
+    return target.isEmpty() ? name.trimmed() : target;
+}
+
+QStringList SerialPortManager::portLinks([[maybe_unused]] const QString& directory) const
+{
+    QStringList links;
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    const QFileInfoList entries = QDir(directory).entryInfoList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo& entry : entries) {
+        const QString link = entry.absoluteFilePath();
+        const QString target = linkTarget(link);
+        const auto leadsHere = [&target](const Port& port) { return port.systemLocation == target; };
+        if (!target.isEmpty() && std::any_of(_ports.cbegin(), _ports.cend(), leadsHere)) {
+            links.append(link);
+        }
+    }
+#endif
+    return links;
 }
 
 QString SerialPortManager::_systemLocation(const QString& name) const
 {
     const QString trimmed = name.trimmed();
     const Port* const port = _portNamed(trimmed);
-    return port ? port->systemLocation : trimmed;
+    return port ? port->systemLocation : deviceLocation(trimmed);
 }
 
 SerialPortManager::ReservationPtr SerialPortManager::_reservationOf(const QString& name) const
@@ -196,8 +283,7 @@ QString SerialPortManager::persistentName(const QString& name) const
             continue;
         }
         const auto sharesStableName = [&port](const Port& other) { return other.stableName == port.stableName; };
-        const bool findsOnlyThisPort =
-            !port.stableName.isEmpty() && std::count_if(_ports.cbegin(), _ports.cend(), sharesStableName) == 1;
+        const bool findsOnlyThisPort = !port.stableName.isEmpty() && std::count_if(_ports.cbegin(), _ports.cend(), sharesStableName) == 1;
         return findsOnlyThisPort ? port.stableName : port.systemLocation;
     }
     return trimmed;
@@ -209,12 +295,21 @@ std::optional<SerialPortManager::Port> SerialPortManager::port(const QString& na
     return port ? std::optional<Port>(*port) : std::nullopt;
 }
 
+bool SerialPortManager::hasUniqueSerialNumber(const QString& name) const
+{
+    const auto* selected = _portNamed(name.trimmed());
+    // The Linux USB parent path identifies a socket and can be reused by a different receiver.
+    if (!selected || selected->physicalDeviceId.isEmpty() || selected->physicalDeviceId.startsWith(u'/')) {
+        return false;
+    }
+    return std::ranges::count(_ports, selected->physicalDeviceId, &Port::physicalDeviceId) == 1;
+}
+
 bool SerialPortManager::_hasPlatformAccess([[maybe_unused]] const QString& name)
 {
 #ifdef Q_OS_ANDROID
     // Only a USB port takes a permission.
-    return !QSerialPortInfo::isUsbLocation(QSerialPortInfo::portNameToSystemLocation(name)) ||
-           AndroidSerialAccess::hasUsbPermission(name);
+    return !QSerialPortInfo::isUsbLocation(QSerialPortInfo::portNameToSystemLocation(name)) || AndroidSerialAccess::hasUsbPermission(name);
 #else
     return true;
 #endif
@@ -320,8 +415,7 @@ QStringList SerialPortManager::supportedBaudRates()
     const QList<qint32> activeSupportedBaudRates = QSerialPortInfo::standardBaudRates();
 
     QSet<qint32> mergedBaudRateSet(kDefaultSupportedBaudRates.constBegin(), kDefaultSupportedBaudRates.constEnd());
-    (void) mergedBaudRateSet.unite(
-        QSet<qint32>(activeSupportedBaudRates.constBegin(), activeSupportedBaudRates.constEnd()));
+    (void) mergedBaudRateSet.unite(QSet<qint32>(activeSupportedBaudRates.constBegin(), activeSupportedBaudRates.constEnd()));
 
     QList<qint32> mergedBaudRateList = mergedBaudRateSet.values();
     std::sort(mergedBaudRateList.begin(), mergedBaudRateList.end());

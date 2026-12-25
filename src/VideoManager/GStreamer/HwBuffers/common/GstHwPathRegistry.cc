@@ -43,8 +43,7 @@ std::span<const HwPathDescriptor* const> paths() noexcept
 bool has(HwVideoBufferPath path) noexcept
 {
     const auto compiled = paths();
-    return std::any_of(compiled.begin(), compiled.end(),
-                       [path](const HwPathDescriptor* descriptor) { return descriptor->path == path; });
+    return std::any_of(compiled.begin(), compiled.end(), [path](const HwPathDescriptor* descriptor) { return descriptor->path == path; });
 }
 
 #ifdef QGC_UNITTEST_BUILD

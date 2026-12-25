@@ -72,6 +72,7 @@ struct MessageRate
     unsigned rate = 1;
     /// Message version; standard NMEA messages have none.
     std::string_view version{};
+    bool required = true;
 };
 
 /// Base output: survey-in status, RTCM3 station coordinates and MSM observations.
@@ -79,6 +80,8 @@ inline constexpr std::array BASE_OUTPUT{
     MessageRate{.message = "PQTMSVINSTATUS", .version = "1"},
     MessageRate{.message = "RTCM3-1005"},
     MessageRate{.message = "RTCM3-107X", .version = "0"},
+    // GLONASS code-phase biases, which specification V1.3 added; older firmware rejects the message.
+    MessageRate{.message = "RTCM3-1230", .required = false},
 };
 
 /// NMEA output: position, position accuracy, satellites used and satellites in view, every second.
@@ -91,12 +94,10 @@ inline constexpr std::array NMEA_OUTPUT{
 
 /// The PQTMCFGSVIN,W body for @a mode: fixed @a position ECEF coordinates, or a survey-in by observation count and
 /// accuracy. @a distanceField adds a zero distance field, for firmware whose READ_BASE reply has one.
-[[nodiscard]] QByteArray writeBase(const GPSBaseStationConfig::Mode& mode, const GPSProtocolMath::Ecef& position,
-                                   bool distanceField);
+[[nodiscard]] QByteArray writeBase(const GPSBaseStationConfig::Mode& mode, const GPSProtocolMath::Ecef& position, bool distanceField);
 
 /// @a body labelled by its text, framed as a sentence, and completed by @a reply within @a timeout.
-[[nodiscard]] GPSCommandSequence::Command command(QByteArrayView body, GPSTextMatcher reply,
-                                                  std::chrono::milliseconds timeout = COMMAND_TIMEOUT);
+[[nodiscard]] GPSCommandSequence::Command command(QByteArrayView body, GPSTextMatcher reply, std::chrono::milliseconds timeout = COMMAND_TIMEOUT);
 
 /// Completes the setting @a body with its "<name>,OK" acknowledgement.
 [[nodiscard]] GPSTextMatcher acknowledgement(QByteArrayView body);

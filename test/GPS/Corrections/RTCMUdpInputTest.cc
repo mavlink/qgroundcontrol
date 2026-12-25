@@ -12,6 +12,7 @@
 
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTCMUdpInput.h"
+#include "Transport/Support/UnreachableProxy.h"
 
 namespace {
 
@@ -80,11 +81,8 @@ void RTCMUdpInputTest::_testSocketErrors()
     QTRY_VERIFY_WITH_TIMEOUT(!reads.isEmpty(), TestTimeout::mediumMs());
     QVERIFY(frames.isEmpty());
     expectLogMessage("GPS.Corrections.RTCMUdpInput", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("UDP socket error on port %1.*%2")
-                                            .arg(boundPort(input))
-                                            .arg(QRegularExpression::escape(socket->errorString()))));
-    QVERIFY(QMetaObject::invokeMethod(socket, "errorOccurred", Qt::DirectConnection,
-                                      Q_ARG(QAbstractSocket::SocketError, QAbstractSocket::NetworkError)));
+                     QRegularExpression(QStringLiteral("UDP socket error on port %1.*%2").arg(boundPort(input)).arg(QRegularExpression::escape(socket->errorString()))));
+    QVERIFY(QMetaObject::invokeMethod(socket, "errorOccurred", Qt::DirectConnection, Q_ARG(QAbstractSocket::SocketError, QAbstractSocket::NetworkError)));
     verifyExpectedLogMessage();
     QVERIFY(boundPort(input) != 0);
     QCOMPARE(socket->state(), QAbstractSocket::BoundState);
@@ -96,8 +94,7 @@ void RTCMUdpInputTest::_testSocketErrors()
     frames.clear();
 
     QSignalSpy errors(socket, &QUdpSocket::errorOccurred);
-    QVERIFY(QMetaObject::invokeMethod(
-        socket, [socket]() { emit socket->errorOccurred(QAbstractSocket::TemporaryError); }, Qt::QueuedConnection));
+    QVERIFY(QMetaObject::invokeMethod(socket, [socket]() { emit socket->errorOccurred(QAbstractSocket::TemporaryError); }, Qt::QueuedConnection));
     input.stop();
     if (restart) {
         QVERIFY(input.start(0));
@@ -139,6 +136,13 @@ void RTCMUdpInputTest::_testSenderInstanceNaming()
     QCOMPARE(frameData(spy.at(0)), payload);
     // The dual-stack input names IPv4 senders by their IPv4 address, not the IPv4-mapped form.
     QCOMPARE(spy.at(0).at(0).toString(), sender.toString());
+}
+
+void RTCMUdpInputTest::_testListensDespiteProxy()
+{
+    const GPSTest::UnreachableProxy proxy;
+    RTCMUdpInput input;
+    QVERIFY(input.start(0));
 }
 
 void RTCMUdpInputTest::_testEmitsOneSignalPerFrame()
@@ -196,8 +200,7 @@ void RTCMUdpInputTest::_testInterleavedSenders()
     QCOMPARE(senderB.writeDatagram(frameB, QHostAddress::LocalHost, boundPort(input)), frameB.size());
     QTRY_COMPARE_WITH_TIMEOUT(frames.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(frameData(frames.first()), frameB);
-    QCOMPARE(senderA.writeDatagram(frameA.sliced(split), QHostAddress::LocalHost, boundPort(input)),
-             frameA.size() - split);
+    QCOMPARE(senderA.writeDatagram(frameA.sliced(split), QHostAddress::LocalHost, boundPort(input)), frameA.size() - split);
     QTRY_COMPARE_WITH_TIMEOUT(frames.count(), 2, TestTimeout::mediumMs());
     QCOMPARE(frameData(frames.last()), frameA);
     // Source ports frame independently but name one stream, so selection survives a sender restart on a new port.
@@ -228,4 +231,4 @@ void RTCMUdpInputTest::_testBurstYieldsBetweenDrains()
     }
 }
 
-UT_REGISTER_TEST(RTCMUdpInputTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(RTCMUdpInputTest)

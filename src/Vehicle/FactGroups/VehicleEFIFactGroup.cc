@@ -22,7 +22,7 @@ double efiNonZeroOrNaN(float value)
 
 }  // namespace
 
-VehicleEFIFactGroup::VehicleEFIFactGroup(QObject *parent)
+VehicleEFIFactGroup::VehicleEFIFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/EFIFact.json"), parent)
 {
     _addFact(&_healthFact);
@@ -66,7 +66,7 @@ VehicleEFIFactGroup::VehicleEFIFactGroup(QObject *parent)
     _fuelPressureFact.setRawValue(qQNaN());
 }
 
-void VehicleEFIFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleEFIFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
@@ -79,7 +79,7 @@ void VehicleEFIFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_
     }
 }
 
-void VehicleEFIFactGroup::_handleEFIStatus(const mavlink_message_t &message)
+void VehicleEFIFactGroup::_handleEFIStatus(const mavlink_message_t& message)
 {
     mavlink_efi_status_t efi{};
     mavlink_msg_efi_status_decode(&message, &efi);

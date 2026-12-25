@@ -18,9 +18,8 @@ void LogViewerControllerTest::_fieldOrderNumericIndexTest()
     });
 
     const QStringList expectedFields = {
-        QStringLiteral("actuator_motors.control[0]"), QStringLiteral("actuator_motors.control[1]"),
-        QStringLiteral("actuator_motors.control[2]"), QStringLiteral("actuator_motors.control[10]"),
-        QStringLiteral("esc_status.esc_count"),       QStringLiteral("esc_status[2].esc_count"),
+        QStringLiteral("actuator_motors.control[0]"),  QStringLiteral("actuator_motors.control[1]"), QStringLiteral("actuator_motors.control[2]"),
+        QStringLiteral("actuator_motors.control[10]"), QStringLiteral("esc_status.esc_count"),       QStringLiteral("esc_status[2].esc_count"),
         QStringLiteral("esc_status[10].esc_count"),
     };
     QCOMPARE(controller.plottableFields(), expectedFields);
@@ -47,4 +46,4 @@ void LogViewerControllerTest::_fieldOrderNumericIndexTest()
     QCOMPARE(rowNames, expectedRows);
 }
 
-UT_REGISTER_TEST(LogViewerControllerTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogViewerControllerTest)

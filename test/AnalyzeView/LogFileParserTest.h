@@ -20,11 +20,13 @@ private slots:
     void _parseDataFlashMultiInstanceTest();
     void _parseUnsupportedExtensionTest();
     void _fieldSamplesFilteredComprehensiveTest();
-    void _gpsPathULogVehicleGlobalPositionTest();
-    void _gpsPathULogVehicleGpsPositionLatDegTest();
-    void _gpsPathULogVehicleGnssTest();
+    void _gpsPathULogTest_data();
+    void _gpsPathULogTest();
     void _gpsPathAPMDataFlashPOSTest();
     void _gpsPathAPMDataFlashMultiInstanceTest();
+    void _gpsGroundPointIsFirstPointLoggedOnGround_data();
+    void _gpsGroundPointIsFirstPointLoggedOnGround();
+    void _gpsGroundPointIsOfLastParsedLog();
     void _startTimeAPMFromGwkGmsTest();
     void _startTimeAPMInvalidGwkTest();
     void _startTimePX4FromSensorGpsTest();

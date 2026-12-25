@@ -89,8 +89,7 @@ protected:
         requestCount++;
         lastUrl = request.url();
         requests.append(request.url());
-        CannedNetworkReply* const reply =
-            new CannedNetworkReply(request, bodyForUrl ? bodyForUrl(request.url()) : body, this, holdReplies);
+        CannedNetworkReply* const reply = new CannedNetworkReply(request, bodyForUrl ? bodyForUrl(request.url()) : body, this, holdReplies);
         if (holdReplies) {
             replies.append(reply);
         }

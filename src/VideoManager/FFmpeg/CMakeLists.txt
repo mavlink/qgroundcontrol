@@ -45,15 +45,12 @@ if(_ffmpeg_missing)
     return()
 endif()
 
-# The FFmpeg release Qt 6.12.0's kit ships.
-set(QGC_FFMPEG_TAG
-    "n9.0.1"
-    CACHE STRING "FFmpeg release whose headers the FFmpeg video receiver compiles against"
-)
-set(QGC_FFMPEG_SOURCE_SHA256
-    "195d54bebe1a27f84d77f4b989d193466f305b355da92292766a69f16880b18a"
-    CACHE STRING "SHA-256 of the source archive of QGC_FFMPEG_TAG"
-)
+# The FFmpeg release Qt 6.12.1's kit ships, and the SHA-256 of its source archive; both can be set for another kit. Not
+# cache entries: an existing build directory would keep the old release when these change with Qt.
+if(NOT DEFINED QGC_FFMPEG_TAG)
+    set(QGC_FFMPEG_TAG n9.0.2)
+    set(QGC_FFMPEG_SOURCE_SHA256 6e374ed621e48faa40639307dff48ba6fe574a509977956d2cce9669b7cc27e9)
+endif()
 
 set(_ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}")
 
@@ -88,10 +85,8 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     endif()
     message(STATUS "QGC: Generating the FFmpeg ${QGC_FFMPEG_TAG} headers")
     execute_process(
-        COMMAND
-            "${QGC_FFMPEG_SH}" "${ffmpeg_source_SOURCE_DIR}/configure" "--prefix=${_ffmpeg_prefix}" ${_ffmpeg_target}
-            --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-autodetect --enable-shared
-            --disable-static
+        COMMAND "${QGC_FFMPEG_SH}" "${ffmpeg_source_SOURCE_DIR}/configure" "--prefix=${_ffmpeg_prefix}" ${_ffmpeg_target} --disable-programs --disable-doc --disable-avdevice
+                --disable-avfilter --disable-autodetect --enable-shared --disable-static
         WORKING_DIRECTORY "${_ffmpeg_header_build}"
         RESULT_VARIABLE _ffmpeg_result
         OUTPUT_FILE "${_ffmpeg_header_build}/configure.log"
@@ -156,11 +151,9 @@ endforeach()
 file(MAKE_DIRECTORY "${_ffmpeg_prefix}/lib/pkgconfig")
 foreach(_lib IN LISTS _ffmpeg_libraries)
     file(CREATE_LINK "${_ffmpeg_qt_libdir}/lib${_lib}.so" "${_ffmpeg_prefix}/lib/lib${_lib}.so" SYMBOLIC)
-    file(
-        WRITE "${_ffmpeg_prefix}/lib/pkgconfig/lib${_lib}.pc"
-        "prefix=${_ffmpeg_prefix}\nlibdir=\${prefix}/lib\nincludedir=\${prefix}/include\n\n"
-        "Name: lib${_lib}\nDescription: Qt's lib${_lib}\nVersion: ${QGC_FFMPEG_TAG}\n"
-        "Libs: -L\${libdir} -l${_lib}\nCflags: -I\${includedir}\n"
+    file(WRITE "${_ffmpeg_prefix}/lib/pkgconfig/lib${_lib}.pc"
+         "prefix=${_ffmpeg_prefix}\nlibdir=\${prefix}/lib\nincludedir=\${prefix}/include\n\n" "Name: lib${_lib}\nDescription: Qt's lib${_lib}\nVersion: ${QGC_FFMPEG_TAG}\n"
+         "Libs: -L\${libdir} -l${_lib}\nCflags: -I\${includedir}\n"
     )
 endforeach()
 set(FFMPEG_DIR "${_ffmpeg_prefix}")
@@ -225,6 +218,11 @@ set_target_properties(
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        FFmpegDecodeQueue.cc
+        FFmpegDecodeQueue.h
+        FFmpegHardwareDecoderCheck.cc
+        FFmpegHardwareDecoderCheck.h
+        FFmpegError.h
         FFmpegPointers.cc
         FFmpegPointers.h
         FFmpegQtInternals.cc
@@ -235,6 +233,8 @@ target_sources(
         FFmpegStreamSession.h
         FFmpegVideoReceiver.cc
         FFmpegVideoReceiver.h
+        RtpFrameAssembler.cc
+        RtpFrameAssembler.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

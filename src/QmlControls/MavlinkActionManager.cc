@@ -1,27 +1,28 @@
 #include "MavlinkActionManager.h"
-#include "MavlinkAction.h"
-#include "Fact.h"
-#include "JsonParsing.h"
-#include "AppMessages.h"
-#include "SettingsManager.h"
-#include "AppSettings.h"
-#include "QGCLoggingCategory.h"
-#include "QmlObjectListModel.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QJsonArray>
 #include <QtQml/QQmlEngine>
 
+#include "AppMessages.h"
+#include "AppSettings.h"
+#include "Fact.h"
+#include "JsonParsing.h"
+#include "MavlinkAction.h"
+#include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+
 QGC_LOGGING_CATEGORY(MavlinkActionManagerLog, "QMLControls.MavlinkActionManager")
 
-MavlinkActionManager::MavlinkActionManager(QObject *parent)
+MavlinkActionManager::MavlinkActionManager(QObject* parent)
     : QObject(parent)
     , _actions(new QmlObjectListModel(this))
 {
     // qCDebug(MavlinkActionManagerLog) << Q_FUNC_INFO << this;
 }
 
-MavlinkActionManager::MavlinkActionManager(Fact *actionFileNameFact, QObject *parent)
+MavlinkActionManager::MavlinkActionManager(Fact* actionFileNameFact, QObject* parent)
     : QObject(parent)
     , _actions(new QmlObjectListModel(this))
 {
@@ -33,7 +34,7 @@ MavlinkActionManager::~MavlinkActionManager()
     // qCDebug(MavlinkActionManagerLog) << Q_FUNC_INFO << this;
 }
 
-void MavlinkActionManager::setActionFileNameFact(Fact *actionFileNameFact)
+void MavlinkActionManager::setActionFileNameFact(Fact* actionFileNameFact)
 {
     _actionFileNameFact = actionFileNameFact;
     emit actionFileNameFactChanged();
@@ -61,8 +62,8 @@ void MavlinkActionManager::_loadActionsFile()
         return;
     }
 
-    constexpr const char *kQgcFileType = "MavlinkActions";
-    constexpr const char *kActionListKey = "actions";
+    constexpr const char* kQgcFileType = "MavlinkActions";
+    constexpr const char* kActionListKey = "actions";
 
     _actions->clearAndDeleteContents();
 
@@ -75,7 +76,7 @@ void MavlinkActionManager::_loadActionsFile()
     }
 
     const QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { kActionListKey, QJsonValue::Array, /* required= */ true },
+        {kActionListKey, QJsonValue::Array, /* required= */ true},
     };
     if (!JsonParsing::validateKeys(jsonObject, keyInfoList, errorString)) {
         QGC::showAppMessage(tr("Custom actions file - incorrect format: %1").arg(errorString));
@@ -83,13 +84,14 @@ void MavlinkActionManager::_loadActionsFile()
     }
 
     const QJsonArray actionList = jsonObject[kActionListKey].toArray();
-    for (const auto &actionJson: actionList) {
+    for (const auto& actionJson : actionList) {
         if (!actionJson.isObject()) {
             QGC::showAppMessage(tr("Custom actions file - incorrect format: JsonValue not an object"));
             _actions->clearAndDeleteContents();
             return;
         }
 
+        // clang-format off
         const QList<JsonParsing::KeyValidateInfo> actionKeyInfoList = {
             { "label",          QJsonValue::String, /* required= */ true },
             { "description",    QJsonValue::String, /* required= */ true },
@@ -104,6 +106,7 @@ void MavlinkActionManager::_loadActionsFile()
             { "param6",         QJsonValue::Double, /* required= */ false },
             { "param7",         QJsonValue::Double, /* required= */ false },
         };
+        // clang-format on
 
         const auto actionObj = actionJson.toObject();
         if (!JsonParsing::validateKeys(actionObj, actionKeyInfoList, errorString)) {
@@ -114,8 +117,8 @@ void MavlinkActionManager::_loadActionsFile()
 
         const auto label = actionObj["label"].toString();
         const auto description = actionObj["description"].toString();
-        const auto mavCmd = (MAV_CMD)actionObj["mavCmd"].toInt();
-        const auto compId = (MAV_COMPONENT)actionObj["compId"].toInt(MAV_COMP_ID_AUTOPILOT1);
+        const auto mavCmd = (MAV_CMD) actionObj["mavCmd"].toInt();
+        const auto compId = (MAV_COMPONENT) actionObj["compId"].toInt(MAV_COMP_ID_AUTOPILOT1);
         const auto param1 = actionObj["param1"].toDouble(0.0);
         const auto param2 = actionObj["param2"].toDouble(0.0);
         const auto param3 = actionObj["param3"].toDouble(0.0);
@@ -124,7 +127,7 @@ void MavlinkActionManager::_loadActionsFile()
         const auto param6 = actionObj["param6"].toDouble(0.0);
         const auto param7 = actionObj["param7"].toDouble(0.0);
 
-        MavlinkAction *const action = new MavlinkAction(label, description, mavCmd, compId, param1, param2, param3, param4, param5, param6, param7, this);
+        MavlinkAction* const action = new MavlinkAction(label, description, mavCmd, compId, param1, param2, param3, param4, param5, param6, param7, this);
         QQmlEngine::setObjectOwnership(action, QQmlEngine::CppOwnership);
         (void) _actions->append(action);
     }

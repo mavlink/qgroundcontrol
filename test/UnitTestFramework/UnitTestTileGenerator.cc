@@ -1,5 +1,7 @@
 #include "UnitTestTileGenerator.h"
 
+#include <array>
+
 #include <QtCore/QAtomicInt>
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
@@ -13,9 +15,11 @@
 #include "QGCCacheTile.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
+#include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTileCacheWorker.h"
 #include "TileMath.h"
+#include "UnitTest.h"
 
 QGC_LOGGING_CATEGORY(UnitTestTileGeneratorLog, "Test.UnitTestTileGenerator")
 
@@ -29,8 +33,7 @@ QAtomicInt s_forcedMissCount;
 QString _providerTypeFromHash(const QString& hash)
 {
     // Hash layout: provider cache id, x, y, zoom (see UrlFactory::getTileHash)
-    if (hash.size() !=
-        (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
+    if (hash.size() != (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
         return QString();
     }
 
@@ -57,14 +60,20 @@ QByteArray _syntheticTerrariumTileData(int x, int y, int zoom)
     const QPointF minCorner = TileMath::tileMinCorner({x, y, zoom});
     const double span = TileMath::tileSpanAtZoom(zoom);
 
+    // World x maps to longitude alone and y to latitude alone
+    std::array<double, kSize> longitudes;
+    for (int col = 0; col < kSize; col++) {
+        longitudes[col] = TileMath::worldToGeo(QPointF(minCorner.x() + span * ((col + 0.5) / kSize), minCorner.y())).longitude();
+    }
+
     QImage image(kSize, kSize, QImage::Format_RGB888);
     for (int row = 0; row < kSize; row++) {
         // Slippy row 0 is the tile's north edge; world y grows north
         const double worldY = minCorner.y() + span * (1.0 - ((row + 0.5) / kSize));
+        const double latitude = TileMath::worldToGeo(QPointF(minCorner.x(), worldY)).latitude();
         uchar* line = image.scanLine(row);
         for (int col = 0; col < kSize; col++) {
-            const double worldX = minCorner.x() + span * ((col + 0.5) / kSize);
-            const double height = UnitTestTerrainData::heightAt(TileMath::worldToGeo(QPointF(worldX, worldY)));
+            const double height = UnitTestTerrainData::heightAt(QGeoCoordinate(latitude, longitudes[col]));
             // Terrarium: height = (R*256 + G + B/256) - 32768, i.e. 1/256 m quanta,
             // clamped to the 24-bit representable range
             const qint64 q = qBound(Q_INT64_C(0), qRound64((height + 32768.0) * 256.0), Q_INT64_C(0xFFFFFF));
@@ -76,7 +85,7 @@ QByteArray _syntheticTerrariumTileData(int x, int y, int zoom)
 
     QByteArray data;
     QBuffer buffer(&data);
-    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG", 100 /* uncompressed */)) {
         qFatal("UnitTestTileGenerator: failed to encode synthetic terrarium tile PNG");
     }
     return data;
@@ -117,15 +126,36 @@ QGCCacheTile* generateTile(const QString& hash)
         return new QGCCacheTile(hash, _syntheticTerrariumTileData(x, y, zoom), QStringLiteral("png"), type);
     }
 
+    return new QGCCacheTile(hash, syntheticImageTileData(), QStringLiteral("png"), type);
+}
+
+QByteArray syntheticImageTileData()
+{
     static const QByteArray placeholderImage = []() {
-        QFile file(QStringLiteral(":/res/notile.png"));
+        QFile file(QStringLiteral(":/unittest/notile.png"));
         if (!file.open(QFile::ReadOnly)) {
-            qFatal("UnitTestTileGenerator: failed to open placeholder tile %s: %s", qPrintable(file.fileName()),
-                   qPrintable(file.errorString()));
+            qFatal("UnitTestTileGenerator: failed to open placeholder tile %s: %s", qPrintable(file.fileName()), qPrintable(file.errorString()));
         }
         return file.readAll();
     }();
-    return new QGCCacheTile(hash, placeholderImage, QStringLiteral("png"), type);
+    return placeholderImage;
+}
+
+bool waitForTileCache()
+{
+    // The cache runs its tasks in order: when it answers this one, it has answered the others
+    bool answered = false;
+    QObject receiver;
+    QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
+    (void) QObject::connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver, [&answered](const QQueue<QGCTile*>& tiles) {
+        qDeleteAll(tiles);
+        answered = true;
+    });
+    if (!getQGCMapEngine()->addTask(task)) {
+        task->deleteLater();  // addTask leaves a task it could not queue with the caller
+        return false;
+    }
+    return UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(), QStringLiteral("tile cache answered"));
 }
 
 void setForcedMissCount(int count)
@@ -152,8 +182,7 @@ void initMapEngine()
     // and cleans up at exit.
     static QTemporaryDir tempDir;
     if (!tempDir.isValid()) {
-        qFatal("UnitTestTileGenerator: failed to create temp dir for tile cache db: %s",
-               qPrintable(tempDir.errorString()));
+        qFatal("UnitTestTileGenerator: failed to create temp dir for tile cache db: %s", qPrintable(tempDir.errorString()));
     }
     getQGCMapEngine()->init(tempDir.filePath(QStringLiteral("qgc_unit_test_tile_cache.db")));
 }

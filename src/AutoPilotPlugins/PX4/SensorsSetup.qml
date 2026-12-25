@@ -1,13 +1,12 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
-import "PX4ConfigRows.js" as ConfigRows
+import "../Common/ConfigRows.js" as ConfigRows
 import "PX4SensorsRows.js" as SensorsRows
 
 /// Page for sensor calibration, sensor orientation and sensor options. This control is used within the SensorsComponent

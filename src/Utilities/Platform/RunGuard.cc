@@ -4,7 +4,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QStandardPaths>
 
-RunGuard::RunGuard(const QString &key)
+RunGuard::RunGuard(const QString& key)
     : _key(key)
     , _lockFilePath(lockDir() + QLatin1String("/qgc-") + generateKeyHash(key, QLatin1String("_lock")) + QLatin1String(".lock"))
     , _lockFile(_lockFilePath)
@@ -59,7 +59,7 @@ void RunGuard::release()
     }
 }
 
-QString RunGuard::generateKeyHash(const QString &key, const QString &salt)
+QString RunGuard::generateKeyHash(const QString& key, const QString& salt)
 {
     QByteArray data;
     (void) data.append(key.toUtf8());

@@ -40,6 +40,7 @@ private slots:
     void _testLinkActiveStableAcrossReconnect();
     void _testUdpUnresolvedHostFailsConnect();
     void _testUdpUnresolvedHostAllowedStaysConnected();
+    void _testUdpEmptyDatagramKeepsReceiving();
     void _testUdpBindFailureDisconnects();
     void _testUdpAutoConnectBindFailureReusesConfig();
     void _testForwardingLinkUnresolvedHostRetries();
@@ -47,7 +48,7 @@ private slots:
     void _testDynamicUdpLinkIgnoresSameNamedUserLink();
 
 private:
-    SharedLinkConfigurationPtr _addMockConfig(const QString &name, bool dynamic, bool autoConnect);
+    SharedLinkConfigurationPtr _addMockConfig(const QString& name, bool dynamic, bool autoConnect);
     void _reconnect();
     void _expectUdpBindFailureLogs();
     void _verifyUdpBindFailureLogs();

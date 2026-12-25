@@ -3,7 +3,8 @@
 # Image geotagging from flight logs
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         DataFlashParser.cc
         DataFlashParser.h
@@ -25,7 +26,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 # ----------------------------------------------------------------------------
 qt_add_library(GeoTagModule STATIC)
 
-qt_add_qml_module(GeoTagModule
+qt_add_qml_module(
+    GeoTagModule
     URI QGroundControl.AnalyzeView.GeoTag
     VERSION 1.0
     RESOURCE_PREFIX /qml

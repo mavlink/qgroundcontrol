@@ -1,32 +1,35 @@
 #pragma once
 
-#include "FactGroup.h"
 #include "APMFirmwarePlugin.h"
+#include "FactGroup.h"
 
 class APMSubmarineFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *camTilt                READ camTilt                CONSTANT)
-    Q_PROPERTY(Fact *tetherTurns            READ tetherTurns            CONSTANT)
-    Q_PROPERTY(Fact *lightsLevel1           READ lightsLevel1           CONSTANT)
-    Q_PROPERTY(Fact *lightsLevel2           READ lightsLevel2           CONSTANT)
-    Q_PROPERTY(Fact *pilotGain              READ pilotGain              CONSTANT)
-    Q_PROPERTY(Fact *inputHold              READ inputHold              CONSTANT)
-    Q_PROPERTY(Fact *rangefinderDistance    READ rangefinderDistance    CONSTANT)
-    Q_PROPERTY(Fact *rangefinderTarget      READ rangefinderTarget      CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* camTilt             READ camTilt             CONSTANT)
+    Q_PROPERTY(Fact* tetherTurns         READ tetherTurns         CONSTANT)
+    Q_PROPERTY(Fact* lightsLevel1        READ lightsLevel1        CONSTANT)
+    Q_PROPERTY(Fact* lightsLevel2        READ lightsLevel2        CONSTANT)
+    Q_PROPERTY(Fact* pilotGain           READ pilotGain           CONSTANT)
+    Q_PROPERTY(Fact* inputHold           READ inputHold           CONSTANT)
+    Q_PROPERTY(Fact* rangefinderDistance READ rangefinderDistance CONSTANT)
+    Q_PROPERTY(Fact* rangefinderTarget   READ rangefinderTarget   CONSTANT)
+    // clang-format on
 
 public:
-    explicit APMSubmarineFactGroup(QObject *parent = nullptr);
+    explicit APMSubmarineFactGroup(QObject* parent = nullptr);
     ~APMSubmarineFactGroup();
 
-    Fact *camTilt() { return &_camTiltFact; }
-    Fact *tetherTurns() { return &_tetherTurnsFact; }
-    Fact *lightsLevel1() { return &_lightsLevel1Fact; }
-    Fact *lightsLevel2() { return &_lightsLevel2Fact; }
-    Fact *pilotGain() { return &_pilotGainFact; }
-    Fact *inputHold() { return &_inputHoldFact; }
-    Fact *rangefinderDistance() { return &_rangefinderDistanceFact; }
-    Fact *rangefinderTarget() { return &_rangefinderTargetFact; }
+    Fact* camTilt() { return &_camTiltFact; }
+    Fact* tetherTurns() { return &_tetherTurnsFact; }
+    Fact* lightsLevel1() { return &_lightsLevel1Fact; }
+    Fact* lightsLevel2() { return &_lightsLevel2Fact; }
+    Fact* pilotGain() { return &_pilotGainFact; }
+    Fact* inputHold() { return &_inputHoldFact; }
+    Fact* rangefinderDistance() { return &_rangefinderDistanceFact; }
+    Fact* rangefinderTarget() { return &_rangefinderTargetFact; }
 
 private:
     Fact _camTiltFact = Fact(0, QStringLiteral("cameraTilt"), FactMetaData::valueTypeDouble);
@@ -44,7 +47,9 @@ private:
 
 struct APMSubMode
 {
-    enum Mode : uint32_t {
+    enum Mode : uint32_t
+    {
+        // clang-format off
         STABILIZE         = 0,   // Hold level position
         ACRO              = 1,   // Manual angular rate, throttle
         ALT_HOLD          = 2,   // Depth hold
@@ -67,6 +72,7 @@ struct APMSubMode
         MANUAL            = 19,
         MOTORDETECTION    = 20,
         SURFTRAK          = 21,  // Surface (seafloor) tracking, aka hold range
+        // clang-format on
     };
 };
 
@@ -75,14 +81,18 @@ class ArduSubFirmwarePlugin : public APMFirmwarePlugin
     Q_OBJECT
 
 public:
-    explicit ArduSubFirmwarePlugin(QObject *parent = nullptr);
+    explicit ArduSubFirmwarePlugin(QObject* parent = nullptr);
     ~ArduSubFirmwarePlugin();
 
     int defaultJoystickTXMode() const override { return 3; }
-    void initializeStreamRates(Vehicle *vehicle) override;
-    bool isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const override;
+    void initializeStreamRates(Vehicle* vehicle) override;
+    bool isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const override;
     bool supportsThrottleModeCenterZero() const override { return true; }
-    bool supportsNegativeThrust(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return true; }
+    bool supportsNegativeThrust(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return true;
+    }
     bool supportsRadio() const override { return false; }
     bool supportsJSButton() const override { return true; }
     bool supportsMotorInterference() const override { return false; }
@@ -94,19 +104,24 @@ public:
     QString vehicleImageOutline(const Vehicle* vehicle) const override;
 
     const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 5, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
-    bool adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message) override;
-    QMap<QString, FactGroup*> *factGroups() override;
-    void adjustMetaData(MAV_TYPE vehicleType, FactMetaData *metaData) override;
+    bool adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message) override;
+    QMap<QString, FactGroup*>* factGroups() override;
+    void adjustMetaData(MAV_TYPE vehicleType, FactMetaData* metaData) override;
 
     QString stabilizedFlightMode() const override;
     QString motorDetectionFlightMode() const override;
 
     QString rtlFlightMode() const override { return QString(); }
 
-    void updateAvailableFlightModes(FlightModeList &modeList) override;
+    void updateAvailableFlightModes(FlightModeList& modeList) override;
 
-    QString offlineEditingParamFile(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return QStringLiteral(":/FirmwarePlugin/APM/Sub.OfflineEditing.params"); }
+    QString offlineEditingParamFile(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return QStringLiteral(":/FirmwarePlugin/APM/Sub.OfflineEditing.params");
+    }
 
 protected:
     uint32_t _convertToCustomFlightModeEnum(uint32_t val) const override;
@@ -119,7 +134,7 @@ protected:
     const QString _guidedFlightMode = tr("Guided");
     const QString _circleFlightMode = tr("Circle");
     const QString _surfaceFlightMode = tr("Surface");
-    const QString _posHoldFlightMode =tr("Position Hold");
+    const QString _posHoldFlightMode = tr("Position Hold");
     const QString _motorDetectionFlightMode = tr("Motor Detection");
     const QString _surftrakFlightMode = tr("Surftrak");
 
@@ -128,8 +143,8 @@ private:
     static bool _remapParamNameIntialized;
     QMap<QString, QString> _factRenameMap;
     static FirmwarePlugin::remapParamNameMajorVersionMap_t _remapParamName;
-    void _handleNamedValueFloat(mavlink_message_t *message);
-    void _handleMavlinkMessage(mavlink_message_t *message);
+    void _handleNamedValueFloat(mavlink_message_t* message);
+    void _handleMavlinkMessage(mavlink_message_t* message);
 
     QMap<QString, FactGroup*> _nameToFactGroupMap;
     APMSubmarineFactGroup _infoFactGroup;

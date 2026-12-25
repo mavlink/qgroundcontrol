@@ -5,8 +5,8 @@
 
 QMap<QString, AirframeComponentAirframes::AirframeType_t*> AirframeComponentAirframes::rgAirframeTypes;
 
-QMap<QString, AirframeComponentAirframes::AirframeType_t*>& AirframeComponentAirframes::get() {
-
+QMap<QString, AirframeComponentAirframes::AirframeType_t*>& AirframeComponentAirframes::get()
+{
 #if 0
     // Set a single airframe to prevent the UI from going crazy
     if (rgAirframeTypes.count() == 0) {
@@ -33,20 +33,20 @@ QList<AirframeComponentAirframes::AirframeType_t*> AirframeComponentAirframes::s
     // Standard airframes show first so users don't have to scroll past the
     // exotic frames to find a regular quad. The remainder follows in QMap
     // (alphabetical) order.
-    static const char *priorityNames[] = {
+    static const char* priorityNames[] = {
         "Quadrotor x",
         "Standard Plane",
         "Standard VTOL",
     };
 
     QList<AirframeType_t*> sorted;
-    for (const char *name : priorityNames) {
-        AirframeType_t *type = rgAirframeTypes.value(QLatin1String(name), nullptr);
+    for (const char* name : priorityNames) {
+        AirframeType_t* type = rgAirframeTypes.value(QLatin1String(name), nullptr);
         if (type) {
             sorted.append(type);
         }
     }
-    for (AirframeType_t *type : rgAirframeTypes) {
+    for (AirframeType_t* type : rgAirframeTypes) {
         if (!sorted.contains(type)) {
             sorted.append(type);
         }
@@ -70,8 +70,7 @@ bool AirframeComponentAirframes::find(int autostartId, QString& typeName, QStrin
     return false;
 }
 
-void AirframeComponentAirframes::insert(QString& group, QString& image, QString& name, int id,
-                                        const QString& vehicleClass)
+void AirframeComponentAirframes::insert(QString& group, QString& image, QString& name, int id, const QString& vehicleClass)
 {
     static const QStringList knownCategories = {
         QStringLiteral("Copter"),
@@ -81,7 +80,7 @@ void AirframeComponentAirframes::insert(QString& group, QString& image, QString&
     };
     const QString category = knownCategories.contains(vehicleClass) ? vehicleClass : QStringLiteral("Other");
 
-    AirframeType_t *g;
+    AirframeType_t* g;
     if (!rgAirframeTypes.contains(group)) {
         g = new AirframeType_t;
         g->name = group;
@@ -108,18 +107,17 @@ void AirframeComponentAirframes::insert(QString& group, QString& image, QString&
         }
     }
 
-    AirframeInfo_t *i = new AirframeInfo_t;
+    AirframeInfo_t* i = new AirframeInfo_t;
     i->name = name;
     i->autostartId = id;
 
     g->rgAirframeInfo.append(i);
 }
 
-void AirframeComponentAirframes::clear() {
-
+void AirframeComponentAirframes::clear()
+{
     // Run through all and delete them
     for (int tindex = 0; tindex < AirframeComponentAirframes::get().count(); tindex++) {
-
         const AirframeComponentAirframes::AirframeType_t* pType = AirframeComponentAirframes::get().values().at(tindex);
 
         for (int index = 0; index < pType->rgAirframeInfo.count(); index++) {

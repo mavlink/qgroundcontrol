@@ -10,20 +10,20 @@
 
 /// How GPSDriver adapts decoded events to public reports.
 namespace GPSDecodedData {
-GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0);
 
-/// The satellite counts GPSDriver reports. Each constellation keeps its latest in-view and used counts, each with its
-/// own receipt, until FRESHNESS_TIMEOUT has passed. A full snapshot replaces every constellation; a delta replaces only
-/// the counts it carries, and never with an older receipt. The used count sums the constellations in view, and is zero
-/// when none has satellites in view; while one with satellites in view lacks a used count, the latest count-only
-/// report stands in.
+GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0, const GPSHeadingReport& heading = {});
+
+/// The satellite counts GPSDriver reports. A full snapshot replaces all constellations. A delta updates only the
+/// counts it carries, never with an older receipt. Each constellation prefers its own fresh view and usage over
+/// combined NMEA reports, independently for each count. A fresh receiver count stands in for an incomplete sum.
 class SatelliteCounts
 {
 public:
-    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{5000};
+    // Leave time for a 5–6 second GSV cycle and multipart assembly. Position freshness is independent.
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{10000};
 
     GPSSatelliteReport update(const GPSDecodedSatellites& source, uint64_t nowUs);
-    /// Records a count-only used count. @return a report whose used count is this one.
+    /// Use the count-only value while the constellation sum is unavailable. A reported zero retires earlier usage.
     GPSSatelliteReport update(const GPSDecodedSatelliteUsage& source, uint64_t nowUs);
     /// Drops the counts that expired by @a nowUs. Poll on every receive, including those without satellite reports.
     /// @return the report when a count expired.
@@ -41,13 +41,25 @@ private:
     {
         Count inView;
         Count used;
+        QList<GPSSatellite> satellites;
+        QList<int> usedIds;
     };
 
-    static void _accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs);
-    bool _expire(uint64_t nowUs);
-    GPSSatelliteReport _report(bool countOnlyUsed) const;
+    struct Sources
+    {
+        Constellation scoped;
+        Constellation combined;
+    };
 
-    std::map<GPSConstellation, Constellation> _constellations;
-    std::optional<int> _countOnlyUsed = std::nullopt;
+    static bool _accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs);
+    bool _expire(uint64_t nowUs);
+    void _rebuildView();
+    GPSSatelliteReport _report() const;
+
+    std::map<GPSConstellation, Sources> _constellations;
+    Count _countOnlyUsed;
+    uint64_t _lastZeroUsageUs = 0;
+    GPSSatelliteReport _lastView;
 };
+
 }  // namespace GPSDecodedData

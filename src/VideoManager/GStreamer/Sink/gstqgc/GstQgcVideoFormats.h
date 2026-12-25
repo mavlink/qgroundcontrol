@@ -1,14 +1,18 @@
 #pragma once
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include <gst/gst.h>
 #include <gst/video/video-format.h>
 #include <gst/video/video-info.h>
 #include <gst/video/video.h>
-#include <string>
-#include <vector>
 
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
+
+#include "GstScoped.h"
 
 namespace GstQgc {
 
@@ -97,11 +101,18 @@ QVideoFrameFormat::ColorTransfer toQtColorTransfer(GstVideoTransferFunction tran
 QVideoFrameFormat::PixelFormat toQtPixelFormat(GstVideoFormat fmt);
 QVideoFrameFormat::ColorRange toQtColorRange(GstVideoColorRange range);
 
+/// The rotation, and whether to mirror after it.
+std::pair<QtVideo::Rotation, bool> toQtOrientation(GstVideoOrientationMethod method);
+
 /// Apply rotation + mirror flags derived from GstVideoOrientationMethod.
 void applyOrientationToFrame(QVideoFrame& frame, GstVideoOrientationMethod method);
 
 /// The stream's orientation + PTS/duration timing; @p streamOrientation is GstVideoOrientationMethod cast to int.
 void applyOrientationAndTiming(QVideoFrame& frame, GstBuffer* buffer, int streamOrientation);
+
+/// A copy of @p caps, fixed video caps, that names a color matrix, where they say full range and name none; null for
+/// any others.
+GStreamer::GstCapsPtr withColorMatrix(GstCaps* caps);
 
 /// Set color-space/transfer/range from gst-video colorimetry + HDR (MaxCLL preferred);
 /// infers BT.601/709 from height when caps omit it.

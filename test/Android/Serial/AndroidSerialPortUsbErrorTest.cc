@@ -12,6 +12,7 @@
 #include "AndroidSerialPort.h"
 
 namespace {
+
 /// A wait a stalled write spends whole; long enough to tell one stall from two.
 constexpr int STALL_MS = 200;
 
@@ -24,6 +25,7 @@ void closeOnResourceError(QSerialPort& port)
         }
     });
 }
+
 }  // namespace
 
 void AndroidSerialPortUsbErrorTest::init()
@@ -45,37 +47,22 @@ void AndroidSerialPortUsbErrorTest::_openFailureReportsItsCause_data()
     QTest::addColumn<QString>("errorText");
     // A device that waits for the user's permission is opened again and again, which is not worth a warning.
     QTest::addColumn<bool>("warned");
-    QTest::newRow("no-such-device") << int(AndroidSerial::Result::DeviceNotFound)
-                                    << int(QSerialPort::DeviceNotFoundError) << QStringLiteral("No such device")
-                                    << true;
-    QTest::newRow("permission-denied")
-        << int(AndroidSerial::Result::PermissionDenied) << int(QSerialPort::PermissionError)
-        << QStringLiteral("USB permission was denied. Replug the device or connect to it by hand to be asked again")
-        << false;
-    QTest::newRow("permission-requested")
-        << int(AndroidSerial::Result::PermissionRequested) << int(QSerialPort::PermissionError)
-        << QStringLiteral("USB permission has not been granted. You have been asked to allow it") << false;
-    QTest::newRow("permission-pending")
-        << int(AndroidSerial::Result::PermissionPending) << int(QSerialPort::PermissionError)
-        << QStringLiteral("USB permission has not been granted. The request has not been answered yet") << false;
-    QTest::newRow("permission-awaits-android")
-        << int(AndroidSerial::Result::PermissionAwaitsAndroid) << int(QSerialPort::PermissionError)
-        << QStringLiteral("USB permission has not been granted. The device was just attached, and Android asks first")
-        << false;
+    QTest::newRow("no-such-device") << int(AndroidSerial::Result::DeviceNotFound) << int(QSerialPort::DeviceNotFoundError) << QStringLiteral("No such device") << true;
+    QTest::newRow("permission-denied") << int(AndroidSerial::Result::PermissionDenied) << int(QSerialPort::PermissionError)
+                                       << QStringLiteral("USB permission was denied. Replug the device or connect to it by hand to be asked again") << false;
+    QTest::newRow("permission-requested") << int(AndroidSerial::Result::PermissionRequested) << int(QSerialPort::PermissionError)
+                                          << QStringLiteral("USB permission has not been granted. You have been asked to allow it") << false;
+    QTest::newRow("permission-pending") << int(AndroidSerial::Result::PermissionPending) << int(QSerialPort::PermissionError)
+                                        << QStringLiteral("USB permission has not been granted. The request has not been answered yet") << false;
+    QTest::newRow("permission-awaits-android") << int(AndroidSerial::Result::PermissionAwaitsAndroid) << int(QSerialPort::PermissionError)
+                                               << QStringLiteral("USB permission has not been granted. The device was just attached, and Android asks first") << false;
     QTest::newRow("permission-awaits-focus")
         << int(AndroidSerial::Result::PermissionAwaitsFocus) << int(QSerialPort::PermissionError)
-        << QStringLiteral("USB permission has not been granted. %1 asks once its window has the focus")
-               .arg(QCoreApplication::applicationName())
-        << false;
-    QTest::newRow("already-open") << int(AndroidSerial::Result::AlreadyOpen) << int(QSerialPort::PermissionError)
-                                  << QStringLiteral("Device is already open") << true;
-    QTest::newRow("ambiguous-name")
-        << int(AndroidSerial::Result::AmbiguousName) << int(QSerialPort::UnknownError)
-        << QStringLiteral(
-               "More than one attached USB device has this name. Unplug the others, or choose the port again")
-        << true;
-    QTest::newRow("other") << int(AndroidSerial::Result::Failed) << int(QSerialPort::UnknownError)
-                           << QStringLiteral("Failed to open the USB device") << true;
+        << QStringLiteral("USB permission has not been granted. %1 asks once its window has the focus").arg(QCoreApplication::applicationName()) << false;
+    QTest::newRow("already-open") << int(AndroidSerial::Result::AlreadyOpen) << int(QSerialPort::PermissionError) << QStringLiteral("Device is already open") << true;
+    QTest::newRow("ambiguous-name") << int(AndroidSerial::Result::AmbiguousName) << int(QSerialPort::UnknownError)
+                                    << QStringLiteral("More than one attached USB device has this name. Unplug the others, or choose the port again") << true;
+    QTest::newRow("other") << int(AndroidSerial::Result::Failed) << int(QSerialPort::UnknownError) << QStringLiteral("Failed to open the USB device") << true;
 }
 
 void AndroidSerialPortUsbErrorTest::_openFailureReportsItsCause()
@@ -121,13 +108,10 @@ void AndroidSerialPortUsbErrorTest::_failedSetupClosesTheDevice_data()
     // The warning of the backend and then, where the port adds one, the port's.
     QTest::addColumn<QStringList>("warnings");
     QTest::addColumn<QString>("errorText");
-    QTest::newRow("parameters") << QStringList{QStringLiteral("^Failed to set parameters on ")}
-                                << QStringLiteral("Failed to set parameters");
-    QTest::newRow("reading") << QStringList{QStringLiteral("^Failed to start async read on "),
-                                            QStringLiteral("^Failed to start async read for ")}
+    QTest::newRow("parameters") << QStringList{QStringLiteral("^Failed to set parameters on ")} << QStringLiteral("Failed to set parameters");
+    QTest::newRow("reading") << QStringList{QStringLiteral("^Failed to start async read on "), QStringLiteral("^Failed to start async read for ")}
                              << QStringLiteral("Failed to start async read");
-    QTest::newRow("clearing") << QStringList{QStringLiteral("^Failed to purge buffers on "),
-                                             QStringLiteral("^Failed to clear buffers for ")}
+    QTest::newRow("clearing") << QStringList{QStringLiteral("^Failed to purge buffers on "), QStringLiteral("^Failed to clear buffers for ")}
                               << QStringLiteral("Failed to purge buffers");
 }
 
@@ -137,9 +121,11 @@ void AndroidSerialPortUsbErrorTest::_failedSetupClosesTheDevice()
     QFETCH(QString, errorText);
     const QByteArray step = QTest::currentDataTag();
     // The device opens, and then refuses one of the steps that set it up.
+    // clang-format off
     AndroidSerial::Result& result = (step == "parameters") ? java().setParametersResult
                                     : (step == "reading")  ? java().startReadingResult
                                                            : java().purgeBuffersResult;
+    // clang-format on
     result = AndroidSerial::Result::IoError;
     QSerialPort port(AndroidSerialFake::usbPortName);
     for (const QString& warning : warnings) {
@@ -450,8 +436,7 @@ void AndroidSerialPortUsbErrorTest::_refusedWriteAddsWhatJavaSaysOfIt()
     QVERIFY(!port.flush());
     verifyExpectedLogMessage();
     QCOMPARE(port.error(), QSerialPort::WriteError);
-    QCOMPARE(port.errorString(),
-             QStringLiteral("Failed to write to port: The write thread still has 4 chunks to write"));
+    QCOMPARE(port.errorString(), QStringLiteral("Failed to write to port: The write thread still has 4 chunks to write"));
 
     // A refusal that says nothing of itself leaves the text without a detail.
     java().lastErrorDetail.clear();
@@ -501,13 +486,10 @@ void AndroidSerialPortUsbErrorTest::_resourceErrorTextTellsTheReason_data()
     QTest::addColumn<int>("reason");
     QTest::addColumn<QString>("detail");
     QTest::addColumn<QString>("text");
-    QTest::newRow("detached") << int(AndroidSerial::ResourceErrorReason::DeviceDetached) << QString()
-                              << QStringLiteral("Device disconnected");
-    QTest::newRow("read-failed") << int(AndroidSerial::ResourceErrorReason::ReadFailed)
-                                 << QStringLiteral("Queueing USB request failed")
+    QTest::newRow("detached") << int(AndroidSerial::ResourceErrorReason::DeviceDetached) << QString() << QStringLiteral("Device disconnected");
+    QTest::newRow("read-failed") << int(AndroidSerial::ResourceErrorReason::ReadFailed) << QStringLiteral("Queueing USB request failed")
                                  << QStringLiteral("Reading from the device failed");
-    QTest::newRow("write-failed") << int(AndroidSerial::ResourceErrorReason::WriteFailed)
-                                  << QStringLiteral("Error writing 1 bytes, rc=-1")
+    QTest::newRow("write-failed") << int(AndroidSerial::ResourceErrorReason::WriteFailed) << QStringLiteral("Error writing 1 bytes, rc=-1")
                                   << QStringLiteral("Writing to the device failed");
     // A reason that a newer Java side may report.
     QTest::newRow("unknown") << 99 << QStringLiteral("Overrun") << QStringLiteral("Device stopped transferring data");
@@ -580,9 +562,7 @@ void AndroidSerialPortUsbErrorTest::_lostDeviceEndsABlockingWait()
     QCOMPARE(port.write("abc", 3), 3);
 
     const AndroidSerialFake::OpenPort javaPort = *java().port;
-    const auto loseTheDevice = [javaPort] {
-        javaPort.resourceErrorArrived(AndroidSerial::ResourceErrorReason::DeviceDetached);
-    };
+    const auto loseTheDevice = [javaPort] { javaPort.resourceErrorArrived(AndroidSerial::ResourceErrorReason::DeviceDetached); };
     if (lostBeforeTheWait) {
         // The port's thread does not get to its event loop between the loss and the wait.
         loseTheDevice();
@@ -729,4 +709,4 @@ void AndroidSerialPortUsbErrorTest::_requestToSendIsRefusedUnderHardwareFlowCont
     QVERIFY(!java().requestToSend);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbErrorTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbErrorTest)

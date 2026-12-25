@@ -16,8 +16,7 @@ import QGroundControl.GeoMap
 /// GeoFence visuals for the GeoMap engine: inclusion/exclusion polygons and
 /// circles, the parameter-driven circular fence around home, and the breach
 /// return point. While interactive, the selected polygon or circle fence can be
-/// edited on the map and the breach return point dragged. Same colors and
-/// conventions as the QtLocation GeoFenceMapVisuals.
+/// edited on the map and the breach return point dragged.
 Item {
     id: root
 

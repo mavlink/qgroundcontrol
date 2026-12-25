@@ -19,16 +19,16 @@ QGeoCoordinate referenceCoord()
     return QGeoCoordinate(47.6062, -122.3321, 125.5);
 }
 
-} // namespace
+}  // namespace
 
 void RallyPointTest::_testCoordinateConstruction()
 {
     const QGeoCoordinate coord = referenceCoord();
     RallyPoint rp(coord);
 
-    QCOMPARE(rp.coordinate().latitude(),  coord.latitude());
+    QCOMPARE(rp.coordinate().latitude(), coord.latitude());
     QCOMPARE(rp.coordinate().longitude(), coord.longitude());
-    QCOMPARE(rp.coordinate().altitude(),  coord.altitude());
+    QCOMPARE(rp.coordinate().altitude(), coord.altitude());
 
     // Constructing from a coordinate is not an edit
     QVERIFY(!rp.dirty());
@@ -54,9 +54,9 @@ void RallyPointTest::_testAssignmentUpdatesAllAxes()
     dest = source;
 
     // All three axes are copied through the internal Facts.
-    QCOMPARE(dest.coordinate().latitude(),  source.coordinate().latitude());
+    QCOMPARE(dest.coordinate().latitude(), source.coordinate().latitude());
     QCOMPARE(dest.coordinate().longitude(), source.coordinate().longitude());
-    QCOMPARE(dest.coordinate().altitude(),  source.coordinate().altitude());
+    QCOMPARE(dest.coordinate().altitude(), source.coordinate().altitude());
 
     // Assignment operator always emits coordinateChanged at least once.
     QVERIFY(coordSpy.count() >= 1);
@@ -152,24 +152,13 @@ void RallyPointTest::_testMavFrameMapping_data()
     QTest::addColumn<int>("expectedAltitudeFrame");
     QTest::addColumn<int>("expectedUploadFrame");
 
-    QTest::newRow("global") << int(MAV_FRAME_GLOBAL) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute)
-                            << int(MAV_FRAME_GLOBAL);
-    QTest::newRow("global int") << int(MAV_FRAME_GLOBAL_INT) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute)
-                                << int(MAV_FRAME_GLOBAL);
-    QTest::newRow("relative") << int(MAV_FRAME_GLOBAL_RELATIVE_ALT)
-                              << int(QGroundControlQmlGlobal::AltitudeFrameRelative)
-                              << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
-    QTest::newRow("relative int") << int(MAV_FRAME_GLOBAL_RELATIVE_ALT_INT)
-                                  << int(QGroundControlQmlGlobal::AltitudeFrameRelative)
-                                  << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
-    QTest::newRow("terrain") << int(MAV_FRAME_GLOBAL_TERRAIN_ALT) << int(QGroundControlQmlGlobal::AltitudeFrameTerrain)
-                             << int(MAV_FRAME_GLOBAL_TERRAIN_ALT);
-    QTest::newRow("terrain int") << int(MAV_FRAME_GLOBAL_TERRAIN_ALT_INT)
-                                 << int(QGroundControlQmlGlobal::AltitudeFrameTerrain)
-                                 << int(MAV_FRAME_GLOBAL_TERRAIN_ALT);
-    QTest::newRow("unsupported frame is relative")
-        << int(MAV_FRAME_LOCAL_NED) << int(QGroundControlQmlGlobal::AltitudeFrameRelative)
-        << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
+    QTest::newRow("global") << int(MAV_FRAME_GLOBAL) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << int(MAV_FRAME_GLOBAL);
+    QTest::newRow("global int") << int(MAV_FRAME_GLOBAL_INT) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << int(MAV_FRAME_GLOBAL);
+    QTest::newRow("relative") << int(MAV_FRAME_GLOBAL_RELATIVE_ALT) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
+    QTest::newRow("relative int") << int(MAV_FRAME_GLOBAL_RELATIVE_ALT_INT) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
+    QTest::newRow("terrain") << int(MAV_FRAME_GLOBAL_TERRAIN_ALT) << int(QGroundControlQmlGlobal::AltitudeFrameTerrain) << int(MAV_FRAME_GLOBAL_TERRAIN_ALT);
+    QTest::newRow("terrain int") << int(MAV_FRAME_GLOBAL_TERRAIN_ALT_INT) << int(QGroundControlQmlGlobal::AltitudeFrameTerrain) << int(MAV_FRAME_GLOBAL_TERRAIN_ALT);
+    QTest::newRow("unsupported frame is relative") << int(MAV_FRAME_LOCAL_NED) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << int(MAV_FRAME_GLOBAL_RELATIVE_ALT);
 }
 
 void RallyPointTest::_testMavFrameMapping()
@@ -178,8 +167,7 @@ void RallyPointTest::_testMavFrameMapping()
     QFETCH(int, expectedAltitudeFrame);
     QFETCH(int, expectedUploadFrame);
 
-    const QGroundControlQmlGlobal::AltitudeFrame altitudeFrame =
-        RallyPoint::altitudeFrameFromMavFrame(static_cast<MAV_FRAME>(mavFrame));
+    const QGroundControlQmlGlobal::AltitudeFrame altitudeFrame = RallyPoint::altitudeFrameFromMavFrame(static_cast<MAV_FRAME>(mavFrame));
 
     QCOMPARE(int(altitudeFrame), expectedAltitudeFrame);
     QCOMPARE(int(RallyPoint::mavFrame(altitudeFrame)), expectedUploadFrame);
@@ -260,15 +248,13 @@ void RallyPointTest::_answerTerrainQuery(RallyPoint& rp, bool success, const QLi
     rp._lastTerrainQueryLongitude = rp.coordinate().longitude();
     // The answer delivered here takes the place of the one a request in flight would bring
     rp._terrainRequest.cancel();
-    rp._terrainHeightsReceived(
-        TerrainHeights{.status = success ? TerrainStatus::Ok : TerrainStatus::Unavailable, .heights = heights});
+    rp._terrainHeightsReceived(TerrainHeights{.status = success ? TerrainStatus::Ok : TerrainStatus::Unavailable, .heights = heights});
 }
 
 void RallyPointTest::_waitForTerrainAnswerAt(const QGeoCoordinate& coordinate)
 {
     bool answered = false;
-    const TerrainRequest request = TerrainElevation::instance()->requestHeights(
-        {coordinate}, this, [&answered](const TerrainHeights&) { answered = true; });
+    const TerrainRequest request = TerrainElevation::instance()->requestHeights({coordinate}, this, [&answered](const TerrainHeights&) { answered = true; });
     QTRY_VERIFY_WITH_TIMEOUT(answered, TestTimeout::mediumMs());
 }
 
@@ -422,4 +408,4 @@ void RallyPointTest::_testExplicitAbsoluteRequestSwitchesFrameWhenTerrainFails()
     QVERIFY(!rp.terrainQueryFailed());
 }
 
-UT_REGISTER_TEST(RallyPointTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(RallyPointTest)

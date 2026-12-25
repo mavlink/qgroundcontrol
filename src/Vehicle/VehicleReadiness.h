@@ -29,10 +29,12 @@ class VehicleReadiness : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
 
-    Q_PROPERTY(bool canArm READ canArm NOTIFY readinessChanged)
-    Q_PROPERTY(bool canTakeoff READ canTakeoff NOTIFY readinessChanged)
-    Q_PROPERTY(bool canStartMission READ canStartMission NOTIFY readinessChanged)
-    Q_PROPERTY(Status status READ status NOTIFY readinessChanged)
+    // clang-format off
+    Q_PROPERTY(bool   canArm          READ canArm          NOTIFY readinessChanged)
+    Q_PROPERTY(bool   canTakeoff      READ canTakeoff      NOTIFY readinessChanged)
+    Q_PROPERTY(bool   canStartMission READ canStartMission NOTIFY readinessChanged)
+    Q_PROPERTY(Status status          READ status          NOTIFY readinessChanged)
+    // clang-format on
 
 public:
     explicit VehicleReadiness(Vehicle* vehicle);

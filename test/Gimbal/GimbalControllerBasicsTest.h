@@ -16,6 +16,7 @@ private slots:
     void _testOnScreenControlBodyFrame_data();
     void _testOnScreenControlBodyFrame();
     void _testCommandPaths();
+    void _testAngleCommandKeepsMeasuredPitch();
     void _testCenterAndTilt90YawLock_data();
     void _testCenterAndTilt90YawLock();
     void _testJoystickRateSlots();

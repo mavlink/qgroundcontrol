@@ -1,8 +1,8 @@
 #include "MAVLinkMessageFieldTest.h"
-#include <QtTest/QSignalSpy>
 
 #include <memory>
 
+#include <QtTest/QSignalSpy>
 
 #include "MAVLinkMessage.h"
 #include "MAVLinkMessageField.h"
@@ -100,4 +100,4 @@ void MAVLinkMessageFieldTest::_labelFormatTest()
     QCOMPARE(field.label(), expected);
 }
 
-UT_REGISTER_TEST(MAVLinkMessageFieldTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkMessageFieldTest)

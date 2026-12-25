@@ -189,9 +189,31 @@ void MapPositionTrackerTest::_interactionPausesAndResumes()
     QCOMPARE(centerSpy.count(), 0);
 
     // Cooldown expiry recenters on the vehicle
-    QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord2);
     QCOMPARE(centerSpy.last().at(1).toBool(), false);
+}
+
+void MapPositionTrackerTest::_repeatedPauseFollowing()
+{
+    MapPositionTracker tracker;
+    tracker.setResumeDelayMsForTest(0);
+    tracker.setKeepVehicleCentered(true);
+    QSignalSpy centerSpy(&tracker, &MapPositionTracker::centerMap);
+
+    tracker.pauseFollowing();
+    tracker.setVehicleCoordinate(kVehicleCoord);
+    tracker.pauseFollowing();
+    tracker.setVehicleCoordinate(kVehicleCoord2);
+    QVERIFY(centerSpy.isEmpty());
+    QVERIFY(tracker.keepVehicleCentered());
+    QVERIFY(!tracker.userInteracting());
+
+    QTRY_COMPARE_WITH_TIMEOUT(centerSpy.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord2);
+    tracker.setVehicleCoordinate(kVehicleCoord);
+    QCOMPARE(centerSpy.count(), 2);
+    QCOMPARE(centerSpy.last().at(0).value<QGeoCoordinate>(), kVehicleCoord);
 }
 
 void MapPositionTrackerTest::_occluderFollow()
@@ -267,4 +289,4 @@ void MapPositionTrackerTest::_occluderFollowGates()
     QCOMPARE(animRecenterSpy.count(), 1);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MapPositionTrackerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(MapPositionTrackerTest)

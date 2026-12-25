@@ -41,8 +41,7 @@ public:
     };
 
     /// \a edgeStep, when set, receives the patch's largest EdgeStep
-    PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize,
-                 EdgeStep* edgeStep = nullptr);
+    PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize, EdgeStep* edgeStep = nullptr);
 
     /// The (gridSize+1)^2 vertex heights, row-major from the NW corner
     QList<float> sample();
@@ -64,7 +63,7 @@ private:
     float _interiorCorrection(int row, int col) const;
     void _trackEdgeStep(const QList<float>& corrections);
     ElevationTilePyramid::View _resolveCell(qint64 cx, qint64 cy);
-    int _touchingCells(qint64 s, qint64 (&cells)[2]) const;
+    int _touchingCells(qint64 s, qint64 (&cells)[2], bool wraps) const;
 
     /// Memo of resolved views per key.zoom tile: when a tile has no stored
     /// descendant, every cell inside it resolves identically (chain below the

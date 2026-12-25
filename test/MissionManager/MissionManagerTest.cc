@@ -13,23 +13,17 @@
 #include "UnitTestCoords.h"
 const MissionManagerTest::TestCase_t MissionManagerTest::_rgTestCases[] = {
     {"0\t0\t3\t16\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {0, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_WAYPOINT, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_GLOBAL_RELATIVE_ALT}},
+     {0, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_WAYPOINT, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
     {"1\t0\t3\t17\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {1, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_UNLIM, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_GLOBAL_RELATIVE_ALT}},
+     {1, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_UNLIM, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
     {"2\t0\t3\t18\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {2, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_TURNS, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_GLOBAL_RELATIVE_ALT}},
+     {2, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_TURNS, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
     {"3\t0\t3\t19\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {3, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_TIME, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_GLOBAL_RELATIVE_ALT}},
+     {3, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LOITER_TIME, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
     {"4\t0\t3\t21\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {4, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LAND, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_GLOBAL_RELATIVE_ALT}},
+     {4, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_LAND, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
     {"6\t0\t2\t112\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
-     {5, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_CONDITION_DELAY, 10.0, 20.0, 30.0, 40.0, true, false,
-      MAV_FRAME_MISSION}},
+     {5, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_CONDITION_DELAY, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_MISSION}},
 };
 const size_t MissionManagerTest::_cTestCases = sizeof(_rgTestCases) / sizeof(_rgTestCases[0]);
 
@@ -38,17 +32,13 @@ void MissionManagerTest::init()
     MissionControllerManagerTest::init();
     // All failure-handling tests deliberately trigger mission transfer failures which
     // cause showAppMessage() debug logs and a warning. Ignore them for the whole fixture.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression("Mission transfer failed"));
-    ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg,
-                     QRegularExpression("Mission transfer failed"));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Mission transfer failed"));
+    ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("Mission transfer failed"));
     // ArduPilot metadata includes an invalid enum value for RTL_CONE_SLOPE; skip warning is expected.
-    ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg,
-                     QRegularExpression("Skipping invalid enum value"));
+    ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg, QRegularExpression("Skipping invalid enum value"));
 }
 
-void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t failureMode,
-                                     MAV_MISSION_RESULT failureAckResult, bool shouldFail, int expectedErrorCode)
+void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult, bool shouldFail, int expectedErrorCode)
 {
     _mockLink->setMissionItemFailureMode(failureMode, failureAckResult);
     // Setup our test case data
@@ -109,7 +99,7 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
         // Validate inProgressChanged signal value
         _checkInProgressValues(false);
         // Validate item count in mission manager
-        int expectedCount = (int)_cTestCases;
+        int expectedCount = (int) _cTestCases;
         if (_mockLink->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) {
             // Home position at position 0 comes from vehicle
             expectedCount++;
@@ -119,8 +109,7 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
     _multiSpyMissionManager->clearAllSignals();
 }
 
-void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode_t failureMode,
-                                         MAV_MISSION_RESULT failureAckResult, bool shouldFail)
+void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult, bool shouldFail)
 {
     _writeItems(MockLinkMissionItemHandler::FailNone, failureAckResult, false);
     _mockLink->setMissionItemFailureMode(failureMode, failureAckResult);
@@ -161,13 +150,13 @@ void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode
     if (shouldFail) {
         cMissionItemsExpected = 0;
     } else {
-        cMissionItemsExpected = (int)_cTestCases;
+        cMissionItemsExpected = (int) _cTestCases;
         if (_mockLink->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) {
             // Home position at position 0 comes from vehicle
             cMissionItemsExpected++;
         }
     }
-    QCOMPARE(_missionManager->missionItems().count(), (int)cMissionItemsExpected);
+    QCOMPARE(_missionManager->missionItems().count(), (int) cMissionItemsExpected);
     int firstActualItem = 0;
     if (_mockLink->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) {
         // First item is home position, don't validate it
@@ -187,7 +176,7 @@ void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode
         QCOMPARE(actual->coordinate().latitude(), testCase->expectedItem.coordinate.latitude());
         QCOMPARE(actual->coordinate().longitude(), testCase->expectedItem.coordinate.longitude());
         QCOMPARE(actual->coordinate().altitude(), testCase->expectedItem.coordinate.altitude());
-        QCOMPARE((int)actual->command(), (int)testCase->expectedItem.command);
+        QCOMPARE((int) actual->command(), (int) testCase->expectedItem.command);
         QCOMPARE(actual->param1(), testCase->expectedItem.param1);
         QCOMPARE(actual->param2(), testCase->expectedItem.param2);
         QCOMPARE(actual->param3(), testCase->expectedItem.param3);
@@ -200,7 +189,8 @@ void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode
 
 void MissionManagerTest::_testWriteFailureHandlingWorker()
 {
-    struct WriteTestCase_t {
+    struct WriteTestCase_t
+    {
         const char* failureText;
         MockLinkMissionItemHandler::FailureMode_t failureMode;
         bool shouldFail;
@@ -217,12 +207,9 @@ void MissionManagerTest::_testWriteFailureHandlingWorker()
         {"FailWriteRequest1IncorrectSequence", MockLinkMissionItemHandler::FailWriteRequest1IncorrectSequence, true},
         {"FailWriteRequest0ErrorAck", MockLinkMissionItemHandler::FailWriteRequest0ErrorAck, true},
         {"FailWriteRequest1ErrorAck", MockLinkMissionItemHandler::FailWriteRequest1ErrorAck, true},
-        {"FailWriteFinalAckNoResponse", MockLinkMissionItemHandler::FailWriteFinalAckNoResponse, true,
-         PlanManager::MaxRetryExceeded},
-        {"FailWriteFinalAckFirstResponse", MockLinkMissionItemHandler::FailWriteFinalAckFirstResponse, false, -1,
-         true},
-        {"FailWriteFinalAckErrorOnResend", MockLinkMissionItemHandler::FailWriteFinalAckErrorOnResend, true,
-         PlanManager::ProtocolError},
+        {"FailWriteFinalAckNoResponse", MockLinkMissionItemHandler::FailWriteFinalAckNoResponse, true, PlanManager::MaxRetryExceeded},
+        {"FailWriteFinalAckFirstResponse", MockLinkMissionItemHandler::FailWriteFinalAckFirstResponse, false, -1, true},
+        {"FailWriteFinalAckErrorOnResend", MockLinkMissionItemHandler::FailWriteFinalAckErrorOnResend, true, PlanManager::ProtocolError},
         {"FailWriteFinalAckErrorAck", MockLinkMissionItemHandler::FailWriteFinalAckErrorAck, true},
         {"FailWriteFinalAckMissingRequests", MockLinkMissionItemHandler::FailWriteFinalAckMissingRequests, true},
     };
@@ -240,7 +227,8 @@ void MissionManagerTest::_testWriteFailureHandlingWorker()
 
 void MissionManagerTest::_testReadFailureHandlingWorker()
 {
-    struct ReadTestCase_t {
+    struct ReadTestCase_t
+    {
         const char* failureText;
         MockLinkMissionItemHandler::FailureMode_t failureMode;
         bool shouldFail;
@@ -305,22 +293,18 @@ void MissionManagerTest::_testErrorAckFailureStrings()
 {
     _initForFirmwareType(MAV_AUTOPILOT_PX4);
 
-    struct ErrorStringTestCase_t {
+    struct ErrorStringTestCase_t
+    {
         const char* ackResultStr;
         MAV_MISSION_RESULT ackResult;
     };
 
     static const ErrorStringTestCase_t rgTestCases[] = {
-        {"MAV_MISSION_UNSUPPORTED_FRAME", MAV_MISSION_UNSUPPORTED_FRAME},
-        {"MAV_MISSION_UNSUPPORTED", MAV_MISSION_UNSUPPORTED},
-        {"MAV_MISSION_INVALID_PARAM1", MAV_MISSION_INVALID_PARAM1},
-        {"MAV_MISSION_INVALID_PARAM2", MAV_MISSION_INVALID_PARAM2},
-        {"MAV_MISSION_INVALID_PARAM3", MAV_MISSION_INVALID_PARAM3},
-        {"MAV_MISSION_INVALID_PARAM4", MAV_MISSION_INVALID_PARAM4},
-        {"MAV_MISSION_INVALID_PARAM5_X", MAV_MISSION_INVALID_PARAM5_X},
-        {"MAV_MISSION_INVALID_PARAM6_Y", MAV_MISSION_INVALID_PARAM6_Y},
-        {"MAV_MISSION_INVALID_PARAM7", MAV_MISSION_INVALID_PARAM7},
-        {"MAV_MISSION_INVALID_SEQUENCE", MAV_MISSION_INVALID_SEQUENCE},
+        {"MAV_MISSION_UNSUPPORTED_FRAME", MAV_MISSION_UNSUPPORTED_FRAME}, {"MAV_MISSION_UNSUPPORTED", MAV_MISSION_UNSUPPORTED},
+        {"MAV_MISSION_INVALID_PARAM1", MAV_MISSION_INVALID_PARAM1},       {"MAV_MISSION_INVALID_PARAM2", MAV_MISSION_INVALID_PARAM2},
+        {"MAV_MISSION_INVALID_PARAM3", MAV_MISSION_INVALID_PARAM3},       {"MAV_MISSION_INVALID_PARAM4", MAV_MISSION_INVALID_PARAM4},
+        {"MAV_MISSION_INVALID_PARAM5_X", MAV_MISSION_INVALID_PARAM5_X},   {"MAV_MISSION_INVALID_PARAM6_Y", MAV_MISSION_INVALID_PARAM6_Y},
+        {"MAV_MISSION_INVALID_PARAM7", MAV_MISSION_INVALID_PARAM7},       {"MAV_MISSION_INVALID_SEQUENCE", MAV_MISSION_INVALID_SEQUENCE},
     };
     for (size_t i = 0; i < std::size(rgTestCases); i++) {
         const ErrorStringTestCase_t* pCase = &rgTestCases[i];
@@ -337,10 +321,8 @@ void MissionManagerTest::_testDoSetActuatorParam5And6()
     const double nan = std::numeric_limits<double>::quiet_NaN();
     QList<MissionItem*> missionItems;
     // Home position item, not sent to PX4
-    missionItems.append(new MissionItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, 0, 0, 0, 0, 47.3769, 8.549444, 0,
-                                        true, false, this));
-    missionItems.append(new MissionItem(1, MAV_CMD_DO_SET_ACTUATOR, MAV_FRAME_MISSION, nan, nan, nan, nan, 0.5, nan, 0,
-                                        true, false, this));
+    missionItems.append(new MissionItem(0, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, 0, 0, 0, 0, 47.3769, 8.549444, 0, true, false, this));
+    missionItems.append(new MissionItem(1, MAV_CMD_DO_SET_ACTUATOR, MAV_FRAME_MISSION, nan, nan, nan, nan, 0.5, nan, 0, true, false, this));
     _missionManager->writeMissionItems(missionItems);
     QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "sendComplete", _missionManagerSignalWaitTime);
     _multiSpyMissionManager->clearAllSignals();
@@ -361,4 +343,4 @@ void MissionManagerTest::_testDoSetActuatorParam5And6()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(MissionManagerTest, TestLabel::Integration, TestLabel::MissionManager, TestLabel::Serial)
+UT_REGISTER_TEST(MissionManagerTest)

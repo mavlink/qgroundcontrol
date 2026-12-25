@@ -34,7 +34,8 @@ QGCLoggingCategoryManager* QGCLoggingCategoryManager::create(QQmlEngine* qmlEngi
     return s_managerInstance;
 }
 
-QGCLoggingCategoryManager::QGCLoggingCategoryManager() : QObject()
+QGCLoggingCategoryManager::QGCLoggingCategoryManager()
+    : QObject()
 {
     s_managerInstance = this;
 
@@ -54,10 +55,10 @@ QGCLoggingCategoryManager::QGCLoggingCategoryManager() : QObject()
         }
     }
 
-    const auto categories =
-        qgcObserveLoggingCategories(this, [this](const QString& category) { registerCategory(category); });
-    for (const auto& category : categories)
+    const auto categories = qgcObserveLoggingCategories(this, [this](const QString& category) { registerCategory(category); });
+    for (const auto& category : categories) {
         registerCategory(category);
+    }
 }
 
 void QGCLoggingCategoryManager::registerCategory(const QString& fullCategory)
@@ -143,8 +144,7 @@ bool QGCLoggingCategoryManager::_isCategoryEnabled(const QString& fullCategoryNa
         return true;
     }
 
-    const QString normalized =
-        fullCategoryName.endsWith('.') ? fullCategoryName.left(fullCategoryName.size() - 1) : fullCategoryName;
+    const QString normalized = fullCategoryName.endsWith('.') ? fullCategoryName.left(fullCategoryName.size() - 1) : fullCategoryName;
 
     for (const QString& cmdCat : std::as_const(_commandLineCategories)) {
         if (normalized == cmdCat || normalized.startsWith(cmdCat + '.')) {
@@ -202,6 +202,10 @@ void QGCLoggingCategoryManager::_categoryFilter(QLoggingCategory* category)
         if (categoryName.startsWith(QLatin1String("qt.qml.connections"))) {
             category->setEnabled(QtDebugMsg, false);
             category->setEnabled(QtWarningMsg, false);
+        } else if (categoryName == QLatin1String("qt.multimedia.ffmpeg.mediadataholder")) {
+            // Qt defect, seen in Qt 6.12.1: with it, the player has FFmpeg print each stream's URL to stderr, with the
+            // user name and password in it.
+            category->setEnabled(QtInfoMsg, false);
         }
         return;
     }
@@ -263,9 +267,11 @@ void QGCLoggingCategoryManager::setFilterText(const QString& text)
 // QGCLoggingCategoryItem definitions live here — they call back into the Manager,
 // and moving them avoids pulling QGCLoggingCategoryManager.h into LoggingCategoryModel.h.
 
-QGCLoggingCategoryItem::QGCLoggingCategoryItem(const QString& shortCategory_, const QString& fullCategory_,
-                                               bool enabled_, QObject* parent)
-    : QObject(parent), shortCategory(shortCategory_), fullCategory(fullCategory_), _enabled(enabled_)
+QGCLoggingCategoryItem::QGCLoggingCategoryItem(const QString& shortCategory_, const QString& fullCategory_, bool enabled_, QObject* parent)
+    : QObject(parent)
+    , shortCategory(shortCategory_)
+    , fullCategory(fullCategory_)
+    , _enabled(enabled_)
 {
     connect(this, &QGCLoggingCategoryItem::enabledChanged, this, [this]() {
         if (!_updatingFromManager) {

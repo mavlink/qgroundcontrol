@@ -34,8 +34,7 @@ void TerrainTileLoaderTest::_testCancelTakesAWaitingDownloadOffTheQueue()
     server.body = UnitTestTileGenerator::syntheticTerrariumTileData(waiting.x, waiting.y, waiting.zoom);
     TerrainTileLoader loader(nullptr, &server, &monitor);
     QSet<TerrainTileLoader::TileKey> loaded;
-    (void) connect(&loader, &TerrainTileLoader::tileLoaded, this,
-                   [&loaded](const TerrainTileLoader::TileKey& key, const QImage&) { (void) loaded.insert(key); });
+    (void) connect(&loader, &TerrainTileLoader::tileLoaded, this, [&loaded](const TerrainTileLoader::TileKey& key, const QImage&) { (void) loaded.insert(key); });
 
     UnitTestTileGenerator::setForcedMissCount(keys.count());
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
@@ -63,4 +62,4 @@ void TerrainTileLoaderTest::_testCancelTakesAWaitingDownloadOffTheQueue()
     QVERIFY(loaded.contains(waiting));
 }
 
-UT_REGISTER_TEST(TerrainTileLoaderTest, TestLabel::Integration, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrainTileLoaderTest)

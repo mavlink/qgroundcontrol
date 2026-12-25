@@ -25,10 +25,8 @@
 QGC_LOGGING_CATEGORY(GeoMapTerrariumTileFetcherLog, "GeoMap.TerrariumTileFetcher")
 QGC_LOGGING_CATEGORY(GeoMapTerrariumTileFetcherVerboseLog, "GeoMap.TerrariumTileFetcher.Verbose")
 
-static_assert(TerrariumTileFetcher::kMaxGridSize == PatchGeometry::kMaxGridSize,
-              "fetcher grid cap must match the patch mesh cap");
-static_assert(TerrariumTileFetcher::kMaxTileZoom == QGCTerrainElevationProvider::kMaxZoom,
-              "fetcher top zoom must match the published pyramid");
+static_assert(TerrariumTileFetcher::kMaxGridSize == PatchGeometry::kMaxGridSize, "fetcher grid cap must match the patch mesh cap");
+static_assert(TerrariumTileFetcher::kMaxTileZoom == QGCTerrainElevationProvider::kMaxZoom, "fetcher top zoom must match the published pyramid");
 
 namespace {
 
@@ -123,8 +121,7 @@ TerrainTileLoader::TileKey loaderKey(const TileMath::TileKey& key)
 
 }  // namespace
 
-TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManager* networkManager,
-                                           TerrainDataMonitor* dataMonitor)
+TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManager* networkManager, TerrainDataMonitor* dataMonitor)
     : HeightSource(parent)
     // No limit on downloads: the map requests tiles as it moves and gives none of them up, so
     // behind a limit the tiles in view would wait for those of everywhere it has been
@@ -133,23 +130,21 @@ TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManage
     TerrainDataMonitor* const monitor = dataMonitor ? dataMonitor : TerrainDataMonitor::instance();
     connect(monitor, &TerrainDataMonitor::dataVersionChanged, this, &TerrariumTileFetcher::sourceDataReplaced);
 
-    connect(_loader, &TerrainTileLoader::tileLoaded, this,
-            [this](const TerrainTileLoader::TileKey& key, const QImage& image) {
-                const TileMath::TileKey fetchKey{key.x, key.y, key.zoom};
-                if (!_fetchInFlight(fetchKey)) {
-                    return;  // all interest cancelled while the load was under way
-                }
-                qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "tile" << fetchKey << "loaded";
-                _deliverAll(fetchKey, image.convertToFormat(QImage::Format_RGB32));
-            });
-    connect(_loader, &TerrainTileLoader::tileFailed, this,
-            [this](const TerrainTileLoader::TileKey& key, const QString& reason) {
-                const TileMath::TileKey fetchKey{key.x, key.y, key.zoom};
-                if (!_fetchInFlight(fetchKey)) {
-                    return;
-                }
-                _failAll(fetchKey, reason);
-            });
+    connect(_loader, &TerrainTileLoader::tileLoaded, this, [this](const TerrainTileLoader::TileKey& key, const QImage& image) {
+        const TileMath::TileKey fetchKey{key.x, key.y, key.zoom};
+        if (!_fetchInFlight(fetchKey)) {
+            return;  // all interest cancelled while the load was under way
+        }
+        qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "tile" << fetchKey << "loaded";
+        _deliverAll(fetchKey, image.convertToFormat(QImage::Format_RGB32));
+    });
+    connect(_loader, &TerrainTileLoader::tileFailed, this, [this](const TerrainTileLoader::TileKey& key, const QString& reason) {
+        const TileMath::TileKey fetchKey{key.x, key.y, key.zoom};
+        if (!_fetchInFlight(fetchKey)) {
+            return;
+        }
+        _failAll(fetchKey, reason);
+    });
 }
 
 int TerrariumTileFetcher::requestPatchHeights(const TileMath::TileKey& key, int gridSize)
@@ -157,8 +152,7 @@ int TerrariumTileFetcher::requestPatchHeights(const TileMath::TileKey& key, int 
     const int requestId = _nextRequestId();
 
     if ((gridSize <= 0) || (gridSize > kMaxGridSize) || !TileMath::isValidKey(key)) {
-        qCWarning(GeoMapTerrariumTileFetcherLog)
-            << "requestPatchHeights rejected: key" << key << "gridSize" << gridSize;
+        qCWarning(GeoMapTerrariumTileFetcherLog) << "requestPatchHeights rejected: key" << key << "gridSize" << gridSize;
         _pending.insert(requestId, PendingRequest{});
         _failAsync(requestId);
         return requestId;
@@ -174,17 +168,15 @@ int TerrariumTileFetcher::requestPatchHeights(const TileMath::TileKey& key, int 
     } else {
         const int shift = key.zoom - kMaxTileZoom;
         const double scale = 1.0 / (1LL << shift);
-        pending.subWindow = QRectF((key.x - (qint64(pending.fetchKey.x) << shift)) * scale,
-                                   (key.y - (qint64(pending.fetchKey.y) << shift)) * scale, scale, scale);
+        pending.subWindow = QRectF((key.x - (qint64(pending.fetchKey.x) << shift)) * scale, (key.y - (qint64(pending.fetchKey.y) << shift)) * scale, scale, scale);
     }
     _pending.insert(requestId, pending);
     _lastFetchKey = pending.fetchKey;
 
     const bool inFlight = _fetchInFlight(pending.fetchKey);
     _waiters[pending.fetchKey].append(requestId);
-    qCDebug(GeoMapTerrariumTileFetcherVerboseLog)
-        << "requestPatchHeights: key" << key << "requestId" << requestId << "fetchKey" << pending.fetchKey
-        << (inFlight ? "(joining in-flight fetch)" : "(starting fetch)");
+    qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "requestPatchHeights: key" << key << "requestId" << requestId << "fetchKey" << pending.fetchKey
+                                                  << (inFlight ? "(joining in-flight fetch)" : "(starting fetch)");
     if (!inFlight) {
         _loader->load(loaderKey(pending.fetchKey));
     }
@@ -194,8 +186,7 @@ int TerrariumTileFetcher::requestPatchHeights(const TileMath::TileKey& key, int 
 bool TerrariumTileFetcher::requestTile(const TileMath::TileKey& key)
 {
     if (!_heightField || !TileMath::isValidKey(key)) {
-        qCWarning(GeoMapTerrariumTileFetcherLog)
-            << "requestTile rejected: key" << key << "heightFieldSet" << (_heightField != nullptr);
+        qCWarning(GeoMapTerrariumTileFetcherLog) << "requestTile rejected: key" << key << "heightFieldSet" << (_heightField != nullptr);
         return false;
     }
 
@@ -213,8 +204,7 @@ bool TerrariumTileFetcher::requestTile(const TileMath::TileKey& key)
     const bool inFlight = _fetchInFlight(fetchKey);
     _fieldRequests.insert(fetchKey);
     _lastFetchKey = fetchKey;
-    qCDebug(GeoMapTerrariumTileFetcherVerboseLog)
-        << "requestTile: fetchKey" << fetchKey << (inFlight ? "(joining in-flight fetch)" : "(starting fetch)");
+    qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "requestTile: fetchKey" << fetchKey << (inFlight ? "(joining in-flight fetch)" : "(starting fetch)");
     if (!inFlight) {
         _loader->load(loaderKey(fetchKey));
     }
@@ -272,8 +262,7 @@ void TerrariumTileFetcher::_deliverAll(const TileMath::TileKey& fetchKey, const 
     }
 
     const QList<int> requestIds = _waiters.take(fetchKey);
-    qCDebug(GeoMapTerrariumTileFetcherVerboseLog)
-        << "delivering tile" << fetchKey << "to" << requestIds.count() << "waiters, field insert:" << forField;
+    qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "delivering tile" << fetchKey << "to" << requestIds.count() << "waiters, field insert:" << forField;
     for (int requestId : requestIds) {
         if (_pending.contains(requestId)) {
             _deliver(requestId, image);
@@ -289,17 +278,14 @@ void TerrariumTileFetcher::_failAll(const TileMath::TileKey& fetchKey, const QSt
     // Better fine data with a cliff risk than none at all
     const int released = _releaseHeld(fetchKey);
     if (released > 0) {
-        qCDebug(GeoMapTerrariumTileFetcherLog)
-            << "anchor" << fetchKey << "failed, released" << released << "held tiles";
+        qCDebug(GeoMapTerrariumTileFetcherLog) << "anchor" << fetchKey << "failed, released" << released << "held tiles";
     }
 
     const QList<int> requestIds = _waiters.take(fetchKey);
     if (_shouldWarnFailure()) {
-        qCWarning(GeoMapTerrariumTileFetcherLog)
-            << "tile" << fetchKey << "failed:" << reason << "- failing" << requestIds.count() << "waiters";
+        qCWarning(GeoMapTerrariumTileFetcherLog) << "tile" << fetchKey << "failed:" << reason << "- failing" << requestIds.count() << "waiters";
     } else {
-        qCDebug(GeoMapTerrariumTileFetcherLog) << "tile" << fetchKey << "failed:" << reason << "- failing"
-                                               << requestIds.count() << "waiters (warning suppressed)";
+        qCDebug(GeoMapTerrariumTileFetcherLog) << "tile" << fetchKey << "failed:" << reason << "- failing" << requestIds.count() << "waiters (warning suppressed)";
     }
     for (int requestId : requestIds) {
         if (_pending.contains(requestId)) {
@@ -326,8 +312,7 @@ void TerrariumTileFetcher::_insertIntoField(const TileMath::TileKey& fetchKey, E
         }
     }
     if (!missingAnchors.isEmpty()) {
-        qCDebug(GeoMapTerrariumTileFetcherVerboseLog)
-            << "holding tile" << fetchKey << "until anchors" << missingAnchors;
+        qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "holding tile" << fetchKey << "until anchors" << missingAnchors;
         _held.insert(fetchKey, HeldTile{std::move(grid), std::move(missingAnchors)});
         return;
     }

@@ -6,10 +6,11 @@
 
 QGC_LOGGING_CATEGORY(LogModelLog, "Utilities.LogModel")
 
-LogModel::LogModel(QObject* parent) : LogEntryTableModel(parent)
+LogModel::LogModel(QObject* parent)
+    : LogEntryTableModel(parent)
 {
     _batchTimer.setSingleShot(true);
-    (void)connect(&_batchTimer, &QChronoTimer::timeout, this, &LogModel::_flushPending);
+    (void) connect(&_batchTimer, &QChronoTimer::timeout, this, &LogModel::_flushPending);
 
     _filterTextDebounce.setInterval(kFilterDebounceMs);
     _filterTextDebounce.setSingleShot(true);
@@ -30,8 +31,7 @@ int LogModel::rowCount(const QModelIndex& parent) const
     if (parent.isValid()) {
         return 0;
     }
-    return _filterBypassed ? static_cast<int>(_entries.size())
-                           : static_cast<int>(_filteredIndices.size());
+    return _filterBypassed ? static_cast<int>(_entries.size()) : static_cast<int>(_filteredIndices.size());
 }
 
 QVariant LogModel::data(const QModelIndex& index, int role) const
@@ -315,8 +315,7 @@ void LogModel::_trimExcess()
     }
 
     int filteredRemoved = 0;
-    while (filteredRemoved < static_cast<int>(_filteredIndices.size()) &&
-           _filteredIndices[filteredRemoved] < actualRemove) {
+    while (filteredRemoved < static_cast<int>(_filteredIndices.size()) && _filteredIndices[filteredRemoved] < actualRemove) {
         ++filteredRemoved;
     }
 
@@ -383,7 +382,6 @@ QStringList LogModel::categoriesList() const
     }
     return _categoriesCache;
 }
-
 
 QList<LogEntry> LogModel::filteredEntries() const
 {

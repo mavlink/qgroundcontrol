@@ -1,8 +1,8 @@
 #include "ObjectItemModelBaseTest.h"
+
 #include <QtTest/QSignalSpy>
 
 #include "ObjectItemModelBase.h"
-
 
 // ---------------------------------------------------------------------------
 // Concrete subclass — ObjectItemModelBase is abstract, so we need a minimal
@@ -17,14 +17,15 @@ class ConcreteItemModel : public ObjectItemModelBase
 public:
     explicit ConcreteItemModel(QObject* parent = nullptr)
         : ObjectItemModelBase(parent)
-    {
-    }
+    {}
 
     // -- ObjectItemModelBase pure-virtuals --
     int count() const override { return _count; }
     void setDirty(bool dirty) override
     {
-        if (_dirty == dirty) return;
+        if (_dirty == dirty) {
+            return;
+        }
         _dirty = dirty;
         emit dirtyChanged(_dirty);
     }
@@ -39,7 +40,9 @@ public:
     QModelIndex index(int row, int column = 0, const QModelIndex& parent = QModelIndex()) const override
     {
         Q_UNUSED(parent);
-        if (row < 0 || row >= _count || column != 0) return {};
+        if (row < 0 || row >= _count || column != 0) {
+            return {};
+        }
         return createIndex(row, 0);
     }
     QModelIndex parent(const QModelIndex& child) const override
@@ -59,7 +62,8 @@ public:
     }
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override
     {
-        Q_UNUSED(index); Q_UNUSED(role);
+        Q_UNUSED(index);
+        Q_UNUSED(role);
         return {};
     }
 
@@ -67,8 +71,8 @@ public:
     void setCount(int c) { _count = c; }
 
     // Expose protected helpers for testing
-    using ObjectItemModelBase::_signalCountChangedIfNotNested;
     using ObjectItemModelBase::_childDirtyChanged;
+    using ObjectItemModelBase::_signalCountChangedIfNotNested;
     using ObjectItemModelBase::roleNames;
 
 private:
@@ -78,15 +82,22 @@ private:
 class DirtyObject : public QObject
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(bool dirty READ dirty WRITE setDirty NOTIFY dirtyChanged)
+    // clang-format on
 
 public:
-    explicit DirtyObject(QObject* parent = nullptr) : QObject(parent) {}
+    explicit DirtyObject(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 
     bool dirty() const { return _dirty; }
     void setDirty(bool dirty)
     {
-        if (_dirty == dirty) return;
+        if (_dirty == dirty) {
+            return;
+        }
         _dirty = dirty;
         emit dirtyChanged(_dirty);
     }
@@ -98,7 +109,7 @@ private:
     bool _dirty = false;
 };
 
-} // namespace
+}  // namespace
 
 // ===========================================================================
 // Nested beginResetModel / endResetModel
@@ -126,13 +137,13 @@ void ObjectItemModelBaseTest::_nestedResetTwoDeep()
     QSignalSpy resetEndSpy(&model, &QAbstractItemModel::modelReset);
 
     model.beginResetModel();
-    model.beginResetModel(); // nested — should NOT emit again
+    model.beginResetModel();  // nested — should NOT emit again
     QCOMPARE(resetBeginSpy.count(), 1);
 
-    model.endResetModel(); // back to depth 1 — should NOT emit yet
+    model.endResetModel();  // back to depth 1 — should NOT emit yet
     QCOMPARE(resetEndSpy.count(), 0);
 
-    model.endResetModel(); // depth 0 — now emit
+    model.endResetModel();  // depth 0 — now emit
     QCOMPARE(resetEndSpy.count(), 1);
 }
 
@@ -145,14 +156,14 @@ void ObjectItemModelBaseTest::_nestedResetThreeDeep()
 
     model.beginResetModel();
     model.beginResetModel();
-    model.beginResetModel(); // depth 3
+    model.beginResetModel();  // depth 3
     QCOMPARE(resetBeginSpy.count(), 1);
 
-    model.endResetModel(); // depth 2
-    model.endResetModel(); // depth 1
+    model.endResetModel();  // depth 2
+    model.endResetModel();  // depth 1
     QCOMPARE(resetEndSpy.count(), 0);
 
-    model.endResetModel(); // depth 0 — emit
+    model.endResetModel();  // depth 0 — emit
     QCOMPARE(resetEndSpy.count(), 1);
 }
 
@@ -261,6 +272,6 @@ void ObjectItemModelBaseTest::_roleNamesContainObjectAndText()
     QVERIFY(roles.values().contains("text"));
 }
 
-UT_REGISTER_TEST(ObjectItemModelBaseTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(ObjectItemModelBaseTest)
 
 #include "ObjectItemModelBaseTest.moc"

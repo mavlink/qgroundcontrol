@@ -1,9 +1,8 @@
 #include "APMServoComponent.h"
 
-APMServoComponent::APMServoComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMServoComponent::APMServoComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
-{
-}
+{}
 
 QUrl APMServoComponent::setupSource() const
 {

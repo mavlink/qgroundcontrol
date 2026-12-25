@@ -1,29 +1,29 @@
 #include "LandingComplexItem.h"
+
 #include "AppMessages.h"
-#include "QGCApplication.h"
-#include "GeoJsonHelper.h"
+#include "CameraSection.h"
+#include "Fact.h"
 #include "JsonParsing.h"
-#include "MissionController.h"
 #include "MissionCommandTree.h"
 #include "MissionCommandUIInfo.h"
-#include "SimpleMissionItem.h"
-#include "PlanMasterController.h"
-#include "TakeoffMissionItem.h"
+#include "MissionController.h"
 #include "MissionItem.h"
-#include "Fact.h"
-#include "CameraSection.h"
-#include "Vehicle.h"
+#include "PlanMasterController.h"
+#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
+#include "SimpleMissionItem.h"
+#include "TakeoffMissionItem.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(LandingComplexItemLog, "Plan.LandingComplexItem")
 
 LandingComplexItem::LandingComplexItem(PlanMasterController* masterController, bool flyView)
-    : ComplexMissionItem        (masterController, flyView)
+    : ComplexMissionItem(masterController, flyView)
 {
     _isIncomplete = false;
 
     // The following is used to compress multiple recalc calls in a row to into a single call.
-    connect(this, &LandingComplexItem::_updateFlightPathSegmentsSignal, this, &LandingComplexItem::_updateFlightPathSegmentsDontCallDirectly,   Qt::QueuedConnection);
+    connect(this, &LandingComplexItem::_updateFlightPathSegmentsSignal, this, &LandingComplexItem::_updateFlightPathSegmentsDontCallDirectly, Qt::QueuedConnection);
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&LandingComplexItem::_updateFlightPathSegmentsSignal));
 }
 
@@ -35,67 +35,67 @@ void LandingComplexItem::_init(void)
         stopTakingPhotos()->setRawValue(false);
     }
 
-    connect(landingDistance(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_recalcFromHeadingAndDistanceChange);
-    connect(landingHeading(),           &Fact::rawValueChanged,                             this, &LandingComplexItem::_recalcFromHeadingAndDistanceChange);
+    connect(landingDistance(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromHeadingAndDistanceChange);
+    connect(landingHeading(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromHeadingAndDistanceChange);
 
-    connect(loiterRadius(),             &Fact::rawValueChanged,                             this, &LandingComplexItem::_recalcFromRadiusChange);
-    connect(loiterClockwise(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_recalcFromRadiusChange);
+    connect(loiterRadius(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromRadiusChange);
+    connect(loiterClockwise(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromRadiusChange);
 
-    connect(useLoiterToAlt(),           &Fact::rawValueChanged,                             this, &LandingComplexItem::_recalcFromApproachModeChange);
+    connect(useLoiterToAlt(), &Fact::rawValueChanged, this, &LandingComplexItem::_recalcFromApproachModeChange);
 
-    connect(this,                       &LandingComplexItem::finalApproachCoordinateChanged,this, &LandingComplexItem::entryCoordinateChanged);
-    connect(this,                       &LandingComplexItem::landingCoordinateChanged,      this, &LandingComplexItem::exitCoordinateChanged);
+    connect(this, &LandingComplexItem::finalApproachCoordinateChanged, this, &LandingComplexItem::entryCoordinateChanged);
+    connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::exitCoordinateChanged);
 
     // The main coordinate is aliased to the exit (landing point) because that's the core of this complex item and the master for all transformations
-    connect(this,                       &LandingComplexItem::exitCoordinateChanged,         this, &LandingComplexItem::coordinateChanged);
+    connect(this, &LandingComplexItem::exitCoordinateChanged, this, &LandingComplexItem::coordinateChanged);
 
-    connect(this,                       &LandingComplexItem::finalApproachCoordinateChanged,this, &LandingComplexItem::_recalcFromCoordinateChange);
-    connect(this,                       &LandingComplexItem::landingCoordinateChanged,      this, &LandingComplexItem::_recalcFromCoordinateChange);
+    connect(this, &LandingComplexItem::finalApproachCoordinateChanged, this, &LandingComplexItem::_recalcFromCoordinateChange);
+    connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::_recalcFromCoordinateChange);
 
-    connect(finalApproachAltitude(),    &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(useDoChangeSpeed(),         &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(finalApproachSpeed(),       &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(landingAltitude(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(landingDistance(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(landingHeading(),           &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(loiterRadius(),             &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(loiterClockwise(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(useLoiterToAlt(),           &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(stopTakingPhotos(),         &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(stopTakingVideo(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_setDirty);
-    connect(this,                       &LandingComplexItem::finalApproachCoordinateChanged,this, &LandingComplexItem::_setDirty);
-    connect(this,                       &LandingComplexItem::landingCoordinateChanged,      this, &LandingComplexItem::_setDirty);
-    connect(this,                       &LandingComplexItem::altitudesAreRelativeChanged,   this, &LandingComplexItem::_setDirty);
+    connect(finalApproachAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(useDoChangeSpeed(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(finalApproachSpeed(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(landingAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(landingDistance(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(landingHeading(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(loiterRadius(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(loiterClockwise(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(useLoiterToAlt(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(stopTakingPhotos(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(stopTakingVideo(), &Fact::rawValueChanged, this, &LandingComplexItem::_setDirty);
+    connect(this, &LandingComplexItem::finalApproachCoordinateChanged, this, &LandingComplexItem::_setDirty);
+    connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::_setDirty);
+    connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_setDirty);
 
-    connect(stopTakingPhotos(),         &Fact::valueChanged,                                this, &LandingComplexItem::_signalLastSequenceNumberChanged);
-    connect(stopTakingVideo(),          &Fact::valueChanged,                                this, &LandingComplexItem::_signalLastSequenceNumberChanged);
+    connect(stopTakingPhotos(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
+    connect(stopTakingVideo(), &Fact::valueChanged, this, &LandingComplexItem::_signalLastSequenceNumberChanged);
 
-    connect(this,                       &LandingComplexItem::altitudesAreRelativeChanged,   this, &LandingComplexItem::_amslEntryAltChanged);
-    connect(this,                       &LandingComplexItem::altitudesAreRelativeChanged,   this, &LandingComplexItem::_amslExitAltChanged);
-    connect(finalApproachAltitude(),    &Fact::valueChanged,                                this, &LandingComplexItem::_amslEntryAltChanged);
-    connect(landingAltitude(),          &Fact::valueChanged,                                this, &LandingComplexItem::_amslExitAltChanged);
-    connect(this,                       &LandingComplexItem::amslEntryAltChanged,           this, &LandingComplexItem::maxAMSLAltitudeChanged);
-    connect(this,                       &LandingComplexItem::amslExitAltChanged,            this, &LandingComplexItem::minAMSLAltitudeChanged);
+    connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_amslEntryAltChanged);
+    connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_amslExitAltChanged);
+    connect(finalApproachAltitude(), &Fact::valueChanged, this, &LandingComplexItem::_amslEntryAltChanged);
+    connect(landingAltitude(), &Fact::valueChanged, this, &LandingComplexItem::_amslExitAltChanged);
+    connect(this, &LandingComplexItem::amslEntryAltChanged, this, &LandingComplexItem::maxAMSLAltitudeChanged);
+    connect(this, &LandingComplexItem::amslExitAltChanged, this, &LandingComplexItem::minAMSLAltitudeChanged);
 
-    connect(this,                       &LandingComplexItem::landingCoordSetChanged,        this, &LandingComplexItem::readyForSaveStateChanged);
-    connect(this,                       &LandingComplexItem::wizardModeChanged,             this, &LandingComplexItem::readyForSaveStateChanged);
+    connect(this, &LandingComplexItem::landingCoordSetChanged, this, &LandingComplexItem::readyForSaveStateChanged);
+    connect(this, &LandingComplexItem::wizardModeChanged, this, &LandingComplexItem::readyForSaveStateChanged);
 
-    connect(this,                       &LandingComplexItem::finalApproachCoordinateChanged,this, &LandingComplexItem::complexDistanceChanged);
-    connect(this,                       &LandingComplexItem::slopeStartCoordinateChanged,   this, &LandingComplexItem::complexDistanceChanged);
-    connect(this,                       &LandingComplexItem::landingCoordinateChanged,      this, &LandingComplexItem::complexDistanceChanged);
+    connect(this, &LandingComplexItem::finalApproachCoordinateChanged, this, &LandingComplexItem::complexDistanceChanged);
+    connect(this, &LandingComplexItem::slopeStartCoordinateChanged, this, &LandingComplexItem::complexDistanceChanged);
+    connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::complexDistanceChanged);
 
-    connect(this,                       &LandingComplexItem::slopeStartCoordinateChanged,   this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(this,                       &LandingComplexItem::finalApproachCoordinateChanged,this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(this,                       &LandingComplexItem::landingCoordinateChanged,      this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(finalApproachAltitude(),    &Fact::valueChanged,                                this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(landingAltitude(),          &Fact::valueChanged,                                this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(this,                       &LandingComplexItem::altitudesAreRelativeChanged,   this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
-    connect(_missionController,         &MissionController::plannedHomePositionChanged,     this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(this, &LandingComplexItem::slopeStartCoordinateChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(this, &LandingComplexItem::finalApproachCoordinateChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(this, &LandingComplexItem::landingCoordinateChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(finalApproachAltitude(), &Fact::valueChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(landingAltitude(), &Fact::valueChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(this, &LandingComplexItem::altitudesAreRelativeChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &LandingComplexItem::_updateFlightPathSegmentsSignal);
 
-    connect(_missionController,         &MissionController::_recalcFlightPathSegmentsSignal,this, &LandingComplexItem::patternNameChanged);
+    connect(_missionController, &MissionController::_recalcFlightPathSegmentsSignal, this, &LandingComplexItem::patternNameChanged);
 
-    connect(finalApproachAltitude(),    &Fact::rawValueChanged,                             this, &LandingComplexItem::_updateFinalApproachCoodinateAltitudeFromFact);
-    connect(landingAltitude(),          &Fact::rawValueChanged,                             this, &LandingComplexItem::_updateLandingCoodinateAltitudeFromFact);
+    connect(finalApproachAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_updateFinalApproachCoodinateAltitudeFromFact);
+    connect(landingAltitude(), &Fact::rawValueChanged, this, &LandingComplexItem::_updateLandingCoodinateAltitudeFromFact);
 }
 
 void LandingComplexItem::setLandingHeadingToTakeoffHeading()
@@ -209,18 +209,16 @@ void LandingComplexItem::_recalcFromRadiusChange(void)
 
     if (!_ignoreRecalcSignals) {
         // These are our known values
-        double radius  = loiterRadius()->rawValue().toDouble();
+        double radius = loiterRadius()->rawValue().toDouble();
         double distance = landingDistance()->rawValue().toDouble();
         double heading = landingHeading()->rawValue().toDouble();
 
         // The loiter point is the radius away from the slope start, at a right angle to the approach, so it is always
         // further from the landing point than the radius
         double loiterDistance = qSqrt(qPow(radius, 2) + qPow(distance, 2));
-        double angleLoiterToTangent =
-            qRadiansToDegrees(qAsin(radius / loiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? -1 : 1);
+        double angleLoiterToTangent = qRadiansToDegrees(qAsin(radius / loiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? -1 : 1);
 
-        _finalApproachCoordinate =
-            _landingCoordinate.atDistanceAndAzimuth(loiterDistance, heading + 180 + angleLoiterToTangent);
+        _finalApproachCoordinate = _landingCoordinate.atDistanceAndAzimuth(loiterDistance, heading + 180 + angleLoiterToTangent);
         _finalApproachCoordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
 
         _ignoreRecalcSignals = true;
@@ -242,12 +240,9 @@ void LandingComplexItem::_recalcFromApproachModeChange(void)
     if (!_ignoreRecalcSignals && _landingCoordSet) {
         if (useLoiterToAlt()->rawValue().toBool()) {
             double radius = loiterRadius()->rawValue().toDouble();
-            double offsetAngle =
-                landingHeading()->rawValue().toDouble() - 180 +
-                (_loiterClockwise()->rawValue().toBool() ? -90 : 90);
+            double offsetAngle = landingHeading()->rawValue().toDouble() - 180 + (_loiterClockwise()->rawValue().toBool() ? -90 : 90);
 
-            _finalApproachCoordinate =
-                _slopeStartCoordinate.atDistanceAndAzimuth(radius, offsetAngle);
+            _finalApproachCoordinate = _slopeStartCoordinate.atDistanceAndAzimuth(radius, offsetAngle);
         } else {
             _finalApproachCoordinate = _slopeStartCoordinate;
         }
@@ -287,7 +282,7 @@ void LandingComplexItem::_recalcFromCoordinateChange(void)
                 distance = _landingCoordinate.distanceTo(_slopeStartCoordinate);
             } else {
                 // Calculate tangent point using circle geometry
-                double loiterToTangentAngle = qRadiansToDegrees(qAsin(radius/landToLoiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? 1 : -1);
+                double loiterToTangentAngle = qRadiansToDegrees(qAsin(radius / landToLoiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? 1 : -1);
                 distance = qSqrt(qPow(landToLoiterDistance, 2) - qPow(radius, 2));
                 _slopeStartCoordinate = _landingCoordinate.atDistanceAndAzimuth(distance, landToLoiterHeading + loiterToTangentAngle);
             }
@@ -341,46 +336,35 @@ void LandingComplexItem::appendMissionItems(QList<MissionItem*>& items, QObject*
     item = _createFinalApproachItem(seqNum++, missionItemParent);
     items.append(item);
 
-    item = _createLandItem(seqNum++,
-                           _altitudesAreRelative,
-                           _landingCoordinate.latitude(), _landingCoordinate.longitude(), landingAltitude()->rawValue().toDouble(),
-                           missionItemParent);
+    item = _createLandItem(
+        seqNum++, _altitudesAreRelative, _landingCoordinate.latitude(), _landingCoordinate.longitude(), landingAltitude()->rawValue().toDouble(), missionItemParent);
     items.append(item);
 }
 
 MissionItem* LandingComplexItem::_createDoLandStartItem(int seqNum, QObject* parent)
 {
-    auto doLandStartItem =
-        new MissionItem(seqNum,                            // sequence number
-                        MAV_CMD_DO_LAND_START,             // MAV_CMD
-                        MAV_FRAME_MISSION,                 // MAV_FRAME
-                        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, // param 1-7
-                        true,                              // autoContinue
-                        false,                             // isCurrentItem
-                        parent);
+    auto doLandStartItem = new MissionItem(
+        seqNum,                             // sequence number
+        MAV_CMD_DO_LAND_START,              // MAV_CMD
+        MAV_FRAME_MISSION,                  // MAV_FRAME
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  // param 1-7
+        true,                               // autoContinue
+        false,                              // isCurrentItem
+        parent);
 
-    bool firmwareAllowsDoLandStartCoords =
-        MissionCommandTree::instance()
-            ->getUIInfo(_controllerVehicle, _previousVTOLMode,
-                        MAV_CMD_DO_LAND_START)
-            ->specifiesCoordinate();
+    bool firmwareAllowsDoLandStartCoords = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, MAV_CMD_DO_LAND_START)->specifiesCoordinate();
 
     // This allows skipping the coordinates for firmware that doesn't require
     // them, keeping the flight plan simpler. The expression can be expanded to
-    // include any additional firmware versions where this is the case.
-    bool firmwareRequiresDoLandStartCoords =
-        !(_masterController->managerVehicle()->apmFirmware() &&
-          (_masterController->managerVehicle()->versionCompare(4, 2, 0)));
+    // include any additional firmware where this is the case.
+    bool firmwareRequiresDoLandStartCoords = !_masterController->managerVehicle()->apmFirmware();
 
     if (firmwareAllowsDoLandStartCoords && firmwareRequiresDoLandStartCoords) {
-        doLandStartItem->setFrame(_altitudesAreRelative
-                                      ? MAV_FRAME_GLOBAL_RELATIVE_ALT
-                                      : MAV_FRAME_GLOBAL);
+        doLandStartItem->setFrame(_altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL);
 
         doLandStartItem->setParam5(_finalApproachCoordinate.latitude());
         doLandStartItem->setParam6(_finalApproachCoordinate.longitude());
-        doLandStartItem->setParam7(
-            _finalApproachAltitude()->rawValue().toFloat());
+        doLandStartItem->setParam7(_finalApproachAltitude()->rawValue().toFloat());
     }
 
     return doLandStartItem;
@@ -388,50 +372,46 @@ MissionItem* LandingComplexItem::_createDoLandStartItem(int seqNum, QObject* par
 
 MissionItem* LandingComplexItem::_createDoChangeSpeedItem(int speedType, int speedValue, int throttlePercentage, int seqNum, QObject* parent)
 {
-    return new MissionItem(seqNum++,                                    // sequence number
-                           MAV_CMD_DO_CHANGE_SPEED,                     // MAV_CMD
-                           MAV_FRAME_MISSION,                           // MAV_FRAME
-                           speedType, speedValue, throttlePercentage,   // param 1-3
-                           0.0, 0.0, 0.0, 0.0,                          // param 4-7
-                           true,                                        // autoContinue
-                           false,                                       // isCurrentItem
-                           parent);
+    return new MissionItem(
+        seqNum++,                                   // sequence number
+        MAV_CMD_DO_CHANGE_SPEED,                    // MAV_CMD
+        MAV_FRAME_MISSION,                          // MAV_FRAME
+        speedType, speedValue, throttlePercentage,  // param 1-3
+        0.0, 0.0, 0.0, 0.0,                         // param 4-7
+        true,                                       // autoContinue
+        false,                                      // isCurrentItem
+        parent);
 }
 
 MissionItem* LandingComplexItem::_createFinalApproachItem(int seqNum, QObject* parent)
 {
     if (useLoiterToAlt()->rawValue().toBool()) {
-        return new MissionItem(seqNum,
-                               MAV_CMD_NAV_LOITER_TO_ALT,
-                               _altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL,
-                               1.0,             // Heading required = true
-                               loiterRadius()->rawValue().toDouble() * (_loiterClockwise()->rawValue().toBool() ? 1.0 : -1.0),
-                               0.0,             // param 3 - unused
-                               1.0,             // Exit crosstrack - tangent of loiter to land point
-                               _finalApproachCoordinate.latitude(),
-                               _finalApproachCoordinate.longitude(),
-                               _finalApproachAltitude()->rawValue().toFloat(),
-                               true,            // autoContinue
-                               false,           // isCurrentItem
-                               parent);
+        return new MissionItem(
+            seqNum, MAV_CMD_NAV_LOITER_TO_ALT, _altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL,
+            1.0,    // Heading required = true
+            loiterRadius()->rawValue().toDouble() * (_loiterClockwise()->rawValue().toBool() ? 1.0 : -1.0),
+            0.0,    // param 3 - unused
+            1.0,    // Exit crosstrack - tangent of loiter to land point
+            _finalApproachCoordinate.latitude(), _finalApproachCoordinate.longitude(), _finalApproachAltitude()->rawValue().toFloat(),
+            true,   // autoContinue
+            false,  // isCurrentItem
+            parent);
     } else {
-        return new MissionItem(seqNum,
-                               MAV_CMD_NAV_WAYPOINT,
-                               _altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL,
-                               0,               // No hold time
-                               0,               // Use default acceptance radius
-                               0,               // Pass through waypoint
-                               qQNaN(),         // Yaw not specified
-                               _finalApproachCoordinate.latitude(),
-                               _finalApproachCoordinate.longitude(),
-                               _finalApproachAltitude()->rawValue().toFloat(),
-                               true,            // autoContinue
-                               false,           // isCurrentItem
-                               parent);
+        return new MissionItem(
+            seqNum, MAV_CMD_NAV_WAYPOINT, _altitudesAreRelative ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL,
+            0,        // No hold time
+            0,        // Use default acceptance radius
+            0,        // Pass through waypoint
+            qQNaN(),  // Yaw not specified
+            _finalApproachCoordinate.latitude(), _finalApproachCoordinate.longitude(), _finalApproachAltitude()->rawValue().toFloat(),
+            true,     // autoContinue
+            false,    // isCurrentItem
+            parent);
     }
 }
 
-bool LandingComplexItem::_scanForItems(QmlObjectListModel* visualItems, bool flyView, PlanMasterController* masterController, IsLandItemFunc isLandItemFunc, CreateItemFunc createItemFunc)
+bool LandingComplexItem::_scanForItems(QmlObjectListModel* visualItems, bool flyView, PlanMasterController* masterController, IsLandItemFunc isLandItemFunc,
+                                       CreateItemFunc createItemFunc)
 {
     qCDebug(LandingComplexItemLog) << "VTOLLandingComplexItem::scanForItem count" << visualItems->count();
 
@@ -454,7 +434,8 @@ bool LandingComplexItem::_scanForItems(QmlObjectListModel* visualItems, bool fly
     return foundAny;
 }
 
-bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& startIndex, bool flyView, PlanMasterController* masterController, IsLandItemFunc isLandItemFunc, CreateItemFunc createItemFunc)
+bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& startIndex, bool flyView, PlanMasterController* masterController, IsLandItemFunc isLandItemFunc,
+                                      CreateItemFunc createItemFunc)
 {
     // A valid landing pattern is comprised of the follow commands in this order at the end of the item list:
     //  MAV_CMD_DO_LAND_START - required
@@ -491,17 +472,16 @@ bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& star
     if (missionItemFinalApproach.command() == MAV_CMD_NAV_LOITER_TO_ALT) {
         if (missionItemFinalApproach.frame() != landPointFrame ||
             (masterController->managerVehicle()->apmFirmware()
-             // APM automatically changes the value of param1 to 1, so when sending a plan it will
-             // be 0, and when downloading it, the value will be 1
-             ? missionItemFinalApproach.param1() != 0.0 && missionItemFinalApproach.param1() != 1.0
-             : missionItemFinalApproach.param1() != 1.0) ||
+                 // APM automatically changes the value of param1 to 1, so when sending a plan it will
+                 // be 0, and when downloading it, the value will be 1
+                 ? missionItemFinalApproach.param1() != 0.0 && missionItemFinalApproach.param1() != 1.0
+                 : missionItemFinalApproach.param1() != 1.0) ||
             missionItemFinalApproach.param3() != 0 || missionItemFinalApproach.param4() != 1.0) {
             return false;
         }
     } else if (missionItemFinalApproach.command() == MAV_CMD_NAV_WAYPOINT) {
-        if (missionItemFinalApproach.frame() != landPointFrame ||
-            missionItemFinalApproach.param1() != 0 || missionItemFinalApproach.param2() != 0 || missionItemFinalApproach.param3() != 0 ||
-            (!masterController->managerVehicle()->apmFirmware() && !qIsNaN(missionItemFinalApproach.param4())) ||
+        if (missionItemFinalApproach.frame() != landPointFrame || missionItemFinalApproach.param1() != 0 || missionItemFinalApproach.param2() != 0 ||
+            missionItemFinalApproach.param3() != 0 || (!masterController->managerVehicle()->apmFirmware() && !qIsNaN(missionItemFinalApproach.param4())) ||
             qIsNaN(missionItemFinalApproach.param5()) || qIsNaN(missionItemFinalApproach.param6()) || qIsNaN(missionItemFinalApproach.param6())) {
             return false;
         }
@@ -529,11 +509,13 @@ bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& star
         item = visualItems->value<SimpleMissionItem*>(scanIndex);
         if (item) {
             MissionItem& missionItemChangeSpeed = item->missionItem();
+            // clang-format off
             if (missionItemChangeSpeed.command() == MAV_CMD_DO_CHANGE_SPEED &&
                 missionItemChangeSpeed.param1() == static_cast<double>(SPEED_TYPE_AIRSPEED) &&
                 missionItemChangeSpeed.param2() >= -2 &&
                 missionItemChangeSpeed.param3() == -1 &&
                 missionItemChangeSpeed.param4() == 0) {
+                // clang-format on
                 useDoChangeSpeed = true;
                 finalApproachSpeed = missionItemChangeSpeed.param2();
             }
@@ -552,9 +534,9 @@ bool LandingComplexItem::_scanForItem(QmlObjectListModel* visualItems, int& star
         return false;
     }
     MissionItem& missionItemDoLandStart = item->missionItem();
-    if (missionItemDoLandStart.command() != MAV_CMD_DO_LAND_START ||
-        missionItemDoLandStart.param1() != 0 || missionItemDoLandStart.param2() != 0 || missionItemDoLandStart.param3() != 0 || missionItemDoLandStart.param4() != 0 ||
-        missionItemDoLandStart.param5() != 0 || missionItemDoLandStart.param6() != 0 || missionItemDoLandStart.param7() != 0) {
+    if (missionItemDoLandStart.command() != MAV_CMD_DO_LAND_START || missionItemDoLandStart.param1() != 0 || missionItemDoLandStart.param2() != 0 ||
+        missionItemDoLandStart.param3() != 0 || missionItemDoLandStart.param4() != 0 || missionItemDoLandStart.param5() != 0 || missionItemDoLandStart.param6() != 0 ||
+        missionItemDoLandStart.param7() != 0) {
         return false;
     }
 
@@ -621,8 +603,7 @@ void LandingComplexItem::applyNewAltitude(double newAltitude)
 
 bool LandingComplexItem::usesAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame) const
 {
-    return altitudeFrame == (_altitudesAreRelative ? QGroundControlQmlGlobal::AltitudeFrameRelative
-                                                   : QGroundControlQmlGlobal::AltitudeFrameAbsolute);
+    return altitudeFrame == (_altitudesAreRelative ? QGroundControlQmlGlobal::AltitudeFrameRelative : QGroundControlQmlGlobal::AltitudeFrameAbsolute);
 }
 
 LandingComplexItem::ReadyForSaveState LandingComplexItem::readyForSaveState(void) const
@@ -643,7 +624,8 @@ void LandingComplexItem::_setDirty(void)
     setDirty(true);
 }
 
-void LandingComplexItem::setCoordinate(const QGeoCoordinate& coordinate) {
+void LandingComplexItem::setCoordinate(const QGeoCoordinate& coordinate)
+{
     if (!_landingCoordSet) {
         setLandingCoordinate(coordinate);
         return;
@@ -678,7 +660,6 @@ double LandingComplexItem::amslEntryAlt(void) const
 double LandingComplexItem::amslExitAlt(void) const
 {
     return landingAltitude()->rawValue().toDouble() + (_altitudesAreRelative ? _missionController->plannedHomePosition().altitude() : 0);
-
 }
 
 void LandingComplexItem::_signalLastSequenceNumberChanged(void)
@@ -698,9 +679,9 @@ void LandingComplexItem::_updateLandingCoodinateAltitudeFromFact(void)
     emit landingCoordinateChanged(_landingCoordinate);
 }
 
-double LandingComplexItem::greatestDistanceTo(const QGeoCoordinate &other) const
+double LandingComplexItem::greatestDistanceTo(const QGeoCoordinate& other) const
 {
-    return qMax(_finalApproachCoordinate.distanceTo(other),_landingCoordinate.distanceTo(other));
+    return qMax(_finalApproachCoordinate.distanceTo(other), _landingCoordinate.distanceTo(other));
 }
 
 QJsonObject LandingComplexItem::_save(void)
@@ -712,31 +693,32 @@ QJsonObject LandingComplexItem::_save(void)
 
     coordinate = _finalApproachCoordinate;
     coordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
-    GeoJsonHelper::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
+    JsonParsing::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
     saveObject[_jsonFinalApproachCoordinateKey] = jsonCoordinate;
 
-    saveObject[_jsonUseDoChangeSpeedKey]        = useDoChangeSpeed()->rawValue().toBool();
-    saveObject[_jsonFinalApproachSpeedKey]      = finalApproachSpeed()->rawValue().toDouble();
+    saveObject[_jsonUseDoChangeSpeedKey] = useDoChangeSpeed()->rawValue().toBool();
+    saveObject[_jsonFinalApproachSpeedKey] = finalApproachSpeed()->rawValue().toDouble();
 
     coordinate = _landingCoordinate;
     coordinate.setAltitude(landingAltitude()->rawValue().toDouble());
-    GeoJsonHelper::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
+    JsonParsing::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
     saveObject[_jsonLandingCoordinateKey] = jsonCoordinate;
 
-    saveObject[_jsonLoiterRadiusKey]            = loiterRadius()->rawValue().toDouble();
-    saveObject[_jsonStopTakingPhotosKey]        = stopTakingPhotos()->rawValue().toBool();
-    saveObject[_jsonStopTakingVideoKey]         = stopTakingVideo()->rawValue().toBool();
-    saveObject[_jsonLoiterClockwiseKey]         = loiterClockwise()->rawValue().toBool();
-    saveObject[_jsonUseLoiterToAltKey]          = useLoiterToAlt()->rawValue().toBool();
-    saveObject[_jsonAltitudesAreRelativeKey]    = _altitudesAreRelative;
+    saveObject[_jsonLoiterRadiusKey] = loiterRadius()->rawValue().toDouble();
+    saveObject[_jsonStopTakingPhotosKey] = stopTakingPhotos()->rawValue().toBool();
+    saveObject[_jsonStopTakingVideoKey] = stopTakingVideo()->rawValue().toBool();
+    saveObject[_jsonLoiterClockwiseKey] = loiterClockwise()->rawValue().toBool();
+    saveObject[_jsonUseLoiterToAltKey] = useLoiterToAlt()->rawValue().toBool();
+    saveObject[_jsonAltitudesAreRelativeKey] = _altitudesAreRelative;
 
     return saveObject;
 }
 
 bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNumber, const QString& jsonComplexItemTypeValue, bool useDeprecatedRelAltKeys, QString& errorString)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,                   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,                  QJsonValue::Double, true },
         { VisualMissionItem::jsonTypeKey,               QJsonValue::String, true },
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
         { _jsonDeprecatedLoiterCoordinateKey,           QJsonValue::Array,  false }, // Loiter changed to Final Approach
@@ -750,13 +732,14 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
         { _jsonStopTakingVideoKey,                      QJsonValue::Bool,   false },
         { _jsonUseLoiterToAltKey,                       QJsonValue::Bool,   false },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(complexObject, keyInfoList, errorString)) {
         return false;
     }
 
     if (!complexObject.contains(_jsonDeprecatedLoiterCoordinateKey) && !complexObject.contains(_jsonFinalApproachCoordinateKey)) {
         QList<JsonParsing::KeyValidateInfo> finalApproachKeyInfoList = {
-            { _jsonFinalApproachCoordinateKey, QJsonValue::Array, true },
+            {_jsonFinalApproachCoordinateKey, QJsonValue::Array, true},
         };
         if (!JsonParsing::validateKeys(complexObject, finalApproachKeyInfoList, errorString)) {
             return false;
@@ -775,10 +758,12 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
     _ignoreRecalcSignals = true;
 
     if (useDeprecatedRelAltKeys) {
+        // clang-format off
         QList<JsonParsing::KeyValidateInfo> v1KeyInfoList = {
             { _jsonDeprecatedLoiterAltitudeRelativeKey,   QJsonValue::Bool,  true },
             { _jsonDeprecatedLandingAltitudeRelativeKey,  QJsonValue::Bool,  true },
         };
+        // clang-format on
         if (!JsonParsing::validateKeys(complexObject, v1KeyInfoList, errorString)) {
             return false;
         }
@@ -786,16 +771,17 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
         bool loiterAltitudeRelative = complexObject[_jsonDeprecatedLoiterAltitudeRelativeKey].toBool();
         bool landingAltitudeRelative = complexObject[_jsonDeprecatedLandingAltitudeRelativeKey].toBool();
         if (loiterAltitudeRelative != landingAltitudeRelative) {
-            QGC::showAppMessage(tr("Fixed Wing Landing Pattern: "
-                                        "Setting the loiter and landing altitudes with different settings for altitude relative is no longer supported. "
-                                        "Both have been set to relative altitude. Be sure to adjust/check your plan prior to flight."));
+            QGC::showAppMessage(tr(
+                "Fixed Wing Landing Pattern: "
+                "Setting the loiter and landing altitudes with different settings for altitude relative is no longer supported. "
+                "Both have been set to relative altitude. Be sure to adjust/check your plan prior to flight."));
             _altitudesAreRelative = true;
         } else {
             _altitudesAreRelative = loiterAltitudeRelative;
         }
     } else {
         QList<JsonParsing::KeyValidateInfo> v2KeyInfoList = {
-            { _jsonAltitudesAreRelativeKey, QJsonValue::Bool,  true },
+            {_jsonAltitudesAreRelativeKey, QJsonValue::Bool, true},
         };
         if (!JsonParsing::validateKeys(complexObject, v2KeyInfoList, errorString)) {
             _ignoreRecalcSignals = false;
@@ -806,18 +792,17 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
 
     QGeoCoordinate coordinate;
     QString finalApproachKey = complexObject.contains(_jsonFinalApproachCoordinateKey) ? _jsonFinalApproachCoordinateKey : _jsonDeprecatedLoiterCoordinateKey;
-    if (!GeoJsonHelper::loadGeoCoordinate(complexObject[finalApproachKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(complexObject[finalApproachKey], true /* altitudeRequired */, coordinate, errorString)) {
         return false;
     }
     _finalApproachCoordinate = coordinate;
     finalApproachAltitude()->setRawValue(coordinate.altitude());
 
     useDoChangeSpeed()->setRawValue(complexObject[_jsonUseDoChangeSpeedKey].toBool(false));
-    finalApproachSpeed()->setRawValue(complexObject.contains(_jsonFinalApproachSpeedKey)
-                                      ? complexObject[_jsonFinalApproachSpeedKey].toDouble()
-                                      : finalApproachSpeed()->rawDefaultValue());
+    finalApproachSpeed()->setRawValue(
+        complexObject.contains(_jsonFinalApproachSpeedKey) ? complexObject[_jsonFinalApproachSpeedKey].toDouble() : finalApproachSpeed()->rawDefaultValue());
 
-    if (!GeoJsonHelper::loadGeoCoordinate(complexObject[_jsonLandingCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(complexObject[_jsonLandingCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
         return false;
     }
     _landingCoordinate = coordinate;
@@ -831,8 +816,8 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
 
     _calcGlideSlope();
 
-    _landingCoordSet        = true;
-    _ignoreRecalcSignals    = false;
+    _landingCoordSet = true;
+    _ignoreRecalcSignals = false;
 
     _recalcFromCoordinateChange();
     // These will kick off terrain query

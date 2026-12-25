@@ -35,8 +35,8 @@ PLATFORMS = (
 _NOT_BUILD_INPUTS: list[str] = [
     r"\.md$",
     # Developer, lint, documentation and maintenance entry points.
-    r"^tools/(analyze|build_profile|check_deps|ci_script_index|clean|configure|pre_commit"
-    r"|terrain_tiles|update_px4_metadata|validate_cmake_presets|validate_configs)\.py$",
+    r"^tools/(analyze|build_profile|check_deps|ci_script_index|ci_timing|clean|configure|pre_commit"
+    r"|terrain_tiles|update_px4_metadata|update_tool|validate_cmake_presets|validate_configs)\.py$",
     r"^tools/(analyzers|coding-style|simulation|terrain)/",
     # CMake's memcheck setup reads the Valgrind suppressions.
     r"^tools/debuggers/(?!valgrind\.supp$)",
@@ -106,14 +106,18 @@ _PLATFORM_PATTERNS: dict[str, list[str]] = {
         r"^deploy/docker/run_docker\.py$",
         r"^deploy/docker/run-docker\.sh$",
         r"^deploy/docker/lib/",
-        r"^deploy/docker/install_android_sdk\.sh$",
+        r"^tools/setup/install_android\.py$",
         r"^android/",
         r"^deploy/android/",
     ],
 }
 
 _SETUP_PATTERNS: dict[str, list[str]] = {
-    "linux": [r"^tools/setup/.*debian", r"^tools/setup/install_dependencies/"],
+    "linux": [
+        r"^tools/setup/.*debian",
+        r"^tools/setup/install_dependencies/",
+        r"^tools/setup/(build_gstreamer\.py$|gstreamer/)",
+    ],
     "windows": [r"^tools/setup/.*windows"],
     "macos": [r"^tools/setup/.*macos"],
     "android": [r"^tools/setup/"],
@@ -146,6 +150,10 @@ def build_patterns(platform: str) -> list[re.Pattern[str]]:
     return [re.compile(p) for p in raw]
 
 
+def is_source_cmake(path: str) -> bool:
+    return re.search(_SOURCE_CMAKE_PATTERN, path) is not None
+
+
 def is_build_input(path: str) -> bool:
     """Whether *path* can affect a build: False only for paths that _NOT_BUILD_INPUTS names."""
     return bool(path) and not any(pattern.search(path) for pattern in _NOT_BUILD_INPUT_RES)
@@ -170,6 +178,16 @@ def has_relevant_changes(files: Sequence[str], platform: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+def _pull_request_diff(option: str, paths: Sequence[str] = ()) -> str | None:
+    refs = pr_diff_refs(os.environ.get("PR_BASE_SHA"), os.environ.get("PR_HEAD_SHA"))
+    if refs is None:
+        return None
+    r = run_git(
+        "diff", "--no-ext-diff", "--no-renames", option, f"{refs[0]}...{refs[1]}", "--", *paths
+    )
+    return r.stdout if r.returncode == 0 else None
+
+
 def get_changed_files() -> list[str] | None:
     """Return the pull request's changed files, or None when they cannot be computed.
 
@@ -178,13 +196,21 @@ def get_changed_files() -> list[str] | None:
     listed as both paths: with rename detection a file moved out of a watched directory would
     only report its new, possibly unwatched, path.
     """
-    refs = pr_diff_refs(os.environ.get("PR_BASE_SHA"), os.environ.get("PR_HEAD_SHA"))
-    if refs is None:
+    diff = _pull_request_diff("--name-only")
+    return None if diff is None else diff.strip().splitlines()
+
+
+def get_changed_contents(paths: Sequence[str]) -> tuple[str, str] | None:
+    """Return the whole text of *paths* before and after the pull request, or None if unknown.
+
+    The planning job's checkout is sparse: git fetches these files' contents on demand.
+    """
+    diff = _pull_request_diff("--unified=1000000", paths)
+    if diff is None:
         return None
-    r = run_git("diff", "--no-renames", "--name-only", f"{refs[0]}...{refs[1]}")
-    if r.returncode != 0:
-        return None
-    return r.stdout.strip().splitlines()
+    lines = diff.splitlines()
+    before, after = ("\n".join(x[1:] for x in lines if x[:1] in (" ", side)) for side in "-+")
+    return before, after
 
 
 @dataclass(frozen=True)

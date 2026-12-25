@@ -20,6 +20,14 @@
             "label": "Forward receiver RTCM"
         },
         {
+            "name": "sendCorrections",
+            "shortDesc": "Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.",
+            "type": "bool",
+            "default": false,
+            "label": "Send corrections to this receiver",
+            "keywords": "rtk,rover,ntrip,rtcm,corrections"
+        },
+        {
             "name": "baseReceiverManufacturers",
             "shortDesc": "Detect automatically identifies the receiver each time it connects, by listening to its output and sending read-only identification queries. Until then the settings of every supported receiver are shown.",
             "longDesc": "Detect automatically identifies the receiver family on every connection: QGroundControl listens to the receiver's output and sends read-only identification queries at each supported baud rate, then configures the family it found. Until then the settings of every supported receiver are shown. Select a manufacturer to configure only that receiver family.",
@@ -80,13 +88,25 @@
         {
             "name": "gcsPositionSource",
             "shortDesc": "GCS position source",
-            "longDesc": "Source of the ground station position. Best available uses the connected GNSS receiver, then this device, and switches when the preferred source loses its fix.",
+            "longDesc": "Source of the ground station position. Best available prefers a usable receiver fix and falls back to this device. When a separate position receiver is enabled, only that receiver can supply the GNSS fix.",
             "type": "uint32",
             "enumStrings": "Best available,GNSS receiver,This device",
             "enumValues": "0,1,2",
             "default": 0,
             "label": "GCS position source",
             "keywords": "gcs position,ground station position,gps,gnss,rtk,nmea,location"
+        },
+        {
+            "name": "gcsHeadingOffset",
+            "shortDesc": "Added to the heading of a dual-antenna GNSS receiver, clockwise, so that it matches the direction the ground station faces. Leave it at 0 if the receiver already corrects for how its antennas are mounted.",
+            "type": "double",
+            "units": "deg",
+            "default": 0,
+            "min": -180,
+            "max": 180,
+            "decimalPlaces": 1,
+            "label": "Antenna heading offset",
+            "keywords": "heading,dual antenna,moving base,gcs heading,offset"
         },
         {
             "name": "serialDevice",
@@ -99,7 +119,7 @@
         {
             "name": "serialBaudRate",
             "shortDesc": "Baud rate",
-            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) lets configurable receivers detect the rate; passive input requires the rate already configured on the receiver.",
+            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) probes a configured base or listens for passive input at common rates without sending commands.",
             "type": "uint32",
             "default": 115200,
             "min": 0,
@@ -156,6 +176,15 @@
             "label": "Base mode"
         },
         {
+            "name": "fixedBasePositionFormat",
+            "shortDesc": "Coordinate format for the fixed base position",
+            "type": "uint8",
+            "enumStrings": "Latitude / longitude,ECEF X / Y / Z",
+            "enumValues": "0,1",
+            "default": 0,
+            "label": "Base position format"
+        },
+        {
             "name": "fixedBasePositionLatitude",
             "shortDesc": "Base Position Latitude",
             "longDesc": "Defines the latitude of the fixed RTK base position.",
@@ -181,11 +210,22 @@
             "name": "fixedBasePositionAltitude",
             "shortDesc": "Base Position Alt (WGS84)",
             "longDesc": "Defines the altitude of the fixed RTK base position.",
-            "type": "float",
+            "type": "double",
             "default": 0,
             "units": "vertical m",
-            "decimalPlaces": 2,
+            "decimalPlaces": 4,
             "label": "Base Position Alt (WGS84)"
+        },
+        {
+            "name": "fixedBaseAntennaHeight",
+            "shortDesc": "Vertical distance from the surveyed mark to the antenna reference point. Leave at zero if the coordinates already describe the antenna.",
+            "type": "double",
+            "default": 0,
+            "min": 0,
+            "max": 100,
+            "units": "vertical m",
+            "decimalPlaces": 4,
+            "label": "Antenna height above mark"
         },
         {
             "name": "fixedBasePositionAccuracy",
@@ -198,11 +238,34 @@
             "label": "Base Position Accuracy"
         },
         {
+            "name": "baseCorrectionConstellations",
+            "shortDesc": "Select which observations to send to rovers. Sending fewer constellations uses less bandwidth. The receiver keeps tracking the same satellites.",
+            "type": "uint8",
+            "bitmask": [
+                { "index": 0, "description": "GLONASS" },
+                { "index": 1, "description": "Galileo" },
+                { "index": 2, "description": "BeiDou" },
+                { "index": 3, "description": "QZSS" }
+            ],
+            "default": 15,
+            "min": 0,
+            "max": 15,
+            "label": "Constellations in corrections"
+        },
+        {
             "name": "compactRtcmCorrections",
             "shortDesc": "Uses about a third less correction bandwidth, for example on slow telemetry radios. Doppler is omitted and measurements use lower resolution.",
             "type": "bool",
             "default": false,
             "label": "Compact RTCM corrections (MSM4)"
+        },
+        {
+            "name": "savedBaseSites",
+            "shortDesc": "Base positions saved under a name",
+            "longDesc": "JSON array of the saved base sites. Each entry holds name, latitude and longitude in degrees, altitude in meters above the WGS84 ellipsoid, accuracy and antenna height in meters.",
+            "type": "string",
+            "default": "",
+            "label": "Saved base sites"
         }
     ]
 }

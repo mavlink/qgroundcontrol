@@ -46,7 +46,8 @@ To configure a joystick:
     :::
 
 1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the Axis/Button monitor in the **General** tab.
-1. Select the flight modes/vehicle functions activated by each joystick button.
+1. In the **Buttons** tab, select a button number and the flight mode/vehicle function it should activate, then select **Add**.
+   Assigned buttons are listed by button number: change the action directly in the list, or select the trash can icon to remove the assignment.
 
 ## Advanced Options
 
@@ -70,6 +71,14 @@ The expo slider allows you to make the sticks less sensitive in the center, allo
 The slider adjusts the curvature of the exponential curve.
 
 The higher the Expo value, the flatter the curve is at the center, and steeper it is at the edges.
+
+### Raw Joystick Mode
+
+The **Use as raw joystick** setting is only shown for controllers that SDL reports as gamepads.
+When enabled, the device is read through SDL's plain joystick interface so every axis keeps its full range, instead of being squeezed into the standard gamepad layout.
+Turn this on when some axes only show half their range — common for RC transmitters used as USB joysticks, see [Joystick Calibration failures](../troubleshooting/joystick_calibration.md).
+RC transmitters with known USB ids enable it automatically.
+Changing it requires recalibration.
 
 ### Advanced Settings
 

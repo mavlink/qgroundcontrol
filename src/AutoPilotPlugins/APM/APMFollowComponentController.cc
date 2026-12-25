@@ -1,8 +1,9 @@
 #include "APMFollowComponentController.h"
+
 #include "ArduRoverFirmwarePlugin.h"
 #include "Vehicle.h"
 
-APMFollowComponentController::APMFollowComponentController(QObject *parent)
+APMFollowComponentController::APMFollowComponentController(QObject* parent)
     : FactPanelController(parent)
     , _metaDataMap(FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/APMFollowComponent.FactMetaData.json"), this))
     , _angleFact(new SettingsFact(_settingsGroup, _metaDataMap[_angleName], this))

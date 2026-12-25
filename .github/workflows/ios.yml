@@ -59,7 +59,8 @@ jobs:
             preset: iOS
             qt_arch: ios_device
           - target: simulator
-            runner: macos-15-intel
+            # The x86_64 app runs under Rosetta, which is faster than the Intel runners.
+            runner: macos-15
             build_type: Debug
             # Line tables keep simulator crash traces while halving objects, so Debug fits its cache budget;
             # unity builds of QGC targets halve compile CPU. The shipped device build stays per-file.
@@ -86,7 +87,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -171,11 +172,13 @@ jobs:
         timeout-minutes: 30
         env:
           APP_PATH: ${{ runner.temp }}/build/${{ matrix.build_type }}/${{ env.PACKAGE }}.app
-        run: python3 tools/ci/ios/ios_boot_test.py --app "$APP_PATH" --log "$RUNNER_TEMP/ios-boot-test/ios-boot-test.log"
+        run: python3 tools/ci/ios/ios_boot_test.py --app "$APP_PATH" --arch x86_64 --log "$RUNNER_TEMP/ios-boot-test/ios-boot-test.log"
 
       - name: Upload simulator boot log
         id: boot-log
         if: ${{ !cancelled() && matrix.target == 'simulator' }}
+        # The log is only for reading; failing to store it says nothing about the test.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: ios-boot-test
@@ -235,7 +238,7 @@ jobs:
     permissions: {}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

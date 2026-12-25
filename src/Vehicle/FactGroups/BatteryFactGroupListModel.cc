@@ -1,39 +1,37 @@
 #include "BatteryFactGroupListModel.h"
+
 #include "MAVLinkLib.h"
 
 BatteryFactGroupListModel::BatteryFactGroupListModel(QObject* parent)
     : FactGroupListModel("battery", parent)
-{
+{}
 
-}
-
-bool BatteryFactGroupListModel::_shouldHandleMessage(const mavlink_message_t &message, QList<uint32_t> &ids) const
+bool BatteryFactGroupListModel::_shouldHandleMessage(const mavlink_message_t& message, QList<uint32_t>& ids) const
 {
     ids.clear();
 
     switch (message.msgid) {
     case MAVLINK_MSG_ID_HIGH_LATENCY:
     case MAVLINK_MSG_ID_HIGH_LATENCY2:
-        ids.append(0); // High latency messages do not have a battery id
+        ids.append(0);  // High latency messages do not have a battery id
         return true;
-    case MAVLINK_MSG_ID_BATTERY_STATUS:
-    {
+    case MAVLINK_MSG_ID_BATTERY_STATUS: {
         mavlink_battery_status_t batteryStatus{};
         mavlink_msg_battery_status_decode(&message, &batteryStatus);
         ids.append(batteryStatus.id);
         return true;
     }
     default:
-        return false; // Not a message we care about
+        return false;  // Not a message we care about
     }
 }
 
-FactGroupWithId *BatteryFactGroupListModel::_createFactGroupWithId(uint32_t id)
+FactGroupWithId* BatteryFactGroupListModel::_createFactGroupWithId(uint32_t id)
 {
     return new BatteryFactGroup(id, this);
 }
 
-BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject *parent)
+BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject* parent)
     : FactGroupWithId(1000, QStringLiteral(":/json/Vehicle/BatteryFact.json"), parent)
 {
     _addFact(&_batteryFunctionFact);
@@ -63,7 +61,7 @@ BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject *parent)
     (void) connect(&_timeRemainingFact, &Fact::rawValueChanged, this, &BatteryFactGroup::_timeRemainingChanged);
 }
 
-void BatteryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void BatteryFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     switch (message.msgid) {
     case MAVLINK_MSG_ID_HIGH_LATENCY:
@@ -80,7 +78,7 @@ void BatteryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &
     }
 }
 
-void BatteryFactGroup::_handleHighLatency(Vehicle * /*vehicle*/, const mavlink_message_t &message)
+void BatteryFactGroup::_handleHighLatency(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     mavlink_high_latency_t highLatency{};
     mavlink_msg_high_latency_decode(&message, &highLatency);
@@ -90,7 +88,7 @@ void BatteryFactGroup::_handleHighLatency(Vehicle * /*vehicle*/, const mavlink_m
     _setTelemetryAvailable(true);
 }
 
-void BatteryFactGroup::_handleHighLatency2(Vehicle * /*vehicle*/, const mavlink_message_t &message)
+void BatteryFactGroup::_handleHighLatency2(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     mavlink_high_latency2_t highLatency2{};
     mavlink_msg_high_latency2_decode(&message, &highLatency2);
@@ -100,7 +98,7 @@ void BatteryFactGroup::_handleHighLatency2(Vehicle * /*vehicle*/, const mavlink_
     _setTelemetryAvailable(true);
 }
 
-void BatteryFactGroup::_handleBatteryStatus(Vehicle * /*vehicle*/, const mavlink_message_t &message)
+void BatteryFactGroup::_handleBatteryStatus(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     mavlink_battery_status_t batteryStatus{};
     mavlink_msg_battery_status_decode(&message, &batteryStatus);
@@ -128,9 +126,7 @@ void BatteryFactGroup::_handleBatteryStatus(Vehicle * /*vehicle*/, const mavlink
     // Cells 11-14 are only valid when all 10 base cells are populated
     for (int i = 0; (baseCellCount == 10) && (i < 4); i++) {
         const double cellVoltage =
-            ((batteryStatus.voltages_ext[i] == 0) || (batteryStatus.voltages_ext[i] == UINT16_MAX))
-                ? qQNaN()
-                : (static_cast<double>(batteryStatus.voltages_ext[i]) / 1000.0);
+            ((batteryStatus.voltages_ext[i] == 0) || (batteryStatus.voltages_ext[i] == UINT16_MAX)) ? qQNaN() : (static_cast<double>(batteryStatus.voltages_ext[i]) / 1000.0);
         if (qIsNaN(cellVoltage)) {
             break;
         }
@@ -151,7 +147,7 @@ void BatteryFactGroup::_handleBatteryStatus(Vehicle * /*vehicle*/, const mavlink
     _setTelemetryAvailable(true);
 }
 
-void BatteryFactGroup::_timeRemainingChanged(const QVariant &value)
+void BatteryFactGroup::_timeRemainingChanged(const QVariant& value)
 {
     if (qIsNaN(value.toDouble())) {
         _timeRemainingStrFact.setRawValue("––:––:––");

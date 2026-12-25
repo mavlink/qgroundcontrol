@@ -34,23 +34,26 @@ def parse_size(s: str) -> int:
 
 
 def scan_entries(cache_dir: Path) -> list[tuple[float, int, Path]]:
-    """Every cache entry as (mtime, size in bytes, path); vanished entries are skipped."""
+    """Every cache entry as (last use, size in bytes, path); vanished entries are skipped.
+
+    A hit touches the manifest. Directory mtimes don't count: the snapshots CI restores on GitHub
+    storage hold only files, so every restored directory looks equally new.
+    """
     entries = []
     for shard in cache_dir.glob("??"):
         if not shard.is_dir():
             continue
         for mdir in shard.iterdir():
             with contextlib.suppress(OSError):
-                mtime = mdir.stat().st_mtime
-                size = sum(f.stat().st_size for f in mdir.iterdir() if f.is_file())
-                entries.append((mtime, size, mdir))
+                stats = [f.stat() for f in mdir.iterdir() if f.is_file()]
+                last_use = max((st.st_mtime for st in stats), default=0.0)
+                entries.append((last_use, sum(st.st_size for st in stats), mdir))
     return entries
 
 
 def trim(cache_dir: Path, max_bytes: int) -> int:
     """LRU-evict cache entries until total size <= 80% of max_bytes.
 
-    Entry recency is the entry directory's mtime (refreshed on hits).
     Returns the number of entries removed. Never raises: a concurrently
     written or vanished entry is skipped.
     """
@@ -68,6 +71,17 @@ def trim(cache_dir: Path, max_bytes: int) -> int:
             continue  # deletion failed; don't account for it
         total -= size
         removed += 1
+    return removed
+
+
+def evict_unused(cache_dir: Path, max_age_seconds: float) -> int:
+    """Remove the entries last used more than max_age_seconds ago; return how many were removed."""
+    oldest = time.time() - max_age_seconds
+    removed = 0
+    for last_use, _, mdir in scan_entries(cache_dir):
+        if last_use < oldest:
+            shutil.rmtree(mdir, ignore_errors=True)
+            removed += not mdir.exists()
     return removed
 
 

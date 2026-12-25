@@ -1,12 +1,13 @@
 #include "FirmwareImage.h"
-#include "JsonParsing.h"
-#include "QGCApplication.h"
-#include "FirmwarePlugin.h"
-#include "FirmwarePluginManager.h"
-#include "Bootloader.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QDir>
+
+#include "Bootloader.h"
+#include "FirmwarePlugin.h"
+#include "FirmwarePluginManager.h"
+#include "JsonParsing.h"
+#include "QGCApplication.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(FirmwareImageLog, "Vehicle.VehicleSetup.FirmwareImage")
 QGC_LOGGING_CATEGORY(FirmwareImageVerboseLog, "Vehicle.VehicleSetup.FirmwareImage.Verbose")
@@ -16,16 +17,17 @@ QGC_LOGGING_CATEGORY(FirmwareImageVerboseLog, "Vehicle.VehicleSetup.FirmwareImag
 #include <QtCore/QJsonObject>
 #include <QtCore/QTextStream>
 
-FirmwareImage::FirmwareImage(QObject* parent) :
-    QObject(parent),
-    _imageSize(0)
-{
-
-}
+FirmwareImage::FirmwareImage(QObject* parent)
+    : QObject(parent)
+    , _imageSize(0)
+{}
 
 bool FirmwareImage::load(const QString& imageFilename, uint32_t boardId)
 {
     _imageSize = 0;
+    _identity.clear();
+    _parameterMetaData.clear();
+    _airframeMetaData.clear();
     _boardId = boardId;
 
     if (imageFilename.endsWith(".bin")) {
@@ -41,7 +43,7 @@ bool FirmwareImage::load(const QString& imageFilename, uint32_t boardId)
         _binFormat = false;
         return _ihxLoad(imageFilename);
     } else {
-        emit statusMessage("Unsupported file format");
+        emit statusMessage(tr("Unsupported file format"));
         return false;
     }
 }
@@ -55,7 +57,7 @@ bool FirmwareImage::_readByteFromStream(QTextStream& stream, uint8_t& byte)
     }
 
     bool success;
-    byte = (uint8_t)hex.toInt(&success, 16);
+    byte = (uint8_t) hex.toInt(&success, 16);
 
     return success;
 }
@@ -69,7 +71,7 @@ bool FirmwareImage::_readWordFromStream(QTextStream& stream, uint16_t& word)
     }
 
     bool success;
-    word = (uint16_t)hex.toInt(&success, 16);
+    word = (uint16_t) hex.toInt(&success, 16);
 
     return success;
 }
@@ -99,7 +101,7 @@ bool FirmwareImage::_ihxLoad(const QString& ihxFilename)
 
     QFile ihxFile(ihxFilename);
     if (!ihxFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        emit statusMessage(QString("Unable to open firmware file %1, error: %2").arg(ihxFilename, ihxFile.errorString()));
+        emit statusMessage(tr("Unable to open firmware file %1, error: %2").arg(ihxFilename, ihxFile.errorString()));
         return false;
     }
 
@@ -107,21 +109,18 @@ bool FirmwareImage::_ihxLoad(const QString& ihxFilename)
 
     while (true) {
         if (stream.read(1) != ":") {
-            emit statusMessage("Incorrectly formatted .ihx file, line does not begin with :");
+            emit statusMessage(tr("Incorrectly formatted .ihx file, line does not begin with :"));
             return false;
         }
 
-        uint8_t     blockByteCount;
-        uint16_t    address;
-        uint8_t     recordType;
-        QByteArray  bytes;
-        uint8_t     crc;
+        uint8_t blockByteCount;
+        uint16_t address;
+        uint8_t recordType;
+        QByteArray bytes;
+        uint8_t crc;
 
-        if (!_readByteFromStream(stream, blockByteCount) ||
-            !_readWordFromStream(stream, address) ||
-            !_readByteFromStream(stream, recordType) ||
-            !_readBytesFromStream(stream, blockByteCount, bytes) ||
-            !_readByteFromStream(stream, crc)) {
+        if (!_readByteFromStream(stream, blockByteCount) || !_readWordFromStream(stream, address) || !_readByteFromStream(stream, recordType) ||
+            !_readBytesFromStream(stream, blockByteCount, bytes) || !_readByteFromStream(stream, crc)) {
             emit statusMessage(tr("Incorrectly formatted line in .ihx file, line too short"));
             return false;
         }
@@ -147,7 +146,7 @@ bool FirmwareImage::_ihxLoad(const QString& ihxFilename)
             if (appendToLastBlock) {
                 _ihxBlocks[_ihxBlocks.length() - 1].bytes += bytes;
                 // Too noisy even for verbose
-                //qCDebug(FirmwareImageVerboseLog) << QString("_ihxLoad - append - address:%1 size:%2 block:%3").arg(address).arg(blockByteCount).arg(ihxBlockCount());
+                // qCDebug(FirmwareImageVerboseLog) << QString("_ihxLoad - append - address:%1 size:%2 block:%3").arg(address).arg(blockByteCount).arg(ihxBlockCount());
             } else {
                 IntelHexBlock_t block;
 
@@ -174,19 +173,68 @@ bool FirmwareImage::_ihxLoad(const QString& ihxFilename)
     return true;
 }
 
-bool FirmwareImage::isCompatible(uint32_t boardId, uint32_t firmwareId) {
+bool FirmwareImage::isCompatible(uint32_t boardId, uint32_t firmwareId)
+{
     bool result = false;
-    if (boardId == firmwareId ) {
+    if (boardId == firmwareId) {
         result = true;
     }
-    switch(boardId) {
+    switch (boardId) {
     case Bootloader::boardIDPX4FMUV3:
-        if (firmwareId == 9) result = true;
+        if (firmwareId == 9) {
+            result = true;
+        }
         break;
     default:
         break;
     }
     return result;
+}
+
+void FirmwareImage::cacheMetaData()
+{
+    if (!_parameterMetaData.isEmpty()) {
+        QString parameterFilename = QGCApplication::cachedParameterMetaDataFile();
+        QFile parameterFile(parameterFilename);
+
+        if (parameterFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            qint64 bytesWritten = parameterFile.write(_parameterMetaData);
+            if (bytesWritten != _parameterMetaData.length()) {
+                emit statusMessage(tr("Write failed for parameter meta data file, error: %1").arg(parameterFile.errorString()));
+                parameterFile.close();
+                QFile::remove(parameterFilename);
+            } else {
+                parameterFile.close();
+            }
+        } else {
+            emit statusMessage(tr("Unable to open parameter meta data file %1 for writing, error: %2").arg(parameterFilename, parameterFile.errorString()));
+        }
+
+        FirmwarePlugin* fwPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(_firmwareType, MAV_TYPE_GENERIC);
+        if (fwPlugin) {
+            fwPlugin->cacheParameterMetaDataFile(parameterFilename);
+        }
+    }
+
+    if (!_airframeMetaData.isEmpty()) {
+        QString airframeFilename = QGCApplication::cachedAirframeMetaDataFile();
+        // qDebug() << airframeFilename;
+        QFile airframeFile(QGCApplication::cachedAirframeMetaDataFile());
+
+        if (airframeFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            qint64 bytesWritten = airframeFile.write(_airframeMetaData);
+            if (bytesWritten != _airframeMetaData.length()) {
+                // FIXME: What about these warnings?
+                emit statusMessage(tr("Write failed for airframe meta data file, error: %1").arg(airframeFile.errorString()));
+                airframeFile.close();
+                QFile::remove(airframeFilename);
+            } else {
+                airframeFile.close();
+            }
+        } else {
+            emit statusMessage(tr("Unable to open airframe meta data file %1 for writing, error: %2").arg(airframeFilename, airframeFile.errorString()));
+        }
+    }
 }
 
 bool FirmwareImage::_px4Load(const QString& imageFilename)
@@ -224,21 +272,25 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
     // Make sure the keys are the correct type
     QStringList keys;
     QList<QJsonValue::Type> types;
-    keys << _jsonBoardIdKey << _jsonParamXmlSizeKey << _jsonParamXmlKey << _jsonAirframeXmlSizeKey << _jsonAirframeXmlKey << _jsonImageSizeKey << _jsonImageKey << _jsonMavAutopilotKey;
-    types << QJsonValue::Double << QJsonValue::Double << QJsonValue::String << QJsonValue::Double << QJsonValue::String << QJsonValue::Double << QJsonValue::String << QJsonValue::Double;
+    keys << _jsonBoardIdKey << _jsonParamXmlSizeKey << _jsonParamXmlKey << _jsonAirframeXmlSizeKey << _jsonAirframeXmlKey << _jsonImageSizeKey << _jsonImageKey
+         << _jsonMavAutopilotKey;
+    types << QJsonValue::Double << QJsonValue::Double << QJsonValue::String << QJsonValue::Double << QJsonValue::String << QJsonValue::Double << QJsonValue::String
+          << QJsonValue::Double;
     if (!JsonParsing::validateKeyTypes(px4Json, keys, types, errorString)) {
         emit statusMessage(tr("Firmware file has invalid key: %1").arg(errorString));
         return false;
     }
 
-    uint32_t firmwareBoardId = (uint32_t)px4Json.value(_jsonBoardIdKey).toInt();
+    uint32_t firmwareBoardId = (uint32_t) px4Json.value(_jsonBoardIdKey).toInt();
     if (!isCompatible(_boardId, firmwareBoardId)) {
         emit statusMessage(tr("Downloaded firmware board id does not match hardware board id: %1 != %2").arg(firmwareBoardId).arg(_boardId));
         return false;
     }
 
+    _identity = px4Json.value(_jsonGitIdentityKey).toString();
+
     // What firmware type is this?
-    MAV_AUTOPILOT firmwareType = (MAV_AUTOPILOT)px4Json[_jsonMavAutopilotKey].toInt(MAV_AUTOPILOT_PX4);
+    _firmwareType = (MAV_AUTOPILOT) px4Json[_jsonMavAutopilotKey].toInt(MAV_AUTOPILOT_PX4);
 
     // NOTE: PX4 firmware currently embeds parameter metadata as XML
     // ("parameter_xml" key), but the metadata system now expects JSON.
@@ -248,67 +300,35 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
     // the component metadata protocol on connect, so this only affects
     // pre-v1.13 boards that lack that capability.
     QByteArray decompressedBytes;
-    bool success = _decompressJsonValue(px4Json,               // JSON object
-                                        bytes,                 // Raw bytes of JSON document
-                                        _jsonParamXmlSizeKey,  // key which holds byte size
-                                        _jsonParamXmlKey,      // key which holds compressed bytes
-                                        decompressedBytes);    // Returned decompressed bytes
+    bool success = _decompressJsonValue(
+        px4Json,               // JSON object
+        bytes,                 // Raw bytes of JSON document
+        _jsonParamXmlSizeKey,  // key which holds byte size
+        _jsonParamXmlKey,      // key which holds compressed bytes
+        decompressedBytes);    // Returned decompressed bytes
     if (success) {
-        QString parameterFilename = QGCApplication::cachedParameterMetaDataFile();
-        QFile parameterFile(parameterFilename);
-
-        if (parameterFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qint64 bytesWritten = parameterFile.write(decompressedBytes);
-            if (bytesWritten != decompressedBytes.length()) {
-                emit statusMessage(tr("Write failed for parameter meta data file, error: %1").arg(parameterFile.errorString()));
-                parameterFile.close();
-                QFile::remove(parameterFilename);
-            } else {
-                parameterFile.close();
-            }
-        } else {
-            emit statusMessage(tr("Unable to open parameter meta data file %1 for writing, error: %2").arg(parameterFilename, parameterFile.errorString()));
-        }
-
-        FirmwarePlugin *fwPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(firmwareType, MAV_TYPE_GENERIC);
-        if (fwPlugin) {
-            fwPlugin->cacheParameterMetaDataFile(parameterFilename);
-        }
+        _parameterMetaData = decompressedBytes;
     }
 
-    // Decompress the airframe xml and save to file
-    success = _decompressJsonValue(px4Json,                         // JSON object
-                                        bytes,                      // Raw bytes of JSON document
-                                        _jsonAirframeXmlSizeKey,    // key which holds byte size
-                                        _jsonAirframeXmlKey,        // key which holds compressed bytes
-                                        decompressedBytes);         // Returned decompressed bytes
+    // Decompress the airframe xml
+    success = _decompressJsonValue(
+        px4Json,                  // JSON object
+        bytes,                    // Raw bytes of JSON document
+        _jsonAirframeXmlSizeKey,  // key which holds byte size
+        _jsonAirframeXmlKey,      // key which holds compressed bytes
+        decompressedBytes);       // Returned decompressed bytes
     if (success) {
-        QString airframeFilename = QGCApplication::cachedAirframeMetaDataFile();
-        //qDebug() << airframeFilename;
-        QFile airframeFile(QGCApplication::cachedAirframeMetaDataFile());
-
-        if (airframeFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qint64 bytesWritten = airframeFile.write(decompressedBytes);
-            if (bytesWritten != decompressedBytes.length()) {
-                // FIXME: What about these warnings?
-                emit statusMessage(tr("Write failed for airframe meta data file, error: %1").arg(airframeFile.errorString()));
-                airframeFile.close();
-                QFile::remove(airframeFilename);
-            } else {
-                airframeFile.close();
-            }
-        } else {
-            emit statusMessage(tr("Unable to open airframe meta data file %1 for writing, error: %2").arg(airframeFilename, airframeFile.errorString()));
-        }
+        _airframeMetaData = decompressedBytes;
     }
 
     // Decompress the image and save to file
     _imageSize = px4Json.value(QString("image_size")).toInt();
-    success = _decompressJsonValue(px4Json,               // JSON object
-                                   bytes,                 // Raw bytes of JSON document
-                                   _jsonImageSizeKey,     // key which holds byte size
-                                   _jsonImageKey,         // key which holds compressed bytes
-                                   decompressedBytes);    // Returned decompressed bytes
+    success = _decompressJsonValue(
+        px4Json,             // JSON object
+        bytes,               // Raw bytes of JSON document
+        _jsonImageSizeKey,   // key which holds byte size
+        _jsonImageKey,       // key which holds compressed bytes
+        decompressedBytes);  // Returned decompressed bytes
     if (!success) {
         return false;
     }
@@ -341,15 +361,15 @@ bool FirmwareImage::_px4Load(const QString& imageFilename)
 }
 
 /// Decompress a set of bytes stored in a Json document.
-bool FirmwareImage::_decompressJsonValue(const QJsonObject&	jsonObject,			///< JSON object
-                                         const QByteArray&	jsonDocBytes,		///< Raw bytes of JSON document
-                                         const QString&		sizeKey,			///< key which holds byte size
-                                         const QString&		bytesKey,			///< key which holds compress bytes
-                                         QByteArray&		decompressedBytes)	///< Returned decompressed bytes
+bool FirmwareImage::_decompressJsonValue(const QJsonObject& jsonObject,   ///< JSON object
+                                         const QByteArray& jsonDocBytes,  ///< Raw bytes of JSON document
+                                         const QString& sizeKey,          ///< key which holds byte size
+                                         const QString& bytesKey,         ///< key which holds compress bytes
+                                         QByteArray& decompressedBytes)   ///< Returned decompressed bytes
 {
     // Validate decompressed size key
     if (!jsonObject.contains(sizeKey)) {
-        emit statusMessage(QString("Firmware file missing %1 key").arg(sizeKey));
+        emit statusMessage(tr("Firmware file missing %1 key").arg(sizeKey));
         return false;
     }
     int decompressedSize = jsonObject.value(QString(sizeKey)).toInt();
@@ -377,10 +397,10 @@ bool FirmwareImage::_decompressJsonValue(const QJsonObject&	jsonObject,			///< J
 
     // Store decompressed size as first four bytes. This is required by qUncompress routine.
     QByteArray raw;
-    raw.append((unsigned char)((decompressedSize >> 24) & 0xFF));
-    raw.append((unsigned char)((decompressedSize >> 16) & 0xFF));
-    raw.append((unsigned char)((decompressedSize >> 8) & 0xFF));
-    raw.append((unsigned char)((decompressedSize >> 0) & 0xFF));
+    raw.append((unsigned char) ((decompressedSize >> 24) & 0xFF));
+    raw.append((unsigned char) ((decompressedSize >> 16) & 0xFF));
+    raw.append((unsigned char) ((decompressedSize >> 8) & 0xFF));
+    raw.append((unsigned char) ((decompressedSize >> 0) & 0xFF));
 
     QByteArray raw64 = parts.first().toUtf8();
     raw.append(QByteArray::fromBase64(raw64));

@@ -16,24 +16,34 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
-/// 2D/3D map control: the GeoMap-engine
-/// counterpart of FlightMap. Renders the LOD surface patch quadtree with full
+/// 2D/3D map control. Renders the LOD surface patch quadtree with full
 /// Google Earth-style camera gestures (pan, orbit, zoom, twist, first-person
 /// look) and no view chrome.
 Item {
     id: root
 
-    // Keep map item overlays (GeoMapItem) inside the viewport, matching
-    // QtLocation Map behavior
+    // Keep map item overlays (GeoMapItem) inside the viewport
     clip: true
 
     property alias camera: geoCamera
 
-    // Same contract as FlightMap: block pinch-to-zoom while virtual joystick
-    // thumbs are down (issue #13450)
+    // Block pinch-to-zoom while virtual joystick thumbs are down (issue #13450)
     property bool pinchZoomDisabledByVirtualJoysticks: false
 
-    // Same contract as FlightMap: plain left-click/tap (no drag, no modifier)
+    /// Imagery draped on the surface, as "Provider Type" (see QGCMapUrlEngine);
+    /// defaults to the shared map setting. Empty disables imagery.
+    property string mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
+                             + " " + QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+
+    /// false: flat ground with no elevation fetches, for a plain 2D map
+    property bool terrain: true
+
+    /// false: gestures cannot rotate or tilt the camera (orbit, look, two-finger
+    /// twist), leaving a north-up pan/zoom-only map. Programmatic pose changes
+    /// still apply.
+    property bool rotationGesturesEnabled: true
+
+    // Plain left-click/tap (no drag, no modifier)
     // in viewport coordinates; consumers convert via surfaceCoordinateAt
     signal mapClicked(var position)
 
@@ -47,7 +57,7 @@ Item {
                                                          geoScene.verticalScale * geoScene.terrainScale)
     }
 
-    // Auto-centering (parity with FlightMap): one-shot GCS/vehicle centering
+    // Auto-centering: one-shot GCS/vehicle centering
     // plus vehicle following, all decided by the shared MapPositionTracker
     property alias allowGCSLocationCenter: _positionTracker.allowGCSLocationCenter
     property alias allowVehicleLocationCenter: _positionTracker.allowVehicleLocationCenter
@@ -218,11 +228,9 @@ Item {
         id: patchModel
         objectName: "geoMapPatchModel"
         scene: geoScene
-        terrain: true
+        terrain: root.terrain
         statsEnabled: root.renderStats
-        // Drape the map imagery the rest of QGC uses (empty disables imagery)
-        mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
-                 + " " + QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+        mapType: root.mapType
     }
 
     MapPositionTracker {
@@ -267,6 +275,21 @@ Item {
             const vehiclePoint = (screenPos === undefined) ? Qt.point(-1, -1) : screenPos
             _positionTracker.evaluateOccluderFollow(vehiclePoint, root.followViewportRect, root.followOccluders)
         }
+    }
+
+    // Pointer-event floor: consumes the presses, hovers
+    // and wheel the gesture handlers leave unaccepted, so UI stacked behind a
+    // full-screen map cannot react to them, race the handlers for the drag grab
+    // (which kills panning), or set its cursor through the map. Stacked below
+    // the View3D so the handlers keep first claim, and stealing stays allowed
+    // (unlike DeadMouseArea): taking the grab at the drag threshold is how the
+    // handlers activate over it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        cursorShape: Qt.ArrowCursor
+        onWheel: (wheel) => { wheel.accepted = true }
     }
 
     View3D {
@@ -420,6 +443,7 @@ Item {
         DragHandler {
             id: orbitHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.RightButton | Qt.MiddleButton
             // Unmodified only: macOS synthesizes Ctrl+left-click as a right-click
@@ -443,9 +467,14 @@ Item {
 
         WheelHandler {
             target: null
-            // Default acceptedDevices=Mouse drops trackpad scroll (and mouse
-            // wheel on Wayland/xcb, which misreport as TouchPad) — see the
-            // FlightMap WheelHandler comment for the full platform rundown
+            // WheelHandler's default acceptedDevices=Mouse silently drops scroll events on several platforms:
+            //   - Linux/Wayland (QTBUG-112394 / QTBUG-112432): the Wayland protocol exposes no way to tell a
+            //     mouse from a trackpad, so Qt registers all pointer devices as TouchPad.
+            //   - xcb / XWayland: Wayland pointer events are translated back to X11 and the device type is
+            //     lost: physical mouse scroll events arrive as PointerDevice.TouchPad.
+            //   - macOS (cocoa): trackpad scroll events are correctly reported as PointerDevice.TouchPad, which
+            //     the Mouse-only default excludes.
+            // Accepting both Mouse and TouchPad on all platforms is harmless and covers every case.
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: (event) => {
                 root.completeCameraAnimations()
@@ -458,6 +487,7 @@ Item {
         DragHandler {
             id: shiftOrbitHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
             acceptedModifiers: Qt.ShiftModifier
@@ -482,6 +512,7 @@ Item {
         DragHandler {
             id: lookHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
             acceptedModifiers: Qt.ControlModifier
@@ -508,7 +539,7 @@ Item {
         DragHandler {
             id: metaLookHandler
             target: null
-            enabled: Qt.platform.os === "osx"
+            enabled: Qt.platform.os === "osx" && root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             acceptedModifiers: Qt.MetaModifier
@@ -540,7 +571,11 @@ Item {
                 }
             }
             onScaleChanged: (delta) => geoCamera.zoomBy(1 / delta, centroid.position)
-            onRotationChanged: (delta) => geoCamera.rotateBy(delta, centroid.position)
+            onRotationChanged: (delta) => {
+                if (root.rotationGesturesEnabled) {
+                    geoCamera.rotateBy(delta, centroid.position)
+                }
+            }
         }
 
         // Plain click/tap: the default DragThreshold gesture policy means any
@@ -591,19 +626,20 @@ Item {
         }
     }
 
-    /// Ground station location (parity with the FlightMap marker)
+    /// Ground station location
     GeoMapItem {
         id: gcsIndicator
+        objectName: "geoMapGcsIndicator"
 
         scene: geoScene
         surfaceModel: patchModel
-        coordinate: gcsIndicator._gcsPosition
+        coordinate: QGroundControl.positionManager.gcsMarkerPosition
         anchorPoint: Qt.point(gcsImage.width / 2, gcsImage.height / 2)
         width: gcsImage.width
         height: gcsImage.height
-        visible: root.showGCSLocation && gcsIndicator._gcsPosition.isValid
+        visible: root.showGCSLocation && gcsIndicator.coordinate.isValid
+        opacity: QGroundControl.positionManager.gcsPosition.isValid ? 1 : 0.5
 
-        readonly property var _gcsPosition: QGroundControl.positionManager.gcsPosition
         readonly property real _gcsHeading: QGroundControl.positionManager.gcsHeading
 
         Image {

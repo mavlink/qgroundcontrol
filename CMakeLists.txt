@@ -18,6 +18,7 @@ list(
 )
 
 include(Helpers)
+include(Launchers)
 
 # ----------------------------------------------------------------------------
 # Default Build Type
@@ -49,10 +50,7 @@ if(NOT QGC_CUSTOM_DIR
    OR IS_ABSOLUTE "${QGC_CUSTOM_DIR}"
    OR QGC_CUSTOM_DIR MATCHES "(^|[/\\\\])[.][.]([/\\\\]|$)"
 )
-    message(
-        FATAL_ERROR "QGC_CUSTOM_DIR must be a non-empty path relative to the source root without '..': "
-                    "'${QGC_CUSTOM_DIR}'"
-    )
+    message(FATAL_ERROR "QGC_CUSTOM_DIR must be a non-empty path relative to the source root without '..': " "'${QGC_CUSTOM_DIR}'")
 endif()
 
 option(QGC_VERBOSE_CONFIGURE "Prefix configure messages with module context labels" OFF)
@@ -68,10 +66,7 @@ if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}")
     message(STATUS "QGC: Custom build directory detected: ${QGC_CUSTOM_DIR}")
     set(_qgc_custom_overrides "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/cmake/CustomOverrides.cmake")
     if(NOT EXISTS "${_qgc_custom_overrides}" OR NOT EXISTS "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/CMakeLists.txt")
-        message(
-            FATAL_ERROR "QGC custom overlay '${QGC_CUSTOM_DIR}' must contain CMakeLists.txt and "
-                        "cmake/CustomOverrides.cmake"
-        )
+        message(FATAL_ERROR "QGC custom overlay '${QGC_CUSTOM_DIR}' must contain CMakeLists.txt and " "cmake/CustomOverrides.cmake")
     endif()
     set(QGC_CUSTOM_BUILD ON)
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/cmake")
@@ -119,13 +114,27 @@ include(Git)
 # ----------------------------------------------------------------------------
 # Compiler Caching Configuration
 # ----------------------------------------------------------------------------
+qgc_forget_cached_launchers()
 if(QGC_USE_CACHE)
     qgc_config_caching()
 endif()
 
+include(HostEnvironment)
+qgc_warn_build_environment()
+qgc_skip_ccache_links()
+
 # ----------------------------------------------------------------------------
 # Project Declaration
 # ----------------------------------------------------------------------------
+# CMake 4.5 treats qt-cmake's bin/../ path as a toolchain change inside try_compile().
+# Keep the preset or -D toolchain instead of letting the probe inherit the wrapper's default.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.5
+   AND CMAKE_TOOLCHAIN_FILE
+   AND NOT "$ENV{CMAKE_TOOLCHAIN_FILE}" STREQUAL "${CMAKE_TOOLCHAIN_FILE}"
+)
+    unset(ENV{CMAKE_TOOLCHAIN_FILE}) # cmake-lint: disable=W0106
+endif()
+
 project(
     ${QGC_APP_NAME}
     VERSION ${QGC_APP_VERSION}
@@ -151,6 +160,7 @@ include(GNUInstallDirs)
 include(FetchContent)
 include(CMakePrintHelpers)
 if(QGC_BUILD_TESTING OR QGC_BUILD_PORTABLE_TESTS)
+    qgc_set_memcheck_options()
     include(CTest)
     enable_testing()
 endif()
@@ -177,6 +187,7 @@ include(GitSparseCheckout)
 # ----------------------------------------------------------------------------
 # Toolchain Configuration (Compiler, Linker, Build Settings)
 # ----------------------------------------------------------------------------
+qgc_warn_ccache_compiler()
 include(Toolchain)
 
 # ----------------------------------------------------------------------------
@@ -185,6 +196,12 @@ include(Toolchain)
 include(PythonVenv)
 find_package(Python3 ${QGC_PYTHON_VERSION} REQUIRED COMPONENTS Interpreter)
 include(QGCQmlCodegen)
+
+# Set before a dependency looks for pkg-config itself: on macOS it could find the tools environment's launcher.
+if(CMAKE_HOST_APPLE)
+    include(ApplePkgConfig)
+    qgc_find_apple_pkg_config(PKG_CONFIG_EXECUTABLE)
+endif()
 
 # ----------------------------------------------------------------------------
 # Output Directories
@@ -224,24 +241,8 @@ endif()
 # ============================================================================
 # Vulkan Headers (needed by Qt on Windows when Vulkan SDK is not installed)
 # ============================================================================
-if(WIN32 AND NOT TARGET Vulkan::Headers)
-    find_package(Vulkan QUIET COMPONENTS Headers)
-    if(NOT Vulkan_FOUND)
-        CPMAddPackage(
-            NAME VulkanHeaders
-            GITHUB_REPOSITORY KhronosGroup/Vulkan-Headers
-            GIT_TAG vulkan-sdk-1.4.341.0
-            SYSTEM YES
-        )
-        if(VulkanHeaders_SOURCE_DIR)
-            # FindVulkan owns this mixed-case cache variable.
-            # cmake-lint: disable=C0103
-            set(Vulkan_INCLUDE_DIR
-                "${VulkanHeaders_SOURCE_DIR}/include"
-                CACHE PATH "" FORCE
-            )
-        endif()
-    endif()
+if(WIN32)
+    include(VulkanHeaders)
 endif()
 
 # ============================================================================
@@ -253,10 +254,8 @@ set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 ${QGC_QT_MINIMUM_VERSION} QUIET COMPONENTS Core)
 if(NOT Qt6_FOUND)
     message(
-        FATAL_ERROR
-            "Qt6 ${QGC_QT_MINIMUM_VERSION}+ not found.\n" "Set CMAKE_PREFIX_PATH to your Qt installation, e.g.:\n"
-            "  cmake -DCMAKE_PREFIX_PATH=~/Qt/6.8.3/gcc_64 ..\n" "  (or use qt-cmake which sets this automatically)\n"
-            "Searched: ${CMAKE_PREFIX_PATH}"
+        FATAL_ERROR "Qt6 ${QGC_QT_MINIMUM_VERSION}+ not found.\n" "Set CMAKE_PREFIX_PATH to your Qt installation, e.g.:\n"
+                    "  cmake -DCMAKE_PREFIX_PATH=~/Qt/${QGC_QT_MINIMUM_VERSION}/gcc_64 ..\n" "  (or use qt-cmake which sets this automatically)\n" "Searched: ${CMAKE_PREFIX_PATH}"
     )
 endif()
 
@@ -269,8 +268,6 @@ find_package(
         Gui
         HttpServer
         LinguistTools
-        Location
-        LocationPrivate
         Multimedia
         MultimediaPrivate
         MultimediaQuickPrivate
@@ -311,30 +308,7 @@ endif()
 
 qgc_config_rcc_launcher()
 
-qt_standard_project_setup(
-    REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en
-)
-
-# ----------------------------------------------------------------------------
-# Qt Policies (Enable modern Qt6 behaviors)
-# ----------------------------------------------------------------------------
-qt_policy(
-    SET
-    QTP0001
-    NEW # Modern resource handling
-    SET
-    QTP0002
-    NEW # New behavior for QML module URI
-    SET
-    QTP0003
-    NEW # Better QML type registration
-    SET
-    QTP0004
-    NEW # Improved translation handling
-    SET
-    QTP0005
-    NEW # Enhanced deployment handling
-)
+qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
 if(QT_QML_NO_CACHEGEN)
     add_compile_definitions(QT_QML_NO_CACHEGEN)
@@ -370,11 +344,8 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "SplashScreen"
 )
 
-set(QGC_FONT_RESOURCES
-    "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Semibold.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Regular.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Bold.ttf"
+set(QGC_FONT_RESOURCES "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf" "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Semibold.ttf"
+                       "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Regular.ttf" "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Bold.ttf"
 )
 set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf"
@@ -423,12 +394,6 @@ qt_add_resources(
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
         ${QGC_APP_RESOURCES}
-)
-
-set_target_properties(
-    ${CMAKE_PROJECT_NAME}
-    PROPERTIES
-        ADDITIONAL_CLEAN_FILES "${CMAKE_BINARY_DIR}/ccache-launcher"
 )
 
 include(Sanitizers)
@@ -491,7 +456,7 @@ if(QGC_BUILD_TESTING)
     # Marks test-capable builds at the preprocessor level so production code can
     # compile out unit-test-only hooks (e.g. QGCCacheWorker::setUnitTestTileGenerator).
     # Directory scope is intentional: the hooks live in sources compiled into several
-    # targets (${CMAKE_PROJECT_NAME}, QGroundControlModule, QGCLocation), so a single
+    # targets (${CMAKE_PROJECT_NAME}, QGroundControlModule, QGCMapTiles), so a single
     # target-scoped definition would not cover them all.
     add_compile_definitions(QGC_UNITTEST_BUILD)
 endif()
@@ -521,9 +486,8 @@ if(QGC_AUTOGEN_TARGET_DEPENDS
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
     add_test(
-        NAME CMake.AutogenGraph
-        COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}"
-                "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
+                                        "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
     set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")
 endif()

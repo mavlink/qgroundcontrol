@@ -1,11 +1,9 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
 Item {
     id:         _root
@@ -99,7 +97,7 @@ Item {
     QGCFileDialog {
         id:             fileDialog
         folder:         _appSettings.parameterSavePath
-        nameFilters:    [ qsTr("Parameter Files (*.%1)").arg(_appSettings.parameterFileExtension), qsTr("Mission Planner Files (*.param)"), qsTr("All Files (*)") ]
+        nameFilters:    [ qsTr("Parameter Files") + " (*.%1)".arg(_appSettings.parameterFileExtension), qsTr("Mission Planner Files") + " (*.param)", fileDialog.allFilesFilter ]
 
         onAcceptedForSave: (file) => {
             controller.saveToFile(file)

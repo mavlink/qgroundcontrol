@@ -1,30 +1,27 @@
 # Settings QML Generator
 
-Generates QML application settings pages from UI definition JSON files.
+Generates the application settings pages from JSON:
 
-The generator reads two types of inputs:
+- `src/AppSettings/pages/SettingsPages.json`: the ordered page list
+- `src/AppSettings/pages/<Page>.SettingsUI.json`: the layout of each page
+- `src/Settings/*.SettingsGroup.json`: fact metadata, used to validate settings and pick controls
 
-- `src/AppSettings/pages/SettingsPages.json` — the ordered list of pages
-  shown in the Settings UI
-- `src/AppSettings/pages/<Page>.SettingsUI.json` — the layout definition
-  for each page
-
-It also reads `src/Settings/*.SettingsGroup.json` to look up fact type metadata
-(bool, enum, etc.) so it can auto-detect the right control type.
-
-CMake runs the generator at configure time and writes the pages to the build
-tree. To inspect the output, run it from the repository root:
+CMake runs the generator at configure and build time and writes the pages to the build tree. New
+pages need no CMake change. To inspect the output, run it from the repository root (needs Jinja2):
 
 ```bash
 python3 -m tools.generators.settings_qml.generate_pages \
     --output-dir build/generated-settings-qml
 ```
 
----
+Unknown keys in the page list, pages, groups and controls fail the build; these also accept a
+`comment` key.
+`label`, `heading`, `sectionName`, `keywords`, `placeholder` and page `name` are plain text and must
+not contain `"`, `\` or newlines. Values called "expression" below are emitted as raw QML.
 
 ## `SettingsPages.json`
 
-Defines the ordered list of pages in the Settings sidebar.
+The ordered list of pages in the Settings sidebar.
 
 ```json
 {
@@ -48,69 +45,52 @@ Defines the ordered list of pages in the Settings sidebar.
 }
 ```
 
-### Page entry keys
-
-| Key | Type | Description |
-| --- | --- | --- |
-| `name` | string | Display name in the sidebar |
-| `icon` | string | `qrc:` path for the sidebar icon |
-| `qml` | string | Output filename (e.g. `GeneralSettings.qml`) |
-| `pageDefinition` | string | `*.SettingsUI.json` file to generate from |
-| `url` | string | `qrc:` URL of a hand-written QML page (bypasses generation) |
-| `visible` | string | QML expression; entry hidden when falsy |
-| `divider` | bool | Insert a visual divider instead of a page entry |
-
-A page entry must have exactly one of `pageDefinition` (generated) or `url` (hand-written).
-
----
+| Page key | Description |
+| --- | --- |
+| `name` | Sidebar display name (required) |
+| `icon` | `qrc:` path of the sidebar icon (required) |
+| `qml` | Output file name, e.g. `GeneralSettings.qml`. Bare name, unique ignoring case, not `SettingsPagesModel.qml` |
+| `pageDefinition` | `*.SettingsUI.json` file to generate from (bare name; requires `qml`) |
+| `url` | `qrc:` URL of a hand-written page; use instead of `pageDefinition` |
+| `visible` | Expression; the entry is hidden when falsy |
+| `divider` | `true` makes this entry a divider |
 
 ## Custom build overlay
 
-A custom build (`QGC_CUSTOM_DIR`) can pass `--custom-pages-dir <dir>` and
-`--custom-settings-dir <dir>` (CMake does this automatically when
-`<custom>/src/AppSettings/pages` / `<custom>/src/Settings` exist):
+In a custom build, CMake passes `--custom-pages-dir` and `--custom-settings-dir` when
+`<custom>/src/AppSettings/pages` and `<custom>/src/Settings` exist:
 
-- `<custom pages dir>/SettingsPages.json` is merged into the stock page list.
-  Overlay entries support three extra keys:
+- `<custom pages>/SettingsPages.json` is merged into the stock list. An entry whose `name` matches
+  an existing page replaces it in place; other entries are appended unless positioned:
 
-  | Key | Type | Description |
-  | --- | --- | --- |
-  | `insertAfter` | string | Insert the new page after the named stock page |
-  | `insertBefore` | string | Insert the new page before the named stock page |
-  | `remove` | string | Remove the named stock page (no other keys allowed) |
+  | Overlay key | Description |
+  | --- | --- |
+  | `insertAfter` | Insert after the named page |
+  | `insertBefore` | Insert before the named page |
+  | `remove` | Remove the named page (no other keys except `comment`) |
 
-  An overlay entry whose `name` matches an existing page replaces it in place
-  (positioning keys are not allowed on a replace).
-- `*.SettingsUI.json` files in the custom pages dir are found first, so a file
-  with the same name as a stock definition shadows it.
-- `*.SettingsGroup.json` files in the custom settings dir provide fact metadata
-  for custom groups registered at runtime via
-  `SettingsManager::registerCustomSettingsGroup` (accessor = camelCase JSON
-  stem plus `Settings`, e.g. `Custom.SettingsGroup.json` → `customSettings`).
-  A custom stem that maps to a stock `SettingsManager` accessor is rejected.
+  `insertAfter` and `insertBefore` are exclusive, and neither is allowed on a replacement.
+- A `*.SettingsUI.json` in the custom pages directory shadows a stock file of the same name.
+- `*.SettingsGroup.json` files in the custom settings directory describe groups registered at
+  runtime with `SettingsManager::registerCustomSettingsGroup`. The accessor is the camelCased file
+  stem plus `Settings` (`Custom.SettingsGroup.json` → `customSettings`) and must not collide with a
+  stock accessor.
 
-`--list-outputs` prints the QML file names that would be generated; CMake uses
-it to compute the output list.
-
-See the `custom-example` build for a working reference.
-
----
+See `custom-example` for a working reference.
 
 ## `*.SettingsUI.json`
 
-Defines the layout of a single settings page.
+The layout of one settings page.
 
-### Top-level object
+| Key | Description |
+| --- | --- |
+| `fileType` | `"SettingsUI"` |
+| `version` | `1` |
+| `bindings` | Object of name → expression, declared as page properties |
+| `imports` | Extra QML modules to import, e.g. `QGroundControl.GPS` |
+| `groups` | Array of groups |
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `fileType` | `"SettingsUI"` | yes | Must be `"SettingsUI"` |
-| `version` | `1` | yes | Schema version |
-| `bindings` | object | no | Named QML property bindings (e.g. accessor aliases) |
-| `imports` | array of strings | no | Extra QML modules to import (e.g. `QGroundControl.GPS`) |
-| `groups` | array of [Group](#group) | yes | Setting groups displayed on the page |
-
-`bindings` is the standard way to alias a long settings accessor:
+`bindings` is the usual way to alias a long accessor:
 
 ```json
 "bindings": {
@@ -118,90 +98,70 @@ Defines the layout of a single settings page.
 }
 ```
 
-The binding name is then available as a QML property anywhere on the page.
-
----
-
 ### `group`
 
-A collapsible group with an optional heading.
+A group box with an optional heading. It is also hidden when none of its settings is user-visible.
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `heading` | string | no | Group heading (translatable) |
-| `headingDescription` | string | no | QML expression for a dynamic description under the heading |
-| `showWhen` | string | no | QML expression; group hidden when falsy |
-| `enableWhen` | string | no | QML expression; group disabled when falsy |
-| `sectionName` | string | no | Tree-nav display name; falls back to `heading` |
-| `keywords` | array of strings | no | Extra search terms |
-| `component` | string | no | Name of a hand-written QML component to embed instead of generating controls |
-| `properties` | object | no | QML property bindings set on the `component` (same value rules as control `properties`) |
-| `missing` | array of strings | no | Descriptions of complex UI not yet generated (documentation only) |
-| `controls` | array of [Control](#control) | yes* | Controls in this group |
-
-\* Not required when `component` is set.
-
----
+| Key | Description |
+| --- | --- |
+| `heading` | Group heading (translatable) |
+| `headingDescription` | Expression for a description under the heading |
+| `showWhen` | Expression; group hidden when falsy |
+| `enableWhen` | Expression; group disabled when falsy (not applied to `component` groups) |
+| `sectionName` | Name in the sidebar tree; defaults to `heading` |
+| `keywords` | Extra search terms (array, or comma-separated string) |
+| `controls` | Array of controls |
+| `component` | Hand-written QML component to use as the whole group, instead of `controls` |
+| `properties` | Bindings set on `component` (component groups only; see [`properties`](#properties)) |
+| `missing` | Strings describing UI not yet generated; each shows as an italic `TODO:` label |
 
 ### `control`
 
-| Key | Type | Required | Description |
-| --- | --- | --- | --- |
-| `setting` | string | yes, except `component`/`info` | Dotted path to the fact, e.g. `"appSettings.qLocaleLanguage"` |
-| `label` | string | no | Override label; empty → uses `fact.label` |
-| `control` | string | no | Explicit control type (see [Control types](#control-types)); auto-detected if omitted |
-| `showWhen` | string | no | Extra QML visibility expression (combined with `fact.userVisible` via logical AND) |
-| `enableWhen` | string | no | QML expression bound to `enabled` |
-| `placeholder` | string | no | Placeholder text for text fields |
-| `value` | string | no | QML expression shown by an `info` control |
-| `component` | string | no | Hand-written QML component a `component` control embeds; it needs no `setting` |
-| `properties` | object | no | Extra QML property bindings for `browse`/`scaler`/`component` controls (see below) |
-| `enableCheckbox` | object | no | Enable-checkbox for sliders (see below) |
-| `button` | object | no | Adjacent button for `slider` or `info` controls (see below) |
-
-The `setting` value must be `"<settingsGroupAccessor>.<factName>"`, where the
-accessor matches the C++ `SettingsManager` property
-(e.g. `appSettings`, `flyViewSettings`, `autoConnectSettings`).
-
----
+| Key | Applies to | Description |
+| --- | --- | --- |
+| `setting` | all but `component`, `info` (required) | `"<accessor>.<factName>"`, e.g. `appSettings.qLocaleLanguage`. The accessor is the `SettingsManager` property; unknown settings fail the build |
+| `control` | all | Control type; auto-detected when omitted |
+| `label` | all | Label; defaults to `fact.label` |
+| `showWhen` | all | Visibility expression (fact controls also require the fact's `userVisible`) |
+| `enableWhen` | all | `enabled` expression |
+| `placeholder` | `textfield` | Placeholder text |
+| `value` | `info` | Expression for the displayed text |
+| `component` | `component` | Hand-written QML component name |
+| `properties` | `browse`, `scaler`, `component` | Extra [property bindings](#properties) |
+| `enableCheckbox` | `slider` | See [`slider` and `info` objects](#slider-and-info-objects) |
+| `button` | `slider`, `info` | See [`slider` and `info` objects](#slider-and-info-objects) |
 
 ### Control types
 
-When `control` is omitted, the generator reads the fact's type from
-`*.SettingsGroup.json` metadata to auto-detect:
+Without `control`, the fact's metadata decides: `bool` gives `checkbox`, `enumStrings` gives
+`combobox`, anything else `textfield`. Settings declared only in C++
+(`DECLARE_SETTINGSFACT_NO_FUNC`) have no metadata and need an explicit `control` other than
+`textfield`. Fact controls show the fact's `shortDescription` underneath, unless it repeats the
+label.
 
-| Fact type | Default control |
+| `control` | Widget |
 | --- | --- |
-| `bool` | `checkbox` |
-| Has `enumStrings` | `combobox` |
-| Anything else | `textfield` |
-
-Explicit `control` values:
-
-| Value | Widget |
-| --- | --- |
+| `checkbox` | `FactCheckBoxSlider` |
 | `combobox` | `LabelledFactComboBox` |
 | `textfield` | `LabelledFactTextField` |
-| `checkbox` | `FactCheckBoxSlider` |
-| `slider` | Slider with optional enable-checkbox and adjacent button |
-| `browse` | `LabelledFactBrowse` file/path browser (desktop only; pair with `showWhen: "!ScreenTools.isMobile"`) |
+| `slider` | Slider with optional enable checkbox and button |
+| `browse` | `LabelledFactBrowse` file or folder picker (desktop only; pair with `showWhen: "!ScreenTools.isMobile"`) |
 | `scaler` | `LabelledFactIncrementer` percentage scaler (for `uiScalePercent`) |
-| `component` | The hand-written QML component named by `component`, inside the group |
-| `info` | Read-only `LabelledLabel` showing `label` and `value`; an optional `button` adds an action |
+| `component` | The hand-written component named by `component` |
+| `info` | Read-only `LabelledLabel` showing `label` and `value`, with an optional `button` |
 
-#### `slider` extra keys
+### `slider` and `info` objects
 
-| Key | Type | Description |
-| --- | --- | --- |
-| `enableCheckbox` | object | `{ "checked": "expr", "onClicked": "body" }` |
-| `button` | object | `{ "text": "label", "onClicked": "body", "enabled": "expr" }` |
+| Key | Shape |
+| --- | --- |
+| `enableCheckbox` | `{ "checked": "expr", "onClicked": "body" }` |
+| `button` | `{ "text": "label", "onClicked": "body", "enabled": "expr" }` (ignored without `text`) |
 
-#### `browse` / `scaler` / `component` extra keys
+### `properties`
 
-`properties` maps QML property names to values emitted into the control.
-Booleans and numbers map to their QML literals; strings are emitted verbatim
-as QML expressions. For example, to make a `browse` control pick a file
-instead of a folder:
+Maps QML property names to values. Booleans and numbers become QML literals; strings are emitted as
+expressions. Controls cannot set `id`, `objectName`, `label`, `fact` or `enabled`; groups cannot set
+`id`.
 
 ```json
 {
@@ -215,31 +175,21 @@ instead of a folder:
 }
 ```
 
----
-
 ### objectName conventions (UI test hooks)
 
-Generated pages emit stable `objectName`s so QML UI tests (`test/QmlUITests/`,
-via `QmlUITestBase::findVisibleItem`) can locate items without brittle
-text/traversal matching:
+QML UI tests (`test/QmlUITests/`) find items with `QmlUITestBase::findVisibleItem`:
 
 | Item | objectName |
 | --- | --- |
-| Page root | `settingsPage_<PageName>` (characters outside `[A-Za-z0-9_]` stripped, e.g. `settingsPage_RemoteID`) |
-| Group (`QGCGroupBox`, headed groups only) | `settingsGroup_<Heading>` (characters outside `[A-Za-z0-9_]` stripped, e.g. `settingsGroup_EUVehicleInfo`) |
-| Text field (`LabelledFactTextField`) | `settingsTextField_<factName>` |
-| Checkbox (`FactCheckBoxSlider`) | `settingsCheckBox_<factName>` |
+| Page root | `settingsPage_<PageName>` |
+| Headed group | `settingsGroup_<Heading>` |
+| Text field | `settingsTextField_<factName>` |
+| Checkbox | `settingsCheckBox_<factName>` |
 
-Page names and headings are sanitized to `[A-Za-z0-9_]` before being embedded in
-the objectName. Generation fails with an error if a heading sanitizes to an empty
-string, or if two headings on the same page collapse to the same objectName —
-rename one of the headings to resolve it.
-
-The hand-written `SettingsPage.qml` content flickable is named
-`settingsPageFlickable` for use with `QmlUITestBase::scrollIntoView`.
-See `test/QmlUITests/RemoteIDSettingsUITest.cc` for a usage example.
-
----
+Names and headings are stripped to `[A-Za-z0-9_]` (`settingsPage_RemoteID`). Generation fails if a
+heading strips to nothing or two headings on a page give the same objectName. The page's flickable
+is `settingsPageFlickable`, for `QmlUITestBase::scrollIntoView`. See
+`test/QmlUITests/RemoteIDSettingsUITest.cc`.
 
 ## Complete example
 
@@ -255,13 +205,8 @@ See `test/QmlUITests/RemoteIDSettingsUITest.cc` for a usage example.
             "heading": "General",
             "keywords": ["language", "locale", "theme", "color scheme"],
             "controls": [
-                {
-                    "setting": "appSettings.qLocaleLanguage",
-                    "control": "combobox"
-                },
-                {
-                    "setting": "appSettings.indoorPalette"
-                },
+                { "setting": "appSettings.qLocaleLanguage", "control": "combobox" },
+                { "setting": "appSettings.indoorPalette" },
                 {
                     "setting": "appSettings.audioVolume",
                     "control": "slider",
@@ -274,11 +219,6 @@ See `test/QmlUITests/RemoteIDSettingsUITest.cc` for a usage example.
                         "onClicked": "QGroundControl.testAudioOutput()",
                         "enabled": "!_appSettings.audioMuted.rawValue"
                     }
-                },
-                {
-                    "setting": "appSettings.savePath",
-                    "control": "browse",
-                    "showWhen": "!ScreenTools.isMobile"
                 }
             ]
         },

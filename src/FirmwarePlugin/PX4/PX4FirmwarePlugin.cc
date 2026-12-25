@@ -19,13 +19,6 @@
 
 QGC_LOGGING_CATEGORY(PX4FirmwarePluginLog, "FirmwarePlugin.PX4FirmwarePlugin")
 
-PX4FirmwarePluginInstanceData::PX4FirmwarePluginInstanceData(QObject* parent)
-    : FirmwarePluginInstanceData(parent)
-    , versionNotified(false)
-{
-
-}
-
 PX4FirmwarePlugin::PX4FirmwarePlugin()
 {
     const QString manualFlightModeName = tr("Manual");
@@ -51,6 +44,7 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
     const QString vtolTakeoffFlightModeName = tr("VTOL Takeoff");
     const QString guidedCourseFlightModeName = tr("Guided Course");
 
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { PX4CustomMode::MANUAL,                manualFlightModeName      },
         { PX4CustomMode::STABILIZED,            stabilizedFlightModeName  },
@@ -75,7 +69,9 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
         { PX4CustomMode::AUTO_VTOL_TAKEOFF,     vtolTakeoffFlightModeName },
         { PX4CustomMode::AUTO_GUIDED_COURSE,    guidedCourseFlightModeName },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
         // Mode Name                    Custom Mode                         CanBeSet  adv
         { manualFlightModeName,         PX4CustomMode::MANUAL,              true,   true },
@@ -101,13 +97,12 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
         { terminationFlightModeName,    PX4CustomMode::TERMINATION,         false,  true },
         { guidedCourseFlightModeName,   PX4CustomMode::AUTO_GUIDED_COURSE,  false,  true },
     };
+    // clang-format on
 
     updateAvailableFlightModes(availableFlightModes);
 }
 
-PX4FirmwarePlugin::~PX4FirmwarePlugin()
-{
-}
+PX4FirmwarePlugin::~PX4FirmwarePlugin() {}
 
 AutoPilotPlugin* PX4FirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
@@ -118,8 +113,8 @@ QStringList PX4FirmwarePlugin::flightModes(Vehicle* vehicle) const
 {
     QStringList flightModesList;
 
-    for (auto &mode : _flightModeList) {
-        if (mode.canBeSet){
+    for (auto& mode : _flightModeList) {
+        if (mode.canBeSet) {
             bool fw = (vehicle->fixedWing() && mode.fixedWing);
             bool mc = (vehicle->multiRotor() && mode.multiRotor);
 
@@ -152,8 +147,8 @@ bool PX4FirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_m
 
     bool found = false;
 
-    for (auto &mode: _flightModeList){
-        if(flightMode.compare(mode.mode_name, Qt::CaseInsensitive) == 0){
+    for (auto& mode : _flightModeList) {
+        if (flightMode.compare(mode.mode_name, Qt::CaseInsensitive) == 0) {
             *base_mode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
             *custom_mode = mode.custom_mode;
             found = true;
@@ -168,7 +163,7 @@ bool PX4FirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_m
     return found;
 }
 
-bool PX4FirmwarePlugin::isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const
+bool PX4FirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
 {
     int available = SetFlightModeCapability | PauseVehicleCapability | GuidedModeCapability;
     //-- This is arbitrary until I find how to really tell if ROI is avaiable
@@ -203,7 +198,8 @@ QList<MAV_CMD> PX4FirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleCl
 {
     QList<MAV_CMD> supportedCommands = {
         MAV_CMD_NAV_WAYPOINT,
-        MAV_CMD_NAV_LOITER_UNLIM, MAV_CMD_NAV_LOITER_TIME,
+        MAV_CMD_NAV_LOITER_UNLIM,
+        MAV_CMD_NAV_LOITER_TIME,
         MAV_CMD_NAV_RETURN_TO_LAUNCH,
         MAV_CMD_DO_JUMP,
         MAV_CMD_DO_DIGICAM_CONTROL,
@@ -213,28 +209,35 @@ QList<MAV_CMD> PX4FirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleCl
         MAV_CMD_DO_CHANGE_SPEED,
         MAV_CMD_DO_SET_HOME,
         MAV_CMD_DO_LAND_START,
-        MAV_CMD_DO_SET_ROI_LOCATION, MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET, MAV_CMD_DO_SET_ROI_NONE,
+        MAV_CMD_DO_SET_ROI_LOCATION,
+        MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET,
+        MAV_CMD_DO_SET_ROI_NONE,
         MAV_CMD_DO_MOUNT_CONFIGURE,
         MAV_CMD_DO_MOUNT_CONTROL,
         MAV_CMD_SET_CAMERA_MODE,
-        MAV_CMD_IMAGE_START_CAPTURE, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_CMD_VIDEO_START_CAPTURE, MAV_CMD_VIDEO_STOP_CAPTURE,
+        MAV_CMD_IMAGE_START_CAPTURE,
+        MAV_CMD_IMAGE_STOP_CAPTURE,
+        MAV_CMD_VIDEO_START_CAPTURE,
+        MAV_CMD_VIDEO_STOP_CAPTURE,
         MAV_CMD_NAV_DELAY,
         MAV_CMD_CONDITION_YAW,
         MAV_CMD_NAV_LOITER_TO_ALT,
-        MAV_CMD_DO_GRIPPER
-    };
+        MAV_CMD_DO_GRIPPER};
 
     QList<MAV_CMD> vtolCommands = {
-        MAV_CMD_DO_VTOL_TRANSITION, MAV_CMD_NAV_VTOL_TAKEOFF, MAV_CMD_NAV_VTOL_LAND,
+        MAV_CMD_DO_VTOL_TRANSITION,
+        MAV_CMD_NAV_VTOL_TAKEOFF,
+        MAV_CMD_NAV_VTOL_LAND,
     };
 
     QList<MAV_CMD> flightCommands = {
-        MAV_CMD_NAV_LAND, MAV_CMD_NAV_TAKEOFF,
+        MAV_CMD_NAV_LAND,
+        MAV_CMD_NAV_TAKEOFF,
     };
 
     if (vehicleClass == QGCMAVLink::VehicleClassGeneric) {
-        supportedCommands   += vtolCommands;
-        supportedCommands   += flightCommands;
+        supportedCommands += vtolCommands;
+        supportedCommands += flightCommands;
     }
     if (vehicleClass == QGCMAVLink::VehicleClassVTOL) {
         supportedCommands += vtolCommands;
@@ -281,31 +284,23 @@ namespace {
 /// Sends MAV_CMD_DO_REPOSITION that switches to Hold and keeps the current latitude/longitude,
 /// changing only yaw (radians) and/or AMSL altitude (NAN: no change). Sent as COMMAND_INT when
 /// supported. With no ackHandlerInfo, errors are shown to the user.
-void sendRepositionKeepLatLon(Vehicle* vehicle, float yaw, float amslAltitude,
-                              const Vehicle::MavCmdAckHandlerInfo_t* ackHandlerInfo = nullptr)
+void sendRepositionKeepLatLon(Vehicle* vehicle, float yaw, float amslAltitude, const Vehicle::MavCmdAckHandlerInfo_t* ackHandlerInfo = nullptr)
 {
     const int compId = vehicle->defaultComponentId();
     const float groundSpeed = -1.0f;  // no change
     const float flags = MAV_DO_REPOSITION_FLAGS_CHANGE_MODE;
-    // PX4 before 1.12 advertises COMMAND_INT but reads the INT32_MAX "no change" latitude/longitude as
-    // 214.7483647 degrees
-    const bool commandInt =
-        (vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT) && (vehicle->versionCompare(1, 12, 0) >= 0);
+    const bool commandInt = vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT;
 
     if (commandInt) {
         if (ackHandlerInfo) {
-            vehicle->sendMavCommandIntWithHandler(ackHandlerInfo, compId, MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL,
-                                                  groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
+            vehicle->sendMavCommandIntWithHandler(ackHandlerInfo, compId, MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL, groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
         } else {
-            vehicle->sendMavCommandInt(compId, MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL, true /* showError */,
-                                       groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
+            vehicle->sendMavCommandInt(compId, MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL, true /* showError */, groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
         }
     } else if (ackHandlerInfo) {
-        vehicle->sendMavCommandWithHandler(ackHandlerInfo, compId, MAV_CMD_DO_REPOSITION, groundSpeed, flags, 0.0f, yaw,
-                                           NAN, NAN, amslAltitude);
+        vehicle->sendMavCommandWithHandler(ackHandlerInfo, compId, MAV_CMD_DO_REPOSITION, groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
     } else {
-        vehicle->sendMavCommand(compId, MAV_CMD_DO_REPOSITION, true /* showError */, groundSpeed, flags, 0.0f, yaw, NAN,
-                                NAN, amslAltitude);
+        vehicle->sendMavCommand(compId, MAV_CMD_DO_REPOSITION, true /* showError */, groundSpeed, flags, 0.0f, yaw, NAN, NAN, amslAltitude);
     }
 }
 
@@ -329,31 +324,29 @@ void PX4FirmwarePlugin::guidedModeLand(Vehicle* vehicle) const
 
 namespace {
 
-void px4TakeoffResultHandler(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack,
-                             Vehicle::MavCmdResultFailureCode_t failureCode)
+void px4TakeoffResultHandler(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, Vehicle::MavCmdResultFailureCode_t failureCode)
 {
     auto* vehicle = static_cast<Vehicle*>(resultHandlerData);
 
     switch (failureCode) {
-        case Vehicle::MavCmdResultCommandResultOnly:
-            if (ack.result == MAV_RESULT_ACCEPTED) {
-                // Now that we are in takeoff mode we can arm the vehicle which will cause it to takeoff.
-                // We specifically don't retry arming if it fails. This way we don't fight with the user if
-                // They are trying to disarm.
-                if (!vehicle->armed()) {
-                    vehicle->setArmedShowError(true);
-                }
-            } else {
-                Vehicle::showCommandAckError(ack);
+    case Vehicle::MavCmdResultCommandResultOnly:
+        if (ack.result == MAV_RESULT_ACCEPTED) {
+            // Now that we are in takeoff mode we can arm the vehicle which will cause it to takeoff.
+            // We specifically don't retry arming if it fails. This way we don't fight with the user if
+            // They are trying to disarm.
+            if (!vehicle->armed()) {
+                vehicle->setArmedShowError(true);
             }
-            break;
-        case Vehicle::MavCmdResultFailureNoResponseToCommand:
-            QGC::showAppMessage(PX4FirmwarePlugin::tr("Vehicle did not respond to takeoff command."));
-            break;
-        case Vehicle::MavCmdResultFailureDuplicateCommand:
-            QGC::showAppMessage(PX4FirmwarePlugin::tr(
-                "Takeoff not sent: a previous takeoff command is still waiting for a vehicle response."));
-            break;
+        } else {
+            Vehicle::showCommandAckError(ack);
+        }
+        break;
+    case Vehicle::MavCmdResultFailureNoResponseToCommand:
+        QGC::showAppMessage(PX4FirmwarePlugin::tr("Vehicle did not respond to takeoff command."));
+        break;
+    case Vehicle::MavCmdResultFailureDuplicateCommand:
+        QGC::showAppMessage(PX4FirmwarePlugin::tr("Takeoff not sent: a previous takeoff command is still waiting for a vehicle response."));
+        break;
     }
 }
 
@@ -373,12 +366,13 @@ void PX4FirmwarePlugin::guidedModeTakeoff(Vehicle* vehicle, double takeoffAltRel
     handlerInfo.resultHandler = px4TakeoffResultHandler;
     handlerInfo.resultHandlerData = vehicle;
 
-    vehicle->sendMavCommandWithHandler(&handlerInfo, vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF,
-                                       NAN,                                  // No pitch requested
-                                       NAN,                                  // param 2 unused
-                                       0,                                    // param 3 takeoff flags
-                                       NAN, NAN, NAN,                        // No yaw, lat, lon
-                                       static_cast<float>(takeoffAltAMSL));  // AMSL altitude
+    vehicle->sendMavCommandWithHandler(
+        &handlerInfo, vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF,
+        NAN,                                  // No pitch requested
+        NAN,                                  // param 2 unused
+        0,                                    // param 3 takeoff flags
+        NAN, NAN, NAN,                        // No yaw, lat, lon
+        static_cast<float>(takeoffAltAMSL));  // AMSL altitude
 }
 
 double PX4FirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(Vehicle* vehicle) const
@@ -386,8 +380,7 @@ double PX4FirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(Vehicle* 
     QString speedParam("MPC_XY_VEL_MAX");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, speedParam)) {
-        const Fact* speedFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, speedParam);
+        const Fact* speedFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, speedParam);
         if (speedFact) {
             return speedFact->rawValue().toDouble();
         }
@@ -401,8 +394,7 @@ double PX4FirmwarePlugin::maximumEquivalentAirspeed(Vehicle* vehicle) const
     QString airspeedMax("FW_AIRSPD_MAX");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, airspeedMax)) {
-        const Fact* airspeedFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMax);
+        const Fact* airspeedFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMax);
         if (airspeedFact) {
             return airspeedFact->rawValue().toDouble();
         }
@@ -416,8 +408,7 @@ double PX4FirmwarePlugin::minimumEquivalentAirspeed(Vehicle* vehicle) const
     QString airspeedMin("FW_AIRSPD_MIN");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, airspeedMin)) {
-        const Fact* airspeedFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMin);
+        const Fact* airspeedFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMin);
         if (airspeedFact) {
             return airspeedFact->rawValue().toDouble();
         }
@@ -434,7 +425,7 @@ bool PX4FirmwarePlugin::mulirotorSpeedLimitsAvailable(Vehicle* vehicle) const
 bool PX4FirmwarePlugin::fixedWingAirSpeedLimitsAvailable(Vehicle* vehicle) const
 {
     return vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "FW_AIRSPD_MIN") &&
-            vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "FW_AIRSPD_MAX");
+        vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "FW_AIRSPD_MAX");
 }
 
 bool PX4FirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const
@@ -449,37 +440,25 @@ bool PX4FirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoord
     }
 
     if (vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT) {
-        vehicle->sendMavCommandInt(vehicle->defaultComponentId(),
-                                   MAV_CMD_DO_REPOSITION,
-                                   MAV_FRAME_GLOBAL,
-                                   true,   // show error is fails
-                                   -1.0f,
-                                   MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
-                                   0.0f,
-                                   NAN,
-                                   gotoCoord.latitude(),
-                                   gotoCoord.longitude(),
-                                   vehicle->altitudeAMSL()->rawValue().toFloat());
+        vehicle->sendMavCommandInt(
+            vehicle->defaultComponentId(), MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL,
+            true,  // show error is fails
+            -1.0f, MAV_DO_REPOSITION_FLAGS_CHANGE_MODE, 0.0f, NAN, gotoCoord.latitude(), gotoCoord.longitude(), vehicle->altitudeAMSL()->rawValue().toFloat());
     } else {
-        vehicle->sendMavCommand(vehicle->defaultComponentId(),
-                                MAV_CMD_DO_REPOSITION,
-                                true,   // show error is fails
-                                -1.0f,
-                                MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
-                                0.0f,
-                                NAN,
-                                static_cast<float>(gotoCoord.latitude()),
-                                static_cast<float>(gotoCoord.longitude()),
+        vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_DO_REPOSITION,
+                                true,  // show error is fails
+                                -1.0f, MAV_DO_REPOSITION_FLAGS_CHANGE_MODE, 0.0f, NAN, static_cast<float>(gotoCoord.latitude()), static_cast<float>(gotoCoord.longitude()),
                                 vehicle->altitudeAMSL()->rawValue().toFloat());
     }
 
     return true;
 }
 
-typedef struct {
-    PX4FirmwarePlugin*  plugin;
-    Vehicle*            vehicle;
-    double              newAMSLAlt;
+typedef struct
+{
+    PX4FirmwarePlugin* plugin;
+    Vehicle* vehicle;
+    double newAMSLAlt;
 } PauseVehicleThenChangeAltData_t;
 
 static void _pauseVehicleThenChangeAltResultHandler(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, Vehicle::MavCmdResultFailureCode_t failureCode)
@@ -530,14 +509,14 @@ void PX4FirmwarePlugin::guidedModeChangeAltitude(Vehicle* vehicle, double altitu
     double newAltRel = currentAltRel + altitudeChange;
 
     PauseVehicleThenChangeAltData_t* resultData = new PauseVehicleThenChangeAltData_t;
-    resultData->plugin      = this;
-    resultData->vehicle     = vehicle;
-    resultData->newAMSLAlt  = vehicle->homePosition().altitude() + newAltRel;
+    resultData->plugin = this;
+    resultData->vehicle = vehicle;
+    resultData->newAMSLAlt = vehicle->homePosition().altitude() + newAltRel;
 
     if (pauseVehicle) {
         Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
-        handlerInfo.resultHandler       = _pauseVehicleThenChangeAltResultHandler;
-        handlerInfo.resultHandlerData   = resultData;
+        handlerInfo.resultHandler = _pauseVehicleThenChangeAltResultHandler;
+        handlerInfo.resultHandlerData = resultData;
 
         sendRepositionKeepLatLon(vehicle, NAN, NAN, &handlerInfo);
     } else {
@@ -547,33 +526,29 @@ void PX4FirmwarePlugin::guidedModeChangeAltitude(Vehicle* vehicle, double altitu
 
 void PX4FirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle* vehicle, double groundspeed) const
 {
-
     vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_DO_CHANGE_SPEED,
-        true,                                   // show error is fails
-        1,                                     // 0: airspeed, 1: groundspeed
-        static_cast<float>(groundspeed),       // groundspeed setpoint
-        -1,                                   // throttle
-        0,                                    // 0: absolute speed, 1: relative to current
-        NAN, NAN,NAN);                        // param 5-7 unused
+        vehicle->defaultComponentId(), MAV_CMD_DO_CHANGE_SPEED,
+        true,                             // show error is fails
+        1,                                // 0: airspeed, 1: groundspeed
+        static_cast<float>(groundspeed),  // groundspeed setpoint
+        -1,                               // throttle
+        0,                                // 0: absolute speed, 1: relative to current
+        NAN, NAN, NAN);                   // param 5-7 unused
 }
 
 void PX4FirmwarePlugin::guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle* vehicle, double airspeed_equiv) const
 {
-
     vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_DO_CHANGE_SPEED,
-        true,                                   // show error is fails
-        0,                                     // 0: airspeed, 1: groundspeed
-        static_cast<float>(airspeed_equiv),       // groundspeed setpoint
-        -1,                                   // throttle
-        0,                                    // 0: absolute speed, 1: relative to current
-        NAN, NAN,NAN);                        // param 5-7 unused
+        vehicle->defaultComponentId(), MAV_CMD_DO_CHANGE_SPEED,
+        true,                                // show error is fails
+        0,                                   // 0: airspeed, 1: groundspeed
+        static_cast<float>(airspeed_equiv),  // groundspeed setpoint
+        -1,                                  // throttle
+        0,                                   // 0: absolute speed, 1: relative to current
+        NAN, NAN, NAN);                      // param 5-7 unused
 }
 
-void PX4FirmwarePlugin::guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate &headingCoord) const
+void PX4FirmwarePlugin::guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate& headingCoord) const
 {
     if (!isCapable(vehicle, FirmwarePlugin::ChangeHeadingCapability)) {
         QGC::showAppMessage(tr("Vehicle does not support guided rotate"));
@@ -688,78 +663,6 @@ bool PX4FirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
     return (vehicle->flightMode() == pauseFlightMode() || vehicle->flightMode() == takeOffFlightMode() || vehicle->flightMode() == landFlightMode());
 }
 
-bool PX4FirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message)
-{
-    //-- Don't process messages to/from UDP Bridge. It doesn't suffer from these issues
-    if (message->compid == MAV_COMP_ID_UDP_BRIDGE) {
-        return true;
-    }
-
-    switch (message->msgid) {
-    case MAVLINK_MSG_ID_AUTOPILOT_VERSION:
-        _handleAutopilotVersion(vehicle, message);
-        break;
-    case MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT:
-        _handleNavControllerOutput(vehicle, message);
-        break;
-    }
-
-    return true;
-}
-
-void PX4FirmwarePlugin::_handleNavControllerOutput(Vehicle* vehicle, mavlink_message_t* message)
-{
-    // alt_error is setpoint minus current altitude, but PX4 before 1.14 sent current minus setpoint.
-    // Other components of the vehicle are not running the firmware whose version is checked.
-    if (!vehicle || (message->compid != vehicle->defaultComponentId()) ||
-        (vehicle->firmwareMajorVersion() == Vehicle::versionNotSetValue) || (versionCompare(vehicle, 1, 14, 0) >= 0)) {
-        return;
-    }
-
-    _negateNavControllerOutputAltError(message);
-}
-
-void PX4FirmwarePlugin::_handleAutopilotVersion(Vehicle* vehicle, mavlink_message_t* message)
-{
-    Q_UNUSED(vehicle);
-
-    auto* instanceData = qobject_cast<PX4FirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
-    if (!instanceData->versionNotified) {
-        bool notifyUser = false;
-        int supportedMajorVersion = 1;
-        int supportedMinorVersion = 4;
-        int supportedPatchVersion = 1;
-
-        mavlink_autopilot_version_t version;
-        mavlink_msg_autopilot_version_decode(message, &version);
-
-        if (version.flight_sw_version != 0) {
-            int majorVersion, minorVersion, patchVersion;
-
-            majorVersion = (version.flight_sw_version >> (8*3)) & 0xFF;
-            minorVersion = (version.flight_sw_version >> (8*2)) & 0xFF;
-            patchVersion = (version.flight_sw_version >> (8*1)) & 0xFF;
-
-            if (majorVersion < supportedMajorVersion) {
-                notifyUser = true;
-            } else if (majorVersion == supportedMajorVersion) {
-                if (minorVersion < supportedMinorVersion) {
-                    notifyUser = true;
-                } else if (minorVersion == supportedMinorVersion) {
-                    notifyUser = patchVersion < supportedPatchVersion;
-                }
-            }
-        } else {
-            notifyUser = true;
-        }
-
-        if (notifyUser) {
-            instanceData->versionNotified = true;
-            QGC::showAppMessage(tr("QGroundControl supports PX4 Pro firmware Version %1.%2.%3 and above. You are using a version prior to that which will lead to unpredictable results. Please upgrade your firmware.").arg(supportedMajorVersion).arg(supportedMinorVersion).arg(supportedPatchVersion));
-        }
-    }
-}
-
 uint32_t PX4FirmwarePlugin::highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const
 {
     union px4_custom_mode px4_cm;
@@ -792,14 +695,14 @@ QString PX4FirmwarePlugin::getHobbsMeter(Vehicle* vehicle) const
     uint64_t hobbsTimeSeconds = 0;
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, HOOBS_HI) &&
-            vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, HOOBS_LO)) {
+        vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, HOOBS_LO)) {
         Fact* factHi = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, HOOBS_HI);
         Fact* factLo = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, HOOBS_LO);
-        hobbsTimeSeconds = ((uint64_t)factHi->rawValue().toUInt() << 32 | (uint64_t)factLo->rawValue().toUInt()) / 1000000;
+        hobbsTimeSeconds = ((uint64_t) factHi->rawValue().toUInt() << 32 | (uint64_t) factLo->rawValue().toUInt()) / 1000000;
         qCDebug(PX4FirmwarePluginLog) << "Hobbs Meter raw PX4:" << "(" << factHi->rawValue().toUInt() << factLo->rawValue().toUInt() << ")";
     }
 
-    int hours   = hobbsTimeSeconds / 3600;
+    int hours = hobbsTimeSeconds / 3600;
     int minutes = (hobbsTimeSeconds % 3600) / 60;
     int seconds = hobbsTimeSeconds % 60;
     QString timeStr = QString::asprintf("%04d:%02d:%02d", hours, minutes, seconds);
@@ -828,9 +731,9 @@ bool PX4FirmwarePlugin::hasGripper(const Vehicle* vehicle) const
     return false;
 }
 
-void PX4FirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
+void PX4FirmwarePlugin::updateAvailableFlightModes(FlightModeList& modeList)
 {
-    for(auto &mode: modeList){
+    for (auto& mode : modeList) {
         PX4CustomMode::Mode cMode = static_cast<PX4CustomMode::Mode>(mode.custom_mode);
 
         // Update Multi Rotor
@@ -864,7 +767,7 @@ void PX4FirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
         }
 
         // Update Fixed Wing
-        switch (cMode){
+        switch (cMode) {
         case PX4CustomMode::SIMPLE:
         case PX4CustomMode::POSCTL_ORBIT:
         case PX4CustomMode::AUTO_FOLLOW_TARGET:
@@ -898,8 +801,7 @@ void PX4FirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
 
 QString PX4FirmwarePlugin::externalFlightModeName(const FlightModeList& modeList, int externalIndex)
 {
-    static_assert(kExternalFlightModeCount == PX4_CUSTOM_SUB_MODE_EXTERNAL8 - PX4_CUSTOM_SUB_MODE_EXTERNAL1 + 1,
-                  "kExternalFlightModeCount must match the PX4 external sub modes");
+    static_assert(kExternalFlightModeCount == PX4_CUSTOM_SUB_MODE_EXTERNAL8 - PX4_CUSTOM_SUB_MODE_EXTERNAL1 + 1, "kExternalFlightModeCount must match the PX4 external sub modes");
     if ((externalIndex < 1) || (externalIndex > kExternalFlightModeCount)) {
         return QString();
     }
@@ -907,9 +809,7 @@ QString PX4FirmwarePlugin::externalFlightModeName(const FlightModeList& modeList
     px4_custom_mode customMode{};
     customMode.main_mode = PX4_CUSTOM_MAIN_MODE_AUTO;
     customMode.sub_mode = static_cast<uint8_t>(PX4_CUSTOM_SUB_MODE_EXTERNAL1 + externalIndex - 1);
-    const auto mode = std::find_if(modeList.cbegin(), modeList.cend(), [&customMode](const FirmwareFlightMode& entry) {
-        return entry.custom_mode == customMode.data;
-    });
+    const auto mode = std::find_if(modeList.cbegin(), modeList.cend(), [&customMode](const FirmwareFlightMode& entry) { return entry.custom_mode == customMode.data; });
     if (mode == modeList.cend()) {
         return QString();
     }

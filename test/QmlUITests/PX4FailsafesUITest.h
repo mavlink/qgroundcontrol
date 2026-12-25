@@ -15,9 +15,6 @@ private slots:
     void _activeFilterHidesInactiveFailsafes();
 
 private:
-    /// Navigates from the Fly view to the Failsafes page of the Configure view
-    void _navigateToFailsafes();
-
     /// Sets \a fact and waits for the vehicle to accept it. Run with the page open: it marks reboot-required settings
     /// itself instead of showing the reboot notice.
     void _setFactAndWait(Fact* fact, const QVariant& rawValue);

@@ -5,54 +5,57 @@
 class VehicleEFIFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *health         READ health         CONSTANT)
-    Q_PROPERTY(Fact *ecuIndex       READ ecuIndex       CONSTANT)
-    Q_PROPERTY(Fact *rpm            READ rpm            CONSTANT)
-    Q_PROPERTY(Fact *fuelConsumed   READ fuelConsumed   CONSTANT)
-    Q_PROPERTY(Fact *fuelFlow       READ fuelFlow       CONSTANT)
-    Q_PROPERTY(Fact *engineLoad     READ engineLoad     CONSTANT)
-    Q_PROPERTY(Fact *throttlePos    READ throttlePos    CONSTANT)
-    Q_PROPERTY(Fact *sparkTime      READ sparkTime      CONSTANT)
-    Q_PROPERTY(Fact *baroPress      READ baroPress      CONSTANT)
-    Q_PROPERTY(Fact *intakePress    READ intakePress    CONSTANT)
-    Q_PROPERTY(Fact *intakeTemp     READ intakeTemp     CONSTANT)
-    Q_PROPERTY(Fact *cylinderTemp   READ cylinderTemp   CONSTANT)
-    Q_PROPERTY(Fact *ignTime        READ ignTime        CONSTANT)
-    Q_PROPERTY(Fact *injTime        READ injTime        CONSTANT)
-    Q_PROPERTY(Fact *exGasTemp      READ exGasTemp      CONSTANT)
-    Q_PROPERTY(Fact *throttleOut    READ throttleOut    CONSTANT)
-    Q_PROPERTY(Fact *ptComp         READ ptComp         CONSTANT)
-    Q_PROPERTY(Fact *ignVoltage     READ ignVoltage     CONSTANT)
-    Q_PROPERTY(Fact *fuelPressure   READ fuelPressure   CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* health       READ health       CONSTANT)
+    Q_PROPERTY(Fact* ecuIndex     READ ecuIndex     CONSTANT)
+    Q_PROPERTY(Fact* rpm          READ rpm          CONSTANT)
+    Q_PROPERTY(Fact* fuelConsumed READ fuelConsumed CONSTANT)
+    Q_PROPERTY(Fact* fuelFlow     READ fuelFlow     CONSTANT)
+    Q_PROPERTY(Fact* engineLoad   READ engineLoad   CONSTANT)
+    Q_PROPERTY(Fact* throttlePos  READ throttlePos  CONSTANT)
+    Q_PROPERTY(Fact* sparkTime    READ sparkTime    CONSTANT)
+    Q_PROPERTY(Fact* baroPress    READ baroPress    CONSTANT)
+    Q_PROPERTY(Fact* intakePress  READ intakePress  CONSTANT)
+    Q_PROPERTY(Fact* intakeTemp   READ intakeTemp   CONSTANT)
+    Q_PROPERTY(Fact* cylinderTemp READ cylinderTemp CONSTANT)
+    Q_PROPERTY(Fact* ignTime      READ ignTime      CONSTANT)
+    Q_PROPERTY(Fact* injTime      READ injTime      CONSTANT)
+    Q_PROPERTY(Fact* exGasTemp    READ exGasTemp    CONSTANT)
+    Q_PROPERTY(Fact* throttleOut  READ throttleOut  CONSTANT)
+    Q_PROPERTY(Fact* ptComp       READ ptComp       CONSTANT)
+    Q_PROPERTY(Fact* ignVoltage   READ ignVoltage   CONSTANT)
+    Q_PROPERTY(Fact* fuelPressure READ fuelPressure CONSTANT)
+    // clang-format on
 
 public:
-    explicit VehicleEFIFactGroup(QObject *parent = nullptr);
+    explicit VehicleEFIFactGroup(QObject* parent = nullptr);
 
-    Fact *health() { return &_healthFact; }
-    Fact *ecuIndex() { return &_ecuIndexFact; }
-    Fact *rpm() { return &_rpmFact; }
-    Fact *fuelConsumed() { return &_fuelConsumedFact; }
-    Fact *fuelFlow() { return &_fuelFlowFact; }
-    Fact *engineLoad() { return &_engineLoadFact; }
-    Fact *throttlePos() { return &_throttlePosFact; }
-    Fact *sparkTime() { return &_sparkTimeFact; }
-    Fact *baroPress() { return &_baroPressFact; }
-    Fact *intakePress() { return &_intakePressFact; }
-    Fact *intakeTemp() { return &_intakeTempFact; }
-    Fact *cylinderTemp() { return &_cylinderTempFact; }
-    Fact *ignTime() { return &_ignTimeFact; }
-    Fact *injTime() { return &_injTimeFact; }
-    Fact *exGasTemp() { return &_exGasTempFact; }
-    Fact *throttleOut() { return &_throttleOutFact; }
-    Fact *ptComp() { return &_ptCompFact; }
-    Fact *ignVoltage() { return &_ignVoltageFact; }
-    Fact *fuelPressure() { return &_fuelPressureFact; }
+    Fact* health() { return &_healthFact; }
+    Fact* ecuIndex() { return &_ecuIndexFact; }
+    Fact* rpm() { return &_rpmFact; }
+    Fact* fuelConsumed() { return &_fuelConsumedFact; }
+    Fact* fuelFlow() { return &_fuelFlowFact; }
+    Fact* engineLoad() { return &_engineLoadFact; }
+    Fact* throttlePos() { return &_throttlePosFact; }
+    Fact* sparkTime() { return &_sparkTimeFact; }
+    Fact* baroPress() { return &_baroPressFact; }
+    Fact* intakePress() { return &_intakePressFact; }
+    Fact* intakeTemp() { return &_intakeTempFact; }
+    Fact* cylinderTemp() { return &_cylinderTempFact; }
+    Fact* ignTime() { return &_ignTimeFact; }
+    Fact* injTime() { return &_injTimeFact; }
+    Fact* exGasTemp() { return &_exGasTempFact; }
+    Fact* throttleOut() { return &_throttleOutFact; }
+    Fact* ptComp() { return &_ptCompFact; }
+    Fact* ignVoltage() { return &_ignVoltageFact; }
+    Fact* fuelPressure() { return &_fuelPressureFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
-    void _handleEFIStatus(const mavlink_message_t &message);
+    void _handleEFIStatus(const mavlink_message_t& message);
 
     Fact _healthFact = Fact(0, QStringLiteral("health"), FactMetaData::valueTypeFloat);
     Fact _ecuIndexFact = Fact(0, QStringLiteral("ecuIndex"), FactMetaData::valueTypeFloat);

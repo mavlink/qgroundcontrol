@@ -8,8 +8,6 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
-#include <QtCore/QSet>
-#include <QtCore/QVector>
 
 #include "Checksums.h"
 
@@ -58,6 +56,21 @@ public:
         return bytes.size() >= HEADER_SIZE + 2 && bytes[0] == PREAMBLE ? (bytes[3] << 4) | (bytes[4] >> 4) : 0;
     }
 
+    [[nodiscard]] static uint16_t frameMessageId(QByteArrayView bytes)
+    {
+        return frameMessageId(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())));
+    }
+
+    /// DF003 in messages that carry a 12-bit reference station ID immediately after the message number.
+    [[nodiscard]] static uint16_t frameStationId(QByteArrayView frame)
+    {
+        if (frame.size() < HEADER_SIZE + 3) {
+            return 0;
+        }
+        const auto* payload = reinterpret_cast<const uint8_t*>(frame.data()) + HEADER_SIZE;
+        return ((payload[1] & 0x0f) << 8) | payload[2];
+    }
+
     bool valid() const { return _valid; }
 
     [[nodiscard]] static bool isValidFrame(std::span<const uint8_t> bytes)
@@ -71,8 +84,7 @@ public:
 
     [[nodiscard]] static bool isValidFrame(QByteArrayView bytes)
     {
-        return isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()),
-                                                     static_cast<size_t>(bytes.size())));
+        return isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())));
     }
 
 private:
@@ -94,7 +106,6 @@ struct RTCMDecodedFrame
     int messageId = 0;
     qint64 receivedAtMs = 0;
     bool valid = false;
-    bool filtered = false;
 };
 
 /// Frames RTCM bytes while retaining the first fragment's monotonic receipt time.
@@ -124,13 +135,10 @@ public:
         return true;
     }
 
-    void setWhitelist(const QVector<int>& ids) { _whitelist = QSet<int>(ids.begin(), ids.end()); }
-
 private:
     RTCMDecodedFrame _result() const;
 
     RTCMFramer _framer;
-    QSet<int> _whitelist;
     std::array<qint64, RTCMFramer::MAX_FRAME_SIZE> _receiptTimes{};
     size_t _nextReceiptIndex = 0;
 };

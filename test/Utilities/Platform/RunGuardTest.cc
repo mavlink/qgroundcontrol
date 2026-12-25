@@ -108,4 +108,4 @@ void RunGuardTest::_testDifferentKeysIndependent()
     QVERIFY(guard1.isLocked());
     QVERIFY(guard2.isLocked());
 }
-UT_REGISTER_TEST(RunGuardTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(RunGuardTest)

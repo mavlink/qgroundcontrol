@@ -1,13 +1,13 @@
 #pragma once
 
-#include "LinkConfiguration.h"
-#include "LinkInterface.h"
-#include "SerialPortManager.h"
+#include <atomic>
 
 #include <QtCore/QString>
 #include <QtSerialPort/QSerialPort>
 
-#include <atomic>
+#include "LinkConfiguration.h"
+#include "LinkInterface.h"
+#include "SerialPortManager.h"
 
 class QThread;
 
@@ -30,6 +30,8 @@ struct SerialConnectionSettings
 class SerialConfiguration : public LinkConfiguration
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(qint32                   baud            READ baud            WRITE setBaud        NOTIFY baudChanged)
     Q_PROPERTY(QSerialPort::DataBits    dataBits        READ dataBits        WRITE setDataBits    NOTIFY dataBitsChanged)
     Q_PROPERTY(QSerialPort::FlowControl flowControl     READ flowControl     WRITE setFlowControl NOTIFY flowControlChanged)
@@ -39,54 +41,103 @@ class SerialConfiguration : public LinkConfiguration
     Q_PROPERTY(QString                  portDisplayName READ portDisplayName                      NOTIFY portDisplayNameChanged)
     Q_PROPERTY(bool                     usbDirect       READ usbDirect       WRITE setUsbDirect   NOTIFY usbDirectChanged)
     Q_PROPERTY(bool                     dtrForceLow     READ dtrForceLow     WRITE setdtrForceLow NOTIFY dtrForceLowChanged)
+    // clang-format on
 
 public:
-    explicit SerialConfiguration(const QString &name, QObject *parent = nullptr);
-    explicit SerialConfiguration(const SerialConfiguration *copy, QObject *parent = nullptr);
+    explicit SerialConfiguration(const QString& name, QObject* parent = nullptr);
+    explicit SerialConfiguration(const SerialConfiguration* copy, QObject* parent = nullptr);
     virtual ~SerialConfiguration();
 
     LinkType type() const override { return LinkConfiguration::TypeSerial; }
-    void copyFrom(const LinkConfiguration *source) override;
-    void loadSettings(QSettings &settings, const QString &root) override;
-    void saveSettings(QSettings &settings, const QString &root) const override;
+    void copyFrom(const LinkConfiguration* source) override;
+    void loadSettings(QSettings& settings, const QString& root) override;
+    void saveSettings(QSettings& settings, const QString& root) const override;
     QString settingsURL() const override { return QStringLiteral("SerialSettings.qml"); }
     QString settingsTitle() const override { return tr("Serial Link Settings"); }
 
     qint32 baud() const { return _baud; }
-    void setBaud(qint32 baud) { if (baud != _baud) { _baud = baud; emit baudChanged(); } }
+    void setBaud(qint32 baud)
+    {
+        if (baud != _baud) {
+            _baud = baud;
+            emit baudChanged();
+        }
+    }
 
     QSerialPort::DataBits dataBits() const { return _dataBits; }
-    void setDataBits(QSerialPort::DataBits databits) { if (databits != _dataBits) { _dataBits = databits; emit dataBitsChanged(); } }
+    void setDataBits(QSerialPort::DataBits databits)
+    {
+        if (databits != _dataBits) {
+            _dataBits = databits;
+            emit dataBitsChanged();
+        }
+    }
 
     QSerialPort::FlowControl flowControl() const { return _flowControl; }
-    void setFlowControl(QSerialPort::FlowControl flowControl) { if (flowControl != _flowControl) { _flowControl = flowControl; emit flowControlChanged(); } }
+    void setFlowControl(QSerialPort::FlowControl flowControl)
+    {
+        if (flowControl != _flowControl) {
+            _flowControl = flowControl;
+            emit flowControlChanged();
+        }
+    }
 
     QSerialPort::StopBits stopBits() const { return _stopBits; }
-    void setStopBits(QSerialPort::StopBits stopBits) { if (stopBits != _stopBits) { _stopBits = stopBits; emit stopBitsChanged(); } }
+    void setStopBits(QSerialPort::StopBits stopBits)
+    {
+        if (stopBits != _stopBits) {
+            _stopBits = stopBits;
+            emit stopBitsChanged();
+        }
+    }
 
     QSerialPort::Parity parity() const { return _parity; }
-    void setParity(QSerialPort::Parity parity) { if (parity != _parity) { _parity = parity; emit parityChanged(); } }
+    void setParity(QSerialPort::Parity parity)
+    {
+        if (parity != _parity) {
+            _parity = parity;
+            emit parityChanged();
+        }
+    }
 
     QString portName() const { return _portName; }
-    void setPortName(const QString &name);
+    void setPortName(const QString& name);
 
     QString portDisplayName() const { return _portDisplayName; }
-    void setPortDisplayName(const QString &portDisplayName) { if (portDisplayName != _portDisplayName) { _portDisplayName = portDisplayName; emit portDisplayNameChanged(); } }
+    void setPortDisplayName(const QString& portDisplayName)
+    {
+        if (portDisplayName != _portDisplayName) {
+            _portDisplayName = portDisplayName;
+            emit portDisplayNameChanged();
+        }
+    }
 
     bool usbDirect() const { return _usbDirect; }
-    void setUsbDirect(bool usbDirect) { if (usbDirect != _usbDirect) { _usbDirect = usbDirect; emit usbDirectChanged(); } }
+    void setUsbDirect(bool usbDirect)
+    {
+        if (usbDirect != _usbDirect) {
+            _usbDirect = usbDirect;
+            emit usbDirectChanged();
+        }
+    }
 
     /// Port was identified as a SiK radio by USB VID/PID at auto-connect. Runtime only, not persisted.
     bool sikRadio() const { return _sikRadio; }
     void setSikRadio(bool sikRadio) { _sikRadio = sikRadio; }
 
     bool dtrForceLow() const { return _dtrForceLow; }
-    void setdtrForceLow(bool dtrForceLow) { if (dtrForceLow != _dtrForceLow) { _dtrForceLow = dtrForceLow; emit dtrForceLowChanged(); } }
+    void setdtrForceLow(bool dtrForceLow)
+    {
+        if (dtrForceLow != _dtrForceLow) {
+            _dtrForceLow = dtrForceLow;
+            emit dtrForceLowChanged();
+        }
+    }
 
     SerialConnectionSettings connectionSettings() const;
 
     static QStringList supportedBaudRates();
-    static QString cleanPortDisplayName(const QString &name);
+    static QString cleanPortDisplayName(const QString& name);
 
 signals:
     void baudChanged();
@@ -119,25 +170,24 @@ class SerialWorker : public QObject
     Q_OBJECT
 
 public:
-    explicit SerialWorker(SerialConnectionSettings settings, SerialPortManager::ReservationPtr reservation = {},
-                          QObject* parent = nullptr);
+    explicit SerialWorker(SerialConnectionSettings settings, SerialPortManager::ReservationPtr reservation = {}, QObject* parent = nullptr);
     ~SerialWorker();
 
     bool isConnected() const;
-    const QSerialPort *port() const { return _port; }
+    const QSerialPort* port() const { return _port; }
 
 signals:
     void connected();
     void disconnected();
-    void dataReceived(const QByteArray &data);
-    void dataSent(const QByteArray &data);
-    void errorOccurred(const QString &errorString);
+    void dataReceived(const QByteArray& data);
+    void dataSent(const QByteArray& data);
+    void errorOccurred(const QString& errorString);
 
 public slots:
     void setupPort();
     void connectToPort();
     void disconnectFromPort();
-    void writeData(const QByteArray &data);
+    void writeData(const QByteArray& data);
     void checkPortAvailability(const QStringList& availablePorts);
 
 private slots:
@@ -152,7 +202,9 @@ private:
 
     const SerialConnectionSettings _settings;
     const SerialPortManager::ReservationPtr _reservation;
-    QSerialPort *_port = nullptr;
+    /// The device opened: the port name's, or where the name led as a link when the port was reserved.
+    QString _location;
+    QSerialPort* _port = nullptr;
     std::atomic<bool> _isConnected{false};
     bool _errorEmitted = false;
 };
@@ -164,15 +216,14 @@ class SerialLink : public LinkInterface
     Q_OBJECT
 
 public:
-    explicit SerialLink(SharedLinkConfigurationPtr& config, SerialPortManager::ReservationPtr reservation,
-                        QObject* parent = nullptr);
+    explicit SerialLink(SharedLinkConfigurationPtr& config, SerialPortManager::ReservationPtr reservation, QObject* parent = nullptr);
     virtual ~SerialLink();
 
     bool isConnected() const override;
     bool isSecureConnection() const override { return _serialConfig->usbDirect(); }
     bool isRadioLink() const override { return _serialConfig->sikRadio() || LinkInterface::isRadioLink(); }
 
-    const QSerialPort *port() const { return _worker->port(); }
+    const QSerialPort* port() const { return _worker->port(); }
 
 public slots:
     void disconnect() override;
@@ -180,17 +231,17 @@ public slots:
 private slots:
     void _onConnected();
     void _onDisconnected();
-    void _onDataReceived(const QByteArray &data);
-    void _onDataSent(const QByteArray &data);
-    void _onErrorOccurred(const QString &errorString);
+    void _onDataReceived(const QByteArray& data);
+    void _onDataSent(const QByteArray& data);
+    void _onErrorOccurred(const QString& errorString);
 
 private:
     bool _connect() override;
-    void _writeBytes(const QByteArray &data) override;
+    void _writeBytes(const QByteArray& data) override;
 
-    const SerialConfiguration *_serialConfig = nullptr;
+    const SerialConfiguration* _serialConfig = nullptr;
     const SerialPortManager::ReservationPtr _reservation;
-    SerialWorker *_worker = nullptr;
-    QThread *_workerThread = nullptr;
+    SerialWorker* _worker = nullptr;
+    QThread* _workerThread = nullptr;
     std::atomic<bool> _disconnectedEmitted{false};
 };

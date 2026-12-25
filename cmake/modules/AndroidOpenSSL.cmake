@@ -35,9 +35,7 @@ CPMAddPackage(
 
 qgc_require_cpm_added(android_openssl)
 
-file(REMOVE_RECURSE "${android_openssl_SOURCE_DIR}/ssl_1.1" "${android_openssl_SOURCE_DIR}/no-asm/ssl_1.1"
-     "${android_openssl_SOURCE_DIR}/ssl_1.patch"
-)
+file(REMOVE_RECURSE "${android_openssl_SOURCE_DIR}/ssl_1.1" "${android_openssl_SOURCE_DIR}/no-asm/ssl_1.1" "${android_openssl_SOURCE_DIR}/ssl_1.patch")
 
 if(QT_ANDROID_ABIS)
     set(_qgc_target_abis ${QT_ANDROID_ABIS})
@@ -81,10 +79,8 @@ list(REMOVE_DUPLICATES _ossl_build_archs)
 
 if(CMAKE_HOST_WIN32)
     message(
-        WARNING
-            "QGC: Windows build host — using KDAB's bundled OpenSSL (EOL 3.1). "
-            "The published APK is built on the Linux host, which uses OpenSSL "
-            "${QGC_ANDROID_OPENSSL_VERSION}; rebuild there for the updated library."
+        WARNING "QGC: Windows build host — using KDAB's bundled OpenSSL (EOL 3.1). " "The published APK is built on the Linux host, which uses OpenSSL "
+                "${QGC_ANDROID_OPENSSL_VERSION}; rebuild there for the updated library."
     )
 elseif(_ossl_build_archs)
     if(CPM_SOURCE_CACHE)
@@ -109,25 +105,16 @@ elseif(_ossl_build_archs)
         "Android OpenSSL"
     )
     list(JOIN _ossl_build_archs " " _ossl_build_archs_str)
-    message(
-        STATUS "QGC: Building OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} ${_ossl_variant} for Android "
-               "(${_ossl_build_archs_str}) — first configure only, this is slow"
-    )
+    message(STATUS "QGC: Building OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} ${_ossl_variant} for Android " "(${_ossl_build_archs_str}) — first configure only, this is slow")
     execute_process(
         COMMAND
-            "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup/build_android_openssl.py" --version
-            "${QGC_ANDROID_OPENSSL_VERSION}" --tarball "${_ossl_tarball}" --ndk "${CMAKE_ANDROID_NDK}" --patch
-            "${android_openssl_SOURCE_DIR}/ssl_3.patch" --output-root "${android_openssl_SOURCE_DIR}" --build-dir
-            "${CMAKE_BINARY_DIR}/_deps/openssl-build" --api "${QGC_QT_ANDROID_MIN_SDK_VERSION}" --archs
-            ${_ossl_build_archs} --variants ${_ossl_variant}
+            "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup/build_android_openssl.py" --version "${QGC_ANDROID_OPENSSL_VERSION}" --tarball "${_ossl_tarball}" --ndk
+            "${CMAKE_ANDROID_NDK}" --patch "${android_openssl_SOURCE_DIR}/ssl_3.patch" --output-root "${android_openssl_SOURCE_DIR}" --build-dir
+            "${CMAKE_BINARY_DIR}/_deps/openssl-build" --api "${QGC_QT_ANDROID_MIN_SDK_VERSION}" --archs ${_ossl_build_archs} --variants ${_ossl_variant}
         RESULT_VARIABLE _ossl_build_result
     )
     if(NOT _ossl_build_result EQUAL 0)
-        message(
-            FATAL_ERROR
-                "QGC: OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} Android build failed (exit ${_ossl_build_result}). "
-                "Ensure perl and nasm (for x86 asm) are installed."
-        )
+        message(FATAL_ERROR "QGC: OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} Android build failed (exit ${_ossl_build_result}). " "Ensure perl and nasm (for x86 asm) are installed.")
     endif()
     file(WRITE "${_ossl_stamp}" "${QGC_ANDROID_OPENSSL_VERSION}\n")
 endif()

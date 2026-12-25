@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QtCore/QMutex>
+#include "QGCMutex.h"
 
 class MockLink;
 
@@ -41,18 +41,19 @@ class MockLinkPX4Calibration
 {
 public:
     /// Vehicle poses. Order matches the PX4 detect_orientation_return enum.
-    enum class Pose {
+    enum class Pose
+    {
         None = -1,
-        TailDown = 0,   ///< "back"  accel [  g,  0,  0 ]
-        NoseDown,       ///< "front" accel [ -g,  0,  0 ]
-        Left,           ///< "left"  accel [  0,  g,  0 ]
-        Right,          ///< "right" accel [  0, -g,  0 ]
-        UpsideDown,     ///< "up"    accel [  0,  0,  g ]
-        RightSideUp,    ///< "down"  accel [  0,  0, -g ]
+        TailDown = 0,  ///< "back"  accel [  g,  0,  0 ]
+        NoseDown,      ///< "front" accel [ -g,  0,  0 ]
+        Left,          ///< "left"  accel [  0,  g,  0 ]
+        Right,         ///< "right" accel [  0, -g,  0 ]
+        UpsideDown,    ///< "up"    accel [  0,  0,  g ]
+        RightSideUp,   ///< "down"  accel [  0,  0, -g ]
     };
     static constexpr int kSideCount = 6;
 
-    explicit MockLinkPX4Calibration(MockLink *mockLink);
+    explicit MockLinkPX4Calibration(MockLink* mockLink);
 
     /// Starts simulated mag calibration: sends "[cal] calibration started: 2 mag"
     /// and resets the side state machine.
@@ -95,7 +96,8 @@ public:
     void run10HzTasks();
 
 private:
-    enum class CalType {
+    enum class CalType
+    {
         None,
         Mag,
         Accel,
@@ -105,29 +107,29 @@ private:
     };
 
     static QString _calTypeName(CalType calType);
-    void _finishCalibration(CalType calType);
+    void _finishCalibration(CalType calType) QGC_REQUIRES(_mutex);
 
     void _startCalibration(CalType calType);
-    void _sideTick();
-    void _magSideTick();
-    void _accelSideTick();
-    void _detectPose();
-    int _doneCount() const;
+    void _sideTick() QGC_REQUIRES(_mutex);
+    void _magSideTick() QGC_REQUIRES(_mutex);
+    void _accelSideTick() QGC_REQUIRES(_mutex);
+    void _detectPose() QGC_REQUIRES(_mutex);
+    int _doneCount() const QGC_REQUIRES(_mutex);
 
-    MockLink *_mockLink = nullptr;
+    MockLink* _mockLink = nullptr;
 
-    mutable QMutex _mutex;
-    CalType _calType = CalType::None;
-    int _requestedPose = -1;            ///< Pose set by test, -1 when consumed/none
-    int _activeSide = -1;               ///< Side currently calibrating, -1 when waiting for pose
-    int _sideTickCount = 0;             ///< Ticks elapsed in the active side
-    int _finishTickCount = -1;          ///< Ticks elapsed in the finishing phase, -1 when not finishing
-    bool _baroFails = false;            ///< The simulated barometer calibration reports no GPS
-    bool _levelFails = false;           ///< The simulated level calibration reports motion
-    bool _gyroFails = false;            ///< The simulated gyroscope calibration reports motion
-    bool _inlineStalls = false;         ///< The simulated barometer, level and gyroscope calibrations never finish
-    bool _sideDone[kSideCount] = {};
+    mutable QGCMutex _mutex;
+    CalType _calType QGC_GUARDED_BY(_mutex) = CalType::None;
+    int _requestedPose QGC_GUARDED_BY(_mutex) = -1;     ///< Pose set by test, -1 when consumed/none
+    int _activeSide QGC_GUARDED_BY(_mutex) = -1;        ///< Side currently calibrating, -1 when waiting for pose
+    int _sideTickCount QGC_GUARDED_BY(_mutex) = 0;      ///< Ticks elapsed in the active side
+    int _finishTickCount QGC_GUARDED_BY(_mutex) = -1;   ///< Ticks elapsed in the finishing phase, -1 when not finishing
+    bool _baroFails QGC_GUARDED_BY(_mutex) = false;     ///< The simulated barometer calibration reports no GPS
+    bool _levelFails QGC_GUARDED_BY(_mutex) = false;    ///< The simulated level calibration reports motion
+    bool _gyroFails QGC_GUARDED_BY(_mutex) = false;     ///< The simulated gyroscope calibration reports motion
+    bool _inlineStalls QGC_GUARDED_BY(_mutex) = false;  ///< The simulated barometer, level and gyroscope calibrations never finish
+    bool _sideDone[kSideCount] QGC_GUARDED_BY(_mutex) = {};
 
-    static constexpr int kTicksPerSide = 5;     ///< 10Hz ticks to complete one side
-    static constexpr int kTicksToFinish = 10;   ///< 10Hz ticks simulating the final calibration calculation
+    static constexpr int kTicksPerSide = 5;   ///< 10Hz ticks to complete one side
+    static constexpr int kTicksToFinish = 3;  ///< 10Hz ticks simulating the final calibration calculation
 };

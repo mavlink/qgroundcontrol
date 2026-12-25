@@ -9,12 +9,13 @@
 
 #pragma once
 
+#include <optional>
+
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
 #include <QtCore/QSizeF>
 #include <QtGui/QVector3D>
 #include <QtQmlIntegration/QtQmlIntegration>
-#include <optional>
 
 /// Gazebo-style orbit camera controller for the 3D viewer.
 ///
@@ -29,12 +30,15 @@ class Viewer3DCameraController : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QVector3D orbitCenter READ orbitCenter WRITE setOrbitCenter NOTIFY orbitCenterChanged)
-    Q_PROPERTY(qreal heading READ heading WRITE setHeading NOTIFY headingChanged)
-    Q_PROPERTY(qreal tilt READ tilt WRITE setTilt NOTIFY tiltChanged)
-    Q_PROPERTY(qreal distance READ distance WRITE setDistance NOTIFY distanceChanged)
-    Q_PROPERTY(QSizeF viewportSize READ viewportSize WRITE setViewportSize NOTIFY viewportSizeChanged)
-    Q_PROPERTY(qreal fieldOfView READ fieldOfView WRITE setFieldOfView NOTIFY fieldOfViewChanged)
+
+    // clang-format off
+    Q_PROPERTY(QVector3D orbitCenter  READ orbitCenter  WRITE setOrbitCenter  NOTIFY orbitCenterChanged)
+    Q_PROPERTY(qreal     heading      READ heading      WRITE setHeading      NOTIFY headingChanged)
+    Q_PROPERTY(qreal     tilt         READ tilt         WRITE setTilt         NOTIFY tiltChanged)
+    Q_PROPERTY(qreal     distance     READ distance     WRITE setDistance     NOTIFY distanceChanged)
+    Q_PROPERTY(QSizeF    viewportSize READ viewportSize WRITE setViewportSize NOTIFY viewportSizeChanged)
+    Q_PROPERTY(qreal     fieldOfView  READ fieldOfView  WRITE setFieldOfView  NOTIFY fieldOfViewChanged)
+    // clang-format on
 
     friend class Viewer3DCameraControllerTest;
 

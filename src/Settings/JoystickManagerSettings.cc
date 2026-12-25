@@ -9,9 +9,7 @@
 
 #include "JoystickManagerSettings.h"
 
-DECLARE_SETTINGGROUP(JoystickManager, "JoystickManager")
-{
-}
+DECLARE_SETTINGGROUP(JoystickManager, "JoystickManager") {}
 
 DECLARE_SETTINGSFACT(JoystickManagerSettings, activeJoystickName)
 DECLARE_SETTINGSFACT(JoystickManagerSettings, joystickEnabledVehiclesIds)

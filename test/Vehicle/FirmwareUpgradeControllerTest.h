@@ -7,12 +7,24 @@ class FirmwareUpgradeControllerTest : public UnitTest
     Q_OBJECT
 
 private slots:
-    void _manifestCompleteErrorClearsDownloadingState();
-    void _manifestCompleteBadJsonClearsDownloadingState();
-    void _manifestCompleteValidJsonPopulatesManifestInfo();
-    void _px4ReleasesCompleteParsesStableAndBeta();
-    void _px4ReleasesCompleteBadJsonKeepsPreviousVersions();
-    void _px4ReleasesCompleteNonArrayJsonKeepsPreviousVersions();
-    void _px4ReleasesCompleteOnlyStableKeepsBetaEmpty();
     void _binImageSizeMustBeMultipleOf4();
+    void _emptyFirmwareUrlCancelsUpgrade();
+    void _radioSkipsFirmwareChoice();
+    void _flashPortSuspendsConnectionsAgain();
+    void _failedFirmwareKeepsBoard();
+    void _releasesFollowStack();
+    void _sharedNamesShowPlatform();
+    void _radioFirmwareNeedsRadio();
+    void _portsReportedWhenChanged();
+    void _singleFirmwareModeUsesItsUrl();
+    void _flashStatesFollowWorker();
+    void _failedFlashReportsStateAndReason();
+    void _cancelIsNotFailure();
+    void _cancelledDeviceIsIgnored();
+    void _metaDataCachedAfterFlash();
+    void _replugEndsIgnoring();
+    void _macPortIsListedOnce();
+    void _missingDeviceIsNotErased();
+    void _eraseFailureIsNotCompletion();
+    void _bootloaderIsReleased();
 };

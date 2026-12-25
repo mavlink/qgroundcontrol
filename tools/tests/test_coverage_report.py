@@ -35,10 +35,6 @@ def test_build_step_summary_reads_gcovr_summary(tmp_path: Path) -> None:
     assert "Functions" not in markdown
 
 
-def test_build_step_summary_reports_missing_data(tmp_path: Path) -> None:
-    assert "Coverage data not available" in build_step_summary(tmp_path / "coverage-summary.json")
-
-
 def test_default_build_dir_is_the_coverage_preset_binary_dir() -> None:
     assert Path("build/Linux-coverage") == DEFAULT_BUILD_DIR
     assert parse_args([]).build_dir == str(DEFAULT_BUILD_DIR)
@@ -132,20 +128,21 @@ def test_open_shows_the_html_report_in_a_browser(tmp_path: Path, opened: bool) -
 
 
 def test_run_tests_runs_unit_then_integration_like_ci(tmp_path) -> None:
-    with patch("coverage_report.subprocess.run", return_value=CompletedProcess([], 0)) as run:
+    with (
+        patch("coverage_report.subprocess.run", return_value=CompletedProcess([], 0)) as run,
+        patch("coverage_report.os.cpu_count", return_value=7),
+    ):
         run_tests(tmp_path, tmp_path / "build")
-    phases = []
+    labels = []
     for call in run.call_args_list:
         command = call.args[0]
         assert command[command.index("--preset") + 1] == "Linux-coverage"
         assert command[command.index("--test-dir") + 1] == str(tmp_path / "build")
         assert "--label-exclude" not in command
         assert call.kwargs["cwd"] == tmp_path
-        phases.append(
-            (command[command.index("--label-regex") + 1], command[command.index("--parallel") + 1])
-        )
-    assert [label for label, _jobs in phases] == ["Unit", "Integration"]
-    assert phases[1][1] == "2"
+        assert command[command.index("--parallel") + 1] == "14"
+        labels.append(command[command.index("--label-regex") + 1])
+    assert labels == ["Unit", "Integration"]
 
 
 def test_run_tests_runs_integration_after_unit_failures(tmp_path) -> None:

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
@@ -35,7 +36,7 @@ ConfigRowsPanel {
     property string largeVehicleMessage:    ""
     property bool   largeVehicleSuccess:    false
     property bool   largeVehiclePending:    false
-    property bool   logOpen:                false
+    property alias  logOpen:                calibrationLog.open
 
     /// Start, or retry after a failure
     signal startRequested
@@ -111,46 +112,45 @@ ConfigRowsPanel {
                                     qsTr("The readings could not be used. Keep the vehicle still on each side, then try again.")
     }
 
-    // kind is "plain", "acc", "ok" or "err"
     function _makeCallout() {
         switch (_phase) {
         case "ready":
             if (starting) {
-                return { kind: "plain", icon: "…", big: qsTr("Starting…"), sub: qsTr("Waiting for the vehicle.") }
+                return { kind: ConfigCallout.Plain, icon: "…", big: qsTr("Starting…"), sub: qsTr("Waiting for the vehicle.") }
             }
             if (startMessage !== "") {
-                return { kind: "err", icon: "!", big: qsTr("Could not start"), sub: startMessage }
+                return { kind: ConfigCallout.Error, icon: "!", big: qsTr("Could not start"), sub: startMessage }
             }
             if (!_orientationKind) {
-                return { kind: "plain", icon: "▶", big: qsTr("Ready to calibrate"), sub: "" }
+                return { kind: ConfigCallout.Plain, icon: "▶", big: qsTr("Ready to calibrate"), sub: "" }
             }
-            return { kind: "plain", icon: "", big: qsTr("Ready to calibrate"),
+            return { kind: ConfigCallout.Plain, icon: "", big: qsTr("Ready to calibrate"),
                      sub: kind === "accel" ? qsTr("Put the vehicle on each of its sides, in any order, and hold it still on each.") :
                                              qsTr("Move away from metal and magnets. On each side, turn the vehicle slowly until the side is marked done.") }
         case "cancelling":
-            return { kind: "plain", icon: "…", big: qsTr("Waiting for the vehicle to cancel"), sub: qsTr("This can take a few seconds.") }
+            return { kind: ConfigCallout.Plain, icon: "…", big: qsTr("Waiting for the vehicle to cancel"), sub: qsTr("This can take a few seconds.") }
         case "done":
-            return { kind: "ok", icon: "✓", big: qsTr("%1 calibrated").arg(_kindName),
+            return { kind: ConfigCallout.Success, icon: "✓", big: qsTr("%1 calibrated").arg(_kindName),
                      sub: kind === "compass" ? qsTr("Reboot the vehicle before flight so it takes effect.") : qsTr("The result is saved on the vehicle.") }
         case "failed":
-            return { kind: "err", icon: "!", big: qsTr("Calibration failed"), sub: _failureText() }
+            return { kind: ConfigCallout.Error, icon: "!", big: qsTr("Calibration failed"), sub: _failureText() }
         }
 
         if (!_orientationKind) {
-            return { kind: "acc", icon: "…", big: qsTr("Calibrating %1").arg(_kindName.toLowerCase()), sub: qsTr("Follow the instructions in the log.") }
+            return { kind: ConfigCallout.Active, icon: "…", big: qsTr("Calibrating %1").arg(_kindName.toLowerCase()), sub: qsTr("Follow the instructions in the log.") }
         }
         if (_detected !== "") {
-            return kind === "compass" ? { kind: "acc", icon: "↻", big: qsTr("Rotate the vehicle slowly"), sub: qsTr("Keep turning until the side is marked done.") } :
-                                        { kind: "acc", icon: "✋", big: qsTr("Hold still"), sub: qsTr("Do not move it until the side is marked done.") }
+            return kind === "compass" ? { kind: ConfigCallout.Active, icon: "↻", big: qsTr("Rotate the vehicle slowly"), sub: qsTr("Keep turning until the side is marked done.") } :
+                                        { kind: ConfigCallout.Active, icon: "✋", big: qsTr("Hold still"), sub: qsTr("Do not move it until the side is marked done.") }
         }
         if (sensorsController.sideAlreadyDone) {
-            return { kind: "acc", icon: "!", big: qsTr("That side is already done"), sub: qsTr("Use a side that is not done yet.") }
+            return { kind: ConfigCallout.Active, icon: "!", big: qsTr("That side is already done"), sub: qsTr("Use a side that is not done yet.") }
         }
         if (_lastDone !== "") {
-            return { kind: "ok", icon: "✓", big: qsTr("%1 done").arg(Orientation.sideName(_lastDone)),
+            return { kind: ConfigCallout.Success, icon: "✓", big: qsTr("%1 done").arg(Orientation.sideName(_lastDone)),
                      sub: _suggested !== "" ? qsTr("Now place it on another side.") : "" }
         }
-        return { kind: "acc", icon: "→", big: qsTr("Next: %1").arg(Orientation.sideName(_suggested)), sub: "" }
+        return { kind: ConfigCallout.Active, icon: "→", big: qsTr("Next: %1").arg(Orientation.sideName(_suggested)), sub: "" }
     }
 
     function _sideObjectName(side) {
@@ -252,28 +252,12 @@ ConfigRowsPanel {
     }
 
     // One segment for each side. The firmware does not report progress within a side.
-    RowLayout {
-        Layout.fillWidth:   true
-        spacing:            ScreenTools.defaultFontPixelWidth * 0.5
-        visible:            control._orientationKind
-
-        Repeater {
-            model: control._sideIds
-
-            Rectangle {
-                id: segment
-
-                required property string modelData
-                readonly property int sideState: control._sideState(modelData)
-
-                objectName:             "sensorsCal_segment_" + modelData
-                Layout.fillWidth:       true
-                implicitHeight:         ScreenTools.defaultFontPixelHeight * 0.5
-                radius:                 height / 2
-                color:                  sideState === 3 ? qgcPal.colorGreen : sideState === 2 ? qgcPal.accent : qgcPal.windowInset
-                border.color:           sideState === 3 ? qgcPal.colorGreen : sideState === 2 ? qgcPal.accent : qgcPal.borderSubtle
-            }
-        }
+    ConfigSegmentBar {
+        visible: control._orientationKind
+        states: control._sideIds.map(side => {
+            const state = control._sideState(side)
+            return state === 3 ? ConfigSegmentBar.Done : state === 2 ? ConfigSegmentBar.Active : ConfigSegmentBar.Pending
+        })
     }
 
     ProgressBar {
@@ -283,99 +267,44 @@ ConfigRowsPanel {
         visible:            !control._orientationKind
     }
 
-    Rectangle {
-        id: callout
+    ConfigCallout {
+        objectName: "sensorsCal_callout"
+        kind:       control._callout.kind
+        icon:       control._callout.icon
+        title:      control._callout.big
+        text:       control._callout.sub
 
-        objectName:         "sensorsCal_callout"
-        Layout.fillWidth:   true
-        implicitHeight:     calloutLayout.implicitHeight + ScreenTools.defaultFontPixelHeight
-        radius:             ScreenTools.defaultBorderRadius
-        color:              control._callout.kind === "ok" ? Qt.alpha(qgcPal.colorGreen, 0.12) :
-                                control._callout.kind === "err" ? Qt.alpha(qgcPal.colorRed, 0.12) :
-                                control._callout.kind === "acc" ? qgcPal.accentSubtle : qgcPal.windowCard
-        border.color:       control._callout.kind === "ok" ? qgcPal.colorGreen :
-                                control._callout.kind === "err" ? qgcPal.colorRed :
-                                control._callout.kind === "acc" ? qgcPal.accent : qgcPal.borderSubtle
+        QGCButton {
+            objectName: "sensorsSetup_startCalibration"
+            text:       qsTr("Start")
+            primary:    true
+            visible:    control._phase === "ready"
+            enabled:    !control.starting && !control.largeVehiclePending
+            onClicked:  control.startRequested()
+        }
 
-        RowLayout {
-            id:                 calloutLayout
-            anchors.fill:       parent
-            anchors.margins:    ScreenTools.defaultFontPixelHeight * 0.5
-            spacing:            ScreenTools.defaultFontPixelWidth * 1.5
+        QGCButton {
+            objectName: "sensorsSetup_retryCalibration"
+            text:       qsTr("Retry")
+            primary:    true
+            visible:    control._phase === "failed"
+            onClicked:  control.startRequested()
+        }
 
-            Rectangle {
-                implicitWidth:  ScreenTools.defaultFontPixelHeight * 2
-                implicitHeight: implicitWidth
-                radius:         implicitWidth / 2
-                color:          control._callout.kind === "ok" ? qgcPal.colorGreen : control._callout.kind === "err" ? qgcPal.colorRed :
-                                    control._callout.kind === "acc" ? qgcPal.accent : qgcPal.windowInset
-                border.color:   qgcPal.borderSubtle
-                visible:        control._callout.icon !== ""
+        QGCButton {
+            objectName: "sensorsSetup_rebootVehicle"
+            text:       qsTr("Reboot vehicle")
+            primary:    true
+            visible:    control._phase === "done" && control.kind === "compass"
+            onClicked:  control.rebootRequested()
+        }
 
-                QGCLabel {
-                    anchors.centerIn:   parent
-                    text:               control._callout.icon
-                    font.bold:          true
-                    color:              control._callout.kind === "plain" ? qgcPal.textSecondary : qgcPal.window
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth:   true
-                spacing:            0
-
-                QGCLabel {
-                    objectName:         "sensorsCal_calloutTitle"
-                    Layout.fillWidth:   true
-                    text:               control._callout.big
-                    font.pointSize:     ScreenTools.mediumFontPointSize
-                    font.bold:          true
-                    wrapMode:           Text.WordWrap
-                    color:              control._callout.kind === "ok" ? qgcPal.successText : control._callout.kind === "err" ? qgcPal.errorText : qgcPal.textPrimary
-                }
-
-                QGCLabel {
-                    objectName:         "sensorsCal_calloutText"
-                    Layout.fillWidth:   true
-                    text:               control._callout.sub
-                    color:              qgcPal.textSecondary
-                    wrapMode:           Text.WordWrap
-                    visible:            text !== ""
-                }
-            }
-
-            QGCButton {
-                objectName: "sensorsSetup_startCalibration"
-                text:       qsTr("Start")
-                primary:    true
-                visible:    control._phase === "ready"
-                enabled:    !control.starting && !control.largeVehiclePending
-                onClicked:  control.startRequested()
-            }
-
-            QGCButton {
-                objectName: "sensorsSetup_retryCalibration"
-                text:       qsTr("Retry")
-                primary:    true
-                visible:    control._phase === "failed"
-                onClicked:  control.startRequested()
-            }
-
-            QGCButton {
-                objectName: "sensorsSetup_rebootVehicle"
-                text:       qsTr("Reboot vehicle")
-                primary:    true
-                visible:    control._phase === "done" && control.kind === "compass"
-                onClicked:  control.rebootRequested()
-            }
-
-            QGCButton {
-                objectName: "sensorsSetup_dismissCalibration"
-                text:       qsTr("Done")
-                primary:    control.kind !== "compass"
-                visible:    control._phase === "done"
-                onClicked:  control.dismissed()
-            }
+        QGCButton {
+            objectName: "sensorsSetup_dismissCalibration"
+            text:       qsTr("Done")
+            primary:    control.kind !== "compass"
+            visible:    control._phase === "done"
+            onClicked:  control.dismissed()
         }
     }
 
@@ -481,51 +410,10 @@ ConfigRowsPanel {
         onRebootRequested:          control.rebootRequested()
     }
 
-    RowLayout {
-        Layout.fillWidth:   true
-        spacing:            ScreenTools.defaultFontPixelWidth
-        visible:            control._phase !== "ready" && (!control._orientationKind || control._phase === "failed")
-
-        QGCLabel {
-            objectName: "sensorsCal_logToggle"
-            text:       (control.logOpen ? qsTr("Hide log") + " ▾" : qsTr("Show log") + " ▸")
-            color:      qgcPal.accent
-
-            TapHandler {
-                onTapped: control.logOpen = !control.logOpen
-            }
-        }
-
-        QGCLabel {
-            Layout.fillWidth:   true
-            text:               control.sensorsController.calibrationLog.split("\n").pop()
-            font.family:        ScreenTools.fixedFontFamily
-            font.pointSize:     ScreenTools.smallFontPointSize
-            color:              qgcPal.textSecondary
-            elide:              Text.ElideRight
-            visible:            !control.logOpen
-        }
-    }
-
-    ScrollView {
-        Layout.fillWidth:       true
-        Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 9
-        visible:                control._phase !== "ready" && (!control._orientationKind || control._phase === "failed") && control.logOpen
-
-        TextArea {
-            objectName:     "sensorsCal_log"
-            readOnly:       true
-            text:           control.sensorsController.calibrationLog
-            font.family:    ScreenTools.fixedFontFamily
-            font.pointSize: ScreenTools.smallFontPointSize
-            color:          qgcPal.textPrimary
-            wrapMode:       TextEdit.Wrap
-
-            background: Rectangle {
-                color:          qgcPal.windowInset
-                border.color:   qgcPal.borderSubtle
-                radius:         ScreenTools.defaultBorderRadius
-            }
-        }
+    ConfigLog {
+        id:         calibrationLog
+        objectName: "sensorsCal_log"
+        log:        control.sensorsController.calibrationLog
+        visible:    control._phase !== "ready" && (!control._orientationKind || control._phase === "failed")
     }
 }

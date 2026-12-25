@@ -3,8 +3,9 @@
 #include <memory>
 
 #include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
+
+#include "QGCPalette.h"
 
 namespace {
 
@@ -17,10 +18,9 @@ QGCCheckBoxSlider {}
 
 const QString kLongText = QStringLiteral("Ignore loss while flying an autonomous mission over the horizon");
 
-std::unique_ptr<QQuickItem> createSlider(QQmlEngine& engine, const QString& text, QString& error)
+std::unique_ptr<QQuickItem> createSlider(const QString& text, QString& error)
 {
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
+    QQmlComponent component(UnitTest::sharedQmlEngine());
     component.setData(kSliderQml, QUrl());
     std::unique_ptr<QObject> object(component.createWithInitialProperties({{QStringLiteral("text"), text}}));
     error = component.errorString();
@@ -50,9 +50,8 @@ QQuickItem* sliderIndicator(const QQuickItem* slider)
 
 void QGCCheckBoxSliderTest::_unconstrainedLabelStaysOnOneLine_test()
 {
-    QQmlEngine engine;
     QString error;
-    const auto slider = createSlider(engine, kLongText, error);
+    const auto slider = createSlider(kLongText, error);
     QVERIFY2(slider, qPrintable(error));
 
     QQuickItem* const label = sliderLabel(slider.get());
@@ -63,9 +62,8 @@ void QGCCheckBoxSliderTest::_unconstrainedLabelStaysOnOneLine_test()
 
 void QGCCheckBoxSliderTest::_narrowLabelWrapsBesideIndicator_test()
 {
-    QQmlEngine engine;
     QString error;
-    const auto slider = createSlider(engine, kLongText, error);
+    const auto slider = createSlider(kLongText, error);
     QVERIFY2(slider, qPrintable(error));
 
     QQuickItem* const label = sliderLabel(slider.get());
@@ -85,9 +83,8 @@ void QGCCheckBoxSliderTest::_narrowLabelWrapsBesideIndicator_test()
 
 void QGCCheckBoxSliderTest::_noTextIsIndicatorOnly_test()
 {
-    QQmlEngine engine;
     QString error;
-    const auto slider = createSlider(engine, QString(), error);
+    const auto slider = createSlider(QString(), error);
     QVERIFY2(slider, qPrintable(error));
 
     QQuickItem* const label = sliderLabel(slider.get());
@@ -98,4 +95,35 @@ void QGCCheckBoxSliderTest::_noTextIsIndicatorOnly_test()
     QCOMPARE(slider->implicitWidth(), indicator->width());
 }
 
-UT_REGISTER_TEST(QGCCheckBoxSliderTest, TestLabel::Unit)
+void QGCCheckBoxSliderTest::_explicitTextColorReachesLabel_test()
+{
+    QString error;
+    const auto slider = createSlider(kLongText, error);
+    QVERIFY2(slider, qPrintable(error));
+
+    QQuickItem* const label = sliderLabel(slider.get());
+    QVERIFY(label);
+    const QColor explicitColor(128, 32, 64);
+    slider->setProperty("textColor", explicitColor);
+    QCOMPARE(label->property("color").value<QColor>(), explicitColor);
+}
+
+void QGCCheckBoxSliderTest::_defaultTextColorFollowsEnabledPalette_test()
+{
+    QString error;
+    const auto slider = createSlider(kLongText, error);
+    QVERIFY2(slider, qPrintable(error));
+
+    QQuickItem* const label = sliderLabel(slider.get());
+    QVERIFY(label);
+    QGCPalette enabledPalette;
+    enabledPalette.setColorGroupEnabled(true);
+    QCOMPARE(label->property("color").value<QColor>(), enabledPalette.textPrimary());
+
+    slider->setProperty("enabled", false);
+    QGCPalette disabledPalette;
+    disabledPalette.setColorGroupEnabled(false);
+    QTRY_COMPARE(label->property("color").value<QColor>(), disabledPalette.textPrimary());
+}
+
+UT_REGISTER_TEST(QGCCheckBoxSliderTest)

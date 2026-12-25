@@ -1,7 +1,5 @@
 #include "CameraSectionTest.h"
 
-#include <functional>
-
 #include "CameraSection.h"
 #include "MissionCommandTree.h"
 #include "MissionCommandUIInfo.h"
@@ -26,24 +24,26 @@ void CameraSectionTest::init()
         planController(),
         false,                                                                            // flyView
         MissionItem(0, MAV_CMD_DO_MOUNT_CONTROL, MAV_FRAME_MISSION, 10.1234, 0, 20.1234,  // pitch, roll, yaw
-                    0, 0, 0,                           // alt, lat, lon (all 0 since unused)
-                    MAV_MOUNT_MODE_MAVLINK_TARGETING,  // control gimbal with pitch, roll, yaw settings
+                    0, 0, 0,                                                              // alt, lat, lon (all 0 since unused)
+                    MAV_MOUNT_MODE_MAVLINK_TARGETING,                                     // control gimbal with pitch, roll, yaw settings
                     true, false));
-    _validTimeItem = new SimpleMissionItem(planController(),
-                                           false,                           // flyView
-                                           MissionItem(0, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
-                                                       0,                   // Reserved, must be 0
-                                                       48,                  // time interval
-                                                       0,                   // 0 = capture forever
-                                                       NAN, NAN, NAN, NAN,  // Reserved
-                                                       true, false));
-    _validDistanceItem = new SimpleMissionItem(planController(),
-                                               false,           // flyView
-                                               MissionItem(0, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION,
-                                                           72,  // trigger distance
-                                                           0,   // not shutter integration
-                                                           1,   // trigger immediately
-                                                           0, 0, 0, 0, true, false));
+    _validTimeItem = new SimpleMissionItem(
+        planController(),
+        false,                           // flyView
+        MissionItem(0, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
+                    0,                   // Reserved, must be 0
+                    48,                  // time interval
+                    0,                   // 0 = capture forever
+                    NAN, NAN, NAN, NAN,  // Reserved
+                    true, false));
+    _validDistanceItem = new SimpleMissionItem(
+        planController(),
+        false,           // flyView
+        MissionItem(0, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION,
+                    72,  // trigger distance
+                    0,   // not shutter integration
+                    1,   // trigger immediately
+                    0, 0, 0, 0, true, false));
     _validStartVideoItem = new SimpleMissionItem(
         planController(),
         false,                                      // flyView
@@ -54,43 +54,44 @@ void CameraSectionTest::init()
                     NAN, NAN, NAN, NAN, NAN,        // param 3-7 reserved
                     true,                           // autocontinue
                     false));                        // isCurrentItem
-    _validCameraPhotoModeItem =
-        new SimpleMissionItem(planController(),
-                              false,                                                   // flyView
-                              MissionItem(0,                                           // sequence number
-                                          MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
-                                          0,                                           // Reserved (Set to 0)
-                                          CAMERA_MODE_IMAGE, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
-                                          true,                                        // autocontinue
-                                          false));                                     // isCurrentItem
-    _validCameraVideoModeItem =
-        new SimpleMissionItem(planController(),
-                              false,                                                   // flyView
-                              MissionItem(0,                                           // sequence number
-                                          MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
-                                          0,                                           // Reserved (Set to 0)
-                                          CAMERA_MODE_VIDEO, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
-                                          true,                                        // autocontinue
-                                          false));                                     // isCurrentItem
-    _validCameraSurveyPhotoModeItem =
-        new SimpleMissionItem(planController(),
-                              false,                                                          // flyView
-                              MissionItem(0,                                                  // sequence number
-                                          MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
-                                          0,                                                  // Reserved (Set to 0)
-                                          CAMERA_MODE_IMAGE_SURVEY, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
-                                          true,                                               // autocontinue
-                                          false));                                            // isCurrentItem
-    _validTakePhotoItem = new SimpleMissionItem(planController(),
-                                                false,                                        // flyView
-                                                MissionItem(0, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
-                                                            0,                                // Reserved (Set to 0)
-                                                            0,                                // Interval (none)
-                                                            1,                                // Take 1 photo
-                                                            0,                                // Sequence id not used
-                                                            NAN, NAN, NAN,                    // param 5-7 reserved
-                                                            true,                             // autoContinue
-                                                            false));                          // isCurrentItem
+    _validCameraPhotoModeItem = new SimpleMissionItem(
+        planController(),
+        false,                                                   // flyView
+        MissionItem(0,                                           // sequence number
+                    MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
+                    0,                                           // Reserved (Set to 0)
+                    CAMERA_MODE_IMAGE, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
+                    true,                                        // autocontinue
+                    false));                                     // isCurrentItem
+    _validCameraVideoModeItem = new SimpleMissionItem(
+        planController(),
+        false,                                                   // flyView
+        MissionItem(0,                                           // sequence number
+                    MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
+                    0,                                           // Reserved (Set to 0)
+                    CAMERA_MODE_VIDEO, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
+                    true,                                        // autocontinue
+                    false));                                     // isCurrentItem
+    _validCameraSurveyPhotoModeItem = new SimpleMissionItem(
+        planController(),
+        false,                                                          // flyView
+        MissionItem(0,                                                  // sequence number
+                    MAV_CMD_SET_CAMERA_MODE, MAV_FRAME_MISSION,
+                    0,                                                  // Reserved (Set to 0)
+                    CAMERA_MODE_IMAGE_SURVEY, NAN, NAN, NAN, NAN, NAN,  // param 3-7 reserved
+                    true,                                               // autocontinue
+                    false));                                            // isCurrentItem
+    _validTakePhotoItem = new SimpleMissionItem(
+        planController(),
+        false,                      // flyView
+        MissionItem(0, MAV_CMD_IMAGE_START_CAPTURE, MAV_FRAME_MISSION,
+                    0,              // Reserved (Set to 0)
+                    0,              // Interval (none)
+                    1,              // Take 1 photo
+                    0,              // Sequence id not used
+                    NAN, NAN, NAN,  // param 5-7 reserved
+                    true,           // autoContinue
+                    false));        // isCurrentItem
     _validStopVideoItem = createValidStopVideoItem(planController());
     _validStopDistanceItem = createValidStopDistanceItem(planController());
     _validStopTimeItem = createValidStopTimeItem(planController());
@@ -137,8 +138,7 @@ void CameraSectionTest::_testDirty()
     _cameraSection->cameraPhotoIntervalTime()->setRawValue(_cameraSection->cameraPhotoIntervalTime()->rawValue());
     QVERIFY(_spySection->noneEmitted());
     QCOMPARE(_cameraSection->dirty(), false);
-    _cameraSection->cameraPhotoIntervalDistance()->setRawValue(
-        _cameraSection->cameraPhotoIntervalDistance()->rawValue());
+    _cameraSection->cameraPhotoIntervalDistance()->setRawValue(_cameraSection->cameraPhotoIntervalDistance()->rawValue());
     QVERIFY(_spySection->noneEmitted());
     QCOMPARE(_cameraSection->dirty(), false);
     // Check for no duplicate dirty signalling on change
@@ -191,15 +191,13 @@ void CameraSectionTest::_testDirty()
     QCOMPARE(_cameraSection->dirty(), true);
     _cameraSection->setDirty(false);
     _spySection->clearAllSignals();
-    _cameraSection->cameraPhotoIntervalTime()->setRawValue(
-        _cameraSection->cameraPhotoIntervalTime()->rawValue().toInt() + 1);
+    _cameraSection->cameraPhotoIntervalTime()->setRawValue(_cameraSection->cameraPhotoIntervalTime()->rawValue().toInt() + 1);
     QVERIFY(_spySection->emittedOnce("dirtyChanged"));
     QCOMPARE(_spySection->argument<bool>("dirtyChanged"), true);
     QCOMPARE(_cameraSection->dirty(), true);
     _cameraSection->setDirty(false);
     _spySection->clearAllSignals();
-    _cameraSection->cameraPhotoIntervalDistance()->setRawValue(
-        _cameraSection->cameraPhotoIntervalDistance()->rawValue().toDouble() + 1);
+    _cameraSection->cameraPhotoIntervalDistance()->setRawValue(_cameraSection->cameraPhotoIntervalDistance()->rawValue().toDouble() + 1);
     QVERIFY(_spySection->emittedOnce("dirtyChanged"));
     QCOMPARE(_spySection->argument<bool>("dirtyChanged"), true);
     QCOMPARE(_cameraSection->dirty(), true);
@@ -280,12 +278,13 @@ void CameraSectionTest::_testSettingsAvailable()
 
 void CameraSectionTest::_checkAvailable()
 {
-    MissionItem missionItem(1,           // sequence number
-                            MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT,
-                            10.1234567,  // param 1-7
-                            20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
-                            true,        // autoContinue
-                            false);      // isCurrentItem
+    MissionItem missionItem(
+        1,           // sequence number
+        MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT,
+        10.1234567,  // param 1-7
+        20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
+        true,        // autoContinue
+        false);      // isCurrentItem
     SimpleMissionItem* item = new SimpleMissionItem(planController(), false /* flyView */, missionItem);
     QVERIFY(item->cameraSection());
     QCOMPARE(item->cameraSection()->available(), false);
@@ -334,9 +333,8 @@ void CameraSectionTest::_testItemCount()
     _spyCamera->clearAllSignals();
     // Check camera actions
     QList<int> rgCameraActions;
-    rgCameraActions << CameraSection::TakePhotosIntervalTime << CameraSection::TakePhotoIntervalDistance
-                    << CameraSection::StopTakingPhotos << CameraSection::TakeVideo << CameraSection::StopTakingVideo
-                    << CameraSection::TakePhoto;
+    rgCameraActions << CameraSection::TakePhotosIntervalTime << CameraSection::TakePhotoIntervalDistance << CameraSection::StopTakingPhotos << CameraSection::TakeVideo
+                    << CameraSection::StopTakingVideo << CameraSection::TakePhoto;
     for (int cameraAction : rgCameraActions) {
         TEST_DEBUG(QStringLiteral("camera action %1").arg(cameraAction));
         // Reset
@@ -489,27 +487,32 @@ void CameraSectionTest::_testAppendSectionItems()
     seqNum = 0;
 }
 
-void CameraSectionTest::_testScanForGimbalSection()
+void CameraSectionTest::_verifyScanAccepts(const SimpleMissionItem* validItem)
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
+    // A scan which accepts an item deletes it
+    auto* const item = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+    item->missionItem() = validItem->missionItem();
     QmlObjectListModel visualItems;
-    _commonScanTest(_cameraSection);
-    // Check for a scan success
-    SimpleMissionItem* newValidGimbalItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidGimbalItem->missionItem() = _validGimbalItem->missionItem();
-    visualItems.append(newValidGimbalItem);
-    scanIndex = 0;
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
+    visualItems.append(item);
+    QCOMPARE(_cameraSection->scanForSection(&visualItems, 0), true);
     QCOMPARE(visualItems.count(), 0);
     QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->specifyGimbal(), true);
-    QCOMPARE(_cameraSection->gimbalPitch()->rawValue().toDouble(), _validGimbalItem->missionItem().param1());
-    QCOMPARE(_cameraSection->gimbalYaw()->rawValue().toDouble(), _validGimbalItem->missionItem().param3());
-    _cameraSection->setSpecifyGimbal(false);
-    visualItems.clear();
-    scanIndex = 0;
+}
+
+void CameraSectionTest::_verifyScanRejects(const SimpleMissionItem* validItem, void (MissionItem::*setParam)(double), double value)
+{
+    SimpleMissionItem item(planController(), false /* flyView */, validItem->missionItem());
+    (item.missionItem().*setParam)(value);
+    QmlObjectListModel visualItems;
+    visualItems.append(&item);
+    QCOMPARE(_cameraSection->scanForSection(&visualItems, 0), false);
+    QCOMPARE(visualItems.count(), 1);
+    QCOMPARE(_cameraSection->settingsSpecified(), false);
+}
+
+void CameraSectionTest::_testScanForGimbalSection()
+{
+    _commonScanTest(_cameraSection);
     /*
     MAV_CMD_DO_MOUNT_CONTROL
     Mission Param #1	pitch (WIP: DEPRECATED: or lat in degrees) depending on mount mode.
@@ -520,109 +523,42 @@ void CameraSectionTest::_testScanForGimbalSection()
     Mission Param #6	WIP: longitude in degrees * 1E7, set if appropriate mount mode.
     Mission Param #7	MAV_MOUNT_MODE enum value
     */
-    // Gimbal command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validGimbalItem->missionItem());
-    invalidSimpleItem.missionItem().setParam2(10);  // roll is not supported, should be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validGimbalItem));
+    QCOMPARE(_cameraSection->specifyGimbal(), true);
+    QCOMPARE(_cameraSection->gimbalPitch()->rawValue().toDouble(), _validGimbalItem->missionItem().param1());
+    QCOMPARE(_cameraSection->gimbalYaw()->rawValue().toDouble(), _validGimbalItem->missionItem().param3());
+    _cameraSection->setSpecifyGimbal(false);
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validGimbalItem, &MissionItem::setParam2, 10));                      // roll is not supported, should be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validGimbalItem, &MissionItem::setParam4, 10));                      // alt is not supported, should be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validGimbalItem, &MissionItem::setParam5, 10));                      // lat is not supported, should be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validGimbalItem, &MissionItem::setParam6, 10));                      // lon is not supported, should be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validGimbalItem, &MissionItem::setParam7, MAV_MOUNT_MODE_RETRACT));  // Only MAV_MOUNT_MODE_MAVLINK_TARGETING supported
     QCOMPARE(_cameraSection->specifyGimbal(), false);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validGimbalItem->missionItem();
-    invalidSimpleItem.missionItem().setParam4(10);  // alt is not supported, should be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->specifyGimbal(), false);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validGimbalItem->missionItem();
-    invalidSimpleItem.missionItem().setParam5(10);  // lat is not supported, should be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->specifyGimbal(), false);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validGimbalItem->missionItem();
-    invalidSimpleItem.missionItem().setParam6(10);  // lon is not supported, should be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->specifyGimbal(), false);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validGimbalItem->missionItem();
-    invalidSimpleItem.missionItem().setParam7(
-        MAV_MOUNT_MODE_RETRACT);  // Only MAV_MOUNT_MODE_MAVLINK_TARGETING supported
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->specifyGimbal(), false);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
 }
 
 void CameraSectionTest::_testScanForCameraModeSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
-    // Check for a scan success
-    SimpleMissionItem* newValidCameraModeItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidCameraModeItem->missionItem() = _validCameraPhotoModeItem->missionItem();
-    visualItems.append(newValidCameraModeItem);
-    scanIndex = 0;
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->specifyCameraMode(), true);
-    QCOMPARE(_cameraSection->cameraMode()->rawValue().toDouble(), _validCameraPhotoModeItem->missionItem().param2());
-    _cameraSection->setSpecifyCameraMode(false);
-    visualItems.clear();
-    scanIndex = 0;
-    newValidCameraModeItem->missionItem() = _validCameraVideoModeItem->missionItem();
-    visualItems.append(newValidCameraModeItem);
-    scanIndex = 0;
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->specifyCameraMode(), true);
-    QCOMPARE(_cameraSection->cameraMode()->rawValue().toDouble(), _validCameraVideoModeItem->missionItem().param2());
-    _cameraSection->setSpecifyCameraMode(false);
-    visualItems.clear();
-    scanIndex = 0;
     /*
     MAV_CMD_SET_CAMERA_MODE
     Mission Param #1	Reserved (Set to 0)
     Mission Param #2	Camera mode (0: photo mode, 1: video mode)
     Mission Param #3	Reserved (all remaining params)
     */
-    // Mode command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */,
-                                        _validCameraPhotoModeItem->missionItem());
-    std::function<void(MissionItem&, double)> rgSetParamFns[] = {
-        &MissionItem::setParam1, &MissionItem::setParam2, &MissionItem::setParam3, &MissionItem::setParam4,
-        &MissionItem::setParam5, &MissionItem::setParam6, &MissionItem::setParam7};
-    for (int fnIndex = 2; fnIndex < 7; fnIndex++) {
-        rgSetParamFns[fnIndex](invalidSimpleItem.missionItem(), 0);  // should be NaN
-        visualItems.append(&invalidSimpleItem);
-        QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-        QCOMPARE(visualItems.count(), 1);
-        QCOMPARE(_cameraSection->specifyCameraMode(), false);
-        QCOMPARE(_cameraSection->settingsSpecified(), false);
-        visualItems.clear();
+    for (const SimpleMissionItem* const validItem : {_validCameraPhotoModeItem, _validCameraVideoModeItem}) {
+        QVERIFY_NO_FAILURE(_verifyScanAccepts(validItem));
+        QCOMPARE(_cameraSection->specifyCameraMode(), true);
+        QCOMPARE(_cameraSection->cameraMode()->rawValue().toDouble(), validItem->missionItem().param2());
+        _cameraSection->setSpecifyCameraMode(false);
     }
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validCameraPhotoModeItem, &MissionItem::setParam1, 10));                            // Reserved (must be 0)
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validCameraPhotoModeItem, &MissionItem::setParam2, CAMERA_MODE_IMAGE_SURVEY + 1));  // not a mode
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validCameraPhotoModeItem, &MissionItem::setParam3, 0));                             // should be NaN
+    QCOMPARE(_cameraSection->specifyCameraMode(), false);
 }
 
 void CameraSectionTest::_testScanForPhotoIntervalTimeSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
     /*
     MAV_CMD_IMAGE_START_CAPTURE	WIP: Start image capture sequence. Sends CAMERA_IMAGE_CAPTURED after each capture.
@@ -630,32 +566,14 @@ void CameraSectionTest::_testScanForPhotoIntervalTimeSection()
     Mission Param #2	Duration between two consecutive pictures (in seconds)
     Mission Param #3	Number of images to capture total - 0 for unlimited capture
 */
-    SimpleMissionItem* newValidTimeItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidTimeItem->missionItem() = _validTimeItem->missionItem();
-    visualItems.append(newValidTimeItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::TakePhotosIntervalTime);
-    QCOMPARE(_cameraSection->cameraPhotoIntervalTime()->rawValue().toInt(),
-             (int)_validTimeItem->missionItem().param2());
-    visualItems.clear();
-    scanIndex = 0;
-    // Image start command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validTimeItem->missionItem());
-    invalidSimpleItem.missionItem().setParam3(10);  // must be 0 for unlimited
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    visualItems.clear();
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validTimeItem));
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakePhotosIntervalTime);
+    QCOMPARE(_cameraSection->cameraPhotoIntervalTime()->rawValue().toInt(), (int) _validTimeItem->missionItem().param2());
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validTimeItem, &MissionItem::setParam3, 10));  // must be 0 for unlimited
 }
 
 void CameraSectionTest::_testScanForPhotoIntervalDistanceSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
     /*
     MAV_CMD_DO_SET_CAM_TRIGG_DIST	Mission command to set camera trigger distance for this flight. The camera is
@@ -665,75 +583,20 @@ void CameraSectionTest::_testScanForPhotoIntervalDistanceSection()
     trigger, 1 = trigger) Mission Param #4	Empty Mission Param #5	Empty Mission Param #6	Empty Mission Param #7
     Empty
     */
-    SimpleMissionItem* newValidDistanceItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidDistanceItem->missionItem() = _validDistanceItem->missionItem();
-    visualItems.append(newValidDistanceItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::TakePhotoIntervalDistance);
-    QCOMPARE(_cameraSection->cameraPhotoIntervalDistance()->rawValue().toInt(),
-             (int)_validDistanceItem->missionItem().param1());
-    visualItems.clear();
-    scanIndex = 0;
-    // Trigger distance command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validDistanceItem->missionItem());
-    invalidSimpleItem.missionItem().setParam1(-1);  // must be >= 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam2(10);  // must be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam3(0);  // must be 1
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam4(100);  // must be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam5(10);  // must be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam6(10);  // must be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validDistanceItem->missionItem();
-    invalidSimpleItem.missionItem().setParam7(10);  // must be 0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validDistanceItem));
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakePhotoIntervalDistance);
+    QCOMPARE(_cameraSection->cameraPhotoIntervalDistance()->rawValue().toInt(), (int) _validDistanceItem->missionItem().param1());
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam1, -1));   // must be >= 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam2, 10));   // must be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam3, 0));    // must be 1
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam4, 100));  // must be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam5, 10));   // must be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam6, 10));   // must be 0
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validDistanceItem, &MissionItem::setParam7, 10));   // must be 0
 }
 
 void CameraSectionTest::_testScanForStartVideoSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
     /*
     MAV_CMD_VIDEO_START_CAPTURE	WIP: Starts video capture (recording)
@@ -741,62 +604,22 @@ void CameraSectionTest::_testScanForStartVideoSection()
     Mission Param #2	Frequency CAMERA_CAPTURE_STATUS messages should be sent while recording (0 for no messages,
     otherwise frequency in Hz) Mission Param #3	Reserved
     */
-    SimpleMissionItem* newValidStartVideoItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidStartVideoItem->missionItem() = _validStartVideoItem->missionItem();
-    visualItems.append(newValidStartVideoItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::TakeVideo);
-    visualItems.clear();
-    scanIndex = 0;
-    // Start Video command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validStartVideoItem->missionItem());
-    invalidSimpleItem.missionItem().setParam1(10);  // Reserved (must be 0)
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validStartVideoItem));
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakeVideo);
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam1, 10));                                 // Reserved (must be 0)
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStartVideoItem, &MissionItem::setParam2, VIDEO_CAPTURE_STATUS_INTERVAL + 1));  // must be VIDEO_CAPTURE_STATUS_INTERVAL
 }
 
 void CameraSectionTest::_testScanForStopVideoSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
     /*
     MAV_CMD_VIDEO_STOP_CAPTURE	Stop the current video capture (recording)
     Mission Param #1 Reserved (Set to 0)
     */
-    SimpleMissionItem* newValidStopVideoItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidStopVideoItem->missionItem() = _validStopVideoItem->missionItem();
-    visualItems.append(newValidStopVideoItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::StopTakingVideo);
-    visualItems.clear();
-    scanIndex = 0;
-    // Trigger distance command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validStopVideoItem->missionItem());
-    invalidSimpleItem.missionItem().setParam1(10);  // must be  0
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
-    invalidSimpleItem.missionItem() = _validStartVideoItem->missionItem();
-    invalidSimpleItem.missionItem().setParam2(VIDEO_CAPTURE_STATUS_INTERVAL +
-                                              1);  // must be VIDEO_CAPTURE_STATUS_INTERVAL
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    QCOMPARE(_cameraSection->settingsSpecified(), false);
-    visualItems.clear();
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validStopVideoItem));
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::StopTakingVideo);
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validStopVideoItem, &MissionItem::setParam1, 10));  // must be 0
 }
 
 void CameraSectionTest::_testScanForStopPhotoSection()
@@ -805,10 +628,8 @@ void CameraSectionTest::_testScanForStopPhotoSection()
     int scanIndex = 0;
     QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
-    SimpleMissionItem* newValidStopDistanceItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    SimpleMissionItem* newValidStopTimeItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+    SimpleMissionItem* newValidStopDistanceItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+    SimpleMissionItem* newValidStopTimeItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
     newValidStopDistanceItem->missionItem() = _validStopDistanceItem->missionItem();
     newValidStopTimeItem->missionItem() = _validStopTimeItem->missionItem();
     visualItems.append(newValidStopDistanceItem);
@@ -816,7 +637,7 @@ void CameraSectionTest::_testScanForStopPhotoSection()
     QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
     QCOMPARE(visualItems.count(), 0);
     QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::StopTakingPhotos);
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::StopTakingPhotos);
     visualItems.clear();
     // Out of order commands
     SimpleMissionItem validStopDistanceItem(planController(), false /* flyView */, false /* forLoad */);
@@ -833,9 +654,6 @@ void CameraSectionTest::_testScanForStopPhotoSection()
 
 void CameraSectionTest::_testScanForTakePhotoSection()
 {
-    QCOMPARE(_cameraSection->available(), true);
-    int scanIndex = 0;
-    QmlObjectListModel visualItems;
     _commonScanTest(_cameraSection);
     /*
     MAV_CMD_IMAGE_START_CAPTURE	WIP: Start image capture sequence. Sends CAMERA_IMAGE_CAPTURED after each capture.
@@ -844,23 +662,9 @@ void CameraSectionTest::_testScanForTakePhotoSection()
     Mission Param #3	Number of images to capture total - 0 for unlimited capture
     Mission Param #4	0 Unused sequence id
     */
-    SimpleMissionItem* newValidTakePhotoItem =
-        new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
-    newValidTakePhotoItem->missionItem() = _validTakePhotoItem->missionItem();
-    visualItems.append(newValidTakePhotoItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
-    QCOMPARE(visualItems.count(), 0);
-    QCOMPARE(_cameraSection->settingsSpecified(), true);
-    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::TakePhoto);
-    visualItems.clear();
-    scanIndex = 0;
-    // Take Photo command but incorrect settings
-    SimpleMissionItem invalidSimpleItem(planController(), false /* flyView */, _validTimeItem->missionItem());
-    invalidSimpleItem.missionItem().setParam3(10);  // must be 1 for single photo
-    visualItems.append(&invalidSimpleItem);
-    QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), false);
-    QCOMPARE(visualItems.count(), 1);
-    visualItems.clear();
+    QVERIFY_NO_FAILURE(_verifyScanAccepts(_validTakePhotoItem));
+    QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakePhoto);
+    QVERIFY_NO_FAILURE(_verifyScanRejects(_validTakePhotoItem, &MissionItem::setParam3, 10));  // must be 1 for single photo
 }
 
 void CameraSectionTest::_validateItemScan(SimpleMissionItem* validItem)
@@ -871,9 +675,8 @@ void CameraSectionTest::_validateItemScan(SimpleMissionItem* validItem)
         QCOMPARE(_cameraSection->gimbalPitch()->rawValue().toDouble(), validItem->missionItem().param1());
         QCOMPARE(_cameraSection->gimbalYaw()->rawValue().toDouble(), validItem->missionItem().param3());
     } else if (validItem == _validDistanceItem) {
-        QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int)CameraSection::TakePhotoIntervalDistance);
-        QCOMPARE(_cameraSection->cameraPhotoIntervalDistance()->rawValue().toInt(),
-                 (int)_validDistanceItem->missionItem().param1());
+        QCOMPARE(_cameraSection->cameraAction()->rawValue().toInt(), (int) CameraSection::TakePhotoIntervalDistance);
+        QCOMPARE(_cameraSection->cameraPhotoIntervalDistance()->rawValue().toInt(), (int) _validDistanceItem->missionItem().param1());
     } else if (validItem == _validTimeItem) {
     } else if (validItem == _validStartVideoItem) {
     } else if (validItem == _validStopVideoItem) {
@@ -905,16 +708,13 @@ void CameraSectionTest::_testScanForMultipleItems()
     QList<SimpleMissionItem*> rgCameraItems;
     rgCameraItems << _validGimbalItem << _validCameraPhotoModeItem << _validCameraVideoModeItem;
     QList<SimpleMissionItem*> rgActionItems;
-    rgActionItems << _validDistanceItem << _validTimeItem << _validStartVideoItem << _validStopVideoItem
-                  << _validTakePhotoItem;
+    rgActionItems << _validDistanceItem << _validTimeItem << _validStartVideoItem << _validStopVideoItem << _validTakePhotoItem;
     // Camera action followed by gimbal/mode
     for (SimpleMissionItem* actionItem : rgActionItems) {
         for (SimpleMissionItem* cameraItem : rgCameraItems) {
-            SimpleMissionItem* item1 =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* item1 = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             item1->missionItem() = actionItem->missionItem();
-            SimpleMissionItem* item2 =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* item2 = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             item2->missionItem() = cameraItem->missionItem();
             visualItems.append(item1);
             visualItems.append(item2);
@@ -932,21 +732,14 @@ void CameraSectionTest::_testScanForMultipleItems()
     // Gimbal/Mode followed by camera action
     for (SimpleMissionItem* actionItem : rgCameraItems) {
         for (SimpleMissionItem* cameraItem : rgActionItems) {
-            SimpleMissionItem* item1 =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* item1 = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             item1->missionItem() = actionItem->missionItem();
-            SimpleMissionItem* item2 =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* item2 = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             item2->missionItem() = cameraItem->missionItem();
             visualItems.append(item1);
             visualItems.append(item2);
-            TEST_DEBUG(MissionCommandTree::instance()
-                           ->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, (MAV_CMD)item1->command())
-                           ->rawName() +
-                       QStringLiteral(" ") +
-                       MissionCommandTree::instance()
-                           ->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, (MAV_CMD)item2->command())
-                           ->rawName());
+            TEST_DEBUG(MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, (MAV_CMD) item1->command())->rawName() + QStringLiteral(" ") +
+                       MissionCommandTree::instance()->getUIInfo(_controllerVehicle, QGCMAVLink::VehicleClassGeneric, (MAV_CMD) item2->command())->rawName());
             scanIndex = 0;
             QCOMPARE(_cameraSection->scanForSection(&visualItems, scanIndex), true);
             _validateItemScan(cameraItem);
@@ -979,24 +772,21 @@ SimpleMissionItem* CameraSectionTest::createValidStopVideoItem(PlanMasterControl
 {
     return new SimpleMissionItem(masterController,
                                  false,  // flyView
-                                 MissionItem(0, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(),
-                                             qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
+                                 MissionItem(0, MAV_CMD_VIDEO_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
 }
 
 SimpleMissionItem* CameraSectionTest::createValidStopDistanceItem(PlanMasterController* masterController)
 {
-    return new SimpleMissionItem(
-        masterController,
-        false,  // flyView
-        MissionItem(0, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION, 0, 0, 0, 0, 0, 0, 0, true, false));
+    return new SimpleMissionItem(masterController,
+                                 false,  // flyView
+                                 MissionItem(0, MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_FRAME_MISSION, 0, 0, 0, 0, 0, 0, 0, true, false));
 }
 
 SimpleMissionItem* CameraSectionTest::createValidStopTimeItem(PlanMasterController* masterController)
 {
     return new SimpleMissionItem(masterController,
                                  false,  // flyView
-                                 MissionItem(1, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(),
-                                             qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
+                                 MissionItem(1, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_FRAME_MISSION, 0, qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), qQNaN(), true, false));
 }
 
 SimpleMissionItem* CameraSectionTest::createInvalidStopVideoItem(PlanMasterController* masterController)
@@ -1020,4 +810,4 @@ SimpleMissionItem* CameraSectionTest::createInvalidStopTimeItem(PlanMasterContro
     return invalidSimpleItem;
 }
 
-UT_REGISTER_TEST(CameraSectionTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(CameraSectionTest)

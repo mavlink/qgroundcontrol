@@ -1,0 +1,1 @@
+add_qgc_test_suites(BackgroundJobTest LABELS Unit Utilities)

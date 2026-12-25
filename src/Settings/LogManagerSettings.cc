@@ -1,8 +1,6 @@
 #include "LogManagerSettings.h"
 
-DECLARE_SETTINGGROUP(LogManager, "LogManager")
-{
-}
+DECLARE_SETTINGGROUP(LogManager, "LogManager") {}
 
 DECLARE_SETTINGSFACT(LogManagerSettings, diskLoggingEnabled)
 DECLARE_SETTINGSFACT(LogManagerSettings, diskLoggingMaxFileSizeMB)

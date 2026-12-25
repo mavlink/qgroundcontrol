@@ -1,11 +1,12 @@
 #pragma once
 
+#include <memory>
+
 #include "MultiSignalSpy.h"
 #include "SectionTest.h"
 
-#include <memory>
-
 class CameraSection;
+class MissionItem;
 class PlanMasterController;
 class SimpleMissionItem;
 
@@ -45,6 +46,10 @@ private slots:
 private:
     void _validateItemScan(SimpleMissionItem* validItem);
     void _resetSection();
+    /// Scanning a copy of validItem consumes it and sets the section
+    void _verifyScanAccepts(const SimpleMissionItem* validItem);
+    /// Scanning a copy of validItem with one param changed to value leaves both the item and the section alone
+    void _verifyScanRejects(const SimpleMissionItem* validItem, void (MissionItem::*setParam)(double), double value);
 
     std::unique_ptr<MultiSignalSpy> _spyCamera;
     std::unique_ptr<MultiSignalSpy> _spySection;

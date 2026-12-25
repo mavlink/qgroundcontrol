@@ -1,6 +1,5 @@
 #include "GeoTagDataTest.h"
 
-
 #include "GeoTagData.h"
 
 void GeoTagDataTest::_captureResultEnumTest()
@@ -49,4 +48,4 @@ void GeoTagDataTest::_defaultValuesTest()
     QCOMPARE(data.captureResult, GeoTagData::CaptureResult::NoFeedback);
 }
 
-UT_REGISTER_TEST(GeoTagDataTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoTagDataTest)

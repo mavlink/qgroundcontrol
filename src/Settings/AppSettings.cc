@@ -1,12 +1,13 @@
 #include "AppSettings.h"
-#include "QGCFileHelper.h"
-#include "QGCPalette.h"
+
 #include "AppMessages.h"
 #include "FirmwarePluginManager.h"
+#include "LinkManager.h"
 #include "QGCApplication.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
-#include "LinkManager.h"
+#include "QGCPalette.h"
 
 #ifdef Q_OS_ANDROID
 #include "AndroidInterface.h"
@@ -23,6 +24,7 @@
 QGC_LOGGING_CATEGORY(AppSettingsLog, "Settings.AppSettings")
 
 // Release languages are 90%+ complete
+// clang-format off
 QList<QLocale::Language> AppSettings::_rgReleaseLanguages = {
     QLocale::English,
     QLocale::Azerbaijani,
@@ -32,12 +34,14 @@ QList<QLocale::Language> AppSettings::_rgReleaseLanguages = {
     QLocale::Portuguese,
     QLocale::Russian,
 };
+// clang-format on
 
 // Partial languages are 40%+ complete
 QList<QLocale::Language> AppSettings::_rgPartialLanguages = {
     QLocale::Ukrainian,
 };
 
+// clang-format off
 AppSettings::LanguageInfo_t AppSettings::_rgLanguageInfo[] = {
     { QLocale::AnyLanguage,     "System" },                     // Must be first
     { QLocale::Azerbaijani,     "Azerbaijani (Azerbaijani)" },
@@ -61,6 +65,7 @@ AppSettings::LanguageInfo_t AppSettings::_rgLanguageInfo[] = {
     { QLocale::Swedish,         "Svenska (Swedish)" },
     { QLocale::Turkish,         "Türk (Turkish)" }
 };
+// clang-format on
 
 #ifdef Q_OS_ANDROID
 static bool androidSaveRootUsable(const QString& rootPath)
@@ -106,9 +111,9 @@ void AppSettings::updateAndroidSavePath()
                        "data is saved in the Documents folder."));
                 androidDontSaveToSDCard()->setRawValue(true);
             } else {
-                QGC::showAppMessage(tr(
-                    "Save to SD card specified for application data. But SD card is write protected. Using Documents "
-                    "folder."));
+                QGC::showAppMessage(
+                    tr("Save to SD card specified for application data. But SD card is write protected. Using Documents "
+                       "folder."));
             }
         }
     }
@@ -130,17 +135,17 @@ DECLARE_SETTINGGROUP(App, "")
 {
     // Don't offer firmware classes whose plugin factory is not registered in this build
     const QList<QGCMAVLink::FirmwareClass_t> supportedFirmwareClasses = FirmwarePluginManager::instance()->supportedFirmwareClasses();
-    const auto isSupported = [&supportedFirmwareClasses](const QVariant &value) {
+    const auto isSupported = [&supportedFirmwareClasses](const QVariant& value) {
         return supportedFirmwareClasses.contains(static_cast<QGCMAVLink::FirmwareClass_t>(value.toUInt()));
     };
-    for (const char *factName : { preferredFirmwareClassName, offlineEditingFirmwareClassName }) {
-        FactMetaData *const metaData = _nameToMetaDataMap.value(factName);
+    for (const char* factName : {preferredFirmwareClassName, offlineEditingFirmwareClassName}) {
+        FactMetaData* const metaData = _nameToMetaDataMap.value(factName);
         if (!metaData) {
             qCWarning(AppSettingsLog) << "Missing metadata for fact" << factName;
             continue;
         }
         const QVariantList enumValues = metaData->enumValues();
-        for (const QVariant &enumValue : enumValues) {
+        for (const QVariant& enumValue : enumValues) {
             if (!isSupported(enumValue)) {
                 metaData->removeEnumInfo(enumValue);
             }
@@ -148,7 +153,7 @@ DECLARE_SETTINGGROUP(App, "")
     }
 
     // A previously stored value (or even the default) may no longer be supported by this build
-    for (Fact *const fact : { preferredFirmwareClass(), offlineEditingFirmwareClass() }) {
+    for (Fact* const fact : {preferredFirmwareClass(), offlineEditingFirmwareClass()}) {
         if (!isSupported(fact->rawValue())) {
             if (isSupported(fact->rawDefaultValue())) {
                 fact->setRawValue(fact->rawDefaultValue());
@@ -267,21 +272,21 @@ DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, qLocaleLanguage)
         _qLocaleLanguageFact = _createSettingsFact(qLocaleLanguageName);
         connect(_qLocaleLanguageFact, &Fact::rawValueChanged, this, &AppSettings::_qLocaleLanguageChanged);
 
-        FactMetaData*   metaData            = _qLocaleLanguageFact->metaData();
-        QStringList     rgEnumStrings;
-        QVariantList    rgEnumValues;
+        FactMetaData* metaData = _qLocaleLanguageFact->metaData();
+        QStringList rgEnumStrings;
+        QVariantList rgEnumValues;
 
         // System is always an available selection
         rgEnumStrings.append(_rgLanguageInfo[0].languageName);
         rgEnumValues.append(_rgLanguageInfo[0].languageId);
 
-        for (const auto& languageInfo: _rgLanguageInfo) {
+        for (const auto& languageInfo : _rgLanguageInfo) {
             if (_rgReleaseLanguages.contains(languageInfo.languageId)) {
                 rgEnumStrings.append(languageInfo.languageName);
                 rgEnumValues.append(languageInfo.languageId);
             }
         }
-        for (const auto& languageInfo: _rgLanguageInfo) {
+        for (const auto& languageInfo : _rgLanguageInfo) {
             if (_rgPartialLanguages.contains(languageInfo.languageId)) {
                 rgEnumStrings.append(QString(languageInfo.languageName) + AppSettings::tr(" (Partial)"));
                 rgEnumValues.append(languageInfo.languageId);
@@ -289,7 +294,7 @@ DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, qLocaleLanguage)
         }
 #ifdef QGC_DAILY_BUILD
         // Only daily builds include full set of languages for testing purposes
-        for (const auto& languageInfo: _rgLanguageInfo) {
+        for (const auto& languageInfo : _rgLanguageInfo) {
             if (!_rgReleaseLanguages.contains(languageInfo.languageId) && !_rgPartialLanguages.contains(languageInfo.languageId)) {
                 rgEnumStrings.append(QString(languageInfo.languageName) + AppSettings::tr(" (Test Only)"));
                 rgEnumValues.append(languageInfo.languageId);
@@ -403,7 +408,7 @@ QList<int> AppSettings::firstRunPromptsIdsVariantToList(const QVariant& firstRun
 
     QStringList strIdList = firstRunPromptIds.toString().split(",", Qt::SkipEmptyParts);
 
-    for (const QString& strId: strIdList) {
+    for (const QString& strId : strIdList) {
         rgIds.append(strId.toInt());
     }
     return rgIds;
@@ -412,7 +417,7 @@ QList<int> AppSettings::firstRunPromptsIdsVariantToList(const QVariant& firstRun
 QVariant AppSettings::firstRunPromptsIdsListToVariant(const QList<int>& rgIds)
 {
     QStringList strList;
-    for (int id: rgIds) {
+    for (int id : rgIds) {
         strList.append(QString::number(id));
     }
     return QVariant(strList.join(","));
@@ -438,7 +443,7 @@ QLocale::Language AppSettings::_qLocaleLanguageEarlyAccess(void)
 
     // Note that the AppSettings group has no group name
     QLocale::Language localeLanguage = static_cast<QLocale::Language>(settings.value(qLocaleLanguageName).toInt());
-    for (auto& languageInfo: _rgLanguageInfo) {
+    for (auto& languageInfo : _rgLanguageInfo) {
         if (languageInfo.languageId == localeLanguage) {
             return localeLanguage;
         }

@@ -2,7 +2,8 @@
 qt_add_resources(
     ${CMAKE_PROJECT_NAME} json_comm
     PREFIX "/json"
-    FILES USBBoardInfo.json
+    FILES
+        USBBoardInfo.json
 )
 
 if(QGC_NO_SERIAL_LINK)
@@ -12,14 +13,15 @@ endif()
 
 target_sources(
     ${CMAKE_PROJECT_NAME}
-    PRIVATE QGCSerialPortInfo.cc
-            QGCSerialPortInfo.h
-            SerialAutoConnect.cc
-            SerialAutoConnect.h
-            SerialLink.cc
-            SerialLink.h
-            SerialPortManager.cc
-            SerialPortManager.h
+    PRIVATE
+        QGCSerialPortInfo.cc
+        QGCSerialPortInfo.h
+        SerialAutoConnect.cc
+        SerialAutoConnect.h
+        SerialLink.cc
+        SerialLink.h
+        SerialPortManager.cc
+        SerialPortManager.h
 )
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 

@@ -8,7 +8,9 @@
 
 QGC_LOGGING_CATEGORY(ManualSchedulerLog, "Utilities.Timing.ManualScheduler")
 
-ManualScheduler::ManualScheduler(QObject* parent, quint64 initialUs) : RuntimeScheduler(parent), _nowUs(initialUs)
+ManualScheduler::ManualScheduler(QObject* parent, quint64 initialUs)
+    : RuntimeScheduler(parent)
+    , _nowUs(initialUs)
 {
     qCDebug(ManualSchedulerLog) << this;
 }
@@ -75,13 +77,26 @@ bool ManualScheduler::advanceToUs(quint64 targetUs)
 
 bool ManualScheduler::advanceBy(std::chrono::microseconds duration)
 {
-    return _isCurrentThread() && duration.count() >= 0 &&
-           static_cast<quint64>(duration.count()) <= (std::numeric_limits<quint64>::max)() - _nowUs &&
-           advanceToUs(_nowUs + static_cast<quint64>(duration.count()));
+    return _isCurrentThread() && duration.count() >= 0 && static_cast<quint64>(duration.count()) <= (std::numeric_limits<quint64>::max)() - _nowUs &&
+        advanceToUs(_nowUs + static_cast<quint64>(duration.count()));
+}
+
+bool ManualScheduler::advanceToNext(std::chrono::microseconds maxDelay)
+{
+    if (!_isCurrentThread() || _advancing || maxDelay.count() < 0) {
+        return false;
+    }
+    while (!_tasks.empty() && !_tasks.begin()->second.context) {
+        _tasks.erase(_tasks.begin());
+    }
+    if (_tasks.empty()) {
+        return false;
+    }
+    const quint64 deadline = _tasks.begin()->first.first;
+    return deadline - _nowUs <= static_cast<quint64>(maxDelay.count()) && advanceToUs(deadline);
 }
 
 qsizetype ManualScheduler::pendingCount() const
 {
-    return std::count_if(_tasks.cbegin(), _tasks.cend(),
-                         [](const auto& task) { return !task.second.context.isNull(); });
+    return std::count_if(_tasks.cbegin(), _tasks.cend(), [](const auto& task) { return !task.second.context.isNull(); });
 }

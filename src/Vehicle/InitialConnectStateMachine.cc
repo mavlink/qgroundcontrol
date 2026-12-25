@@ -1,21 +1,22 @@
 #include "InitialConnectStateMachine.h"
-#include "MAVLinkLib.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
-#include "QGCCorePlugin.h"
-#include "QGCOptions.h"
-#include "FirmwarePlugin.h"
-#include "ParameterManager.h"
-#include "ComponentInformationManager.h"
-#include "MissionManager.h"
-#include "StandardModes.h"
-#include "GeoFenceManager.h"
-#include "RallyPointManager.h"
-#include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
-#include "MavlinkSettings.h"
 
 #include <cstring>
+
+#include "ComponentInformationManager.h"
+#include "FirmwarePlugin.h"
+#include "GeoFenceManager.h"
+#include "MAVLinkLib.h"
+#include "MavlinkSettings.h"
+#include "MissionManager.h"
+#include "ParameterManager.h"
+#include "QGCCorePlugin.h"
+#include "QGCLoggingCategory.h"
+#include "QGCOptions.h"
+#include "RallyPointManager.h"
+#include "SettingsManager.h"
+#include "StandardModes.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(InitialConnectStateMachineLog, "Vehicle.InitialConnectStateMachine")
 
@@ -33,54 +34,32 @@ InitialConnectStateMachine::InitialConnectStateMachine(Vehicle* vehicle, QObject
     setInitialState(_stateAutopilotVersion);
 }
 
-InitialConnectStateMachine::~InitialConnectStateMachine()
-{
-}
+InitialConnectStateMachine::~InitialConnectStateMachine() {}
 
 void InitialConnectStateMachine::_createStates()
 {
     // State 0: Request autopilot version
     _stateAutopilotVersion = new RetryableRequestMessageState(
-        QStringLiteral("RequestAutopilotVersion"),
-        this,
-        MAVLINK_MSG_ID_AUTOPILOT_VERSION,
-        [this](Vehicle*, const mavlink_message_t& message) {
-            _handleAutopilotVersionSuccess(message);
-        },
-        _autopilotVersionMaxRetries,
-        MAV_COMP_ID_AUTOPILOT1
-    );
-    _stateAutopilotVersion->setSkipPredicate([this]() {
-        return _shouldSkipAutopilotVersionRequest();
-    });
-    _stateAutopilotVersion->setFailureHandler([this](auto, auto) {
-        _handleAutopilotVersionFailure();
-    });
+        QStringLiteral("RequestAutopilotVersion"), this, MAVLINK_MSG_ID_AUTOPILOT_VERSION,
+        [this](Vehicle*, const mavlink_message_t& message) { _handleAutopilotVersionSuccess(message); }, _autopilotVersionMaxRetries, MAV_COMP_ID_AUTOPILOT1);
+    _stateAutopilotVersion->setSkipPredicate([this]() { return _shouldSkipAutopilotVersionRequest(); });
+    _stateAutopilotVersion->setFailureHandler([this](auto, auto) { _handleAutopilotVersionFailure(); });
 
     // State 1: Request standard modes
     // No timeout: download duration varies too much with link speed and mode count.
     // The standard modes protocol handles all timeouts internally and always signals completion.
-    _stateStandardModes = new AsyncFunctionState(
-        QStringLiteral("RequestStandardModes"),
-        this,
-        [this](AsyncFunctionState* state) { _requestStandardModes(state); }
-    );
+    _stateStandardModes = new AsyncFunctionState(QStringLiteral("RequestStandardModes"), this, [this](AsyncFunctionState* state) { _requestStandardModes(state); });
 
     // State 2: Request component information
     // No timeout: ComponentInformationManager's nested state machines have per-state
     // timeouts on every step and always signal completion.
-    _stateCompInfo = new AsyncFunctionState(
-        QStringLiteral("RequestCompInfo"),
-        this,
-        [this](AsyncFunctionState* state) { _requestCompInfo(state); }
-    );
+    _stateCompInfo = new AsyncFunctionState(QStringLiteral("RequestCompInfo"), this, [this](AsyncFunctionState* state) { _requestCompInfo(state); });
 
     // State 3: Request parameters (skippable)
     // No timeout: download duration varies too much with link speed and param count.
     // ParameterManager handles all timeouts internally and always terminates via
     // parametersReadyChanged or initialParametersRequestFailed.
-    _stateParameters = new AsyncFunctionState(QStringLiteral("RequestParameters"), this,
-                                              [this](AsyncFunctionState* state) { _requestParameters(state); });
+    _stateParameters = new AsyncFunctionState(QStringLiteral("RequestParameters"), this, [this](AsyncFunctionState* state) { _requestParameters(state); });
     _stateParameters->setSkipPredicate(
         [this]() {
             if (_shouldSkipForArmed()) {
@@ -100,16 +79,13 @@ void InitialConnectStateMachine::_createStates()
 
     // State 4: Request mission (skippable)
     // No timeout: PlanManager handles all timeouts/retries internally and always signals completion.
-    _stateMission = new AsyncFunctionState(QStringLiteral("RequestMission"), this,
-                                           [this](AsyncFunctionState* state) { _requestMission(state); });
+    _stateMission = new AsyncFunctionState(QStringLiteral("RequestMission"), this, [this](AsyncFunctionState* state) { _requestMission(state); });
     _stateMission->setSkipPredicate(
-        [this]() { return _shouldSkipForPlanLoad(); },
-        [this]() { qCDebug(InitialConnectStateMachineLog) << "Skipping mission load" << _lastSkipReason; });
+        [this]() { return _shouldSkipForPlanLoad(); }, [this]() { qCDebug(InitialConnectStateMachineLog) << "Skipping mission load" << _lastSkipReason; });
 
     // State 5: Request geofence (skippable)
     // No timeout: PlanManager handles all timeouts/retries internally and always signals completion.
-    _stateGeoFence = new AsyncFunctionState(QStringLiteral("RequestGeoFence"), this,
-                                            [this](AsyncFunctionState* state) { _requestGeoFence(state); });
+    _stateGeoFence = new AsyncFunctionState(QStringLiteral("RequestGeoFence"), this, [this](AsyncFunctionState* state) { _requestGeoFence(state); });
     _stateGeoFence->setSkipPredicate(
         [this]() {
             if (_shouldSkipForPlanLoad()) {
@@ -125,8 +101,7 @@ void InitialConnectStateMachine::_createStates()
 
     // State 6: Request rally points (skippable)
     // No timeout: PlanManager handles all timeouts/retries internally and always signals completion.
-    _stateRallyPoints = new AsyncFunctionState(QStringLiteral("RequestRallyPoints"), this,
-                                               [this](AsyncFunctionState* state) { _requestRallyPoints(state); });
+    _stateRallyPoints = new AsyncFunctionState(QStringLiteral("RequestRallyPoints"), this, [this](AsyncFunctionState* state) { _requestRallyPoints(state); });
     _stateRallyPoints->setSkipPredicate(
         [this]() {
             if (_shouldSkipForPlanLoad()) {
@@ -142,7 +117,7 @@ void InitialConnectStateMachine::_createStates()
             qCDebug(InitialConnectStateMachineLog) << "Skipping rally points load" << _lastSkipReason;
             // Mark plan request complete when skipping
             vehicle()->_initialPlanRequestComplete = true;
-            emit vehicle()->initialPlanRequestCompleteChanged(true);
+            emit vehicle() -> initialPlanRequestCompleteChanged(true);
         });
 
     // State 7: Signal completion
@@ -172,16 +147,15 @@ void InitialConnectStateMachine::_wireProgressTracking()
 {
     // Use QGCStateMachine's built-in weighted progress tracking
     // Progress is automatically updated when states are entered
-    setProgressWeights({
-        {_stateAutopilotVersion, 1},
-        {_stateStandardModes, 1},
-        {_stateCompInfo, 5},
-        {_stateParameters, 5},
-        {_stateMission, 2},
-        {_stateGeoFence, 1},
-        {_stateRallyPoints, 1},
-        {_stateComplete, 1}
-    });
+    setProgressWeights(
+        {{_stateAutopilotVersion, 1},
+         {_stateStandardModes, 1},
+         {_stateCompInfo, 5},
+         {_stateParameters, 5},
+         {_stateMission, 2},
+         {_stateGeoFence, 1},
+         {_stateRallyPoints, 1},
+         {_stateComplete, 1}});
 }
 
 // ============================================================================
@@ -253,19 +227,19 @@ void InitialConnectStateMachine::_handleAutopilotVersionSuccess(const mavlink_me
     mavlink_autopilot_version_t autopilotVersion;
     mavlink_msg_autopilot_version_decode(&message, &autopilotVersion);
 
-    vehicle()->_uid = (quint64)autopilotVersion.uid;
+    vehicle()->_uid = (quint64) autopilotVersion.uid;
     vehicle()->_firmwareBoardVendorId = autopilotVersion.vendor_id;
     vehicle()->_firmwareBoardProductId = autopilotVersion.product_id;
-    emit vehicle()->vehicleUIDChanged();
+    emit vehicle() -> vehicleUIDChanged();
 
     if (autopilotVersion.flight_sw_version != 0) {
         int majorVersion, minorVersion, patchVersion;
         FIRMWARE_VERSION_TYPE versionType;
 
-        majorVersion = (autopilotVersion.flight_sw_version >> (8*3)) & 0xFF;
-        minorVersion = (autopilotVersion.flight_sw_version >> (8*2)) & 0xFF;
-        patchVersion = (autopilotVersion.flight_sw_version >> (8*1)) & 0xFF;
-        versionType = (FIRMWARE_VERSION_TYPE)((autopilotVersion.flight_sw_version >> (8*0)) & 0xFF);
+        majorVersion = (autopilotVersion.flight_sw_version >> (8 * 3)) & 0xFF;
+        minorVersion = (autopilotVersion.flight_sw_version >> (8 * 2)) & 0xFF;
+        patchVersion = (autopilotVersion.flight_sw_version >> (8 * 1)) & 0xFF;
+        versionType = (FIRMWARE_VERSION_TYPE) ((autopilotVersion.flight_sw_version >> (8 * 0)) & 0xFF);
         vehicle()->setFirmwareVersion(majorVersion, minorVersion, patchVersion, versionType);
     }
 
@@ -285,7 +259,7 @@ void InitialConnectStateMachine::_handleAutopilotVersionSuccess(const mavlink_me
     } else {
         // APM Firmware stores the first 8 characters of the git hash as an ASCII character string
         char nullStr[9];
-        strncpy(nullStr, (char*)autopilotVersion.flight_custom_version, 8);
+        strncpy(nullStr, (char*) autopilotVersion.flight_custom_version, 8);
         nullStr[8] = 0;
         vehicle()->_gitHash = nullStr;
     }
@@ -294,9 +268,10 @@ void InitialConnectStateMachine::_handleAutopilotVersionSuccess(const mavlink_me
         vehicle()->_checkLatestStableFWDone = true;
         vehicle()->_firmwarePlugin->checkIfIsLatestStable(vehicle());
     }
-    emit vehicle()->gitHashChanged(vehicle()->_gitHash);
+    emit vehicle() -> gitHashChanged(vehicle()->_gitHash);
 
     vehicle()->_setCapabilities(autopilotVersion.capabilities);
+    vehicle()->_firmwarePlugin->checkMinimumSupportedVersion(vehicle());
 }
 
 void InitialConnectStateMachine::_handleAutopilotVersionFailure()
@@ -306,10 +281,11 @@ void InitialConnectStateMachine::_handleAutopilotVersionFailure()
     uint64_t assumedCapabilities = MAV_PROTOCOL_CAPABILITY_MAVLINK2;
     if (vehicle()->px4Firmware() || vehicle()->apmFirmware()) {
         // We make some assumptions for known firmware
-        assumedCapabilities |= MAV_PROTOCOL_CAPABILITY_MISSION_INT | MAV_PROTOCOL_CAPABILITY_COMMAND_INT |
-                               MAV_PROTOCOL_CAPABILITY_MISSION_FENCE | MAV_PROTOCOL_CAPABILITY_MISSION_RALLY;
+        assumedCapabilities |=
+            MAV_PROTOCOL_CAPABILITY_MISSION_INT | MAV_PROTOCOL_CAPABILITY_COMMAND_INT | MAV_PROTOCOL_CAPABILITY_MISSION_FENCE | MAV_PROTOCOL_CAPABILITY_MISSION_RALLY;
     }
     vehicle()->_setCapabilities(assumedCapabilities);
+    vehicle()->_firmwarePlugin->checkMinimumSupportedVersion(vehicle());
 }
 
 void InitialConnectStateMachine::_requestStandardModes(AsyncFunctionState* state)
@@ -324,8 +300,7 @@ void InitialConnectStateMachine::_requestCompInfo(AsyncFunctionState* state)
 {
     qCDebug(InitialConnectStateMachineLog) << "_stateRequestCompInfo";
 
-    state->connectWhileWaiting(vehicle()->_componentInformationManager, &ComponentInformationManager::progressUpdate,
-                               [this](float progress) { setSubProgress(progress); });
+    state->connectWhileWaiting(vehicle()->_componentInformationManager, &ComponentInformationManager::progressUpdate, [this](float progress) { setSubProgress(progress); });
     state->connectToCompletion(vehicle()->_componentInformationManager, &ComponentInformationManager::requestAllComplete);
     vehicle()->_componentInformationManager->requestAllComponentInformation(nullptr, nullptr);
 }
@@ -337,29 +312,22 @@ void InitialConnectStateMachine::_requestParameters(AsyncFunctionState* state)
     const bool cacheOnly = _shouldSkipForArmed();
     if (cacheOnly) {
         // If cache-only check fails (miss/timeout/non-PX4), complete the state without params
-        state->connectToCompletion(vehicle()->_parameterManager, &ParameterManager::cacheCheckOnlyFailed,
-                                   [state, this]() {
-                                       qCDebug(InitialConnectStateMachineLog)
-                                           << "Parameter cache check failed while armed, advancing without parameters";
-                                       vehicle()->_parameterManager->setParameterDownloadSkipped(true);
-                                       state->complete();
-                                   });
-    }
-
-    state->connectWhileWaiting(vehicle()->_parameterManager, &ParameterManager::loadProgressChanged,
-                               [this](float progress) { setSubProgress(progress); });
-
-    // If the vehicle never answers PARAM_REQUEST_LIST, advance without parameters
-    state->connectToCompletion(
-        vehicle()->_parameterManager, &ParameterManager::initialParametersRequestFailed, [state]() {
-            qCDebug(InitialConnectStateMachineLog) << "Initial parameter request failed, advancing without parameters";
+        state->connectToCompletion(vehicle()->_parameterManager, &ParameterManager::cacheCheckOnlyFailed, [state, this]() {
+            qCDebug(InitialConnectStateMachineLog) << "Parameter cache check failed while armed, advancing without parameters";
+            vehicle()->_parameterManager->setParameterDownloadSkipped(true);
             state->complete();
         });
+    }
 
-    state->connectToCompletion(vehicle()->_parameterManager, &ParameterManager::parametersReadyChanged,
-        [this](bool parametersReady) {
-            _onParametersReady(parametersReady);
-        });
+    state->connectWhileWaiting(vehicle()->_parameterManager, &ParameterManager::loadProgressChanged, [this](float progress) { setSubProgress(progress); });
+
+    // If the vehicle never answers PARAM_REQUEST_LIST, advance without parameters
+    state->connectToCompletion(vehicle()->_parameterManager, &ParameterManager::initialParametersRequestFailed, [state]() {
+        qCDebug(InitialConnectStateMachineLog) << "Initial parameter request failed, advancing without parameters";
+        state->complete();
+    });
+
+    state->connectToCompletion(vehicle()->_parameterManager, &ParameterManager::parametersReadyChanged, [this](bool parametersReady) { _onParametersReady(parametersReady); });
 
     if (cacheOnly) {
         vehicle()->_parameterManager->tryHashCheckCacheLoad();
@@ -392,8 +360,7 @@ void InitialConnectStateMachine::_requestMission(AsyncFunctionState* state)
 {
     qCDebug(InitialConnectStateMachineLog) << "_stateRequestMission";
 
-    state->connectWhileWaiting(vehicle()->_missionManager, &MissionManager::progressPctChanged,
-                               [this](double progress) { setSubProgress(static_cast<float>(progress)); });
+    state->connectWhileWaiting(vehicle()->_missionManager, &MissionManager::progressPctChanged, [this](double progress) { setSubProgress(static_cast<float>(progress)); });
     state->connectToCompletion(vehicle()->_missionManager, &MissionManager::newMissionItemsAvailable);
 
     vehicle()->_missionManager->loadFromVehicle();
@@ -403,8 +370,7 @@ void InitialConnectStateMachine::_requestGeoFence(AsyncFunctionState* state)
 {
     qCDebug(InitialConnectStateMachineLog) << "_stateRequestGeoFence";
 
-    state->connectWhileWaiting(vehicle()->_geoFenceManager, &GeoFenceManager::progressPctChanged,
-                               [this](double progress) { setSubProgress(static_cast<float>(progress)); });
+    state->connectWhileWaiting(vehicle()->_geoFenceManager, &GeoFenceManager::progressPctChanged, [this](double progress) { setSubProgress(static_cast<float>(progress)); });
     state->connectToCompletion(vehicle()->_geoFenceManager, &GeoFenceManager::loadComplete);
 
     vehicle()->_geoFenceManager->loadFromVehicle();
@@ -414,18 +380,16 @@ void InitialConnectStateMachine::_requestRallyPoints(AsyncFunctionState* state)
 {
     qCDebug(InitialConnectStateMachineLog) << "_stateRequestRallyPoints";
 
-    state->connectWhileWaiting(vehicle()->_rallyPointManager, &RallyPointManager::progressPctChanged,
-                               [this](double progress) { setSubProgress(static_cast<float>(progress)); });
-    state->connectToCompletion(vehicle()->_rallyPointManager, &RallyPointManager::loadComplete,
-        [this]() {
-            // Mark initial plan request complete
-            vehicle()->_initialPlanRequestComplete = true;
-            emit vehicle()->initialPlanRequestCompleteChanged(true);
+    state->connectWhileWaiting(vehicle()->_rallyPointManager, &RallyPointManager::progressPctChanged, [this](double progress) { setSubProgress(static_cast<float>(progress)); });
+    state->connectToCompletion(vehicle()->_rallyPointManager, &RallyPointManager::loadComplete, [this]() {
+        // Mark initial plan request complete
+        vehicle()->_initialPlanRequestComplete = true;
+        emit vehicle() -> initialPlanRequestCompleteChanged(true);
 
-            if (_stateRallyPoints) {
-                _stateRallyPoints->complete();
-            }
-        });
+        if (_stateRallyPoints) {
+            _stateRallyPoints->complete();
+        }
+    });
 
     vehicle()->_rallyPointManager->loadFromVehicle();
 }
@@ -433,7 +397,5 @@ void InitialConnectStateMachine::_requestRallyPoints(AsyncFunctionState* state)
 void InitialConnectStateMachine::_signalComplete()
 {
     qCDebug(InitialConnectStateMachineLog) << "Signalling initialConnectComplete";
-    connect(this, &QStateMachine::finished, vehicle(), [this]() {
-        emit vehicle()->initialConnectComplete();
-    }, Qt::SingleShotConnection);
+    connect(this, &QStateMachine::finished, vehicle(), [this]() { emit vehicle() -> initialConnectComplete(); }, Qt::SingleShotConnection);
 }

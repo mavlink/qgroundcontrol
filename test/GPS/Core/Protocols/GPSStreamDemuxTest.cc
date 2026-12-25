@@ -27,10 +27,7 @@ namespace {
 QString describe(GPSFrameKind kind, uint32_t messageId, std::span<const uint8_t> content)
 {
     const QByteArray bytes(reinterpret_cast<const char*>(content.data()), static_cast<qsizetype>(content.size()));
-    return QStringLiteral("%1:%2:%3")
-        .arg(static_cast<int>(kind))
-        .arg(messageId)
-        .arg(QString::fromLatin1(bytes.toHex()));
+    return QStringLiteral("%1:%2:%3").arg(static_cast<int>(kind)).arg(messageId).arg(QString::fromLatin1(bytes.toHex()));
 }
 
 /// Records frames.
@@ -73,18 +70,18 @@ public:
     void push(uint8_t byte, Collector& out)
     {
         switch (_family) {
-            case Family::UBX:
-                _pushUBX(byte, out);
-                break;
-            case Family::SBF:
-                _pushSBF(byte, out);
-                break;
-            case Family::ASCII:
-                _pushASCII(byte, out);
-                break;
-            case Family::Femto:
-                _pushFemto(byte, out);
-                break;
+        case Family::UBX:
+            _pushUBX(byte, out);
+            break;
+        case Family::SBF:
+            _pushSBF(byte, out);
+            break;
+        case Family::ASCII:
+            _pushASCII(byte, out);
+            break;
+        case Family::Femto:
+            _pushFemto(byte, out);
+            break;
         }
     }
 
@@ -120,32 +117,32 @@ private:
             return (_index > 7 && _index >= length) || _index >= _wire.size();
         };
         switch (_sbfState) {
-            case 0:
-                if (byte == 0x24) {
-                    (void) add(byte);
-                    _sbfState = 1;
-                }
-                break;
-            case 1:
-                if (byte == 0x40) {
-                    (void) add(byte);
-                    _sbfState = 2;
-                } else {
-                    _sbfState = 0;
-                    _index = 0;
-                }
-                break;
-            default:
-                if (add(byte)) {
-                    const uint32_t id = ((uint32_t(_wire[5]) << 8) | _wire[4]) & 0x1fff;
-                    out.frames.append(describe(GPSFrameKind::SBF, id, std::span<const uint8_t>(_wire.data(), _index)));
-                    const uint16_t length = static_cast<uint16_t>(_wire[6] | (_wire[7] << 8));
-                    _sbfSkip = length > _index && length % 4 == 0 && length <= 4096 ? length - _index : 0;
-                    _rtcm.reset();
-                    _sbfState = 0;
-                    _index = 0;
-                }
-                break;
+        case 0:
+            if (byte == 0x24) {
+                (void) add(byte);
+                _sbfState = 1;
+            }
+            break;
+        case 1:
+            if (byte == 0x40) {
+                (void) add(byte);
+                _sbfState = 2;
+            } else {
+                _sbfState = 0;
+                _index = 0;
+            }
+            break;
+        default:
+            if (add(byte)) {
+                const uint32_t id = ((uint32_t(_wire[5]) << 8) | _wire[4]) & 0x1fff;
+                out.frames.append(describe(GPSFrameKind::SBF, id, std::span<const uint8_t>(_wire.data(), _index)));
+                const uint16_t length = static_cast<uint16_t>(_wire[6] | (_wire[7] << 8));
+                _sbfSkip = length > _index && length % 4 == 0 && length <= 4096 ? length - _index : 0;
+                _rtcm.reset();
+                _sbfState = 0;
+                _index = 0;
+            }
+            break;
         }
     }
 
@@ -157,9 +154,7 @@ private:
             return;
         }
         if (const auto line = _line.addByte(byte)) {
-            out.frames.append(
-                describe(GPSFrameKind::ASCIILine, 0,
-                         std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(line->data()), line->size())));
+            out.frames.append(describe(GPSFrameKind::ASCIILine, 0, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(line->data()), line->size())));
         }
     }
 
@@ -171,8 +166,7 @@ private:
             return;
         }
         if (const size_t length = _sentence.addByte(byte); length > 0) {
-            out.frames.append(
-                describe(GPSFrameKind::NMEASentence, 0, std::span<const uint8_t>(_sentenceBuffer.data(), length)));
+            out.frames.append(describe(GPSFrameKind::NMEASentence, 0, std::span<const uint8_t>(_sentenceBuffer.data(), length)));
             _rtcm.reset();
         }
     }
@@ -180,7 +174,7 @@ private:
     Family _family;
     UBX::FrameDecoder _ubx;
     RTCMFramer _rtcm;
-    std::array<uint8_t, 110> _wire{};
+    std::array<uint8_t, 256> _wire{};
     uint16_t _index = 0;
     int _sbfState = 0;
     int _sbfSkip = 0;
@@ -193,18 +187,14 @@ private:
 GPSStreamConfig configFor(ReferenceRouter::Family family)
 {
     switch (family) {
-        case ReferenceRouter::Family::UBX:
-            return {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3,
-                    .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3};
-        case ReferenceRouter::Family::SBF:
-            return {.framers = GPSFrameKind::SBF | GPSFrameKind::RTCM3,
-                    .enabled = GPSFrameKind::SBF | GPSFrameKind::RTCM3};
-        case ReferenceRouter::Family::ASCII:
-            return {.framers = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3,
-                    .enabled = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3};
-        case ReferenceRouter::Family::Femto:
-            return {.framers = GPSFrameKind::NMEASentence | GPSFrameKind::RTCM3,
-                    .enabled = GPSFrameKind::NMEASentence | GPSFrameKind::RTCM3};
+    case ReferenceRouter::Family::UBX:
+        return {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3};
+    case ReferenceRouter::Family::SBF:
+        return {.framers = GPSFrameKind::SBF | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::SBF | GPSFrameKind::RTCM3};
+    case ReferenceRouter::Family::ASCII:
+        return {.framers = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3};
+    case ReferenceRouter::Family::Femto:
+        return {.framers = GPSFrameKind::NMEASentence | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::NMEASentence | GPSFrameKind::RTCM3};
     }
     return {};
 }
@@ -230,23 +220,24 @@ QList<QByteArray> fragmentPool()
     std::vector<uint8_t> sbfPayload(18, 0xd3);
     const auto sbf = sbfBlock(4007, sbfPayload, 1000);
     const auto longSbf = sbfBlock(4001, std::vector<uint8_t>(130, 0x24), 1000);
-    return {toByteArray(rtcm),
-            toByteArray(badRtcm),
-            QByteArray(1, char(0xd3)),
-            toByteArray(ubx),
-            toByteArray(badUbx),
-            toByteArray(ubxFrame(0x0501, {0x06, 0x8a})),
-            toByteArray(sbf),
-            toByteArray(longSbf),
-            QByteArray("$@"),
-            QByteArray("$$@"),
-            toByteArray(nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,")),
-            toByteArray(nmeaSentence("GPGSV,1,1,01,01,40,083,46", "")),
-            QByteArray("#VERSIONA,97,GPS,FINE;\"UM980\"*00\r\n"),
-            QByteArray("$PASHR,ACK*3D\r\n"),
-            QByteArray("garbage\x01\x02\r\n"),
-            QByteArray("\xb5\x62\x06"),
-            QByteArray("\r\n")};
+    return {
+        toByteArray(rtcm),
+        toByteArray(badRtcm),
+        QByteArray(1, char(0xd3)),
+        toByteArray(ubx),
+        toByteArray(badUbx),
+        toByteArray(ubxFrame(0x0501, {0x06, 0x8a})),
+        toByteArray(sbf),
+        toByteArray(longSbf),
+        QByteArray("$@"),
+        QByteArray("$$@"),
+        toByteArray(nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,")),
+        toByteArray(nmeaSentence("GPGSV,1,1,01,01,40,083,46", "")),
+        QByteArray("#VERSIONA,97,GPS,FINE;\"UM980\"*00\r\n"),
+        QByteArray("$PASHR,ACK*3D\r\n"),
+        QByteArray("garbage\x01\x02\r\n"),
+        QByteArray("\xb5\x62\x06"),
+        QByteArray("\r\n")};
 }
 
 QByteArray randomStream(uint32_t seed, int fragments)
@@ -296,8 +287,7 @@ void GPSStreamDemuxTest::_familyRouting_data()
 {
     QTest::addColumn<int>("family");
     QTest::addColumn<uint>("seed");
-    for (const auto family : {ReferenceRouter::Family::UBX, ReferenceRouter::Family::SBF,
-                              ReferenceRouter::Family::ASCII, ReferenceRouter::Family::Femto}) {
+    for (const auto family : {ReferenceRouter::Family::UBX, ReferenceRouter::Family::SBF, ReferenceRouter::Family::ASCII, ReferenceRouter::Family::Femto}) {
         for (const uint seed : {1U, 2U, 3U, 4U}) {
             QTest::addRow("family%d-seed%u", static_cast<int>(family), seed) << static_cast<int>(family) << seed;
         }
@@ -350,19 +340,18 @@ void GPSStreamDemuxTest::_resync()
     }
     const QString lineText = QString::fromLatin1(toByteArray(line).chopped(2).toHex());
     QCOMPARE(out.frames,
-             (QStringList{describe(GPSFrameKind::UBX, 0x0701, ubx), describe(GPSFrameKind::RTCM3, 1005, rtcm),
-                          describe(GPSFrameKind::SBF, 4007, sbf), describe(GPSFrameKind::RTCM3, 1005, rtcm),
-                          QStringLiteral("%1:0:%2").arg(static_cast<int>(GPSFrameKind::ASCIILine)).arg(lineText)}));
+             (QStringList{describe(GPSFrameKind::UBX, 0x0701, ubx), describe(GPSFrameKind::RTCM3, 1005, rtcm), describe(GPSFrameKind::SBF, 4007, sbf),
+                          describe(GPSFrameKind::RTCM3, 1005, rtcm), QStringLiteral("%1:0:%2").arg(static_cast<int>(GPSFrameKind::ASCIILine)).arg(lineText)}));
 }
 
 void GPSStreamDemuxTest::_longSBFBlockIsDiscarded()
 {
     // Beyond the capture limit, a block's preambles must not start frames that swallow the next block.
-    std::vector<uint8_t> payload(186, 0x24);
+    std::vector<uint8_t> payload(346, 0x24);
     const auto rtcm = rtcmPacket(std::array<uint8_t, 2>{0x3e, 0xd0});
-    std::copy(rtcm.begin(), rtcm.end(), payload.begin() + 120);
+    std::copy(rtcm.begin(), rtcm.end(), payload.begin() + 270);
     const auto ubx = ubxFrame(0x0701, ubxPayload(20, 0x10));
-    std::copy(ubx.begin(), ubx.end(), payload.begin() + 140);
+    std::copy(ubx.begin(), ubx.end(), payload.begin() + 290);
     payload.back() = 0xd3;
     const auto longBlock = sbfBlock(4027, payload, 5);
     QCOMPARE(longBlock.size() % 4, size_t{0});
@@ -374,8 +363,7 @@ void GPSStreamDemuxTest::_longSBFBlockIsDiscarded()
         for (const char value : stream) {
             demux.push(static_cast<uint8_t>(value), out);
         }
-        QCOMPARE(out.frames, (QStringList{describe(GPSFrameKind::SBF, 4027, std::span(longBlock).first(110)),
-                                          describe(GPSFrameKind::SBF, 4007, pvt)}));
+        QCOMPARE(out.frames, (QStringList{describe(GPSFrameKind::SBF, 4027, std::span(longBlock).first(256)), describe(GPSFrameKind::SBF, 4007, pvt)}));
     }
 }
 
@@ -401,8 +389,7 @@ void GPSStreamDemuxTest::_rtcmPayloadsAreOpaque()
     for (const uint8_t value : corrupt) {
         demux.push(value, out);
     }
-    QStringList expected{
-        describe(GPSFrameKind::RTCM3, RTCMFramer::frameMessageId(std::span<const uint8_t>(nmeaInRTCM)), nmeaInRTCM)};
+    QStringList expected{describe(GPSFrameKind::RTCM3, RTCMFramer::frameMessageId(std::span<const uint8_t>(nmeaInRTCM)), nmeaInRTCM)};
     for (int index = 0; index < 20; ++index) {
         expected.append(describe(GPSFrameKind::RTCM3, 1005, correction));
     }
@@ -416,8 +403,7 @@ void GPSStreamDemuxTest::_interleaved()
     const auto sbf = sbfBlock(4007, std::vector<uint8_t>(82, 0xd3), 5);
     const std::string gga = nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
     const QByteArray unicore("#MODEA,97,GPS,FINE,2190,0,0,0,0;ROVER*00\r\n");
-    const QByteArray stream = toByteArray(gga) + toByteArray(ubx) + toByteArray(rtcm) + toByteArray(sbf) + unicore +
-                              toByteArray(sbf) + toByteArray(ubx) + toByteArray(gga);
+    const QByteArray stream = toByteArray(gga) + toByteArray(ubx) + toByteArray(rtcm) + toByteArray(sbf) + unicore + toByteArray(sbf) + toByteArray(ubx) + toByteArray(gga);
 
     GPSStreamDemux demux(MIXED_FAMILY.stream);
     Collector out;
@@ -425,14 +411,11 @@ void GPSStreamDemuxTest::_interleaved()
         demux.push(static_cast<uint8_t>(value), out);
     }
     const auto text = [](const QByteArray& bytes) {
-        return QStringLiteral("%1:0:%2")
-            .arg(static_cast<int>(GPSFrameKind::ASCIILine))
-            .arg(QString::fromLatin1(bytes.chopped(2).toHex()));
+        return QStringLiteral("%1:0:%2").arg(static_cast<int>(GPSFrameKind::ASCIILine)).arg(QString::fromLatin1(bytes.chopped(2).toHex()));
     };
-    QCOMPARE(out.frames, (QStringList{text(toByteArray(gga)), describe(GPSFrameKind::UBX, 0x0701, ubx),
-                                      describe(GPSFrameKind::RTCM3, 1005, rtcm), describe(GPSFrameKind::SBF, 4007, sbf),
-                                      text(unicore), describe(GPSFrameKind::SBF, 4007, sbf),
-                                      describe(GPSFrameKind::UBX, 0x0701, ubx), text(toByteArray(gga))}));
+    QCOMPARE(out.frames,
+             (QStringList{text(toByteArray(gga)), describe(GPSFrameKind::UBX, 0x0701, ubx), describe(GPSFrameKind::RTCM3, 1005, rtcm), describe(GPSFrameKind::SBF, 4007, sbf),
+                          text(unicore), describe(GPSFrameKind::SBF, 4007, sbf), describe(GPSFrameKind::UBX, 0x0701, ubx), text(toByteArray(gga))}));
 }
 
 void GPSStreamDemuxTest::_chunkingIndependence_data()
@@ -455,14 +438,11 @@ void GPSStreamDemuxTest::_chunkingIndependence()
                 if (const auto* frame = std::get_if<GPSRTCMFrame>(&event)) {
                     events.append(QString::fromLatin1(frame->bytes.toHex()));
                 } else if (const auto* position = std::get_if<GPSDecodedPosition>(&event)) {
-                    events.append(QStringLiteral("frame %1/%2")
-                                      .arg(position->navigation.timestampUs)
-                                      .arg(*position->navigation.satellitesUsed));
+                    events.append(QStringLiteral("frame %1/%2").arg(position->navigation.timestampUs).arg(*position->navigation.satellitesUsed));
                 }
             }
         };
-        GPSProtocolRuntime runtime(MIXED_FAMILY, std::make_unique<FramePublisher>(),
-                                   {.clock = {.nowUs = [] { return uint64_t{0}; }}}, std::move(observer));
+        GPSProtocolRuntime runtime(MIXED_FAMILY, std::make_unique<FramePublisher>(), {.clock = {.nowUs = [] { return uint64_t{0}; }}}, std::move(observer));
         const auto* data = reinterpret_cast<const uint8_t*>(stream.constData());
         for (qsizetype offset = 0; offset < stream.size(); offset += size) {
             runtime.consume({data + offset, static_cast<size_t>(std::min<qsizetype>(size, stream.size() - offset))});
@@ -503,4 +483,4 @@ void GPSStreamDemuxTest::_enableRestartsFramer()
     QVERIFY(out.frames.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamDemuxTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamDemuxTest)

@@ -1,8 +1,6 @@
 #include "FlightModeSettings.h"
 
-DECLARE_SETTINGGROUP(FlightMode, "FlightMode")
-{
-}
+DECLARE_SETTINGGROUP(FlightMode, "FlightMode") {}
 
 DECLARE_SETTINGSFACT(FlightModeSettings, px4HiddenFlightModesMultiRotor)
 DECLARE_SETTINGSFACT(FlightModeSettings, px4HiddenFlightModesFixedWing)

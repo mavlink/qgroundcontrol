@@ -19,6 +19,7 @@
 
 // Note how the System headers, Qt headers and the QGroundControl headers above are kept in separate groups,
 // in that order, with blank lines between them. Within each group, headers are sorted alphabetically.
+// Third-party library headers (e.g., gst/gst.h) form their own group between the System and Qt headers.
 // Use full paths for Qt headers (e.g., QtCore/QObject not QObject).
 
 // Forward declarations for classes that are only used as pointers/references; the .cc includes Vehicle.h
@@ -51,12 +52,16 @@ class CodingStyle : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Vehicle.h")  // Use Q_MOC_INCLUDE for forward-declared types used in Q_PROPERTY
 
+    // clang-format off
     /// Q_PROPERTY definitions for QML binding
     /// Format: Q_PROPERTY(Type name READ getter WRITE setter NOTIFY signal)
     /// Use CONSTANT for properties that never change
-    Q_PROPERTY(int exampleProperty READ exampleProperty WRITE setExampleProperty NOTIFY examplePropertyChanged)
+    /// Put CONSTANT properties first, separated by a blank line; align each group's columns independently
     Q_PROPERTY(Vehicle* vehicle READ vehicle CONSTANT)
-    Q_PROPERTY(bool readOnlyProperty READ readOnlyProperty NOTIFY readOnlyPropertyChanged)
+
+    Q_PROPERTY(int  exampleProperty  READ exampleProperty  WRITE setExampleProperty NOTIFY examplePropertyChanged)
+    Q_PROPERTY(bool readOnlyProperty READ readOnlyProperty                          NOTIFY readOnlyPropertyChanged)
+    // clang-format on
 
 public:
     explicit CodingStyle(QObject* parent = nullptr);  // Use nullptr, not NULL
@@ -119,9 +124,9 @@ private:
     void _privateMethod();
     void _commonInit();
 
-    // For methods with many arguments, align parameters vertically
-    void _methodWithManyArguments(QObject* parent, const QString& caption, const QString& dir, int options1,
-                                  int options2, int options3);
+    // Align parameters vertically when a method signature spans multiple lines
+    void _methodWithManyArguments(QObject* parent, const QString& caption, const QString& dir, int options1, int options2, int options3, const QString& acceptedFilenameExtensions,
+                                  const QString& defaultSaveDirectory);
 
     /// Document non-obvious variables in the header file. Long descriptions go here.
     int _exampleProperty = 0;

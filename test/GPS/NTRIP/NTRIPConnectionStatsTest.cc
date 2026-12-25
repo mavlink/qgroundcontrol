@@ -9,13 +9,16 @@
 
 #include "ManualScheduler.h"
 #include "NTRIPConnectionStats.h"
+#include "Support/GPSTestHelpers.h"
 
 using namespace std::chrono_literals;
 
 namespace {
+
 /// Far enough from the clock's epoch for receipts seconds in the past.
 constexpr quint64 START_US = 100'000'000;
 constexpr std::chrono::milliseconds STALE_AFTER = 5s;
+
 }  // namespace
 
 void NTRIPConnectionStatsTest::_noFirstCorrectionBecomesStale()
@@ -138,8 +141,7 @@ void NTRIPConnectionStatsTest::_invalidReceiptTimestamp()
     QFETCH(qint64, receivedAtMs);
     ManualScheduler scheduler(nullptr, START_US);
     NTRIPConnectionStats stats(STALE_AFTER, nullptr, &scheduler);
-    expectLogMessage("GPS.NTRIPConnectionStats", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid RTCM receipt timestamp")));
+    expectLogMessage("GPS.NTRIPConnectionStats", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid RTCM receipt timestamp")));
     stats.recordMessage(100, 1005, receivedAtMs);
     verifyExpectedLogMessage();
     QCOMPARE(stats.correctionAgeSec(), -1.0);
@@ -147,8 +149,7 @@ void NTRIPConnectionStatsTest::_invalidReceiptTimestamp()
 
     stats.recordMessage(100, 1005, scheduler.nowMs() - 6000);
     QVERIFY(stats.dataStale());
-    expectLogMessage("GPS.NTRIPConnectionStats", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid RTCM receipt timestamp")));
+    expectLogMessage("GPS.NTRIPConnectionStats", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid RTCM receipt timestamp")));
     stats.recordMessage(100, 1005, receivedAtMs);
     verifyExpectedLogMessage();
     QVERIFY(stats.correctionAgeSec() >= 6.0);
@@ -213,4 +214,4 @@ void NTRIPConnectionStatsTest::_statisticsExpireDuringSilence()
     QCOMPARE(stats.bytesReceived(), quint64(2048));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionStatsTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionStatsTest)

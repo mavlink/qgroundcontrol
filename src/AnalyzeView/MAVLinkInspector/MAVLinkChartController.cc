@@ -1,17 +1,18 @@
 #include "MAVLinkChartController.h"
+
+#include <QtCore/QTimer>
+#include <QtGraphs/QAbstractSeries>
+
 #include "MAVLinkInspectorController.h"
 #include "MAVLinkMessageField.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 
-#include <QtGraphs/QAbstractSeries>
-#include <QtCore/QTimer>
-
 static constexpr qreal kMinDelta = 1e-6;
 
 QGC_LOGGING_CATEGORY(MAVLinkChartControllerLog, "AnalyzeView.MAVLinkChartController")
 
-MAVLinkChartController::MAVLinkChartController(QObject *parent)
+MAVLinkChartController::MAVLinkChartController(QObject* parent)
     : QObject(parent)
     , _updateSeriesTimer(new QTimer(this))
 {
@@ -25,7 +26,7 @@ MAVLinkChartController::~MAVLinkChartController()
     // qCDebug(MAVLinkChartControllerLog) << Q_FUNC_INFO << this;
 }
 
-void MAVLinkChartController::setInspectorController(MAVLinkInspectorController *controller)
+void MAVLinkChartController::setInspectorController(MAVLinkInspectorController* controller)
 {
     if (_inspectorController == controller) {
         return;
@@ -93,7 +94,7 @@ void MAVLinkChartController::updateXRange()
         return;
     }
 
-    const qint64 bootTime = static_cast<qint64>(qgcApp()->msecsSinceBoot());
+    const qint64 bootTime = static_cast<qint64>(QGCApplication::msecsSinceBoot());
     _rangeXMax = static_cast<qreal>(bootTime);
     emit rangeXMaxChanged();
 
@@ -109,9 +110,9 @@ void MAVLinkChartController::updateYRange()
 
     qreal vmin = std::numeric_limits<qreal>::max();
     qreal vmax = std::numeric_limits<qreal>::lowest();
-    for (const QVariant &field : _chartFields) {
-        QObject *const object = qvariant_cast<QObject*>(field);
-        QGCMAVLinkMessageField *const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
+    for (const QVariant& field : _chartFields) {
+        QObject* const object = qvariant_cast<QObject*>(field);
+        QGCMAVLinkMessageField* const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
         if (pField) {
             vmin = std::min(vmin, pField->rangeMin());
             vmax = std::max(vmax, pField->rangeMax());
@@ -119,7 +120,7 @@ void MAVLinkChartController::updateYRange()
     }
 
     if (vmin > vmax) {
-        return; // No field has received data yet (sentinel values)
+        return;  // No field has received data yet (sentinel values)
     }
 
     if (qAbs(vmax - vmin) < kMinDelta) {
@@ -146,10 +147,10 @@ void MAVLinkChartController::_refreshSeries()
 {
     updateXRange();
 
-    for (QVariant &field : _chartFields) {
-        QObject *const object = qvariant_cast<QObject*>(field);
-        QGCMAVLinkMessageField *const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
-        if(pField) {
+    for (QVariant& field : _chartFields) {
+        QObject* const object = qvariant_cast<QObject*>(field);
+        QGCMAVLinkMessageField* const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
+        if (pField) {
             pField->updateSeries();
         }
     }
@@ -159,14 +160,14 @@ void MAVLinkChartController::_refreshSeries()
     }
 }
 
-void MAVLinkChartController::addSeries(QGCMAVLinkMessageField *field, QAbstractSeries *series)
+void MAVLinkChartController::addSeries(QGCMAVLinkMessageField* field, QAbstractSeries* series)
 {
     if (!field || !series) {
         return;
     }
 
     const QVariant f = QVariant::fromValue(field);
-    for (const QVariant &chartField : _chartFields) {
+    for (const QVariant& chartField : _chartFields) {
         if (chartField == f) {
             return;
         }
@@ -179,7 +180,7 @@ void MAVLinkChartController::addSeries(QGCMAVLinkMessageField *field, QAbstractS
     _updateSeriesTimer->start(kUpdateFrequency);
 }
 
-void MAVLinkChartController::delSeries(QGCMAVLinkMessageField *field)
+void MAVLinkChartController::delSeries(QGCMAVLinkMessageField* field)
 {
     if (!field) {
         return;
@@ -218,9 +219,9 @@ void MAVLinkChartController::_resetFieldBucketing()
     }
 
     const qreal bucketWidthMs = rangeXMs() / _plotPixelWidth;
-    for (const QVariant &field : _chartFields) {
-        QObject *const object = qvariant_cast<QObject*>(field);
-        QGCMAVLinkMessageField *const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
+    for (const QVariant& field : _chartFields) {
+        QObject* const object = qvariant_cast<QObject*>(field);
+        QGCMAVLinkMessageField* const pField = qobject_cast<QGCMAVLinkMessageField*>(object);
         if (pField) {
             pField->resetBucketing(_plotPixelWidth, bucketWidthMs);
         }

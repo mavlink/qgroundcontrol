@@ -48,9 +48,5 @@ if(_result EQUAL 0)
     message(FATAL_ERROR "Command unexpectedly succeeded; expected: ${EXPECTED_REGEX}")
 endif()
 if(NOT _normalized_output MATCHES "${EXPECTED_REGEX}")
-    message(FATAL_ERROR
-        "Command failed for an unexpected reason.\n"
-        "Expected diagnostic: ${EXPECTED_REGEX}\n"
-        "Actual output:\n${_output}"
-    )
+    message(FATAL_ERROR "Command failed for an unexpected reason.\n" "Expected diagnostic: ${EXPECTED_REGEX}\n" "Actual output:\n${_output}")
 endif()

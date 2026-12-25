@@ -1,6 +1,6 @@
-# GStreamer plugins: the policy and the allowlist of build-config.json (alternate groups, bundle-required, optional and
-# Debug mock-server plugins, the GPL denylist), finding the plugin files an SDK ships, and the configure-time and
-# install-time checks Orchestrator.cmake and Install.cmake run with them.
+# GStreamer plugins: the policy and the allowlist of build-config.json (bundle-required, optional and Debug mock-server
+# plugins, the GPL denylist), finding the plugin files an SDK ships, and the configure-time and install-time checks
+# Orchestrator.cmake and Install.cmake run with them.
 
 include_guard(GLOBAL)
 
@@ -13,9 +13,6 @@ if(NOT DEFINED QGC_BUILD_CONFIG_CONTENT)
     file(READ "${CMAKE_CURRENT_LIST_DIR}/../../.github/build-config.json" QGC_BUILD_CONFIG_CONTENT)
 endif()
 
-# Alternate groups: "|" separates a group's alternates, "+" the plugins one alternate needs together, so
-# "videoconvertscale|videoconvert+videoscale" is satisfied by videoconvertscale, or by videoconvert and videoscale.
-qgc_config_read(GSTREAMER_PLUGIN_ALTERNATES LIST gstreamer_plugin_policy alternates)
 # Structural plugins every bundled GStreamer must ship: a mobile configure and the desktop install verifier fail without
 # one.
 qgc_config_read(GSTREAMER_BUNDLE_REQUIRED_PLUGINS LIST gstreamer_plugin_policy bundle_required)
@@ -68,6 +65,21 @@ function(qgc_gst_platform_plugin_attrs ext_out prefix_out)
     )
 endfunction()
 
+# _qgc_gst_plugin_name(<file> <prefix> <out_var>)
+# Sets <out_var> to the name between <prefix> and the extension or version of the plugin or module <file>'s name, or ""
+# when the file is not named so. Underscore included: libgstvideo_foo.so must not pass for "video".
+function(_qgc_gst_plugin_name file prefix out_var)
+    cmake_path(GET file FILENAME _file_name)
+    set(_name "")
+    if(_file_name MATCHES "^${prefix}([a-zA-Z0-9_]+)")
+        set(_name "${CMAKE_MATCH_1}")
+    endif()
+    set(${out_var}
+        "${_name}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # qgc_gst_scan_plugin_basenames(<output_var> <plugin_path> [STATIC])
 # Returns plugin basenames (e.g. "videoconvert", "x264") found in <plugin_path>,
 # stripped of the platform's lib prefix and extension, or with STATIC of the static archives' libgst and .a. Empty
@@ -88,15 +100,11 @@ function(qgc_gst_scan_plugin_basenames output_var plugin_path)
     else()
         qgc_gst_platform_plugin_attrs(_ext _prefix)
     endif()
-    # Underscore included: a hypothetical libgstvideo_foo.so must not truncate to "video".
-    set(_re "^${_prefix}([a-zA-Z0-9_]+)")
     file(GLOB _files "${plugin_path}/${_prefix}*.${_ext}")
     set(_names "")
     foreach(_p IN LISTS _files)
-        get_filename_component(_n "${_p}" NAME)
-        if(_n MATCHES "${_re}")
-            list(APPEND _names "${CMAKE_MATCH_1}")
-        endif()
+        _qgc_gst_plugin_name("${_p}" "${_prefix}" _name)
+        list(APPEND _names ${_name})
     endforeach()
     list(REMOVE_DUPLICATES _names)
     set(${output_var}
@@ -121,38 +129,13 @@ function(qgc_gst_plugins_for key out_var)
 endfunction()
 
 # qgc_gst_missing_required(REQUIRED <plugin>... AVAILABLE <plugin>... OUT_VAR <var>)
-# Sets <var> to the REQUIRED plugins, in order, that are not AVAILABLE. A member of a GSTREAMER_PLUGIN_ALTERNATES group
-# is also satisfied by any alternate of its group whose plugins are all AVAILABLE, so the install verifier accepts
-# videoconvert+videoscale (1.20) in place of the fused videoconvertscale (1.22+).
+# Sets <var> to the REQUIRED plugins, in order, that are not AVAILABLE.
 function(qgc_gst_missing_required)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUT_VAR" "REQUIRED;AVAILABLE")
     _qgc_gst_check_args(qgc_gst_missing_required OUT_VAR ALLOW_EMPTY REQUIRED AVAILABLE)
     set(_missing "")
     foreach(_plugin IN LISTS ARG_REQUIRED)
-        # The plugin sets, each "+"-joined, that satisfy _plugin: itself, then the alternates of its group.
-        set(_alternates "${_plugin}")
-        foreach(_group IN LISTS GSTREAMER_PLUGIN_ALTERNATES)
-            string(REGEX REPLACE "[|+]" ";" _group_plugins "${_group}")
-            if(_plugin IN_LIST _group_plugins)
-                string(REPLACE "|" ";" _group_alternates "${_group}")
-                list(APPEND _alternates ${_group_alternates})
-                break()
-            endif()
-        endforeach()
-        set(_satisfied FALSE)
-        foreach(_alternate IN LISTS _alternates)
-            string(REPLACE "+" ";" _alternate_plugins "${_alternate}")
-            set(_satisfied TRUE)
-            foreach(_alternate_plugin IN LISTS _alternate_plugins)
-                if(NOT _alternate_plugin IN_LIST ARG_AVAILABLE)
-                    set(_satisfied FALSE)
-                endif()
-            endforeach()
-            if(_satisfied)
-                break()
-            endif()
-        endforeach()
-        if(NOT _satisfied)
+        if(NOT _plugin IN_LIST ARG_AVAILABLE)
             list(APPEND _missing "${_plugin}")
         endif()
     endforeach()
@@ -164,15 +147,12 @@ endfunction()
 
 # qgc_gst_classify_missing_plugins(REQUESTED <plugin>... AVAILABLE <plugin>... SHIPPED <plugin>...
 #                                    OUT_OPTIONAL <var> OUT_ABSENT <var> OUT_UNUSABLE <var>)
-# Sorts the REQUESTED plugins that are not AVAILABLE to the build (alternate groups count as in
-# qgc_gst_missing_required) into GSTREAMER_OPTIONAL_PLUGINS (OUT_OPTIONAL), the others that the SDK or system does not
-# ship at all, i.e. are not in SHIPPED (OUT_ABSENT: misspelled, not built for the platform, or not installed), and the
-# rest, shipped but not usable by this build (OUT_UNUSABLE).
+# Sorts the REQUESTED plugins that are not AVAILABLE to the build into GSTREAMER_OPTIONAL_PLUGINS (OUT_OPTIONAL), the
+# others that the SDK or system does not ship at all, i.e. are not in SHIPPED (OUT_ABSENT: misspelled, not built for the
+# platform, or not installed), and the rest, shipped but not usable by this build (OUT_UNUSABLE).
 function(qgc_gst_classify_missing_plugins)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUT_OPTIONAL;OUT_ABSENT;OUT_UNUSABLE" "REQUESTED;AVAILABLE;SHIPPED")
-    _qgc_gst_check_args(
-        qgc_gst_classify_missing_plugins OUT_OPTIONAL OUT_ABSENT OUT_UNUSABLE ALLOW_EMPTY REQUESTED AVAILABLE SHIPPED
-    )
+    _qgc_gst_check_args(qgc_gst_classify_missing_plugins OUT_OPTIONAL OUT_ABSENT OUT_UNUSABLE ALLOW_EMPTY REQUESTED AVAILABLE SHIPPED)
     qgc_gst_missing_required(
         REQUIRED ${ARG_REQUESTED}
         AVAILABLE ${ARG_AVAILABLE}
@@ -243,10 +223,7 @@ function(qgc_gst_check_plugins)
     endif()
     if(_missing_optional)
         list(JOIN _missing_optional ", " _missing_optional)
-        message(
-            STATUS "GStreamer: optional decoder plugins not in ${ARG_SOURCE}: ${_missing_optional} "
-                   "(hardware-specific or alternatives; decoding uses those present)"
-        )
+        message(STATUS "GStreamer: optional decoder plugins not in ${ARG_SOURCE}: ${_missing_optional} " "(hardware-specific or alternatives; decoding uses those present)")
     endif()
     if(NOT ARG_STATIC)
         return()
@@ -258,9 +235,6 @@ function(qgc_gst_check_plugins)
     )
     if(_missing_required)
         list(JOIN _missing_required ", " _missing_required)
-        message(
-            FATAL_ERROR "GStreamer: bundle-required plugins are missing from ${ARG_SOURCE}: ${_missing_required}. "
-                        "The SDK is incomplete or corrupt — re-download it."
-        )
+        message(FATAL_ERROR "GStreamer: bundle-required plugins are missing from ${ARG_SOURCE}: ${_missing_required}. " "The SDK is incomplete or corrupt — re-download it.")
     endif()
 endfunction()

@@ -11,9 +11,7 @@ include_guard(GLOBAL)
 function(qgc_add_expected_failure_test)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "NAME;EXPECTED_REGEX;TIMEOUT" "LABELS;ARGS")
     if(ARG_UNPARSED_ARGUMENTS OR ARG_KEYWORDS_MISSING_VALUES)
-        message(FATAL_ERROR "qgc_add_expected_failure_test: unknown arguments or missing values: "
-                            "${ARG_UNPARSED_ARGUMENTS} ${ARG_KEYWORDS_MISSING_VALUES}"
-        )
+        message(FATAL_ERROR "qgc_add_expected_failure_test: unknown arguments or missing values: " "${ARG_UNPARSED_ARGUMENTS} ${ARG_KEYWORDS_MISSING_VALUES}")
     endif()
     foreach(_required IN ITEMS NAME EXPECTED_REGEX LABELS ARGS)
         if(NOT ARG_${_required})
@@ -22,10 +20,8 @@ function(qgc_add_expected_failure_test)
     endforeach()
     add_test(
         NAME "${ARG_NAME}"
-        COMMAND
-            "${CMAKE_COMMAND}" "-DCMAKE_EXECUTABLE=${CMAKE_COMMAND}" ${ARG_ARGS}
-            "-DEXPECTED_REGEX=${ARG_EXPECTED_REGEX}" -P
-            "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/run_expected_failure_test.cmake"
+        COMMAND "${CMAKE_COMMAND}" "-DCMAKE_EXECUTABLE=${CMAKE_COMMAND}" ${ARG_ARGS} "-DEXPECTED_REGEX=${ARG_EXPECTED_REGEX}" -P
+                "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/run_expected_failure_test.cmake"
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     )
     set_tests_properties("${ARG_NAME}" PROPERTIES LABELS "${ARG_LABELS}")

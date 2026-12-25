@@ -16,15 +16,15 @@ StreamSupervisor::StreamSupervisor(QObject* parent, ExponentialBackoff backoff)
 VideoReceiver::State StreamSupervisor::state() const
 {
     switch (_phase) {
-        case Phase::Connecting:
-            return VideoReceiver::State::Connecting;
-        case Phase::Streaming:
-            return VideoReceiver::State::Streaming;
-        case Phase::Reconnecting:
-            return VideoReceiver::State::Reconnecting;
-        case Phase::Idle:
-        case Phase::Halted:
-            break;
+    case Phase::Connecting:
+        return VideoReceiver::State::Connecting;
+    case Phase::Streaming:
+        return VideoReceiver::State::Streaming;
+    case Phase::Reconnecting:
+        return VideoReceiver::State::Reconnecting;
+    case Phase::Idle:
+    case Phase::Halted:
+        break;
     }
     return VideoReceiver::State::Stopped;
 }
@@ -75,8 +75,7 @@ void StreamSupervisor::sessionStreaming()
     _setPhase(Phase::Streaming);
 }
 
-StreamSupervisor::FailureOutcome StreamSupervisor::sessionFailed(const QString& message, Failure failure,
-                                                                 bool autoReconnect)
+StreamSupervisor::FailureOutcome StreamSupervisor::sessionFailed(const QString& message, Failure failure, bool autoReconnect)
 {
     const bool permanent = (failure == Failure::Permanent);
     _lastFailure = message;

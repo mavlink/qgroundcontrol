@@ -1,11 +1,12 @@
 #include "LoggingCategoryModelTest.h"
 
+#include <atomic>
+#include <thread>
+
+#include <QtCore/QLoggingCategory>
 #include <QtCore/QThread>
 #include <QtCore/QUuid>
 #include <QtTest/QSignalSpy>
-
-#include <atomic>
-#include <thread>
 
 #include "LoggingCategoryModel.h"
 #include "QGCLoggingCategory.h"
@@ -20,7 +21,7 @@ void LoggingCategoryModelTest::_testItemConstructionDisabled()
     QGCLoggingCategoryItem item(QStringLiteral("Cat"), QStringLiteral("Test.Cat"), false);
 
     QCOMPARE(item.shortCategory, QStringLiteral("Cat"));
-    QCOMPARE(item.fullCategory,  QStringLiteral("Test.Cat"));
+    QCOMPARE(item.fullCategory, QStringLiteral("Test.Cat"));
     QVERIFY(!item.enabled());
 }
 
@@ -64,8 +65,8 @@ void LoggingCategoryModelTest::_testSetEnabledFromManagerNoOp()
 void LoggingCategoryModelTest::_testFlatModelEmptyState()
 {
     LoggingCategoryFlatModel model;
-    QCOMPARE(model.rowCount(),       0);
-    QCOMPARE(model.count(),          0);
+    QCOMPARE(model.rowCount(), 0);
+    QCOMPARE(model.count(), 0);
     QVERIFY(!model.findByFullName(QStringLiteral("nope")));
     // data() on an empty model with any index must not crash and returns null.
     QVERIFY(!model.data(model.index(0), Qt::DisplayRole).isValid());
@@ -76,8 +77,8 @@ void LoggingCategoryModelTest::_testFlatModelInsertSortedAlphabetical()
     // Feed items deliberately out of order; the model must insert sorted by
     // fullCategory so that QML ListView consumers render in alpha order.
     LoggingCategoryFlatModel model;
-    auto* c = new QGCLoggingCategoryItem(QStringLiteral("C"), QStringLiteral("Zeta"),   false, &model);
-    auto* a = new QGCLoggingCategoryItem(QStringLiteral("A"), QStringLiteral("Alpha"),  false, &model);
+    auto* c = new QGCLoggingCategoryItem(QStringLiteral("C"), QStringLiteral("Zeta"), false, &model);
+    auto* a = new QGCLoggingCategoryItem(QStringLiteral("A"), QStringLiteral("Alpha"), false, &model);
     auto* b = new QGCLoggingCategoryItem(QStringLiteral("B"), QStringLiteral("Middle"), false, &model);
 
     QSignalSpy rowsInsertedSpy(&model, &QAbstractItemModel::rowsInserted);
@@ -96,21 +97,16 @@ void LoggingCategoryModelTest::_testFlatModelInsertSortedAlphabetical()
 void LoggingCategoryModelTest::_testFlatModelDataRoles()
 {
     LoggingCategoryFlatModel model;
-    auto* item = new QGCLoggingCategoryItem(QStringLiteral("Short"),
-                                            QStringLiteral("Full.Name"),
-                                            true, &model);
+    auto* item = new QGCLoggingCategoryItem(QStringLiteral("Short"), QStringLiteral("Full.Name"), true, &model);
     model.insertSorted(item);
 
     using Roles = LoggingCategoryFlatModel::Roles;
     const QModelIndex idx = model.index(0);
 
-    QCOMPARE(model.data(idx, Qt::DisplayRole).toString(),
-             QStringLiteral("Full.Name"));
-    QCOMPARE(model.data(idx, static_cast<int>(Roles::FullNameRole)).toString(),
-             QStringLiteral("Full.Name"));
-    QCOMPARE(model.data(idx, static_cast<int>(Roles::ShortNameRole)).toString(),
-             QStringLiteral("Short"));
-    QCOMPARE(model.data(idx, static_cast<int>(Roles::EnabledRole)).toBool(),  true);
+    QCOMPARE(model.data(idx, Qt::DisplayRole).toString(), QStringLiteral("Full.Name"));
+    QCOMPARE(model.data(idx, static_cast<int>(Roles::FullNameRole)).toString(), QStringLiteral("Full.Name"));
+    QCOMPARE(model.data(idx, static_cast<int>(Roles::ShortNameRole)).toString(), QStringLiteral("Short"));
+    QCOMPARE(model.data(idx, static_cast<int>(Roles::EnabledRole)).toBool(), true);
     // Unknown role falls through the switch and returns a null QVariant.
     QVERIFY(!model.data(idx, Qt::UserRole + 999).isValid());
 }
@@ -118,8 +114,7 @@ void LoggingCategoryModelTest::_testFlatModelDataRoles()
 void LoggingCategoryModelTest::_testFlatModelInvalidIndexReturnsNull()
 {
     LoggingCategoryFlatModel model;
-    model.insertSorted(new QGCLoggingCategoryItem(
-        QStringLiteral("S"), QStringLiteral("F"), true, &model));
+    model.insertSorted(new QGCLoggingCategoryItem(QStringLiteral("S"), QStringLiteral("F"), true, &model));
 
     QVERIFY(!model.data(QModelIndex(), Qt::DisplayRole).isValid());
     QVERIFY(!model.data(model.index(5), Qt::DisplayRole).isValid());
@@ -143,10 +138,10 @@ void LoggingCategoryModelTest::_testFlatModelRoleNames()
     const QHash<int, QByteArray> names = model.roleNames();
     using Roles = LoggingCategoryFlatModel::Roles;
 
-    QCOMPARE(names.value(Qt::DisplayRole),                     QByteArrayLiteral("display"));
-    QCOMPARE(names.value(static_cast<int>(Roles::ShortNameRole)),  QByteArrayLiteral("shortName"));
-    QCOMPARE(names.value(static_cast<int>(Roles::FullNameRole)),   QByteArrayLiteral("fullName"));
-    QCOMPARE(names.value(static_cast<int>(Roles::EnabledRole)),    QByteArrayLiteral("categoryEnabled"));
+    QCOMPARE(names.value(Qt::DisplayRole), QByteArrayLiteral("display"));
+    QCOMPARE(names.value(static_cast<int>(Roles::ShortNameRole)), QByteArrayLiteral("shortName"));
+    QCOMPARE(names.value(static_cast<int>(Roles::FullNameRole)), QByteArrayLiteral("fullName"));
+    QCOMPARE(names.value(static_cast<int>(Roles::EnabledRole)), QByteArrayLiteral("categoryEnabled"));
 }
 
 void LoggingCategoryModelTest::_testFlatModelFlagsIsEditable()
@@ -154,10 +149,9 @@ void LoggingCategoryModelTest::_testFlatModelFlagsIsEditable()
     // Valid rows must advertise ItemIsEditable for the QML delegate to bind a
     // checkbox. Invalid indexes must not.
     LoggingCategoryFlatModel model;
-    model.insertSorted(new QGCLoggingCategoryItem(
-        QStringLiteral("S"), QStringLiteral("F"), false, &model));
+    model.insertSorted(new QGCLoggingCategoryItem(QStringLiteral("S"), QStringLiteral("F"), false, &model));
 
-    QVERIFY(model.flags(model.index(0))  & Qt::ItemIsEditable);
+    QVERIFY(model.flags(model.index(0)) & Qt::ItemIsEditable);
     QVERIFY(!(model.flags(QModelIndex()) & Qt::ItemIsEditable));
 }
 
@@ -168,7 +162,7 @@ void LoggingCategoryModelTest::_testFlatModelFlagsIsEditable()
 void LoggingCategoryModelTest::_testTreeModelEmptyState()
 {
     LoggingCategoryTreeModel model;
-    QCOMPARE(model.rowCount(),    0);
+    QCOMPARE(model.rowCount(), 0);
     QCOMPARE(model.columnCount(), 1);
     QVERIFY(!model.hasChildren());
     QVERIFY(!model.data(QModelIndex(), Qt::DisplayRole).isValid());
@@ -180,8 +174,7 @@ void LoggingCategoryModelTest::_testTreeModelInsertSingleLevel()
 
     QSignalSpy rowsInsertedSpy(&model, &QAbstractItemModel::rowsInserted);
 
-    auto* item = new QGCLoggingCategoryItem(QStringLiteral("Leaf"),
-                                            QStringLiteral("Leaf"), false, &model);
+    auto* item = new QGCLoggingCategoryItem(QStringLiteral("Leaf"), QStringLiteral("Leaf"), false, &model);
     model.insertCategory(QStringList{QStringLiteral("Leaf")}, item);
 
     QCOMPARE(rowsInsertedSpy.count(), 1);
@@ -200,8 +193,7 @@ void LoggingCategoryModelTest::_testTreeModelInsertNestedCreatesIntermediate()
     // A path like ["Foo","Bar","Baz"] should produce a 3-level tree where Foo
     // and Bar are auto-created group nodes.
     LoggingCategoryTreeModel model;
-    auto* leaf = new QGCLoggingCategoryItem(QStringLiteral("Baz"),
-                                            QStringLiteral("Foo.Bar.Baz"), false, &model);
+    auto* leaf = new QGCLoggingCategoryItem(QStringLiteral("Baz"), QStringLiteral("Foo.Bar.Baz"), false, &model);
     model.insertCategory(QStringList{QStringLiteral("Foo"), QStringLiteral("Bar"), QStringLiteral("Baz")}, leaf);
 
     QCOMPARE(model.rowCount(), 1);
@@ -226,18 +218,15 @@ void LoggingCategoryModelTest::_testTreeModelInsertNestedCreatesIntermediate()
 void LoggingCategoryModelTest::_testTreeModelDataRoles()
 {
     LoggingCategoryTreeModel model;
-    auto* item = new QGCLoggingCategoryItem(QStringLiteral("L"), QStringLiteral("Full.L"),
-                                            true, &model);
+    auto* item = new QGCLoggingCategoryItem(QStringLiteral("L"), QStringLiteral("Full.L"), true, &model);
     model.insertCategory(QStringList{QStringLiteral("L")}, item);
 
     using Roles = LoggingCategoryTreeModel::Roles;
     const QModelIndex idx = model.index(0, 0);
 
     QCOMPARE(model.data(idx, Qt::DisplayRole).toString(), QStringLiteral("L"));
-    QCOMPARE(model.data(idx, static_cast<int>(Roles::ShortNameRole)).toString(),
-             QStringLiteral("L"));
-    QCOMPARE(model.data(idx, static_cast<int>(Roles::FullNameRole)).toString(),
-             QStringLiteral("Full.L"));
+    QCOMPARE(model.data(idx, static_cast<int>(Roles::ShortNameRole)).toString(), QStringLiteral("L"));
+    QCOMPARE(model.data(idx, static_cast<int>(Roles::FullNameRole)).toString(), QStringLiteral("Full.L"));
     QCOMPARE(model.data(idx, static_cast<int>(Roles::EnabledRole)).toBool(), true);
 }
 
@@ -247,13 +236,13 @@ void LoggingCategoryModelTest::_testTreeModelRoleNames()
     const QHash<int, QByteArray> names = model.roleNames();
     using Roles = LoggingCategoryTreeModel::Roles;
 
-    QCOMPARE(names.value(Qt::DisplayRole),                        QByteArrayLiteral("display"));
+    QCOMPARE(names.value(Qt::DisplayRole), QByteArrayLiteral("display"));
     QCOMPARE(names.value(static_cast<int>(Roles::ShortNameRole)), QByteArrayLiteral("shortName"));
-    QCOMPARE(names.value(static_cast<int>(Roles::FullNameRole)),  QByteArrayLiteral("fullName"));
-    QCOMPARE(names.value(static_cast<int>(Roles::EnabledRole)),   QByteArrayLiteral("categoryEnabled"));
+    QCOMPARE(names.value(static_cast<int>(Roles::FullNameRole)), QByteArrayLiteral("fullName"));
+    QCOMPARE(names.value(static_cast<int>(Roles::EnabledRole)), QByteArrayLiteral("categoryEnabled"));
 }
 
-UT_REGISTER_TEST(LoggingCategoryModelTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LoggingCategoryModelTest)
 
 void LoggingCategoryModelTest::_testWorkerRegistrationUpdatesManagerModels()
 {
@@ -268,8 +257,9 @@ void LoggingCategoryModelTest::_testWorkerRegistrationUpdatesManagerModels()
     std::atomic_bool wrongThread = false;
     QObject connectionContext;
     const auto checkThread = [&] {
-        if (QThread::currentThread() != manager->thread())
+        if (QThread::currentThread() != manager->thread()) {
             wrongThread = true;
+        }
     };
     connect(flat, &QAbstractItemModel::rowsInserted, &connectionContext, checkThread, Qt::DirectConnection);
     connect(tree, &QAbstractItemModel::rowsInserted, &connectionContext, checkThread, Qt::DirectConnection);
@@ -283,8 +273,18 @@ void LoggingCategoryModelTest::_testWorkerRegistrationUpdatesManagerModels()
     QCOMPARE(flatInserted.count(), 1);
     QCOMPARE(treeInserted.count(), 2);  // The unique parent and its leaf.
     QVERIFY(!wrongThread);
-    const auto root = tree->match(tree->index(0, 0), static_cast<int>(LoggingCategoryTreeModel::Roles::FullNameRole),
-                                  name, 2, Qt::MatchExactly | Qt::MatchRecursive);
+    const auto root = tree->match(tree->index(0, 0), static_cast<int>(LoggingCategoryTreeModel::Roles::FullNameRole), name, 2, Qt::MatchExactly | Qt::MatchRecursive);
     QCOMPARE(root.size(), 1);
     QCOMPARE(flat->findByFullName(name)->thread(), manager->thread());
+}
+
+void LoggingCategoryModelTest::_testQtPrintsNoStreamUrls()
+{
+    // Qt's player prints them, passwords included, where this category's info messages are on.
+    const QLoggingCategory mediaDataHolder("qt.multimedia.ffmpeg.mediadataholder");
+    QVERIFY(!mediaDataHolder.isInfoEnabled());
+    QVERIFY(mediaDataHolder.isWarningEnabled());
+    // Qt's other categories keep theirs.
+    const QLoggingCategory other("qt.multimedia.ffmpeg");
+    QVERIFY(other.isInfoEnabled());
 }

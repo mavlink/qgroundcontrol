@@ -9,48 +9,20 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "GPSCorrectionManager.h"
 #include "ManualScheduler.h"
+#include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIP/Support/NTRIPTestHelpers.h"
 #include "NTRIP/Support/ScriptedNTRIPCaster.h"
+#include "NTRIPHttpSession.h"
 #include "NTRIPManager.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
-#include "QGCNetworkAvailabilityMonitor.h"
 #include "RTCMFramer.h"
 #include "Support/GPSTestHelpers.h"
 
 using namespace GPSTest;
-
-namespace {
-constexpr std::chrono::milliseconds SettingsDebounce{250};
-
-void initialize(NTRIPManager& manager, const NTRIPManager::Configuration& configuration = mockCasterConfiguration())
-{
-    manager.setConfiguration(configuration);
-    manager.init();
-}
-
-class FakeNetworkMonitor : public QGCNetworkAvailabilityMonitor
-{
-public:
-    explicit FakeNetworkMonitor(bool hasNetwork)
-        : QGCNetworkAvailabilityMonitor(hasNetwork, nullptr)
-    {}
-
-    void setHasNetwork(bool hasNetwork) { _setAvailable(hasNetwork); }
-};
-}  // namespace
-
-void NTRIPManagerTest::_fail(MockNTRIPTransport* transport, const QString& detail, NTRIPError code,
-                             std::chrono::milliseconds retryAfter)
-{
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("NTRIP error:.*") + QRegularExpression::escape(detail)));
-    transport->simulateError(code, detail, retryAfter);
-    deliverQueuedCalls();
-    verifyExpectedLogMessage();
-}
 
 void NTRIPManagerTest::_stopFromIdleIsNoop()
 {
@@ -108,12 +80,12 @@ void NTRIPManagerTest::_stopCancelsDeferredSettings()
         manager._stop();
     }
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(replacement->startCount, 0);
     if (shutdown) {
         changed.connection.mountpoint = QStringLiteral("AFTER_SHUTDOWN");
         manager.setConfiguration(changed);
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
         QCOMPARE(replacement->startCount, 0);
     }
     manager._start();
@@ -161,10 +133,10 @@ void NTRIPManagerTest::_newSessionRetryBudget()
         manager._start();
     } else if (action == 1) {
         manager.setConfiguration(mockCasterConfiguration(false));
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
         transport = injectMockTransport(manager);
         manager.setConfiguration(mockCasterConfiguration(true));
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     } else if (action == 2) {
         failWithExpectedDelay(std::chrono::seconds(4));
     } else {
@@ -204,8 +176,7 @@ void NTRIPManagerTest::_statusCallbackStopsTransition()
     });
     manager._start();
     // Observers see the settled state after the transport has started, never a half-entered state.
-    QCOMPARE(observed, (QList<NTRIPManager::ConnectionStatus>{NTRIPManager::ConnectionStatus::Connecting,
-                                                              NTRIPManager::ConnectionStatus::Disconnected}));
+    QCOMPARE(observed, (QList<NTRIPManager::ConnectionStatus>{NTRIPManager::ConnectionStatus::Connecting, NTRIPManager::ConnectionStatus::Disconnected}));
     QCOMPARE(transport->startCount, 1);
     QCOMPARE(transport->stopCount, 1);
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
@@ -256,35 +227,6 @@ void NTRIPManagerTest::_plaintextCredentialWarningIsVisibleState()
     QVERIFY(mgr.securityWarning().isEmpty());
 }
 
-void NTRIPManagerTest::_certificatePinWriteBackKeepsConnection()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    auto configuration = mockCasterConfiguration();
-    configuration.connection.useTls = true;
-    configuration.connection.allowSelfSignedCerts = true;
-    auto* transport = injectMockTransport(manager, true);
-    initialize(manager, configuration);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
-    auto* replacement = injectMockTransport(manager, true);
-    QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
-
-    const QString pin = QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
-    emit transport->certificatePinned(pin);
-    QCOMPARE(pins.size(), 1);
-    QCOMPARE(pins.first().first().toString(), pin);
-
-    // The settings store the pin and apply it back; the connection that trusted the certificate stays up.
-    configuration.connection.pinnedCertificate = pin;
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(pins.size(), 1);
-    QCOMPARE(transport->stopCount, 0);
-    QCOMPARE(replacement->startCount, 0);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
-    manager._stop();
-}
-
 void NTRIPManagerTest::_optingOutForgetsCertificatePin_data()
 {
     QTest::addColumn<bool>("allowSelfSigned");
@@ -299,8 +241,7 @@ void NTRIPManagerTest::_optingOutForgetsCertificatePin()
     QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
     auto configuration = mockCasterConfiguration(false);
     configuration.connection.allowSelfSignedCerts = allowSelfSigned;
-    configuration.connection.pinnedCertificate =
-        QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
+    configuration.connection.pinnedCertificate = QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
     manager.setConfiguration(configuration);
     QCOMPARE(pins.size(), allowSelfSigned ? 0 : 1);
     if (!allowSelfSigned) {
@@ -309,42 +250,72 @@ void NTRIPManagerTest::_optingOutForgetsCertificatePin()
     QCOMPARE(manager.configuration().connection.pinnedCertificate.isEmpty(), !allowSelfSigned);
 }
 
-// ---------------------------------------------------------------------------
-// Reconnect backoff (migrated from NTRIPReconnectPolicyTest)
-// ---------------------------------------------------------------------------
+void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling_data()
+{
+    QTest::addColumn<bool>("delivered");
+    QTest::addColumn<bool>("restarted");
+    QTest::newRow("never-delivered") << false << false;
+    QTest::newRow("delivered") << true << false;
+    QTest::newRow("delivered-before-restart") << true << true;
+}
 
 void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
 {
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    auto* transport = injectMockTransport(manager);
-    initialize(manager);
+    QFETCH(bool, delivered);
+    QFETCH(bool, restarted);
+    ScriptedNTRIP ntrip;
+    // Trying the other caster must not forget that the connection worked.
+    auto configuration = mockCasterConfiguration();
+    configuration.failover = delivered && !restarted;
+    configuration.savedCasters = {savedCaster(QStringLiteral("Backup"))};
+    ntrip.manager.setConfiguration(configuration);
+    auto* transport = ntrip.nextTransport(delivered);
+    ntrip.manager.init();
+    if (delivered) {
+        transport->simulateRtcmData(GPSTest::rtcmMessage(1005), ntrip.scheduler.nowMs());
+        deliverQueuedCalls();
+    }
+    if (restarted) {
+        ntrip.manager._stop();
+        transport = ntrip.nextTransport();
+        ntrip.manager._start();
+    }
 
     constexpr int ATTEMPTS = 100;
     for (int attempt = 1; attempt <= ATTEMPTS; ++attempt) {
         _fail(transport, QStringLiteral("refused"));
-        QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
-        transport = injectMockTransport(manager);
-        QVERIFY(scheduler.advanceBy(std::chrono::seconds(30)));
+        QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+        transport = ntrip.nextTransport();
+        QVERIFY(advanceToReconnect(ntrip.manager, ntrip.scheduler));
         QCOMPARE(transport->startCount, 1);
     }
     _fail(transport, QStringLiteral("last refusal"));
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
-    QCOMPARE(manager.statusMessage(),
-             QStringLiteral("Gave up after %1 reconnect attempts: last refusal").arg(ATTEMPTS));
+    if (delivered && !restarted) {
+        QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+        return;
+    }
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
+    QCOMPARE(ntrip.manager.statusMessage(), QStringLiteral("Gave up after %1 reconnect attempts: last refusal").arg(ATTEMPTS));
 }
 
 void NTRIPManagerTest::_reconnectCancelStopsTimer()
 {
+    using namespace std::chrono_literals;
     ManualScheduler scheduler;
     NTRIPManager mgr(nullptr, &scheduler);
     auto* transport = injectMockTransport(mgr);
     initialize(mgr);
-    _fail(transport, QStringLiteral("cancel"));
+    _fail(transport, QStringLiteral("busy"), NTRIPError::HttpError, 5s);
     auto* retry = injectMockTransport(mgr);
+    QSignalSpy changes(&mgr, &NTRIPManager::statusMessageChanged);
+    QVERIFY(scheduler.advanceBy(1s));
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(mgr.statusMessage().contains(QStringLiteral("in 4s: busy")));
     mgr._stop();
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    changes.clear();
+    QVERIFY(scheduler.advanceBy(5s));
+    QVERIFY(changes.isEmpty());
     QCOMPARE(retry->startCount, 0);
 }
 
@@ -367,9 +338,37 @@ void NTRIPManagerTest::_reconnectBackoffResetsOnCorrections()
     for (const int seconds : {1, 2, 4}) {
         dropAfterHandshake(seconds);
     }
-    transport->simulateRtcmData(GPSTest::rtcmMessage(1005), 1005, scheduler.nowMs());
+    transport->simulateRtcmData(GPSTest::rtcmMessage(1005), scheduler.nowMs());
     deliverQueuedCalls();
     dropAfterHandshake(1);
+}
+
+void NTRIPManagerTest::_correctionLossDuringRetry()
+{
+    CorrectionFixture fixture(std::nullopt);
+    fixture.links.first().vehicles = {{1, true}};
+    NTRIPManager manager(nullptr, &fixture.scheduler, {.corrections = &fixture.corrections});
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager);
+    const auto frame = rtcmMsmFrame(1077, 9);
+    transport->simulateRtcmData(frame, fixture.scheduler.nowMs());
+    deliverQueuedCalls();
+    QCOMPARE(fixture.corrections.completeFrames(), 1ULL);
+    _fail(transport, QStringLiteral("caster closed"), NTRIPError::ServerDisconnected);
+    auto* retry = injectMockTransport(manager, true);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(retry->startCount, 1);
+    QCOMPARE(fixture.shown.size(), 1);
+
+    retry->simulateRtcmData(frame, fixture.scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+    manager._stop();
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown.size(), 1);
+    QCOMPARE(fixture.spoken.size(), 2);
 }
 
 void NTRIPManagerTest::_reconnectWaitsForNetworkAtFailure()
@@ -485,8 +484,7 @@ void NTRIPManagerTest::_duplicateTransportErrorsScheduleOneRetry()
     auto* transport = injectMockTransport(mgr);
     initialize(mgr);
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Connecting);
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("NTRIP error:.*first failure")));
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*first failure")));
     transport->simulateError(NTRIPError::SocketError, QStringLiteral("first failure"));
     transport->simulateError(NTRIPError::ServerDisconnected, QStringLiteral("duplicate failure"));
     deliverQueuedCalls();
@@ -540,6 +538,7 @@ void NTRIPManagerTest::_retryPolicy_data()
     QTest::newRow("invalid-config-with-hint") << qint64(17000) << 0 << true << NTRIPError::InvalidConfig << 0;
     QTest::newRow("tls-certificate") << qint64(0) << 0 << true << NTRIPError::SslError << 0;
     QTest::newRow("request-rejected") << qint64(17000) << 0 << true << NTRIPError::RequestRejected << 0;
+    QTest::newRow("not-rtcm") << qint64(0) << 0 << true << NTRIPError::InvalidStream << 0;
 }
 
 void NTRIPManagerTest::_retryPolicy()
@@ -564,8 +563,7 @@ void NTRIPManagerTest::_retryPolicy()
     }
 
     _fail(transport, QStringLiteral("retry test"), code, std::chrono::milliseconds{retryAfterMs});
-    QCOMPARE(manager.connectionStatus(),
-             expectedDelayMs ? NTRIPManager::ConnectionStatus::Reconnecting : NTRIPManager::ConnectionStatus::Error);
+    QCOMPARE(manager.connectionStatus(), expectedDelayMs ? NTRIPManager::ConnectionStatus::Reconnecting : NTRIPManager::ConnectionStatus::Error);
     if (expectedDelayMs) {
         QVERIFY(manager.statusMessage().contains(QString::number(expectedDelayMs / 1000)));
         auto* retry = injectMockTransport(manager);
@@ -584,9 +582,53 @@ void NTRIPManagerTest::_retryPolicy()
     QVERIFY(manager.statusMessage().contains(QStringLiteral("1s")));
 }
 
-void NTRIPManagerTest::_httpRetryAfterReachesManager()
+void NTRIPManagerTest::_retryAfterCorrections_data()
 {
-    // Compressed error bodies and authentication failures are NTRIPHttpCodecTest's and _retryPolicy's.
+    QTest::addColumn<NTRIPError>("code");
+    QTest::newRow("missing-mountpoint") << NTRIPError::InvalidMountpoint;
+    QTest::newRow("invalid-stream") << NTRIPError::InvalidStream;
+}
+
+void NTRIPManagerTest::_retryAfterCorrections()
+{
+    QFETCH(NTRIPError, code);
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto* transport = injectMockTransport(manager, true);
+    auto configuration = mockCasterConfiguration();
+    configuration.filter.whitelist = QStringLiteral("1077");
+    initialize(manager, configuration);
+    // Even a filtered frame proves the mountpoint previously served corrections.
+    transport->simulateRtcmData(rtcmMessage(1005), scheduler.nowMs());
+    deliverQueuedCalls();
+    _fail(transport, QStringLiteral("stream ended"));
+    transport = injectMockTransport(manager);
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    _fail(transport, QStringLiteral("stream unavailable"), code);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+
+    auto changed = manager.configuration();
+    changed.connection.mountpoint = QStringLiteral("OTHER");
+    transport = injectMockTransport(manager);
+    manager.setConfiguration(changed);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
+    _fail(transport, QStringLiteral("stream unavailable"), code);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
+}
+
+void NTRIPManagerTest::_httpRetryPolicy_data()
+{
+    QTest::addColumn<QByteArray>("status");
+    QTest::addColumn<bool>("retryable");
+    QTest::newRow("retry-after") << QByteArray("503 Unavailable") << true;
+    QTest::newRow("redirect") << QByteArray("301 Moved Permanently") << false;
+    QTest::newRow("unknown-mountpoint") << QByteArray("404 Not Found") << false;
+}
+
+void NTRIPManagerTest::_httpRetryPolicy()
+{
+    QFETCH(QByteArray, status);
+    QFETCH(bool, retryable);
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     ManualScheduler scheduler;
@@ -598,17 +640,17 @@ void NTRIPManagerTest::_httpRetryAfterReachesManager()
     auto* connection = caster.waitForConnection(TestTimeout::shortMs());
     QVERIFY(connection && connection->peer);
     QVERIFY(connection->waitForRequest(TestTimeout::shortMs()).startsWith("GET /TEST HTTP/1.1"));
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*503")));
-    const QByteArray response = "HTTP/1.1 503 Error\r\nRetry-After: 17\r\nContent-Length: 0\r\n\r\n";
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*") + QString::fromLatin1(status.first(3))));
+    const QByteArray response = "HTTP/1.1 " + status + "\r\nRetry-After: 17\r\nContent-Length: 0\r\n\r\n";
     QCOMPARE(connection->write(response), response.size());
-    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting,
-                              TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(manager.connectionStatus() != NTRIPManager::ConnectionStatus::Connecting, TestTimeout::shortMs());
     verifyExpectedLogMessage();
+    QCOMPARE(manager.connectionStatus(), retryable ? NTRIPManager::ConnectionStatus::Reconnecting : NTRIPManager::ConnectionStatus::Error);
     auto* retry = injectMockTransport(manager);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(17) - std::chrono::milliseconds(1)));
     QCOMPARE(retry->startCount, 0);
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
-    QCOMPARE(retry->startCount, 1);
+    QCOMPARE(retry->startCount, retryable ? 1 : 0);
 }
 
 void NTRIPManagerTest::_retryPublicationSuperseded()
@@ -622,8 +664,7 @@ void NTRIPManagerTest::_retryPublicationSuperseded()
     bool replaced = false;
     // An observer of the Reconnecting status restarts the manager; the retry already scheduled must not fire.
     connect(&manager, &NTRIPManager::connectionStatusChanged, this, [&]() {
-        if (manager.connectionStatus() != NTRIPManager::ConnectionStatus::Reconnecting ||
-            std::exchange(replaced, true)) {
+        if (manager.connectionStatus() != NTRIPManager::ConnectionStatus::Reconnecting || std::exchange(replaced, true)) {
             return;
         }
         manager._stop();
@@ -658,7 +699,7 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
 {
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     NTRIPManager mgr(nullptr, nullptr, {.corrections = &corrections});
     auto configuration = mockCasterConfiguration(false);
     configuration.connection.username = QStringLiteral("private-user");
@@ -676,24 +717,23 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
     QTRY_COMPARE_WITH_TIMEOUT(first->startCount, 1, TestTimeout::shortMs());
     const QByteArray frame = GPSTest::rtcmMessage(1005);
     const qint64 receivedAtMs = GPSTest::nowMs() - 10;
-    first->simulateRtcmData(frame, 1005, receivedAtMs);
+    first->simulateRtcmData(frame, receivedAtMs);
     QCOMPARE(observed.size(), 1);
-    const auto result = qvariant_cast<RTCMDecodedFrame>(observed[0][0]);
+    const auto result = frameAt(observed);
     QCOMPARE(result.data, frame);
     QCOMPARE(result.messageId, 1005);
     QCOMPARE(result.receivedAtMs, receivedAtMs);
-    QVERIFY(result.valid && !result.filtered);
+    QVERIFY(result.valid);
     QVERIFY(routed.isEmpty());
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 1);
     QCOMPARE(routed[0], frame);
     QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
     // The stream is named by the caster endpoint, without credentials.
-    QTRY_COMPARE_WITH_TIMEOUT(corrections.selectedStream().instanceId,
-                              QStringLiteral("ntrips://caster.example.com:2101/TEST"), TestTimeout::shortMs());
+    QTRY_COMPARE_WITH_TIMEOUT(corrections.selectedStream().instanceId, QStringLiteral("ntrips://caster.example.com:2101/TEST"), TestTimeout::shortMs());
     QCOMPARE(corrections.selectedStream().source, static_cast<int>(GPSCorrectionSettings::Ntrip));
 
-    first->simulateRtcmData(frame, 1005);
+    first->simulateRtcmData(frame);
     mgr._stop();
     auto* second = injectMockTransport(mgr);
     mgr._start();
@@ -703,7 +743,7 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
     QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
     const qint64 expiredAgeMs = GPSCorrectionSelector::FRESHNESS_TIMEOUT.count() + 6000;
     const qint64 expiredAtMs = GPSTest::nowMs() - expiredAgeMs;
-    second->simulateRtcmData(frame, 1005, expiredAtMs);
+    second->simulateRtcmData(frame, expiredAtMs);
     QCOMPARE(mgr.connectionStats()->messagesReceived(), quint32(0));
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 1);
@@ -714,7 +754,7 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
     QVERIFY(mgr.connectionStats()->dataStale());
 
     // How older frames age the statistics is NTRIPConnectionStatsTest's.
-    second->simulateRtcmData(frame, 1005);
+    second->simulateRtcmData(frame);
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 2);
     QCOMPARE(routed[1], frame);
@@ -725,11 +765,46 @@ void NTRIPManagerTest::_correctionIngressKeepsSessionAndIdentity()
     QVERIFY(!mgr.connectionStats()->dataStale());
 }
 
-void NTRIPManagerTest::_factChangesReconfigureTransport_data()
+void NTRIPManagerTest::_waitingForFirstCorrections()
 {
-    QTest::addColumn<QString>("setting");
-    QTest::newRow("cold-whitelist") << QStringLiteral("whitelist");
-    QTest::newRow("hot-mountpoint") << QStringLiteral("mountpoint");
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    QList<QByteArray> routed;
+    captureVehiclePackets(corrections, routed);
+    bool available = false;
+    NTRIPManager manager(nullptr, &scheduler, {.corrections = &corrections});
+    manager.setGgaPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, [&]() { return available ? ggaObservation(QGeoCoordinate(47, 8)) : std::nullopt; });
+    auto configuration = mockCasterConfiguration();
+    configuration.connection = caster.connectionConfig();
+    initialize(manager, configuration);
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest().startsWith("GET /TEST HTTP/1.1"));
+    const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n";
+    QCOMPARE(connection->write(response), response.size());
+    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected, TestTimeout::mediumMs());
+    QVERIFY(scheduler.advanceBy(std::chrono::minutes(3)));
+    QVERIFY(manager.statusMessage().contains(QStringLiteral("waiting for a position")));
+    QCOMPARE(connection->peer->bytesAvailable(), 0);
+
+    available = true;
+    QVERIFY(scheduler.advanceBy(NTRIPGgaReporter::FAST_RETRY_INTERVAL));
+    QTRY_VERIFY_WITH_TIMEOUT(connection->peer->canReadLine(), TestTimeout::mediumMs());
+    const auto gga = connection->peer->readLine();
+    QVERIFY(checksumValid(gga));
+    QVERIFY(gga.startsWith("$GPGGA,"));
+    const auto fields = gga.split(',');
+    QCOMPARE(fields.size(), 15);
+    QVERIFY(fields.at(NMEA::Field::GGA_ALTITUDE).isEmpty());
+    QVERIFY(manager.statusMessage().contains(QStringLiteral("waiting for corrections")));
+
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(90)));
+    const auto frame = rtcmMessage(1005);
+    QCOMPARE(connection->write(frame), frame.size());
+    QTRY_COMPARE_WITH_TIMEOUT(routed, QList<QByteArray>{frame}, TestTimeout::mediumMs());
+    QCOMPARE(manager.statusMessage(), NTRIPManager::tr("Connected"));
 }
 
 void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()
@@ -748,8 +823,7 @@ void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()
     QCOMPARE(transport->sentNmea.size(), 1);
     QSignalSpy transitions(&manager, &NTRIPManager::connectionStatusChanged);
 
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Inject GGA position providers before initializing NTRIP")));
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Inject GGA position providers before initializing NTRIP")));
     manager.setGgaPositionProvider(Source::GCSPosition, []() { return std::optional<GPSObservation>{}; });
     verifyExpectedLogMessage();
     configuration.gga = {Source::GCSPosition, std::chrono::seconds{1}};
@@ -763,9 +837,8 @@ void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()
     manager._stop();
 }
 
-void NTRIPManagerTest::_factChangesReconfigureTransport()
+void NTRIPManagerTest::_mountpointChangeReplacesStream()
 {
-    QFETCH(QString, setting);
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
     NTRIPManager mgr(nullptr, &scheduler, {.corrections = &corrections});
@@ -779,47 +852,163 @@ void NTRIPManagerTest::_factChangesReconfigureTransport()
     QCOMPARE(first->startCount, 1);
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
-    first->simulateRtcmData(GPSTest::rtcmMessage(1005), 1005, scheduler.nowMs());
+    captureVehiclePackets(corrections, routed);
+    first->simulateRtcmData(GPSTest::rtcmMessage(1005), scheduler.nowMs());
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 1);
 
     auto* second = injectMockTransport(mgr, true);
-    const bool reconnect = setting == QStringLiteral("mountpoint");
     auto changed = configuration;
-    if (reconnect) {
-        changed.connection.mountpoint = QStringLiteral("REPLACEMENT");
-    } else {
-        changed.filter.whitelist = QStringLiteral("1077");
-    }
+    changed.connection.mountpoint = QStringLiteral("REPLACEMENT");
     mgr.setConfiguration(changed);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(second->startCount, reconnect ? 1 : 0);
-    QCOMPARE(stops, reconnect ? 1 : 0);
-    auto* active = reconnect ? second : first;
-    QCOMPARE(active->startCount, 1);
-    QCOMPARE(active->stopCount, 0);
-    if (setting == QStringLiteral("whitelist")) {
-        QCOMPARE(active->lastWhitelist, QVector<int>{1077});
-        active->simulateRtcmData(GPSTest::rtcmMessage(1005), 1005, scheduler.nowMs());
-    }
-    const auto frame = GPSTest::rtcmMessage(1077);
-    active->simulateRtcmData(frame, 1077, scheduler.nowMs() - 10);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
+    QCOMPARE(stops, 1);
+    QCOMPARE(second->startCount, 1);
+    QCOMPARE(second->stopCount, 0);
+    const auto frame = GPSTest::rtcmMessage(1005);
+    second->simulateRtcmData(frame, scheduler.nowMs() - 10);
     deliverQueuedCalls();
     QCOMPARE(routed.size(), 2);
     QCOMPARE(routed[1], frame);
-    // Only a reconnect names a new stream.
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
-    QCOMPARE(corrections.selectedStream().instanceId,
-             reconnect ? QStringLiteral("ntrip://caster.example.com:2101/REPLACEMENT")
-                       : QStringLiteral("ntrip://caster.example.com:2101/TEST"));
+    QCOMPARE(corrections.selectedStream().instanceId, QStringLiteral("ntrip://caster.example.com:2101/REPLACEMENT"));
     changed.enabled = false;
     mgr.setConfiguration(changed);
     mgr.setConfiguration(changed);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
     QCOMPARE(corrections.state(), GPSCorrectionManager::State::Inactive);
+}
+
+void NTRIPManagerTest::_messageFilter_data()
+{
+    QTest::addColumn<QString>("filter");
+    QTest::addColumn<QList<int>>("expected");
+    QTest::newRow("blank") << QStringLiteral(" ") << QList<int>{1, 1005, 1077, 4095};
+    QTest::newRow("bounds") << QStringLiteral("1,4095") << QList<int>{1, 4095};
+    QTest::newRow("repeated") << QStringLiteral(" 1005,, 1077,1005,") << QList<int>{1005, 1077};
+    QTest::newRow("invalid-entry") << QStringLiteral("1005,abc,1077") << QList<int>{};
+    QTest::newRow("bad-separator") << QStringLiteral("1005;1077") << QList<int>{};
+    QTest::newRow("commas-only") << QStringLiteral(", ,") << QList<int>{};
+    QTest::newRow("zero") << QStringLiteral("0,1005") << QList<int>{};
+    QTest::newRow("negative") << QStringLiteral("-1") << QList<int>{};
+    QTest::newRow("too-large") << QStringLiteral("1005,4096") << QList<int>{};
+}
+
+void NTRIPManagerTest::_messageFilter()
+{
+    QFETCH(QString, filter);
+    QFETCH(QList<int>, expected);
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    NTRIPManager manager(nullptr, &scheduler, {.corrections = &corrections});
+    auto config = mockCasterConfiguration();
+    config.filter.whitelist = filter;
+    auto* transport = injectMockTransport(manager, true);
+    QList<QByteArray> routed;
+    captureVehiclePackets(corrections, routed);
+    initialize(manager, config);
+    for (const int id : {1, 1005, 1077, 4095}) {
+        transport->simulateRtcmData(rtcmMessage(id), scheduler.nowMs());
+    }
+    deliverQueuedCalls();
+    QList<QByteArray> frames;
+    for (const int id : expected) {
+        frames.append(rtcmMessage(id));
+    }
+    QCOMPARE(routed, frames);
+    QCOMPARE(manager.connectionStats()->messagesReceived(), quint32(4));
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    QCOMPARE(manager.messageFilterError().isEmpty(), !expected.isEmpty());
+}
+
+void NTRIPManagerTest::_unmatchedFilterPreview()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto config = mockCasterConfiguration();
+    config.filter.whitelist = QStringLiteral("1006");
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager, config);
+    for (const int id : {1127, 1077, 1005, 1087, 1097, 1074, 1084, 1094, 1077}) {
+        transport->simulateRtcmData(rtcmMessage(id), scheduler.nowMs());
+    }
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    const QString ids = QStringLiteral("1005, 1074, 1077, 1084, 1087, 1094, 1097, 1127");
+    QVERIFY(manager.messageFilterError().contains(ids));
+    QVERIFY(!manager.messageFilterError().contains(QStringLiteral("...")));
+
+    transport->simulateRtcmData(rtcmMessage(1230), scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(manager.messageFilterError().contains(ids + QStringLiteral(", ...")));
+    QVERIFY(!manager.messageFilterError().contains(QStringLiteral("1230")));
+
+    // Only the display is truncated; an ID beyond the preview still matches.
+    config.filter.whitelist = QStringLiteral("1230");
+    manager.setConfiguration(config);
+    QVERIFY(manager.messageFilterError().isEmpty());
+}
+
+void NTRIPManagerTest::_filterChangesWhileStreaming()
+{
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    NTRIPManager manager(nullptr, &scheduler, {.corrections = &corrections});
+    auto* transport = injectMockTransport(manager, true);
+    QList<QByteArray> routed;
+    captureVehiclePackets(corrections, routed);
+    auto config = mockCasterConfiguration();
+    config.filter.whitelist = QStringLiteral("1005");
+    initialize(manager, config);
+    const auto frame = rtcmMessage(1077);
+    transport->simulateRtcmData(frame, scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(routed.isEmpty());
+    QVERIFY(corrections.messageCounts().isEmpty());
+    QVERIFY(manager.messageFilterError().contains(QStringLiteral("1077")));
+    QVERIFY(!manager.connectionStats()->dataStale());
+
+    config.filter.whitelist = QStringLiteral("1077");
+    manager.setConfiguration(config);
+    transport->simulateRtcmData(frame, scheduler.nowMs());
+    const auto station = rtcmStation1005();
+    transport->simulateRtcmData(station, scheduler.nowMs());
+    deliverQueuedCalls();
+    QCOMPARE(routed, QList<QByteArray>{frame});
+    QVERIFY(manager.messageFilterError().isEmpty());
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    QCOMPARE(corrections.selectedStream().instanceId, QStringLiteral("ntrip://caster.example.com:2101/TEST"));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 1}}));
+    QVERIFY(!corrections.basePosition().isValid());
+    QCOMPARE(manager.connectionStats()->messageCountsById(), (QList<RTCMMessageCount>{{1005, 1}, {1077, 2}}));
+
+    config.filter.whitelist = QStringLiteral("1077,invalid");
+    manager.setConfiguration(config);
+    transport->simulateRtcmData(frame, scheduler.nowMs());
+    deliverQueuedCalls();
+    QCOMPARE(routed.size(), 1);
+    QVERIFY(!manager.messageFilterError().isEmpty());
+    config.filter.whitelist = QStringLiteral("1005");
+    manager.setConfiguration(config);
+    QVERIFY(manager.messageFilterError().isEmpty());
+    // The last 1005 expires one statistics tick before the last 1077.
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT - std::chrono::seconds(1)));
+    QVERIFY(!manager.connectionStats()->dataStale());
+    QVERIFY(manager.messageFilterError().contains(QStringLiteral("1077")));
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(manager.connectionStats()->dataStale());
+    QVERIFY(manager.messageFilterError().isEmpty());
+    transport->simulateRtcmData(station, scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
+    QCOMPARE(routed, (QList<QByteArray>{frame, station}));
+    QVERIFY(corrections.basePosition().isValid());
+    QCOMPARE(transport->startCount, 1);
+    QCOMPARE(transport->stopCount, 0);
 }
 
 void NTRIPManagerTest::_transportDiagnosticsReachManager()
@@ -833,7 +1022,7 @@ void NTRIPManagerTest::_transportDiagnosticsReachManager()
     configuration.filter.whitelist = QStringLiteral("1005");
     mgr.setConfiguration(configuration);
     QList<QByteArray> routed;
-    captureVehicleFrames(corrections, routed);
+    captureVehiclePackets(corrections, routed);
     mgr._start();
     auto* connection = caster.waitForConnection(TestTimeout::shortMs());
     QVERIFY(connection && connection->peer);
@@ -845,12 +1034,109 @@ void NTRIPManagerTest::_transportDiagnosticsReachManager()
     expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid RTCM frame")));
     const QByteArray response = okChunkedResponse(accepted + filtered + rejected, false);
     QCOMPARE(connection->write(response), response.size());
-    QTRY_COMPARE_WITH_TIMEOUT(mgr.connectionStats()->messagesReceived(), quint32(1), TestTimeout::shortMs());
+    QTRY_COMPARE_WITH_TIMEOUT(mgr.connectionStats()->messagesReceived(), quint32(2), TestTimeout::shortMs());
     verifyExpectedLogMessage();
     deliverQueuedCalls();
     // Only the whitelisted valid frame reaches vehicles; the filtered and the corrupt one do not.
     QCOMPARE(routed, QList<QByteArray>{accepted});
+
+    // The existing socket keeps receiving frames while an invalid filter blocks all NTRIP forwarding.
+    const auto chunk = httpChunk(filtered);
+    configuration.filter.whitelist = QStringLiteral("1077;1087");
+    mgr.setConfiguration(configuration);
+    QCOMPARE(connection->write(chunk), chunk.size());
+    QTRY_COMPARE_WITH_TIMEOUT(mgr.connectionStats()->messagesReceived(), quint32(3), TestTimeout::shortMs());
+    QCOMPARE(routed.size(), 1);
+    configuration.filter.whitelist.clear();
+    mgr.setConfiguration(configuration);
+    QCOMPARE(connection->write(chunk), chunk.size());
+    QTRY_COMPARE_WITH_TIMEOUT(routed.size(), 2, TestTimeout::shortMs());
+    QCOMPARE(routed.last(), filtered);
     mgr._stop();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPManagerTest, TestLabel::Unit)
+void NTRIPManagerTest::_version1CasterIsRemembered()
+{
+    using Status = NTRIPManager::ConnectionStatus;
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto configuration = mockCasterConfiguration();
+    configuration.connection = caster.connectionConfig();
+    QList<Status> observed;
+    connect(&manager, &NTRIPManager::connectionStatusChanged, this, [&]() { observed.append(manager.connectionStatus()); });
+    const QRegularExpression failure(QStringLiteral("NTRIP error:"));
+
+    // The caster closes the request and serves its repeat in NTRIP version 1 form: one attempt, and not a failed one.
+    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, repeatedInVersion1());
+    initialize(manager, configuration);
+    auto* connection = caster.waitForVersion1Request(TestTimeout::shortMs());
+    QVERIFY(connection && connection->peer);
+    verifyExpectedLogMessage();
+    const QByteArray stream = "ICY 200 OK\r\n" + GPSTest::rtcmMessage(1005);
+    QCOMPARE(connection->write(stream), stream.size());
+    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStats()->messagesReceived(), quint32(1), TestTimeout::shortMs());
+    QCOMPARE(observed, (QList<Status>{Status::Connecting, Status::Connected}));
+
+    // The mountpoint browser now asks this caster in version 1 form at once.
+    manager.fetchMountpoints();
+    auto* fetch = caster.waitForConnection(TestTimeout::shortMs());
+    QVERIFY(fetch && fetch->peer);
+    QVERIFY(fetch->waitForRequest(TestTimeout::shortMs()).startsWith("GET / HTTP/1.0\r\n"));
+    manager.sourceTableController()->cancel();
+
+    // So does a reconnect.
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, failure);
+    connection->disconnectFromHost();
+    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), Status::Reconnecting, TestTimeout::shortMs());
+    verifyExpectedLogMessage();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    connection = caster.waitForConnection(TestTimeout::shortMs());
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest(TestTimeout::shortMs()).startsWith("GET /TEST HTTP/1.0\r\n"));
+
+    // A version 1 request the caster closes without an answer is not repeated, and the next attempt starts over.
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, failure);
+    connection->disconnectFromHost();
+    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), Status::Reconnecting, TestTimeout::shortMs());
+    verifyExpectedLogMessage();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(2)));
+    connection = caster.waitForConnection(TestTimeout::shortMs());
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest(TestTimeout::shortMs()).startsWith("GET /TEST HTTP/1.1\r\n"));
+    manager.shutdown();
+}
+
+void NTRIPManagerTest::_casterChangeClearsListAndPendingFetch()
+{
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    NTRIPManager manager;
+    auto config = mockCasterConfiguration(false);
+    config.connection = caster.connectionConfig();
+    manager.setConfiguration(config);
+    auto* const controller = manager.sourceTableController();
+    manager.fetchMountpoints();
+    QVERIFY(caster.serveSourceTable(QStringLiteral("STR;BASE;Station\r\nENDSOURCETABLE\r\n")));
+    QTRY_COMPARE_WITH_TIMEOUT(controller->mountpointCount(), 1, TestTimeout::mediumMs());
+    controller->setMountpointFilter(QStringLiteral("BASE"));
+
+    config.connection.mountpoint = QStringLiteral("BASE");
+    manager.setConfiguration(config);
+    QCOMPARE(controller->mountpointCount(), 1);
+    config.connection = connectionConfig(1);
+    manager.setConfiguration(config);
+    QCOMPARE(controller->mountpointCount(), 0);
+    QVERIFY(controller->mountpointFilter().isEmpty());
+
+    config.connection = caster.connectionConfig();
+    manager.setConfiguration(config);
+    manager.fetchMountpoints();
+    QCOMPARE(controller->fetchStatus(), NTRIPSourceTableController::FetchStatus::InProgress);
+    config.connection.username = QStringLiteral("another");
+    manager.setConfiguration(config);
+    QCOMPARE(controller->fetchStatus(), NTRIPSourceTableController::FetchStatus::Idle);
+}
+
+UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPManagerTest)

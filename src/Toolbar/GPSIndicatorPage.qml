@@ -12,7 +12,6 @@ ToolIndicatorPage {
     id: root
     showExpand: true
 
-    readonly property GPSReceiver _receiver: QGroundControl.gpsManager.receiver
     readonly property NTRIPSettings _ntripSettings: QGroundControl.settingsManager.ntripSettings
     // Connecting to a configured caster is the common field action, so it is offered without opening settings.
     readonly property bool _ntripConfigured: root._ntripSettings.userVisible
@@ -42,7 +41,7 @@ ToolIndicatorPage {
     }
 
     // A resilience state, shown while the receiver reports it.
-    component StateLabel: LabelledLabel {
+    component StateLabel: GPSWrappingRow {
         required property bool reported
         required property Fact fact
 
@@ -55,9 +54,8 @@ ToolIndicatorPage {
         id: group
 
         required property VehicleGPSFactGroup facts
-        readonly property bool reported: !!facts
-                                         && (facts.jammingReported || facts.spoofingReported
-                                             || facts.authenticationReported)
+        readonly property bool reported: !!facts && (facts.jammingReported || facts.spoofingReported
+                                                     || facts.authenticationReported || facts.systemErrorText.length > 0)
 
         Layout.minimumWidth: 0
         visible: reported
@@ -77,6 +75,11 @@ ToolIndicatorPage {
             reported: group.facts?.authenticationReported ?? false
             fact: group.facts?.authenticationState ?? null
         }
+        GPSWrappingRow {
+            label: qsTr("GPS Error")
+            labelText: group.facts?.systemErrorText ?? ""
+            visible: labelText.length > 0
+        }
     }
 
     contentComponent: Component {
@@ -95,7 +98,7 @@ ToolIndicatorPage {
                     label: qsTr("Satellites")
                     labelText: root._gps?.count.valueString ?? ""
                 }
-                LabelledLabel {
+                GPSWrappingRow {
                     label: root._gps?.lock.shortDescription ?? ""
                     labelText: root._gps?.lock.enumStringValue ?? ""
                 }
@@ -133,14 +136,9 @@ ToolIndicatorPage {
                 MeasurementLabel {
                     fact: root._gps?.courseOverGround ?? null
                 }
-                LabelledLabel {
-                    label: qsTr("GPS Error")
-                    labelText: root._gps?.systemErrorText ?? ""
-                    visible: (root._gps?.systemErrors.value ?? 0) > 0
-                }
             }
 
-            // Each receiver that reports is listed; the headings name them only when both do.
+            // Identify the secondary receiver even when it alone reports a problem.
             ResilienceGroup {
                 id: gps1Resilience
                 objectName: "gps1Resilience"
@@ -151,21 +149,18 @@ ToolIndicatorPage {
             ResilienceGroup {
                 id: gps2Resilience
                 objectName: "gps2Resilience"
-                heading: gps1Resilience.reported ? qsTr("GPS 2 Resilience") : qsTr("GPS Resilience Status")
+                heading: qsTr("GPS 2 Resilience")
                 facts: root.activeVehicle?.gps2 ?? null
             }
 
             GPSReceiverStatus {
                 Layout.minimumWidth: 0
+                collapseSurveyPosition: true
                 showWhenDisconnected: !root._vehicleGps
                 disconnectedText: qsTr("No GNSS receiver connected. Expand for settings.")
             }
 
-            CorrectionsStatus {
-                objectName: "gpsIndicatorCorrections"
-                Layout.minimumWidth: 0
-                showWhenInactive: false
-            }
+            GPSPositionReceiverStatus { }
 
             NTRIPConnectionStatus {
                 objectName: "gpsIndicatorNtrip"
@@ -174,16 +169,21 @@ ToolIndicatorPage {
                 visible: root._ntripConfigured
             }
 
+            CorrectionsStatus {
+                objectName: "gpsIndicatorCorrections"
+                Layout.minimumWidth: 0
+                activeVehicle: root.activeVehicle
+                activeVehicleStatusShown: root._vehicleGps
+                showWhenInactive: false
+                showCoordinates: false
+            }
+
             GcsPositionStatus {
                 objectName: "gpsIndicatorGcsPosition"
                 Layout.minimumWidth: 0
                 sourceEditable: false
                 showCoordinates: false
-            }
-
-            GPSNoteLabel {
-                visible: root._receiver.errorMessage.length > 0
-                text: root._receiver.errorMessage
+                receiversShownElsewhere: true
             }
         }
     }
@@ -198,6 +198,7 @@ ToolIndicatorPage {
             GPSReceiverSettings {
                 id: settingsPanel
                 objectName: "gpsReceiverSettings"
+                collapseSitePosition: true
                 width: parent.width
                 // The status column shows the error unless the compact layout hides it.
                 showErrorMessage: root._compact

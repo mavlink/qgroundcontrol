@@ -8,7 +8,8 @@ bundle, through @rpath (its own and the main executable's LC_RPATHs), @loader_pa
 @executable_path, nor to macOS (/usr/lib, /System). Absolute paths anywhere else, such as Homebrew's
 /opt/homebrew and /usr/local, /Library/Frameworks/GStreamer.framework or the build machine's
 directories, are errors in load commands, and in the LC_RPATHs dyld searches: the main
-executable's, and those of files that load libraries through @rpath.
+executable's, and those of files that load libraries through @rpath. Also fails when a file is built
+for a newer macOS than the LSMinimumSystemVersion that the bundle's Info.plist promises.
 
 verify_executable.py --type dmg audits the mounted image's bundle before its boot test.
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import functools
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -48,6 +50,9 @@ DYLIB_COMMANDS = frozenset(
         "LC_LOAD_UPWARD_DYLIB",
     }
 )
+MINIMUM_MACOS_FIELDS = frozenset(
+    {("LC_BUILD_VERSION", "minos"), ("LC_VERSION_MIN_MACOSX", "version")}
+)
 SUMMARY_PROBLEMS = 30
 
 
@@ -58,6 +63,8 @@ class LoadCommands:
     executable: bool
     dylibs: tuple[str, ...]
     rpaths: tuple[str, ...]
+    minimum_macos: str = ""
+    """The newest macOS that any architecture requires, or "" when none is stated."""
 
 
 def _strip_offset(value: str) -> str:
@@ -66,11 +73,20 @@ def _strip_offset(value: str) -> str:
     return head if separator else value
 
 
+def _version(text: str) -> tuple[int, ...]:
+    """Return a dotted version for comparison; 14 and 14.0 are equal."""
+    numbers = [int(part) for part in text.split(".")]
+    while numbers and numbers[-1] == 0:
+        numbers.pop()
+    return tuple(numbers)
+
+
 def parse_load_commands(text: str) -> LoadCommands:
     """Parse ``otool -l -arch all`` output; a universal file lists each architecture's commands."""
     executable = False
     dylibs: dict[str, None] = {}
     rpaths: dict[str, None] = {}
+    minimums = []
     lines = text.splitlines()
     command = ""
     for index, line in enumerate(lines):
@@ -85,7 +101,11 @@ def parse_load_commands(text: str) -> LoadCommands:
             dylibs[_strip_offset(fields[1])] = None
         elif len(fields) == 2 and fields[0] == "path" and command == "LC_RPATH":
             rpaths[_strip_offset(fields[1])] = None
-    return LoadCommands(executable, tuple(dylibs), tuple(rpaths))
+        elif len(fields) == 2 and (command, fields[0]) in MINIMUM_MACOS_FIELDS:
+            minimums.append(fields[1])
+    return LoadCommands(
+        executable, tuple(dylibs), tuple(rpaths), max(minimums, key=_version, default="")
+    )
 
 
 def macho_files(bundle: Path) -> list[Path]:
@@ -166,8 +186,18 @@ class Resolver:
         return "relative path, resolved against the working directory"
 
 
+def promised_macos(bundle: Path) -> str:
+    """Return the oldest macOS that *bundle*'s Info.plist says it runs on, or ""."""
+    try:
+        info = plistlib.loads((bundle / "Contents" / "Info.plist").read_bytes())
+    except (OSError, plistlib.InvalidFileException, ValueError):
+        return ""
+    return str(info.get("LSMinimumSystemVersion", "")) if isinstance(info, dict) else ""
+
+
 def audit_load_commands(bundle: Path, otool: str = "otool") -> tuple[int, list[str]]:
-    """Return the number of Mach-O files in *bundle* and a line for each library one can't load."""
+    """Return the number of Mach-O files in *bundle* and a line for each library that one can't load
+    and each file that needs a newer macOS than the bundle promises."""
     files = macho_files(bundle)
     executable = bundle / "Contents" / "MacOS" / bundle.stem
     commands: dict[Path, LoadCommands] = {}
@@ -179,9 +209,16 @@ def audit_load_commands(bundle: Path, otool: str = "otool") -> tuple[int, list[s
                 problems.append(f"{path.relative_to(bundle)}: {result}")
             else:
                 commands[path] = result
+    promised = promised_macos(bundle)
+    if not promised:
+        problems.append("Contents/Info.plist: no LSMinimumSystemVersion")
+    if commands and not any(info.minimum_macos for info in commands.values()):
+        problems.append("no Mach-O file states the macOS it requires")
     resolver = Resolver(bundle, executable, commands)
     for path, info in commands.items():
         relative = path.relative_to(bundle)
+        if promised and _version(info.minimum_macos or "0") > _version(promised):
+            problems.append(f"{relative}: needs macOS {info.minimum_macos}, not {promised}")
         searched = path == executable or any(name.startswith("@rpath/") for name in info.dylibs)
         for rpath in info.rpaths if searched else ():
             if rpath.startswith("/") and not _is_system(rpath):
@@ -236,8 +273,7 @@ def audit_bundle(bundle: Path, otool: str = "otool") -> bool:
         print(problem)
     if problems:
         gh_error(
-            f"{len(problems)} libraries in {bundle.name} don't load from the bundle or macOS: "
-            f"{problems[0]}",
+            f"{bundle.name} has {len(problems)} library problems: {problems[0]}",
             title="Bundle audit",
         )
     else:
@@ -248,7 +284,8 @@ def audit_bundle(bundle: Path, otool: str = "otool") -> bool:
         ("Bundle", code_span(bundle.name)),
         ("Signature", signature),
         ("Mach-O files", files),
-        ("Unresolved libraries", len(problems)),
+        ("Oldest macOS", promised_macos(bundle)),
+        ("Library problems", len(problems)),
     ]
     shown = problems[:SUMMARY_PROBLEMS]
     if len(problems) > len(shown):

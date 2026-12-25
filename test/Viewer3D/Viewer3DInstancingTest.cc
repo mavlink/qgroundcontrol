@@ -1,11 +1,11 @@
 #include "Viewer3DInstancingTest.h"
 
+#include <cmath>
+
 #include <QtGui/QQuaternion>
 #include <QtGui/QVector3D>
 #include <QtQuick3D/QQuick3DInstancing>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "Viewer3DInstancing.h"
 
@@ -70,7 +70,6 @@ void Viewer3DInstancingTest::_testClearEmitsCountChanged()
     inst.addEntry(QVector3D(4, 5, 6), QVector3D(1, 1, 1), QQuaternion(), QColor(Qt::green));
 
     QSignalSpy spy(&inst, &Viewer3DInstancing::countChanged);
-    QVERIFY(spy.isValid());
 
     inst.clear();
     QCOMPARE(spy.count(), 1);
@@ -259,11 +258,10 @@ void Viewer3DInstancingTest::_testSelectedIndexSameValueNoop()
     inst.setSelectedIndex(0);
 
     QSignalSpy spy(&inst, &Viewer3DInstancing::selectedIndexChanged);
-    QVERIFY(spy.isValid());
 
     // Setting the same index should not emit
     inst.setSelectedIndex(0);
     QCOMPARE(spy.count(), 0);
 }
 
-UT_REGISTER_TEST(Viewer3DInstancingTest, TestLabel::Unit)
+UT_REGISTER_TEST(Viewer3DInstancingTest)

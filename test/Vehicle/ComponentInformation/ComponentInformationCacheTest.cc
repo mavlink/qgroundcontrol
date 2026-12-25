@@ -9,9 +9,7 @@
 
 ComponentInformationCacheTest::ComponentInformationCacheTest()
 {
-    const QString uniqueSuffix = QStringLiteral("%1_%2")
-                                     .arg(QCoreApplication::applicationPid())
-                                     .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const QString uniqueSuffix = QStringLiteral("%1_%2").arg(QCoreApplication::applicationPid()).arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     const QString tempRoot = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     _cacheDir = tempRoot + QLatin1String("/QGCCacheTest_") + uniqueSuffix;
     _tmpFilesDir = tempRoot + QLatin1String("/QGCTestFiles_") + uniqueSuffix;
@@ -30,7 +28,7 @@ void ComponentInformationCacheTest::_setup()
         t.cacheTag = QString::asprintf("_tag_%08i_xy", i);
         QFile f(t.path);
         if (f.open(QIODevice::WriteOnly)) {
-            (void)f.write(t.content.toUtf8().constData(), t.content.toUtf8().size());
+            (void) f.write(t.content.toUtf8().constData(), t.content.toUtf8().size());
             f.close();
         } else {
             qWarning() << "Error opening file" << f.fileName();
@@ -62,6 +60,7 @@ void ComponentInformationCacheTest::_basic_test()
     QVERIFY(f.open(QFile::ReadOnly | QFile::Text));
     QTextStream in(&f);
     QVERIFY(in.readAll() == _tmpFiles[0].content);
+    f.close();  // Windows keeps an open file, which the next test would find in its cache
     _cleanup();
 }
 
@@ -134,4 +133,4 @@ void ComponentInformationCacheTest::_multi_test()
     _cleanup();
 }
 
-UT_REGISTER_TEST(ComponentInformationCacheTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationCacheTest)

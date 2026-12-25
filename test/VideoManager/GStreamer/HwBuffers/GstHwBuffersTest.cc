@@ -1,18 +1,20 @@
 #include "HwBuffers/GstHwBuffersTest.h"
 
-#include <gst/gst.h>
 #include <memory>
-#include <rhi/qrhi.h>
 #include <span>
 #include <thread>
+
+#include <gst/gst.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QRect>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/private/qvideoframe_p.h>
 #include <QtMultimedia/private/qvideotexturehelper_p.h>
 #include <QtQuick/QQuickWindow>
+#include <rhi/qrhi.h>
 
 #include "GStreamerTestHelpers.h"
 #include "GstContextBridgeBase.h"
@@ -123,10 +125,8 @@ GStreamer::GstElementPtr newPipeline()
 bool nextElementMessageIs(GstElement* pipeline, const char* name)
 {
     const GStreamer::GstBusPtr bus = GStreamer::adoptBus(gst_element_get_bus(pipeline));
-    const GStreamer::GstMessagePtr message =
-        GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_ELEMENT));
-    return message && gst_message_has_name(message.get(), name) &&
-           (GST_MESSAGE_SRC(message.get()) == GST_OBJECT(pipeline));
+    const GStreamer::GstMessagePtr message = GStreamer::adoptMessage(gst_bus_pop_filtered(bus.get(), GST_MESSAGE_ELEMENT));
+    return message && gst_message_has_name(message.get(), name) && (GST_MESSAGE_SRC(message.get()) == GST_OBJECT(pipeline));
 }
 
 /// A new identity element in @p bin, which owns it; null when it couldn't be added.
@@ -278,8 +278,7 @@ public:
 class AdvertisingHwVideoBuffer final : public TestableHwVideoBuffer
 {
 public:
-    AdvertisingHwVideoBuffer(GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat memoryFormat,
-                             QVideoFrameFormat advertised)
+    AdvertisingHwVideoBuffer(GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat memoryFormat, QVideoFrameFormat advertised)
         : TestableHwVideoBuffer(sample, info, std::move(memoryFormat))
     {
         _format = std::move(advertised);
@@ -298,8 +297,7 @@ struct TestPathState
 TestPathState s_testPathA;
 TestPathState s_testPathB;
 
-std::unique_ptr<GstHwVideoBuffer> constructTestBuffer(TestPathState& state, GstSample* sample, const GstVideoInfo& info,
-                                                      QVideoFrameFormat format)
+std::unique_ptr<GstHwVideoBuffer> constructTestBuffer(TestPathState& state, GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format)
 {
     ++state.constructed;
     return state.constructs ? std::make_unique<TestableHwVideoBuffer>(sample, info, std::move(format)) : nullptr;
@@ -367,12 +365,10 @@ void GstHwBuffersTest::_testHwPathRegistrySelection()
     HwVideoBufferPath path = HwVideoBufferPath::None;
 
     if (!aConstructs) {
-        expectLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("failed plane-handle validation")));
+        expectLogMessage("Video.GStreamer.HwBuffers.Factory", QtWarningMsg, QRegularExpression(QStringLiteral("failed plane-handle validation")));
     }
-    const auto buffer =
-        makeHwVideoBuffer(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info,
-                          QVideoFrameFormat(QSize(16, 16), QVideoFrameFormat::Format_NV12), context, path, &cache);
+    const auto buffer = makeHwVideoBuffer(
+        gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(16, 16), QVideoFrameFormat::Format_NV12), context, path, &cache);
     if (!aConstructs) {
         verifyExpectedLogMessage();
     }
@@ -394,12 +390,12 @@ void GstHwBuffersTest::_testHwVideoBufferCpuMapFallback()
     }
     gst_buffer_fill(gst_sample_get_buffer(sample.get()), 0, pixels.constData(), static_cast<gsize>(pixels.size()));
 
-    auto hw = std::make_unique<TestableHwVideoBuffer>(
-        sample.get(), info, QVideoFrameFormat(QSize(4, 2), QVideoFrameFormat::Format_BGRA8888));
+    auto hw = std::make_unique<TestableHwVideoBuffer>(sample.get(), info, QVideoFrameFormat(QSize(4, 2), QVideoFrameFormat::Format_BGRA8888));
     sample.reset();
     // The textures of an earlier successful import take their own sample ref; the CPU view must survive that.
     gst_sample_unref(hw->refSample());
-    QVideoFrame frame(std::move(hw));
+    const QVideoFrameFormat format = hw->surfaceFormat();
+    QVideoFrame frame = QVideoFramePrivate::createFrame(std::move(hw), format);
 
     // Qt's createTextures() falls back to uploading map() when mapTextures() fails.
     const std::unique_ptr<QRhi> rhi = GstTest::makeNullRhi();
@@ -424,12 +420,9 @@ void GstHwBuffersTest::_testHwVideoBufferCpuMapRefusesForeignLayout_data()
     QTest::addColumn<bool>("expectMapped");
 
     // The sample is always YUY2: a 4x2 frame holds 8-byte rows, which Qt would read as 16-byte RGBA rows.
-    QTest::newRow("advertises-its-memory")
-        << int(QVideoFrameFormat::Format_YUYV) << int(QVideoFrameFormat::Format_YUYV) << true;
-    QTest::newRow("eglfs-yuyv-as-rgba") << int(QVideoFrameFormat::Format_YUYV)
-                                        << int(QVideoFrameFormat::Format_RGBA8888) << false;
-    QTest::newRow("external-oes") << int(QVideoFrameFormat::Format_SamplerExternalOES)
-                                  << int(QVideoFrameFormat::Format_SamplerExternalOES) << false;
+    QTest::newRow("advertises-its-memory") << int(QVideoFrameFormat::Format_YUYV) << int(QVideoFrameFormat::Format_YUYV) << true;
+    QTest::newRow("eglfs-yuyv-as-rgba") << int(QVideoFrameFormat::Format_YUYV) << int(QVideoFrameFormat::Format_RGBA8888) << false;
+    QTest::newRow("external-oes") << int(QVideoFrameFormat::Format_SamplerExternalOES) << int(QVideoFrameFormat::Format_SamplerExternalOES) << false;
 }
 
 void GstHwBuffersTest::_testHwVideoBufferCpuMapRefusesForeignLayout()
@@ -442,8 +435,7 @@ void GstHwBuffersTest::_testHwVideoBufferCpuMapRefusesForeignLayout()
     const GstTest::SamplePtr sample(GstTest::makeVideoSample(GST_VIDEO_FORMAT_YUY2, 4, 2, &info));
     QVERIFY(sample);
 
-    AdvertisingHwVideoBuffer hw(sample.get(), info,
-                                QVideoFrameFormat(QSize(4, 2), QVideoFrameFormat::PixelFormat(memoryFormat)),
+    AdvertisingHwVideoBuffer hw(sample.get(), info, QVideoFrameFormat(QSize(4, 2), QVideoFrameFormat::PixelFormat(memoryFormat)),
                                 QVideoFrameFormat(QSize(4, 2), QVideoFrameFormat::PixelFormat(advertisedFormat)));
     const QAbstractVideoBuffer::MapData mapped = hw.map(QVideoFrame::ReadOnly);
     QCOMPARE(mapped.planeCount > 0, expectMapped);
@@ -537,9 +529,7 @@ void GstHwBuffersTest::_testTelemetryCountsPerPathAndKind()
     GstHwPathTelemetry::record(HwVideoBufferPath::IOSurface, Counter::GpuWaits);
     const GstHwPathTelemetry::Snapshot after = GstHwPathTelemetry::snapshot();
 
-    const auto delta = [&](HwVideoBufferPath path, auto kind) {
-        return after.count(path, kind) - before.count(path, kind);
-    };
+    const auto delta = [&](HwVideoBufferPath path, auto kind) { return after.count(path, kind) - before.count(path, kind); };
     QCOMPARE(delta(HwVideoBufferPath::D3D11, HwFallbackReason::EglBadMatch), quint64(2));
     QCOMPARE(delta(HwVideoBufferPath::D3D11, HwFallbackReason::MapFailed), quint64(0));
     QCOMPARE(delta(HwVideoBufferPath::D3D12, HwFallbackReason::EglBadMatch), quint64(0));
@@ -591,4 +581,4 @@ void GstHwBuffersTest::_testHwBufferFactoryDispatchSystemMemory()
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstHwBuffersTest)

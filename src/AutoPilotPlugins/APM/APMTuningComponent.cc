@@ -1,29 +1,45 @@
 #include "APMTuningComponent.h"
-#include "Vehicle.h"
 
-APMTuningComponent::APMTuningComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+#include "Fact.h"
+
+APMTuningComponent::APMTuningComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
-{
+    , _name(tr("Tuning"))
+{}
 
+QString APMTuningComponent::description() const
+{
+    return tr("Configure flight response, AutoTune and in-flight tuning.");
 }
 
-QString APMTuningComponent::vehicleConfigJson() const
+QStringList APMTuningComponent::searchKeywords() const
 {
-    return QStringLiteral(":/qml/QGroundControl/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json");
+    return {tr("PID"), tr("Sensitivity"), tr("AutoTune"), tr("Motor spin"), tr("Tuning knob")};
 }
 
 QUrl APMTuningComponent::setupSource() const
 {
-    switch (_vehicle->vehicleType()) {
-    case MAV_TYPE_QUADROTOR:
-    case MAV_TYPE_COAXIAL:
-    case MAV_TYPE_HELICOPTER:
-    case MAV_TYPE_HEXAROTOR:
-    case MAV_TYPE_OCTOROTOR:
-    case MAV_TYPE_TRICOPTER:
-        // Generated from APMTuningCopter.VehicleConfig.json
-        return QUrl::fromUserInput("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMTuningCopterComponent.qml");
-    default:
-        return QUrl::fromUserInput(QString());
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMTuningComponent.qml"));
+}
+
+QStringList APMTuningComponent::summaryChangedTriggerList() const
+{
+    return {"ATC_RAT_RLL_P", "AUTOTUNE_AXES", "TUNE"};
+}
+
+QList<VehicleSummaryItem> APMTuningComponent::summaryItems() const
+{
+    QList<VehicleSummaryItem> items;
+
+    if (Fact* const sensitivity = _parameterFact(QStringLiteral("ATC_RAT_RLL_P"))) {
+        items.append({tr("Roll/Pitch Sensitivity"), sensitivity->cookedValueString()});
     }
+    if (Fact* const axes = _parameterFact(QStringLiteral("AUTOTUNE_AXES"))) {
+        items.append(_bitmaskSummaryItem(axes, tr("AutoTune Axes"), tr("None"), VehicleSummaryItem::Muted));
+    }
+    if (Fact* const knob = _parameterFact(QStringLiteral("TUNE"))) {
+        items.append({tr("Tuning Knob"), knob->enumStringValue(), knob->rawValue().toInt() == 0 ? VehicleSummaryItem::Muted : VehicleSummaryItem::Normal});
+    }
+
+    return items;
 }

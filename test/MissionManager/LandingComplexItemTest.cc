@@ -1,27 +1,32 @@
-#include "JsonParsing.h"
-#include "QmlObjectListModel.h"
 #include "LandingComplexItemTest.h"
 
+#include "AppSettings.h"
 #include "CameraSection.h"
 #include "CameraSectionTest.h"
 #include "Fixtures/TestFixtures.h"
+#include "JsonParsing.h"
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
+#include "QGCMAVLink.h"
 #include "QGCMath.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "Vehicle.h"
 
 using namespace TestFixtures;
 
 namespace {
+
 // Tolerance for coordinate comparison after float-precision round trips through mission items
 // 1e-5 degrees ≈ 1 meter, which accommodates float precision loss in param5/param6
 constexpr double kCoordTolerance = 1e-5;
 
 bool fuzzyCompareLatLon(const QGeoCoordinate& coord1, const QGeoCoordinate& coord2)
 {
-    return QGC::fuzzyCompare(coord1.latitude(), coord2.latitude(), kCoordTolerance) &&
-           QGC::fuzzyCompare(coord1.longitude(), coord2.longitude(), kCoordTolerance);
+    return QGC::fuzzyCompare(coord1.latitude(), coord2.latitude(), kCoordTolerance) && QGC::fuzzyCompare(coord1.longitude(), coord2.longitude(), kCoordTolerance);
 }
+
 }  // namespace
 
 const char* SimpleLandingComplexItem::settingsGroup = "SimpleLandingComplexItemUnitTest";
@@ -66,10 +71,8 @@ void LandingComplexItemTest::_testDirty()
     _viMultiSpy->clearAllSignals();
     // These facts should set dirty when changed
     QList<Fact*> rgFacts;
-    rgFacts << _item->finalApproachAltitude() << _item->useDoChangeSpeed() << _item->finalApproachSpeed()
-            << _item->landingHeading() << _item->loiterRadius() << _item->loiterClockwise() << _item->landingAltitude()
-            << _item->landingDistance() << _item->useLoiterToAlt() << _item->stopTakingPhotos()
-            << _item->stopTakingVideo();
+    rgFacts << _item->finalApproachAltitude() << _item->useDoChangeSpeed() << _item->finalApproachSpeed() << _item->landingHeading() << _item->loiterRadius()
+            << _item->loiterClockwise() << _item->landingAltitude() << _item->landingDistance() << _item->useLoiterToAlt() << _item->stopTakingPhotos() << _item->stopTakingVideo();
     for (Fact* fact : rgFacts) {
         qCDebug(UnitTestLog) << fact->name();
         QVERIFY(!_item->dirty());
@@ -164,8 +167,7 @@ void LandingComplexItemTest::_testRadiusChangeKeepsTheGlideSlopeStart()
     const QGeoCoordinate slopeStart = _item->slopeStartCoordinate();
     const double heading = _item->landingHeading()->rawValue().toDouble();
     QCOMPARE_LT(qAbs(slopeStart.distanceTo(_item->finalApproachCoordinate()) - oldRadius), 0.1);
-    QCOMPARE(newRadius > _item->landingCoordinate().distanceTo(_item->finalApproachCoordinate()),
-             pastOldLoiterDistance);
+    QCOMPARE(newRadius > _item->landingCoordinate().distanceTo(_item->finalApproachCoordinate()), pastOldLoiterDistance);
 
     _item->loiterRadius()->setRawValue(newRadius);
 
@@ -195,8 +197,8 @@ void LandingComplexItemTest::_testItemCount()
         _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
         _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
         _item->appendMissionItems(items, this);
-        QCOMPARE(items.count(), 3 + (testCase.stopTakingPhotos * CameraSection::stopTakingPhotosCommandCount()) +
-                                    (testCase.stopTakingVideo * CameraSection::stopTakingVideoCommandCount()));
+        QCOMPARE(items.count(),
+                 3 + (testCase.stopTakingPhotos * CameraSection::stopTakingPhotosCommandCount()) + (testCase.stopTakingVideo * CameraSection::stopTakingVideoCommandCount()));
         QCOMPARE(items.count() - 1, _item->lastSequenceNumber());
         items.clear();
     }
@@ -212,14 +214,12 @@ void LandingComplexItemTest::_testAppendSectionItems()
         bool stopTakingVideo;
         bool useLoiterToAlt;
     } rgTestCases[] = {
-        {false, false, false}, {false, false, true}, {false, true, false}, {false, true, true},
-        {true, false, false},  {true, false, true},  {true, true, false},  {true, true, true},
+        {false, false, false}, {false, false, true}, {false, true, false}, {false, true, true}, {true, false, false}, {true, false, true}, {true, true, false}, {true, true, true},
     };
 
     for (size_t i = 0; i < std::size(rgTestCases); i++) {
         TestCase_s& testCase = rgTestCases[i];
-        qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo
-                 << "useLoiterToAlt" << testCase.useLoiterToAlt;
+        qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo << "useLoiterToAlt" << testCase.useLoiterToAlt;
         _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
         _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
         _item->useLoiterToAlt()->setRawValue(testCase.useLoiterToAlt);
@@ -230,23 +230,19 @@ void LandingComplexItemTest::_testAppendSectionItems()
         // Convert to simple visual items for verification
         QmlObjectListModel* simpleItems = new QmlObjectListModel(this);
         for (MissionItem* item : rgMissionItems) {
-            SimpleMissionItem* simpleItem =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* simpleItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             simpleItem->missionItem() = *item;
             simpleItems->append(simpleItem);
         }
         // Validate stop commands
-        QCOMPARE(CameraSection::scanStopTakingPhotos(simpleItems, 1, false /* removeScannedItems */),
-                 testCase.stopTakingPhotos);
-        QCOMPARE(CameraSection::scanStopTakingVideo(
-                     simpleItems, 1 + (testCase.stopTakingPhotos ? CameraSection::stopTakingPhotosCommandCount() : 0),
-                     false /* removeScannedItems */),
-                 testCase.stopTakingVideo);
+        QCOMPARE(CameraSection::scanStopTakingPhotos(simpleItems, 1, false /* removeScannedItems */), testCase.stopTakingPhotos);
+        QCOMPARE(
+            CameraSection::scanStopTakingVideo(simpleItems, 1 + (testCase.stopTakingPhotos ? CameraSection::stopTakingPhotosCommandCount() : 0), false /* removeScannedItems */),
+            testCase.stopTakingVideo);
         // Lastly is final approach item and land
-        int finalApproachIndex = 1 + (testCase.stopTakingPhotos ? CameraSection::stopTakingPhotosCommandCount() : 0) +
-                                 (testCase.stopTakingVideo ? CameraSection::stopTakingVideoCommandCount() : 0);
-        QCOMPARE(rgMissionItems[finalApproachIndex]->command(),
-                 testCase.useLoiterToAlt ? MAV_CMD_NAV_LOITER_TO_ALT : MAV_CMD_NAV_WAYPOINT);
+        int finalApproachIndex =
+            1 + (testCase.stopTakingPhotos ? CameraSection::stopTakingPhotosCommandCount() : 0) + (testCase.stopTakingVideo ? CameraSection::stopTakingVideoCommandCount() : 0);
+        QCOMPARE(rgMissionItems[finalApproachIndex]->command(), testCase.useLoiterToAlt ? MAV_CMD_NAV_LOITER_TO_ALT : MAV_CMD_NAV_WAYPOINT);
         qCDebug(UnitTestLog) << rgMissionItems[finalApproachIndex + 1]->command();
         QCOMPARE(rgMissionItems[finalApproachIndex + 1]->command(), MAV_CMD_NAV_LAND);
         simpleItems->deleteLater();
@@ -264,14 +260,12 @@ void LandingComplexItemTest::_testScanForItems()
         bool stopTakingVideo;
         bool useLoiterToAlt;
     } rgTestCases[] = {
-        {false, false, false}, {false, false, true}, {false, true, false}, {false, true, true},
-        {true, false, false},  {true, false, true},  {true, true, false},  {true, true, true},
+        {false, false, false}, {false, false, true}, {false, true, false}, {false, true, true}, {true, false, false}, {true, false, true}, {true, true, false}, {true, true, true},
     };
 
     for (size_t i = 0; i < std::size(rgTestCases); i++) {
         TestCase_s& testCase = rgTestCases[i];
-        qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo
-                 << "useLoiterToAlt" << testCase.useLoiterToAlt;
+        qCDebug(UnitTestLog) << "stopTakingPhotos" << testCase.stopTakingPhotos << "stopTakingVideo" << testCase.stopTakingVideo << "useLoiterToAlt" << testCase.useLoiterToAlt;
         _item->stopTakingPhotos()->setRawValue(testCase.stopTakingPhotos);
         _item->stopTakingVideo()->setRawValue(testCase.stopTakingVideo);
         _item->useLoiterToAlt()->setRawValue(testCase.useLoiterToAlt);
@@ -279,14 +273,12 @@ void LandingComplexItemTest::_testScanForItems()
         // Convert to simple visual items for _scan
         QmlObjectListModel* visualItems = new QmlObjectListModel(this);
         for (MissionItem* item : rgMissionItems) {
-            SimpleMissionItem* simpleItem =
-                new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
+            SimpleMissionItem* simpleItem = new SimpleMissionItem(planController(), false /* flyView */, false /* forLoad */);
             simpleItem->missionItem() = *item;
             visualItems->append(simpleItem);
         }
-        QVERIFY(LandingComplexItem::_scanForItems(visualItems, false /* flyView */, planController(),
-                                                  &SimpleLandingComplexItem::_isValidLandItem,
-                                                  &SimpleLandingComplexItem::_createItem));
+        QVERIFY(LandingComplexItem::_scanForItems(
+            visualItems, false /* flyView */, planController(), &SimpleLandingComplexItem::_isValidLandItem, &SimpleLandingComplexItem::_createItem));
         QCOMPARE(visualItems->count(), 1);
         SimpleLandingComplexItem* scannedItem = visualItems->value<SimpleLandingComplexItem*>(0);
         QVERIFY(scannedItem);
@@ -294,6 +286,43 @@ void LandingComplexItemTest::_testScanForItems()
         visualItems->deleteLater();
         rgMissionItems.clear();
     }
+}
+
+void LandingComplexItemTest::_testDoLandStartCoordinateByFirmware_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<QVersionNumber>("version");
+    QTest::addColumn<bool>("expectCoordinate");
+
+    QTest::newRow("ArduPilot 4.2.0") << MAV_AUTOPILOT_ARDUPILOTMEGA << QVersionNumber(4, 2, 0) << false;
+    QTest::newRow("ArduPilot 4.5.7") << MAV_AUTOPILOT_ARDUPILOTMEGA << QVersionNumber(4, 5, 7) << false;
+    QTest::newRow("PX4") << MAV_AUTOPILOT_PX4 << QVersionNumber(1, 14, 0) << false;
+    QTest::newRow("generic") << MAV_AUTOPILOT_GENERIC << QVersionNumber(1, 0, 0) << true;
+}
+
+void LandingComplexItemTest::_testDoLandStartCoordinateByFirmware()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(QVersionNumber, version);
+    QFETCH(bool, expectCoordinate);
+
+    if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    Fact* const firmwareClass = SettingsManager::instance()->appSettings()->offlineEditingFirmwareClass();
+    firmwareClass->setRawValue(QGCMAVLink::firmwareClass(autopilot));
+    Vehicle* const vehicle = planController()->managerVehicle();
+    QCOMPARE(vehicle->firmwareType(), autopilot);
+    vehicle->setFirmwareVersion(version.majorVersion(), version.minorVersion(), version.microVersion());
+
+    QList<MissionItem*> items;
+    _item->appendMissionItems(items, this);
+    const MissionItem* const doLandStart = items.first();
+    QCOMPARE(doLandStart->command(), MAV_CMD_DO_LAND_START);
+    const QGeoCoordinate expected = expectCoordinate ? _item->finalApproachCoordinate() : QGeoCoordinate(0, 0);
+    QVERIFY(fuzzyCompareLatLon(QGeoCoordinate(doLandStart->param5(), doLandStart->param6()), expected));
+    QCOMPARE(doLandStart->frame() == MAV_FRAME_MISSION, !expectCoordinate);
 }
 
 void LandingComplexItemTest::_testSaveLoad()
@@ -305,9 +334,7 @@ void LandingComplexItemTest::_testSaveLoad()
     saveObject[ComplexMissionItem::jsonComplexItemTypeKey] = SimpleLandingComplexItem::jsonComplexItemTypeValue;
     // Test useDeprecatedRelAltKeys = false
     SimpleLandingComplexItem* newItem = new SimpleLandingComplexItem(planController(), false /* flyView */);
-    bool loadSuccess =
-        newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue,
-                       false /* useDeprecatedRelAltKeys */, errorString);
+    bool loadSuccess = newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue, false /* useDeprecatedRelAltKeys */, errorString);
     if (!loadSuccess) {
         qCDebug(UnitTestLog) << "_load failed" << errorString;
     }
@@ -321,8 +348,7 @@ void LandingComplexItemTest::_testSaveLoad()
     saveObject[LandingComplexItem::_jsonDeprecatedLandingAltitudeRelativeKey] = relAlt;
     saveObject.remove(LandingComplexItem::_jsonAltitudesAreRelativeKey);
     newItem = new SimpleLandingComplexItem(planController(), false /* flyView */);
-    loadSuccess = newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue,
-                                 true /* useDeprecatedRelAltKeys */, errorString);
+    loadSuccess = newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue, true /* useDeprecatedRelAltKeys */, errorString);
     if (!loadSuccess) {
         qCDebug(UnitTestLog) << "_load failed" << errorString;
     }
@@ -335,12 +361,10 @@ void LandingComplexItemTest::_testSaveLoad()
     saveObject[JsonParsing::jsonVersionKey] = 1;
     saveObject[VisualMissionItem::jsonTypeKey] = VisualMissionItem::jsonTypeComplexItemValue;
     saveObject[ComplexMissionItem::jsonComplexItemTypeKey] = SimpleLandingComplexItem::jsonComplexItemTypeValue;
-    saveObject[LandingComplexItem::_jsonDeprecatedLoiterCoordinateKey] =
-        saveObject[LandingComplexItem::_jsonFinalApproachCoordinateKey];
+    saveObject[LandingComplexItem::_jsonDeprecatedLoiterCoordinateKey] = saveObject[LandingComplexItem::_jsonFinalApproachCoordinateKey];
     saveObject.remove(LandingComplexItem::_jsonFinalApproachCoordinateKey);
     newItem = new SimpleLandingComplexItem(planController(), false /* flyView */);
-    loadSuccess = newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue,
-                                 false /* useDeprecatedRelAltKeys */, errorString);
+    loadSuccess = newItem->_load(saveObject, 0 /* sequenceNumber */, SimpleLandingComplexItem::jsonComplexItemTypeValue, false /* useDeprecatedRelAltKeys */, errorString);
     if (!loadSuccess) {
         qCDebug(UnitTestLog) << "_load failed" << errorString;
     }
@@ -353,16 +377,12 @@ void LandingComplexItemTest::_testSaveLoad()
 void LandingComplexItemTest::_validateItem(LandingComplexItem* actualItem, LandingComplexItem* expectedItem)
 {
     QVERIFY(actualItem);
-    QCOMPARE(actualItem->stopTakingPhotos()->rawValue().toBool(),
-             expectedItem->stopTakingPhotos()->rawValue().toBool());
+    QCOMPARE(actualItem->stopTakingPhotos()->rawValue().toBool(), expectedItem->stopTakingPhotos()->rawValue().toBool());
     QCOMPARE(actualItem->stopTakingVideo()->rawValue().toBool(), expectedItem->stopTakingVideo()->rawValue().toBool());
     QCOMPARE(actualItem->useLoiterToAlt()->rawValue().toBool(), expectedItem->useLoiterToAlt()->rawValue().toBool());
-    QCOMPARE(actualItem->finalApproachAltitude()->rawValue().toInt(),
-             expectedItem->finalApproachAltitude()->rawValue().toInt());
-    QCOMPARE(actualItem->useDoChangeSpeed()->rawValue().toBool(),
-             expectedItem->useDoChangeSpeed()->rawValue().toBool());
-    QCOMPARE(actualItem->finalApproachSpeed()->rawValue().toInt(),
-             expectedItem->finalApproachSpeed()->rawValue().toInt());
+    QCOMPARE(actualItem->finalApproachAltitude()->rawValue().toInt(), expectedItem->finalApproachAltitude()->rawValue().toInt());
+    QCOMPARE(actualItem->useDoChangeSpeed()->rawValue().toBool(), expectedItem->useDoChangeSpeed()->rawValue().toBool());
+    QCOMPARE(actualItem->finalApproachSpeed()->rawValue().toInt(), expectedItem->finalApproachSpeed()->rawValue().toInt());
     QCOMPARE(actualItem->landingAltitude()->rawValue().toInt(), expectedItem->landingAltitude()->rawValue().toInt());
     QCOMPARE(actualItem->landingHeading()->rawValue().toInt(), expectedItem->landingHeading()->rawValue().toInt());
     QCOMPARE(actualItem->landingDistance()->rawValue().toInt(), expectedItem->landingDistance()->rawValue().toInt());
@@ -373,26 +393,24 @@ void LandingComplexItemTest::_validateItem(LandingComplexItem* actualItem, Landi
     if (actualItem->useLoiterToAlt()->rawValue().toBool()) {
         QVERIFY(fuzzyCompareLatLon(actualItem->slopeStartCoordinate(), expectedItem->slopeStartCoordinate()));
         QCOMPARE(actualItem->loiterRadius()->rawValue().toInt(), expectedItem->loiterRadius()->rawValue().toInt());
-        QCOMPARE(actualItem->loiterClockwise()->rawValue().toBool(),
-                 expectedItem->loiterClockwise()->rawValue().toBool());
+        QCOMPARE(actualItem->loiterClockwise()->rawValue().toBool(), expectedItem->loiterClockwise()->rawValue().toBool());
     }
 }
 
 SimpleLandingComplexItem::SimpleLandingComplexItem(PlanMasterController* masterController, bool flyView)
-    : LandingComplexItem(masterController, flyView),
-      _metaDataMap(
-          FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/VTOLLandingPattern.FactMetaData.json"), this)),
-      _landingDistanceFact(settingsGroup, _metaDataMap[finalApproachToLandDistanceName]),
-      _finalApproachAltitudeFact(settingsGroup, _metaDataMap[finalApproachAltitudeName]),
-      _useDoChangeSpeedFact(settingsGroup, _metaDataMap[useDoChangeSpeedName]),
-      _finalApproachSpeedFact(settingsGroup, _metaDataMap[finalApproachSpeedName]),
-      _loiterRadiusFact(settingsGroup, _metaDataMap[loiterRadiusName]),
-      _loiterClockwiseFact(settingsGroup, _metaDataMap[loiterClockwiseName]),
-      _landingHeadingFact(settingsGroup, _metaDataMap[landingHeadingName]),
-      _landingAltitudeFact(settingsGroup, _metaDataMap[landingAltitudeName]),
-      _useLoiterToAltFact(settingsGroup, _metaDataMap[useLoiterToAltName]),
-      _stopTakingPhotosFact(settingsGroup, _metaDataMap[stopTakingPhotosName]),
-      _stopTakingVideoFact(settingsGroup, _metaDataMap[stopTakingVideoName])
+    : LandingComplexItem(masterController, flyView)
+    , _metaDataMap(FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/VTOLLandingPattern.FactMetaData.json"), this))
+    , _landingDistanceFact(settingsGroup, _metaDataMap[finalApproachToLandDistanceName])
+    , _finalApproachAltitudeFact(settingsGroup, _metaDataMap[finalApproachAltitudeName])
+    , _useDoChangeSpeedFact(settingsGroup, _metaDataMap[useDoChangeSpeedName])
+    , _finalApproachSpeedFact(settingsGroup, _metaDataMap[finalApproachSpeedName])
+    , _loiterRadiusFact(settingsGroup, _metaDataMap[loiterRadiusName])
+    , _loiterClockwiseFact(settingsGroup, _metaDataMap[loiterClockwiseName])
+    , _landingHeadingFact(settingsGroup, _metaDataMap[landingHeadingName])
+    , _landingAltitudeFact(settingsGroup, _metaDataMap[landingAltitudeName])
+    , _useLoiterToAltFact(settingsGroup, _metaDataMap[useLoiterToAltName])
+    , _stopTakingPhotosFact(settingsGroup, _metaDataMap[stopTakingPhotosName])
+    , _stopTakingVideoFact(settingsGroup, _metaDataMap[stopTakingVideoName])
 {
     _isIncomplete = false;
     _init();
@@ -400,11 +418,9 @@ SimpleLandingComplexItem::SimpleLandingComplexItem(PlanMasterController* masterC
     setDirty(false);
 }
 
-MissionItem* SimpleLandingComplexItem::_createLandItem(int seqNum, bool altRel, double lat, double lon, double alt,
-                                                       QObject* parent)
+MissionItem* SimpleLandingComplexItem::_createLandItem(int seqNum, bool altRel, double lat, double lon, double alt, QObject* parent)
 {
-    return new MissionItem(seqNum, MAV_CMD_NAV_LAND, altRel ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL, 0.0,
-                           0.0, 0.0, 0.0, lat, lon, alt,
+    return new MissionItem(seqNum, MAV_CMD_NAV_LAND, altRel ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL, 0.0, 0.0, 0.0, 0.0, lat, lon, alt,
                            true,   // autoContinue
                            false,  // isCurrentItem
                            parent);
@@ -412,11 +428,9 @@ MissionItem* SimpleLandingComplexItem::_createLandItem(int seqNum, bool altRel, 
 
 bool SimpleLandingComplexItem::_isValidLandItem(const MissionItem& missionItem)
 {
-    if (missionItem.command() != MAV_CMD_NAV_LAND ||
-        !(missionItem.frame() == MAV_FRAME_GLOBAL_RELATIVE_ALT || missionItem.frame() == MAV_FRAME_GLOBAL) ||
-        missionItem.param1() != 0 || missionItem.param2() != 0 || missionItem.param3() != 0 ||
-        missionItem.param4() != 0 || qIsNaN(missionItem.param5()) || qIsNaN(missionItem.param6()) ||
-        qIsNaN(missionItem.param7())) {
+    if (missionItem.command() != MAV_CMD_NAV_LAND || !(missionItem.frame() == MAV_FRAME_GLOBAL_RELATIVE_ALT || missionItem.frame() == MAV_FRAME_GLOBAL) ||
+        missionItem.param1() != 0 || missionItem.param2() != 0 || missionItem.param3() != 0 || missionItem.param4() != 0 || qIsNaN(missionItem.param5()) ||
+        qIsNaN(missionItem.param6()) || qIsNaN(missionItem.param7())) {
         return false;
     } else {
         return true;
@@ -433,14 +447,11 @@ void SimpleLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly()
     _flightPathSegments.beginResetModel();
     _flightPathSegments.clearAndDeleteContents();
     if (useLoiterToAlt()->rawValue().toBool()) {
-        _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, finalApproachCoordinate(), amslEntryAlt(),
-                                 slopeStartCoordinate(),
+        _appendFlightPathSegment(FlightPathSegment::SegmentTypeGeneric, finalApproachCoordinate(), amslEntryAlt(), slopeStartCoordinate(),
                                  amslEntryAlt());  // Best we can do to simulate loiter circle terrain profile
-        _appendFlightPathSegment(FlightPathSegment::SegmentTypeLand, slopeStartCoordinate(), amslEntryAlt(),
-                                 landingCoordinate(), amslExitAlt());
+        _appendFlightPathSegment(FlightPathSegment::SegmentTypeLand, slopeStartCoordinate(), amslEntryAlt(), landingCoordinate(), amslExitAlt());
     } else {
-        _appendFlightPathSegment(FlightPathSegment::SegmentTypeLand, finalApproachCoordinate(), amslEntryAlt(),
-                                 landingCoordinate(), amslExitAlt());
+        _appendFlightPathSegment(FlightPathSegment::SegmentTypeLand, finalApproachCoordinate(), amslEntryAlt(), landingCoordinate(), amslExitAlt());
     }
     _flightPathSegments.endResetModel();
     if (_cTerrainCollisionSegments != 0) {
@@ -449,4 +460,4 @@ void SimpleLandingComplexItem::_updateFlightPathSegmentsDontCallDirectly()
     _masterController->missionController()->recalcTerrainProfile();
 }
 
-UT_REGISTER_TEST(LandingComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(LandingComplexItemTest)

@@ -12,9 +12,9 @@
 class ColoredSvgImageProvider : public QQuickImageProvider
 {
 public:
-    static constexpr const char *ProviderId = "coloredsvg";
+    static constexpr const char* ProviderId = "coloredsvg";
 
     ColoredSvgImageProvider();
 
-    QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) final;
+    QImage requestImage(const QString& id, QSize* size, const QSize& requestedSize) final;
 };

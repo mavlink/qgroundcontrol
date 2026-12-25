@@ -3,7 +3,8 @@
 # MAVLink serial console controller
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         MAVLinkConsoleController.cc
         MAVLinkConsoleController.h

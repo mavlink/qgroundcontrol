@@ -8,8 +8,7 @@
 #include <QtCore/QByteArray>
 
 #include "GPSCommand.h"
-
-struct GPSEllipsoidPosition;
+#include "GPSReceiverConfig.h"
 
 /// Ashtech/Trimble receiver configuration as data, in the order it is sent. $PASHS commands set and $PASHQ commands
 /// query; the receiver answers with $PASHR. "{port}" stands for the port letter the receiver reported in $PASHR,PRT.
@@ -62,23 +61,31 @@ inline constexpr std::array STATION{
     Setting{"$PASHS,STI,0001"},             // base station ID
 };
 
+/// Explicitly disable outputs left on by a previous session.
+struct RTCMOutput
+{
+    std::string_view on;
+    std::string_view off{};
+    GPSCorrectionConstellations constellation{};
+};
+
 /// RTCM3 output once the base position is known.
 inline constexpr std::array RTCM_OUTPUTS{
-    Setting{"$PASHS,NME,POS,{port},ON,0.2"},  // position output reduced to 5 Hz
-    Setting{"$PASHS,RT3,1074,{port},ON,1"},   // GPS observations
-    Setting{"$PASHS,RT3,1084,{port},ON,1"},   // GLONASS observations
-    Setting{"$PASHS,RT3,1094,{port},ON,1"},   // Galileo observations
-    Setting{"$PASHS,RT3,1114,{port},ON,1"},   // QZSS observations
-    Setting{"$PASHS,RT3,1124,{port},ON,1"},   // BeiDou observations
-    Setting{"$PASHS,RT3,1006,{port},ON,1"},   // static position
-    Setting{"$PASHS,RT3,1033,{port},ON,31"},  // antenna and receiver name
-    Setting{"$PASHS,RT3,1013,{port},ON,1"},   // system parameters
-    Setting{"$PASHS,RT3,1029,{port},ON,1"},   // ASCII message
-    Setting{"$PASHS,RT3,1230,{port},ON"},     // GLONASS code-phase biases
-    // The u-blox base messages; possibly redundant for these receivers.
-    Setting{"$PASHS,RT3,1005,{port},ON,1"},
-    Setting{"$PASHS,RT3,1077,{port},ON,1"},
-    Setting{"$PASHS,RT3,1087,{port},ON,1"},
+    RTCMOutput{"$PASHS,NME,POS,{port},ON,0.2"},                                                                    // position output reduced to 5 Hz
+    RTCMOutput{"$PASHS,RT3,1074,{port},ON,1"},                                                                     // GPS observations
+    RTCMOutput{"$PASHS,RT3,1084,{port},ON,1", "$PASHS,RT3,1084,{port},OFF", GPSCorrectionConstellation::GLONASS},  // GLONASS observations
+    RTCMOutput{"$PASHS,RT3,1094,{port},ON,1", "$PASHS,RT3,1094,{port},OFF", GPSCorrectionConstellation::Galileo},  // Galileo observations
+    RTCMOutput{"$PASHS,RT3,1114,{port},ON,1", "$PASHS,RT3,1114,{port},OFF", GPSCorrectionConstellation::QZSS},     // QZSS observations
+    RTCMOutput{"$PASHS,RT3,1124,{port},ON,1", "$PASHS,RT3,1124,{port},OFF", GPSCorrectionConstellation::BeiDou},   // BeiDou observations
+    RTCMOutput{"$PASHS,RT3,1006,{port},ON,1"},                                                                     // static position
+    RTCMOutput{"$PASHS,RT3,1033,{port},ON,31"},                                                                    // antenna and receiver name
+    RTCMOutput{"$PASHS,RT3,1013,{port},ON,1"},                                                                     // system parameters
+    RTCMOutput{"$PASHS,RT3,1029,{port},ON,1"},                                                                     // ASCII message
+    RTCMOutput{"$PASHS,RT3,1230,{port},ON", "$PASHS,RT3,1230,{port},OFF", GPSCorrectionConstellation::GLONASS},    // GLONASS code-phase biases
+    // Copies of 1006, 1074 and 1084 that earlier versions of QGroundControl turned on.
+    RTCMOutput{"$PASHS,RT3,1005,{port},OFF"},
+    RTCMOutput{"$PASHS,RT3,1077,{port},OFF"},
+    RTCMOutput{"$PASHS,RT3,1087,{port},OFF"},
 };
 
 /// A NAK rejects any command.
@@ -97,7 +104,7 @@ inline constexpr std::array RTCM_OUTPUTS{
 /// Its $PASHR,RECEIPT start receipt acknowledges it, and the finish receipt carries the averaged position.
 [[nodiscard]] QByteArray surveyStart(std::chrono::seconds duration);
 
-/// Fixed base, sent after the first position, then RTCM_OUTPUTS: the $PASHS,POS line for @a position, with unsigned
+/// Fixed base, sent after the first position, then rtcmOutput(): the $PASHS,POS line for @a position, with unsigned
 /// ddmm.mmmmmmmm and dddmm.mmmmmmmm and hemisphere letters, and the height in metres.
 [[nodiscard]] QByteArray fixedPosition(const GPSEllipsoidPosition& position);
 
@@ -106,5 +113,8 @@ inline constexpr std::array RTCM_OUTPUTS{
 
 /// @a settings for @a port, each acknowledged by an ACK.
 [[nodiscard]] GPSCommandSequence sequence(std::span<const Setting> settings, char port);
+
+/// RTCM_OUTPUTS for @a port with the observations of GPS and of @a constellations, each acknowledged by an ACK.
+[[nodiscard]] GPSCommandSequence rtcmOutput(GPSCorrectionConstellations constellations, char port);
 
 }  // namespace Ashtech::Plan

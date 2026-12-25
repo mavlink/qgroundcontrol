@@ -19,6 +19,7 @@ struct Command
 {
     std::string_view line;
     std::string_view accepted;
+    bool required = true;
 };
 
 /// Per attempt, for every command.
@@ -44,8 +45,10 @@ inline constexpr Command GGA_OUTPUT{"LOG GPGGA 1 \r\n", "<LOG OK"};
 /// GGA fix quality of a position the receiver holds fixed: position averaging finished.
 inline constexpr unsigned AVERAGED_POSITION_QUALITY = 7;
 
-/// Survey-in base: receiver position averaging. A GGA fix of quality 7 completes it, and RTCM_OUTPUT follows.
+/// Survey-in base: receiver position averaging. A GGA fix of quality 7 completes it, and RTCM_OUTPUT follows. The
+/// receiver holds the position of an earlier base until FIX NONE, and would report that one as averaged.
 inline constexpr std::array SURVEY_IN{
+    Command{"FIX NONE\r\n", "<FIX OK", false},
     Command{"POSAVE ON \r\n", "<POSAVE OK"},
     GGA_OUTPUT,
 };

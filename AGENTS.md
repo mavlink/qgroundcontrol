@@ -37,6 +37,14 @@ in a rule fails CI on a violation. Full list with code examples:
 - **No `QTest::ignoreMessage`** in tests — use `expectLogMessage`/`ignoreLogMessage` (`check-no-qtest-ignore-message`).
 - **No fixed-delay `QTest::qWait(<n>)`** — use `QTRY_*_WITH_TIMEOUT` or `QSignalSpy::wait` (`check-no-fixed-qwait`).
 - **Comments** — prefer self-documenting code; comment only non-obvious intent, constraints, or workarounds.
+- **Tests** — before writing one, look for an existing suite, base class, fixture, or helper to extend, and leave
+  the tests you touch simpler than you found them. Turn near-copies into data rows, move setup that a second suite
+  needs into the [test framework](test/README.md), drop checks another test already makes, and wait on conditions,
+  not real timeouts. Condensing must not lose coverage: each test still has to fail when its behavior breaks.
+- **READMEs** — keep them minimal: what it is, the command to run, and constraints the code can't show. Leave out
+  code narration, option lists `--help` prints, history, measurements, and test-by-test descriptions; link to another
+  doc instead of repeating it. Most changes need no README edit. When one does, change the existing text rather than
+  appending, and don't create a new README unless asked.
 
 ## Critical Files (Read First!)
 

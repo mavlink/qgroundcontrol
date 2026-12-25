@@ -18,8 +18,7 @@ void RCToParamDialogControllerTest::_setTuningFactWithoutVehicle()
     tuningFact.setRawValue(2.5);
 
     RCToParamDialogController controller;
-    expectLogMessage("QMLControls.RCToParamDialogController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("No active vehicle to refresh")));
+    expectLogMessage("QMLControls.RCToParamDialogController", QtWarningMsg, QRegularExpression(QStringLiteral("No active vehicle to refresh")));
     controller.setTuningFact(&tuningFact);
     verifyExpectedLogMessage();
 
@@ -36,8 +35,7 @@ void RCToParamDialogControllerTest::_setTuningFactWithoutVehicle()
 void RCToParamDialogControllerVehicleTest::_setTuningFactRefreshesParameter()
 {
     QVERIFY(vehicle());
-    Fact* const tuningFact =
-        vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("MC_ROLL_P"));
+    Fact* const tuningFact = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("MC_ROLL_P"));
 
     RCToParamDialogController controller;
     controller.setTuningFact(tuningFact);
@@ -46,5 +44,5 @@ void RCToParamDialogControllerVehicleTest::_setTuningFactRefreshesParameter()
     QTRY_VERIFY_WITH_TIMEOUT(controller.property("ready").toBool(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(RCToParamDialogControllerTest, TestLabel::Unit)
-UT_REGISTER_TEST(RCToParamDialogControllerVehicleTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(RCToParamDialogControllerTest)
+UT_REGISTER_TEST(RCToParamDialogControllerVehicleTest)

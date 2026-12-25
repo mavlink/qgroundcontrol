@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -59,10 +60,13 @@ DEFAULT_PROTECT = (
     r"|prek-v1|prek-renovate-v1|lychee-v1)-"
 )
 _ROLLING_SUFFIX_RE = re.compile(r"-\d+-\d+$")
-_PR_BUILD_CACHE_RE = re.compile(r"^(ccache|moccache)-.*-(\d+)-(\d+)$")
+_PR_BUILD_CACHE_RE = re.compile(r"^(ccache|moccache|configure-checks)-.*-(\d+)-(\d+)$")
 _DIGEST_RE = re.compile(r"(?<=-)[0-9a-f]{64}(?=-|$)")
 _APT_GENERATION_RE = re.compile(r"^(apt-debs-.+)-\d{4}-\d{2}-<digest>$")
 _MIB = 1024 * 1024
+# Evicting a smaller cache frees no space worth the work it saves: a pull request's
+# configure-check results are a few KB.
+_MIN_EVICT_BYTES = _MIB
 # A restore reads only the newest snapshot of its restore group. The one before it serves a
 # re-run of the newest's own producer, a restore that began before the newest was saved, and the
 # pull requests after a bad newest snapshot is deleted by hand; older ones serve nothing.
@@ -206,7 +210,13 @@ def select_prune_victims(
     keep = keep_mb * _MIB
     protected = _protected_cache_entries(caches, protect_re, default_branch)
     evictable = sorted(
-        (cache for cache in caches if cache not in protected and cache not in victims),
+        (
+            cache
+            for cache in caches
+            if cache.size_bytes >= _MIN_EVICT_BYTES
+            and cache not in protected
+            and cache not in victims
+        ),
         key=lambda cache: (cache.last_accessed, -cache.size_bytes),
     )
     for cache in evictable:
@@ -575,8 +585,11 @@ def run_snapshot_prune(repo: str, args: argparse.Namespace) -> None:
         for name in recent_snapshot_names(repo, since)
         for snapshot in list_snapshots(repo, name)
     ]
+    # The other names hold nothing superseded, so skip the API lookups of their runs.
+    counts = Counter(snapshot.name for snapshot in snapshots)
+    crowded = [item for item in snapshots if counts[item.name] > args.keep_snapshots]
     superseded = select_superseded_snapshots(
-        snapshots, snapshot_restore_groups(repo, snapshots), args.keep_snapshots
+        crowded, snapshot_restore_groups(repo, crowded), args.keep_snapshots
     )
     for snapshot in superseded:
         print(

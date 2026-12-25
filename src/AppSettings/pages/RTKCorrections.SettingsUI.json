@@ -7,19 +7,19 @@
     },
     "groups": [
         {
-            "component": "CorrectionsStatus",
-            "sectionName": "Corrections Status",
-            "keywords": ["corrections", "rtk", "status", "selected stream", "data rate"]
-        },
-        {
             "component": "NTRIPConnectionStatus",
             "sectionName": "NTRIP Connection",
             "keywords": ["ntrip", "rtk", "connection status", "corrections"]
         },
         {
+            "component": "CorrectionsStatus",
+            "sectionName": "Corrections Status",
+            "keywords": ["corrections", "rtk", "status", "selected stream", "data rate"]
+        },
+        {
             "heading": "NTRIP Server",
             "showWhen": "QGroundControl.settingsManager.ntripSettings.userVisible",
-            "keywords": ["ntrip server", "rtk", "caster", "host", "port", "username", "password", "tls"],
+            "keywords": ["ntrip server", "rtk", "caster", "host", "port", "username", "password", "tls", "vehicle", "metered"],
             "controls": [
                 {
                     "setting": "ntripSettings.ntripServerHostAddress",
@@ -35,7 +35,10 @@
                 },
                 {
                     "control": "component",
-                    "component": "NTRIPPasswordField",
+                    "component": "GPSPasswordField",
+                    "properties": {
+                        "password": "QGroundControl.settingsManager.ntripSettings.ntripPassword"
+                    },
                     "enableWhen": "!ntripActive"
                 },
                 {
@@ -45,6 +48,9 @@
                 {
                     "setting": "ntripSettings.ntripAllowSelfSignedCerts",
                     "enableWhen": "!ntripActive && QGroundControl.settingsManager.ntripSettings.ntripUseTls.rawValue"
+                },
+                {
+                    "setting": "ntripSettings.ntripRequireVehicle"
                 }
             ]
         },
@@ -52,6 +58,11 @@
             "component": "NTRIPMountpointBrowser",
             "sectionName": "NTRIP Mountpoint",
             "keywords": ["mountpoint", "browse", "stream", "source table"]
+        },
+        {
+            "component": "NTRIPSavedCasters",
+            "sectionName": "Saved Casters",
+            "keywords": ["ntrip", "caster", "profile", "backup", "failover"]
         },
         {
             "heading": "GGA Position Reporting",
@@ -110,12 +121,36 @@
             ]
         },
         {
+            "heading": "NTRIP Caster",
+            "showWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.userVisible",
+            "keywords": ["ntrip caster", "ntrip server", "share corrections", "rtcm", "base station", "password"],
+            "controls": [
+                {
+                    "setting": "gpsCorrectionSettings.rtcmCasterEnabled"
+                },
+                {
+                    "setting": "gpsCorrectionSettings.rtcmCasterPort",
+                    "enableWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.rtcmCasterEnabled.rawValue"
+                },
+                {
+                    "control": "component",
+                    "component": "GPSPasswordField",
+                    "properties": {
+                        "password": "QGroundControl.settingsManager.gpsCorrectionSettings.rtcmCasterPassword"
+                    }
+                }
+            ]
+        },
+        {
             "heading": "Correction Routing",
             "showWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.userVisible",
-            "keywords": ["corrections", "rtcm", "source", "stream", "routing", "automatic", "priority"],
+            "keywords": ["corrections", "rtcm", "source", "stream", "routing", "automatic", "priority", "active vehicle"],
             "controls": [
                 {
                     "setting": "gpsCorrectionSettings.correctionSource"
+                },
+                {
+                    "setting": "gpsCorrectionSettings.correctionVehicles"
                 }
             ]
         }

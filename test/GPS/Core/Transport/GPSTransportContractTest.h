@@ -16,6 +16,8 @@ private slots:
     void _stopWakesBlockedRead();
     void _writeReachesPeer_data();
     void _writeReachesPeer();
+    void _correctionsNeverBlockLink_data();
+    void _correctionsNeverBlockLink();
     void _closedPeerIsTerminal_data();
     void _closedPeerIsTerminal();
 };

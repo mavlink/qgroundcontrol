@@ -1,18 +1,26 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtLocation
 import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FlightMap
+import QGroundControl.GeoMap
 
-FlightMap {
+/// Full-screen editor for a single offline map tile set: shows an existing set's region and info, or
+/// defines and downloads a new one. North-locked 2D map: pan and zoom only.
+GeoMapView {
     id: _map
-    allowGCSLocationCenter: true
+    // The shared view is restored instead: the editor opens exactly where the Fly View map is
+    allowGCSLocationCenter: false
     allowVehicleLocationCenter: false
-    mapName: "OfflineMap"
+    followOffscreenVehicle: false
+    terrain: false
+    rotationGesturesEnabled: false
+    sharedHeading: false
+    saveSharedView: false
+    mapType: _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
 
     property var tileSet: null
 
@@ -20,7 +28,6 @@ FlightMap {
     property var _settings: _settingsManager.offlineMapsSettings
     property var _fmSettings: _settingsManager.flightMapSettings
 
-    property string mapType: _fmSettings.mapProvider.value + " " + _fmSettings.mapType.value
     property bool isMapInteractive: false
     property bool _showPreview: true
     property bool _defaultSet: tileSet && tileSet.defaultSet
@@ -33,20 +40,18 @@ FlightMap {
     property bool _tooManyTiles: QGroundControl.mapEngineManager.tileCount > _maxTilesForDownload
     property var _addNewSetViewObject: null
 
-    readonly property real minZoomLevel: 1
-    readonly property real maxZoomLevel: 20
+    readonly property real _minDownloadZoom: 1
+    readonly property real _maxDownloadZoom: 20
     readonly property real sliderTouchArea: ScreenTools.defaultFontPixelWidth * (ScreenTools.isTinyScreen ? 5 : (ScreenTools.isMobile ? 6 : 3))
 
     readonly property int _maxTilesForDownload: _settings.maxTilesForDownload.rawValue
-
-    property bool isSatelliteMap: activeMapType.name.indexOf("Satellite") > -1 || activeMapType.name.indexOf("Hybrid") > -1
 
     QGCPalette { id: qgcPal }
 
     Component.onCompleted: {
         QGroundControl.mapEngineManager.loadTileSets()
         resetMapToDefaults()
-        updateMap()
+        handleChanges()
     }
 
     Connections {
@@ -55,29 +60,23 @@ FlightMap {
     }
 
     function handleChanges() {
-        if (isMapInteractive) {
+        if (isMapInteractive && _addNewSetViewObject) {
             var xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
             var yr = Math.round(_map.height) - 1 // Must be within boundaries of visible map
             var c0 = _map.toCoordinate(Qt.point(0, 0), false /* clipToViewPort */)
             var c1 = _map.toCoordinate(Qt.point(xr, yr), false /* clipToViewPort */)
-            QGroundControl.mapEngineManager.updateForCurrentView(c0.longitude, c0.latitude, c1.longitude, c1.latitude, _addNewSetViewObject.sliderMinZoom.value, _addNewSetViewObject.sliderMaxZoom.value, mapType)
-        }
-    }
-
-    function updateMap() {
-        for (var i = 0; i < _map.supportedMapTypes.length; i++) {
-            if (mapType === _map.supportedMapTypes[i].name) {
-                _map.activeMapType = _map.supportedMapTypes[i]
-                handleChanges()
+            // Zoomed all the way out, a corner can miss the mercator world entirely (sky pick)
+            if (!c0.isValid || !c1.isValid) {
                 return
             }
+            QGroundControl.mapEngineManager.updateForCurrentView(c0.longitude, c0.latitude, c1.longitude, c1.latitude, _addNewSetViewObject.sliderMinZoom.value, _addNewSetViewObject.sliderMaxZoom.value, mapType)
         }
     }
 
     function addNewSet() {
         _addNewSetViewObject = addNewSetViewComponent.createObject(_map)
         isMapInteractive = true
-        mapType = _fmSettings.mapProvider.value + " " + _fmSettings.mapType.value
+        mapType = _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
         resetMapToDefaults()
         handleChanges()
     }
@@ -89,40 +88,42 @@ FlightMap {
             if (!tileSet.elevation) {
                 mapType = tileSet.mapTypeStr
             }
-            _map.center = midPoint(tileSet.topleftLat, tileSet.bottomRightLat, tileSet.topleftLon, tileSet.bottomRightLon)
             //-- Delineate Set Region
             var x0 = tileSet.topleftLon
             var x1 = tileSet.bottomRightLon
             var y0 = tileSet.topleftLat
             var y1 = tileSet.bottomRightLat
-            mapBoundary.topLeft = QtPositioning.coordinate(y0, x0)
-            mapBoundary.bottomRight = QtPositioning.coordinate(y1, x1)
+            // The outline is drawn with each edge unwrapped the short way around the world (see
+            // DrapedPolygonGeometry.worldRing): midpoints keep the north and south edges of a set
+            // 180 degrees or wider on its own region instead of the complementary strip
+            var spanEast = ((x1 - x0) % 360 + 360) % 360
+            if (spanEast === 0 && x1 !== x0) {
+                spanEast = 360  // a full-world set, not an empty one
+            }
+            var segments = Math.floor(spanEast / 180) + 1
+            var ring = [QtPositioning.coordinate(y0, x0)]
+            for (var i = 1; i < segments; i++) {
+                var xNorth = x0 + (spanEast * i) / segments
+                if (xNorth > 180) {
+                    xNorth -= 360
+                }
+                ring.push(QtPositioning.coordinate(y0, xNorth))
+            }
+            ring.push(QtPositioning.coordinate(y0, x1))
+            ring.push(QtPositioning.coordinate(y1, x1))
+            for (i = segments - 1; i >= 1; i--) {
+                var xSouth = x0 + (spanEast * i) / segments
+                if (xSouth > 180) {
+                    xSouth -= 360
+                }
+                ring.push(QtPositioning.coordinate(y1, xSouth))
+            }
+            ring.push(QtPositioning.coordinate(y1, x0))
+            mapBoundary.coordinates = ring
             mapBoundary.visible = true
-            // Some times, for whatever reason, the bounding box is correct (around ETH for instance), but the rectangle is drawn across the planet.
-            // When that happens, the "_map.fitViewportToMapItems()" below makes the map to zoom to the entire earth.
-            _map.fitViewportToVisibleMapItems()
+            _map.setVisibleRegion(QtPositioning.rectangle(QtPositioning.coordinate(y0, x0), QtPositioning.coordinate(y1, x1)))
         }
         infoViewComponent.createObject(_map)
-    }
-
-    function toRadian(deg) {
-        return deg * Math.PI / 180
-    }
-
-    function toDegree(rad) {
-        return rad * 180 / Math.PI
-    }
-
-    function midPoint(lat1, lat2, lon1, lon2) {
-        var dLon = toRadian(lon2 - lon1)
-        lat1 = toRadian(lat1)
-        lat2 = toRadian(lat2)
-        lon1 = toRadian(lon1)
-        var Bx = Math.cos(lat2) * Math.cos(dLon)
-        var By = Math.cos(lat2) * Math.sin(dLon)
-        var lat3 = Math.atan2(Math.sin(lat1) + Math.sin(lat2), Math.sqrt((Math.cos(lat1) + Bx) * (Math.cos(lat1) + Bx) + By * By))
-        var lon3 = lon1 + Math.atan2(By, Math.cos(lat1) + Bx)
-        return QtPositioning.coordinate(toDegree(lat3), toDegree(lon3))
     }
 
     function resetMapToDefaults() {
@@ -130,24 +131,30 @@ FlightMap {
         _map.zoomLevel = QGroundControl.flightMapZoom
     }
 
-    onMapTypeChanged: updateMap()
-
-    MapRectangle {
+    GeoMapDrapedArea {
         id: mapBoundary
-        border.width: 2
-        border.color: "red"
-        color: Qt.rgba(1, 0, 0, 0.05)
-        smooth: true
-        antialiasing: true
+        objectName: "offlineMapEditor_boundary"
+        scene: _map.scene
+        surfaceModel: _map.surfaceModel
+        fillColor: Qt.rgba(1, 0, 0, 0.05)
+        strokeColor: "red"
+        strokeWidth: 2
         visible: false
     }
 
-    onCenterChanged: handleChanges()
-    onZoomLevelChanged: handleChanges()
-    onWidthChanged: handleChanges()
-    onHeightChanged: handleChanges()
+    // Connections, not onCenterChanged/onZoomLevelChanged handlers: a handler declared here would
+    // override GeoMapView's own handler for the same signal, which is what moves the camera
+    Connections {
+        target: _map
+        function onMapTypeChanged() { handleChanges() }
+        function onCenterChanged() { handleChanges() }
+        function onZoomLevelChanged() { handleChanges() }
+        function onWidthChanged() { handleChanges() }
+        function onHeightChanged() { handleChanges() }
+    }
 
     MapScale {
+        objectName: "offlineMapEditor_mapScale"
         anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
         anchors.bottomMargin: anchors.leftMargin
         anchors.left: parent.left
@@ -189,12 +196,14 @@ FlightMap {
                 }
                 QGCTextField {
                     id: editSetName
+                    objectName: "offlineMapEditor_infoSetName"
                     anchors.left: parent.left
                     anchors.right: parent.right
                     visible: !_defaultSet
                     text: tileSet ? tileSet.name : ""
                 }
                 QGCLabel {
+                    objectName: "offlineMapEditor_infoMapType"
                     anchors.left: parent.left
                     anchors.right: parent.right
                     wrapMode: Text.WordWrap
@@ -215,14 +224,14 @@ FlightMap {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: tileSet && !_defaultSet
                     QGCLabel { text: qsTr("Zoom Levels:"); width: infoView._labelWidth }
-                    QGCLabel { text: tileSet ? (tileSet.minZoom + " - " + tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoZoomLevels"; text: tileSet ? (tileSet.minZoom + " - " + tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: !_defaultSet
                     QGCLabel { text: qsTr("Total:"); width: infoView._labelWidth }
-                    QGCLabel { text: (tileSet ? tileSet.totalTileCountStr : "") + " (" + (tileSet ? tileSet.totalTilesSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoTotal"; text: (tileSet ? tileSet.totalTileCountStr : "") + " (" + (tileSet ? tileSet.totalTilesSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
@@ -237,7 +246,7 @@ FlightMap {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: tileSet && !_defaultSet && !tileSet.complete
                     QGCLabel { text: qsTr("Downloaded:"); width: infoView._labelWidth }
-                    QGCLabel { text: (tileSet ? tileSet.savedTileCountStr : "") + " (" + (tileSet ? tileSet.savedTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoDownloaded"; text: (tileSet ? tileSet.savedTileCountStr : "") + " (" + (tileSet ? tileSet.savedTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
@@ -252,7 +261,7 @@ FlightMap {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: _defaultSet
                     QGCLabel { text: qsTr("Size:"); width: infoView._labelWidth }
-                    QGCLabel { text: tileSet ? tileSet.savedTileSizeStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoDefaultSize"; text: tileSet ? tileSet.savedTileSizeStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
@@ -265,24 +274,28 @@ FlightMap {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
                     QGCButton {
+                        objectName: "offlineMapEditor_resumeButton"
                         text: qsTr("Resume Download")
                         visible: tileSet && !_defaultSet && !tileSet.complete && !tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: tileSet.resumeDownloadTask()
                     }
                     QGCButton {
+                        objectName: "offlineMapEditor_cancelDownloadButton"
                         text: qsTr("Cancel Download")
                         visible: tileSet && !_defaultSet && !tileSet.complete && tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: tileSet.cancelDownloadTask()
                     }
                     QGCButton {
+                        objectName: "offlineMapEditor_deleteButton"
                         text: qsTr("Delete")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
                         enabled: tileSet && tileSet.savedTileSize > 0
                     }
                     QGCButton {
+                        objectName: "offlineMapEditor_infoOkButton"
                         text: qsTr("Ok")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         visible: !_defaultSet
@@ -296,6 +309,7 @@ FlightMap {
                         }
                     }
                     QGCButton {
+                        objectName: "offlineMapEditor_infoCloseButton"
                         text: _defaultSet ? qsTr("Close") : qsTr("Cancel")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: _map.destroy()
@@ -303,6 +317,90 @@ FlightMap {
                 }
             }
         }
+    }
+
+    /// Small north-locked 2D map that previews a fixed zoom level at the main map's center
+    component ZoomPreviewMap: GeoMap {
+        id: previewMap
+
+        property real zoomLevel: 1
+        property string label
+
+        // MapScale/QGCMapLabel contract
+        readonly property bool isSatelliteMap: _map.isSatelliteMap
+
+        function toCoordinate(point, clipToViewPort) {
+            return surfaceCoordinateAt(point)
+        }
+
+        // The preview camera is driven, not shared: pinned to the main map's center at its own fixed
+        // zoom. A hidden preview is left alone — its surface would rebuild patches and fetch imagery.
+        function _syncCamera() {
+            if (!visible) {
+                return
+            }
+            camera.center = _map.center
+            camera.distance = camera.distanceForZoomLevel(zoomLevel)
+        }
+
+        terrain: false
+        mapType: _map.mapType
+        rotationGesturesEnabled: false
+        showGCSLocation: false
+        followOffscreenVehicle: false
+        visible: _showPreview
+
+        onZoomLevelChanged: _syncCamera()
+
+        // Shown again: snap back to wherever the main map moved meanwhile
+        onVisibleChanged: {
+            if (visible) {
+                _syncCamera()
+            }
+        }
+
+        MapScale {
+            anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
+            anchors.bottomMargin: anchors.leftMargin
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            mapControl: previewMap
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            border.color: _mapAdjustedColor
+            color: "transparent"
+
+            QGCMapLabel {
+                anchors.centerIn: parent
+                map: previewMap
+                text: previewMap.label
+            }
+            MouseArea {
+                anchors.fill: parent
+                // The map pan DragHandler would otherwise take over past the drag threshold and move
+                // the pinned camera off the download region (see GeoMapMarkerMouseArea); the wheel
+                // would likewise reach the map's zoom handler
+                preventStealing: true
+                onWheel: (wheel) => {
+                    wheel.accepted = true
+                }
+                onClicked: _showPreview = false
+            }
+        }
+
+        Connections {
+            target: _map
+            function onCenterChanged() { previewMap._syncCamera() }
+        }
+
+        Connections {
+            target: previewMap.camera
+            function onViewportSizeChanged() { previewMap._syncCamera() }
+        }
+
+        Component.onCompleted: _syncCamera()
     }
 
     Component {
@@ -322,86 +420,29 @@ FlightMap {
                 spacing: _margins
 
                 QGCButton {
+                    objectName: "offlineMapEditor_showPreviewsButton"
                     text: qsTr("Show zoom previews")
                     visible: !_showPreview
                     onClicked: _showPreview = !_showPreview
                 }
 
-                Map {
+                ZoomPreviewMap {
                     id: minZoomPreview
+                    objectName: "offlineMapEditor_minZoomPreview"
                     width: addNewSetView.width / 4
                     height: addNewSetView.height / 4
-                    center: _map.center
-                    activeMapType: _map.activeMapType
                     zoomLevel: sliderMinZoom.value
-                    visible: _showPreview
+                    label: qsTr("Min Zoom: %1").arg(sliderMinZoom.value)
+                }
 
-                    property bool isSatelliteMap: activeMapType.name.indexOf("Satellite") > -1 || activeMapType.name.indexOf("Hybrid") > -1
-
-                    plugin: Plugin { name: "QGroundControl" }
-
-                    MapScale {
-                        anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
-                        anchors.bottomMargin: anchors.leftMargin
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        mapControl: parent
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        border.color: _mapAdjustedColor
-                        color: "transparent"
-
-                        QGCMapLabel {
-                            anchors.centerIn: parent
-                            map: minZoomPreview
-                            text: qsTr("Min Zoom: %1").arg(sliderMinZoom.value)
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: _showPreview = false
-                        }
-                    }
-                } // Map
-
-                Map {
+                ZoomPreviewMap {
                     id: maxZoomPreview
+                    objectName: "offlineMapEditor_maxZoomPreview"
                     width: minZoomPreview.width
                     height: minZoomPreview.height
-                    center: _map.center
-                    activeMapType: _map.activeMapType
                     zoomLevel: sliderMaxZoom.value
-                    visible: _showPreview
-
-                    property bool isSatelliteMap: activeMapType.name.indexOf("Satellite") > -1 || activeMapType.name.indexOf("Hybrid") > -1
-
-                    plugin: Plugin { name: "QGroundControl" }
-
-                    MapScale {
-                        anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
-                        anchors.bottomMargin: anchors.leftMargin
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        mapControl: parent
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        border.color: _mapAdjustedColor
-                        color: "transparent"
-
-                        QGCMapLabel {
-                            anchors.centerIn: parent
-                            map: maxZoomPreview
-                            text: qsTr("Max Zoom: %1").arg(sliderMaxZoom.value)
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: _showPreview = false
-                        }
-                    }
-                } // Map
+                    label: qsTr("Max Zoom: %1").arg(sliderMaxZoom.value)
+                }
             }
 
             Rectangle {
@@ -432,6 +473,7 @@ FlightMap {
 
                 QGCFlickable {
                     id: addNewSetFlickable
+                    objectName: "offlineMapEditor_flickable"
                     anchors.leftMargin: ScreenTools.defaultFontPixelWidth
                     anchors.rightMargin: anchors.leftMargin
                     anchors.topMargin: ScreenTools.defaultFontPixelWidth / 3
@@ -456,6 +498,7 @@ FlightMap {
                             QGCLabel { text: qsTr("Name:") }
                             QGCTextField {
                                 id: setName
+                                objectName: "offlineMapEditor_setName"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 Component.onCompleted: text = QGroundControl.mapEngineManager.getUniqueName()
@@ -477,6 +520,7 @@ FlightMap {
                             }
                             QGCComboBox {
                                 id: mapCombo
+                                objectName: "offlineMapEditor_mapTypeCombo"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 model: QGroundControl.mapEngineManager.mapList
@@ -493,6 +537,7 @@ FlightMap {
                                 }
                             }
                             QGCCheckBox {
+                                objectName: "offlineMapEditor_fetchElevation"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 text: qsTr("Fetch elevation data")
@@ -528,11 +573,12 @@ FlightMap {
 
                                 Slider {
                                     id: sliderMinZoom
+                                    objectName: "offlineMapEditor_minZoomSlider"
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     height: sliderTouchArea * 1.25
-                                    from: minZoomLevel
-                                    to: maxZoomLevel
+                                    from: _minDownloadZoom
+                                    to: _maxDownloadZoom
                                     stepSize: 1
                                     live: true
                                     property bool _updateSetting: false
@@ -571,11 +617,12 @@ FlightMap {
 
                                 Slider {
                                     id: sliderMaxZoom
+                                    objectName: "offlineMapEditor_maxZoomSlider"
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     height: sliderTouchArea * 1.25
-                                    from: minZoomLevel
-                                    to: maxZoomLevel
+                                    from: _minDownloadZoom
+                                    to: _maxDownloadZoom
                                     stepSize: 1
                                     live: true
                                     property bool _updateSetting: false
@@ -620,6 +667,7 @@ FlightMap {
                                         font.pointSize: _adjustableFontPointSize
                                     }
                                     QGCLabel {
+                                        objectName: "offlineMapEditor_tileCount"
                                         text: QGroundControl.mapEngineManager.tileCountStr
                                         font.pointSize: _adjustableFontPointSize
                                     }
@@ -629,6 +677,7 @@ FlightMap {
                                         font.pointSize: _adjustableFontPointSize
                                     }
                                     QGCLabel {
+                                        objectName: "offlineMapEditor_tileSize"
                                         text: QGroundControl.mapEngineManager.tileSizeStr
                                         font.pointSize: _adjustableFontPointSize
                                     }
@@ -637,6 +686,7 @@ FlightMap {
                         } // Rectangle - Zoom info
 
                         QGCLabel {
+                            objectName: "offlineMapEditor_tooManyTiles"
                             text: qsTr("Too many tiles")
                             visible: _tooManyTiles
                             color: qgcPal.errorText
@@ -645,6 +695,7 @@ FlightMap {
 
                         QGCLabel {
                             id: duplicateName
+                            objectName: "offlineMapEditor_duplicateName"
                             text: qsTr("Tile set with this name already exists")
                             visible: false
                             color: qgcPal.errorText
@@ -656,6 +707,7 @@ FlightMap {
                             spacing: ScreenTools.defaultFontPixelWidth
                             anchors.horizontalCenter: parent.horizontalCenter
                             QGCButton {
+                                objectName: "offlineMapEditor_downloadButton"
                                 text: qsTr("Download")
                                 width: (addNewSetColumn.width * 0.5) - (addButtonRow.spacing * 0.5)
                                 enabled: !_tooManyTiles && setName.text.length > 0
@@ -669,6 +721,7 @@ FlightMap {
                                 }
                             }
                             QGCButton {
+                                objectName: "offlineMapEditor_cancelButton"
                                 text: qsTr("Cancel")
                                 width: (addNewSetColumn.width * 0.5) - (addButtonRow.spacing * 0.5)
                                 onClicked: _map.destroy()

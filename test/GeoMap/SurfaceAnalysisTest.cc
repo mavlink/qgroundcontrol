@@ -63,8 +63,7 @@ SurfaceAnalysis::ViewState samplesOver(const QRectF& rect)
     SurfaceAnalysis::ViewState view;
     for (int row = 0; row < kSampleGrid; row++) {
         for (int col = 0; col < kSampleGrid; col++) {
-            view.groundSamples.append(QPointF(rect.left() + (rect.width() * (col + 0.5) / kSampleGrid),
-                                              rect.top() + (rect.height() * (row + 0.5) / kSampleGrid)));
+            view.groundSamples.append(QPointF(rect.left() + (rect.width() * (col + 0.5) / kSampleGrid), rect.top() + (rect.height() * (row + 0.5) / kSampleGrid)));
         }
     }
     return view;
@@ -199,8 +198,7 @@ void SurfaceAnalysisTest::_noHolesWhenFullyCovered()
 {
     const QList<SurfaceModel::Patch> patches{readyPatch(kWestKey, 0.0f)};
 
-    const SurfaceAnalysis::Report report =
-        SurfaceAnalysis::analyze(patches, kGridSize, samplesOver(worldRect(kWestKey)));
+    const SurfaceAnalysis::Report report = SurfaceAnalysis::analyze(patches, kGridSize, samplesOver(worldRect(kWestKey)));
     QVERIFY(report.holes.isEmpty());
     QCOMPARE(report.totalSamples, kSampleGrid * kSampleGrid);
 }
@@ -225,8 +223,7 @@ void SurfaceAnalysisTest::_holeSuppressedCovered()
     // actually renders over it: every sample there is a hole
     const QList<SurfaceModel::Patch> patches{readyPatch(kWestKey, 0.0f), pendingPatch(kEastKey, true)};
 
-    const SurfaceAnalysis::Report report =
-        SurfaceAnalysis::analyze(patches, kGridSize, samplesOver(worldRect(kEastKey)));
+    const SurfaceAnalysis::Report report = SurfaceAnalysis::analyze(patches, kGridSize, samplesOver(worldRect(kEastKey)));
     QVERIFY(!report.holes.isEmpty());
     for (const SurfaceAnalysis::Hole& hole : report.holes) {
         QCOMPARE(hole.cause, SurfaceAnalysis::HoleCause::SuppressedCovered);
@@ -261,8 +258,7 @@ void SurfaceAnalysisTest::_holeElevatedTerrainCulled()
     QCOMPARE(report.holes.count(), 1);
     QCOMPARE(report.holes.first().cause, SurfaceAnalysis::HoleCause::ElevatedTerrainCulled);
     QVERIFY(report.holes.first().at.isValid());
-    QVERIFY(report.text().contains(
-        SurfaceAnalysis::holeCauseDescription(SurfaceAnalysis::HoleCause::ElevatedTerrainCulled)));
+    QVERIFY(report.text().contains(SurfaceAnalysis::holeCauseDescription(SurfaceAnalysis::HoleCause::ElevatedTerrainCulled)));
 }
 
 void SurfaceAnalysisTest::_elevatedTerrainRenderedNoHole()
@@ -419,8 +415,7 @@ void SurfaceAnalysisTest::_inPatchEdgeStepsAboveThresholdReported()
 void SurfaceAnalysisTest::_reportText()
 {
     // One seam plus one coverage hole: both must show up in the text
-    const QRectF visible =
-        worldRect(kWestKey).united(worldRect(kEastKey)).adjusted(0, 0, worldRect(kEastKey).width(), 0);
+    const QRectF visible = worldRect(kWestKey).united(worldRect(kEastKey)).adjusted(0, 0, worldRect(kEastKey).width(), 0);
     const QList<SurfaceModel::Patch> patches{readyPatch(kWestKey, 0.0f), readyPatch(kEastKey, 50.0f)};
 
     const SurfaceAnalysis::Report report = SurfaceAnalysis::analyze(patches, kGridSize, samplesOver(visible));
@@ -432,8 +427,7 @@ void SurfaceAnalysisTest::_reportText()
     QVERIFY(text.contains("50.0"));
 
     QVERIFY(!SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::PendingFlat).isEmpty());
-    QVERIFY(SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::PendingFlat) !=
-            SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::DegradedFlat));
+    QVERIFY(SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::PendingFlat) != SurfaceAnalysis::seamCauseDescription(SurfaceAnalysis::SeamCause::DegradedFlat));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SurfaceAnalysisTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SurfaceAnalysisTest)

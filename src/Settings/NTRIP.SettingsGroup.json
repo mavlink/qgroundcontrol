@@ -40,11 +40,11 @@
         },
         {
             "name": "ntripMountpoint",
-            "shortDesc": "Mount Point",
-            "longDesc": "NTRIP mount point. Leave blank for RTCM over TCP",
+            "shortDesc": "Mountpoint",
+            "longDesc": "Enter the stream name or use Browse to select a mountpoint before connecting.",
             "type": "string",
             "default": "",
-            "label": "Mount Point"
+            "label": "Mountpoint"
         },
         {
             "name": "ntripWhitelist",
@@ -58,7 +58,7 @@
         {
             "name": "ntripUseTls",
             "shortDesc": "Use TLS encryption",
-            "longDesc": "Connect using TLS/SSL encryption (required for some SPARTN casters on port 2102)",
+            "longDesc": "Use TLS to encrypt the connection to the caster, including credentials and position reports.",
             "type": "bool",
             "default": false,
             "label": "Use TLS encryption"
@@ -98,6 +98,29 @@
             "max": 60,
             "units": "s",
             "label": "GGA Send Interval"
+        },
+        {
+            "name": "ntripSavedCasters",
+            "shortDesc": "Saved NTRIP casters",
+            "type": "string",
+            "default": "",
+            "label": "Saved casters"
+        },
+        {
+            "name": "ntripFailoverEnabled",
+            "shortDesc": "Try saved casters in order after three failed connection attempts.",
+            "longDesc": "Try the next saved caster after three consecutive temporary failures. Check the primary login and mountpoint if the caster rejects the request.",
+            "type": "bool",
+            "default": false,
+            "label": "Fall back to saved casters"
+        },
+        {
+            "name": "ntripRequireVehicle",
+            "shortDesc": "Connect only while a vehicle, or a GNSS receiver that takes corrections, is connected",
+            "longDesc": "Start streaming when a vehicle connects, or a GNSS receiver with Send corrections to this receiver turned on. Pause 10 seconds after the last one disconnects.",
+            "type": "bool",
+            "default": false,
+            "label": "Connect only with a vehicle"
         }
     ]
 }

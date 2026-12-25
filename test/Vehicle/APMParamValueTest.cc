@@ -16,8 +16,7 @@ mavlink_param_value_t adjustedParamValue(Vehicle* vehicle, float value, uint8_t 
     const char paramId[MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN] = "QGC_TEST";
     mavlink_status_t status{};
     mavlink_message_t message{};
-    (void) mavlink_msg_param_value_pack_status(vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &status, &message, paramId, value,
-                                               paramType, 1, 0);
+    (void) mavlink_msg_param_value_pack_status(vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &status, &message, paramId, value, paramType, 1, 0);
     (void) vehicle->firmwarePlugin()->adjustIncomingMavlinkMessage(vehicle, &message);
 
     mavlink_param_value_t paramValue{};
@@ -49,8 +48,7 @@ void APMParamValueTest::_supportedTypeReencodedBytewise()
     QFETCH(quint32, expectedBits);
     QVERIFY(vehicle());
 
-    const mavlink_param_value_t paramValue =
-        adjustedParamValue(vehicle(), ardupilotValue, static_cast<uint8_t>(paramType));
+    const mavlink_param_value_t paramValue = adjustedParamValue(vehicle(), ardupilotValue, static_cast<uint8_t>(paramType));
 
     QCOMPARE(paramValue.param_type, static_cast<uint8_t>(paramType));
     QCOMPARE(std::bit_cast<quint32>(paramValue.param_value), expectedBits);
@@ -60,8 +58,7 @@ void APMParamValueTest::_unsupportedTypeReencodedAsZero()
 {
     QVERIFY(vehicle());
 
-    expectLogMessage("FirmwarePlugin.APMFirmwarePlugin", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("Invalid/Unsupported data type used in parameter")));
+    expectLogMessage("FirmwarePlugin.APMFirmwarePlugin", QtCriticalMsg, QRegularExpression(QStringLiteral("Invalid/Unsupported data type used in parameter")));
     const mavlink_param_value_t paramValue = adjustedParamValue(vehicle(), 3.0f, MAV_PARAM_TYPE_REAL64);
     verifyExpectedLogMessage();
 
@@ -69,4 +66,4 @@ void APMParamValueTest::_unsupportedTypeReencodedAsZero()
     QCOMPARE(std::bit_cast<quint32>(paramValue.param_value), quint32{0});
 }
 
-UT_REGISTER_TEST(APMParamValueTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(APMParamValueTest)

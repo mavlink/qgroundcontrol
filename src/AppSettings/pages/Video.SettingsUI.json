@@ -10,6 +10,7 @@
         "tilesShown": "QGroundControl.settingsManager.videoSettings.maxVideoTiles.rawValue > 0",
         "usbCamera": "QGroundControl.videoManager.hasUvcCamera",
         "rtpLatencyVisible": "!QGroundControl.settingsManager.videoSettings.lowLatencyMode.rawValue",
+        "gstreamerBackend": "QGroundControl.settingsManager.videoSettings.videoBackend.rawValue === VideoSettings.VideoBackendGStreamer",
         "decoderSettings": "QGroundControl.settingsManager.videoSettings.backendTakesDecoderSettings(QGroundControl.settingsManager.videoSettings.videoBackend.rawValue)",
         "recordingEncoded": "QGroundControl.videoManager.isUvc || (isStreamSource && QGroundControl.videoManager.primaryStream.encodesRecordings)"
     },
@@ -96,7 +97,7 @@
         },
         {
             "heading": "Settings",
-            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles"],
+            "keywords": ["aspect ratio", "rotation", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound", "rtsps", "certificate"],
             "showWhen": "!sourceDisabled && isStreamSource",
             "controls": [
                 {
@@ -105,6 +106,11 @@
                 },
                 {
                     "setting": "videoSettings.forcedAspectRatio",
+                    "control": "combobox",
+                    "showWhen": "!autoStreamConfig"
+                },
+                {
+                    "setting": "videoSettings.videoRotation",
                     "control": "combobox",
                     "showWhen": "!autoStreamConfig"
                 },
@@ -122,7 +128,15 @@
                     "showWhen": "rtpLatencyVisible && decoderSettings"
                 },
                 {
+                    "setting": "videoSettings.audioEnabled",
+                    "showWhen": "gstreamerBackend"
+                },
+                {
                     "setting": "videoSettings.rtspAutoReconnect"
+                },
+                {
+                    "setting": "videoSettings.acceptSelfSignedCertificates",
+                    "showWhen": "decoderSettings"
                 },
                 {
                     "setting": "videoSettings.forceCpuVideoPath",
@@ -157,7 +171,7 @@
         },
         {
             "heading": "Local Video Storage",
-            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality"],
+            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality", "subtitle"],
             "showWhen": "!sourceDisabled",
             "controls": [
                 {
@@ -172,6 +186,9 @@
                     "setting": "videoSettings.uvcRecordingQuality",
                     "control": "combobox",
                     "showWhen": "recordingEncoded"
+                },
+                {
+                    "setting": "videoSettings.saveTelemetrySubtitles"
                 },
                 {
                     "setting": "videoSettings.enableStorageLimit"

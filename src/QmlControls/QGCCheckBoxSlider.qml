@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
@@ -13,6 +12,7 @@ AbstractButton   {
     property int  _sliderInset:     2
     property bool _showHighlight:   enabled && (pressed || checked)
     property real _labelSpacing:    ScreenTools.defaultFontPixelWidth
+    property color textColor:       qgcPal.textPrimary
 
     QGCPalette { id: qgcPal; colorGroupEnabled: control.enabled }
 
@@ -27,6 +27,7 @@ AbstractButton   {
             anchors.left:   parent.left
             width:          Math.max(0, parent.width - indicator.width - control._labelSpacing)
             text:           visible ? control.text : "X"
+            color:          control.textColor
             wrapMode:       Text.WordWrap
             visible:        control.text !== ""
         }

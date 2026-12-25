@@ -11,7 +11,9 @@ class APMParamValueTest : public VehicleTestAPM
 public:
     explicit APMParamValueTest(QObject* parent = nullptr)
         : VehicleTestAPM(parent)
-    {}
+    {
+        setShareVehicle();
+    }
 
 private slots:
     void _supportedTypeReencodedBytewise_data();

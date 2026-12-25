@@ -58,6 +58,7 @@ GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& ti
     (void) connect(_worker, &GstReceiverWorker::recordingStarted, this, &GstVideoReceiver::recordingStarted);
     (void) connect(_worker, &GstReceiverWorker::recordingFinished, this, &GstVideoReceiver::recordingFinished);
     (void) connect(_worker, &GstReceiverWorker::errorOccurred, this, &GstVideoReceiver::errorOccurred);
+    (void) connect(_worker, &GstReceiverWorker::certificateTrusted, this, &GstVideoReceiver::certificateTrusted);
     // The video sink goes with the pipeline: it too holds the device.
     (void) connect(_worker, &GstReceiverWorker::graphicsDeviceLost, this, &GstVideoReceiver::restart);
 
@@ -80,9 +81,7 @@ GstVideoReceiver::~GstVideoReceiver()
     // Only a streaming thread that doesn't return (a recorder stuck in the kernel on a hung network mount, a decoder
     // deadlocked in its library) holds the worker this long. It reaches this receiver only through its signals, so it
     // can finish on its own and clean up after itself.
-    qCWarning(GstVideoReceiverLog) << "Worker still busy after"
-                                   << std::chrono::milliseconds(kWorkerShutdownTimeout).count()
-                                   << "ms; leaving it to finish on its own";
+    qCWarning(GstVideoReceiverLog) << "Worker still busy after" << std::chrono::milliseconds(kWorkerShutdownTimeout).count() << "ms; leaving it to finish on its own";
     _workerThread->setParent(nullptr);
     (void) connect(_workerThread, &QThread::finished, _workerThread, &QObject::deleteLater);
     if (_workerThread->isFinished()) {
@@ -149,8 +148,7 @@ void GstVideoReceiver::onVideoOutputChanged()
     _postRequest();
 }
 
-void GstVideoReceiver::onStartRecording(const QString& file, FileFormat format,
-                                        [[maybe_unused]] const RecordingEncoding& encoding)
+void GstVideoReceiver::onStartRecording(const QString& file, FileFormat format, [[maybe_unused]] const RecordingEncoding& encoding)
 {
     const quint64 id = (_request.recording ? _request.recording->id : 0) + 1;
     _request.recording = GstRecordingRequest{.file = file, .format = format, .id = id};
@@ -192,14 +190,11 @@ void GstVideoReceiver::_checkWorker()
     } else if (_workerStuck) {
         _applyStuckStatus(frameShown);
     } else if (++_stalledChecks >= kStuckWorkerChecks) {
-        qCWarning(GstVideoReceiverLog) << "The worker of" << name() << "has run none of its tasks for"
-                                       << (kStuckWorkerChecks * _heartbeatTimer->intervalAsDuration()).count()
+        qCWarning(GstVideoReceiverLog) << "The worker of" << name() << "has run none of its tasks for" << (kStuckWorkerChecks * _heartbeatTimer->intervalAsDuration()).count()
                                        << "ms: a streaming thread it waits for doesn't return";
         _workerStuck = true;
         _applyStuckStatus(frameShown);
-        emit errorOccurred(
-            tr("The video decoder or recorder stopped responding. Restart %1 to get video working again.")
-                .arg(QCoreApplication::applicationName()));
+        emit errorOccurred(tr("The video decoder or recorder stopped responding. Restart %1 to get video working again.").arg(QCoreApplication::applicationName()));
     }
     // A full interval from now, not from when this check was due: one that comes late puts the next ones off.
     _heartbeatTimer->start();
@@ -282,10 +277,8 @@ void GstVideoReceiver::_releaseDisplaySink()
 bool GstVideoReceiver::_buildDisplaySink(QVideoSink* videoSink)
 {
     const DisplayConfig& display = displayConfig();
-    std::shared_ptr<const GstQgc::SinkBin> sink =
-        GStreamer::createVideoSink(display.conversionElement, display.disablePixelAspectRatio, display.gpuZeroCopy);
-    QGCQVideoSinkController* const controller =
-        sink ? GStreamer::setupQVideoSinkElement(sink->qvideosink.get(), videoSink, this) : nullptr;
+    std::shared_ptr<const GstQgc::SinkBin> sink = GStreamer::createVideoSink(display.conversionElement, display.disablePixelAspectRatio, display.gpuZeroCopy);
+    QGCQVideoSinkController* const controller = sink ? GStreamer::setupQVideoSinkElement(sink->qvideosink.get(), videoSink, this) : nullptr;
     if (!controller) {
         qCWarning(GstVideoReceiverLog) << "Unable to create the video sink for" << name();
         emit errorOccurred(tr("Unable to display video: the video sink could not be created."));
@@ -309,14 +302,15 @@ void GstVideoReceiver::_bindVideoSink(QVideoSink* videoSink)
     // by crop meta is larger than the picture, and misses a viewport that changes on its own. Frames reach the sink on
     // this thread. The picture's size is the display sink's: a viewport that leaves out the padding of a squeezed
     // texture is smaller.
-    const auto sizeOf = [this](const QVideoFrame& frame) {
-        return presentedSize(frame, _sinkController ? _sinkController->pictureSize() : QSize());
-    };
-    _videoSizeConnection =
-        connect(videoSink, &QVideoSink::videoFrameChanged, this, [this, sizeOf](const QVideoFrame& frame) {
-            _frameShown = _frameShown || frame.isValid();
-            setVideoSize(sizeOf(frame));
-        });
+    const auto sizeOf = [this](const QVideoFrame& frame) { return presentedSize(frame, _sinkController ? _sinkController->pictureSize() : QSize()); };
+    _videoSizeConnection = connect(videoSink, &QVideoSink::videoFrameChanged, this, [this, sizeOf](const QVideoFrame& frame) {
+        _frameShown = _frameShown || frame.isValid();
+        if (frame.isValid()) {
+            // The sink's to tell: a frame can also be flipped for its texture.
+            setPictureOrientation(_sinkController ? _sinkController->streamOrientation() : PictureOrientation{});
+        }
+        setVideoSize(sizeOf(frame));
+    });
     if (const QSize size = sizeOf(videoSink->videoFrame()); size.isValid()) {
         setVideoSize(size);
     }

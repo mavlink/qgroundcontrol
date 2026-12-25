@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include <QtCore/QByteArray>
@@ -10,8 +11,10 @@
 #include <QtCore/QVector>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtPositioning/QGeoPositionInfo>
+#include <QtTest/QTest>
 
 #include "GPSObservation.h"
+#include "NMEASentence.h"
 #include "NTRIPError.h"
 #include "NTRIPManager.h"
 #include "NTRIPTransport.h"
@@ -47,8 +50,6 @@ public:
 
     void sendNMEA(const QByteArray& nmea) override { sentNmea.append(nmea); }
 
-    void setRtcmWhitelist(const QVector<int>& messageIds) override { lastWhitelist = messageIds; }
-
     // --- Test control ---
 
     void simulateConnect()
@@ -57,23 +58,31 @@ public:
         emit connected();
     }
 
-    void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {})
-    {
-        emit error(NTRIPFailure{code, detail, retryAfter});
-    }
+    void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {}) { emit error(NTRIPFailure{code, detail, retryAfter}); }
 
-    /// Like NTRIPHttpTransport, a stream reports connected() before its first frame, and emits only valid frames of
-    /// whitelisted messages.
-    void simulateRtcmData(const QByteArray& data, int messageId = 0, qint64 receivedAtMs = GPSTest::nowMs())
+    /// Like NTRIPHttpTransport, a stream reports connected() before its first frame and emits only valid frames.
+    void simulateRtcmData(const QByteArray& data, qint64 receivedAtMs = GPSTest::nowMs())
     {
         if (!_connected) {
             simulateConnect();
         }
-        if (!RTCMFramer::isValidFrame(data) || (!lastWhitelist.isEmpty() && !lastWhitelist.contains(messageId))) {
+        if (!RTCMFramer::isValidFrame(data)) {
             return;
         }
-        emit correctionFrameReceived(
-            {.data = data, .messageId = messageId, .receivedAtMs = receivedAtMs, .valid = true});
+        emit correctionFrameReceived({.data = data, .messageId = RTCMFramer::frameMessageId(data), .receivedAtMs = receivedAtMs, .valid = true});
+    }
+
+    /// Checks the checksum and coordinates of one recorded GGA without discarding earlier messages.
+    void verifyGga(qsizetype index, const QGeoCoordinate& expected) const
+    {
+        QVERIFY(index >= 0 && index < sentNmea.size());
+        const auto& wire = sentNmea.at(index);
+        const auto sentence = NMEA::sentence(std::string_view(wire.constData(), wire.size()));
+        QVERIFY2(sentence, wire.constData());
+        const auto fix = NMEA::gga(*sentence);
+        QVERIFY2(fix, wire.constData());
+        QVERIFY2(qAbs(fix->latitude - expected.latitude()) < 1e-6, wire.constData());
+        QVERIFY2(qAbs(fix->longitude - expected.longitude()) < 1e-6, wire.constData());
     }
 
     bool autoConnect = true;
@@ -81,7 +90,6 @@ public:
     int stopCount = 0;
     std::function<void()> onStop;
     QVector<QByteArray> sentNmea;
-    QVector<int> lastWhitelist;
 
 private:
     bool _connected = false;
@@ -90,10 +98,7 @@ private:
 /// Makes @a manager open @a transport on its next connection attempt, then NTRIPHttpTransport again.
 inline void injectNextTransport(NTRIPManager& manager, NTRIPTransport* transport)
 {
-    manager.setTransportFactory(
-        [next = QPointer<NTRIPTransport>(transport)](const NTRIPManager::Configuration&, QObject*) mutable {
-            return std::exchange(next, {}).data();
-        });
+    manager.setTransportFactory([next = QPointer<NTRIPTransport>(transport)](const NTRIPManager::Configuration&, QObject*) mutable { return std::exchange(next, {}).data(); });
 }
 
 /// Makes @a manager open a new MockNTRIPTransport, which it owns, on its next connection attempt.
@@ -106,10 +111,8 @@ inline MockNTRIPTransport* injectMockTransport(NTRIPManager& manager, bool autoC
 }
 
 /// A position a GGA provider reports: @a coordinate, with its altitude above mean sea level.
-inline std::optional<GPSObservation> ggaObservation(const QGeoCoordinate& coordinate,
-                                                    GPSFixQuality quality = GPSFixQuality::Unknown,
-                                                    std::optional<int> satellitesUsed = std::nullopt,
-                                                    std::optional<double> horizontalDop = std::nullopt)
+inline std::optional<GPSObservation> ggaObservation(const QGeoCoordinate& coordinate, GPSFixQuality quality = GPSFixQuality::Unknown,
+                                                    std::optional<int> satellitesUsed = std::nullopt, std::optional<double> horizontalDop = std::nullopt)
 {
     GPSObservation observation;
     observation.position = QGeoPositionInfo(coordinate, {});

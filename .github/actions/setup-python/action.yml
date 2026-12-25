@@ -3,7 +3,7 @@ description: Setup Python with uv for fast dependency installation
 
 inputs:
   groups:
-    description: 'Dependency groups to install (comma-separated: scripts, precommit, test, qt, coverage, build, lint, terrain, release, dev, all)'
+    description: 'Dependency groups to install (comma-separated: scripts, precommit, test, qt, coverage, cmake, build, lint, terrain, release, dev, all)'
     required: false
     default: 'scripts'
 
@@ -19,8 +19,9 @@ runs:
         script: await exec.exec('python3', ['tools/ci/cache/cache_backend.py'])
 
     - name: Setup uv
-      uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
+        # Not cached on GitHub's backend, whose 10 GB the compiler caches need more (#14474).
         # These inputs are evaluated again during nested post-job cleanup.
         enable-cache: ${{ env.QGC_ACTIONS_CACHE_BACKEND == 's3' }}
         cache-python: ${{ env.QGC_ACTIONS_CACHE_BACKEND == 's3' }}

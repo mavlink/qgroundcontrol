@@ -5,25 +5,28 @@
 class VehicleLocalPositionFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *x  READ x  CONSTANT)
-    Q_PROPERTY(Fact *y  READ y  CONSTANT)
-    Q_PROPERTY(Fact *z  READ z  CONSTANT)
-    Q_PROPERTY(Fact *vx READ vx CONSTANT)
-    Q_PROPERTY(Fact *vy READ vy CONSTANT)
-    Q_PROPERTY(Fact *vz READ vz CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* x  READ x  CONSTANT)
+    Q_PROPERTY(Fact* y  READ y  CONSTANT)
+    Q_PROPERTY(Fact* z  READ z  CONSTANT)
+    Q_PROPERTY(Fact* vx READ vx CONSTANT)
+    Q_PROPERTY(Fact* vy READ vy CONSTANT)
+    Q_PROPERTY(Fact* vz READ vz CONSTANT)
+    // clang-format on
 
 public:
-    explicit VehicleLocalPositionFactGroup(QObject *parent = nullptr);
+    explicit VehicleLocalPositionFactGroup(QObject* parent = nullptr);
 
-    Fact *x() { return &_xFact; }
-    Fact *y() { return &_yFact; }
-    Fact *z() { return &_zFact; }
-    Fact *vx() { return &_vxFact; }
-    Fact *vy() { return &_vyFact; }
-    Fact *vz() { return &_vzFact; }
+    Fact* x() { return &_xFact; }
+    Fact* y() { return &_yFact; }
+    Fact* z() { return &_zFact; }
+    Fact* vx() { return &_vxFact; }
+    Fact* vy() { return &_vyFact; }
+    Fact* vz() { return &_vzFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
     Fact _xFact = Fact(0, QStringLiteral("x"), FactMetaData::valueTypeDouble);

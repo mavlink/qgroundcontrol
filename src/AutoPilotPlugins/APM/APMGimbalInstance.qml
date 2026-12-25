@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 
 import QGroundControl
 import QGroundControl.FactControls
@@ -198,7 +197,6 @@ ColumnLayout {
                         ]
 
                         LabelledComboBox {
-                            id: outputChannelCombo
                             label: modelData.comboLabel
                             comboBoxPreferredWidth: ScreenTools.defaultFontPixelWidth * 30
                             model: _rcChannelModel()

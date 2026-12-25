@@ -6,7 +6,6 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 
 #include "MultiSignalSpy.h"
 #include "QGCMapPolyline.h"
@@ -109,8 +108,7 @@ void QGCMapPolylineTest::_testVertexManipulation()
     QGeoCoordinate adjustCoord(_linePoints[1].latitude() + 1, _linePoints[1].longitude() + 1);
     _mapPolyline->adjustVertex(1, adjustCoord);
     QCoreApplication::processEvents();
-    QVERIFY2(_multiSpyPolyline->onlyEmittedOnce("pathChanged", "dirtyChanged"),
-             qPrintable(_multiSpyPolyline->summary()));
+    QVERIFY2(_multiSpyPolyline->onlyEmittedOnce("pathChanged", "dirtyChanged"), qPrintable(_multiSpyPolyline->summary()));
     QVERIFY(_multiSpyModel->onlyEmittedOnce("dirtyChanged"));
     QVERIFY(multiSpyGeoCoord->emittedOnce("coordinateChanged"));
     QVERIFY(multiSpyGeoCoord->emittedOnce("dirtyChanged"));
@@ -155,21 +153,20 @@ void QGCMapPolylineTest::_testVertexManipulation()
 QString QGCMapPolylineTest::_copyRes(const QString& dirPath, const QString& name)
 {
     const QString dstPath = QDir(dirPath).filePath(name);
-    (void)QFile::remove(dstPath);
+    (void) QFile::remove(dstPath);
     const QString resPath = QStringLiteral(":/unittest/%1").arg(name);
-    (void)QFile(resPath).copy(dstPath);
+    (void) QFile(resPath).copy(dstPath);
     return dstPath;
 }
 
 void QGCMapPolylineTest::_testShapeLoad()
 {
-    QTemporaryDir tempDir;
-    (void)_copyRes(tempDir.path(), "pline.dbf");
-    (void)_copyRes(tempDir.path(), "pline.shx");
-    (void)_copyRes(tempDir.path(), "pline.prj");
-    const QString shpFile = _copyRes(tempDir.path(), "pline.shp");
+    (void) _copyRes(tempDirPath(), "pline.dbf");
+    (void) _copyRes(tempDirPath(), "pline.shx");
+    (void) _copyRes(tempDirPath(), "pline.prj");
+    const QString shpFile = _copyRes(tempDirPath(), "pline.shp");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(shpFile));
-    const QString kmlFile = _copyRes(tempDir.path(), "polyline.kml");
+    const QString kmlFile = _copyRes(tempDirPath(), "polyline.kml");
     QVERIFY(_mapPolyline->loadKMLOrSHPFile(kmlFile));
 }
 
@@ -218,4 +215,4 @@ void QGCMapPolylineTest::_testOffset()
     QVERIFY(std::abs(std::remainder(start.azimuthTo(rightOffset.first()) - 180.0, 360.0)) < 0.01);
 }
 
-UT_REGISTER_TEST(QGCMapPolylineTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(QGCMapPolylineTest)

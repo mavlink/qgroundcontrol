@@ -16,8 +16,8 @@
 #include "ElevationMapProvider.h"
 #include "Fixtures/CannedNetwork.h"
 #include "HeightField.h"
+#include "QGCMapEngine.h"
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
 #include "TerrainTileLoader.h"
 #include "TerrariumTileFetcher.h"
 #include "TileMath.h"
@@ -29,6 +29,7 @@
 // force generator misses and serve canned replies from a mock QNetworkAccessManager.
 
 namespace {
+
 constexpr int kGridSize = 16;
 constexpr int kExpectedCount = (kGridSize + 1) * (kGridSize + 1);
 constexpr int kFineZoom = 13;  ///< patch span ~3.2km at this latitude, inside the 11km test regions
@@ -40,6 +41,7 @@ TileMath::TileKey keyOver(const QGeoCoordinate& coord, int zoom)
 
 using CannedReply = CannedNetworkReply;
 using MockNam = CannedNetworkAccessManager;
+
 }  // namespace
 
 void TerrariumTileFetcherTest::_deliversFlatRegionHeights()
@@ -199,8 +201,7 @@ void TerrariumTileFetcherTest::_invalidGridSizeFails()
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
-    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^requestPatchHeights rejected:")));
+    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("^requestPatchHeights rejected:")));
     const int requestId = source.requestPatchHeights(keyOver(flat10Region().center(), kFineZoom), 0);
     verifyExpectedLogMessage();
     QCOMPARE_GT(requestId, 0);
@@ -221,8 +222,7 @@ void TerrariumTileFetcherTest::_oversizeGridSizeFails()
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
     expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("gridSize")));
-    const int requestId =
-        source.requestPatchHeights(keyOver(flat10Region().center(), kFineZoom), TerrariumTileFetcher::kMaxGridSize + 1);
+    const int requestId = source.requestPatchHeights(keyOver(flat10Region().center(), kFineZoom), TerrariumTileFetcher::kMaxGridSize + 1);
     verifyExpectedLogMessage();
     QCOMPARE_GT(requestId, 0);
 
@@ -241,8 +241,7 @@ void TerrariumTileFetcherTest::_invalidKeyFails()
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
-    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^requestPatchHeights rejected:")));
+    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("^requestPatchHeights rejected:")));
     const int requestId = source.requestPatchHeights(TileMath::TileKey{0, 0, -1}, kGridSize);
     verifyExpectedLogMessage();
     QCOMPARE_GT(requestId, 0);
@@ -273,8 +272,7 @@ void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
     source.requestPatchHeights(key, kGridSize);
     QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);
-    QCOMPARE(nam.lastUrl, UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x,
-                                                 key.y, key.zoom));
+    QCOMPARE(nam.lastUrl, UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y, key.zoom));
     const auto heights = readySpy.first().at(1).value<QList<float>>();
     QCOMPARE(heights.count(), kExpectedCount);
     for (float h : heights) {
@@ -331,8 +329,7 @@ void TerrariumTileFetcherTest::_networkFetchWaitsForTheDataVersionCheck()
         QCOMPARE(nam.requestCount, 1);
         QVERIFY(failedSpy.isEmpty());
     } else {
-        expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("data version could not be checked")));
+        expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("data version could not be checked")));
         monitor.answerHeldCheck(std::nullopt);
         QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 2, TestTimeout::mediumMs());
         QCOMPARE(nam.requestCount, 0);
@@ -441,8 +438,7 @@ void TerrariumTileFetcherTest::_cachedUnusableTileFallsBackToNetwork()
     // The tile north of the center one is the only other one wholly inside the flat region.
     const TileMath::TileKey key{centerKey.x, centerKey.y - 1, kFineZoom};
     // The cache worker runs tasks in order: the store lands before the lookup
-    QGeoFileTileCacheQGC::cacheTile(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y,
-                                    key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
+    QGCMapEngine::cacheTile(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y, key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
@@ -553,8 +549,7 @@ void TerrariumTileFetcherTest::_cancelledFetchDoesNotReachTheNetwork()
 
     // Sea tiles no other test reads: the synthetic tile of one is that of all of them
     const TileMath::TileKey key = keyOver(QGeoCoordinate(5.123, longitude), kFineZoom);
-    const QUrl url =
-        UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y, key.zoom);
+    const QUrl url = UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y, key.zoom);
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
@@ -577,8 +572,7 @@ void TerrariumTileFetcherTest::_cancelledFetchDoesNotReachTheNetwork()
     // network, it has answered for every tile asked for before
     const auto tileCacheAnswered = [&source, &readySpy, &answered]() {
         const int barrierId = source.requestPatchHeights(keyOver(flat10Region().center(), 6), kGridSize);
-        return QTest::qWaitFor([&readySpy, &answered, barrierId]() { return answered(readySpy, barrierId); },
-                               TestTimeout::mediumMs());
+        return QTest::qWaitFor([&readySpy, &answered, barrierId]() { return answered(readySpy, barrierId); }, TestTimeout::mediumMs());
     };
 
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
@@ -831,15 +825,13 @@ void TerrariumTileFetcherTest::_tileRequestGuards()
     TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
 
     // No field attached: rejected before any fetch machinery runs
-    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^requestTile rejected:")));
+    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("^requestTile rejected:")));
     QVERIFY(!source.requestTile(keyOver(flat10Region().center(), 3)));
     verifyExpectedLogMessage();
 
     HeightField field;
     source.setHeightField(&field);
-    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^requestTile rejected:")));
+    expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("^requestTile rejected:")));
     QVERIFY(!source.requestTile(TileMath::TileKey{0, 0, -1}));
     verifyExpectedLogMessage();
 
@@ -868,8 +860,7 @@ void TerrariumTileFetcherTest::_fineTileHeldUntilAnchorsArrive()
     QFETCH(int, fineY);
     QFETCH(int, anchorCount);
 
-    const QGeoCoordinate coord(flat10Region().center().latitude(),
-                               flat10Region().center().longitude() + longitudeOffset);
+    const QGeoCoordinate coord(flat10Region().center().latitude(), flat10Region().center().longitude() + longitudeOffset);
     const TileMath::TileKey anchor = keyOver(coord, TerrariumTileFetcher::kAnchorZoom);
     const int shift = kFineZoom - TerrariumTileFetcher::kAnchorZoom;
     const TileMath::TileKey key{(anchor.x << shift) + fineX, (anchor.y << shift) + fineY, kFineZoom};
@@ -940,8 +931,7 @@ void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
     QFETCH(int, fineX);
     QFETCH(int, fineY);
 
-    const QGeoCoordinate coord(flat10Region().center().latitude(),
-                               flat10Region().center().longitude() + longitudeOffset);
+    const QGeoCoordinate coord(flat10Region().center().latitude(), flat10Region().center().longitude() + longitudeOffset);
     const TileMath::TileKey anchor = keyOver(coord, TerrariumTileFetcher::kAnchorZoom);
     const int shift = kFineZoom - TerrariumTileFetcher::kAnchorZoom;
     const TileMath::TileKey key{(anchor.x << shift) + fineX, (anchor.y << shift) + fineY, kFineZoom};
@@ -956,8 +946,7 @@ void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
     };
     MockNam nam;
     nam.bodyForUrl = [&](const QUrl& url) {
-        const bool inSet = std::any_of(reachable.cbegin(), reachable.cend(),
-                                       [&url](const QString& path) { return url.path().endsWith(path); });
+        const bool inSet = std::any_of(reachable.cbegin(), reachable.cend(), [&url](const QString& path) { return url.path().endsWith(path); });
         return inSet ? flatTile : QByteArray();
     };
     HeightField field;
@@ -980,9 +969,9 @@ void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
     const QList<float> heights = field.samplePatch(key, kGridSize);
     QCOMPARE(heights.count(), kExpectedCount);
     for (int i = 0; i < heights.count(); i++) {
-        QVERIFY2(heights.at(i) == static_cast<float>(UnitTestTerrainData::Flat10Region::amslElevation),
-                 qPrintable(QStringLiteral("vertex %1 is at %2 m").arg(i).arg(heights.at(i))));
+        QVERIFY2(
+            heights.at(i) == static_cast<float>(UnitTestTerrainData::Flat10Region::amslElevation), qPrintable(QStringLiteral("vertex %1 is at %2 m").arg(i).arg(heights.at(i))));
     }
 }
 
-UT_REGISTER_TEST(TerrariumTileFetcherTest, TestLabel::Integration, TestLabel::Terrain)
+UT_REGISTER_TEST(TerrariumTileFetcherTest)

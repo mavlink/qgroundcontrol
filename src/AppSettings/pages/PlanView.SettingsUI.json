@@ -22,15 +22,6 @@
                     "setting": "planViewSettings.allowMultipleLandingPatterns"
                 }
             ]
-        },
-        {
-            "heading": "Experimental",
-            "keywords": ["geomap", "3d map"],
-            "controls": [
-                {
-                    "setting": "planViewSettings.useGeoMapEngine"
-                }
-            ]
         }
     ]
 }

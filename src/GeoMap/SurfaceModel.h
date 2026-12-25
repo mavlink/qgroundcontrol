@@ -29,7 +29,9 @@ class HeightSource;
 
 /// Maintains the active set of surface mesh patches for the current camera view.
 ///
-/// Patches follow the slippy-tile quadtree. On every camera change the model
+/// Patches follow the slippy-tile quadtree, in the camera's frame: the world repeats east-west, and a patch of a
+/// copy of the world next to the canonical one has an unwrapped key (see TileMath). Keys are canonical only where
+/// they name terrain data. On every camera change the model
 /// refines the quadtree by screen-space error (a patch subdivides while its
 /// projected size exceeds the refinement threshold), culls against the visible
 /// ground region, and diffs the result against the current set.
@@ -82,7 +84,7 @@ public:
         /// Always true: patches mesh immediately from the field's estimate.
         /// Kept until the downstream covered/ready plumbing is removed (step 8).
         bool ready = true;
-        bool covered = false;  ///< always false (see ready)
+        bool covered = false;    ///< always false (see ready)
         float edgeStep = 0.0f;   ///< cliff monitor: largest in-patch edge step (m); 0 while off
         QPointF edgeStepAt;      ///< world position of edgeStep
         bool edgeCliff = false;  ///< cliff monitor: edgeStep is steep enough to log as a cliff
@@ -105,11 +107,12 @@ public:
     /// Height of the rendered surface at a world point (true meters): the drawn
     /// mesh (triangles, stitched edges) of the finest resident patch covering
     /// it, so items sit on what is drawn. std::nullopt where no patch renders.
-    std::optional<double> renderedHeightAt(const QPointF& world) const;
+    /// Any copy of the point answers for the one in view.
+    std::optional<double> renderedHeightAt(const QPointF& anyWorld) const;
 
     using RenderedPatch = PatchMesh::RenderedPatch<TileMath::TileKey>;
 
-    /// The patches that draw the surface in a world region
+    /// The patches that draw the surface in a world region of the camera's frame
     QList<RenderedPatch> renderedPatches(const QRectF& region) const;
 
     /// The triangles of a patch from renderedPatches that reach into a world region, as drawn (stitched edges
@@ -188,8 +191,7 @@ private:
     void _samplePatch(const TileMath::TileKey& key, PatchData& data);
 
     double _projectedPixels(const TileMath::TileKey& key, const QPointF& cameraGround, double cameraHeight) const;
-    QList<TileMath::TileKey> _desiredPatches(const QRectF& visible, const QPointF& cameraGround,
-                                             double cameraHeight) const;
+    QList<TileMath::TileKey> _desiredPatches(const QRectF& visible, const QPointF& cameraGround, double cameraHeight) const;
     QRectF _visibleGroundRect(double terrainZ) const;
     double _maxTerrainZ() const;
     int _edgeDelta(const TileMath::TileKey& key, int dx, int dy) const;
@@ -203,8 +205,7 @@ private:
     };
 
     AddResult _addDesiredPatches(const QList<TileMath::TileKey>& desired, QVarLengthArray<QRectF, 8>& churnRects);
-    int _removeStalePatches(const QList<TileMath::TileKey>& desired, const QSet<TileMath::TileKey>& desiredSet,
-                            QVarLengthArray<QRectF, 8>& churnRects);
+    int _removeStalePatches(const QList<TileMath::TileKey>& desired, const QSet<TileMath::TileKey>& desiredSet, QVarLengthArray<QRectF, 8>& churnRects);
     void _notifyEdgeChurn(const QVarLengthArray<QRectF, 8>& churnRects);
     void _repinAncestors();
     /// Resident patches that still overlap resident replacements, with a hash of those; sets the finest resident zoom

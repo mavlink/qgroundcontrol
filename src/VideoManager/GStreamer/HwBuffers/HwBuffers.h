@@ -4,9 +4,10 @@
 /// Qt-private headers. The folders below HwBuffers/ are include directories of the GStreamer library alone, so the
 /// headers this one shares are included by their path from here.
 
+#include <memory>
+
 #include <gst/gst.h>
 #include <gst/video/video-info.h>
-#include <memory>
 
 #include <QtCore/QString>
 #include <QtCore/qglobal.h>
@@ -15,10 +16,10 @@
 #include "common/GstHwFrameMapping.h"   // GstHw::FrameMapping, the CPU frame map
 #include "common/GstHwPathTelemetry.h"  // the GPU path statistics
 #include "common/GstHwTypes.h"          // HwVideoBufferPath, HwVideoBufferContext
-#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo()
+#include "common/GstHwVideoInfo.h"      // GstHw::dmaDrmAwareVideoInfo(), DmaBufLayout
 #include "dmabuf/GstDmaDrmCaps.h"       // the DMA_DRM sink caps, with the DMABuf path only
 
-class QHwVideoBuffer;
+class GstHwVideoBuffer;
 class QQuickWindow;
 
 /// Per-stream GPU path cache, keyed to a caps epoch. Once a sample validated on a path, makeHwVideoBuffer() tries that
@@ -31,11 +32,10 @@ struct HwResolvedPathCache
     bool validationFailureLogged = false;       // one warning per epoch for buffers that fail plane-handle validation
 };
 
-/// Selects the zero-copy QHwVideoBuffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
+/// Selects the zero-copy video buffer for @p buffer; returns nullptr when no GPU path matches (CPU fallback). The
 /// GstSample the buffer holds is only created once a path matches. Defined only in builds with a GPU path.
-std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info,
-                                                  QVideoFrameFormat format, const HwVideoBufferContext& context,
-                                                  HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
+std::unique_ptr<GstHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
+                                                    HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache = nullptr);
 
 namespace HwBuffers {
 
@@ -99,9 +99,9 @@ void* qtEglDisplay() noexcept;
 /// Safe off the GUI thread.
 void* dmaBufImportDisplay() noexcept;
 
-/// True once an import failure has disabled the DMABuf path, until resetCachedGpuResources(): nothing imports with
-/// its display meanwhile. Safe off the GUI thread.
-bool dmaBufImportDisabled() noexcept;
+/// True once failed imports have disabled the DMABuf path for frames of @p layout, until resetCachedGpuResources().
+/// Safe off the GUI thread.
+bool dmaBufImportDisabled(const GstHw::DmaBufLayout& layout) noexcept;
 
 /// The DXGI adapter of the Direct3D device Qt Quick renders with, as the decoders' "adapter-luid" names theirs; 0
 /// until the scene graph publishes that device, and for any other renderer. Safe off the GUI thread.
@@ -119,8 +119,7 @@ bool d3d11OpensD3D12() noexcept;
 
 /// Add a buffer pool on Qt's D3D11 device to an ALLOCATION query for caps in that memory, so the decoder allocates on
 /// the device the importer samples from. False for any other memory, or before the device bridge is primed.
-bool proposeDeviceBoundPool(GstQuery* query, GstCaps* caps, const GstVideoInfo* vinfo, gsize size,
-                            guint minBuffers) noexcept;
+bool proposeDeviceBoundPool(GstQuery* query, GstCaps* caps, const GstVideoInfo* vinfo, gsize size, guint minBuffers) noexcept;
 
 /// Process-wide render-time counters no sink can attribute (map failures, producer waits, fallback
 /// reasons, ...) accumulated since @p baseline, each printed only when nonzero. Reading never resets them, so every

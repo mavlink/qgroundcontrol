@@ -55,9 +55,34 @@
       "inherits": ["debug", "lean-debug", "linux-base"],
       "binaryDir": "${sourceDir}/build/Linux-sanitizers",
       "cacheVariables": {
+        "QGC_ENABLE_7ZIP": "ON",
         "QGC_ENABLE_ASAN": "ON",
+        "QGC_ENABLE_BZIP2": "ON",
+        "QGC_ENABLE_LZ4": "ON",
+        "QGC_ENABLE_LZMA": "ON",
+        "QGC_ENABLE_TAR": "ON",
         "QGC_ENABLE_UBSAN": "ON",
+        "QGC_ENABLE_ZSTD": "ON",
         "QGC_TEST_DETECT_LEAKS": "ON"
+      }
+    },
+    {
+      "name": "Linux-tsan",
+      "displayName": "Linux Debug (ThreadSanitizer)",
+      "inherits": ["debug", "lean-debug", "linux-base"],
+      "binaryDir": "${sourceDir}/build/Linux-tsan",
+      "cacheVariables": {
+        "QGC_ENABLE_TSAN": "ON"
+      }
+    },
+    {
+      "name": "Linux-custom",
+      "displayName": "Linux Debug (example custom build, no video GPU paths)",
+      "inherits": ["debug", "lean-debug", "linux-base"],
+      "binaryDir": "${sourceDir}/build/Linux-custom",
+      "cacheVariables": {
+        "QGC_CUSTOM_DIR": "custom-example",
+        "QGC_GST_ENABLE_GPU_PATHS": "OFF"
       }
     },
     {
@@ -104,6 +129,8 @@
     { "name": "Linux-relwithdebinfo", "configurePreset": "Linux-relwithdebinfo", "inherits": ["build-defaults"] },
     { "name": "Linux-coverage", "configurePreset": "Linux-coverage", "inherits": ["build-defaults"] },
     { "name": "Linux-sanitizers", "configurePreset": "Linux-sanitizers", "inherits": ["build-defaults"] },
+    { "name": "Linux-tsan", "configurePreset": "Linux-tsan", "inherits": ["build-defaults"] },
+    { "name": "Linux-custom", "configurePreset": "Linux-custom", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64", "configurePreset": "Linux-arm64", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64-debug", "configurePreset": "Linux-arm64-debug", "inherits": ["build-defaults"] },
     { "name": "Linux-deb", "configurePreset": "Linux-deb", "inherits": ["build-defaults"] },
@@ -118,6 +145,18 @@
       "configurePreset": "Linux-sanitizers",
       "inherits": ["test-defaults"],
       "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer" } }
+    },
+    {
+      "name": "Linux-tsan",
+      "configurePreset": "Linux-tsan",
+      "inherits": ["test-defaults"],
+      "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer|NoThreadSanitizer" } }
+    },
+    {
+      "name": "Linux-custom",
+      "configurePreset": "Linux-custom",
+      "inherits": ["test-defaults"],
+      "filter": { "include": { "label": "Unit" }, "exclude": { "label": "Flaky|Network|StockUI" } }
     }
   ],
   "packagePresets": [
@@ -153,6 +192,22 @@
         { "type": "configure", "name": "Linux-sanitizers" },
         { "type": "build", "name": "Linux-sanitizers" },
         { "type": "test", "name": "Linux-sanitizers" }
+      ]
+    },
+    {
+      "name": "Linux-tsan",
+      "steps": [
+        { "type": "configure", "name": "Linux-tsan" },
+        { "type": "build", "name": "Linux-tsan" },
+        { "type": "test", "name": "Linux-tsan" }
+      ]
+    },
+    {
+      "name": "Linux-custom",
+      "steps": [
+        { "type": "configure", "name": "Linux-custom" },
+        { "type": "build", "name": "Linux-custom" },
+        { "type": "test", "name": "Linux-custom" }
       ]
     },
     {

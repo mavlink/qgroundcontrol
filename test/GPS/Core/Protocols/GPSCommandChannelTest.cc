@@ -30,17 +30,16 @@ namespace {
 
 GPSCommandOutcome lineReply(std::string_view reply)
 {
+    // clang-format off
     return reply == "$ACK"   ? GPSCommandOutcome::Acknowledged
            : reply == "$NAK" ? GPSCommandOutcome::Rejected
                              : GPSCommandOutcome::Pending;
+    // clang-format on
 }
 
 QString note(const GPSBaudDetection& detection)
 {
-    return QStringLiteral("baud found=%1 rate=%2 linkFailed=%3")
-        .arg(int(detection.found))
-        .arg(detection.baud)
-        .arg(int(detection.linkFailed));
+    return QStringLiteral("baud found=%1 rate=%2 linkFailed=%3").arg(int(detection.found)).arg(detection.baud).arg(int(detection.linkFailed));
 }
 
 QString note(const GPSCommandSequence::Result& result)
@@ -63,10 +62,7 @@ public:
         , _notes(notes)
     {}
 
-    bool configure(GPSCommandChannel& channel, GPSConfig, unsigned& baud) override
-    {
-        return _script(channel, *this, baud, _notes);
-    }
+    bool configure(GPSCommandChannel& channel, GPSConfig, unsigned& baud) override { return _script(channel, *this, baud, _notes); }
 
     GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
     {
@@ -146,8 +142,7 @@ public:
     int reads = 0;
 
 private:
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override
     {
         Q_UNUSED(context)
         if (failingWrites.contains(command)) {
@@ -157,8 +152,7 @@ private:
             receiver.failNextRead({GPSReadStatus::Error, 0, QStringLiteral("scripted read failure")});
         }
         auto found = _script.find(command);
-        if (found != _script.end() && !found->second.isEmpty() &&
-            (answeringRates.isEmpty() || answeringRates.contains(baud))) {
+        if (found != _script.end() && !found->second.isEmpty() && (answeringRates.isEmpty() || answeringRates.contains(baud))) {
             const Reply reply = found->second.takeFirst();
             if (!reply.bytes.isEmpty()) {
                 _schedule(_clock.nowUs() + reply.latencyUs, reply.bytes);
@@ -246,12 +240,7 @@ struct Scenario
 /// The summary() of a command's evidence, with @a bytes accepted and written.
 QString command(const char* label, GPSCommandOutcome outcome, uint64_t startedUs, int bytes, bool required = true)
 {
-    return summary(GPSConfigurationEvidence{.command = label,
-                                            .outcome = outcome,
-                                            .startedAtUs = startedUs,
-                                            .acceptedBytes = bytes,
-                                            .writtenBytes = bytes,
-                                            .required = required});
+    return summary(GPSConfigurationEvidence{.command = label, .outcome = outcome, .startedAtUs = startedUs, .acceptedBytes = bytes, .writtenBytes = bytes, .required = required});
 }
 
 void finish(Run& run, const ScriptedReceiver& receiver, const LatencyModel& model, const GPSTestClock& clock)
@@ -296,8 +285,8 @@ Run runChannel(const Scenario& scenario)
             run.batches += summary(batch);
         }
     };
-    GPSProtocolRuntime runtime(HARNESS_FAMILY, std::make_unique<ChannelHarness>(scenario.channel, run.notes),
-                               scriptedIO(receiver, clock, scenario.cancelWaits), std::move(observer));
+    GPSProtocolRuntime runtime(
+        HARNESS_FAMILY, std::make_unique<ChannelHarness>(scenario.channel, run.notes), scriptedIO(receiver, clock, scenario.cancelWaits), std::move(observer));
     unsigned baud = scenario.baud;
     run.configured = runtime.configure({}, baud);
     configuring = false;
@@ -322,32 +311,32 @@ QList<Scenario> scenarios()
 {
     QList<Scenario> result;
 
-    const QStringList replies{command("A", Acknowledged, 1000000, 3), command("B", Rejected, 1001000, 3),
-                              command("C", TimedOut, 1002000, 3, false), command("D", Acknowledged, 1102000, 3),
-                              command("E", Acknowledged, 1122000, 3)};
-    result.append({.name = "replies",
-                   .setup =
-                       [](LatencyModel& model) {
-                           model.script("A\r\n", {{line("$ACK")}});
-                           model.script("B\r\n", {{line("$NAK")}});
-                           model.script("D\r\n", {{line("$DONE"), 20000}});
-                           model.script("E\r\n", {{line("$NOISE") + line("$ACK"), 30000}});
-                       },
-                   .channel = [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
-                       notes += summary(c.transact({"A", 100ms}, "A\r\n", GPSTextMatcher(lineReply)));
-                       notes += summary(c.transact({"B", 100ms}, "B\r\n", GPSTextMatcher(lineReply)));
-                       notes += summary(c.transact({"C", 100ms, false}, "C\r\n", GPSTextMatcher(lineReply)));
-                       notes += summary(c.transact({"D", 100ms}, "D\r\n"));
-                       notes += summary(c.transact({"E", 100ms}, "E\r\n", GPSTextMatcher(lineReply)));
-                       return true;
-                   },
-                   .expected = {.configured = true,
-                                .clockUs = 1152000,
-                                .reads = 5,
-                                .writes = {"A\r\n", "B\r\n", "C\r\n", "D\r\n", "E\r\n"},
-                                .notes = replies,
-                                .evidence = replies,
-                                .batches = {QStringLiteral("batch updates=4")}}});
+    const QStringList replies{command("A", Acknowledged, 1000000, 3), command("B", Rejected, 1001000, 3), command("C", TimedOut, 1002000, 3, false),
+                              command("D", Acknowledged, 1102000, 3), command("E", Acknowledged, 1122000, 3)};
+    result.append(
+        {.name = "replies",
+         .setup =
+             [](LatencyModel& model) {
+                 model.script("A\r\n", {{line("$ACK")}});
+                 model.script("B\r\n", {{line("$NAK")}});
+                 model.script("D\r\n", {{line("$DONE"), 20000}});
+                 model.script("E\r\n", {{line("$NOISE") + line("$ACK"), 30000}});
+             },
+         .channel = [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
+             notes += summary(c.transact({"A", 100ms}, "A\r\n", GPSTextMatcher(lineReply)));
+             notes += summary(c.transact({"B", 100ms}, "B\r\n", GPSTextMatcher(lineReply)));
+             notes += summary(c.transact({"C", 100ms, false}, "C\r\n", GPSTextMatcher(lineReply)));
+             notes += summary(c.transact({"D", 100ms}, "D\r\n"));
+             notes += summary(c.transact({"E", 100ms}, "E\r\n", GPSTextMatcher(lineReply)));
+             return true;
+         },
+         .expected = {.configured = true,
+                      .clockUs = 1152000,
+                      .reads = 5,
+                      .writes = {"A\r\n", "B\r\n", "C\r\n", "D\r\n", "E\r\n"},
+                      .notes = replies,
+                      .evidence = replies,
+                      .batches = {QStringLiteral("batch updates=4")}}});
 
     // Raw acknowledgements split across reads, a rejection after partial acceptance, and raw sequence steps.
     result.append(
@@ -364,11 +353,7 @@ QList<Scenario> scenarios()
              notes += summary(c.transact({.step = {"R1", 100ms}, .wire = "R1\r\n", .reply = reply}));
              notes += summary(c.transact({.step = {"R2", 100ms}, .wire = "R2\r\n", .reply = reply}));
              GPSCommandSequence sequence;
-             sequence.steps.emplace_back(
-                 GPSCommandSequence::Command{.step = {"R3", 50ms},
-                                             .wire = "R3\r\n",
-                                             .reply = GPSCommandSequence::RawReply{"OK!", "ERR"},
-                                             .attempts = 2});
+             sequence.steps.emplace_back(GPSCommandSequence::Command{.step = {"R3", 50ms}, .wire = "R3\r\n", .reply = GPSCommandSequence::RawReply{"OK!", "ERR"}, .attempts = 2});
              notes += note(c.runSequence(sequence));
              return true;
          },
@@ -376,10 +361,9 @@ QList<Scenario> scenarios()
                       .clockUs = 1057000,
                       .reads = 5,
                       .writes = {"R1\r\n", "R2\r\n", "R3\r\n", "R3\r\n"},
-                      .notes = {command("R1", Acknowledged, 1000000, 4), command("R2", Rejected, 1001000, 4),
-                                QStringLiteral("sequence step=- label= outcome=0")},
-                      .evidence = {command("R1", Acknowledged, 1000000, 4), command("R2", Rejected, 1001000, 4),
-                                   command("R3", TimedOut, 1002000, 4), command("R3", Acknowledged, 1052000, 4)}}});
+                      .notes = {command("R1", Acknowledged, 1000000, 4), command("R2", Rejected, 1001000, 4), QStringLiteral("sequence step=- label= outcome=0")},
+                      .evidence = {command("R1", Acknowledged, 1000000, 4), command("R2", Rejected, 1001000, 4), command("R3", TimedOut, 1002000, 4),
+                                   command("R3", Acknowledged, 1052000, 4)}}});
 
     // Nested deadlines bound commands, waits and write-only commands; a pending command retires as Written.
     result.append(
@@ -410,13 +394,10 @@ QList<Scenario> scenarios()
                       .clockUs = 1305000,
                       .reads = 4,
                       .writes = {"W0", "SLOW\r\n", "W1", "A\r\n", "A\r\n", "W2"},
-                      .notes = {QStringLiteral("1"), command("SLOW", TimedOut, 1000000, 6), QStringLiteral("1120000"),
-                                QStringLiteral("1"), command("W1", TimedOut, 1120000, 2),
-                                command("A", TimedOut, 1300000, 3), command("A", Acknowledged, 1303000, 3),
-                                QStringLiteral("1")},
-                      .evidence = {command("W0", Written, 1000000, 2), command("SLOW", TimedOut, 1000000, 6),
-                                   command("W1", TimedOut, 1120000, 2), command("A", TimedOut, 1300000, 3),
-                                   command("A", Acknowledged, 1303000, 3), command("W2", Written, 1305000, 2)}}});
+                      .notes = {QStringLiteral("1"), command("SLOW", TimedOut, 1000000, 6), QStringLiteral("1120000"), QStringLiteral("1"), command("W1", TimedOut, 1120000, 2),
+                                command("A", TimedOut, 1300000, 3), command("A", Acknowledged, 1303000, 3), QStringLiteral("1")},
+                      .evidence = {command("W0", Written, 1000000, 2), command("SLOW", TimedOut, 1000000, 6), command("W1", TimedOut, 1120000, 2),
+                                   command("A", TimedOut, 1300000, 3), command("A", Acknowledged, 1303000, 3), command("W2", Written, 1305000, 2)}}});
 
     // A failed write is sticky: every later operation fails at once without I/O.
     result.append(
@@ -435,8 +416,7 @@ QList<Scenario> scenarios()
              std::array<uint8_t, 1> byte{};
              notes += QString::number(c.read(byte, 100ms));
              notes += QString::number(c.writeCommand({"W", 100ms}, byte));
-             notes += note(c.runSequence({{GPSCommandSequence::Command{
-                 .step = {"S", 100ms}, .wire = "S\r\n", .reply = GPSTextMatcher(lineReply)}}}));
+             notes += note(c.runSequence({{GPSCommandSequence::Command{.step = {"S", 100ms}, .wire = "S\r\n", .reply = GPSTextMatcher(lineReply)}}}));
              constexpr unsigned RATES[] = {9600, 115200};
              notes += note(c.detectBaud(RATES, 0, []() -> GPSBaudProbe { return GPSBaudProbe::Found; }));
              notes += summary(c.awaitReply([] { return GPSCommandOutcome::Acknowledged; }));
@@ -447,11 +427,9 @@ QList<Scenario> scenarios()
                       .error = GPSProtocolError::Transport,
                       .detail = QStringLiteral("scripted write failure"),
                       .writes = {"A\r\n", "B\r\n"},
-                      .notes = {command("A", Acknowledged, 1000000, 3), command("B", TransportError, 1001000, 0),
-                                command("C", TransportError, 0, 0), QStringLiteral("0"), QStringLiteral("-1"),
-                                QStringLiteral("0"), QStringLiteral("sequence step=0 label=S outcome=7"),
-                                QStringLiteral("baud found=0 rate=9600 linkFailed=1"),
-                                command("W", TransportError, 0, 0)},
+                      .notes = {command("A", Acknowledged, 1000000, 3), command("B", TransportError, 1001000, 0), command("C", TransportError, 0, 0), QStringLiteral("0"),
+                                QStringLiteral("-1"), QStringLiteral("0"), QStringLiteral("sequence step=0 label=S outcome=7"),
+                                QStringLiteral("baud found=0 rate=9600 linkFailed=1"), command("W", TransportError, 0, 0)},
                       .evidence = {command("A", Acknowledged, 1000000, 3), command("B", TransportError, 1001000, 0)}}});
 
     // Attempts and optional failures in a sequence; the required failure names its step.
@@ -465,14 +443,10 @@ QList<Scenario> scenarios()
              },
          .channel = [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
              GPSCommandSequence sequence{{
-                 GPSCommandSequence::Command{
-                     .step = {"S1", 60ms}, .wire = "S1\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3},
-                 GPSCommandSequence::Command{
-                     .step = {"S2", 60ms, false}, .wire = "S2\r\n", .reply = GPSTextMatcher(lineReply)},
-                 GPSCommandSequence::Command{
-                     .step = {"S4", 60ms}, .wire = "S4\r\n", .reply = GPSTextMatcher(lineReply)},
-                 GPSCommandSequence::Command{
-                     .step = {"S5", 60ms}, .wire = "S5\r\n", .reply = GPSTextMatcher(lineReply)},
+                 GPSCommandSequence::Command{.step = {"S1", 60ms}, .wire = "S1\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3},
+                 GPSCommandSequence::Command{.step = {"S2", 60ms, false}, .wire = "S2\r\n", .reply = GPSTextMatcher(lineReply)},
+                 GPSCommandSequence::Command{.step = {"S4", 60ms}, .wire = "S4\r\n", .reply = GPSTextMatcher(lineReply)},
+                 GPSCommandSequence::Command{.step = {"S5", 60ms}, .wire = "S5\r\n", .reply = GPSTextMatcher(lineReply)},
              }};
              notes += note(c.runSequence(sequence));
              return true;
@@ -482,9 +456,8 @@ QList<Scenario> scenarios()
                       .reads = 5,
                       .writes = {"S1\r\n", "S1\r\n", "S1\r\n", "S2\r\n", "S4\r\n"},
                       .notes = {QStringLiteral("sequence step=2 label=S4 outcome=4")},
-                      .evidence = {command("S1", Rejected, 1000000, 4), command("S1", TimedOut, 1001000, 4),
-                                   command("S1", Acknowledged, 1061000, 4), command("S2", Rejected, 1062000, 4, false),
-                                   command("S4", Rejected, 1063000, 4)}}});
+                      .evidence = {command("S1", Rejected, 1000000, 4), command("S1", TimedOut, 1001000, 4), command("S1", Acknowledged, 1061000, 4),
+                                   command("S2", Rejected, 1062000, 4, false), command("S4", Rejected, 1063000, 4)}}});
 
     // Baud detection through a probing command, a fixed rate, and a rate the link rejects: skipped among
     // candidates, a link failure when it was the one requested.
@@ -494,9 +467,7 @@ QList<Scenario> scenarios()
              [](LatencyModel& model) {
                  model.answeringRates = {115200};
                  model.unsupportedRates = {57600};
-                 model.script(
-                     "PING\r\n",
-                     {{line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}});
+                 model.script("PING\r\n", {{line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}, {line("$ACK")}});
              },
          .channel = [](GPSCommandChannel& c, ChannelHarness&, unsigned& baud, QStringList& notes) -> bool {
              const auto probe = [&c]() -> GPSBaudProbe {
@@ -519,13 +490,10 @@ QList<Scenario> scenarios()
                       .reads = 5,
                       .writes = {"PING\r\n", "PING\r\n", "PING\r\n", "PING\r\n", "PING\r\n"},
                       .bauds = {9600, 38400, 115200, 38400, 57600, 115200, 57600},
-                      .notes = {QStringLiteral("baud found=1 rate=115200 linkFailed=0"),
-                                QStringLiteral("baud found=0 rate=38400 linkFailed=0"),
-                                QStringLiteral("baud found=1 rate=115200 linkFailed=0"),
-                                QStringLiteral("baud found=0 rate=57600 linkFailed=1")},
-                      .evidence = {command("PING", TimedOut, 1000000, 6), command("PING", TimedOut, 1050000, 6),
-                                   command("PING", Acknowledged, 1100000, 6), command("PING", TimedOut, 1101000, 6),
-                                   command("PING", Acknowledged, 1151000, 6)}}});
+                      .notes = {QStringLiteral("baud found=1 rate=115200 linkFailed=0"), QStringLiteral("baud found=0 rate=38400 linkFailed=0"),
+                                QStringLiteral("baud found=1 rate=115200 linkFailed=0"), QStringLiteral("baud found=0 rate=57600 linkFailed=1")},
+                      .evidence = {command("PING", TimedOut, 1000000, 6), command("PING", TimedOut, 1050000, 6), command("PING", Acknowledged, 1100000, 6),
+                                   command("PING", TimedOut, 1101000, 6), command("PING", Acknowledged, 1151000, 6)}}});
 
     // Streaming receives with NMEA, RTCM3 and a warning whose streaming service sends a command.
     const QString position = QStringLiteral(
@@ -540,13 +508,11 @@ QList<Scenario> scenarios()
              [](LatencyModel& model) {
                  model.script("A\r\n", {{line("$ACK")}});
                  model.script("DIAG\r\n", {{line("$ACK"), 30000}});
-                 const auto gga = QByteArray::fromStdString(
-                     nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
+                 const auto gga = QByteArray::fromStdString(nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
                  const auto rtcm = rtcmPacket(std::array<uint8_t, 6>{0x3e, 0xd0, 1, 2, 3, 4});
                  const QByteArray correction(reinterpret_cast<const char*>(rtcm.data()), qsizetype(rtcm.size()));
                  model.emitAt(GPSTestClock::START_US + 50000, gga + correction);
-                 model.emitAt(GPSTestClock::START_US + 180000,
-                              QByteArray::fromStdString(nmeaSentence("GPGSV,2,1,05,01,40,083,46,02,17,308,41")));
+                 model.emitAt(GPSTestClock::START_US + 180000, QByteArray::fromStdString(nmeaSentence("GPGSV,2,1,05,01,40,083,46,02,17,308,41")));
                  model.emitAt(GPSTestClock::START_US + 260000, line("$WARN") + gga);
                  model.emitAt(GPSTestClock::START_US + 900000, correction + correction);
              },
@@ -560,36 +526,33 @@ QList<Scenario> scenarios()
                       .reads = 14,
                       .writes = {"A\r\n", "DIAG\r\n"},
                       .notes = QStringList{command("A", Acknowledged, 1000000, 3)} + receives +
-                               QStringList{command("DIAG", Acknowledged, 1260000, 6), QStringLiteral("receive 7")} +
-                               QStringList(6, QStringLiteral("receive 0")) +
-                               QStringList{QStringLiteral("receive 4"), QStringLiteral("receive 0")},
+                          QStringList{command("DIAG", Acknowledged, 1260000, 6), QStringLiteral("receive 7")} + QStringList(6, QStringLiteral("receive 0")) +
+                          QStringList{QStringLiteral("receive 4"), QStringLiteral("receive 0")},
                       .evidence = {command("A", Acknowledged, 1000000, 3), command("DIAG", Acknowledged, 1260000, 6)},
                       .configurationEvidence = {command("A", Acknowledged, 1000000, 3)},
-                      .batches = {QStringLiteral("batch updates=7"), QStringLiteral("usage t=1050000 used=8"),
-                                  position.arg(1050000), correctionFrame, QStringLiteral("batch updates=4"),
-                                  QStringLiteral("batch updates=7"), QStringLiteral("usage t=1260000 used=8"),
-                                  position.arg(1260000), QStringLiteral("batch updates=4"), correctionFrame,
-                                  correctionFrame}}});
+                      .batches = {QStringLiteral("batch updates=7"), QStringLiteral("usage t=1050000 used=8"), position.arg(1050000), correctionFrame,
+                                  QStringLiteral("batch updates=4"), QStringLiteral("batch updates=7"), QStringLiteral("usage t=1260000 used=8"), position.arg(1260000),
+                                  QStringLiteral("batch updates=4"), correctionFrame, correctionFrame}}});
 
     // A cancelled wait stops the session.
     // One command written in parts is one attempt that accounts for the bytes of every part.
     const QString parts = command("PART", Acknowledged, GPSTestClock::START_US, 6);
-    result.append({.name = "parts",
-                   .setup = [](LatencyModel& model) { model.script("RT\r\n", {{line("$DONE")}}); },
-                   .channel = [](GPSCommandChannel& c, ChannelHarness& h, unsigned&, QStringList& notes) -> bool {
-                       c.beginCommand({"PART", 100ms});
-                       notes += QString::number(c.write("PA") && c.write("RT\r\n"));
-                       notes +=
-                           summary(c.awaitReply([&h] { return h.done ? Acknowledged : GPSCommandOutcome::Pending; }));
-                       return true;
-                   },
-                   .expected = {.configured = true,
-                                .clockUs = GPSTestClock::START_US + 1000,
-                                .reads = 1,
-                                .writes = {"PA", "RT\r\n"},
-                                .notes = {QStringLiteral("1"), parts},
-                                .evidence = {parts},
-                                .batches = {QStringLiteral("batch updates=4")}}});
+    result.append(
+        {.name = "parts",
+         .setup = [](LatencyModel& model) { model.script("RT\r\n", {{line("$DONE")}}); },
+         .channel = [](GPSCommandChannel& c, ChannelHarness& h, unsigned&, QStringList& notes) -> bool {
+             c.beginCommand({"PART", 100ms});
+             notes += QString::number(c.write("PA") && c.write("RT\r\n"));
+             notes += summary(c.awaitReply([&h] { return h.done ? Acknowledged : GPSCommandOutcome::Pending; }));
+             return true;
+         },
+         .expected = {.configured = true,
+                      .clockUs = GPSTestClock::START_US + 1000,
+                      .reads = 1,
+                      .writes = {"PA", "RT\r\n"},
+                      .notes = {QStringLiteral("1"), parts},
+                      .evidence = {parts},
+                      .batches = {QStringLiteral("batch updates=4")}}});
 
     result.append({.name = "cancelled",
                    .setup = [](LatencyModel& model) { model.script("A\r\n", {{line("$ACK")}}); },
@@ -599,9 +562,7 @@ QList<Scenario> scenarios()
                        return false;
                    },
                    .cancelWaits = true,
-                   .expected = {.clockUs = 1010000,
-                                .error = GPSProtocolError::Cancelled,
-                                .notes = {command("A", Cancelled, 0, 0)}}});
+                   .expected = {.clockUs = 1010000, .error = GPSProtocolError::Cancelled, .notes = {command("A", Cancelled, 0, 0)}}});
 
     // A transport read failure ends the pending command and the session.
     const QStringList readFailure{command("A", Acknowledged, 1000000, 3), command("B", TransportError, 1001000, 3)};
@@ -641,8 +602,7 @@ void compareRun(const Run& run, const Run& expected)
     QCOMPARE(run.bauds, expected.bauds);
     QCOMPARE(run.notes, expected.notes);
     QCOMPARE(run.evidence, expected.evidence);
-    QCOMPARE(run.configurationEvidence,
-             expected.configurationEvidence.isEmpty() ? expected.evidence : expected.configurationEvidence);
+    QCOMPARE(run.configurationEvidence, expected.configurationEvidence.isEmpty() ? expected.evidence : expected.configurationEvidence);
     QCOMPARE(run.batches, expected.batches);
     QCOMPARE(run.warnings, expected.warnings);
 }
@@ -680,12 +640,9 @@ void GPSCommandChannelTest::_sequenceAttempts_data()
         const QByteArray ok = raw ? "..OK!" : line("$ACK");
         const QByteArray no = raw ? "..ERR" : line("$NAK");
         QTest::addRow("%s-first", kind) << raw << QByteArrayList{ok} << 1 << GPSCommandOutcome::Acknowledged;
-        QTest::addRow("%s-after-rejection", kind)
-            << raw << QByteArrayList{no, ok} << 2 << GPSCommandOutcome::Acknowledged;
-        QTest::addRow("%s-after-silence", kind)
-            << raw << QByteArrayList{{}, ok} << 2 << GPSCommandOutcome::Acknowledged;
-        QTest::addRow("%s-exhausted", kind)
-            << raw << QByteArrayList{no, no, no, ok} << 3 << GPSCommandOutcome::Rejected;
+        QTest::addRow("%s-after-rejection", kind) << raw << QByteArrayList{no, ok} << 2 << GPSCommandOutcome::Acknowledged;
+        QTest::addRow("%s-after-silence", kind) << raw << QByteArrayList{{}, ok} << 2 << GPSCommandOutcome::Acknowledged;
+        QTest::addRow("%s-exhausted", kind) << raw << QByteArrayList{no, no, no, ok} << 3 << GPSCommandOutcome::Rejected;
         QTest::addRow("%s-silent", kind) << raw << QByteArrayList{} << 3 << GPSCommandOutcome::TimedOut;
     }
 }
@@ -696,30 +653,27 @@ void GPSCommandChannelTest::_sequenceAttempts()
     QFETCH(QByteArrayList, replies);
     QFETCH(int, writes);
     QFETCH(GPSCommandOutcome, outcome);
-    const Run run =
-        runChannel({.setup =
-                        [&replies](LatencyModel& model) {
-                            QList<LatencyModel::Reply> script;
-                            for (const auto& reply : replies) {
-                                script.append({reply});
-                            }
-                            model.script("A\r\n", script);
-                        },
-                    .channel = [raw](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
-                        GPSCommandSequence::Command step{
-                            .step = {"A", 100ms}, .wire = "A\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3};
-                        if (raw) {
-                            step.reply = GPSCommandSequence::RawReply{"OK!", "ERR"};
-                        }
-                        const auto result = c.runSequence({{step}});
-                        notes += note(result);
-                        return result.succeeded();
-                    }});
+    const Run run = runChannel(
+        {.setup =
+             [&replies](LatencyModel& model) {
+                 QList<LatencyModel::Reply> script;
+                 for (const auto& reply : replies) {
+                     script.append({reply});
+                 }
+                 model.script("A\r\n", script);
+             },
+         .channel = [raw](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
+             GPSCommandSequence::Command step{.step = {"A", 100ms}, .wire = "A\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3};
+             if (raw) {
+                 step.reply = GPSCommandSequence::RawReply{"OK!", "ERR"};
+             }
+             const auto result = c.runSequence({{step}});
+             notes += note(result);
+             return result.succeeded();
+         }});
     const bool succeeded = outcome == GPSCommandOutcome::Acknowledged;
     QCOMPARE(run.configured, succeeded);
-    QCOMPARE(run.notes,
-             QStringList{succeeded ? QStringLiteral("sequence step=- label= outcome=0")
-                                   : QStringLiteral("sequence step=0 label=A outcome=%1").arg(int(outcome))});
+    QCOMPARE(run.notes, QStringList{succeeded ? QStringLiteral("sequence step=- label= outcome=0") : QStringLiteral("sequence step=0 label=A outcome=%1").arg(int(outcome))});
     QCOMPARE(run.writes, QByteArrayList(writes, "A\r\n"));
     QVERIFY(run.evidence.last().startsWith(QStringLiteral("A outcome=%1 ").arg(int(outcome))));
 }
@@ -735,16 +689,13 @@ void GPSCommandChannelTest::_sequenceEndsOnWriteFailure()
              },
          .channel = [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& notes) -> bool {
              const GPSCommandSequence sequence{{
-                 GPSCommandSequence::Command{
-                     .step = {"A", 100ms, false}, .wire = "A\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3},
+                 GPSCommandSequence::Command{.step = {"A", 100ms, false}, .wire = "A\r\n", .reply = GPSTextMatcher(lineReply), .attempts = 3},
                  GPSCommandSequence::Command{.step = {"B", 100ms}, .wire = "B\r\n", .reply = GPSTextMatcher(lineReply)},
              }};
              notes += note(c.runSequence(sequence));
              return false;
          }});
-    QCOMPARE(
-        run.notes,
-        QStringList{QStringLiteral("sequence step=0 label=A outcome=%1").arg(int(GPSCommandOutcome::TransportError))});
+    QCOMPARE(run.notes, QStringList{QStringLiteral("sequence step=0 label=A outcome=%1").arg(int(GPSCommandOutcome::TransportError))});
     QCOMPARE(run.writes, QByteArrayList{"A\r\n"});
     QCOMPARE(run.error, GPSProtocolError::Transport);
 }
@@ -756,36 +707,23 @@ void GPSCommandChannelTest::_writeResults_data()
     QTest::addColumn<GPSProtocolError>("error");
     const QString detail = QStringLiteral("Invalid receiver progress: Gerät");
     const auto transport = GPSCommandOutcome::TransportError;
-    QTest::newRow("timed out") << GPSWriteResult{GPSWriteStatus::TimedOut, 6, 6, detail} << transport
-                               << GPSProtocolError::Transport;
+    QTest::newRow("timed out") << GPSWriteResult{GPSWriteStatus::TimedOut, 6, 6, detail} << transport << GPSProtocolError::Transport;
     // The transport found the command late before taking a byte: nothing is torn, so the connection stays usable.
-    QTest::newRow("late before any byte")
-        << GPSWriteResult{GPSWriteStatus::TimedOut} << GPSCommandOutcome::TimedOut << GPSProtocolError::None;
-    QTest::newRow("cancelled") << GPSWriteResult{GPSWriteStatus::Cancelled, 6, 1, detail}
-                               << GPSCommandOutcome::Cancelled << GPSProtocolError::Cancelled;
-    QTest::newRow("error") << GPSWriteResult{GPSWriteStatus::Error, 6, 1, detail} << transport
-                           << GPSProtocolError::Transport;
+    QTest::newRow("late before any byte") << GPSWriteResult{GPSWriteStatus::TimedOut} << GPSCommandOutcome::TimedOut << GPSProtocolError::None;
+    QTest::newRow("cancelled") << GPSWriteResult{GPSWriteStatus::Cancelled, 6, 1, detail} << GPSCommandOutcome::Cancelled << GPSProtocolError::Cancelled;
+    QTest::newRow("error") << GPSWriteResult{GPSWriteStatus::Error, 6, 1, detail} << transport << GPSProtocolError::Transport;
     // Without a transport detail, the channel names the command it could not write.
-    QTest::newRow("error without detail")
-        << GPSWriteResult{GPSWriteStatus::Error} << transport << GPSProtocolError::Transport;
+    QTest::newRow("error without detail") << GPSWriteResult{GPSWriteStatus::Error} << transport << GPSProtocolError::Transport;
     // Unsupported without progress rejects the attempt without poisoning the connection.
     QTest::newRow("unsupported") << GPSWriteResult{GPSWriteStatus::Unsupported} << transport << GPSProtocolError::None;
-    QTest::newRow("unsupported progress")
-        << GPSWriteResult{GPSWriteStatus::Unsupported, 6, 6, detail} << transport << GPSProtocolError::Transport;
-    QTest::newRow("short write") << GPSWriteResult{GPSWriteStatus::Completed, 6, 2, detail} << transport
-                                 << GPSProtocolError::Transport;
-    QTest::newRow("short accepted") << GPSWriteResult{GPSWriteStatus::Completed, 2, 2, detail} << transport
-                                    << GPSProtocolError::Transport;
-    QTest::newRow("nothing written") << GPSWriteResult{GPSWriteStatus::Completed, 0, 0, detail} << transport
-                                     << GPSProtocolError::Transport;
-    QTest::newRow("negative accepted") << GPSWriteResult{GPSWriteStatus::Completed, -1, 6, detail} << transport
-                                       << GPSProtocolError::Transport;
-    QTest::newRow("negative written") << GPSWriteResult{GPSWriteStatus::Completed, 6, -1, detail} << transport
-                                      << GPSProtocolError::Transport;
-    QTest::newRow("overwritten") << GPSWriteResult{GPSWriteStatus::Completed, 6, 7, detail} << transport
-                                 << GPSProtocolError::Transport;
-    QTest::newRow("overaccepted") << GPSWriteResult{GPSWriteStatus::Completed, 7, 6, detail} << transport
-                                  << GPSProtocolError::Transport;
+    QTest::newRow("unsupported progress") << GPSWriteResult{GPSWriteStatus::Unsupported, 6, 6, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("short write") << GPSWriteResult{GPSWriteStatus::Completed, 6, 2, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("short accepted") << GPSWriteResult{GPSWriteStatus::Completed, 2, 2, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("nothing written") << GPSWriteResult{GPSWriteStatus::Completed, 0, 0, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("negative accepted") << GPSWriteResult{GPSWriteStatus::Completed, -1, 6, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("negative written") << GPSWriteResult{GPSWriteStatus::Completed, 6, -1, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("overwritten") << GPSWriteResult{GPSWriteStatus::Completed, 6, 7, detail} << transport << GPSProtocolError::Transport;
+    QTest::newRow("overaccepted") << GPSWriteResult{GPSWriteStatus::Completed, 7, 6, detail} << transport << GPSProtocolError::Transport;
 }
 
 void GPSCommandChannelTest::_writeResults()
@@ -808,15 +746,16 @@ void GPSCommandChannelTest::_writeResults()
     GPSRuntimeObserver observer;
     observer.commandFinished = [&finished](const GPSConfigurationEvidence& command) { finished += command; };
     QStringList notes;
-    GPSProtocolRuntime runtime(HARNESS_FAMILY,
-                               std::make_unique<ChannelHarness>(
-                                   [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList&) -> bool {
-                                       (void) c.transact({"probe", 100ms}, "PROBE\n", GPSTextMatcher(lineReply));
-                                       (void) c.transact({"again", 100ms}, "PROBE\n", GPSTextMatcher(lineReply));
-                                       return true;
-                                   },
-                                   notes),
-                               std::move(io), std::move(observer));
+    GPSProtocolRuntime runtime(
+        HARNESS_FAMILY,
+        std::make_unique<ChannelHarness>(
+            [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList&) -> bool {
+                (void) c.transact({"probe", 100ms}, "PROBE\n", GPSTextMatcher(lineReply));
+                (void) c.transact({"again", 100ms}, "PROBE\n", GPSTextMatcher(lineReply));
+                return true;
+            },
+            notes),
+        std::move(io), std::move(observer));
     unsigned baud = 0;
     (void) runtime.configure({}, baud);
     QVERIFY(!finished.isEmpty());
@@ -828,11 +767,8 @@ void GPSCommandChannelTest::_writeResults()
     // A sticky failure skips the second command's write; a rejected attempt does not.
     QCOMPARE(writes, error == GPSProtocolError::None ? 2 : 1);
     if (error != GPSProtocolError::None && error != GPSProtocolError::Cancelled) {
-        QCOMPARE(
-            runtime.errorDetail(),
-            result.detail.isEmpty()
-                ? QStringLiteral("Could not write 'probe' to the %1 receiver").arg(gpsReceiverName(HARNESS_FAMILY.type))
-                : result.detail);
+        QCOMPARE(runtime.errorDetail(),
+                 result.detail.isEmpty() ? QStringLiteral("Could not write 'probe' to the %1 receiver").arg(gpsReceiverName(HARNESS_FAMILY.type)) : result.detail);
     }
 }
 
@@ -841,8 +777,7 @@ void GPSCommandChannelTest::_invalidReadResults_data()
     QTest::addColumn<GPSReadResult>("result");
     const QString detail = QStringLiteral("Invalid receiver progress: Gerät");
     QTest::newRow("negative") << GPSReadResult{GPSReadStatus::Data, -1, detail};
-    QTest::newRow("overlong") << GPSReadResult{GPSReadStatus::Data,
-                                               static_cast<int>(GPSCommandChannel::READ_CHUNK_SIZE) + 1, detail};
+    QTest::newRow("overlong") << GPSReadResult{GPSReadStatus::Data, static_cast<int>(GPSCommandChannel::READ_CHUNK_SIZE) + 1, detail};
     QTest::newRow("timed out with data") << GPSReadResult{GPSReadStatus::TimedOut, 1, detail};
 }
 
@@ -858,25 +793,23 @@ void GPSCommandChannelTest::_invalidReadResults()
         return result;
     };
     QStringList notes;
-    GPSProtocolRuntime runtime(HARNESS_FAMILY,
-                               std::make_unique<ChannelHarness>(
-                                   [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& stops) -> bool {
-                                       stops += c.receiveUntil([] { return false; }, 50ms) ? QStringLiteral("done")
-                                                                                           : QStringLiteral("failed");
-                                       c.receiveFor(50ms);
-                                       return true;
-                                   },
-                                   notes),
-                               std::move(io));
+    GPSProtocolRuntime runtime(
+        HARNESS_FAMILY,
+        std::make_unique<ChannelHarness>(
+            [](GPSCommandChannel& c, ChannelHarness&, unsigned&, QStringList& stops) -> bool {
+                stops += c.receiveUntil([] { return false; }, 50ms) ? QStringLiteral("done") : QStringLiteral("failed");
+                c.receiveFor(50ms);
+                return true;
+            },
+            notes),
+        std::move(io));
     unsigned baud = 0;
     (void) runtime.configure({}, baud);
     QCOMPARE(notes, QStringList{QStringLiteral("failed")});
     QCOMPARE(runtime.error(), GPSProtocolError::Transport);
     QCOMPARE(runtime.errorDetail(), result.detail);
     QCOMPARE(reads, 1);
-    QCOMPARE(log.warnings(), QStringList{QStringLiteral("Receiver read failed (status %1): %2")
-                                             .arg(static_cast<int>(result.status))
-                                             .arg(result.detail)});
+    QCOMPARE(log.warnings(), QStringList{QStringLiteral("Receiver read failed (status %1): %2").arg(static_cast<int>(result.status)).arg(result.detail)});
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCommandChannelTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSCommandChannelTest)

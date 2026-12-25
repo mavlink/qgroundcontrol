@@ -2,14 +2,15 @@
 
 #include <atomic>
 #include <chrono>
-#include <gst/gst.h>
-#include <gst/video/video-info.h>
 #include <initializer_list>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include <gst/gst.h>
+#include <gst/video/video-info.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
@@ -27,7 +28,9 @@ class QRhi;
 class QTcpSocket;
 
 namespace GStreamer::SourceFactory {
+
 struct Config;
+
 }
 
 /// Helpers shared by the GStreamer test classes.
@@ -47,10 +50,10 @@ QString initGStreamer();
 /// process registered its types, and come 0..N times.
 inline QRegularExpression glibTypeRegistrationCriticals()
 {
-    return QRegularExpression(
-        QStringLiteral("cannot register existing type|"
-                       "g_type_add_interface_static.*G_TYPE_IS_INSTANTIATABLE|"
-                       "g_once_init_leave.*result != 0"));
+    return QRegularExpression(QStringLiteral(
+        "cannot register existing type|"
+        "g_type_add_interface_static.*G_TYPE_IS_INSTANTIATABLE|"
+        "g_once_init_leave.*result != 0"));
 }
 
 /// The first of @p names with no element factory registered, or an empty string.
@@ -105,8 +108,7 @@ QList<int> nalTypes(const QByteArray& data, bool h265);
 /// Plays the file at @p path to EOS through @p chain: the demuxer, and what is to follow it, in gst-launch syntax.
 /// Returns the number of buffers the chain gives, with the first one's timestamp in @p firstPts, or -1 with @p failure
 /// set when the file can't be played to the end.
-int countPlayableFrames(const QString& path, QString& failure, const char* chain = "qtdemux",
-                        GstClockTime* firstPts = nullptr);
+int countPlayableFrames(const QString& path, QString& failure, const char* chain = "qtdemux", GstClockTime* firstPts = nullptr);
 
 /// A pipeline that is set to NULL and released on destruction.
 class TestPipeline
@@ -145,8 +147,7 @@ public:
     /// The "last-sample" of the sink named @p sinkName; null without that sink, or when it has shown no buffer.
     SamplePtr lastSample(const char* sinkName) const;
     /// The next sample of the appsink named @p appsinkName; null without that appsink, or when none came in @p timeout.
-    SamplePtr pullSample(const char* appsinkName,
-                         std::chrono::milliseconds timeout = TestTimeout::mediumDuration()) const;
+    SamplePtr pullSample(const char* appsinkName, std::chrono::milliseconds timeout = TestTimeout::mediumDuration()) const;
 
 private:
     GStreamer::GstElementPtr _pipeline;
@@ -170,6 +171,16 @@ struct AccessUnit
 /// The access units of the Annex B stream @p resource (one of the k*Stream names; the extension names the codec),
 /// split by h264parse or h265parse. Empty, with @p error set, when that fails.
 QList<AccessUnit> loadAccessUnits(const QString& resource, QString* error = nullptr);
+
+/// H.264 SEI messages, in hex: one that ends what a display orientation message told, and one that lets a decoder
+/// start at the picture that follows, which starts no sequence.
+inline constexpr char kCancelOrientationSei[] = "000001062f01a080";
+inline constexpr char kRecoveryPointSei[] = "000001060601c480";
+
+/// Writes the H.264 stream @p resource to @p file with a display orientation SEI message in front of each keyframe's
+/// picture, which holds until the next: turned counterclockwise by @p degrees, or @p mirrored left to right. The
+/// second picture after each keyframe gets the message @p later, if any. False on failure.
+bool writeOriented(const QString& resource, const QString& file, int degrees, bool mirrored, const QByteArray& later = {});
 
 /// Sends an encoded test stream as live RTP to 127.0.0.1, looping it at its frame rate, as a camera does: no encoder
 /// involved. The units go through appsrc ! payloader (config-interval=-1) ! udpsink, paced by udpsink's clock.
@@ -255,6 +266,7 @@ enum class StubDecoderFailure
     None,          ///< It takes the stream and gives nothing back, no frame and no message either.
     AtFirstFrame,  ///< It posts an error for the first frame.
     AtCaps,        ///< It refuses the stream's caps with an error, as one whose hardware session can't be created.
+    AtStop,        ///< As AtCaps, and then it doesn't stop before it is flushed, or for a long time.
 };
 
 /// Registers the stub decoder, unranked, and returns its factory: an H.264 "hardware" decoder (so says its klass) that
@@ -280,10 +292,7 @@ public:
     [[nodiscard]] bool listen() { return _server.listen(QHostAddress::LocalHost, 0); }
 
     /// @p userInfo: the "user:password@" of the URI, if any.
-    QString uri(const QString& userInfo = QString()) const
-    {
-        return QStringLiteral("rtsp://") + userInfo + QStringLiteral("127.0.0.1:%1/test").arg(_server.serverPort());
-    }
+    QString uri(const QString& userInfo = QString()) const { return QStringLiteral("rtsp://") + userInfo + QStringLiteral("127.0.0.1:%1/test").arg(_server.serverPort()); }
 
     int connections() const { return _connections; }
 

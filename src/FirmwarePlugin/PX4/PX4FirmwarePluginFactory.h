@@ -12,9 +12,9 @@ class PX4FirmwarePluginFactory : public FirmwarePluginFactory
 public:
     PX4FirmwarePluginFactory(void);
 
-    QList<QGCMAVLink::FirmwareClass_t>  supportedFirmwareClasses(void) const final;
-    FirmwarePlugin*                     firmwarePluginForAutopilot  (MAV_AUTOPILOT autopilotType, MAV_TYPE vehicleType) final;
+    QList<QGCMAVLink::FirmwareClass_t> supportedFirmwareClasses(void) const final;
+    FirmwarePlugin* firmwarePluginForAutopilot(MAV_AUTOPILOT autopilotType, MAV_TYPE vehicleType) final;
 
 private:
-    PX4FirmwarePlugin*  _pluginInstance;
+    PX4FirmwarePlugin* _pluginInstance;
 };

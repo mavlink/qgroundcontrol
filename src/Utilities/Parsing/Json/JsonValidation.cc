@@ -7,7 +7,7 @@
 #include <QtCore/QUtf8StringView>
 #include <QtCore/QVarLengthArray>
 
-namespace {
+namespace JsonParsing {
 
 QString jsonValueTypeToString(QJsonValue::Type type)
 {
@@ -17,11 +17,13 @@ QString jsonValueTypeToString(QJsonValue::Type type)
         const char* string;
     };
 
+    // clang-format off
     static constexpr const TypeToString typeToStringMap[] = {
         {QJsonValue::Null, "NULL"},           {QJsonValue::Bool, "Bool"},   {QJsonValue::Double, "Double"},
         {QJsonValue::String, "String"},       {QJsonValue::Array, "Array"}, {QJsonValue::Object, "Object"},
         {QJsonValue::Undefined, "Undefined"},
     };
+    // clang-format on
 
     for (const TypeToString& entry : typeToStringMap) {
         if (type == entry.type) {
@@ -32,21 +34,23 @@ QString jsonValueTypeToString(QJsonValue::Type type)
     return QObject::tr("Unknown type: %1").arg(type);
 }
 
+}  // namespace JsonParsing
+
+namespace {
+
 bool validateMissingKeys(const QStringList& missingKeys, QString& errorString)
 {
     if (missingKeys.isEmpty()) {
         return true;
     }
-    errorString =
-        QObject::tr("The following required keys are missing: %1").arg(missingKeys.join(QStringLiteral(", ")));
+    errorString = QObject::tr("The following required keys are missing: %1").arg(missingKeys.join(QStringLiteral(", ")));
     return false;
 }
 
 bool valueTypeMatches(QJsonValue::Type actual, QJsonValue::Type expected)
 {
     // Undefined accepts any type; Null allows a double or a JSON null representing NaN.
-    return expected == QJsonValue::Undefined || actual == expected ||
-           (actual == QJsonValue::Double && expected == QJsonValue::Null);
+    return expected == QJsonValue::Undefined || actual == expected || (actual == QJsonValue::Double && expected == QJsonValue::Null);
 }
 
 bool validateValueType(const QString& key, QJsonValue::Type actual, QJsonValue::Type expected, QString& errorString)
@@ -54,8 +58,8 @@ bool validateValueType(const QString& key, QJsonValue::Type actual, QJsonValue::
     if (valueTypeMatches(actual, expected)) {
         return true;
     }
-    errorString = QObject::tr("Incorrect value type - key:type:expected %1:%2:%3")
-                      .arg(key, jsonValueTypeToString(actual), jsonValueTypeToString(expected));
+    errorString =
+        QObject::tr("Incorrect value type - key:type:expected %1:%2:%3").arg(key, JsonParsing::jsonValueTypeToString(actual), JsonParsing::jsonValueTypeToString(expected));
     return false;
 }
 
@@ -67,8 +71,7 @@ using KnownJsonKeys = QVarLengthArray<bool, 32>;
 QJsonObject::const_iterator findKey(const QJsonObject& jsonObject, const char* key)
 {
     const QUtf8StringView utf8Key(key);
-    const bool ascii =
-        std::all_of(utf8Key.cbegin(), utf8Key.cend(), [](char c) { return static_cast<uchar>(c) < 0x80; });
+    const bool ascii = std::all_of(utf8Key.cbegin(), utf8Key.cend(), [](char c) { return static_cast<uchar>(c) < 0x80; });
     if (ascii) {
         return jsonObject.constFind(QLatin1StringView(utf8Key.data(), utf8Key.size()));
     }
@@ -77,8 +80,7 @@ QJsonObject::const_iterator findKey(const QJsonObject& jsonObject, const char* k
 
 /// Returns the value type of each keyInfo entry present in jsonObject and, when requested,
 /// marks the JSON entries that keyInfo describes.
-PresentKeyTypes findPresentKeyTypes(const QJsonObject& jsonObject, const QList<JsonParsing::KeyValidateInfo>& keyInfo,
-                                    KnownJsonKeys* knownJsonKeys = nullptr)
+PresentKeyTypes findPresentKeyTypes(const QJsonObject& jsonObject, const QList<JsonParsing::KeyValidateInfo>& keyInfo, KnownJsonKeys* knownJsonKeys = nullptr)
 {
     PresentKeyTypes presentTypes(keyInfo.size(), std::nullopt);
     for (qsizetype i = 0; i < keyInfo.size(); ++i) {
@@ -94,8 +96,7 @@ PresentKeyTypes findPresentKeyTypes(const QJsonObject& jsonObject, const QList<J
     return presentTypes;
 }
 
-bool validatePresentKeys(const QList<JsonParsing::KeyValidateInfo>& keyInfo, const PresentKeyTypes& presentTypes,
-                         QString& errorString)
+bool validatePresentKeys(const QList<JsonParsing::KeyValidateInfo>& keyInfo, const PresentKeyTypes& presentTypes, QString& errorString)
 {
     QStringList missingKeys;
     for (qsizetype i = 0; i < keyInfo.size(); ++i) {
@@ -130,12 +131,10 @@ bool validateRequiredKeys(const QJsonObject& jsonObject, const QStringList& keys
     return validateMissingKeys(missingKeys, errorString);
 }
 
-bool validateKeyTypes(const QJsonObject& jsonObject, const QStringList& keys, const QList<QJsonValue::Type>& types,
-                      QString& errorString)
+bool validateKeyTypes(const QJsonObject& jsonObject, const QStringList& keys, const QList<QJsonValue::Type>& types, QString& errorString)
 {
     if (keys.count() != types.count()) {
-        errorString =
-            QObject::tr("Mismatched key and type list sizes: keys=%1 types=%2").arg(keys.count()).arg(types.count());
+        errorString = QObject::tr("Mismatched key and type list sizes: keys=%1 types=%2").arg(keys.count()).arg(types.count());
         return false;
     }
 

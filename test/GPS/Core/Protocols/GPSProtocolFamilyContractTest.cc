@@ -13,6 +13,7 @@
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSModelViolations.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
@@ -21,6 +22,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// Every family in the family table.
 struct ProtocolFamily
 {
@@ -87,23 +89,23 @@ struct FaultyLink
         auto result = makeGPSRuntimeTestIO(clock);
         result.read = [this](std::span<uint8_t>, GPSDeadline deadline) -> GPSReadResult {
             if (fail(Operation::Read)) {
-                return {error == GPSProtocolError::Cancelled ? GPSReadStatus::Cancelled : GPSReadStatus::Error, 0,
-                        detail};
+                return {error == GPSProtocolError::Cancelled ? GPSReadStatus::Cancelled : GPSReadStatus::Error, 0, detail};
             }
             clock.advanceTo(deadline.untilUs + 1000);
             return {GPSReadStatus::TimedOut};
         };
         result.write = [this](std::span<const uint8_t> bytes, GPSDeadline) -> GPSWriteResult {
             if (fail(Operation::Write)) {
-                return {error == GPSProtocolError::Cancelled ? GPSWriteStatus::Cancelled : GPSWriteStatus::Error, 0, 0,
-                        detail};
+                return {error == GPSProtocolError::Cancelled ? GPSWriteStatus::Cancelled : GPSWriteStatus::Error, 0, 0, detail};
             }
             return {GPSWriteStatus::Completed, int(bytes.size()), int(bytes.size())};
         };
         result.setBaudrate = [this](unsigned) {
+            // clang-format off
             return !fail(Operation::Baud)                 ? GPSBaudStatus::Configured
                    : error == GPSProtocolError::Cancelled ? GPSBaudStatus::Cancelled
                                                           : GPSBaudStatus::Error;
+            // clang-format on
         };
         return result;
     }
@@ -115,17 +117,9 @@ GPSConfig validConfig(const ProtocolFamily& family)
         return {};
     }
     if (capabilities(family).receiverAveraging) {
-        return {.base = {.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 60s}}};
+        return {.base = averagingBase(60s)};
     }
-    if (family.type == GPSType::quectel) {
-        return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 15, .duration = 60s}}};
-    }
-    return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s}}};
-}
-
-GPSConfig surveyConfig()
-{
-    return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s}}};
+    return {.base = surveyInBase(family.type == GPSType::quectel ? 15 : 1, 60s)};
 }
 
 void addFamilyRows()
@@ -135,6 +129,7 @@ void addFamilyRows()
         QTest::newRow(kFamilies[static_cast<size_t>(i)].name) << static_cast<int>(i);
     }
 }
+
 }  // namespace
 
 void GPSProtocolFamilyContractTest::_familyTable()
@@ -201,7 +196,7 @@ void GPSProtocolFamilyContractTest::_unsupportedSurveyMode()
     GPSTestClock clock;
     auto protocol = createHost(family, makeDecoderOnlyIO(clock));
     unsigned baud = capabilities(family).passive ? 115200 : 0;
-    QVERIFY2(!protocol->configure(surveyConfig(), baud), family.name);
+    QVERIFY2(!protocol->configure({.base = surveyInBase(1, 60s)}, baud), family.name);
     QVERIFY(!protocol->receiverReady());
     // A family refuses an unsupported request with a description; GPSDriver logs it.
     QVERIFY(!protocol->errorDetail().isEmpty());
@@ -220,8 +215,7 @@ void GPSProtocolFamilyContractTest::_logCategory()
     const GPSProtocolLogCapture log;
     GPSTestClock clock;
     // Passive input only sets the baud rate; every other family reads a reply first.
-    FaultyLink link{clock, passive ? FaultyLink::Operation::Baud : FaultyLink::Operation::Read,
-                    GPSProtocolError::Transport};
+    FaultyLink link{clock, passive ? FaultyLink::Operation::Baud : FaultyLink::Operation::Read, GPSProtocolError::Transport};
     auto host = createHost(family, link.io());
     unsigned baud = passive ? 115200 : 0;
     QVERIFY(!host->configure(validConfig(family), baud));
@@ -237,14 +231,12 @@ void GPSProtocolFamilyContractTest::_linkFailure_data()
     for (size_t index = 0; index < kFamilies.size(); ++index) {
         const auto& family = kFamilies[index];
         for (const auto& [fault, operation] :
-             {std::pair{FaultyLink::Operation::Read, "read"}, std::pair{FaultyLink::Operation::Write, "write"},
-              std::pair{FaultyLink::Operation::Baud, "baud"}}) {
+             {std::pair{FaultyLink::Operation::Read, "read"}, std::pair{FaultyLink::Operation::Write, "write"}, std::pair{FaultyLink::Operation::Baud, "baud"}}) {
             // Passive input only sets the baud rate.
             if (capabilities(family).passive && fault != FaultyLink::Operation::Baud) {
                 continue;
             }
-            for (const auto& [error, outcome] : {std::pair{GPSProtocolError::Cancelled, "cancelled"},
-                                                 std::pair{GPSProtocolError::Transport, "failed"}}) {
+            for (const auto& [error, outcome] : {std::pair{GPSProtocolError::Cancelled, "cancelled"}, std::pair{GPSProtocolError::Transport, "failed"}}) {
                 QTest::addRow("%s-%s-%s", family.name, operation, outcome) << int(index) << fault << error;
             }
         }
@@ -264,10 +256,9 @@ void GPSProtocolFamilyContractTest::_linkFailure()
     auto receiver = createHost(family, link.io());
     GPSConfig config{};
     if (capabilities(family).receiverAveraging) {
-        config.base.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 60s};
+        config.base = averagingBase(60s);
     } else if (!passive) {
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).accuracyMeters = 1;
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 60s;
+        config.base = surveyInBase(1, 60s);
     }
     unsigned baudrate = passive ? 115200 : 0;
     const bool configured = receiver->configure(config, baudrate);
@@ -280,9 +271,7 @@ void GPSProtocolFamilyContractTest::_linkFailure()
     const auto warnings = log.warnings();
     const bool readFailure = fault == FaultyLink::Operation::Read && error != GPSProtocolError::Cancelled;
     if (readFailure && family.plainReadFailures) {
-        QCOMPARE(warnings, QStringList{QStringLiteral("Receiver read failed (status %1): %2")
-                                           .arg(static_cast<int>(GPSReadStatus::Error))
-                                           .arg(link.detail)});
+        QCOMPARE(warnings, QStringList{QStringLiteral("Receiver read failed (status %1): %2").arg(static_cast<int>(GPSReadStatus::Error)).arg(link.detail)});
     } else if (readFailure) {
         QVERIFY(!warnings.empty());
     } else if (family.plainReadFailures) {
@@ -296,4 +285,4 @@ void GPSProtocolFamilyContractTest::_linkFailure()
     QCOMPARE(log.warnings(), warnings);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolFamilyContractTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolFamilyContractTest)

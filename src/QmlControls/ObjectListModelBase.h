@@ -13,7 +13,7 @@ public:
     ObjectListModelBase(QObject* parent = nullptr);
     ~ObjectListModelBase() override;
 
-    virtual void clearAndDeleteContents() = 0; ///< Clears the list and calls deleteLater on each entry
+    virtual void clearAndDeleteContents() = 0;  ///< Clears the list and calls deleteLater on each entry
     virtual QObject* removeOne(const QObject* object) = 0;
     virtual bool contains(const QObject* object) = 0;
 

@@ -29,48 +29,53 @@ void UdpForwarderTest::testConfigureInvalid()
 {
     UdpForwarder fwd;
 
-    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid UDP forward config")));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid UDP forward config")));
     QVERIFY(!fwd.configure(QString(), 9000));
     verifyExpectedLogMessage();
     QVERIFY(!fwd.isEnabled());
 
-    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid UDP forward config")));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid UDP forward config")));
     QVERIFY(!fwd.configure(QStringLiteral("127.0.0.1"), 0));
     verifyExpectedLogMessage();
     QVERIFY(!fwd.isEnabled());
 }
 
-void UdpForwarderTest::testForward()
+void UdpForwarderTest::testSendFailure()
 {
     QUdpSocket receiver;
     QVERIFY(receiver.bind(QHostAddress::LocalHost, 0));
     const quint16 port = receiver.localPort();
-
+    const QString address = receiver.localAddress().toString();
     UdpForwarder fwd;
-    QVERIFY(fwd.configure(QStringLiteral("127.0.0.1"), port));
+    QVERIFY(fwd.configure(address, port));
 
-    const QByteArray payload = QByteArrayLiteral("test-rtcm-data");
-    QCOMPARE(fwd.forward(payload), qint64(payload.size()));
+    // Trigger a local socket error and compare with the platform's own description.
+    const QByteArray oversized(70000, '\0');
+    QUdpSocket reference;
+    QCOMPARE(reference.writeDatagram(oversized, QHostAddress::LocalHost, port), qint64(-1));
+    const auto failSend = [&]() {
+        expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("UDP forward failed")));
+        QCOMPARE(fwd.forward(oversized), 0);
+        verifyExpectedLogMessage();
+        QVERIFY(!fwd.errorString().isEmpty());
+        QCOMPARE(fwd.errorString(), reference.errorString());
+    };
 
-    QVERIFY(receiver.waitForReadyRead(1000));
-    QByteArray received;
-    received.resize(receiver.pendingDatagramSize());
-    receiver.readDatagram(received.data(), received.size());
-    QCOMPARE(received, payload);
-}
+    failSend();
+    // A second failure must keep the reason without logging another warning.
+    QCOMPARE(fwd.forward(oversized), 0);
+    QCOMPARE(fwd.errorString(), reference.errorString());
+    const auto payload = QByteArrayLiteral("recovered");
+    QCOMPARE(fwd.forward(payload), payload.size());
+    QVERIFY(fwd.errorString().isEmpty());
 
-void UdpForwarderTest::testStop()
-{
-    UdpForwarder fwd;
-    QVERIFY(fwd.configure(QStringLiteral("127.0.0.1"), 9000));
-    QVERIFY(fwd.isEnabled());
+    failSend();
+    QVERIFY(fwd.configure(address, port));
+    QVERIFY(fwd.errorString().isEmpty());
 
+    failSend();
     fwd.stop();
-    QVERIFY(!fwd.isEnabled());
-    QCOMPARE(fwd.forward(QByteArrayLiteral("disabled")), qint64(0));
-    QCOMPARE(fwd.port(), quint16(0));
+    QVERIFY(fwd.errorString().isEmpty());
 }
 
 void UdpForwarderTest::testReconfigure_data()
@@ -88,9 +93,7 @@ void UdpForwarderTest::testReconfigure()
     QFETCH(QString, secondAddress);
     QUdpSocket firstReceiver;
     QUdpSocket secondReceiver;
-    const auto bindReceiver = [](QUdpSocket& socket, const QString& address) {
-        return socket.bind(QHostAddress(address), 0);
-    };
+    const auto bindReceiver = [](QUdpSocket& socket, const QString& address) { return socket.bind(QHostAddress(address), 0); };
     if (!bindReceiver(firstReceiver, firstAddress) || !bindReceiver(secondReceiver, secondAddress)) {
         if (firstAddress == QStringLiteral("::1") || secondAddress == QStringLiteral("::1")) {
             QSKIP("IPv6 loopback is unavailable");
@@ -99,6 +102,7 @@ void UdpForwarderTest::testReconfigure()
     }
     UdpForwarder fwd;
     QVERIFY(fwd.configure(firstAddress, firstReceiver.localPort()));
+    QVERIFY(fwd.isEnabled());
     QCOMPARE(fwd.forward(QByteArrayLiteral("first")), 5);
     QTRY_VERIFY_WITH_TIMEOUT(firstReceiver.hasPendingDatagrams(), TestTimeout::mediumMs());
     QCOMPARE(firstReceiver.receiveDatagram().data(), QByteArrayLiteral("first"));
@@ -111,6 +115,7 @@ void UdpForwarderTest::testReconfigure()
 
     fwd.stop();
     QVERIFY(!fwd.isEnabled());
+    QCOMPARE(fwd.port(), quint16(0));
     QCOMPARE(fwd.forward(QByteArrayLiteral("disabled")), 0);
     QVERIFY(fwd.configure(firstAddress, firstReceiver.localPort()));
     QCOMPARE(fwd.forward(QByteArrayLiteral("restarted")), 9);
@@ -118,4 +123,4 @@ void UdpForwarderTest::testReconfigure()
     QCOMPARE(firstReceiver.receiveDatagram().data(), QByteArrayLiteral("restarted"));
 }
 
-UT_REGISTER_TEST(UdpForwarderTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(UdpForwarderTest)

@@ -1,5 +1,8 @@
 import QtQuick
 import QtGraphs
+// Qt defect, seen in Qt 6.12.1: QtGraphs creates its delegates from this module but doesn't declare that it depends on it.
+// Without an import here the module isn't deployed, and the packaged app crashes when it creates a GraphsView.
+import QtGraphs2D.impl // qmllint disable unused-imports
 
 import QGroundControl
 import QGroundControl.Controls
@@ -21,7 +24,7 @@ Rectangle {
     property real _indicatorSpacing:        5
     property real _minAMSLAltitude:         isNaN(terrainProfile.minAMSLAlt) ? 0 : terrainProfile.minAMSLAlt
     property real _maxAMSLAltitude:         isNaN(terrainProfile.maxAMSLAlt) ? 100 : terrainProfile.maxAMSLAlt
-    property real _missionTotalDistance:    isNaN(missionController.missionTotalDistance) ? 100 : missionController.missionTotalDistance
+    property real _missionTotalDistance:    missionController.missionTotalDistance > 0 ? missionController.missionTotalDistance : 100
     property var  _unitsConversion:         QGroundControl.unitsConversion
 
     QGCPalette { id: qgcPal }
@@ -235,8 +238,9 @@ Rectangle {
         return _unitsConversion.metersToAppSettingsVerticalDistanceUnits(_minAMSLAltitude)
     }
 
+    // QtGraphs divides by the range of an axis, so it must not be empty
     function _axisYMax() {
-        return _unitsConversion.metersToAppSettingsVerticalDistanceUnits(_maxAMSLAltitude)
+        return _unitsConversion.metersToAppSettingsVerticalDistanceUnits(Math.max(_maxAMSLAltitude, _minAMSLAltitude + 1))
     }
 
     Connections {

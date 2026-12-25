@@ -7,19 +7,24 @@ class APMESCComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    APMESCComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMESCComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
-
     QString name() const final { return _name; }
-    QString description() const final { return tr("Configure and calibrate Electronic Speed Controllers."); }
-    QString iconResource() const final { return QStringLiteral("/qmlimages/EscIndicator.svg"); }
+    QString description() const final;
+    QString iconResource() const final;
+    QStringList searchKeywords() const final;
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final { return true; }
-    QUrl setupSource() const final { return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMESCComponent.qml")); }
-    QUrl summaryQmlSource() const final { return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/APM/APMESCComponentSummary.qml")); }
+    QUrl setupSource() const final;
+    QUrl summaryQmlSource() const final { return QUrl(); }
+    QList<VehicleSummaryItem> summaryItems() const final;
+    QStringList summaryChangedTriggerList() const final;
     bool allowSetupWhileArmed() const final { return true; }
 
 private:
-    const QString _name = tr("ESC");
+    /// QuadPlane names its VTOL motor parameters Q_M_ where the other vehicles use MOT_
+    QString _motorPrefix() const;
+
+    const QString _name;
 };

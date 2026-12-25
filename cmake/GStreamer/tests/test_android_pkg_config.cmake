@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 # Android builds on Windows and macOS hosts use the pkg-config the SDK bundles for that host; Linux hosts use their own,
-# and a macOS host falls back to Homebrew's for an SDK without one.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+# and a macOS host looks up another for an SDK without one.
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/Android.cmake")
 
 qgc_test_sandbox(_sandbox android-pkg-config)
@@ -11,9 +11,7 @@ file(WRITE "${_sandbox}/sdk/${_tools}/macos/pkg-config" "")
 file(MAKE_DIRECTORY "${_sandbox}/older-sdk")
 
 # root|host|expected pkg-config, paths under the sandbox
-set(_cases "sdk|windows|sdk/${_tools}/windows/pkg-config.exe" "sdk|macos|sdk/${_tools}/macos/pkg-config" "sdk|linux|"
-           "older-sdk|macos|"
-)
+set(_cases "sdk|windows|sdk/${_tools}/windows/pkg-config.exe" "sdk|macos|sdk/${_tools}/macos/pkg-config" "sdk|linux|" "older-sdk|macos|")
 foreach(_case IN LISTS _cases)
     qgc_test_split("${_case}" _root _host _expected)
     if(_expected)

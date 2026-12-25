@@ -112,13 +112,10 @@ void VideoStreamResolverTest::_testResolve()
 
     std::unique_ptr<QGCVideoStreamInfo> streamInfo;
     if (streamType != kNoStreamInfo) {
-        streamInfo =
-            VideoTestHelpers::makeStreamInfo(static_cast<VIDEO_STREAM_TYPE>(streamType), streamUri.toUtf8().constData(),
-                                             static_cast<VIDEO_STREAM_ENCODING>(encoding));
+        streamInfo = VideoTestHelpers::makeStreamInfo(static_cast<VIDEO_STREAM_TYPE>(streamType), streamUri.toUtf8().constData(), static_cast<VIDEO_STREAM_ENCODING>(encoding));
     }
 
-    const std::optional<VideoReceiver::Config> config =
-        VideoStreamResolver::resolve(settings, streamInfo.get(), static_cast<Role>(role));
+    const std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, streamInfo.get(), static_cast<Role>(role));
     if (expectedUri.isEmpty()) {
         QVERIFY(!config.has_value());
         return;
@@ -135,18 +132,55 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
     settings.rtpJitterLatencyMs = 250;
     settings.softwareDecoderThreads = 3;
     settings.autoReconnect = false;
+    settings.audio = true;
+    // For rtsps:// streams only, which none of these is.
+    settings.acceptSelfSignedCertificates = true;
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal");
 
     for (const auto& [info, role] :
-         {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary},
-          std::pair{streamInfo.get(), Role::Thermal}, std::pair{streamInfo.get(), Role::Tile}}) {
+         {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary}, std::pair{streamInfo.get(), Role::Thermal}, std::pair{streamInfo.get(), Role::Tile}}) {
         const std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, info, role);
         QVERIFY(config.has_value());
         QVERIFY(config->lowLatency);
         QCOMPARE(config->rtpJitterLatencyMs, 250);
         QCOMPARE(config->softwareDecoderThreads, 3);
         QVERIFY(!config->autoReconnect);
+        QVERIFY(!config->acceptSelfSignedCertificate);
+        // One stream is heard at a time: the main one.
+        QCOMPARE(config->audio, role == Role::Primary);
     }
+}
+
+void VideoStreamResolverTest::_testTrustedCertificate_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("default port") << QStringLiteral("rtsps://user:pass@cam.local/main") << QStringLiteral("0a");
+    QTest::newRow("same port given") << QStringLiteral("rtsps://CAM.local:322/other") << QStringLiteral("0a");
+    QTest::newRow("another port") << QStringLiteral("rtsps://cam.local:8322/main") << QStringLiteral("0b");
+    QTest::newRow("IPv6 address") << QStringLiteral("rtsps://[fd00::1]/main") << QStringLiteral("0c");
+    QTest::newRow("host whose name ends another's") << QStringLiteral("rtsps://local/main") << QString();
+}
+
+void VideoStreamResolverTest::_testTrustedCertificate()
+{
+    QFETCH(QString, url);
+    QFETCH(QString, expected);
+
+    VideoStreamResolver::Settings settings = manualSettings(VideoSettings::videoSourceRTSP);
+    settings.rtspUrl = url;
+    settings.trustedCertificates = QStringLiteral("cam.local:322|0a cam.local:8322|0b [fd00::1]:322|0c");
+    std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, nullptr, Role::Primary);
+    QVERIFY(config.has_value());
+    QVERIFY(!config->acceptSelfSignedCertificate);
+    QVERIFY(config->trustedCertificate.isEmpty());
+
+    settings.acceptSelfSignedCertificates = true;
+    config = VideoStreamResolver::resolve(settings, nullptr, Role::Primary);
+    QVERIFY(config.has_value());
+    QVERIFY(config->acceptSelfSignedCertificate);
+    QCOMPARE(config->trustedCertificate, expected);
 }
 
 void VideoStreamResolverTest::_testDisplayConfig_data()
@@ -203,11 +237,43 @@ void VideoStreamResolverTest::_testForcedAspectRatio()
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/main");
     const QGCVideoStreamInfo* const info = advertised ? streamInfo.get() : nullptr;
 
-    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)),
-             forced ? (4.0 / 3.0) : 0.0);
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), forced ? (4.0 / 3.0) : 0.0);
     // A picture that is stretched anyway isn't scaled to square pixels first.
-    QCOMPARE(VideoStreamResolver::displayConfig(settings, info, static_cast<Role>(role)).disablePixelAspectRatio,
-             forced);
+    QCOMPARE(VideoStreamResolver::displayConfig(settings, info, static_cast<Role>(role)).disablePixelAspectRatio, forced);
+}
+
+void VideoStreamResolverTest::_testRotation_data()
+{
+    QTest::addColumn<int>("role");
+    QTest::addColumn<bool>("advertised");
+    QTest::addColumn<bool>("rotated");
+
+    QTest::newRow("configured stream") << int(Role::Primary) << false << true;
+    // A camera's streams turn as it reports, the one it has for the main picture too.
+    QTest::newRow("camera's main stream") << int(Role::Primary) << true << false;
+    QTest::newRow("thermal stream") << int(Role::Thermal) << true << false;
+    QTest::newRow("stream in a tile") << int(Role::Tile) << true << false;
+    // The USB camera has its own rotation setting.
+    QTest::newRow("USB camera") << int(Role::Camera) << false << false;
+}
+
+void VideoStreamResolverTest::_testRotation()
+{
+    QFETCH(int, role);
+    QFETCH(bool, advertised);
+    QFETCH(bool, rotated);
+
+    VideoStreamResolver::Settings settings = manualSettings(VideoSettings::videoSourceRTSP);
+    settings.rotation = 90;
+    const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/main");
+    const QGCVideoStreamInfo* const info = advertised ? streamInfo.get() : nullptr;
+
+    QCOMPARE(VideoStreamResolver::rotation(settings, info, static_cast<Role>(role)), rotated ? 90 : 0);
+    // A forced ratio is that of the picture before it is turned.
+    settings.forcedAspectRatio = 4.0 / 3.0;
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), rotated ? (3.0 / 4.0) : 0.0);
+    settings.rotation = 180;
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), rotated ? (4.0 / 3.0) : 0.0);
 }
 
 void VideoStreamResolverTest::_testNetworkSources_data()
@@ -229,4 +295,4 @@ void VideoStreamResolverTest::_testNetworkSources()
     QCOMPARE(VideoStreamResolver::isNetworkSource(videoSource), networkSource);
 }
 
-UT_REGISTER_TEST(VideoStreamResolverTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamResolverTest)

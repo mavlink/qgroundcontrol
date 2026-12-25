@@ -1,8 +1,9 @@
 #include "PX4ParameterMetaData.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+
+#include "QGCLoggingCategory.h"
 
 using namespace Qt::StringLiterals;
 
@@ -19,7 +20,7 @@ PX4ParameterMetaData::~PX4ParameterMetaData()
     qCDebug(PX4ParameterMetaDataLog) << this;
 }
 
-void PX4ParameterMetaData::parseParameterJson(const QJsonObject &json)
+void PX4ParameterMetaData::parseParameterJson(const QJsonObject& json)
 {
     const int version = json.value(u"version").toInt();
     if (version < 1) {
@@ -29,7 +30,7 @@ void PX4ParameterMetaData::parseParameterJson(const QJsonObject &json)
 
     const QJsonArray parameters = json.value(u"parameters").toArray();
 
-    for (const QJsonValue &paramVal : parameters) {
+    for (const QJsonValue& paramVal : parameters) {
         if (!paramVal.isObject()) {
             continue;
         }
@@ -65,7 +66,7 @@ FactMetaData* PX4ParameterMetaData::_lookupMetaData(const QString& name, FactMet
     return metaData;
 }
 
-void PX4ParameterMetaData::_postProcessMetaData(const QString &name, FactMetaData *metaData)
+void PX4ParameterMetaData::_postProcessMetaData(const QString& name, FactMetaData* metaData)
 {
     Q_UNUSED(name)
 

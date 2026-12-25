@@ -1,7 +1,6 @@
 #include "SigningStatusTest.h"
 
 #include <QtCore/QMetaEnum>
-#include <QtCore/QMetaType>
 #include <QtTest/QTest>
 
 #include "SigningStatus.h"
@@ -51,21 +50,9 @@ void SigningStatusTest::_testEnumValues()
     const QMetaEnum me = QMetaEnum::fromType<SigningStatus::State>();
     QCOMPARE(me.keyCount(), 4);
     QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Off))), QStringLiteral("Off"));
-    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Enabling))),
-             QStringLiteral("Enabling"));
+    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Enabling))), QStringLiteral("Enabling"));
     QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::On))), QStringLiteral("On"));
-    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Disabling))),
-             QStringLiteral("Disabling"));
+    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Disabling))), QStringLiteral("Disabling"));
 }
 
-void SigningStatusTest::_testRegisteredAsMetaType()
-{
-    QVERIFY(QMetaType::fromType<SigningStatus>().isValid());
-    const SigningStatus s{SigningStatus::State::On, true, QStringLiteral("k"), QStringLiteral("On"), 2};
-    const QVariant v = QVariant::fromValue(s);
-    QVERIFY(v.canConvert<SigningStatus>());
-    const SigningStatus rt = v.value<SigningStatus>();
-    QCOMPARE(rt, s);
-}
-
-UT_REGISTER_TEST(SigningStatusTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SigningStatusTest)

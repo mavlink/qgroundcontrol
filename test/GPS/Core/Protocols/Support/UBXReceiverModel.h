@@ -15,13 +15,14 @@
 #include <QtCore/QString>
 
 #include "GPSCommandChannel.h"
+#include "GPSReceiverConfig.h"
 #include "Protocols/Support/GPSTestClock.h"
 #include "Protocols/Support/ScriptedReceiver.h"
 
 namespace GPSTest {
 
 /// Stateful UBX model: receiver configuration survives transport sessions. A receiver preset reports its recorded
-/// identity; otherwise the module, hardware, protocol and legacy fields describe the receiver.
+/// identity; otherwise the module, hardware, firmware, protocol and legacy fields describe the receiver.
 class UBXReceiverModel : public ScriptedReceiver::Model
 {
 public:
@@ -83,7 +84,7 @@ public:
         Ignored,  ///< Neither applied nor answered.
     };
 
-    /// A receiver the module, hardware, protocol and legacy fields describe.
+    /// A receiver described by the model's identity fields.
     explicit UBXReceiverModel(GPSTestClock& clock);
     /// A receiver that reports @a receiver's recorded identity.
     UBXReceiverModel(Receiver receiver, GPSTestClock& clock);
@@ -93,6 +94,8 @@ public:
     void queueBytes(const QByteArray& bytes);
     void queueBytes(std::span<const uint8_t> bytes);
     void queueSurveyReply(SurveyReply reply);
+    /// Seeds both RAM and legacy time-mode readbacks. Accuracy is in 0.1 mm wire units.
+    void retainSurvey(unsigned elapsed, uint32_t minimum, uint32_t accuracy, bool completed = false);
 
     /// The write failure failValsetKey asks for, for a link that writes through this model.
     std::optional<GPSWriteResult> interceptWrite(const QByteArray& bytes);
@@ -112,6 +115,8 @@ public:
     /// Rejects RTCM activation: the VALSET with the 1 Hz base rate, or on legacy receivers that CFG-RATE and each RTCM
     /// CFG-MSG rate.
     bool rejectRtcmActivation = false;
+    bool acknowledgeTimeModePoll = false;
+    bool rejectFixedPosition = false;
     /// Legacy receivers reject CFG-MSG rates and polls of these messages, as firmware without them does.
     std::vector<uint16_t> unsupportedMessages;
     /// Legacy receivers answer the CFG-MSG rate of this message as rateAck says.
@@ -134,11 +139,29 @@ public:
     quint32 faultReadbackKey = 0;
     /// The time mode in effect: 0 disabled, 1 survey-in, 2 fixed.
     unsigned timeMode = 0;
+    /// Positions emitted in order after each GNSS restart. A split frame finishes after an extra delay.
+    struct RestartPosition
+    {
+        GPSEllipsoidPosition position;
+        std::chrono::milliseconds delay{1000};
+        uint8_t fixType = 3;
+        uint8_t flags = 1;
+        uint32_t horizontalAccuracyMm = 1500;
+        uint32_t verticalAccuracyMm = 2500;
+        uint16_t flags3 = 0;
+        qsizetype splitAt = 0;
+        std::chrono::milliseconds tailDelay{0};
+    };
+    QList<RestartPosition> restartPositions;
     unsigned navigationModel = 0;
     unsigned surveyDuration = 0;
+    uint32_t surveyAccuracy = 0;
+    std::optional<SurveyReply> initialSurveyReply;
+    unsigned surveyProbes = 0;
     uint32_t fixedAccuracy = 0;
-    /// The duration a survey the receiver kept from an earlier session reports until time mode is disabled.
+    /// A survey resumed before the GNSS restart takes effect keeps its earlier observations.
     unsigned retainedSurveyDuration = 0;
+    bool completedSurvey = false;
     /// The survey stays active after time mode is disabled.
     bool surveyStopStuck = false;
     /// Replies to successive NAV-SVIN polls, the last repeating; without any, the survey state answers.
@@ -150,6 +173,8 @@ public:
     std::string module = "ZED-F9P";
     std::string hardware;
     std::string protocol;
+    std::string firmwareVersion;
+    bool firmwareFirst = false;
     unsigned receiverBaud = 0;
     unsigned hostBaud = 0;
     bool usb = false;
@@ -172,6 +197,7 @@ public:
     std::map<uint32_t, uint32_t> currentSettings;
     std::map<uint16_t, uint8_t> messageRates;
     uint64_t disabledAt = 0;
+    std::optional<uint64_t> gnssRestartedAt = std::nullopt;
     uint64_t startedAt = 0;
     int optionalAckDelays = 0;
     int resetCommands = 0;
@@ -190,8 +216,7 @@ private:
 
     void reset(ScriptedReceiver& receiver) override;
     std::optional<QByteArray> takeCommand(QByteArray& pending) override;
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override;
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override;
     std::optional<bool> handleBaudrate(ScriptedReceiver& receiver, unsigned baudrate) override;
     void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override;
     int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override;
@@ -201,18 +226,17 @@ private:
     bool _handleLegacyFrame(ScriptedReceiver& receiver, uint16_t message, const QByteArray& payload);
     /// Disables time mode as disableReply says; @a apply applies the rest of the command if time mode is disabled.
     bool _disableTimeMode(ScriptedReceiver& receiver, uint8_t messageId, const std::function<void()>& apply);
+    void _startSurvey();
     bool _replyToSetting(ScriptedReceiver& receiver, uint8_t messageId, DisableReply reply);
     bool _replyToReadback(ScriptedReceiver& receiver, uint8_t messageId, QByteArray payload, quint32 key);
     bool _replyToRatePoll(ScriptedReceiver& receiver, uint16_t output);
-    void _queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted,
-                   std::chrono::microseconds delay = std::chrono::microseconds::zero());
+    void _queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted, std::chrono::microseconds delay = std::chrono::microseconds::zero());
     static QByteArray _frame(uint8_t messageClass, uint8_t messageId, const QByteArray& payload);
     static QByteArray _frame(uint16_t message, std::span<const uint8_t> payload);
     /// An ACK-ACK or ACK-NAK of @a message.
     static QByteArray _ackFrame(uint16_t message, bool accepted);
     /// Queues @a response to arrive after @a delay or replyDelay, whichever is longer, and after earlier replies.
-    void _queueResponse(ScriptedReceiver& receiver, const Response& response,
-                        std::chrono::microseconds delay = std::chrono::microseconds::zero());
+    void _queueResponse(ScriptedReceiver& receiver, const Response& response, std::chrono::microseconds delay = std::chrono::microseconds::zero());
     /// Delivers the delayed replies due by now.
     void _deliverDelayed(ScriptedReceiver& receiver);
     QByteArray _identityPayload();

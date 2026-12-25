@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # which a stand-in pkgutil expands: the published tree is the merged flat root alone, without the expanded packages,
 # the payloads' Headers directories and the static libraries.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include(Acquire)
 
 if(CMAKE_HOST_WIN32)
@@ -17,9 +17,7 @@ set(QGC_GST_REQUESTED_VERSION 9.9.3)
 set(_cache_dir "${CPM_SOURCE_CACHE}/gstreamer-mac-${QGC_GST_REQUESTED_VERSION}")
 
 # Expands a package, here a tarball of what pkgutil --expand-full makes of one: a Payload directory per component.
-file(WRITE "${_sandbox}/pkgutil"
-     "#!/bin/sh\nmkdir -p \"$3\" && cd \"$3\" && exec \"${CMAKE_COMMAND}\" -E tar xf \"$2\"\n"
-)
+file(WRITE "${_sandbox}/pkgutil" "#!/bin/sh\nmkdir -p \"$3\" && cd \"$3\" && exec \"${CMAKE_COMMAND}\" -E tar xf \"$2\"\n")
 file(
     COPY "${_sandbox}/pkgutil"
     DESTINATION "${_sandbox}/bin"
@@ -53,10 +51,7 @@ foreach(_case IN ITEMS "gstreamer.pkg|macos" "gstreamer-devel.pkg|macos_devel")
         RELATIVE "${_sandbox}/src/${_package}"
         "${_sandbox}/src/${_package}/*"
     )
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E tar cf "${_cache_dir}/${_package}" ${_components}
-        WORKING_DIRECTORY "${_sandbox}/src/${_package}" COMMAND_ERROR_IS_FATAL ANY
-    )
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cf "${_cache_dir}/${_package}" ${_components} WORKING_DIRECTORY "${_sandbox}/src/${_package}" COMMAND_ERROR_IS_FATAL ANY)
     file(SHA256 "${_cache_dir}/${_package}" _hash)
     list(APPEND _checksums ${_platform} ${_hash})
 endforeach()

@@ -116,7 +116,6 @@ qt_add_qml_module(
         FileButton.qml
         FixStatusDot.qml
         FlightModeMenu.qml
-        HeightIndicator.qml
         HorizontalFactValueGrid.qml
         IndicatorButton.qml
         InstrumentValueEditDialog.qml
@@ -151,13 +150,12 @@ qt_add_qml_module(
         QGCColumnButton.qml
         QGCComboBox.qml
         QGCDelayButton.qml
-        QGCDynamicObjectManager.qml
         QGCFileDialog.qml
         QGCFlickable.qml
         QGCFlickableScrollIndicator.qml
-        QGCGroupBox.js
         QGCGroupBox.qml
         QGCGroupBoxTab.qml
+        QGCGroupBoxUtils.js
         QGCLabel.qml
         QGCListView.qml
         QGCMapLabel.qml

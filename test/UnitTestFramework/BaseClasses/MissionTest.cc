@@ -9,8 +9,8 @@
 #include "MissionController.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
-#include "QGCMath.h"
 #include "QGCMAVLink.h"
+#include "QGCMath.h"
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 
@@ -18,9 +18,9 @@
 // MissionTest Implementation
 // ============================================================================
 
-MissionTest::MissionTest(QObject* parent) : VehicleTest(parent)
-{
-}
+MissionTest::MissionTest(QObject* parent)
+    : VehicleTest(parent)
+{}
 
 void MissionTest::init()
 {
@@ -58,31 +58,13 @@ RallyPointController* MissionTest::rallyPointController() const
     return _planController ? _planController->rallyPointController() : nullptr;
 }
 
-void MissionTest::clearMission()
-{
-    if (missionController()) {
-        missionController()->removeAll();
-    }
-}
-
-void MissionTest::clearAllPlanData()
-{
-    clearMission();
-    if (geoFenceController()) {
-        geoFenceController()->removeAll();
-    }
-    if (rallyPointController()) {
-        rallyPointController()->removeAll();
-    }
-}
-
 // ============================================================================
 // OfflineMissionTest Implementation
 // ============================================================================
 
-OfflineMissionTest::OfflineMissionTest(QObject* parent) : UnitTest(parent)
-{
-}
+OfflineMissionTest::OfflineMissionTest(QObject* parent)
+    : UnitTest(parent)
+{}
 
 void OfflineMissionTest::init()
 {
@@ -90,8 +72,8 @@ void OfflineMissionTest::init()
 
     // Configure offline editing settings
     AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(_offlineFirmwareType));
-    appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(_offlineVehicleType));
+    appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_PX4));
+    appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::vehicleClass(MAV_TYPE_QUADROTOR));
 
     _planController = new PlanMasterController(this);
     _planController->setFlyView(false);
@@ -119,13 +101,6 @@ GeoFenceController* OfflineMissionTest::geoFenceController() const
 RallyPointController* OfflineMissionTest::rallyPointController() const
 {
     return _planController ? _planController->rallyPointController() : nullptr;
-}
-
-void OfflineMissionTest::clearMission()
-{
-    if (missionController()) {
-        missionController()->removeAll();
-    }
 }
 
 void OfflineMissionTest::_missionItemsEqual(const MissionItem& actual, const MissionItem& expected)

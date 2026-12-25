@@ -5,6 +5,8 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 115200 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
     text "$PASHQ,PRT\r\n"
   write "$PASHQ,PRT" 12 timed-out required
@@ -22,6 +24,8 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 38400 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
     text "$PASHQ,PRT\r\n"
   write "$PASHQ,PRT" 12 timed-out required
@@ -31,11 +35,15 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
   baud 460800 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "VERSIONA" 10 timed-out required
     text "VERSIONA\r\n"
   write "PQTMVERNO" 15 timed-out required
     text "$PQTMVERNO*58\r\n"
   baud 9600 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
@@ -76,4 +84,12 @@ configure configured=1 baud=0->230400 failure=none ready=1 elapsed=23700ms
     text "setPVTMode, Static, All, auto\n"
   write "setSBFOutput, Stream1, USB1, +PVTGeodetic, msec500" 51 acknowledged required
     text "setSBFOutput, Stream1, USB1, +PVTGeodetic, msec500\n"
+  write "setSBFOutput, Stream1, USB1, +ReceiverStatus, msec500" 54 acknowledged optional
+    text "setSBFOutput, Stream1, USB1, +ReceiverStatus, msec500\n"
+  write "setSBFOutput, Stream1, USB1, +RFStatus, msec500" 48 acknowledged optional
+    text "setSBFOutput, Stream1, USB1, +RFStatus, msec500\n"
+  write "setNMEAOutput, Stream10, USB1, GSV+GSA, sec1" 45 acknowledged optional
+    text "setNMEAOutput, Stream10, USB1, GSV+GSA, sec1\n"
+  write "setDataInOut, USB1, , +NMEA" 28 acknowledged optional
+    text "setDataInOut, USB1, , +NMEA\n"
 stream failure=none ready=1

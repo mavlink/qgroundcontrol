@@ -15,6 +15,9 @@ private slots:
     void _inputBudgetEndsStream();
     void _consecutiveWrites();
     void _refusedBaudrateKeepsLink();
+    void _passiveBufferedInput_data();
+    void _passiveBufferedInput();
+    void _automaticBufferedInput();
     void _openRetriesUntilTimeout_data();
     void _openRetriesUntilTimeout();
     void _openRetriesUntilReleased();

@@ -39,10 +39,7 @@ public:
     ~MissionTest() override = default;
 
     /// Returns the plan master controller
-    PlanMasterController* planController() const
-    {
-        return _planController;
-    }
+    PlanMasterController* planController() const { return _planController; }
 
     /// Returns the mission controller
     MissionController* missionController() const;
@@ -58,17 +55,8 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Clears the current mission
-    void clearMission();
-
-    /// Clears all plan data (mission, geofence, rally points)
-    void clearAllPlanData();
-
     /// Sets whether to use fly view mode (default: false = plan view)
-    void setFlyView(bool flyView)
-    {
-        _flyView = flyView;
-    }
+    void setFlyView(bool flyView) { _flyView = flyView; }
 
 private:
     PlanMasterController* _planController = nullptr;
@@ -100,10 +88,7 @@ public:
     ~OfflineMissionTest() override = default;
 
     /// Returns the plan master controller
-    PlanMasterController* planController() const
-    {
-        return _planController;
-    }
+    PlanMasterController* planController() const { return _planController; }
 
     /// Returns the mission controller
     MissionController* missionController() const;
@@ -119,21 +104,6 @@ protected slots:
     void cleanup() override;
 
 protected:
-    /// Sets the offline firmware type
-    void setOfflineFirmwareType(MAV_AUTOPILOT firmwareType)
-    {
-        _offlineFirmwareType = firmwareType;
-    }
-
-    /// Sets the offline vehicle type
-    void setOfflineVehicleType(MAV_TYPE vehicleType)
-    {
-        _offlineVehicleType = vehicleType;
-    }
-
-    /// Clears the current mission
-    void clearMission();
-
     /// Compares two MissionItems for equality using QCOMPARE/QVERIFY
     static void _missionItemsEqual(const MissionItem& actual, const MissionItem& expected);
 
@@ -147,6 +117,4 @@ protected:
 
 private:
     PlanMasterController* _planController = nullptr;
-    MAV_AUTOPILOT _offlineFirmwareType = MAV_AUTOPILOT_PX4;
-    MAV_TYPE _offlineVehicleType = MAV_TYPE_QUADROTOR;
 };

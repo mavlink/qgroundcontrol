@@ -1,18 +1,18 @@
 #include "BluetoothWorkerTest.h"
 
-#include "BluetoothBleWorker.h"
-#include "BluetoothClassicWorker.h"
-#include "BluetoothConfiguration.h"
-#include "BluetoothWorker.h"
-
 #include <QtBluetooth/QBluetoothServiceDiscoveryAgent>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
-static QTimer *_findServiceDiscoveryTimer(const BluetoothWorker *worker)
+#include "BluetoothBleWorker.h"
+#include "BluetoothClassicWorker.h"
+#include "BluetoothConfiguration.h"
+#include "BluetoothWorker.h"
+
+static QTimer* _findServiceDiscoveryTimer(const BluetoothWorker* worker)
 {
-    for (QTimer *timer : worker->findChildren<QTimer *>()) {
+    for (QTimer* timer : worker->findChildren<QTimer*>()) {
         if (timer && timer->isSingleShot() && (timer->interval() == 30000)) {
             return timer;
         }
@@ -28,26 +28,24 @@ void BluetoothWorkerTest::init()
     // Qt's Bluetooth stack and the QGC workers emit environment-dependent warnings when
     // BlueZ is unavailable or no adapter is present (e.g. headless CI). These are
     // infrastructure noise, not behavior under test.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
-    ignoreLogMessage("qt.bluetooth", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg,
-                     QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot open HCI socket|Cannot determine bluetoothd version|"
-                                                       "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter|"
-                                                       "Invalid address to remote address passed|"
-                                                       // A host with Bluetooth sockets but no adapter
-                                                       "HCIGETCONNLIST|Cannot find hci dev")));
-    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
-    ignoreLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("BLE Controller error")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
+    ignoreLogMessage("qt.bluetooth", QtWarningMsg, QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
+    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg, QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
+    ignoreLogMessage(
+        "qt.bluetooth.bluez", QtWarningMsg,
+        QRegularExpression(QStringLiteral(
+            "Cannot open HCI socket|Cannot determine bluetoothd version|"
+            "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter|"
+            "Invalid address to remote address passed|"
+            // A host with Bluetooth sockets but no adapter
+            "HCIGETCONNLIST|Cannot find hci dev")));
+    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg, QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
+    ignoreLogMessage(
+        "qt.bluetooth.windows", QtWarningMsg, QRegularExpression(QStringLiteral("no adapter found|unknown adapter id|null remote device address|Cannot find Bluetooth adapter")));
+    ignoreLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg, QRegularExpression(QStringLiteral("BLE Controller error")));
     ignoreLogMessage("Comms.Bluetooth.BluetoothClassicWorker", QtWarningMsg,
-                     QRegularExpression(QStringLiteral(
-                         "Cannot find valid Bluetooth adapter|Socket error|No suitable classic service found|"
-                         "Device is powered off")));
+                     QRegularExpression(QStringLiteral("Cannot find valid Bluetooth adapter|Socket error|No suitable classic service found|"
+                                                       "Device is powered off")));
 }
 
 void BluetoothWorkerTest::_testFactoryCreatesClassicWorker()
@@ -57,7 +55,7 @@ void BluetoothWorkerTest::_testFactoryCreatesClassicWorker()
 
     std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
     QVERIFY(worker);
-    QVERIFY(qobject_cast<BluetoothClassicWorker *>(worker.get()));
+    QVERIFY(qobject_cast<BluetoothClassicWorker*>(worker.get()));
 }
 
 void BluetoothWorkerTest::_testFactoryCreatesBleWorker()
@@ -67,7 +65,7 @@ void BluetoothWorkerTest::_testFactoryCreatesBleWorker()
 
     std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
     QVERIFY(worker);
-    QVERIFY(qobject_cast<BluetoothBleWorker *>(worker.get()));
+    QVERIFY(qobject_cast<BluetoothBleWorker*>(worker.get()));
 }
 
 void BluetoothWorkerTest::_testInitialState()
@@ -149,10 +147,10 @@ void BluetoothWorkerTest::_testClassicDiscoveryTimerStopsOnFinished()
     config.setMode(BluetoothConfiguration::BluetoothMode::ModeClassic);
 
     std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-    auto *classicWorker = qobject_cast<BluetoothClassicWorker *>(worker.get());
+    auto* classicWorker = qobject_cast<BluetoothClassicWorker*>(worker.get());
     QVERIFY(classicWorker);
 
-    QTimer *serviceTimer = _findServiceDiscoveryTimer(worker.get());
+    QTimer* serviceTimer = _findServiceDiscoveryTimer(worker.get());
     QVERIFY(serviceTimer);
     serviceTimer->start();
     QVERIFY(serviceTimer->isActive());
@@ -169,10 +167,10 @@ void BluetoothWorkerTest::_testClassicDiscoveryTimerStopsOnCanceled()
     config.setMode(BluetoothConfiguration::BluetoothMode::ModeClassic);
 
     std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-    auto *classicWorker = qobject_cast<BluetoothClassicWorker *>(worker.get());
+    auto* classicWorker = qobject_cast<BluetoothClassicWorker*>(worker.get());
     QVERIFY(classicWorker);
 
-    QTimer *serviceTimer = _findServiceDiscoveryTimer(worker.get());
+    QTimer* serviceTimer = _findServiceDiscoveryTimer(worker.get());
     QVERIFY(serviceTimer);
     serviceTimer->start();
     QVERIFY(serviceTimer->isActive());
@@ -189,18 +187,17 @@ void BluetoothWorkerTest::_testClassicDiscoveryTimerStopsOnError()
     config.setMode(BluetoothConfiguration::BluetoothMode::ModeClassic);
 
     std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-    auto *classicWorker = qobject_cast<BluetoothClassicWorker *>(worker.get());
+    auto* classicWorker = qobject_cast<BluetoothClassicWorker*>(worker.get());
     QVERIFY(classicWorker);
 
-    QTimer *serviceTimer = _findServiceDiscoveryTimer(worker.get());
+    QTimer* serviceTimer = _findServiceDiscoveryTimer(worker.get());
     QVERIFY(serviceTimer);
     serviceTimer->start();
     QVERIFY(serviceTimer->isActive());
 
     expectLogMessage("Comms.Bluetooth.BluetoothClassicWorker", QtWarningMsg, QRegularExpression("Service discovery error:"));
     QVERIFY(QMetaObject::invokeMethod(classicWorker, "_onClassicServiceDiscoveryError", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothServiceDiscoveryAgent::Error,
-                                            QBluetoothServiceDiscoveryAgent::Error::UnknownError)));
+                                      Q_ARG(QBluetoothServiceDiscoveryAgent::Error, QBluetoothServiceDiscoveryAgent::Error::UnknownError)));
     verifyExpectedLogMessage();
     QVERIFY(!serviceTimer->isActive());
 }
@@ -231,4 +228,4 @@ void BluetoothWorkerTest::_testDestroyBleWorker()
     QVERIFY2(true, "BLE worker destruction must not crash");
 }
 
-UT_REGISTER_TEST(BluetoothWorkerTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothWorkerTest)

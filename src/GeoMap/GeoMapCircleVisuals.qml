@@ -17,7 +17,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
-/// GeoMap counterpart of QGCMapCircleVisuals: a QGCMapCircle outline with
+/// Map visuals of a QGCMapCircle: its outline with
 /// rotation arrows and, while interactive, center/radius drag handles.
 /// No isValid gating needed: GeoMapItem parks invalid coordinates off-screen.
 Item {

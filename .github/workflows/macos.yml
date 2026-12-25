@@ -68,7 +68,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -84,6 +84,15 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
           persist-credentials: false
 
+      # An expired Apple agreement would otherwise fail the job only after the whole build.
+      - name: Check notarization account
+        if: env.MACOS_SIGN == 'true'
+        env:
+          QGC_MACOS_NOTARIZATION_USERNAME: ${{ secrets.MACOS_NOTARIZATION_USERNAME }}
+          QGC_MACOS_NOTARIZATION_PASSWORD: ${{ secrets.MACOS_NOTARIZATION_PASSWORD }}
+          QGC_MACOS_NOTARIZATION_TEAM_ID: ${{ secrets.MACOS_NOTARIZATION_TEAM_ID }}
+        run: python3 tools/ci/packaging/check_notarization.py
+
       - name: Build Setup
         uses: ./.github/actions/build-setup
         with:
@@ -91,20 +100,15 @@ jobs:
           qt-arch: clang_64
           build-type: ${{ matrix.build_type }}
 
-      - name: Install Dependencies
-        uses: ./.github/actions/install-dependencies
-
       - name: CMake configure
         uses: ./.github/actions/cmake-configure
         with:
-          preset: ${{ matrix.build_type == 'Debug' && 'macOS-debug' || 'macOS' }}
-          # Unity builds of QGC targets halve Debug compile CPU; the shipped Release build stays per-file.
+          preset: ${{ matrix.build_type == 'Debug' && 'macOS-ci-debug' || 'macOS' }}
           # Only the shipped Release build is universal; the Debug test leg builds for the arm64 runner.
           extra-args: >-
             -DQGC_BUILD_PORTABLE_TESTS=${{ matrix.build_type == 'Release' && 'ON' || 'OFF' }}
             -DQGC_MACOS_SIGN_WITH_IDENTITY=${{ env.MACOS_SIGN == 'true' && 'ON' || 'OFF' }}
             -DQGC_MACOS_UNIVERSAL_BUILD=${{ matrix.build_type == 'Release' && 'ON' || 'OFF' }}
-            -DQGC_UNITY_BUILD=${{ matrix.build_type == 'Debug' && 'ON' || 'OFF' }}
 
       - name: Build
         id: build
@@ -193,7 +197,7 @@ jobs:
     permissions: {}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

@@ -8,7 +8,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(VehicleAirborneTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(VehicleAirborneTest)
 
 void VehicleAirborneTest::_airborneOnlyForAircraft_data()
 {
@@ -32,32 +32,15 @@ void VehicleAirborneTest::_airborneOnlyForAircraft()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    QVERIFY(spyVehicle.isValid());
-
     auto* const mockConfig = new MockConfiguration(QStringLiteral("VehicleAirborneTest MockLink"));
     mockConfig->setFirmwareType(static_cast<MAV_AUTOPILOT>(firmware));
     mockConfig->setVehicleType(static_cast<MAV_TYPE>(vehicleType));
-    _mockLink = MockLink::startMockLink(mockConfig);
-    QVERIFY(_mockLink);
-
-    QVERIFY(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")));
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
-    QVERIFY(waitForInitialConnect());
-
-    // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
 
     QSignalSpy spyAirborne(_vehicle, &Vehicle::airborneChanged);
-    QVERIFY(spyAirborne.isValid());
 
     // MockLink arms and moves the vehicle away from home, which every firmware/vehicle type reports as underway
-    _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f,
-                             0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
+    _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
     QVERIFY_TRUE_WAIT(_vehicle->underway(), TestTimeout::longMs());
 
     QCOMPARE(_vehicle->airborne(), expectAirborne);

@@ -35,9 +35,7 @@ foreach(qgc_root IN LISTS _qgc_package_roots)
 
     file(GLOB _qgc_qt_core "${_qgc_private_root}/lib/libQt6Core.so*" "${_qgc_private_root}/lib64/libQt6Core.so*")
     if(NOT _qgc_qt_core)
-        message(
-            FATAL_ERROR "QGC: bundled Qt Core is missing under ${_qgc_private_root}/lib or ${_qgc_private_root}/lib64"
-        )
+        message(FATAL_ERROR "QGC: bundled Qt Core is missing under ${_qgc_private_root}/lib or ${_qgc_private_root}/lib64")
     endif()
 
     set(_qgc_launcher "${qgc_root}/usr/bin/QGroundControl")
@@ -58,9 +56,9 @@ foreach(qgc_root IN LISTS _qgc_package_roots)
         file(RENAME "${_qgc_source}" "${_qgc_destination}")
     endforeach()
 
-    foreach(qgc_required_path IN
-            ITEMS "applications/org.mavlink.qgroundcontrol.desktop" "icons/hicolor/256x256/apps/QGroundControl.png"
-                  "icons/hicolor/scalable/apps/QGroundControl.svg" "metainfo/org.mavlink.qgroundcontrol.appdata.xml"
+    foreach(
+        qgc_required_path IN ITEMS "applications/org.mavlink.qgroundcontrol.desktop" "icons/hicolor/256x256/apps/QGroundControl.png"
+                                   "icons/hicolor/scalable/apps/QGroundControl.svg" "metainfo/org.mavlink.qgroundcontrol.appdata.xml"
     )
         if(NOT EXISTS "${qgc_root}/usr/share/${qgc_required_path}")
             message(FATAL_ERROR "QGC: required native package payload is missing: /usr/share/${qgc_required_path}")

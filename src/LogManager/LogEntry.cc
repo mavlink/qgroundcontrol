@@ -6,6 +6,7 @@
 
 QString LogEntry::levelLabel() const
 {
+    // clang-format off
     static const QString labels[] = {
         QStringLiteral("D"),
         QStringLiteral("I"),
@@ -13,6 +14,7 @@ QString LogEntry::levelLabel() const
         QStringLiteral("C"),
         QStringLiteral("F"),
     };
+    // clang-format on
     const int idx = static_cast<int>(level);
     if (idx >= 0 && idx < static_cast<int>(std::size(labels))) {
         return labels[idx];
@@ -22,23 +24,22 @@ QString LogEntry::levelLabel() const
 
 void LogEntry::buildFormatted()
 {
-    formatted =
-        QStringLiteral("%1 [%2] %3: %4").arg(timestamp.toString(Qt::ISODateWithMs), levelLabel(), category, message);
+    formatted = QStringLiteral("%1 [%2] %3: %4").arg(timestamp.toString(Qt::ISODateWithMs), levelLabel(), category, message);
 }
 
 LogEntry::Level LogEntry::fromQtMsgType(QtMsgType type)
 {
     switch (type) {
-        case QtDebugMsg:
-            return Debug;
-        case QtInfoMsg:
-            return Info;
-        case QtWarningMsg:
-            return Warning;
-        case QtCriticalMsg:
-            return Critical;
-        case QtFatalMsg:
-            return Fatal;
+    case QtDebugMsg:
+        return Debug;
+    case QtInfoMsg:
+        return Info;
+    case QtWarningMsg:
+        return Warning;
+    case QtCriticalMsg:
+        return Critical;
+    case QtFatalMsg:
+        return Fatal;
     }
     return Debug;
 }
@@ -46,17 +47,9 @@ LogEntry::Level LogEntry::fromQtMsgType(QtMsgType type)
 QHash<int, QByteArray> LogEntry::roleNames()
 {
     static const QHash<int, QByteArray> roles{
-        {Qt::DisplayRole, "display"},
-        {TimestampRole, "timestamp"},
-        {LevelRole, "level"},
-        {LevelLabelRole, "levelLabel"},
-        {CategoryRole, "category"},
-        {MessageRole, "message"},
-        {FormattedRole, "formatted"},
-        {FileRole, "file"},
-        {FunctionRole, "function"},
-        {LineRole, "line"},
-        {ThreadIdRole, "threadId"},
+        {Qt::DisplayRole, "display"}, {TimestampRole, "timestamp"}, {LevelRole, "level"},         {LevelLabelRole, "levelLabel"},
+        {CategoryRole, "category"},   {MessageRole, "message"},     {FormattedRole, "formatted"}, {FileRole, "file"},
+        {FunctionRole, "function"},   {LineRole, "line"},           {ThreadIdRole, "threadId"},
     };
     return roles;
 }
@@ -64,26 +57,26 @@ QHash<int, QByteArray> LogEntry::roleNames()
 QVariant LogEntry::roleData(int role) const
 {
     switch (role) {
-        case FormattedRole:
-            return formatted;
-        case TimestampRole:
-            return timestamp;
-        case LevelRole:
-            return static_cast<int>(level);
-        case LevelLabelRole:
-            return levelLabel();
-        case CategoryRole:
-            return category;
-        case MessageRole:
-            return message;
-        case FileRole:
-            return file;
-        case FunctionRole:
-            return function;
-        case LineRole:
-            return line;
-        case ThreadIdRole:
-            return QString::number(reinterpret_cast<quintptr>(threadId), 16);
+    case FormattedRole:
+        return formatted;
+    case TimestampRole:
+        return timestamp;
+    case LevelRole:
+        return static_cast<int>(level);
+    case LevelLabelRole:
+        return levelLabel();
+    case CategoryRole:
+        return category;
+    case MessageRole:
+        return message;
+    case FileRole:
+        return file;
+    case FunctionRole:
+        return function;
+    case LineRole:
+        return line;
+    case ThreadIdRole:
+        return QString::number(reinterpret_cast<quintptr>(threadId), 16);
     }
     return {};
 }
@@ -91,21 +84,21 @@ QVariant LogEntry::roleData(int role) const
 QVariant LogEntry::columnDisplayData(int column) const
 {
     switch (static_cast<Column>(column)) {
-        case TimestampColumn: {
-            const double elapsed = elapsedMs / 1000.0;
-            return QString::number(elapsed, 'f', 3);
+    case TimestampColumn: {
+        const double elapsed = elapsedMs / 1000.0;
+        return QString::number(elapsed, 'f', 3);
+    }
+    case CategoryColumn:
+        return category;
+    case MessageColumn:
+        return levelLabel() + QStringLiteral(" ") + message;
+    case SourceColumn:
+        if (file.isEmpty()) {
+            return QString();
         }
-        case CategoryColumn:
-            return category;
-        case MessageColumn:
-            return levelLabel() + QStringLiteral(" ") + message;
-        case SourceColumn:
-            if (file.isEmpty()) {
-                return QString();
-            }
-            return line > 0 ? QStringLiteral("%1:%2").arg(file).arg(line) : file;
-        case ColumnCount:
-            break;
+        return line > 0 ? QStringLiteral("%1:%2").arg(file).arg(line) : file;
+    case ColumnCount:
+        break;
     }
     return {};
 }
@@ -113,17 +106,16 @@ QVariant LogEntry::columnDisplayData(int column) const
 QVariant LogEntry::columnHeaderData(int section)
 {
     switch (static_cast<Column>(section)) {
-        case TimestampColumn:
-            return QStringLiteral("Time");
-        case CategoryColumn:
-            return QStringLiteral("Category");
-        case MessageColumn:
-            return QStringLiteral("Message");
-        case SourceColumn:
-            return QStringLiteral("Source");
-        case ColumnCount:
-            break;
+    case TimestampColumn:
+        return QStringLiteral("Time");
+    case CategoryColumn:
+        return QStringLiteral("Category");
+    case MessageColumn:
+        return QStringLiteral("Message");
+    case SourceColumn:
+        return QStringLiteral("Source");
+    case ColumnCount:
+        break;
     }
     return {};
 }
-

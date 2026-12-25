@@ -1,5 +1,6 @@
 #include "QGCCachedFileDownloadTest.h"
 
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtNetwork/QNetworkCacheMetaData>
@@ -10,19 +11,16 @@
 #include "LocalHttpTestServer.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCFileDownload.h"
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QDir>
 
 // ============================================================================
 // QGCCachedFileDownload Tests
 // ============================================================================
 void QGCCachedFileDownloadTest::_testCachedFileDownloadConstruction()
 {
-    QTemporaryDir tempDir;
     // Test construction with cache directory
-    QGCCachedFileDownload downloader1(tempDir.path(), this);
+    QGCCachedFileDownload downloader1(tempDirPath(), this);
     // QNetworkDiskCache may append trailing slash
-    QVERIFY(downloader1.cacheDirectory().startsWith(tempDir.path()));
+    QVERIFY(downloader1.cacheDirectory().startsWith(tempDirPath()));
     QVERIFY(!downloader1.isRunning());
     QCOMPARE(downloader1.progress(), 0.0);
     QVERIFY(downloader1.errorString().isEmpty());
@@ -35,10 +33,9 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadConstruction()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadCacheDirectory()
 {
-    QTemporaryDir tempDir;
-    const QString cacheDir1 = tempDir.path() + "/cache-dir-1";
+    const QString cacheDir1 = tempDirPath() + "/cache-dir-1";
     QDir().mkpath(cacheDir1);
-    const QString cacheDir2 = tempDir.path() + "/cache-dir-2";
+    const QString cacheDir2 = tempDirPath() + "/cache-dir-2";
     QDir().mkpath(cacheDir2);
     QVERIFY(!cacheDir1.isEmpty());
     QVERIFY(!cacheDir2.isEmpty());
@@ -57,8 +54,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadCacheDirectory()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadMaxCacheSize()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::maxCacheSizeChanged);
     constexpr qint64 newSize = 100 * 1024 * 1024;  // 100 MB
     downloader.setMaxCacheSize(newSize);
@@ -72,8 +68,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadMaxCacheSize()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadEmptyUrl()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     // Empty URL should fail
     expectLogMessage("Utilities.QGCCachedFileDownload", QtWarningMsg, QRegularExpression("Empty URL"));
     QVERIFY(!downloader.download("", 3600));
@@ -93,19 +88,17 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadNoCacheDir()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadDownload()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     bool finished = false;
     bool success = false;
     QString localPath;
     bool fromCache = false;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool cached) {
-                finished = true;
-                success = s;
-                localPath = path;
-                fromCache = cached;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool cached) {
+        finished = true;
+        success = s;
+        localPath = path;
+        fromCache = cached;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     // Download with 1 hour cache
     QVERIFY(downloader.download(":/unittest/manifest.json.gz", 3600));
@@ -122,8 +115,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadDownload()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadSyntheticCacheHit()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
 
     const QByteArray payload("cached-data");
     TestFixtures::LocalHttpTestServer server;
@@ -157,8 +149,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadSyntheticCacheHit()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadCachedPath()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
 
     const QByteArray payload("cached-path-data");
     TestFixtures::LocalHttpTestServer server;
@@ -186,15 +177,13 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadCachedPath()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadPreferCache()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     bool success = false;
     QString localPath;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool) {
-                success = s;
-                localPath = path;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool) {
+        success = s;
+        localPath = path;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     QVERIFY(downloader.downloadPreferCache(":/unittest/arducopter.apj"));
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
@@ -205,15 +194,13 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadPreferCache()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadNoCache()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     bool success = false;
     QString localPath;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool) {
-                success = s;
-                localPath = path;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool) {
+        success = s;
+        localPath = path;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     QVERIFY(downloader.downloadNoCache(":/unittest/arducopter.apj"));
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
@@ -224,8 +211,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadNoCache()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadIsCached()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     const QString testUrl = ":/unittest/manifest.json.gz";
     // Initially not cached
     QVERIFY(!downloader.isCached(testUrl));
@@ -240,8 +226,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadIsCached()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadIsCachedInvalidTimestamp()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
 
     const QByteArray payload("cached-invalid-timestamp");
     TestFixtures::LocalHttpTestServer server;
@@ -270,8 +255,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadIsCachedInvalidTimestamp(
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadCacheAge()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     const QString testUrl = ":/unittest/manifest.json.gz";
     // Not cached returns -1
     QCOMPARE(downloader.cacheAge(testUrl), -1);
@@ -279,8 +263,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadCacheAge()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadClearCache()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::cacheSizeChanged);
     // Clear cache (should work even if empty)
     downloader.clearCache();
@@ -290,8 +273,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadClearCache()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadRemoveFromCache()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     const QString testUrl = ":/unittest/manifest.json.gz";
     // Removing non-existent URL should return false
     QVERIFY(!downloader.removeFromCache(testUrl));
@@ -299,8 +281,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadRemoveFromCache()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadCancel()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     QSignalSpy finishedSpy(&downloader, &QGCCachedFileDownload::finished);
 
     // Start download and immediately cancel
@@ -319,8 +300,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadCancel()
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadConcurrentDownloadRejected()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     // Start first download
     QVERIFY(downloader.download(":/unittest/manifest.json.gz", 3600));
     // Each of the three rejection calls logs "Download already in progress"
@@ -336,8 +316,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadConcurrentDownloadRejecte
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadRejectedStartNoFinishedSignal()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     QSignalSpy finishedSpy(&downloader, &QGCCachedFileDownload::finished);
 
     expectLogMessage("Utilities.QGCCachedFileDownload", QtWarningMsg, QRegularExpression("Empty URL"));
@@ -349,22 +328,20 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadRejectedStartNoFinishedSi
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadReentrantStartFromCompletion()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
 
     QSignalSpy finishedSpy(&downloader, &QGCCachedFileDownload::finished);
     bool secondStartAttempted = false;
     bool secondStartSucceeded = false;
     QString secondStartError;
 
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool success, const QString&, const QString&, bool) {
-                if (!secondStartAttempted && success) {
-                    secondStartAttempted = true;
-                    secondStartSucceeded = downloader.download(":/unittest/arducopter.apj", 3600);
-                    secondStartError = downloader.errorString();
-                }
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool success, const QString&, const QString&, bool) {
+        if (!secondStartAttempted && success) {
+            secondStartAttempted = true;
+            secondStartSucceeded = downloader.download(":/unittest/arducopter.apj", 3600);
+            secondStartError = downloader.errorString();
+        }
+    });
 
     QVERIFY(downloader.download(":/unittest/manifest.json.gz", 3600));
 
@@ -378,8 +355,7 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadReentrantStartFromComplet
 
 void QGCCachedFileDownloadTest::_testCachedFileDownloadSignals()
 {
-    QTemporaryDir tempDir;
-    QGCCachedFileDownload downloader(tempDir.path(), this);
+    QGCCachedFileDownload downloader(tempDirPath(), this);
     QSignalSpy progressSpy(&downloader, &QGCCachedFileDownload::progressChanged);
     QSignalSpy runningSpy(&downloader, &QGCCachedFileDownload::runningChanged);
     QSignalSpy urlSpy(&downloader, &QGCCachedFileDownload::urlChanged);
@@ -397,4 +373,4 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadSignals()
     QVERIFY(!downloader.isRunning());
 }
 
-UT_REGISTER_TEST(QGCCachedFileDownloadTest, TestLabel::Integration, TestLabel::Network, TestLabel::Utilities)
+UT_REGISTER_TEST(QGCCachedFileDownloadTest)

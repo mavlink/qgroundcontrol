@@ -33,6 +33,8 @@ configure configured=1 baud=0->115200 failure=none ready=1 elapsed=2ms
     text "RTCM1074 1\r\n"
   write "RTCM1084 1" 12 acknowledged required
     text "RTCM1084 1\r\n"
+  write "RTCM1230 10" 13 acknowledged optional
+    text "RTCM1230 10\r\n"
   write "RTCM1094 1" 12 acknowledged required
     text "RTCM1094 1\r\n"
   write "RTCM1124 1" 12 acknowledged required
@@ -42,8 +44,7 @@ configure configured=1 baud=0->115200 failure=none ready=1 elapsed=2ms
 stream failure=none ready=1
   usage used=12 receipt=1
   position fix=3d lat=47.00000000 lon=8.00000000 msl=450.0000 ellipsoid=500.0000 hacc=nan vacc=nan hdop=0.900 vdop=nan speed=nan course=nan used=12 utc=0 velocity=0 receipt=1
-  satellites full=0 gps:view=3/1,use=-/0
-  satellites full=0 sbas:view=0/1,use=-/0
+  satellites full=0 gps:view=3/1,use=2/1,sv=[1:46@83/40:?,2:41@308/17:?,12:39@344/7:?],usedIds=[1,12] sbas:view=0/1,use=0/1
   survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
   survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
   survey active=1 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
@@ -52,6 +53,6 @@ stream failure=none ready=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
-  rtcm type=1005 size=25 fnv=f8e3bb62
+  rtcm type=1005 size=25 fnv=f8e3bb62 forwarded=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1

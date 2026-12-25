@@ -4,7 +4,9 @@
 
 struct APMCopterMode
 {
-    enum Mode : uint32_t{
+    enum Mode : uint32_t
+    {
+        // clang-format off
         STABILIZE   = 0,   // hold level position
         ACRO        = 1,   // rate control
         ALT_HOLD    = 2,   // AUTO control
@@ -34,6 +36,7 @@ struct APMCopterMode
         AUTOROTATE  = 26,
         AUTO_RTL    = 27,
         TURTLE      = 28,
+        // clang-format on
     };
 };
 
@@ -42,13 +45,18 @@ class ArduCopterFirmwarePlugin : public APMFirmwarePlugin
     Q_OBJECT
 
 public:
-    explicit ArduCopterFirmwarePlugin(QObject *parent = nullptr);
+    explicit ArduCopterFirmwarePlugin(QObject* parent = nullptr);
     ~ArduCopterFirmwarePlugin();
 
-    void guidedModeLand(Vehicle *vehicle) const override { _setFlightModeAndValidate(vehicle, landFlightMode()); }
-    const FirmwarePlugin::remapParamNameMajorVersionMap_t &paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    void guidedModeLand(Vehicle* vehicle) const override { _setFlightModeAndValidate(vehicle, landFlightMode()); }
+    const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(4, 5, 0); }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
-    QString offlineEditingParamFile(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return QStringLiteral(":/FirmwarePlugin/APM/Copter.OfflineEditing.params"); }
+    QString offlineEditingParamFile(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return QStringLiteral(":/FirmwarePlugin/APM/Copter.OfflineEditing.params");
+    }
     QString pauseFlightMode() const override;
     QString landFlightMode() const override;
     QString takeControlFlightMode() const override;
@@ -56,11 +64,15 @@ public:
     QString gotoFlightMode() const override { return guidedFlightMode(); }
     QString takeOffFlightMode() const override { return guidedFlightMode(); }
     QString stabilizedFlightMode() const override;
-    QString autoDisarmParameter(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return QStringLiteral("DISARM_DELAY"); }
+    QString autoDisarmParameter(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return QStringLiteral("DISARM_DELAY");
+    }
     bool supportsSmartRTL() const override { return true; }
 
-    void updateAvailableFlightModes(FlightModeList &modeList) override;
-    bool adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message) override;
+    void updateAvailableFlightModes(FlightModeList& modeList) override;
+    bool adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message) override;
 
 protected:
     uint32_t _convertToCustomFlightModeEnum(uint32_t val) const override;

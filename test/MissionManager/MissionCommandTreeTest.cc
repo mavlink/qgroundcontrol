@@ -185,8 +185,7 @@ void MissionCommandTreeTest::testAllTrees()
     QList<MAV_AUTOPILOT> firmwareList;
     QList<MAV_TYPE> vehicleList;
     firmwareList << MAV_AUTOPILOT_GENERIC << MAV_AUTOPILOT_PX4 << MAV_AUTOPILOT_ARDUPILOTMEGA;
-    vehicleList << MAV_TYPE_GENERIC << MAV_TYPE_QUADROTOR << MAV_TYPE_FIXED_WING << MAV_TYPE_GROUND_ROVER
-                << MAV_TYPE_SUBMARINE << MAV_TYPE_VTOL_TAILSITTER_QUADROTOR;
+    vehicleList << MAV_TYPE_GENERIC << MAV_TYPE_QUADROTOR << MAV_TYPE_FIXED_WING << MAV_TYPE_GROUND_ROVER << MAV_TYPE_SUBMARINE << MAV_TYPE_VTOL_TAILSITTER_QUADROTOR;
     // This will cause all of the variants of collapsed trees to be built
     for (MAV_AUTOPILOT firmwareType : firmwareList) {
         for (MAV_TYPE vehicleType : vehicleList) {
@@ -196,8 +195,7 @@ void MissionCommandTreeTest::testAllTrees()
             }
             qCDebug(UnitTestLog) << firmwareType << vehicleType;
             Vehicle* const vehicle = new Vehicle(firmwareType, vehicleType, this);
-            QVERIFY(MissionCommandTree::instance()->getUIInfo(vehicle, QGCMAVLink::VehicleClassMultiRotor,
-                                                              MAV_CMD_NAV_WAYPOINT) != nullptr);
+            QVERIFY(MissionCommandTree::instance()->getUIInfo(vehicle, QGCMAVLink::VehicleClassMultiRotor, MAV_CMD_NAV_WAYPOINT) != nullptr);
             delete vehicle;
         }
     }
@@ -277,11 +275,10 @@ void MissionCommandTreeTest::testBadCommandSkipped()
             { "id": 3, "rawName": "UNITTEST_3" }
         ]
     })";
-    TestFixtures::TempJsonFileFixture jsonFile;
-    QVERIFY(jsonFile.writeJson(QJsonDocument::fromJson(json)));
+    const QString jsonFile = writeTempFile(QStringLiteral("jsonFile.json"), json);
 
     expectLogMessage("MissionManager.MissionCommandList", QtWarningMsg, QRegularExpression("count mismatch"));
-    const MissionCommandList commandList(jsonFile.path(), true);
+    const MissionCommandList commandList(jsonFile, true);
     verifyExpectedLogMessage();
 
     QVERIFY(commandList.getUIInfo(static_cast<MAV_CMD>(1)));
@@ -310,17 +307,13 @@ void MissionCommandTreeTest::testOverrideWithoutBaseSkipped()
             { "id": 2, "paramRemove": "1" }
         ]
     })";
-    TestFixtures::TempJsonFileFixture baseFile;
-    QVERIFY(baseFile.writeJson(QJsonDocument::fromJson(baseJson)));
-    TestFixtures::TempJsonFileFixture overrideFile;
-    QVERIFY(overrideFile.writeJson(QJsonDocument::fromJson(overrideJson)));
+    const QString baseFile = writeTempFile(QStringLiteral("baseFile.json"), baseJson);
+    const QString overrideFile = writeTempFile(QStringLiteral("overrideFile.json"), overrideJson);
 
     expectLogMessage("MissionManager.MissionCommandList", QtWarningMsg, QRegularExpression("count mismatch"));
-    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric] =
-        new MissionCommandList(baseFile.path(), true, _commandTree);
+    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric] = new MissionCommandList(baseFile, true, _commandTree);
     verifyExpectedLogMessage();
-    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassFixedWing] =
-        new MissionCommandList(overrideFile.path(), false, _commandTree);
+    _commandTree->_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassFixedWing] = new MissionCommandList(overrideFile, false, _commandTree);
 
     Vehicle* const vehicle = new Vehicle(MAV_AUTOPILOT_GENERIC, MAV_TYPE_FIXED_WING, this);
     expectLogMessage("Plan.MissionCommandTree", QtWarningMsg, QRegularExpression("no base command info"));
@@ -330,4 +323,4 @@ void MissionCommandTreeTest::testOverrideWithoutBaseSkipped()
     delete vehicle;
 }
 
-UT_REGISTER_TEST(MissionCommandTreeTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionCommandTreeTest)

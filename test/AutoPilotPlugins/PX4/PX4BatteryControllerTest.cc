@@ -7,7 +7,7 @@
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST(PX4BatteryControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4BatteryControllerTest)
 
 void PX4BatteryControllerTest::_requestedParamPendingUntilReadEnds_data()
 {
@@ -30,9 +30,7 @@ void PX4BatteryControllerTest::_requestedParamPendingUntilReadEnds()
     QFETCH(int, vehicleValue);
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
-    const auto exists = [parameterManager, &paramName]() {
-        return parameterManager->parameterExists(ParameterManager::defaultComponentId, paramName);
-    };
+    const auto exists = [parameterManager, &paramName]() { return parameterManager->parameterExists(ParameterManager::defaultComponentId, paramName); };
     QCOMPARE(exists(), initiallySent);
 
     PX4BatteryController controller;
@@ -54,8 +52,7 @@ void PX4BatteryControllerTest::_requestedParamPendingUntilReadEnds()
     QCOMPARE(controller.parameterReady(paramName), initiallySent);
 
     // Strict log checking fails the test if a read failure is reported to the user
-    QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); },
-                                       TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
+    QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
     QCOMPARE(exists(), inFirmware);
     QCOMPARE(controller.parameterReady(paramName), inFirmware);
 
@@ -81,8 +78,7 @@ void PX4BatteryControllerTest::_unansweredParamNotRequestedAgain()
         PX4BatteryController controller;
         controller.requestParameters({paramName});
         QVERIFY(controller.pendingParams().contains(paramName));
-        QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); },
-                                           TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
+        QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
     }
 
     {
@@ -100,8 +96,7 @@ void PX4BatteryControllerTest::_unansweredParamNotRequestedAgain()
     PX4BatteryController controller;
     controller.requestParameters({paramName});
     QVERIFY(controller.pendingParams().contains(paramName));
-    QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); },
-                                       TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
+    QVERIFY(UnitTest::waitForCondition([&controller]() { return controller.pendingParams().isEmpty(); }, TestTimeout::mediumMs(), QStringLiteral("requested parameters read")));
 }
 
 // Parameters the vehicle adds while the page is open, such as after another page requests them, also update it
@@ -109,7 +104,6 @@ void PX4BatteryControllerTest::_unrequestedParamCounted()
 {
     PX4BatteryController controller;
     QSignalSpy addedSpy(&controller, &PX4BatteryController::addedParamCountChanged);
-    QVERIFY(addedSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
     const QString paramName = QStringLiteral("BAT2_SOURCE");

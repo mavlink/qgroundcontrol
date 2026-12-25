@@ -268,8 +268,7 @@ void ExifUtilityTest::_testCreateTag()
     QVERIFY(data != nullptr);
 
     // Create a GPS latitude entry (3 rationals for deg/min/sec)
-    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE),
-                                              EXIF_FORMAT_RATIONAL, 3);
+    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE), EXIF_FORMAT_RATIONAL, 3);
 
     QVERIFY(entry != nullptr);
     QVERIFY(entry->data != nullptr);
@@ -291,8 +290,7 @@ void ExifUtilityTest::_testWriteGpsCoordinate()
 
     ExifByteOrder order = exif_data_get_byte_order(data);
 
-    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE),
-                                              EXIF_FORMAT_RATIONAL, 3);
+    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE), EXIF_FORMAT_RATIONAL, 3);
     QVERIFY(entry != nullptr);
 
     // Write a coordinate
@@ -305,6 +303,13 @@ void ExifUtilityTest::_testWriteGpsCoordinate()
     // Should be within tolerance (DMS conversion loses some precision)
     QVERIFY2(qAbs(readBack - testLat) < 0.001, qPrintable(QString("Expected %1, got %2").arg(testLat).arg(readBack)));
 
+    // 10.1 is 10° 6' 0", not 10° 5' 59.999" from truncating each part
+    ExifUtility::writeGpsCoordinate(entry, order, 10.1);
+    const ExifRational minutes = exif_get_rational(entry->data + 8, order);
+    const ExifRational seconds = exif_get_rational(entry->data + 16, order);
+    QCOMPARE(minutes.numerator, 6u);
+    QCOMPARE(seconds.numerator, 0u);
+
     exif_data_unref(data);
 }
 
@@ -316,8 +321,7 @@ void ExifUtilityTest::_testWriteRational()
     ExifByteOrder order = exif_data_get_byte_order(data);
 
     // Create altitude entry (single rational)
-    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_ALTITUDE),
-                                              EXIF_FORMAT_RATIONAL, 1);
+    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_ALTITUDE), EXIF_FORMAT_RATIONAL, 1);
     QVERIFY(entry != nullptr);
 
     // Write altitude
@@ -330,6 +334,10 @@ void ExifUtilityTest::_testWriteRational()
 
     QVERIFY2(qAbs(readBack - testAlt) < 0.1, qPrintable(QString("Expected %1, got %2").arg(testAlt).arg(readBack)));
 
+    // 0.29 * 100 is 28.999999999999996 in double, which must still store 29
+    ExifUtility::writeRational(entry, order, 0.29, 100);
+    QCOMPARE(exif_get_rational(entry->data, order).numerator, 29u);
+
     exif_data_unref(data);
 }
 
@@ -340,8 +348,7 @@ void ExifUtilityTest::_testGpsRationalToDecimal()
 
     ExifByteOrder order = exif_data_get_byte_order(data);
 
-    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE),
-                                              EXIF_FORMAT_RATIONAL, 3);
+    ExifEntry* entry = ExifUtility::createTag(data, EXIF_IFD_GPS, static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE), EXIF_FORMAT_RATIONAL, 3);
     QVERIFY(entry != nullptr);
 
     // Test various coordinates
@@ -350,8 +357,7 @@ void ExifUtilityTest::_testGpsRationalToDecimal()
     for (double coord : testCoords) {
         ExifUtility::writeGpsCoordinate(entry, order, coord);
         double result = ExifUtility::gpsRationalToDecimal(entry, order);
-        QVERIFY2(qAbs(result - coord) < 0.001,
-                 qPrintable(QString("Coord %1: expected %2, got %3").arg(coord).arg(coord).arg(result)));
+        QVERIFY2(qAbs(result - coord) < 0.001, qPrintable(QString("Coord %1: expected %2, got %3").arg(coord).arg(coord).arg(result)));
     }
 
     exif_data_unref(data);
@@ -362,7 +368,7 @@ void ExifUtilityTest::_testWriteDateTimeOriginalRejectsInvalidInput()
     const QDateTime invalidDateTime;
     QVERIFY(!ExifUtility::writeDateTimeOriginal(nullptr, invalidDateTime));
 
-    ExifData *data = ExifUtility::createNew();
+    ExifData* data = ExifUtility::createNew();
     QVERIFY(data != nullptr);
 
     QVERIFY(!ExifUtility::writeDateTimeOriginal(data, invalidDateTime));
@@ -371,7 +377,7 @@ void ExifUtilityTest::_testWriteDateTimeOriginalRejectsInvalidInput()
 
 void ExifUtilityTest::_testWriteDateTimeOriginalWritesBothTags()
 {
-    ExifData *data = ExifUtility::createNew();
+    ExifData* data = ExifUtility::createNew();
     QVERIFY(data != nullptr);
 
     const QDateTime dateTime(QDate(2025, 2, 14), QTime(12, 34, 56), QTimeZone::UTC);
@@ -386,4 +392,4 @@ void ExifUtilityTest::_testWriteDateTimeOriginalWritesBothTags()
     exif_data_unref(data);
 }
 
-UT_REGISTER_TEST(ExifUtilityTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(ExifUtilityTest)

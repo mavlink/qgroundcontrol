@@ -12,13 +12,17 @@ class SyslinkComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int          radioChannel    READ radioChannel   WRITE setRadioChannel   NOTIFY radioChannelChanged)
-    Q_PROPERTY(QString      radioAddress    READ radioAddress   WRITE setRadioAddress   NOTIFY radioAddressChanged)
-    Q_PROPERTY(int          radioRate       READ radioRate      WRITE setRadioRate      NOTIFY radioRateChanged)
-    Q_PROPERTY(QStringList  radioRates      READ radioRates                             CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QStringList radioRates READ radioRates CONSTANT)
+
+    Q_PROPERTY(int     radioChannel READ radioChannel WRITE setRadioChannel NOTIFY radioChannelChanged)
+    Q_PROPERTY(QString radioAddress READ radioAddress WRITE setRadioAddress NOTIFY radioAddressChanged)
+    Q_PROPERTY(int     radioRate    READ radioRate    WRITE setRadioRate    NOTIFY radioRateChanged)
+    // clang-format on
 
 public:
-    explicit SyslinkComponentController(QObject *parent = nullptr);
+    explicit SyslinkComponentController(QObject* parent = nullptr);
     ~SyslinkComponentController();
 
     Q_INVOKABLE void resetDefaults() const;
@@ -27,10 +31,10 @@ public:
     QString radioAddress() const;
     int radioRate() const;
     QStringList radioRates() const { return _dataRates; }
-    Vehicle *vehicle() const { return _vehicle; }
+    Vehicle* vehicle() const { return _vehicle; }
 
     void setRadioChannel(int num) const;
-    void setRadioAddress(const QString &str) const;
+    void setRadioAddress(const QString& str) const;
     void setRadioRate(int idx) const;
 
 signals:
@@ -39,15 +43,27 @@ signals:
     void radioRateChanged();
 
 private slots:
-    void _channelChanged(QVariant value) { Q_UNUSED(value); emit radioChannelChanged(); }
-    void _addressChanged(QVariant value) { Q_UNUSED(value); emit radioAddressChanged(); }
-    void _rateChanged(QVariant value) { Q_UNUSED(value); emit radioRateChanged(); }
+    void _channelChanged(QVariant value)
+    {
+        Q_UNUSED(value);
+        emit radioChannelChanged();
+    }
+    void _addressChanged(QVariant value)
+    {
+        Q_UNUSED(value);
+        emit radioAddressChanged();
+    }
+    void _rateChanged(QVariant value)
+    {
+        Q_UNUSED(value);
+        emit radioRateChanged();
+    }
 
 private:
-    const QStringList _dataRates = { QStringLiteral("750Kb/s"), QStringLiteral("1Mb/s"), QStringLiteral("2Mb/s") };
+    const QStringList _dataRates = {QStringLiteral("750Kb/s"), QStringLiteral("1Mb/s"), QStringLiteral("2Mb/s")};
 
-    Fact *_chan = nullptr;
-    Fact *_rate = nullptr;
-    Fact *_addr1 = nullptr;
-    Fact *_addr2 = nullptr;
+    Fact* _chan = nullptr;
+    Fact* _rate = nullptr;
+    Fact* _addr1 = nullptr;
+    Fact* _addr2 = nullptr;
 };

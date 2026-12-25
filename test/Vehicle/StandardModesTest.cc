@@ -22,9 +22,7 @@ void StandardModesTest::_monitorSequenceBumpTriggersRequery()
     // StandardModes to re-query the mode list.
     _mockLink->bumpAvailableModesMonitorSequence();
 
-    QTRY_VERIFY_WITH_TIMEOUT(
-        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_AVAILABLE_MODES) > baselineRequests,
-        TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_AVAILABLE_MODES) > baselineRequests, TestTimeout::longMs());
 }
 
 void StandardModesTest::_monitorWithDownloadedSequenceDoesNotRequery()
@@ -138,9 +136,7 @@ void StandardModesTest::_repeatedSequenceChangesStillComplete()
     QSignalSpy completedSpy(standardModes, &StandardModes::requestCompleted);
     QSignalSpy modesUpdatedSpy(standardModes, &StandardModes::modesUpdated);
 
-    expectLogMessage(
-        "Vehicle.StandardModes", QtWarningMsg,
-        QRegularExpression(QStringLiteral("AVAILABLE_MODES sequence kept changing; giving up after 3 restarts")));
+    expectLogMessage("Vehicle.StandardModes", QtWarningMsg, QRegularExpression(QStringLiteral("AVAILABLE_MODES sequence kept changing; giving up after 3 restarts")));
 
     standardModes->request();
 
@@ -178,16 +174,18 @@ void StandardModesTest::_singleModeDoesNotDependOnPeriodicTelemetry()
     _singleModeReceived = false;
     _singleModeValid = false;
     connectedVehicle->requestMessage(
-        [](void* context, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failure,
-           const mavlink_message_t& message) {
+        [](void* context, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failure, const mavlink_message_t& message) {
             auto* test = static_cast<StandardModesTest*>(context);
             mavlink_available_modes_t mode{};
             if (message.msgid == MAVLINK_MSG_ID_AVAILABLE_MODES) {
                 mavlink_msg_available_modes_decode(&message, &mode);
             }
+            // clang-format off
             test->_singleModeValid = result == MAV_RESULT_ACCEPTED &&
                                      failure == VehicleTypes::RequestMessageNoFailure &&
-                                     message.msgid == MAVLINK_MSG_ID_AVAILABLE_MODES && mode.mode_index == 1;
+                                     message.msgid == MAVLINK_MSG_ID_AVAILABLE_MODES &&
+                                     mode.mode_index == 1;
+            // clang-format on
             test->_singleModeReceived = true;
         },
         this, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_AVAILABLE_MODES, 1);
@@ -211,4 +209,4 @@ void StandardModesTest::_duplicateDeliveryDoesNotDuplicateModes()
     QVERIFY2(!renamedDuplicate.match(_vehicle->flightMode()).hasMatch(), qPrintable(_vehicle->flightMode()));
 }
 
-UT_REGISTER_TEST(StandardModesTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(StandardModesTest)

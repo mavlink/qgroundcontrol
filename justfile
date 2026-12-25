@@ -1,16 +1,21 @@
 # QGroundControl Development Commands
 # Install (requires just >=1.48 for `set lazy`):
-#   uv run --frozen --project tools python tools/setup/install_python.py dev
-#   (recommended; pulls rust-just into tools/.venv)
+#   uvx --from rust-just just setup
+#   (recommended; also puts just into tools/.venv)
 #   brew install just / cargo install just
 # `apt install just` on Ubuntu ships 1.21 which is too old.
 
 # Evaluate the shell() assignments only in recipes that use them (`info`).
 set lazy
 
+# uv warns about an activated environment that is not its own tools/.venv.
+unexport VIRTUAL_ENV
+
 host_os := os()
 python := "uv run --frozen --project tools --group scripts python"
 build_tool := "uv run --frozen --project tools --group build"
+# For recipes that run in docs/.
+npm := "uv run --frozen --project ../tools --group docs npm"
 # The ruff-check and ruff-format hooks run this ruff, which reads the root ruff.toml.
 ruff := "uv run --frozen --project tools --group lint ruff"
 qt_version := shell(python + " ./tools/setup/read_config.py --get qt.version")
@@ -25,8 +30,11 @@ qt_dir_display := if qt_dir == "" { env_var_or_default("QT_ROOT_DIR", "auto-dete
 build_type := env_var_or_default("BUILD_TYPE", "Debug")
 build_dir := "build"
 build_preset := if build_type == "Debug" { "default" } else if build_type == "Release" { "default-release" } else if build_type == "RelWithDebInfo" { "default-relwithdebinfo" } else { "default-minsizerel" }
+android_preset := if build_type == "Release" { "Android" } else { "Android-debug" }
 # Use all cores by default; override with JOBS=N.
 jobs := env_var_or_default("JOBS", num_cpus())
+# A test that keeps a CPU busy takes two CTest slots, the others one.
+test_slots := env_var_or_default("JOBS", shell(python + " -c \"import os; print(2 * os.cpu_count())\""))
 app_path := if host_os == "windows" { build_dir / build_type / "QGroundControl.exe" } else if host_os == "macos" { build_dir / build_type / "QGroundControl.app" / "Contents" / "MacOS" / "QGroundControl" } else { build_dir / build_type / "QGroundControl" }
 
 # Default: show available commands
@@ -37,14 +45,18 @@ default:
 # Setup
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Install system dependencies for the current host
+# Install what building needs on the current host
 deps:
-    @echo "Installing dependencies (requires sudo)..."
-    {{ python }} ./tools/setup/install_dependencies
+    {{ python }} ./tools/setup/install_dependencies {{ if host_os == "linux" { "--category build" } else { "" } }}
 
 # Install the Qt version build-config.json pins into ~/Qt unless configure already finds it (pass --dry-run to preview)
 qt *ARGS:
     {{ build_tool }} python ./tools/setup/install_qt.py local {{ qt_root_arg }} {{ ARGS }}
+
+# Install the pinned Android SDK, NDK and JDK into .cache/android, and Qt for one ABI beside the desktop Qt
+[unix]
+android-deps ABI="arm64-v8a": qt
+    {{ build_tool }} python ./tools/setup/install_android.py --abi {{ ABI }} {{ qt_root_arg }}
 
 # Install VS Code workspace defaults without overwriting local settings
 vscode:
@@ -67,6 +79,12 @@ release:
     {{ build_tool }} python ./tools/configure.py --preset default-release {{ qt_root_arg }}
     {{ build_tool }} cmake --build --preset default-release --parallel {{ jobs }}
 
+# Configure and build the APK with what android-deps installed (BUILD_TYPE=Release for a Release build)
+[unix]
+android:
+    . .cache/android/env.sh && {{ build_tool }} cmake --preset {{ android_preset }}
+    . .cache/android/env.sh && {{ build_tool }} cmake --build --preset {{ android_preset }} --parallel {{ jobs }}
+
 # Clean build directory (forwards to tools/clean.py; pass --cache, --all, --dry-run)
 clean *ARGS:
     {{ python }} ./tools/clean.py {{ ARGS }}
@@ -75,7 +93,12 @@ clean *ARGS:
 rebuild: clean configure build
 
 # Full setup: deps, Qt, configure, build
+[unix]
 setup: deps qt configure build
+
+# Full setup: Qt, configure, build (deps would install only optional tools, from an Administrator prompt)
+[windows]
+setup: qt configure build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Quality
@@ -83,7 +106,11 @@ setup: deps qt configure build
 
 # Run application tests (matches CI label filters; override with `LABELS=... EXCLUDE=... JOBS=N just test`)
 test labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"):
-    {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ jobs }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
+    {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ test_slots }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
+
+# Run many copies of one test suite at once to surface races (e.g. `just stress PlanGeoMapUITest --rounds 8`)
+stress NAME *ARGS:
+    {{ build_tool }} python ./tools/stress_test.py {{ NAME }} --build-dir {{ build_dir }} --build-config {{ build_type }} {{ ARGS }}
 
 # Run pre-commit hooks on all files with prek (pass hook ids and `--hook-stage manual` for manual hooks)
 lint *ARGS:
@@ -130,14 +157,21 @@ check: lint test-python test
 run:
     "{{ app_path }}"
 
-# Build documentation
+# Build documentation, with the locked Node.js
 [working-directory: 'docs']
 docs:
-    npm run docs:build
+    [ node_modules/.package-lock.json -nt package-lock.json ] || {{ npm }} ci
+    {{ npm }} run docs:build
 
 # Build using Docker (Ubuntu)
 docker:
     {{ python }} deploy/docker/run_docker.py build ubuntu
+
+# Run a recipe in the Dev Container image, such as `just container test`; its build is in .cache/container/build
+[linux]
+[positional-arguments]
+container *ARGS:
+    {{ python }} deploy/docker/run_docker.py just "$@"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Utilities
@@ -164,6 +198,10 @@ check-gstreamer:
 # Pin a GStreamer SDK release: its version and package checksums in build-config.json
 update-gstreamer VERSION:
     {{ python }} ./tools/update_gstreamer.py {{ VERSION }}
+
+# Pin a tool release in build-config.json: its SHA-256 digests, and its version when given
+update-tool NAME VERSION="":
+    {{ python }} ./tools/update_tool.py {{ NAME }} {{ VERSION }}
 
 # Update translation sources (pass --check to only report tr() calls lupdate rejects)
 translations *ARGS:

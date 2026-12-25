@@ -12,14 +12,14 @@
 #include "qgc_version.h"
 
 #if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
-    #include "RunGuard.h"
-    #include "SignalHandler.h"
+#include "RunGuard.h"
+#include "SignalHandler.h"
 #endif
 
 #if (defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)) && !defined(Q_OS_ANDROID)
-    #include <unistd.h>
-    #include <sys/types.h>
-    #include <sys/wait.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 #ifdef Q_OS_ANDROID
@@ -28,14 +28,14 @@
 #endif
 
 #if defined(Q_OS_MACOS)
-    #include <CoreFoundation/CoreFoundation.h>
+#include <CoreFoundation/CoreFoundation.h>
 #elif defined(Q_OS_WIN)
-    #include <qt_windows.h>
-    #include <iostream>
-    #if defined(_MSC_VER)
-        #include <crtdbg.h>
-        #include <stdlib.h>
-    #endif
+#include <iostream>
+#include <qt_windows.h>
+#if defined(_MSC_VER)
+#include <crtdbg.h>
+#include <stdlib.h>
+#endif
 #endif
 
 #if defined(Q_OS_WIN)
@@ -70,7 +70,7 @@ static void showLinuxErrorDialog(const QByteArray& msg)
     // Always write to stderr as well
     fprintf(stderr, "Error: %s\n", msg.constData());
 }
-#endif // Q_OS_LINUX
+#endif  // Q_OS_LINUX
 
 #if defined(Q_OS_MACOS)
 void disableAppNapViaInfoDict()
@@ -84,7 +84,7 @@ void disableAppNapViaInfoDict()
         CFDictionarySetValue(infoDict, CFSTR("NSAppSleepDisabled"), kCFBooleanTrue);
     }
 }
-#endif // Q_OS_MACOS
+#endif  // Q_OS_MACOS
 
 #if defined(Q_OS_WIN)
 
@@ -100,31 +100,26 @@ int __cdecl WindowsCrtReportHook(int reportType, char* message, int* returnValue
         if (returnValue) {
             *returnValue = 0;
         }
-        return 1; // handled
+        return 1;  // handled
     }
-    return 0; // let CRT continue
+    // let CRT continue
+    return 0;
 }
-#endif // _DEBUG
+#endif  // _DEBUG
 
 void __cdecl WindowsPurecallHandler()
 {
     (void) OutputDebugStringW(L"QGC: _purecall\n");
 }
 
-void WindowsInvalidParameterHandler([[maybe_unused]] const wchar_t* expression,
-                                    [[maybe_unused]] const wchar_t* function,
-                                    [[maybe_unused]] const wchar_t* file,
-                                    [[maybe_unused]] unsigned int line,
-                                    [[maybe_unused]] uintptr_t pReserved)
-{
-
-}
-#endif // _MSC_VER
+void WindowsInvalidParameterHandler([[maybe_unused]] const wchar_t* expression, [[maybe_unused]] const wchar_t* function, [[maybe_unused]] const wchar_t* file,
+                                    [[maybe_unused]] unsigned int line, [[maybe_unused]] uintptr_t pReserved)
+{}
+#endif  // _MSC_VER
 
 LPTOP_LEVEL_EXCEPTION_FILTER g_prevUef = nullptr;
 
-using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION,
-                                          PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
+using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION, PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
 MiniDumpWriteDumpFn g_miniDumpWriteDump = nullptr;
 wchar_t g_crashDumpPath[MAX_PATH] = {};
 wchar_t g_crashDumpPartPath[MAX_PATH] = {};
@@ -179,8 +174,7 @@ void writeCrashMessage(const wchar_t* message, char (&narrow)[Size])
 void writeCrashDump()
 {
     char narrow[6 * MAX_PATH] = {};
-    const HANDLE file =
-        CreateFileW(g_crashDumpPartPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE file = CreateFileW(g_crashDumpPartPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         writeCrashMessage(L"QGC: no crash dump, cannot create a file in QGC_CRASH_DUMP_DIR\n", narrow);
         return;
@@ -190,10 +184,8 @@ void writeCrashDump()
     exceptionInfo.ThreadId = g_crashThreadId;
     exceptionInfo.ExceptionPointers = g_crashException;
     exceptionInfo.ClientPointers = FALSE;
-    const BOOL written =
-        g_miniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file,
-                            static_cast<MINIDUMP_TYPE>(MiniDumpWithUnloadedModules | MiniDumpWithThreadInfo),
-                            g_crashException ? &exceptionInfo : nullptr, nullptr, nullptr);
+    const BOOL written = g_miniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, static_cast<MINIDUMP_TYPE>(MiniDumpWithUnloadedModules | MiniDumpWithThreadInfo),
+                                             g_crashException ? &exceptionInfo : nullptr, nullptr, nullptr);
     DWORD error = written ? ERROR_SUCCESS : GetLastError();
     (void) CloseHandle(file);
 
@@ -233,8 +225,7 @@ void setupCrashDumps()
     if ((length == 0) || (length >= MAX_PATH)) {
         return;
     }
-    if (!formatWide(g_crashDumpPath, L"%ls\\QGC-crash-%lu.dmp", directory,
-                    static_cast<unsigned long>(GetCurrentProcessId())) ||
+    if (!formatWide(g_crashDumpPath, L"%ls\\QGC-crash-%lu.dmp", directory, static_cast<unsigned long>(GetCurrentProcessId())) ||
         !formatWide(g_crashDumpPartPath, L"%ls.part", g_crashDumpPath)) {
         g_crashDumpPath[0] = L'\0';
         return;
@@ -242,8 +233,7 @@ void setupCrashDumps()
 
     const HMODULE dbghelp = LoadLibraryExW(L"dbghelp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (dbghelp) {
-        g_miniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(
-            reinterpret_cast<void (*)()>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
+        g_miniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(reinterpret_cast<void (*)()>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
     }
     if (!g_miniDumpWriteDump) {
         return;
@@ -279,24 +269,23 @@ LONG WINAPI WindowsUnhandledExceptionFilter(EXCEPTION_POINTERS* ep)
     const wchar_t* moduleName = L"<unknown module>";
     ULONG_PTR offset = address;
     HMODULE module = nullptr;
+    // clang-format off
     if ((address != 0) &&
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(address), &module) &&
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(address), &module) &&
         (GetModuleFileNameW(module, g_crashModulePath, MAX_PATH) > 0)) {
+        // clang-format on
         moduleName = g_crashModulePath;
         offset = address - reinterpret_cast<ULONG_PTR>(module);
     }
 
-    (void) formatWide(g_crashMessage, L"QGC: unhandled SEH 0x%08lX at 0x%llX in %ls+0x%llX\n",
-                      static_cast<unsigned long>(code), static_cast<unsigned long long>(address), moduleName,
-                      static_cast<unsigned long long>(offset));
+    (void) formatWide(g_crashMessage, L"QGC: unhandled SEH 0x%08lX at 0x%llX in %ls+0x%llX\n", static_cast<unsigned long>(code), static_cast<unsigned long long>(address),
+                      moduleName, static_cast<unsigned long long>(offset));
     writeCrashMessage(g_crashMessage, g_crashNarrow);
 
     if (g_crashDumpReady) {
         g_crashException = ep;
         g_crashThreadId = GetCurrentThreadId();
-        if (SetEvent(g_crashDumpRequested) &&
-            (WaitForSingleObject(g_crashDumpWritten, CRASH_DUMP_WAIT_MS) == WAIT_TIMEOUT)) {
+        if (SetEvent(g_crashDumpRequested) && (WaitForSingleObject(g_crashDumpWritten, CRASH_DUMP_WAIT_MS) == WAIT_TIMEOUT)) {
             writeCrashMessage(L"QGC: crash dump unfinished after 20 s; exiting without it\n", g_crashNarrow);
         }
     } else if (g_crashDumpPath[0] != L'\0') {
@@ -318,8 +307,8 @@ void setWindowsErrorModes(bool quietWindowsAsserts)
 
     if (quietWindowsAsserts) {
         (void) _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
-        (void) _CrtSetReportMode(_CRT_ERROR,  _CRTDBG_MODE_DEBUG);
-        (void) _CrtSetReportMode(_CRT_WARN,   _CRTDBG_MODE_DEBUG);
+        (void) _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG);
+        (void) _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_DEBUG);
         (void) _CrtSetReportHook2(_CRT_RPTHOOK_INSTALL, WindowsCrtReportHook);
         (void) _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
         (void) _set_error_mode(_OUT_TO_STDERR);
@@ -328,12 +317,11 @@ void setWindowsErrorModes(bool quietWindowsAsserts)
     Q_UNUSED(quietWindowsAsserts);
 #endif
 }
-#endif // Q_OS_WIN
+#endif  // Q_OS_WIN
 
-} // namespace
+}  // namespace
 
-std::optional<int> Platform::initialize(int argc, char* argv[],
-                                         const QGCCommandLineParser::CommandLineParseResult& args)
+std::optional<int> Platform::initialize(int argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
 {
 #if (defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)) && !defined(Q_OS_ANDROID)
     if (isRunningAsRoot()) {
@@ -380,14 +368,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
     disableAppNapViaInfoDict();
 #endif
 
-#ifdef QGC_UNITTEST_BUILD
-    if ((args.runningUnitTests || args.listTests) && !args.onscreen) {
-        if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
-            (void) qputenv("QT_QPA_PLATFORM", "offscreen");
-        }
-    }
-#endif
-
     // --- Qt attributes ---
     if (args.useSwRast) {
 #ifdef Q_OS_WIN
@@ -400,6 +380,7 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
 #endif
     }
     VideoBackend::instance().configureQtGraphics(args.useSwRast);
+    VideoBackend::configureQtMultimedia();
     QCoreApplication::setAttribute(Qt::AA_CompressTabletEvents);
 
     return std::nullopt;
@@ -431,31 +412,33 @@ bool Platform::isRunningAsRoot()
     return ::getuid() == 0;
 }
 
-int Platform::showRootError([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
+int Platform::showRootError([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
 {
-    const QString message = QCoreApplication::translate("main",
-        "You are running %1 as root. "
-        "You should not do this since it will cause other issues with %1. "
-        "%1 will now exit.").arg(QLatin1String(QGC_APP_NAME));
+    const QString message =
+        QCoreApplication::translate(
+            "main",
+            "You are running %1 as root. "
+            "You should not do this since it will cause other issues with %1. "
+            "%1 will now exit.")
+            .arg(QLatin1String(QGC_APP_NAME));
     showLinuxErrorDialog(message.toLocal8Bit());
     return -1;
 }
 #endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
-int Platform::showMultipleInstanceError([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
+int Platform::showMultipleInstanceError([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
 {
-    const QString message = QCoreApplication::translate("main",
-        "A second instance of %1 is already running. "
-        "Please close the other instance and try again.").arg(QLatin1String(QGC_APP_NAME));
+    const QString message =
+        QCoreApplication::translate("main",
+                                    "A second instance of %1 is already running. "
+                                    "Please close the other instance and try again.")
+            .arg(QLatin1String(QGC_APP_NAME));
 #if defined(Q_OS_MACOS)
     // The native alert is GUI-only; also write to stderr so a CLI/headless launch sees the reason.
     fprintf(stderr, "Error: %s\n", message.toLocal8Bit().constData());
     CFStringRef cfMessage = CFStringCreateWithCString(nullptr, message.toUtf8().constData(), kCFStringEncodingUTF8);
-    CFUserNotificationDisplayAlert(0, kCFUserNotificationStopAlertLevel,
-                                   nullptr, nullptr, nullptr,
-                                   CFSTR("Error"), cfMessage,
-                                   nullptr, nullptr, nullptr, nullptr);
+    CFUserNotificationDisplayAlert(0, kCFUserNotificationStopAlertLevel, nullptr, nullptr, nullptr, CFSTR("Error"), cfMessage, nullptr, nullptr, nullptr, nullptr);
     CFRelease(cfMessage);
 #elif defined(Q_OS_WIN)
     // MessageBoxW is GUI-only; also write to stderr so a CLI/headless launch sees the reason.

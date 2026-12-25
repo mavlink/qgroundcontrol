@@ -12,6 +12,7 @@
 using namespace GPSTest;
 
 namespace {
+
 class StreamWriteDevice : public QIODevice
 {
 public:
@@ -82,10 +83,13 @@ void GPSStreamTransportTest::_writePreconditions_data()
     QTest::addColumn<bool>("cancelled");
     QTest::addColumn<GPSWriteStatus>("status");
     QTest::addColumn<bool>("reachesLink");
-    QTest::newRow("valid") << 1 << false << false << GPSWriteStatus::Completed << true;
-    QTest::newRow("empty") << 0 << false << false << GPSWriteStatus::Completed << false;
-    QTest::newRow("expired") << 1 << true << false << GPSWriteStatus::TimedOut << false;
-    QTest::newRow("cancelled") << 1 << false << true << GPSWriteStatus::Cancelled << false;
+    QTest::addColumn<bool>("virtualTime");
+    QTest::newRow("valid") << 1 << false << false << GPSWriteStatus::Completed << true << false;
+    QTest::newRow("empty") << 0 << false << false << GPSWriteStatus::Completed << false << false;
+    QTest::newRow("expired") << 1 << true << false << GPSWriteStatus::TimedOut << false << false;
+    QTest::newRow("cancelled") << 1 << false << true << GPSWriteStatus::Cancelled << false << false;
+    QTest::newRow("virtual-clock") << 1 << true << false << GPSWriteStatus::Completed << true << true;
+    QTest::newRow("virtual-clock-cancelled") << 1 << true << true << GPSWriteStatus::Cancelled << false << true;
 }
 
 void GPSStreamTransportTest::_writePreconditions()
@@ -95,20 +99,23 @@ void GPSStreamTransportTest::_writePreconditions()
     QFETCH(bool, cancelled);
     QFETCH(GPSWriteStatus, status);
     QFETCH(bool, reachesLink);
+    QFETCH(bool, virtualTime);
     GPSCancelSource stop;
+    GPSTestClock clock;
     ScriptedReceiver transport(stop.token());
+    if (virtualTime) {
+        transport.setClock(&clock);
+    }
     int submissions = 0;
-    transport.setWriteHandler(
-        [&](const QByteArray& bytes, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
-            ++submissions;
-            const int size = bytes.size();
-            return GPSWriteResult{GPSWriteStatus::Completed, size, size};
-        });
+    transport.setWriteHandler([&](const QByteArray& bytes, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
+        ++submissions;
+        const int size = bytes.size();
+        return GPSWriteResult{GPSWriteStatus::Completed, size, size};
+    });
     if (cancelled) {
         stop.cancel();
     }
-    const auto result =
-        transport.write(QByteArray(length, '*'), expired ? QDeadlineTimer(0) : QDeadlineTimer(TestTimeout::shortMs()));
+    const auto result = transport.write(QByteArray(length, '*'), expired ? QDeadlineTimer(0) : QDeadlineTimer(TestTimeout::shortMs()));
     QCOMPARE(result.status, status);
     // A rejected request never reaches the link, so it reports no progress and cannot retire the connection.
     QCOMPARE(submissions, reachesLink ? 1 : 0);
@@ -130,8 +137,7 @@ void GPSStreamTransportTest::_writeResultCounts_data()
     QTest::newRow("negative-written") << 0 << -1 << -1;
     QTest::newRow("written-exceeds-accepted") << 12 << 13 << -1;
     QTest::newRow("invalid-negative-complete") << -1 << -1 << -1;
-    QTest::newRow("invalid-subtraction-overflow")
-        << (std::numeric_limits<int>::max)() << (std::numeric_limits<int>::min)() << -1;
+    QTest::newRow("invalid-subtraction-overflow") << (std::numeric_limits<int>::max)() << (std::numeric_limits<int>::min)() << -1;
 }
 
 void GPSStreamTransportTest::_writeResultCounts()
@@ -139,8 +145,7 @@ void GPSStreamTransportTest::_writeResultCounts()
     QFETCH(int, accepted);
     QFETCH(int, written);
     QFETCH(int, uncertain);
-    for (const auto status : {GPSWriteStatus::Completed, GPSWriteStatus::TimedOut, GPSWriteStatus::Cancelled,
-                              GPSWriteStatus::Error, GPSWriteStatus::Unsupported}) {
+    for (const auto status : {GPSWriteStatus::Completed, GPSWriteStatus::TimedOut, GPSWriteStatus::Cancelled, GPSWriteStatus::Error, GPSWriteStatus::Unsupported}) {
         const GPSWriteResult result{status, accepted, written};
         QCOMPARE(result.uncertainBytes(), uncertain);
     }
@@ -163,8 +168,7 @@ void GPSStreamTransportTest::_sharedWriterEvidence_data()
     QTest::newRow("timeout") << false << Status::TimedOut << false << Status::TimedOut << 4 << 2 << 2 << 1;
     QTest::newRow("cancelled") << false << Status::Cancelled << false << Status::Cancelled << 4 << 2 << 2 << 1;
     QTest::newRow("drained-at-deadline") << false << Status::TimedOut << true << Status::Completed << 4 << 4 << 0 << 0;
-    QTest::newRow("drained-then-cancelled")
-        << false << Status::Cancelled << true << Status::Completed << 4 << 4 << 0 << 0;
+    QTest::newRow("drained-then-cancelled") << false << Status::Cancelled << true << Status::Completed << 4 << 4 << 0 << 0;
 }
 
 void GPSStreamTransportTest::_sharedWriterEvidence()
@@ -199,8 +203,7 @@ void GPSStreamTransportTest::_sharedWriterEvidence()
             remaining.setRemainingTime(0);
         }
     };
-    const auto result =
-        transport.writeData(QByteArrayView(payload.data(), payload.size()), QDeadlineTimer(QDeadlineTimer::Forever));
+    const auto result = transport.writeData(QByteArrayView(payload.data(), payload.size()), QDeadlineTimer(QDeadlineTimer::Forever));
     QCOMPARE(result.status, status);
     QCOMPARE(result.acceptedBytes, accepted);
     QCOMPARE(result.writtenBytes, written);
@@ -209,4 +212,4 @@ void GPSStreamTransportTest::_sharedWriterEvidence()
     QCOMPARE(transport.retirements, retirements);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamTransportTest)

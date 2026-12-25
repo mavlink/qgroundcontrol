@@ -1,10 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtQmlIntegration/QtQmlIntegration>
-
-#include <cstdint>
 
 /// \brief Reason a signing operation failed. Used by SigningController error path and Vehicle::signingFailed.
 ///
@@ -22,8 +22,10 @@ public:
     };
     Q_ENUM(Reason)
 
+    // clang-format off
     Q_PROPERTY(SigningFailure::Reason reason MEMBER reason)
-    Q_PROPERTY(QString detail MEMBER detail)
+    Q_PROPERTY(QString                detail MEMBER detail)
+    // clang-format on
 
     Reason reason{};
     QString detail;

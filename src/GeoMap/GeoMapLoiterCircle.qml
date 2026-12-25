@@ -1,7 +1,6 @@
 import QtQuick
 
 import QGroundControl
-import QGroundControl.Controls
 import QGroundControl.GeoMap
 
 /// Loiter circle of a mission item: the circle flown, with its direction arrows and, while interactive, a radius

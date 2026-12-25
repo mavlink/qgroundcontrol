@@ -59,4 +59,4 @@ void PX4ExternalFlightModesTest::_externalModeNameFromAvailableModes()
     QVERIFY(PX4FirmwarePlugin::externalFlightModeName(modeList, 9).isEmpty());
 }
 
-UT_REGISTER_TEST(PX4ExternalFlightModesTest, TestLabel::Unit, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4ExternalFlightModesTest)

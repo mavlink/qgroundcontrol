@@ -1,14 +1,17 @@
 #include "RequestMetaDataTypeStateMachine.h"
+
+#include "CompInfoGeneral.h"
+#include "ComponentInformationCache.h"
 #include "ComponentInformationManager.h"
 #include "ComponentInformationTranslation.h"
-#include "ComponentInformationCache.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
+#include "Compression.h"
 #include "FTPManager.h"
-#include "QGCCompression.h"
-#include "CompInfoGeneral.h"
+#include "FirmwarePlugin.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkHelper.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 // State types included via QGCStateMachine.h in header
 
@@ -18,6 +21,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryFile>
 
 QGC_LOGGING_CATEGORY(RequestMetaDataTypeStateMachineLog, "ComponentInformation.RequestMetaDataTypeStateMachine")
 
@@ -32,10 +36,10 @@ QString metadataUriFromField(const char (&field)[Length])
 
 }  // namespace
 
-RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent,
-                                                                 const Timeouts& timeouts)
+RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts)
     : QGCStateMachine("RequestMetaDataType", compMgr->vehicle(), parent)
     , _compMgr(compMgr)
+    , _slowDownloadCheckMs(timeouts.slowDownloadCheck)
 {
     qCDebug(RequestMetaDataTypeStateMachineLog) << Q_FUNC_INFO << this;
 
@@ -52,34 +56,25 @@ RequestMetaDataTypeStateMachine::~RequestMetaDataTypeStateMachine()
 void RequestMetaDataTypeStateMachine::_createStates(const Timeouts& timeouts)
 {
     // State 1: Request COMPONENT_METADATA message
-    _stateRequestCompInfo = new AsyncFunctionState(
-        "RequestCompMetadata", this, [this](AsyncFunctionState*) { _requestCompInfo(); }, timeouts.compInfoRequest);
+    _stateRequestCompInfo = new AsyncFunctionState("RequestCompMetadata", this, [this](AsyncFunctionState*) { _requestCompInfo(); }, timeouts.compInfoRequest);
 
     // State 2: Fallback to deprecated COMPONENT_INFORMATION if needed
-    _stateRequestDeprecated = new AsyncFunctionState(
-        "RequestCompInfoDeprecated", this, [this](AsyncFunctionState*) { _requestCompInfoDeprecated(); },
-        timeouts.compInfoRequest);
+    _stateRequestDeprecated = new AsyncFunctionState("RequestCompInfoDeprecated", this, [this](AsyncFunctionState*) { _requestCompInfoDeprecated(); }, timeouts.compInfoRequest);
     _stateRequestDeprecated->setSkipPredicate([this]() { return _shouldSkipDeprecatedRequest(); });
 
     // State 3: Download metadata JSON
-    _stateRequestMetaDataJson = new AsyncFunctionState(
-        "RequestMetaDataJson", this, [this](AsyncFunctionState*) { _requestMetaDataJson(); },
-        timeouts.metaDataDownload);
+    _stateRequestMetaDataJson = new AsyncFunctionState("RequestMetaDataJson", this, [this](AsyncFunctionState*) { _requestMetaDataJson(); }, timeouts.metaDataDownload);
 
     // State 4: Try fallback URI if primary download failed
-    _stateRequestMetaDataJsonFallback = new AsyncFunctionState(
-        "RequestMetaDataJsonFallback", this, [this](AsyncFunctionState*) { _requestMetaDataJsonFallback(); },
-        timeouts.metaDataDownload);
+    _stateRequestMetaDataJsonFallback =
+        new AsyncFunctionState("RequestMetaDataJsonFallback", this, [this](AsyncFunctionState*) { _requestMetaDataJsonFallback(); }, timeouts.metaDataDownload);
     _stateRequestMetaDataJsonFallback->setSkipPredicate([this]() { return _shouldSkipFallback(); });
 
     // State 5: Download translation JSON
-    _stateRequestTranslationJson = new AsyncFunctionState(
-        "RequestTranslationJson", this, [this](AsyncFunctionState*) { _requestTranslationJson(); },
-        timeouts.metaDataDownload);
+    _stateRequestTranslationJson = new AsyncFunctionState("RequestTranslationJson", this, [this](AsyncFunctionState*) { _requestTranslationJson(); }, timeouts.metaDataDownload);
 
     // State 6: Translate metadata
-    _stateRequestTranslate = new AsyncFunctionState(
-        "RequestTranslate", this, [this](AsyncFunctionState*) { _requestTranslate(); }, timeouts.translation);
+    _stateRequestTranslate = new AsyncFunctionState("RequestTranslate", this, [this](AsyncFunctionState*) { _requestTranslate(); }, timeouts.translation);
     _stateRequestTranslate->setSkipPredicate([this]() { return _shouldSkipTranslation(); });
 
     // A state that times out is left while what it asked for is still under way. Nothing of that may reach a
@@ -108,16 +103,13 @@ void RequestMetaDataTypeStateMachine::_wireTransitions()
     _stateRequestDeprecated->addTransition(_stateRequestDeprecated, &QGCState::advance, _stateRequestMetaDataJson);
 
     // RequestMetaDataJson -> RequestMetaDataJsonFallback
-    _stateRequestMetaDataJson->addTransition(_stateRequestMetaDataJson, &QGCState::advance,
-                                             _stateRequestMetaDataJsonFallback);
+    _stateRequestMetaDataJson->addTransition(_stateRequestMetaDataJson, &QGCState::advance, _stateRequestMetaDataJsonFallback);
 
     // RequestMetaDataJsonFallback -> RequestTranslationJson
-    _stateRequestMetaDataJsonFallback->addTransition(_stateRequestMetaDataJsonFallback, &QGCState::advance,
-                                                     _stateRequestTranslationJson);
+    _stateRequestMetaDataJsonFallback->addTransition(_stateRequestMetaDataJsonFallback, &QGCState::advance, _stateRequestTranslationJson);
 
     // RequestTranslationJson -> RequestTranslate
-    _stateRequestTranslationJson->addTransition(_stateRequestTranslationJson, &QGCState::advance,
-                                                _stateRequestTranslate);
+    _stateRequestTranslationJson->addTransition(_stateRequestTranslationJson, &QGCState::advance, _stateRequestTranslate);
 
     // RequestTranslate -> CompleteRequest
     _stateRequestTranslate->addTransition(_stateRequestTranslate, &QGCState::advance, _stateComplete);
@@ -164,16 +156,25 @@ void RequestMetaDataTypeStateMachine::request(CompInfo* compInfo)
 
 QString RequestMetaDataTypeStateMachine::typeToString() const
 {
-    if (!_compInfo) return "Unknown";
+    if (!_compInfo) {
+        return "Unknown";
+    }
 
     switch (_compInfo->type) {
-    case COMP_METADATA_TYPE_GENERAL: return "COMP_METADATA_TYPE_GENERAL";
-    case COMP_METADATA_TYPE_PARAMETER: return "COMP_METADATA_TYPE_PARAMETER";
-    case COMP_METADATA_TYPE_COMMANDS: return "COMP_METADATA_TYPE_COMMANDS";
-    case COMP_METADATA_TYPE_PERIPHERALS: return "COMP_METADATA_TYPE_PERIPHERALS";
-    case COMP_METADATA_TYPE_EVENTS: return "COMP_METADATA_TYPE_EVENTS";
-    case COMP_METADATA_TYPE_ACTUATORS: return "COMP_METADATA_TYPE_ACTUATORS";
-    default: return "Unknown";
+    case COMP_METADATA_TYPE_GENERAL:
+        return "COMP_METADATA_TYPE_GENERAL";
+    case COMP_METADATA_TYPE_PARAMETER:
+        return "COMP_METADATA_TYPE_PARAMETER";
+    case COMP_METADATA_TYPE_COMMANDS:
+        return "COMP_METADATA_TYPE_COMMANDS";
+    case COMP_METADATA_TYPE_PERIPHERALS:
+        return "COMP_METADATA_TYPE_PERIPHERALS";
+    case COMP_METADATA_TYPE_EVENTS:
+        return "COMP_METADATA_TYPE_EVENTS";
+    case COMP_METADATA_TYPE_ACTUATORS:
+        return "COMP_METADATA_TYPE_ACTUATORS";
+    default:
+        return "Unknown";
     }
 }
 
@@ -237,10 +238,7 @@ void RequestMetaDataTypeStateMachine::_requestCompInfo()
             auto* self = static_cast<RequestMetaDataTypeStateMachine*>(resultHandlerData);
             self->_handleCompMetadataResult(result, message);
         },
-        this,
-        MAV_COMP_ID_AUTOPILOT1,
-        MAVLINK_MSG_ID_COMPONENT_METADATA
-    );
+        this, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_COMPONENT_METADATA);
 }
 
 void RequestMetaDataTypeStateMachine::_handleCompMetadataResult(MAV_RESULT result, const mavlink_message_t& message)
@@ -279,10 +277,7 @@ void RequestMetaDataTypeStateMachine::_requestCompInfoDeprecated()
             auto* self = static_cast<RequestMetaDataTypeStateMachine*>(resultHandlerData);
             self->_handleCompInfoResult(result, failureCode, message);
         },
-        this,
-        MAV_COMP_ID_AUTOPILOT1,
-        MAVLINK_MSG_ID_COMPONENT_INFORMATION
-    );
+        this, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_COMPONENT_INFORMATION);
 }
 
 void RequestMetaDataTypeStateMachine::_handleCompInfoResult(MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message)
@@ -290,8 +285,7 @@ void RequestMetaDataTypeStateMachine::_handleCompInfoResult(MAV_RESULT result, V
     if (result == MAV_RESULT_ACCEPTED) {
         mavlink_component_information_t componentInformation;
         mavlink_msg_component_information_decode(&message, &componentInformation);
-        _compInfo->setUriMetaData(metadataUriFromField(componentInformation.general_metadata_uri),
-                                  componentInformation.general_metadata_file_crc);
+        _compInfo->setUriMetaData(metadataUriFromField(componentInformation.general_metadata_uri), componentInformation.general_metadata_file_crc);
     } else {
         switch (failureCode) {
         case Vehicle::RequestMessageFailureCommandError:
@@ -333,8 +327,7 @@ void RequestMetaDataTypeStateMachine::_requestMetaDataJsonFallback()
     const QString uri = compInfo->uriMetaDataFallback();
     _jsonMetadataCrcValid = compInfo->crcMetaDataFallbackValid();
 
-    _requestFile(_stateRequestMetaDataJsonFallback, fileTag, compInfo->crcMetaDataFallbackValid(), uri,
-                 _jsonMetadataFileName, true);
+    _requestFile(_stateRequestMetaDataJsonFallback, fileTag, compInfo->crcMetaDataFallbackValid(), uri, _jsonMetadataFileName, true);
 }
 
 void RequestMetaDataTypeStateMachine::_requestTranslationJson()
@@ -354,8 +347,7 @@ void RequestMetaDataTypeStateMachine::_requestTranslationJson()
 void RequestMetaDataTypeStateMachine::_requestTranslate()
 {
     _stateRequestTranslate->connectToCompletion(
-        _compMgr->translation(), &ComponentInformationTranslation::downloadComplete,
-        [this](const QString& translatedJsonTempFile, const QString& errorMsg) {
+        _compMgr->translation(), &ComponentInformationTranslation::downloadComplete, [this](const QString& translatedJsonTempFile, const QString& errorMsg) {
             _transferInFlight = Transfer::None;
             _jsonMetadataTranslatedFileName = translatedJsonTempFile;
             if (!errorMsg.isEmpty()) {
@@ -367,12 +359,10 @@ void RequestMetaDataTypeStateMachine::_requestTranslate()
 
     // The translation file comes through the downloader that the metadata files use
     _transferInFlight = Transfer::Http;
-    if (!_compMgr->translation()->downloadAndTranslate(_jsonTranslationFileName,
-                                                       _jsonMetadataFileName,
-                                                       ComponentInformationManager::cachedFileMaxAgeSec,
-                                                       typeToString())) {
+    if (!_compMgr->translation()->downloadAndTranslate(_jsonTranslationFileName, _jsonMetadataFileName, ComponentInformationManager::cachedFileMaxAgeSec, typeToString())) {
         _transferInFlight = Transfer::None;
-        qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": translation skipped (English locale, locale unavailable, or download failure), using untranslated metadata";
+        qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString()
+                                                    << ": translation skipped (English locale, locale unavailable, or download failure), using untranslated metadata";
         _stateRequestTranslate->complete();
     }
 }
@@ -401,17 +391,17 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
     const char* sourceLabel = _metadataIsFallback ? "(fallback)" : "(primary)";
     if (success) {
         if (translated) {
-            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ":" << _metadataSourceToString(_metadataSource)
-                                                    << sourceLabel << "(translated)" << _metadataUri;
+            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ":" << _metadataSourceToString(_metadataSource) << sourceLabel << "(translated)" << _metadataUri;
         } else {
-            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ":" << _metadataSourceToString(_metadataSource)
-                                                    << sourceLabel << _metadataUri;
+            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ":" << _metadataSourceToString(_metadataSource) << sourceLabel << _metadataUri;
         }
     } else {
         const QString failureMsg = QStringLiteral("%1 : failed to load metadata (primary and fallback) %2")
-                .arg(typeToString(), _metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri);
-        if (_compInfo->vehicle->apmFirmware()) {
-            // ArduPilot doesn't support the component metadata protocol, so failure is expected
+                                       .arg(typeToString(), _uriForLogging(_metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri));
+        const FirmwarePlugin* const firmwarePlugin = _compInfo->vehicle->firmwarePlugin();
+        // Without a link the vehicle went away during the request, which says nothing about its metadata
+        const bool disconnected = _compInfo->vehicle->vehicleLinkManager()->primaryLink().expired();
+        if (disconnected || (firmwarePlugin && !firmwarePlugin->expectsComponentMetadata())) {
             qCDebug(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
         } else {
             qCWarning(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
@@ -422,22 +412,32 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
 const char* RequestMetaDataTypeStateMachine::_metadataSourceToString(MetadataSource source)
 {
     switch (source) {
-    case MetadataSource::Cache: return "loaded from cache";
-    case MetadataSource::FTP:   return "downloaded via FTP";
-    case MetadataSource::HTTP:  return "downloaded via HTTP";
-    case MetadataSource::None:  return "not available";
+    case MetadataSource::Cache:
+        return "loaded from cache";
+    case MetadataSource::FTP:
+        return "downloaded via FTP";
+    case MetadataSource::HTTP:
+        return "downloaded via HTTP";
+    case MetadataSource::None:
+        return "not available";
     }
     return "unknown";
 }
 
-void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, const QString& cacheFileTag,
-                                                   bool crcValid, const QString& uri, QString& outputFileName,
+void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, const QString& cacheFileTag, bool crcValid, const QString& uri, QString& outputFileName,
                                                    bool trackMetadataSource)
 {
     outputFileName.clear();
 
     if (!_compInfo->available() || uri.isEmpty()) {
         qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": metadata not available, skipping download";
+        state->complete();
+        return;
+    }
+
+    // The URI comes from the vehicle, and QGCFileDownload reads anything that is not an HTTP URL as a local file
+    if (!_uriIsMAVLinkFTP(uri) && !QGCNetworkHelper::isValidHttpUrl(uri)) {
+        qCWarning(RequestMetaDataTypeStateMachineLog) << typeToString() << ": unsupported or malformed URI, skipping download" << _uriForLogging(uri);
         state->complete();
         return;
     }
@@ -473,28 +473,23 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
             _metadataUri = uri;
         }
         FTPManager* const ftpManager = _compInfo->vehicle->ftpManager();
-        state->connectToCompletion(
-            ftpManager, &FTPManager::downloadComplete,
-            [this, state, output, cacheFileTag, crcValid](const QString& fileName, const QString& errorMsg) {
-                qCDebug(RequestMetaDataTypeStateMachineLog)
-                    << "FTP download complete fileName:errorMsg" << fileName << errorMsg;
-                _transferInFlight = Transfer::None;
-                if (errorMsg.isEmpty()) {
-                    *output = _downloadCompleteJsonWorker(fileName, cacheFileTag, crcValid);
-                } else {
-                    qCDebug(RequestMetaDataTypeStateMachineLog)
-                        << typeToString() << ": FTP download failed:" << errorMsg;
-                }
-                state->complete();
-            });
+        state->connectToCompletion(ftpManager, &FTPManager::downloadComplete, [this, state, output, cacheFileTag, crcValid](const QString& fileName, const QString& errorMsg) {
+            qCDebug(RequestMetaDataTypeStateMachineLog) << "FTP download complete fileName:errorMsg" << fileName << errorMsg;
+            _transferInFlight = Transfer::None;
+            if (errorMsg.isEmpty()) {
+                *output = _downloadCompleteJsonWorker(fileName, cacheFileTag, crcValid);
+            } else {
+                qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": FTP download failed:" << errorMsg;
+            }
+            state->complete();
+        });
         _transferInFlight = Transfer::Ftp;
         if (ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, QStandardPaths::writableLocation(QStandardPaths::TempLocation))) {
             // Throughput is measured from the first data packet (see _ftpDownloadProgress), not from here: the
             // leading session reset and open can take several seconds on a lossy link without saying anything
             // about transfer speed
             _downloadStartTime.invalidate();
-            state->connectWhileWaiting(ftpManager, &FTPManager::commandProgress,
-                                       [this](float progress) { _ftpDownloadProgress(progress); });
+            state->connectWhileWaiting(ftpManager, &FTPManager::commandProgress, [this](float progress) { _ftpDownloadProgress(progress); });
         } else {
             _transferInFlight = Transfer::None;
             qCWarning(RequestMetaDataTypeStateMachineLog) << "FTPManager::download returned failure";
@@ -508,17 +503,13 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
         QGCCachedFileDownload* const cachedFileDownload = _compMgr->_cachedFileDownload;
         state->connectToCompletion(
             cachedFileDownload, &QGCCachedFileDownload::finished,
-            [this, state, output, cacheFileTag, crcValid](bool success, const QString& localFile,
-                                                          const QString& errorMsg, bool fromCache) {
-                qCDebug(RequestMetaDataTypeStateMachineLog)
-                    << "HTTP download complete success:localFile:errorMsg:fromCache" << success << localFile << errorMsg
-                    << fromCache;
+            [this, state, output, cacheFileTag, crcValid](bool success, const QString& localFile, const QString& errorMsg, bool fromCache) {
+                qCDebug(RequestMetaDataTypeStateMachineLog) << "HTTP download complete success:localFile:errorMsg:fromCache" << success << localFile << errorMsg << fromCache;
                 _transferInFlight = Transfer::None;
                 if (success && errorMsg.isEmpty()) {
                     *output = _downloadCompleteJsonWorker(localFile, cacheFileTag, crcValid);
                 } else {
-                    qCDebug(RequestMetaDataTypeStateMachineLog)
-                        << typeToString() << ": HTTP download failed:" << errorMsg;
+                    qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": HTTP download failed:" << errorMsg;
                 }
                 state->complete();
             });
@@ -533,14 +524,27 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
     }
 }
 
-QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QString& fileName,
-                                                                     const QString& cacheFileTag, bool crcValid)
+QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QString& fileName, const QString& cacheFileTag, bool crcValid)
 {
-    const QString tempPath =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath(cacheFileTag);
-    QString outputFileName = QGCCompression::decompressIfNeeded(fileName, tempPath);
-    if (outputFileName.isEmpty()) {
-        qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag;
+    QString outputFileName = fileName;
+    if (Compression::isCompressedFile(fileName)) {
+        QByteArray json;
+        const Compression::Outcome outcome = Compression::decompressFileToMemory(fileName, json, Compression::kMaxMetadataBytes);
+        // The HTTP downloader keeps its own copy in its cache
+        (void) QFile::remove(fileName);
+        if (!outcome) {
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "Inflate of compressed json failed" << cacheFileTag << outcome.description();
+            return {};
+        }
+        // Under a name that no other QGC uses, as two of them can ask vehicles for the same file
+        QTemporaryFile jsonFile(QDir::temp().filePath(QStringLiteral("qgc_metadata_XXXXXX.json")));
+        if (!jsonFile.open() || (jsonFile.write(json) != json.size()) || !jsonFile.flush()) {
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "Could not write the inflated json" << cacheFileTag << jsonFile.errorString();
+            return {};
+        }
+        // Moved into the cache below, or removed once it has been read (_completeRequest())
+        jsonFile.setAutoRemove(false);
+        outputFileName = jsonFile.fileName();
     }
 
     if (crcValid) {
@@ -563,17 +567,17 @@ void RequestMetaDataTypeStateMachine::_cancelTransfer()
     // Nothing is left to cancel once the completion has been handled. The two calls report the end of the
     // download on the signals that the state, which is being left, has stopped listening to.
     switch (std::exchange(_transferInFlight, Transfer::None)) {
-        case Transfer::None:
-            break;
-        case Transfer::Ftp:
-            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling FTP download";
-            // Gives the FTP session of the vehicle back, which a fallback over FTP needs
-            _compInfo->vehicle->ftpManager()->cancelDownload();
-            break;
-        case Transfer::Http:
-            qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling HTTP download";
-            _compMgr->_cachedFileDownload->cancel();
-            break;
+    case Transfer::None:
+        break;
+    case Transfer::Ftp:
+        qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling FTP download";
+        // Gives the FTP session of the vehicle back, which a fallback over FTP needs
+        _compInfo->vehicle->ftpManager()->cancelDownload();
+        break;
+    case Transfer::Http:
+        qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling HTTP download";
+        _compMgr->_cachedFileDownload->cancel();
+        break;
     }
 }
 
@@ -584,17 +588,22 @@ void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
         return;
     }
 
-    int elapsedSec = _downloadStartTime.elapsed() / 1000;
-    float totalDownloadTime = elapsedSec / progress;
+    const qint64 elapsedMs = _downloadStartTime.elapsed();
+    const double totalDownloadTime = (static_cast<double>(elapsedMs) / 1000.0) / progress;
 
     // Abort download if it's too slow (e.g. over telemetry link) and use the fallback. This sits in front of
     // parameter load, so decide as soon as the projection is trustworthy rather than after a fixed 10s.
-    const int minElapsedSec = 5;
     const int maxDownloadTimeSec = 40;
-    if (elapsedSec > minElapsedSec && progress < 0.5 && totalDownloadTime > maxDownloadTimeSec) {
+    if (elapsedMs > _slowDownloadCheckMs && progress < 0.5 && totalDownloadTime > maxDownloadTimeSec) {
         qCDebug(RequestMetaDataTypeStateMachineLog) << "Slow download, aborting. Total time (s):" << totalDownloadTime;
         _compInfo->vehicle->ftpManager()->cancelDownload();
     }
+}
+
+QString RequestMetaDataTypeStateMachine::_uriForLogging(const QString& uri)
+{
+    // A MAVLink FTP URI has no credentials to hide, and is not a URL that the redaction can parse
+    return _uriIsMAVLinkFTP(uri) ? uri : QGCNetworkHelper::redactedUrlForLogging(uri);
 }
 
 bool RequestMetaDataTypeStateMachine::_uriIsMAVLinkFTP(const QString& uri)

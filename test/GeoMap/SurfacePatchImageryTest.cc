@@ -63,7 +63,8 @@ int rowsReportingImage(const SurfacePatchModel& model)
 class FailingReply : public QNetworkReply
 {
 public:
-    explicit FailingReply(const QNetworkRequest& request, QObject* parent) : QNetworkReply(parent)
+    explicit FailingReply(const QNetworkRequest& request, QObject* parent)
+        : QNetworkReply(parent)
     {
         setRequest(request);
         setOperation(QNetworkAccessManager::GetOperation);
@@ -115,7 +116,7 @@ void SurfacePatchImageryTest::_imagesArriveForAllPatches()
     model.setMapType(type);
 
     QCOMPARE_GT(model.rowCount(), 0);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 }
 
 void SurfacePatchImageryTest::_emptyMapTypeDisablesImagery()
@@ -128,7 +129,7 @@ void SurfacePatchImageryTest::_emptyMapTypeDisablesImagery()
     SurfacePatchModel model;
     attach(model, scene, camera);
     model.setMapType(type);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 
     // Clearing the map type drops all imagery and stops requesting
     model.setMapType(QString());
@@ -159,11 +160,11 @@ void SurfacePatchImageryTest::_mapTypeSwitchRefetches()
     SurfacePatchModel model;
     attach(model, scene, camera);
     model.setMapType(types.first());
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 
     // Provider switch clears delivered images, then refetches for the new provider
     model.setMapType(types.last());
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
     QCOMPARE(model.mapType(), types.last());
 }
 
@@ -177,7 +178,7 @@ void SurfacePatchImageryTest::_fallbackCoversLodChanges()
     SurfacePatchModel model;
     attach(model, scene, camera);
     model.setMapType(type);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 
     // Zoom in (LOD refines): every new patch lies inside previously imaged
     // ground and must immediately drape an ancestor fallback -- no flash
@@ -214,7 +215,7 @@ void SurfacePatchImageryTest::_imagesRecoverAfterGestureChurn()
     SurfacePatchModel model;
     attach(model, scene, camera);
     model.setMapType(type);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 
     // Drag-like camera motion: per-frame poses with the event loop pumped
     // between frames, so async image deliveries and cancellations interleave
@@ -231,10 +232,7 @@ void SurfacePatchImageryTest::_imagesRecoverAfterGestureChurn()
 
     const QGeoCoordinate kPanned(kCenter.latitude() + 0.05, kCenter.longitude() + 0.05);
     const QList<Pose> waypoints = {
-        {kCenter, 0, 0, 2000},
-        {kCenter, 0, GeoMapCamera::kMaxTilt, 2000},
-        {kCenter, 0, GeoMapCamera::kMaxTilt, 200000},
-        {kPanned, 180, GeoMapCamera::kMaxTilt, 200000},
+        {kCenter, 0, 0, 2000},   {kCenter, 0, GeoMapCamera::kMaxTilt, 2000}, {kCenter, 0, GeoMapCamera::kMaxTilt, 200000}, {kPanned, 180, GeoMapCamera::kMaxTilt, 200000},
         {kPanned, 180, 70, 500},
     };
     constexpr int kStepsPerSegment = 30;
@@ -244,19 +242,17 @@ void SurfacePatchImageryTest::_imagesRecoverAfterGestureChurn()
         for (int step = 1; step <= kStepsPerSegment; step++) {
             const qreal t = qreal(step) / kStepsPerSegment;
             const QGeoCoordinate center(
-                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t),
-                from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
-            camera.lookAt(center, from.heading + ((to.heading - from.heading) * t),
-                          from.tilt + ((to.tilt - from.tilt) * t),
-                          from.distance * std::pow(to.distance / from.distance, t));
+                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t), from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
+            camera.lookAt(
+                center, from.heading + ((to.heading - from.heading) * t), from.tilt + ((to.tilt - from.tilt) * t), from.distance * std::pow(to.distance / from.distance, t));
             QCoreApplication::processEvents();  // one frame: deliveries land mid-gesture
         }
         // Camera stops: every patch must end up imaged. A row whose
         // hasTileImage never turns true renders the dark loading fallback
         // forever - the visible "hole" from the field report.
         model.drainUpdates();
-        QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), 10000);
-        QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), TestTimeout::longMs());
+        QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::longMs());
     }
 }
 
@@ -272,7 +268,7 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
     model.setTileImageNetworkManager(&nam);
     attach(model, scene, camera);
     model.setMapType(type);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 
     // Transient imagery outage: cache lookups miss and the network fallback
     // fails while a pan brings in new patches (the field scenario: gesture
@@ -285,16 +281,16 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
     camera.setCenter(QGeoCoordinate(kCenter.latitude() + 0.02, kCenter.longitude() + 0.02));
     model.drainUpdates();
     QCOMPARE_GT(model.rowCount(), 0);
-    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, 10000);  // all outage-era requests resolved
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, TestTimeout::longMs());  // all outage-era requests resolved
     QCOMPARE_GT(nam.requestCount, 0);
-    QCOMPARE_LT(rowsWithImage(model), model.rowCount());             // the outage left imageless patches
+    QCOMPARE_LT(rowsWithImage(model), model.rowCount());                             // the outage left imageless patches
     verifyExpectedLogMessage();
     // Outage ends with the camera at rest: every resident patch must still
     // end up imaged. A row stuck without image (or fallback) renders the dark
     // loading fallback forever - the visible "hole" from the field report.
     UnitTestTileGenerator::setForcedMissCount(0);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), 10000);
-    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::longMs());
 }
 
-UT_REGISTER_TEST(SurfacePatchImageryTest, TestLabel::Integration)
+UT_REGISTER_TEST(SurfacePatchImageryTest)

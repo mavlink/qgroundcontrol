@@ -11,24 +11,15 @@ qt_add_qml_module(
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
-        MapItems/MapLineArrow.qml
-        MapItems/MissionItemIndicator.qml
-        MapItems/MissionItemIndicatorDrag.qml
-        MapItems/MissionItemIndicatorGroup.qml
         MapItems/MissionItemSelectionPanel.qml
-        MapItems/MissionLineView.qml
-        MapItems/QGCMapCircleVisuals.qml
-        MapItems/QGCMapPolygonVisuals.qml
-        MapItems/QGCMapPolylineVisuals.qml
         MapItems/SplitIndicator.qml
-        MapItems/VehicleMapItem.qml
         Widgets/CenterMapDropButton.qml
-        Widgets/CenterMapDropPanel.qml
         Widgets/CompassDial.qml
         Widgets/CompassHeadingIndicator.qml
         Widgets/HorizontalCompassAttitude.qml
         Widgets/IntegratedAttitudeIndicator.qml
         Widgets/IntegratedCompassAttitude.qml
+        Widgets/MapFit.js
         Widgets/MapFitFunctions.qml
         Widgets/PhotoVideoControl.qml
         Widgets/QGCArtificialHorizon.qml
@@ -36,7 +27,6 @@ qt_add_qml_module(
         Widgets/QGCCompassWidget.qml
         Widgets/QGCPitchIndicator.qml
         Widgets/VerticalCompassAttitude.qml
-        FlightMap.qml
         MapScale.qml
     NO_PLUGIN
 )
@@ -80,8 +70,6 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapCenter.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapCenterBlack.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapDrawShape.svg"
-        "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapHome.svg"
-        "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapHomeBlack.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapSync.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapSyncBlack.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/MapSyncChanged.svg"

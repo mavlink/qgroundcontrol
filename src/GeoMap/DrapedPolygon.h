@@ -30,7 +30,7 @@ struct Vertex
 /// Where a polygon edge enters or leaves a surface triangle
 struct Crossing
 {
-    qsizetype edge = 0;  ///< from vertex edge to the next one of its ring, counting the holes' after the outer ring's
+    qsizetype edge = 0;     ///< from vertex edge to the next one of its ring, counting the holes' after the outer ring's
     double fraction = 0.0;  ///< 0..1 along the edge
     double height = 0.0;
 };
@@ -63,8 +63,7 @@ public:
     /// vertices, with a point wherever an edge crosses from one surface triangle to another, from the crossings of
     /// every piece. heightAt answers the height of ring vertices no surface triangle covers. Empty without a polygon.
     /// Each hole follows as a closed line of its own, after a vertex that isBreak().
-    QList<Vertex> outline(const QList<QList<Crossing>>& crossings,
-                          const std::function<double(const QPointF&)>& heightAt) const;
+    QList<Vertex> outline(const QList<QList<Crossing>>& crossings, const std::function<double(const QPointF&)>& heightAt) const;
 
 private:
     using Corners = std::array<QPointF, 3>;
@@ -84,7 +83,7 @@ private:
     QList<qsizetype> _ringStarts;  ///< the first vertex of each of them
     QList<qsizetype> _edgeEnds;    ///< by vertex, the vertex its edge goes to
     bool _closed = true;
-    QList<Corners> _parts;  ///< the polygon as counterclockwise triangles
+    QList<Corners> _parts;         ///< the polygon as counterclockwise triangles
     QList<QRectF> _partBounds;
 
     // A grid over the ring's bounds, so that a surface triangle only meets the edges and parts near it: a polygon

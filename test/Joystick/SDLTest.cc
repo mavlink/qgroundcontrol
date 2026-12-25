@@ -1,25 +1,15 @@
 #include "SDLTest.h"
 
+#include <QtCore/QRegularExpression>
+
 #include "JoystickSDL.h"
 #include "SDLJoystick.h"
 #include "SDLPlatform.h"
-
-#include <QtCore/QRegularExpression>
 
 void SDLTest::initTestCase()
 {
     UnitTest::initTestCase();
     QVERIFY(JoystickSDL::init());
-}
-
-void SDLTest::init()
-{
-    UnitTest::init();
-}
-
-void SDLTest::cleanup()
-{
-    UnitTest::cleanup();
 }
 
 //-----------------------------------------------------------------------------
@@ -41,12 +31,9 @@ void SDLTest::_versionInfoTest()
     int major = parts[0].toInt(&ok);
     QVERIFY2(ok, "Major version should be numeric");
     QVERIFY2(major >= 3, "Should be SDL3 or higher");
-    int minor = parts[1].toInt(&ok);
+    (void) parts[1].toInt(&ok);
     QVERIFY2(ok, "Minor version should be numeric");
-    Q_UNUSED(minor);
-    // Revision may or may not be available - just verify no crash
-    QString revision = SDLPlatform::getRevision();
-    Q_UNUSED(revision);
+    (void) SDLPlatform::getRevision();
 }
 
 //-----------------------------------------------------------------------------
@@ -57,48 +44,25 @@ void SDLTest::_platformDetectionTest()
     // Test that platform name is valid
     QString platform = SDLPlatform::getPlatform();
     QVERIFY2(!platform.isEmpty(), "Platform name should not be empty");
-    // Verify platform-specific detection
+    // Exactly one platform is detected, and it is the one this was built for
+    const QList<bool> detected{SDLPlatform::isAndroid(), SDLPlatform::isWindows(), SDLPlatform::isMacOS(), SDLPlatform::isLinux(), SDLPlatform::isIOS()};
+    QCOMPARE(detected.count(true), 1);
 #if defined(Q_OS_ANDROID)
     QVERIFY(SDLPlatform::isAndroid());
-    QVERIFY(!SDLPlatform::isWindows());
-    QVERIFY(!SDLPlatform::isMacOS());
-    QVERIFY(!SDLPlatform::isLinux());
-    QVERIFY(!SDLPlatform::isIOS());
 #elif defined(Q_OS_WIN)
     QVERIFY(SDLPlatform::isWindows());
-    QVERIFY(!SDLPlatform::isAndroid());
-    QVERIFY(!SDLPlatform::isMacOS());
-    QVERIFY(!SDLPlatform::isLinux());
-    QVERIFY(!SDLPlatform::isIOS());
 #elif defined(Q_OS_MACOS)
     QVERIFY(SDLPlatform::isMacOS());
-    QVERIFY(!SDLPlatform::isAndroid());
-    QVERIFY(!SDLPlatform::isWindows());
-    QVERIFY(!SDLPlatform::isLinux());
-    QVERIFY(!SDLPlatform::isIOS());
 #elif defined(Q_OS_IOS)
     QVERIFY(SDLPlatform::isIOS());
-    QVERIFY(!SDLPlatform::isAndroid());
-    QVERIFY(!SDLPlatform::isWindows());
-    QVERIFY(!SDLPlatform::isMacOS());
-    QVERIFY(!SDLPlatform::isLinux());
 #elif defined(Q_OS_LINUX)
     QVERIFY(SDLPlatform::isLinux());
-    QVERIFY(!SDLPlatform::isAndroid());
-    QVERIFY(!SDLPlatform::isWindows());
-    QVERIFY(!SDLPlatform::isMacOS());
-    QVERIFY(!SDLPlatform::isIOS());
 #endif
-    // These functions should not crash regardless of platform
-    // Return values are platform-dependent
-    bool isTablet = SDLPlatform::isTablet();
-    bool isTV = SDLPlatform::isTV();
-    bool isDeX = SDLPlatform::isDeXMode();
-    bool isChromebook = SDLPlatform::isChromebook();
-    Q_UNUSED(isTablet);
-    Q_UNUSED(isTV);
-    Q_UNUSED(isDeX);
-    Q_UNUSED(isChromebook);
+    // Platform-dependent results: these only have to be callable
+    (void) SDLPlatform::isTablet();
+    (void) SDLPlatform::isTV();
+    (void) SDLPlatform::isDeXMode();
+    (void) SDLPlatform::isChromebook();
 }
 
 //-----------------------------------------------------------------------------
@@ -210,11 +174,10 @@ void SDLTest::_androidFunctionsTest()
     // Test permission request - on non-Android, callback should be called with true
     bool callbackCalled = false;
     bool grantedValue = false;
-    bool requestResult =
-        SDLPlatform::requestAndroidPermission(QStringLiteral("android.permission.CAMERA"), [&](bool granted) {
-            callbackCalled = true;
-            grantedValue = granted;
-        });
+    bool requestResult = SDLPlatform::requestAndroidPermission(QStringLiteral("android.permission.CAMERA"), [&](bool granted) {
+        callbackCalled = true;
+        grantedValue = granted;
+    });
 #ifdef Q_OS_ANDROID
     QVERIFY2(requestResult, "Permission request should be initiated on Android");
     // Note: On Android, callback is async, so we can't verify it immediately
@@ -307,63 +270,10 @@ void SDLTest::_threadSafetyTest()
 }
 
 //-----------------------------------------------------------------------------
-// Pre-Open Device Query Tests
-//-----------------------------------------------------------------------------
-void SDLTest::_preOpenDeviceQueryTest()
-{
-    const QString testName = QStringLiteral("Pre-Open Query Test Joystick");
-    // Create a virtual joystick to query
-    int instanceId = SDLJoystick::createVirtualJoystick(testName, 6, 12, 1);
-    QVERIFY2(instanceId >= 0, "Virtual joystick creation should succeed");
-    // Test all pre-open query functions
-    QString name = SDLJoystick::getNameForInstanceId(instanceId);
-    QCOMPARE(name, testName);
-    QString path = SDLJoystick::getPathForInstanceId(instanceId);
-    Q_UNUSED(path);  // May be empty for virtual
-    QString guid = SDLJoystick::getGUIDForInstanceId(instanceId);
-    QVERIFY2(!guid.isEmpty(), "GUID should not be empty");
-    int vendor = SDLJoystick::getVendorForInstanceId(instanceId);
-    Q_UNUSED(vendor);   // 0 for virtual
-    int product = SDLJoystick::getProductForInstanceId(instanceId);
-    Q_UNUSED(product);  // 0 for virtual
-    int version = SDLJoystick::getProductVersionForInstanceId(instanceId);
-    Q_UNUSED(version);  // 0 for virtual
-    QString type = SDLJoystick::getTypeForInstanceId(instanceId);
-    Q_UNUSED(type);
-    QString realType = SDLJoystick::getRealTypeForInstanceId(instanceId);
-    Q_UNUSED(realType);
-    int playerIndex = SDLJoystick::getPlayerIndexForInstanceId(instanceId);
-    Q_UNUSED(playerIndex);  // -1 if not set
-    QString connectionState = SDLJoystick::getConnectionStateForInstanceId(instanceId);
-    QVERIFY2(!connectionState.isEmpty(), "Connection state should have a string");
-    // Test with invalid instance ID
-    QString invalidName = SDLJoystick::getNameForInstanceId(-1);
-    QVERIFY2(invalidName.isEmpty(), "Invalid ID should return empty name");
-    // For invalid IDs, SDL returns a zeroed GUID (32 zeros), not an empty string
-    QString invalidGuid = SDLJoystick::getGUIDForInstanceId(-1);
-    bool isZeroedGuid = (invalidGuid == QStringLiteral("00000000000000000000000000000000"));
-    bool isEmptyGuid = invalidGuid.isEmpty();
-    QVERIFY2(isZeroedGuid || isEmptyGuid, "Invalid ID should return zeroed or empty GUID");
-    // Clean up
-    bool destroyed = SDLJoystick::destroyVirtualJoystick(instanceId);
-    QVERIFY2(destroyed, "Virtual joystick destruction should succeed");
-}
-
-//-----------------------------------------------------------------------------
 // Type/String Conversion Tests
 //-----------------------------------------------------------------------------
 void SDLTest::_gamepadTypeConversionTest()
 {
-    // Test that all standard gamepad types return non-empty strings
-    // SDL_GAMEPAD_TYPE enum values may vary by SDL version
-    for (int type = 0; type <= 10; ++type) {
-        QString typeStr = SDLJoystick::gamepadTypeToString(type);
-        // Type 0 is unknown, others should have names
-        if (type > 0) {
-            // Some types may not exist in all SDL versions
-            Q_UNUSED(typeStr);
-        }
-    }
     // Test display names
     QString unknownDisplay = SDLJoystick::gamepadTypeDisplayName(0);
     QVERIFY2(!unknownDisplay.isEmpty(), "Unknown type should have a display name");
@@ -382,9 +292,8 @@ void SDLTest::_gamepadAxisConversionTest()
 {
     // Test all standard axes (0-5 in SDL3)
     // 0=LeftX, 1=LeftY, 2=RightX, 3=RightY, 4=LeftTrigger, 5=RightTrigger
-    const QStringList expectedAxes = {QStringLiteral("leftx"),       QStringLiteral("lefty"),
-                                      QStringLiteral("rightx"),      QStringLiteral("righty"),
-                                      QStringLiteral("lefttrigger"), QStringLiteral("righttrigger")};
+    const QStringList expectedAxes = {
+        QStringLiteral("leftx"), QStringLiteral("lefty"), QStringLiteral("rightx"), QStringLiteral("righty"), QStringLiteral("lefttrigger"), QStringLiteral("righttrigger")};
     for (int i = 0; i < expectedAxes.size(); ++i) {
         QString axisStr = SDLJoystick::gamepadAxisToString(i);
         QVERIFY2(!axisStr.isEmpty(), qPrintable(QString("Axis %1 should have a name").arg(i)));
@@ -438,21 +347,12 @@ void SDLTest::_connectionStateConversionTest()
 //-----------------------------------------------------------------------------
 void SDLTest::_guidInfoTest()
 {
-    // Test with a valid GUID format (32 hex characters)
-    QString testGuid = QStringLiteral("03000000010000000100000001000000");
-    QVariantMap info = SDLJoystick::getGUIDInfo(testGuid);
-    // The map should have some content (keys may vary by SDL version)
-    // Just verify it returns without crashing
-    Q_UNUSED(info);
-    // Test with empty GUID - should not crash
-    QVariantMap emptyInfo = SDLJoystick::getGUIDInfo(QString());
-    Q_UNUSED(emptyInfo);
-    // Test with invalid GUID - should not crash
-    QVariantMap invalidInfo = SDLJoystick::getGUIDInfo(QStringLiteral("invalid"));
-    Q_UNUSED(invalidInfo);
-    // Test getMappingForGUID - just verify it doesn't crash
-    QString mapping = SDLJoystick::getMappingForGUID(testGuid);
-    Q_UNUSED(mapping);  // May be empty if no mapping exists
+    // The content varies by SDL version, so valid, empty and invalid GUIDs only have to be accepted
+    const QString testGuid = QStringLiteral("03000000010000000100000001000000");
+    (void) SDLJoystick::getGUIDInfo(testGuid);
+    (void) SDLJoystick::getGUIDInfo(QString());
+    (void) SDLJoystick::getGUIDInfo(QStringLiteral("invalid"));
+    (void) SDLJoystick::getMappingForGUID(testGuid);
 }
 
 //-----------------------------------------------------------------------------
@@ -461,35 +361,32 @@ void SDLTest::_guidInfoTest()
 void SDLTest::_virtualJoystickTest()
 {
     const QString testName = QStringLiteral("SDL Test Virtual Joystick");
-    // Create a virtual joystick
-    int instanceId = SDLJoystick::createVirtualJoystick(testName, 4, 8, 1);
+    const int instanceId = SDLJoystick::createVirtualJoystick(testName, 6, 12, 1);
     QVERIFY2(instanceId >= 0, "Virtual joystick creation should succeed");
-    // Verify it's recognized as virtual
-    QVERIFY2(SDLJoystick::isVirtualJoystick(instanceId), "Should be recognized as virtual");
-    // Query device info
-    QString name = SDLJoystick::getNameForInstanceId(instanceId);
-    QCOMPARE(name, testName);
-    // Get path - may be empty for virtual joysticks
-    QString path = SDLJoystick::getPathForInstanceId(instanceId);
-    Q_UNUSED(path);
-    // Get GUID - should return something
-    QString guid = SDLJoystick::getGUIDForInstanceId(instanceId);
-    QVERIFY2(!guid.isEmpty(), "Virtual joystick should have a GUID");
-    // Player index may be -1 if not set
-    int playerIndex = SDLJoystick::getPlayerIndexForInstanceId(instanceId);
-    Q_UNUSED(playerIndex);
-    // Type should be returned
-    QString type = SDLJoystick::getTypeForInstanceId(instanceId);
-    Q_UNUSED(type);
-    // Clean up
-    bool destroyed = SDLJoystick::destroyVirtualJoystick(instanceId);
-    QVERIFY2(destroyed, "Virtual joystick destruction should succeed");
-    // After destruction, should not be virtual anymore
-    QVERIFY2(!SDLJoystick::isVirtualJoystick(instanceId), "Should not be virtual after destruction");
-    // Destroying again should fail gracefully
+    QVERIFY(SDLJoystick::isVirtualJoystick(instanceId));
+
+    // Device queries work before the joystick is opened
+    QCOMPARE(SDLJoystick::getNameForInstanceId(instanceId), testName);
+    (void) SDLJoystick::getPathForInstanceId(instanceId);  // may be empty for virtual joysticks
+    QVERIFY(!SDLJoystick::getGUIDForInstanceId(instanceId).isEmpty());
+    QVERIFY(!SDLJoystick::getTypeForInstanceId(instanceId).isEmpty());
+    QVERIFY(!SDLJoystick::getRealTypeForInstanceId(instanceId).isEmpty());
+    QVERIFY(!SDLJoystick::getConnectionStateForInstanceId(instanceId).isEmpty());
+    QCOMPARE(SDLJoystick::getVendorForInstanceId(instanceId), 0);
+    QCOMPARE(SDLJoystick::getProductForInstanceId(instanceId), 0);
+    QVERIFY(SDLJoystick::getProductVersionForInstanceId(instanceId) >= 0);
+    QVERIFY(SDLJoystick::getPlayerIndexForInstanceId(instanceId) >= -1);
+    QCOMPARE(SDLJoystick::getInstanceIdFromPlayerIndex(-1), -1);
+
+    // Invalid instance ID: SDL returns a zeroed GUID rather than an empty string
+    QVERIFY(SDLJoystick::getNameForInstanceId(-1).isEmpty());
+    const QString invalidGuid = SDLJoystick::getGUIDForInstanceId(-1);
+    QVERIFY(invalidGuid.isEmpty() || (invalidGuid == QString(32, QLatin1Char('0'))));
+
+    QVERIFY(SDLJoystick::destroyVirtualJoystick(instanceId));
+    QVERIFY(!SDLJoystick::isVirtualJoystick(instanceId));
     ignoreLogMessage("qgc.utilities.sdl.joystick", QtWarningMsg, QRegularExpression("Failed to destroy virtual joystick"));
-    bool destroyedAgain = SDLJoystick::destroyVirtualJoystick(instanceId);
-    QVERIFY2(!destroyedAgain, "Destroying non-existent joystick should fail");
+    QVERIFY(!SDLJoystick::destroyVirtualJoystick(instanceId));
 }
 
 //-----------------------------------------------------------------------------
@@ -533,4 +430,4 @@ void SDLTest::_mappingManagementTest()
     QVERIFY2(updated, "Updating existing mapping should succeed");
 }
 
-UT_REGISTER_TEST(SDLTest, TestLabel::Unit, TestLabel::Joystick)
+UT_REGISTER_TEST(SDLTest)

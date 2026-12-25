@@ -9,23 +9,26 @@
 
 #include "FenceWallGeometry.h"
 
+#include <cmath>
+
 #include <QtCore/QPointF>
 #include <QtCore/qminmax.h>
 #include <QtCore/qnumeric.h>
-
-#include <cmath>
 
 #include "GeoScene.h"
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 
 namespace {
+
 constexpr double kMaxSegmentMeters = 50.0;  ///< bottom-edge terrain-following resolution
 constexpr int kMaxSubdivisionsPerEdge = 64;
 constexpr int kFloatsPerVertex = 3;
+
 }  // namespace
 
-FenceWallGeometry::FenceWallGeometry(QQuick3DObject* parent) : QQuick3DGeometry(parent)
+FenceWallGeometry::FenceWallGeometry(QQuick3DObject* parent)
+    : QQuick3DGeometry(parent)
 {
     _rebuild();
 }
@@ -156,9 +159,13 @@ void FenceWallGeometry::_rebuild()
     float* vertex = reinterpret_cast<float*>(vertexData.data());
     QVector3D minBounds;
     QVector3D maxBounds;
+    double previousWorldX = anchorWorld.x();
     for (qsizetype i = 0; i < points.size(); i++) {
         const QPointF world = TileMath::geoToWorld(points[i]);
-        const float x = static_cast<float>(world.x() - anchorWorld.x());
+        // The copy nearest to the point before: a fence over the antimeridian carries on across it
+        const double worldX = TileMath::unwrapWorldX(world.x(), previousWorldX);
+        previousWorldX = worldX;
+        const float x = static_cast<float>(worldX - anchorWorld.x());
         const float y = static_cast<float>(world.y() - anchorWorld.y());
         const float zBottom = static_cast<float>((_terrainHeight(points[i]) - anchorTerrain) * verticalScale);
         *vertex++ = x;

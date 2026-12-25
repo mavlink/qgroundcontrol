@@ -1,10 +1,12 @@
 about ZED-F9P hardware reporting PROTVER 20.30
 request type=ublox role=rtk-base mode=survey-in accuracy=1.2500m duration=60s compact=0 persistent=0 baud=115200
-configure configured=1 baud=115200->115200 failure=none ready=1 elapsed=20ms
+configure configured=1 baud=115200->115200 failure=none ready=1 elapsed=520ms
   identity "ZED-F9P HPG 1.32"
   baud 115200 configured
   write "UBX-MON-VER" 8 acknowledged required
     b5620a0400000e34
+  write "UBX-NAV-SVIN before configuration" 8 readback-verified required
+    b562013b00003cb5
   write "UBX-CFG-PRT" 48 acknowledged required
     b5620600280001000000d008000000c20100010021000000000003000000d008
     000000c201000100230000000000ae18
@@ -48,6 +50,8 @@ configure configured=1 baud=115200->115200 failure=none ready=1 elapsed=20ms
     00000000000000000000000000009f93
   write "UBX-CFG-TMODE3 disabled readback" 8 readback-verified required
     b56206710000776b
+  write "UBX-CFG-RST GNSS hot start" 12 written required
+    b56206040400000002001068
   write "UBX-NAV-SVIN stopped" 8 readback-verified required
     b562013b00003cb5
   write "UBX-CFG-TMODE3" 48 acknowledged required

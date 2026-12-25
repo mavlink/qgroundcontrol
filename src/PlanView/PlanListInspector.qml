@@ -123,6 +123,8 @@ Item {
 
             anchors.fill:   parent
             cursorShape:    Qt.SizeVerCursor
+            // The drag handlers of the map under the panel would otherwise take the drag over once it moves
+            preventStealing: true
 
             onPressed: (mouse) => {
                 startY = mapToItem(root, mouse.x, mouse.y).y

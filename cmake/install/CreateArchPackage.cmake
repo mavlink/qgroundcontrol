@@ -58,10 +58,8 @@ configure_file("${CMAKE_SOURCE_DIR}/deploy/linux/PKGBUILD.in" "${_qgc_arch_dir}/
 # BUILDDIR keeps makepkg scratch out of the source tree.
 add_custom_target(
     qgc-package
-    COMMAND "${CMAKE_COMMAND}" "-DQGC_NATIVE_PACKAGE_VERSION=${QGC_ARCH_PKGVER}" -P
-            "${CMAKE_SOURCE_DIR}/cmake/install/ValidatePackageVersion.cmake"
-    COMMAND "${CMAKE_COMMAND}" -E env "PKGDEST=${CMAKE_BINARY_DIR}" "BUILDDIR=${_qgc_arch_dir}" makepkg -f --noconfirm
-            --nodeps --skipinteg
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_NATIVE_PACKAGE_VERSION=${QGC_ARCH_PKGVER}" -P "${CMAKE_SOURCE_DIR}/cmake/install/ValidatePackageVersion.cmake"
+    COMMAND "${CMAKE_COMMAND}" -E env "PKGDEST=${CMAKE_BINARY_DIR}" "BUILDDIR=${_qgc_arch_dir}" makepkg -f --noconfirm --nodeps --skipinteg
     WORKING_DIRECTORY "${_qgc_arch_dir}"
     DEPENDS ${CMAKE_PROJECT_NAME}
     VERBATIM

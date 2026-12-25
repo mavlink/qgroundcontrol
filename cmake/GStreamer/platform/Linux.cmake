@@ -29,15 +29,11 @@ endfunction()
 function(_qgc_gst_discover_linux_sdk)
     find_package(PkgConfig REQUIRED QUIET)
     if(GStreamer_ROOT_DIR)
-        file(GLOB _pc_files "${GStreamer_ROOT_DIR}/lib*/pkgconfig/gstreamer-1.0.pc"
-             "${GStreamer_ROOT_DIR}/lib/*/pkgconfig/gstreamer-1.0.pc"
-        )
+        file(GLOB _pc_files "${GStreamer_ROOT_DIR}/lib*/pkgconfig/gstreamer-1.0.pc" "${GStreamer_ROOT_DIR}/lib/*/pkgconfig/gstreamer-1.0.pc")
         if(NOT _pc_files)
             message(
-                FATAL_ERROR
-                    "GStreamer: no gstreamer-1.0.pc in ${GStreamer_ROOT_DIR}/lib*/pkgconfig or "
-                    "${GStreamer_ROOT_DIR}/lib/<multiarch>/pkgconfig; point GStreamer_ROOT_DIR at the "
-                    "prefix GStreamer is installed in."
+                FATAL_ERROR "GStreamer: no gstreamer-1.0.pc in ${GStreamer_ROOT_DIR}/lib*/pkgconfig or "
+                            "${GStreamer_ROOT_DIR}/lib/<multiarch>/pkgconfig; point GStreamer_ROOT_DIR at the " "prefix GStreamer is installed in."
             )
         endif()
         list(TRANSFORM _pc_files REPLACE "/gstreamer-1\\.0\\.pc$" "")
@@ -49,42 +45,39 @@ function(_qgc_gst_discover_linux_sdk)
     set(_layout "")
     foreach(
         _entry IN
-        ITEMS
-            "SDK_ROOT|gstreamer-1.0|prefix|REQUIRED"
-            "LIB_PATH|gstreamer-1.0|libdir|REQUIRED"
-            "INCLUDE_PATH|gstreamer-1.0|includedir|REQUIRED"
-            "PLUGIN_PATH|gstreamer-1.0|pluginsdir|REQUIRED"
-            "PLUGIN_SCANNER_PATH|gstreamer-1.0|pluginscannerdir|OPTIONAL"
-            "GIO_MODULE_PATH|gio-2.0|giomoduledir|OPTIONAL"
+        ITEMS "SDK_ROOT|gstreamer-1.0|prefix|REQUIRED" "LIB_PATH|gstreamer-1.0|libdir|REQUIRED" "INCLUDE_PATH|gstreamer-1.0|includedir|REQUIRED"
+              "PLUGIN_PATH|gstreamer-1.0|pluginsdir|REQUIRED" "PLUGIN_SCANNER_PATH|gstreamer-1.0|pluginscannerdir|OPTIONAL" "GIO_MODULE_PATH|gio-2.0|giomoduledir|OPTIONAL"
     )
-        string(REPLACE "|" ";" _entry "${_entry}")
-        list(GET _entry 0 _key)
-        list(GET _entry 1 _module)
-        list(GET _entry 2 _variable)
-        list(GET _entry 3 _need)
+        _qgc_gst_split_record("${_entry}" _key _module _variable _need)
         _qgc_gst_linux_pkg_variable(_value ${_module} ${_variable})
         if(_value)
             list(APPEND _layout ${_key} "${_value}")
         elseif(_need STREQUAL "REQUIRED")
             message(
-                FATAL_ERROR
-                    "GStreamer: pkg-config found no ${_module} (its '${_variable}' variable is empty). Install the "
-                    "GStreamer development packages (python3 -m tools.setup.install_dependencies) or set "
-                    "GStreamer_ROOT_DIR."
+                FATAL_ERROR "GStreamer: pkg-config found no ${_module} (its '${_variable}' variable is empty). Install the "
+                            "GStreamer development packages (python3 -m tools.setup.install_dependencies) or set " "GStreamer_ROOT_DIR."
             )
         endif()
     endforeach()
     qgc_gst_resolve_layout(${_layout})
-    _qgc_gst_return_discovery()
+    _qgc_gst_return_pkgconfig()
 endfunction()
 
 # Linux: plugins, the GIO modules for TLS and proxies, gst-plugin-scanner and the notice.
-# The libraries come from the AppImage's dependency deployment (cmake/install/CreateAppImage.cmake).
+# The distribution's libraries come from the AppImage's dependency deployment (cmake/install/CreateAppImage.cmake) or
+# from the packages a native package depends on; those of a GStreamer_ROOT_DIR, which no package has, are installed too.
 function(qgc_gst_install_linux_sdk app_name plugin_dest_out)
     qgc_gst_layout_get(PLUGIN_PATH _gst_plugin_path)
     qgc_gst_layout_get(PLUGIN_SCANNER_PATH _gst_scanner_path)
     qgc_gst_layout_get(GIO_MODULE_PATH _gst_gio_module_path)
+    qgc_gst_layout_get(PKGCONFIG_DIRS _gst_private)
     set(_plugin_dest "lib/gstreamer-1.0")
+    # The run paths of a build_gstreamer.py prefix reach lib from its own scanner directory.
+    set(_scanner_dest "lib/gstreamer1.0/gstreamer-1.0")
+    if(_gst_private)
+        set(_scanner_dest "libexec/gstreamer-1.0")
+        _qgc_gst_begin_runtime_closure()
+    endif()
     qgc_gst_install_plugins("${_gst_plugin_path}" "${_plugin_dest}" "libgst" "so")
     # glib-networking's GnuTLS backend and libproxy proxy resolver, and dconf's GSettings backend, through which
     # libproxy reads GNOME's proxy settings (it reads KDE's itself). glib-networking's GNOME resolver stays out: GIO
@@ -95,9 +88,12 @@ function(qgc_gst_install_linux_sdk app_name plugin_dest_out)
     # gstreamer-1.0.pc's pluginscannerdir (Debian lib/<multiarch>/gstreamer1.0/gstreamer-1.0, Fedora
     # libexec/gstreamer-1.0, Arch lib/gstreamer-1.0).
     if(EXISTS "${_gst_scanner_path}/gst-plugin-scanner")
-        install(PROGRAMS "${_gst_scanner_path}/gst-plugin-scanner" DESTINATION "lib/gstreamer1.0/gstreamer-1.0")
+        _qgc_gst_install_files("${_scanner_dest}" PROGRAMS "${_gst_scanner_path}/gst-plugin-scanner")
     else()
         message(WARNING "gst-plugin-scanner not found in ${_gst_scanner_path}; AppImage video may not " "work")
+    endif()
+    if(_gst_private)
+        _qgc_gst_install_runtime_closure(lib)
     endif()
     _qgc_gst_install_notice(share/licenses/gstreamer)
     set(${plugin_dest_out}

@@ -20,15 +20,19 @@ class AutoPilotPlugin : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(QVariantList vehicleComponents   READ vehicleComponents  NOTIFY vehicleComponentsChanged)    ///< List of VehicleComponent objects
-    Q_PROPERTY(bool         setupComplete       READ setupComplete      NOTIFY setupCompleteChanged)        ///< false: One or more vehicle components require setup
+
+    // clang-format off
+    Q_PROPERTY(QVariantList vehicleComponents READ vehicleComponents NOTIFY vehicleComponentsChanged)  ///< List of VehicleComponent objects
+    Q_PROPERTY(bool         setupComplete     READ setupComplete     NOTIFY setupCompleteChanged)  ///< false: One or more vehicle components require setup
+    // clang-format on
 
 public:
-    explicit AutoPilotPlugin(Vehicle *vehicle, QObject *parent = nullptr);
+    explicit AutoPilotPlugin(Vehicle* vehicle, QObject* parent = nullptr);
     virtual ~AutoPilotPlugin();
 
     // Vehicle Components which are available for firmware types
-    enum KnownVehicleComponent {
+    enum KnownVehicleComponent
+    {
         KnownRadioVehicleComponent,
         KnownFlightModesVehicleComponent,
         KnownSensorsVehicleComponent,
@@ -36,7 +40,7 @@ public:
         KnownPowerVehicleComponent,
         KnownJoystickVehicleComponent,
         KnownESCVehicleComponent,
-        UnknownVehicleComponent // Firmware specific vehicle components
+        UnknownVehicleComponent  // Firmware specific vehicle components
     };
     Q_ENUM(KnownVehicleComponent)
 
@@ -45,16 +49,16 @@ public:
     virtual void parametersReadyPreChecks();
 
     // Must be implemented by derived class
-    virtual const QVariantList &vehicleComponents() = 0;
+    virtual const QVariantList& vehicleComponents() = 0;
 
     /// Returns the name of the vehicle component which must complete setup prior to this one. Empty string for none.
-    Q_INVOKABLE virtual QString prerequisiteSetup(VehicleComponent *component) const = 0;
+    Q_INVOKABLE virtual QString prerequisiteSetup(VehicleComponent* component) const = 0;
 
     /// Returns true if the vehicle component is available for the vehicle. Customs build have different components.
     Q_INVOKABLE bool knownVehicleComponentAvailable(KnownVehicleComponent knownVehicleComponent) { return (findKnownVehicleComponent(knownVehicleComponent) != nullptr); }
 
     /// Returns the VehicleComponent for the knownVehicleComponent. Returns nullptr if not available.
-    Q_INVOKABLE VehicleComponent *findKnownVehicleComponent(KnownVehicleComponent knownVehicleComponent);
+    Q_INVOKABLE VehicleComponent* findKnownVehicleComponent(KnownVehicleComponent knownVehicleComponent);
 
     bool setupComplete() const { return _setupComplete; }
 
@@ -63,8 +67,8 @@ signals:
     void vehicleComponentsChanged();
 
 protected:
-    Vehicle *_vehicle = nullptr;
-    FirmwarePlugin *_firmwarePlugin = nullptr;
+    Vehicle* _vehicle = nullptr;
+    FirmwarePlugin* _firmwarePlugin = nullptr;
     bool _setupComplete = false;
 
 private slots:

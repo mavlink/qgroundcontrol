@@ -26,8 +26,7 @@ protected:
     MockLinkGimbal* mockGimbal() const;
 
     /// Pins vehicle heading and gimbal body yaw, pushes one attitude status and waits for QGC to ingest it.
-    void _pushAttitude(float vehicleHeadingDeg, float gimbalYawDeg, MockLinkGimbal::DeltaYawMode mode,
-                       float deltaYawDeg, bool earthFrame = false);
+    void _pushAttitude(float vehicleHeadingDeg, float gimbalYawDeg, MockLinkGimbal::DeltaYawMode mode, float deltaYawDeg, bool earthFrame = false);
 
     static bool _near(float actual, float expected, float tolerance = 0.1f);
     static QString _describe(const char* what, float actual, float expected);
@@ -37,12 +36,6 @@ private:
 };
 
 /// _pushAttitude() verifies internally; QtTest's QVERIFY only returns from the helper, so callers must bail out too.
-#define PUSH_ATTITUDE(...)                \
-    do {                                  \
-        _pushAttitude(__VA_ARGS__);       \
-        if (QTest::currentTestFailed()) { \
-            return;                       \
-        }                                 \
-    } while (false)
+#define PUSH_ATTITUDE(...) QVERIFY_NO_FAILURE(_pushAttitude(__VA_ARGS__))
 
 Q_DECLARE_METATYPE(MockLinkGimbal::DeltaYawMode)

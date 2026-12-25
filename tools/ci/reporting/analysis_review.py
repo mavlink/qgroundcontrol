@@ -8,7 +8,8 @@ clang-tidy's bugprone-* and clang-analyzer-* warnings); the Build Results commen
 every warning. A pull request gets at most MAX_WARNING_COMMENTS_PER_PR finding comments over all
 its reviews, counting those it already has, outdated ones too. Errors are posted past that cap,
 at most MAX_COMMENTS in one review, and warnings take turns by check, so one frequent check
-cannot fill every slot.
+cannot fill every slot. A file's compile errors after the first MAX_COMPILE_ERRORS_PER_FILE are
+never posted.
 Those reports come from the PR's own code, so a finding is posted only on a line the PR's GitHub
 diff adds, and its message is escaped and its source excerpt fenced. Code Analysis numbers lines
 in GitHub's merge commit, so a file whose merge-commit content differs from the PR head's is
@@ -57,6 +58,9 @@ MAX_WARNING_COMMENTS_PER_PR = 10
 COMPARE_FILE_LIMIT = 300
 # build-results.yml downloads the Code Analysis artifacts here.
 DEFAULT_ANALYSIS_DIR = Path("analysis-artifacts")
+# One mistake can stop a file from compiling at many lines.
+COMPILE_ERROR = "clang-diagnostic-error"
+MAX_COMPILE_ERRORS_PER_FILE = 2
 REVIEW_MARKER = "<!-- qgc-analysis-review -->"
 # Counted only at the start of a comment body, never inside a PR's own source excerpt.
 _FINDING_MARKER = re.compile(r"<!-- qgc-analysis:([0-9a-f]{64}) -->")
@@ -142,6 +146,15 @@ def _taking_turns(warnings: list[AnalysisWarning]) -> list[AnalysisWarning]:
     return [warning for turn in turns for warning in turn if warning is not None]
 
 
+def _extra_compile_errors(findings: list[AnalysisWarning]) -> set[AnalysisWarning]:
+    """Return each file's compile errors after its first few, whether or not those were posted."""
+    by_file: dict[str, list[AnalysisWarning]] = {}
+    for finding in findings:
+        if finding.check == COMPILE_ERROR:
+            by_file.setdefault(finding.file, []).append(finding)
+    return {error for errors in by_file.values() for error in errors[MAX_COMPILE_ERRORS_PER_FILE:]}
+
+
 def new_comments(
     repo: str, pr: str, head: str, analysis_dir: Path
 ) -> tuple[list[dict[str, Any]], int]:
@@ -180,7 +193,8 @@ def new_comments(
         if (key := (fingerprint(finding), finding.file, finding.line)) not in seen:
             seen.add(key)
             unposted.append(finding)
-    errors = [finding for finding in unposted if finding.severity == "error"]
+    extra = _extra_compile_errors(findings)
+    errors = [w for w in unposted if w.severity == "error" and w not in extra]
     warnings = _taking_turns([finding for finding in unposted if finding.severity != "error"])
     # The cap counts every finding comment so far, outdated ones too, and this review's errors.
     remaining = max(0, MAX_WARNING_COMMENTS_PER_PR - len(posted) - len(errors))
@@ -201,7 +215,8 @@ def review_body(count: int, total: int, run_url: str, conclusion: str) -> str:
     if total > count:
         body += (
             f" Inline comments stop at {MAX_WARNING_COMMENTS_PER_PR} per pull request, except"
-            f" for errors (at most {MAX_COMMENTS} in one review)."
+            f" for errors (at most {MAX_COMMENTS} in one review, and"
+            f" {MAX_COMPILE_ERRORS_PER_FILE} compile errors per file)."
         )
     run = f"[analysis run]({run_url})" if run_url else "analysis run"
     body += (

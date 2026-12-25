@@ -33,10 +33,7 @@ function(qgc_add_qml_codegen target)
         message(FATAL_ERROR "qgc_add_qml_codegen: invalid target name '${target}'")
     endif()
 
-    cmake_parse_arguments(
-        PARSE_ARGV 1 ARG "GENERATE_AT_CONFIGURE;LIST_OUTPUTS" "GENERATOR_MODULE;OUTPUT_DIR;COMMENT"
-        "QML_NAMES;EXTRA_ARGS;DEPENDS;BUILD_DEPENDS"
-    )
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "GENERATE_AT_CONFIGURE;LIST_OUTPUTS" "GENERATOR_MODULE;OUTPUT_DIR;COMMENT" "QML_NAMES;EXTRA_ARGS;DEPENDS;BUILD_DEPENDS")
 
     if(ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "qgc_add_qml_codegen(${target}): missing values for: ${ARG_KEYWORDS_MISSING_VALUES}")
@@ -85,10 +82,7 @@ function(qgc_add_qml_codegen target)
             ERROR_VARIABLE _list_error
         )
         if(NOT _list_result EQUAL 0)
-            message(
-                FATAL_ERROR "qgc_add_qml_codegen(${target}): --list-outputs failed "
-                            "(exit ${_list_result}):\n${_list_error}"
-            )
+            message(FATAL_ERROR "qgc_add_qml_codegen(${target}): --list-outputs failed " "(exit ${_list_result}):\n${_list_error}")
         endif()
         # Python emits CRLF on Windows; execute_process does not normalize it
         string(REPLACE "\r" "" _listed_names "${_listed_names}")
@@ -102,9 +96,7 @@ function(qgc_add_qml_codegen target)
     if(ARG_GENERATOR_MODULE MATCHES "^tools\\.generators\\.([A-Za-z0-9_]+)\\.")
         set(_tools_dir "${CMAKE_SOURCE_DIR}/tools")
         set(_package_dir "${_tools_dir}/generators/${CMAKE_MATCH_1}")
-        file(GLOB _generator_sources CONFIGURE_DEPENDS "${_package_dir}/*.py" "${_package_dir}/templates/*.j2"
-             "${_tools_dir}/generators/common/*.py"
-        )
+        file(GLOB _generator_sources CONFIGURE_DEPENDS "${_package_dir}/*.py" "${_package_dir}/templates/*.j2" "${_tools_dir}/generators/common/*.py")
         list(
             APPEND
             ARG_DEPENDS
@@ -131,9 +123,7 @@ function(qgc_add_qml_codegen target)
     endforeach()
     foreach(_dependency IN LISTS ARG_BUILD_DEPENDS)
         if(_dependency IN_LIST ARG_DEPENDS)
-            message(
-                FATAL_ERROR "qgc_add_qml_codegen(${target}): BUILD_DEPENDS entry is also in DEPENDS: ${_dependency}"
-            )
+            message(FATAL_ERROR "qgc_add_qml_codegen(${target}): BUILD_DEPENDS entry is also in DEPENDS: ${_dependency}")
         endif()
     endforeach()
 
@@ -160,17 +150,11 @@ function(qgc_add_qml_codegen target)
             ERROR_VARIABLE _generate_output
         )
         if(NOT _generate_result EQUAL 0)
-            message(
-                FATAL_ERROR "qgc_add_qml_codegen(${target}): configure-time generation failed "
-                            "(exit ${_generate_result}):\n${_generate_output}"
-            )
+            message(FATAL_ERROR "qgc_add_qml_codegen(${target}): configure-time generation failed " "(exit ${_generate_result}):\n${_generate_output}")
         endif()
         foreach(_output IN LISTS _outputs)
             if(NOT EXISTS "${_output}")
-                message(
-                    FATAL_ERROR "qgc_add_qml_codegen(${target}): configure-time generator did not produce "
-                                "declared output '${_output}'"
-                )
+                message(FATAL_ERROR "qgc_add_qml_codegen(${target}): configure-time generator did not produce " "declared output '${_output}'")
             endif()
         endforeach()
     endif()

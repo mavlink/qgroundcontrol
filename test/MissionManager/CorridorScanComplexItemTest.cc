@@ -97,23 +97,25 @@ void CorridorScanComplexItemTest::_testSpecifiesCoordinateChanged()
 
 void CorridorScanComplexItemTest::_waitForReadyForSave()
 {
-    QVERIFY_TRUE_WAIT(_corridorItem->readyForSaveState() == CorridorScanComplexItem::ReadyForSave,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_corridorItem->readyForSaveState() == CorridorScanComplexItem::ReadyForSave, TestTimeout::mediumMs());
 }
 
 void CorridorScanComplexItemTest::_testItemCount()
 {
-    struct TestCase_t {
+    struct TestCase_t
+    {
         bool triggerInTurnAround;
         bool hasTurnaround;
     };
 
+    // clang-format off
     static const TestCase_t rgTestCases[] = {
         {false, false},
         {true,  false},
         {false, true},
         {true,  true},
     };
+    // clang-format on
     QList<MissionItem*> items;
     for (const TestCase_t& testCase : rgTestCases) {
         qCDebug(UnitTestLog) << "triggerInTurnAround:hasTurnaround" << testCase.triggerInTurnAround << testCase.hasTurnaround;
@@ -161,14 +163,10 @@ QList<MAV_CMD> CorridorScanComplexItemTest::_createExpectedCommands(bool hasTurn
     return expectedCommands;
 }
 
-void CorridorScanComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround,
-                                                            bool useConditionGate,
-                                                            const QList<MAV_CMD>& expectedCommands)
+void CorridorScanComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands)
 {
-    qCDebug(UnitTestLog) << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3")
-                    .arg(imagesInTurnaround)
-                    .arg(hasTurnaround)
-                    .arg(useConditionGate);
+    qCDebug(UnitTestLog)
+        << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3").arg(imagesInTurnaround).arg(hasTurnaround).arg(useConditionGate);
     _corridorItem->turnAroundDistance()->setRawValue(hasTurnaround ? 50 : 0);
     _corridorItem->cameraTriggerInTurnAround()->setRawValue(imagesInTurnaround);
     _planViewSettings->useConditionGate()->setRawValue(useConditionGate);
@@ -187,7 +185,8 @@ void CorridorScanComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaro
 void CorridorScanComplexItemTest::_testItemGeneration()
 {
     // Test all the combinations of: cameraTriggerInTurnAround: false, hasTurnAround: *, useConditionGate: *
-    struct TestCase_t {
+    struct TestCase_t
+    {
         bool hasTurnaround;
         bool useConditionGate;
     };
@@ -199,8 +198,8 @@ void CorridorScanComplexItemTest::_testItemGeneration()
         {true, true},
     };
     for (const TestCase_t& testCase : rgTestCases) {
-        _testItemGenerationWorker(false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate,
-                                  _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
+        _testItemGenerationWorker(
+            false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate, _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
     }
 }
 
@@ -213,8 +212,7 @@ void CorridorScanComplexItemTest::_testCameraShots()
 
     // Around a 20m square loop the inner pass cannot be offset and is not flown. The outer pass, about 180m
     // long, is imaged every 50m and at its end, where the 80m corridor path would give 3 images per pass.
-    ignoreLogMessage("Plan.CorridorScanComplexItem", QtWarningMsg,
-                     QRegularExpression("Unable to offset corridor transect"));
+    ignoreLogMessage("Plan.CorridorScanComplexItem", QtWarningMsg, QRegularExpression("Unable to offset corridor transect"));
     const QGeoCoordinate origin = TestFixtures::Coord::missionTestOrigin();
     const QGeoCoordinate north = origin.atDistanceAndAzimuth(20.0, 0.0);
     const QGeoCoordinate northEast = north.atDistanceAndAzimuth(20.0, 90.0);
@@ -296,8 +294,7 @@ void CorridorScanComplexItemTest::_testNoTransects()
     QCOMPARE(_corridorItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
 
     QSignalSpy readySpy(_corridorItem, &VisualMissionItem::readyForSaveStateChanged);
-    ignoreLogMessage("Plan.CorridorScanComplexItem", QtWarningMsg,
-                     QRegularExpression("Unable to offset corridor transect"));
+    ignoreLogMessage("Plan.CorridorScanComplexItem", QtWarningMsg, QRegularExpression("Unable to offset corridor transect"));
     expectAppMessage(QRegularExpression("Unable to calculate transects"));
     _corridorItem->corridorPolyline()->setPath(QList<QGeoCoordinate>{origin, northEast, east, north, origin});
     verifyExpectedLogMessage();
@@ -373,4 +370,4 @@ void CorridorScanComplexItemTest::_testVisualTransectIndices()
     }
 }
 
-UT_REGISTER_TEST(CorridorScanComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(CorridorScanComplexItemTest)

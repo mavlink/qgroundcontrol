@@ -10,13 +10,13 @@
 #include "AppMessages.h"
 #include "AutoPilotPlugin.h"
 #include "Autotune.h"
+#include "Compression.h"
 #include "GenericAutoPilotPlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "ParameterMetaData.h"
 #include "QGCApplication.h"
 #include "QGCCameraManager.h"
-#include "QGCCompression.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
@@ -32,7 +32,7 @@ QGC_LOGGING_CATEGORY(FirmwarePluginLog, "FirmwarePlugin.FirmwarePlugin")
 
 static const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
 
-FirmwarePlugin::FirmwarePlugin(QObject *parent)
+FirmwarePlugin::FirmwarePlugin(QObject* parent)
     : QObject(parent)
 {
     qCDebug(FirmwarePluginLog) << this;
@@ -43,7 +43,7 @@ FirmwarePlugin::~FirmwarePlugin()
     qCDebug(FirmwarePluginLog) << this;
 }
 
-AutoPilotPlugin *FirmwarePlugin::autopilotPlugin(Vehicle *vehicle) const
+AutoPilotPlugin* FirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
     return new GenericAutoPilotPlugin(vehicle, vehicle);
 }
@@ -52,17 +52,15 @@ QString FirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) cons
 {
     Q_UNUSED(custom_mode);
 
-    struct Bit2Name {
+    struct Bit2Name
+    {
         const uint8_t baseModeBit;
-        const char *name;
+        const char* name;
     };
 
     static constexpr Bit2Name rgBit2Name[] = {
-        { MAV_MODE_FLAG_MANUAL_INPUT_ENABLED, "Manual" },
-        { MAV_MODE_FLAG_STABILIZE_ENABLED, "Stabilize" },
-        { MAV_MODE_FLAG_GUIDED_ENABLED, "Guided" },
-        { MAV_MODE_FLAG_AUTO_ENABLED, "Auto" },
-        { MAV_MODE_FLAG_TEST_ENABLED, "Test" },
+        {MAV_MODE_FLAG_MANUAL_INPUT_ENABLED, "Manual"}, {MAV_MODE_FLAG_STABILIZE_ENABLED, "Stabilize"}, {MAV_MODE_FLAG_GUIDED_ENABLED, "Guided"},
+        {MAV_MODE_FLAG_AUTO_ENABLED, "Auto"},           {MAV_MODE_FLAG_TEST_ENABLED, "Test"},
     };
 
     QString flightMode;
@@ -84,7 +82,7 @@ QString FirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) cons
     return flightMode;
 }
 
-bool FirmwarePlugin::setFlightMode(const QString &flightMode, uint8_t *base_mode, uint32_t *custom_mode) const
+bool FirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode) const
 {
     Q_UNUSED(flightMode);
     Q_UNUSED(base_mode);
@@ -116,40 +114,40 @@ QString FirmwarePlugin::missionCommandOverrides(QGCMAVLink::VehicleClass_t vehic
     }
 }
 
-void FirmwarePlugin::setGuidedMode(Vehicle *vehicle, bool guidedMode) const
+void FirmwarePlugin::setGuidedMode(Vehicle* vehicle, bool guidedMode) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(guidedMode);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-void FirmwarePlugin::pauseVehicle(Vehicle *vehicle) const
+void FirmwarePlugin::pauseVehicle(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-void FirmwarePlugin::guidedModeRTL(Vehicle *vehicle, bool smartRTL) const
+void FirmwarePlugin::guidedModeRTL(Vehicle* vehicle, bool smartRTL) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(smartRTL);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-void FirmwarePlugin::guidedModeLand(Vehicle *vehicle) const
+void FirmwarePlugin::guidedModeLand(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-void FirmwarePlugin::guidedModeTakeoff(Vehicle *vehicle, double takeoffAltRel) const
+void FirmwarePlugin::guidedModeTakeoff(Vehicle* vehicle, double takeoffAltRel) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(takeoffAltRel);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-bool FirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius) const
+bool FirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(gotoCoord);
@@ -174,49 +172,34 @@ void FirmwarePlugin::guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle*, do
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-void FirmwarePlugin::guidedModeChangeHeading(Vehicle *vehicle, const QGeoCoordinate &/*headingCoord*/) const
+void FirmwarePlugin::guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate& /*headingCoord*/) const
 {
     Q_UNUSED(vehicle);
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-bool FirmwarePlugin::guidedModeROI(Vehicle *vehicle, const QGeoCoordinate &roiCenterCoord, double relativeAltitudeMeters) const
+bool FirmwarePlugin::guidedModeROI(Vehicle* vehicle, const QGeoCoordinate& roiCenterCoord, double relativeAltitudeMeters) const
 {
     // MAVLink spec path: firmware honors the frame in the command
     _sendROICommand(vehicle, roiCenterCoord, MAV_FRAME_GLOBAL_RELATIVE_ALT, static_cast<float>(relativeAltitudeMeters));
     return true;
 }
 
-void FirmwarePlugin::_sendROICommand(Vehicle *vehicle, const QGeoCoordinate &coord, MAV_FRAME frame, float altitude) const
+void FirmwarePlugin::_sendROICommand(Vehicle* vehicle, const QGeoCoordinate& coord, MAV_FRAME frame, float altitude) const
 {
-    qCDebug(FirmwarePluginLog) << "_sendROICommand: lat" << coord.latitude() << "lon" << coord.longitude()
-                               << "frame" << frame << "altitude" << altitude;
+    qCDebug(FirmwarePluginLog) << "_sendROICommand: lat" << coord.latitude() << "lon" << coord.longitude() << "frame" << frame << "altitude" << altitude;
 
     if (vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT) {
         vehicle->sendMavCommandInt(
-            vehicle->defaultComponentId(),
-            MAV_CMD_DO_SET_ROI_LOCATION,
-            frame,
-            true,                           // show error if fails
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            coord.latitude(),
-            coord.longitude(),
-            altitude);
+            vehicle->defaultComponentId(), MAV_CMD_DO_SET_ROI_LOCATION, frame,
+            true,  // show error if fails
+            static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), coord.latitude(), coord.longitude(), altitude);
     } else {
         vehicle->sendMavCommand(
-            vehicle->defaultComponentId(),
-            MAV_CMD_DO_SET_ROI_LOCATION,
-            true,                           // show error if fails
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            static_cast<float>(qQNaN()),
-            static_cast<float>(coord.latitude()),
-            static_cast<float>(coord.longitude()),
-            altitude);
+            vehicle->defaultComponentId(), MAV_CMD_DO_SET_ROI_LOCATION,
+            true,  // show error if fails
+            static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), static_cast<float>(qQNaN()), static_cast<float>(coord.latitude()),
+            static_cast<float>(coord.longitude()), altitude);
     }
 }
 
@@ -231,14 +214,14 @@ void FirmwarePlugin::startMission(Vehicle*) const
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
-const FirmwarePlugin::remapParamNameMajorVersionMap_t &FirmwarePlugin::paramNameRemapMajorVersionMap(void) const
+const FirmwarePlugin::remapParamNameMajorVersionMap_t& FirmwarePlugin::paramNameRemapMajorVersionMap(void) const
 {
     static const remapParamNameMajorVersionMap_t remap;
 
     return remap;
 }
 
-const QVariantList &FirmwarePlugin::toolIndicators(const Vehicle*)
+const QVariantList& FirmwarePlugin::toolIndicators(const Vehicle*)
 {
     //-- Default list of indicators for all vehicles.
     if (_toolIndicatorList.isEmpty()) {
@@ -261,7 +244,7 @@ const QVariantList &FirmwarePlugin::toolIndicators(const Vehicle*)
     return _toolIndicatorList;
 }
 
-bool FirmwarePlugin::_armVehicleAndValidate(Vehicle *vehicle) const
+bool FirmwarePlugin::_armVehicleAndValidate(Vehicle* vehicle) const
 {
     if (vehicle->armed()) {
         return true;
@@ -285,7 +268,7 @@ bool FirmwarePlugin::_armVehicleAndValidate(Vehicle *vehicle) const
     return vehicleArmed;
 }
 
-bool FirmwarePlugin::_setFlightModeAndValidate(Vehicle *vehicle, const QString &flightMode) const
+bool FirmwarePlugin::_setFlightModeAndValidate(Vehicle* vehicle, const QString& flightMode) const
 {
     if (vehicle->flightMode() == flightMode) {
         return true;
@@ -315,8 +298,7 @@ bool FirmwarePlugin::_setFlightModeAndValidate(Vehicle *vehicle, const QString &
     return flightModeChanged;
 }
 
-
-void FirmwarePlugin::batteryConsumptionData(Vehicle *vehicle, int &mAhBattery, double &hoverAmps, double &cruiseAmps) const
+void FirmwarePlugin::batteryConsumptionData(Vehicle* vehicle, int& mAhBattery, double& hoverAmps, double& cruiseAmps) const
 {
     Q_UNUSED(vehicle);
     mAhBattery = 0;
@@ -324,7 +306,7 @@ void FirmwarePlugin::batteryConsumptionData(Vehicle *vehicle, int &mAhBattery, d
     cruiseAmps = 0;
 }
 
-bool FirmwarePlugin::hasGimbal(Vehicle *vehicle, bool &rollSupported, bool &pitchSupported, bool &yawSupported) const
+bool FirmwarePlugin::hasGimbal(Vehicle* vehicle, bool& rollSupported, bool& pitchSupported, bool& yawSupported) const
 {
     Q_UNUSED(vehicle);
     rollSupported = false;
@@ -333,17 +315,17 @@ bool FirmwarePlugin::hasGimbal(Vehicle *vehicle, bool &rollSupported, bool &pitc
     return false;
 }
 
-QGCCameraManager *FirmwarePlugin::createCameraManager(Vehicle *vehicle) const
+QGCCameraManager* FirmwarePlugin::createCameraManager(Vehicle* vehicle) const
 {
     return new QGCCameraManager(vehicle);
 }
 
-MavlinkCameraControlInterface *FirmwarePlugin::createCameraControl(const mavlink_camera_information_t *info, Vehicle *vehicle, int compID, QObject *parent) const
+MavlinkCameraControlInterface* FirmwarePlugin::createCameraControl(const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent) const
 {
     return new VehicleCameraControl(info, vehicle, compID, parent);
 }
 
-void FirmwarePlugin::checkIfIsLatestStable(Vehicle *vehicle) const
+void FirmwarePlugin::checkIfIsLatestStable(Vehicle* vehicle) const
 {
     // This is required as mocklink uses a hardcoded firmware version
     if (QGC::runningUnitTests()) {
@@ -353,8 +335,8 @@ void FirmwarePlugin::checkIfIsLatestStable(Vehicle *vehicle) const
 
     const QString versionFile = _getLatestVersionFileUrl(vehicle);
     qCDebug(FirmwarePluginLog) << "Downloading" << versionFile;
-    QGCFileDownload *const downloader = new QGCFileDownload(vehicle);
-    (void) connect(downloader, &QGCFileDownload::finished, this, [vehicle, this, versionFile](bool success, const QString &localFile, const QString &errorMsg) {
+    QGCFileDownload* const downloader = new QGCFileDownload(vehicle);
+    (void) connect(downloader, &QGCFileDownload::finished, this, [vehicle, this, versionFile](bool success, const QString& localFile, const QString& errorMsg) {
         if (success) {
             _versionFileDownloadFinished(versionFile, localFile, vehicle);
         } else if (!errorMsg.isEmpty()) {
@@ -368,8 +350,7 @@ void FirmwarePlugin::checkIfIsLatestStable(Vehicle *vehicle) const
     }
 }
 
-void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, const QString& localFile,
-                                                  Vehicle* vehicle) const
+void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, const QString& localFile, Vehicle* vehicle) const
 {
     qCDebug(FirmwarePluginLog) << "Download complete" << remoteFile << localFile;
     // Now read the version file and pull out the version string
@@ -393,15 +374,14 @@ void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, con
         return;
     }
 
-    qCDebug(FirmwarePluginLog) << "Latest stable version = "  << version;
+    qCDebug(FirmwarePluginLog) << "Latest stable version = " << version;
 
     const int currType = vehicle->firmwareVersionType();
 
     // Check if lower version than stable or same version but different type
     if ((currType == FIRMWARE_VERSION_TYPE_OFFICIAL) && (vehicle->versionCompare(version) < 0)) {
-        const QString currentVersionNumber = QStringLiteral("%1.%2.%3").arg(vehicle->firmwareMajorVersion())
-                                                                       .arg(vehicle->firmwareMinorVersion())
-                                                                       .arg(vehicle->firmwarePatchVersion());
+        const QString currentVersionNumber =
+            QStringLiteral("%1.%2.%3").arg(vehicle->firmwareMajorVersion()).arg(vehicle->firmwareMinorVersion()).arg(vehicle->firmwarePatchVersion());
         vehicle->setNewStableFirmwareVersion(version);
 
         QSettings settings;
@@ -416,12 +396,36 @@ void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, con
     }
 }
 
+void FirmwarePlugin::checkMinimumSupportedVersion(const Vehicle* vehicle) const
+{
+    const QVersionNumber minimumVersion = minimumSupportedVersion();
+    if (!vehicle || minimumVersion.isNull()) {
+        return;
+    }
+
+    const QString minimumVersionString = QStringLiteral("%1 %2").arg(vehicle->firmwareTypeString(), minimumVersion.toString());
+
+    if (vehicle->firmwareMajorVersion() == Vehicle::versionNotSetValue) {
+        QGC::showAppMessage(tr("Unable to determine the firmware version of Vehicle %1. Versions older than %2 are unsupported and untested. "
+                               "Some features may not work correctly.")
+                                .arg(vehicle->id())
+                                .arg(minimumVersionString));
+        return;
+    }
+
+    if (versionCompare(vehicle, minimumVersion.majorVersion(), minimumVersion.minorVersion(), minimumVersion.microVersion()) < 0) {
+        const QVersionNumber currentVersion(vehicle->firmwareMajorVersion(), vehicle->firmwareMinorVersion(), vehicle->firmwarePatchVersion());
+        QGC::showAppMessage(tr("Vehicle %1 is running firmware version %2. Versions older than %3 are unsupported and untested. "
+                               "Some features may not work correctly. Please update your firmware.")
+                                .arg(vehicle->id())
+                                .arg(currentVersion.toString(), minimumVersionString));
+    }
+}
+
 QString FirmwarePlugin::stableFirmwareSettingsKey(const Vehicle* vehicle)
 {
-    return QStringLiteral("%1_%2").arg(QString::fromLatin1(QGCMAVLink::firmwareClassToCanonicalString(
-                                           QGCMAVLink::firmwareClass(vehicle->firmwareType()))),
-                                       QString::fromLatin1(QGCMAVLink::vehicleClassToCanonicalString(
-                                           QGCMAVLink::vehicleClass(vehicle->vehicleType()))));
+    return QStringLiteral("%1_%2").arg(QString::fromLatin1(QGCMAVLink::firmwareClassToCanonicalString(QGCMAVLink::firmwareClass(vehicle->firmwareType()))),
+                                       QString::fromLatin1(QGCMAVLink::vehicleClassToCanonicalString(QGCMAVLink::vehicleClass(vehicle->vehicleType()))));
 }
 
 bool FirmwarePlugin::isStableFirmwareVersionUnseen(const QString& latestVersion, const QString& seenVersion)
@@ -430,7 +434,7 @@ bool FirmwarePlugin::isStableFirmwareVersionUnseen(const QString& latestVersion,
     return QGCVersionCheck::shouldNotify(QStringLiteral("v") + latestVersion, QStringLiteral("v") + seenVersion);
 }
 
-int FirmwarePlugin::versionCompare(const Vehicle *vehicle, int major, int minor, int patch) const
+int FirmwarePlugin::versionCompare(const Vehicle* vehicle, int major, int minor, int patch) const
 {
     const int currMajor = vehicle->firmwareMajorVersion();
     const int currMinor = vehicle->firmwareMinorVersion();
@@ -440,28 +444,24 @@ int FirmwarePlugin::versionCompare(const Vehicle *vehicle, int major, int minor,
         return 0;
     }
 
-    if ((currMajor > major)
-       || ((currMajor == major) && (currMinor > minor))
-       || ((currMajor == major) && (currMinor == minor) && (currPatch > patch)))
-    {
+    if ((currMajor > major) || ((currMajor == major) && (currMinor > minor)) || ((currMajor == major) && (currMinor == minor) && (currPatch > patch))) {
         return 1;
     }
 
     return -1;
 }
 
-void FirmwarePlugin::_negateNavControllerOutputAltError(mavlink_message_t *message)
+void FirmwarePlugin::_negateNavControllerOutputAltError(mavlink_message_t* message)
 {
     mavlink_nav_controller_output_t navControllerOutput{};
     mavlink_msg_nav_controller_output_decode(message, &navControllerOutput);
     navControllerOutput.alt_error = -navControllerOutput.alt_error;
 
     mavlink_status_t status{};
-    (void) mavlink_msg_nav_controller_output_encode_status(message->sysid, message->compid, &status, message,
-                                                           &navControllerOutput);
+    (void) mavlink_msg_nav_controller_output_encode_status(message->sysid, message->compid, &status, message, &navControllerOutput);
 }
 
-int FirmwarePlugin::versionCompare(const Vehicle *vehicle, const QString &compare) const
+int FirmwarePlugin::versionCompare(const Vehicle* vehicle, const QString& compare) const
 {
     const QStringList versionNumbers = compare.split(".");
     if (versionNumbers.size() != 3) {
@@ -476,7 +476,7 @@ int FirmwarePlugin::versionCompare(const Vehicle *vehicle, const QString &compar
     return versionCompare(vehicle, major, minor, patch);
 }
 
-void FirmwarePlugin::sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GCSMotionReport &motionReport, uint8_t estimationCapabilities) const
+void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
 {
     const float altitude = static_cast<float>(motionReport.altMetersAMSL);
     if (!vehicle || !qIsFinite(altitude)) {
@@ -490,7 +490,7 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GCSMo
 
     mavlink_follow_target_t follow_target{};
 
-    follow_target.timestamp = qgcApp()->msecsSinceBoot();
+    follow_target.timestamp = QGCApplication::msecsSinceBoot();
     follow_target.est_capabilities = estimationCapabilities;
     follow_target.position_cov[0] = static_cast<float>(motionReport.pos_std_dev[0]);
     follow_target.position_cov[2] = static_cast<float>(motionReport.pos_std_dev[2]);
@@ -499,16 +499,16 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GCSMo
     follow_target.lon = motionReport.lon_int;
     follow_target.vel[0] = static_cast<float>(motionReport.vxMetersPerSec);
     follow_target.vel[1] = static_cast<float>(motionReport.vyMetersPerSec);
+    follow_target.vel[2] = static_cast<float>(motionReport.vzMetersPerSec);
 
     mavlink_message_t message{};
-    mavlink_msg_follow_target_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                          static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-                                          sharedLink->mavlinkChannel(), &message, &follow_target);
+    mavlink_msg_follow_target_encode_chan(
+        MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()), sharedLink->mavlinkChannel(), &message, &follow_target);
 
     (void) vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
 }
 
-Autotune *FirmwarePlugin::createAutotune(Vehicle *vehicle) const
+Autotune* FirmwarePlugin::createAutotune(Vehicle* vehicle) const
 {
     return new Autotune(vehicle);
 }
@@ -518,27 +518,26 @@ VehicleReadiness* FirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) const
     return new VehicleReadiness(vehicle);
 }
 
-void FirmwarePlugin::_updateFlightModeList(FlightModeList &flightModeList)
+void FirmwarePlugin::_updateFlightModeList(FlightModeList& flightModeList)
 {
     _flightModeList.clear();
     _modeEnumToString.clear();
 
-    for (FirmwareFlightMode &flightMode : flightModeList) {
+    for (FirmwareFlightMode& flightMode : flightModeList) {
         _modeEnumToString[flightMode.custom_mode] = flightMode.mode_name;
         _addNewFlightMode(flightMode);
     }
 
-    for (const FirmwareFlightMode &flightMode : _flightModeList) {
+    for (const FirmwareFlightMode& flightMode : _flightModeList) {
         qCDebug(FirmwarePluginLog) << "Flight Mode:" << flightMode.mode_name << " Custom Mode:" << flightMode.custom_mode;
     }
 }
 
-void FirmwarePlugin::_addNewFlightMode(FirmwareFlightMode &newFlightMode)
+void FirmwarePlugin::_addNewFlightMode(FirmwareFlightMode& newFlightMode)
 {
-    for (const FirmwareFlightMode &existingFlightMode : _flightModeList) {
+    for (const FirmwareFlightMode& existingFlightMode : _flightModeList) {
         if (existingFlightMode.custom_mode == newFlightMode.custom_mode) {
-            qCDebug(FirmwarePluginLog) << "Flight Mode:" << newFlightMode.mode_name << " Custom Mode:" << newFlightMode.custom_mode
-                                       << " already exists, not adding again.";
+            qCDebug(FirmwarePluginLog) << "Flight Mode:" << newFlightMode.mode_name << " Custom Mode:" << newFlightMode.custom_mode << " already exists, not adding again.";
             return;
         }
     }
@@ -547,21 +546,20 @@ void FirmwarePlugin::_addNewFlightMode(FirmwareFlightMode &newFlightMode)
 
 /*===========================================================================*/
 
-static constexpr const char *kCachedMetaDataFilePrefix = "ParameterFactMetaData";
+static constexpr const char* kCachedMetaDataFilePrefix = "ParameterFactMetaData";
 
 static QDir _parameterMetaDataCacheDir(bool ensureExists = false)
 {
-    const QString path = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
-                         + QStringLiteral("/ParameterMetaData");
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/ParameterMetaData");
     if (ensureExists) {
         QGCFileHelper::ensureDirectoryExists(path);
     }
     return QDir(path);
 }
 
-ParameterMetaData *FirmwarePlugin::loadParameterMetaData(const Vehicle *vehicle)
+ParameterMetaData* FirmwarePlugin::loadParameterMetaData(const Vehicle* vehicle)
 {
-    ParameterMetaData *metaData = _createParameterMetaData();
+    ParameterMetaData* metaData = _createParameterMetaData();
     if (!metaData) {
         if (_autopilotType() == MAV_AUTOPILOT_GENERIC) {
             qCDebug(FirmwarePluginLog) << "No parameter metadata parser for firmware plugin" << this << "(expected for generic firmware)";
@@ -578,7 +576,7 @@ ParameterMetaData *FirmwarePlugin::loadParameterMetaData(const Vehicle *vehicle)
     return metaData;
 }
 
-QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle *vehicle) const
+QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle* vehicle) const
 {
     const MAV_AUTOPILOT autopilot = _autopilotType();
     if (autopilot == MAV_AUTOPILOT_GENERIC) {
@@ -612,7 +610,7 @@ QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle *vehicle) con
 
     QString bestFile;
     QVersionNumber bestVersion;
-    for (const QString &entry : entries) {
+    for (const QString& entry : entries) {
         const QVersionNumber ver = ParameterMetaData::versionFromFileName(entry);
         if (ver.isNull() || ver.majorVersion() != wantedMajorVersion) {
             continue;
@@ -629,25 +627,24 @@ QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle *vehicle) con
     }
 
     if (internalVersion.majorVersion() == wantedMajorVersion && bestVersion <= internalVersion) {
-        qCDebug(FirmwarePluginLog) << "Internal metadata" << internalVersion.toString() << ">=  cache" << bestVersion.toString()
-                                   << "— using internal:" << internalFile;
+        qCDebug(FirmwarePluginLog) << "Internal metadata" << internalVersion.toString() << ">=  cache" << bestVersion.toString() << "— using internal:" << internalFile;
         return internalFile;
     }
     qCDebug(FirmwarePluginLog) << "Using cached parameter metadata" << bestVersion.toString() << ":" << bestFile;
     return bestFile;
 }
 
-void FirmwarePlugin::cacheParameterMetaDataFile(const QString &metaDataFile)
+void FirmwarePlugin::cacheParameterMetaDataFile(const QString& metaDataFile)
 {
     const MAV_AUTOPILOT autopilot = _autopilotType();
     if (autopilot == MAV_AUTOPILOT_GENERIC) {
         return;
     }
 
-    QString readError;
-    const QByteArray data = QGCCompression::readFile(metaDataFile, &readError);
+    QByteArray data;
+    const Compression::Outcome read = Compression::decompressFileToMemory(metaDataFile, data, Compression::kMaxMetadataBytes);
     if (data.isEmpty()) {
-        qCWarning(FirmwarePluginLog) << "Cannot cache parameter metadata: failed to read" << metaDataFile << readError;
+        qCWarning(FirmwarePluginLog) << "Cannot cache parameter metadata: failed to read" << metaDataFile << read.description();
         return;
     }
 
@@ -672,7 +669,7 @@ void FirmwarePlugin::cacheParameterMetaDataFile(const QString &metaDataFile)
     const QString wildcard = QStringLiteral("%1_%2.%3.*.json").arg(kCachedMetaDataFilePrefix).arg(autopilot).arg(majorVersion);
     const QStringList existing = cacheDir.entryList(QStringList(wildcard), QDir::Files);
 
-    for (const QString &file : existing) {
+    for (const QString& file : existing) {
         const QVersionNumber existingVersion = ParameterMetaData::versionFromFileName(file);
         // Strict less-than: equal versions are replaced so that
         // re-flashing with corrected metadata (same version stamp)
@@ -682,14 +679,13 @@ void FirmwarePlugin::cacheParameterMetaDataFile(const QString &metaDataFile)
         }
     }
 
-    const QString cachePath = cacheDir.filePath(
-        QStringLiteral("%1_%2.%3.%4.json").arg(kCachedMetaDataFilePrefix).arg(autopilot).arg(majorVersion).arg(newVersion.minorVersion()));
+    const QString cachePath = cacheDir.filePath(QStringLiteral("%1_%2.%3.%4.json").arg(kCachedMetaDataFilePrefix).arg(autopilot).arg(majorVersion).arg(newVersion.minorVersion()));
     if (!QGCFileHelper::atomicWrite(cachePath, data)) {
         qCWarning(FirmwarePluginLog) << "Failed to cache parameter metadata to" << cachePath;
         return;
     }
 
-    for (const QString &file : existing) {
+    for (const QString& file : existing) {
         const QString fullPath = cacheDir.filePath(file);
         if (fullPath != cachePath && !QFile::remove(fullPath)) {
             qCWarning(FirmwarePluginLog) << "Failed to remove old cache file:" << file;

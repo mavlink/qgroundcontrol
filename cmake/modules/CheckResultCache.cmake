@@ -4,8 +4,9 @@
 # their try_compile runs: about 650, mostly libarchive and SDL3, which dominate a fresh configure.
 #
 # CI sets QGC_CHECK_RESULT_CACHE_DIR inside the restored compiler cache and salts the fingerprint
-# with the dependency declarations, runner image, and installed system packages. A developer build
-# tree already keeps its results in CMakeCache.txt and does not need this.
+# with the dependency declarations, runner image, and installed system packages. tools/configure.py
+# (`just configure`) keeps a developer's results in .cache/configure-checks, salted alike, for
+# `just rebuild` and further build directories; `just clean --cache` drops them.
 #
 # Result files are CMake scripts. Like ccache objects, they are trusted only within the cache
 # scope that produced them.
@@ -26,10 +27,7 @@ set(_qgc_check_result_cache_schema 1)
 # Saving prunes result files that no configure has used for this many days.
 set(_qgc_check_result_cache_max_age_days 30)
 # Help strings that CMake's Check* modules give the result variables they cache.
-string(
-    CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|"
-           "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)"
-)
+string(CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|" "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)")
 
 # Hashes everything a check's outcome depends on besides the dependency's own CMake code, which
 # QGC_CHECK_RESULT_CACHE_SALT covers.
@@ -91,6 +89,12 @@ function(_qgc_check_result_cache_fingerprint out_var)
         endforeach()
     endforeach()
 
+    # The policies that the root CMakeLists.txt sets for every dependency change how checks run.
+    get_cmake_property(_policy_vars VARIABLES)
+    list(FILTER _policy_vars INCLUDE REGEX "^CMAKE_POLICY_(DEFAULT_CMP|VERSION_MINIMUM)")
+    list(SORT _policy_vars)
+    list(APPEND _vars ${_policy_vars})
+
     # QGC options choose which dependencies and features configure, and so which checks run.
     get_cmake_property(_cache_vars CACHE_VARIABLES)
     list(FILTER _cache_vars INCLUDE REGEX "^QGC_")
@@ -106,9 +110,8 @@ function(_qgc_check_result_cache_fingerprint out_var)
         endif()
     endforeach()
 
-    set(_inputs
-        "schema=${_qgc_check_result_cache_schema}" "salt=${QGC_CHECK_RESULT_CACHE_SALT}" "cmake=${CMAKE_VERSION}"
-        "generator=${CMAKE_GENERATOR}|${CMAKE_GENERATOR_PLATFORM}|${CMAKE_GENERATOR_TOOLSET}"
+    set(_inputs "schema=${_qgc_check_result_cache_schema}" "salt=${QGC_CHECK_RESULT_CACHE_SALT}" "cmake=${CMAKE_VERSION}"
+                "generator=${CMAKE_GENERATOR}|${CMAKE_GENERATOR_PLATFORM}|${CMAKE_GENERATOR_TOOLSET}"
     )
     foreach(_var IN LISTS _vars)
         list(APPEND _inputs "${_var}=${${_var}}")

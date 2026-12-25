@@ -1,12 +1,5 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Dialogs
-import QtQuick.Layouts
-
-import QtLocation
-import QtPositioning
 import QtQuick.Window
-import QtQml.Models
 
 import QGroundControl
 import QGroundControl.Controls
@@ -35,6 +28,9 @@ Item {
     property real   _rightPanelWidth:       ScreenTools.defaultFontPixelWidth * 30
     property bool   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
     property bool   _showSingleVehicleUI:   true
+
+    /// Width of the widgets in the top right corner. Unlike their occluder, it stays while full screen video hides them.
+    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : topRightColumnLayout.width
 
     FlyViewOccluders {
         id:         _occluders
@@ -169,6 +165,15 @@ Item {
             id:      geoMapControls
             geoMap:  mapControl && mapControl.geoMap ? mapControl.geoMap : null
             visible: !!geoMap && !ScreenTools.isTinyScreen && QGCViewer3DManager.displayMode !== QGCViewer3DManager.View3D && mapControl.pipState.state === mapControl.pipState.fullState
+        }
+
+        QGCButton {
+            objectName:             "fitRtkBaseButton"
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property int pointCount: geoMapControls.geoMap?.rtkFitCoordinates?.length ?? 0
+            visible:                geoMapControls.visible && pointCount > 0
+            text:                   pointCount === 1 ? qsTr("Center Base") : qsTr("Fit RTK")
+            onClicked:              _root.mapControl.fitRtkBase()
         }
 
         MapScale {

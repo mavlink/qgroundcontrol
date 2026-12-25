@@ -1,32 +1,28 @@
 #include "RallyPointController.h"
-#include "RallyPoint.h"
-#include "Vehicle.h"
-#include "GeoJsonHelper.h"
-#include "JsonParsing.h"
-#include "SettingsManager.h"
-#include "AppSettings.h"
-#include "PlanMasterController.h"
-#include "RallyPointManager.h"
-#include "Vehicle.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonArray>
+
+#include "AppSettings.h"
+#include "JsonParsing.h"
+#include "PlanMasterController.h"
+#include "QGCLoggingCategory.h"
+#include "RallyPoint.h"
+#include "RallyPointManager.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(RallyPointControllerLog, "PlanManager.RallyPointController")
 
 RallyPointController::RallyPointController(PlanMasterController* masterController, QObject* parent)
-    : PlanElementController (masterController, parent)
-    , _managerVehicle               (masterController->managerVehicle())
-    , _rallyPointManager    (masterController->managerVehicle()->rallyPointManager())
+    : PlanElementController(masterController, parent)
+    , _managerVehicle(masterController->managerVehicle())
+    , _rallyPointManager(masterController->managerVehicle()->rallyPointManager())
 {
     connect(&_points, &QmlObjectListModel::countChanged, this, &RallyPointController::containsItemsChanged);
     connect(&_points, &QmlObjectListModel::dirtyChanged, this, &RallyPointController::_pointsDirtyChanged);
 }
 
-RallyPointController::~RallyPointController()
-{
-
-}
+RallyPointController::~RallyPointController() {}
 
 void RallyPointController::start(bool flyView)
 {
@@ -40,6 +36,7 @@ void RallyPointController::start(bool flyView)
 
 void RallyPointController::_managerVehicleChanged(Vehicle* managerVehicle)
 {
+    _itemsRequested = false;
     if (_managerVehicle) {
         _rallyPointManager->disconnect(this);
         _managerVehicle->disconnect(this);
@@ -54,10 +51,10 @@ void RallyPointController::_managerVehicleChanged(Vehicle* managerVehicle)
     }
 
     _rallyPointManager = _managerVehicle->rallyPointManager();
-    connect(_rallyPointManager, &RallyPointManager::loadComplete,       this, &RallyPointController::_managerLoadComplete);
-    connect(_rallyPointManager, &RallyPointManager::sendComplete,       this, &RallyPointController::_managerSendComplete);
-    connect(_rallyPointManager, &RallyPointManager::removeAllComplete,  this, &RallyPointController::_managerRemoveAllComplete);
-    connect(_rallyPointManager, &RallyPointManager::inProgressChanged,  this, &RallyPointController::syncInProgressChanged);
+    connect(_rallyPointManager, &RallyPointManager::loadComplete, this, &RallyPointController::_managerLoadComplete);
+    connect(_rallyPointManager, &RallyPointManager::sendComplete, this, &RallyPointController::_managerSendComplete);
+    connect(_rallyPointManager, &RallyPointManager::removeAllComplete, this, &RallyPointController::_managerRemoveAllComplete);
+    connect(_rallyPointManager, &RallyPointManager::inProgressChanged, this, &RallyPointController::syncInProgressChanged);
 
     (void) connect(_managerVehicle, &Vehicle::capabilityBitsChanged, this, [this](uint64_t capabilityBits) {
         Q_UNUSED(capabilityBits);
@@ -78,10 +75,12 @@ bool RallyPointController::load(const QJsonObject& json, QString& errorString)
         return true;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,  QJsonValue::Double, true },
         { _jsonPointsKey,               QJsonValue::Array,  true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }
@@ -91,17 +90,15 @@ bool RallyPointController::load(const QJsonObject& json, QString& errorString)
 
     const int version = json[JsonParsing::jsonVersionKey].toInt();
     if (version < _jsonOldestSupportedVersion || version > _jsonCurrentVersion) {
-        errorString =
-            tr("Rally Points supports versions %1 to %2").arg(_jsonOldestSupportedVersion).arg(_jsonCurrentVersion);
+        errorString = tr("Rally Points supports versions %1 to %2").arg(_jsonOldestSupportedVersion).arg(_jsonCurrentVersion);
         return false;
     }
 
     // Version 2 points are [lat, lon, alt] arrays with no frame, their altitudes are relative to home
-    auto loadPoint = [version](const QJsonValue& jsonPoint, QGeoCoordinate& coordinate,
-                               QGroundControlQmlGlobal::AltitudeFrame& altitudeFrame, QString& error) {
+    auto loadPoint = [version](const QJsonValue& jsonPoint, QGeoCoordinate& coordinate, QGroundControlQmlGlobal::AltitudeFrame& altitudeFrame, QString& error) {
         altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative;
         if (version < 3) {
-            return GeoJsonHelper::loadGeoCoordinate(jsonPoint, true /* altitudeRequired */, coordinate, error);
+            return JsonParsing::loadGeoCoordinate(jsonPoint, true /* altitudeRequired */, coordinate, error);
         }
 
         if (!jsonPoint.isObject()) {
@@ -114,14 +111,12 @@ bool RallyPointController::load(const QJsonObject& json, QString& errorString)
             {_jsonFrameKey, QJsonValue::Double, true},
         };
         if (!JsonParsing::validateKeys(jsonPointObject, pointKeyInfoList, error) ||
-            !GeoJsonHelper::loadGeoCoordinate(jsonPointObject[_jsonCoordinateKey], true /* altitudeRequired */,
-                                              coordinate, error)) {
+            !JsonParsing::loadGeoCoordinate(jsonPointObject[_jsonCoordinateKey], true /* altitudeRequired */, coordinate, error)) {
             return false;
         }
 
         const int frame = jsonPointObject[_jsonFrameKey].toInt(-1);
-        if (frame != MAV_FRAME_GLOBAL && frame != MAV_FRAME_GLOBAL_RELATIVE_ALT &&
-            frame != MAV_FRAME_GLOBAL_TERRAIN_ALT) {
+        if (frame != MAV_FRAME_GLOBAL && frame != MAV_FRAME_GLOBAL_RELATIVE_ALT && frame != MAV_FRAME_GLOBAL_TERRAIN_ALT) {
             error = tr("Unsupported frame %1").arg(frame);
             return false;
         }
@@ -154,10 +149,10 @@ void RallyPointController::save(QJsonObject& json)
     json[JsonParsing::jsonVersionKey] = _jsonCurrentVersion;
 
     QJsonArray rgPoints;
-    for (int i=0; i<_points.count(); i++) {
+    for (int i = 0; i < _points.count(); i++) {
         const RallyPoint* rallyPoint = qobject_cast<RallyPoint*>(_points[i]);
         QJsonValue jsonCoordinate;
-        GeoJsonHelper::saveGeoCoordinate(rallyPoint->coordinate(), true /* writeAltitude */, jsonCoordinate);
+        JsonParsing::saveGeoCoordinate(rallyPoint->coordinate(), true /* writeAltitude */, jsonCoordinate);
         QJsonObject jsonPoint;
         jsonPoint[_jsonCoordinateKey] = jsonCoordinate;
         jsonPoint[_jsonFrameKey] = static_cast<int>(RallyPoint::mavFrame(rallyPoint->altitudeFrame()));
@@ -180,6 +175,7 @@ void RallyPointController::removeAllFromVehicle(void)
     } else if (syncInProgress()) {
         qCCritical(RallyPointControllerLog) << "RallyPointController::removeAllFromVehicle called while syncInProgress";
     } else {
+        _itemsRequested = true;
         _rallyPointManager->removeAll();
     }
 }
@@ -206,7 +202,7 @@ void RallyPointController::sendToVehicle(void)
         qCDebug(RallyPointControllerLog) << "RallyPointController::sendToVehicle";
         setDirty(false);
         QList<RallyPointData> rgPoints;
-        for (int i=0; i<_points.count(); i++) {
+        for (int i = 0; i < _points.count(); i++) {
             const RallyPoint* rallyPoint = qobject_cast<RallyPoint*>(_points[i]);
             rgPoints.append({rallyPoint->coordinate(), RallyPoint::mavFrame(rallyPoint->altitudeFrame())});
         }
@@ -244,16 +240,11 @@ QString RallyPointController::editorQml(void) const
 
 void RallyPointController::_managerLoadComplete(void)
 {
-    // Fly view always reloads on _loadComplete
-    // Plan view only reloads if:
-    //  - Load was specifically requested
-    //  - There is no current Plan
-    if (_flyView || _itemsRequested || isEmpty()) {
+    if (_flyView || _itemsRequested) {
         _points.clearAndDeleteContents();
         QObjectList pointList;
         for (const RallyPointData& pointData : _rallyPointManager->points()) {
-            pointList.append(
-                new RallyPoint(pointData.coordinate, RallyPoint::altitudeFrameFromMavFrame(pointData.frame), this));
+            pointList.append(new RallyPoint(pointData.coordinate, RallyPoint::altitudeFrameFromMavFrame(pointData.frame), this));
         }
         _points.swapObjectList(pointList);
         setDirty(false);
@@ -273,10 +264,10 @@ void RallyPointController::_managerSendComplete(bool error)
 
 void RallyPointController::_managerRemoveAllComplete(bool error)
 {
-    if (!error) {
-        // Remove all from vehicle so we always update
+    if (!error && (_flyView || _itemsRequested)) {
         showPlanFromManagerVehicle();
     }
+    _itemsRequested = false;
 }
 
 void RallyPointController::addPoint(QGeoCoordinate point)
@@ -330,7 +321,7 @@ bool RallyPointController::supported(void) const
 void RallyPointController::removePoint(QObject* rallyPoint)
 {
     int foundIndex = 0;
-    for (foundIndex=0; foundIndex<_points.count(); foundIndex++) {
+    for (foundIndex = 0; foundIndex < _points.count(); foundIndex++) {
         if (_points[foundIndex] == rallyPoint) {
             _points.removeOne(rallyPoint);
             rallyPoint->deleteLater();
@@ -364,12 +355,12 @@ bool RallyPointController::containsItems(void) const
     return _points.count() > 0;
 }
 
-bool RallyPointController::showPlanFromManagerVehicle (void)
+bool RallyPointController::showPlanFromManagerVehicle(void)
 {
     qCDebug(RallyPointControllerLog) << "showPlanFromManagerVehicle _flyView" << _flyView;
     if (_masterController->offline()) {
         qCCritical(RallyPointControllerLog) << "RallyPointController::showPlanFromManagerVehicle called while offline";
-        return true;    // stops further propagation of showPlanFromManagerVehicle due to error
+        return true;  // stops further propagation of showPlanFromManagerVehicle due to error
     } else {
         if (!_managerVehicle->initialPlanRequestComplete()) {
             // The vehicle hasn't completed initial load, we can just wait for loadComplete to be signalled automatically

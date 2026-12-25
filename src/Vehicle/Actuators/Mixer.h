@@ -1,33 +1,35 @@
 #pragma once
 
+#include <QtCore/QList>
+#include <QtCore/QMap>
+#include <QtCore/QObject>
+#include <QtCore/QSet>
+#include <QtCore/QString>
+
 #include "Common.h"
 #include "QmlObjectListModel.h"
 
-#include <QtCore/QObject>
-#include <QtCore/QString>
-#include <QtCore/QList>
-#include <QtCore/QMap>
-#include <QtCore/QSet>
-
 namespace Mixer {
 
-enum class Function {
-    Unspecified=0,
+enum class Function
+{
+    Unspecified = 0,
     PositionX,
     PositionY,
     PositionZ,
-    SpinDirection, ///< CCW = true or 1
+    SpinDirection,  ///< CCW = true or 1
     AxisX,
     AxisY,
     AxisZ,
     Type,
 };
 
-struct MixerParameter {
+struct MixerParameter
+{
     Parameter param;
     Function function{Function::Unspecified};
-    QString identifier; ///< optional identifier for rules
-    QList<float> values{}; ///< fixed values if not configurable (param.name == "")
+    QString identifier;     ///< optional identifier for rules
+    QList<float> values{};  ///< fixed values if not configurable (param.name == "")
 };
 
 /**
@@ -35,7 +37,8 @@ struct MixerParameter {
  */
 struct ActuatorType
 {
-    struct Values {
+    struct Values
+    {
         float min{};
         float max{};
         float defaultVal{};
@@ -49,25 +52,26 @@ struct ActuatorType
     int labelIndexOffset{};
 };
 
-using ActuatorTypes = QMap<QString, ActuatorType>; ///< key is the group name, where 'DEFAULT' is the default group
+using ActuatorTypes = QMap<QString, ActuatorType>;  ///< key is the group name, where 'DEFAULT' is the default group
 
 /**
  * Mixer configuration option (directly corresponds to the json entries)
  */
 struct MixerOption
 {
-    struct ActuatorGroup {
+    struct ActuatorGroup
+    {
         QString groupLabel{};
-        QString count{}; ///< param to configure the amount. If empty, fixedCount is non-zero
+        QString count{};  ///< param to configure the amount. If empty, fixedCount is non-zero
         int fixedCount{};
         QString actuatorType{};
-        bool required{}; ///< if true, actuator has to be configured for a valid setup
+        bool required{};  ///< if true, actuator has to be configured for a valid setup
         QList<Parameter> parameters{};
         QList<MixerParameter> perItemParameters{};
-        QStringList itemLabelPrefix{}; ///< size = either fixedCount or 1 or 0 items
+        QStringList itemLabelPrefix{};  ///< size = either fixedCount or 1 or 0 items
     };
     QString option{};
-    QString type{}; ///< Mixer type, e.g. multirotor
+    QString type{};  ///< Mixer type, e.g. multirotor
     QString title{};
     QString helpUrl{};
     QList<ActuatorGroup> actuators{};
@@ -75,8 +79,10 @@ struct MixerOption
 
 using MixerOptions = QList<MixerOption>;
 
-struct Rule {
-    struct RuleItem {
+struct Rule
+{
+    struct RuleItem
+    {
         bool hasMin{false};
         bool hasMax{false};
         bool hasDefault{false};
@@ -102,11 +108,17 @@ class ConfigParameter : public QObject
     Q_OBJECT
 public:
     ConfigParameter(QObject* parent, Fact* fact, const QString& label, bool advanced)
-        : QObject(parent), _fact(fact), _label(label), _advanced(advanced) {}
+        : QObject(parent)
+        , _fact(fact)
+        , _label(label)
+        , _advanced(advanced)
+    {}
 
-    Q_PROPERTY(QString label          READ label       CONSTANT)
-    Q_PROPERTY(Fact* fact             READ fact        CONSTANT)
-    Q_PROPERTY(bool advanced          READ advanced    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label    READ label    CONSTANT)
+    Q_PROPERTY(Fact*   fact     READ fact     CONSTANT)
+    Q_PROPERTY(bool    advanced READ advanced CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
     Fact* fact() { return _fact; }
@@ -127,13 +139,18 @@ class ChannelConfig : public QObject
 {
     Q_OBJECT
 public:
+    ChannelConfig(QObject* parent, const MixerParameter& parameter, bool isActuatorTypeConfig = false)
+        : QObject(parent)
+        , _parameter(parameter)
+        , _isActuatorTypeConfig(isActuatorTypeConfig)
+    {}
 
-    ChannelConfig(QObject* parent, const MixerParameter& parameter, bool isActuatorTypeConfig=false)
-        : QObject(parent), _parameter(parameter), _isActuatorTypeConfig(isActuatorTypeConfig) {}
+    // clang-format off
+    Q_PROPERTY(QString label    READ label    CONSTANT)
+    Q_PROPERTY(bool    advanced READ advanced CONSTANT)
 
-    Q_PROPERTY(QString label      READ label        CONSTANT)
-    Q_PROPERTY(bool visible       READ visible      NOTIFY visibleChanged)
-    Q_PROPERTY(bool advanced      READ advanced     CONSTANT)
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    // clang-format on
 
     const QString& label() const { return _parameter.param.label; }
     Function function() const { return _parameter.function; }
@@ -151,11 +168,11 @@ public:
 
     const MixerParameter& config() const { return _parameter; }
 
-    virtual ChannelConfigInstance* instantiate(int paramIndex, int actuatorTypeIndex,
-        ParameterManager* parameterManager, std::function<void(Function, Fact*)> factAddedCb);
+    virtual ChannelConfigInstance* instantiate(int paramIndex, int actuatorTypeIndex, ParameterManager* parameterManager, std::function<void(Function, Fact*)> factAddedCb);
 
 signals:
     void visibleChanged();
+
 protected:
     void channelInstanceCreated(ChannelConfigInstance* instance);
 
@@ -164,8 +181,8 @@ private slots:
 
 private:
     const MixerParameter _parameter;
-    const bool _isActuatorTypeConfig; ///< actuator type config instead of mixer channel config
-    bool _visible{true}; ///< this is false if none of the instances is visible
+    const bool _isActuatorTypeConfig;  ///< actuator type config instead of mixer channel config
+    bool _visible{true};               ///< this is false if none of the instances is visible
     QList<ChannelConfigInstance*> _instances;
 };
 
@@ -174,10 +191,11 @@ class ChannelConfigVirtualAxis : public ChannelConfig
     Q_OBJECT
 public:
     ChannelConfigVirtualAxis(QObject* parent, const MixerParameter& parameter)
-        : ChannelConfig(parent, parameter) {}
+        : ChannelConfig(parent, parameter)
+    {}
 
-    ChannelConfigInstance* instantiate(int paramIndex, int actuatorTypeIndex,
-        ParameterManager* parameterManager, std::function<void(Function, Fact*)> factAddedCb) override;
+    ChannelConfigInstance* instantiate(int paramIndex, int actuatorTypeIndex, ParameterManager* parameterManager, std::function<void(Function, Fact*)> factAddedCb) override;
+
 private:
 };
 
@@ -189,12 +207,18 @@ class ChannelConfigInstance : public QObject
     Q_OBJECT
 public:
     ChannelConfigInstance(QObject* parent, Fact* fact, ChannelConfig& config)
-        : QObject(parent), _fact(fact), _config(config) {}
+        : QObject(parent)
+        , _fact(fact)
+        , _config(config)
+    {}
 
-    Q_PROPERTY(ChannelConfig* config      READ channelConfig    CONSTANT)
-    Q_PROPERTY(Fact* fact                 READ fact             CONSTANT)
-    Q_PROPERTY(bool visible               READ visible          NOTIFY visibleChanged)
-    Q_PROPERTY(bool enabled               READ enabled          NOTIFY enabledChanged)
+    // clang-format off
+    Q_PROPERTY(ChannelConfig* config READ channelConfig CONSTANT)
+    Q_PROPERTY(Fact*          fact   READ fact          CONSTANT)
+
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
+    // clang-format on
 
     ChannelConfig* channelConfig() const { return &_config; }
 
@@ -206,10 +230,22 @@ public:
     bool visibleRule() const { return _visibleRule; }
     bool enabledRule() const { return _enabledRule; }
 
-    void setVisibleRule(bool visible) { _visibleRule = visible; emit visibleChanged(); }
-    void setEnabledRule(bool enabled) { _enabledRule = enabled; emit enabledChanged(); }
+    void setVisibleRule(bool visible)
+    {
+        _visibleRule = visible;
+        emit visibleChanged();
+    }
+    void setEnabledRule(bool enabled)
+    {
+        _enabledRule = enabled;
+        emit enabledChanged();
+    }
 
-    void setVisibleAxis(bool visible) { _visibleAxis = visible; emit visibleChanged(); }
+    void setVisibleAxis(bool visible)
+    {
+        _visibleAxis = visible;
+        emit visibleChanged();
+    }
 
     int ruleApplyIdentifierIdx() const { return _ruleApplyIdentifierIdx; }
     void setRuleApplyIdentifierIdx(int idx) { _ruleApplyIdentifierIdx = idx; }
@@ -237,7 +273,8 @@ class ChannelConfigInstanceVirtualAxis : public ChannelConfigInstance
 {
     Q_OBJECT
 public:
-    enum class Direction {
+    enum class Direction
+    {
         Custom = 0,
         Upwards = 1,
         Downwards = 2,
@@ -247,7 +284,8 @@ public:
         Rightwards = 6,
     };
     ChannelConfigInstanceVirtualAxis(QObject* parent, ChannelConfig& config)
-        : ChannelConfigInstance(parent, nullptr, config) {}
+        : ChannelConfigInstance(parent, nullptr, config)
+    {}
 
     void allInstancesInitialized(QmlObjectListModel* configInstances) override;
 
@@ -266,20 +304,21 @@ class MixerChannel : public QObject
 {
     Q_OBJECT
 public:
-    MixerChannel(QObject* parent, const QString& label, int actuatorFunction,
-            int paramIndex, int actuatorTypeIndex, QmlObjectListModel& channelConfigs, ParameterManager* parameterManager,
-            const Rule* rule, std::function<void(Function, Fact*)> factAddedCb);
+    MixerChannel(QObject* parent, const QString& label, int actuatorFunction, int paramIndex, int actuatorTypeIndex, QmlObjectListModel& channelConfigs,
+                 ParameterManager* parameterManager, const Rule* rule, std::function<void(Function, Fact*)> factAddedCb);
 
-    Q_PROPERTY(QString label                            READ label               CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configInstances      READ configInstances     NOTIFY configInstancesChanged)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* configInstances READ configInstances NOTIFY configInstancesChanged)
+    // clang-format on
 
     const QString& label() const { return _label; }
     int actuatorFunction() const { return _actuatorFunction; }
 
     QmlObjectListModel* configInstances() { return _configInstances; }
 
-    bool getGeometry(const ActuatorTypes& actuatorTypes, const MixerOption::ActuatorGroup& group,
-            ActuatorGeometry& geometry) const;
+    bool getGeometry(const ActuatorTypes& actuatorTypes, const MixerOption::ActuatorGroup& group, ActuatorGeometry& geometry) const;
 
     Fact* getFact(Function function) const;
 
@@ -290,14 +329,13 @@ signals:
     void configInstancesChanged();
 
 private:
-
     const QString _label;
     const int _actuatorFunction;
     const int _paramIndex;
     const int _actuatorTypeIndex;
     const Rule* _rule;
 
-    QmlObjectListModel* _configInstances = new QmlObjectListModel(this); ///< list of ChannelConfigInstance*
+    QmlObjectListModel* _configInstances = new QmlObjectListModel(this);  ///< list of ChannelConfigInstance*
     int _ruleSelectIdentifierIdx{-1};
     int _currentSelectIdentifierValue{};
     bool _applyingRule{false};
@@ -308,13 +346,18 @@ class MixerConfigGroup : public QObject
     Q_OBJECT
 public:
     MixerConfigGroup(QObject* parent, const MixerOption::ActuatorGroup& group)
-        : QObject(parent), _group(group) {}
+        : QObject(parent)
+        , _group(group)
+    {}
 
-    Q_PROPERTY(QString label                        READ label              CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* channels         READ channels           NOTIFY channelsChanged)
-    Q_PROPERTY(QmlObjectListModel* channelConfigs   READ channelConfigs     NOTIFY channelConfigsChanged)
-    Q_PROPERTY(ConfigParameter* countParam          READ countParam         CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configParams     READ configParams       CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             label        READ label        CONSTANT)
+    Q_PROPERTY(ConfigParameter*    countParam   READ countParam   CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* configParams READ configParams CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* channels       READ channels       NOTIFY channelsChanged)
+    Q_PROPERTY(QmlObjectListModel* channelConfigs READ channelConfigs NOTIFY channelConfigsChanged)
+    // clang-format on
 
     const QString& label() const { return _group.groupLabel; }
 
@@ -329,7 +372,11 @@ public:
     void addConfigParam(ConfigParameter* param);
     QmlObjectListModel* configParams() { return _params; }
 
-    void setCountParam(ConfigParameter* param) { delete _countParam; _countParam = param; }
+    void setCountParam(ConfigParameter* param)
+    {
+        delete _countParam;
+        _countParam = param;
+    }
 
     const MixerOption::ActuatorGroup& group() const { return _group; }
 
@@ -339,11 +386,11 @@ signals:
 
 private:
     const MixerOption::ActuatorGroup& _group;
-    QmlObjectListModel* _channels = new QmlObjectListModel(this); ///< list of MixerChannel*
-    QmlObjectListModel* _channelConfigs = new QmlObjectListModel(this); ///< list of ChannelConfig*
+    QmlObjectListModel* _channels = new QmlObjectListModel(this);        ///< list of MixerChannel*
+    QmlObjectListModel* _channelConfigs = new QmlObjectListModel(this);  ///< list of ChannelConfig*
 
     ConfigParameter* _countParam{nullptr};
-    QmlObjectListModel* _params  = new QmlObjectListModel(this); ///< list of ConfigParameter*
+    QmlObjectListModel* _params = new QmlObjectListModel(this);  ///< list of ConfigParameter*
 };
 
 class Mixers : public QObject
@@ -351,9 +398,11 @@ class Mixers : public QObject
     Q_OBJECT
 public:
     Mixers(ParameterManager* parameterManager)
-        : _parameterManager(parameterManager) {}
+        : _parameterManager(parameterManager)
+    {}
 
-    struct OutputFunction {
+    struct OutputFunction
+    {
         QString label;
         Condition noteCondition;
         QString note;
@@ -363,12 +412,13 @@ public:
         operator QString() const { return label; }
     };
 
-    void reset(const ActuatorTypes& actuatorTypes, const MixerOptions& mixerOptions,
-            const QMap<int, OutputFunction>& functions, const Rules& rules);
+    void reset(const ActuatorTypes& actuatorTypes, const MixerOptions& mixerOptions, const QMap<int, OutputFunction>& functions, const Rules& rules);
 
-    Q_PROPERTY(QmlObjectListModel* groups         READ groups        NOTIFY groupsChanged)
-    Q_PROPERTY(QString title                      READ title         NOTIFY groupsChanged)
-    Q_PROPERTY(QString helpUrl                    READ helpUrl       NOTIFY groupsChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* groups  READ groups  NOTIFY groupsChanged)
+    Q_PROPERTY(QString             title   READ title   NOTIFY groupsChanged)
+    Q_PROPERTY(QString             helpUrl READ helpUrl NOTIFY groupsChanged)
+    // clang-format on
 
     QmlObjectListModel* groups() { return _groups; }
 
@@ -408,9 +458,8 @@ signals:
     void geometryParamChanged();
 
 private:
-
     Fact* getFact(const QString& paramName);
-    void subscribeFact(Fact* fact, bool geometry=false);
+    void subscribeFact(Fact* fact, bool geometry = false);
     void unsubscribeFacts();
 
     QSet<Fact*> _subscribedFacts{};
@@ -422,12 +471,12 @@ private:
 
     QList<Condition> _mixerConditions;
     int _selectedMixer{-1};
-    QmlObjectListModel* _groups = new QmlObjectListModel(this); ///< list of MixerConfigGroup*
+    QmlObjectListModel* _groups = new QmlObjectListModel(this);  ///< list of MixerConfigGroup*
 
-    QMap<int, QString> _functionsSpecificLabel; ///< function with specific label, e.g. 'Front Left Motor (Motor 1)'
+    QMap<int, QString> _functionsSpecificLabel;                  ///< function with specific label, e.g. 'Front Left Motor (Motor 1)'
     ParameterManager* _parameterManager{nullptr};
 
     Rules _rules;
 };
 
-} // namespace Mixer
+}  // namespace Mixer

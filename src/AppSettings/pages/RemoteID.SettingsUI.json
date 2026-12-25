@@ -10,6 +10,8 @@
         "sendSelfIDOn": "ridSettings.sendSelfID.rawValue",
         "locationIsFixed": "ridSettings.locationType.rawValue === RemoteIDSettings.LocationType.FIXED",
         "locationIsLive": "ridSettings.locationType.rawValue === RemoteIDSettings.LocationType.LIVE",
+        "ridManager": "QGroundControl.multiVehicleManager.activeVehicle?.remoteIDManager ?? null",
+        "locationError": "ridManager?.ridDeviceCommsGood ? ridManager.gcsPositionError : \"\"",
         "classificationIsEU": "ridSettings.classificationType.rawValue === RemoteIDSettings.ClassificationType.EU"
     },
     "groups": [
@@ -117,6 +119,16 @@
                         "sourceEditable": false,
                         "heading": "\"\"",
                         "showBorder": false
+                    }
+                },
+                {
+                    "comment": "Why the vehicle's operator location flag is red, unless the position status above already says it.",
+                    "control": "component",
+                    "component": "GPSNoteLabel",
+                    "showWhen": "locationError !== \"\" && !(locationIsLive && locationError === QGroundControl.positionManager.sourceStatusText)",
+                    "properties": {
+                        "text": "locationError",
+                        "warning": true
                     }
                 }
             ]

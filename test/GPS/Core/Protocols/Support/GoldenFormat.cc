@@ -14,6 +14,8 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QMetaEnum>
 
+#include "Protocols/Support/GPSEventSummary.h"
+
 namespace GPSTest::Golden {
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -45,8 +47,7 @@ QString difference(const QString& title, const QString& expected, const QString&
     }
     constexpr qsizetype CONTEXT = 3;
     constexpr qsizetype MAX_LINES = 40;
-    QStringList lines{QStringLiteral("--- golden/%1").arg(title), QStringLiteral("+++ actual"),
-                      QStringLiteral("@@ -%1 +%1 @@").arg(first + 1)};
+    QStringList lines{QStringLiteral("--- golden/%1").arg(title), QStringLiteral("+++ actual"), QStringLiteral("@@ -%1 +%1 @@").arg(first + 1)};
     for (qsizetype index = (std::max<qsizetype>) (0, first - CONTEXT); index < first; ++index) {
         lines << u' ' + before[index];
     }
@@ -87,8 +88,7 @@ QString checkGolden(const QString& root, const QString& relative, const QString&
     if (!updateRequested()) {
         return difference(relative, expected, actual);
     }
-    if (!QDir().mkpath(QFileInfo(file).absolutePath()) || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
-        file.write(actual.toUtf8()) < 0) {
+    if (!QDir().mkpath(QFileInfo(file).absolutePath()) || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(actual.toUtf8()) < 0) {
         return QStringLiteral("Cannot write golden %1").arg(relative);
     }
     return {};
@@ -131,7 +131,7 @@ QString checkInventory(const QString& root, const QString& pattern, const QSet<Q
 //   `baud <rate> <status>`
 //   `write <command label|-> <bytes> [<outcome> required|optional]`, then the bytes as text when printable, else hex
 //   `evidence <command label> <outcome> required|optional accepted=<n> written=<n>` for a command that wrote nothing
-//   decoded events; host timestamps appear only as receipt=0/1
+//   decoded events; host timestamps appear only as receipt=0/1, RTCM delivery to the driver sink as forwarded=0/1
 // A decode golden lists, per data file, the events of each chunking (1, 7, whole) and those after the freshness
 // horizon, marked `expired`; chunkings with identical results share one block.
 
@@ -168,6 +168,21 @@ QString flag(bool value)
     return value ? QStringLiteral("1") : QStringLiteral("0");
 }
 
+QString fixedCheckName(GPSFixedBaseCheck::Result result)
+{
+    switch (result) {
+    case GPSFixedBaseCheck::Result::Waiting:
+        return QStringLiteral("waiting");
+    case GPSFixedBaseCheck::Result::Unchecked:
+        return QStringLiteral("unchecked");
+    case GPSFixedBaseCheck::Result::Plausible:
+        return QStringLiteral("plausible");
+    case GPSFixedBaseCheck::Result::Implausible:
+        return QStringLiteral("implausible");
+    }
+    return QStringLiteral("?");
+}
+
 /// Host receipt times are normalized to whether the receipt exists.
 QString receipt(uint64_t timestampUs)
 {
@@ -180,27 +195,27 @@ QString quotedBytes(QByteArrayView bytes)
     for (const char character : bytes) {
         const auto byte = static_cast<uint8_t>(character);
         switch (byte) {
-            case '\\':
-                text += QStringLiteral("\\\\");
-                break;
-            case '"':
-                text += QStringLiteral("\\\"");
-                break;
-            case '\r':
-                text += QStringLiteral("\\r");
-                break;
-            case '\n':
-                text += QStringLiteral("\\n");
-                break;
-            case '\t':
-                text += QStringLiteral("\\t");
-                break;
-            default:
-                if (byte >= 0x20 && byte < 0x7f) {
-                    text += QChar(byte);
-                } else {
-                    text += QStringLiteral("\\x%1").arg(byte, 2, 16, QChar(u'0'));
-                }
+        case '\\':
+            text += QStringLiteral("\\\\");
+            break;
+        case '"':
+            text += QStringLiteral("\\\"");
+            break;
+        case '\r':
+            text += QStringLiteral("\\r");
+            break;
+        case '\n':
+            text += QStringLiteral("\\n");
+            break;
+        case '\t':
+            text += QStringLiteral("\\t");
+            break;
+        default:
+            if (byte >= 0x20 && byte < 0x7f) {
+                text += QChar(byte);
+            } else {
+                text += QStringLiteral("\\x%1").arg(byte, 2, 16, QChar(u'0'));
+            }
         }
     }
     return text + u'"';
@@ -235,8 +250,7 @@ QString nameOf(Enum value, const char* const (&names)[N])
 
 QString nameOf(GPSCommandOutcome outcome)
 {
-    return nameOf(outcome, {"pending", "written", "acknowledged", "readback-verified", "rejected", "timed-out",
-                            "cancelled", "transport-error"});
+    return nameOf(outcome, {"pending", "written", "acknowledged", "readback-verified", "rejected", "timed-out", "cancelled", "transport-error"});
 }
 
 QString nameOf(GPSWriteStatus status)
@@ -256,8 +270,7 @@ QString nameOf(Failure failure)
 
 QString nameOf(GPSFixQuality fix)
 {
-    return nameOf(fix,
-                  {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", nullptr, "extrapolated"});
+    return nameOf(fix, {"unknown", "none", "2d", "3d", "differential", "rtk-float", "rtk-fixed", "static", "extrapolated"});
 }
 
 QString nameOf(GPSConstellation constellation)
@@ -288,22 +301,28 @@ QString describeRequest(GPSType type, const GPSReceiverConfig& config)
         [](const auto& selected) -> QString {
             using Mode = std::decay_t<decltype(selected)>;
             if constexpr (std::is_same_v<Mode, GPSBaseStationConfig::SurveyIn>) {
-                return QStringLiteral("survey-in accuracy=%1m duration=%2s")
-                    .arg(decimal(selected.accuracyMeters, 4))
-                    .arg(selected.duration.count());
+                return QStringLiteral("survey-in accuracy=%1m duration=%2s").arg(decimal(selected.accuracyMeters, 4)).arg(selected.duration.count());
             } else if constexpr (std::is_same_v<Mode, GPSBaseStationConfig::Fixed>) {
                 return QStringLiteral("fixed lat=%1 lon=%2 alt=%3 accuracy=%4m")
-                    .arg(decimal(selected.position.latitudeDegrees, 8), decimal(selected.position.longitudeDegrees, 8),
-                         decimal(selected.position.altitudeMeters, 4), decimal(selected.accuracyMeters, 5));
+                    .arg(decimal(selected.position.latitudeDegrees, 8), decimal(selected.position.longitudeDegrees, 8), decimal(selected.position.altitudeMeters, 4),
+                         decimal(selected.accuracyMeters, 5));
             } else {
                 return QStringLiteral("averaging maximum=%1s").arg(selected.maximumDuration.count());
             }
         },
         config.base.mode);
-    return QStringLiteral("type=%1 role=%2 mode=%3 compact=%4 persistent=%5 baud=%6")
-        .arg(typeName(type), type == GPSType::passive ? QStringLiteral("passive") : QStringLiteral("rtk-base"), mode,
-             flag(config.base.compactObservations), flag(config.allowPersistentChanges))
-        .arg(config.baudRate);
+    QString request =
+        QStringLiteral("type=%1 role=%2 mode=%3 compact=%4 persistent=%5 baud=%6")
+            .arg(typeName(type), type == GPSType::passive ? QStringLiteral("passive") : QStringLiteral("rtk-base"), mode, flag(config.base.compactObservations),
+                 flag(config.allowPersistentChanges))
+            .arg(config.baudRate);
+    if (config.surveyAction != GPSSurveyAction::Protect) {
+        request += config.surveyAction == GPSSurveyAction::Replace ? QStringLiteral(" survey=replace") : QStringLiteral(" survey=continue");
+    }
+    if (config.base.correctionConstellations != GPS_ALL_CORRECTION_CONSTELLATIONS) {
+        request += QStringLiteral(" correctionMask=%1").arg(config.base.correctionConstellations.toInt());
+    }
+    return request;
 }
 
 namespace {
@@ -324,7 +343,7 @@ QString formatEvent(const Event& event)
             using Report = std::decay_t<decltype(report)>;
             if constexpr (std::is_same_v<Report, Position>) {
                 const auto& n = report.navigation;
-                return QStringList{
+                QStringList fields{
                     QStringLiteral("position fix=") + nameOf(n.fixType),
                     QStringLiteral("lat=") + decimal(n.latitudeDegrees, 8),
                     QStringLiteral("lon=") + decimal(n.longitudeDegrees, 8),
@@ -340,58 +359,60 @@ QString formatEvent(const Event& event)
                     QStringLiteral("utc=") + QString::number(n.utcTimeUs),
                     QStringLiteral("velocity=") + flag(report.velocityValid),
                     QStringLiteral("receipt=") + receipt(n.timestampUs),
+                };
+                if (n.correctionAge) {
+                    fields << QStringLiteral("correction-age=%1..%2").arg(decimal(n.correctionAge->minimumSeconds, 1), decimal(n.correctionAge->maximumSeconds, 1));
                 }
-                    .join(u' ');
+                return fields.join(u' ');
             } else if constexpr (std::is_same_v<Report, GPSIntegrityReport>) {
                 return QStringList{
                     QStringLiteral("integrity receipt=") + receipt(report.timestampUs),
-                    QStringLiteral("jamming=%1/%2")
-                        .arg(nameOf(report.jamming.state), receipt(report.jamming.timestampUs)),
-                    QStringLiteral("spoofing=%1/%2")
-                        .arg(nameOf(report.spoofing.state), receipt(report.spoofing.timestampUs)),
-                    QStringLiteral("antenna=%1/%2")
-                        .arg(nameOf(report.antenna.state), receipt(report.antenna.timestampUs)),
+                    QStringLiteral("jamming=%1/%2").arg(nameOf(report.jamming.state), receipt(report.jamming.timestampUs)),
+                    QStringLiteral("spoofing=%1/%2").arg(nameOf(report.spoofing.state), receipt(report.spoofing.timestampUs)),
+                    QStringLiteral("antenna=%1/%2").arg(nameOf(report.antenna.state), receipt(report.antenna.timestampUs)),
                     QStringLiteral("output-overflow=") + receipt(report.outputOverflowUs),
                 }
                     .join(u' ');
+            } else if constexpr (std::is_same_v<Report, GPSHeadingReport>) {
+                return QStringLiteral("heading degrees=%1 accuracy=%2 receipt=%3").arg(decimal(report.degrees, 5), decimal(report.accuracyDegrees, 5), receipt(report.timestampUs));
             } else if constexpr (std::is_same_v<Report, Satellites>) {
                 QStringList parts{QStringLiteral("satellites full=") + flag(report.fullSnapshot)};
                 for (const auto& system : report.systems) {
-                    parts << QStringLiteral("%1:view=%2/%3,use=%4/%5")
+                    parts << QStringLiteral("%1:view=%2/%3,use=%4/%5%6")
                                  .arg(nameOf(system.constellation))
                                  .arg(system.inView)
-                                 .arg(receipt(system.inViewTimestampUs), optionalNumber(system.inUse),
-                                      receipt(system.inUseTimestampUs));
+                                 .arg(receipt(system.inViewTimestampUs), optionalNumber(system.inUse), receipt(system.inUseTimestampUs), satelliteDetails(system));
                 }
                 return parts.join(u' ');
             } else if constexpr (std::is_same_v<Report, SatelliteUsage>) {
-                return QStringLiteral("usage used=%1 receipt=%2")
-                    .arg(optionalNumber(report.used), receipt(report.timestampUs));
+                return QStringLiteral("usage used=%1 receipt=%2").arg(optionalNumber(report.used), receipt(report.timestampUs));
             } else if constexpr (std::is_same_v<Report, Survey>) {
                 const auto& survey = report.survey;
-                return QStringList{
+                QStringList fields{
                     QStringLiteral("survey active=") + flag(survey.active),
                     QStringLiteral("valid=") + flag(survey.valid),
                     QStringLiteral("duration=%1s").arg(survey.duration.count()),
-                    QStringLiteral("accuracy=") +
-                        (survey.meanAccuracyMeters ? decimal(*survey.meanAccuracyMeters, 4) : QStringLiteral("-")),
+                    QStringLiteral("accuracy=") + (survey.meanAccuracyMeters ? decimal(*survey.meanAccuracyMeters, 4) : QStringLiteral("-")),
                     QStringLiteral("lat=") + decimal(survey.position.latitudeDegrees, 8),
                     QStringLiteral("lon=") + decimal(survey.position.longitudeDegrees, 8),
                     QStringLiteral("alt=") + decimal(survey.position.altitudeMeters, 4),
                     QStringLiteral("receipt=") + receipt(report.timestampUs),
+                };
+                if (survey.fixedCheck) {
+                    fields.append(QStringLiteral("check=") + fixedCheckName(survey.fixedCheck->result));
+                    fields.append(QStringLiteral("distance=") + decimal(survey.fixedCheck->distanceMeters, 3));
                 }
-                    .join(u' ');
+                return fields.join(u' ');
             } else if constexpr (std::is_same_v<Report, GPSInputProtocol>) {
                 return QStringLiteral("input type=") + typeName(report.family);
             } else {
                 const QByteArray& frame = report.frame;
-                const int message = frame.size() >= 5
-                                        ? (static_cast<uint8_t>(frame[3]) << 4) | (static_cast<uint8_t>(frame[4]) >> 4)
-                                        : -1;
-                return QStringLiteral("rtcm type=%1 size=%2 fnv=%3")
-                    .arg(message)
-                    .arg(frame.size())
-                    .arg(fnv1a(frame), 8, 16, QChar(u'0'));
+                const int message = frame.size() >= 5 ? (static_cast<uint8_t>(frame[3]) << 4) | (static_cast<uint8_t>(frame[4]) >> 4) : -1;
+                QString line = QStringLiteral("rtcm type=%1 size=%2 fnv=%3").arg(message).arg(frame.size()).arg(fnv1a(frame), 8, 16, QChar(u'0'));
+                if (report.forwarded) {
+                    line += QStringLiteral(" forwarded=") + flag(*report.forwarded);
+                }
+                return line;
             }
         },
         event);
@@ -456,15 +477,9 @@ QStringList phaseLines(const Run& run, Phase phase, const std::vector<std::optio
             return;
         }
         const auto& write = entry->write;
-        QString line = QStringLiteral("  write %1 %2")
-                           .arg(entry->label ? quotedBytes(*entry->label) : QStringLiteral("-"))
-                           .arg(write.bytes.size());
-        if (write.status != GPSWriteStatus::Completed || write.acceptedBytes != write.bytes.size() ||
-            write.writtenBytes != write.bytes.size()) {
-            line += QStringLiteral(" status=%1 accepted=%2 written=%3")
-                        .arg(nameOf(write.status))
-                        .arg(write.acceptedBytes)
-                        .arg(write.writtenBytes);
+        QString line = QStringLiteral("  write %1 %2").arg(entry->label ? quotedBytes(*entry->label) : QStringLiteral("-")).arg(write.bytes.size());
+        if (write.status != GPSWriteStatus::Completed || write.acceptedBytes != write.bytes.size() || write.writtenBytes != write.bytes.size()) {
+            line += QStringLiteral(" status=%1 accepted=%2 written=%3").arg(nameOf(write.status)).arg(write.acceptedBytes).arg(write.writtenBytes);
         }
         if (entry->label) {
             open = Open{lines.size(), *entry->label, write.acceptedBytes, write.writtenBytes};
@@ -502,14 +517,10 @@ QStringList phaseLines(const Run& run, Phase phase, const std::vector<std::optio
             lines << QStringLiteral("  baud %1 %2").arg(baud->rate).arg(nameOf(baud->status));
         } else if (const auto* evidence = std::get_if<GPSConfigurationEvidence>(&record.value)) {
             flush();
-            QString outcome =
-                QStringLiteral("%1 %2").arg(nameOf(evidence->outcome), evidence->required ? QStringLiteral("required")
-                                                                                          : QStringLiteral("optional"));
+            QString outcome = QStringLiteral("%1 %2").arg(nameOf(evidence->outcome), evidence->required ? QStringLiteral("required") : QStringLiteral("optional"));
             if (open && open->label == evidence->command) {
                 if (evidence->acceptedBytes != open->acceptedBytes || evidence->writtenBytes != open->writtenBytes) {
-                    outcome += QStringLiteral(" accepted=%1 written=%2")
-                                   .arg(evidence->acceptedBytes)
-                                   .arg(evidence->writtenBytes);
+                    outcome += QStringLiteral(" accepted=%1 written=%2").arg(evidence->acceptedBytes).arg(evidence->writtenBytes);
                 }
                 lines[open->line] += u' ' + outcome;
             } else {
@@ -541,8 +552,7 @@ QString transcriptText(QStringList lines)
 
 QString formatRun(const char* about, const Scenario& setup, bool detectionOnly, const Run& run)
 {
-    QStringList lines{QStringLiteral("about ") + QString::fromLatin1(about),
-                      QStringLiteral("request ") + describeRequest(setup.type, setup.config)};
+    QStringList lines{QStringLiteral("about ") + QString::fromLatin1(about), QStringLiteral("request ") + describeRequest(setup.type, setup.config)};
     lines << QStringLiteral("configure configured=%1 baud=%2->%3 failure=%4 ready=%5 elapsed=%6")
                  .arg(flag(run.configured))
                  .arg(run.requestedBaud)
@@ -552,11 +562,9 @@ QString formatRun(const char* about, const Scenario& setup, bool detectionOnly, 
         lines << QStringLiteral("  identity ") + quotedText(run.identity);
     }
     if (setup.type == GPSType::automatic) {
-        lines << QStringLiteral("  detected ") + (run.detected ? QStringLiteral("type=%1 baud=%2 evidence=%3")
-                                                                     .arg(typeName(*run.detected))
-                                                                     .arg(run.detectedBaud)
-                                                                     .arg(quotedText(run.detectedEvidence))
-                                                               : QStringLiteral("none"));
+        lines << QStringLiteral("  detected ") +
+                (run.detected ? QStringLiteral("type=%1 baud=%2 evidence=%3").arg(typeName(*run.detected)).arg(run.detectedBaud).arg(quotedText(run.detectedEvidence))
+                              : QStringLiteral("none"));
     }
     if (!run.error.isEmpty()) {
         lines << QStringLiteral("  error ") + quotedText(run.error);
@@ -568,8 +576,7 @@ QString formatRun(const char* about, const Scenario& setup, bool detectionOnly, 
         return transcriptText(lines);
     }
     lines << QStringLiteral("stream failure=%1 ready=%2%3")
-                 .arg(nameOf(run.streamFailure), flag(run.streamReady),
-                      run.receiveCalls >= MAX_RECEIVE_CALLS ? QStringLiteral(" receive-limit") : QString());
+                 .arg(nameOf(run.streamFailure), flag(run.streamReady), run.receiveCalls >= MAX_RECEIVE_CALLS ? QStringLiteral(" receive-limit") : QString());
     lines << phaseLines(run, Phase::Stream, labels, end);
     return transcriptText(lines);
 }

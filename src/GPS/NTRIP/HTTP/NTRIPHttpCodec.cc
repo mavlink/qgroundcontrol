@@ -7,14 +7,14 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QUrl>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "QGCNetworkClient.h"
 
 namespace {
+
 bool isToken(char ch)
 {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
-           QByteArrayView("!#$%&'*+-.^_`|~").contains(ch);
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || QByteArrayView("!#$%&'*+-.^_`|~").contains(ch);
 }
 
 bool isFieldValue(char ch)
@@ -26,9 +26,7 @@ bool isFieldValue(char ch)
 /// Unsigned integer in the given base, without the sign, whitespace or "0x" prefix toULongLong() would accept.
 std::optional<quint64> unsignedNumber(QByteArrayView text, int base = 10)
 {
-    const auto digit = [base](char ch) {
-        return (ch >= '0' && ch <= '9') || (base == 16 && ((ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')));
-    };
+    const auto digit = [base](char ch) { return (ch >= '0' && ch <= '9') || (base == 16 && ((ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F'))); };
     bool ok = false;
     const quint64 value = text.toULongLong(&ok, base);
     return ok && std::all_of(text.begin(), text.end(), digit) ? std::optional(value) : std::nullopt;
@@ -55,9 +53,20 @@ std::chrono::milliseconds retryAfter(const QHttpHeaders& headers, const QDateTim
     const qint64 maxMs = NTRIPFailure::MAX_RETRY_AFTER.count();
     return std::chrono::milliseconds{std::clamp(utcNow.msecsTo(*deadline), qint64(0), maxMs)};
 }
+
+// The IPv6 zone selects a local interface and must stay out of the HTTP request.
+QByteArray hostField(QUrl url)
+{
+    const QString host = url.host();
+    if (const qsizetype zone = host.indexOf(QLatin1Char('%')); zone >= 0) {
+        url.setHost(host.first(zone));
+    }
+    return url.authority(QUrl::FullyEncoded).toLatin1();
+}
+
 }  // namespace
 
-NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose)
+NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose, NTRIPVersion version)
 {
     NTRIPHttpRequest result;
     result.error = purpose == NTRIPHttpPurpose::Corrections ? config.streamValidationError() : config.validationError();
@@ -73,14 +82,16 @@ NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NT
 
     // Some legacy casters match these header spellings case-sensitively. The fully encoded URL parts and the
     // Base64 credentials are always valid field values.
-    result.bytes = "GET " + url.path(QUrl::FullyEncoded).toLatin1() + " HTTP/1.1\r\n" +
-                   "Host: " + url.authority(QUrl::FullyEncoded).toLatin1() + "\r\n" +
-                   "Ntrip-Version: Ntrip/2.0\r\nUser-Agent: NTRIP " + QGCNetworkHelper::defaultUserAgent().toLatin1() +
-                   "\r\n";
+    result.bytes = "GET " + url.path(QUrl::FullyEncoded).toLatin1();
+    // Version 1 is the request of RTKLIB's client (reqntrip_c): its caster up to 2.4.3 b33 takes no other request line.
+    result.bytes += version == NTRIPVersion::Version1 ? " HTTP/1.0\r\n" : " HTTP/1.1\r\n";
+    result.bytes += "User-Agent: NTRIP " + QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n";
+    // Some casters only find the credentials before the Host and Ntrip-Version fields.
     if (!config.username.isEmpty() || !config.password.isEmpty()) {
-        result.bytes += "Authorization: Basic " +
-                        QGCNetworkHelper::createBasicAuthCredentials(config.username, config.password).toLatin1() +
-                        "\r\n";
+        result.bytes += "Authorization: Basic " + QGCNetworkHelper::createBasicAuthCredentials(config.username, config.password).toLatin1() + "\r\n";
+    }
+    if (version == NTRIPVersion::Version2) {
+        result.bytes += "Host: " + hostField(url) + "\r\nNtrip-Version: Ntrip/2.0\r\n";
     }
     result.bytes += "\r\n";
     return result;
@@ -93,8 +104,7 @@ void NTRIPHttpDecoder::reset()
 
 NTRIPHttpDecoder::Status NTRIPHttpDecoder::parseStatusLine(QByteArrayView line)
 {
-    static const QRegularExpression pattern(
-        QStringLiteral("^(HTTP/1\\.[01]|(?i:ICY|SOURCETABLE)) ([1-5][0-9]{2})(?: ([\\t\\x20-\\x7e\\x80-\\xff]*))?\\z"));
+    static const QRegularExpression pattern(QStringLiteral("^(HTTP/1\\.[01]|(?i:ICY|SOURCETABLE)) ([1-5][0-9]{2})(?: ([\\t\\x20-\\x7e\\x80-\\xff]*))?\\z"));
     const auto match = pattern.match(QString::fromLatin1(line));
     return match.hasMatch() ? Status{match.captured(2).toInt(), match.captured(3), true} : Status{};
 }
@@ -150,8 +160,7 @@ NTRIPHttpDecoder::Result NTRIPHttpDecoder::feed(QByteArrayView bytes, const QDat
             const bool binary = first >= 127 || (first < 32 && first != '\t' && first != '\r' && first != '\n');
             // A legacy stream may start mid-frame, not at the RTCM preamble.
             // Probe optional ASCII headers only until binary or non-header input arrives.
-            if (_headers.isEmpty() &&
-                (binary || (first == '\n' && !_line.endsWith('\r')) || (_line.endsWith('\r') && first != '\n'))) {
+            if (_headers.isEmpty() && (binary || (first == '\n' && !_line.endsWith('\r')) || (_line.endsWith('\r') && first != '\n'))) {
                 _beginIcyBody(result);
             } else if (!_headers.isEmpty() && _line.isEmpty() && binary) {
                 // ICY casters may omit the blank separator even after optional headers.
@@ -161,8 +170,7 @@ NTRIPHttpDecoder::Result NTRIPHttpDecoder::feed(QByteArrayView bytes, const QDat
         }
         if (_state == State::Identity || _state == State::ChunkData) {
             const bool bounded = _state == State::ChunkData || _contentLength.has_value();
-            const auto count =
-                bounded ? static_cast<qsizetype>((std::min<quint64>) (bytes.size(), _remaining)) : bytes.size();
+            const auto count = bounded ? static_cast<qsizetype>((std::min<quint64>) (bytes.size(), _remaining)) : bytes.size();
             if (_pendingFailure) {
                 _errorBody.append(bytes.data(), (std::min) (count, MAX_ERROR_BODY_BYTES - _errorBody.size()));
             } else {
@@ -221,8 +229,7 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
                 _state = State::IcyHeaders;
                 result.connected = true;
             } else {
-                _fail(result, tr("Caster returned a source table; select a valid mountpoint"),
-                      NTRIPError::InvalidMountpoint);
+                _fail(result, tr("Caster returned a source table; select a valid mountpoint"), NTRIPError::InvalidMountpoint);
             }
         } else if (_line.first(3).compare("ICY", Qt::CaseInsensitive) == 0 && _status.code == 200) {
             _state = State::IcyHeaders;
@@ -263,11 +270,20 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
         }
         if (_status.code >= 300) {
             const int status = _status.code;
+            if (status < 400) {
+                _fail(result, tr("Caster redirected the request (HTTP %1); check the caster address and mountpoint").arg(status), NTRIPError::RequestRejected);
+                return;
+            }
+            const bool missingMountpoint = _purpose == NTRIPHttpPurpose::Corrections && (status == 404 || status == 410);
+            // clang-format off
             const auto code = status == 401                    ? NTRIPError::AuthFailed
+                              : missingMountpoint              ? NTRIPError::InvalidMountpoint
                               : status == 400 || status == 403 ? NTRIPError::RequestRejected
                                                                : NTRIPError::HttpError;
-            const QString detail = status == 401 ? tr("Authentication failed (401): check username and password")
-                                                 : tr("HTTP %1: %2").arg(status).arg(_status.reason);
+            const QString detail = status == 401       ? tr("Authentication failed (401): check username and password")
+                                   : missingMountpoint ? tr("Mountpoint unavailable (HTTP %1); check the mountpoint name").arg(status)
+                                                       : tr("HTTP %1: %2").arg(status).arg(_status.reason);
+            // clang-format on
             _pendingFailure = NTRIPFailure{code, detail};
             if (_headers.values(QHttpHeaders::WellKnownHeader::RetryAfter).size() == 1) {
                 _pendingFailure->retryAfter = retryAfter(_headers, utcNow);
@@ -290,8 +306,7 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
         }
         const auto transfers = _headers.values(QHttpHeaders::WellKnownHeader::TransferEncoding);
         _chunked = !transfers.isEmpty();
-        if (_chunked && (_http10 || transfers.size() != 1 ||
-                         transfers.first().compare("chunked", Qt::CaseInsensitive) != 0 || _contentLength)) {
+        if (_chunked && (_http10 || transfers.size() != 1 || transfers.first().compare("chunked", Qt::CaseInsensitive) != 0 || _contentLength)) {
             _fail(result, tr("Unsupported or conflicting HTTP transfer encoding"));
             return;
         }
@@ -305,8 +320,7 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
             return;
         }
         const auto encodings = _headers.values(QHttpHeaders::WellKnownHeader::ContentEncoding);
-        if (!encodings.isEmpty() &&
-            (encodings.size() != 1 || encodings.first().compare("identity", Qt::CaseInsensitive) != 0)) {
+        if (!encodings.isEmpty() && (encodings.size() != 1 || encodings.first().compare("identity", Qt::CaseInsensitive) != 0)) {
             _fail(result, tr("Unsupported HTTP content encoding"));
             return;
         }
@@ -315,10 +329,8 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
             return;
         }
         for (const auto& value : _headers.values(QHttpHeaders::WellKnownHeader::ContentType)) {
-            if (_purpose == NTRIPHttpPurpose::Corrections &&
-                value.split(';').first().trimmed().compare("gnss/sourcetable", Qt::CaseInsensitive) == 0) {
-                _fail(result, tr("Caster returned a source table; select a valid mountpoint"),
-                      NTRIPError::InvalidMountpoint);
+            if (_purpose == NTRIPHttpPurpose::Corrections && value.split(';').first().trimmed().compare("gnss/sourcetable", Qt::CaseInsensitive) == 0) {
+                _fail(result, tr("Caster returned a source table; select a valid mountpoint"), NTRIPError::InvalidMountpoint);
                 return;
             }
         }
@@ -336,8 +348,7 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
 
     const qsizetype colon = _line.indexOf(':');
     const QByteArrayView line(_line);
-    if (colon <= 0 || !std::all_of(line.begin(), line.begin() + colon, isToken) ||
-        !std::all_of(line.begin() + colon + 1, line.end(), isFieldValue)) {
+    if (colon <= 0 || !std::all_of(line.begin(), line.begin() + colon, isToken) || !std::all_of(line.begin() + colon + 1, line.end(), isFieldValue)) {
         if (_state == State::IcyHeaders && _headers.isEmpty()) {
             _line += "\r\n";
             _beginIcyBody(result);
@@ -353,10 +364,8 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
     const auto name = line.first(colon);
     const auto value = line.sliced(colon + 1);
     if (_state == State::Trailers &&
-        (name.compare("content-length", Qt::CaseInsensitive) == 0 ||
-         name.compare("transfer-encoding", Qt::CaseInsensitive) == 0 ||
-         name.compare("content-encoding", Qt::CaseInsensitive) == 0 ||
-         name.compare("content-type", Qt::CaseInsensitive) == 0 ||
+        (name.compare("content-length", Qt::CaseInsensitive) == 0 || name.compare("transfer-encoding", Qt::CaseInsensitive) == 0 ||
+         name.compare("content-encoding", Qt::CaseInsensitive) == 0 || name.compare("content-type", Qt::CaseInsensitive) == 0 ||
          name.compare("retry-after", Qt::CaseInsensitive) == 0 || name.compare("host", Qt::CaseInsensitive) == 0)) {
         _fail(result, tr("Forbidden HTTP trailer"));
         return;
@@ -384,12 +393,15 @@ NTRIPHttpDecoder::Result NTRIPHttpDecoder::finish()
     Result result;
     if (_pendingFailure) {
         _finishError(result);
-    } else if ((_state == State::Identity && !_contentLength) ||
-               (_state == State::IcyHeaders && _line.isEmpty() && _headers.isEmpty()) || _state == State::Complete) {
+    } else if (_purpose == NTRIPHttpPurpose::SourceTable && _state == State::IcyHeaders && _headers.isEmpty() && _line.startsWith("STR;")) {
+        // A legacy response may consist of just the status line and a single row without a trailing newline.
+        result.body = std::exchange(_line, {});
         _state = State::Complete;
         result.complete = true;
-    } else if (_state == State::Identity || _state == State::ChunkSize || _state == State::ChunkData ||
-               _state == State::ChunkEnd || _state == State::Trailers) {
+    } else if ((_state == State::Identity && !_contentLength) || (_state == State::IcyHeaders && _line.isEmpty() && _headers.isEmpty()) || _state == State::Complete) {
+        _state = State::Complete;
+        result.complete = true;
+    } else if (_state == State::Identity || _state == State::ChunkSize || _state == State::ChunkData || _state == State::ChunkEnd || _state == State::Trailers) {
         _fail(result, tr("Caster closed the connection mid-transfer"));
     } else if (_state != State::Failed) {
         _fail(result, tr("Caster disconnected before completing the HTTP response"));

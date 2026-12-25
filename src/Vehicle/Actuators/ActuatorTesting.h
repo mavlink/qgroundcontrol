@@ -1,15 +1,14 @@
 #pragma once
 
-
-#include "QmlObjectListModel.h"
-#include "VehicleTypes.h"
-#include "MAVLinkMessageType.h"
-#include "MAVLinkEnums.h"
-#include "QGCMAVLinkTypes.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
+
+#include "MAVLinkEnums.h"
+#include "MAVLinkMessageType.h"
+#include "QGCMAVLinkTypes.h"
+#include "QmlObjectListModel.h"
+#include "VehicleTypes.h"
 
 class Vehicle;
 
@@ -20,15 +19,23 @@ class Actuator : public QObject
     Q_OBJECT
 public:
     Actuator(QObject* parent, const QString& label, float min, float max, float defaultValue, int function, bool isMotor)
-        : QObject(parent), _label(label), _min(min), _max(max), _defaultValue(defaultValue), _function(function),
-          _isMotor(isMotor) {}
+        : QObject(parent)
+        , _label(label)
+        , _min(min)
+        , _max(max)
+        , _defaultValue(defaultValue)
+        , _function(function)
+        , _isMotor(isMotor)
+    {}
 
-    Q_PROPERTY(QString label              READ label                             CONSTANT)
-    Q_PROPERTY(float min                  READ min                               CONSTANT)
-    Q_PROPERTY(float max                  READ max                               CONSTANT)
-    Q_PROPERTY(float defaultValue         READ defaultValue                      CONSTANT)
-    Q_PROPERTY(int function               READ function                          CONSTANT)
-    Q_PROPERTY(bool isMotor               READ isMotor                           CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label        READ label        CONSTANT)
+    Q_PROPERTY(float   min          READ min          CONSTANT)
+    Q_PROPERTY(float   max          READ max          CONSTANT)
+    Q_PROPERTY(float   defaultValue READ defaultValue CONSTANT)
+    Q_PROPERTY(int     function     READ function     CONSTANT)
+    Q_PROPERTY(bool    isMotor      READ isMotor      CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
     float min() const { return _min; }
@@ -54,9 +61,11 @@ public:
 
     ~ActuatorTest();
 
-    Q_PROPERTY(QmlObjectListModel* actuators         READ actuators                NOTIFY actuatorsChanged)
-    Q_PROPERTY(Actuator* allMotorsActuator           READ allMotorsActuator        NOTIFY actuatorsChanged)
-    Q_PROPERTY(bool hadFailure                       READ hadFailure               NOTIFY hadFailureChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* actuators         READ actuators         NOTIFY actuatorsChanged)
+    Q_PROPERTY(Actuator*           allMotorsActuator READ allMotorsActuator NOTIFY actuatorsChanged)
+    Q_PROPERTY(bool                hadFailure        READ hadFailure        NOTIFY hadFailureChanged)
+    // clang-format on
 
     QmlObjectListModel* actuators() { return _actuators; }
     Actuator* allMotorsActuator() { return _allMotorsActuator; }
@@ -90,9 +99,10 @@ signals:
     void hadFailureChanged();
 
 private:
-
-    struct ActuatorState {
-        enum class State {
+    struct ActuatorState
+    {
+        enum class State
+        {
             NotActive,
             Active,
             StopRequest,
@@ -112,7 +122,7 @@ private:
     void sendNext();
     void watchdogTimeout();
 
-    QmlObjectListModel* _actuators{new QmlObjectListModel(this)}; ///< list of Actuator*
+    QmlObjectListModel* _actuators{new QmlObjectListModel(this)};  ///< list of Actuator*
     Vehicle* _vehicle{nullptr};
     Actuator* _allMotorsActuator{nullptr};
     bool _active{false};
@@ -124,4 +134,4 @@ private:
     bool _hadFailure{false};
 };
 
-} // namespace ActuatorTesting
+}  // namespace ActuatorTesting

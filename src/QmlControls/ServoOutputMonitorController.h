@@ -1,17 +1,20 @@
 #pragma once
 
-#include "FactPanelController.h"
-
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include "FactPanelController.h"
 
 class ServoOutputMonitorController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // clang-format off
     Q_PROPERTY(int servoCount READ servoCount NOTIFY servoCountChanged)
+    // clang-format on
 
 public:
-    explicit ServoOutputMonitorController(QObject *parent = nullptr);
+    explicit ServoOutputMonitorController(QObject* parent = nullptr);
     ~ServoOutputMonitorController();
 
     int servoCount() const { return _servoCount; }

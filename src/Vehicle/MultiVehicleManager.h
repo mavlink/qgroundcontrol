@@ -16,63 +16,67 @@ class MultiVehicleManager : public QObject
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LinkInterface.h")
     Q_MOC_INCLUDE("Vehicle.h")
-    Q_PROPERTY(bool                 activeVehicleAvailable          READ activeVehicleAvailable                                             NOTIFY activeVehicleAvailableChanged)
-    Q_PROPERTY(bool                 parameterReadyVehicleAvailable  READ parameterReadyVehicleAvailable                                     NOTIFY parameterReadyVehicleAvailableChanged)
-    Q_PROPERTY(Vehicle              *activeVehicle                  READ activeVehicle                      WRITE setActiveVehicle          NOTIFY activeVehicleChanged)
-    Q_PROPERTY(QmlObjectListModel   *vehicles                       READ vehicles                                                           CONSTANT)
-    Q_PROPERTY(QmlObjectListModel   *selectedVehicles               READ selectedVehicles                                                   CONSTANT)
-    Q_PROPERTY(Vehicle              *offlineEditingVehicle          READ offlineEditingVehicle                                              CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* vehicles              READ vehicles              CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* selectedVehicles      READ selectedVehicles      CONSTANT)
+    Q_PROPERTY(Vehicle*            offlineEditingVehicle READ offlineEditingVehicle CONSTANT)
+
+    Q_PROPERTY(bool     activeVehicleAvailable         READ activeVehicleAvailable                                NOTIFY activeVehicleAvailableChanged)
+    Q_PROPERTY(bool     parameterReadyVehicleAvailable READ parameterReadyVehicleAvailable                        NOTIFY parameterReadyVehicleAvailableChanged)
+    Q_PROPERTY(Vehicle* activeVehicle                  READ activeVehicle                  WRITE setActiveVehicle NOTIFY activeVehicleChanged)
+    // clang-format on
 
 public:
-    explicit MultiVehicleManager(QObject *parent = nullptr);
+    explicit MultiVehicleManager(QObject* parent = nullptr);
     ~MultiVehicleManager();
 
-    static MultiVehicleManager *instance();
+    static MultiVehicleManager* instance();
 
     void init();
     Q_INVOKABLE Vehicle* getVehicleById(quint32 vehicleId) const;
     Q_INVOKABLE void selectVehicle(quint32 vehicleId);
     Q_INVOKABLE void deselectVehicle(quint32 vehicleId);
-    Q_INVOKABLE void    deselectAllVehicles();
-    QmlObjectListModel *vehicles() const { return _vehicles; }
-    QmlObjectListModel *selectedVehicles() const { return _selectedVehicles; }
-    Vehicle *offlineEditingVehicle() const { return _offlineEditingVehicle; }
-    Vehicle *activeVehicle() const { return _activeVehicle; }
-    void setActiveVehicle(Vehicle *vehicle);
+    Q_INVOKABLE void deselectAllVehicles();
+    QmlObjectListModel* vehicles() const { return _vehicles; }
+    QmlObjectListModel* selectedVehicles() const { return _selectedVehicles; }
+    Vehicle* offlineEditingVehicle() const { return _offlineEditingVehicle; }
+    Vehicle* activeVehicle() const { return _activeVehicle; }
+    void setActiveVehicle(Vehicle* vehicle);
     bool activeVehicleAvailable() const { return _activeVehicleAvailable; }
     bool parameterReadyVehicleAvailable() const { return _parameterReadyVehicleAvailable; }
 
 signals:
-    void vehicleAdded(Vehicle *vehicle);
-    void vehicleRemoved(Vehicle *vehicle);
+    void vehicleAdded(Vehicle* vehicle);
+    void vehicleRemoved(Vehicle* vehicle);
     void activeVehicleAvailableChanged(bool activeVehicleAvailable);
     void parameterReadyVehicleAvailableChanged(bool parameterReadyVehicleAvailable);
-    void activeVehicleChanged(Vehicle *activeVehicle);
+    void activeVehicleChanged(Vehicle* activeVehicle);
 
 private slots:
-    void _deleteVehiclePhase1(Vehicle *vehicle); /// This slot is connected to the Vehicle::allLinksDestroyed signal such that the Vehicle is deleted and all other right things happen when the Vehicle goes away.
-    void _deleteVehiclePhase2(Vehicle *vehicle);
-    void _setActiveVehiclePhase2(Vehicle *vehicle);
+    void _deleteVehiclePhase1(Vehicle* vehicle);  /// This slot is connected to the Vehicle::allLinksDestroyed signal such that the Vehicle is deleted and all other right things
+                                                  /// happen when the Vehicle goes away.
+    void _deleteVehiclePhase2(Vehicle* vehicle);
+    void _setActiveVehiclePhase2(Vehicle* vehicle);
     void _vehicleParametersReadyChanged(bool parametersReady);
     void _sendGCSHeartbeat();
-    void _vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType,
-                               int vehicleType);
+    void _vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType, int vehicleType);
 
 private:
     bool _vehicleExists(quint32 vehicleId);
     bool _vehicleSelected(quint32 vehicleId);
-    void _setActiveVehicle(Vehicle *vehicle);
+    void _setActiveVehicle(Vehicle* vehicle);
     void _setActiveVehicleAvailable(bool activeVehicleAvailable);
     void _setParameterReadyVehicleAvailable(bool parametersReady);
 
-    QTimer *_gcsHeartbeatTimer = nullptr;           ///< Timer to emit heartbeats
-    QmlObjectListModel *_vehicles = nullptr;
-    QmlObjectListModel *_selectedVehicles = nullptr;
-    Vehicle *_offlineEditingVehicle = nullptr;      ///< Disconnected vechicle used for offline editing
-    bool _activeVehicleAvailable = false;           ///< true: An active vehicle is available
-    bool _parameterReadyVehicleAvailable = false;   ///< true: An active vehicle with ready parameters is available
-    Vehicle *_activeVehicle = nullptr;              ///< Currently active vehicle from a ui perspective
-    QList<quint32> _ignoreVehicleIds;               ///< List of vehicle id for which we ignore further communication
+    QTimer* _gcsHeartbeatTimer = nullptr;  ///< Timer to emit heartbeats
+    QmlObjectListModel* _vehicles = nullptr;
+    QmlObjectListModel* _selectedVehicles = nullptr;
+    Vehicle* _offlineEditingVehicle = nullptr;     ///< Disconnected vechicle used for offline editing
+    bool _activeVehicleAvailable = false;          ///< true: An active vehicle is available
+    bool _parameterReadyVehicleAvailable = false;  ///< true: An active vehicle with ready parameters is available
+    Vehicle* _activeVehicle = nullptr;             ///< Currently active vehicle from a ui perspective
+    QList<quint32> _ignoreVehicleIds;              ///< List of vehicle id for which we ignore further communication
     bool _initialized = false;
 
     static constexpr int kGCSHeartbeatRateMSecs = 1000;  ///< Heartbeat rate

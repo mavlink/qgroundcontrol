@@ -3,13 +3,13 @@
 #include <QtCore/QJsonArray>
 #include <QtTest/QSignalSpy>
 
-#include "MissionItem.h"
 #include "Fact.h"
-#include "UnitTestCoords.h"
+#include "MissionItem.h"
+#include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "SimpleMissionItem.h"
 #include "TestFixtures.h"
-#include "MultiSignalSpy.h"
+#include "UnitTestCoords.h"
 
 using namespace TestFixtures;
 
@@ -50,12 +50,13 @@ void MissionItemTest::_testSetGet()
 // Test basic signalling
 void MissionItemTest::_testSignals()
 {
-    MissionItem missionItem(1,                                  // sequenceNumber
-                            MAV_CMD_NAV_WAYPOINT,               // command
-                            MAV_FRAME_GLOBAL_RELATIVE_ALT,      // MAV_FRAME
-                            1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,  // params
-                            true,                               // autoContinue
-                            true);                              // isCurrentItem
+    MissionItem missionItem(
+        1,                                  // sequenceNumber
+        MAV_CMD_NAV_WAYPOINT,               // command
+        MAV_FRAME_GLOBAL_RELATIVE_ALT,      // MAV_FRAME
+        1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,  // params
+        true,                               // autoContinue
+        true);                              // isCurrentItem
     MultiSignalSpy missionItemSignals;
     QVERIFY(missionItemSignals.init(&missionItem));
     // Validate isCurrentItemChanged signalling
@@ -82,12 +83,13 @@ void MissionItemTest::_testSignals()
 // Test signalling associated with contained facts
 void MissionItemTest::_testFactSignals()
 {
-    MissionItem missionItem(1,                                  // sequenceNumber
-                            MAV_CMD_NAV_WAYPOINT,               // command
-                            MAV_FRAME_GLOBAL_RELATIVE_ALT,      // MAV_FRAME
-                            1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0,  // params
-                            true,                               // autoContinue
-                            true);                              // isCurrentItem
+    MissionItem missionItem(
+        1,                                  // sequenceNumber
+        MAV_CMD_NAV_WAYPOINT,               // command
+        MAV_FRAME_GLOBAL_RELATIVE_ALT,      // MAV_FRAME
+        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0,  // params
+        true,                               // autoContinue
+        true);                              // isCurrentItem
     // command
     QSignalSpy commandSpy(&missionItem._commandFact, &Fact::valueChanged);
     missionItem.setCommand(MAV_CMD_NAV_WAYPOINT);
@@ -96,7 +98,7 @@ void MissionItemTest::_testFactSignals()
     QCOMPARE(commandSpy.count(), 1);
     QList<QVariant> arguments = commandSpy.takeFirst();
     QCOMPARE(arguments.count(), 1);
-    QCOMPARE((MAV_CMD)arguments.at(0).toInt(), MAV_CMD_NAV_LAND);
+    QCOMPARE((MAV_CMD) arguments.at(0).toInt(), MAV_CMD_NAV_LAND);
     // frame
     QSignalSpy frameSpy(&missionItem._frameFact, &Fact::valueChanged);
     missionItem.setFrame(MAV_FRAME_GLOBAL_RELATIVE_ALT);
@@ -105,7 +107,7 @@ void MissionItemTest::_testFactSignals()
     QCOMPARE(frameSpy.count(), 1);
     arguments = frameSpy.takeFirst();
     QCOMPARE(arguments.count(), 1);
-    QCOMPARE((MAV_FRAME)arguments.at(0).toInt(), MAV_FRAME_BODY_NED);
+    QCOMPARE((MAV_FRAME) arguments.at(0).toInt(), MAV_FRAME_BODY_NED);
     // param1
     QSignalSpy param1Spy(&missionItem._param1Fact, &Fact::valueChanged);
     missionItem.setParam1(1.0);
@@ -166,8 +168,8 @@ void MissionItemTest::_checkExpectedMissionItem(const MissionItem& missionItem, 
 {
     QCOMPARE(missionItem.sequenceNumber(), _seq);
     QCOMPARE(missionItem.isCurrentItem(), false);
-    QCOMPARE(missionItem.frame(), (MAV_FRAME)3);
-    QCOMPARE(missionItem.command(), (MAV_CMD)80);
+    QCOMPARE(missionItem.frame(), (MAV_FRAME) 3);
+    QCOMPARE(missionItem.command(), (MAV_CMD) 80);
     QCOMPARE(missionItem.autoContinue(), true);
     if (allNaNs) {
         QVERIFY(qIsNaN(missionItem.param1()));
@@ -215,8 +217,7 @@ void MissionItemTest::_testLoadFromJsonV1()
     QJsonObject jsonObject = _createV1Json();
     // V1 format has param 1-4 in separate items instead of in params array
     QStringList removeKeys;
-    removeKeys << MissionItem::_jsonParam1Key << MissionItem::_jsonParam2Key << MissionItem::_jsonParam3Key
-               << MissionItem::_jsonParam4Key;
+    removeKeys << MissionItem::_jsonParam1Key << MissionItem::_jsonParam2Key << MissionItem::_jsonParam3Key << MissionItem::_jsonParam4Key;
     for (const QString& removeKey : removeKeys) {
         QJsonObject badObject = jsonObject;
         badObject.remove(removeKey);
@@ -297,8 +298,7 @@ void MissionItemTest::_testLoadFromJsonV3()
     QJsonObject jsonObject = _createV3Json();
     // Test missing key detection
     QStringList removeKeys;
-    removeKeys << MissionItem::_jsonAutoContinueKey << MissionItem::_jsonCommandKey << MissionItem::_jsonFrameKey
-               << MissionItem::_jsonParamsKey << VisualMissionItem::jsonTypeKey;
+    removeKeys << MissionItem::_jsonAutoContinueKey << MissionItem::_jsonCommandKey << MissionItem::_jsonFrameKey << MissionItem::_jsonParamsKey << VisualMissionItem::jsonTypeKey;
     for (const QString& removeKey : removeKeys) {
         QJsonObject badObject = jsonObject;
         badObject.remove(removeKey);
@@ -430,4 +430,4 @@ QJsonObject MissionItemTest::_createV3Json(bool allNaNs)
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(MissionItemTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(MissionItemTest)

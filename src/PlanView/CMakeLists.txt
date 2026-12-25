@@ -21,13 +21,10 @@ qt_add_qml_module(
         CameraCalcGrid.qml
         CameraSection.qml
         CorridorScanEditor.qml
-        CorridorScanMapVisual.qml
         FenceTabPage.qml
         FenceInspector.qml
         FenceItemList.qml
         FWLandingPatternEditor.qml
-        FWLandingPatternMapVisual.qml
-        GeoFenceMapVisuals.qml
         MissionDefaultsEditor.qml
         MissionItemEditorLoader.qml
         MissionItemIndexLabel.qml
@@ -35,15 +32,10 @@ qt_add_qml_module(
         MissionItemList.qml
         MissionItemMenu.qml
         MissionItemRow.qml
-        MissionItemMapVisual.qml
-        MissionItemMapVisualBase.qml
-        HomePositionMapVisual.qml
-        MissionItemStatus.qml
         MissionSettingsEditor.qml
         MissionStats.qml
         MissionTabPage.qml
         PlanEditLayers.qml
-        PlanEditToolbar.qml
         PlanInspectorHeader.qml
         PlanListInspector.qml
         PlanPanel.qml
@@ -60,23 +52,16 @@ qt_add_qml_module(
         RallyPointAltitudeEditor.qml
         RallyPointList.qml
         RallyPointInspector.qml
-        RallyPointMapVisuals.qml
         RallyTabPage.qml
         SimpleItemEditor.qml
-        SimpleItemMapVisual.qml
         StructureScanEditor.qml
-        StructureScanMapVisual.qml
         SurveyItemEditor.qml
-        SurveyMapVisual.qml
-        TakeoffItemMapVisual.qml
         TerrainStatus.qml
         TransectStyleComplexItemEditor.qml
         TransectStyleComplexItemStats.qml
         TransectStyleComplexItemTerrainFollow.qml
-        TransectStyleMapVisuals.qml
         TransformEditor.qml
         VTOLLandingPatternEditor.qml
-        VTOLLandingPatternMapVisual.qml
     NO_PLUGIN
 )
 

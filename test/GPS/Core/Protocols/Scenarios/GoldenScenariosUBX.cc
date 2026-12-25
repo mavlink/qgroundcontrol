@@ -23,15 +23,22 @@ void addUblox(Table& table)
     const auto wireSurvey = surveyIn(1.25, 60, 115200);
     const auto wireFixed = fixedBase(47, 8, 500, 1, 115200);
 
-    table.add(type, "profile-m8p-base-fixed", "M8P base profile, fixed base", ubxProfile(Receiver::M8PBase), fixed,
-              stream);
-    table.add(type, "profile-m8p-base-fixed-compact", "M8P base profile, fixed base with MSM4",
-              ubxProfile(Receiver::M8PBase), compact(fixed), stream);
+    auto galileo = fixed;
+    galileo.base.correctionConstellations = GPSCorrectionConstellation::Galileo;
+    table.add(type, "profile-f9p-fixed-gps-galileo", "F9P fixed base sending GPS and Galileo", ubxProfile(Receiver::F9P), galileo);
+    table.add(type, "profile-m8p-base-fixed-gps-galileo", "M8P fixed base sending GPS and Galileo", ubxProfile(Receiver::M8PBase), compact(galileo));
+    table.add(type, "profile-m8p-base-fixed", "M8P base profile, fixed base", ubxProfile(Receiver::M8PBase), fixed, stream);
+    table.add(type, "profile-m8p-base-fixed-compact", "M8P base profile, fixed base with MSM4", ubxProfile(Receiver::M8PBase), compact(fixed), stream);
     table.add(type, "profile-f9p-survey", "F9P profile, survey-in", ubxProfile(Receiver::F9P), survey, stream);
+    const auto finds = [](GPSEllipsoidPosition own) { return [own](UBXBench& b) { b.model.restartPositions = {{.position = own}}; }; };
+    table.add(type, "profile-f9p-fixed-checked", "F9P finds itself 20 m from the fixed position", ubxProfile(Receiver::F9P, finds({47, 8, 520})), fixed);
+    table.add(type, "profile-f9p-fixed-far", "F9P finds itself far from a fixed position with a wrong sign", ubxProfile(Receiver::F9P, finds({47, -8, 500})), fixed);
+    table.add(type, "profile-m8p-base-fixed-checked", "M8P finds itself 20 m from the fixed position", ubxProfile(Receiver::M8PBase, finds({47, 8, 520})), fixed);
     table.add(type, "profile-f9p-fixed", "F9P profile, fixed base", ubxProfile(Receiver::F9P), fixed);
     // UBXProtocolTest checks the other receivers without base support.
-    table.add(type, "profile-m8n-survey", "Receiver profile without base support", ubxProfile(Receiver::M8N), survey,
-              stream);
+    table.add(type, "profile-m8n-survey", "Receiver profile without base support", ubxProfile(Receiver::M8N), survey, stream);
+    auto restart = survey;
+    restart.surveyAction = GPSSurveyAction::Replace;
     table
         .add(type, "profile-f9p-survey-restart", "F9P left surveying by an earlier session",
              ubxProfile(Receiver::F9P,
@@ -39,7 +46,7 @@ void addUblox(Table& table)
                             b.model.timeMode = 1;
                             b.model.retainedSurveyDuration = 329000;
                         }),
-             survey, stream)
+             restart, stream)
         .sameAs = "profile-f9p-survey";
     table.add(type, "profile-f9p-survey-stop-stuck", "F9P whose earlier survey never stops",
               ubxProfile(Receiver::F9P,
@@ -48,21 +55,21 @@ void addUblox(Table& table)
                              b.model.retainedSurveyDuration = 329000;
                              b.model.surveyStopStuck = true;
                          }),
-              survey, stream);
+              restart, stream);
     table.add(type, "profile-m8p-base-survey-restart", "M8P left surveying by an earlier session",
               ubxProfile(Receiver::M8PBase,
                          [](UBXBench& b) {
                              b.model.timeMode = 1;
                              b.model.retainedSurveyDuration = 329000;
                          }),
-              survey, stream);
+              restart, stream);
     table.add(type, "profile-m8p-base-survey-stop-stuck", "M8P whose earlier survey never stops",
               ubxProfile(Receiver::M8PBase,
                          [](UBXBench& b) {
                              b.model.timeMode = 1;
                              b.model.surveyStopStuck = true;
                          }),
-              survey, stream);
+              restart, stream);
     table
         .add(type, "profile-f9p-corrupt-version", "F9P with corrupt identity replies around the valid one",
              ubxProfile(Receiver::F9P, [](UBXBench& b) { b.model.corruptVersionReplies = true; }), fixed)
@@ -71,10 +78,8 @@ void addUblox(Table& table)
         .add(type, "profile-m8p-base-corrupt-version", "M8P with corrupt identity replies around the valid one",
              ubxProfile(Receiver::M8PBase, [](UBXBench& b) { b.model.corruptVersionReplies = true; }), fixed, stream)
         .sameAs = "profile-m8p-base-fixed";
-    table.add(
-        type, "profile-f9p-disable-nak", "F9P rejects disabling time mode (required)",
-        ubxProfile(Receiver::F9P, [](UBXBench& b) { b.model.disableReply = UBXReceiverModel::DisableReply::Nak; }),
-        survey, stream);
+    table.add(type, "profile-f9p-disable-nak", "F9P rejects disabling time mode (required)",
+              ubxProfile(Receiver::F9P, [](UBXBench& b) { b.model.disableReply = UBXReceiverModel::DisableReply::Nak; }), survey, stream);
     table
         .add(type, "profile-f9p-stale-disable-ack", "F9P repeats a stale acknowledgement before disabling",
              ubxProfile(Receiver::F9P, [](UBXBench& b) { b.model.staleDisableAck = true; }), survey, stream)
@@ -94,18 +99,20 @@ void addUblox(Table& table)
             b.model.hardware = hardware;
         };
     };
-    table.add(type, "wire-f9p-l1l5-survey", "ZED-F9P L1/L5 firmware (FWVER=HPGL1L5), survey-in",
-              ubxWire(module("ZED-F9P FWVER=HPGL1L5")), wireSurvey);
-    table.add(type, "wire-x20-fixed-compact", "ZED-X20P, fixed base with MSM4", ubxWire(module("ZED-X20P")),
-              compact(wireFixed), stream);
+    table.add(type, "wire-f9p-l1l5-survey", "NEO-F9P L1/L5 firmware (FWVER=HPGL1L5), survey-in", ubxWire([](UBXBench& b) {
+                  b.model.module = "NEO-F9P";
+                  b.model.firmwareVersion = "HPGL1L5 1.40";
+                  b.model.protocol = "27.40";
+              }),
+              wireSurvey);
+    table.add(type, "wire-x20-fixed-compact", "ZED-X20P, fixed base with MSM4", ubxWire(module("ZED-X20P")), compact(wireFixed), stream);
     table.add(type, "wire-f9p-legacy-protocol", "ZED-F9P hardware reporting PROTVER 20.30", ubxWire([](UBXBench& b) {
                   b.model.legacy = true;
                   b.model.hardware = "00190000";
                   b.model.protocol = "20.30";
               }),
               wireSurvey);
-    table.add(type, "wire-dan-f10n", "DAN-F10N (L1/L5 M10) cannot be a base", ubxWire(module("DAN-F10N", "000A0000")),
-              wireSurvey);
+    table.add(type, "wire-dan-f10n", "DAN-F10N (L1/L5 M10) cannot be a base", ubxWire(module("DAN-F10N", "000A0000")), wireSurvey);
 
     const auto uart = [](unsigned rate, std::function<void(UBXReceiverModel&)> extra = {}) {
         return ubxWire([rate, extra](UBXBench& b) {
@@ -116,13 +123,11 @@ void addUblox(Table& table)
             }
         });
     };
-    table.add(type, "wire-auto-baud-9600", "Detects a receiver at 9600 and raises it to 115200", uart(9600),
-              surveyIn(1, 60));
+    table.add(type, "wire-auto-baud-9600", "Detects a receiver at 9600 and raises it to 115200", uart(9600), surveyIn(1, 60));
     table.add(type, "wire-auto-baud-115200", "Detects a receiver already at 115200", uart(115200), surveyIn(1, 60));
-    table.add(type, "wire-auto-baud-lost-ack", "Baud handoff without an ACK forces a readback",
-              uart(9600, [](UBXReceiverModel& m) { m.loseBaudAck = true; }), surveyIn(1, 60), stream);
-    table.add(type, "wire-auto-baud-usb", "USB port answers at every host rate",
-              uart(9600, [](UBXReceiverModel& m) { m.usb = true; }), surveyIn(1, 60));
+    table.add(
+        type, "wire-auto-baud-lost-ack", "Baud handoff without an ACK forces a readback", uart(9600, [](UBXReceiverModel& m) { m.loseBaudAck = true; }), surveyIn(1, 60), stream);
+    table.add(type, "wire-auto-baud-usb", "USB port answers at every host rate", uart(9600, [](UBXReceiverModel& m) { m.usb = true; }), surveyIn(1, 60));
     table.add(type, "wire-auto-baud-usb-lost-ack", "USB port answers at every host rate; the baud ACK is lost",
               uart(9600,
                    [](UBXReceiverModel& m) {
@@ -131,12 +136,9 @@ void addUblox(Table& table)
                    }),
               surveyIn(1, 60));
     table.add(type, "wire-explicit-baud-9600", "Explicit 9600 matches the receiver", uart(9600), surveyIn(1, 60, 9600));
-    table.add(type, "wire-explicit-baud-115200", "Explicit 115200 matches the receiver", uart(115200),
-              surveyIn(1, 60, 115200));
-    table.add(type, "wire-explicit-baud-mismatch", "Explicit 38400 while the receiver is at 9600", uart(9600),
-              surveyIn(1, 60, 38400));
-    table.add(type, "wire-legacy-auto-baud-9600", "NEO-M8P detected at 9600 and raised with CFG-PRT",
-              ubxWire([](UBXBench& b) {
+    table.add(type, "wire-explicit-baud-115200", "Explicit 115200 matches the receiver", uart(115200), surveyIn(1, 60, 115200));
+    table.add(type, "wire-explicit-baud-mismatch", "Explicit 38400 while the receiver is at 9600", uart(9600), surveyIn(1, 60, 38400));
+    table.add(type, "wire-legacy-auto-baud-9600", "NEO-M8P detected at 9600 and raised with CFG-PRT", ubxWire([](UBXBench& b) {
                   b.model.legacy = true;
                   b.model.module = "NEO-M8P";
                   b.model.receiverBaud = 9600;
@@ -157,12 +159,9 @@ void addUblox(Table& table)
         std::function<void(UBXReceiverModel&)> fault;
         const char* sameAs = nullptr;
     } discovery[] = {
-        {"wire-discovery-unknown-hardware", "Identity reports unknown hardware",
-         [](UBXReceiverModel& m) { m.hardware = "UNKN0WN!"; }},
-        {"wire-discovery-identity-timeout", "Identity replies are always corrupt",
-         [](UBXReceiverModel& m) { m.corruptIdentity = true; }},
-        {"wire-discovery-silent-port-configuration", "Port configuration is never acknowledged",
-         [](UBXReceiverModel& m) { m.silencePortConfiguration = true; }},
+        {"wire-discovery-unknown-hardware", "Identity reports unknown hardware", [](UBXReceiverModel& m) { m.hardware = "UNKN0WN!"; }},
+        {"wire-discovery-identity-timeout", "Identity replies are always corrupt", [](UBXReceiverModel& m) { m.corruptIdentity = true; }},
+        {"wire-discovery-silent-port-configuration", "Port configuration is never acknowledged", [](UBXReceiverModel& m) { m.silencePortConfiguration = true; }},
         {"wire-discovery-ignored-baud-change", "Receiver ignores the new baud and the ACK is lost",
          [](UBXReceiverModel& m) {
              m.loseBaudAck = true;
@@ -198,12 +197,10 @@ void addUblox(Table& table)
     };
 
     for (const auto& scenario : discovery) {
-        table.add(type, scenario.name, scenario.about, uart(9600, scenario.fault), surveyIn(1, 60)).sameAs =
-            scenario.sameAs;
+        table.add(type, scenario.name, scenario.about, uart(9600, scenario.fault), surveyIn(1, 60)).sameAs = scenario.sameAs;
     }
 
-    table.add(type, "wire-f9p-start-rejected", "Receiver rejects starting the survey (base mode)",
-              ubxWire([](UBXBench& b) { b.model.rejectStart = true; }), wireSurvey, stream);
+    table.add(type, "wire-f9p-start-rejected", "Receiver rejects starting the survey (base mode)", ubxWire([](UBXBench& b) { b.model.rejectStart = true; }), wireSurvey, stream);
     table.add(type, "wire-m8p-legacy-disable-rejected", "NEO-M8P rejects disabling time mode", ubxWire([](UBXBench& b) {
                   b.model.legacy = true;
                   b.model.module = "NEO-M8P";
@@ -217,14 +214,12 @@ void addUblox(Table& table)
         const char* about;
         uint32_t key;
     } rejectedKeys[] = {
-        {"wire-f9p-nak-jamming-detection", "Optional CFG-SEC-JAMDET rejected: falls back to CFG-ITFM",
-         UBXWire::KEY_SEC_JAMDET_SENSITIVITY_HI},
+        {"wire-f9p-nak-jamming-detection", "Optional CFG-SEC-JAMDET rejected: falls back to CFG-ITFM", UBXWire::KEY_SEC_JAMDET_SENSITIVITY_HI},
         {"wire-f9p-nak-rate", "Required measurement rate rejected", UBXWire::KEY_RATE_MEAS},
     };
 
     for (const auto& scenario : rejectedKeys) {
-        table.add(type, scenario.name, scenario.about,
-                  ubxWire([key = scenario.key](UBXBench& b) { b.faults.rules.push_back(ubxNak(key)); }), wireSurvey);
+        table.add(type, scenario.name, scenario.about, ubxWire([key = scenario.key](UBXBench& b) { b.faults.rules.push_back(ubxNak(key)); }), wireSurvey);
     }
 }
 

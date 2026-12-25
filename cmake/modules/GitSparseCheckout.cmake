@@ -46,10 +46,7 @@ endfunction()
 function(qgc_git_sparse_checkout)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "NAME;GITHUB_REPOSITORY;GIT_TAG;SOURCE_DIR_VAR" "PATTERNS")
     if(ARG_KEYWORDS_MISSING_VALUES OR ARG_UNPARSED_ARGUMENTS)
-        message(
-            FATAL_ERROR "qgc_git_sparse_checkout: malformed arguments "
-                        "(missing values: '${ARG_KEYWORDS_MISSING_VALUES}', unknown: '${ARG_UNPARSED_ARGUMENTS}')"
-        )
+        message(FATAL_ERROR "qgc_git_sparse_checkout: malformed arguments " "(missing values: '${ARG_KEYWORDS_MISSING_VALUES}', unknown: '${ARG_UNPARSED_ARGUMENTS}')")
     endif()
     foreach(_required IN ITEMS NAME GITHUB_REPOSITORY GIT_TAG SOURCE_DIR_VAR PATTERNS)
         if(NOT ARG_${_required})

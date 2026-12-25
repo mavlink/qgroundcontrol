@@ -37,8 +37,8 @@ set(QGC_AARCH64_SYSROOT
 )
 
 if(NOT IS_DIRECTORY "${QGC_AARCH64_SYSROOT}")
-    message(FATAL_ERROR "QGC_AARCH64_SYSROOT='${QGC_AARCH64_SYSROOT}' is not a directory. "
-                        "Run python3 deploy/docker/install_sysroot_aarch64.py or set -DQGC_AARCH64_SYSROOT=<path>."
+    message(
+        FATAL_ERROR "QGC_AARCH64_SYSROOT='${QGC_AARCH64_SYSROOT}' is not a directory. " "Run python3 deploy/docker/install_sysroot_aarch64.py or set -DQGC_AARCH64_SYSROOT=<path>."
     )
 endif()
 
@@ -72,9 +72,7 @@ if(_qgc_cross_pkgconfig)
     )
 endif()
 set(ENV{PKG_CONFIG_SYSROOT_DIR} "${QGC_AARCH64_SYSROOT}")
-set(ENV{PKG_CONFIG_LIBDIR}
-    "${QGC_AARCH64_SYSROOT}/usr/lib/${_qgc_cross_prefix}/pkgconfig:${QGC_AARCH64_SYSROOT}/usr/share/pkgconfig"
-)
+set(ENV{PKG_CONFIG_LIBDIR} "${QGC_AARCH64_SYSROOT}/usr/lib/${_qgc_cross_prefix}/pkgconfig:${QGC_AARCH64_SYSROOT}/usr/share/pkgconfig")
 
 # Sysroot flags need to land in *_INIT (not CMAKE_*_FLAGS) so they reach the
 # compiler-detection step before the toolchain finishes loading.

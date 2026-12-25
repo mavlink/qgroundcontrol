@@ -70,7 +70,8 @@ public:
 
 constexpr GPSReceiverFamily UBX_STREAM_FAMILY{
     .type = GPSType::ublox,
-    .stream = {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3}};
+    .stream = {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3},
+};
 
 }  // namespace
 
@@ -233,7 +234,9 @@ void GPSProtocolRuntimeTest::_steadyStateDecodeDoesNotAllocate()
     }
     QCOMPARE(positions, ITERATIONS);
     // The tracker cannot see QByteArray's malloc, so the one block per RTCM3 frame is counted through ownership.
+#if !defined(_ITERATOR_DEBUG_LEVEL) || (_ITERATOR_DEBUG_LEVEL == 0)  // MSVC's checked iterators allocate for each container
     QCOMPARE(allocations.calls, size_t{0});
+#endif
     QCOMPARE(ownedFrames, ITERATIONS);
     const auto owned = driver.decode(nextEpoch());
     const auto timestamp = now;
@@ -251,4 +254,4 @@ void GPSProtocolRuntimeTest::_steadyStateDecodeDoesNotAllocate()
     QCOMPARE(positions, beforeNested + 2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolRuntimeTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolRuntimeTest)

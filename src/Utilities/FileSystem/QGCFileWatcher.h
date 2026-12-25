@@ -3,13 +3,13 @@
 /// @file QGCFileWatcher.h
 /// @brief Wrapper around QFileSystemWatcher with callback-based API
 
+#include <functional>
+
 #include <QtCore/QFileSystemWatcher>
 #include <QtCore/QObject>
 #include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-
-#include <functional>
 
 /// \brief Callback-based file/directory watcher with debouncing support
 ///
@@ -30,11 +30,11 @@ class QGCFileWatcher : public QObject
 public:
     /// Callback for file/directory changes
     /// @param path Path to the changed file or directory
-    using ChangeCallback = std::function<void(const QString &path)>;
+    using ChangeCallback = std::function<void(const QString& path)>;
 
     /// Construct a file watcher
     /// @param parent QObject parent
-    explicit QGCFileWatcher(QObject *parent = nullptr);
+    explicit QGCFileWatcher(QObject* parent = nullptr);
 
     ~QGCFileWatcher() override;
 
@@ -55,17 +55,17 @@ public:
     /// @param filePath Path to file to watch
     /// @param callback Function to call when file changes
     /// @return true if file was added to watch list
-    bool watchFile(const QString &filePath, ChangeCallback callback);
+    bool watchFile(const QString& filePath, ChangeCallback callback);
 
     /// Stop watching a specific file
     /// @param filePath Path to file to stop watching
     /// @return true if file was being watched
-    bool unwatchFile(const QString &filePath);
+    bool unwatchFile(const QString& filePath);
 
     /// Check if a file is being watched
     /// @param filePath Path to check
     /// @return true if file is being watched
-    bool isWatchingFile(const QString &filePath) const;
+    bool isWatchingFile(const QString& filePath) const;
 
     /// Get list of watched files
     /// @return List of file paths being watched
@@ -79,17 +79,17 @@ public:
     /// @param directoryPath Path to directory to watch
     /// @param callback Function to call when directory changes
     /// @return true if directory was added to watch list
-    bool watchDirectory(const QString &directoryPath, ChangeCallback callback);
+    bool watchDirectory(const QString& directoryPath, ChangeCallback callback);
 
     /// Stop watching a specific directory
     /// @param directoryPath Path to directory to stop watching
     /// @return true if directory was being watched
-    bool unwatchDirectory(const QString &directoryPath);
+    bool unwatchDirectory(const QString& directoryPath);
 
     /// Check if a directory is being watched
     /// @param directoryPath Path to check
     /// @return true if directory is being watched
-    bool isWatchingDirectory(const QString &directoryPath) const;
+    bool isWatchingDirectory(const QString& directoryPath) const;
 
     /// Get list of watched directories
     /// @return List of directory paths being watched
@@ -103,13 +103,13 @@ public:
     /// @param filePaths List of file paths to watch
     /// @param callback Function to call when any file changes
     /// @return Number of files successfully added
-    int watchFiles(const QStringList &filePaths, ChangeCallback callback);
+    int watchFiles(const QStringList& filePaths, ChangeCallback callback);
 
     /// Watch multiple directories
     /// @param directoryPaths List of directory paths to watch
     /// @param callback Function to call when any directory changes
     /// @return Number of directories successfully added
-    int watchDirectories(const QStringList &directoryPaths, ChangeCallback callback);
+    int watchDirectories(const QStringList& directoryPaths, ChangeCallback callback);
 
     /// Stop watching all files and directories
     void clear();
@@ -123,26 +123,26 @@ public:
     /// @param filePath Path to file to watch
     /// @param callback Function to call when file changes
     /// @return true if file was added to watch list
-    bool watchFilePersistent(const QString &filePath, ChangeCallback callback);
+    bool watchFilePersistent(const QString& filePath, ChangeCallback callback);
 
 signals:
     /// Emitted when a watched file changes
     /// @param path Path to the changed file
-    void fileChanged(const QString &path);
+    void fileChanged(const QString& path);
 
     /// Emitted when a watched directory changes
     /// @param path Path to the changed directory
-    void directoryChanged(const QString &path);
+    void directoryChanged(const QString& path);
 
 private slots:
-    void _onFileChanged(const QString &path);
-    void _onDirectoryChanged(const QString &path);
+    void _onFileChanged(const QString& path);
+    void _onDirectoryChanged(const QString& path);
     void _processPendingChanges();
 
 private:
-    void _scheduleCallback(const QString &path, bool isDirectory);
+    void _scheduleCallback(const QString& path, bool isDirectory);
 
-    QFileSystemWatcher *_watcher = nullptr;
+    QFileSystemWatcher* _watcher = nullptr;
 
     // Callbacks per path
     QHash<QString, ChangeCallback> _fileCallbacks;
@@ -153,7 +153,7 @@ private:
 
     // Debouncing
     int _debounceDelay = 100;  // milliseconds
-    QTimer *_debounceTimer = nullptr;
+    QTimer* _debounceTimer = nullptr;
     QSet<QString> _pendingFileChanges;
     QSet<QString> _pendingDirectoryChanges;
     bool _processingPendingChanges = false;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include "GPSCommandChannel.h"
 #include "GPSDeadline.h"
@@ -12,41 +13,24 @@
 
 namespace {
 
-void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoch& epoch)
+void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoch& epoch, GPSDecodeContext& context)
 {
     report.navigation.latitudeDegrees = epoch.latitude;
     report.navigation.longitudeDegrees = epoch.longitude;
     report.navigation.altitudeMslMeters = epoch.altitudeMslMeters.value_or(std::numeric_limits<double>::quiet_NaN());
-    report.navigation.altitudeEllipsoidMeters =
-        epoch.altitudeEllipsoidMeters().value_or(std::numeric_limits<double>::quiet_NaN());
+    report.navigation.altitudeEllipsoidMeters = epoch.altitudeEllipsoidMeters().value_or(std::numeric_limits<double>::quiet_NaN());
     report.navigation.horizontalDop = static_cast<float>(epoch.horizontalDop.value_or(NAN));
     report.navigation.verticalDop = static_cast<float>(epoch.verticalDop.value_or(NAN));
     report.navigation.horizontalAccuracyMeters = static_cast<float>(epoch.horizontalAccuracyMeters.value_or(NAN));
     report.navigation.verticalAccuracyMeters = static_cast<float>(epoch.verticalAccuracyMeters.value_or(NAN));
     report.navigation.satellitesUsed = gpsSatellitesUsed(epoch.satellitesUsed);
+    report.navigation.correctionAge = epoch.correctionAgeSeconds ? std::optional(GPSCorrectionAge::exactly(*epoch.correctionAgeSeconds)) : std::nullopt;
     report.navigation.fixType = epoch.fixQuality;
     report.navigation.timestampUs = epoch.positionReceivedAtUs;
     report.navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));
-    report.navigation.courseRadians =
-        epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
+    report.navigation.courseRadians = epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
     report.velocityValid = epoch.speedMetersPerSecond || epoch.courseDegrees;
-}
-
-GPSDecodedSatellites satelliteReport(const NMEA::SatelliteSystem& system)
-{
-    GPSDecodedSatellites report;
-    report.fullSnapshot = false;
-    auto* constellation = report.ensureConstellation(system.constellation);
-    if (!constellation) {
-        return report;
-    }
-    constellation->inViewTimestampUs = system.inViewTimestampUs;
-    constellation->inView = system.inView;
-    if (system.inUse) {
-        constellation->inUseTimestampUs = system.inUseTimestampUs;
-        constellation->inUse = *system.inUse;
-    }
-    return report;
+    context.publishSatelliteUsage(report.navigation.satellitesUsed);
 }
 
 }  // namespace
@@ -80,32 +64,47 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     }
     const uint64_t now = context.nowUs();
     GPSReceiveUpdates updates = GPSReceiveUpdate::Activity;
-    auto satelliteUpdate = _satelliteAssembler.ingest(*sentence, now);
-    _queueSatellites(satelliteUpdate.completed);
-    if (_navigation == Navigation::ReceiverSpecific) {
+    if (const auto heading = NMEA::trueHeading(*sentence)) {
+        context.publishHeading(*heading);
         return updates;
     }
-    const auto navigation = NMEA::navigationStatus(*sentence);
-    const auto update = sentence->type() == "GSA" && navigation && navigation->valid && !satelliteUpdate.accepted
-                            ? std::optional<NMEA::NavigationUpdate>()
-                            : _navigationAssembler.ingest(*sentence, now);
-    if (update && update->type == NMEA::NavigationUpdate::Type::FixLoss) {
-        _position = {};
-        _position.navigation.timestampUs = now;
-        _position.navigation.fixType = GPSPositionReport::FixType::NoFix;
-        // Without a fix no satellite is used, unless the sentence reports a count of its own.
-        const uint8_t used = gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0);
-        _position.navigation.satellitesUsed = used;
+    const NMEA::NavigationSentence input{*sentence};
+    if (_navigationAssembler.isDelayed(input, now)) {
+        return updates;
+    }
+    auto satelliteUpdate = _satelliteAssembler.ingest(input, now);
+    _pendingSatellites = std::move(satelliteUpdate.completed);
+    if (_navigation == Navigation::ReceiverSpecific || (sentence->type() == "GSA" && !satelliteUpdate.accepted)) {
+        return updates;
+    }
+    const auto update = _navigationAssembler.ingest(input, now);
+    if (!update) {
+        return updates;
+    }
+    const bool fixLost = update->type == NMEA::NavigationUpdate::Type::FixLoss;
+    if (fixLost || update->type == NMEA::NavigationUpdate::Type::RepeatedLoss) {
+        const uint8_t used = fixLost ? gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0) : 0;
+        if (fixLost) {
+            _position = {};
+            _position.navigation.timestampUs = now;
+            _position.navigation.fixType = GPSPositionReport::FixType::NoFix;
+            _position.navigation.satellitesUsed = used;
+            updates |= GPSReceiveUpdate::Position;
+        }
+        if (used == 0) {
+            // Deliver any completed epoch before the loss. Pending GSA membership belongs to the old fix too.
+            _publishSatellites(context);
+            _satelliteAssembler.clearUsage();
+        }
         context.publishSatelliteUsage(used);
-        updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch &&
-               update->trigger == NMEA::NavigationUpdate::Trigger::Position && sentence->type() == "GGA") {
-        applyNavigationEpoch(_position, update->epoch);
-        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
-        updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch &&
-               update->trigger == NMEA::NavigationUpdate::Trigger::TimedMetadata) {
-        applyNavigationEpoch(_position, update->epoch);
+    } else if (update->type == NMEA::NavigationUpdate::Type::SatelliteUsage) {
+        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed), update->epoch.positionReceivedAtUs);
+    } else {
+        if (update->preceding) {
+            applyNavigationEpoch(_position, *update->preceding, context);
+            context.publishPosition(_position);
+        }
+        applyNavigationEpoch(_position, update->epoch, context);
         updates |= GPSReceiveUpdate::Position;
     }
     return updates;
@@ -122,11 +121,7 @@ GPSReceiveUpdates GPSNMEAStream::_finishLine(GPSReceiveUpdates updates, GPSDecod
 
 void GPSNMEAStream::flush(GPSDecodeContext& context)
 {
-    const uint64_t now = context.nowUs();
-    if (const auto expired = _navigationAssembler.expireUntimedMetadata(now)) {
-        applyNavigationEpoch(_position, *expired);
-    }
-    _queueSatellites(_satelliteAssembler.flushDue(now));
+    _pendingSatellites = _satelliteAssembler.flushDue(context.nowUs());
     _publishSatellites(context);
 }
 
@@ -145,19 +140,10 @@ GPSReceiveUpdates GPSNMEAStream::receive(GPSCommandChannel& channel, std::chrono
     return updates;
 }
 
-void GPSNMEAStream::_queueSatellites(const NMEA::SatelliteEpoch& epoch)
-{
-    for (const auto& system : epoch) {
-        if (system.inViewTimestampUs != 0 || system.inUseTimestampUs != 0) {
-            _pendingSatellites.push_back(system);
-        }
-    }
-}
-
 void GPSNMEAStream::_publishSatellites(GPSDecodeContext& context)
 {
-    for (const auto& system : _pendingSatellites) {
-        context.publishSatellites(satelliteReport(system));
+    // Publish all systems together so consumers never see a mix of two epochs.
+    if (!_pendingSatellites.isEmpty()) {
+        context.publishSatellites({.fullSnapshot = false, .constellations = std::move(_pendingSatellites)});
     }
-    _pendingSatellites.clear();
 }

@@ -1,10 +1,4 @@
 #include "MAVLinkLogManager.h"
-#include "QGCFileHelper.h"
-#include "QGCLoggingCategory.h"
-#include "QmlObjectListModel.h"
-#include "SettingsManager.h"
-#include "AppSettings.h"
-#include "Vehicle.h"
 
 #include <QtCore/QDirIterator>
 #include <QtCore/QFile>
@@ -12,13 +6,19 @@
 #include <QtCore/QSettings>
 #include <QtNetwork/QNetworkReply>
 
+#include "AppSettings.h"
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(MAVLinkLogManagerLog, "Vehicle.MAVLinkLogManager")
 
-static constexpr const char *kSidecarExtension = ".uploaded";
+static constexpr const char* kSidecarExtension = ".uploaded";
 
-MAVLinkLogFiles::MAVLinkLogFiles(MAVLinkLogManager *manager, const QString &filePath, bool newFile)
+MAVLinkLogFiles::MAVLinkLogFiles(MAVLinkLogManager* manager, const QString& filePath, bool newFile)
     : QObject(manager)
 {
     // qCDebug(MAVLinkLogManagerLog) << Q_FUNC_INFO << this;
@@ -112,10 +112,8 @@ void MAVLinkLogProcessor::close()
 
 bool MAVLinkLogProcessor::create(MAVLinkLogManager* manager, QStringView path, quint32 id)
 {
-    _fileName =
-        _fileName.asprintf("%s/%03u-%s%s", path.toLatin1().constData(), id,
-                           QDateTime::currentDateTime().toString("yyyy-MM-dd-hh-mm-ss-zzz").toLocal8Bit().constData(),
-                           manager->logExtension().toLocal8Bit().constData());
+    _fileName = _fileName.asprintf("%s/%03u-%s%s", path.toLatin1().constData(), id, QDateTime::currentDateTime().toString("yyyy-MM-dd-hh-mm-ss-zzz").toLocal8Bit().constData(),
+                                   manager->logExtension().toLocal8Bit().constData());
 
     _file.setFileName(_fileName);
     if (!_file.open(QIODevice::WriteOnly)) {
@@ -130,7 +128,7 @@ bool MAVLinkLogProcessor::create(MAVLinkLogManager* manager, QStringView path, q
     return true;
 }
 
-bool MAVLinkLogProcessor::_checkSequence(uint16_t seq, int &num_drops)
+bool MAVLinkLogProcessor::_checkSequence(uint16_t seq, int& num_drops)
 {
     num_drops = 0;
     //-- Check if a sequence is newer than the one previously received and if
@@ -146,7 +144,7 @@ bool MAVLinkLogProcessor::_checkSequence(uint16_t seq, int &num_drops)
 
     if (seq > static_cast<uint16_t>(_sequence)) {
         // Account for wrap-arounds, sequence is 2 bytes
-        if ((seq - _sequence) > kSequenceSize) { // Assume reordered
+        if ((seq - _sequence) > kSequenceSize) {  // Assume reordered
             return false;
         }
 
@@ -166,7 +164,7 @@ bool MAVLinkLogProcessor::_checkSequence(uint16_t seq, int &num_drops)
     return false;
 }
 
-void MAVLinkLogProcessor::_writeData(const void *data, int len)
+void MAVLinkLogProcessor::_writeData(const void* data, int len)
 {
     if (_error) {
         return;
@@ -185,14 +183,13 @@ void MAVLinkLogProcessor::_writeData(const void *data, int len)
     }
 }
 
-QByteArray MAVLinkLogProcessor::_writeUlogMessage(QByteArray &data)
+QByteArray MAVLinkLogProcessor::_writeUlogMessage(QByteArray& data)
 {
     // Write ulog data w/o integrity checking, assuming data starts with a
     // valid ulog message. returns the remaining data at the end.
     while (data.length() > 2) {
         // ULog message header: little-endian uint16 payload size, then a uint8 type.
-        const int message_length =
-            static_cast<uint8_t>(data.at(0)) + (static_cast<uint8_t>(data.at(1)) * 256) + kUlogMessageHeader;
+        const int message_length = static_cast<uint8_t>(data.at(0)) + (static_cast<uint8_t>(data.at(1)) * 256) + kUlogMessageHeader;
         if (message_length > data.length()) {
             break;
         }
@@ -204,7 +201,7 @@ QByteArray MAVLinkLogProcessor::_writeUlogMessage(QByteArray &data)
     return data;
 }
 
-bool MAVLinkLogProcessor::processStreamData(uint16_t sequence, uint8_t first_message, const QByteArray &in)
+bool MAVLinkLogProcessor::processStreamData(uint16_t sequence, uint8_t first_message, const QByteArray& in)
 {
     int num_drops = 0;
     _error = false;
@@ -275,7 +272,7 @@ bool MAVLinkLogProcessor::processStreamData(uint16_t sequence, uint8_t first_mes
 
 /*===========================================================================*/
 
-MAVLinkLogManager::MAVLinkLogManager(Vehicle *vehicle, QObject *parent)
+MAVLinkLogManager::MAVLinkLogManager(Vehicle* vehicle, QObject* parent)
     : QObject(parent)
     , _vehicle(vehicle)
     , _networkManager(new QNetworkAccessManager(this))
@@ -290,16 +287,20 @@ MAVLinkLogManager::MAVLinkLogManager(Vehicle *vehicle, QObject *parent)
     QSettings settings;
     settings.beginGroup(kMAVLinkLogGroup);
 
-    setEmailAddress(settings.value(kEmailAddressKey, QString()).toString());
-    setDescription(settings.value(kDescriptionsKey, QString(kDefaultDescr)).toString());
-    setUploadURL(settings.value(kPx4URLKey, QString(kDefaultPx4URL)).toString());
-    setVideoURL(settings.value(kVideoURLKey, QString()).toString());
-    setEnableAutoUpload(settings.value(kEnableAutoUploadKey, true).toBool());
-    setEnableAutoStart(settings.value(kEnableAutoStartKey, false).toBool());
-    setDeleteAfterUpload(settings.value(kEnableDeletetKey, false).toBool());
-    setWindSpeed(settings.value(kWindSpeedKey, -1).toInt());
-    setRating(settings.value(kRateKey, "notset").toString());
-    setPublicLog(settings.value(kPublicLogKey, true).toBool());
+    // Not through the setters, which would write each value back
+    _emailAddress = settings.value(kEmailAddressKey).toString();
+    _description = settings.value(kDescriptionsKey, QString(kDefaultDescr)).toString();
+    _uploadURL = settings.value(kPx4URLKey).toString();
+    if (_uploadURL.isEmpty()) {
+        _uploadURL = kDefaultPx4URL;
+    }
+    _videoURL = settings.value(kVideoURLKey).toString();
+    _enableAutoUpload = settings.value(kEnableAutoUploadKey, true).toBool();
+    _enableAutoStart = settings.value(kEnableAutoStartKey, false).toBool();
+    _deleteAfterUpload = settings.value(kEnableDeletetKey, false).toBool();
+    _windSpeed = settings.value(kWindSpeedKey, -1).toInt();
+    _rating = settings.value(kRateKey, "notset").toString();
+    _publicLog = settings.value(kPublicLogKey, true).toBool();
 
     settings.endGroup();
 
@@ -333,7 +334,7 @@ MAVLinkLogManager::~MAVLinkLogManager()
     qCDebug(MAVLinkLogManagerLog) << this;
 }
 
-void MAVLinkLogManager::setEmailAddress(const QString &email)
+void MAVLinkLogManager::setEmailAddress(const QString& email)
 {
     if (email != _emailAddress) {
         _emailAddress = email;
@@ -344,7 +345,7 @@ void MAVLinkLogManager::setEmailAddress(const QString &email)
     }
 }
 
-void MAVLinkLogManager::setDescription(const QString &description)
+void MAVLinkLogManager::setDescription(const QString& description)
 {
     if (description != _description) {
         _description = description;
@@ -355,7 +356,7 @@ void MAVLinkLogManager::setDescription(const QString &description)
     }
 }
 
-void MAVLinkLogManager::setUploadURL(const QString &url)
+void MAVLinkLogManager::setUploadURL(const QString& url)
 {
     if (url != _uploadURL) {
         _uploadURL = url.isEmpty() ? kDefaultPx4URL : url;
@@ -367,7 +368,7 @@ void MAVLinkLogManager::setUploadURL(const QString &url)
     }
 }
 
-void MAVLinkLogManager::setFeedback(const QString &fb)
+void MAVLinkLogManager::setFeedback(const QString& fb)
 {
     if (fb != _feedback) {
         _feedback = fb;
@@ -375,7 +376,7 @@ void MAVLinkLogManager::setFeedback(const QString &fb)
     }
 }
 
-void MAVLinkLogManager::setVideoURL(const QString &url)
+void MAVLinkLogManager::setVideoURL(const QString& url)
 {
     if (url != _videoURL) {
         _videoURL = url;
@@ -430,7 +431,7 @@ void MAVLinkLogManager::setWindSpeed(int speed)
     }
 }
 
-void MAVLinkLogManager::setRating(const QString &rate)
+void MAVLinkLogManager::setRating(const QString& rate)
 {
     if (rate != _rating) {
         _rating = rate;
@@ -467,7 +468,6 @@ void MAVLinkLogManager::uploadLog()
 
         if (!_currentLogfile->selected()) {
             continue;
-
         }
 
         _currentLogfile->setSelected(false);
@@ -487,7 +487,7 @@ void MAVLinkLogManager::uploadLog()
     emit uploadingChanged();
 }
 
-void MAVLinkLogManager::_insertNewLog(MAVLinkLogFiles *newLog)
+void MAVLinkLogManager::_insertNewLog(MAVLinkLogFiles* newLog)
 {
     const int count = _logFiles->count();
     if (!count) {
@@ -496,7 +496,7 @@ void MAVLinkLogManager::_insertNewLog(MAVLinkLogFiles *newLog)
     }
 
     for (int i = 0; i < count; i++) {
-        const MAVLinkLogFiles *const f = qobject_cast<const MAVLinkLogFiles*>(_logFiles->get(i));
+        const MAVLinkLogFiles* const f = qobject_cast<const MAVLinkLogFiles*>(_logFiles->get(i));
         if (newLog->name() < f->name()) {
             (void) _logFiles->insert(i, newLog);
             return;
@@ -509,7 +509,7 @@ void MAVLinkLogManager::_insertNewLog(MAVLinkLogFiles *newLog)
 int MAVLinkLogManager::_getFirstSelected() const
 {
     for (int i = 0; i < _logFiles->count(); i++) {
-        const MAVLinkLogFiles *const f = qobject_cast<const MAVLinkLogFiles*>(_logFiles->get(i));
+        const MAVLinkLogFiles* const f = qobject_cast<const MAVLinkLogFiles*>(_logFiles->get(i));
         if (!f) {
             qCWarning(MAVLinkLogManagerLog) << "Internal error";
             continue;
@@ -531,12 +531,12 @@ void MAVLinkLogManager::deleteLog()
             break;
         }
 
-        MAVLinkLogFiles *const log = qobject_cast<MAVLinkLogFiles*>(_logFiles->get(idx));
+        MAVLinkLogFiles* const log = qobject_cast<MAVLinkLogFiles*>(_logFiles->get(idx));
         _deleteLog(log);
     }
 }
 
-void MAVLinkLogManager::_deleteLog(MAVLinkLogFiles *log)
+void MAVLinkLogManager::_deleteLog(MAVLinkLogFiles* log)
 {
     QString filePath = _makeFilename(log->name());
     QFile gone(filePath);
@@ -559,7 +559,7 @@ void MAVLinkLogManager::_deleteLog(MAVLinkLogFiles *log)
 void MAVLinkLogManager::cancelUpload()
 {
     for (int i = 0; i < _logFiles->count(); i++) {
-        MAVLinkLogFiles *const pLogFile = qobject_cast<MAVLinkLogFiles*>(_logFiles->get(i));
+        MAVLinkLogFiles* const pLogFile = qobject_cast<MAVLinkLogFiles*>(_logFiles->get(i));
         if (!pLogFile) {
             qCWarning(MAVLinkLogManagerLog) << "Internal error";
             continue;
@@ -577,7 +577,7 @@ void MAVLinkLogManager::cancelUpload()
 
 void MAVLinkLogManager::startLogging()
 {
-    AppSettings *const appSettings = SettingsManager::instance()->appSettings();
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
     if (appSettings->disableAllPersistence()->rawValue().toBool()) {
         return;
     }
@@ -630,7 +630,7 @@ QHttpPart MAVLinkLogManager::_createFormPart(QStringView name, QStringView value
     return formPart;
 }
 
-bool MAVLinkLogManager::_sendLog(const QString &logFile)
+bool MAVLinkLogManager::_sendLog(const QString& logFile)
 {
     QString defaultDescription = _description;
     if (_description.isEmpty()) {
@@ -654,7 +654,7 @@ bool MAVLinkLogManager::_sendLog(const QString &logFile)
         return false;
     }
 
-    QFile *file = new QFile(logFile, this);
+    QFile* file = new QFile(logFile, this);
     if (!file || !file->open(QIODevice::ReadOnly)) {
         delete file;
         file = nullptr;
@@ -662,7 +662,7 @@ bool MAVLinkLogManager::_sendLog(const QString &logFile)
         return false;
     }
 
-    QHttpMultiPart *const multiPart = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    QHttpMultiPart* const multiPart = new QHttpMultiPart(QHttpMultiPart::FormDataType);
     const QHttpPart emailPart = _createFormPart(u"email", _emailAddress);
     const QHttpPart descriptionPart = _createFormPart(u"description", _description);
     const QHttpPart sourcePart = _createFormPart(u"source", u"QGroundControl");
@@ -690,7 +690,7 @@ bool MAVLinkLogManager::_sendLog(const QString &logFile)
     multiPart->append(feedbackPart);
 
     QHttpPart videoPart;
-    if(_videoURL.isEmpty()) {
+    if (_videoURL.isEmpty()) {
         videoPart = _createFormPart(QString(kVideoURL), u"None");
     } else {
         videoPart = _createFormPart(QString(kVideoURL), _videoURL);
@@ -706,9 +706,9 @@ bool MAVLinkLogManager::_sendLog(const QString &logFile)
 
     QNetworkRequest request(QUrl::fromUserInput(_uploadURL));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, true);
-    QNetworkReply *const reply = _networkManager->post(request, multiPart);
+    QNetworkReply* const reply = _networkManager->post(request, multiPart);
     (void) connect(this, &MAVLinkLogManager::abortUpload, reply, &QNetworkReply::abort);
-    (void) connect(reply, &QNetworkReply::finished,  this, &MAVLinkLogManager::_uploadFinished);
+    (void) connect(reply, &QNetworkReply::finished, this, &MAVLinkLogManager::_uploadFinished);
     (void) connect(reply, &QNetworkReply::uploadProgress, this, &MAVLinkLogManager::_uploadProgress);
 #ifdef QT_DEBUG
     if (MAVLinkLogManagerLog().isDebugEnabled()) {
@@ -722,7 +722,7 @@ bool MAVLinkLogManager::_sendLog(const QString &logFile)
     return true;
 }
 
-bool MAVLinkLogManager::_processUploadResponse(int http_code, const QByteArray &data)
+bool MAVLinkLogManager::_processUploadResponse(int http_code, const QByteArray& data)
 {
     qCDebug(MAVLinkLogManagerLog) << "Uploaded response:" << QString::fromUtf8(data);
     emit readyRead(data);
@@ -732,7 +732,7 @@ bool MAVLinkLogManager::_processUploadResponse(int http_code, const QByteArray &
 
 void MAVLinkLogManager::_dataAvailable()
 {
-    QNetworkReply *const reply = qobject_cast<QNetworkReply*>(sender());
+    QNetworkReply* const reply = qobject_cast<QNetworkReply*>(sender());
     if (!reply) {
         return;
     }
@@ -743,7 +743,7 @@ void MAVLinkLogManager::_dataAvailable()
 
 void MAVLinkLogManager::_uploadFinished()
 {
-    QNetworkReply *const reply = qobject_cast<QNetworkReply*>(sender());
+    QNetworkReply* const reply = qobject_cast<QNetworkReply*>(sender());
     if (!reply) {
         return;
     }
@@ -770,7 +770,8 @@ void MAVLinkLogManager::_uploadFinished()
             }
         }
     } else {
-        qCWarning(MAVLinkLogManagerLog) << QString("Log Upload Error: %1 status: %2").arg(reply->errorString(), reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString());
+        qCWarning(MAVLinkLogManagerLog)
+            << QString("Log Upload Error: %1 status: %2").arg(reply->errorString(), reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString());
         emit failed();
     }
 
@@ -790,9 +791,8 @@ void MAVLinkLogManager::_uploadProgress(qint64 bytesSent, qint64 bytesTotal)
     qCDebug(MAVLinkLogManagerLog) << bytesSent << "of" << bytesTotal;
 }
 
-void MAVLinkLogManager::_mavlinkLogData(Vehicle* /*vehicle*/, quint32 /*target_system*/, uint8_t /*target_component*/,
-                                        uint16_t sequence, uint8_t first_message, const QByteArray& data,
-                                        bool /*acked*/)
+void MAVLinkLogManager::_mavlinkLogData(Vehicle* /*vehicle*/, quint32 /*target_system*/, uint8_t /*target_component*/, uint16_t sequence, uint8_t first_message,
+                                        const QByteArray& data, bool /*acked*/)
 {
     if (!_logProcessor || !_logProcessor->valid()) {
         qCDebug(MAVLinkLogManagerLog) << "MAVLink log data received when not expected.";
@@ -813,7 +813,9 @@ void MAVLinkLogManager::_mavlinkLogData(Vehicle* /*vehicle*/, quint32 /*target_s
 
 void MAVLinkLogManager::_mavCommandResult(quint32 vehicleId, int component, int command, int result, int failureCode)
 {
-    Q_UNUSED(vehicleId); Q_UNUSED(component); Q_UNUSED(failureCode)
+    Q_UNUSED(vehicleId);
+    Q_UNUSED(component);
+    Q_UNUSED(failureCode)
 
     if ((command != MAV_CMD_LOGGING_START) && (command != MAV_CMD_LOGGING_STOP)) {
         return;
@@ -888,7 +890,7 @@ void MAVLinkLogManager::_armedChanged(bool armed)
     }
 }
 
-QString MAVLinkLogManager::_makeFilename(const QString &baseName) const
+QString MAVLinkLogManager::_makeFilename(const QString& baseName) const
 {
     QString filePath = _logPath;
     filePath += "/";

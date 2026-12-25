@@ -1,10 +1,11 @@
 #include "GStreamerHelpersTest.h"
 
 #include <atomic>
-#include <gst/gst.h>
-#include <gst/video/video-event.h>
 #include <thread>
 #include <vector>
+
+#include <gst/gst.h>
+#include <gst/video/video-event.h>
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
@@ -31,8 +32,7 @@ GstPadProbeReturn countKeyframeRequests([[maybe_unused]] GstPad* pad, GstPadProb
 {
     GstEvent* const event = GST_PAD_PROBE_INFO_EVENT(info);
     gboolean allHeaders = FALSE;
-    if (event && gst_video_event_is_force_key_unit(event) &&
-        gst_video_event_parse_upstream_force_key_unit(event, nullptr, &allHeaders, nullptr) && allHeaders) {
+    if (event && gst_video_event_is_force_key_unit(event) && gst_video_event_parse_upstream_force_key_unit(event, nullptr, &allHeaders, nullptr) && allHeaders) {
         static_cast<std::atomic<int>*>(data)->fetch_add(1);
     }
     return GST_PAD_PROBE_OK;
@@ -77,16 +77,14 @@ void GStreamerHelpersTest::_testAddToBinRejects()
     GstTest::TestPipeline pipeline(gst_pipeline_new("helpers"));
     QVERIFY(pipeline.get());
 
-    expectLogMessage("Video.GStreamer.GStreamerHelpers", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("^Missing or floating element for missing$")));
+    expectLogMessage("Video.GStreamer.GStreamerHelpers", QtCriticalMsg, QRegularExpression(QStringLiteral("^Missing or floating element for missing$")));
     QVERIFY(!GStreamer::addToBin(pipeline.get(), nullptr, "missing"));
     verifyExpectedLogMessage();
 
     // A name the bin already holds.
     QVERIFY(GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("identity", "same"), "first"));
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("not unique in bin")));
-    expectLogMessage("Video.GStreamer.GStreamerHelpers", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^gst_bin_add\\(\\) failed for second$")));
+    expectLogMessage("Video.GStreamer.GStreamerHelpers", QtWarningMsg, QRegularExpression(QStringLiteral("^gst_bin_add\\(\\) failed for second$")));
     QVERIFY(!GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("identity", "same"), "second"));
     verifyExpectedLogMessage();
 }
@@ -96,8 +94,7 @@ void GStreamerHelpersTest::_testDisposeChild()
     // Played to its end, so no streaming thread is left inside the identity: without a flush, one parked downstream
     // (as in a PAUSED sink, on data or EOS) would keep the identity from stopping (see flushAndDisposeChild()).
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! identity name=id ! fakesink sync=false")),
-             qPrintable(pipeline.error()));
+    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! identity name=id ! fakesink sync=false")), qPrintable(pipeline.error()));
     QVERIFY(pipeline.play());
     const GStreamer::GstMessagePtr end = pipeline.waitForEosOrError();
     QVERIFY(end && (GST_MESSAGE_TYPE(end.get()) == GST_MESSAGE_EOS));
@@ -106,8 +103,7 @@ void GStreamerHelpersTest::_testDisposeChild()
     const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(identity.get(), "sink"));
     std::atomic<int> flushes{0};
     GStreamer::PadProbe flushProbe;
-    QVERIFY(
-        flushProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_FLUSH, countEvents<GST_EVENT_FLUSH_START>, &flushes));
+    QVERIFY(flushProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_FLUSH, countEvents<GST_EVENT_FLUSH_START>, &flushes));
 
     GStreamer::disposeChild(identity.get());
     QVERIFY(!parentOf(identity.get()));
@@ -167,18 +163,15 @@ void GStreamerHelpersTest::_testFlushAndDisposeChildFlushes()
     // Once prerolled, the streaming thread waits inside the sink, holding its stream lock: the flush wakes it, so the
     // sink can stop. Without one, going NULL would wait for that thread forever.
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! fakesink name=sink")),
-             qPrintable(pipeline.error()));
+    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! fakesink name=sink")), qPrintable(pipeline.error()));
     QVERIFY(gst_element_set_state(pipeline.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
-    QCOMPARE(gst_element_get_state(pipeline.get(), nullptr, nullptr, GstTest::clockTime(TestTimeout::mediumDuration())),
-             GST_STATE_CHANGE_SUCCESS);
+    QCOMPARE(gst_element_get_state(pipeline.get(), nullptr, nullptr, GstTest::clockTime(TestTimeout::mediumDuration())), GST_STATE_CHANGE_SUCCESS);
     const GStreamer::GstElementPtr sink = pipeline.element("sink");
     QVERIFY(sink);
     const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(sink.get(), "sink"));
     std::atomic<int> flushes{0};
     GStreamer::PadProbe flushProbe;
-    QVERIFY(
-        flushProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_FLUSH, countEvents<GST_EVENT_FLUSH_START>, &flushes));
+    QVERIFY(flushProbe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_FLUSH, countEvents<GST_EVENT_FLUSH_START>, &flushes));
 
     GStreamer::flushAndDisposeChild(sink.get());
     QCOMPARE(flushes.load(), 1);
@@ -253,8 +246,7 @@ void GStreamerHelpersTest::_testTeeBranchHeadOpensBehindPushInFlight()
     const GStreamer::GstElementPtr tee = pipeline.element("tee");
     TeeBranchHead head;
     QVERIFY(head.build(pipeline.get(), tee.get(), GStreamer::PipelineBranch::Decoding, "test"));
-    GstElement* const first =
-        GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("fakesink", "first"), "fakesink");
+    GstElement* const first = GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("fakesink", "first"), "fakesink");
     QVERIFY(first && gst_element_link(head.valve(), first));
     QVERIFY(pipeline.play());
     head.open();
@@ -263,17 +255,14 @@ void GStreamerHelpersTest::_testTeeBranchHeadOpensBehindPushInFlight()
     const GStreamer::GstPadPtr firstSink = GStreamer::adoptPad(gst_element_get_static_pad(first, "sink"));
     std::atomic<int> held{0};
     GStreamer::PadProbe hold;
-    QVERIFY(hold.add(firstSink.get(),
-                     static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER),
-                     GstTest::countBuffers, &held));
+    QVERIFY(hold.add(firstSink.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER), GstTest::countBuffers, &held));
     QVERIFY(pushBuffer(source.get()));
     QTRY_COMPARE_WITH_TIMEOUT(held.load(), 1, TestTimeout::mediumMs());
 
     // ... while the branch replaces that part by another.
     head.close();
     gst_element_unlink(head.valve(), first);
-    GstElement* const second =
-        GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("fakesink", "second"), "fakesink");
+    GstElement* const second = GStreamer::addToBin(pipeline.get(), GStreamer::makeElement("fakesink", "second"), "fakesink");
     QVERIFY(second && gst_element_sync_state_with_parent(second) && gst_element_link(head.valve(), second));
     const GStreamer::GstPadPtr secondSink = GStreamer::adoptPad(gst_element_get_static_pad(second, "sink"));
     std::atomic<int> arrived{0};
@@ -305,18 +294,15 @@ void GStreamerHelpersTest::_testRequestKeyframe()
     GStreamer::requestKeyframe(nullptr);
 
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc name=src num-buffers=1 ! fakesink name=sink")),
-             qPrintable(pipeline.error()));
+    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc name=src num-buffers=1 ! fakesink name=sink")), qPrintable(pipeline.error()));
     QVERIFY(gst_element_set_state(pipeline.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
-    const GStreamer::GstPadPtr srcPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("src").get(), "src"));
+    const GStreamer::GstPadPtr srcPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("src").get(), "src"));
     std::atomic<int> requests{0};
     GStreamer::PadProbe probe;
     QVERIFY(probe.add(srcPad.get(), GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, countKeyframeRequests, &requests));
 
     // An upstream force-key-unit event asking for the parameter sets too, which reaches the source at once.
-    const GStreamer::GstPadPtr sinkPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
     GStreamer::requestKeyframe(sinkPad.get());
     QCOMPARE(requests.load(), 1);
 }
@@ -329,18 +315,14 @@ void GStreamerHelpersTest::_testSendEventAsync()
     GStreamer::sendEventAsync(nullptr, gst_event_new_eos());
 
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! identity name=id ! fakesink")),
-             qPrintable(pipeline.error()));
+    QVERIFY2(pipeline.launch(QStringLiteral("fakesrc num-buffers=1 ! identity name=id ! fakesink")), qPrintable(pipeline.error()));
     QVERIFY(gst_element_set_state(pipeline.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
-    const GStreamer::GstPadPtr sinkPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("id").get(), "sink"));
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("id").get(), "sink"));
     std::atomic<int> custom{0};
     GStreamer::PadProbe probe;
-    QVERIFY(probe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, countEvents<GST_EVENT_CUSTOM_DOWNSTREAM_OOB>,
-                      &custom));
+    QVERIFY(probe.add(sinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, countEvents<GST_EVENT_CUSTOM_DOWNSTREAM_OOB>, &custom));
 
-    GStreamer::sendEventAsync(
-        sinkPad.get(), gst_event_new_custom(GST_EVENT_CUSTOM_DOWNSTREAM_OOB, gst_structure_new_empty("qgc-test")));
+    GStreamer::sendEventAsync(sinkPad.get(), gst_event_new_custom(GST_EVENT_CUSTOM_DOWNSTREAM_OOB, gst_structure_new_empty("qgc-test")));
     QTRY_COMPARE_WITH_TIMEOUT(custom.load(), 1, TestTimeout::mediumMs());
 }
 
@@ -362,8 +344,7 @@ void GStreamerHelpersTest::_testHoldPadUntilLinked()
 {
     const GStreamer::GstPadPtr pad = GStreamer::adoptFloating(gst_pad_new("src", GST_PAD_SRC));
     GstPad* linked = nullptr;
-    const std::function<void()> link =
-        GStreamer::holdPadUntilLinked(pad.get(), [&linked](GstPad* held) { linked = held; });
+    const std::function<void()> link = GStreamer::holdPadUntilLinked(pad.get(), [&linked](GstPad* held) { linked = held; });
     QVERIFY(gst_pad_is_blocked(pad.get()));
     QVERIFY(!linked);
 
@@ -380,10 +361,8 @@ void GStreamerHelpersTest::_testForEachPlugin()
     QCOMPARE(visits, 0);
 
     QStringList names;
-    GStreamer::forEachPlugin(gst_registry_get(), [&names](GstPlugin* plugin) {
-        names.append(QString::fromUtf8(gst_plugin_get_name(plugin)));
-    });
+    GStreamer::forEachPlugin(gst_registry_get(), [&names](GstPlugin* plugin) { names.append(QString::fromUtf8(gst_plugin_get_name(plugin))); });
     QVERIFY(names.contains(QStringLiteral("coreelements")));
 }
 
-UT_REGISTER_TEST(GStreamerHelpersTest, TestLabel::Integration)
+UT_REGISTER_TEST(GStreamerHelpersTest)

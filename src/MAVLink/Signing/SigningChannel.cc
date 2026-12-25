@@ -3,14 +3,14 @@
 #include <algorithm>
 #include <cstring>
 
+#include "AppMessages.h"
 #include "MAVLinkSigning.h"
 #include "QGCLoggingCategory.h"
 #include "SecureMemory.h"
 
 QGC_LOGGING_CATEGORY(SigningChannelLog, "MAVLink.SigningChannel")
 
-bool SigningChannel::init(mavlink_channel_t channel, QByteArrayView key, mavlink_accept_unsigned_t callback,
-                          uint64_t persistedTimestamp, const QString& keyName, bool signOutgoing)
+bool SigningChannel::init(mavlink_channel_t channel, QByteArrayView key, mavlink_accept_unsigned_t callback, uint64_t persistedTimestamp, const QString& keyName, bool signOutgoing)
 {
     if (!key.isEmpty() && !callback) {
         qCWarning(SigningChannelLog) << "[ch" << channel << "] callback must be specified when enabling";
@@ -38,8 +38,7 @@ bool SigningChannel::init(mavlink_channel_t channel, QByteArrayView key, mavlink
     }
 
     if (key.size() < static_cast<qsizetype>(sizeof(_signing.secret_key))) {
-        qCWarning(SigningChannelLog) << "[ch" << channel << "] key too short:" << key.size() << "bytes (need"
-                                     << sizeof(_signing.secret_key) << ")";
+        qCWarning(SigningChannelLog) << "[ch" << channel << "] key too short:" << key.size() << "bytes (need" << sizeof(_signing.secret_key) << ")";
         return false;
     }
 
@@ -51,8 +50,7 @@ bool SigningChannel::init(mavlink_channel_t channel, QByteArrayView key, mavlink
     _signing.accept_unsigned_callback = callback;
     memcpy(_signing.secret_key, key.constData(), sizeof(_signing.secret_key));
     // Persisted+bump is the real defense (wall clock is non-monotonic under NTP/DST/suspend).
-    _signing.timestamp = std::max(MAVLinkSigning::currentSigningTimestampTicks(),
-                                  persistedTimestamp + kPersistedTimestampSafetyBumpTicks);
+    _signing.timestamp = std::max(MAVLinkSigning::currentSigningTimestampTicks(), persistedTimestamp + kPersistedTimestampSafetyBumpTicks);
     _keyHint = keyName;
 
     status->signing = &_signing;
@@ -161,7 +159,7 @@ bool SigningChannel::isInDetectCooldown() const
 void SigningChannel::recordDetectMiss()
 {
     QWriteLocker locker(&_lock);
-    _detectCooldown.setRemainingTime(kDetectCooldownMs);
+    _detectCooldown.setRemainingTime(QGC::runningUnitTests() ? kTestDetectCooldownMs : kDetectCooldownMs);
 }
 
 void SigningChannel::clearDetectCooldown()
@@ -193,8 +191,7 @@ bool SigningChannel::consumeStatusTransition(mavlink_channel_t channel)
 {
     QWriteLocker locker(&_lock);
     const mavlink_status_t* const status = mavlink_get_channel_status(channel);
-    const mavlink_signing_status_t current =
-        (status && status->signing) ? status->signing->last_status : MAVLINK_SIGNING_STATUS_NONE;
+    const mavlink_signing_status_t current = (status && status->signing) ? status->signing->last_status : MAVLINK_SIGNING_STATUS_NONE;
     if (current == _lastTransitionStatus) {
         return false;
     }

@@ -2,7 +2,7 @@ name: Artifact Report
 description: >-
   Compare a package's contents and size with the same-named artifact of the newest successful
   master run of this workflow in the job summary, warn about large size changes, and fail when the
-  package ships GPL-licensed GStreamer code, or warn for a known issue (the job needs actions: read)
+  package ships GPL-licensed GStreamer code (the job needs actions: read)
 
 inputs:
   package:
@@ -15,10 +15,10 @@ inputs:
     description: "Package or contents size change, in percent either way, above which the report warns"
     required: false
     default: "10"
-  gpl-findings:
-    description: "fail (default) on GPL-licensed files, or warn: report them as warnings for a package type with a known issue"
+  contents-only:
+    description: "true when this build compresses the package differently from master's: compare only the contents"
     required: false
-    default: "fail"
+    default: "false"
 
 runs:
   using: composite
@@ -33,4 +33,4 @@ runs:
         INPUT_PACKAGE: ${{ inputs.package }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_SIZE_THRESHOLD: ${{ inputs.size-threshold }}
-        INPUT_GPL_FINDINGS: ${{ inputs.gpl-findings }}
+        INPUT_CONTENTS_ONLY: ${{ inputs.contents-only }}

@@ -1,18 +1,21 @@
 #pragma once
 
-#include "FactPanelController.h"
-
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include "FactPanelController.h"
 
 class RCChannelMonitorController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int channelCount READ channelCount NOTIFY channelCountChanged)
-    Q_PROPERTY(bool clampValues READ clampValues WRITE setClampValues NOTIFY clampValuesChanged)
+
+    // clang-format off
+    Q_PROPERTY(int  channelCount READ channelCount                      NOTIFY channelCountChanged)
+    Q_PROPERTY(bool clampValues  READ clampValues  WRITE setClampValues NOTIFY clampValuesChanged)
+    // clang-format on
 
 public:
-    explicit RCChannelMonitorController(QObject *parent = nullptr);
+    explicit RCChannelMonitorController(QObject* parent = nullptr);
     ~RCChannelMonitorController();
 
     int channelCount() const { return _chanCount; }

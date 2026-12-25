@@ -23,18 +23,18 @@
 // dangling reply pointer unless it is guarded (QPointer).
 void Viewer3DTileReplyTest::_testDestructionOrderNoCrash()
 {
-    const auto &providers = UrlFactory::getProviders();
+    const auto& providers = UrlFactory::getProviders();
     QVERIFY(!providers.isEmpty());
     const SharedMapProvider provider = providers.first();
 
-    QObject *parentObj = new QObject();
+    QObject* parentObj = new QObject();
 
     // Manager created first: it is destroyed before the tile reply below
-    QNetworkAccessManager *networkManager = new QNetworkAccessManager(parentObj);
+    QNetworkAccessManager* networkManager = new QNetworkAccessManager(parentObj);
     // Broken proxy keeps the request local so no real network traffic occurs
     networkManager->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 1));
 
-    Viewer3DTileReply *tileReply = new Viewer3DTileReply(10, 1, 2, provider->getMapId(), provider->getMapName(), networkManager, parentObj);
+    Viewer3DTileReply* tileReply = new Viewer3DTileReply(10, 1, 2, provider->getMapId(), provider->getMapName(), networkManager, parentObj);
 
     // Force the network path synchronously so _reply is live
     tileReply->_onCacheMiss();
@@ -44,4 +44,4 @@ void Viewer3DTileReplyTest::_testDestructionOrderNoCrash()
     delete parentObj;
 }
 
-UT_REGISTER_TEST(Viewer3DTileReplyTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DTileReplyTest)

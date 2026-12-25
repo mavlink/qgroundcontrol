@@ -12,7 +12,8 @@ then moves to the commit with an unforced update, which GitHub accepts only as a
 (the repository's tag ruleset allows no deletion and no forced update). Only then are the old
 assets swapped for the new ones, which takes seconds. The release notes are written last and
 record the commit: until they do, the release does not count as published and a re-run starts
-over. That record, not the tag, is what keeps an older commit from taking the release back.
+over. That record, not the tag, is what keeps an older commit from taking the release back: a
+commit that is older than it, or that it already names, changes nothing.
 
 When GitHub refuses to move the tag, the release is updated all the same, with a warning: its
 notes name the commit the files were built from and say where the tag still points, and the
@@ -43,6 +44,7 @@ import sys
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -66,9 +68,11 @@ from common.markdown import code_span, md_table, summary_section
 from ci.publish.publish_set import (
     PublishSet,
     PublishSetError,
+    RewrittenHistoryError,
     build_facts,
     load_set,
     set_table,
+    target_verdict,
 )
 
 if TYPE_CHECKING:
@@ -391,7 +395,12 @@ def withdraw_uploads(repo: str, release_id: int, uploaded: Mapping[str, int]) ->
 
 
 def update_release(
-    files: PublishSet, *, dry_run: bool, run_url: str = "", now: datetime | None = None
+    files: PublishSet,
+    *,
+    dry_run: bool,
+    run_url: str = "",
+    republish: bool = False,
+    now: datetime | None = None,
 ) -> str:
     """Move the daily release to the set's commit; return the result for the job summary."""
     repo, commit = files.repository, files.commit
@@ -399,6 +408,15 @@ def update_release(
     tag_ref = f"repos/{repo}/git/refs/tags/{DAILY_TAG}"
     names = [name for _, name in files.files()]
     release = gh_api_json_or_none(f"{releases}/tags/{DAILY_TAG}")
+    relation = partial(compare_commits, repo)
+    # Decided again, as publish_decide.py did: an earlier run may have published since. The tag
+    # lags behind the files after a refused move, so the notes say what the release holds.
+    takes, why = target_verdict(
+        files.ref, recorded_commit(release), commit, relation, republish=republish
+    )
+    if not takes:
+        print(f"nothing is changed: the release {why}")
+        return f"⏭️ not published: the release {why}"
     if release and release.get("immutable") is True:
         raise DailyReleaseError(
             "The daily release is immutable: the repository's release immutability setting was "
@@ -410,16 +428,7 @@ def update_release(
     if first:
         release = first_draft(repo)
     tag_commit = resolve_ref_commit(repo, f"tags/{DAILY_TAG}")
-    step = tag_step(tag_commit, commit, lambda base, head: compare_commits(repo, base, head))
-    # The tag lags behind the files after a refused move, so it alone does not show a step back.
-    held = recorded_commit(release)
-    if held not in (None, commit, tag_commit):
-        found = compare_commits(repo, held, commit)
-        if found != "ahead":
-            raise DailyReleaseError(
-                f"the release holds {held}, and {commit} is {found or 'unknown'} relative to "
-                "it: the release only moves forward"
-            )
+    step = tag_step(tag_commit, commit, relation)
     plan = plan_assets((release or {}).get("assets") or [], names, owns_release=True)
     replaced = sum(old is not None for _, old in plan.replaced)
     action = "create" if release is None else "publish the draft of a failed run"
@@ -515,14 +524,28 @@ def main(argv: list[str] | None = None) -> int:
         default=env_flag("PUBLISH_DRY_RUN"),
         help="Print what would change without changing it (default: $PUBLISH_DRY_RUN)",
     )
+    parser.add_argument(
+        "--republish",
+        action="store_true",
+        default=env_flag("PUBLISH_REPUBLISH"),
+        help="Publish again a commit the target already holds, as a request by hand does "
+        "(default: $PUBLISH_REPUBLISH)",
+    )
     args = parser.parse_args(argv)
 
     try:
         files = load_set(args.directory, ref=args.ref, commit=args.commit)
         if files.ref != DAILY_REF:
             raise DailyReleaseError(f"the daily release follows {DAILY_REF}, not {files.ref}")
-        result = update_release(files, dry_run=args.dry_run, run_url=args.run_url)
-    except (PublishSetError, ReleaseAssetsError, subprocess.CalledProcessError) as exc:
+        result = update_release(
+            files, dry_run=args.dry_run, run_url=args.run_url, republish=args.republish
+        )
+    except (
+        PublishSetError,
+        ReleaseAssetsError,
+        RewrittenHistoryError,
+        subprocess.CalledProcessError,
+    ) as exc:
         reason = str(getattr(exc, "stderr", None) or exc).strip()
         gh_error(reason, title="Daily release not updated")
         write_step_summary(

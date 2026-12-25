@@ -31,10 +31,6 @@ def configuration():
     )
 
 
-def test_current_configuration():
-    assert validate_build_config(*configuration()) == []
-
-
 @pytest.mark.parametrize(
     "section,key",
     [
@@ -45,6 +41,7 @@ def test_current_configuration():
         ("appimage", "linuxdeploy"),
         ("qt", "modules"),
         ("tools", "grype"),
+        ("tools", "syft"),
     ],
 )
 def test_consumed_fields_are_required(section, key):

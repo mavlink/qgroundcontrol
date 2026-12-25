@@ -2,7 +2,7 @@
 
 #include "PX4FlightModeConfig.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4FlightModeConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PX4FlightModeConfigTest)
 
 namespace {
 
@@ -18,8 +18,7 @@ QStringList describe(const QList<Choice>& choices)
     return descriptions;
 }
 
-const QStringList kModeStrings{QStringLiteral("Position"), QStringLiteral("External Mode 1"),
-                               QStringLiteral("External Mode 2")};
+const QStringList kModeStrings{QStringLiteral("Position"), QStringLiteral("External Mode 1"), QStringLiteral("External Mode 2")};
 const QVariantList kSlotValues{2, 100, 101};
 
 }  // namespace
@@ -88,10 +87,8 @@ void PX4FlightModeConfigTest::_modeChoices_data()
     QTest::addColumn<QStringList>("expected");
 
     const QStringList names{QStringLiteral("Survey Assist"), {}, {}, {}, {}, {}, {}, {}};
-    QTest::newRow("registeredNamedUnregisteredHidden")
-        << 2 << names << QStringList{"Position=2", "Survey Assist=100"};
-    QTest::newRow("currentUnregisteredKept")
-        << 101 << names << QStringList{"Position=2", "Survey Assist=100", "External Mode 2 (not running)=101"};
+    QTest::newRow("registeredNamedUnregisteredHidden") << 2 << names << QStringList{"Position=2", "Survey Assist=100"};
+    QTest::newRow("currentUnregisteredKept") << 101 << names << QStringList{"Position=2", "Survey Assist=100", "External Mode 2 (not running)=101"};
     QTest::newRow("noNamesReported") << 2 << QStringList{} << QStringList{"Position=2"};
 }
 
@@ -101,8 +98,7 @@ void PX4FlightModeConfigTest::_modeChoices()
     QFETCH(QStringList, externalNames);
     QFETCH(QStringList, expected);
 
-    QCOMPARE(describe(modeChoices(QStringLiteral("COM_FLTMODE1"), kModeStrings, kSlotValues, externalNames, current)),
-             expected);
+    QCOMPARE(describe(modeChoices(QStringLiteral("COM_FLTMODE1"), kModeStrings, kSlotValues, externalNames, current)), expected);
 }
 
 void PX4FlightModeConfigTest::_modeName()

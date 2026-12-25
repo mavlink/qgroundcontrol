@@ -1,8 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include <QtCore/QHash>
 #include <QtCore/QList>
@@ -17,10 +19,13 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
+#include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "QGCVideoStreamInfo.h"
+#include "UnitTest.h"
 #include "VideoReceiver.h"
+#include "VideoStreamStats.h"
 
 /// Records what VideoReceiver's callers ask of it. Tests publish its state through the setters made public here.
 class FakeVideoReceiver : public VideoReceiver
@@ -31,6 +36,7 @@ public:
     using VideoReceiver::VideoReceiver;
 
     using VideoReceiver::setDecoding;
+    using VideoReceiver::setPictureOrientation;
     using VideoReceiver::setRecording;
     using VideoReceiver::setState;
     using VideoReceiver::setStats;
@@ -51,6 +57,7 @@ public:
     QList<Recording> recordings;
     int recordingStops = 0;
     int screenshots = 0;
+    bool onRenderThread = false;
 
 protected:
     void onConfigChanged() override { ++configChanges; }
@@ -63,10 +70,7 @@ protected:
 
     void onVideoOutputChanged() override { ++videoOutputChanges; }
 
-    void onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override
-    {
-        recordings.append({file, format, encoding});
-    }
+    void onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override { recordings.append({file, format, encoding}); }
 
     void onStopRecording() override { ++recordingStops; }
 
@@ -75,6 +79,8 @@ protected:
         ++screenshots;
         return VideoReceiver::onTakeScreenshot(file, exif);
     }
+
+    bool convertsOnRenderThread(const QVideoFrame&) const override { return onRenderThread; }
 };
 
 namespace VideoTestHelpers {
@@ -107,8 +113,7 @@ private:
 };
 
 /// A camera's VIDEO_STREAM_INFORMATION.
-inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type, const char* uri,
-                                                          VIDEO_STREAM_ENCODING encoding = VIDEO_STREAM_ENCODING_H264,
+inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type, const char* uri, VIDEO_STREAM_ENCODING encoding = VIDEO_STREAM_ENCODING_H264,
                                                           bool thermal = false, quint16 rotation = 0)
 {
     mavlink_video_stream_information_t info{};
@@ -123,17 +128,15 @@ inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type
     return std::make_unique<QGCVideoStreamInfo>(info);
 }
 
-/// An engine that makes objects of inline QML, which can import the application's QML modules.
-class InlineQmlEngine : public QQmlEngine
+/// Makes objects of inline QML, which can import the application's QML modules, in the engine the suite shares.
+class InlineQmlEngine
 {
 public:
-    InlineQmlEngine() { addImportPath(QStringLiteral("qrc:/qml")); }
-
     /// What @p qml makes with @p properties; null when it makes nothing or no T, for the reason in error().
     template <typename T = QObject>
     std::unique_ptr<T> create(const char* qml, const QVariantMap& properties = {})
     {
-        QQmlComponent component(this);
+        QQmlComponent component(UnitTest::sharedQmlEngine());
         component.setData(qml, QUrl(QStringLiteral("qrc:/VideoTestHelpers/Inline.qml")));
         std::unique_ptr<QObject> object(component.createWithInitialProperties(properties));
         _error = component.errorString();
@@ -185,6 +188,67 @@ VideoOutput {
     return std::unique_ptr<QQuickItem>(qobject_cast<QQuickItem*>(object.release()));
 }
 
+/// A receiver with spies on its signals. What it shows its picture in belongs to the derived fixture, which destroys
+/// the receiver before that.
+template <typename T = VideoReceiver>
+struct SpiedReceiver
+{
+    explicit SpiedReceiver(std::unique_ptr<T> tested)
+        : receiver(std::move(tested))
+        , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
+        , errorSpy(receiver.get(), &VideoReceiver::errorOccurred)
+        , recordingStartedSpy(receiver.get(), &VideoReceiver::recordingStarted)
+        , recordingFinishedSpy(receiver.get(), &VideoReceiver::recordingFinished)
+    {
+        receiver->setName(QStringLiteral("test"));
+    }
+
+    SpiedReceiver(const SpiedReceiver&) = delete;
+    SpiedReceiver& operator=(const SpiedReceiver&) = delete;
+
+    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
+    {
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
+    }
+
+    /// Frames, of @p size if it is given, reach the output and the stats measure them: a sample can be one without a
+    /// frame.
+    [[nodiscard]] bool waitForDisplay(QSize size = {}) const
+    {
+        return UnitTest::waitForCondition(
+            [this, size] {
+                const VideoStreamStats stats = receiver->stats();
+                const QSize shown = receiver->videoSize();
+                return receiver->streaming() && receiver->decoding() && (size.isValid() ? (shown == size) : shown.isValid()) && stats.valid && (stats.fps > 0);
+            },
+            TestTimeout::longDuration(), u"display");
+    }
+
+    std::unique_ptr<T> receiver;
+    QSignalSpy stateSpy;
+    QSignalSpy errorSpy;
+    QSignalSpy recordingStartedSpy;
+    QSignalSpy recordingFinishedSpy;
+};
+
+/// A T playing @p uri into a VideoOutput.
+template <typename T>
+struct PlayingReceiver : SpiedReceiver<T>
+{
+    explicit PlayingReceiver(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2))
+        : SpiedReceiver<T>(std::make_unique<T>())
+        , output(createVideoOutput(engine))
+    {
+        this->receiver->setConfig({.uri = uri, .timeout = timeout, .lowLatency = true, .autoReconnect = autoReconnect});
+        this->receiver->setVideoOutput(output.get());
+    }
+
+    ~PlayingReceiver() { this->receiver.reset(); }
+
+    QQmlEngine engine;
+    std::unique_ptr<QQuickItem> output;
+};
+
 /// 64 × 48, red in the top-left quadrant only.
 inline QImage redTopLeftQuadrant()
 {
@@ -202,12 +266,10 @@ inline QImage redTopLeftQuadrant()
 inline std::optional<Qt::Corner> redCorner(const QImage& image)
 {
     std::optional<Qt::Corner> corner;
-    for (const Qt::Corner candidate :
-         {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
+    for (const Qt::Corner candidate : {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
         const bool right = (candidate == Qt::TopRightCorner) || (candidate == Qt::BottomRightCorner);
         const bool bottom = (candidate == Qt::BottomLeftCorner) || (candidate == Qt::BottomRightCorner);
-        const QColor color =
-            image.pixelColor(image.width() * (right ? 3 : 1) / 4, image.height() * (bottom ? 3 : 1) / 4);
+        const QColor color = image.pixelColor(image.width() * (right ? 3 : 1) / 4, image.height() * (bottom ? 3 : 1) / 4);
         if ((color.red() > 200) && (color.blue() < 50)) {
             if (corner) {
                 return std::nullopt;
@@ -228,8 +290,7 @@ inline void showFrame(QQuickItem* videoOutput, const QImage& image)
 inline bool showsText(const QQuickItem* root, const QString& text)
 {
     const QList<QQuickItem*> items = root->findChildren<QQuickItem*>();
-    return std::ranges::any_of(
-        items, [&text](const QQuickItem* item) { return item->isVisible() && (item->property("text") == text); });
+    return std::ranges::any_of(items, [&text](const QQuickItem* item) { return item->isVisible() && (item->property("text") == text); });
 }
 
 /// A free UDP port, for a stream a receiver listens for, with the next one free for its RTCP. Below the ephemeral

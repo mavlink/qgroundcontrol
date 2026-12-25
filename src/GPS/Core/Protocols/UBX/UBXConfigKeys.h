@@ -16,17 +16,17 @@ namespace UBX {
 [[nodiscard]] constexpr size_t cfgKeyValueBytes(uint32_t keyId)
 {
     switch ((keyId >> 28) & 0x7) {
-        case 1:  // A one-bit value still occupies a byte.
-        case 2:
-            return 1;
-        case 3:
-            return 2;
-        case 4:
-            return 4;
-        case 5:
-            return 8;
-        default:
-            return 0;
+    case 1:  // A one-bit value still occupies a byte.
+    case 2:
+        return 1;
+    case 3:
+        return 2;
+    case 4:
+        return 4;
+    case 5:
+        return 8;
+    default:
+        return 0;
     }
 }
 
@@ -59,16 +59,14 @@ struct MsgOutKey
 {
     CfgKey<uint8_t> i2c;
 
-    [[nodiscard]] constexpr CfgKey<uint8_t> port(MsgOutPort port) const
-    {
-        return {i2c.id + static_cast<uint32_t>(port)};
-    }
+    [[nodiscard]] constexpr CfgKey<uint8_t> port(MsgOutPort port) const { return {i2c.id + static_cast<uint32_t>(port)}; }
 };
 
 }  // namespace UBX
 
 // Each key is followed by its type in the interface description.
 namespace UBX::Cfg {
+
 inline constexpr auto ITFM_ENABLE = cfgKey<uint8_t, 0x1041000d>();                // L
 inline constexpr auto NAVHPG_DGNSSMODE = cfgKey<uint8_t, 0x20140011>();           // E1
 inline constexpr auto NAVSPG_DYNMODEL = cfgKey<uint8_t, 0x20110021>();            // E1
@@ -82,6 +80,7 @@ inline constexpr auto RATE_MEAS = cfgKey<uint16_t, 0x30210001>();               
 inline constexpr auto RATE_NAV = cfgKey<uint16_t, 0x30210002>();                  // U2
 inline constexpr auto RATE_TIMEREF = cfgKey<uint8_t, 0x20210003>();               // E1
 inline constexpr auto SEC_JAMDET_SENSITIVITY_HI = cfgKey<uint8_t, 0x10f60051>();  // L
+inline constexpr auto SIGNAL_GPS_L5_ENA = cfgKey<uint8_t, 0x10310004>();          // L
 inline constexpr auto SIGNAL_HEALTH_L5 = cfgKey<uint8_t, 0x10320001>();           // L
 inline constexpr auto TMODE_FIXED_POS_ACC = cfgKey<uint32_t, 0x4003000f>();       // U4
 inline constexpr auto TMODE_HEIGHT = cfgKey<int32_t, 0x4003000b>();               // I4
@@ -182,6 +181,7 @@ static_assert(MSGOUT_UBX_RXM_SFRBX.port(MsgOutPort::USB).id == 0x20910234);
 inline constexpr MsgOutKey MSGOUT_UBX_SEC_SIG{cfgKey<uint8_t, 0x20910634>()};
 static_assert(MSGOUT_UBX_SEC_SIG.port(MsgOutPort::UART1).id == 0x20910635);
 static_assert(MSGOUT_UBX_SEC_SIG.port(MsgOutPort::USB).id == 0x20910637);
+
 }  // namespace UBX::Cfg
 
 // CFG-VALSET and CFG-VALGET key/value encoding.
@@ -278,10 +278,7 @@ struct CheckedValsetBatch
     size_t size = 4;
     bool valid = true;
 
-    std::span<const uint8_t> payload() const
-    {
-        return valid && size > 4 ? std::span<const uint8_t>(bytes).first(size) : std::span<const uint8_t>{};
-    }
+    std::span<const uint8_t> payload() const { return valid && size > 4 ? std::span<const uint8_t>(bytes).first(size) : std::span<const uint8_t>{}; }
 
     /// The appended key/value entries, without the header.
     std::span<const uint8_t> entries() const { return std::span<const uint8_t>(bytes).subspan(4, size - 4); }
@@ -289,8 +286,7 @@ struct CheckedValsetBatch
     bool append(uint32_t key, uint32_t value)
     {
         const unsigned width = configurationValueBytes(key);
-        if (!valid || !width || (width < 4 && value >= (1u << (width * 8))) || ((key >> 28) == 1 && value > 1) ||
-            sizeof(key) + width > bytes.size() - size) {
+        if (!valid || !width || (width < 4 && value >= (1u << (width * 8))) || ((key >> 28) == 1 && value > 1) || sizeof(key) + width > bytes.size() - size) {
             valid = false;
             return false;
         }
@@ -302,4 +298,5 @@ struct CheckedValsetBatch
         return true;
     }
 };
+
 }  // namespace UBX

@@ -38,15 +38,25 @@ inputs:
   companion-path:
     description: >-
       A file that goes beside the package on its GitHub Release and nowhere else: the `.zsync` of
-      an AppImage that embeds update information, `<artifact-name>.zsync` in the package's
-      directory. It is attested and uploaded with the package and listed in the publish marker,
+      an AppImage that embeds update information, `<artifact-name>.zsync`, or the debug symbols of
+      a Windows installer, `<package-name>-symbols.zip`, in the package's directory. It is attested and uploaded with the package and listed in the publish marker,
       so the Publish Builds workflow requires it. Empty when there is none
     required: false
     default: ''
+  compression-level:
+    description: 'zlib level of the uploaded artifact, 0 to 9; packages are normally compressed already'
+    required: false
+    default: '0'
 
 runs:
   using: composite
   steps:
+    - name: Install Syft
+      if: github.event_name != 'pull_request'
+      id: install-syft
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" syft
+
     - name: Prepare artifact checksum, dependency SBOM and build identity
       id: prepare
       shell: bash
@@ -71,12 +81,9 @@ runs:
     # Pull request builds aren't released: they skip the SBOM scan and Sigstore attestations.
     - name: Generate SBOM
       if: github.event_name != 'pull_request'
-      uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
-      env:
-        # A 64 MiB gen0 budget (hex) avoids a PowerShell jump-list heap corruption that intermittently
-        # crashes the pwsh extracting syft on windows-11-arm (dotnet/runtime#131636).
-        DOTNET_GCgen0size: '4000000'
+      uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       with:
+        syft-version: v${{ steps.install-syft.outputs.version }}
         path: ${{ runner.temp }}/build
         format: spdx-json
         output-file: ${{ steps.prepare.outputs.sbom-path }}
@@ -119,4 +126,4 @@ runs:
           ${{ steps.prepare.outputs.dependency-sbom }}
           ${{ steps.prepare.outputs.companion }}
         retention-days: ${{ github.event_name == 'pull_request' && '7' || '30' }}
-        compression-level: 0
+        compression-level: ${{ inputs.compression-level }}

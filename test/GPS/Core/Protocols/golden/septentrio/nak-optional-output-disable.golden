@@ -30,4 +30,12 @@ configure configured=1 baud=0->115200 failure=none ready=1 elapsed=0ms
     text "setPVTMode, Static, All, auto\n"
   write "setSBFOutput, Stream1, USB1, +PVTGeodetic, msec500" 51 acknowledged required
     text "setSBFOutput, Stream1, USB1, +PVTGeodetic, msec500\n"
+  write "setSBFOutput, Stream1, USB1, +ReceiverStatus, msec500" 54 acknowledged optional
+    text "setSBFOutput, Stream1, USB1, +ReceiverStatus, msec500\n"
+  write "setSBFOutput, Stream1, USB1, +RFStatus, msec500" 48 acknowledged optional
+    text "setSBFOutput, Stream1, USB1, +RFStatus, msec500\n"
+  write "setNMEAOutput, Stream10, USB1, GSV+GSA, sec1" 45 acknowledged optional
+    text "setNMEAOutput, Stream10, USB1, GSV+GSA, sec1\n"
+  write "setDataInOut, USB1, , +NMEA" 28 acknowledged optional
+    text "setDataInOut, USB1, , +NMEA\n"
 stream failure=none ready=1

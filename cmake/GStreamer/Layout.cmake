@@ -1,63 +1,13 @@
 # The GStreamer layout store: what the Orchestrator and discovery resolved, as GLOBAL properties
 # QGC_GST_LAYOUT_<KEY> that every directory, the install rules and script-mode tests read through qgc_gst_layout_get.
-# Discovery records the SDK it resolved (_qgc_gst_return_discovery): ROOT_DIR, AUTO_DOWNLOADED, LIB_PATH, PLUGIN_PATH,
-# INCLUDE_PATH, PLUGIN_SCANNER_PATH, GIO_MODULE_PATH, XCFRAMEWORK_LIB and IOS_CA_BUNDLE. Linux discovery adds
-# PKGCONFIG_DIRS for a GStreamer_ROOT_DIR: the directories of its .pc files. Orchestrator.cmake adds
-# NOTICE_DIR, AVAILABLE_PLUGINS (the plugins the SDK offers the build) and BUNDLED_PLUGINS (the requested ones among
-# them, which the build ships).
+# Discovery records the SDK it resolved: ROOT_DIR, LIB_PATH, PLUGIN_PATH, INCLUDE_PATH, PLUGIN_SCANNER_PATH and
+# GIO_MODULE_PATH (qgc_gst_resolve_layout), AUTO_DOWNLOADED when it downloaded it, on iOS XCFRAMEWORK_LIB and
+# IOS_CA_BUNDLE, and on Linux, for a GStreamer_ROOT_DIR, PKGCONFIG_DIRS, the directories of its .pc files.
+# Orchestrator.cmake adds NOTICE_DIR and BUNDLED_PLUGINS, the requested plugins that the build ships.
 
 include_guard(GLOBAL)
 
 include("${CMAKE_CURRENT_LIST_DIR}/Platform.cmake")
-
-# qgc_gst_resolve_layout(SDK_ROOT <root> [LIB_PATH <dir>] [PLUGIN_PATH <dir>] [INCLUDE_PATH <dir>]
-#                        [PLUGIN_SCANNER_PATH <dir>] [GIO_MODULE_PATH <dir>])
-# Sets, in the caller's scope (a discovery function, which records them with _qgc_gst_return_discovery),
-# GStreamer_ROOT_DIR to the normalized <root> and the SDK layout, each defaulting to the SDK directory layout:
-# GSTREAMER_LIB_PATH (<root>/lib), GSTREAMER_PLUGIN_PATH (<lib>/gstreamer-1.0), GSTREAMER_INCLUDE_PATH (<root>/include),
-# GSTREAMER_PLUGIN_SCANNER_PATH (<root>/libexec/gstreamer-1.0) and GSTREAMER_GIO_MODULE_PATH (<lib>/gio/modules). Fails
-# configure when the root, library, plugin or include directory does not exist.
-# cmake-lint: disable=C0103,E1121
-function(qgc_gst_resolve_layout)
-    cmake_parse_arguments(
-        PARSE_ARGV 0 ARG "" "SDK_ROOT;LIB_PATH;PLUGIN_PATH;INCLUDE_PATH;PLUGIN_SCANNER_PATH;GIO_MODULE_PATH" ""
-    )
-    _qgc_gst_check_args(qgc_gst_resolve_layout SDK_ROOT)
-
-    cmake_path(SET _root NORMALIZE "${ARG_SDK_ROOT}")
-    set(_lib "${_root}/lib")
-    if(ARG_LIB_PATH)
-        set(_lib "${ARG_LIB_PATH}")
-    endif()
-    set(_defaults "PLUGIN_PATH|${_lib}/gstreamer-1.0" "INCLUDE_PATH|${_root}/include"
-                  "PLUGIN_SCANNER_PATH|${_root}/libexec/gstreamer-1.0" "GIO_MODULE_PATH|${_lib}/gio/modules"
-    )
-    foreach(_default IN LISTS _defaults)
-        string(REPLACE "|" ";" _default "${_default}")
-        list(GET _default 0 _key)
-        list(GET _default 1 _value)
-        if(NOT ARG_${_key})
-            set(ARG_${_key} "${_value}")
-        endif()
-    endforeach()
-    foreach(_path IN ITEMS "${_root}" "${_lib}" "${ARG_PLUGIN_PATH}" "${ARG_INCLUDE_PATH}")
-        if(NOT EXISTS "${_path}")
-            message(
-                FATAL_ERROR "GStreamer: SDK path does not exist: ${_path}\n"
-                            "Check the installation or set GStreamer_ROOT_DIR."
-            )
-        endif()
-    endforeach()
-    set(GStreamer_ROOT_DIR "${_root}")
-    set(GSTREAMER_LIB_PATH "${_lib}")
-    foreach(_key IN ITEMS PLUGIN_PATH INCLUDE_PATH PLUGIN_SCANNER_PATH GIO_MODULE_PATH)
-        set(GSTREAMER_${_key} "${ARG_${_key}}")
-    endforeach()
-    set(_outputs GStreamer_ROOT_DIR GSTREAMER_LIB_PATH GSTREAMER_PLUGIN_PATH GSTREAMER_INCLUDE_PATH
-                 GSTREAMER_PLUGIN_SCANNER_PATH GSTREAMER_GIO_MODULE_PATH
-    )
-    return(PROPAGATE ${_outputs})
-endfunction()
 
 # qgc_gst_layout_get(<key> <out_var>)
 # Sets <out_var> to the layout's <key>, or "" when it was never set.
@@ -75,36 +25,37 @@ function(qgc_gst_layout_set key value)
     set_property(GLOBAL PROPERTY "QGC_GST_LAYOUT_${key}" "${value}")
 endfunction()
 
-# The discovery keys and the variables of a discovery function they are recorded from.
-set(_QGC_GST_DISCOVERY_KEYS
-    "ROOT_DIR|GStreamer_ROOT_DIR"
-    "AUTO_DOWNLOADED|GStreamer_AUTO_DOWNLOADED"
-    "LIB_PATH|GSTREAMER_LIB_PATH"
-    "PLUGIN_PATH|GSTREAMER_PLUGIN_PATH"
-    "INCLUDE_PATH|GSTREAMER_INCLUDE_PATH"
-    "PLUGIN_SCANNER_PATH|GSTREAMER_PLUGIN_SCANNER_PATH"
-    "GIO_MODULE_PATH|GSTREAMER_GIO_MODULE_PATH"
-    "XCFRAMEWORK_LIB|GSTREAMER_XCFRAMEWORK_LIB"
-    "IOS_CA_BUNDLE|GStreamer_IOS_CA_BUNDLE"
-)
+# qgc_gst_resolve_layout(SDK_ROOT <root> [LIB_PATH <dir>] [PLUGIN_PATH <dir>] [INCLUDE_PATH <dir>]
+#                        [PLUGIN_SCANNER_PATH <dir>] [GIO_MODULE_PATH <dir>])
+# Records the SDK at <root>, normalized, in the layout store: ROOT_DIR and its directories, each defaulting to the SDK
+# directory layout: LIB_PATH (<root>/lib), PLUGIN_PATH (<lib>/gstreamer-1.0), INCLUDE_PATH (<root>/include),
+# PLUGIN_SCANNER_PATH (<root>/libexec/gstreamer-1.0) and GIO_MODULE_PATH (<lib>/gio/modules). Fails configure when the
+# root, library, plugin or include directory does not exist.
+# cmake-lint: disable=C0103
+function(qgc_gst_resolve_layout)
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "SDK_ROOT;LIB_PATH;PLUGIN_PATH;INCLUDE_PATH;PLUGIN_SCANNER_PATH;GIO_MODULE_PATH" "")
+    _qgc_gst_check_args(qgc_gst_resolve_layout SDK_ROOT)
 
-# qgc_gst_layout_record_discovery()
-# Records every discovery key from the caller's variable of the same name (see _QGC_GST_DISCOVERY_KEYS); "" for one it
-# left unset, so a discovery never inherits another's value.
-macro(qgc_gst_layout_record_discovery)
-    foreach(_qgc_gst_layout_entry IN LISTS _QGC_GST_DISCOVERY_KEYS)
-        string(REPLACE "|" ";" _qgc_gst_layout_entry "${_qgc_gst_layout_entry}")
-        list(GET _qgc_gst_layout_entry 0 _qgc_gst_layout_key)
-        list(GET _qgc_gst_layout_entry 1 _qgc_gst_layout_var)
-        qgc_gst_layout_set(${_qgc_gst_layout_key} "${${_qgc_gst_layout_var}}")
+    cmake_path(SET _root NORMALIZE "${ARG_SDK_ROOT}")
+    if(NOT ARG_LIB_PATH)
+        set(ARG_LIB_PATH "${_root}/lib")
+    endif()
+    foreach(
+        _default IN ITEMS "PLUGIN_PATH|${ARG_LIB_PATH}/gstreamer-1.0" "INCLUDE_PATH|${_root}/include" "PLUGIN_SCANNER_PATH|${_root}/libexec/gstreamer-1.0"
+                          "GIO_MODULE_PATH|${ARG_LIB_PATH}/gio/modules"
+    )
+        _qgc_gst_split_record("${_default}" _key _value)
+        if(NOT ARG_${_key})
+            set(ARG_${_key} "${_value}")
+        endif()
     endforeach()
-endmacro()
-
-# _qgc_gst_return_discovery()
-# Returns from a discovery function: records its discovery keys (qgc_gst_layout_record_discovery) and sets, in the
-# caller's scope, the pkg-config variables FindPkgConfig reads (PKG_CONFIG_EXECUTABLE, PKG_CONFIG_ARGN,
-# PKG_CONFIG_USE_CMAKE_PREFIX_PATH).
-macro(_qgc_gst_return_discovery)
-    qgc_gst_layout_record_discovery()
-    return(PROPAGATE PKG_CONFIG_EXECUTABLE PKG_CONFIG_ARGN PKG_CONFIG_USE_CMAKE_PREFIX_PATH)
-endmacro()
+    foreach(_path IN ITEMS "${_root}" "${ARG_LIB_PATH}" "${ARG_PLUGIN_PATH}" "${ARG_INCLUDE_PATH}")
+        if(NOT EXISTS "${_path}")
+            message(FATAL_ERROR "GStreamer: SDK path does not exist: ${_path}\n" "Check the installation or set GStreamer_ROOT_DIR.")
+        endif()
+    endforeach()
+    qgc_gst_layout_set(ROOT_DIR "${_root}")
+    foreach(_key IN ITEMS LIB_PATH PLUGIN_PATH INCLUDE_PATH PLUGIN_SCANNER_PATH GIO_MODULE_PATH)
+        qgc_gst_layout_set(${_key} "${ARG_${_key}}")
+    endforeach()
+endfunction()

@@ -6,6 +6,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
+#include <QtCore/QUrl>
 
 #include "GstSourceFactory.h"
 #include "GstVideoReceiver.h"
@@ -24,15 +25,14 @@ GstReceiverWorker::GstReceiverWorker(const GstReceiverTimings& timings, QObject*
     , _timings(timings)
     , _watchdogTimer(new QTimer(this))
     , _supervisor(new StreamSupervisor(this))
+    , _recording(GstVideoReceiverLog, _timings.recordingPartDuration)
     , _statsSampler(*_supervisor)
 {
     _watchdogTimer->setInterval(_timings.watchdogInterval);
     (void) connect(_watchdogTimer, &QTimer::timeout, this, [this]() { _onWatchdogTick(); });
-    (void) connect(_supervisor, &StreamSupervisor::stateChanged, this,
-                   [this](VideoReceiver::State state) { _updateStatus(&Status::state, state); });
+    (void) connect(_supervisor, &StreamSupervisor::stateChanged, this, [this](VideoReceiver::State state) { _updateStatus(&Status::state, state); });
     (void) connect(_supervisor, &StreamSupervisor::reconnectDue, this, [this]() {
-        qCDebug(GstVideoReceiverLog) << "Reconnecting (attempt" << _supervisor->reconnectAttempts() << ")"
-                                     << _redactedUri();
+        qCDebug(GstVideoReceiverLog) << "Reconnecting (attempt" << _supervisor->reconnectAttempts() << ")" << _redactedUri();
         _reconcile();
     });
 }
@@ -99,16 +99,16 @@ void GstReceiverWorker::_onConfigChanged(const VideoReceiver::Config& previous)
         return;
     }
 
-    // Only autoReconnect changed, which applies at once.
+    // Of what changed, only autoReconnect applies at once.
     switch (_supervisor->autoReconnectChanged(config.autoReconnect)) {
-        case StreamSupervisor::AutoReconnectChange::Halted:
-            _onHalted(_supervisor->lastFailure());
-            break;
-        case StreamSupervisor::AutoReconnectChange::Resumable:
-            _reconcile();
-            break;
-        case StreamSupervisor::AutoReconnectChange::None:
-            break;
+    case StreamSupervisor::AutoReconnectChange::Halted:
+        _onHalted(_supervisor->lastFailure());
+        break;
+    case StreamSupervisor::AutoReconnectChange::Resumable:
+        _reconcile();
+        break;
+    case StreamSupervisor::AutoReconnectChange::None:
+        break;
     }
 }
 
@@ -118,13 +118,11 @@ void GstReceiverWorker::_startRecording(const RecordingRequest& request)
         return;
     }
     if (_supervisor->halted()) {
-        const QString message =
-            QCoreApplication::translate("GstVideoReceiver", "Unable to record video: the video stream has stopped.");
-        emit errorOccurred(message);
+        emit errorOccurred(VideoReceiver::recordingStoppedStreamMessage());
         return;
     }
 
-    _recording.emplace(request.file, request.format, _timings.recordingPartDuration);
+    _recording.start(request.file, request.format);
     _updateStatus(&Status::recording, true);
     if (_session) {
         _session->setRecording(_recordingRequest());
@@ -133,7 +131,7 @@ void GstReceiverWorker::_startRecording(const RecordingRequest& request)
 
 void GstReceiverWorker::_stopRecording()
 {
-    if (!_recording) {
+    if (!_recording.plan()) {
         return;
     }
     _endRecording();
@@ -178,7 +176,9 @@ void GstReceiverWorker::_startSession()
         .redactedUri = _redactedUri(),
         .lowLatency = _requested.config.lowLatency,
         .rtpJitterLatencyMs = _requested.config.rtpJitterLatencyMs,
+        .audio = _requested.config.audio,
         .softwareDecoderThreads = _requested.config.softwareDecoderThreads,
+        .certificatePolicy = _requested.config.certificatePolicy(),
         .timings = _timings,
     };
     _session = new PipelineSession(settings, *this, _watchdog, _dotDumper, this);
@@ -211,23 +211,19 @@ void GstReceiverWorker::_stopSession()
     // Deleted from the event loop: this may run inside one of its calls. Its leftover work is dropped with it.
     session->deleteLater();
 
-    if (_recording) {
-        _recording->nextPart();
-    }
+    _recording.onSessionEnded();
 }
 
 void GstReceiverWorker::_recover(const PipelineSession::Failure& failure)
 {
     const StreamSupervisor::FailureOutcome outcome = _supervisor->sessionFailed(
-        failure.message,
-        failure.permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient,
-        _requested.config.autoReconnect);
+        failure.message, failure.permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient, _requested.config.autoReconnect);
     if (outcome.halted) {
         _onHalted(failure.message);
         return;
     }
-    qCDebug(GstVideoReceiverLog) << "Scheduling reconnect #" << _supervisor->reconnectAttempts() << "in"
-                                 << outcome.reconnectDelay.count() << "ms after" << failure.reason << _redactedUri();
+    qCDebug(GstVideoReceiverLog) << "Scheduling reconnect #" << _supervisor->reconnectAttempts() << "in" << outcome.reconnectDelay.count() << "ms after" << failure.reason
+                                 << _redactedUri();
 }
 
 void GstReceiverWorker::_onHalted(const QString& message)
@@ -239,19 +235,18 @@ void GstReceiverWorker::_onHalted(const QString& message)
 
 void GstReceiverWorker::_endRecording()
 {
-    if (!_recording) {
-        return;
+    if (_recording.end()) {
+        _updateStatus(&Status::recording, false);
     }
-    _recording.reset();
-    _updateStatus(&Status::recording, false);
 }
 
 std::optional<RecordingBranch::Request> GstReceiverWorker::_recordingRequest() const
 {
-    if (!_recording) {
+    const RecordingPlan* const plan = _recording.plan();
+    if (!plan) {
         return std::nullopt;
     }
-    return RecordingBranch::Request{.file = _recording->currentFile(), .format = _recording->format()};
+    return RecordingBranch::Request{.file = plan->currentFile(), .format = plan->format()};
 }
 
 void GstReceiverWorker::_onWatchdogTick()
@@ -268,35 +263,27 @@ void GstReceiverWorker::_onWatchdogTick()
     }
     _sampleStats();
 
-    if (_recording && _recording->partDue()) {
-        _recording->nextPart();
-        qCDebug(GstVideoReceiverLog) << "Recording continues in" << _recording->currentFile();
+    if (_recording.continueWhenPartDue()) {
         _session->setRecording(_recordingRequest());
     }
 
     const StreamWatchdog::Result result = _watchdog.check(StreamWatchdog::now(), _session->displaying());
     switch (result.stall) {
-        case StreamWatchdog::Stall::None:
-            return;
-        case StreamWatchdog::Stall::Decoder:
-            qCDebug(GstVideoReceiverLog) << "Video decoder timeout, no frames for" << result.silentMs << "ms"
-                                         << _redactedUri();
-            _session->snapshot(QStringLiteral("pipeline-decoder-timeout"));
-            _session->restartDecoder(
-                "decoder watchdog",
-                QCoreApplication::translate("GstVideoReceiver", "The video decoder gave no picture for %1 s.")
-                    .arg(result.silentMs / 1000));
-            return;
-        case StreamWatchdog::Stall::Source:
-            qCDebug(GstVideoReceiverLog) << "Stream timeout, no frames for" << result.silentMs << "ms"
-                                         << _redactedUri();
-            _session->snapshot(QStringLiteral("pipeline-watchdog-timeout"));
-            _stopSession();
-            _recover({.reason = QStringLiteral("source watchdog"),
-                      .message = QCoreApplication::translate("GstVideoReceiver", "No video received for %1 s.")
-                                     .arg(result.silentMs / 1000),
-                      .permanent = false});
-            return;
+    case StreamWatchdog::Stall::None:
+        return;
+    case StreamWatchdog::Stall::Decoder:
+        qCDebug(GstVideoReceiverLog) << "Video decoder timeout, no frames for" << result.silentMs << "ms" << _redactedUri();
+        _session->snapshot(QStringLiteral("pipeline-decoder-timeout"));
+        _session->restartDecoder("decoder watchdog", QCoreApplication::translate("GstVideoReceiver", "The video decoder gave no picture for %1 s.").arg(result.silentMs / 1000));
+        return;
+    case StreamWatchdog::Stall::Source:
+        qCDebug(GstVideoReceiverLog) << "Stream timeout, no frames for" << result.silentMs << "ms" << _redactedUri();
+        _session->snapshot(QStringLiteral("pipeline-watchdog-timeout"));
+        _stopSession();
+        _recover({.reason = QStringLiteral("source watchdog"),
+                  .message = QCoreApplication::translate("GstVideoReceiver", "No video received for %1 s.").arg(result.silentMs / 1000),
+                  .permanent = false});
+        return;
     }
 }
 
@@ -309,7 +296,7 @@ void GstReceiverWorker::_sampleStats()
     VideoStreamStatsMeter::Counters counters;
     VideoStreamStats stats = _statsSampler.stats();
     _session->sampleStats(counters, stats);
-    if (_statsSampler.sample(counters, stats, _recording ? &*_recording : nullptr)) {
+    if (_statsSampler.sample(counters, stats, _recording.plan())) {
         _updateStatus(&Status::stats, _statsSampler.stats());
     }
 }
@@ -322,6 +309,9 @@ QString GstReceiverWorker::_redactedUri() const
 void GstReceiverWorker::onSessionStreaming()
 {
     _supervisor->sessionStreaming();
+    if (const QString accepted = _session->acceptedCertificate(); !accepted.isEmpty() && _requested.config.trustedCertificate.isEmpty()) {
+        emit certificateTrusted(StreamCertificateTrust::endpoint(QUrl(_requested.config.uri)), accepted);
+    }
 }
 
 void GstReceiverWorker::onSessionGraphicsDeviceLost()
@@ -354,57 +344,44 @@ void GstReceiverWorker::onDecoderFailed(const QString& cause)
     if (std::exchange(_decoderFailureReported, true)) {
         return;
     }
-    const QString message =
-        QCoreApplication::translate("GstVideoReceiver", "Unable to decode the video: %1").arg(cause);
+    const QString message = VideoReceiver::undecodableMessage(cause);
     qCWarning(GstVideoReceiverLog) << "Video stream without a picture:" << message << _redactedUri();
     emit errorOccurred(message);
 }
 
 void GstReceiverWorker::onRecordingFileOpened(const QString& file)
 {
-    if (_recording) {
-        (void) _recording->onFileOpened(file);
-    }
+    _recording.onFileOpened(file);
     emit recordingStarted(file);
 }
 
 void GstReceiverWorker::onRecordingFileClosed(const QString& file, const QString& error)
 {
-    if (_recording) {
-        _recording->onFileClosed(file);
-    }
+    _recording.onFileClosed(file);
     emit recordingFinished(file, error);
 }
 
 void GstReceiverWorker::onRecordingFailed(const QString& file, const QString& error, bool fileOpened)
 {
-    if (_recording && (file == _recording->currentFile())) {
+    if (_recording.recordsTo(file)) {
         _endRecording();
     }
     // A file that opened already reported the error through recordingFinished().
     if (!fileOpened) {
-        const QString message =
-            QCoreApplication::translate("GstVideoReceiver", "Video recording failed: %1").arg(error);
-        emit errorOccurred(message);
+        emit errorOccurred(VideoReceiver::recordingFailedMessage(error));
     }
 }
 
 void GstReceiverWorker::onRecordingNeedsNewFile(const QString& file)
 {
-    if (!_session || !_recording || (file != _recording->currentFile())) {
-        return;
+    if (_session && _recording.onNeedsNewFile(file)) {
+        _session->setRecording(_recordingRequest());
     }
-    _recording->nextPart();
-    qCDebug(GstVideoReceiverLog) << "Recording continues in" << _recording->currentFile();
-    _session->setRecording(_recordingRequest());
 }
 
 void GstReceiverWorker::onRecordingNeedsFormat(const QString& file, VideoReceiver::FileFormat format)
 {
-    if (!_session || !_recording || (file != _recording->currentFile())) {
-        return;
+    if (_session && _recording.onNeedsFormat(file, format)) {
+        _session->setRecording(_recordingRequest());
     }
-    _recording->setFormat(format);
-    qCDebug(GstVideoReceiverLog) << "Recording to" << _recording->currentFile() << "instead of" << file;
-    _session->setRecording(_recordingRequest());
 }

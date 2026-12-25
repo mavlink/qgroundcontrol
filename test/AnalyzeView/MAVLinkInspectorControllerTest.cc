@@ -58,4 +58,4 @@ void MAVLinkInspectorControllerTest::_rangeListCountTest()
     QCOMPARE(controller.rangeSt().count(), 10);
 }
 
-UT_REGISTER_TEST(MAVLinkInspectorControllerTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkInspectorControllerTest)

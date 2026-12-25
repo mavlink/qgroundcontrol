@@ -1,8 +1,8 @@
 #include "GimbalControllerDeltaYawTest.h"
 
-#include <QtTest/QTest>
-
 #include <cmath>
+
+#include <QtTest/QTest>
 
 #include "Gimbal.h"
 #include "GimbalController.h"
@@ -36,30 +36,21 @@ void GimbalControllerDeltaYawTest::_testHeadingSource_data()
     QTest::addColumn<bool>("expectDeltaYawValid");
 
     // Vehicle-frame yaw without frame flags: delta_yaw must be ignored, heading comes from the vehicle
-    QTest::newRow("legacy-no-frame-flags")
-        << MockLinkGimbal::DeltaYawMode::Legacy << false << 0.0f << 90.0f << 20.0f << 110.0f << 20.0f << false;
+    QTest::newRow("legacy-no-frame-flags") << MockLinkGimbal::DeltaYawMode::Legacy << false << 0.0f << 90.0f << 20.0f << 110.0f << 20.0f << false;
     // Frame flag set but delta_yaw NaN: spec "unknown", fall back to vehicle heading
-    QTest::newRow("unknown-nan") << MockLinkGimbal::DeltaYawMode::Unknown << false << 0.0f << 90.0f << 20.0f << 110.0f
-                                 << 20.0f << false;
+    QTest::newRow("unknown-nan") << MockLinkGimbal::DeltaYawMode::Unknown << false << 0.0f << 90.0f << 20.0f << 110.0f << 20.0f << false;
     // Earth-frame q with delta_yaw NaN: body yaw must be derived from the vehicle heading
-    QTest::newRow("unknown-nan-earth-frame")
-        << MockLinkGimbal::DeltaYawMode::Unknown << true << 90.0f << 90.0f << 20.0f << 110.0f << 20.0f << false;
+    QTest::newRow("unknown-nan-earth-frame") << MockLinkGimbal::DeltaYawMode::Unknown << true << 90.0f << 90.0f << 20.0f << 110.0f << 20.0f << false;
     // Frame flag set and delta_yaw == 0 is a real heading (north), not "unsent"
-    QTest::newRow("explicit-zero-is-valid")
-        << MockLinkGimbal::DeltaYawMode::Explicit << false << 0.0f << 90.0f << 20.0f << 20.0f << 20.0f << true;
-    QTest::newRow("explicit-differs-from-vehicle")
-        << MockLinkGimbal::DeltaYawMode::Explicit << false << 120.0f << 90.0f << 20.0f << 140.0f << 20.0f << true;
+    QTest::newRow("explicit-zero-is-valid") << MockLinkGimbal::DeltaYawMode::Explicit << false << 0.0f << 90.0f << 20.0f << 20.0f << 20.0f << true;
+    QTest::newRow("explicit-differs-from-vehicle") << MockLinkGimbal::DeltaYawMode::Explicit << false << 120.0f << 90.0f << 20.0f << 140.0f << 20.0f << true;
     // Earth-frame report: q carries absolute yaw, body yaw derived via delta_yaw
-    QTest::newRow("explicit-earth-frame")
-        << MockLinkGimbal::DeltaYawMode::Explicit << true << 120.0f << 90.0f << 20.0f << 140.0f << 20.0f << true;
+    QTest::newRow("explicit-earth-frame") << MockLinkGimbal::DeltaYawMode::Explicit << true << 120.0f << 90.0f << 20.0f << 140.0f << 20.0f << true;
     // Wrap-around in both directions
-    QTest::newRow("wrap-positive-vehicle-frame")
-        << MockLinkGimbal::DeltaYawMode::Explicit << false << 170.0f << 90.0f << 30.0f << -160.0f << 30.0f << true;
-    QTest::newRow("wrap-negative-earth-frame")
-        << MockLinkGimbal::DeltaYawMode::Explicit << true << 170.0f << 90.0f << 20.0f << -170.0f << 20.0f << true;
+    QTest::newRow("wrap-positive-vehicle-frame") << MockLinkGimbal::DeltaYawMode::Explicit << false << 170.0f << 90.0f << 30.0f << -160.0f << 30.0f << true;
+    QTest::newRow("wrap-negative-earth-frame") << MockLinkGimbal::DeltaYawMode::Explicit << true << 170.0f << 90.0f << 20.0f << -170.0f << 20.0f << true;
     // Legacy fallback must also wrap correctly on the vehicle-heading path
-    QTest::newRow("legacy-wrap") << MockLinkGimbal::DeltaYawMode::Legacy << false << 0.0f << 350.0f << 30.0f << 20.0f
-                                 << 30.0f << false;
+    QTest::newRow("legacy-wrap") << MockLinkGimbal::DeltaYawMode::Legacy << false << 0.0f << 350.0f << 30.0f << 20.0f << 30.0f << false;
 }
 
 void GimbalControllerDeltaYawTest::_testHeadingSource()
@@ -80,12 +71,10 @@ void GimbalControllerDeltaYawTest::_testHeadingSource()
     const float bodyYaw = gimbal->bodyYaw()->rawValue().toFloat();
     const float deltaYaw = gimbal->deltaYaw()->rawValue().toFloat();
 
-    QVERIFY2(_near(absoluteYaw, expectedAbsoluteYaw),
-             qPrintable(_describe("absoluteYaw", absoluteYaw, expectedAbsoluteYaw)));
+    QVERIFY2(_near(absoluteYaw, expectedAbsoluteYaw), qPrintable(_describe("absoluteYaw", absoluteYaw, expectedAbsoluteYaw)));
     QVERIFY2(_near(bodyYaw, expectedBodyYaw), qPrintable(_describe("bodyYaw", bodyYaw, expectedBodyYaw)));
     if (expectDeltaYawValid) {
-        QVERIFY2(_near(deltaYaw, wrap180(deltaYawDeg)),
-                 qPrintable(_describe("deltaYaw", deltaYaw, wrap180(deltaYawDeg))));
+        QVERIFY2(_near(deltaYaw, wrap180(deltaYawDeg)), qPrintable(_describe("deltaYaw", deltaYaw, wrap180(deltaYawDeg))));
     } else {
         QVERIFY2(std::isnan(deltaYaw), qPrintable(_describe("deltaYaw should be NaN", deltaYaw, NAN)));
     }
@@ -105,8 +94,7 @@ void GimbalControllerDeltaYawTest::_testDeltaYawTracksChanges()
         const float deltaYaw = gimbal->deltaYaw()->rawValue().toFloat();
 
         QVERIFY2(_near(deltaYaw, wrap180(delta)), qPrintable(_describe("deltaYaw", deltaYaw, wrap180(delta))));
-        QVERIFY2(_near(absoluteYaw, expectedAbsolute),
-                 qPrintable(_describe("absoluteYaw", absoluteYaw, expectedAbsolute)));
+        QVERIFY2(_near(absoluteYaw, expectedAbsolute), qPrintable(_describe("absoluteYaw", absoluteYaw, expectedAbsolute)));
         QVERIFY2(_near(bodyYaw, kGimbalBodyYawDeg), qPrintable(_describe("bodyYaw", bodyYaw, kGimbalBodyYawDeg)));
         QCOMPARE(_vehicle->heading()->rawValue().toFloat(), kVehicleHeadingDeg);
     }
@@ -121,16 +109,13 @@ void GimbalControllerDeltaYawTest::_testVehicleHeadingIgnoredWhenDeltaYawValid()
     for (const float heading : {90.0f, 0.0f, 270.0f}) {
         PUSH_ATTITUDE(heading, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Explicit, kDeltaYawDeg);
         const float absoluteYaw = gimbal->absoluteYaw()->rawValue().toFloat();
-        QVERIFY2(_near(absoluteYaw, kExpectedAbsolute),
-                 qPrintable(_describe("absoluteYaw (vehicle frame)", absoluteYaw, kExpectedAbsolute)));
+        QVERIFY2(_near(absoluteYaw, kExpectedAbsolute), qPrintable(_describe("absoluteYaw (vehicle frame)", absoluteYaw, kExpectedAbsolute)));
     }
 
     for (const float heading : {90.0f, 0.0f, 270.0f}) {
-        PUSH_ATTITUDE(heading, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Explicit, kDeltaYawDeg,
-                      true /* earthFrame */);
+        PUSH_ATTITUDE(heading, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Explicit, kDeltaYawDeg, true /* earthFrame */);
         const float bodyYaw = gimbal->bodyYaw()->rawValue().toFloat();
-        QVERIFY2(_near(bodyYaw, kGimbalBodyYawDeg),
-                 qPrintable(_describe("bodyYaw (earth frame)", bodyYaw, kGimbalBodyYawDeg)));
+        QVERIFY2(_near(bodyYaw, kGimbalBodyYawDeg), qPrintable(_describe("bodyYaw (earth frame)", bodyYaw, kGimbalBodyYawDeg)));
     }
 }
 
@@ -149,10 +134,8 @@ void GimbalControllerDeltaYawTest::_testDeltaYawAvailabilityIsPerMessage()
     };
 
     const Step steps[] = {
-        {MockLinkGimbal::DeltaYawMode::Explicit, kFromDelta, true},
-        {MockLinkGimbal::DeltaYawMode::Unknown, kFromVehicle, false},
-        {MockLinkGimbal::DeltaYawMode::Explicit, kFromDelta, true},
-        {MockLinkGimbal::DeltaYawMode::Legacy, kFromVehicle, false},
+        {MockLinkGimbal::DeltaYawMode::Explicit, kFromDelta, true}, {MockLinkGimbal::DeltaYawMode::Unknown, kFromVehicle, false},
+        {MockLinkGimbal::DeltaYawMode::Explicit, kFromDelta, true}, {MockLinkGimbal::DeltaYawMode::Legacy, kFromVehicle, false},
         {MockLinkGimbal::DeltaYawMode::Explicit, kFromDelta, true},
     };
 
@@ -160,8 +143,7 @@ void GimbalControllerDeltaYawTest::_testDeltaYawAvailabilityIsPerMessage()
         PUSH_ATTITUDE(kVehicleHeadingDeg, kGimbalBodyYawDeg, step.mode, kDeltaYawDeg);
         const float absoluteYaw = gimbal->absoluteYaw()->rawValue().toFloat();
         const float deltaYaw = gimbal->deltaYaw()->rawValue().toFloat();
-        QVERIFY2(_near(absoluteYaw, step.expectedAbsolute),
-                 qPrintable(_describe("absoluteYaw", absoluteYaw, step.expectedAbsolute)));
+        QVERIFY2(_near(absoluteYaw, step.expectedAbsolute), qPrintable(_describe("absoluteYaw", absoluteYaw, step.expectedAbsolute)));
         QCOMPARE(!std::isnan(deltaYaw), step.deltaValid);
     }
 }
@@ -199,14 +181,11 @@ void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw()
     QVERIFY_TRUE_WAIT(gimbal->yawLock(), TestTimeout::mediumMs());
     // The yaw-lock command carried absolute yaw; the mock must convert it to body yaw so the pointing does not move
     const float absoluteAfterLock = gimbal->absoluteYaw()->rawValue().toFloat();
-    QVERIFY2(_near(absoluteAfterLock, kExpectedAbsolute),
-             qPrintable(_describe("absoluteYaw after yaw lock", absoluteAfterLock, kExpectedAbsolute)));
+    QVERIFY2(_near(absoluteAfterLock, kExpectedAbsolute), qPrintable(_describe("absoluteYaw after yaw lock", absoluteAfterLock, kExpectedAbsolute)));
     const float bodyAfterLock = gimbal->bodyYaw()->rawValue().toFloat();
-    QVERIFY2(_near(bodyAfterLock, kGimbalBodyYawDeg),
-             qPrintable(_describe("bodyYaw after yaw lock", bodyAfterLock, kGimbalBodyYawDeg)));
+    QVERIFY2(_near(bodyAfterLock, kGimbalBodyYawDeg), qPrintable(_describe("bodyYaw after yaw lock", bodyAfterLock, kGimbalBodyYawDeg)));
 
-    const float panInc = clickAndPoint ? settings->cameraHFov()->rawValue().toFloat() * 0.5f
-                                       : settings->cameraSlideSpeed()->rawValue().toFloat() * 0.1f;
+    const float panInc = clickAndPoint ? settings->cameraHFov()->rawValue().toFloat() * 0.5f : settings->cameraSlideSpeed()->rawValue().toFloat() * 0.1f;
     const float expectedYaw = wrap180(kExpectedAbsolute + panInc);
     const int countBefore = mock->lastPitchYawCommand().count;
 
@@ -219,4 +198,4 @@ void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw()
     QVERIFY(cmd.flags & GIMBAL_MANAGER_FLAGS_YAW_LOCK);
 }
 
-UT_REGISTER_TEST(GimbalControllerDeltaYawTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(GimbalControllerDeltaYawTest)

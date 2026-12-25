@@ -120,17 +120,14 @@ def plan_setup(inputs: SetupInputs, config: Mapping[str, Any]) -> SetupPlan:
         "msvc_arch": msvc_arch(inputs.qt_arch) if inputs.mode == "desktop" else "",
         "xcode_version": value("apple.xcode_ios_version" if ios else "apple.xcode_version"),
         **{output: str(abi in abis).lower() for abi, output in ANDROID_ABIS.items()},
-        "cmake_version": value("build.cmake_version"),
-        "ninja_version": value("build.ninja_version"),
         "java_version": value("android.java_version"),
-        "cmdline_tools": value("android.cmdline_tools"),
         "android_platform": value("android.platform"),
     }
     env = {"QT_VERSION": value("qt.version")}
     if inputs.mode == "android":
         env["ANDROID_MIN_SDK"] = value("android.min_sdk")
         # RunsOn images ship no Android SDK and don't preset ANDROID_SDK_ROOT (unlike GitHub-hosted
-        # images), so setup-android would have no install target. macOS legs stay GitHub-hosted
+        # images), so android_sdk_helper.py would have no install target. macOS legs stay GitHub-hosted
         # and keep their preinstalled SDK.
         if inputs.runner_os != "macOS":
             sdk_root = f"{inputs.runner_temp}/android-sdk"

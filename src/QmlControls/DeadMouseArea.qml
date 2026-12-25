@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 
 MouseArea {
     preventStealing:true

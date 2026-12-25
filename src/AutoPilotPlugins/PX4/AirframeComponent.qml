@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.FactControls
 import QGroundControl.Controls
 
@@ -218,30 +219,23 @@ SetupPage {
                             Repeater {
                                 model: airframePage._visibleTypes
 
-                                Rectangle {
+                                ConfigSelectableCard {
                                     id:             card
                                     objectName:     "airframeTypeBox_" + index
                                     width:          airframePage._cardWidth
                                     implicitHeight: cardLayout.implicitHeight + _margins * 2
                                     radius:         ScreenTools.defaultBorderRadius * 2
-                                    color:          airframeTypeSelected ? qgcPal.accentSubtle : qgcPal.windowCard
-                                    border.color:   airframeTypeSelected || cardMouseArea.containsMouse ? qgcPal.accent : qgcPal.borderSubtle
+                                    selected:       airframePage._selectedType === modelData
 
                                     required property var modelData
                                     required property int index
 
-                                    property string airframeTypeName:       modelData.name
-                                    property bool   airframeTypeSelected:   airframePage._selectedType === modelData
+                                    property string airframeTypeName: modelData.name
 
-                                    MouseArea {
-                                        id:             cardMouseArea
-                                        anchors.fill:   parent
-                                        hoverEnabled:   true
-                                        onClicked: {
-                                            if (airframePage._selectedType !== card.modelData) {
-                                                airframePage._clearPending()
-                                                airframePage._selectedType = card.modelData
-                                            }
+                                    onClicked: {
+                                        if (!selected) {
+                                            airframePage._clearPending()
+                                            airframePage._selectedType = modelData
                                         }
                                     }
 
@@ -334,27 +328,19 @@ SetupPage {
                             Repeater {
                                 model: airframePage._selectedType ? airframePage._selectedType.airframes : []
 
-                                Rectangle {
+                                ConfigSelectableCard {
                                     id:             option
                                     objectName:     "airframeOption_" + index
                                     width:          optionColumn.width
                                     height:         optionRow.implicitHeight + _margins
-                                    radius:         ScreenTools.defaultBorderRadius
-                                    color:          checked ? qgcPal.accentSubtle : qgcPal.windowCard
-                                    border.color:   checked || optionMouseArea.containsMouse ? qgcPal.accent : qgcPal.borderSubtle
+                                    selected:       autostartId === airframePage._effectiveAutostartId
 
                                     required property var modelData
                                     required property int index
 
-                                    readonly property int   autostartId:    modelData.autostartId
-                                    readonly property bool  checked:        autostartId === airframePage._effectiveAutostartId
+                                    readonly property int autostartId: modelData.autostartId
 
-                                    MouseArea {
-                                        id:             optionMouseArea
-                                        anchors.fill:   parent
-                                        hoverEnabled:   true
-                                        onClicked:      airframePage._pick(option.modelData)
-                                    }
+                                    onClicked: airframePage._pick(modelData)
 
                                     RowLayout {
                                         id:                 optionRow

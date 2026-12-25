@@ -71,8 +71,7 @@ GeoMapItem {
         && (item.altitudeFrame === QGroundControl.AltitudeFrameTerrain
             || item.altitudeFrame === QGroundControl.AltitudeFrameCalcAboveTerrain)
 
-    // Matches MissionItemIndicator.qml's _isCurrentItem exactly: current item
-    // (or a complex item with a current child) is highlighted
+    // The current item (or a complex item with a current child) is highlighted
     readonly property bool _isCurrentItem: item ? (item.isCurrentItem || item.hasCurrentChildItem) : false
 
     // Matches MissionItemIndexLabel.qml's existing convention: current item
@@ -163,6 +162,36 @@ GeoMapItem {
         }
     }
 
+    // Which way the gimbal points here in the mission: a quarter circle around its yaw, behind the marker. It stays
+    // in screen space in 3D too, where the direction is exact for a top-down camera and approximate under tilt.
+    Canvas {
+        readonly property real _radius: ScreenTools.defaultFontPixelHeight
+        // The gimbal yaw is relative to the vehicle's
+        readonly property real _bearing: root.item ? root.item.missionVehicleYaw + root.item.missionGimbalYaw : NaN
+
+        objectName: "geoMapWaypointGimbalYaw"
+        anchors.centerIn: parent
+        width: _radius * 2
+        height: width
+        // Camera heading rotates map north on screen; the indicator follows
+        rotation: isNaN(_bearing) ? 0 : _bearing + (root._camera ? root._camera.heading : 0)
+        opacity: 0.75
+        visible: !root.grouped && !isNaN(_bearing)
+
+        onPaint: {
+            const context = getContext("2d")
+            context.clearRect(0, 0, width, height)
+            context.beginPath()
+            context.moveTo(_radius, _radius)
+            // 45 degrees to either side of straight up, which the rotation turns to the bearing
+            context.arc(_radius, _radius, _radius, -0.75 * Math.PI, -0.25 * Math.PI)
+            context.closePath()
+            context.fillStyle = "white"
+            context.fill()
+        }
+        on_RadiusChanged: requestPaint()
+    }
+
     Rectangle {
         anchors.centerIn: parent
         width: root._indicatorSize
@@ -172,7 +201,7 @@ GeoMapItem {
         opacity: root.contentOpacity2D
     }
 
-    // Matches MissionItemIndicator.qml's "extra circle to indicate selection"
+    // Extra circle to indicate selection
     Rectangle {
         anchors.centerIn: parent
         width: root._indicatorSize * 1.4
@@ -188,7 +217,7 @@ GeoMapItem {
     QGCLabel {
         objectName: "geoMapWaypointMarkerLabel"
         anchors.centerIn: parent
-        // MissionItemIndicator convention: the first letter of an abbreviation ("T" for takeoff) replaces the number
+        // The first letter of an abbreviation ("T" for takeoff) replaces the number
         text: {
             if (!root.item) {
                 return ""

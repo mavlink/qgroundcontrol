@@ -15,28 +15,32 @@ class FlightPathSegment : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
 public:
-    enum SegmentType {
-        SegmentTypeTakeoff,         // Takeoff segments ignore the first part of the segment for terrain collisions
-        SegmentTypeGeneric,         // Generic segments take into account the entire segment for terrain collisions
-        SegmentTypeLand,            // Land segments ignore the last part of the segment for terrain collisions
-        SegmentTypeTerrainFrame,    // Flight path in between the two coords follows terrain
+    enum SegmentType
+    {
+        SegmentTypeTakeoff,       // Takeoff segments ignore the first part of the segment for terrain collisions
+        SegmentTypeGeneric,       // Generic segments take into account the entire segment for terrain collisions
+        SegmentTypeLand,          // Land segments ignore the last part of the segment for terrain collisions
+        SegmentTypeTerrainFrame,  // Flight path in between the two coords follows terrain
     };
     Q_ENUM(SegmentType)
 
-    FlightPathSegment(SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2, double coord2AMSLAlt, bool queryTerrainData, QObject* parent);
+    FlightPathSegment(SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2, double coord2AMSLAlt, bool queryTerrainData,
+                      QObject* parent);
 
-    Q_PROPERTY(QGeoCoordinate   coordinate1             MEMBER _coord1                                          NOTIFY coordinate1Changed)
-    Q_PROPERTY(QGeoCoordinate   coordinate2             MEMBER _coord2                                          NOTIFY coordinate2Changed)
-    Q_PROPERTY(double           coord1AMSLAlt           MEMBER _coord1AMSLAlt                                   NOTIFY coord1AMSLAltChanged)
-    Q_PROPERTY(double           coord2AMSLAlt           MEMBER _coord2AMSLAlt                                   NOTIFY coord2AMSLAltChanged)
-    Q_PROPERTY(bool             specialVisual           READ specialVisual              WRITE setSpecialVisual  NOTIFY specialVisualChanged)
-    Q_PROPERTY(QVariantList     amslTerrainHeights      MEMBER _amslTerrainHeights                              NOTIFY amslTerrainHeightsChanged)
-    Q_PROPERTY(double           distanceBetween         MEMBER _distanceBetween                                 NOTIFY distanceBetweenChanged)
-    Q_PROPERTY(double           totalDistance           MEMBER _totalDistance                                   NOTIFY totalDistanceChanged)
-    Q_PROPERTY(bool             terrainCollision        MEMBER _terrainCollision                                NOTIFY terrainCollisionChanged)
-    Q_PROPERTY(SegmentType      segmentType             MEMBER _segmentType                                     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(SegmentType segmentType MEMBER _segmentType CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate coordinate1        MEMBER _coord1             NOTIFY coordinate1Changed)
+    Q_PROPERTY(QGeoCoordinate coordinate2        MEMBER _coord2             NOTIFY coordinate2Changed)
+    Q_PROPERTY(double         coord1AMSLAlt      MEMBER _coord1AMSLAlt      NOTIFY coord1AMSLAltChanged)
+    Q_PROPERTY(double         coord2AMSLAlt      MEMBER _coord2AMSLAlt      NOTIFY coord2AMSLAltChanged)
+    Q_PROPERTY(QVariantList   amslTerrainHeights MEMBER _amslTerrainHeights NOTIFY amslTerrainHeightsChanged)
+    Q_PROPERTY(double         distanceBetween    MEMBER _distanceBetween    NOTIFY distanceBetweenChanged)
+    Q_PROPERTY(double         totalDistance      MEMBER _totalDistance      NOTIFY totalDistanceChanged)
+    Q_PROPERTY(bool           terrainCollision   MEMBER _terrainCollision   NOTIFY terrainCollisionChanged)
     /// Curved path of a NAV_SPLINE_WAYPOINT leg with AMSL altitudes, empty when the leg is straight
-    Q_PROPERTY(QVariantList splinePath READ splinePath NOTIFY splinePathChanged)
+    Q_PROPERTY(QVariantList   splinePath         READ   splinePath          NOTIFY splinePathChanged)
+    // clang-format on
 
     /// Route point used to derive the tangents of the spline legs around it
     struct SplinePoint
@@ -50,23 +54,21 @@ public:
         double aglAlt = qQNaN();    ///< Height above terrain of a terrain-frame point, NaN otherwise
     };
 
-    QGeoCoordinate      coordinate1         (void) const { return _coord1; }
-    QGeoCoordinate      coordinate2         (void) const { return _coord2; }
-    double              coord1AMSLAlt       (void) const { return _coord1AMSLAlt; }
-    double              coord2AMSLAlt       (void) const { return _coord2AMSLAlt; }
-    const QVariantList& amslTerrainHeights  (void) const { return _amslTerrainHeights; }
-    double              distanceBetween     (void) const { return _distanceBetween; }
-    double              totalDistance       (void) const { return _totalDistance; }
-    bool                specialVisual       (void) const { return _specialVisual; }
-    bool                terrainCollision    (void) const { return _terrainCollision; }
-    SegmentType         segmentType         (void) const { return _segmentType; }
+    QGeoCoordinate coordinate1(void) const { return _coord1; }
+    QGeoCoordinate coordinate2(void) const { return _coord2; }
+    double coord1AMSLAlt(void) const { return _coord1AMSLAlt; }
+    double coord2AMSLAlt(void) const { return _coord2AMSLAlt; }
+    const QVariantList& amslTerrainHeights(void) const { return _amslTerrainHeights; }
+    double distanceBetween(void) const { return _distanceBetween; }
+    double totalDistance(void) const { return _totalDistance; }
+    bool terrainCollision(void) const { return _terrainCollision; }
+    SegmentType segmentType(void) const { return _segmentType; }
 
     const QVariantList& splinePath(void) const { return _splinePath; }
 
     /// Distance along the leg of each splinePath sample
     const QList<double>& splineSampleDistances(void) const { return _splineSampleDistances; }
 
-    void setSpecialVisual(bool specialVisual);
     /// @return true if the path changed
     bool setSplinePath(const QVariantList& splinePath);
 
@@ -92,29 +94,28 @@ public:
     [[nodiscard]] static QVariantList splineSegmentPath(const QList<SplinePoint>& points, int index);
 
 public slots:
-    void setCoordinate1     (const QGeoCoordinate& coordinate);
-    void setCoordinate2     (const QGeoCoordinate& coordinate);
-    void setCoord1AMSLAlt   (double alt);
-    void setCoord2AMSLAlt   (double alt);
+    void setCoordinate1(const QGeoCoordinate& coordinate);
+    void setCoordinate2(const QGeoCoordinate& coordinate);
+    void setCoord1AMSLAlt(double alt);
+    void setCoord2AMSLAlt(double alt);
 
 signals:
-    void coordinate1Changed         (QGeoCoordinate coordinate);
-    void coordinate2Changed         (QGeoCoordinate coordinate);
-    void coord1AMSLAltChanged       (void);
-    void coord2AMSLAltChanged       (void);
-    void specialVisualChanged       (bool specialVisual);
-    void amslTerrainHeightsChanged  (void);
-    void distanceBetweenChanged     (double distanceBetween);
-    void totalDistanceChanged       (double totalDistance);
-    void terrainCollisionChanged    (bool terrainCollision);
+    void coordinate1Changed(QGeoCoordinate coordinate);
+    void coordinate2Changed(QGeoCoordinate coordinate);
+    void coord1AMSLAltChanged(void);
+    void coord2AMSLAltChanged(void);
+    void amslTerrainHeightsChanged(void);
+    void distanceBetweenChanged(double distanceBetween);
+    void totalDistanceChanged(double totalDistance);
+    void terrainCollisionChanged(bool terrainCollision);
     void splinePathChanged(void);
 
 private slots:
-    void _sendTerrainPathQuery      (void);
+    void _sendTerrainPathQuery(void);
     /// The setters of the leg's ends and spline call this before notifying their change, so that the handlers of the
     /// change read a midpoint() of the new leg
-    void _updateTotalDistance       (void);
-    void _updateTerrainCollision    (void);
+    void _updateTotalDistance(void);
+    void _updateTerrainCollision(void);
 
 private:
     void _terrainHeightsReceived(bool success, double distanceBetween, const QList<double>& heights);
@@ -127,31 +128,28 @@ private:
     static QVector3D _localOffset(const QGeoCoordinate& from, const QGeoCoordinate& to);
     /// As above, but between two terrain-frame points the vertical component is the height above terrain difference
     static QVector3D _localOffset(const SplinePoint& from, const SplinePoint& to);
-    static QVariantList _hermiteSplinePath(const QGeoCoordinate& origin, const QGeoCoordinate& destination,
-                                           const QVector3D& legOffset, const QVector3D& originTangent,
+    static QVariantList _hermiteSplinePath(const QGeoCoordinate& origin, const QGeoCoordinate& destination, const QVector3D& legOffset, const QVector3D& originTangent,
                                            const QVector3D& destinationTangent);
     /// Tangents of the spline leg arriving at points[index] per ArduPilot's AC_WPNav rules
-    static void _splineTangents(const QList<SplinePoint>& points, int index, QVector3D& originTangent,
-                                QVector3D& destinationTangent);
+    static void _splineTangents(const QList<SplinePoint>& points, int index, QVector3D& originTangent, QVector3D& destinationTangent);
     static void _capSplineTangents(const QVector3D& legOffset, QVector3D& originTangent, QVector3D& destinationTangent);
 
-    QGeoCoordinate      _coord1;
-    QGeoCoordinate      _coord2;
-    double              _coord1AMSLAlt =                qQNaN();
-    double              _coord2AMSLAlt =                qQNaN();
-    bool                _queryTerrainData;
-    bool                _terrainCollision =             false;
-    bool                _specialVisual =                false;
-    QTimer              _delayedTerrainPathQueryTimer;
+    QGeoCoordinate _coord1;
+    QGeoCoordinate _coord2;
+    double _coord1AMSLAlt = qQNaN();
+    double _coord2AMSLAlt = qQNaN();
+    bool _queryTerrainData;
+    bool _terrainCollision = false;
+    QTimer _delayedTerrainPathQueryTimer;
     TerrainRequest _terrainRequest;
-    QVariantList        _amslTerrainHeights;
-    double              _distanceBetween =              0;
-    double              _totalDistance =                0;
-    SegmentType         _segmentType =                  SegmentTypeGeneric;
+    QVariantList _amslTerrainHeights;
+    double _distanceBetween = 0;
+    double _totalDistance = 0;
+    SegmentType _segmentType = SegmentTypeGeneric;
     QVariantList _splinePath;
     QList<double> _splineSampleDistances;
 
-    static constexpr double _collisionIgnoreMeters =    10; // Distance to ignore for takeoff/land segments
+    static constexpr double _collisionIgnoreMeters = 10;  // Distance to ignore for takeoff/land segments
     static constexpr int _minSplineSampleCount = 20;
     static constexpr int _maxSplineSampleCount = 400;
     static constexpr double _splineSampleSpacingMeters = 100;  ///< Target spacing between samples on long legs

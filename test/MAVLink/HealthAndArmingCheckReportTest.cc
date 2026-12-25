@@ -1,7 +1,6 @@
 #include "HealthAndArmingCheckReportTest.h"
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "EventHandler.h"
@@ -11,6 +10,7 @@
 #include "QmlObjectListModel.h"
 
 namespace {
+
 /// Stub EventHandler for update() early-return tests (callbacks are never invoked).
 EventHandler makeStubEventHandler()
 {
@@ -23,7 +23,8 @@ EventHandler makeStubEventHandler()
         /*ourSystemId*/ 1, /*ourComponentId*/ 1,
         /*systemId*/ 1, /*componentId*/ 1);
 }
-} // namespace
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // HealthAndArmingCheckReport
@@ -73,14 +74,10 @@ void HealthAndArmingCheckReportTest::_testFirstReportInUnmappedMode()
 {
     using namespace TestFixtures::HealthReport;
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), 10, 20, 30);
+    const QString metadataFile = writeMetadata(tempDirPath(), 10, 20, 30);
     QVERIFY(!metadataFile.isEmpty());
 
-    EventHandler handler(
-        nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1,
-        MAV_COMP_ID_AUTOPILOT1);
+    EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
     handler.setMetadata(metadataFile);
     EventStream eventStream(1);
     const uint32_t canArmModeGroups = modeGroupBit(ManualModeGroup) | modeGroupBit(MissionModeGroup);
@@ -91,8 +88,7 @@ void HealthAndArmingCheckReportTest::_testFirstReportInUnmappedMode()
     // A vehicle connecting in a mode missing from the metadata still has its report used
     HealthAndArmingCheckReport report;
     QSignalSpy updatedSpy(&report, &HealthAndArmingCheckReport::updated);
-    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Flight mode group not set")));
+    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg, QRegularExpression(QStringLiteral("Flight mode group not set")));
     report.update(MAV_COMP_ID_AUTOPILOT1, handler, -1);
     verifyExpectedLogMessage();
 
@@ -116,8 +112,7 @@ void HealthAndArmingCheckReportTest::_testUpdateFromHealthReport_data()
     QTest::addColumn<int>("expectedCurrentModeErrors");
 
     QTest::newRow("allReady") << uint(AllModeGroups) << uint(AllModeGroups) << 0;
-    QTest::newRow("otherModeBlocked") << uint(modeGroupBit(ManualModeGroup) | modeGroupBit(MissionModeGroup))
-                                      << uint(AllModeGroups & ~modeGroupBit(MissionModeGroup)) << 0;
+    QTest::newRow("otherModeBlocked") << uint(modeGroupBit(ManualModeGroup) | modeGroupBit(MissionModeGroup)) << uint(AllModeGroups & ~modeGroupBit(MissionModeGroup)) << 0;
     QTest::newRow("currentModeBlocked") << uint(modeGroupBit(TakeoffModeGroup)) << uint(AllModeGroups) << 1;
 }
 
@@ -133,15 +128,10 @@ void HealthAndArmingCheckReportTest::_testUpdateFromHealthReport()
     constexpr uint32_t takeoffCustomMode = 20;
     constexpr uint32_t missionCustomMode = 30;
 
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile =
-        writeMetadata(metadataDir.path(), manualCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(tempDirPath(), manualCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
 
-    EventHandler handler(
-        nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1,
-        MAV_COMP_ID_AUTOPILOT1);
+    EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
     handler.setMetadata(metadataFile);
     QVERIFY(handler.healthAndArmingChecksSupported());
     QCOMPARE(handler.getModeGroup(manualCustomMode), ManualModeGroup);
@@ -172,14 +162,10 @@ void HealthAndArmingCheckReportTest::_testUnmappedModeKeepsResultsFresh()
     using namespace TestFixtures::HealthReport;
 
     constexpr uint32_t manualCustomMode = 10;
-    QTemporaryDir metadataDir;
-    QVERIFY(metadataDir.isValid());
-    const QString metadataFile = writeMetadata(metadataDir.path(), manualCustomMode, 20, 30);
+    const QString metadataFile = writeMetadata(tempDirPath(), manualCustomMode, 20, 30);
     QVERIFY(!metadataFile.isEmpty());
 
-    EventHandler handler(
-        nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1,
-        MAV_COMP_ID_AUTOPILOT1);
+    EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
     handler.setMetadata(metadataFile);
     EventStream eventStream(1);
     const auto sendReport = [&handler, &eventStream](uint32_t canArmModeGroups, uint32_t canRunModeGroups) {
@@ -195,8 +181,7 @@ void HealthAndArmingCheckReportTest::_testUnmappedModeKeepsResultsFresh()
 
     // A mode missing from the metadata must not leave the previous mode's group behind
     QSignalSpy updatedSpy(&report, &HealthAndArmingCheckReport::updated);
-    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Flight mode group not set")));
+    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg, QRegularExpression(QStringLiteral("Flight mode group not set")));
     report.update(MAV_COMP_ID_AUTOPILOT1, handler, -1);
     verifyExpectedLogMessage();
     QCOMPARE(updatedSpy.count(), 1);
@@ -234,8 +219,7 @@ void HealthAndArmingCheckReportTest::_testSeverityCounts()
 
     HealthAndArmingCheckReport report;
     for (const QString& severity : severities) {
-        report.problemsForCurrentMode()->append(
-            new HealthAndArmingCheckProblem(QStringLiteral("Problem"), QString(), severity, &report));
+        report.problemsForCurrentMode()->append(new HealthAndArmingCheckProblem(QStringLiteral("Problem"), QString(), severity, &report));
     }
 
     QCOMPARE(report.errorCount(), expectedErrors);
@@ -293,10 +277,8 @@ void HealthAndArmingCheckReportTest::_testAcknowledgementLastsWhileStillWarning_
     QTest::addColumn<bool>("acknowledgedOnReturn");
 
     QTest::newRow("unchanged") << true << QStringLiteral("Wind 10 m/s") << QStringLiteral("warning") << true << true;
-    QTest::newRow("valuesChanged") << true << QStringLiteral("Wind 12 m/s") << QStringLiteral("warning") << true
-                                   << true;
-    QTest::newRow("otherModeOnly") << true << QStringLiteral("Wind 10 m/s") << QStringLiteral("warning") << false
-                                   << true;
+    QTest::newRow("valuesChanged") << true << QStringLiteral("Wind 12 m/s") << QStringLiteral("warning") << true << true;
+    QTest::newRow("otherModeOnly") << true << QStringLiteral("Wind 10 m/s") << QStringLiteral("warning") << false << true;
     QTest::newRow("becameError") << true << QStringLiteral("Wind 10 m/s") << QStringLiteral("error") << true << false;
     QTest::newRow("becameInfo") << true << QStringLiteral("Wind 10 m/s") << QString() << true << false;
     QTest::newRow("resolved") << false << QString() << QString() << false << false;
@@ -311,10 +293,7 @@ void HealthAndArmingCheckReportTest::_testAcknowledgementLastsWhileStillWarning(
     QFETCH(bool, acknowledgedOnReturn);
 
     constexpr quint64 ackKey = 42;
-    const HealthAndArmingCheckReport::Check warning{.ackKey = ackKey,
-                                                    .message = QStringLiteral("Wind 10 m/s"),
-                                                    .severity = QStringLiteral("warning"),
-                                                    .inCurrentMode = true};
+    const HealthAndArmingCheckReport::Check warning{.ackKey = ackKey, .message = QStringLiteral("Wind 10 m/s"), .severity = QStringLiteral("warning"), .inCurrentMode = true};
 
     HealthAndArmingCheckReport report;
     report._rebuild({warning});
@@ -323,16 +302,14 @@ void HealthAndArmingCheckReportTest::_testAcknowledgementLastsWhileStillWarning(
 
     QList<HealthAndArmingCheckReport::Check> nextChecks;
     if (nextPresent) {
-        nextChecks.append(
-            {.ackKey = ackKey, .message = nextMessage, .severity = nextSeverity, .inCurrentMode = nextInCurrentMode});
+        nextChecks.append({.ackKey = ackKey, .message = nextMessage, .severity = nextSeverity, .inCurrentMode = nextInCurrentMode});
     }
     report._rebuild(nextChecks);
     report._rebuild({warning});
 
     QCOMPARE(report.warningCount(), acknowledgedOnReturn ? 0 : 1);
     QCOMPARE(report.hasWarningsOrErrors(), !acknowledgedOnReturn);
-    QCOMPARE(report.problemsForCurrentMode()->value<const HealthAndArmingCheckProblem*>(0)->acknowledged(),
-             acknowledgedOnReturn);
+    QCOMPARE(report.problemsForCurrentMode()->value<const HealthAndArmingCheckProblem*>(0)->acknowledged(), acknowledgedOnReturn);
 }
 
 void HealthAndArmingCheckReportTest::_testNewWarningNotAcknowledged()
@@ -356,22 +333,17 @@ void HealthAndArmingCheckReportTest::_testNewWarningNotAcknowledged()
 
 void HealthAndArmingCheckReportTest::_testProblemConstruction()
 {
-    HealthAndArmingCheckProblem problem(
-        QStringLiteral("No global position"),
-        QStringLiteral("GPS fix lost for 10s"),
-        QStringLiteral("error"));
+    HealthAndArmingCheckProblem problem(QStringLiteral("No global position"), QStringLiteral("GPS fix lost for 10s"), QStringLiteral("error"));
 
-    QCOMPARE(problem.message(),     QStringLiteral("No global position"));
+    QCOMPARE(problem.message(), QStringLiteral("No global position"));
     QCOMPARE(problem.description(), QStringLiteral("GPS fix lost for 10s"));
-    QCOMPARE(problem.severity(),    QStringLiteral("error"));
+    QCOMPARE(problem.severity(), QStringLiteral("error"));
     QVERIFY(!problem.expanded());
 }
 
 void HealthAndArmingCheckReportTest::_testProblemExpandedSignal()
 {
-    HealthAndArmingCheckProblem problem(QStringLiteral("Low battery"),
-                                        QStringLiteral(""),
-                                        QStringLiteral("warning"));
+    HealthAndArmingCheckProblem problem(QStringLiteral("Low battery"), QStringLiteral(""), QStringLiteral("warning"));
 
     QSignalSpy expandedSpy(&problem, &HealthAndArmingCheckProblem::expandedChanged);
 
@@ -386,4 +358,4 @@ void HealthAndArmingCheckReportTest::_testProblemExpandedSignal()
     QCOMPARE(expandedSpy.count(), 2);
 }
 
-UT_REGISTER_TEST(HealthAndArmingCheckReportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(HealthAndArmingCheckReportTest)

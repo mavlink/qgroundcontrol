@@ -9,10 +9,11 @@
 
 #include "Viewer3DCameraController.h"
 
-#include <QtCore/QtMath>
-#include <QtGui/QQuaternion>
 #include <algorithm>
 #include <cmath>
+
+#include <QtCore/QtMath>
+#include <QtGui/QQuaternion>
 
 namespace {
 
@@ -25,13 +26,14 @@ QVector3D centerToCameraDirection(qreal tilt, qreal heading)
 {
     const qreal tiltRad = qDegreesToRadians(tilt);
     const qreal headingRad = qDegreesToRadians(heading);
-    return QVector3D(std::sin(tiltRad) * std::sin(headingRad), -std::sin(tiltRad) * std::cos(headingRad),
-                     std::cos(tiltRad));
+    return QVector3D(std::sin(tiltRad) * std::sin(headingRad), -std::sin(tiltRad) * std::cos(headingRad), std::cos(tiltRad));
 }
 
 }  // namespace
 
-Viewer3DCameraController::Viewer3DCameraController(QObject* parent) : QObject(parent) {}
+Viewer3DCameraController::Viewer3DCameraController(QObject* parent)
+    : QObject(parent)
+{}
 
 void Viewer3DCameraController::setOrbitCenter(const QVector3D& center)
 {
@@ -190,8 +192,7 @@ void Viewer3DCameraController::_rotateAboutAnchor(const QVector3D& anchor, qreal
     // center-to-camera direction from u(tilt) to u(tilt + delta).
     if (tiltDelta != 0.0) {
         const qreal headingRad = qDegreesToRadians(_heading);
-        const QVector3D rightAxis(static_cast<float>(std::cos(headingRad)), static_cast<float>(std::sin(headingRad)),
-                                  0.0f);
+        const QVector3D rightAxis(static_cast<float>(std::cos(headingRad)), static_cast<float>(std::sin(headingRad)), 0.0f);
         const QQuaternion pitch = QQuaternion::fromAxisAndAngle(rightAxis, static_cast<float>(tiltDelta));
         center = anchor + pitch.rotatedVector(center - anchor);
         setTilt(_tilt + tiltDelta);
@@ -262,8 +263,7 @@ std::optional<QVector3D> Viewer3DCameraController::screenToGround(const QPointF&
     const qreal cosH = std::cos(headingRad);
 
     // Camera basis in scene space (z-up)
-    const QVector3D forward(static_cast<float>(-sinT * sinH), static_cast<float>(sinT * cosH),
-                            static_cast<float>(-cosT));
+    const QVector3D forward(static_cast<float>(-sinT * sinH), static_cast<float>(sinT * cosH), static_cast<float>(-cosT));
     const QVector3D right(static_cast<float>(cosH), static_cast<float>(sinH), 0.0f);
     const QVector3D up(static_cast<float>(-sinH * cosT), static_cast<float>(cosH * cosT), static_cast<float>(sinT));
 
@@ -272,8 +272,7 @@ std::optional<QVector3D> Viewer3DCameraController::screenToGround(const QPointF&
     const qreal aspect = _viewportSize.width() / _viewportSize.height();
     const qreal ndcX = ((2.0 * screenPos.x()) / _viewportSize.width()) - 1.0;
     const qreal ndcY = 1.0 - ((2.0 * screenPos.y()) / _viewportSize.height());
-    const QVector3D rayDir = (right * static_cast<float>(ndcX * tanHalfFov * aspect)) +
-                             (up * static_cast<float>(ndcY * tanHalfFov)) + forward;
+    const QVector3D rayDir = (right * static_cast<float>(ndcX * tanHalfFov * aspect)) + (up * static_cast<float>(ndcY * tanHalfFov)) + forward;
 
     if (rayDir.z() >= 0.0f) {
         return std::nullopt;

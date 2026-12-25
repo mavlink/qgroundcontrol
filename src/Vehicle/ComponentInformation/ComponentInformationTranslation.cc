@@ -1,26 +1,27 @@
 #include "ComponentInformationTranslation.h"
-#include "QGCCachedFileDownload.h"
-#include "JsonParsing.h"
-#include "JsonSchemaValidator.h"
-#include "QGCCompression.h"
-#include "QGCLoggingCategory.h"
 
-#include <QtCore/QStandardPaths>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QXmlStreamReader>
+
+#include "Compression.h"
+#include "JsonParsing.h"
+#include "JsonSchemaValidator.h"
+#include "QGCCachedFileDownload.h"
+#include "QGCLoggingCategory.h"
+#include "QGCNetworkHelper.h"
 
 QGC_LOGGING_CATEGORY(ComponentInformationTranslationLog, "ComponentInformation.ComponentInformationTranslation")
 
-ComponentInformationTranslation::ComponentInformationTranslation(QObject* parent,
-                                                                 QGCCachedFileDownload* cachedFileDownload)
-    : QObject(parent), _cachedFileDownload(cachedFileDownload)
-{
-}
+ComponentInformationTranslation::ComponentInformationTranslation(QObject* parent, QGCCachedFileDownload* cachedFileDownload)
+    : QObject(parent)
+    , _cachedFileDownload(cachedFileDownload)
+{}
 
-bool ComponentInformationTranslation::downloadAndTranslate(const QString& summaryJsonFile,
-                                                           const QString& toTranslateJsonFile, int maxCacheAgeSec, const QString& componentName)
+bool ComponentInformationTranslation::downloadAndTranslate(const QString& summaryJsonFile, const QString& toTranslateJsonFile, int maxCacheAgeSec, const QString& componentName)
 {
     // Metadata is authored in English, no translation needed
     const QString locale = QLocale::system().name();
@@ -46,10 +47,10 @@ bool ComponentInformationTranslation::downloadAndTranslate(const QString& summar
     return true;
 }
 
-QString ComponentInformationTranslation::getUrlFromSummaryJson(const QString &summaryJsonFile, const QString &locale, const QString &componentName)
+QString ComponentInformationTranslation::getUrlFromSummaryJson(const QString& summaryJsonFile, const QString& locale, const QString& componentName)
 {
-    QString         errorString;
-    QJsonDocument   jsonDoc;
+    QString errorString;
+    QJsonDocument jsonDoc;
 
     if (!JsonParsing::isJsonFile(summaryJsonFile, jsonDoc, errorString)) {
         qCWarning(ComponentInformationTranslationLog) << "Metadata translation summary json file open failed for" << componentName << ":" << errorString;
@@ -66,50 +67,50 @@ QString ComponentInformationTranslation::getUrlFromSummaryJson(const QString &su
     QString url = localeObj["url"].toString();
     if (url.isEmpty()) {
         qCWarning(ComponentInformationTranslationLog) << "Locale" << locale << "has no url in translation json for" << componentName;
+        return url;
+    }
+
+    // The summary comes from the vehicle, and QGCFileDownload reads anything that is not an HTTP URL as a local file
+    if (!QGCNetworkHelper::isValidHttpUrl(url)) {
+        qCWarning(ComponentInformationTranslationLog) << "Translation url for locale" << locale << "is not an HTTP URL for" << componentName << ":"
+                                                      << QGCNetworkHelper::redactedUrlForLogging(url);
+        return "";
     }
     return url;
 }
 
-void ComponentInformationTranslation::onDownloadCompleted(bool success, const QString &localFile, QString errorMsg, [[maybe_unused]] bool fromCache)
+void ComponentInformationTranslation::onDownloadCompleted(bool success, const QString& localFile, QString errorMsg, [[maybe_unused]] bool fromCache)
 {
     disconnect(_cachedFileDownload, &QGCCachedFileDownload::finished, this, &ComponentInformationTranslation::onDownloadCompleted);
 
-    QString tsFileName = localFile;
-    bool deleteFile = false;
+    QByteArray tsData;
     if (success) {
-        const QString tempPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translation_file_decompressed.ts");
-        tsFileName = QGCCompression::decompressIfNeeded(localFile, tempPath, false);
-        if (tsFileName.isEmpty()) {
-            const QString remoteFile = _cachedFileDownload->url().toString();
-            errorMsg = "Decompression of translation file failed: " + remoteFile;
-        } else if (tsFileName != localFile) {
-            deleteFile = true;  // Mark for cleanup since we decompressed
+        if (const Compression::Outcome outcome = Compression::decompressFileToMemory(localFile, tsData, Compression::kMaxMetadataBytes); !outcome) {
+            errorMsg = "Could not read translation file: " + QGCNetworkHelper::redactedUrlForLogging(_cachedFileDownload->url()) + ": " + outcome.description();
         }
+        // The downloader keeps its own copy in its cache
+        (void) QFile::remove(localFile);
     }
 
     // Translate json file to new temp file
     QString translatedJsonFilename;
     if (errorMsg.isEmpty()) {
-        translatedJsonFilename = translateJsonUsingTS(_toTranslateJsonFile, tsFileName);
+        translatedJsonFilename = translateJsonUsingTS(_toTranslateJsonFile, tsData);
         if (translatedJsonFilename.isEmpty()) {
             errorMsg = "Failed to translate json file";
         }
     }
 
-    if (deleteFile) {
-        QFile(localFile).remove();
-    }
-
     emit downloadComplete(translatedJsonFilename, errorMsg);
 }
 
-QString ComponentInformationTranslation::translateJsonUsingTS(const QString &toTranslateJsonFile, const QString &tsFile)
+QString ComponentInformationTranslation::translateJsonUsingTS(const QString& toTranslateJsonFile, const QByteArray& tsData)
 {
-    qCDebug(ComponentInformationTranslationLog) << "Translating" << toTranslateJsonFile << "using" << tsFile;
+    qCDebug(ComponentInformationTranslationLog) << "Translating" << toTranslateJsonFile;
 
     // Open JSON and get the 'translation' object
-    QString         errorString;
-    QJsonDocument   jsonDoc;
+    QString errorString;
+    QJsonDocument jsonDoc;
 
     if (!JsonParsing::isJsonFile(toTranslateJsonFile, jsonDoc, errorString)) {
         qCWarning(ComponentInformationTranslationLog) << "Metadata json file to translate open failed:" << errorString;
@@ -129,17 +130,9 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString &toT
         return "";
     }
 
-
-    // Open and parse TS file into a hash table
+    // Parse the TS data into a hash table
     QHash<QString, QString> translations;
-    QFile xmlFile(tsFile);
-    if (!xmlFile.open(QIODevice::ReadOnly)) {
-        qCWarning(ComponentInformationTranslationLog) << "Failed opening TS file";
-        return "";
-    }
-
-    QXmlStreamReader xml(xmlFile.readAll());
-    xmlFile.close();
+    QXmlStreamReader xml(tsData);
     if (xml.hasError()) {
         qCWarning(ComponentInformationTranslationLog) << "Badly formed TS (XML)" << xml.errorString();
         return "";
@@ -159,7 +152,6 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString &toT
                 QString translation;
                 bool insideMessage = false;
                 while (!xml.atEnd()) {
-
                     if (xml.isStartElement()) {
                         if (xml.name().toString() == "message") {
                             insideMessage = true;
@@ -206,7 +198,7 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString &toT
     QString translatedFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translated_metadata.json");
 
     QFile translatedFile(translatedFileName);
-    if (!translatedFile.open(QFile::WriteOnly|QFile::Truncate)) {
+    if (!translatedFile.open(QFile::WriteOnly | QFile::Truncate)) {
         errorString = tr("File open failed: file:error %1 %2").arg(translatedFile.fileName()).arg(translatedFile.errorString());
         return "";
     }
@@ -217,8 +209,7 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString &toT
     return translatedFileName;
 }
 
-QJsonObject ComponentInformationTranslation::translate(const QJsonObject& translationObj,
-                                                       const QHash<QString, QString>& translations, QJsonObject doc)
+QJsonObject ComponentInformationTranslation::translate(const QJsonObject& translationObj, const QHash<QString, QString>& translations, QJsonObject doc)
 {
     QJsonObject defs = translationObj["$defs"].toObject();
     if (translationObj.contains("items")) {
@@ -230,10 +221,8 @@ QJsonObject ComponentInformationTranslation::translate(const QJsonObject& transl
     return doc;
 }
 
-QJsonObject ComponentInformationTranslation::translateItems(const QString& prefix, const QJsonObject& defs,
-                                                            const QJsonObject& translationObj,
-                                                            const QHash<QString, QString>& translations,
-                                                            QJsonObject jsonData)
+QJsonObject ComponentInformationTranslation::translateItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj,
+                                                            const QHash<QString, QString>& translations, QJsonObject jsonData)
 {
     for (auto translationItemIter = translationObj.begin(); translationItemIter != translationObj.end(); ++translationItemIter) {
         QStringList translationKeys;
@@ -259,10 +248,8 @@ QString ComponentInformationTranslation::getRefName(const QString& ref)
     return ref.mid(8);
 }
 
-QJsonValue ComponentInformationTranslation::translateTranslationItems(const QString& prefix, const QJsonObject& defs,
-                                                                      const QJsonObject& translationObj,
-                                                                      const QHash<QString, QString>& translations,
-                                                                      QJsonValue jsonData)
+QJsonValue ComponentInformationTranslation::translateTranslationItems(const QString& prefix, const QJsonObject& defs, const QJsonObject& translationObj,
+                                                                      const QHash<QString, QString>& translations, QJsonValue jsonData)
 {
     if (translationObj.contains("list")) {
         QJsonObject translationList = translationObj["list"].toObject();
@@ -293,9 +280,9 @@ QJsonValue ComponentInformationTranslation::translateTranslationItems(const QStr
                         obj.insert(translateNameStr, lookupIter.value());
                         jsonData = obj;
                     }
-                } else if (jsonData[translateNameStr].isArray()) { // List of strings
+                } else if (jsonData[translateNameStr].isArray()) {  // List of strings
                     QJsonArray jsonArray = jsonData[translateNameStr].toArray();
-                    for (int i=0; i < jsonArray.count(); ++i) {
+                    for (int i = 0; i < jsonArray.count(); ++i) {
                         auto lookupIter = translations.find(prefix + '/' + translateNameStr + '/' + QString::number(i));
                         if (lookupIter != translations.end()) {
                             jsonArray.replace(i, lookupIter.value());
@@ -320,9 +307,9 @@ QJsonValue ComponentInformationTranslation::translateTranslationItems(const QStr
                         obj.insert(translateNameStr, lookupIter.value());
                         jsonData = obj;
                     }
-                } else if (jsonData[translateNameStr].isArray()) { // List of strings
+                } else if (jsonData[translateNameStr].isArray()) {  // List of strings
                     QJsonArray jsonArray = jsonData[translateNameStr].toArray();
-                    for (int i=0; i < jsonArray.count(); ++i) {
+                    for (int i = 0; i < jsonArray.count(); ++i) {
                         auto lookupIter = translations.find("$globals/" + translateNameStr + '/' + jsonArray[i].toString());
                         if (lookupIter != translations.end()) {
                             jsonArray.replace(i, lookupIter.value());

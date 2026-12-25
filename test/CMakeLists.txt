@@ -52,14 +52,16 @@ include(QGCTest)
 include(Coverage)
 include(Sanitizers)
 
-# Sanitizers add significant runtime overhead; expand CTest per-test limits to
-# avoid false timeout failures in CI sanitizer jobs.
+# Sanitizers, coverage and Windows' debug runtime and Qt add significant runtime overhead; expand CTest per-test
+# limits to avoid false timeout failures in the CI jobs that use them.
 if(QGC_ENABLE_ASAN
    OR QGC_ENABLE_UBSAN
    OR QGC_ENABLE_TSAN
    OR QGC_ENABLE_MSAN
+   OR QGC_ENABLE_COVERAGE
+   OR (MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")
 )
-    # Preserve longer user timeouts while allowing for sanitizer overhead.
+    # Preserve longer user timeouts while allowing for the instrumentation.
     macro(_qgc_raise_test_timeout variable minimum description)
         if(${variable} LESS ${minimum})
             set(${variable}
@@ -103,7 +105,7 @@ add_subdirectory(GPS)
 add_subdirectory(Joystick)
 add_subdirectory(MAVLink)
 add_subdirectory(MissionManager)
-add_subdirectory(QtLocationPlugin)
+add_subdirectory(MapTiles)
 add_subdirectory(QmlControls)
 add_subdirectory(Settings)
 add_subdirectory(Terrain)
@@ -111,6 +113,8 @@ add_subdirectory(Utilities)
 add_subdirectory(Viewer3D)
 add_subdirectory(Vehicle)
 add_subdirectory(QmlUITests)
+qgc_generate_test_labels(QGCUnitTests)
+qgc_track_test_moc_sources(QGCUnitTests)
 
 # ----------------------------------------------------------------------------
 # Test Target Dependencies

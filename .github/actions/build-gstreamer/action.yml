@@ -1,0 +1,34 @@
+name: Build GStreamer
+description: >-
+  Build the pinned GStreamer (gstreamer.version.sdk in build-config.json) from source on Linux, or restore it from the
+  cache, for jobs that don't use Ubuntu's
+
+outputs:
+  root-dir:
+    description: The install prefix, to configure with as GStreamer_ROOT_DIR
+    value: ${{ github.workspace }}/.cache/gstreamer
+
+runs:
+  using: composite
+  steps:
+    # GStreamer links libraries of these packages, so a cached build needs them too.
+    - name: Install build dependencies
+      uses: ./.github/actions/install-dependencies
+      with:
+        category: gstreamer_build
+
+    # A release tag builds its own, as it compiles without a compiler cache.
+    - name: Cache GStreamer
+      id: cache
+      if: github.ref_type != 'tag'
+      uses: actions/cache@v6
+      with:
+        path: .cache/gstreamer
+        key: gstreamer-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.github/build-config.json', 'tools/setup/build_gstreamer.py', 'tools/setup/gstreamer/*.py') }}
+
+    - name: Build GStreamer
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: >-
+        python3 "${GITHUB_WORKSPACE}/tools/setup/build_gstreamer.py" --platform linux
+        --prefix "${GITHUB_WORKSPACE}/.cache/gstreamer" --work-dir "${RUNNER_TEMP}/gstreamer"

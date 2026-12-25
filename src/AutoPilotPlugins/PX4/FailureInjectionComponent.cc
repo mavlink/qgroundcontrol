@@ -26,6 +26,5 @@ QString FailureInjectionComponent::iconResource(void) const
 
 QUrl FailureInjectionComponent::setupSource(void) const
 {
-    return QUrl::fromUserInput(
-        QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/FailureInjectionComponent.qml"));
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/FailureInjectionComponent.qml"));
 }

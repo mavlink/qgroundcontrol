@@ -38,6 +38,8 @@ struct GPSRuntimeObserver
     std::function<void(const GPSEventBatch&)> decoded{};
     /// Every completed command, during configuration and streaming alike.
     std::function<void(const GPSConfigurationEvidence&)> commandFinished{};
+    /// A supported rate is about to be probed. The index is one-based in the candidate list.
+    std::function<void(unsigned baud, unsigned index, unsigned count)> baudProbeStarted{};
 };
 
 /// Hosts one receiver family on a blocking transport. It owns the family protocol, the stream demultiplexer, the
@@ -50,8 +52,7 @@ public:
     /// Creates the family's protocol with its factory.
     GPSProtocolRuntime(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer = {});
     /// Hosts @a protocol, for families configured by the caller such as test doubles.
-    GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol, GPSRuntimeIO io,
-                       GPSRuntimeObserver observer = {});
+    GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol, GPSRuntimeIO io, GPSRuntimeObserver observer = {});
     ~GPSProtocolRuntime();
 
     Q_DISABLE_COPY(GPSProtocolRuntime)
@@ -96,6 +97,9 @@ public:
     [[nodiscard]] QString identity() const;
 
     [[nodiscard]] GPSProtocolError error() const { return _channel.error(); }
+
+    /// False when a link failure or a cancellation interrupted the scan.
+    [[nodiscard]] bool baudSearchExhausted() const { return _channel._baudSearchExhausted; }
 
     [[nodiscard]] const QString& errorDetail() const { return _channel.errorDetail(); }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
 #include <QtCore/QHash>
@@ -7,7 +9,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
-#include <optional>
 
 #include "MAVLinkSigning.h"
 
@@ -23,11 +24,12 @@ class MAVLinkSigningKey : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
 
+    // clang-format off
     Q_PROPERTY(QString name READ name CONSTANT)
+    // clang-format on
 
 public:
-    explicit MAVLinkSigningKey(const QString& name, const MAVLinkSigning::SigningKey& keyBytes,
-                               QObject* parent = nullptr);
+    explicit MAVLinkSigningKey(const QString& name, const MAVLinkSigning::SigningKey& keyBytes, QObject* parent = nullptr);
     ~MAVLinkSigningKey() override;
 
     const QString& name() const { return _name; }
@@ -51,8 +53,11 @@ class MAVLinkSigningKeys : public QObject
     Q_OBJECT
     QML_ANONYMOUS
 
+    // clang-format off
     Q_PROPERTY(QmlObjectListModel* keys READ keys CONSTANT)
+
     Q_PROPERTY(int keyUsageRevision READ keyUsageRevision NOTIFY keyUsageChanged)
+    // clang-format on
 
     friend class SigningTest;
 
@@ -129,8 +134,8 @@ private:
     QTimer* _timestampFlushTimer = nullptr;
 
     static constexpr QLatin1StringView kSettingsGroup = QLatin1StringView("MAVLinkSigningKeys");
-    static constexpr QLatin1StringView kManifestKey = QLatin1StringView("manifest");  // key names list (no secrets)
-    static constexpr QLatin1StringView kKeySubgroup = QLatin1StringView("keys");  // <kSettingsGroup>/keys/<name> = key bytes
+    static constexpr QLatin1StringView kManifestKey = QLatin1StringView("manifest");          // key names list (no secrets)
+    static constexpr QLatin1StringView kKeySubgroup = QLatin1StringView("keys");              // <kSettingsGroup>/keys/<name> = key bytes
     static constexpr QLatin1StringView kTimestampSubgroup = QLatin1StringView("timestamps");  // <kSettingsGroup>/timestamps/<name> = quint64
     static constexpr int kTimestampFlushIntervalMs = 5000;
 
@@ -150,8 +155,6 @@ public:
     static void setPbkdf2IterationsForTesting(int iterations) { _pbkdf2IterationsOverride = iterations; }
 
 private:
-    static int _effectivePbkdf2Iterations() {
-        return _pbkdf2IterationsOverride > 0 ? _pbkdf2IterationsOverride : kPbkdf2Iterations;
-    }
+    static int _effectivePbkdf2Iterations() { return _pbkdf2IterationsOverride > 0 ? _pbkdf2IterationsOverride : kPbkdf2Iterations; }
     static inline int _pbkdf2IterationsOverride = 0;
 };

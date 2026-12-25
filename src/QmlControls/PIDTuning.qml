@@ -43,6 +43,12 @@ RowLayout {
         LineSeries { }
     }
 
+    // One tick high, since QtGraphs can't draw on an axis without a range
+    function startYAxisAt(value) {
+        _yAxis.min = Math.floor(value / _tickSeparation) * _tickSeparation
+        _yAxis.max = _yAxis.min + _tickSeparation
+    }
+
     function adjustYAxisMin(yAxis, newValue) {
         var newMin = Math.min(yAxis.min, newValue)
         if (newMin % 5 != 0) {
@@ -67,8 +73,7 @@ RowLayout {
         }
         _xAxis.min = 0
         _xAxis.max = 0
-        _yAxis.min = 0
-        _yAxis.max = 0
+        startYAxisAt(0)
         _msecs = 0
         _last_t = 0
     }
@@ -144,8 +149,7 @@ RowLayout {
                 if (!isNaN(value)) {
                     chart.seriesList[i].append(_msecs/1000, value)
                     if (firstPoint) {
-                        _yAxis.min = value
-                        _yAxis.max = value
+                        startYAxisAt(value)
                     } else {
                         adjustYAxisMin(_yAxis, value)
                         adjustYAxisMax(_yAxis, value)

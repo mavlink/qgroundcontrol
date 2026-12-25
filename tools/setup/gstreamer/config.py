@@ -31,12 +31,17 @@ MESON_COMMON = {
     # gstreamer-check-1.0, which QGC's GstHarness tests link. gst-plugins-good's and gst-libav's docs/meson.build also
     # read a variable that the core's defines only after it, so configure stops without it.
     "gstreamer:check": "enabled",
+    # On by default in FFmpeg, and nothing gst-libav links needs them.
+    "FFmpeg:avdevice": "disabled",
+    "FFmpeg:postproc": "disabled",
+    "FFmpeg:swresample": "disabled",
+    "FFmpeg:swscale": "disabled",
 }
 
 # gst-libav builds FFmpeg from GStreamer's wrap, whose Meson port makes every codec a feature option, so
 # auto_features=disabled turns them all off (Meson has no auto_features of a subproject's own). These are the ones
 # the libav plugin gets. Its decoders are for the video a stream QGC plays can carry, less MJPEG, VP8 and VP9, which
-# the jpeg and vpx plugins decode.
+# the jpeg and vpx plugins decode, and for AAC, the audio an RTSP camera most often sends beside H.264.
 FFMPEG_FEATURES = (
     "h264_decoder",
     "hevc_decoder",
@@ -46,6 +51,7 @@ FFMPEG_FEATURES = (
     "mpeg4_decoder",
     "h263_decoder",
     "h263_parser",
+    "aac_decoder",
     # The one encoder: QGC's tests play MPEG-2 video as an MPEG-TS camera sends it, and nothing else encodes it.
     "mpeg2video_encoder",
 )
@@ -68,15 +74,22 @@ WRAP_ARGS = {
 PLUGIN_OPTIONS = {
     "coretracers": "gstreamer:coretracers",
     "app": "gst-plugins-base:app",
+    "alsa": "gst-plugins-base:alsa",
+    "audioconvert": "gst-plugins-base:audioconvert",
+    "audioresample": "gst-plugins-base:audioresample",
     "opengl": "gst-plugins-base:gl",
     "playback": "gst-plugins-base:playback",
     "tcp": "gst-plugins-base:tcp",
     "typefindfunctions": "gst-plugins-base:typefind",
     "videoconvertscale": "gst-plugins-base:videoconvertscale",
     "videotestsrc": "gst-plugins-base:videotestsrc",
+    "audioparsers": "gst-plugins-good:audioparsers",
+    "autodetect": "gst-plugins-good:autodetect",
     "isomp4": "gst-plugins-good:isomp4",
     "jpeg": "gst-plugins-good:jpeg",
     "matroska": "gst-plugins-good:matroska",
+    "osxaudio": "gst-plugins-good:osxaudio",
+    "pulseaudio": "gst-plugins-good:pulse",
     "rtp": "gst-plugins-good:rtp",
     "rtpmanager": "gst-plugins-good:rtpmanager",
     "rtsp": "gst-plugins-good:rtsp",
@@ -96,16 +109,16 @@ PLUGIN_OPTIONS = {
     "switchbin": "gst-plugins-bad:switchbin",
     "va": "gst-plugins-bad:va",
     "videoparsersbad": "gst-plugins-bad:videoparsers",
+    "wasapi": "gst-plugins-bad:wasapi",
 }
 
 # Allowlisted plugins without a plugin option here, and why.
 PLUGINS_WITHOUT_OPTION = {
     "coreelements": "part of the GStreamer core",
     "libav": "gst-libav, which MESON_COMMON enables",
-    "videoconvert": "folded into videoconvertscale in GStreamer 1.22",
-    "videoscale": "folded into videoconvertscale in GStreamer 1.22",
     "dav1d": "gst-plugins-rs, which needs Rust and this build leaves out",
     "androidmedia": "Android, which Cerbero builds",
+    "opensles": "Android, which Cerbero builds",
 }
 
 # The gstreamer.plugins key of build-config.json that adds to the common plugins on each Meson platform.
@@ -124,8 +137,6 @@ GL_CONFIG = {
         # The DRM allocator. gstreamer-allocators-1.0 then requires libdrm, as a distribution's does: QGC's DMABuf
         # path includes libdrm's drm_fourcc.h through it.
         "gst-plugins-base:drm": "enabled",
-        "gst-plugins-bad:wayland": "enabled",
-        "gst-plugins-bad:x11": "enabled",
     },
     "macos": {
         "gst-plugins-base:gl_api": "opengl,gles2",

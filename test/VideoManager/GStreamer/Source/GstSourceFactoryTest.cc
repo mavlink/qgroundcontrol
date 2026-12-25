@@ -1,10 +1,11 @@
 #include "GstSourceFactoryTest.h"
 
 #include <atomic>
+#include <thread>
+
 #include <gst/gst.h>
 #include <gst/sdp/gstsdpmessage.h>
 #include <gst/video/video.h>
-#include <thread>
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
@@ -20,8 +21,7 @@
 namespace {
 
 GstStaticPadTemplate sH264RtpPadTemplate = GST_STATIC_PAD_TEMPLATE(
-    "video_rtp", GST_PAD_SRC, GST_PAD_SOMETIMES,
-    GST_STATIC_CAPS("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264"));
+    "video_rtp", GST_PAD_SRC, GST_PAD_SOMETIMES, GST_STATIC_CAPS("application/x-rtp, media=(string)video, clock-rate=(int)90000, encoding-name=(string)H264"));
 
 /// An mpegts:// source bin, whose tsdemux the dynamic-pad test hands RTP pads to.
 struct MpegTsSource
@@ -51,21 +51,18 @@ private:
 /// hand, as it adds one for each SSRC and payload type it receives, and what the bin plugs for them runs.
 struct RtspSource
 {
-    RtspSource()
-        : bin(GStreamer::SourceFactory::create(QStringLiteral("rtsp://127.0.0.1:8554/test"),
-                                               GStreamer::SourceFactory::Config{}))
+    explicit RtspSource(const GStreamer::SourceFactory::Config& config = {})
+        : bin(GStreamer::SourceFactory::create(QStringLiteral("rtsp://127.0.0.1:8554/test"), config))
         , source(GstTest::findByFactory(bin.get(), "rtspsrc"))
     {
-        started = source && gst_element_set_locked_state(source.get(), TRUE) &&
-                  (gst_element_set_state(bin.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
+        started = source && gst_element_set_locked_state(source.get(), TRUE) && (gst_element_set_state(bin.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
     }
 
-    /// An RTP pad of video in @p encoding, added to rtspsrc: null when it refuses it. rtspsrc owns the pad.
-    GstPad* addPad(const QByteArray& name, const QByteArray& encoding) const
+    /// An RTP pad of @p media in @p encoding, added to rtspsrc: null when it refuses it. rtspsrc owns the pad.
+    GstPad* addPad(const QByteArray& name, const QByteArray& encoding, const char* media = "video") const
     {
-        const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(
-            gst_caps_new_simple("application/x-rtp", "media", G_TYPE_STRING, "video", "clock-rate", G_TYPE_INT, 90000,
-                                "encoding-name", G_TYPE_STRING, encoding.constData(), nullptr));
+        const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_new_simple(
+            "application/x-rtp", "media", G_TYPE_STRING, media, "clock-rate", G_TYPE_INT, 90000, "encoding-name", G_TYPE_STRING, encoding.constData(), nullptr));
         GstPadTemplate* const padTemplate = gst_pad_template_new("rtp", GST_PAD_SRC, GST_PAD_SOMETIMES, caps.get());
         GstPad* const pad = gst_pad_new_from_template(padTemplate, name.constData());
         gst_object_unref(padTemplate);
@@ -79,14 +76,12 @@ struct RtspSource
         const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_pad_query_caps(pad, nullptr));
         GstSegment segment;
         gst_segment_init(&segment, GST_FORMAT_TIME);
-        bool pushed = gst_pad_set_active(pad, TRUE) && gst_pad_push_event(pad, gst_event_new_stream_start("qgc-rtp")) &&
-                      gst_pad_push_event(pad, gst_event_new_caps(caps.get())) &&
-                      gst_pad_push_event(pad, gst_event_new_segment(&segment));
+        bool pushed = gst_pad_set_active(pad, TRUE) && gst_pad_push_event(pad, gst_event_new_stream_start("qgc-rtp")) && gst_pad_push_event(pad, gst_event_new_caps(caps.get())) &&
+            gst_pad_push_event(pad, gst_event_new_segment(&segment));
         auto sequence = static_cast<quint16>(ssrc);
         for (const QByteArray& nal : nals) {
             // The marker bit ends the access unit.
-            QByteArray packet =
-                QByteArray::fromHex((&nal == &nals.last()) ? "80e0" : "8060") + QByteArray(10, '\0') + nal;
+            QByteArray packet = QByteArray::fromHex((&nal == &nals.last()) ? "80e0" : "8060") + QByteArray(10, '\0') + nal;
             auto* const header = reinterpret_cast<guint8*>(packet.data());
             GST_WRITE_UINT16_BE(header + 2, sequence++);
             GST_WRITE_UINT32_BE(header + 8, ssrc);
@@ -165,8 +160,7 @@ void GstSourceFactoryTest::_testSourceFactoryUdpRtpJitterBuffer()
 
     guint latency = 99999;
     gboolean doLost = TRUE, doRtx = TRUE, dropOnLatency = FALSE;
-    g_object_get(jb.get(), "latency", &latency, "do-lost", &doLost, "do-retransmission", &doRtx, "drop-on-latency",
-                 &dropOnLatency, nullptr);
+    g_object_get(jb.get(), "latency", &latency, "do-lost", &doLost, "do-retransmission", &doRtx, "drop-on-latency", &dropOnLatency, nullptr);
     QCOMPARE(latency, expectedLatency);
     QVERIFY2(!doLost, "as in rtspsrc's jitter buffers: nothing downstream acts on the events about lost packets");
     QVERIFY2(!doRtx, "plain UDP has no RTCP back-channel, so retransmission requests could never reach the sender");
@@ -174,8 +168,7 @@ void GstSourceFactoryTest::_testSourceFactoryUdpRtpJitterBuffer()
 
     // Nothing reads the sender's address, which udpsrc otherwise attaches to every packet.
     gboolean retrievesSenderAddress = TRUE;
-    g_object_get(GstTest::findByFactory(bin.get(), "udpsrc").get(), "retrieve-sender-address", &retrievesSenderAddress,
-                 nullptr);
+    g_object_get(GstTest::findByFactory(bin.get(), "udpsrc").get(), "retrieve-sender-address", &retrievesSenderAddress, nullptr);
     QCOMPARE(retrievesSenderAddress, FALSE);
 }
 
@@ -193,10 +186,8 @@ void GstSourceFactoryTest::_testSourceFactoryCountsRtpPacketsOverUdp_data()
     QTest::newRow("udp, low latency") << QStringLiteral("udp://127.0.0.1:5600") << none << true << false << true;
     QTest::newRow("udp265, low latency") << QStringLiteral("udp265://127.0.0.1:5600") << none << true << false << true;
     // MPEG-TS carries no RTP, and rtspsrc brings jitter buffers of its own once it streams.
-    QTest::newRow("mpegts, low latency") << QStringLiteral("mpegts://127.0.0.1:5600") << QByteArray("tsdemux") << true
-                                         << false << false;
-    QTest::newRow("rtsp, low latency") << QStringLiteral("rtsp://127.0.0.1:8554/test") << QByteArray("rtspsrc") << true
-                                       << false << false;
+    QTest::newRow("mpegts, low latency") << QStringLiteral("mpegts://127.0.0.1:5600") << QByteArray("tsdemux") << true << false << false;
+    QTest::newRow("rtsp, low latency") << QStringLiteral("rtsp://127.0.0.1:8554/test") << QByteArray("rtspsrc") << true << false << false;
 }
 
 void GstSourceFactoryTest::_testSourceFactoryCountsRtpPacketsOverUdp()
@@ -211,8 +202,7 @@ void GstSourceFactoryTest::_testSourceFactoryCountsRtpPacketsOverUdp()
         GSTTEST_SKIP_UNLESS_FACTORIES(optionalFactory.constData());
     }
     GStreamer::SourceFactory::Config config;
-    config.jitterBuffer = lowLatency ? GStreamer::SourceFactory::JitterBuffer::None
-                                     : GStreamer::SourceFactory::JitterBuffer::DropOnLatency;
+    config.jitterBuffer = lowLatency ? GStreamer::SourceFactory::JitterBuffer::None : GStreamer::SourceFactory::JitterBuffer::DropOnLatency;
 
     const GStreamer::GstElementPtr bin = GstTest::createSource(uri, config);
     QVERIFY(bin);
@@ -234,11 +224,9 @@ void GstSourceFactoryTest::_testSourceFactoryRtspJitterBufferPolicy_data()
     using JitterBuffer = GStreamer::SourceFactory::JitterBuffer;
     // -1 is rtpjitterbuffer's "auto" default, i.e. the factory left the internal jitterbuffer untouched.
     QTest::newRow("low-latency") << static_cast<int>(JitterBuffer::None) << true << 0u << false << true << -1 << -1;
-    QTest::newRow("drop-on-latency") << static_cast<int>(JitterBuffer::DropOnLatency) << true << 80u << true << true
-                                     << 25 << 1;
+    QTest::newRow("drop-on-latency") << static_cast<int>(JitterBuffer::DropOnLatency) << true << 80u << true << true << 25 << 1;
     // RTSP is the only source with a back-channel for retransmission requests, so it's the one the option reaches.
-    QTest::newRow("no retransmission") << static_cast<int>(JitterBuffer::DropOnLatency) << false << 80u << false << true
-                                       << -1 << -1;
+    QTest::newRow("no retransmission") << static_cast<int>(JitterBuffer::DropOnLatency) << false << 80u << false << true << -1 << -1;
 }
 
 void GstSourceFactoryTest::_testSourceFactoryRtspJitterBufferPolicy()
@@ -267,20 +255,17 @@ void GstSourceFactoryTest::_testSourceFactoryRtspJitterBufferPolicy()
     guint latencyMs = 0;
     gboolean retransmission = FALSE;
     gboolean dropOnLatency = FALSE;
-    g_object_get(source.get(), "latency", &latencyMs, "do-retransmission", &retransmission, "drop-on-latency",
-                 &dropOnLatency, nullptr);
+    g_object_get(source.get(), "latency", &latencyMs, "do-retransmission", &retransmission, "drop-on-latency", &dropOnLatency, nullptr);
     QCOMPARE(latencyMs, expectedLatencyMs);
     QCOMPARE(retransmission, expectedRetransmission ? TRUE : FALSE);
     QCOMPARE(dropOnLatency, expectedDropOnLatency ? TRUE : FALSE);
 
-    QVERIFY2(!GstTest::findByFactory(bin.get(), "rtpjitterbuffer"),
-             "rtspsrc owns its internal jitterbuffer; the factory must not add a second one");
+    QVERIFY2(!GstTest::findByFactory(bin.get(), "rtpjitterbuffer"), "rtspsrc owns its internal jitterbuffer; the factory must not add a second one");
 
     // rtspsrc only creates its rtpbin during SETUP; drive the same signals it emits so the
     // per-stream internal jitterbuffer policy can be checked without a server.
     GStreamer::GstElementPtr manager = GStreamer::adoptElement(gst_element_factory_make("rtpbin", nullptr));
-    GStreamer::GstElementPtr internalBuffer =
-        GStreamer::adoptElement(gst_element_factory_make("rtpjitterbuffer", nullptr));
+    GStreamer::GstElementPtr internalBuffer = GStreamer::adoptElement(gst_element_factory_make("rtpjitterbuffer", nullptr));
     QVERIFY(manager);
     QVERIFY(internalBuffer);
     g_signal_emit_by_name(source.get(), "new-manager", manager.get());
@@ -289,8 +274,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspJitterBufferPolicy()
     gint rtxDelay = 0;
     gint rtxMaxRetries = 0;
     gboolean postsDrops = FALSE;
-    g_object_get(internalBuffer.get(), "rtx-delay", &rtxDelay, "rtx-max-retries", &rtxMaxRetries, "post-drop-messages",
-                 &postsDrops, nullptr);
+    g_object_get(internalBuffer.get(), "rtx-delay", &rtxDelay, "rtx-max-retries", &rtxMaxRetries, "post-drop-messages", &postsDrops, nullptr);
     QCOMPARE(rtxDelay, expectedRtxDelay);
     QCOMPARE(rtxMaxRetries, expectedRtxMaxRetries);
     QVERIFY2(postsDrops, "the packets rtspsrc's jitter buffers drop on latency are only told in their messages");
@@ -302,8 +286,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspUdpBufferSize()
 
     const GStreamer::SourceFactory::Config config;
     const GStreamer::GstElementPtr udpBin = GstTest::createSource(QStringLiteral("udp://127.0.0.1:5600"), config);
-    const GStreamer::GstElementPtr rtspBin =
-        GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), config);
+    const GStreamer::GstElementPtr rtspBin = GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), config);
     const GStreamer::GstElementPtr udpsrc = GstTest::findByFactory(udpBin.get(), "udpsrc");
     const GStreamer::GstElementPtr rtspsrc = GstTest::findByFactory(rtspBin.get(), "rtspsrc");
     QVERIFY(udpsrc && rtspsrc);
@@ -322,8 +305,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspTimestampsTcpPackets()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
 
-    const GStreamer::GstElementPtr bin =
-        GstTest::createSource(QStringLiteral("rtspt://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
+    const GStreamer::GstElementPtr bin = GstTest::createSource(QStringLiteral("rtspt://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
     const GStreamer::GstElementPtr source = GstTest::findByFactory(bin.get(), "rtspsrc");
     QVERIFY(source);
     if (!g_object_class_find_property(G_OBJECT_GET_CLASS(source.get()), "tcp-timestamp")) {
@@ -336,30 +318,36 @@ void GstSourceFactoryTest::_testSourceFactoryRtspTimestampsTcpPackets()
     QCOMPARE(tcpTimestamp, TRUE);
 }
 
-void GstSourceFactoryTest::_testSourceFactoryRtspSelectsOnlyVideoStreams_data()
+void GstSourceFactoryTest::_testSourceFactoryRtspSelectsStreams_data()
 {
     QTest::addColumn<QString>("capsName");
     QTest::addColumn<QString>("media");
+    QTest::addColumn<bool>("audio");
     QTest::addColumn<bool>("expectedSelected");
 
     // Before the first SETUP rtspsrc passes SDP-derived caps that are still named application/x-unknown.
     const QString sdpCaps = QStringLiteral("application/x-unknown");
-    QTest::newRow("video") << sdpCaps << QStringLiteral("video") << true;
-    QTest::newRow("audio") << sdpCaps << QStringLiteral("audio") << false;
-    QTest::newRow("metadata") << sdpCaps << QStringLiteral("application") << false;
+    QTest::newRow("video") << sdpCaps << QStringLiteral("video") << false << true;
+    QTest::newRow("audio") << sdpCaps << QStringLiteral("audio") << false << false;
+    QTest::newRow("metadata") << sdpCaps << QStringLiteral("application") << false << false;
+    QTest::newRow("video with audio") << sdpCaps << QStringLiteral("video") << true << true;
+    QTest::newRow("audio wanted") << sdpCaps << QStringLiteral("audio") << true << true;
+    QTest::newRow("metadata with audio") << sdpCaps << QStringLiteral("application") << true << false;
     // On reconnect the stream caps already carry the transport media type.
-    QTest::newRow("reconnect-video") << QStringLiteral("application/x-rtp") << QStringLiteral("video") << true;
+    QTest::newRow("reconnect-video") << QStringLiteral("application/x-rtp") << QStringLiteral("video") << false << true;
 }
 
-void GstSourceFactoryTest::_testSourceFactoryRtspSelectsOnlyVideoStreams()
+void GstSourceFactoryTest::_testSourceFactoryRtspSelectsStreams()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
 
     QFETCH(QString, capsName);
     QFETCH(QString, media);
+    QFETCH(bool, audio);
     QFETCH(bool, expectedSelected);
 
     GStreamer::SourceFactory::Config config;
+    config.audio = audio;
     const GStreamer::GstElementPtr bin = GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), config);
     QVERIFY(bin);
 
@@ -368,9 +356,8 @@ void GstSourceFactoryTest::_testSourceFactoryRtspSelectsOnlyVideoStreams()
 
     const QByteArray capsNameUtf8 = capsName.toUtf8();
     const QByteArray mediaUtf8 = media.toUtf8();
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_new_simple(
-        capsNameUtf8.constData(), "media", G_TYPE_STRING, mediaUtf8.constData(), "payload", G_TYPE_INT, 96,
-        "clock-rate", G_TYPE_INT, 90000, "encoding-name", G_TYPE_STRING, "H264", nullptr));
+    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_new_simple(capsNameUtf8.constData(), "media", G_TYPE_STRING, mediaUtf8.constData(), "payload", G_TYPE_INT, 96,
+                                                                                "clock-rate", G_TYPE_INT, 90000, "encoding-name", G_TYPE_STRING, "H264", nullptr));
     QVERIFY(caps);
 
     gboolean selected = expectedSelected ? FALSE : TRUE;
@@ -387,12 +374,9 @@ void GstSourceFactoryTest::_testSourceFactoryRtspAdvertisesKeyframeRequests_data
 
     const QByteArray video = "m=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\n";
     QTest::newRow("video") << video << 96 << QByteArrayList{"* nack pli"} << true;
-    QTest::newRow("video that takes NACK") << video + "a=rtcp-fb:96 nack\r\n"
-                                           << 96 << QByteArrayList{"96 nack", "* nack pli"} << true;
-    QTest::newRow("video that takes PLI") << video + "a=rtcp-fb:96 nack pli\r\n"
-                                          << 96 << QByteArrayList{"96 nack pli"} << true;
-    QTest::newRow("audio") << QByteArray("m=audio 0 RTP/AVP 97\r\na=rtpmap:97 OPUS/48000/2\r\n") << 97
-                           << QByteArrayList{} << false;
+    QTest::newRow("video that takes NACK") << video + "a=rtcp-fb:96 nack\r\n" << 96 << QByteArrayList{"96 nack", "* nack pli"} << true;
+    QTest::newRow("video that takes PLI") << video + "a=rtcp-fb:96 nack pli\r\n" << 96 << QByteArrayList{"96 nack pli"} << true;
+    QTest::newRow("audio") << QByteArray("m=audio 0 RTP/AVP 97\r\na=rtpmap:97 OPUS/48000/2\r\n") << 97 << QByteArrayList{} << false;
 }
 
 void GstSourceFactoryTest::_testSourceFactoryRtspAdvertisesKeyframeRequests()
@@ -404,8 +388,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspAdvertisesKeyframeRequests()
     QFETCH(QByteArrayList, feedback);
     QFETCH(bool, requestsKeyframes);
 
-    const GStreamer::GstElementPtr bin =
-        GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
+    const GStreamer::GstElementPtr bin = GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
     const GStreamer::GstElementPtr source = GstTest::findByFactory(bin.get(), "rtspsrc");
     QVERIFY(source);
 
@@ -413,9 +396,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspAdvertisesKeyframeRequests()
     GstSDPMessage* sdp = nullptr;
     QCOMPARE(gst_sdp_message_new(&sdp), GST_SDP_OK);
     const auto freeSdp = qScopeGuard([sdp] { gst_sdp_message_free(sdp); });
-    QCOMPARE(gst_sdp_message_parse_buffer(reinterpret_cast<const guint8*>(text.constData()),
-                                          static_cast<guint>(text.size()), sdp),
-             GST_SDP_OK);
+    QCOMPARE(gst_sdp_message_parse_buffer(reinterpret_cast<const guint8*>(text.constData()), static_cast<guint>(text.size()), sdp), GST_SDP_OK);
     QCOMPARE(gst_sdp_message_medias_len(sdp), 1U);
 
     // As rtspsrc does once it has the SDP, before it derives the streams' caps from it.
@@ -430,8 +411,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspAdvertisesKeyframeRequests()
     // rtpbin sends a PLI only for a payload type whose caps have this field.
     const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_sdp_media_get_caps_from_media(described, payloadType));
     QVERIFY(caps);
-    QCOMPARE(bool(gst_structure_has_field(gst_caps_get_structure(caps.get(), 0), "rtcp-fb-nack-pli")),
-             requestsKeyframes);
+    QCOMPARE(bool(gst_structure_has_field(gst_caps_get_structure(caps.get(), 0), "rtcp-fb-nack-pli")), requestsKeyframes);
 }
 
 void GstSourceFactoryTest::_testSourceFactoryRtspCredentials()
@@ -439,8 +419,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspCredentials()
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
 
     // The URI's credentials go to rtspsrc's authentication properties, decoded, and leave its location.
-    const GStreamer::GstElementPtr bin = GstTest::createSource(
-        QStringLiteral("rtsp://pilot:p%40ss%20word@127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
+    const GStreamer::GstElementPtr bin = GstTest::createSource(QStringLiteral("rtsp://pilot:p%40ss%20word@127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
     QVERIFY(bin);
     const GStreamer::GstElementPtr source = GstTest::findByFactory(bin.get(), "rtspsrc");
     QVERIFY(source);
@@ -458,8 +437,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspCredentials()
     QCOMPARE(QString::fromUtf8(location), QStringLiteral("rtsp://127.0.0.1:8554/test"));
 
     // Without credentials, none are set.
-    const GStreamer::GstElementPtr anonymousBin =
-        GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
+    const GStreamer::GstElementPtr anonymousBin = GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), GStreamer::SourceFactory::Config{});
     QVERIFY(anonymousBin);
     const GStreamer::GstElementPtr anonymous = GstTest::findByFactory(anonymousBin.get(), "rtspsrc");
     QVERIFY(anonymous);
@@ -475,11 +453,9 @@ void GstSourceFactoryTest::_testSourceFactoryRejectsBadUri_data()
     QTest::addColumn<QString>("warning");
 
     QTest::newRow("empty") << QString() << QStringLiteral("URI is not specified");
-    QTest::newRow("unsupported-scheme") << QStringLiteral("ftp://127.0.0.1/x")
-                                        << QStringLiteral("Unsupported URI scheme");
+    QTest::newRow("unsupported-scheme") << QStringLiteral("ftp://127.0.0.1/x") << QStringLiteral("Unsupported URI scheme");
     QTest::newRow("udp-without-port") << QStringLiteral("udp://127.0.0.1") << QStringLiteral("Invalid port in");
-    QTest::newRow("udp-port-out-of-range")
-        << QStringLiteral("udp://127.0.0.1:99999") << QStringLiteral("Invalid port in");
+    QTest::newRow("udp-port-out-of-range") << QStringLiteral("udp://127.0.0.1:99999") << QStringLiteral("Invalid port in");
     QTest::newRow("tcp-without-port") << QStringLiteral("tcp://192.168.1.50") << QStringLiteral("Invalid port in");
     QTest::newRow("tcp-without-host") << QStringLiteral("tcp://:5600") << QStringLiteral("Missing host in");
     QTest::newRow("tcp-port-zero") << QStringLiteral("tcp://192.168.1.50:0") << QStringLiteral("Invalid port in");
@@ -514,8 +490,7 @@ void GstSourceFactoryTest::_testSourceFactoryTcpMpegTs()
     QCOMPARE(QString::fromUtf8(host.get()), QStringLiteral("192.168.1.50"));
     QCOMPARE(port, 5600);
     // It connects on the receiver's worker, which a receiver that is destroyed waits 5 s for.
-    QVERIFY2((timeoutSeconds > 0) && (timeoutSeconds < 5),
-             "tcpclientsrc must give up on a host that doesn't answer, while the worker can still be waited for");
+    QVERIFY2((timeoutSeconds > 0) && (timeoutSeconds < 5), "tcpclientsrc must give up on a host that doesn't answer, while the worker can still be waited for");
 
     QVERIFY2(GstTest::findByFactory(bin.get(), "tsdemux"), "MPEG-TS over TCP must insert tsdemux explicitly");
     QVERIFY2(!GstTest::findByFactory(bin.get(), "rtpjitterbuffer"), "raw MPEG-TS is not RTP; no jitterbuffer");
@@ -528,10 +503,8 @@ void GstSourceFactoryTest::_testSourceFactoryUdpRtp_data()
     QTest::addColumn<QByteArray>("depayloader");
     QTest::addColumn<QByteArray>("parser");
 
-    QTest::newRow("h264") << QStringLiteral("udp://127.0.0.1:5600") << QStringLiteral("H264")
-                          << QByteArray("rtph264depay") << QByteArray("h264parse");
-    QTest::newRow("h265") << QStringLiteral("udp265://127.0.0.1:5600") << QStringLiteral("H265")
-                          << QByteArray("rtph265depay") << QByteArray("h265parse");
+    QTest::newRow("h264") << QStringLiteral("udp://127.0.0.1:5600") << QStringLiteral("H264") << QByteArray("rtph264depay") << QByteArray("h264parse");
+    QTest::newRow("h265") << QStringLiteral("udp265://127.0.0.1:5600") << QStringLiteral("H265") << QByteArray("rtph265depay") << QByteArray("h265parse");
 }
 
 void GstSourceFactoryTest::_testSourceFactoryUdpRtp()
@@ -568,8 +541,7 @@ void GstSourceFactoryTest::_testSourceFactoryUdpRtp()
     const GStreamer::GstCapsPtr allowed = GStreamer::adoptCaps(gst_pad_get_allowed_caps(depaySrc.get()));
     QVERIFY2(allowed && !gst_caps_is_empty(allowed.get()), "the depayloader must link to the parser");
     for (guint i = 0; i < gst_caps_get_size(allowed.get()); ++i) {
-        QCOMPARE(QString::fromUtf8(gst_structure_get_string(gst_caps_get_structure(allowed.get(), i), "stream-format")),
-                 QStringLiteral("byte-stream"));
+        QCOMPARE(QString::fromUtf8(gst_structure_get_string(gst_caps_get_structure(allowed.get(), i), "stream-format")), QStringLiteral("byte-stream"));
     }
 
     const GStreamer::GstElementPtr parserElement = GstTest::findByFactory(bin.get(), parser.constData());
@@ -676,17 +648,14 @@ void GstSourceFactoryTest::_testSourceFactoryDynamicLinkSkipsNonVideoRtp()
 
     // Mirrors an RTSP SDP listing audio before video: the first RTP pad must not claim the parser.
     static GstStaticPadTemplate sAudioTemplate = GST_STATIC_PAD_TEMPLATE(
-        "audio_rtp", GST_PAD_SRC, GST_PAD_SOMETIMES,
-        GST_STATIC_CAPS("application/x-rtp, media=(string)audio, clock-rate=(int)48000, encoding-name=(string)OPUS"));
+        "audio_rtp", GST_PAD_SRC, GST_PAD_SOMETIMES, GST_STATIC_CAPS("application/x-rtp, media=(string)audio, clock-rate=(int)48000, encoding-name=(string)OPUS"));
 
     // gst_element_add_pad emits pad-added and consumes the floating pad.
     QVERIFY(gst_element_add_pad(source.demux.get(), gst_pad_new_from_static_template(&sAudioTemplate, "audio_rtp")));
     QVERIFY2(!gst_pad_is_linked(source.parserSink.get()), "an audio RTP pad must not be linked to the video parser");
-    QVERIFY2(!GstTest::findByFactory(source.bin.get(), "rtpjitterbuffer"),
-             "an audio RTP pad must not get a jitterbuffer");
+    QVERIFY2(!GstTest::findByFactory(source.bin.get(), "rtpjitterbuffer"), "an audio RTP pad must not get a jitterbuffer");
 
-    QVERIFY(
-        gst_element_add_pad(source.demux.get(), gst_pad_new_from_static_template(&sH264RtpPadTemplate, "video_rtp")));
+    QVERIFY(gst_element_add_pad(source.demux.get(), gst_pad_new_from_static_template(&sH264RtpPadTemplate, "video_rtp")));
     QVERIFY2(gst_pad_is_linked(source.parserSink.get()), "the video RTP pad that follows must still reach the parser");
 }
 
@@ -811,10 +780,8 @@ void GstSourceFactoryTest::_testSourceFactoryRtspPushesAccessUnitsAtOnce_data()
     QTest::addColumn<QByteArray>("encodingName");
     QTest::addColumn<QString>("mediaType");
 
-    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArray("H264")
-                          << QStringLiteral("video/x-h264");
-    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArray("H265")
-                          << QStringLiteral("video/x-h265");
+    QTest::newRow("h264") << QString::fromLatin1(GstTest::kH264Stream) << QByteArray("H264") << QStringLiteral("video/x-h264");
+    QTest::newRow("h265") << QString::fromLatin1(GstTest::kH265Stream) << QByteArray("H265") << QStringLiteral("video/x-h265");
 }
 
 void GstSourceFactoryTest::_testSourceFactoryRtspPushesAccessUnitsAtOnce()
@@ -859,10 +826,8 @@ void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad_data()
     // A camera that starts its encoder over goes on under another SSRC, on a new pad.
     QTest::newRow("new SSRC") << QByteArray("recv_rtp_src_0_2222_96") << QByteArray("H264") << true;
     QTest::newRow("new payload type") << QByteArray("recv_rtp_src_0_1111_98") << QByteArray("H264") << true;
-    QTest::newRow("another video stream of the session")
-        << QByteArray("recv_rtp_src_1_2222_96") << QByteArray("H264") << false;
-    QTest::newRow("retransmissions of the stream")
-        << QByteArray("recv_rtp_src_0_2222_97") << QByteArray("RTX") << false;
+    QTest::newRow("another video stream of the session") << QByteArray("recv_rtp_src_1_2222_96") << QByteArray("H264") << false;
+    QTest::newRow("retransmissions of the stream") << QByteArray("recv_rtp_src_0_2222_97") << QByteArray("RTX") << false;
 }
 
 void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad()
@@ -876,8 +841,7 @@ void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad()
     const RtspSource rtsp;
     QVERIFY(rtsp.started);
     // A keyframe with its parameter sets.
-    const QList<QByteArray> keyframe{QByteArray::fromHex("67640014acd9"), QByteArray::fromHex("68ebe3cb"),
-                                     QByteArray::fromHex("65888400")};
+    const QList<QByteArray> keyframe{QByteArray::fromHex("67640014acd9"), QByteArray::fromHex("68ebe3cb"), QByteArray::fromHex("65888400")};
 
     GstPad* const first = rtsp.addPad("recv_rtp_src_0_1111_96", "H264");
     QVERIFY(first && gst_pad_is_linked(first));
@@ -886,10 +850,8 @@ void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad()
     std::atomic<int> packets{0};
     const GStreamer::GstElementPtr depayloader = GstTest::findByFactory(rtsp.bin.get(), "rtph264depay");
     QVERIFY(depayloader);
-    const GStreamer::GstPadPtr depayloaderSink =
-        GStreamer::adoptPad(gst_element_get_static_pad(depayloader.get(), "sink"));
-    QVERIFY(
-        gst_pad_add_probe(depayloaderSink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &packets, nullptr));
+    const GStreamer::GstPadPtr depayloaderSink = GStreamer::adoptPad(gst_element_get_static_pad(depayloader.get(), "sink"));
+    QVERIFY(gst_pad_add_probe(depayloaderSink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &packets, nullptr));
 
     GstPad* const second = rtsp.addPad(padName, encodingName);
     QVERIFY(second);
@@ -900,6 +862,52 @@ void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad()
         QVERIFY(RtspSource::pushAccessUnit(second, 2222, keyframe));
         QCOMPARE(packets.load(), int(keyframe.size()));
     }
+}
+
+void GstSourceFactoryTest::_testSourceFactoryRtspExposesAudioPad_data()
+{
+    QTest::addColumn<bool>("audio");
+
+    QTest::newRow("audio wanted") << true;
+    QTest::newRow("video only") << false;
+}
+
+void GstSourceFactoryTest::_testSourceFactoryRtspExposesAudioPad()
+{
+    QFETCH(bool, audio);
+
+    GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
+
+    GStreamer::SourceFactory::Config config;
+    config.audio = audio;
+    const RtspSource rtsp(config);
+    QVERIFY(rtsp.started);
+
+    // rtspsrc names its pads recv_rtp_src_<stream>_<SSRC>_<payload type>; the audio is the session's stream 1.
+    GstPad* const first = rtsp.addPad("recv_rtp_src_1_1111_97", "MPEG4-GENERIC", "audio");
+    QVERIFY(first);
+    const GStreamer::GstElementPtr parser = GstTest::findByFactory(rtsp.bin.get(), "parsebin");
+    const GStreamer::GstPadPtr parserSink = GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
+    QVERIFY(parserSink);
+    QVERIFY2(!gst_pad_is_linked(parserSink.get()), "the audio must not reach the video parser");
+
+    const GStreamer::GstPadPtr exposed = GStreamer::adoptPad(gst_element_get_static_pad(rtsp.bin.get(), GStreamer::SourceFactory::kAudioPadName));
+    QCOMPARE(bool(exposed), audio);
+    if (!audio) {
+        return;
+    }
+    QVERIFY(GStreamer::SourceFactory::isAudioPad(exposed.get()));
+    const auto target = [&exposed]() { return GStreamer::adoptPad(gst_ghost_pad_get_target(GST_GHOST_PAD(exposed.get()))); };
+    QCOMPARE(target().get(), first);
+
+    // Another audio stream of the session is not heard.
+    QVERIFY(rtsp.addPad("recv_rtp_src_2_2222_0", "PCMU", "audio"));
+    QCOMPARE(target().get(), first);
+
+    // The camera's audio encoder started over under a new SSRC: its pad carries the audio from now on.
+    GstPad* const restarted = rtsp.addPad("recv_rtp_src_1_3333_97", "MPEG4-GENERIC", "audio");
+    QVERIFY(restarted);
+    QCOMPARE(target().get(), restarted);
 }
 
 void GstSourceFactoryTest::_testTransportFor_data()
@@ -947,6 +955,8 @@ void GstSourceFactoryTest::_testStartsAccessUnit_data()
     QTest::newRow("h264 first slice of a keyframe") << hex("00000001 658884") << false << true;
     QTest::newRow("h264 first slice") << hex("000001 419a24") << false << true;
     QTest::newRow("h264 later slice") << hex("000001 41059a") << false << false;
+    QTest::newRow("h264 data partition B") << hex("000001 439a24") << false << false;
+    QTest::newRow("h264 prefix") << hex("000001 6e4000") << false << true;
     QTest::newRow("h264 end of sequence") << hex("000001 0a00") << false << false;
     QTest::newRow("h264 within a unit") << hex("9a246c41ffe0") << false << false;
     QTest::newRow("h264 start code alone") << hex("00000001") << false << false;
@@ -956,6 +966,8 @@ void GstSourceFactoryTest::_testStartsAccessUnit_data()
     QTest::newRow("h265 first slice of a keyframe") << hex("00000001 2601af") << true << true;
     QTest::newRow("h265 first slice") << hex("000001 0201d0") << true << true;
     QTest::newRow("h265 later slice segment") << hex("000001 020150") << true << false;
+    QTest::newRow("h265 reserved, ahead of a picture") << hex("000001 520100") << true << true;
+    QTest::newRow("h265 reserved, after a picture") << hex("000001 5a0100") << true << false;
     QTest::newRow("h265 suffix sei") << hex("000001 500105") << true << false;
     QTest::newRow("h265 within a unit") << hex("d0a1b2c3d4e5") << true << false;
 }
@@ -972,4 +984,4 @@ void GstSourceFactoryTest::_testStartsAccessUnit()
     QCOMPARE(actual, starts);
 }
 
-UT_REGISTER_TEST(GstSourceFactoryTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstSourceFactoryTest)

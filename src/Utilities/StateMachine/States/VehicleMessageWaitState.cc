@@ -20,8 +20,7 @@ void VehicleMessageWaitState::connectWaitSignal()
         return;
     }
 
-    connect(sourceVehicle, &Vehicle::mavlinkMessageReceived, this, &VehicleMessageWaitState::handleMessage,
-            Qt::UniqueConnection);
+    connect(sourceVehicle, &Vehicle::mavlinkMessageReceived, this, &VehicleMessageWaitState::handleMessage, Qt::UniqueConnection);
 }
 
 void VehicleMessageWaitState::disconnectWaitSignal()

@@ -119,9 +119,14 @@ def check_record_and_replay(binary: str) -> None:
     capture = fixtures / "synthetic-gga.nmea"
     report = run(binary, ["--replay", str(capture), *passive], 0)
     assert report["evidence_origin"] == "recording" and report["outcome"] == "replayed", report
-    assert (
-        report["positions"]["messages"] > 0 and report["positions"]["fix_types"]["rtk-fixed"] == 1
-    )
+    # All talkers in this fixture report the same time. Only the first one's position is published.
+    assert report["positions"]["fix_types"] == {"3d": 1, "none": 2}, report
+    with TemporaryDirectory(prefix="gps-fix-", dir=Path.cwd()) as directory:
+        fixed_gga = Path(directory) / "fixed.nmea"
+        sentences = capture.read_bytes().splitlines(keepends=True)
+        fixed_gga.write_bytes(next(line for line in sentences if line.startswith(b"$GAGGA,")))
+        report = run(binary, ["--replay", str(fixed_gga), *passive], 0)
+    assert report["positions"]["fix_types"]["rtk-fixed"] == 1, report
     # Summaries only: no coordinate field, and none of the synthetic fixes' coordinates.
     assert "latitude" not in json.dumps(report) and "longitude" not in json.dumps(report), report
     assert not {12.5, -12.5, 45.25, -45.25} & set(numbers(report)), report
@@ -135,6 +140,55 @@ def check_record_and_replay(binary: str) -> None:
     run(binary, ["--replay", str(capture), "--fault", "nak", *replay], 2)
     run(binary, ["--replay", str(capture), "--action", "suite", *passive[2:]], 2)
     run(binary, ["--replay-baud", "9600"], 2)
+
+
+def check_inspection(binary: str) -> None:
+    inspect = ["--action", "inspect"]
+    for invalid in (
+        ["--allow-reconfigure"],
+        ["--allow-save"],
+        ["--allow-survey-restart"],
+        ["--survey-duration", "60"],
+        ["--base-mode", "fixed"],
+        ["--family", "quectel"],
+        ["--role", "passive"],
+        ["--replay", "unused"],
+    ):
+        report = run(binary, [*inspect, *invalid], 2)
+        assert "wire_evidence" not in report
+
+    # Exact outgoing bytes also exclude flash, wildcard queries and streaming commands.
+    polls = bytes.fromhex("b5620a0400000e34 b562013b00003cb5")
+    for model, limits in (
+        ("f9p", "b562068b1000000000000100032010000340110003406c8f"),
+        ("m8p", "b56206710000776b"),
+    ):
+        for state in ("none", "survey-running", "survey-complete", "survey-silent"):
+            with TemporaryDirectory(prefix="gps-inspect-", dir=Path.cwd()) as directory:
+                silent = state == "survey-silent"
+                result = run(
+                    binary,
+                    [*inspect, "--model", model, "--fault", state, "--record", directory],
+                    1 if silent else 0,
+                )
+                assert "stages" not in result and "requested" not in result
+                sent = Path(result["recordings"][0]["sent"]).read_bytes()
+                retained = state in {"survey-running", "survey-complete"}
+                assert sent == polls + (bytes.fromhex(limits) if retained else b""), result
+                if silent:
+                    assert result["outcome"] == "failed" and "survey" not in result
+                    continue
+                assert result["outcome"] == "inspected" and result["identity"]
+                survey = result["survey"]
+                assert survey["active"] == (state == "survey-running")
+                assert survey["valid"] == (state == "survey-complete")
+                assert survey["duration_s"] == (3600 if retained else 0)
+                if retained:
+                    assert survey["mean_accuracy_m"] == 1.25
+                    assert survey["minimum_duration_s"] == 180
+                    assert survey["accuracy_limit_m"] == 2
+                else:
+                    assert "minimum_duration_s" not in survey and "accuracy_limit_m" not in survey
 
 
 def main() -> None:
@@ -205,6 +259,9 @@ def main() -> None:
         assert "host:port" in report["detail"]
     report = run(binary, ["--action", "configure", *tcp_endpoint], 2)
     assert "allow-reconfigure" in report["detail"]
+    for args in (tcp_endpoint, ["--allow-reconfigure", *tcp_endpoint, "--family", "quectel"]):
+        report = run(binary, [*args, "--action", "configure", "--allow-survey-restart"], 2)
+        assert "allow-survey-restart" in report["detail"]
     serial_endpoint = ["--transport", "serial", "--device", "not-a-real-device"]
     if serial_disabled:
         report = run(binary, serial_endpoint, 2)
@@ -248,9 +305,17 @@ def main() -> None:
         )
         assert report["requested"]["role"] == "passive"
         assert "base_mode" not in report["requested"]
+        assert report["deadlines"]["open_and_configure_ms"] == 15000
         run(binary, [*endpoint, "--family", "unicore"], 2)
         run(binary, [*endpoint, "--family", "quectel", "--base-mode", "receiver-averaging"], 2)
-        run(binary, [*endpoint, "--family", "passive", "--role", "passive"], 2)
+        # Without a rate, a passive receiver's is found by listening; a rate no receiver has is refused.
+        auto = [*endpoint, "--family", "passive", "--role", "passive"]
+        report = run(binary, auto, 0)
+        assert report["requested"]["role"] == "passive"
+        assert report["deadlines"]["open_and_configure_ms"] == 15000 + 9 * 2200
+        report = run(binary, [*auto, "--timeout-ms", "1000"], 0)
+        assert report["deadlines"]["open_and_configure_ms"] == 1000
+        run(binary, [*auto, "--baud", "100"], 2)
         run(binary, [*endpoint, "--family", "unicore", "--base-mode", "fixed"], 2)
         report = run(binary, [*endpoint, "--family", "quectel", "--allow-save"], 0)
         assert report["requested"]["allow_persistent_changes"] is True
@@ -287,6 +352,14 @@ def main() -> None:
     run(binary, ["--survey-accuracy", "nan"], 2)
     run(binary, ["--observe-ms", "-1"], 2)
 
+    running = ["--action", "configure", "--fault", "survey-running", "--allow-reconfigure"]
+    protected = run(binary, running, 1)["stages"][0]
+    assert protected["consent_required"]
+    assert [entry["command"] for entry in protected["configuration_evidence"]["commands"]] == [
+        "UBX-MON-VER",
+        "UBX-NAV-SVIN before configuration",
+        "UBX-CFG-VALGET survey limits",
+    ]
     for model in ("f9p", "m8p"):
         report = run(
             binary,
@@ -295,6 +368,10 @@ def main() -> None:
                 "suite",
                 "--model",
                 model,
+                "--fault",
+                "survey-running",
+                "--allow-reconfigure",
+                "--allow-survey-restart",
                 "--observe-ms",
                 "20",
                 *CANCEL_SLACK,
@@ -313,15 +390,15 @@ def main() -> None:
             assert stage["wire_evidence"]["ubx_ack_frames"] > 0
             assert checks["requested_settings_readback"]["status"] == "inconclusive"
             settings = {item["setting"]: item for item in stage["requested_setting_observations"]}
-            assert settings["time_mode"]["matching_write_observed"], stage
-            assert not settings["time_mode"]["transaction_correlation_verified"]
-            assert settings["survey_duration_s"]["matching_write_observed"], stage
-            assert settings["survey_accuracy_0.1mm"]["matching_write_observed"], stage
-            assert stage["survey_observations"], stage
-            assert any(
-                item["origin_assessment"] == "consistent_with_fresh"
-                for item in stage["survey_observations"]
-            ), stage
+            initial = stage["name"] == "configured"
+            assert stage["requested"]["survey_action"] == ("replace" if initial else "continue")
+            for key in ("time_mode", "survey_duration_s", "survey_accuracy_0.1mm"):
+                assert settings[key]["matching_write_observed"] is initial, stage
+                assert not settings[key]["transaction_correlation_verified"]
+            observations = stage["survey_observations"]
+            assert observations, stage
+            origin = "consistent_with_fresh" if initial else "retained_or_preexisting"
+            assert all(item["origin_assessment"] == origin for item in observations), stage
             assert not any(item["fresh_survey_proven"] for item in stage["survey_observations"])
         checks = {item["name"]: item for item in stages[-1]["checks"]}
         assert checks["reconnect"]["status"] == "passed"
@@ -343,6 +420,38 @@ def main() -> None:
     )
     checks = {item["name"]: item for item in absent["stages"][0]["checks"]}
     assert checks["fresh_survey"]["status"] == "inconclusive"
+
+    # The scripted receiver measures 47.4 N, 8.5 E at 500 m.
+    fixed = [
+        "--action",
+        "configure",
+        "--base-mode",
+        "fixed",
+        "--longitude",
+        "8.5",
+        "--altitude",
+        "500",
+        "--observe-ms",
+        "20",
+    ]
+    near = run(binary, [*fixed, "--latitude", "47.4001"], 3)
+    checks = {item["name"]: item for item in near["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "passed", near
+    assert "11.1 m" in checks["fixed_base_position"]["detail"], near
+    assert "fresh_survey" not in checks, near
+    assert near["deadlines"]["open_and_configure_ms"] == 45000
+    unchecked = run(
+        binary,
+        [*fixed, "--latitude", "47.4", "--fault", "nak", "--timeout-ms", "3000"],
+        3,
+    )
+    assert unchecked["deadlines"]["open_and_configure_ms"] == 3000
+    checks = {item["name"]: item for item in unchecked["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "inconclusive", unchecked
+    far = run(binary, [*fixed, "--latitude=-47.4"], 1)
+    checks = {item["name"]: item for item in far["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "failed", far
+    assert far["stages"][0]["outcome"] == "failed", far
 
     for fault in ("nak", "wrong-readback", "cancel"):
         failed = run(
@@ -377,6 +486,7 @@ def main() -> None:
         assert checks["receive_cancellation"]["status"] == (
             "not_run" if fault == "rtcm-nak" else "failed"
         ), stage
+    check_inspection(binary)
     check_record_and_replay(binary)
     print("Native GPS runner safety, survey provenance, failure and record/replay contracts passed")
 

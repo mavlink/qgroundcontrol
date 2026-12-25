@@ -22,11 +22,12 @@
 enum class GPSProtocolError : uint8_t
 {
     None,
-    Cancelled,        ///< A stop was requested; not a receiver or link fault.
-    Transport,        ///< The link could not read, write, or change its baud rate.
-    Protocol,         ///< The receiver violated or rejected the control protocol.
-    InvalidArgument,  ///< The driver requested an invalid write, or received before configuring.
-    ConsentRequired,  ///< Configuration needs a persistent receiver change the caller did not allow.
+    Cancelled,          ///< A stop was requested; not a receiver or link fault.
+    Transport,          ///< The link could not read, write, or change its baud rate.
+    Protocol,           ///< The receiver violated or rejected the control protocol.
+    InvalidArgument,    ///< The driver requested an invalid write, or received before configuring.
+    ConsentRequired,    ///< Configuration requires the operator to authorize a change or resolve a retained survey.
+    DifferentReceiver,  ///< Another receiver answered than the one an automatic connection expects.
 };
 
 enum class [[nodiscard]] GPSCommandOutcome
@@ -52,10 +53,7 @@ struct [[nodiscard]] GPSConfigurationEvidence
     int writtenBytes = 0;
     bool required = true;
 
-    [[nodiscard]] bool succeeded() const
-    {
-        return outcome == GPSCommandOutcome::Acknowledged || outcome == GPSCommandOutcome::ReadbackVerified;
-    }
+    [[nodiscard]] bool succeeded() const { return outcome == GPSCommandOutcome::Acknowledged || outcome == GPSCommandOutcome::ReadbackVerified; }
 };
 
 struct GPSConfigurationStep
@@ -81,10 +79,7 @@ public:
         , _rejected(rejected)
     {}
 
-    bool valid() const
-    {
-        return !_accepted.empty() && _accepted.size() <= _window.size() && _rejected.size() <= _window.size();
-    }
+    bool valid() const { return !_accepted.empty() && _accepted.size() <= _window.size() && _rejected.size() <= _window.size(); }
 
     void append(std::span<const uint8_t> bytes)
     {
@@ -159,12 +154,9 @@ struct GPSCommandOptions
 
 /// One sequence command that writes @a wire and waits up to @a timeout for @a reply. Evidence names it by its label,
 /// or by @a wire without its line ending.
-[[nodiscard]] inline GPSCommandSequence::Command gpsCommand(
-    QByteArray wire, std::chrono::milliseconds timeout,
-    std::variant<GPSTextMatcher, GPSCommandSequence::RawReply> reply, GPSCommandOptions options = {})
+[[nodiscard]] inline GPSCommandSequence::Command gpsCommand(QByteArray wire, std::chrono::milliseconds timeout, std::variant<GPSTextMatcher, GPSCommandSequence::RawReply> reply,
+                                                            GPSCommandOptions options = {})
 {
-    GPSConfigurationStep step{.command = options.label.isEmpty() ? wire.trimmed() : std::move(options.label),
-                              .timeout = timeout,
-                              .required = options.required};
+    GPSConfigurationStep step{.command = options.label.isEmpty() ? wire.trimmed() : std::move(options.label), .timeout = timeout, .required = options.required};
     return {.step = std::move(step), .wire = std::move(wire), .reply = std::move(reply)};
 }

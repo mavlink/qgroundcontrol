@@ -3,6 +3,7 @@
 #include <QtCore/QObject>
 
 namespace GPSConnectionErrors {
+
 Q_NAMESPACE
 
 enum class GPSConnectionError
@@ -12,10 +13,14 @@ enum class GPSConnectionError
     ConfigFailed = 2,
     /// The connection to the receiver failed or went silent.
     DeviceError = 3,
-    /// Configuration needs persistent receiver changes the connection did not allow.
+    /// The operator must authorize a receiver change or resolve a retained survey.
     ConsentRequired = 4,
     /// The receiver's output broke its protocol, so the session cannot continue.
     ProtocolError = 5,
+    /// The link opened, but no usable receiver family or baud rate was found.
+    DetectionFailed = 6,
+    /// An automatic connection found another receiver than the saved base, and left it unchanged.
+    DifferentReceiver = 7,
 };
 Q_ENUM_NS(GPSConnectionError)
 

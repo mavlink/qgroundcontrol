@@ -14,16 +14,19 @@ class MAVLinkLogFiles : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString  name        READ name                            CONSTANT)
-    Q_PROPERTY(bool     selected    READ selected    WRITE setSelected   NOTIFY selectedChanged)
-    Q_PROPERTY(bool     uploaded    READ uploaded                        NOTIFY uploadedChanged)
-    Q_PROPERTY(bool     uploading   READ uploading                       NOTIFY uploadingChanged)
-    Q_PROPERTY(bool     writing     READ writing                         NOTIFY writingChanged)
-    Q_PROPERTY(qreal    progress    READ progress                        NOTIFY progressChanged)
-    Q_PROPERTY(quint32  size        READ size                            NOTIFY sizeChanged)
+    // clang-format off
+    Q_PROPERTY(QString name READ name CONSTANT)
+
+    Q_PROPERTY(bool    selected  READ selected  WRITE setSelected NOTIFY selectedChanged)
+    Q_PROPERTY(bool    uploaded  READ uploaded                    NOTIFY uploadedChanged)
+    Q_PROPERTY(bool    uploading READ uploading                   NOTIFY uploadingChanged)
+    Q_PROPERTY(bool    writing   READ writing                     NOTIFY writingChanged)
+    Q_PROPERTY(qreal   progress  READ progress                    NOTIFY progressChanged)
+    Q_PROPERTY(quint32 size      READ size                        NOTIFY sizeChanged)
+    // clang-format on
 
 public:
-    MAVLinkLogFiles(MAVLinkLogManager *manager, const QString &filePath, bool newFile = false);
+    MAVLinkLogFiles(MAVLinkLogManager* manager, const QString& filePath, bool newFile = false);
     ~MAVLinkLogFiles();
 
     QString name() const { return _name; }
@@ -71,20 +74,20 @@ public:
     bool valid() const { return ((_file.exists()) && (_record != nullptr)); }
 
     bool create(MAVLinkLogManager* manager, QStringView path, quint32 id);
-    MAVLinkLogFiles *record() { return _record; }
+    MAVLinkLogFiles* record() { return _record; }
     QString fileName() const { return _fileName; }
-    bool processStreamData(uint16_t _sequence, uint8_t first_message, const QByteArray &in);
+    bool processStreamData(uint16_t _sequence, uint8_t first_message, const QByteArray& in);
 
 private:
-    bool _checkSequence(uint16_t seq, int &num_drops);
-    QByteArray _writeUlogMessage(QByteArray &data);
+    bool _checkSequence(uint16_t seq, int& num_drops);
+    QByteArray _writeUlogMessage(QByteArray& data);
     void _writeData(const void* data, int len);
 
     bool _error = false;
     bool _gotHeader = false;
     int _numDrops = 0;
     int _sequence = -1;
-    MAVLinkLogFiles *_record = nullptr;
+    MAVLinkLogFiles* _record = nullptr;
     QByteArray _ulogMessage;
     QFile _file;
     QString _fileName;
@@ -102,26 +105,29 @@ class MAVLinkLogManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(QString              emailAddress        READ emailAddress       WRITE setEmailAddress       NOTIFY emailAddressChanged)
-    Q_PROPERTY(QString              description         READ description        WRITE setDescription        NOTIFY descriptionChanged)
-    Q_PROPERTY(QString              uploadURL           READ uploadURL          WRITE setUploadURL          NOTIFY uploadURLChanged)
-    Q_PROPERTY(QString              feedback            READ feedback           WRITE setFeedback           NOTIFY feedbackChanged)
-    Q_PROPERTY(QString              videoURL            READ videoURL           WRITE setVideoURL           NOTIFY videoURLChanged)
-    Q_PROPERTY(bool                 enableAutoUpload    READ enableAutoUpload   WRITE setEnableAutoUpload   NOTIFY enableAutoUploadChanged)
-    Q_PROPERTY(bool                 enableAutoStart     READ enableAutoStart    WRITE setEnableAutoStart    NOTIFY enableAutoStartChanged)
-    Q_PROPERTY(bool                 deleteAfterUpload   READ deleteAfterUpload  WRITE setDeleteAfterUpload  NOTIFY deleteAfterUploadChanged)
-    Q_PROPERTY(bool                 publicLog           READ publicLog          WRITE setPublicLog          NOTIFY publicLogChanged)
-    Q_PROPERTY(bool                 uploading           READ uploading                                      NOTIFY uploadingChanged)
-    Q_PROPERTY(bool                 logRunning          READ logRunning                                     NOTIFY logRunningChanged)
-    Q_PROPERTY(bool                 canStartLog         READ canStartLog                                    NOTIFY canStartLogChanged)
-    Q_PROPERTY(QmlObjectListModel   *logFiles           READ logFiles                                       NOTIFY logFilesChanged)
-    Q_PROPERTY(int                  windSpeed           READ windSpeed          WRITE setWindSpeed          NOTIFY windSpeedChanged)
-    Q_PROPERTY(QString              rating              READ rating             WRITE setRating             NOTIFY ratingChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString             emailAddress      READ emailAddress      WRITE setEmailAddress      NOTIFY emailAddressChanged)
+    Q_PROPERTY(QString             description       READ description       WRITE setDescription       NOTIFY descriptionChanged)
+    Q_PROPERTY(QString             uploadURL         READ uploadURL         WRITE setUploadURL         NOTIFY uploadURLChanged)
+    Q_PROPERTY(QString             feedback          READ feedback          WRITE setFeedback          NOTIFY feedbackChanged)
+    Q_PROPERTY(QString             videoURL          READ videoURL          WRITE setVideoURL          NOTIFY videoURLChanged)
+    Q_PROPERTY(bool                enableAutoUpload  READ enableAutoUpload  WRITE setEnableAutoUpload  NOTIFY enableAutoUploadChanged)
+    Q_PROPERTY(bool                enableAutoStart   READ enableAutoStart   WRITE setEnableAutoStart   NOTIFY enableAutoStartChanged)
+    Q_PROPERTY(bool                deleteAfterUpload READ deleteAfterUpload WRITE setDeleteAfterUpload NOTIFY deleteAfterUploadChanged)
+    Q_PROPERTY(bool                publicLog         READ publicLog         WRITE setPublicLog         NOTIFY publicLogChanged)
+    Q_PROPERTY(bool                uploading         READ uploading                                    NOTIFY uploadingChanged)
+    Q_PROPERTY(bool                logRunning        READ logRunning                                   NOTIFY logRunningChanged)
+    Q_PROPERTY(bool                canStartLog       READ canStartLog                                  NOTIFY canStartLogChanged)
+    Q_PROPERTY(QmlObjectListModel* logFiles          READ logFiles                                     NOTIFY logFilesChanged)
+    Q_PROPERTY(int                 windSpeed         READ windSpeed         WRITE setWindSpeed         NOTIFY windSpeedChanged)
+    Q_PROPERTY(QString             rating            READ rating            WRITE setRating            NOTIFY ratingChanged)
+    // clang-format on
 
 public:
     /// Constructs an MAVLinkLogManager object.
     ///     @param parent The parent QObject.
-    explicit MAVLinkLogManager(Vehicle *vehicle, QObject *parent = nullptr);
+    explicit MAVLinkLogManager(Vehicle* vehicle, QObject* parent = nullptr);
 
     /// Destructor for the MAVLinkLogManager class.
     ~MAVLinkLogManager();
@@ -148,18 +154,18 @@ public:
     QString rating() const { return _rating; }
     QString logExtension() const { return _ulogExtension; }
 
-    QmlObjectListModel *logFiles() { return _logFiles; }
+    QmlObjectListModel* logFiles() { return _logFiles; }
 
     void setDeleteAfterUpload(bool enable);
-    void setDescription(const QString &description);
-    void setEmailAddress(const QString &email);
+    void setDescription(const QString& description);
+    void setEmailAddress(const QString& email);
     void setEnableAutoStart(bool enable);
     void setEnableAutoUpload(bool enable);
-    void setFeedback(const QString &feedback);
+    void setFeedback(const QString& feedback);
     void setPublicLog(bool publicLog);
-    void setRating(const QString &rate);
-    void setUploadURL(const QString &url);
-    void setVideoURL(const QString &url);
+    void setRating(const QString& rate);
+    void setUploadURL(const QString& url);
+    void setVideoURL(const QString& url);
     void setWindSpeed(int speed);
 
 signals:
@@ -176,7 +182,7 @@ signals:
     void logRunningChanged();
     void publicLogChanged();
     void ratingChanged();
-    void readyRead(const QByteArray &data);
+    void readyRead(const QByteArray& data);
     void selectedCountChanged();
     void succeed();
     void uploadingChanged();
@@ -188,26 +194,25 @@ private slots:
     void _uploadFinished();
     void _dataAvailable();
     void _uploadProgress(qint64 bytesSent, qint64 bytesTotal);
-    void _mavlinkLogData(Vehicle* vehicle, quint32 target_system, uint8_t target_component, uint16_t sequence,
-                         uint8_t first_message, const QByteArray& data, bool acked);
+    void _mavlinkLogData(Vehicle* vehicle, quint32 target_system, uint8_t target_component, uint16_t sequence, uint8_t first_message, const QByteArray& data, bool acked);
     void _armedChanged(bool armed);
     void _mavCommandResult(quint32 vehicleId, int component, int command, int result, int failureCode);
 
 private:
-    bool _sendLog(const QString &logFile);
-    bool _processUploadResponse(int http_code, const QByteArray &data);
+    bool _sendLog(const QString& logFile);
+    bool _processUploadResponse(int http_code, const QByteArray& data);
     bool _createNewLog();
-    int  _getFirstSelected() const;
-    void _insertNewLog(MAVLinkLogFiles *newLog);
-    void _deleteLog(MAVLinkLogFiles *log);
+    int _getFirstSelected() const;
+    void _insertNewLog(MAVLinkLogFiles* newLog);
+    void _deleteLog(MAVLinkLogFiles* log);
     void _discardLog();
-    QString _makeFilename(const QString &baseName) const;
+    QString _makeFilename(const QString& baseName) const;
 
     static QHttpPart _createFormPart(QStringView name, QStringView value);
 
-    Vehicle *_vehicle = nullptr;
-    QNetworkAccessManager *_networkManager = nullptr;
-    QmlObjectListModel *_logFiles = nullptr;
+    Vehicle* _vehicle = nullptr;
+    QNetworkAccessManager* _networkManager = nullptr;
+    QmlObjectListModel* _logFiles = nullptr;
     QString _ulogExtension;
     QString _logPath;
 
@@ -219,8 +224,8 @@ private:
     bool _logRunning = false;
     bool _publicLog = false;
     int _windSpeed = -1;
-    MAVLinkLogFiles *_currentLogfile = nullptr;
-    MAVLinkLogProcessor *_logProcessor = nullptr;
+    MAVLinkLogFiles* _currentLogfile = nullptr;
+    MAVLinkLogProcessor* _logProcessor = nullptr;
     QString _description;
     QString _emailAddress;
     QString _feedback;
@@ -228,19 +233,19 @@ private:
     QString _uploadURL;
     QString _videoURL;
 
-    static constexpr const char *kMAVLinkLogGroup = "MAVLinkLogGroup";
-    static constexpr const char *kEmailAddressKey = "Email";
-    static constexpr const char *kDescriptionsKey = "Description";
-    static constexpr const char *kDefaultDescr = "QGroundControl Session";
-    static constexpr const char *kPx4URLKey = "LogURL";
-    static constexpr const char *kDefaultPx4URL = "https://logs.px4.io/upload";
-    static constexpr const char *kEnableAutoUploadKey = "EnableAutoUpload";
-    static constexpr const char *kEnableAutoStartKey = "EnableAutoStart";
-    static constexpr const char *kEnableDeletetKey = "EnableDelete";
-    static constexpr const char *kVideoURLKey = "VideoURL";
-    static constexpr const char *kWindSpeedKey = "WindSpeed";
-    static constexpr const char *kRateKey = "RateKey";
-    static constexpr const char *kPublicLogKey = "PublicLog";
-    static constexpr const char *kFeedback = "feedback";
-    static constexpr const char *kVideoURL = "videoUrl";
+    static constexpr const char* kMAVLinkLogGroup = "MAVLinkLogGroup";
+    static constexpr const char* kEmailAddressKey = "Email";
+    static constexpr const char* kDescriptionsKey = "Description";
+    static constexpr const char* kDefaultDescr = "QGroundControl Session";
+    static constexpr const char* kPx4URLKey = "LogURL";
+    static constexpr const char* kDefaultPx4URL = "https://logs.px4.io/upload";
+    static constexpr const char* kEnableAutoUploadKey = "EnableAutoUpload";
+    static constexpr const char* kEnableAutoStartKey = "EnableAutoStart";
+    static constexpr const char* kEnableDeletetKey = "EnableDelete";
+    static constexpr const char* kVideoURLKey = "VideoURL";
+    static constexpr const char* kWindSpeedKey = "WindSpeed";
+    static constexpr const char* kRateKey = "RateKey";
+    static constexpr const char* kPublicLogKey = "PublicLog";
+    static constexpr const char* kFeedback = "feedback";
+    static constexpr const char* kVideoURL = "videoUrl";
 };

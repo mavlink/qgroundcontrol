@@ -21,10 +21,9 @@ GPSTextMatcher rateReadback(const MessageRate& rate)
             reply.pop_back();
         }
         unsigned read = 0;
-        return QuectelCodec::readback(reply, "PQTMCFGMSGRATE",
-                                      reply.size() == (version.empty() ? 4 : 5) && reply[2] == message &&
-                                          QuectelCodec::number(reply[3], read) && read == value &&
-                                          (version.empty() || reply[4] == version));
+        return QuectelCodec::readback(
+            reply, "PQTMCFGMSGRATE",
+            reply.size() == (version.empty() ? 4 : 5) && reply[2] == message && QuectelCodec::number(reply[3], read) && read == value && (version.empty() || reply[4] == version));
     };
 }
 
@@ -34,12 +33,10 @@ QByteArray writeBase(const GPSBaseStationConfig::Mode& mode, const GPSProtocolMa
 {
     QByteArray body = "PQTMCFGSVIN,W,";
     if (std::holds_alternative<GPSBaseStationConfig::Fixed>(mode)) {
-        body += "2,0,0," + gpsFixedDecimal(position.x, 4) + ',' + gpsFixedDecimal(position.y, 4) + ',' +
-                gpsFixedDecimal(position.z, 4);
+        body += "2,0,0," + gpsFixedDecimal(position.x, 4) + ',' + gpsFixedDecimal(position.y, 4) + ',' + gpsFixedDecimal(position.z, 4);
     } else {
         const auto& survey = std::get<GPSBaseStationConfig::SurveyIn>(mode);
-        body += "1," + QByteArray::number(static_cast<qint64>(survey.duration.count())) + ',' +
-                gpsFixedDecimal(survey.accuracyMeters, 9) + ",0,0,0";
+        body += "1," + QByteArray::number(static_cast<qint64>(survey.duration.count())) + ',' + gpsFixedDecimal(survey.accuracyMeters, 9) + ",0,0,0";
     }
     if (distanceField) {
         body += ",0";
@@ -55,9 +52,8 @@ GPSCommandSequence::Command command(QByteArrayView body, GPSTextMatcher reply, s
 GPSTextMatcher acknowledgement(QByteArrayView body)
 {
     const qsizetype comma = body.indexOf(',');
-    return [name = body.first(comma < 0 ? body.size() : comma).toByteArray()](std::string_view reply) {
-        return QuectelCodec::acknowledgement(Fields(reply), QByteArrayView(name));
-    };
+    return
+        [name = body.first(comma < 0 ? body.size() : comma).toByteArray()](std::string_view reply) { return QuectelCodec::acknowledgement(Fields(reply), QByteArrayView(name)); };
 }
 
 GPSCommandSequence messageRates(std::span<const MessageRate> rates)
@@ -71,8 +67,9 @@ GPSCommandSequence messageRates(std::span<const MessageRate> rates)
         }
         const QByteArray write = "PQTMCFGMSGRATE,W," + message + ',' + QByteArray::number(rate.rate) + suffix;
         const QByteArray read = "PQTMCFGMSGRATE,R," + message + suffix;
-        sequence.steps.emplace_back(command(write, acknowledgement(write)));
-        sequence.steps.emplace_back(command(read, rateReadback(rate)));
+        for (const auto& step : {command(write, acknowledgement(write)), command(read, rateReadback(rate))}) {
+            sequence.steps.emplace_back(step).step.required = rate.required;
+        }
     }
     return sequence;
 }

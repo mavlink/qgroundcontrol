@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 __all__ = [
     "MAX_NAME_CHARS",
@@ -11,6 +14,7 @@ __all__ = [
     "format_count",
     "format_delta_bytes",
     "format_duration",
+    "format_list",
     "format_percent",
     "format_ratio",
 ]
@@ -71,6 +75,12 @@ def format_ratio(part: int, total: int) -> str:
 
 # Names from pull requests and build outputs (tests, jobs, files) are clipped wherever shown.
 MAX_NAME_CHARS = 120
+
+
+def format_list(names: Sequence[str], limit: int = 4) -> str:
+    """Join *names*, counting those after the first *limit*."""
+    more = len(names) - limit
+    return ", ".join(names[:limit]) + (f" and {format_count(more)} more" if more > 0 else "")
 
 
 def clip(value: Any, limit: int = MAX_NAME_CHARS) -> str:

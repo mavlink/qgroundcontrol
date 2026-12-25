@@ -10,7 +10,7 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap counterpart of QGCMapPolygonVisuals: a QGCMapPolygon outline and,
+/// Map visuals of a QGCMapPolygon: its outline and,
 /// while interactive, vertex and center drag handles and a split handle on
 /// each edge to insert a vertex. Clicking a vertex or the center handle opens
 /// its menu; edge lengths show while a vertex is dragged. With a mapView, an
@@ -279,6 +279,15 @@ Item {
                 root.mapPolygon.appendVertex(coordinate)
             }
         }
+    }
+
+    Binding {
+        target: root.mapView
+        property: "tracing"
+        value: true
+        when: !!root.mapView && root.interactive && root._traceMode
+        // Back to false when the trace ends
+        restoreMode: Binding.RestoreBindingOrValue
     }
 
     GeoMapEditToolbar {

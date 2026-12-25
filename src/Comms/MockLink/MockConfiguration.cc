@@ -1,9 +1,10 @@
 #include "MockConfiguration.h"
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MockConfigurationLog, "Comms.MockLink.MockConfiguration")
 
-MockConfiguration::MockConfiguration(const QString &name, QObject *parent)
+MockConfiguration::MockConfiguration(const QString& name, QObject* parent)
     : LinkConfiguration(name, parent)
 {
     qCDebug(MockConfigurationLog) << this;
@@ -21,6 +22,7 @@ MockConfiguration::MockConfiguration(const MockConfiguration* copy, QObject* par
     , _enableADSB(copy->enableADSB())
     , _failureMode(copy->failureMode())
     , _incrementVehicleId(copy->incrementVehicleId())
+    , _firmwareVersion(copy->firmwareVersion())
     , _startArmed(copy->startArmed())
     , _preloadMission(copy->preloadMission())
     , _systemId(copy->systemId())
@@ -56,9 +58,9 @@ MockConfiguration::~MockConfiguration()
     qCDebug(MockConfigurationLog) << this;
 }
 
-void MockConfiguration::copyFrom(const LinkConfiguration *source)
+void MockConfiguration::copyFrom(const LinkConfiguration* source)
 {
-    const MockConfiguration *mockLinkSource = qobject_cast<const MockConfiguration*>(source);
+    const MockConfiguration* mockLinkSource = qobject_cast<const MockConfiguration*>(source);
     if (!mockLinkSource) {
         qCWarning(MockConfigurationLog) << "Invalid source configuration type";
         return;
@@ -96,6 +98,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration *source)
     setGimbalHasRetract(mockLinkSource->gimbalHasRetract());
     setGimbalHasNeutral(mockLinkSource->gimbalHasNeutral());
     setGimbalDeviceId(mockLinkSource->gimbalDeviceId());
+    setFirmwareVersion(mockLinkSource->firmwareVersion());
     setStartArmed(mockLinkSource->startArmed());
     setPreloadMission(mockLinkSource->preloadMission());
     setSystemId(mockLinkSource->systemId());
@@ -104,7 +107,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration *source)
     setCompanionParams(mockLinkSource->companionParams());
 }
 
-void MockConfiguration::loadSettings(QSettings &settings, const QString &root)
+void MockConfiguration::loadSettings(QSettings& settings, const QString& root)
 {
     settings.beginGroup(root);
 
@@ -130,6 +133,7 @@ void MockConfiguration::loadSettings(QSettings &settings, const QString &root)
     setVideoStreamType(settings.value(_videoStreamTypeKey, static_cast<int>(VideoStreamNone)).toInt());
     setCameraThermalStream(settings.value(_cameraThermalStreamKey, static_cast<int>(CameraThermalStreamNone)).toInt());
     setHomeLocation(settings.value(_homeLocationKey, static_cast<int>(HomeLocationPX4SITL)).toInt());
+    setFirmwareVersionString(settings.value(_firmwareVersionKey).toString());
     setGimbalHasRollAxis(settings.value(_gimbalHasRollAxisKey, true).toBool());
     setGimbalHasPitchAxis(settings.value(_gimbalHasPitchAxisKey, true).toBool());
     setGimbalHasYawAxis(settings.value(_gimbalHasYawAxisKey, true).toBool());
@@ -142,7 +146,7 @@ void MockConfiguration::loadSettings(QSettings &settings, const QString &root)
     settings.endGroup();
 }
 
-void MockConfiguration::saveSettings(QSettings &settings, const QString &root) const
+void MockConfiguration::saveSettings(QSettings& settings, const QString& root) const
 {
     settings.beginGroup(root);
 
@@ -168,6 +172,7 @@ void MockConfiguration::saveSettings(QSettings &settings, const QString &root) c
     settings.setValue(_videoStreamTypeKey, videoStreamType());
     settings.setValue(_cameraThermalStreamKey, cameraThermalStream());
     settings.setValue(_homeLocationKey, homeLocation());
+    settings.setValue(_firmwareVersionKey, firmwareVersionString());
     settings.setValue(_gimbalHasRollAxisKey, gimbalHasRollAxis());
     settings.setValue(_gimbalHasPitchAxisKey, gimbalHasPitchAxis());
     settings.setValue(_gimbalHasYawAxisKey, gimbalHasYawAxis());
@@ -183,13 +188,13 @@ void MockConfiguration::saveSettings(QSettings &settings, const QString &root) c
 QGeoCoordinate MockConfiguration::homeCoordinate(HomeLocation location)
 {
     switch (location) {
-        case HomeLocationArduPilotSITL:
-            // CMAC entry in ArduPilot Tools/autotest/locations.txt
-            return QGeoCoordinate(-35.363261, 149.165230, 584.0);
-        case HomeLocationTerrainTest:
-            return QGeoCoordinate(47.6305111, -122.0863806, 9.26);
-        case HomeLocationPX4SITL:
-            break;
+    case HomeLocationArduPilotSITL:
+        // CMAC entry in ArduPilot Tools/autotest/locations.txt
+        return QGeoCoordinate(-35.363261, 149.165230, 584.0);
+    case HomeLocationTerrainTest:
+        return QGeoCoordinate(47.6305111, -122.0863806, 9.26);
+    case HomeLocationPX4SITL:
+        break;
     }
 
     return QGeoCoordinate(47.397, 8.5455, 488.056);

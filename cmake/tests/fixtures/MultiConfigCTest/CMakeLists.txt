@@ -7,9 +7,18 @@ if(NOT QGC_MODULE_DIR)
 endif()
 
 add_custom_target(${PROJECT_NAME} COMMENT "Fixture target for QGCTest dependencies")
+set(VALGRIND_EXECUTABLE valgrind)
+set(QGC_VALGRIND_TIMEOUT_MULTIPLIER 20)
+file(WRITE "${CMAKE_BINARY_DIR}/CTestCustom.cmake" "")
 set(QGC_BUILD_TESTING ON)
 include(CTest)
 include("${QGC_MODULE_DIR}/QGCTest.cmake")
 
 add_test(NAME PassingTest COMMAND "${CMAKE_COMMAND}" -E true)
-set_tests_properties(PassingTest PROPERTIES LABELS Unit)
+set_tests_properties(
+    PassingTest
+    PROPERTIES
+        LABELS Unit
+        TIMEOUT 7
+)
+_qgc_add_memcheck_test(PassingTest 7 "${CMAKE_COMMAND}" -E true)

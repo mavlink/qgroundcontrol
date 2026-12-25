@@ -15,20 +15,42 @@
 #include "gstqgc/GstQgcSinkPolicy.h"
 #include "gstqgc/GstQgcTestSupport.h"
 
+void GstQgcSinkPipelineTest::_testPtsAndColorimetry_data()
+{
+    QTest::addColumn<QString>("colorimetry");
+    QTest::addColumn<QSize>("size");
+    QTest::addColumn<QVideoFrameFormat::ColorSpace>("colorSpace");
+    QTest::addColumn<QVideoFrameFormat::ColorRange>("colorRange");
+
+    const QSize sd(64, 48);
+    const QSize hd(1280, 720);
+    QTest::newRow("bt709") << "bt709" << sd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Video;
+    // "range:matrix:transfer:primaries", as the parsers give it for a camera that tells no more than its range.
+    QTest::newRow("full-range-no-matrix-sd") << "1:0:0:0" << sd << QVideoFrameFormat::ColorSpace_BT601 << QVideoFrameFormat::ColorRange_Full;
+    QTest::newRow("full-range-no-matrix-hd") << "1:0:0:0" << hd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Full;
+    QTest::newRow("limited-range-no-matrix") << "2:0:0:0" << hd << QVideoFrameFormat::ColorSpace_BT709 << QVideoFrameFormat::ColorRange_Video;
+}
+
 void GstQgcSinkPipelineTest::_testPtsAndColorimetry()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc");
+    QFETCH(QString, colorimetry);
+    QFETCH(QSize, size);
+    QFETCH(QVideoFrameFormat::ColorSpace, colorSpace);
+    QFETCH(QVideoFrameFormat::ColorRange, colorRange);
+
     QVideoSink videoSink;
-    const auto r = GstQgcTest::runPipelineThroughQVideoSink(
-        videoSink, "video/x-raw,format=I420,width=64,height=48,framerate=30/1,colorimetry=(string)bt709",
-        /*numBuffers=*/5, /*config=*/{}, "do-timestamp=true");
+    const QByteArray capsLine =
+        QStringLiteral("video/x-raw,format=I420,width=%1,height=%2,framerate=30/1,colorimetry=(string)%3").arg(size.width()).arg(size.height()).arg(colorimetry).toLatin1();
+    const auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, capsLine.constData(), /*numBuffers=*/5, /*config=*/{}, "do-timestamp=true");
     QVERIFY2(r.eos, qUtf8Printable(r.errorMessage));
     QVERIFY(r.frameCount > 0);
-    QCOMPARE(r.lastFormat.frameSize(), QSize(64, 48));
+    QCOMPARE(r.lastFormat.frameSize(), size);
     // The bin leaves YUV to Qt's shaders instead of converting it to RGB.
     QCOMPARE(r.lastFormat.pixelFormat(), QVideoFrameFormat::Format_YUV420P);
     QVERIFY2(r.lastStartTime >= 0, "GstBuffer PTS not forwarded to QVideoFrame::startTime");
-    QCOMPARE(r.lastFormat.colorSpace(), QVideoFrameFormat::ColorSpace_BT709);
+    QCOMPARE(r.lastFormat.colorSpace(), colorSpace);
+    QCOMPARE(r.lastFormat.colorRange(), colorRange);
     QCOMPARE(r.lastFormat.streamFrameRate(), 30.0);
 }
 
@@ -43,11 +65,9 @@ void GstQgcSinkPipelineTest::_testGpuZeroCopyFallback_data()
     for (const QString& format : {QStringLiteral("BGRA"), QStringLiteral("Y444")}) {
         const QByteArray tag = format.toLatin1();
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-        QTest::addRow("direct-dmabuf-%s", tag.constData())
-            << int(GstQgc::GpuBinMode::DirectDmaBuf) << int(GstQgc::RenderBackend::OpenGL) << format;
+        QTest::addRow("direct-dmabuf-%s", tag.constData()) << int(GstQgc::GpuBinMode::DirectDmaBuf) << int(GstQgc::RenderBackend::OpenGL) << format;
 #endif
-        QTest::addRow("passthrough-%s", tag.constData())
-            << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Vulkan) << format;
+        QTest::addRow("passthrough-%s", tag.constData()) << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Vulkan) << format;
     }
 }
 
@@ -59,18 +79,16 @@ void GstQgcSinkPipelineTest::_testGpuZeroCopyFallback()
     QFETCH(QString, format);
     const GstQgc::SinkEnvironment environment{
         .target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = true},
-        .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+        .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)},
+    };
 
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    const quint64 dmabufBefore =
-        GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
+    const quint64 dmabufBefore = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures);
 #endif
 
     QVideoSink videoSink;
-    const QByteArray capsLine =
-        QStringLiteral("video/x-raw,format=%1,width=320,height=240,framerate=30/1").arg(format).toLatin1();
-    auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, capsLine.constData(), /*numBuffers*/ 5,
-                                                      {.gpuZeroCopy = true, .environment = environment});
+    const QByteArray capsLine = QStringLiteral("video/x-raw,format=%1,width=320,height=240,framerate=30/1").arg(format).toLatin1();
+    auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, capsLine.constData(), /*numBuffers*/ 5, {.gpuZeroCopy = true, .environment = environment});
     QVERIFY2(r.eos, qUtf8Printable(QStringLiteral("Pipeline: %1").arg(r.errorMessage)));
     QVERIFY(r.frameCount > 0);
     QVERIFY(r.lastFormat.pixelFormat() != QVideoFrameFormat::Format_Invalid);
@@ -79,8 +97,7 @@ void GstQgcSinkPipelineTest::_testGpuZeroCopyFallback()
     }
 
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    QCOMPARE(GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures),
-             dmabufBefore);
+    QCOMPARE(GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::MapFailures), dmabufBefore);
 #endif
 }
 
@@ -109,8 +126,7 @@ void GstQgcSinkPipelineTest::_testQgcVideoSinkBinScalesNonSquarePixels()
 
     QVideoSink videoSink;
     QSize lastSize;
-    QObject::connect(&videoSink, &QVideoSink::videoFrameChanged, &videoSink,
-                     [&lastSize](const QVideoFrame& frame) { lastSize = frame.size(); });
+    QObject::connect(&videoSink, &QVideoSink::videoFrameChanged, &videoSink, [&lastSize](const QVideoFrame& frame) { lastSize = frame.size(); });
     QObject owner;
     GstTest::TestPipeline pipeline;
     const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
@@ -134,9 +150,7 @@ void GstQgcSinkPipelineTest::_testQgcVideoSinkBinScalesNonSquarePixels()
     // Square pixels at the source's display aspect ratio.
     QCOMPARE(lastSize.height(), kHeight);
     QVERIFY2(qAbs((double(lastSize.width()) / lastSize.height()) - kDisplayAspect) < 0.01,
-             qPrintable(QStringLiteral("frame %1x%2 lost the 12/11 display aspect ratio")
-                            .arg(lastSize.width())
-                            .arg(lastSize.height())));
+             qPrintable(QStringLiteral("frame %1x%2 lost the 12/11 display aspect ratio").arg(lastSize.width()).arg(lastSize.height())));
 }
 
 void GstQgcSinkPipelineTest::_testTeardownUnderLoad()
@@ -148,8 +162,9 @@ void GstQgcSinkPipelineTest::_testTeardownUnderLoad()
         QObject controllerOwner;
         GstTest::TestPipeline pipeline;
         const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
-            pipeline, QStringLiteral("videotestsrc is-live=true ! "
-                                     "video/x-raw,format=BGRA,width=160,height=120,framerate=60/1"));
+            pipeline,
+            QStringLiteral("videotestsrc is-live=true ! "
+                           "video/x-raw,format=BGRA,width=160,height=120,framerate=60/1"));
         QVERIFY2(sinkBin, qPrintable(pipeline.error()));
         GstElement* const qvideosink = sinkBin.qvideosink.get();
         QVERIFY(GStreamer::setupQVideoSinkElement(qvideosink, &videoSink, &controllerOwner));
@@ -158,8 +173,7 @@ void GstQgcSinkPipelineTest::_testTeardownUnderLoad()
         QVERIFY_TRUE_WAIT(GstQgcTest::framesDelivered(qvideosink) > 0, TestTimeout::mediumMs());
     }
 
-    auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink,
-                                                      "video/x-raw,format=RGBA,width=160,height=120,framerate=30/1");
+    auto r = GstQgcTest::runPipelineThroughQVideoSink(videoSink, "video/x-raw,format=RGBA,width=160,height=120,framerate=30/1");
     QVERIFY2(r.eos, qUtf8Printable(QStringLiteral("Restart: %1").arg(r.errorMessage)));
     QVERIFY(r.frameCount > 0);
     QCOMPARE(r.lastFormat.pixelFormat(), QVideoFrameFormat::Format_RGBA8888);
@@ -173,8 +187,9 @@ void GstQgcSinkPipelineTest::_testInactiveQgcQVideoSinkDropsAndCounts()
     QSignalSpy frameSpy(&videoSink, &QVideoSink::videoFrameChanged);
     GstTest::TestPipeline pipeline;
     const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
-        pipeline, QStringLiteral("videotestsrc is-live=false num-buffers=12 ! "
-                                 "video/x-raw,format=BGRA,width=96,height=64,framerate=30/1"));
+        pipeline,
+        QStringLiteral("videotestsrc is-live=false num-buffers=12 ! "
+                       "video/x-raw,format=BGRA,width=96,height=64,framerate=30/1"));
     QVERIFY2(sinkBin, qPrintable(pipeline.error()));
     GstElement* const qvideosink = sinkBin.qvideosink.get();
     QVERIFY(GStreamer::setupQVideoSinkElement(qvideosink, &videoSink, &controllerOwner));
@@ -201,8 +216,9 @@ void GstQgcSinkPipelineTest::_testLateFramesAreShown()
     // A live source and a sink that syncs to the clock, as the receiver sets it for a live stream.
     GstTest::TestPipeline pipeline;
     const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
-        pipeline, QStringLiteral("appsrc name=src is-live=true format=time "
-                                 "caps=video/x-raw,format=BGRA,width=4,height=4,framerate=30/1"));
+        pipeline,
+        QStringLiteral("appsrc name=src is-live=true format=time "
+                       "caps=video/x-raw,format=BGRA,width=4,height=4,framerate=30/1"));
     QVERIFY2(sinkBin, qPrintable(pipeline.error()));
     const GStreamer::GstElementPtr source = pipeline.element("src");
     QVERIFY(source);
@@ -234,4 +250,4 @@ void GstQgcSinkPipelineTest::_testLateFramesAreShown()
     QCOMPARE(GstQgc::sinkStats(qvideosink).input, quint64(kFrames));
 }
 
-UT_REGISTER_TEST(GstQgcSinkPipelineTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstQgcSinkPipelineTest)

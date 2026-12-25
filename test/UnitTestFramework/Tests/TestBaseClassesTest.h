@@ -19,6 +19,9 @@ private slots:
     void _testCommsTestDerived();
     void _testTestFunctionNamesAndShards();
     void _testTestOutputFileName();
+    void _testSlowestFunctions();
+    void _testLightweightSelection();
+    void _testLabelsMatchCTest();
 };
 
 /// Simple derived class to test VehicleTest base
@@ -30,30 +33,17 @@ class SimpleVehicleTest : public VehicleTest
 public:
     SimpleVehicleTest() = default;
 
-    bool wasInitCalled() const
-    {
-        return _initWasCalled;
-    }
+    bool wasInitCalled() const { return _initWasCalled; }
 
-    bool wasCleanupCalled() const
-    {
-        return _cleanupWasCalled;
-    }
+    bool wasCleanupCalled() const { return _cleanupWasCalled; }
 
-    bool hadVehicle() const
-    {
-        return _hadVehicle;
-    }
+    bool hadVehicle() const { return _hadVehicle; }
 
-    void doInit()
-    {
-        init();
-    }
+    void doInit() { init(); }
 
-    void doCleanup()
-    {
-        cleanup();
-    }
+    void doCleanup() { cleanup(); }
+
+    QString doFailureContextSummary() const { return failureContextSummary(); }
 
 public slots:
 
@@ -85,32 +75,17 @@ class SimpleOfflineMissionTest : public OfflineMissionTest
 public:
     SimpleOfflineMissionTest() = default;
 
-    bool hasMissionController() const
-    {
-        return missionController() != nullptr;
-    }
+    bool hasMissionController() const { return missionController() != nullptr; }
 
-    void doInit()
-    {
-        init();
-    }
+    void doInit() { init(); }
 
-    void doCleanup()
-    {
-        cleanup();
-    }
+    void doCleanup() { cleanup(); }
 
 public slots:
 
-    void init() override
-    {
-        OfflineMissionTest::init();
-    }
+    void init() override { OfflineMissionTest::init(); }
 
-    void cleanup() override
-    {
-        OfflineMissionTest::cleanup();
-    }
+    void cleanup() override { OfflineMissionTest::cleanup(); }
 };
 
 /// Simple derived class to test CommsTest base
@@ -122,40 +97,19 @@ class SimpleCommsTest : public CommsTest
 public:
     SimpleCommsTest() = default;
 
-    bool hasLinkManager() const
-    {
-        return linkManager() != nullptr;
-    }
+    bool hasLinkManager() const { return linkManager() != nullptr; }
 
-    void doInit()
-    {
-        init();
-    }
+    void doInit() { init(); }
 
-    void doCleanup()
-    {
-        cleanup();
-    }
+    void doCleanup() { cleanup(); }
 
-    SharedLinkInterfacePtr doCreateMockLink(const QString& name)
-    {
-        return createMockLink(name);
-    }
+    SharedLinkInterfacePtr doCreateMockLink(const QString& name) { return createMockLink(name); }
 
-    Vehicle* doWaitForVehicleConnect(int timeoutMs)
-    {
-        return waitForVehicleConnect(timeoutMs);
-    }
+    Vehicle* doWaitForVehicleConnect(int timeoutMs) { return waitForVehicleConnect(timeoutMs); }
 
 public slots:
 
-    void init() override
-    {
-        CommsTest::init();
-    }
+    void init() override { CommsTest::init(); }
 
-    void cleanup() override
-    {
-        CommsTest::cleanup();
-    }
+    void cleanup() override { CommsTest::cleanup(); }
 };

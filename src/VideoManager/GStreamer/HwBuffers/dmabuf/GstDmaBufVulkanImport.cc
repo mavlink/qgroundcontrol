@@ -9,9 +9,6 @@
 #include <fcntl.h>
 #include <limits>
 #include <memory>
-#include <private/qvideotexturehelper_p.h>
-#include <rhi/qrhi.h>
-#include <rhi/qrhi_platform.h>
 #include <unistd.h>
 #include <utility>
 
@@ -24,6 +21,9 @@
 #include <QtCore/QtEnvironmentVariables>
 #include <QtGui/QVulkanFunctions>
 #include <QtGui/QVulkanInstance>
+#include <private/qvideotexturehelper_p.h>
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #include "GstHwPathTelemetry.h"
 #include "GstHwVideoBuffer.h"
@@ -70,8 +70,7 @@ constexpr std::size_t kPlaneFormatCount = std::size(kPlaneFormats);
 template <class Matches>
 std::size_t planeFormatIndex(Matches&& matches)
 {
-    return static_cast<std::size_t>(std::find_if(std::begin(kPlaneFormats), std::end(kPlaneFormats), matches) -
-                                    std::begin(kPlaneFormats));
+    return static_cast<std::size_t>(std::find_if(std::begin(kPlaneFormats), std::end(kPlaneFormats), matches) - std::begin(kPlaneFormats));
 }
 
 constexpr quint64 explicitModifier(quint64 modifier) noexcept
@@ -105,7 +104,6 @@ ImportDevice s_device;
 std::atomic<void*> s_importDevice{nullptr};
 const char s_deviceCleanupKey = 0;
 
-
 /// True when @p physicalDevice has every extension of kRequiredDeviceExtensions and Qt was asked to enable them: QRhi
 /// enables exactly the extensions QT_VULKAN_DEVICE_EXTENSIONS names that the device has, and Vulkan can't tell which
 /// are enabled on a device somebody else created.
@@ -114,16 +112,13 @@ bool deviceExtensionsEnabled(QVulkanFunctions& functions, VkPhysicalDevice physi
     uint32_t count = 0;
     functions.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
     std::vector<VkExtensionProperties> supported(count);
-    if (functions.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, supported.data()) !=
-        VK_SUCCESS) {
+    if (functions.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, supported.data()) != VK_SUCCESS) {
         count = 0;
     }
     supported.resize(count);
     const QByteArrayList requested = qgetenv(kDeviceExtensionsVariable).split(';');
     for (const char* const extension : kRequiredDeviceExtensions) {
-        const bool deviceHasIt = std::any_of(supported.begin(), supported.end(), [extension](const auto& candidate) {
-            return qstrcmp(candidate.extensionName, extension) == 0;
-        });
+        const bool deviceHasIt = std::any_of(supported.begin(), supported.end(), [extension](const auto& candidate) { return qstrcmp(candidate.extensionName, extension) == 0; });
         if (!deviceHasIt || !requested.contains(extension)) {
             missing = QByteArray(extension) + (deviceHasIt ? " (not requested)" : " (not supported)");
             return false;
@@ -134,8 +129,7 @@ bool deviceExtensionsEnabled(QVulkanFunctions& functions, VkPhysicalDevice physi
 
 /// The modifiers @p physicalDevice imports a dma-buf with as a sampled image of @p format with one memory plane, which
 /// leaves out the layouts with auxiliary (compression) planes.
-std::vector<quint64> queryImportableModifiers(QVulkanFunctions& functions, VkPhysicalDevice physicalDevice,
-                                              VkFormat format)
+std::vector<quint64> queryImportableModifiers(QVulkanFunctions& functions, VkPhysicalDevice physicalDevice, VkFormat format)
 {
     VkDrmFormatModifierPropertiesListEXT list = {};
     list.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT;
@@ -150,8 +144,7 @@ std::vector<quint64> queryImportableModifiers(QVulkanFunctions& functions, VkPhy
 
     std::vector<quint64> importable;
     for (const VkDrmFormatModifierPropertiesEXT& candidate : candidates) {
-        if ((candidate.drmFormatModifierPlaneCount != 1) ||
-            !(candidate.drmFormatModifierTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) {
+        if ((candidate.drmFormatModifierPlaneCount != 1) || !(candidate.drmFormatModifierTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) {
             continue;
         }
         VkPhysicalDeviceImageDrmFormatModifierInfoEXT modifierInfo = {};
@@ -174,10 +167,8 @@ std::vector<quint64> queryImportableModifiers(QVulkanFunctions& functions, VkPhy
         VkImageFormatProperties2 imageProperties = {};
         imageProperties.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
         imageProperties.pNext = &externalProperties;
-        if ((functions.vkGetPhysicalDeviceImageFormatProperties2(physicalDevice, &imageInfo, &imageProperties) ==
-             VK_SUCCESS) &&
-            (externalProperties.externalMemoryProperties.externalMemoryFeatures &
-             VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT)) {
+        if ((functions.vkGetPhysicalDeviceImageFormatProperties2(physicalDevice, &imageInfo, &imageProperties) == VK_SUCCESS) &&
+            (externalProperties.externalMemoryProperties.externalMemoryFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT)) {
             importable.push_back(candidate.drmFormatModifier);
         }
     }
@@ -213,22 +204,17 @@ const DeviceFns& deviceFns(QVulkanInstance& inst, VkDevice dev)
     if (cache.dev == dev && cache.generation == generation) {
         return cache.fns;
     }
-    const auto getDeviceProcAddr =
-        reinterpret_cast<PFN_vkGetDeviceProcAddr>(inst.getInstanceProcAddr("vkGetDeviceProcAddr"));
-    const auto devFn = [&](const char* name) -> PFN_vkVoidFunction {
-        return getDeviceProcAddr ? getDeviceProcAddr(dev, name) : nullptr;
-    };
+    const auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(inst.getInstanceProcAddr("vkGetDeviceProcAddr"));
+    const auto devFn = [&](const char* name) -> PFN_vkVoidFunction { return getDeviceProcAddr ? getDeviceProcAddr(dev, name) : nullptr; };
     DeviceFns& fns = cache.fns;
     fns.createImage = reinterpret_cast<PFN_vkCreateImage>(devFn("vkCreateImage"));
     fns.destroyImage = reinterpret_cast<PFN_vkDestroyImage>(devFn("vkDestroyImage"));
     fns.allocateMemory = reinterpret_cast<PFN_vkAllocateMemory>(devFn("vkAllocateMemory"));
     fns.freeMemory = reinterpret_cast<PFN_vkFreeMemory>(devFn("vkFreeMemory"));
     fns.bindImageMemory = reinterpret_cast<PFN_vkBindImageMemory>(devFn("vkBindImageMemory"));
-    fns.getImageMemoryRequirements =
-        reinterpret_cast<PFN_vkGetImageMemoryRequirements>(devFn("vkGetImageMemoryRequirements"));
+    fns.getImageMemoryRequirements = reinterpret_cast<PFN_vkGetImageMemoryRequirements>(devFn("vkGetImageMemoryRequirements"));
     fns.getMemoryFdProperties = reinterpret_cast<PFN_vkGetMemoryFdPropertiesKHR>(devFn("vkGetMemoryFdPropertiesKHR"));
-    fns.getPhysicalDeviceMemoryProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(
-        inst.getInstanceProcAddr("vkGetPhysicalDeviceMemoryProperties"));
+    fns.getPhysicalDeviceMemoryProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(inst.getInstanceProcAddr("vkGetPhysicalDeviceMemoryProperties"));
     fns.createFence = reinterpret_cast<PFN_vkCreateFence>(devFn("vkCreateFence"));
     fns.destroyFence = reinterpret_cast<PFN_vkDestroyFence>(devFn("vkDestroyFence"));
     fns.getFenceStatus = reinterpret_cast<PFN_vkGetFenceStatus>(devFn("vkGetFenceStatus"));
@@ -324,8 +310,7 @@ void reapRetired(VkDevice dev, bool waitAll)
         if (waitAll) {
             it->waiterDone->wait(false, std::memory_order_acquire);
             (void) o.fns.waitForFences(dev, 1, &it->fence, VK_TRUE, UINT64_MAX);
-        } else if (!it->waiterDone->load(std::memory_order_acquire) ||
-                   (o.fns.getFenceStatus(dev, it->fence) != VK_SUCCESS)) {
+        } else if (!it->waiterDone->load(std::memory_order_acquire) || (o.fns.getFenceStatus(dev, it->fence) != VK_SUCCESS)) {
             ++it;
             continue;
         }
@@ -343,8 +328,7 @@ void retire(VkQueue queue, const OwnedPlanes& owned)
     retired.owned = owned;
     const VkFenceCreateInfo fenceInfo = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, 0};
     // A submit without batches signals its fence once all work already submitted to the queue has completed.
-    if (!waiters || owned.fns.createFence(owned.dev, &fenceInfo, nullptr, &retired.fence) != VK_SUCCESS ||
-        owned.fns.queueSubmit(queue, 0, nullptr, retired.fence) != VK_SUCCESS) {
+    if (!waiters || owned.fns.createFence(owned.dev, &fenceInfo, nullptr, &retired.fence) != VK_SUCCESS || owned.fns.queueSubmit(queue, 0, nullptr, retired.fence) != VK_SUCCESS) {
         (void) owned.fns.queueWaitIdle(queue);
         destroyRetired(retired);
         return;
@@ -352,13 +336,9 @@ void retire(VkQueue queue, const OwnedPlanes& owned)
     retired.owned.buffer = nullptr;
     retired.waiterDone = std::make_shared<std::atomic<bool>>(false);
     // A false return only says no thread could be started now: the wait stays queued.
-    (void) g_thread_pool_push(waiters,
-                              new RetiredBuffer{.dev = owned.dev,
-                                                .fence = retired.fence,
-                                                .waitForFences = owned.fns.waitForFences,
-                                                .buffer = owned.buffer,
-                                                .done = retired.waiterDone},
-                              nullptr);
+    (void) g_thread_pool_push(
+        waiters, new RetiredBuffer{.dev = owned.dev, .fence = retired.fence, .waitForFences = owned.fns.waitForFences, .buffer = owned.buffer, .done = retired.waiterDone},
+        nullptr);
     t_retiredPlanes.push_back(std::move(retired));
     reapRetired(owned.dev, /*waitAll=*/false);
 }
@@ -382,8 +362,7 @@ std::function<void()> deferredRelease(QRhi& rhi, VkQueue queue, const OwnedPlane
 /// plane's dma-buf, imported for it alone: a dedicated allocation, which some drivers require of dma-buf images.
 /// Why it could not, with the cause logged once: the driver refused, or the plane's fd could not be duplicated. The
 /// caller destroys what @p image and @p memory hold.
-std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkPhysicalDevice physicalDevice,
-                                         const GstQtDmaBufImport::Plane& plane, VkFormat format, QSize size,
+std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkPhysicalDevice physicalDevice, const GstQtDmaBufImport::Plane& plane, VkFormat format, QSize size,
                                          VkImage& image, VkDeviceMemory& memory)
 {
     VkSubresourceLayout layout = {};
@@ -417,9 +396,9 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
 
     if (const VkResult result = fns.createImage(dev, &imageInfo, nullptr, &image); result != VK_SUCCESS) {
         image = VK_NULL_HANDLE;
-        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog,
-                         "vkCreateImage failed (VkResult=" << result << "format=" << format << "modifier=" << Qt::hex
-                                                           << modifierInfo.drmFormatModifier << Qt::dec << ")");
+        QGC_HW_WARN_ONCE(
+            GstDmaBufVulkanLog,
+            "vkCreateImage failed (VkResult=" << result << "format=" << format << qUtf8Printable(GstQtDmaBufImport::describeModifier(modifierInfo.drmFormatModifier)) << ")");
         return ImportOutcome::Rejected;
     }
 
@@ -427,9 +406,8 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
     const int fd = ::fcntl(plane.fd, F_DUPFD_CLOEXEC, 0);
     if (fd < 0) {
         const int dupError = errno;
-        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog, "duplicating a plane's dma-buf fd failed: errno"
-                                                 << dupError << qUtf8Printable(qt_error_string(dupError))
-                                                 << "(the driver refused nothing)");
+        QGC_HW_WARN_ONCE(
+            GstDmaBufVulkanLog, "duplicating a plane's dma-buf fd failed: errno" << dupError << qUtf8Printable(qt_error_string(dupError)) << "(the driver refused nothing)");
         return ImportOutcome::FdDupFailed;
     }
     VkMemoryFdPropertiesKHR fdProperties = {};
@@ -439,8 +417,7 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
     VkPhysicalDeviceMemoryProperties memoryProperties = {};
     fns.getPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
     uint32_t memoryType = UINT32_MAX;
-    if (fns.getMemoryFdProperties(dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, fd, &fdProperties) ==
-        VK_SUCCESS) {
+    if (fns.getMemoryFdProperties(dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, fd, &fdProperties) == VK_SUCCESS) {
         const uint32_t allowed = requirements.memoryTypeBits & fdProperties.memoryTypeBits;
         for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; ++i) {
             if (allowed & (1u << i)) {
@@ -464,13 +441,11 @@ std::optional<ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkP
     allocateInfo.allocationSize = requirements.size;
     allocateInfo.memoryTypeIndex = memoryType;
 
-    const VkResult allocated = (memoryType != UINT32_MAX) ? fns.allocateMemory(dev, &allocateInfo, nullptr, &memory)
-                                                          : VK_ERROR_FORMAT_NOT_SUPPORTED;
+    const VkResult allocated = (memoryType != UINT32_MAX) ? fns.allocateMemory(dev, &allocateInfo, nullptr, &memory) : VK_ERROR_FORMAT_NOT_SUPPORTED;
     if (allocated != VK_SUCCESS) {
         memory = VK_NULL_HANDLE;
         ::close(fd);
-        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog,
-                         "importing a dma-buf as image memory failed (VkResult=" << allocated << ")");
+        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog, "importing a dma-buf as image memory failed (VkResult=" << allocated << ")");
         return ImportOutcome::Rejected;
     }
     if (const VkResult bound = fns.bindImageMemory(dev, image, memory, 0); bound != VK_SUCCESS) {
@@ -512,8 +487,7 @@ void probeDevice(QRhi& rhi)
         QVulkanFunctions& functions = *handles->inst->functions();
         VkPhysicalDeviceProperties properties = {};
         functions.vkGetPhysicalDeviceProperties(handles->physDev, &properties);
-        const QVersionNumber deviceVersion(VK_VERSION_MAJOR(properties.apiVersion),
-                                           VK_VERSION_MINOR(properties.apiVersion));
+        const QVersionNumber deviceVersion(VK_VERSION_MAJOR(properties.apiVersion), VK_VERSION_MINOR(properties.apiVersion));
         // The instance's version bounds the device functions an application may call.
         if (std::min(deviceVersion, handles->inst->apiVersion()) < QVersionNumber(1, 2)) {
             unusable = "it needs Vulkan 1.2";
@@ -536,8 +510,7 @@ void probeDevice(QRhi& rhi)
     }
     {
         const QMutexLocker lock(&s_deviceMutex);
-        s_importDevice.store(device.imports() ? static_cast<void*>(device.physicalDevice) : nullptr,
-                             std::memory_order_release);
+        s_importDevice.store(device.imports() ? static_cast<void*>(device.physicalDevice) : nullptr, std::memory_order_release);
         s_device = std::move(device);
     }
     // Keyed, so probing a QRhi again replaces the callback.
@@ -557,8 +530,7 @@ bool canImport(const GstQtDmaBufImport::PlaneFourccs& planeFourccs, quint64 modi
     const QMutexLocker lock(&s_deviceMutex);
     for (int plane = 0; plane < planeFourccs.count; ++plane) {
         const quint32 fourcc = planeFourccs.fourcc[std::size_t(plane)];
-        const std::size_t format =
-            planeFormatIndex([fourcc](const PlaneFormat& candidate) { return candidate.drmFourcc == fourcc; });
+        const std::size_t format = planeFormatIndex([fourcc](const PlaneFormat& candidate) { return candidate.drmFourcc == fourcc; });
         if ((format == kPlaneFormatCount) || !s_device.imports(format, explicitModifier(modifier))) {
             return false;
         }
@@ -568,8 +540,7 @@ bool canImport(const GstQtDmaBufImport::PlaneFourccs& planeFourccs, quint64 modi
 
 std::vector<quint64> importableModifiers(quint32 planeFourcc)
 {
-    const std::size_t format =
-        planeFormatIndex([planeFourcc](const PlaneFormat& candidate) { return candidate.drmFourcc == planeFourcc; });
+    const std::size_t format = planeFormatIndex([planeFourcc](const PlaneFormat& candidate) { return candidate.drmFourcc == planeFourcc; });
     const QMutexLocker lock(&s_deviceMutex);
     return (format != kPlaneFormatCount) ? s_device.modifiers[format] : std::vector<quint64>();
 }
@@ -579,18 +550,15 @@ void resetCachedState() noexcept
     s_deviceFnsGeneration.fetch_add(1, std::memory_order_acq_rel);
 }
 
-QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi,
-                                       std::span<const GstQtDmaBufImport::Plane> planes,
-                                       QVideoFrameFormat::PixelFormat pixelFormat, QSize frameSize, GstBuffer* buffer,
-                                       ImportOutcome& failure)
+QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi, std::span<const GstQtDmaBufImport::Plane> planes, QVideoFrameFormat::PixelFormat pixelFormat,
+                                       QSize frameSize, GstBuffer* buffer, ImportOutcome& failure)
 {
     failure = ImportOutcome::NotImportable;
     const auto* handles = static_cast<const QRhiVulkanNativeHandles*>(rhi.nativeHandles());
     const auto* description = QVideoTextureHelper::textureDescription(pixelFormat);
     // Another window's QRhi, whose device wasn't probed, may lack the extensions or the layouts.
-    if (!handles || !handles->inst || (handles->dev == VK_NULL_HANDLE) || (handles->gfxQueue == VK_NULL_HANDLE) ||
-        (handles->physDev != importDevice()) || !description || planes.empty() ||
-        (std::ssize(planes) != description->nplanes) || (planes.size() > std::size_t(kMaxPlanes))) {
+    if (!handles || !handles->inst || (handles->dev == VK_NULL_HANDLE) || (handles->gfxQueue == VK_NULL_HANDLE) || (handles->physDev != importDevice()) || !description ||
+        planes.empty() || (std::ssize(planes) != description->nplanes) || (planes.size() > std::size_t(kMaxPlanes))) {
         return {};
     }
     const DeviceFns& fns = deviceFns(*handles->inst, handles->dev);
@@ -604,10 +572,8 @@ QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi,
     bool imported = true;
     for (std::size_t i = 0; imported && (i < planes.size()); ++i) {
         // The format of the image view QRhi creates for the plane, which the image must have too.
-        const QRhiTexture::Format rhiFormat = description->rhiTextureFormat(
-            int(i), &rhi, QVideoTextureHelper::TextureDescription::FallbackPolicy::Disable);
-        const std::size_t format =
-            planeFormatIndex([rhiFormat](const PlaneFormat& candidate) { return candidate.rhiFormat == rhiFormat; });
+        const QRhiTexture::Format rhiFormat = description->rhiTextureFormat(int(i), &rhi, QVideoTextureHelper::TextureDescription::FallbackPolicy::Disable);
+        const std::size_t format = planeFormatIndex([rhiFormat](const PlaneFormat& candidate) { return candidate.rhiFormat == rhiFormat; });
         const bool importable = [&] {
             const QMutexLocker lock(&s_deviceMutex);
             return (format != kPlaneFormatCount) && s_device.imports(format, explicitModifier(planes[i].modifier));
@@ -616,9 +582,8 @@ QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi,
             imported = false;
             break;
         }
-        if (const std::optional<ImportOutcome> planeFailure =
-                importPlane(fns, handles->dev, handles->physDev, planes[i], kPlaneFormats[format].vkFormat,
-                            description->rhiPlaneSize(frameSize, int(i), &rhi), owned.images[i], owned.memories[i])) {
+        if (const std::optional<ImportOutcome> planeFailure = importPlane(fns, handles->dev, handles->physDev, planes[i], kPlaneFormats[format].vkFormat,
+                                                                          description->rhiPlaneSize(frameSize, int(i), &rhi), owned.images[i], owned.memories[i])) {
             failure = *planeFailure;
             imported = false;
         }
@@ -628,24 +593,20 @@ QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi,
         return {};
     }
 
-    auto textures = std::make_unique<GstVulkanOwnedFrameTextures>(
-        &rhi, frameSize, pixelFormat, std::span<const VkImage>(owned.images.data(), planes.size()));
+    auto textures = std::make_unique<GstVulkanOwnedFrameTextures>(&rhi, frameSize, pixelFormat, std::span<const VkImage>(owned.images.data(), planes.size()));
     // NV12 chroma can fail while luma succeeds; a partial set would render with missing planes.
     if (!textures->allPlanesValid()) {
         textures.reset();
         destroyPlanes(owned);
-        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                                 GstHwPathTelemetry::HwFallbackReason::MapFailed);
-        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog,
-                         "QRhiTexture::createFrom failed (format=" << int(pixelFormat) << "size=" << frameSize << ")");
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::MapFailed);
+        QGC_HW_WARN_ONCE(GstDmaBufVulkanLog, "QRhiTexture::createFrom failed (format=" << int(pixelFormat) << "size=" << frameSize << ")");
         return {};
     }
     owned.buffer = gst_buffer_ref(buffer);
     textures->adoptVulkanResources(deferredRelease(rhi, handles->gfxQueue, owned));
     textures->holdSample(source.refSample());
     if (QGC_HW_ONCE()) {
-        qCInfo(GstDmaBufVulkanLog) << "First DMABuf->Vulkan zero-copy mapTextures success: size=" << frameSize
-                                   << "format=" << int(pixelFormat) << "planes=" << planes.size();
+        qCInfo(GstDmaBufVulkanLog) << "First DMABuf->Vulkan zero-copy mapTextures success: size=" << frameSize << "format=" << int(pixelFormat) << "planes=" << planes.size();
     }
     return textures;
 }
@@ -655,9 +616,7 @@ std::optional<ImportOutcome> importPlaneForTest(const DeviceFns& fns, const GstQ
 {
     OwnedPlanes owned;
     owned.fns = fns;
-    const std::optional<ImportOutcome> failure =
-        importPlane(fns, VK_NULL_HANDLE, VK_NULL_HANDLE, plane, VK_FORMAT_R8_UNORM, QSize(64, 64), owned.images[0],
-                    owned.memories[0]);
+    const std::optional<ImportOutcome> failure = importPlane(fns, VK_NULL_HANDLE, VK_NULL_HANDLE, plane, VK_FORMAT_R8_UNORM, QSize(64, 64), owned.images[0], owned.memories[0]);
     destroyPlanes(owned);
     return failure;
 }
@@ -677,9 +636,7 @@ std::function<void()> deferredReleaseForTest(QRhi& rhi, const DeviceFns& fns, Gs
 
 }  // namespace GstDmaBufVulkan
 
-GstVulkanOwnedFrameTextures::GstVulkanOwnedFrameTextures(QRhi* rhi, QSize size,
-                                                         QVideoFrameFormat::PixelFormat pixelFormat,
-                                                         std::span<const VkImage> images)
+GstVulkanOwnedFrameTextures::GstVulkanOwnedFrameTextures(QRhi* rhi, QSize size, QVideoFrameFormat::PixelFormat pixelFormat, std::span<const VkImage> images)
     : _count(static_cast<int>((std::min) (images.size(), std::size_t(kMaxPlanes))))
 {
     const auto* description = QVideoTextureHelper::textureDescription(pixelFormat);
@@ -693,9 +650,8 @@ GstVulkanOwnedFrameTextures::GstVulkanOwnedFrameTextures(QRhi* rhi, QSize size,
         }
         // A substituted format would misread the image.
         auto& texture = _textures[std::size_t(i)];
-        texture.reset(rhi->newTexture(
-            description->rhiTextureFormat(i, rhi, QVideoTextureHelper::TextureDescription::FallbackPolicy::Disable),
-            description->rhiPlaneSize(size, i, rhi), 1));
+        texture.reset(
+            rhi->newTexture(description->rhiTextureFormat(i, rhi, QVideoTextureHelper::TextureDescription::FallbackPolicy::Disable), description->rhiPlaneSize(size, i, rhi), 1));
         // QRhi's first barrier transitions from this layout; UNDEFINED would let the driver discard the imported
         // contents, GENERAL preserves them.
         if (texture && !texture->createFrom({quint64(image), VK_IMAGE_LAYOUT_GENERAL})) {
@@ -725,8 +681,7 @@ QRhiTexture* GstVulkanOwnedFrameTextures::texture(uint plane) const
 
 bool GstVulkanOwnedFrameTextures::allPlanesValid() const noexcept
 {
-    return (_count > 0) && std::all_of(_textures.begin(), _textures.begin() + _count,
-                                       [](const std::unique_ptr<QRhiTexture>& texture) { return texture != nullptr; });
+    return (_count > 0) && std::all_of(_textures.begin(), _textures.begin() + _count, [](const std::unique_ptr<QRhiTexture>& texture) { return texture != nullptr; });
 }
 
 void GstVulkanOwnedFrameTextures::holdSample(GstSample* sample) noexcept

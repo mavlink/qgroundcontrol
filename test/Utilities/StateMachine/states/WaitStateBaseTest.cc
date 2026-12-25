@@ -169,10 +169,9 @@ void WaitStateBaseTest::_testRestartKeepsOneCompletionConnection()
     int slotCalls = 0;
 
     // The initial state, so that it is active when the machine restarts and the next run enters it again
-    auto* asyncState =
-        new AsyncFunctionState(QStringLiteral("Async"), &machine, [&sender, &slotCalls](AsyncFunctionState* state) {
-            state->connectToCompletion(&sender, &QObject::objectNameChanged, [&slotCalls]() { slotCalls++; });
-        });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("Async"), &machine, [&sender, &slotCalls](AsyncFunctionState* state) {
+        state->connectToCompletion(&sender, &QObject::objectNameChanged, [&slotCalls]() { slotCalls++; });
+    });
     machine.setInitialState(asyncState);
 
     QSignalSpy enteredSpy(asyncState, &QState::entered);
@@ -229,4 +228,4 @@ void WaitStateBaseTest::_testTimeoutCancelledOnComplete()
     QCOMPARE(timedOutSpy.count(), 0);
 }
 
-UT_REGISTER_TEST(WaitStateBaseTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(WaitStateBaseTest)

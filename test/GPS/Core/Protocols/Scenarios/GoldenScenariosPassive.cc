@@ -45,12 +45,9 @@ std::vector<StreamStep> mixedInput()
 std::vector<StreamStep> ubxHealthInput()
 {
     // The second RF block reports the antenna open; antStatus is at block offset 2.
-    const QByteArray monRfOpen =
-        ubx(UBXWire::MON_RF,
-            Payload(52).set<uint8_t>(1, 2).set<uint8_t>(6, 2).set<uint8_t>(28, 1).set<uint8_t>(30, 4).bytes());
+    const QByteArray monRfOpen = ubx(UBXWire::MON_RF, Payload(52).set<uint8_t>(1, 2).set<uint8_t>(6, 2).set<uint8_t>(28, 1).set<uint8_t>(30, 4).bytes());
     // aStatus SHORT at offset 20; jammingState warning in bits 3..2 of the flags at offset 22.
-    const QByteArray monHwShort =
-        ubx(UBXWire::MON_HW, Payload(60).set<uint8_t>(20, 3).set<uint8_t>(22, 2 << 2).bytes());
+    const QByteArray monHwShort = ubx(UBXWire::MON_HW, Payload(60).set<uint8_t>(20, 3).set<uint8_t>(22, 2 << 2).bytes());
     return {
         {navPvt(1000) + navEoe(1000) + monRfOpen + ubx(UBXWire::INF_WARNING, "txbuf alloc"), 1000ms},
         {monHwShort + navPvt(2000) + navEoe(2000), 1000ms},
@@ -75,18 +72,21 @@ void addPassive(Table& table)
     const auto stream = passiveStream();
     table.add(type, "baud-115200", "NMEA and RTCM input at 115200", passive(), passiveInput(115200), stream);
     table.add(type, "baud-9600", "NMEA and RTCM input at 9600", passive(), passiveInput(9600));
-    table.add(type, "baud-unsupported", "Transport cannot change its baud",
-              passive([](PassiveBench& b) { b.setBaudrateHandler([](unsigned) { return std::optional(false); }); }),
+    table.add(type, "baud-automatic", "NMEA at 9600 is found by listening at the usual rates, without a write", passive([](PassiveBench& b) {
+                  b.setReceiverBaudrate(9600);
+                  // The dialect is that of the commands the receiver would answer, and it gets none.
+                  b.detect(GPSTest::Dialect::UBX).stream = gga("123519.00");
+              }),
+              passiveInput(0));
+    table.add(
+        type, "baud-automatic-silent", "Nothing arrives at any usual rate: each is listened at once", passive([](PassiveBench& b) { b.setFixedBaudrate(0); }), passiveInput(0));
+    table.add(type, "baud-unsupported", "Transport cannot change its baud", passive([](PassiveBench& b) { b.setBaudrateHandler([](unsigned) { return std::optional(false); }); }),
               passiveInput(115200), stream);
-    table.add(type, "ubx-115200", "u-blox UBX and RTCM input, never answered", passive(), passiveInput(115200),
-              ubxInput());
+    table.add(type, "ubx-115200", "u-blox UBX and RTCM input, never answered", passive(), passiveInput(115200), ubxInput());
     table.add(type, "sbf-115200", "Septentrio SBF and RTCM input", passive(), passiveInput(115200), sbfInput());
-    table.add(type, "ubx-health", "u-blox antenna, jamming and output overflow, never answered", passive(),
-              passiveInput(115200), ubxHealthInput());
-    table.add(type, "mixed-nmea-ubx", "Positions from the first protocol until it stops", passive(),
-              passiveInput(115200), mixedInput());
-    table.add(type, "ubx-without-position", "A protocol with positions replaces one without", passive(),
-              passiveInput(115200), ubxWithoutPositionInput());
+    table.add(type, "ubx-health", "u-blox antenna, jamming and output overflow, never answered", passive(), passiveInput(115200), ubxHealthInput());
+    table.add(type, "mixed-nmea-ubx", "Positions from the first protocol until it stops", passive(), passiveInput(115200), mixedInput());
+    table.add(type, "ubx-without-position", "A protocol with positions replaces one without", passive(), passiveInput(115200), ubxWithoutPositionInput());
 }
 
 }  // namespace GPSTest::GoldenScenario

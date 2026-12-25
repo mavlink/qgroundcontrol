@@ -19,23 +19,44 @@ Item {
     property VehicleGPSFactGroup _gps2: _activeVehicle ? _activeVehicle.gps2 : null
     readonly property bool _vehicleGps: !!_gps && _gps.telemetryAvailable
     property GPSReceiver _receiver: QGroundControl.gpsManager.receiver
-    readonly property GPSReceiverFactGroup _receiverFacts: _receiver.facts
+    property GPSReceiver _positionReceiver: QGroundControl.gpsManager.positionReceiver
+    // Preserve the base summary when both are connected. Either receiver can raise a warning.
+    readonly property GPSReceiver _shownReceiver: _receiver.facts.telemetryAvailable ? _receiver : _positionReceiver
+    readonly property GPSReceiverFactGroup _receiverFacts: _shownReceiver.facts
     property bool   _receiverConnected: _receiverFacts.telemetryAvailable
-    readonly property bool _receiverWarning: _receiverConnected && _receiverFacts.receiverWarning
+    readonly property bool _baseWarning: _receiver.facts.telemetryAvailable && (_receiver.surveyOverdue || _receiver.fixedBaseMismatch)
+    readonly property bool _receiverWarning: _baseWarning || (_receiver.facts.telemetryAvailable && _receiver.facts.receiverWarning)
+                                             || (_positionReceiver.facts.telemetryAvailable && _positionReceiver.facts.receiverWarning)
     readonly property int _receiverSatellites: _receiverFacts.numSatellitesUsed.rawValue
-    readonly property string _receiverDetail: _receiver.summaryLabel
+    readonly property string _receiverDetail: _shownReceiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
-    readonly property bool _showRtk: _correctionState !== GPSCorrectionManager.Inactive
+    property bool   _correctionsDelayed: QGroundControl.gpsManager.corrections.linkCapacityWarning !== ""
+    readonly property bool _correctionsActive: _correctionState !== GPSCorrectionManager.Inactive
+    // From the primary GPS.
+    readonly property int _vehicleFixType: _vehicleGps ? _gps.lock.rawValue : VehicleGPSFactGroup.FixType.NoGps
+    readonly property bool _vehicleRtkFloat: _vehicleFixType === VehicleGPSFactGroup.FixType.RtkFloat
+    readonly property bool _vehicleRtkFixed: _vehicleFixType === VehicleGPSFactGroup.FixType.RtkFixed
+    readonly property string _fixLabel: {
+        if (_baseWarning) {
+            return qsTr("RTK!")
+        }
+        if (_vehicleRtkFixed || (!_vehicleGps && _correctionsActive)) {
+            return qsTr("RTK")
+        }
+        //: Short vertical label for an RTK float fix.
+        return _vehicleRtkFloat ? qsTr("Float") : qsTr("GNSS")
+    }
+    readonly property bool _fixLabelWarning: _receiverWarning || _correctionsBlocked || _correctionState === GPSCorrectionManager.Waiting
+                                             || _correctionsDelayed
+                                             || (_vehicleGps && _correctionsActive && !_vehicleRtkFloat && !_vehicleRtkFixed)
+    readonly property bool _correctionsBlocked: control._correctionState === GPSCorrectionManager.Fresh
+                                                && QGroundControl.gpsManager.corrections.activeLinkHighLatency
     // The icons show the worse of the two receivers.
     readonly property VehicleGPSFactGroup _authenticationSource:
         _gps2 && (!_gps || _gps2.authenticationSeverity > _gps.authenticationSeverity) ? _gps2 : _gps
     readonly property int _authenticationState: _authenticationSource && _authenticationSource.authenticationReported
                                                 ? _authenticationSource.authenticationState.value : 0
-    readonly property int _interferenceState: {
-        const first = control._gps ? control._gps.interferenceState : 0
-        const second = control._gps2 ? control._gps2.interferenceState : 0
-        return control._interferenceSeverity(second) > control._interferenceSeverity(first) ? second : first
-    }
+    readonly property int _interferenceState: Math.max(_gps?.interferenceState ?? 0, _gps2?.interferenceState ?? 0)
     readonly property color _authenticationColor: {
         switch (_authenticationState) {
         case VehicleGPSFactGroup.AuthenticationState.Initializing: return qgcPal.colorYellow
@@ -49,15 +70,6 @@ Item {
         case VehicleGPSFactGroup.InterferenceState.NotDetected: return qgcPal.colorGreen
         case VehicleGPSFactGroup.InterferenceState.Mitigated: return qgcPal.colorOrange
         default: return qgcPal.colorRed
-        }
-    }
-
-    function _interferenceSeverity(state) {
-        switch (state) {
-        case VehicleGPSFactGroup.InterferenceState.NotDetected: return 1
-        case VehicleGPSFactGroup.InterferenceState.Mitigated: return 2
-        case VehicleGPSFactGroup.InterferenceState.Detected: return 3
-        default: return 0
         }
     }
 
@@ -78,11 +90,11 @@ Item {
                 id:                     gpsLabel
                 objectName:             "gpsCorrectionsLabel"
                 rotation:               90
-                text:                   control._showRtk ? qsTr("RTK") : qsTr("GNSS")
-                color:                  control._receiverWarning || control._correctionState === GPSCorrectionManager.Waiting
-                                        ? qgcPal.colorOrange : qgcPal.textPrimary
+                text:                   control._fixLabel
+                Accessible.name:        control._baseWarning ? control._receiver.statusText : text
+                color:                  control._fixLabelWarning ? qgcPal.colorOrange : qgcPal.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
-                visible:                control._receiverConnected || control._showRtk
+                visible:                control._receiverConnected || control._correctionsActive || control._vehicleRtkFloat || control._vehicleRtkFixed
             }
 
             QGCColoredImage {

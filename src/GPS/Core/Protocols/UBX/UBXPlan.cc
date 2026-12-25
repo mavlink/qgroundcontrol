@@ -14,13 +14,18 @@ struct Observations
     std::array<MessageId, 4> messages;
 };
 
-constexpr Observations MSM7{{Cfg::MSGOUT_RTCM_3X_TYPE1077, Cfg::MSGOUT_RTCM_3X_TYPE1087, Cfg::MSGOUT_RTCM_3X_TYPE1097,
-                             Cfg::MSGOUT_RTCM_3X_TYPE1127},
+constexpr Observations MSM7{{Cfg::MSGOUT_RTCM_3X_TYPE1077, Cfg::MSGOUT_RTCM_3X_TYPE1087, Cfg::MSGOUT_RTCM_3X_TYPE1097, Cfg::MSGOUT_RTCM_3X_TYPE1127},
                             {Msg::RTCM3_1077, Msg::RTCM3_1087, Msg::RTCM3_1097, Msg::RTCM3_1127}};
 /// About a third less bandwidth than MSM7, without Doppler.
-constexpr Observations MSM4{{Cfg::MSGOUT_RTCM_3X_TYPE1074, Cfg::MSGOUT_RTCM_3X_TYPE1084, Cfg::MSGOUT_RTCM_3X_TYPE1094,
-                             Cfg::MSGOUT_RTCM_3X_TYPE1124},
+constexpr Observations MSM4{{Cfg::MSGOUT_RTCM_3X_TYPE1074, Cfg::MSGOUT_RTCM_3X_TYPE1084, Cfg::MSGOUT_RTCM_3X_TYPE1094, Cfg::MSGOUT_RTCM_3X_TYPE1124},
                             {Msg::RTCM3_1074, Msg::RTCM3_1084, Msg::RTCM3_1094, Msg::RTCM3_1124}};
+
+// Both MSM formats use the same order. Index zero is GPS.
+uint8_t observationRate(const GPSBaseStationConfig& base, size_t index)
+{
+    constexpr std::array AFTER_GPS{GPSCorrectionConstellation::GLONASS, GPSCorrectionConstellation::Galileo, GPSCorrectionConstellation::BeiDou};
+    return (index == 0 || base.correctionConstellations.testFlag(AFTER_GPS[index - 1])) ? 1 : NO_OUTPUT;
+}
 
 constexpr uint32_t LEGACY_PORT_MODE_8N1 = 0x08d0;
 constexpr uint16_t LEGACY_PROTOCOL_UBX = 1 << 0;
@@ -50,9 +55,8 @@ FixedPositionWire fixedPositionWire(const GPSEllipsoidPosition& position)
     const auto latitude = static_cast<int64_t>(position.latitudeDegrees * 1e9);
     const auto longitude = static_cast<int64_t>(position.longitudeDegrees * 1e9);
     const auto height = static_cast<int64_t>(position.altitudeMeters * 1e4);
-    return {static_cast<int32_t>(latitude / 100),  static_cast<int8_t>(latitude % 100),
-            static_cast<int32_t>(longitude / 100), static_cast<int8_t>(longitude % 100),
-            static_cast<int32_t>(height / 100),    static_cast<int8_t>(height % 100)};
+    return {static_cast<int32_t>(latitude / 100), static_cast<int8_t>(latitude % 100), static_cast<int32_t>(longitude / 100),
+            static_cast<int8_t>(longitude % 100), static_cast<int32_t>(height / 100),  static_cast<int8_t>(height % 100)};
 }
 
 }  // namespace
@@ -96,8 +100,7 @@ std::vector<ValsetBatch> portsAndNavigation(const ReceiverProfile& profile)
                    {Cfg::RATE_NAV, 1},
                    {Cfg::RATE_TIMEREF, 0}}},  // UTC
         // Odometer off. The F20 platform (ZED-X20P HPG 2.10+) has no CFG-ODO.
-        {.policy = NakPolicy::Tolerate,
-         .items = {{Cfg::ODO_USE_ODO, 0}, {Cfg::ODO_USE_COG, 0}, {Cfg::ODO_OUTLPVEL, 0}, {Cfg::ODO_OUTLPCOG, 0}}},
+        {.policy = NakPolicy::Tolerate, .items = {{Cfg::ODO_USE_ODO, 0}, {Cfg::ODO_USE_COG, 0}, {Cfg::ODO_OUTLPVEL, 0}, {Cfg::ODO_OUTLPCOG, 0}}},
         // RTK fixed mode, on RTK receivers only.
         {.policy = NakPolicy::Tolerate, .items = {{Cfg::NAVHPG_DGNSSMODE, 3}}},
     };
@@ -110,19 +113,16 @@ ValsetBatch jammingDetection()
 
 ValsetBatch interferenceMonitor()
 {
-    return {.policy = NakPolicy::Warn,
-            .warning = "Jamming monitor not supported by this receiver",
-            .items = {{Cfg::ITFM_ENABLE, 1}}};
+    return {.policy = NakPolicy::Warn, .warning = "Jamming monitor not supported by this receiver", .items = {{Cfg::ITFM_ENABLE, 1}}};
 }
 
 std::vector<ValsetBatch> messageOutput(const ReceiverProfile& profile)
 {
     return {
+        // A NEO-F9P ships with tracking disabled. The health override alone does not enable the signal.
+        {.included = profile.gpsL5, .policy = NakPolicy::Warn, .warning = "GPS L5 signal not supported by this receiver", .items = {{Cfg::SIGNAL_GPS_L5_ENA, 1}}},
         // The key is only in app note UBX-21038688, so it has a batch of its own.
-        {.included = profile.l5HealthOverride,
-         .policy = NakPolicy::Warn,
-         .warning = "GPS L5 health override not supported by this receiver",
-         .items = {{Cfg::SIGNAL_HEALTH_L5, 1}}},
+        {.included = profile.gpsL5, .policy = NakPolicy::Warn, .warning = "GPS L5 health override not supported by this receiver", .items = {{Cfg::SIGNAL_HEALTH_L5, 1}}},
         {.items = {{Cfg::MSGOUT_UBX_NAV_PVT, 1},
                    {Cfg::MSGOUT_UBX_NAV_HPPOSLLH, 1},
                    {Cfg::MSGOUT_UBX_NAV_RELPOSNED, NO_OUTPUT},
@@ -137,9 +137,7 @@ std::vector<ValsetBatch> messageOutput(const ReceiverProfile& profile)
         // Unused output that u-center or other firmware can leave enabled in non-volatile layers.
         {.policy = NakPolicy::Warn,
          .warning = "Could not disable unused messages",
-         .items = {{Cfg::MSGOUT_UBX_NAV_TIMEGPS, NO_OUTPUT},
-                   {Cfg::MSGOUT_UBX_RXM_SFRBX, NO_OUTPUT},
-                   {Cfg::MSGOUT_UBX_RXM_RAWX, NO_OUTPUT}}},
+         .items = {{Cfg::MSGOUT_UBX_NAV_TIMEGPS, NO_OUTPUT}, {Cfg::MSGOUT_UBX_RXM_SFRBX, NO_OUTPUT}, {Cfg::MSGOUT_UBX_RXM_RAWX, NO_OUTPUT}}},
     };
 }
 
@@ -161,6 +159,26 @@ ValsetBatch disableRTCMOutput()
 ValsetBatch disableTimeMode()
 {
     return {.items = {{Cfg::TMODE_MODE, 0}}};
+}
+
+ValsetBatch portableNavigation()
+{
+    return {.items = {{Cfg::NAVSPG_DYNMODEL, PORTABLE_DYNAMIC_MODEL}}};
+}
+
+ValsetBatch correctionInput()
+{
+    return {.policy = NakPolicy::Tolerate, .items = {{Cfg::UART1INPROT_RTCM3X, 1}, {Cfg::USBINPROT_RTCM3X, 1}}};
+}
+
+std::vector<ValsetBatch> positionOutput(MsgOutPort port)
+{
+    return {
+        {.policy = NakPolicy::Tolerate,
+         .items = {{Cfg::MSGOUT_UBX_NAV_PVT.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_DOP.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_SAT.port(port), BASE_SATELLITE_INFO_RATE}}},
+        // Not in all firmware.
+        {.policy = NakPolicy::Tolerate, .items = {{Cfg::MSGOUT_UBX_NAV_HPPOSLLH.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_EOE.port(port), 1}}},
+    };
 }
 
 ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey)
@@ -185,18 +203,19 @@ ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed)
                       {Cfg::TMODE_FIXED_POS_ACC, accuracyWireUnits(fixed.accuracyMeters)}}};
 }
 
-ValsetBatch rtcmOutput(bool compactObservations)
+ValsetBatch rtcmOutput(const GPSBaseStationConfig& base)
 {
-    const auto& on = compactObservations ? MSM4 : MSM7;
-    const auto& off = compactObservations ? MSM7 : MSM4;
+    const auto& on = base.compactObservations ? MSM4 : MSM7;
+    const auto& off = base.compactObservations ? MSM7 : MSM4;
     return {.policy = NakPolicy::Tolerate,
             .items = {{Cfg::RATE_MEAS, BASE_MEASUREMENT_PERIOD_MS},
                       {Cfg::MSGOUT_RTCM_3X_TYPE1005, 1},  // stationary reference station position
-                      {on.keys[0], 1},
-                      {on.keys[1], 1},
-                      {Cfg::MSGOUT_RTCM_3X_TYPE1230, 1},  // GLONASS code-phase biases
-                      {on.keys[2], 1},
-                      {on.keys[3], 1},
+                      {on.keys[0], observationRate(base, 0)},
+                      {on.keys[1], observationRate(base, 1)},
+                      // GLONASS code-phase biases, which go with the GLONASS observations
+                      {Cfg::MSGOUT_RTCM_3X_TYPE1230, observationRate(base, 1)},
+                      {on.keys[2], observationRate(base, 2)},
+                      {on.keys[3], observationRate(base, 3)},
                       {off.keys[0], NO_OUTPUT},
                       {off.keys[1], NO_OUTPUT},
                       {off.keys[2], NO_OUTPUT},
@@ -216,12 +235,12 @@ std::array<uint8_t, 2 * WIRE_SIZE<CfgPrt>> legacyPorts(uint32_t baudrate)
     auto next = payload.begin();
     for (const uint16_t id : {LEGACY_PORT_UART1, LEGACY_PORT_USB}) {
         const uint16_t nmea = id == LEGACY_PORT_USB ? LEGACY_PROTOCOL_NMEA : 0;
-        const auto port = Wire::encode(
-            CfgPrt{.portID = static_cast<uint8_t>(id),
-                   .mode = LEGACY_PORT_MODE_8N1,
-                   .baudRate = baudrate,
-                   .inProtoMask = LEGACY_PROTOCOL_UBX,
-                   .outProtoMask = static_cast<uint16_t>(LEGACY_PROTOCOL_UBX | nmea | LEGACY_PROTOCOL_RTCM3)});
+        const auto port = Wire::encode(CfgPrt{
+            .portID = static_cast<uint8_t>(id),
+            .mode = LEGACY_PORT_MODE_8N1,
+            .baudRate = baudrate,
+            .inProtoMask = LEGACY_PROTOCOL_UBX,
+            .outProtoMask = static_cast<uint16_t>(LEGACY_PROTOCOL_UBX | nmea | LEGACY_PROTOCOL_RTCM3)});
         next = std::copy(port.begin(), port.end(), next);
     }
     return payload;
@@ -251,22 +270,24 @@ std::array<MessageRate, 2> legacyBaseStatus()
     return {{{Msg::NAV_SVIN, NO_OUTPUT}, {Msg::NAV_SVINFO, BASE_SATELLITE_INFO_RATE}}};
 }
 
-std::array<RTCMOutput, 6> legacyRTCMOutput(bool compactObservations)
+std::array<RTCMOutput, 6> legacyRTCMOutput(const GPSBaseStationConfig& base)
 {
-    const auto& observations = compactObservations ? MSM4 : MSM7;
+    const auto& observations = base.compactObservations ? MSM4 : MSM7;
+    const auto output = [&base, &observations](size_t index) -> RTCMOutput {
+        const uint8_t rate = observationRate(base, index);
+        return {{observations.messages[index], rate}, rate == NO_OUTPUT ? RTCMContent::Optional : RTCMContent::Observations};
+    };
     return {{{{Msg::RTCM3_1005, 5}, RTCMContent::StationPosition},  // the station position can be sent at a lower rate
-             {{observations.messages[0], 1}, RTCMContent::Observations},
-             {{observations.messages[1], 1}, RTCMContent::Observations},
-             {{Msg::RTCM3_1230, 1}, RTCMContent::Optional},
-             {{observations.messages[2], 1}, RTCMContent::Observations},
-             {{observations.messages[3], 1}, RTCMContent::Observations}}};
+             output(0),
+             output(1),
+             {{Msg::RTCM3_1230, observationRate(base, 1)}, RTCMContent::Optional},
+             output(2),
+             output(3)}};
 }
 
 CfgTmode3 legacySurveyIn(const GPSBaseStationConfig::SurveyIn& survey)
 {
-    return {.flags = 1,
-            .svinMinDur = static_cast<uint32_t>(survey.duration.count()),
-            .svinAccLimit = accuracyWireUnits(survey.accuracyMeters)};
+    return {.flags = 1, .svinMinDur = static_cast<uint32_t>(survey.duration.count()), .svinAccLimit = accuracyWireUnits(survey.accuracyMeters)};
 }
 
 CfgTmode3 legacyFixedBase(const GPSBaseStationConfig::Fixed& fixed)

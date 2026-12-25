@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QAbstractItemModel>
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QList>
@@ -7,17 +9,16 @@
 #include <QtCore/QString>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include <functional>
-
 class QGCLoggingCategoryItem : public QObject
 {
     Q_OBJECT
 
+    // clang-format off
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
+    // clang-format on
 
 public:
-    QGCLoggingCategoryItem(const QString& shortCategory_, const QString& fullCategory_, bool enabled_,
-                           QObject* parent = nullptr);
+    QGCLoggingCategoryItem(const QString& shortCategory_, const QString& fullCategory_, bool enabled_, QObject* parent = nullptr);
 
     bool enabled() const { return _enabled; }
 
@@ -116,8 +117,7 @@ public:
 
 private:
     LoggingCategoryTreeNode* nodeFromIndex(const QModelIndex& index) const;
-    LoggingCategoryTreeNode* findOrCreateIntermediateNode(LoggingCategoryTreeNode* parent, const QString& segment,
-                                                          const QString& fullPrefix);
+    LoggingCategoryTreeNode* findOrCreateIntermediateNode(LoggingCategoryTreeNode* parent, const QString& segment, const QString& fullPrefix);
     int insertionIndex(LoggingCategoryTreeNode* parent, const QString& name) const;
 
     LoggingCategoryTreeNode _root;

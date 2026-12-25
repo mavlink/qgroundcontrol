@@ -34,7 +34,7 @@ from common.io import write_json
 
 from ci.reporting.workflow_runs import add_workflow_run_query_args, select_latest_runs_by_name
 
-PRECOMMIT_WORKFLOW = "pre-commit"
+PRECOMMIT_WORKFLOW = "pre-commit-required"
 ANALYSIS_WORKFLOW = "Code Analysis"
 
 _FAILED_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}

@@ -1,7 +1,5 @@
 qt_add_library(
     QGCGeoFormats STATIC
-    GeoJsonHelper.cc
-    GeoJsonHelper.h
     KMLDomDocument.cc
     KMLDomDocument.h
     KMLHelper.cc
@@ -53,8 +51,6 @@ target_link_libraries(
         Qt6::QmlIntegration
         Qt6::Xml
     PRIVATE
-        Qt6::Location
-        Qt6::LocationPrivate
         shp
         QGCGeoMath
         QGCLogging

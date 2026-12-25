@@ -36,6 +36,7 @@ using namespace GPSTest;
 #endif
 
 namespace {
+
 /// A read timeout short enough to keep a test that waits it out fast.
 constexpr std::chrono::milliseconds SHORT_READ{20};
 
@@ -82,10 +83,7 @@ public:
         return _peer ? QString() : QStringLiteral("The TCP peer is missing");
     }
 
-    bool peerWrite(const QByteArray& bytes) override
-    {
-        return _peer->write(bytes) == bytes.size() && _peer->waitForBytesWritten(TestTimeout::shortMs());
-    }
+    bool peerWrite(const QByteArray& bytes) override { return _peer->write(bytes) == bytes.size() && _peer->waitForBytesWritten(TestTimeout::shortMs()); }
 
     QByteArray peerRead(qsizetype bytes) override
     {
@@ -130,10 +128,7 @@ public:
         return {};
     }
 
-    bool peerWrite(const QByteArray& bytes) override
-    {
-        return _peer.writeDatagram(bytes, QHostAddress::LocalHost, _port) == bytes.size();
-    }
+    bool peerWrite(const QByteArray& bytes) override { return _peer.writeDatagram(bytes, QHostAddress::LocalHost, _port) == bytes.size(); }
 
     QByteArray peerRead(qsizetype) override { return {}; }
 
@@ -163,10 +158,7 @@ public:
         return {};
     }
 
-    bool peerWrite(const QByteArray& bytes) override
-    {
-        return ::write(_terminal.masterHandle(), bytes.constData(), static_cast<size_t>(bytes.size())) == bytes.size();
-    }
+    bool peerWrite(const QByteArray& bytes) override { return ::write(_terminal.masterHandle(), bytes.constData(), static_cast<size_t>(bytes.size())) == bytes.size(); }
 
     QByteArray peerRead(qsizetype bytes) override
     {
@@ -191,17 +183,17 @@ std::unique_ptr<ContractEndpoint> startEndpoint(TransportKind kind, QString& fai
 {
     std::unique_ptr<ContractEndpoint> endpoint;
     switch (kind) {
-        case TransportKind::Tcp:
-            endpoint = std::make_unique<TcpEndpoint>();
-            break;
-        case TransportKind::Udp:
-            endpoint = std::make_unique<UdpEndpoint>();
-            break;
-        case TransportKind::Serial:
+    case TransportKind::Tcp:
+        endpoint = std::make_unique<TcpEndpoint>();
+        break;
+    case TransportKind::Udp:
+        endpoint = std::make_unique<UdpEndpoint>();
+        break;
+    case TransportKind::Serial:
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
-            endpoint = std::make_unique<SerialEndpoint>();
+        endpoint = std::make_unique<SerialEndpoint>();
 #endif
-            break;
+        break;
     }
     if (endpoint) {
         failure = endpoint->start();
@@ -245,14 +237,14 @@ std::unique_ptr<ContractEndpoint> rowEndpoint(QString& failure)
     QFETCH(int, kind);
     return startEndpoint(static_cast<TransportKind>(kind), failure);
 }
+
 }  // namespace
 
 void GPSTransportContractTest::init()
 {
     UnitTest::init();
     // A probed UDP port another process takes before the transport binds it is retried on another port.
-    ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
+    ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
 }
 
 void GPSTransportContractTest::_readDeliversBytes_data()
@@ -345,6 +337,41 @@ void GPSTransportContractTest::_writeReachesPeer()
     QCOMPARE(endpoint->peerRead(payload.size()), payload);
 }
 
+void GPSTransportContractTest::_correctionsNeverBlockLink_data()
+{
+    addTransportRows();
+}
+
+void GPSTransportContractTest::_correctionsNeverBlockLink()
+{
+    QString failure;
+    const auto endpoint = rowEndpoint(failure);
+    QVERIFY2(endpoint, qPrintable(failure));
+    auto& transport = *endpoint->transport;
+    const QByteArray frame(1024, 'c');
+    if (!endpoint->bidirectional) {
+        QVERIFY(!transport.queueCorrection(frame));
+        return;
+    }
+    // Nothing leaves the buffer before a read waits, so it fills up and refuses the next frame whole.
+    qsizetype queued = 0;
+    while (queued <= GPSTransport::CORRECTION_BUFFER_BYTES && transport.queueCorrection(frame)) {
+        queued += frame.size();
+    }
+    QCOMPARE(queued, GPSTransport::CORRECTION_BUFFER_BYTES);
+    QVERIFY(!transport.fatalError());
+
+    // Reads send it, and still deliver input.
+    std::array<uint8_t, 16> buffer{};
+    QCOMPARE(transport.read(buffer, SHORT_READ).status, GPSReadStatus::TimedOut);
+    QCOMPARE(endpoint->peerRead(queued), QByteArray(queued, 'c'));
+    QVERIFY(transport.queueCorrection(frame));
+    QVERIFY(endpoint->peerWrite("abc"));
+    QCOMPARE(readTransport(transport, 3, TestTimeout::shortDuration()), QByteArray("abc"));
+    endpoint->stop.cancel();
+    QVERIFY(!transport.queueCorrection(frame));
+}
+
 void GPSTransportContractTest::_closedPeerIsTerminal_data()
 {
     addTransportRows();
@@ -361,9 +388,7 @@ void GPSTransportContractTest::_closedPeerIsTerminal()
     endpoint->closePeer();
     std::array<uint8_t, 8> buffer{};
     const auto result = endpoint->transport->read(buffer, SHORT_READ);
-    QVERIFY(result.status == GPSReadStatus::Closed || result.status == GPSReadStatus::Error ||
-            result.status == GPSReadStatus::Cancelled);
-    QVERIFY(endpoint->transport->fatalError() || result.status != GPSReadStatus::Data);
+    QVERIFY(result.status == GPSReadStatus::Closed || result.status == GPSReadStatus::Error || result.status == GPSReadStatus::Cancelled);
     if (endpoint->transport->fatalError()) {
         // An empty read reports the failure without reading, as GPSDriver asks why a link failed.
         const auto reported = endpoint->transport->read({}, 0ms);
@@ -371,4 +396,4 @@ void GPSTransportContractTest::_closedPeerIsTerminal()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSTransportContractTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSTransportContractTest)

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 
 import QGroundControl
 import QGroundControl.Controls
@@ -95,10 +94,13 @@ Item {
         xPositionDelta = 0
         yPositionDelta = 0
 
-        // Re-Center sticks as needed
+        // Re-Center sticks as needed. The axes are set here as well, because their handlers leave them alone once the pad is
+        // hidden, which is what cancels the touch when the view changes under a thumb.
         stickPositionX = _centerXY
+        xAxis = 0
         if (yAxisReCenter) {
             stickPositionY = _centerXY
+            yAxis = yAxisPositiveRangeOnly ? 0.5 : 0
         }
     }
 

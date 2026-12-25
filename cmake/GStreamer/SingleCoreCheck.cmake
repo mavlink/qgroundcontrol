@@ -27,7 +27,6 @@ if(_core_symbols)
     message(
         FATAL_ERROR
             "GStreamer core check: ${APP} defines GStreamer core symbols (${_core_symbols}), so it links a second "
-            "core. Only GStreamer::mobile may link the GStreamer SDK's archives "
-            "(cmake/GStreamer/platform/Android.cmake, platform/IOS.cmake); the app takes GStreamer from it."
+            "core. Only GStreamer::mobile may link the GStreamer SDK's archives " "(cmake/GStreamer/platform/Android.cmake, platform/IOS.cmake); the app takes GStreamer from it."
     )
 endif()

@@ -43,6 +43,7 @@ function(qgc_set_warning_flags target)
             -Wall # Enable common warnings
             -Wextra # Enable extra warnings
             -Wshadow # Warn about variable shadowing
+            -Wthread-safety # Check the lock annotations of QGCMutex.h
             #-Wnon-virtual-dtor          # Warn about non-virtual destructors
             #-Wold-style-cast            # Warn about C-style casts
             #-Wcast-align                # Warn about pointer cast alignment
@@ -222,6 +223,7 @@ function(qgc_configure_target target)
     if(QGC_UNITY_BUILD)
         _qgc_apply_unity_build(${target})
     endif()
+    _qgc_group_qml_cache_sources(${target})
     set_target_properties(
         ${target}
         PROPERTIES
@@ -264,6 +266,41 @@ function(_qgc_apply_unity_build target)
     )
 endfunction()
 
+# Every file qmlcachegen generates includes qqmlprivate.h, which costs more to parse than the file itself. Compile them in
+# groups that parse it once. Small groups: large ones leave too few units to build in parallel, and a changed QML file
+# recompiles its whole group. Not a precompiled header: ccache reads all of it (200 MB with GCC or MSVC) for every file.
+function(_qgc_group_qml_cache_sources target)
+    get_target_property(_unity_build ${target} UNITY_BUILD)
+    if(NOT _unity_build MATCHES "-NOTFOUND$")
+        return()
+    endif()
+    get_target_property(_sources ${target} SOURCES)
+    list(FILTER _sources INCLUDE REGEX "/qmlcache/.+_(qml|js|mjs)\\.cpp$")
+    if(NOT _sources)
+        return()
+    endif()
+
+    set(_index 0)
+    foreach(_source IN LISTS _sources)
+        math(EXPR _group "${_index} / 4")
+        set_source_files_properties(
+            "${_source}"
+            TARGET_DIRECTORY
+            ${target}
+            PROPERTIES
+                UNITY_GROUP "qmlcache_${_group}"
+        )
+        math(EXPR _index "${_index} + 1")
+    endforeach()
+    set_target_properties(
+        ${target}
+        PROPERTIES
+            UNITY_BUILD ON
+            UNITY_BUILD_MODE GROUP
+            UNITY_BUILD_RELOCATABLE ON
+    )
+endfunction()
+
 # Recurses through project subdirectories under root_directory, configuring their compiled targets.
 function(_qgc_configure_directory_targets directory root_directory)
     get_property(
@@ -274,9 +311,7 @@ function(_qgc_configure_directory_targets directory root_directory)
     foreach(_target IN LISTS _targets)
         get_target_property(_dependency_target ${_target} QGC_DEPENDENCY_TARGET)
         get_target_property(_target_type ${_target} TYPE)
-        if(NOT _dependency_target AND _target_type MATCHES
-                                      "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$"
-        )
+        if(NOT _dependency_target AND _target_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
             qgc_configure_target(${_target})
         endif()
     endforeach()

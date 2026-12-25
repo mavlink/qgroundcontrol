@@ -11,19 +11,22 @@ class LogReplayLinkController : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("LogReplayLink.h")
-    Q_PROPERTY(LogReplayLink    *link           READ    link            WRITE setLink               NOTIFY linkChanged)
-    Q_PROPERTY(bool             isPlaying       READ    isPlaying       WRITE setIsPlaying          NOTIFY isPlayingChanged)
-    Q_PROPERTY(qreal            percentComplete READ    percentComplete WRITE setPercentComplete    NOTIFY percentCompleteChanged)
-    Q_PROPERTY(QString          totalTime       MEMBER  _totalTime                                  NOTIFY totalTimeChanged)
-    Q_PROPERTY(QString          playheadTime    MEMBER  _playheadTime                               NOTIFY playheadTimeChanged)
-    Q_PROPERTY(qreal            playbackSpeed   MEMBER  _playbackSpeed                              NOTIFY playbackSpeedChanged)
+
+    // clang-format off
+    Q_PROPERTY(LogReplayLink* link            READ   link            WRITE setLink            NOTIFY linkChanged)
+    Q_PROPERTY(bool           isPlaying       READ   isPlaying       WRITE setIsPlaying       NOTIFY isPlayingChanged)
+    Q_PROPERTY(qreal          percentComplete READ   percentComplete WRITE setPercentComplete NOTIFY percentCompleteChanged)
+    Q_PROPERTY(QString        totalTime       MEMBER _totalTime                               NOTIFY totalTimeChanged)
+    Q_PROPERTY(QString        playheadTime    MEMBER _playheadTime                            NOTIFY playheadTimeChanged)
+    Q_PROPERTY(qreal          playbackSpeed   MEMBER _playbackSpeed                           NOTIFY playbackSpeedChanged)
+    // clang-format on
 
 public:
-    explicit LogReplayLinkController(QObject *parent = nullptr);
+    explicit LogReplayLinkController(QObject* parent = nullptr);
     ~LogReplayLinkController();
 
-    LogReplayLink *link() const { return _link; }
-    void setLink(LogReplayLink *link);
+    LogReplayLink* link() const { return _link; }
+    void setLink(LogReplayLink* link);
 
     bool isPlaying() const { return _isPlaying; }
     void setIsPlaying(bool isPlaying) const;
@@ -33,11 +36,11 @@ public:
 
 signals:
     void isPlayingChanged(bool isPlaying);
-    void linkChanged(LogReplayLink *link);
+    void linkChanged(LogReplayLink* link);
     void percentCompleteChanged(qreal percentComplete);
     void playbackSpeedChanged(qreal playbackSpeed);
-    void playheadTimeChanged(const QString &playheadTime);
-    void totalTimeChanged(const QString &totalTime);
+    void playheadTimeChanged(const QString& playheadTime);
+    void totalTimeChanged(const QString& totalTime);
 
 private slots:
     void _currentLogTimeSecs(uint32_t secs);

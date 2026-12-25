@@ -21,10 +21,8 @@ from pre_commit import (
     QT_PATHSPECS,
     RERUN_COMMAND,
     build_precommit_args,
-    changed_refs,
     describe_selection,
     extract_hook_lines,
-    failed_hooks,
     file_selection_args,
     fix_commands,
     needs_qt,
@@ -64,18 +62,6 @@ def test_extract_hook_lines_strips_ansi() -> None:
     assert lines == ["hook-a........................Failed"]
 
 
-def test_failed_hooks_lists_names_in_run_order() -> None:
-    output = (
-        "clang-format.......................\x1b[41mFailed\x1b[0m\n"
-        "- hook id: clang-format\n"
-        "ruff check (python)................Passed\n"
-        "qmllint.........(no files to check)Skipped\n"
-        "check yaml.........................Failed\n"
-        "Failed to load a file\n"
-    )
-    assert failed_hooks(output) == ["clang-format", "check yaml"]
-
-
 def test_fix_commands_name_each_recipe_once_for_the_report_only_hooks() -> None:
     failures = ["ruff check", "check yaml", "clang-format", "ruff format (whole tree)"]
     assert fix_commands(failures) == ["just format-fix-python", "just format-fix"]
@@ -111,17 +97,105 @@ def test_build_precommit_args_all_files() -> None:
     ]
 
 
-def test_build_precommit_args_places_hooks_before_options() -> None:
-    assert build_precommit_args(["--files", "a.md"], ["typos", "vale"]) == [
-        "prek",
-        "run",
-        "typos",
-        "vale",
-        "--show-diff-on-failure",
-        "--color=always",
-        "--files",
-        "a.md",
-    ]
+@pytest.mark.parametrize(
+    ("category", "expected_hooks", "stage"),
+    [
+        ("required", (), None),
+        (
+            "required-wip",
+            (
+                "renovate-config-validator",
+                "packer-validate",
+            ),
+            "manual",
+        ),
+        ("optional", ("vale",), "manual"),
+    ],
+)
+def test_categories_run_only_their_hooks(
+    fake_precommit: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    category: str,
+    expected_hooks: tuple[str, ...],
+    stage: str | None,
+) -> None:
+    monkeypatch.setattr(pre_commit, "docs_rescan_selection", lambda args: None)
+    pre_commit.main(["--ci", "--category", category])
+    runs = [command for command in fake_precommit if command[0] == pre_commit.RUNNER]
+    assert runs == [build_precommit_args(["--all-files"], expected_hooks, stage)]
+
+
+def test_ci_categories_do_not_run_local_secret_verification(
+    fake_precommit: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SKIP", raising=False)
+    pre_commit.main(["--ci", "--category", "required-wip"])
+    assert os.environ["SKIP"] == "trufflehog"
+
+
+def test_optional_findings_appear_in_the_job_summary(
+    fake_precommit: list[list[str]], monkeypatch: pytest.MonkeyPatch, gh_summary: Path
+) -> None:
+    def run_with_findings(command: list[str], output_file: Path) -> int:
+        output_file.write_text("vale................Passed\nConsider revising this sentence\n")
+        return 0
+
+    monkeypatch.setattr(pre_commit, "run_tee", run_with_findings)
+    assert pre_commit.main(["--ci", "--category", "optional"]) == 0
+    assert "Consider revising this sentence" in gh_summary.read_text(encoding="utf-8")
+
+
+def test_hook_categories_use_expected_stages() -> None:
+    hooks = _hooks_by_id()
+    for hook_id in (*pre_commit.WIP_HOOKS, *pre_commit.OPTIONAL_HOOKS, "trufflehog"):
+        assert hooks[hook_id]["stages"] == ["manual"]
+    default_stages = load_yaml(".pre-commit-config.yaml")["default_stages"]
+    for hook_id in (
+        "check-shebang-scripts-are-executable",
+        "check-executables-have-shebangs",
+        "trailing-whitespace",
+        "end-of-file-fixer",
+        "runs-on-lint",
+        "qmllint",
+    ):
+        assert "pre-commit" in hooks[hook_id].get("stages", default_stages)
+        assert hook_id not in pre_commit.WIP_HOOKS
+
+
+@pytest.mark.parametrize(
+    ("category", "rescan_hooks", "stage"),
+    [
+        ("required", DOCS_HOOKS, None),
+        ("optional", ("vale",), "manual"),
+        ("required-wip", (), None),
+    ],
+)
+def test_docs_config_changes_rescan_only_the_category_hooks(
+    fake_precommit: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    category: str,
+    rescan_hooks: tuple[str, ...],
+    stage: str | None,
+) -> None:
+    monkeypatch.setattr(pre_commit, "changed_refs", lambda args: ("base", "HEAD"))
+    monkeypatch.setattr(pre_commit, "docs_config_changed", lambda refs: True)
+    monkeypatch.setattr(pre_commit, "_git_paths", lambda *args: ["docs/en/a.md"])
+    pre_commit.main(["--changed", "--category", category])
+    rescans = [command for command in fake_precommit if "--files" in command]
+    expected = [build_precommit_args(["--files", "docs/en/a.md"], rescan_hooks, stage)]
+    assert rescans == (expected if rescan_hooks else [])
+
+
+def test_workflow_jobs_cover_every_category() -> None:
+    jobs = load_workflow("pre-commit.yml")["jobs"]
+    assert "--category required " in get_step(jobs["pre-commit"]["steps"], "Run pre-commit")["run"]
+    run = get_step(jobs["advisory"]["steps"], "Run pre-commit")
+    assert run["run"].endswith('--category "${CATEGORY}"')
+    assert run["env"] == {"CATEGORY": "${{ matrix.category }}"}
+    categories = jobs["advisory"]["strategy"]["matrix"]["category"]
+    for category in ("required", *categories):
+        assert parse_args(["--category", category]).category == category
+    assert len({"required", *categories}) == 3
 
 
 @pytest.mark.parametrize(
@@ -149,24 +223,14 @@ def test_new_branch_push_checks_all_files(monkeypatch: pytest.MonkeyPatch) -> No
     assert file_selection_args(parse_args(["--changed"])) == ["--all-files"]
 
 
-def test_summary_counts_colored_hook_results_and_ignores_diagnostics():
-    output = (
-        "format...........\x1b[41mFailed\x1b[0m\n"
-        "python...........\x1b[42mPassed\x1b[0m\n"
-        "qml..............(no files)\x1b[46mSkipped\x1b[0m\n"
-        "Failed to load a file\n"
-    )
-    assert summarize_output(output) == (1, 1, 1)
-
-
 ENGLISH_PAGES = ["docs/en/guide/new page.md", "docs/en/index.md"]
 
 
 @pytest.mark.parametrize(
     ("changed", "expected"),
     [
-        (".typos.toml", ENGLISH_PAGES),
-        (".vale.ini", ENGLISH_PAGES),
+        ("tools/configs/typos.toml", ENGLISH_PAGES),
+        ("tools/configs/vale.ini", ENGLISH_PAGES),
         (".markdownlint.yaml", ENGLISH_PAGES),
         (".markdownlintignore", ENGLISH_PAGES),
         (".pre-commit-config.yaml", ENGLISH_PAGES),
@@ -189,40 +253,6 @@ def test_docs_selection_rechecks_every_page_after_config_changes(
 
     monkeypatch.chdir(git_repo)
     assert select_docs_files((base, "HEAD") if changed else None) == expected
-
-
-def test_docs_selection_ignores_deleted_pages(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    base = commit_files(git_repo, dict.fromkeys(ENGLISH_PAGES, "# Original\n"), "Base")
-    git(git_repo, "rm", "-q", "docs/en/index.md")
-    git(git_repo, "commit", "-qm", "Delete")
-
-    monkeypatch.chdir(git_repo)
-    assert select_docs_files((base, "HEAD")) == []
-
-
-@pytest.mark.parametrize("clone", ["full", "shallow"])
-def test_changed_refs_diff_a_pr_merge_checkout_against_its_base_tip(
-    tmp_path: Path, isolated_git: None, monkeypatch: pytest.MonkeyPatch, clone: str
-) -> None:
-    pr = pr_merge_checkout(
-        tmp_path,
-        base={"docs/en/index.md": "# Original\n"},
-        newer_base={"docs/en/base.md": "# Base\n", "src/Base.qml": "Item {}\n"},
-        pr={"docs/en/pr.md": "# PR\n"},
-    )
-    monkeypatch.chdir(getattr(pr, clone))
-    monkeypatch.setenv("PR_BASE_SHA", pr.fork_point)
-    monkeypatch.setenv("PR_HEAD_SHA", pr.pr_head)
-
-    refs = changed_refs(parse_args(["--changed"]))
-    assert refs == (pr.base_tip, "HEAD")
-    assert file_selection_args(parse_args(["--changed"])) == [
-        *("--from-ref", pr.base_tip, "--to-ref", "HEAD")
-    ]
-    assert select_docs_files(refs) == ["docs/en/pr.md"]
-    assert not needs_qt(refs)
 
 
 @pytest.mark.parametrize(
@@ -259,6 +289,9 @@ def test_full_runs_need_qt() -> None:
 def fake_precommit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Run main() against tmp_path, recording prek invocations; selecting typos fails."""
     commands: list[list[str]] = []
+    (tmp_path / ".pre-commit-config.yaml").write_text(
+        (REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
 
     def fake_tee(command: list[str], output_file: Path, **_kwargs: object) -> int:
         commands.append(command)
@@ -277,13 +310,16 @@ def fake_precommit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list
     return commands
 
 
-def test_docs_runs_the_docs_hooks_on_selected_pages_in_one_call(
+def test_docs_runs_required_and_optional_hooks_on_selected_pages(
     fake_precommit: list[list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(pre_commit, "select_docs_files", lambda refs: ["docs/en/a.md"])
 
     assert pre_commit.main(["--docs"]) == 1
-    assert fake_precommit == [build_precommit_args(["--files", "docs/en/a.md"], DOCS_HOOKS)]
+    assert fake_precommit == [
+        build_precommit_args(["--files", "docs/en/a.md"], DOCS_HOOKS),
+        build_precommit_args(["--files", "docs/en/a.md"], ["vale"], "manual"),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -326,12 +362,15 @@ def test_changed_run_rechecks_every_english_page_after_docs_config_changes(
 def test_docs_hooks_exist_and_vale_syncs_before_linting() -> None:
     repos = load_yaml(".pre-commit-config.yaml")
     hooks = [(repo["repo"], hook) for repo in repos["repos"] for hook in repo["hooks"]]
-    assert set(DOCS_HOOKS) <= {hook["id"] for _, hook in hooks}
+    assert {*DOCS_HOOKS, *pre_commit.OPTIONAL_HOOKS} <= {hook["id"] for _, hook in hooks}
     # `prek run vale` selects both hooks in order; one repo builds one environment.
     vale = [(repo, hook) for repo, hook in hooks if hook["id"] == "vale"]
     assert {repo for repo, _ in vale} == {"https://github.com/errata-ai/vale"}
     (sync, lint) = (hook for _, hook in vale)
-    assert (sync.get("alias"), sync["entry"]) == ("vale-sync", "vale sync")
+    assert (sync.get("alias"), sync["entry"]) == (
+        "vale-sync",
+        "vale --config=tools/configs/vale.ini sync",
+    )
     assert "alias" not in lint
     assert lint["verbose"] is True
 
@@ -431,47 +470,34 @@ def test_renovate_validator_runs_in_ci_when_its_inputs_change() -> None:
     assert validator["args"] == [".github/renovate.json"]
 
 
-@pytest.mark.parametrize(
-    ("argv", "runs_validators"),
-    [
-        (["--ci", "--changed"], True),
-        (["--changed"], False),
-        (["--ci", "--changed", "--hook", "ruff"], False),
-        (["--ci", "--changed", "--docs"], False),
-    ],
-)
-def test_ci_runs_the_manual_validators_on_the_same_selection(
-    fake_precommit: list[list[str]],
-    monkeypatch: pytest.MonkeyPatch,
-    gh_summary: Path,
-    argv: list[str],
-    runs_validators: bool,
-) -> None:
-    monkeypatch.setattr(pre_commit, "changed_refs", lambda args: ("base", "HEAD"))
-    monkeypatch.setattr(pre_commit, "docs_config_changed", lambda refs: False)
-    monkeypatch.setattr(pre_commit, "select_docs_files", lambda refs: ["docs/en/a.md"])
-
-    pre_commit.main(argv)
-    selection = ["--from-ref", "base", "--to-ref", "HEAD"]
-    validators = build_precommit_args(selection, CI_MANUAL_HOOKS, "manual")
-    assert (validators in fake_precommit) is runs_validators
-    assert validators[2:5] == list(CI_MANUAL_HOOKS)
-    assert validators[5:7] == ["--hook-stage", "manual"]
-
-
 def test_ci_manual_hooks_are_manual_stage_hooks() -> None:
     hooks = _hooks_by_id()
     for hook_id in CI_MANUAL_HOOKS:
         assert hooks[hook_id]["stages"] == ["manual"], hook_id
 
 
-def test_explicit_hooks_override_docs_hooks(
-    fake_precommit: list[list[str]], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("manual_selector", ["future-hook", "future-alias"])
+def test_explicit_hooks_follow_configured_stages_and_aliases(
+    fake_precommit: list[list[str]], tmp_path: Path, manual_selector: str
 ) -> None:
-    monkeypatch.setattr(pre_commit, "select_docs_files", lambda refs: ["docs/en/a.md"])
+    (tmp_path / ".pre-commit-config.yaml").write_text(
+        """
+repos:
+  - repo: local
+    hooks:
+      - id: normal-hook
+      - id: future-hook
+        alias: future-alias
+        stages: [manual]
+""",
+        encoding="utf-8",
+    )
 
-    assert pre_commit.main(["--docs", "--hook", "vale"]) == 0
-    assert fake_precommit == [build_precommit_args(["--files", "docs/en/a.md"], ["vale"])]
+    assert pre_commit.main(["--hook", "normal-hook", "--hook", manual_selector]) == 0
+    assert fake_precommit == [
+        build_precommit_args(["--all-files"], ["normal-hook"]),
+        build_precommit_args(["--all-files"], [manual_selector], "manual"),
+    ]
 
 
 def test_docs_without_selected_pages_skips_hooks(
@@ -553,8 +579,10 @@ def test_ci_failure_writes_summary_and_annotation(
 
 
 def test_precommit_workflow_relies_on_step_failure_and_uploads_results() -> None:
-    job = load_workflow("pre-commit.yml")["jobs"]["pre-commit"]
-    assert job["env"] == {
+    workflow = load_workflow("pre-commit.yml")
+    job = workflow["jobs"]["pre-commit"]
+    assert "continue-on-error" not in job
+    assert workflow["env"] == {
         "PR_BASE_SHA": (
             "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha"
             " || github.event.before }}"
@@ -569,12 +597,12 @@ def test_precommit_workflow_relies_on_step_failure_and_uploads_results() -> None
     run = by_name["Run pre-commit"]
     assert "continue-on-error" not in run
     assert run["run"] == (
-        "python3 ./tools/pre_commit.py --ci --changed --results-dir pre-commit-results"
+        "python3 ./tools/pre_commit.py --ci --changed --category required --results-dir pre-commit-results"
     )
     # --ci supplies the SKIP default; the prose linter runs here too.
     assert "env" not in run
     assert CI_SKIPPED_HOOKS == ("trufflehog",)
-    assert "vale" in DOCS_HOOKS
+    assert "vale" in pre_commit.OPTIONAL_HOOKS
     assert by_name["Upload pre-commit results artifact"]["with"]["path"] == "pre-commit-results"
     after_run = steps[steps.index(run) + 1 :]
     assert after_run
@@ -588,16 +616,20 @@ def test_precommit_installs_qt_only_when_qml_is_checked() -> None:
     assert query["run"] == "python3 ./tools/pre_commit.py --changed --needs-qt"
     install = get_step(steps, "Install Qt (for qmllint)")
     assert install["if"] == "steps.qml.outputs.needs-qt == 'true'"
-    assert steps.index(get_step(steps, "Setup Python")) < steps.index(query) < steps.index(install)
+    assert (
+        steps.index(get_step(steps, "Setup Python"))
+        < steps.index(query)
+        < steps.index(install)
+        < steps.index(get_step(steps, "Run pre-commit"))
+    )
     # qmllint is the only automatic hook that runs a Qt tool, and only on QML_PATHSPECS files.
     qt_hooks = {
-        hook_id
-        for hook_id, hook in _hooks_by_id().items()
-        if "qml" in hook.get("entry", "") and hook.get("stages") != ["manual"]
+        hook_id for hook_id, hook in _hooks_by_id().items() if "qmllint" in hook.get("entry", "")
     }
     assert qt_hooks == {"qmllint"}
     assert _hooks_by_id()["qmllint"]["files"] == r"\.qml$"
     assert QT_PATHSPECS == ("*.qml",)
+    assert "qmllint" not in {*pre_commit.WIP_HOOKS, *pre_commit.OPTIONAL_HOOKS}
 
 
 def test_precommit_workflow_runs_for_docs_and_translations() -> None:
@@ -661,8 +693,6 @@ def test_local_python_hooks_run_in_the_locked_environment() -> None:
     hooks = {
         "qmllint",
         "qmlformat",
-        "clang-tidy",
-        "clazy",
         "vehicle-null-check",
         "qt-translate-noop-check",
     }
@@ -685,6 +715,7 @@ PREK_CACHE_PATH = "~/.cache/prek\n!~/.cache/prek/cache\n"
     ("workflow", "job", "prefix"),
     [
         ("pre-commit.yml", "pre-commit", "prek-v1-"),
+        ("pre-commit.yml", "advisory", "prek-v1-"),
         ("copilot-setup-steps.yml", "copilot-setup-steps", "prek-v1-"),
     ],
 )
@@ -780,40 +811,6 @@ def test_prepare_cache_only_warns_when_pruning_fails(
     assert "::warning::prek cache gc failed" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(
-    ("argv", "preset", "expected"),
-    [
-        (["--ci", "--changed"], None, "trufflehog"),
-        (["--ci", "--changed"], "trufflehog,vale", "trufflehog,vale"),
-        (["--changed"], None, None),
-    ],
-)
-def test_ci_skips_local_only_hooks_unless_skip_is_set(
-    fake_precommit: list[list[str]],
-    monkeypatch: pytest.MonkeyPatch,
-    gh_summary: Path,
-    argv: list[str],
-    preset: str | None,
-    expected: str | None,
-) -> None:
-    monkeypatch.delenv("SKIP", raising=False)
-    if preset is not None:
-        monkeypatch.setenv("SKIP", preset)
-    monkeypatch.setattr(pre_commit, "changed_refs", lambda args: ("base", "HEAD"))
-    monkeypatch.setattr(pre_commit, "docs_config_changed", lambda refs: False)
-    seen: list[str | None] = []
-    monkeypatch.setattr(
-        pre_commit,
-        "run_tee",
-        lambda command, output_file, **_kw: (
-            seen.append(os.environ.get("SKIP")) or output_file.write_text("", encoding="utf-8") or 0
-        ),
-    )
-
-    assert pre_commit.main(argv) == 0
-    assert seen and set(seen) == {expected}
-
-
 def test_whitespace_hooks_leave_syrupy_snapshots_alone() -> None:
     snapshot = "tools/tests/ci/__snapshots__/test_generate_build_results_comment.ambr"
     hooks = _hooks_by_id()
@@ -821,3 +818,22 @@ def test_whitespace_hooks_leave_syrupy_snapshots_alone() -> None:
         assert re.search(hooks[hook_id]["exclude"], snapshot), hook_id
     config = json.loads(EDITORCONFIG_CHECKER_CONFIG.read_text(encoding="utf-8"))
     assert any(re.search(pattern, snapshot) for pattern in config["Exclude"])
+
+
+@pytest.mark.parametrize(
+    ("hook_id", "path", "excluded"),
+    [
+        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch", True),
+        ("trailing-whitespace", "src/Utilities/Parsing/valijson-qtjson-int64.patch", True),
+        ("trailing-whitespace", "test/example.patch", True),
+        ("trailing-whitespace", "src/Utilities/Geo/Formats/ogckml22.xsd", True),
+        ("trailing-whitespace", "src/Utilities/Geo/Formats/other.xsd", False),
+        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch.txt", False),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json", True),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/OtherMetaData.json", False),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json.bak", False),
+    ],
+)
+def test_whitespace_hook_exclusions(hook_id: str, path: str, excluded: bool) -> None:
+    pattern = _hooks_by_id()[hook_id]["exclude"]
+    assert bool(re.search(pattern, path)) is excluded

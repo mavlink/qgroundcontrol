@@ -8,7 +8,16 @@ class NTRIPSourceTableTest : public UnitTest
 
 private slots:
     void _parseSTRLine();
+    void _rowSaysWhatTheStreamNeeds_data();
+    void _rowSaysWhatTheStreamNeeds();
+    void _unusableRowSaysWhy_data();
+    void _unusableRowSaysWhy();
+    void _nameFilterNarrowsSortedRows();
     void _parseFullTable();
+    void _shortRow_data();
+    void _shortRow();
+    void _rowShowsOnlyWhatPrints_data();
+    void _rowShowsOnlyWhatPrints();
     void _updateDistancesAll();
     void _singleMountpointDistanceNotification();
     void _emptyTable();

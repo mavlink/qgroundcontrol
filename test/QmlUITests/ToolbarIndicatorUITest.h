@@ -35,6 +35,8 @@ private slots:
     void _testRebootRequiredIndicator_data();
     void _testRebootRequiredIndicator();
     void _testIndicatorDrawerClosesOnVehicleDisconnect();
+    void _testRemoteIDLocationErrorLeadsToItsSettings();
+    void _testGPSSignalsOpenAnalyzePage();
     void _testVehicleMessagesMarkReadAndClear();
     void _testMockLinkBootStatusTextShowsNonCriticalIndicator();
     void _testChecklistBadgeShownBesideOtherProblems();
@@ -51,13 +53,12 @@ private:
     /// Shared implementation: connect a MockLink via \a factory and cycle
     /// through every visible toolbar indicator.
     /// \a vehicleName is used only in QVERIFY2 failure messages.
-    void _runIndicatorTest(const std::function<MockLink *()> &factory,
-                           const QString &vehicleName);
+    void _runIndicatorTest(const std::function<MockLink*()>& factory, const QString& vehicleName);
 
     /// Open the drawer for \a indicatorItem, verify it opens, expand it when
     /// \a expectExpand is true (failing if the button is absent), then close
     /// it with Escape.  Returns true on success.
-    bool _exerciseIndicator(QQuickItem *indicatorItem, const QString &indicatorName, bool expectExpand);
+    bool _exerciseIndicator(QQuickItem* indicatorItem, const QString& indicatorName, bool expectExpand);
 
     /// Starts the UI and connects a PX4 MockLink for the checklist tests. Returns false if setup failed.
     bool _startChecklistUI(QPointer<MockLink>& mockLink, Vehicle*& vehicle);

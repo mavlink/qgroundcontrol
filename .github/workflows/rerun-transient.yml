@@ -1,0 +1,63 @@
+name: Rerun Transient Failures
+
+on:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] reads completed runs' logs with default-branch code; runs nothing from them
+    # GitHub requires literal workflow names here: the builds that download the most.
+    workflows:
+      - Linux
+      - Windows
+      - MacOS
+      - Android
+      - iOS
+      - Docker
+      - Dev Container
+      - VM Builds
+      - Quick Start
+    types: [completed]
+    # Never a release tag: its builds upload to the stores, so they must not run twice.
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun Failed Jobs
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    # One at a time per workflow, whose newest run the script compares with.
+    concurrency:
+      group: rerun-transient-${{ github.event.workflow_run.workflow_id }}
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Required to rerun a workflow's jobs.
+      actions: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/build-config.json
+            tools/_bootstrap.py
+            tools/ci
+            tools/common
+            tools/qgc_tools
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Rerun failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/reporting/rerun_transient.py

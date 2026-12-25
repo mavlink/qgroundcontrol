@@ -7,6 +7,7 @@
 #include "Checksums.h"
 
 namespace {
+
 template <size_t N>
 constexpr std::array<uint8_t, N - 1> ascii(const char (&text)[N])
 {
@@ -50,6 +51,7 @@ quint32 checksum(const QString& algorithm, std::span<const uint8_t> bytes)
     }
     return QGC::nmeaChecksum(bytes);
 }
+
 }  // namespace
 
 void ChecksumsTest::_knownAnswers_data()
@@ -60,8 +62,7 @@ void ChecksumsTest::_knownAnswers_data()
     const QByteArray check("123456789");
     QTest::newRow("fletcher8-empty") << QStringLiteral("fletcher8") << QByteArray() << 0U;
     QTest::newRow("fletcher8-check") << QStringLiteral("fletcher8") << check << 0x15ddU;
-    QTest::newRow("fletcher8-ubx-mon-ver-poll")
-        << QStringLiteral("fletcher8") << QByteArray::fromHex("0a040000") << 0x340eU;
+    QTest::newRow("fletcher8-ubx-mon-ver-poll") << QStringLiteral("fletcher8") << QByteArray::fromHex("0a040000") << 0x340eU;
     QTest::newRow("crc16-empty") << QStringLiteral("crc16Xmodem") << QByteArray() << 0U;
     QTest::newRow("crc16-check") << QStringLiteral("crc16Xmodem") << check << 0x31c3U;
     QTest::newRow("crc24q-empty") << QStringLiteral("crc24q") << QByteArray() << 0U;
@@ -69,8 +70,7 @@ void ChecksumsTest::_knownAnswers_data()
     QTest::newRow("crc32-empty") << QStringLiteral("crc32") << QByteArray() << 0U;
     QTest::newRow("crc32-check") << QStringLiteral("crc32") << check << 0xcbf43926U;
     QTest::newRow("nmea-empty") << QStringLiteral("nmea") << QByteArray() << 0U;
-    QTest::newRow("nmea-ublox-txt") << QStringLiteral("nmea") << QByteArray("GPTXT,01,01,02,u-blox ag - www.u-blox.com")
-                                    << 0x50U;
+    QTest::newRow("nmea-ublox-txt") << QStringLiteral("nmea") << QByteArray("GPTXT,01,01,02,u-blox ag - www.u-blox.com") << 0x50U;
 }
 
 void ChecksumsTest::_knownAnswers()
@@ -93,4 +93,4 @@ void ChecksumsTest::_splitInputMatchesContiguous()
     }
 }
 
-QGC_REGISTER_PORTABLE_TEST(ChecksumsTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(ChecksumsTest)

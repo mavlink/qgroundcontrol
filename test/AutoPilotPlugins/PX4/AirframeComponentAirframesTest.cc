@@ -5,7 +5,7 @@
 #include "AirframeComponentAirframes.h"
 #include "PX4AirframeLoader.h"
 
-UT_REGISTER_TEST(AirframeComponentAirframesTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(AirframeComponentAirframesTest)
 
 void AirframeComponentAirframesTest::_sortedTypesStandardFramesFirst()
 {
@@ -32,12 +32,10 @@ void AirframeComponentAirframesTest::_sortedTypesStandardFramesFirst()
     // The remaining groups follow in QMap key order (case-sensitive
     // alphabetical) with no duplicates of the priority entries
     for (int i = priorityNames.count(); i < sorted.count(); i++) {
-        QVERIFY2(!priorityNames.contains(sorted.at(i)->name),
-                 qPrintable(QStringLiteral("Priority group duplicated in remainder: %1").arg(sorted.at(i)->name)));
+        QVERIFY2(!priorityNames.contains(sorted.at(i)->name), qPrintable(QStringLiteral("Priority group duplicated in remainder: %1").arg(sorted.at(i)->name)));
         if (i > priorityNames.count()) {
             QVERIFY2(sorted.at(i - 1)->name < sorted.at(i)->name,
-                     qPrintable(QStringLiteral("Remainder not alphabetical: '%1' before '%2'")
-                                    .arg(sorted.at(i - 1)->name, sorted.at(i)->name)));
+                     qPrintable(QStringLiteral("Remainder not alphabetical: '%1' before '%2'").arg(sorted.at(i - 1)->name, sorted.at(i)->name)));
         }
     }
 }

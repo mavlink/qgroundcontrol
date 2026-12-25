@@ -5,14 +5,15 @@
 
 target_sources(
     ${CMAKE_PROJECT_NAME}
-    PRIVATE EventHandler.cc
-            EventHandler.h
-            HealthAndArmingCheckReport.cc
-            HealthAndArmingCheckReport.h
-            LibEvents.cc
-            LibEvents.h
-            MAVLinkEventManager.cc
-            MAVLinkEventManager.h
+    PRIVATE
+        EventHandler.cc
+        EventHandler.h
+        HealthAndArmingCheckReport.cc
+        HealthAndArmingCheckReport.h
+        LibEvents.cc
+        LibEvents.h
+        MAVLinkEventManager.cc
+        MAVLinkEventManager.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -24,18 +25,15 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 include(CPMPatchCache)
 
 set(_libevents_repository "https://github.com/mavlink/libevents.git")
-set(_libevents_tag 0ef305faa4cffdb09f01ca862ebfc108b7ff0cd5)
+set(_libevents_tag 759b546c54597694e8d3c9b2b248e64a04e32fa0)
 # Exposes the event ID on HealthAndArmingChecks::Check so warning acknowledgements survive changing message values.
 # Remove once upstream libevents provides it.
 set(_libevents_patch "${CMAKE_CURRENT_LIST_DIR}/libevents-check-event-id.patch")
 qgc_cpm_patch_cache_key(
     _libevents_cache_key
-    GIT_REPOSITORY
-    "${_libevents_repository}"
-    GIT_TAG
-    "${_libevents_tag}"
-    PATCHES
-    "${_libevents_patch}"
+    GIT_REPOSITORY "${_libevents_repository}"
+    GIT_TAG "${_libevents_tag}"
+    PATCHES "${_libevents_patch}"
 )
 
 CPMAddPackage(

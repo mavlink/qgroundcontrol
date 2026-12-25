@@ -43,8 +43,7 @@ void LabelledFactBrowseTest::_longPathStaysWithinContainer_test()
     engine.addImportPath(QStringLiteral("qrc:/qml"));
     QQmlComponent component(&engine);
     component.setData(kBrowseInContainerQml, QUrl());
-    const std::unique_ptr<QObject> container(
-        component.createWithInitialProperties({{QStringLiteral("testFact"), QVariant::fromValue(&fact)}}));
+    const std::unique_ptr<QObject> container(component.createWithInitialProperties({{QStringLiteral("testFact"), QVariant::fromValue(&fact)}}));
     QVERIFY2(container, qPrintable(component.errorString()));
 
     const auto* const browse = container->findChild<QQuickItem*>(QStringLiteral("browse"));
@@ -52,10 +51,8 @@ void LabelledFactBrowseTest::_longPathStaysWithinContainer_test()
 
     for (const QQuickItem* child : browse->childItems()) {
         QVERIFY2(child->x() + child->width() <= kContainerWidth,
-                 qPrintable(QStringLiteral("a browse control child ends at %1, past the %2 px container")
-                                .arg(child->x() + child->width())
-                                .arg(kContainerWidth)));
+                 qPrintable(QStringLiteral("a browse control child ends at %1, past the %2 px container").arg(child->x() + child->width()).arg(kContainerWidth)));
     }
 }
 
-UT_REGISTER_TEST(LabelledFactBrowseTest, TestLabel::Unit)
+UT_REGISTER_TEST(LabelledFactBrowseTest)

@@ -1,11 +1,11 @@
 #include "GeoSceneTest.h"
 
+#include <cmath>
+
 #include <QtCore/QPointF>
 #include <QtCore/QVariant>
 #include <QtCore/qnumeric.h>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
@@ -123,6 +123,16 @@ void GeoSceneTest::_scenePositionFor()
     withAltitude.setAltitude(100.0);
     const QVector3D elevated = scene.scenePositionFor(withAltitude);
     QCOMPARE_LT(qAbs(elevated.z() - (100.0 * scene.verticalScale())), 0.01);
+
+    // A coordinate across the antimeridian from the view is next to it, not a world away
+    for (const double side : {1.0, -1.0}) {
+        camera.setCenter(QGeoCoordinate(0, side * 179.999));
+        const QGeoCoordinate across(0, side * -179.999);
+        QCOMPARE_LT(qAbs(scene.scenePositionFor(across).x()), 500.0f);
+        const QVariant screen = scene.screenPositionFor(across);
+        QVERIFY(screen.isValid());
+        QVERIFY(QRectF(QPointF(0, 0), kViewport).contains(screen.toPointF()));
+    }
 }
 
 void GeoSceneTest::_screenPositionFor()
@@ -170,8 +180,7 @@ void GeoSceneTest::_centerElevationInMeters()
     // internally: must match the camera-level solve fed scene units
     const QGeoCoordinate sceneSolve = scene.centerForCoordinateAtScreenPoint(target, screenPos, elevationMeters);
     const double renderedScale = scene.verticalScale() * scene.terrainScale();
-    const QGeoCoordinate cameraSolve = camera.centerForCoordinateAtScreenPoint(
-        target, screenPos, target.altitude() * renderedScale, elevationMeters * renderedScale);
+    const QGeoCoordinate cameraSolve = camera.centerForCoordinateAtScreenPoint(target, screenPos, target.altitude() * renderedScale, elevationMeters * renderedScale);
     QVERIFY(sceneSolve.isValid());
     QCOMPARE_LT(sceneSolve.distanceTo(cameraSolve), 0.01);
 }
@@ -207,4 +216,4 @@ void GeoSceneTest::_solveRoundTrip()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoSceneTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GeoSceneTest)

@@ -1,6 +1,6 @@
 #include "SysStatusSensorInfoTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "QGCMAVLink.h"
 #include "SysStatusSensorInfo.h"
@@ -68,7 +68,7 @@ void SysStatusSensorInfoTest::_sensorOrdering_test()
     // Gyro (bit 0): enabled + healthy → "Normal"
     // Accel (bit 1): enabled + NOT healthy → "Error"
     // Mag (bit 2): NOT enabled → "Disabled"
-    const uint32_t gyro = MAV_SYS_STATUS_SENSOR_3D_GYRO;   // 0x01
+    const uint32_t gyro = MAV_SYS_STATUS_SENSOR_3D_GYRO;    // 0x01
     const uint32_t accel = MAV_SYS_STATUS_SENSOR_3D_ACCEL;  // 0x02
     const uint32_t mag = MAV_SYS_STATUS_SENSOR_3D_MAG;      // 0x04
 
@@ -91,7 +91,6 @@ void SysStatusSensorInfoTest::_sensorInfoChangedSignal_test()
 {
     SysStatusSensorInfo info;
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     const uint32_t gyro = MAV_SYS_STATUS_SENSOR_3D_GYRO;
     info.update(_makeSysStatus(gyro, gyro, gyro));
@@ -107,7 +106,6 @@ void SysStatusSensorInfoTest::_noSignalOnSameState_test()
     info.update(status);
 
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     // Same state again — should NOT emit
     info.update(status);
@@ -138,7 +136,7 @@ void SysStatusSensorInfoTest::_multipleSensors_test()
     const uint32_t gyro = MAV_SYS_STATUS_SENSOR_3D_GYRO;
     const uint32_t accel = MAV_SYS_STATUS_SENSOR_3D_ACCEL;
     const uint32_t mag = MAV_SYS_STATUS_SENSOR_3D_MAG;
-    const uint32_t baro = MAV_SYS_STATUS_SENSOR_ABSOLUTE_PRESSURE; // 0x08
+    const uint32_t baro = MAV_SYS_STATUS_SENSOR_ABSOLUTE_PRESSURE;  // 0x08
     const uint32_t gps = MAV_SYS_STATUS_SENSOR_GPS;                 // 0x20
 
     const uint32_t present = gyro | accel | mag | baro | gps;
@@ -151,7 +149,7 @@ void SysStatusSensorInfoTest::_multipleSensors_test()
     QCOMPARE(info.sensorStatus().count(), 5);
 
     // All healthy
-    for (const QString &status : info.sensorStatus()) {
+    for (const QString& status : info.sensorStatus()) {
         QCOMPARE(status, QStringLiteral("Normal"));
     }
 }
@@ -163,7 +161,6 @@ void SysStatusSensorInfoTest::_updateExistingSensorFlipsHealth_test()
 
     info.update(_makeSysStatus(gyro, gyro, gyro));
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     info.update(_makeSysStatus(gyro, gyro, 0));
 
@@ -178,7 +175,6 @@ void SysStatusSensorInfoTest::_updateExistingSensorDisables_test()
 
     info.update(_makeSysStatus(gyro, gyro, gyro));
     QSignalSpy spy(&info, &SysStatusSensorInfo::sensorInfoChanged);
-    QVERIFY(spy.isValid());
 
     info.update(_makeSysStatus(gyro, 0, 0));
 
@@ -215,4 +211,4 @@ void SysStatusSensorInfoTest::_sensorNamesOrderingMirrorsStatusOrder_test()
     QCOMPARE(info.sensorStatus(), expectedStatus);
 }
 
-UT_REGISTER_TEST(SysStatusSensorInfoTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SysStatusSensorInfoTest)

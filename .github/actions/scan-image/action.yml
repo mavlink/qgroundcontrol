@@ -1,0 +1,104 @@
+name: Scan image
+description: >-
+  Upload the Grype findings for a container image, whose SBOM it writes to image-sbom.cdx.json, or
+  for an existing SBOM to code scanning. A pull request uploads and saves nothing, and fails when
+  the scan could not run
+inputs:
+  image:
+    description: Local image reference; or set sbom
+    required: false
+    default: ""
+  sbom:
+    description: SBOM file to scan instead of an image
+    required: false
+    default: ""
+  category:
+    description: Code scanning category, unique per scan
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Syft
+      if: inputs.sbom == ''
+      id: install-syft
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" syft
+
+    - name: Generate image SBOM
+      if: inputs.sbom == ''
+      uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      with:
+        image: ${{ inputs.image }}
+        syft-version: v${{ steps.install-syft.outputs.version }}
+        format: cyclonedx-json
+        output-file: image-sbom.cdx.json
+        upload-artifact: false
+        upload-release-assets: false
+
+    # As in setup-python, which not every caller runs.
+    - name: Detect Actions cache backend
+      if: env.QGC_ACTIONS_CACHE_BACKEND == ''
+      uses: actions/github-script@v9
+      with:
+        script: await exec.exec('python3', ['tools/ci/cache/cache_backend.py'])
+
+    # The last build's vulnerability database, for when Anchore's server fails. Only on RunsOn's S3
+    # backend: a new 240 MB copy each day would push compiler caches out of GitHub's.
+    - name: Restore vulnerability database
+      id: database-cache
+      if: env.QGC_ACTIONS_CACHE_BACKEND == 's3'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/grype-db.tar.zst
+        # Never an exact match, so the newest copy is restored.
+        key: grype-db-v6-newest
+        restore-keys: grype-db-v6-
+
+    - name: Install Grype
+      id: install-grype
+      shell: bash
+      run: >-
+        python3 "${GITHUB_WORKSPACE}/tools/ci/security/install_anchore_tool.py" grype
+        --database "${RUNNER_TEMP}/grype-db.tar.zst"
+
+    # A pull request scans only to try a change to the scan, so a skipped one is not a pass.
+    - name: Require the scan on pull requests
+      if: github.event_name == 'pull_request' && steps.install-grype.outputs.database != 'true'
+      shell: bash
+      run: |
+        echo "::error::The image was not scanned; see the Install Grype step"
+        exit 1
+
+    - name: Scan image
+      if: steps.install-grype.outputs.database == 'true'
+      id: grype
+      uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      with:
+        grype-version: ${{ steps.install-grype.outputs.version }}
+        sbom: ${{ inputs.sbom || 'image-sbom.cdx.json' }}
+        fail-build: false
+        severity-cutoff: high
+        only-fixed: true
+        output-format: sarif
+      env:
+        # Already as current as it could be made.
+        GRYPE_DB_AUTO_UPDATE: 'false'
+
+    - name: Save vulnerability database
+      if: >-
+        github.event_name != 'pull_request' &&
+        env.QGC_ACTIONS_CACHE_BACKEND == 's3' && steps.install-grype.outputs.digest != '' &&
+        steps.database-cache.outputs.cache-matched-key != format('grype-db-v6-{0}', steps.install-grype.outputs.digest)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/grype-db.tar.zst
+        key: grype-db-v6-${{ steps.install-grype.outputs.digest }}
+
+    - name: Upload image scan to GitHub Security
+      if: github.event_name != 'pull_request' && steps.install-grype.outputs.database == 'true'
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.grype.outputs.sarif }}
+        category: ${{ inputs.category }}

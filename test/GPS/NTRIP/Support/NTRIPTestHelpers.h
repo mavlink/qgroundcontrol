@@ -5,13 +5,18 @@
 #include <QtCore/QString>
 #include <QtTest/QSignalSpy>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPError.h"
 #include "RTCMFramer.h"
 
 /// The NTRIP suites' loopback caster configuration, HTTP response builders, readers for the NTRIPTransport signal
 /// payloads, and exact log expectations.
 namespace GPSTest {
+
+inline QRegularExpression repeatedInVersion1()
+{
+    return QRegularExpression(QStringLiteral("repeating the request in NTRIP version 1 form"));
+}
 
 /// Plain-TCP configuration for a caster on 127.0.0.1 serving @a mountpoint.
 inline NTRIPConnectionConfig connectionConfig(int port = 2101, const QString& mountpoint = QStringLiteral("TEST"))
@@ -29,12 +34,16 @@ inline QByteArray okResponse(const QByteArray& body)
     return "HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
 }
 
+inline QByteArray httpChunk(const QByteArray& body)
+{
+    return QByteArray::number(body.size(), 16) + "\r\n" + body + "\r\n";
+}
+
 /// A 200 response carrying @a body as one chunk of the HTTP/1.1 chunked transfer coding, followed by the last chunk
 /// when @a complete.
 inline QByteArray okChunkedResponse(const QByteArray& body, bool complete = true)
 {
-    return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + QByteArray::number(body.size(), 16) + "\r\n" +
-           body + "\r\n" + (complete ? QByteArray("0\r\n\r\n") : QByteArray());
+    return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + httpChunk(body) + (complete ? QByteArray("0\r\n\r\n") : QByteArray());
 }
 
 /// The failure of the @a emission-th NTRIPTransport::error() recorded by @a errors.

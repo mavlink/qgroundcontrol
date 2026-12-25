@@ -5,29 +5,32 @@
 class VehicleRPMFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *rpm1 READ rpm1 CONSTANT)
-    Q_PROPERTY(Fact *rpm2 READ rpm2 CONSTANT)
-    Q_PROPERTY(Fact *rpm3 READ rpm3 CONSTANT)
-    Q_PROPERTY(Fact *rpm4 READ rpm4 CONSTANT)
-    Q_PROPERTY(Fact *rpmSensor1 READ rpmSensor1 CONSTANT)
-    Q_PROPERTY(Fact *rpmSensor2 READ rpmSensor2 CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* rpm1       READ rpm1       CONSTANT)
+    Q_PROPERTY(Fact* rpm2       READ rpm2       CONSTANT)
+    Q_PROPERTY(Fact* rpm3       READ rpm3       CONSTANT)
+    Q_PROPERTY(Fact* rpm4       READ rpm4       CONSTANT)
+    Q_PROPERTY(Fact* rpmSensor1 READ rpmSensor1 CONSTANT)
+    Q_PROPERTY(Fact* rpmSensor2 READ rpmSensor2 CONSTANT)
+    // clang-format on
 
 public:
-    explicit VehicleRPMFactGroup(QObject *parent = nullptr);
+    explicit VehicleRPMFactGroup(QObject* parent = nullptr);
 
-    Fact *rpm1() { return &_rpm1Fact; }
-    Fact *rpm2() { return &_rpm2Fact; }
-    Fact *rpm3() { return &_rpm3Fact; }
-    Fact *rpm4() { return &_rpm4Fact; }
-    Fact *rpmSensor1() { return &_rpmSensor1Fact; }
-    Fact *rpmSensor2() { return &_rpmSensor2Fact; }
+    Fact* rpm1() { return &_rpm1Fact; }
+    Fact* rpm2() { return &_rpm2Fact; }
+    Fact* rpm3() { return &_rpm3Fact; }
+    Fact* rpm4() { return &_rpm4Fact; }
+    Fact* rpmSensor1() { return &_rpmSensor1Fact; }
+    Fact* rpmSensor2() { return &_rpmSensor2Fact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
-    void _handleRawRPM(const mavlink_message_t &message);
-    void _handleRPMSensor(const mavlink_message_t &message);
+    void _handleRawRPM(const mavlink_message_t& message);
+    void _handleRPMSensor(const mavlink_message_t& message);
 
     Fact _rpm1Fact = Fact(0, QStringLiteral("rpm1"), FactMetaData::valueTypeDouble);
     Fact _rpm2Fact = Fact(0, QStringLiteral("rpm2"), FactMetaData::valueTypeDouble);

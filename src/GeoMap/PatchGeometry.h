@@ -9,10 +9,10 @@
 
 #pragma once
 
+#include <array>
+
 #include <QtCore/QList>
 #include <QtQuick3D/QQuick3DGeometry>
-
-#include <array>
 
 #include "TileMath.h"
 
@@ -39,19 +39,21 @@ class PatchGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int gridSize READ gridSize WRITE setGridSize NOTIFY gridSizeChanged)
-    Q_PROPERTY(qreal span READ span WRITE setSpan NOTIFY spanChanged)
-    Q_PROPERTY(QList<float> heights READ heights WRITE setHeights NOTIFY heightsChanged)
-    Q_PROPERTY(QList<int> edgeLodDeltas READ edgeLodDeltas WRITE setEdgeLodDeltas NOTIFY edgeLodDeltasChanged)
-    Q_PROPERTY(HeightField* heightField READ heightField WRITE setHeightField NOTIFY heightFieldChanged)
+
+    // clang-format off
+    Q_PROPERTY(int          gridSize      READ gridSize      WRITE setGridSize      NOTIFY gridSizeChanged)
+    Q_PROPERTY(qreal        span          READ span          WRITE setSpan          NOTIFY spanChanged)
+    Q_PROPERTY(QList<float> heights       READ heights       WRITE setHeights       NOTIFY heightsChanged)
+    Q_PROPERTY(QList<int>   edgeLodDeltas READ edgeLodDeltas WRITE setEdgeLodDeltas NOTIFY edgeLodDeltasChanged)
+    Q_PROPERTY(HeightField* heightField   READ heightField   WRITE setHeightField   NOTIFY heightFieldChanged)
+    // clang-format on
 
 public:
     explicit PatchGeometry(QQuick3DObject* parent = nullptr);
 
     static constexpr int kMinGridSize = 1;
     static constexpr int kMaxGridSize = 256;
-    static constexpr double kSkirtDepthFraction =
-        0.05;  ///< base skirt depth (fraction of span); scaled by 2^maxEdgeDelta
+    static constexpr double kSkirtDepthFraction = 0.05;  ///< base skirt depth (fraction of span); scaled by 2^maxEdgeDelta
 
     int gridSize() const { return _gridSize; }
 
@@ -84,10 +86,7 @@ public:
     void setEdgeLodDeltas(int north, int south, int west, int east);
 
     /// QML-bindable form of the deltas: {north, south, west, east}
-    QList<int> edgeLodDeltas() const
-    {
-        return {_lodDelta[kNorth], _lodDelta[kSouth], _lodDelta[kWest], _lodDelta[kEast]};
-    }
+    QList<int> edgeLodDeltas() const { return {_lodDelta[kNorth], _lodDelta[kSouth], _lodDelta[kWest], _lodDelta[kEast]}; }
 
     void setEdgeLodDeltas(const QList<int>& deltas);
 

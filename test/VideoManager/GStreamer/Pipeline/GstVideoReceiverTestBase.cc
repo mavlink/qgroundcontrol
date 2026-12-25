@@ -58,18 +58,14 @@ GStreamer::GstElementPtr GstVideoReceiverTestBase::displayVideoSink(const GstVid
     return GStreamer::adoptElement(qvideosink ? GST_ELEMENT(gst_object_ref(qvideosink)) : nullptr);
 }
 
-void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver,
-                                          const std::shared_ptr<GstReceiverTest::Gate>& gate)
+void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate)
 {
     receiver->_postToWorker([gate](GstReceiverWorker& /*worker*/) { gate->wait(); });
 }
 
 void GstVideoReceiverTestBase::initTestCase()
 {
-    GStreamerTestBase::initTestCase();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(GStreamerTestBase::initTestCase());
 
     if (GstTest::initGStreamer().isEmpty()) {
         GSTTEST_SKIP_UNLESS_FACTORIES("appsrc", "mp4mux", "qtmux", "qtdemux");

@@ -125,8 +125,7 @@ void TerrainDataMonitor::_tellUser(const TerrainDataInfo& info, const TerrainCac
     // The publisher's notice says what was wrong with the data. What that did to this
     // installation, and what is left for the user to do, it cannot know.
     QStringList paragraphs;
-    paragraphs.append(
-        tr("An error in QGroundControl's terrain elevation data was corrected in version %1.").arg(info.version));
+    paragraphs.append(tr("An error in QGroundControl's terrain elevation data was corrected in version %1.").arg(info.version));
     if (!info.noticeText.isEmpty()) {
         paragraphs.append(tr("What changed: %1").arg(info.noticeText));
     }
@@ -147,22 +146,19 @@ void TerrainDataMonitor::_tellUser(const TerrainDataInfo& info, const TerrainCac
     qgcApp()->showAppMessage(paragraphs.join(QStringLiteral("\n\n")), tr("Terrain Data Corrected"));
 }
 
-void TerrainDataMonitor::_updateCachedVersion(const QString& version,
-                                              std::function<void(std::optional<TerrainCacheUpdate> update)> done)
+void TerrainDataMonitor::_updateCachedVersion(const QString& version, std::function<void(std::optional<TerrainCacheUpdate> update)> done)
 {
     getQGCMapEngine()->ensureInitialized();
 
-    QGCUpdateDataVersionTask* const task =
-        new QGCUpdateDataVersionTask(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), version);
+    QGCUpdateDataVersionTask* const task = new QGCUpdateDataVersionTask(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), version);
     // The cache worker thread emits the task's signals. With this object as their context, the
     // handlers are queued to its thread, the main one, where the tile sets and dialogs live.
-    (void) connect(task, &QGCUpdateDataVersionTask::versionUpdated, this,
-                   [done](bool tilesDeleted, const QList<quint64>& deletedSetIDs, const QStringList& deletedSetNames) {
-                       if (!deletedSetIDs.isEmpty()) {
-                           QGCMapEngineManager::instance()->removeDeletedTileSets(deletedSetIDs);
-                       }
-                       done(TerrainCacheUpdate{.tilesDeleted = tilesDeleted, .deletedTileSets = deletedSetNames});
-                   });
+    (void) connect(task, &QGCUpdateDataVersionTask::versionUpdated, this, [done](bool tilesDeleted, const QList<quint64>& deletedSetIDs, const QStringList& deletedSetNames) {
+        if (!deletedSetIDs.isEmpty()) {
+            QGCMapEngineManager::instance()->removeDeletedTileSets(deletedSetIDs);
+        }
+        done(TerrainCacheUpdate{.tilesDeleted = tilesDeleted, .deletedTileSets = deletedSetNames});
+    });
     (void) connect(task, &QGCMapTask::error, this, [done]() { done(std::nullopt); });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();

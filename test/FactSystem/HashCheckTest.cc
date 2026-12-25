@@ -32,7 +32,7 @@ void HashCheckTest::_deleteCacheFiles()
     const QDir cacheDir = ParameterManager::parameterCacheDir();
     if (cacheDir.exists()) {
         const QStringList cacheFiles = cacheDir.entryList(QStringList() << QStringLiteral("*.v2"), QDir::Files);
-        for (const QString &file : cacheFiles) {
+        for (const QString& file : cacheFiles) {
             QFile::remove(cacheDir.filePath(file));
         }
     }
@@ -40,12 +40,12 @@ void HashCheckTest::_deleteCacheFiles()
 
 void HashCheckTest::_connectAndWaitForParams()
 {
-    MultiVehicleManager *const vehicleMgr = MultiVehicleManager::instance();
+    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QVERIFY(vehicleMgr);
 
     QTRY_VERIFY_WITH_TIMEOUT(vehicleMgr->activeVehicle() != nullptr, TestTimeout::mediumMs());
 
-    Vehicle *const vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = vehicleMgr->activeVehicle();
     QVERIFY(vehicle);
 
     auto* parameterManager = vehicle->parameterManager();
@@ -62,9 +62,9 @@ void HashCheckTest::_disconnectAndSettle()
     UnitTest::settleEventLoopForCleanup();
 }
 
-MockLink *HashCheckTest::_startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode)
+MockLink* HashCheckTest::_startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode)
 {
-    auto *const mockConfig = new MockConfiguration(QStringLiteral("PX4 MockLink"));
+    auto* const mockConfig = new MockConfiguration(QStringLiteral("PX4 MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setIncrementVehicleId(false);
@@ -73,14 +73,14 @@ MockLink *HashCheckTest::_startPX4MockLinkNoIncrement(MockConfiguration::Failure
 
     SharedLinkConfigurationPtr config = LinkManager::instance()->addConfiguration(mockConfig);
     if (LinkManager::instance()->createConnectedLink(config)) {
-        return qobject_cast<MockLink *>(config->link());
+        return qobject_cast<MockLink*>(config->link());
     }
     return nullptr;
 }
 
-MockLink *HashCheckTest::_startPX4MockLinkHighLatency()
+MockLink* HashCheckTest::_startPX4MockLinkHighLatency()
 {
-    auto *const mockConfig = new MockConfiguration(QStringLiteral("PX4 HighLatency MockLink"));
+    auto* const mockConfig = new MockConfiguration(QStringLiteral("PX4 HighLatency MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setHighLatency(true);
@@ -88,7 +88,7 @@ MockLink *HashCheckTest::_startPX4MockLinkHighLatency()
 
     SharedLinkConfigurationPtr config = LinkManager::instance()->addConfiguration(mockConfig);
     if (LinkManager::instance()->createConnectedLink(config)) {
-        return qobject_cast<MockLink *>(config->link());
+        return qobject_cast<MockLink*>(config->link());
     }
     return nullptr;
 }
@@ -134,30 +134,27 @@ void HashCheckTest::_hashCheckMatrix_data()
     QTest::addColumn<bool>("xMissing");
 
     //                                          px4      hl       popC     chgP     delC     noResp   failNR   manRef    xHC      xCache   xPRL     xReady   xMiss
-    QTest::newRow("FirstConnect_NoCache")    << true  << false << false << false << false << false << false << false  << true  << false << false << true  << false;
-    QTest::newRow("Reconnect_CacheHit")      << true  << false << true  << false << false << false << false << false  << true  << true  << false << true  << false;
-    QTest::newRow("Reconnect_CacheMiss")     << true  << false << true  << true  << false << false << false << false  << true  << false << false << true  << false;
-    QTest::newRow("HashTimeout_CacheHit")    << true  << false << true  << false << false << true  << false << false  << true  << false << false << true  << false;
-    QTest::newRow("HashTimeout_NoCache")     << true  << false << false << false << false << true  << false << false  << true  << false << false << true  << false;
-    QTest::newRow("HashTimeout_CacheStale")  << true  << false << true  << true  << false << true  << false << false  << true  << false << false << true  << false;
-    QTest::newRow("BothTimersExhaust")       << true  << false << false << false << false << true  << true  << false  << true  << false << true  << false << false;
-    QTest::newRow("CacheDeleted_Between")    << true  << false << true  << false << true  << false << false << false  << true  << false << false << true  << false;
-    QTest::newRow("ManualRefresh")           << true  << false << false << false << false << false << false << true   << false << false << false << true  << false;
-    QTest::newRow("ArduPilot")              << false  << false << false << false << false << false << false << false  << false << false << false << true  << false;
-    QTest::newRow("HighLatency")             << true  << true  << false << false << false << false << false << false  << false << false << false << true  << true;
+    QTest::newRow("FirstConnect_NoCache") << true << false << false << false << false << false << false << false << true << false << false << true << false;
+    QTest::newRow("Reconnect_CacheHit") << true << false << true << false << false << false << false << false << true << true << false << true << false;
+    QTest::newRow("Reconnect_CacheMiss") << true << false << true << true << false << false << false << false << true << false << false << true << false;
+    QTest::newRow("HashTimeout_CacheHit") << true << false << true << false << false << true << false << false << true << false << false << true << false;
+    QTest::newRow("HashTimeout_NoCache") << true << false << false << false << false << true << false << false << true << false << false << true << false;
+    QTest::newRow("HashTimeout_CacheStale") << true << false << true << true << false << true << false << false << true << false << false << true << false;
+    QTest::newRow("BothTimersExhaust") << true << false << false << false << false << true << true << false << true << false << true << false << false;
+    QTest::newRow("CacheDeleted_Between") << true << false << true << false << true << false << false << false << true << false << false << true << false;
+    QTest::newRow("ManualRefresh") << true << false << false << false << false << false << false << true << false << false << false << true << false;
+    QTest::newRow("ArduPilot") << false << false << false << false << false << false << false << false << false << false << false << true << false;
+    QTest::newRow("HighLatency") << true << true << false << false << false << false << false << false << false << false << false << true << true;
 }
 
 void HashCheckTest::_hashCheckMatrix()
 {
     // ArduPilot and high-latency variants do not have a metadata source;
     // the resulting warning is expected for those rows.
-    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
-                     QRegularExpression("failed to load metadata"));
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     // BothTimersExhaust row: parameters never become ready, producing a showAppMessage for the timeout.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression("did not respond to request for parameters"));
-    ignoreLogMessage("FactSystem.ParameterManager", QtWarningMsg,
-                     QRegularExpression("did not respond to request for parameters"));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("did not respond to request for parameters"));
+    ignoreLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("did not respond to request for parameters"));
     QFETCH(bool, px4);
     QFETCH(bool, highLatency);
     QFETCH(bool, populateCache);
@@ -173,8 +170,7 @@ void HashCheckTest::_hashCheckMatrix()
     QFETCH(bool, xMissing);
 
     const MAV_AUTOPILOT firmwareType = px4 ? MAV_AUTOPILOT_PX4 : MAV_AUTOPILOT_ARDUPILOTMEGA;
-    const auto failMode = failNoResponse ? MockConfiguration::FailParamNoResponseToRequestList
-                                         : MockConfiguration::FailNone;
+    const auto failMode = failNoResponse ? MockConfiguration::FailParamNoResponseToRequestList : MockConfiguration::FailNone;
 
     // Phase 1: Clean slate
     _deleteCacheFiles();
@@ -198,17 +194,14 @@ void HashCheckTest::_hashCheckMatrix()
 
         _mockLink->clearReceivedMavlinkMessageCounts();
 
-        // refreshAllParameters() toggles parametersReady (false -> true) as
-        // the refresh state machine restarts and completes. Wait on the
-        // ready-transition rather than a fixed 100 ms sleep so the test
-        // advances as soon as the refresh is observable. The 100 ms ceiling
-        // matches the previous qWait bound so unexpected regressions still
-        // fail loudly.
-        QSignalSpy readySpy(_vehicle->parameterManager(),
-                            &ParameterManager::parametersReadyChanged);
+        // The parameters stay ready during a refresh, so only a value changed on the vehicle shows that it ran
+        const QString changedParam = QStringLiteral("BAT1_V_CHARGED");
+        constexpr float kChangedValue = 99.0f;
+        const Fact* const fact = _vehicle->parameterManager()->getParameter(MAV_COMP_ID_AUTOPILOT1, changedParam);
+        QCOMPARE_NE(fact->rawValue().toFloat(), kChangedValue);
+        _mockLink->setMockParamValue(MAV_COMP_ID_AUTOPILOT1, changedParam, kChangedValue);
         _vehicle->parameterManager()->refreshAllParameters();
-        (void) readySpy.wait(100);
-        QCoreApplication::processEvents();
+        QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toFloat(), kChangedValue, TestTimeout::mediumMs());
 
     } else if (highLatency) {
         _mockLink = _startPX4MockLinkHighLatency();
@@ -242,19 +235,17 @@ void HashCheckTest::_hashCheckMatrix()
             _mockLink->setHashCheckNoResponse(true);
         }
 
-        MultiVehicleManager *const vehicleMgr = MultiVehicleManager::instance();
+        MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
         QVERIFY(vehicleMgr);
 
         QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
         QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
 
-        Vehicle *const vehicle = vehicleMgr->activeVehicle();
+        Vehicle* const vehicle = vehicleMgr->activeVehicle();
         QVERIFY(vehicle);
 
         QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-        const int maxWaitMs = ParameterManager::kTestHashCheckTimeoutMs
-                            + ParameterManager::kTestMaxInitialRequestTimeMs
-                            + TestTimeout::shortMs();
+        const int maxWaitMs = ParameterManager::kTestHashCheckTimeoutMs + ParameterManager::kTestMaxInitialRequestTimeMs + TestTimeout::shortMs();
         QSignalSpy spyRequestFailed(vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
         QVERIFY_SIGNAL_COUNT_WAIT(spyRequestFailed, 1, maxWaitMs);
         QVERIFY(spyParamsReady.isEmpty());
@@ -266,7 +257,7 @@ void HashCheckTest::_hashCheckMatrix()
     QCOMPARE_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_SET) > 0, xCacheHit, TestTimeout::shortMs());
 
     if (xReady) {
-        Vehicle *const vehicle = MultiVehicleManager::instance()->activeVehicle();
+        Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
         QVERIFY(vehicle);
         QVERIFY(vehicle->parameterManager()->parametersReady());
         QCOMPARE(vehicle->parameterManager()->missingParameters(), xMissing);
@@ -283,4 +274,4 @@ void HashCheckTest::_hashCheckMatrix()
     }
 }
 
-UT_REGISTER_TEST(HashCheckTest, TestLabel::Integration, TestLabel::Vehicle, TestLabel::Serial)
+UT_REGISTER_TEST(HashCheckTest)

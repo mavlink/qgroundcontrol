@@ -3,7 +3,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
-#include <QtCore/QTemporaryDir>
 #include <QtGui/QImage>
 #include <QtGui/QTransform>
 #include <QtMultimedia/QVideoFrame>
@@ -45,14 +44,11 @@ void VideoScreenshotTest::init()
 {
     UnitTest::init();
     // Qt Multimedia converts on the CPU when the platform (offscreen here) has no RHI, and says so.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
 }
 
 void VideoScreenshotTest::_testJpegCarriesExif()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpg"));
 
     VideoScreenshot::Exif exif;
     exif.taken = QDateTime(QDate(2026, 10, 24), QTime(10, 15, 30));
@@ -63,22 +59,17 @@ void VideoScreenshotTest::_testJpegCarriesExif()
     ExifData* const data = loadExif(file);
     QVERIFY(data);
     const auto release = qScopeGuard([data] { exif_data_unref(data); });
-    QCOMPARE(ExifUtility::readString(data, EXIF_TAG_DATE_TIME_ORIGINAL, EXIF_IFD_EXIF),
-             QStringLiteral("2026:10:24 10:15:30"));
+    QCOMPARE(ExifUtility::readString(data, EXIF_TAG_DATE_TIME_ORIGINAL, EXIF_IFD_EXIF), QStringLiteral("2026:10:24 10:15:30"));
     QVERIFY(qAbs(gpsValue(data, EXIF_TAG_GPS_LATITUDE) - 47.3977) < 1e-4);
-    QCOMPARE(ExifUtility::readString(data, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE_REF), EXIF_IFD_GPS),
-             QStringLiteral("N"));
+    QCOMPARE(ExifUtility::readString(data, static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE_REF), EXIF_IFD_GPS), QStringLiteral("N"));
     QVERIFY(qAbs(gpsValue(data, EXIF_TAG_GPS_LONGITUDE) - 8.5456) < 1e-4);
-    QCOMPARE(ExifUtility::readString(data, static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE_REF), EXIF_IFD_GPS),
-             QStringLiteral("W"));
+    QCOMPARE(ExifUtility::readString(data, static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE_REF), EXIF_IFD_GPS), QStringLiteral("W"));
     QCOMPARE(ExifUtility::readRational(data, static_cast<ExifTag>(EXIF_TAG_GPS_ALTITUDE), EXIF_IFD_GPS), 488.25);
 }
 
 void VideoScreenshotTest::_testPositionWithoutAltitude()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpeg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpeg"));
 
     VideoScreenshot::Exif exif;
     exif.position = QGeoCoordinate(-33.8688, 151.2093);
@@ -105,8 +96,7 @@ void VideoScreenshotTest::_testDisplayedImageAsQtPresentsIt()
     // A screenshot must show what the VideoOutput does: the frame's rotation and mirroring (a phone camera's sensor,
     // a stream's orientation tag) with the output's on top (a USB camera's rotation and mirror settings, the rotation a
     // camera reports for its stream), composed as Qt composes them to present the frame.
-    constexpr QtVideo::Rotation kRotations[] = {QtVideo::Rotation::None, QtVideo::Rotation::Clockwise90,
-                                                QtVideo::Rotation::Clockwise180, QtVideo::Rotation::Clockwise270};
+    constexpr QtVideo::Rotation kRotations[] = {QtVideo::Rotation::None, QtVideo::Rotation::Clockwise90, QtVideo::Rotation::Clockwise180, QtVideo::Rotation::Clockwise270};
     for (const QtVideo::Rotation frameRotation : kRotations) {
         for (const bool frameMirrored : {false, true}) {
             QVideoFrame frame(image);
@@ -114,15 +104,13 @@ void VideoScreenshotTest::_testDisplayedImageAsQtPresentsIt()
             frame.setMirrored(frameMirrored);
             for (const QtVideo::Rotation outputRotation : kRotations) {
                 for (const bool outputMirrored : {false, true}) {
-                    const VideoTransformation presented =
-                        qNormalizedFrameTransformation(frame, VideoTransformation{outputRotation, outputMirrored});
+                    const VideoTransformation presented = qNormalizedFrameTransformation(frame, VideoTransformation{outputRotation, outputMirrored});
                     QImage expected = image.transformed(QTransform().rotate(static_cast<int>(presented.rotation)));
                     if (presented.mirroredHorizontallyAfterRotation) {
                         expected = expected.flipped(Qt::Horizontal);
                     }
                     const QImage displayed = VideoScreenshot::displayedImage(frame, outputRotation, outputMirrored);
-                    QVERIFY2(displayed.convertToFormat(QImage::Format_ARGB32) ==
-                                 expected.convertToFormat(QImage::Format_ARGB32),
+                    QVERIFY2(displayed.convertToFormat(QImage::Format_ARGB32) == expected.convertToFormat(QImage::Format_ARGB32),
                              qPrintable(QStringLiteral("frame %1%2, output %3%4")
                                             .arg(static_cast<int>(frameRotation))
                                             .arg(frameMirrored ? QStringLiteral(" mirrored") : QString())
@@ -158,9 +146,7 @@ void VideoScreenshotTest::_testStretchedLosesNoPixel()
 
 void VideoScreenshotTest::_testNoExifWithoutValues()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.jpg"));
+    const QString file = tempFilePath(QStringLiteral("shot.jpg"));
 
     QVERIFY(VideoScreenshot::save(testFrame(), file));
     QCOMPARE(QImage(file).size(), QSize(64, 48));
@@ -169,9 +155,7 @@ void VideoScreenshotTest::_testNoExifWithoutValues()
 
 void VideoScreenshotTest::_testOtherFormatsWithoutExif()
 {
-    QTemporaryDir tempDir;
-    QVERIFY(tempDir.isValid());
-    const QString file = tempDir.filePath(QStringLiteral("shot.png"));
+    const QString file = tempFilePath(QStringLiteral("shot.png"));
 
     VideoScreenshot::Exif exif;
     exif.taken = QDateTime::currentDateTime();
@@ -180,4 +164,4 @@ void VideoScreenshotTest::_testOtherFormatsWithoutExif()
     QCOMPARE(QImage(file).size(), QSize(64, 48));
 }
 
-UT_REGISTER_TEST(VideoScreenshotTest, TestLabel::Unit)
+UT_REGISTER_TEST(VideoScreenshotTest)

@@ -12,6 +12,7 @@ namespace {
 // Port index -> tag, from serial_ports in PX4's Tools/serial/generate_config.py. PX4 never reuses or changes an index.
 const QHash<int, QString>& portTags()
 {
+    // clang-format off
     static const QHash<int, QString> tags = {
         {1, QStringLiteral("URT1")},   {2, QStringLiteral("URT2")},   {3, QStringLiteral("URT3")},
         {4, QStringLiteral("URT4")},   {5, QStringLiteral("URT5")},   {6, QStringLiteral("URT6")},
@@ -21,6 +22,7 @@ const QHash<int, QString>& portTags()
         {203, QStringLiteral("GPS3")}, {300, QStringLiteral("RC")},   {301, QStringLiteral("WIFI")},
         {401, QStringLiteral("EXT2")},
     };
+    // clang-format on
     return tags;
 }
 
@@ -29,15 +31,13 @@ constexpr int kRcPortId = 300;
 
 const Function* findFunction(const QList<Function>& functions, const QString& paramName)
 {
-    const auto it = std::find_if(functions.cbegin(), functions.cend(),
-                                 [&paramName](const Function& function) { return function.paramName == paramName; });
+    const auto it = std::find_if(functions.cbegin(), functions.cend(), [&paramName](const Function& function) { return function.paramName == paramName; });
     return (it == functions.cend()) ? nullptr : &(*it);
 }
 
 bool allowsPort(const Function& function, int portId)
 {
-    return std::any_of(function.ports.cbegin(), function.ports.cend(),
-                       [portId](const Port& port) { return port.id == portId; });
+    return std::any_of(function.ports.cbegin(), function.ports.cend(), [portId](const Port& port) { return port.id == portId; });
 }
 
 /// Matches the functions a port is normally used for, or nullptr if the port has none
@@ -102,8 +102,7 @@ QString functionLabel(const QString& paramName, const QString& shortDescription)
     return shortDescription.isEmpty() ? paramName : shortDescription;
 }
 
-Function makeFunction(const QString& paramName, const QString& shortDescription, const QVariantList& enumValues,
-                      const QStringList& enumStrings, int value)
+Function makeFunction(const QString& paramName, const QString& shortDescription, const QVariantList& enumValues, const QStringList& enumStrings, int value)
 {
     Function function{
         .paramName = paramName,
@@ -132,8 +131,7 @@ QList<Port> ports(const QList<Function>& functions)
 
     for (const Function& function : functions) {
         for (const Port& port : function.ports) {
-            const bool known = std::any_of(result.cbegin(), result.cend(),
-                                           [&port](const Port& existing) { return existing.id == port.id; });
+            const bool known = std::any_of(result.cbegin(), result.cend(), [&port](const Port& existing) { return existing.id == port.id; });
             if (!known) {
                 result.append(port);
             }
@@ -193,8 +191,7 @@ QList<ParamWrite> assignPort(const QList<Function>& functions, int portId, const
 
     if (!isSharedPort(portId)) {
         for (const Function& function : functions) {
-            if ((function.currentPortId == portId) && (function.paramName != functionParamName) &&
-                (function.defaultPortId != portId)) {
+            if ((function.currentPortId == portId) && (function.paramName != functionParamName) && (function.defaultPortId != portId)) {
                 writes.append({.paramName = function.paramName, .value = kDisabledPortId});
             }
         }
@@ -210,8 +207,7 @@ QList<ParamWrite> assignPort(const QList<Function>& functions, int portId, const
 QList<ParamWrite> removeFromPort(const QList<Function>& functions, int portId, const QString& functionParamName)
 {
     const Function* const function = findFunction(functions, functionParamName);
-    if (!function || (portId == kDisabledPortId) || (function->currentPortId != portId) ||
-        (function->defaultPortId == portId)) {
+    if (!function || (portId == kDisabledPortId) || (function->currentPortId != portId) || (function->defaultPortId == portId)) {
         return {};
     }
     return {{.paramName = functionParamName, .value = kDisabledPortId}};

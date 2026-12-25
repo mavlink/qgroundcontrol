@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtGui/QColor>
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtGui/QColor>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class QGCOptions;
@@ -12,15 +12,19 @@ class QGCFlyViewOptions : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(bool showMultiVehicleList        READ showMultiVehicleList       CONSTANT)
-    Q_PROPERTY(bool showInstrumentPanel         READ showInstrumentPanel        CONSTANT)
-    Q_PROPERTY(bool showMapScale                READ showMapScale               CONSTANT)
-    Q_PROPERTY(bool guidedBarShowEmergencyStop  READ guidedBarShowEmergencyStop NOTIFY guidedBarShowEmergencyStopChanged)
-    Q_PROPERTY(bool guidedBarShowOrbit          READ guidedBarShowOrbit         NOTIFY guidedBarShowOrbitChanged)
-    Q_PROPERTY(bool guidedBarShowROI            READ guidedBarShowROI           NOTIFY guidedBarShowROIChanged)
+
+    // clang-format off
+    Q_PROPERTY(bool showMultiVehicleList READ showMultiVehicleList CONSTANT)
+    Q_PROPERTY(bool showInstrumentPanel  READ showInstrumentPanel  CONSTANT)
+    Q_PROPERTY(bool showMapScale         READ showMapScale         CONSTANT)
+
+    Q_PROPERTY(bool guidedBarShowEmergencyStop READ guidedBarShowEmergencyStop NOTIFY guidedBarShowEmergencyStopChanged)
+    Q_PROPERTY(bool guidedBarShowOrbit         READ guidedBarShowOrbit         NOTIFY guidedBarShowOrbitChanged)
+    Q_PROPERTY(bool guidedBarShowROI           READ guidedBarShowROI           NOTIFY guidedBarShowROIChanged)
+    // clang-format on
 
 public:
-    explicit QGCFlyViewOptions(QGCOptions *options, QObject *parent = nullptr);
+    explicit QGCFlyViewOptions(QGCOptions* options, QObject* parent = nullptr);
     ~QGCFlyViewOptions();
 
 signals:
@@ -36,7 +40,7 @@ protected:
     virtual bool guidedBarShowOrbit() const { return true; }
     virtual bool guidedBarShowROI() const { return true; }
 
-    const QGCOptions *_options = nullptr;
+    const QGCOptions* _options = nullptr;
 };
 
 /*===========================================================================*/
@@ -46,36 +50,40 @@ class QGCOptions : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(bool allowJoystickSelection          READ allowJoystickSelection         NOTIFY allowJoystickSelectionChanged)
-    Q_PROPERTY(bool checkFirmwareVersion            READ checkFirmwareVersion           CONSTANT)
-    Q_PROPERTY(bool combineSettingsAndSetup         READ combineSettingsAndSetup        CONSTANT)
-    Q_PROPERTY(bool enableSaveMainWindowPosition    READ enableSaveMainWindowPosition   CONSTANT)
-    Q_PROPERTY(bool guidedActionsRequireRCRSSI      READ guidedActionsRequireRCRSSI     CONSTANT)
-    Q_PROPERTY(bool missionWaypointsOnly            READ missionWaypointsOnly           NOTIFY missionWaypointsOnlyChanged)
-    Q_PROPERTY(bool multiVehicleEnabled             READ multiVehicleEnabled            NOTIFY multiVehicleEnabledChanged)
-    Q_PROPERTY(bool sensorsHaveFixedOrientation     READ sensorsHaveFixedOrientation    CONSTANT)
-    Q_PROPERTY(bool showFirmwareUpgrade             READ showFirmwareUpgrade            NOTIFY showFirmwareUpgradeChanged)
-    Q_PROPERTY(bool showMissionAbsoluteAltitude     READ showMissionAbsoluteAltitude    NOTIFY showMissionAbsoluteAltitudeChanged)
-    Q_PROPERTY(bool showMissionStatus               READ showMissionStatus              CONSTANT)
-    Q_PROPERTY(bool showOfflineMapExport            READ showOfflineMapExport           NOTIFY showOfflineMapExportChanged)
-    Q_PROPERTY(bool showOfflineMapImport            READ showOfflineMapImport           NOTIFY showOfflineMapImportChanged)
-    Q_PROPERTY(bool showPX4LogTransferOptions       READ showPX4LogTransferOptions      CONSTANT)
-    Q_PROPERTY(bool showSensorCalibrationAccel      READ showSensorCalibrationAccel     NOTIFY showSensorCalibrationAccelChanged)
-    Q_PROPERTY(bool showSensorCalibrationAirspeed   READ showSensorCalibrationAirspeed  NOTIFY showSensorCalibrationAirspeedChanged)
-    Q_PROPERTY(bool showSensorCalibrationCompass    READ showSensorCalibrationCompass   NOTIFY showSensorCalibrationCompassChanged)
-    Q_PROPERTY(bool showSensorCalibrationGyro       READ showSensorCalibrationGyro      NOTIFY showSensorCalibrationGyroChanged)
-    Q_PROPERTY(bool showSensorCalibrationLevel      READ showSensorCalibrationLevel     NOTIFY showSensorCalibrationLevelChanged)
-    Q_PROPERTY(bool showSimpleMissionStart          READ showSimpleMissionStart         NOTIFY showSimpleMissionStartChanged)
-    Q_PROPERTY(bool useMobileFileDialog             READ useMobileFileDialog            CONSTANT)
-    Q_PROPERTY(double toolbarHeightMultiplier       READ toolbarHeightMultiplier        CONSTANT)
-    Q_PROPERTY(float devicePixelDensity             READ devicePixelDensity             NOTIFY devicePixelDensityChanged)
-    Q_PROPERTY(float devicePixelRatio               READ devicePixelRatio               NOTIFY devicePixelRatioChanged)
-    Q_PROPERTY(const QGCFlyViewOptions *flyView     READ flyViewOptions                 CONSTANT)
-    Q_PROPERTY(QString firmwareUpgradeSingleURL     READ firmwareUpgradeSingleURL       CONSTANT)
-    Q_PROPERTY(QStringList surveyBuiltInPresetNames READ surveyBuiltInPresetNames       CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(bool                     checkFirmwareVersion         READ checkFirmwareVersion         CONSTANT)
+    Q_PROPERTY(bool                     combineSettingsAndSetup      READ combineSettingsAndSetup      CONSTANT)
+    Q_PROPERTY(bool                     enableSaveMainWindowPosition READ enableSaveMainWindowPosition CONSTANT)
+    Q_PROPERTY(bool                     guidedActionsRequireRCRSSI   READ guidedActionsRequireRCRSSI   CONSTANT)
+    Q_PROPERTY(bool                     sensorsHaveFixedOrientation  READ sensorsHaveFixedOrientation  CONSTANT)
+    Q_PROPERTY(bool                     showMissionStatus            READ showMissionStatus            CONSTANT)
+    Q_PROPERTY(bool                     showPX4LogTransferOptions    READ showPX4LogTransferOptions    CONSTANT)
+    Q_PROPERTY(bool                     useMobileFileDialog          READ useMobileFileDialog          CONSTANT)
+    Q_PROPERTY(double                   toolbarHeightMultiplier      READ toolbarHeightMultiplier      CONSTANT)
+    Q_PROPERTY(const QGCFlyViewOptions* flyView                      READ flyViewOptions               CONSTANT)
+    Q_PROPERTY(QString                  firmwareUpgradeSingleURL     READ firmwareUpgradeSingleURL     CONSTANT)
+    Q_PROPERTY(QStringList              surveyBuiltInPresetNames     READ surveyBuiltInPresetNames     CONSTANT)
+
+    Q_PROPERTY(bool  allowJoystickSelection        READ allowJoystickSelection        NOTIFY allowJoystickSelectionChanged)
+    Q_PROPERTY(bool  missionWaypointsOnly          READ missionWaypointsOnly          NOTIFY missionWaypointsOnlyChanged)
+    Q_PROPERTY(bool  multiVehicleEnabled           READ multiVehicleEnabled           NOTIFY multiVehicleEnabledChanged)
+    Q_PROPERTY(bool  showFirmwareUpgrade           READ showFirmwareUpgrade           NOTIFY showFirmwareUpgradeChanged)
+    Q_PROPERTY(bool  showMissionAbsoluteAltitude   READ showMissionAbsoluteAltitude   NOTIFY showMissionAbsoluteAltitudeChanged)
+    Q_PROPERTY(bool  showOfflineMapExport          READ showOfflineMapExport          NOTIFY showOfflineMapExportChanged)
+    Q_PROPERTY(bool  showOfflineMapImport          READ showOfflineMapImport          NOTIFY showOfflineMapImportChanged)
+    Q_PROPERTY(bool  showSensorCalibrationAccel    READ showSensorCalibrationAccel    NOTIFY showSensorCalibrationAccelChanged)
+    Q_PROPERTY(bool  showSensorCalibrationAirspeed READ showSensorCalibrationAirspeed NOTIFY showSensorCalibrationAirspeedChanged)
+    Q_PROPERTY(bool  showSensorCalibrationCompass  READ showSensorCalibrationCompass  NOTIFY showSensorCalibrationCompassChanged)
+    Q_PROPERTY(bool  showSensorCalibrationGyro     READ showSensorCalibrationGyro     NOTIFY showSensorCalibrationGyroChanged)
+    Q_PROPERTY(bool  showSensorCalibrationLevel    READ showSensorCalibrationLevel    NOTIFY showSensorCalibrationLevelChanged)
+    Q_PROPERTY(bool  showSimpleMissionStart        READ showSimpleMissionStart        NOTIFY showSimpleMissionStartChanged)
+    Q_PROPERTY(float devicePixelDensity            READ devicePixelDensity            NOTIFY devicePixelDensityChanged)
+    Q_PROPERTY(float devicePixelRatio              READ devicePixelRatio              NOTIFY devicePixelRatioChanged)
+    // clang-format on
 
 public:
-    explicit QGCOptions(QObject *parent = nullptr);
+    explicit QGCOptions(QObject* parent = nullptr);
     ~QGCOptions();
 
     /// Should QGC hide its settings menu and colapse it into one single menu (Settings and Vehicle Setup)?
@@ -129,9 +137,9 @@ public:
     /// Desktop builds save the main application size and position on close (and restore it on open)
     virtual bool enableSaveMainWindowPosition() const { return true; }
 
-    virtual QStringList surveyBuiltInPresetNames() const { return QStringList(); } ///< Built in presets cannot be deleted
+    virtual QStringList surveyBuiltInPresetNames() const { return QStringList(); }  ///< Built in presets cannot be deleted
 
-#if defined (Q_OS_ANDROID) || defined(Q_OS_IOS)
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     virtual bool useMobileFileDialog() const { return true; }
 #else
     virtual bool useMobileFileDialog() const { return false; }
@@ -146,7 +154,7 @@ public:
     virtual float devicePixelRatio() const { return 0.0f; }
     virtual float devicePixelDensity() const { return 0.0f; }
 
-    virtual const QGCFlyViewOptions *flyViewOptions() const { return _defaultFlyViewOptions; }
+    virtual const QGCFlyViewOptions* flyViewOptions() const { return _defaultFlyViewOptions; }
 
 signals:
     void allowJoystickSelectionChanged(bool allow);
@@ -166,5 +174,5 @@ signals:
     void showSimpleMissionStartChanged();
 
 protected:
-    const QGCFlyViewOptions *_defaultFlyViewOptions = nullptr;
+    const QGCFlyViewOptions* _defaultFlyViewOptions = nullptr;
 };

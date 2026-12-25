@@ -3,6 +3,7 @@
 #if defined(QGC_HAS_GST_D3D_GPU_PATH)
 
 #include <algorithm>
+
 #include <rhi/qrhi.h>
 
 namespace GstD3D11PictureCopy {
@@ -32,8 +33,7 @@ UINT textureExtent(int extent, DXGI_FORMAT format)
 ID3D11Texture2D* reusableTarget(const QVideoFrameTexturesUPtr& old, int plane, const D3D11_TEXTURE2D_DESC& desc)
 {
     QRhiTexture* const wrapper = old ? old->texture(static_cast<uint>(plane)) : nullptr;
-    auto* const texture =
-        wrapper ? reinterpret_cast<ID3D11Texture2D*>(static_cast<quintptr>(wrapper->nativeTexture().object)) : nullptr;
+    auto* const texture = wrapper ? reinterpret_cast<ID3D11Texture2D*>(static_cast<quintptr>(wrapper->nativeTexture().object)) : nullptr;
     if (!texture || !isCopyTarget(texture)) {
         return nullptr;
     }
@@ -62,17 +62,16 @@ bool onDevice(ID3D11Texture2D* texture, ID3D11Device* device)
 bool hasEvenSizes(DXGI_FORMAT format)
 {
     switch (format) {
-        case DXGI_FORMAT_NV12:
-        case DXGI_FORMAT_P010:
-        case DXGI_FORMAT_P016:
-            return true;
-        default:
-            return false;
+    case DXGI_FORMAT_NV12:
+    case DXGI_FORMAT_P010:
+    case DXGI_FORMAT_P016:
+        return true;
+    default:
+        return false;
     }
 }
 
-ID3D11Texture2D* copy(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* source, UINT slice,
-                      QRect picture, const QVideoFrameTexturesUPtr& old, int plane)
+ID3D11Texture2D* copy(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* source, UINT slice, QRect picture, const QVideoFrameTexturesUPtr& old, int plane)
 {
     D3D11_TEXTURE2D_DESC sourceDesc = {};
     source->GetDesc(&sourceDesc);

@@ -21,6 +21,7 @@ private slots:
     void _reconnectFromTlsFailure();
     void _certificatePinning_data();
     void _certificatePinning();
+    void _version1RetryKeepsTlsAndPin();
     void _plaintextCasterFailsAsTlsError();
 
 private:

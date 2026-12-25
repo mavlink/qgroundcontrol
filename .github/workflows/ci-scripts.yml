@@ -12,7 +12,6 @@ on:
       - '.editorconfig'
       - '.pre-commit-config.yaml'
       - '.qmllint.ini'
-      - '.vale.ini'
       - 'ruff.toml'
       - 'pyrightconfig.json'
       - 'CMakeLists.txt'
@@ -23,7 +22,6 @@ on:
       - 'deploy/**'
       - 'android/build.gradle'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialManager.java'
-      - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortName.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialReader.java'
       - 'android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialResourceError.java'
@@ -41,6 +39,7 @@ on:
       - 'src/Vehicle/FactGroups/VehicleGPSFactGroup.h'
       - 'src/FactSystem/factmetadata.schema.json'
       - 'src/VideoManager/GStreamer/README.md'
+      - 'docs/.nvmrc'
       - 'docs/.vitepress/config.mjs'
       - 'docs/en/qgc-user-guide/getting_started/download_and_install.md'
   push:
@@ -66,7 +65,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -85,6 +84,7 @@ jobs:
             CMakeLists.txt
             CMakePresets.json
             cmake
+            docs/.nvmrc
             docs/.vitepress/config.mjs
             docs/en/qgc-user-guide/getting_started/download_and_install.md
             justfile
@@ -106,7 +106,6 @@ jobs:
             deploy
             android/build.gradle
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialManager.java
-            android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortInfo.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialPortName.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialReader.java
             android/src/org/mavlink/qgroundcontrol/serial/QGCUsbSerialResourceError.java
@@ -124,6 +123,12 @@ jobs:
         with:
           groups: test,terrain,simulation,release
 
+      # test_coverage_cache.py skips without ccache, which the runner image does not have.
+      - name: Install ccache
+        run: |
+          python3 tools/setup/install_ccache.py --prefix "${RUNNER_TEMP}/ccache"
+          echo "${RUNNER_TEMP}/ccache/bin" >> "${GITHUB_PATH}"
+
       # -rs prints why each skipped test was skipped, such as a tool the runner lacks.
       - name: Run CI script tests
         run: pytest -q -rs -n auto tools/tests
@@ -134,7 +139,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -146,7 +151,7 @@ jobs:
             .github
             cmake/GStreamer/PluginPolicy.cmake
             cmake/Helpers.cmake
-            cmake/ccache-launcher.cmd.in
+            cmake/Launchers.cmake
             deploy/docker/Dockerfile
             src/**/*.VehicleConfig.json
             tools

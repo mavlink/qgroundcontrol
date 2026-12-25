@@ -1,7 +1,8 @@
 #pragma once
 
-#include <gst/gst.h>
 #include <optional>
+
+#include <gst/gst.h>
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 #include <gst/allocators/gstfdmemory.h>
 #endif
@@ -38,8 +39,7 @@ struct PipelineRunResult
 
 /// Plays "videotestsrc @p sourceProperties ! @p capsLine" into a sink bin built with @p config to EOS with the bin
 /// bound to @p videoSink, as VideoManager binds it, and records the frames that reach the QVideoSink.
-PipelineRunResult runPipelineThroughQVideoSink(QVideoSink& videoSink, const char* capsLine, int numBuffers = 5,
-                                               const GstQgc::SinkBinConfig& config = {},
+PipelineRunResult runPipelineThroughQVideoSink(QVideoSink& videoSink, const char* capsLine, int numBuffers = 5, const GstQgc::SinkBinConfig& config = {},
                                                const char* sourceProperties = "", bool captureCenterPixel = false);
 
 /// Whether the sink bin is built as its DMABuf-or-glupload variant here: without switchbin it is the glupload variant
@@ -58,8 +58,7 @@ inline GStreamer::GstElementPtr makeVideoSink(bool gpuZeroCopy = false)
 /// Launches @p upstream (GstTest::TestPipeline::launchInto()) into a new sink bin built with @p config, and returns the
 /// bin; empty, with pipeline.error() saying why, when either fails. The pipeline holds the graphics contexts a
 /// receiver's pipeline gets.
-inline GstQgc::SinkBin launchIntoSinkBin(GstTest::TestPipeline& pipeline, const QString& upstream,
-                                         const GstQgc::SinkBinConfig& config = {})
+inline GstQgc::SinkBin launchIntoSinkBin(GstTest::TestPipeline& pipeline, const QString& upstream, const GstQgc::SinkBinConfig& config = {})
 {
     GstQgc::SinkBin sinkBin = GstQgc::makeSinkBin(config);
     if (!pipeline.launchInto(upstream, sinkBin.bin.get())) {
@@ -101,10 +100,8 @@ public:
         gst_element_set_bus(_sink.get(), _bus.get());
         GstQgc::setSinkTarget(_sink.get(), target);
         const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(_sink.get(), "sink"));
-        _ready = sinkPad && (gst_pad_link(_src.get(), sinkPad.get()) == GST_PAD_LINK_OK) &&
-                 gst_pad_set_active(_src.get(), TRUE) &&
-                 (gst_element_set_state(_sink.get(), GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE) &&
-                 start(memoryFeature);
+        _ready = sinkPad && (gst_pad_link(_src.get(), sinkPad.get()) == GST_PAD_LINK_OK) && gst_pad_set_active(_src.get(), TRUE) &&
+            (gst_element_set_state(_sink.get(), GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE) && start(memoryFeature);
     }
 
     ~SinkHarness()
@@ -172,14 +169,12 @@ public:
 private:
     bool start(const char* memoryFeature)
     {
-        GstCaps* caps =
-            gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, "BGRA", "width", G_TYPE_INT, kWidth, "height",
-                                G_TYPE_INT, kHeight, "framerate", GST_TYPE_FRACTION, 30, 1, nullptr);
+        GstCaps* caps = gst_caps_new_simple(
+            "video/x-raw", "format", G_TYPE_STRING, "BGRA", "width", G_TYPE_INT, kWidth, "height", G_TYPE_INT, kHeight, "framerate", GST_TYPE_FRACTION, 30, 1, nullptr);
         if (memoryFeature) {
             gst_caps_set_features(caps, 0, gst_caps_features_new(memoryFeature, nullptr));
         }
-        const bool ok = pushEvent(gst_event_new_stream_start("qgc-harness")) && pushEvent(gst_event_new_caps(caps)) &&
-                        pushSegment();
+        const bool ok = pushEvent(gst_event_new_stream_start("qgc-harness")) && pushEvent(gst_event_new_caps(caps)) && pushSegment();
         gst_caps_unref(caps);
         return ok;
     }

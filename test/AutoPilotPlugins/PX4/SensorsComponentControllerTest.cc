@@ -3,7 +3,7 @@
 #include "SensorsComponentController.h"
 #include "Vehicle.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SensorsComponentControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(SensorsComponentControllerTest)
 
 void SensorsComponentControllerTest::_largeVehicleCalibrationResult_data()
 {
@@ -19,8 +19,7 @@ void SensorsComponentControllerTest::_largeVehicleCalibrationResult_data()
     QTest::newRow("storageFailed") << QStringLiteral("ERROR: cannot open calibration storage") << Result::Failed;
     QTest::newRow("magFailed") << QStringLiteral("[cal] calibration failed: mag") << Result::Failed;
     // Progress text, such as the heading the firmware assumes, says nothing about the outcome
-    QTest::newRow("assumedHeading") << QStringLiteral("Assuming vehicle is facing heading 90.0 degrees")
-                                    << Result::Pending;
+    QTest::newRow("assumedHeading") << QStringLiteral("Assuming vehicle is facing heading 90.0 degrees") << Result::Pending;
     QTest::newRow("unrelated") << QStringLiteral("Armed by internal command") << Result::Pending;
 }
 
@@ -39,16 +38,13 @@ void SensorsComponentControllerTest::_largeVehicleCommandFailureText_data()
     QTest::addColumn<int>("failureCode");
     QTest::addColumn<QString>("expected");
 
-    QTest::newRow("noResponse") << static_cast<int>(Vehicle::MavCmdResultFailureNoResponseToCommand)
-                                << QStringLiteral("The vehicle did not respond.");
-    QTest::newRow("duplicate") << static_cast<int>(Vehicle::MavCmdResultFailureDuplicateCommand)
-                               << QStringLiteral("A calibration request is already waiting for the vehicle.");
+    QTest::newRow("noResponse") << static_cast<int>(Vehicle::MavCmdResultFailureNoResponseToCommand) << QStringLiteral("The vehicle did not respond.");
+    QTest::newRow("duplicate") << static_cast<int>(Vehicle::MavCmdResultFailureDuplicateCommand) << QStringLiteral("A calibration request is already waiting for the vehicle.");
     // The vehicle answered and refused, such as when armed
-    QTest::newRow("refused")
-        << static_cast<int>(Vehicle::MavCmdResultCommandResultOnly)
-        << QStringLiteral(
-               "The vehicle did not accept the calibration. It may be armed or busy, or its firmware may not "
-               "support it.");
+    QTest::newRow("refused") << static_cast<int>(Vehicle::MavCmdResultCommandResultOnly)
+                             << QStringLiteral(
+                                    "The vehicle did not accept the calibration. It may be armed or busy, or its firmware may not "
+                                    "support it.");
 }
 
 void SensorsComponentControllerTest::_largeVehicleCommandFailureText()

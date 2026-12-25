@@ -19,10 +19,8 @@ namespace GPSTest {
 // Literal public examples: LG290P Protocol V1.1 §§2.3.1/9/23 and Base Application Note V1.1 §3.2.2.
 inline constexpr std::string_view QUECTEL_IDENTITY = "$PQTMVERNO,LG290P03AANR01A03S,2024/04/30,10:53:07*18\r\n";
 inline constexpr std::string_view QUECTEL_BOOT = "$PQTMVER,1,MODULE,LG290P03AANR01A03S,2024/04/30,10:53:07*32\r\n";
-inline constexpr std::string_view QUECTEL_PROGRESS =
-    "$PQTMSVINSTATUS,1,291264000,1,,11,1,60,-2005560.2218,5411825.5447,2706139.7061,1.8691*0C\r\n";
-inline constexpr std::string_view QUECTEL_COMPLETE =
-    "$PQTMSVINSTATUS,1,291323000,2,,11,60,60,-2005559.8481,5411823.1873,2706139.3995,1.8075*3F\r\n";
+inline constexpr std::string_view QUECTEL_PROGRESS = "$PQTMSVINSTATUS,1,291264000,1,,11,1,60,-2005560.2218,5411825.5447,2706139.7061,1.8691*0C\r\n";
+inline constexpr std::string_view QUECTEL_COMPLETE = "$PQTMSVINSTATUS,1,291323000,2,,11,60,60,-2005559.8481,5411823.1873,2706139.3995,1.8075*3F\r\n";
 
 struct QuectelReceiverModel : public ScriptedReceiver::Model
 {
@@ -80,14 +78,10 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
 
     bool sent(std::string_view prefix) const
     {
-        return std::any_of(commands.begin(), commands.end(),
-                           [prefix](const auto& command) { return command.starts_with(prefix); });
+        return std::any_of(commands.begin(), commands.end(), [prefix](const auto& command) { return command.starts_with(prefix); });
     }
 
-    unsigned tow() const
-    {
-        return static_cast<unsigned>((initialTow + (clock.nowUs() - startedUs) / 1000) % 604800000);
-    }
+    unsigned tow() const { return static_cast<unsigned>((initialTow + (clock.nowUs() - startedUs) / 1000) % 604800000); }
 
     void save()
     {
@@ -149,9 +143,8 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
                     }
                 }
                 const auto validity = !fixed && !survey ? ",0,,11," : complete ? ",2,,11," : ",1,,11,";
-                queued += nmeaSentence(
-                    "PQTMSVINSTATUS,1," + std::to_string(tow()) + validity + std::to_string(fixed ? 0 : observations) +
-                    ',' + std::to_string(fixed ? 0 : count) + ',' + coordinates + (fixed ? ",0.0000" : ",1.2500"));
+                queued += nmeaSentence("PQTMSVINSTATUS,1," + std::to_string(tow()) + validity + std::to_string(fixed ? 0 : observations) + ',' + std::to_string(fixed ? 0 : count) +
+                                       ',' + coordinates + (fixed ? ",0.0000" : ",1.2500"));
             }
         }
         if (periodicNmea && (activeRole == 1 || rates.contains("GGA"))) {
@@ -162,10 +155,7 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
 
     std::optional<QByteArray> takeCommand(QByteArray& pending) override { return takeLine(pending); }
 
-    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override
-    {
-        events.serveRead(receiver, queued, deadline, 1000);
-    }
+    void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override { events.serveRead(receiver, queued, deadline, 1000); }
 
     int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override
     {
@@ -179,8 +169,7 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
         return {GPSWriteStatus::Error};
     }
 
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& input,
-                                 const ScriptedReceiver::WriteContext&) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& input, const ScriptedReceiver::WriteContext&) override
     {
         const std::string wire(input.constData(), static_cast<size_t>(input.size()));
         const auto command = wire.substr(1, wire.size() - 6);
@@ -189,8 +178,7 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
         }
         commands.push_back(command);
         const auto name = command.substr(0, command.find(','));
-        const bool injectFailure = !failure.empty() && command.starts_with(failure) && saves >= failAfterSaves &&
-                                   ++failureMatches == failureOccurrence;
+        const bool injectFailure = !failure.empty() && command.starts_with(failure) && saves >= failAfterSaves && ++failureMatches == failureOccurrence;
         if (injectFailure) {
             failed = true;
             if (fault == Fault::Partial) {
@@ -239,7 +227,8 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
             reply = "$PQTMCFGMSGRATE,OK*29\r\n";
         } else if (command.starts_with("PQTMCFGMSGRATE,R,")) {
             const auto values = command.substr(std::string("PQTMCFGMSGRATE,R,").size());
-            reply = nmeaSentence("PQTMCFGMSGRATE,OK," + rates.at(values.substr(0, values.find(','))));
+            const auto rate = rates.find(values.substr(0, values.find(',')));
+            reply = nmeaSentence(rate == rates.end() ? "PQTMCFGMSGRATE,ERROR,1" : "PQTMCFGMSGRATE,OK," + rate->second);
         } else {
             return violation("Unexpected Quectel command: " + command);
         }
@@ -273,10 +262,7 @@ struct QuectelReceiverModel : public ScriptedReceiver::Model
     }
 
     /// The read a cancel fault forces, if any.
-    std::optional<GPSReadResult> faultedRead() const
-    {
-        return cancelled() ? std::optional(GPSReadResult{GPSReadStatus::Cancelled}) : std::nullopt;
-    }
+    std::optional<GPSReadResult> faultedRead() const { return cancelled() ? std::optional(GPSReadResult{GPSReadStatus::Cancelled}) : std::nullopt; }
 };
 
 }  // namespace GPSTest

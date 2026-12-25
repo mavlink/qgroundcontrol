@@ -85,23 +85,18 @@ def make_rtcm_frame(message_id: int, payload: bytes = b"") -> bytes:
     return frame_without_crc + crc_bytes
 
 
-def make_rtcm_1005() -> bytes:
-    """RTCM 1005 - Stationary RTK Reference Station ARP (compact, 19 bytes payload).
-    Uses a fixed position near 0,0,0 for testing."""
-    # Reference Station ID (12 bits) = 1
-    # ITRF Realization Year (6 bits) = 0
-    # GPS indicator (1) = 1, GLONASS (1) = 0, Galileo (1) = 0, Reference-Station (1) = 0
-    # ECEF-X (38 bits signed, 0.0001m) = 0
-    # Single Receiver Oscillator (1) = 0, Reserved (1) = 0
-    # ECEF-Y (38 bits signed) = 0
-    # Quarter Cycle Indicator (2) = 0
-    # ECEF-Z (38 bits signed) = 0
-    # Total payload: 152 bits = 19 bytes
-    payload = bytearray(19)
-    # Station ID = 1 in bits 0..11 -> byte 0 high nibble will be merged with msg ID
-    payload[0] = 0x00  # station ID high 4 bits (will merge with msg id low nibble)
-    payload[1] = 0x11  # station ID low 8 bits = 0x01, shifted: 0001 + GPS=1,GLO=0,GAL=0,REF=0
-    # Rest is zeros (ECEF 0,0,0)
+def make_rtcm_1005(
+    position: tuple[float, float, float] = (0.0, 0.0, 0.0), station_id: int = 1
+) -> bytes:
+    """RTCM 1005 - Stationary RTK Reference Station ARP, at an ECEF position in meters."""
+    x, y, z = (round(meters * 10000) & (1 << 38) - 1 for meters in position)
+    # The 140 bits after the message ID: station, ITRF year, GPS, GLONASS, Galileo, physical station
+    bits = station_id << 128 | 0b1110 << 118
+    # Each coordinate is 38 bits; X and Y are followed by two flag bits that stay 0
+    bits |= x << 80 | y << 40 | z
+    # make_rtcm_frame() takes the first 4 bits from the high nibble of the first byte
+    payload = bytearray(bits.to_bytes(18, "big"))
+    payload[0] <<= 4
     return make_rtcm_frame(1005, bytes(payload))
 
 
@@ -137,6 +132,9 @@ ENDSOURCETABLE\r\n"""
 
 
 class ClientHandler(threading.Thread):
+    source_table = SOURCE_TABLE
+    mountpoints = frozenset({"MOCK1", "MOCK2", "MOCK_AUTH"})
+
     def __init__(self, conn, addr, args):
         super().__init__(daemon=True)
         self.conn = conn
@@ -207,7 +205,7 @@ class ClientHandler(threading.Thread):
         if path == "/":
             # Source table request
             log.info("%s serving source table", self.addr)
-            body = SOURCE_TABLE.encode()
+            body = self.source_table.encode()
             resp = (
                 f"HTTP/1.1 200 OK\r\n"
                 f"Content-Type: text/plain\r\n"
@@ -219,8 +217,7 @@ class ClientHandler(threading.Thread):
 
         # Mountpoint stream
         mountpoint = path.lstrip("/")
-        valid_mounts = {"MOCK1", "MOCK2", "MOCK_AUTH"}
-        if mountpoint not in valid_mounts:
+        if mountpoint not in self.mountpoints:
             log.warning("%s unknown mount: %s", self.addr, mountpoint)
             self._send(b"HTTP/1.1 404 Not Found\r\n\r\n")
             return
@@ -261,24 +258,25 @@ class ClientHandler(threading.Thread):
             except (ConnectionResetError, BrokenPipeError):
                 return
 
-            # Check for incoming NMEA from client (GGA)
-            try:
-                ready, _, _ = select.select([self.conn], [], [], 0)
-                if ready:
-                    nmea = self.conn.recv(4096)
-                    if nmea:
-                        log.info(
-                            "%s << NMEA: %s",
-                            self.addr,
-                            nmea.decode("ascii", errors="replace").strip(),
-                        )
-                    else:
-                        log.info("%s client closed", self.addr)
-                        return
-            except OSError:
+            if not self._read_nmea():
                 return
 
             time.sleep(interval)
+
+    def _read_nmea(self) -> bool:
+        """Log the GGA the client sent, if any; False once it has closed the connection."""
+        try:
+            ready, _, _ = select.select([self.conn], [], [], 0)
+            if not ready:
+                return True
+            nmea = self.conn.recv(4096)
+        except OSError:
+            return False
+        if not nmea:
+            log.info("%s client closed", self.addr)
+            return False
+        log.info("%s << NMEA: %s", self.addr, nmea.decode("ascii", errors="replace").strip())
+        return True
 
     def _send(self, data: bytes):
         self.conn.sendall(data)

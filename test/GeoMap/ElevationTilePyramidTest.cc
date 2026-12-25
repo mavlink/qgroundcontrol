@@ -258,4 +258,4 @@ void ElevationTilePyramidTest::_descendantTracking()
     QVERIFY(pyramid.hasDescendant(TileMath::TileKey{1, 1, 1}));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ElevationTilePyramidTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(ElevationTilePyramidTest)

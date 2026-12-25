@@ -2,8 +2,10 @@ about Nothing answers at any rate: every probe at every rate, within the time li
 request type=automatic role=rtk-base mode=survey-in accuracy=1.0000m duration=60s compact=0 persistent=0 baud=0
 configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=43400ms
   detected none
-  error "No supported receiver answered at 115200, 38400, 460800, 9600, 230400, 921600, 57600, 19200 baud"
+  error "No data received at 115200, 38400, 460800, 9600, 230400, 921600, 57600, 19200 baud"
   baud 115200 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
@@ -23,6 +25,8 @@ configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=43400ms
   baud 38400 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
     text "$PASHQ,PRT\r\n"
   write "$PASHQ,PRT" 12 timed-out required
@@ -32,11 +36,15 @@ configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=43400ms
   baud 460800 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "VERSIONA" 10 timed-out required
     text "VERSIONA\r\n"
   write "PQTMVERNO" 15 timed-out required
     text "$PQTMVERNO*58\r\n"
   baud 9600 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required
@@ -50,6 +58,8 @@ configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=43400ms
   baud 230400 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "VERSIONA" 10 timed-out required
     text "VERSIONA\r\n"
   write "PQTMVERNO" 15 timed-out required
@@ -57,11 +67,15 @@ configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=43400ms
   baud 921600 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "VERSIONA" 10 timed-out required
     text "VERSIONA\r\n"
   write "PQTMVERNO" 15 timed-out required
     text "$PQTMVERNO*58\r\n"
   baud 57600 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   write "$PASHQ,PRT" 12 timed-out required

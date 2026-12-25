@@ -32,5 +32,5 @@ private:
     /// components must expand even when the prerequisite is not met. When
     /// checkedSectionObjectName is non-empty, that first child section must be
     /// selected after the click.
-    void _verifyAirframePrereq(const QString &compObjectName, bool expectPrereqShown, const QString &checkedSectionObjectName);
+    void _verifyAirframePrereq(const QString& compObjectName, bool expectPrereqShown, const QString& checkedSectionObjectName);
 };

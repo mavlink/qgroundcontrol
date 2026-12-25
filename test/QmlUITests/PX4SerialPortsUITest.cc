@@ -6,7 +6,7 @@
 
 #include "MockLink.h"
 
-UT_REGISTER_TEST(PX4SerialPortsUITest, TestLabel::Integration)
+UT_REGISTER_TEST(PX4SerialPortsUITest)
 
 // MockLink runs MAVLink on TELEM1 and leaves TELEM2 unused. The page opens on In Use since a port is in use.
 void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
@@ -18,15 +18,11 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        navigateToConfigureView();
-                        if (QTest::currentTestFailed()) {
-                            return;
-                        }
-                        QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Ports")));
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Ports")));
 
-                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("ports_filter"));
                         QVERIFY(filterBar);
-                        QVERIFY(findVisibleItem(_rootItem, telem1, 3000));
+                        QVERIFY(findVisibleItem(_rootItem, telem1));
                         QVERIFY(!findVisibleItem(_rootItem, telem2, 0));
                         QVERIFY(findItem(_rootItem, telem2));
 
@@ -34,13 +30,11 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
                         QVERIFY(summary);
                         const auto [visibleRows, totalRows] = countRows(QStringLiteral("ports_port_"));
                         QVERIFY(visibleRows < totalRows);
-                        QCOMPARE(summary->property("text").toString(),
-                                 QStringLiteral("Showing %1 of %2 ports.").arg(visibleRows).arg(totalRows));
+                        QCOMPARE(summary->property("text").toString(), QStringLiteral("Showing %1 of %2 ports.").arg(visibleRows).arg(totalRows));
 
                         QVERIFY(QMetaObject::invokeMethod(filterBar, "activated", Q_ARG(int, 0)));
                         QTRY_VERIFY(findVisibleItem(_rootItem, telem2, 0));
-                        QCOMPARE(summary->property("text").toString(),
-                                 QStringLiteral("Showing all %1 ports.").arg(totalRows));
+                        QCOMPARE(summary->property("text").toString(), QStringLiteral("Showing all %1 ports.").arg(totalRows));
 
                         QVERIFY(QMetaObject::invokeMethod(filterBar, "activated", Q_ARG(int, 1)));
                         QTRY_VERIFY(!findVisibleItem(_rootItem, telem2, 0));

@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.25)
 # its patterns select, reuse a finished checkout without reaching the repository, and fetch nothing for a package
 # with a CPM source override.
 
-include("${CMAKE_CURRENT_LIST_DIR}/../GStreamer/tests/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../modules/GitSparseCheckout.cmake")
 
 find_package(Git QUIET)
@@ -19,11 +19,8 @@ set(CPM_SOURCE_CACHE "${_sandbox}/cache")
 
 # The module fetches from github.com; an isolated git configuration redirects that to the sandbox.
 qgc_test_isolate_git("${_sandbox}/home")
-# A Windows path has no leading slash to finish file:///.
-string(REGEX REPLACE "^([^/])" "/\\1" _sandbox_url_path "${_sandbox}")
-file(WRITE "${_sandbox}/home/.gitconfig"
-     "[url \"file://${_sandbox_url_path}/github/\"]\n\tinsteadOf = https://github.com/\n"
-)
+# On Windows this makes file://C:/..., which git takes for the path C:/...; its own tests write it so.
+file(WRITE "${_sandbox}/home/.gitconfig" "[url \"file://${_sandbox}/github/\"]\n\tinsteadOf = https://github.com/\n")
 
 # Runs git in the origin repository with a fixed identity and no commit signing.
 function(_qgc_origin_git)

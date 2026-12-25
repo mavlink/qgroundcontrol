@@ -46,18 +46,13 @@ target_sources(
 function(_qgc_add_gpu_path name)
     # A row's whole decision (platform, switch, requirements, probe, EGL) and its registration, in one scope.
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(
-        PARSE_ARGV 1 ARG "UNSTABLE_API" "DEFINE;EGL" "PLATFORMS;REQUIRES;PROBE;PROBE_ALSO;SOURCES;LIBS"
-    )
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "UNSTABLE_API" "DEFINE;EGL" "PLATFORMS;REQUIRES;PROBE;PROBE_ALSO;SOURCES;LIBS")
     if(ARG_UNPARSED_ARGUMENTS
        OR NOT ARG_PLATFORMS
        OR NOT ARG_DEFINE
        OR NOT ARG_SOURCES
     )
-        message(
-            FATAL_ERROR "_qgc_add_gpu_path(${name}): PLATFORMS, DEFINE and SOURCES required; "
-                        "unknown: ${ARG_UNPARSED_ARGUMENTS}"
-        )
+        message(FATAL_ERROR "_qgc_add_gpu_path(${name}): PLATFORMS, DEFINE and SOURCES required; unknown: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
     set(_platform_match FALSE)
     foreach(_platform IN LISTS ARG_PLATFORMS)
@@ -178,14 +173,12 @@ endif()
 # cmake-format: off
 # Linux DMABuf zero-copy (VA-API / V4L2 / Mesa) through Qt Multimedia's DMABuf importer. QGC_GST_HAS_DMABUF comes from
 # cmake/GStreamer/Orchestrator.cmake. The sources read libdrm's drm_fourcc.h: a distribution's gstreamer-allocators-1.0
-# requires libdrm and so names its include directory, one built without the DRM allocator does not. They read DMA_DRM
-# caps too, which GStreamer has from 1.24: an older one shows its DMABuf frames through glupload. Built with the
+# requires libdrm and so names its include directory, one built without the DRM allocator does not. Built with the
 # GLMemory path only, which takes every stream this one does not.
 set(_qgc_gpu_row_DMABuf
     PLATFORMS LINUX
     REQUIRES _qgc_gpu_GLMemory QGC_GST_HAS_DMABUF QT_FEATURE_linux_dmabuf
     PROBE HAS_VAR QGC_GST_HAS_DRM_FOURCC HEADER drm_fourcc.h SYMBOL DRM_FORMAT_MOD_LINEAR PC_MODULE libdrm
-    PROBE_ALSO HAS_VAR QGC_GST_HAS_DMA_DRM HEADER gst/video/video-info-dma.h SYMBOL gst_video_info_dma_drm_from_caps
     EGL REQUIRED
     DEFINE QGC_HAS_GST_DMABUF_GPU_PATH
     SOURCES dmabuf/GstDmaBufVideoBuffer.cc dmabuf/GstDmaBufVideoBuffer.h dmabuf/GstDmaDrmCaps.cc
@@ -260,10 +253,7 @@ endif()
 # feeds Qt's per-plane importer, with the plain tilings EGL reports. Linux builds with both route each stream by the
 # memory its decoder negotiates (DMABuf direct, the rest through glupload) unless QGC_GST_GPU_BIN forces one.
 if(_qgc_gpu_DMABuf)
-    message(
-        STATUS
-            "QGCGStreamer: GPU bins compiled: glupload and direct DMABuf, picked per stream; QGC_GST_GPU_BIN forces one"
-    )
+    message(STATUS "QGCGStreamer: GPU bins compiled: glupload and direct DMABuf, picked per stream; QGC_GST_GPU_BIN forces one")
 elseif(_qgc_gpu_GLMemory)
     message(STATUS "QGCGStreamer: GPU bin routes through glupload (gst-gl EGLImage import)")
 endif()

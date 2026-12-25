@@ -6,7 +6,8 @@ Centralized map configuration — provider selection, offline tile management, A
 
 - **Provider** — select the map tile provider (e.g., Bing, Google, Stamen, Mapbox, Esri, Eniro, VWorld)
 - **Type** — map type for the selected provider (e.g., Hybrid, Satellite, Street, Terrain)
-- **Elevation Provider** — source for terrain elevation data (e.g., Copernicus)
+
+Terrain elevation always comes from QGroundControl's own terrain tiles, so there is no elevation provider to select.
 
 ## Offline Maps
 
@@ -16,6 +17,17 @@ Download map tiles for use without an internet connection. You can create multip
 - **Tile set list** — shows all downloaded tile sets with name, tile count, size, and status
 - **Import** — load a previously exported tile set file (append to or replace existing tiles)
 - **Export** — save selected tile sets to a file for transfer to another device
+
+### Offline Terrain Elevation
+
+With **Fetch elevation data** checked, **Add New Set** creates a second tile set, named after the first with "Elevation" appended. It holds QGroundControl's own terrain tiles for the area at every zoom level (0 to 13). Tiles over land average about 48 KB, so a 50 × 50 km area is roughly 7 to 20 MB, depending on latitude and terrain.
+
+- The [GeoMap engine](../fly_view/geoview.md) renders its terrain from these tiles when there is no internet connection.
+- Mission planning reads its terrain heights from the tiles of the highest zoom level, as does the terrain QGroundControl sends to a vehicle. An elevation tile set therefore gives both their terrain for its area when there is no internet connection.
+- Elevation tile sets created by V5.1 and earlier hold data of the terrain source used before, which is no longer read. They are removed the first time this version starts, and a message names them: create them again.
+- QGroundControl checks the version of its terrain data when it starts. A new version is published only to correct an error in the data. When that happens, cached terrain of the old version is removed, along with every elevation tile set, and a message names them. Nothing is downloaded again automatically: create those tile sets again, which needs an internet connection.
+- Terrain is not downloaded until that check has succeeded. If QGroundControl started without an internet connection, the check is made again when terrain is next needed.
+- **Import** takes terrain tiles only from a file that records the same terrain data version as this installation has. Otherwise the terrain is left out, because it could hold errors that have since been corrected, and QGroundControl reports how many tiles were left out. An installation that has not yet checked the terrain data version has none, so it leaves out all imported terrain. Download the terrain of those areas again.
 
 ## Tokens
 
@@ -43,4 +55,3 @@ Configure a custom tile server using a URL template with `{x}`, `{y}`, and `{z}`
 ## Tile Cache
 
 - **Max disk cache** — maximum disk space for cached map tiles (default: 1024 MB, range: 1–262144 MB)
-- **Max memory cache** — maximum RAM for in-memory tile cache (default: 128 MB desktop / 16 MB mobile, range: 1–1024 MB). Changes require a restart.

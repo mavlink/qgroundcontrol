@@ -57,11 +57,8 @@ bool PX4SerialPortsControllerTest::_waitForRowsLoaded(const PX4SerialPortsContro
 
 bool PX4SerialPortsControllerTest::_waitForMockValue(const QString& paramName, int value)
 {
-    return UnitTest::waitForCondition(
-        [this, &paramName, value]() {
-            return mockLink()->paramValue(MAV_COMP_ID_AUTOPILOT1, paramName).toInt() == value;
-        },
-        TestTimeout::mediumMs(), QStringLiteral("%1 == %2 on vehicle").arg(paramName).arg(value));
+    return UnitTest::waitForCondition([this, &paramName, value]() { return mockLink()->paramValue(MAV_COMP_ID_AUTOPILOT1, paramName).toInt() == value; }, TestTimeout::mediumMs(),
+                                      QStringLiteral("%1 == %2 on vehicle").arg(paramName).arg(value));
 }
 
 void PX4SerialPortsControllerTest::_pageShownForVehicleWithPortFunctions()
@@ -83,8 +80,7 @@ void PX4SerialPortsControllerTest::_rowsShowVehicleAssignments()
     QCOMPARE(telem1->functionLabels().value(telem1->functionIndex()), QStringLiteral("MAVLink (instance 0)"));
     QVERIFY(telem1->baudFact());
     QCOMPARE(telem1->baudFact()->name(), QStringLiteral("SER_TEL1_BAUD"));
-    QCOMPARE(_optionNames(telem1), (QStringList{QStringLiteral("MAV_0_MODE"), QStringLiteral("MAV_0_RATE"),
-                                                QStringLiteral("MAV_0_FORWARD"), QStringLiteral("MAV_0_FLOW_CTRL")}));
+    QCOMPARE(_optionNames(telem1), (QStringList{QStringLiteral("MAV_0_MODE"), QStringLiteral("MAV_0_RATE"), QStringLiteral("MAV_0_FORWARD"), QStringLiteral("MAV_0_FLOW_CTRL")}));
     QVERIFY(telem1->conflictText().isEmpty());
     QCOMPARE(telem1->assignments(), QStringList{QStringLiteral("MAV_0_CONFIG = 101")});
 
@@ -118,8 +114,7 @@ void PX4SerialPortsControllerTest::_unsentParamLoadingUntilReadEnds()
     QFETCH(bool, readAnswered);
 
     // SER_TEL2_BAUD is not streamed because nothing runs on TELEM 2
-    QVERIFY(!vehicle()->parameterManager()->parameterExists(ParameterManager::defaultComponentId,
-                                                            QStringLiteral("SER_TEL2_BAUD")));
+    QVERIFY(!vehicle()->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("SER_TEL2_BAUD")));
     if (!readAnswered) {
         mockLink()->setParamRequestReadFailureMode(MockLink::FailParamRequestReadParamError);
     }
@@ -147,8 +142,7 @@ void PX4SerialPortsControllerTest::_assignWritesImmediatelyWithoutRebootNotice()
     QVERIFY(_waitForRowsLoaded(controller));
     const PX4SerialPortRow* const telem2 = _row(controller, kTelem2);
     QVERIFY(telem2);
-    const int mavlink1Index =
-        static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
+    const int mavlink1Index = static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
     QVERIFY(mavlink1Index > 0);
 
     // Strict log checking fails the test if the reboot notice is shown
@@ -173,8 +167,7 @@ void PX4SerialPortsControllerTest::_revertRestoresValuesFromPageOpen()
     QVERIFY(_waitForRowsLoaded(controller));
     const PX4SerialPortRow* const telem1 = _row(controller, kTelem1);
     QVERIFY(telem1);
-    const int mavlink1Index =
-        static_cast<int>(telem1->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
+    const int mavlink1Index = static_cast<int>(telem1->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
     QVERIFY(mavlink1Index > 0);
 
     controller.setPortFunction(kTelem1, mavlink1Index);
@@ -200,8 +193,7 @@ void PX4SerialPortsControllerTest::_conflictReportedUntilResolved()
     const PX4SerialPortRow* const gps1 = _row(controller, kGps1);
     QVERIFY(gps1);
 
-    Fact* const gps2Config = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId,
-                                                                         QStringLiteral("GPS_2_CONFIG"));
+    Fact* const gps2Config = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("GPS_2_CONFIG"));
     QVERIFY(gps2Config);
     gps2Config->setRawValue(kGps1);
     QVERIFY(_waitForMockValue(QStringLiteral("GPS_2_CONFIG"), kGps1));
@@ -224,8 +216,7 @@ void PX4SerialPortsControllerTest::_sharedPortRunsSeveralFunctions()
     const PX4SerialPortRow* const ethernet = _row(controller, kEthernet);
     QVERIFY(ethernet);
     QVERIFY(ethernet->shared());
-    const int mavlink1Index =
-        static_cast<int>(ethernet->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
+    const int mavlink1Index = static_cast<int>(ethernet->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
     const int ddsIndex = static_cast<int>(ethernet->functionLabels().indexOf(QStringLiteral("UXRCE-DDS Client")));
     QVERIFY(mavlink1Index > 0);
     QVERIFY(ddsIndex > 0);
@@ -269,15 +260,13 @@ void PX4SerialPortsControllerTest::_changedOptionCountedOnOwningPort()
     const PX4SerialPortRow* const telem3 = _row(controller, kTelem3);
     QVERIFY(telem2);
     QVERIFY(telem3);
-    const int mavlink1Index =
-        static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
+    const int mavlink1Index = static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)")));
     QVERIFY(mavlink1Index > 0);
 
     controller.setPortFunction(kTelem2, mavlink1Index);
     QVERIFY(_waitForMockValue(QStringLiteral("MAV_1_CONFIG"), kTelem2));
     QVERIFY(_waitForRowsLoaded(controller));
-    Fact* const mav1Rate =
-        vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("MAV_1_RATE"));
+    Fact* const mav1Rate = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("MAV_1_RATE"));
     QVERIFY(mav1Rate);
     mav1Rate->setRawValue(5000);
     QVERIFY(_waitForMockValue(QStringLiteral("MAV_1_RATE"), 5000));
@@ -285,8 +274,7 @@ void PX4SerialPortsControllerTest::_changedOptionCountedOnOwningPort()
     if (finalPortId == 0) {
         controller.setPortFunction(kTelem2, 0);
     } else {
-        controller.setPortFunction(
-            finalPortId, static_cast<int>(telem3->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)"))));
+        controller.setPortFunction(finalPortId, static_cast<int>(telem3->functionLabels().indexOf(QStringLiteral("MAVLink (instance 1)"))));
     }
     QVERIFY(_waitForMockValue(QStringLiteral("MAV_1_CONFIG"), finalPortId));
     QCOMPARE(telem2->rebootRequired(), finalPortId == 0);
@@ -305,8 +293,7 @@ void PX4SerialPortsControllerTest::_rcInputDriverStaysOnDefaultPort()
     QVERIFY(rc);
 
     // Disabled still runs RC Input Driver, on the board's default RC port
-    Fact* const rcPortConfig = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId,
-                                                                           QStringLiteral("RC_PORT_CONFIG"));
+    Fact* const rcPortConfig = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_PORT_CONFIG"));
     QVERIFY(rcPortConfig);
     rcPortConfig->setRawValue(0);
     QVERIFY(_waitForMockValue(QStringLiteral("RC_PORT_CONFIG"), 0));
@@ -325,8 +312,7 @@ void PX4SerialPortsControllerTest::_rcInputDriverStaysOnDefaultPort()
     // Moving RC Input Driver to another port frees the RC port, so it can be cleared again
     const PX4SerialPortRow* const telem2 = _row(controller, kTelem2);
     QVERIFY(telem2);
-    controller.setPortFunction(kTelem2,
-                               static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("RC Input Driver"))));
+    controller.setPortFunction(kTelem2, static_cast<int>(telem2->functionLabels().indexOf(QStringLiteral("RC Input Driver"))));
     QVERIFY(_waitForMockValue(QStringLiteral("RC_PORT_CONFIG"), kTelem2));
     QVERIFY(rc->functionLabels().contains(QStringLiteral("None")));
     QVERIFY(!rc->defaultFunctionOnPort());
@@ -344,8 +330,7 @@ void PX4SerialPortsControllerTest::_rebootNoticeReturnsWhenPageCloses()
         QVERIFY(_waitForRowsLoaded(controller));
     }
 
-    Fact* const mav1Config = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId,
-                                                                         QStringLiteral("MAV_1_CONFIG"));
+    Fact* const mav1Config = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("MAV_1_CONFIG"));
     QVERIFY(mav1Config);
     expectAppMessage(QRegularExpression(QStringLiteral("Vehicle reboot required for changes to take effect")));
     mav1Config->setRawValue(kTelem2);
@@ -355,4 +340,4 @@ void PX4SerialPortsControllerTest::_rebootNoticeReturnsWhenPageCloses()
     QVERIFY_TRUE_WAIT(!vehicle()->parameterManager()->pendingWrites(), TestTimeout::mediumMs());
 }
 
-UT_REGISTER_TEST(PX4SerialPortsControllerTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(PX4SerialPortsControllerTest)

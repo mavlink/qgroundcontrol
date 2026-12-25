@@ -3,12 +3,11 @@
 
 - plan: the Linux apt download-cache key and restore keys, as step outputs
 - install: the Linux apt packages and validated extra packages, through apt_install_retry.py
-- macos: the Homebrew packages, through install_dependencies
 - windows: MSVC and NSIS for windows.yml, through install_dependencies
 
-macos and windows install no GStreamer: CMake downloads its SDK at configure time. They make up to
-three attempts; one that outlasts its timeout is killed with every process it started (the Visual
-Studio installer runs its own workers) before the next attempt.
+windows installs no GStreamer: CMake downloads its SDK at configure time. It makes up to three
+attempts; one that outlasts its timeout is killed with every process it started (the Visual Studio
+installer runs its own workers) before the next attempt.
 CI skips install_dependencies' Python build tools and the distro copies of CI_PROVIDED_TOOLS.
 """
 
@@ -30,10 +29,8 @@ from common.gh_actions import env_default, env_flag, gh_error, write_github_outp
 from common.paths import TOOLS_DIR
 from common.proc import run_with_retry
 from setup.install_dependencies._debian import enable_universe
-from setup.install_dependencies._macos import install_macos
 from setup.install_dependencies._packages import (
     get_debian_packages,
-    get_packages,
     validate_extra_packages,
 )
 
@@ -43,9 +40,8 @@ INSTALL_DEPENDENCIES = TOOLS_DIR / "setup" / "install_dependencies"
 EXTRA_PACKAGES_TIMEOUT = 300
 # build-setup installs the pinned CMake and Ninja and the cache action the pinned ccache (and mold
 # on Linux). Distro copies would only shadow or duplicate them on PATH.
-CI_PROVIDED_TOOLS = frozenset({"ccache", "cmake", "mold", "ninja", "ninja-build"})
+CI_PROVIDED_TOOLS = frozenset({"ccache", "cmake", "mold", "ninja-build"})
 INSTALL_ATTEMPTS = 3
-MACOS_ATTEMPT_TIMEOUT = 10 * 60
 WINDOWS_ATTEMPT_TIMEOUT = 20 * 60
 
 
@@ -140,12 +136,6 @@ def install_with_retries(command: list[str], timeout: int) -> int:
     return result.returncode
 
 
-def install_homebrew() -> int:
-    """Install the Homebrew packages CI doesn't provide elsewhere."""
-    packages = [package for package in get_packages("macos") if package not in CI_PROVIDED_TOOLS]
-    return 0 if install_macos(packages=packages) else 1
-
-
 def install_windows(*, msvc_arm64: bool) -> int:
     """Install MSVC and NSIS; CMake downloads GStreamer at configure time."""
     command = [
@@ -177,12 +167,6 @@ def main(argv: list[str] | None = None) -> int:
         default=env_default("INPUT_EXTRA_PACKAGES"),
         help="Space-separated additional apt packages",
     )
-    macos = sub.add_parser("macos")
-    macos.add_argument(
-        "--single-attempt",
-        action="store_true",
-        help="Install once in this process, without retries or a timeout",
-    )
     windows = sub.add_parser("windows")
     windows.add_argument(
         "--msvc-arm64",
@@ -197,12 +181,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "install":
         return install(args.category, args.extra_packages.split())
-    if args.command == "macos":
-        if args.single_attempt:
-            return install_homebrew()
-        # Each attempt runs in a child process, so a timeout can kill brew and what it started.
-        attempt = [sys.executable, str(Path(__file__).resolve()), "macos", "--single-attempt"]
-        return install_with_retries(attempt, MACOS_ATTEMPT_TIMEOUT)
     return install_windows(msvc_arm64=args.msvc_arm64)
 
 

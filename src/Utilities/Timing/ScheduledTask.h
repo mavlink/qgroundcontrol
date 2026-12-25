@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QPointer>
-
 #include <memory>
+
+#include <QtCore/QPointer>
 
 #include "RuntimeScheduler.h"
 

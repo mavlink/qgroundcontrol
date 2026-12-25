@@ -1,8 +1,8 @@
 #include "AsyncFunctionStateTest.h"
-#include "StateTestCommon.h"
 
 #include <QtCore/QRegularExpression>
 
+#include "StateTestCommon.h"
 
 void AsyncFunctionStateTest::_testAsyncFunctionState()
 {
@@ -11,20 +11,13 @@ void AsyncFunctionStateTest::_testAsyncFunctionState()
     AsyncFunctionState* capturedState = nullptr;
 
     // Expected: async state has no completion connection and no timeout
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression("has no completion connection"));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression("has no completion connection"));
 
-    auto* asyncState = new AsyncFunctionState(
-        QStringLiteral("TestAsync"),
-        &machine,
-        [&setupCalled, &capturedState](AsyncFunctionState* state) {
-            setupCalled = true;
-            capturedState = state;
-            QTimer::singleShot(50, state, [state]() {
-                state->complete();
-            });
-        }
-    );
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&setupCalled, &capturedState](AsyncFunctionState* state) {
+        setupCalled = true;
+        capturedState = state;
+        QTimer::singleShot(50, state, [state]() { state->complete(); });
+    });
     QVERIFY(runStateToCompletion(asyncState, &machine));
     verifyExpectedLogMessage();
     QVERIFY(setupCalled);
@@ -39,17 +32,13 @@ void AsyncFunctionStateTest::_testAsyncFunctionStateTimeout()
     const int timeoutMs = 100;
 
     auto* asyncState = new AsyncFunctionState(
-        QStringLiteral("TestAsyncTimeout"),
-        &machine,
+        QStringLiteral("TestAsyncTimeout"), &machine,
         [](AsyncFunctionState* state) {
             Q_UNUSED(state);
             // Don't call complete() - let it timeout
         },
-        timeoutMs
-    );
-    auto* timeoutState = new FunctionState(QStringLiteral("TimeoutHandler"), &machine, [&timeoutReached]() {
-        timeoutReached = true;
-    });
+        timeoutMs);
+    auto* timeoutState = new FunctionState(QStringLiteral("TimeoutHandler"), &machine, [&timeoutReached]() { timeoutReached = true; });
     auto* finalState = new QFinalState(&machine);
 
     asyncState->addTransition(asyncState, &QGCState::advance, finalState);
@@ -73,21 +62,11 @@ void AsyncFunctionStateTest::_testErrorTransition()
     bool errorHandled = false;
 
     // Expected: async state has no completion connection and no timeout
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression("has no completion connection"));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression("has no completion connection"));
 
-    auto* asyncState = new AsyncFunctionState(
-        QStringLiteral("TestError"),
-        &machine,
-        [](AsyncFunctionState* state) {
-            QTimer::singleShot(50, state, [state]() {
-                state->fail();
-            });
-        }
-    );
-    auto* errorState = new FunctionState(QStringLiteral("ErrorHandler"), &machine, [&errorHandled]() {
-        errorHandled = true;
-    });
+    auto* asyncState =
+        new AsyncFunctionState(QStringLiteral("TestError"), &machine, [](AsyncFunctionState* state) { QTimer::singleShot(50, state, [state]() { state->fail(); }); });
+    auto* errorState = new FunctionState(QStringLiteral("ErrorHandler"), &machine, [&errorHandled]() { errorHandled = true; });
     auto* finalState = new QFinalState(&machine);
 
     asyncState->addTransition(asyncState, &QGCState::advance, finalState);
@@ -120,14 +99,13 @@ void AsyncFunctionStateTest::_testSetupFunctionEndsState()
 
     QStateMachine machine;
     // Without a completion connection and without a timeout, which is reported only for a state that waits
-    auto* asyncState =
-        new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [fails](AsyncFunctionState* state) {
-            if (fails) {
-                state->fail();
-            } else {
-                state->complete();
-            }
-        });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [fails](AsyncFunctionState* state) {
+        if (fails) {
+            state->fail();
+        } else {
+            state->complete();
+        }
+    });
     finishOn(machine, asyncState, fails ? &QGCState::error : &QGCState::advance);
 
     QVERIFY(startAndWaitForFinished(&machine));
@@ -149,18 +127,16 @@ void AsyncFunctionStateTest::_testConnectToCompletion()
     QObject signalSource;
     QString receivedName;
 
-    auto* asyncState = new AsyncFunctionState(
-        QStringLiteral("TestAsync"), &machine, [&signalSource, &receivedName, withSlot](AsyncFunctionState* state) {
-            if (withSlot) {
-                state->connectToCompletion(&signalSource, &QObject::objectNameChanged,
-                                           [state, &receivedName](const QString& name) {
-                                               receivedName = name;
-                                               state->complete();
-                                           });
-            } else {
-                state->connectToCompletion(&signalSource, &QObject::objectNameChanged);
-            }
-        });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&signalSource, &receivedName, withSlot](AsyncFunctionState* state) {
+        if (withSlot) {
+            state->connectToCompletion(&signalSource, &QObject::objectNameChanged, [state, &receivedName](const QString& name) {
+                receivedName = name;
+                state->complete();
+            });
+        } else {
+            state->connectToCompletion(&signalSource, &QObject::objectNameChanged);
+        }
+    });
     finishOn(machine, asyncState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
@@ -179,14 +155,13 @@ void AsyncFunctionStateTest::_testEveryCompletionConnectionEndsWithWait()
     QObject secondSource;
     int slotCalls = 0;
 
-    auto* asyncState = new AsyncFunctionState(
-        QStringLiteral("TestAsync"), &machine, [&firstSource, &secondSource, &slotCalls](AsyncFunctionState* state) {
-            state->connectToCompletion(&firstSource, &QObject::objectNameChanged, [state, &slotCalls](const QString&) {
-                slotCalls++;
-                state->complete();
-            });
-            state->connectToCompletion(&secondSource, &QObject::objectNameChanged);
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&firstSource, &secondSource, &slotCalls](AsyncFunctionState* state) {
+        state->connectToCompletion(&firstSource, &QObject::objectNameChanged, [state, &slotCalls](const QString&) {
+            slotCalls++;
+            state->complete();
         });
+        state->connectToCompletion(&secondSource, &QObject::objectNameChanged);
+    });
     finishOn(machine, asyncState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
@@ -206,13 +181,10 @@ void AsyncFunctionStateTest::_testConnectionWhileWaitingEndsWithWait()
     QObject doneSource;
     int progressCalls = 0;
 
-    auto* asyncState =
-        new AsyncFunctionState(QStringLiteral("TestAsync"), &machine,
-                               [&progressSource, &doneSource, &progressCalls](AsyncFunctionState* state) {
-                                   state->connectWhileWaiting(&progressSource, &QObject::objectNameChanged,
-                                                              [&progressCalls](const QString&) { progressCalls++; });
-                                   state->connectToCompletion(&doneSource, &QObject::objectNameChanged);
-                               });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&progressSource, &doneSource, &progressCalls](AsyncFunctionState* state) {
+        state->connectWhileWaiting(&progressSource, &QObject::objectNameChanged, [&progressCalls](const QString&) { progressCalls++; });
+        state->connectToCompletion(&doneSource, &QObject::objectNameChanged);
+    });
     finishOn(machine, asyncState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
@@ -235,14 +207,12 @@ void AsyncFunctionStateTest::_testConnectionWhileWaitingDoesNotEndWait()
     QObject progressSource;
 
     // Without a timeout, and with a connection that cannot end the wait, nothing ends the state
-    auto* asyncState =
-        new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&progressSource](AsyncFunctionState* state) {
-            state->connectWhileWaiting(&progressSource, &QObject::objectNameChanged, [](const QString&) {});
-        });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestAsync"), &machine, [&progressSource](AsyncFunctionState* state) {
+        state->connectWhileWaiting(&progressSource, &QObject::objectNameChanged, [](const QString&) {});
+    });
     machine.setInitialState(asyncState);
 
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression("has no completion connection"));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression("has no completion connection"));
     QVERIFY(startAndWaitForEntered(&machine, asyncState));
     verifyExpectedLogMessage();
 }
@@ -266,11 +236,10 @@ void AsyncFunctionStateTest::_testSkipPredicate()
     bool setupCalled = false;
     bool skipActionCalled = false;
 
-    auto* asyncState =
-        new AsyncFunctionState(QStringLiteral("TestSkip"), &machine, [&setupCalled](AsyncFunctionState* state) {
-            setupCalled = true;
-            state->complete();
-        });
+    auto* asyncState = new AsyncFunctionState(QStringLiteral("TestSkip"), &machine, [&setupCalled](AsyncFunctionState* state) {
+        setupCalled = true;
+        state->complete();
+    });
     AsyncFunctionState::SkipAction skipAction;
     if (withSkipAction) {
         skipAction = [&skipActionCalled]() { skipActionCalled = true; };
@@ -293,10 +262,8 @@ void AsyncFunctionStateTest::_testSkippedBeforeMachineStops()
     auto* asyncState = new AsyncFunctionState(QStringLiteral("Skipped"), &machine, [](AsyncFunctionState*) {});
     asyncState->setSkipPredicate([]() { return true; }, [&machine]() { machine.stop(); });
     machine.setInitialState(asyncState);
-    connect(asyncState, &QGCState::advance, &machine,
-            [&signalOrder]() { signalOrder.append(QStringLiteral("advance")); });
-    connect(&machine, &QStateMachine::stopped, &machine,
-            [&signalOrder]() { signalOrder.append(QStringLiteral("stopped")); });
+    connect(asyncState, &QGCState::advance, &machine, [&signalOrder]() { signalOrder.append(QStringLiteral("advance")); });
+    connect(&machine, &QStateMachine::stopped, &machine, [&signalOrder]() { signalOrder.append(QStringLiteral("stopped")); });
 
     machine.start();
     QTRY_COMPARE_WITH_TIMEOUT(signalOrder.size(), 2, TestTimeout::shortMs());
@@ -304,4 +271,4 @@ void AsyncFunctionStateTest::_testSkippedBeforeMachineStops()
     QCOMPARE(signalOrder, QStringList({QStringLiteral("advance"), QStringLiteral("stopped")}));
 }
 
-UT_REGISTER_TEST(AsyncFunctionStateTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(AsyncFunctionStateTest)

@@ -8,6 +8,7 @@ class SigningTest : public UnitTest
 
 private slots:
     void initTestCase() override;
+    void cleanup() override;
     void _testInitSigning();
     void _testCheckSigningLinkId();
     void _testCreateSetupSigning();
@@ -24,8 +25,7 @@ private slots:
     void _testRemoveKeyNonexistent();
     void _testKeyAtOutOfBounds();
     void _testSetMessageSigned();
-    void _testSigningStatusString();
-    void _testSigningStreamCount();
+    void _testSigningStatusAndStreamCount();
     void _testTimestampPersistence();
     void _testReplayProtection();
     void _testTryDetectKeySuspended();
@@ -38,4 +38,5 @@ private slots:
     void _testRefreshOutgoingTimestamp();
     void _testSignOutgoingRefreshesCachedTimestamp();
     void _testKeyStorePersistRoundTrip();
+    void _testKeyStoreAddRemove();
 };

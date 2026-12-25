@@ -13,7 +13,7 @@ private slots:
     void _testSourceFactoryRtspEndsSessionWithoutPause();
     void _testSourceFactoryDropsRtpUntilParameterSets();
     void _testStatsCountPacketsDroppedOnLatency();
-    void _testMpegTsStreamObjectCarriesParsedCaps();
+    void _testMpegTsHidesDemuxerStreams();
     void _testMpegTsFrameLeavesBeforeTheNextArrives_data();
     void _testMpegTsFrameLeavesBeforeTheNextArrives();
     void _testMpegTsPacketWithinFrameEndsAlignment();

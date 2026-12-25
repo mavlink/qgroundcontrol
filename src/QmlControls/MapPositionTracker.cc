@@ -13,7 +13,8 @@
 
 QGC_LOGGING_CATEGORY(MapPositionTrackerLog, "QMLControls.MapPositionTracker")
 
-MapPositionTracker::MapPositionTracker(QObject* parent) : QObject(parent)
+MapPositionTracker::MapPositionTracker(QObject* parent)
+    : QObject(parent)
 {
     _resumeTimer.setSingleShot(true);
     _resumeTimer.setInterval(kResumeDelayMs);
@@ -116,6 +117,13 @@ void MapPositionTracker::setUserInteracting(bool interacting)
         _resumeTimer.stop();
         qCDebug(MapPositionTrackerLog) << "user interaction started, following paused";
     } else {
+        pauseFollowing();
+    }
+}
+
+void MapPositionTracker::pauseFollowing()
+{
+    if (!_userInteracting) {
         _resumeTimer.start();
     }
 }
@@ -151,12 +159,11 @@ bool MapPositionTracker::_evaluateVehicleOneShot()
 
 void MapPositionTracker::_evaluateGCSOneShot()
 {
-    if (!_active || _firstGCSPositionReceived || _firstVehiclePositionReceived || !_allowGCSLocationCenter ||
-        !_gcsPosition.isValid()) {
+    if (!_active || _firstGCSPositionReceived || _firstVehiclePositionReceived || !_allowGCSLocationCenter || !_gcsPosition.isValid()) {
         return;
     }
-    // Deliberately latched even when no centering occurs below (legacy
-    // FlightMap parity): the one-shot is spent on the first valid fix
+    // Deliberately latched even when no centering occurs below: the one-shot
+    // is spent on the first valid fix
     _firstGCSPositionReceived = true;
     // Only center on the GCS when there is no vehicle to look at, or when the
     // map is going to keep following the vehicle anyway
@@ -175,11 +182,9 @@ void MapPositionTracker::_resumeFollowing()
     // Occluder following resumes on the consumer's next evaluateOccluderFollow call
 }
 
-void MapPositionTracker::evaluateOccluderFollow(const QPointF& vehicleScreenPoint, const QRectF& viewportRect,
-                                                const QVariantList& occluderRects)
+void MapPositionTracker::evaluateOccluderFollow(const QPointF& vehicleScreenPoint, const QRectF& viewportRect, const QVariantList& occluderRects)
 {
-    if (!_active || _keepVehicleCentered || !_firstVehiclePositionReceived || !_vehicleCoordinate.isValid() ||
-        _paused() || _animating) {
+    if (!_active || _keepVehicleCentered || !_firstVehiclePositionReceived || !_vehicleCoordinate.isValid() || _paused() || _animating) {
         return;
     }
     bool recenterNeeded = !viewportRect.contains(vehicleScreenPoint);

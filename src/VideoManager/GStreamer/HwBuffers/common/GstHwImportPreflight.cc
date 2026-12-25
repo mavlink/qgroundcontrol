@@ -43,8 +43,7 @@ bool canImportPlanes(QRhi& rhi, QVideoFrameFormat::PixelFormat pixelFormat, cons
 
 namespace GstHwImportPreflight {
 
-bool preflightOrRecord(QRhi& rhi, HwVideoBufferPath path, QVideoFrameFormat::PixelFormat pixelFormat, const QSize& size,
-                       QRhiTexture::Flags flags)
+bool preflightOrRecord(QRhi& rhi, HwVideoBufferPath path, QVideoFrameFormat::PixelFormat pixelFormat, const QSize& size, QRhiTexture::Flags flags)
 {
     if (canImportPlanes(rhi, pixelFormat, size, flags)) {
         return true;

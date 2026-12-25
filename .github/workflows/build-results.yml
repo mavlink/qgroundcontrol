@@ -14,7 +14,7 @@ on:
       - MacOS
       - Android
       - iOS
-      - pre-commit
+      - pre-commit-required
       - Code Analysis
       - CI Scripts
       - ClusterFuzzLite
@@ -23,6 +23,8 @@ on:
       - Docker
       - Doxygen API Docs
       - VM Builds
+      - Quick Start
+      - Build Profile
     types: [completed]
 
 permissions:
@@ -46,7 +48,7 @@ jobs:
       base_sha: ${{ steps.context.outputs.base_sha }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - uses: actions/checkout@v7
@@ -86,7 +88,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -141,7 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/ci/reporting/download_artifacts.py --include-failed --allow-missing \
-            --workflows pre-commit --artifact-prefixes pre-commit-results
+            --workflows pre-commit-required --artifact-prefixes pre-commit-results
 
       - name: Download Code Analysis results
         continue-on-error: true
@@ -149,8 +151,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/ci/reporting/download_artifacts.py --include-failed --allow-missing \
-            --workflows "Code Analysis" --artifact-prefixes clang-tidy-clazy-output \
+            --workflows "Code Analysis,Linux" \
+            --artifact-prefixes clang-tidy-clazy-output,cppcheck-output,qmllint-output \
             --output-dir analysis-artifacts
+
+      - name: Download the build profile
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/reporting/download_artifacts.py --allow-missing \
+            --workflows "Build Profile" --artifact-prefixes build-profile-Release \
+            --output-dir profile-artifacts
+
+      - name: Download the PR base commit's build profile
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ needs.report-context.outputs.base_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/reporting/download_artifacts.py --head-sha "$BASE_SHA" --event push \
+            --runs-cache '' --allow-missing \
+            --workflows "Build Profile" --artifact-prefixes build-profile-Release \
+            --output-dir base-profile-artifacts
 
       # The base commit's own push builds supply the sizes, coverage, and test names the comment
       # compares with; each platform falls back to "no base" on its own. report_context.py takes
@@ -202,7 +225,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

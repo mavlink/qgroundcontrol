@@ -18,38 +18,42 @@ class VehicleGPSFactGroup : public FactGroup
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    // Both enums have an Unknown value, so QML names them with their enum, such as AuthenticationState.Ok.
+    // Several enums have an Unknown value, so QML names them with their enum, such as AuthenticationState.Ok.
     Q_CLASSINFO("RegisterEnumClassesUnscoped", "false")
-    Q_PROPERTY(Fact* lat READ lat CONSTANT)
-    Q_PROPERTY(Fact* lon READ lon CONSTANT)
-    Q_PROPERTY(Fact* mgrs READ mgrs CONSTANT)
-    Q_PROPERTY(Fact* hdop READ hdop CONSTANT)
-    Q_PROPERTY(Fact* vdop READ vdop CONSTANT)
-    Q_PROPERTY(Fact* horizontalAccuracy READ horizontalAccuracy CONSTANT)
-    Q_PROPERTY(Fact* verticalAccuracy READ verticalAccuracy CONSTANT)
-    Q_PROPERTY(Fact* courseOverGround READ courseOverGround CONSTANT)
-    Q_PROPERTY(Fact* yaw READ yaw CONSTANT)
-    Q_PROPERTY(Fact* count READ count CONSTANT)
-    Q_PROPERTY(Fact* lock READ lock CONSTANT)
-    Q_PROPERTY(Fact* systemErrors READ systemErrors CONSTANT)
-    Q_PROPERTY(Fact* spoofingState READ spoofingState CONSTANT)
-    Q_PROPERTY(Fact* jammingState READ jammingState CONSTANT)
-    Q_PROPERTY(Fact* authenticationState READ authenticationState CONSTANT)
-    Q_PROPERTY(Fact* correctionsQuality READ correctionsQuality CONSTANT)
-    Q_PROPERTY(Fact* systemQuality READ systemQuality CONSTANT)
-    Q_PROPERTY(Fact* gnssSignalQuality READ gnssSignalQuality CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* lat                   READ lat                   CONSTANT)
+    Q_PROPERTY(Fact* lon                   READ lon                   CONSTANT)
+    Q_PROPERTY(Fact* mgrs                  READ mgrs                  CONSTANT)
+    Q_PROPERTY(Fact* hdop                  READ hdop                  CONSTANT)
+    Q_PROPERTY(Fact* vdop                  READ vdop                  CONSTANT)
+    Q_PROPERTY(Fact* horizontalAccuracy    READ horizontalAccuracy    CONSTANT)
+    Q_PROPERTY(Fact* verticalAccuracy      READ verticalAccuracy      CONSTANT)
+    Q_PROPERTY(Fact* courseOverGround      READ courseOverGround      CONSTANT)
+    Q_PROPERTY(Fact* yaw                   READ yaw                   CONSTANT)
+    Q_PROPERTY(Fact* count                 READ count                 CONSTANT)
+    Q_PROPERTY(Fact* lock                  READ lock                  CONSTANT)
+    Q_PROPERTY(Fact* systemErrors          READ systemErrors          CONSTANT)
+    Q_PROPERTY(Fact* spoofingState         READ spoofingState         CONSTANT)
+    Q_PROPERTY(Fact* jammingState          READ jammingState          CONSTANT)
+    Q_PROPERTY(Fact* authenticationState   READ authenticationState   CONSTANT)
+    Q_PROPERTY(Fact* correctionsQuality    READ correctionsQuality    CONSTANT)
+    Q_PROPERTY(Fact* systemQuality         READ systemQuality         CONSTANT)
+    Q_PROPERTY(Fact* gnssSignalQuality     READ gnssSignalQuality     CONSTANT)
     Q_PROPERTY(Fact* postProcessingQuality READ postProcessingQuality CONSTANT)
-    Q_PROPERTY(Fact* rtkBaseline READ rtkBaseline CONSTANT)
-    Q_PROPERTY(Fact* rtkRate READ rtkRate CONSTANT)
-    Q_PROPERTY(Fact* rtkSatellites READ rtkSatellites CONSTANT)
-    Q_PROPERTY(QString systemErrorText READ systemErrorText NOTIFY systemErrorTextChanged)
-    Q_PROPERTY(bool jammingReported READ jammingReported NOTIFY resilienceChanged)
-    Q_PROPERTY(bool spoofingReported READ spoofingReported NOTIFY resilienceChanged)
-    Q_PROPERTY(bool authenticationReported READ authenticationReported NOTIFY resilienceChanged)
+    Q_PROPERTY(Fact* rtkBaseline           READ rtkBaseline           CONSTANT)
+    Q_PROPERTY(Fact* rtkRate               READ rtkRate               CONSTANT)
+    Q_PROPERTY(Fact* rtkSatellites         READ rtkSatellites         CONSTANT)
+
+    Q_PROPERTY(QString systemErrorText        READ systemErrorText        NOTIFY systemErrorTextChanged)
+    Q_PROPERTY(bool    jammingReported        READ jammingReported        NOTIFY resilienceChanged)
+    Q_PROPERTY(bool    spoofingReported       READ spoofingReported       NOTIFY resilienceChanged)
+    Q_PROPERTY(bool    authenticationReported READ authenticationReported NOTIFY resilienceChanged)
     /// The worse of the reported spoofing and jamming states, or 0 when neither is reported.
-    Q_PROPERTY(int interferenceState READ interferenceState NOTIFY resilienceChanged)
-    /// Ranks the reported authentication state, from 0 when unreported through Disabled, Initializing and Ok to Error.
-    Q_PROPERTY(int authenticationSeverity READ authenticationSeverity NOTIFY resilienceChanged)
+    Q_PROPERTY(int     interferenceState      READ interferenceState      NOTIFY resilienceChanged)
+    /// Ranks authentication from 0 when unreported through Disabled, Ok and Initializing to Error.
+    Q_PROPERTY(int     authenticationSeverity READ authenticationSeverity NOTIFY resilienceChanged)
+    // clang-format on
 
 public:
     enum class ReceiverIndex
@@ -57,6 +61,20 @@ public:
         Primary,
         Secondary,
     };
+
+    /// MAVLink GPS_FIX_TYPE, the values of the lock Fact.
+    enum class FixType
+    {
+        NoGps = 0,
+        NoFix = 1,
+        Fix2D = 2,
+        Fix3D = 3,
+        Differential = 4,
+        RtkFloat = 5,
+        RtkFixed = 6,
+        Static = 7,
+    };
+    Q_ENUM(FixType)
 
     /// MAVLink GPS_JAMMING_STATE and GPS_SPOOFING_STATE, which share their values.
     enum class InterferenceState
@@ -82,8 +100,7 @@ public:
     /// The value of a state the vehicle has not reported.
     static constexpr int NOT_REPORTED = 255;
 
-    explicit VehicleGPSFactGroup(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
-                                 ReceiverIndex receiver = ReceiverIndex::Primary);
+    explicit VehicleGPSFactGroup(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, ReceiverIndex receiver = ReceiverIndex::Primary);
 
     Fact* lat() { return &_latFact; }
 
@@ -153,6 +170,8 @@ signals:
     /// Emitted for every position report after the facts update. The altitude is above mean sea level and @a fixType
     /// is a MAVLink GPS_FIX_TYPE.
     void positionReported(const QGeoPositionInfo& position, int fixType);
+    /// Emitted even when a new report repeats the previous baseline.
+    void rtkReported();
     void systemErrorTextChanged();
     void resilienceChanged();
 
@@ -164,8 +183,7 @@ private:
     void _handleGpsRtk(const mavlink_message_t& message);
     void _clearIntegrity();
     void _clearRtkStatus();
-    void _updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue, double courseValue,
-                    double yawValue);
+    void _updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue, double courseValue, double yawValue);
     /// Updates the position facts, then emits positionReported().
     void _reportPosition(QGeoPositionInfo position, int fixType);
 

@@ -51,18 +51,17 @@ void Viewer3DTerrainTexture::loadTexture()
     _terrainTileLoader->adaptiveMapTilesLoader(_mapType, _mapId, bbMin, bbMax);
 }
 
-std::pair<QGeoCoordinate, QGeoCoordinate> Viewer3DTerrainTexture::_fallbackBoundingBox(const QGeoCoordinate &center)
+std::pair<QGeoCoordinate, QGeoCoordinate> Viewer3DTerrainTexture::_fallbackBoundingBox(const QGeoCoordinate& center)
 {
     constexpr double fallbackRadiusMeters = 500.0;
     const QGeoCoordinate south = center.atDistanceAndAzimuth(fallbackRadiusMeters, 180);
     const QGeoCoordinate west = center.atDistanceAndAzimuth(fallbackRadiusMeters, 270);
     const QGeoCoordinate north = center.atDistanceAndAzimuth(fallbackRadiusMeters, 0);
     const QGeoCoordinate east = center.atDistanceAndAzimuth(fallbackRadiusMeters, 90);
-    return {QGeoCoordinate(south.latitude(), west.longitude(), 0),
-            QGeoCoordinate(north.latitude(), east.longitude(), 0)};
+    return {QGeoCoordinate(south.latitude(), west.longitude(), 0), QGeoCoordinate(north.latitude(), east.longitude(), 0)};
 }
 
-void Viewer3DTerrainTexture::setFallbackCenter(const QGeoCoordinate &newFallbackCenter)
+void Viewer3DTerrainTexture::setFallbackCenter(const QGeoCoordinate& newFallbackCenter)
 {
     if (_fallbackCenter == newFallbackCenter) {
         return;
@@ -110,11 +109,9 @@ void Viewer3DTerrainTexture::_updateTexture()
 
 void Viewer3DTerrainTexture::_onMapTypeChanged()
 {
-    _mapType = _flightMapSettings->mapProvider()->rawValue().toString()
-             + QStringLiteral(" ")
-             + _flightMapSettings->mapType()->rawValue().toString();
+    _mapType = _flightMapSettings->mapProvider()->rawValue().toString() + QStringLiteral(" ") + _flightMapSettings->mapType()->rawValue().toString();
 
-    const int mapId = UrlFactory::getQtMapIdFromProviderType(_mapType);
+    const int mapId = UrlFactory::getMapIdFromProviderType(_mapType);
 
     if (mapId == _mapId) {
         return;
@@ -125,7 +122,7 @@ void Viewer3DTerrainTexture::_onMapTypeChanged()
     loadTexture();
 }
 
-void Viewer3DTerrainTexture::setRoiMinCoordinate(const QGeoCoordinate &newRoiMinCoordinate)
+void Viewer3DTerrainTexture::setRoiMinCoordinate(const QGeoCoordinate& newRoiMinCoordinate)
 {
     if (_roiMinCoordinate == newRoiMinCoordinate) {
         return;
@@ -134,7 +131,7 @@ void Viewer3DTerrainTexture::setRoiMinCoordinate(const QGeoCoordinate &newRoiMin
     emit roiMinCoordinateChanged();
 }
 
-void Viewer3DTerrainTexture::setRoiMaxCoordinate(const QGeoCoordinate &newRoiMaxCoordinate)
+void Viewer3DTerrainTexture::setRoiMaxCoordinate(const QGeoCoordinate& newRoiMaxCoordinate)
 {
     if (_roiMaxCoordinate == newRoiMaxCoordinate) {
         return;
@@ -143,7 +140,7 @@ void Viewer3DTerrainTexture::setRoiMaxCoordinate(const QGeoCoordinate &newRoiMax
     emit roiMaxCoordinateChanged();
 }
 
-void Viewer3DTerrainTexture::setMapProvider(Viewer3DMapProvider *newMapProvider)
+void Viewer3DTerrainTexture::setMapProvider(Viewer3DMapProvider* newMapProvider)
 {
     if (_mapProvider == newMapProvider) {
         return;
@@ -164,7 +161,7 @@ void Viewer3DTerrainTexture::setMapProvider(Viewer3DMapProvider *newMapProvider)
     emit mapProviderChanged();
 }
 
-void Viewer3DTerrainTexture::setTileCount(const QSize &newTileCount)
+void Viewer3DTerrainTexture::setTileCount(const QSize& newTileCount)
 {
     if (_tileCount == newTileCount) {
         return;
@@ -182,7 +179,7 @@ void Viewer3DTerrainTexture::setTextureGeometryDone(bool newTextureGeometryDone)
     emit textureGeometryDoneChanged();
 }
 
-void Viewer3DTerrainTexture::setTextureGeometry(const Viewer3DTileStatistics &tileInfo)
+void Viewer3DTerrainTexture::setTextureGeometry(const Viewer3DTileStatistics& tileInfo)
 {
     setRoiMinCoordinate(tileInfo.coordinateMin);
     setRoiMaxCoordinate(tileInfo.coordinateMax);

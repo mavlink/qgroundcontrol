@@ -2,22 +2,12 @@
 # MAVLink Signing Unit Tests
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        MockLinkSigningTest.cc
-        MockLinkSigningTest.h
-        SigningControllerTest.cc
-        SigningControllerTest.h
-        SigningStatusTest.cc
-        SigningStatusTest.h
-        SigningTest.cc
-        SigningTest.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test(SigningTest LABELS Unit MAVLink)
-add_qgc_test(SigningStatusTest LABELS Unit MAVLink)
-add_qgc_test(SigningControllerTest LABELS Unit MAVLink)
-add_qgc_test(MockLinkSigningTest LABELS Integration Vehicle MAVLink)
+add_qgc_test_suites(
+    SigningTest
+    SigningStatusTest
+    SigningControllerTest
+    LABELS Unit MAVLink
+)
+add_qgc_test_suites(MockLinkSigningTest LABELS Integration Vehicle MAVLink)

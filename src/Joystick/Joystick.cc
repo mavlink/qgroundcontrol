@@ -31,17 +31,21 @@ QGC_LOGGING_CATEGORY(JoystickVerboseLog, "Joystick.Joystick:verbose")
 static QDebug operator<<(QDebug debug, Joystick::ButtonEvent_t event)
 {
     switch (event) {
-    case Joystick::ButtonEventDownTransition: return debug << "Down";
-    case Joystick::ButtonEventUpTransition:   return debug << "Up";
-    case Joystick::ButtonEventRepeat:         return debug << "Repeat";
-    case Joystick::ButtonEventNone:           return debug << "None";
+    case Joystick::ButtonEventDownTransition:
+        return debug << "Down";
+    case Joystick::ButtonEventUpTransition:
+        return debug << "Up";
+    case Joystick::ButtonEventRepeat:
+        return debug << "Repeat";
+    case Joystick::ButtonEventNone:
+        return debug << "None";
     }
     return debug << static_cast<int>(event);
 }
 
-namespace
-{
-static constexpr const char* kButtonActionArrayGroup = "JoystickButtonActionSettingsArray";
+namespace {
+
+static constexpr const char* kButtonActionArrayGroup = JoystickSettings::buttonActionArrayGroup;
 static constexpr const char* kButtonActionNameKey = "actionName";
 static constexpr const char* kButtonRepeatKey = "repeat";
 static constexpr const char* kAxisSettingsArrayGroup = "JoystickAxisSettingsArray";
@@ -51,18 +55,20 @@ static constexpr const char* kAxisMaxKey = "max";
 static constexpr const char* kAxisCenterKey = "center";
 static constexpr const char* kAxisDeadbandKey = "deadband";
 static constexpr const char* kAxisReversedKey = "reversed";
-}
+
+}  // namespace
 
 /*===========================================================================*/
 
-AssignedButtonAction::AssignedButtonAction(const QString &actionName_, bool repeat_)
+AssignedButtonAction::AssignedButtonAction(const QString& actionName_, bool repeat_)
     : actionName(actionName_)
     , repeat(repeat_)
 {
     qCDebug(JoystickVerboseLog) << this;
 }
 
-AvailableButtonAction::AvailableButtonAction(const QString &actionName_, std::function<void()> onDown_, std::function<void()> onUp_, std::function<void()> onRepeat_, QObject *parent)
+AvailableButtonAction::AvailableButtonAction(const QString& actionName_, std::function<void()> onDown_, std::function<void()> onUp_, std::function<void()> onRepeat_,
+                                             QObject* parent)
     : QObject(parent)
     , _actionName(actionName_)
     , _onDown(std::move(onDown_))
@@ -74,7 +80,7 @@ AvailableButtonAction::AvailableButtonAction(const QString &actionName_, std::fu
 
 /*===========================================================================*/
 
-Joystick::Joystick(const QString &name, int axisCount, int buttonCount, int hatCount, QObject *parent)
+Joystick::Joystick(const QString& name, int axisCount, int buttonCount, int hatCount, QObject* parent)
     : QThread(parent)
     , _name(name)
     , _axisCount(axisCount)
@@ -90,20 +96,15 @@ Joystick::Joystick(const QString &name, int axisCount, int buttonCount, int hatC
     , _joystickManager(JoystickManager::instance())
     , _joystickSettings(name, _axisCount, _totalButtonCount)
 {
-    qCDebug(JoystickLog)
-        << name
-        << "axisCount:" << axisCount
-        << "buttonCount:" << buttonCount
-        << "hatCount:" << hatCount
-        << this;
+    qCDebug(JoystickLog) << name << "axisCount:" << axisCount << "buttonCount:" << buttonCount << "hatCount:" << hatCount << this;
 
-    if (QCoreApplication *const app = QCoreApplication::instance()) {
-        QThread *const guiThread = app->thread();
+    if (QCoreApplication* const app = QCoreApplication::instance()) {
+        QThread* const guiThread = app->thread();
         if (_joystickSettings.thread() != guiThread) {
             _joystickSettings.moveToThread(guiThread);
         }
 
-        const auto ensureFactThread = [guiThread](Fact *fact) {
+        const auto ensureFactThread = [guiThread](Fact* fact) {
             if (fact && fact->thread() != guiThread) {
                 fact->moveToThread(guiThread);
             }
@@ -131,30 +132,14 @@ Joystick::Joystick(const QString &name, int axisCount, int buttonCount, int hatC
     }
 
     // Changes to manual control extension settings require re-calibration
-    connect(_joystickSettings.enableManualControlPitchExtension(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableManualControlRollExtension(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis1(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis2(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis3(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis4(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis5(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
-    connect(_joystickSettings.enableAdditionalAxis6(), &Fact::rawValueChanged, this, [this]() {
-        _joystickSettings.calibrated()->setRawValue(false);
-    });
+    connect(_joystickSettings.enableManualControlPitchExtension(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableManualControlRollExtension(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis1(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis2(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis3(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis4(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis5(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
+    connect(_joystickSettings.enableAdditionalAxis6(), &Fact::rawValueChanged, this, [this]() { _joystickSettings.calibrated()->setRawValue(false); });
 
     _resetFunctionToAxisMap();
     _resetAxisCalibrationData();
@@ -238,10 +223,8 @@ void Joystick::_loadButtonSettings()
             buttonSettings.endGroup();
 
             if (actionName.isEmpty()) {
-                qCWarning(JoystickLog)
-                    << "    "
-                    << "button:" << buttonIndex
-                    << "has empty action name, clearing action from data";
+                qCWarning(JoystickLog) << "    "
+                                       << "button:" << buttonIndex << "has empty action name, clearing action from data";
                 buttonSettings.remove(QString::number(buttonIndex));
                 continue;
             }
@@ -251,11 +234,8 @@ void Joystick::_loadButtonSettings()
                 // protocol and are only known once a vehicle is connected. Keep the assignment
                 // and add it to the available actions list so the UI always shows it;
                 // _executeButtonAction() checks real availability at button press time.
-                qCDebug(JoystickLog)
-                    << "    "
-                    << "button:" << buttonIndex
-                    << "action name not currently available:" << actionName
-                    << ", keeping assignment";
+                qCDebug(JoystickLog) << "    "
+                                     << "button:" << buttonIndex << "action name not currently available:" << actionName << ", keeping assignment";
                 _addAvailableButtonActionIfMissing(actionName);
             }
             if (actionName == _buttonActionNone) {
@@ -263,16 +243,13 @@ void Joystick::_loadButtonSettings()
                 continue;
             }
 
-            AssignedButtonAction *buttonAction = new AssignedButtonAction(actionName, repeat);
+            AssignedButtonAction* buttonAction = new AssignedButtonAction(actionName, repeat);
             _assignedButtonActions[buttonIndex] = buttonAction;
             _assignedButtonActions[buttonIndex]->buttonElapsedTimer.start();
             foundButton = true;
 
-            qCDebug(JoystickLog)
-                << "    "
-                << "button:" <<     buttonIndex
-                << "actionName:" << actionName
-                << "repeat:" <<     repeat;
+            qCDebug(JoystickLog) << "    "
+                                 << "button:" << buttonIndex << "actionName:" << actionName << "repeat:" << repeat;
         }
 
         buttonSettings.endGroup();
@@ -315,10 +292,8 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
     axisSettings.beginGroup(QString::fromLatin1(kAxisSettingsArrayGroup));
     for (int axis = 0; axis < _axisCount; axis++) {
         if (!axisSettings.childGroups().contains(QString::number(axis))) {
-            qCDebug(JoystickLog)
-                << "    "
-                << "axis:" << axis
-                << "no settings found, skipping";
+            qCDebug(JoystickLog) << "    "
+                                 << "axis:" << axis << "no settings found, skipping";
             continue;
         }
 
@@ -345,15 +320,10 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
         axisCalibration.deadband = axisSettings.value(deadbandKey, axisCalibration.deadband).toInt();
         axisCalibration.reversed = axisSettings.value(reversedKey, axisCalibration.reversed).toBool();
 
-        qCDebug(JoystickLog)
-            << "    "
-            << "axis:" <<           axis
-            << "min:" <<            axisCalibration.min
-            << "max:" <<            axisCalibration.max
-            << "center:" <<         axisCalibration.center
-            << "reversed:" <<       axisCalibration.reversed
-            << "deadband:" <<       axisCalibration.deadband
-            << "axisFunction:" <<   axisFunctionToString(static_cast<AxisFunction_t>(axisFunction));
+        qCDebug(JoystickLog) << "    "
+                             << "axis:" << axis << "min:" << axisCalibration.min << "max:" << axisCalibration.max << "center:" << axisCalibration.center
+                             << "reversed:" << axisCalibration.reversed << "deadband:" << axisCalibration.deadband
+                             << "axisFunction:" << axisFunctionToString(static_cast<AxisFunction_t>(axisFunction));
 
         axisSettings.endGroup();
     }
@@ -432,10 +402,10 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
             qCWarning(JoystickLog) << "Internal Error: Missing additional axis 6 function mapping!";
         }
     }
-    if (rollFunctionNotAssigned || pitchFunctionNotAssigned || yawFunctionNotAssigned || throttleFunctionNotAssigned ||
-            pitchExtensionFunctionRequiredButNotAssigned || rollExtensionFunctionRequiredButNotAssigned ||
-            additionalAxis1FunctionRequiredButNotAssigned || additionalAxis2FunctionRequiredButNotAssigned || additionalAxis3FunctionRequiredButNotAssigned ||
-            additionalAxis4FunctionRequiredButNotAssigned || additionalAxis5FunctionRequiredButNotAssigned || additionalAxis6FunctionRequiredButNotAssigned) {
+    if (rollFunctionNotAssigned || pitchFunctionNotAssigned || yawFunctionNotAssigned || throttleFunctionNotAssigned || pitchExtensionFunctionRequiredButNotAssigned ||
+        rollExtensionFunctionRequiredButNotAssigned || additionalAxis1FunctionRequiredButNotAssigned || additionalAxis2FunctionRequiredButNotAssigned ||
+        additionalAxis3FunctionRequiredButNotAssigned || additionalAxis4FunctionRequiredButNotAssigned || additionalAxis5FunctionRequiredButNotAssigned ||
+        additionalAxis6FunctionRequiredButNotAssigned) {
         qCWarning(JoystickLog) << "Missing control axis function(s), resetting all axis settings, marking joystick as uncalibrated and disabled";
         _resetAxisCalibrationData();
         _clearAxisSettings();
@@ -444,7 +414,7 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
         return;
     }
 
-   // FunctionAxis mappings are always stored in TX mode 2
+    // FunctionAxis mappings are always stored in TX mode 2
     // Remap to stored TX mode in settings for UI display
     _remapFunctionsInFunctionMapToNewTransmittedMode(2, transmitterMode);
 }
@@ -460,25 +430,25 @@ void Joystick::_loadFromSettingsIntoCalibrationData()
     int transmitterMode = _joystickSettings.transmitterMode()->rawValue().toInt();
 
     qCDebug(JoystickLog) << name();
-    qCDebug(JoystickLog) << "    calibrated:" <<                        _joystickSettings.calibrated()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    throttleSmoothing:" <<                 _joystickSettings.throttleSmoothing()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    axisFrequencyHz:" <<                   _joystickSettings.axisFrequencyHz()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    buttonFrequencyHz:" <<                 _joystickSettings.buttonFrequencyHz()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    throttleModeCenterZero:" <<            _joystickSettings.throttleModeCenterZero()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    negativeThrust:" <<                    _joystickSettings.negativeThrust()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    circleCorrection:" <<                  _joystickSettings.circleCorrection()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    exponentialPct:" <<                    _joystickSettings.exponentialPct()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    useDeadband:" <<                       _joystickSettings.useDeadband()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    transmitterMode:" <<                   transmitterMode;
+    qCDebug(JoystickLog) << "    calibrated:" << _joystickSettings.calibrated()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    throttleSmoothing:" << _joystickSettings.throttleSmoothing()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    axisFrequencyHz:" << _joystickSettings.axisFrequencyHz()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    buttonFrequencyHz:" << _joystickSettings.buttonFrequencyHz()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    throttleModeCenterZero:" << _joystickSettings.throttleModeCenterZero()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    negativeThrust:" << _joystickSettings.negativeThrust()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    circleCorrection:" << _joystickSettings.circleCorrection()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    exponentialPct:" << _joystickSettings.exponentialPct()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    useDeadband:" << _joystickSettings.useDeadband()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    transmitterMode:" << transmitterMode;
     qCDebug(JoystickLog) << "    enableManualControlPitchExtension:" << _joystickSettings.enableManualControlPitchExtension()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableManualControlRollExtension:" <<  _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    additionalAxesFunction:" <<            (_joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 1 ? "RC_CHANNELS_OVERRIDE" : "MANUAL_CONTROL");
-    qCDebug(JoystickLog) << "    enableAdditionalAxis1:" <<             _joystickSettings.enableAdditionalAxis1()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis2:" <<             _joystickSettings.enableAdditionalAxis2()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis3:" <<             _joystickSettings.enableAdditionalAxis3()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis4:" <<             _joystickSettings.enableAdditionalAxis4()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis5:" <<             _joystickSettings.enableAdditionalAxis5()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis6:" <<             _joystickSettings.enableAdditionalAxis6()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableManualControlRollExtension:" << _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    additionalAxesFunction:" << (_joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 1 ? "RC_CHANNELS_OVERRIDE" : "MANUAL_CONTROL");
+    qCDebug(JoystickLog) << "    enableAdditionalAxis1:" << _joystickSettings.enableAdditionalAxis1()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis2:" << _joystickSettings.enableAdditionalAxis2()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis3:" << _joystickSettings.enableAdditionalAxis3()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis4:" << _joystickSettings.enableAdditionalAxis4()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis5:" << _joystickSettings.enableAdditionalAxis5()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis6:" << _joystickSettings.enableAdditionalAxis6()->rawValue().toBool();
 
     _loadAxisSettings(calibrated, transmitterMode);
     _loadButtonSettings();
@@ -509,7 +479,7 @@ void Joystick::_saveAxisSettings(int transmitterMode)
             // No function assigned to axis, nothing to save
             continue;
         }
-        AxisCalibration_t *const calibration = &_rgCalibration[axis];
+        AxisCalibration_t* const calibration = &_rgCalibration[axis];
         axisSettings.beginGroup(QString::number(axis));
 
         axisSettings.setValue(centerKey, calibration->center);
@@ -519,15 +489,9 @@ void Joystick::_saveAxisSettings(int transmitterMode)
         axisSettings.setValue(reversedKey, calibration->reversed);
         axisSettings.setValue(functionKey, static_cast<int>(function));
 
-        qCDebug(JoystickLog)
-            << "    "
-            << "axis:" <<           axis
-            << "min:" <<            calibration->min
-            << "max:" <<            calibration->max
-            << "center:" <<         calibration->center
-            << "reversed:" <<       calibration->reversed
-            << "deadband:" <<       calibration->deadband
-            << "axisFunction:" <<   axisFunctionToString(function);
+        qCDebug(JoystickLog) << "    "
+                             << "axis:" << axis << "min:" << calibration->min << "max:" << calibration->max << "center:" << calibration->center
+                             << "reversed:" << calibration->reversed << "deadband:" << calibration->deadband << "axisFunction:" << axisFunctionToString(function);
 
         axisSettings.endGroup();
     }
@@ -552,7 +516,7 @@ void Joystick::_saveButtonSettings()
 
     bool anyButtonsSaved = false;
     for (int buttonIndex = 0; buttonIndex < _totalButtonCount; buttonIndex++) {
-        AssignedButtonAction *buttonAction = _assignedButtonActions[buttonIndex];
+        AssignedButtonAction* buttonAction = _assignedButtonActions[buttonIndex];
 
         if (buttonAction) {
             buttonSettings.beginGroup(QString::number(buttonIndex));
@@ -562,11 +526,8 @@ void Joystick::_saveButtonSettings()
 
             anyButtonsSaved = true;
 
-            qCDebug(JoystickLog)
-                << "    "
-                << "button:" <<     buttonIndex
-                << "actionName:" << buttonAction->actionName
-                << "repeat:" <<     buttonAction->repeat;
+            qCDebug(JoystickLog) << "    "
+                                 << "button:" << buttonIndex << "actionName:" << buttonAction->actionName << "repeat:" << buttonAction->repeat;
         } else {
             // No action assigned, remove any existing settings
             buttonSettings.remove(QString::number(buttonIndex));
@@ -604,25 +565,25 @@ void Joystick::_saveFromCalibrationDataIntoSettings()
     int transmitterMode = _joystickSettings.transmitterMode()->rawValue().toInt();
 
     qCDebug(JoystickLog) << name();
-    qCDebug(JoystickLog) << "    calibrated:" <<                        calibrated;
-    qCDebug(JoystickLog) << "    throttleSmoothing:" <<                 _joystickSettings.throttleSmoothing()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    axisFrequencyHz:" <<                   _joystickSettings.axisFrequencyHz()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    buttonFrequencyHz:" <<                 _joystickSettings.buttonFrequencyHz()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    throttleModeCenterZero:" <<            _joystickSettings.throttleModeCenterZero()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    negativeThrust:" <<                    _joystickSettings.negativeThrust()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    circleCorrection:" <<                  _joystickSettings.circleCorrection()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    exponentialPct:" <<                    _joystickSettings.exponentialPct()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    useDeadband:" <<                       _joystickSettings.useDeadband()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    calibrated:" << calibrated;
+    qCDebug(JoystickLog) << "    throttleSmoothing:" << _joystickSettings.throttleSmoothing()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    axisFrequencyHz:" << _joystickSettings.axisFrequencyHz()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    buttonFrequencyHz:" << _joystickSettings.buttonFrequencyHz()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    throttleModeCenterZero:" << _joystickSettings.throttleModeCenterZero()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    negativeThrust:" << _joystickSettings.negativeThrust()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    circleCorrection:" << _joystickSettings.circleCorrection()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    exponentialPct:" << _joystickSettings.exponentialPct()->rawValue().toDouble();
+    qCDebug(JoystickLog) << "    useDeadband:" << _joystickSettings.useDeadband()->rawValue().toBool();
     qCDebug(JoystickLog) << "    enableManualControlPitchExtension:" << _joystickSettings.enableManualControlPitchExtension()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableManualControlRollExtension:" <<  _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    additionalAxesFunction:" <<            (_joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 1 ? "RC_CHANNELS_OVERRIDE" : "MANUAL_CONTROL");
-    qCDebug(JoystickLog) << "    enableAdditionalAxis1:" <<             _joystickSettings.enableAdditionalAxis1()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis2:" <<             _joystickSettings.enableAdditionalAxis2()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis3:" <<             _joystickSettings.enableAdditionalAxis3()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis4:" <<             _joystickSettings.enableAdditionalAxis4()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis5:" <<             _joystickSettings.enableAdditionalAxis5()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    enableAdditionalAxis6:" <<             _joystickSettings.enableAdditionalAxis6()->rawValue().toBool();
-    qCDebug(JoystickLog) << "    transmitterMode:" <<                   transmitterMode;
+    qCDebug(JoystickLog) << "    enableManualControlRollExtension:" << _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    additionalAxesFunction:" << (_joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 1 ? "RC_CHANNELS_OVERRIDE" : "MANUAL_CONTROL");
+    qCDebug(JoystickLog) << "    enableAdditionalAxis1:" << _joystickSettings.enableAdditionalAxis1()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis2:" << _joystickSettings.enableAdditionalAxis2()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis3:" << _joystickSettings.enableAdditionalAxis3()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis4:" << _joystickSettings.enableAdditionalAxis4()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis5:" << _joystickSettings.enableAdditionalAxis5()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    enableAdditionalAxis6:" << _joystickSettings.enableAdditionalAxis6()->rawValue().toBool();
+    qCDebug(JoystickLog) << "    transmitterMode:" << transmitterMode;
 
     _clearAxisSettings();
     if (calibrated) {
@@ -637,17 +598,19 @@ void Joystick::_remapFunctionsInFunctionMapToNewTransmittedMode(int fromMode, in
 {
     static constexpr const int modeCount = 4;
     static constexpr const int attitudeControlCount = 4;
+    // clang-format off
     static constexpr const AxisFunction_t mapping[modeCount][attitudeControlCount] = {
         { yawFunction,  pitchFunction,      rollFunction,   throttleFunction },
         { yawFunction,  throttleFunction,   rollFunction,   pitchFunction },
         { rollFunction, pitchFunction,      yawFunction,    throttleFunction },
         { rollFunction, throttleFunction,   yawFunction,    pitchFunction }
     };
+    // clang-format on
 
     // First make a direct copy so the extension stick function are set correctly
     AxisFunctionMap_t tempMap = _axisFunctionToJoystickAxisMap;
 
-    for (int i=0; i<attitudeControlCount; i++) {
+    for (int i = 0; i < attitudeControlCount; i++) {
         auto fromAxisFunction = mapping[fromMode - 1][i];
         auto toAxisFunction = mapping[toMode - 1][i];
 
@@ -708,7 +671,7 @@ void Joystick::run()
     }
 }
 
-void Joystick::_updateButtonEventState(int buttonIndex, const bool buttonPressed, ButtonEvent_t &buttonEventState)
+void Joystick::_updateButtonEventState(int buttonIndex, const bool buttonPressed, ButtonEvent_t& buttonEventState)
 {
     if (buttonPressed) {
         if (buttonEventState == ButtonEventNone) {
@@ -729,7 +692,7 @@ void Joystick::_updateButtonEventState(int buttonIndex, const bool buttonPressed
     }
 }
 
-void Joystick::_updateButtonEventStates(QVector<ButtonEvent_t> &buttonEventStates)
+void Joystick::_updateButtonEventStates(QVector<ButtonEvent_t>& buttonEventStates)
 {
     if (buttonEventStates.size() < _totalButtonCount) {
         qCWarning(JoystickLog) << "Internal Error: buttonEventStates size incorrect!";
@@ -775,7 +738,7 @@ void Joystick::_handleButtons()
             }
         }
     } else if (_pollingFlags.testFlag(PollingForVehicle)) {
-        Vehicle *const vehicle = _pollingVehicle;
+        Vehicle* const vehicle = _pollingVehicle;
         if (!vehicle) {
             qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";
             return;
@@ -809,14 +772,12 @@ void Joystick::_handleButtons()
                         assignedAction->buttonElapsedTimer.start();
                         qCDebug(JoystickLog) << "Repeat - button:action" << buttonIndex << buttonAction;
                         // Post to the GUI thread for safe access to class members.
-                        QMetaObject::invokeMethod(this, [this, buttonAction]() {
-                            _executeButtonAction(buttonAction, ButtonEventRepeat);
-                        }, Qt::QueuedConnection);
+                        QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventRepeat); }, Qt::QueuedConnection);
                     }
                 } else {
                     if (buttonEventState == ButtonEventDownTransition) {
                         // Check for multi-button action
-                        QList<int> multiActionButtons = { buttonIndex };
+                        QList<int> multiActionButtons = {buttonIndex};
                         bool allActionButtonsPressed = true;
                         for (int multiIndex = 0; multiIndex < _totalButtonCount; multiIndex++) {
                             if (multiIndex == buttonIndex) {
@@ -849,9 +810,7 @@ void Joystick::_handleButtons()
                         // several such buttons are all in the same event state simultaneously.
                         if (!executedActions.contains(buttonAction)) {
                             // Post to the GUI thread for safe access to class members.
-                            QMetaObject::invokeMethod(this, [this, buttonAction]() {
-                                _executeButtonAction(buttonAction, ButtonEventDownTransition);
-                            }, Qt::QueuedConnection);
+                            QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventDownTransition); }, Qt::QueuedConnection);
                             executedActions.insert(buttonAction);
                         }
                         continue;
@@ -861,9 +820,7 @@ void Joystick::_handleButtons()
                 // Same deduplication guard for release events.
                 if (!executedActions.contains(buttonAction)) {
                     // Post to the GUI thread for safe access to class members.
-                    QMetaObject::invokeMethod(this, [this, buttonAction]() {
-                        _executeButtonAction(buttonAction, ButtonEventUpTransition);
-                    }, Qt::QueuedConnection);
+                    QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventUpTransition); }, Qt::QueuedConnection);
                     executedActions.insert(buttonAction);
                 }
                 continue;
@@ -872,7 +829,7 @@ void Joystick::_handleButtons()
     }
 }
 
-float Joystick::_adjustRange(int value, const AxisCalibration_t &calibration, bool withDeadbands)
+float Joystick::_adjustRange(int value, const AxisCalibration_t& calibration, bool withDeadbands)
 {
     float valueNormalized;
     float axisLength;
@@ -889,11 +846,11 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t &calibration, bo
     } else if (value > calibration.center) {
         axisBasis = 1.0f;
         valueNormalized = value - calibration.center;
-        axisLength =  calibration.max - calibration.center;
+        axisLength = calibration.max - calibration.center;
     } else {
         axisBasis = -1.0f;
         valueNormalized = calibration.center - value;
-        axisLength =  calibration.center - calibration.min;
+        axisLength = calibration.center - calibration.min;
     }
 
     if (axisLength <= 0.0f) {
@@ -904,7 +861,7 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t &calibration, bo
     if (withDeadbands) {
         if (valueNormalized > calibration.deadband) {
             axisPercent = (valueNormalized - calibration.deadband) / (axisLength - calibration.deadband);
-        } else if (valueNormalized<-calibration.deadband) {
+        } else if (valueNormalized < -calibration.deadband) {
             axisPercent = (valueNormalized + calibration.deadband) / (axisLength - calibration.deadband);
         } else {
             axisPercent = 0.f;
@@ -921,7 +878,7 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t &calibration, bo
     return std::max(-1.0f, std::min(correctedValue, 1.0f));
 }
 
-uint16_t Joystick::_adjustRangeToRcOverridePwm(int value, const AxisCalibration_t &calibration, bool withDeadbands)
+uint16_t Joystick::_adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, bool withDeadbands)
 {
     const float normalizedValue = _adjustRange(value, calibration, withDeadbands);
     const bool oneSidedAxis = (calibration.center == calibration.min) || (calibration.center == calibration.max);
@@ -959,7 +916,7 @@ void Joystick::_handleAxis()
         }
         emit rawChannelValuesChanged(channelValues);
     } else if (_pollingFlags.testFlag(PollingForVehicle)) {
-        Vehicle *const vehicle = _pollingVehicle;
+        Vehicle* const vehicle = _pollingVehicle;
         if (!vehicle) {
             qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";
             return;
@@ -980,10 +937,12 @@ void Joystick::_handleAxis()
         bool additionalAxesFunctionIsManualControl = _joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 0;
         double exponentialPercent = _joystickSettings.exponentialPct()->rawValue().toDouble();
 
+        // clang-format off
         if (_getJoystickAxisForAxisFunction(rollFunction) == kJoystickAxisNotAssigned ||
             _getJoystickAxisForAxisFunction(pitchFunction) == kJoystickAxisNotAssigned ||
             _getJoystickAxisForAxisFunction(yawFunction) == kJoystickAxisNotAssigned ||
             _getJoystickAxisForAxisFunction(throttleFunction) == kJoystickAxisNotAssigned) {
+            // clang-format on
             qCWarning(JoystickLog) << "Internal Error: Missing attitude control axis function mapping!";
             return;
         }
@@ -992,7 +951,7 @@ void Joystick::_handleAxis()
         axisIndex = _getJoystickAxisForAxisFunction(pitchFunction);
         float pitch = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
         axisIndex = _getJoystickAxisForAxisFunction(yawFunction);
-        float yaw = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex],useDeadband);
+        float yaw = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
         axisIndex = _getJoystickAxisForAxisFunction(throttleFunction);
         float throttle = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], throttleModeCenterZero ? useDeadband : false);
 
@@ -1104,7 +1063,7 @@ void Joystick::_handleAxis()
 
         if (throttleSmoothing) {
             static float throttleSmoothingValue = 0.f;
-            throttleSmoothingValue += (throttle * (40 / 1000.f)); // for throttle to change from min to max it will take 1000ms (40ms is a loop time)
+            throttleSmoothingValue += (throttle * (40 / 1000.f));  // for throttle to change from min to max it will take 1000ms (40ms is a loop time)
             throttleSmoothingValue = std::max(static_cast<float>(-1.f), std::min(throttleSmoothingValue, static_cast<float>(1.f)));
             throttle = throttleSmoothingValue;
         }
@@ -1122,11 +1081,11 @@ void Joystick::_handleAxis()
             throttle = std::max(-1.0f, std::min(tanf(asinf(throttle_limited)), 1.0f));
         }
 
-        if ( exponentialPercent > 0.0 ) {
+        if (exponentialPercent > 0.0) {
             const float exponential = -static_cast<float>(exponentialPercent / 100.0);
-            roll =  -exponential * powf(roll, 3) + ((1 + exponential) * roll);
-            pitch = -exponential * powf(pitch,3) + ((1 + exponential) * pitch);
-            yaw =   -exponential * powf(yaw,  3) + ((1 + exponential) * yaw);
+            roll = -exponential * powf(roll, 3) + ((1 + exponential) * roll);
+            pitch = -exponential * powf(pitch, 3) + ((1 + exponential) * pitch);
+            yaw = -exponential * powf(yaw, 3) + ((1 + exponential) * yaw);
         }
 
         // Adjust throttle to 0:1 range
@@ -1139,37 +1098,17 @@ void Joystick::_handleAxis()
         }
 
         if (additionalAxesFunctionIsManualControl) {
-            qCDebug(JoystickVerboseLog)
-                << name()
-                << "roll:" << roll
-                << "pitch:" << -pitch
-                << "yaw:" << yaw
-                << "throttle:" << throttle
-                << "pitchExtension:" << pitchExtension
-                << "rollExtension:" << rollExtension
-                << "additionalAxesFunction: MANUAL_CONTROL"
-                << "aux1:" << auxManualControl1
-                << "aux2:" << auxManualControl2
-                << "aux3:" << auxManualControl3
-                << "aux4:" << auxManualControl4
-                << "aux5:" << auxManualControl5
-                << "aux6:" << auxManualControl6;
+            qCDebug(JoystickVerboseLog) << name() << "roll:" << roll << "pitch:" << -pitch << "yaw:" << yaw << "throttle:" << throttle << "pitchExtension:" << pitchExtension
+                                        << "rollExtension:" << rollExtension << "additionalAxesFunction: MANUAL_CONTROL"
+                                        << "aux1:" << auxManualControl1 << "aux2:" << auxManualControl2 << "aux3:" << auxManualControl3 << "aux4:" << auxManualControl4
+                                        << "aux5:" << auxManualControl5 << "aux6:" << auxManualControl6;
         } else {
-            qCDebug(JoystickVerboseLog)
-                << name()
-                << "roll:" << roll
-                << "pitch:" << -pitch
-                << "yaw:" << yaw
-                << "throttle:" << throttle
-                << "pitchExtension:" << pitchExtension
-                << "rollExtension:" << rollExtension
-                << "additionalAxesFunction: RC_CHANNELS_OVERRIDE"
-                << "rcOverridePwm[0]:" << auxRcOverridePwm[0] << "enabled:" << auxRcOverrideEnabled[0]
-                << "rcOverridePwm[1]:" << auxRcOverridePwm[1] << "enabled:" << auxRcOverrideEnabled[1]
-                << "rcOverridePwm[2]:" << auxRcOverridePwm[2] << "enabled:" << auxRcOverrideEnabled[2]
-                << "rcOverridePwm[3]:" << auxRcOverridePwm[3] << "enabled:" << auxRcOverrideEnabled[3]
-                << "rcOverridePwm[4]:" << auxRcOverridePwm[4] << "enabled:" << auxRcOverrideEnabled[4]
-                << "rcOverridePwm[5]:" << auxRcOverridePwm[5] << "enabled:" << auxRcOverrideEnabled[5];
+            qCDebug(JoystickVerboseLog) << name() << "roll:" << roll << "pitch:" << -pitch << "yaw:" << yaw << "throttle:" << throttle << "pitchExtension:" << pitchExtension
+                                        << "rollExtension:" << rollExtension << "additionalAxesFunction: RC_CHANNELS_OVERRIDE"
+                                        << "rcOverridePwm[0]:" << auxRcOverridePwm[0] << "enabled:" << auxRcOverrideEnabled[0] << "rcOverridePwm[1]:" << auxRcOverridePwm[1]
+                                        << "enabled:" << auxRcOverrideEnabled[1] << "rcOverridePwm[2]:" << auxRcOverridePwm[2] << "enabled:" << auxRcOverrideEnabled[2]
+                                        << "rcOverridePwm[3]:" << auxRcOverridePwm[3] << "enabled:" << auxRcOverrideEnabled[3] << "rcOverridePwm[4]:" << auxRcOverridePwm[4]
+                                        << "enabled:" << auxRcOverrideEnabled[4] << "rcOverridePwm[5]:" << auxRcOverridePwm[5] << "enabled:" << auxRcOverrideEnabled[5];
         }
 
         // NOTE: The buttonPressedBits going to MANUAL_CONTROL are currently used by ArduSub (and it only handles 16 bits)
@@ -1187,15 +1126,15 @@ void Joystick::_handleAxis()
         const uint16_t lowButtons = static_cast<uint16_t>(buttonPressedBits & 0xFFFF);
         const uint16_t highButtons = static_cast<uint16_t>((buttonPressedBits >> 16) & 0xFFFF);
 
-
-        vehicle->sendJoystickDataThreadSafe(roll, pitch, yaw, throttle, lowButtons, highButtons, pitchExtension, rollExtension, auxManualControl1, auxManualControl2, auxManualControl3, auxManualControl4, auxManualControl5, auxManualControl6);
+        vehicle->sendJoystickDataThreadSafe(roll, pitch, yaw, throttle, lowButtons, highButtons, pitchExtension, rollExtension, auxManualControl1, auxManualControl2,
+                                            auxManualControl3, auxManualControl4, auxManualControl5, auxManualControl6);
         vehicle->sendJoystickAuxRcOverrideThreadSafe(auxRcOverridePwm, auxRcOverrideEnabled, !additionalAxesFunctionIsManualControl);
     }
 }
 
 void Joystick::_startPollingForActiveVehicle()
 {
-    Vehicle *activeVehicle = MultiVehicleManager::instance()->activeVehicle();
+    Vehicle* activeVehicle = MultiVehicleManager::instance()->activeVehicle();
     if (!activeVehicle) {
         qCWarning(JoystickLog) << "Internal Error: No active vehicle to poll for";
         return;
@@ -1203,7 +1142,7 @@ void Joystick::_startPollingForActiveVehicle()
     _startPollingForVehicle(*activeVehicle);
 }
 
-void Joystick::_startPollingForVehicle(Vehicle &vehicle)
+void Joystick::_startPollingForVehicle(Vehicle& vehicle)
 {
     qCDebug(JoystickLog) << "Starting joystick polling for vehicle. Vehicle id:" << vehicle.id() << "Current flags:" << _pollingFlagsToString(_pollingFlags);
 
@@ -1218,24 +1157,24 @@ void Joystick::_startPollingForVehicle(Vehicle &vehicle)
 
     _buildAvailableButtonsActionList(_pollingVehicle);
 
-    (void) connect(this, &Joystick::setArmed,           _pollingVehicle, &Vehicle::setArmedShowError);
+    (void) connect(this, &Joystick::setArmed, _pollingVehicle, &Vehicle::setArmedShowError);
     (void) connect(this, &Joystick::setVtolInFwdFlight, _pollingVehicle, &Vehicle::setVtolInFwdFlight);
-    (void) connect(this, &Joystick::setFlightMode,      _pollingVehicle, &Vehicle::setFlightMode);
-    (void) connect(this, &Joystick::emergencyStop,      _pollingVehicle, &Vehicle::emergencyStop);
-    (void) connect(this, &Joystick::gripperAction,      _pollingVehicle, &Vehicle::sendGripperAction);
-    (void) connect(this, &Joystick::landingGearDeploy,  _pollingVehicle, &Vehicle::landingGearDeploy);
+    (void) connect(this, &Joystick::setFlightMode, _pollingVehicle, &Vehicle::setFlightMode);
+    (void) connect(this, &Joystick::emergencyStop, _pollingVehicle, &Vehicle::emergencyStop);
+    (void) connect(this, &Joystick::gripperAction, _pollingVehicle, &Vehicle::sendGripperAction);
+    (void) connect(this, &Joystick::landingGearDeploy, _pollingVehicle, &Vehicle::landingGearDeploy);
     (void) connect(this, &Joystick::landingGearRetract, _pollingVehicle, &Vehicle::landingGearRetract);
-    (void) connect(this, &Joystick::motorInterlock,     _pollingVehicle, &Vehicle::motorInterlock);
+    (void) connect(this, &Joystick::motorInterlock, _pollingVehicle, &Vehicle::motorInterlock);
 
     (void) connect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
 
-    if (GimbalController *const gimbal = _pollingVehicle->gimbalController()) {
-        (void) connect(this, &Joystick::gimbalYawLock,      gimbal, &GimbalController::gimbalYawLock);
-        (void) connect(this, &Joystick::centerGimbal,       gimbal, &GimbalController::centerGimbal);
-        (void) connect(this, &Joystick::gimbalPitchStart,   gimbal, &GimbalController::gimbalPitchStart);
-        (void) connect(this, &Joystick::gimbalYawStart,     gimbal, &GimbalController::gimbalYawStart);
-        (void) connect(this, &Joystick::gimbalPitchStop,    gimbal, &GimbalController::gimbalPitchStop);
-        (void) connect(this, &Joystick::gimbalYawStop,      gimbal, &GimbalController::gimbalYawStop);
+    if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
+        (void) connect(this, &Joystick::gimbalYawLock, gimbal, &GimbalController::gimbalYawLock);
+        (void) connect(this, &Joystick::centerGimbal, gimbal, &GimbalController::centerGimbal);
+        (void) connect(this, &Joystick::gimbalPitchStart, gimbal, &GimbalController::gimbalPitchStart);
+        (void) connect(this, &Joystick::gimbalYawStart, gimbal, &GimbalController::gimbalYawStart);
+        (void) connect(this, &Joystick::gimbalPitchStop, gimbal, &GimbalController::gimbalPitchStop);
+        (void) connect(this, &Joystick::gimbalYawStop, gimbal, &GimbalController::gimbalYawStop);
     }
 
     _pollingFlags |= PollingForVehicle;
@@ -1294,7 +1233,7 @@ void Joystick::_stopAllPollingForVehicle()
         _pollingVehicle->sendJoystickAuxRcOverrideThreadSafe({}, {}, false);
         (void) disconnect(this, nullptr, _pollingVehicle, nullptr);
         (void) disconnect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
-        if (GimbalController *const gimbal = _pollingVehicle->gimbalController()) {
+        if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
             (void) disconnect(this, nullptr, gimbal, nullptr);
         }
         if (!isRunning()) {
@@ -1366,7 +1305,7 @@ QString Joystick::_pollingFlagsToString(PollingFlags flags) const
     return parts.join(QStringLiteral("|"));
 }
 
-void Joystick::setAxisCalibration(int axis, const AxisCalibration_t &calibration)
+void Joystick::setAxisCalibration(int axis, const AxisCalibration_t& calibration)
 {
     if (!_validAxis(axis)) {
         return;
@@ -1415,32 +1354,32 @@ int Joystick::_getJoystickAxisForAxisFunction(AxisFunction_t axisFunction) const
 RemoteControlCalibrationController::StickFunction Joystick::mapAxisFunctionToRCCStickFunction(Joystick::AxisFunction_t axisFunction) const
 {
     switch (axisFunction) {
-        case rollFunction:
-            return RemoteControlCalibrationController::stickFunctionRoll;
-        case pitchFunction:
-            return RemoteControlCalibrationController::stickFunctionPitch;
-        case yawFunction:
-            return RemoteControlCalibrationController::stickFunctionYaw;
-        case throttleFunction:
-            return RemoteControlCalibrationController::stickFunctionThrottle;
-        case additionalAxis1Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis1;
-        case additionalAxis2Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis2;
-        case additionalAxis3Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis3;
-        case additionalAxis4Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis4;
-        case additionalAxis5Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis5;
-        case additionalAxis6Function:
-            return RemoteControlCalibrationController::stickFunctionAdditionalAxis6;
-        case pitchExtensionFunction:
-            return RemoteControlCalibrationController::stickFunctionPitchExtension;
-        case rollExtensionFunction:
-            return RemoteControlCalibrationController::stickFunctionRollExtension;
-        case maxAxisFunction:
-            return RemoteControlCalibrationController::stickFunctionMax;
+    case rollFunction:
+        return RemoteControlCalibrationController::stickFunctionRoll;
+    case pitchFunction:
+        return RemoteControlCalibrationController::stickFunctionPitch;
+    case yawFunction:
+        return RemoteControlCalibrationController::stickFunctionYaw;
+    case throttleFunction:
+        return RemoteControlCalibrationController::stickFunctionThrottle;
+    case additionalAxis1Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis1;
+    case additionalAxis2Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis2;
+    case additionalAxis3Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis3;
+    case additionalAxis4Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis4;
+    case additionalAxis5Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis5;
+    case additionalAxis6Function:
+        return RemoteControlCalibrationController::stickFunctionAdditionalAxis6;
+    case pitchExtensionFunction:
+        return RemoteControlCalibrationController::stickFunctionPitchExtension;
+    case rollExtensionFunction:
+        return RemoteControlCalibrationController::stickFunctionRollExtension;
+    case maxAxisFunction:
+        return RemoteControlCalibrationController::stickFunctionMax;
     }
     Q_UNREACHABLE();
 }
@@ -1448,32 +1387,32 @@ RemoteControlCalibrationController::StickFunction Joystick::mapAxisFunctionToRCC
 Joystick::AxisFunction_t Joystick::mapRCCStickFunctionToAxisFunction(RemoteControlCalibrationController::StickFunction stickFunction) const
 {
     switch (stickFunction) {
-        case RemoteControlCalibrationController::stickFunctionRoll:
-            return rollFunction;
-        case RemoteControlCalibrationController::stickFunctionPitch:
-            return pitchFunction;
-        case RemoteControlCalibrationController::stickFunctionYaw:
-            return yawFunction;
-        case RemoteControlCalibrationController::stickFunctionThrottle:
-            return throttleFunction;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis1:
-            return additionalAxis1Function;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis2:
-            return additionalAxis2Function;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis3:
-            return additionalAxis3Function;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis4:
-            return additionalAxis4Function;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis5:
-            return additionalAxis5Function;
-        case RemoteControlCalibrationController::stickFunctionAdditionalAxis6:
-            return additionalAxis6Function;
-        case RemoteControlCalibrationController::stickFunctionPitchExtension:
-            return pitchExtensionFunction;
-        case RemoteControlCalibrationController::stickFunctionRollExtension:
-            return rollExtensionFunction;
-        case RemoteControlCalibrationController::stickFunctionMax:
-            return maxAxisFunction;
+    case RemoteControlCalibrationController::stickFunctionRoll:
+        return rollFunction;
+    case RemoteControlCalibrationController::stickFunctionPitch:
+        return pitchFunction;
+    case RemoteControlCalibrationController::stickFunctionYaw:
+        return yawFunction;
+    case RemoteControlCalibrationController::stickFunctionThrottle:
+        return throttleFunction;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis1:
+        return additionalAxis1Function;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis2:
+        return additionalAxis2Function;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis3:
+        return additionalAxis3Function;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis4:
+        return additionalAxis4Function;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis5:
+        return additionalAxis5Function;
+    case RemoteControlCalibrationController::stickFunctionAdditionalAxis6:
+        return additionalAxis6Function;
+    case RemoteControlCalibrationController::stickFunctionPitchExtension:
+        return pitchExtensionFunction;
+    case RemoteControlCalibrationController::stickFunctionRollExtension:
+        return rollExtensionFunction;
+    case RemoteControlCalibrationController::stickFunctionMax:
+        return maxAxisFunction;
     }
     Q_UNREACHABLE();
 }
@@ -1547,7 +1486,7 @@ void Joystick::setButtonAction(int button, const QString& actionName)
             //-- Make sure repeat is off if this action doesn't support repeats
             const int idx = _findAvailableButtonActionIndex(actionName);
             if (idx >= 0) {
-                const AvailableButtonAction *const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(idx));
+                const AvailableButtonAction* const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(idx));
                 if (!buttonAction->canRepeat()) {
                     _assignedButtonActions[button]->repeat = false;
                 }
@@ -1593,9 +1532,9 @@ QStringList Joystick::buttonActions() const
     return list;
 }
 
-void Joystick::_executeButtonAction(const QString &action, const ButtonEvent_t buttonEvent)
+void Joystick::_executeButtonAction(const QString& action, const ButtonEvent_t buttonEvent)
 {
-    Vehicle *const vehicle = _pollingVehicle;
+    Vehicle* const vehicle = _pollingVehicle;
     if (!vehicle) {
         qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";
         return;
@@ -1610,7 +1549,7 @@ void Joystick::_executeButtonAction(const QString &action, const ButtonEvent_t b
 
     const int idx = _findAvailableButtonActionIndex(action);
     if (idx >= 0) {
-        const AvailableButtonAction *const availAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(idx));
+        const AvailableButtonAction* const availAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(idx));
         std::function<void()> handler;
         switch (buttonEvent) {
         case ButtonEventDownTransition:
@@ -1650,7 +1589,7 @@ void Joystick::_executeButtonAction(const QString &action, const ButtonEvent_t b
     // MAVLink actions
     emit unknownAction(action);
     for (int i = 0; i < _mavlinkActionManager->actions()->count(); i++) {
-        MavlinkAction *const mavlinkAction = _mavlinkActionManager->actions()->value<MavlinkAction*>(i);
+        MavlinkAction* const mavlinkAction = _mavlinkActionManager->actions()->value<MavlinkAction*>(i);
         if (action == mavlinkAction->label()) {
             qCDebug(JoystickLog) << "Button Action: Sending MAVLink action" << action;
             mavlinkAction->sendTo(vehicle);
@@ -1695,10 +1634,10 @@ bool Joystick::_validButton(int button) const
     return false;
 }
 
-int Joystick::_findAvailableButtonActionIndex(const QString &action)
+int Joystick::_findAvailableButtonActionIndex(const QString& action)
 {
     for (int i = 0; i < _availableButtonActions->count(); i++) {
-        const AvailableButtonAction *const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(i));
+        const AvailableButtonAction* const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(i));
         if (buttonAction->action() == action) {
             return i;
         }
@@ -1707,7 +1646,7 @@ int Joystick::_findAvailableButtonActionIndex(const QString &action)
     return -1;
 }
 
-void Joystick::_addAvailableButtonActionIfMissing(const QString &action)
+void Joystick::_addAvailableButtonActionIfMissing(const QString& action)
 {
     if (_findAvailableButtonActionIndex(action) != -1) {
         return;
@@ -1720,7 +1659,7 @@ void Joystick::_addAvailableButtonActionIfMissing(const QString &action)
     emit assignableActionsChanged();
 }
 
-void Joystick::_buildAvailableButtonsActionList(Vehicle *vehicle)
+void Joystick::_buildAvailableButtonsActionList(Vehicle* vehicle)
 {
     if (_availableButtonActions->count()) {
         _availableButtonActions->clearAndDeleteContents();
@@ -1729,111 +1668,62 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle *vehicle)
 
     _availableButtonActions->append(new AvailableButtonAction(_buttonActionNone, nullptr));
     _availableButtonActions->append(new AvailableButtonAction(_buttonActionArm, [this]() { _requestArmed(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionDisarm,
-        [this]() { emit setArmed(false); }));
-    _availableButtonActions->append(
-        new AvailableButtonAction(_buttonActionToggleArm, [this]() { _requestArmed(!_pollingVehicle->armed()); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionDisarm, [this]() { emit setArmed(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleArm, [this]() { _requestArmed(!_pollingVehicle->armed()); }));
     if (vehicle) {
         const QStringList list = vehicle->flightModes();
-        for (const QString &mode : list) {
+        for (const QString& mode : list) {
             _availableButtonActions->append(new AvailableButtonAction(mode, nullptr));
         }
     }
 
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLFixedWing,
-        [this]() { emit setVtolInFwdFlight(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLMultiRotor,
-        [this]() { emit setVtolInFwdFlight(false); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomIn,
-        [this]() { emit startContinuousZoom(1); },
-        [this]() { emit stopContinuousZoom(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomOut,
-        [this]() { emit startContinuousZoom(-1); },
-        [this]() { emit stopContinuousZoom(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomIn,
-        [this]() { emit stepZoom(1); },
-        nullptr,
-        [this]() { emit stepZoom(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomOut,
-        [this]() { emit stepZoom(-1); },
-        nullptr,
-        [this]() { emit stepZoom(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousFocusIn,
-        [this]() { emit startContinuousFocus(1); },
-        [this]() { emit stopContinuousFocus(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousFocusOut,
-        [this]() { emit startContinuousFocus(-1); },
-        [this]() { emit stopContinuousFocus(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusIn,
-        [this]() { emit stepFocus(1); },
-        nullptr,
-        [this]() { emit stepFocus(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusOut,
-        [this]() { emit stepFocus(-1); },
-        nullptr,
-        [this]() { emit stepFocus(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextStream,
-        [this]() { emit stepStream(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousStream,
-        [this]() { emit stepStream(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextCamera,
-        [this]() { emit stepCamera(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousCamera,
-        [this]() { emit stepCamera(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionTriggerCamera,
-        [this]() { emit triggerCamera(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStartVideoRecord,
-        [this]() { emit startVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStopVideoRecord,
-        [this]() { emit stopVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleVideoRecord,
-        [this]() { emit toggleVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalDown,
-        [this]() { emit gimbalPitchStart(-1); },
-        [this]() { emit gimbalPitchStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalUp,
-        [this]() { emit gimbalPitchStart(1); },
-        [this]() { emit gimbalPitchStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalLeft,
-        [this]() { emit gimbalYawStart(-1); },
-        [this]() { emit gimbalYawStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalRight,
-        [this]() { emit gimbalYawStart(1); },
-        [this]() { emit gimbalYawStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalCenter,
-        [this]() { emit centerGimbal(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawLock,
-        [this]() { emit gimbalYawLock(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawFollow,
-        [this]() { emit gimbalYawLock(false); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionEmergencyStop,
-        [this]() { emit emergencyStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperGrab,
-        [this]() { emit gripperAction(GRIPPER_ACTION_GRAB); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperRelease,
-        [this]() { emit gripperAction(GRIPPER_ACTION_RELEASE); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperHold,
-        [this]() { emit gripperAction(GRIPPER_ACTION_HOLD); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearDeploy,
-        [this]() { emit landingGearDeploy(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearRetract,
-        [this]() { emit landingGearRetract(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockEnable,
-        [this]() { emit motorInterlock(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockDisable,
-        [this]() { emit motorInterlock(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLFixedWing, [this]() { emit setVtolInFwdFlight(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLMultiRotor, [this]() { emit setVtolInFwdFlight(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomIn, [this]() { emit startContinuousZoom(1); }, [this]() { emit stopContinuousZoom(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomOut, [this]() { emit startContinuousZoom(-1); }, [this]() { emit stopContinuousZoom(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomIn, [this]() { emit stepZoom(1); }, nullptr, [this]() { emit stepZoom(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomOut, [this]() { emit stepZoom(-1); }, nullptr, [this]() { emit stepZoom(-1); }));
+    _availableButtonActions->append(
+        new AvailableButtonAction(_buttonActionContinuousFocusIn, [this]() { emit startContinuousFocus(1); }, [this]() { emit stopContinuousFocus(); }));
+    _availableButtonActions->append(
+        new AvailableButtonAction(_buttonActionContinuousFocusOut, [this]() { emit startContinuousFocus(-1); }, [this]() { emit stopContinuousFocus(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusIn, [this]() { emit stepFocus(1); }, nullptr, [this]() { emit stepFocus(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusOut, [this]() { emit stepFocus(-1); }, nullptr, [this]() { emit stepFocus(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextStream, [this]() { emit stepStream(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousStream, [this]() { emit stepStream(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextCamera, [this]() { emit stepCamera(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousCamera, [this]() { emit stepCamera(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionTriggerCamera, [this]() { emit triggerCamera(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStartVideoRecord, [this]() { emit startVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStopVideoRecord, [this]() { emit stopVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleVideoRecord, [this]() { emit toggleVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalDown, [this]() { emit gimbalPitchStart(-1); }, [this]() { emit gimbalPitchStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalUp, [this]() { emit gimbalPitchStart(1); }, [this]() { emit gimbalPitchStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalLeft, [this]() { emit gimbalYawStart(-1); }, [this]() { emit gimbalYawStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalRight, [this]() { emit gimbalYawStart(1); }, [this]() { emit gimbalYawStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalCenter, [this]() { emit centerGimbal(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawLock, [this]() { emit gimbalYawLock(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawFollow, [this]() { emit gimbalYawLock(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionEmergencyStop, [this]() { emit emergencyStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperGrab, [this]() { emit gripperAction(GRIPPER_ACTION_GRAB); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperRelease, [this]() { emit gripperAction(GRIPPER_ACTION_RELEASE); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperHold, [this]() { emit gripperAction(GRIPPER_ACTION_HOLD); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearDeploy, [this]() { emit landingGearDeploy(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearRetract, [this]() { emit landingGearRetract(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockEnable, [this]() { emit motorInterlock(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockDisable, [this]() { emit motorInterlock(false); }));
 
     const auto customActions = QGCCorePlugin::instance()->joystickActions();
-    for (const auto &action : customActions) {
+    for (const auto& action : customActions) {
         // onDown is nullptr — dispatch falls through to unknownAction (DownTransition only).
         // A non-null onRepeat makes canRepeat() return true, preserving the UI toggle,
         // but custom plugin repeat dispatch is not supported (unknownAction carries no event type).
-        std::function<void()> repeatFn = action.canRepeat ? std::function<void()>([]{}) : nullptr;
+        std::function<void()> repeatFn = action.canRepeat ? std::function<void()>([] {}) : nullptr;
         _availableButtonActions->append(new AvailableButtonAction(action.name, nullptr, nullptr, repeatFn));
     }
 
     for (int i = 0; i < _mavlinkActionManager->actions()->count(); i++) {
-        const MavlinkAction *const mavlinkAction = _mavlinkActionManager->actions()->value<const MavlinkAction*>(i);
+        const MavlinkAction* const mavlinkAction = _mavlinkActionManager->actions()->value<const MavlinkAction*>(i);
         _availableButtonActions->append(new AvailableButtonAction(mavlinkAction->label(), nullptr));
     }
 
@@ -1842,14 +1732,14 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle *vehicle)
     // so an assignment stored in settings may reference a mode which only shows up later.
     // Keeping them in the list means the UI combo always displays the real assignment.
     for (int buttonIndex = 0; buttonIndex < _assignedButtonActions.count(); buttonIndex++) {
-        const AssignedButtonAction *const assigned = _assignedButtonActions[buttonIndex];
+        const AssignedButtonAction* const assigned = _assignedButtonActions[buttonIndex];
         if (assigned && (_findAvailableButtonActionIndex(assigned->actionName) == -1)) {
             _availableButtonActions->append(new AvailableButtonAction(assigned->actionName, nullptr));
         }
     }
 
     for (int i = 0; i < _availableButtonActions->count(); i++) {
-        const AvailableButtonAction *const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(i));
+        const AvailableButtonAction* const buttonAction = qobject_cast<const AvailableButtonAction*>(_availableButtonActions->get(i));
         _availableActionTitles << buttonAction->action();
     }
 
@@ -1887,6 +1777,17 @@ QString Joystick::axisFunctionToString(AxisFunction_t function)
         return QStringLiteral("Unassigned");
     }
     Q_UNREACHABLE();
+}
+
+void Joystick::setRawJoystickMode(bool rawJoystickMode)
+{
+    _joystickSettings.rawJoystick()->forceSetRawValue(rawJoystickMode);
+}
+
+void Joystick::_invalidateModeDependentSettings()
+{
+    _joystickSettings.calibrated()->setRawValue(false);
+    _clearButtonSettings();
 }
 
 void Joystick::startConfiguration()
@@ -1927,7 +1828,7 @@ void Joystick::stop()
     }
 }
 
-void Joystick::setLinkedGroupId(const QString &groupId)
+void Joystick::setLinkedGroupId(const QString& groupId)
 {
     if (_linkedGroupId != groupId) {
         _linkedGroupId = groupId;
@@ -1948,7 +1849,7 @@ void Joystick::setLinkedGroupId(const QString &groupId)
     }
 }
 
-void Joystick::setLinkedGroupRole(const QString &role)
+void Joystick::setLinkedGroupRole(const QString& role)
 {
     if (_linkedGroupRole != role) {
         _linkedGroupRole = role;

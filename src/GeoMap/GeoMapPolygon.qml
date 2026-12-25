@@ -13,8 +13,8 @@ import QtQuick.Shapes
 import QGroundControl
 import QGroundControl.GeoMap
 
-/// Polygon outline/fill from a coordinate list; GeoMapPolygonVisuals is the
-/// full QGCMapPolygonVisuals counterpart (adds drag and split handles).
+/// Polygon outline/fill from a coordinate list; GeoMapPolygonVisuals adds
+/// drag and split handles.
 /// Lies on the terrain by default, its outline and fill following the ground
 /// between the vertices (see GeoMapDrapedArea); set altitudeMode to
 /// GeoMapItem.Absolute to render flat at the vertex coordinates' altitude.

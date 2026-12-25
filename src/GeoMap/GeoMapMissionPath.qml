@@ -43,7 +43,6 @@ GeoMapItem {
     // instead of being re-sampled here independently
     property real homeTerrainBias: 0
     property real lineWidth: ScreenTools.defaultFontPixelHeight / 5
-    // Matches MissionLineView.qml's existing flight-path line color
     property color lineColor: QGroundControl.globalPalette.mapMissionTrajectory
     property color collisionColor: "red"
 
@@ -225,8 +224,8 @@ GeoMapItem {
         return points
     }
 
-    // Straight legs longer than this are subdivided along the great circle
-    // (matching MissionLineView.qml): the geometry joins points linearly in
+    // Straight legs longer than this are subdivided along the great circle:
+    // the geometry joins points linearly in
     // Web Mercator, which diverges materially from the actual route over long
     // distances
     readonly property real _maxSegmentLengthM: 50000

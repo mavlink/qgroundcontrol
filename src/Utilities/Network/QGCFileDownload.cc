@@ -1,17 +1,20 @@
 #include "QGCFileDownload.h"
-#include "QGCCompression.h"
-#include "QGCCompressionJob.h"
-#include "QGCFileHelper.h"
-#include "QGCLoggingCategory.h"
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 #include <QtNetwork/QNetworkAccessManager>
 
+#include "Compression.h"
+#include "CompressionJob.h"
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(QGCFileDownloadLog, "Utilities.QGCFileDownload")
 
-QGCFileDownload::QGCFileDownload(QObject *parent)
+QGCFileDownload::QGCFileDownload(QObject* parent)
     : QObject(parent)
     , _networkManager(QGCNetworkHelper::createNetworkManager(this))
 {
@@ -36,7 +39,7 @@ void QGCFileDownload::setAutoDecompress(bool enabled)
     }
 }
 
-void QGCFileDownload::setOutputPath(const QString &path)
+void QGCFileDownload::setOutputPath(const QString& path)
 {
     if (_outputPath != path) {
         _outputPath = path;
@@ -44,7 +47,7 @@ void QGCFileDownload::setOutputPath(const QString &path)
     }
 }
 
-void QGCFileDownload::setExpectedHash(const QString &hash)
+void QGCFileDownload::setExpectedHash(const QString& hash)
 {
     if (_expectedHash != hash) {
         _expectedHash = hash;
@@ -52,7 +55,7 @@ void QGCFileDownload::setExpectedHash(const QString &hash)
     }
 }
 
-void QGCFileDownload::setCache(QAbstractNetworkCache *cache)
+void QGCFileDownload::setCache(QAbstractNetworkCache* cache)
 {
     _networkManager->setCache(cache);
 }
@@ -66,7 +69,7 @@ void QGCFileDownload::setTimeout(int timeoutMs)
 // Public Slots
 // ============================================================================
 
-bool QGCFileDownload::start(const QString &remoteUrl)
+bool QGCFileDownload::start(const QString& remoteUrl)
 {
     QGCNetworkHelper::RequestConfig config;
     config.timeoutMs = _timeoutMs;
@@ -74,7 +77,7 @@ bool QGCFileDownload::start(const QString &remoteUrl)
     return start(remoteUrl, config);
 }
 
-bool QGCFileDownload::start(const QString &remoteUrl, const QGCNetworkHelper::RequestConfig &config)
+bool QGCFileDownload::start(const QString& remoteUrl, const QGCNetworkHelper::RequestConfig& config)
 {
     if (isRunning()) {
         qCWarning(QGCFileDownloadLog) << "Download already in progress";
@@ -89,18 +92,22 @@ bool QGCFileDownload::start(const QString &remoteUrl, const QGCNetworkHelper::Re
 
     // Parse URL
     QUrl url;
-    if (QGCFileHelper::isLocalPath(remoteUrl)) {
+    if (remoteUrl.startsWith(QLatin1String("http:"), Qt::CaseInsensitive) || remoteUrl.startsWith(QLatin1String("https:"), Qt::CaseInsensitive)) {
+        // Never a local path, also when it is not a URL that can be fetched: it is refused as invalid below
+        if (QGCNetworkHelper::isValidHttpUrl(remoteUrl)) {
+            url.setUrl(remoteUrl);
+        }
+    } else if (QGCFileHelper::isLocalPath(remoteUrl)) {
         url = QUrl::fromLocalFile(QGCFileHelper::toLocalPath(remoteUrl));
-    } else if (remoteUrl.startsWith(QLatin1String("http:")) || remoteUrl.startsWith(QLatin1String("https:"))) {
-        url.setUrl(remoteUrl);
     } else {
         // Assume it's a local file path
         url = QUrl::fromLocalFile(remoteUrl);
     }
 
     if (!url.isValid()) {
-        qCWarning(QGCFileDownloadLog) << "Invalid URL:" << remoteUrl;
-        _setErrorString(tr("Invalid URL: %1").arg(remoteUrl));
+        const QString redactedUrl = QGCNetworkHelper::redactedUrlForLogging(remoteUrl);
+        qCWarning(QGCFileDownloadLog) << "Invalid URL:" << redactedUrl;
+        _setErrorString(tr("Invalid URL: %1").arg(redactedUrl));
         return false;
     }
 
@@ -131,44 +138,39 @@ bool QGCFileDownload::start(const QString &remoteUrl, const QGCNetworkHelper::Re
         return false;
     }
 
-    // Open output file for streaming write
-    _outputFile = new QFile(_localPath, this);
-    if (!_outputFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    // The download is staged next to its destination and replaces it only on commit(), once the download is known
+    // to be good: a failed one leaves whatever was there untouched
+    _outputFile = new QSaveFile(_localPath, this);
+    if (!_outputFile->open(QIODevice::WriteOnly)) {
         _setErrorString(tr("Cannot open output file: %1").arg(_outputFile->errorString()));
         delete _outputFile;
         _outputFile = nullptr;
         return false;
     }
+    // Hashed as it is received: the staged file cannot be read back before it is committed
+    _receivedHash = std::make_unique<QCryptographicHash>(QGCFileHelper::kDefaultHashAlgorithm);
 
     // Create request with configuration
     QNetworkRequest request = QGCNetworkHelper::createRequest(url, config);
 
-    qCDebug(QGCFileDownloadLog) << "Starting download:"
-                                << url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment)
-                                << "to" << _localPath;
+    qCDebug(QGCFileDownloadLog) << "Starting download:" << url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment) << "to" << _localPath;
 
     // Start download
     _currentReply = _networkManager->get(request);
     if (_currentReply == nullptr) {
         qCWarning(QGCFileDownloadLog) << "QNetworkAccessManager::get failed";
         _setErrorString(tr("Failed to start download"));
-        _outputFile->close();
-        delete _outputFile;
-        _outputFile = nullptr;
+        _cleanup();
         return false;
     }
 
     QGCNetworkHelper::ignoreSslErrorsIfNeeded(_currentReply);
 
     // Connect signals for streaming download
-    connect(_currentReply, &QNetworkReply::downloadProgress,
-            this, &QGCFileDownload::_onDownloadProgress);
-    connect(_currentReply, &QNetworkReply::readyRead,
-            this, &QGCFileDownload::_onReadyRead);
-    connect(_currentReply, &QNetworkReply::finished,
-            this, &QGCFileDownload::_onDownloadFinished);
-    connect(_currentReply, &QNetworkReply::errorOccurred,
-            this, &QGCFileDownload::_onDownloadError);
+    connect(_currentReply, &QNetworkReply::downloadProgress, this, &QGCFileDownload::_onDownloadProgress);
+    connect(_currentReply, &QNetworkReply::readyRead, this, &QGCFileDownload::_onReadyRead);
+    connect(_currentReply, &QNetworkReply::finished, this, &QGCFileDownload::_onDownloadFinished);
+    connect(_currentReply, &QNetworkReply::errorOccurred, this, &QGCFileDownload::_onDownloadError);
 
     _setState(State::Downloading);
     return true;
@@ -176,8 +178,7 @@ bool QGCFileDownload::start(const QString &remoteUrl, const QGCNetworkHelper::Re
 
 void QGCFileDownload::cancel()
 {
-    const bool shouldEmitCancel = (_state != State::Idle && _state != State::Completed
-                                   && _state != State::Failed && _state != State::Cancelled);
+    const bool shouldEmitCancel = (_state != State::Idle && _state != State::Completed && _state != State::Failed && _state != State::Cancelled);
 
     if (shouldEmitCancel) {
         _setState(State::Cancelled);
@@ -190,8 +191,9 @@ void QGCFileDownload::cancel()
         _currentReply->abort();
     }
 
-    if (_decompressionJob != nullptr && _decompressionJob->isRunning()) {
+    if (_decompressionJob) {
         _decompressionJob->cancel();
+        _compressedFilePath.clear();
     }
 
     _cleanup();
@@ -233,7 +235,7 @@ void QGCFileDownload::_onReadyRead()
 
 void QGCFileDownload::_onDownloadFinished()
 {
-    QNetworkReply *reply = _currentReply;
+    QNetworkReply* reply = _currentReply;
     _currentReply = nullptr;
 
     if (reply == nullptr) {
@@ -248,24 +250,18 @@ void QGCFileDownload::_onDownloadFinished()
 
     _lastResultFromCache = reply->attribute(QNetworkRequest::SourceIsFromCacheAttribute).toBool();
 
-    // Close output file
     if (_outputFile != nullptr) {
         // Write any remaining data
         const QByteArray remaining = reply->readAll();
         if (!_writeReplyData(remaining)) {
-            _outputFile->close();
-            delete _outputFile;
-            _outputFile = nullptr;
             _failForWriteError(QStringLiteral("finished"));
             return;
         }
-        _outputFile->close();
-        delete _outputFile;
-        _outputFile = nullptr;
     }
 
     // Check for errors
     if (reply->error() != QNetworkReply::NoError) {
+        _cleanup();
         // Error already handled in _onDownloadError
         if (_state == State::Downloading || _state == State::Verifying) {
             _setState(State::Failed);
@@ -278,9 +274,8 @@ void QGCFileDownload::_onDownloadFinished()
     if (!reply->url().isLocalFile()) {
         const int statusCode = QGCNetworkHelper::httpStatusCode(reply);
         if (!QGCNetworkHelper::isHttpSuccess(statusCode)) {
-            const QString error = tr("HTTP error %1: %2")
-                .arg(statusCode)
-                .arg(QGCNetworkHelper::httpStatusText(statusCode));
+            const QString error = tr("HTTP error %1: %2").arg(statusCode).arg(QGCNetworkHelper::httpStatusText(statusCode));
+            _cleanup();
             _setErrorString(error);
             _setState(State::Failed);
             _emitFinished(false, QString(), error);
@@ -288,21 +283,29 @@ void QGCFileDownload::_onDownloadFinished()
         }
     }
 
-    qCDebug(QGCFileDownloadLog) << "Download finished:" << _localPath
-                                 << "size:" << QFileInfo(_localPath).size();
-
     // Verify hash if expected
     if (!_expectedHash.isEmpty()) {
         _setState(State::Verifying);
         if (!_verifyHash()) {
+            _cleanup();
             _setState(State::Failed);
             _emitFinished(false, QString(), _errorString);
             return;
         }
     }
 
+    if (_outputFile != nullptr) {
+        if (!_outputFile->commit()) {
+            _failForWriteError(QStringLiteral("commit"));
+            return;
+        }
+        _cleanup();
+    }
+
+    qCDebug(QGCFileDownloadLog) << "Download finished:" << _localPath << "size:" << QFileInfo(_localPath).size();
+
     // Auto-decompress if enabled and file is compressed
-    if (_autoDecompress && QGCCompression::isCompressedFile(_localPath)) {
+    if (_autoDecompress && Compression::isCompressedFile(_localPath)) {
         _startDecompression();
         return;
     }
@@ -348,20 +351,13 @@ void QGCFileDownload::_onDownloadError(QNetworkReply::NetworkError code)
         break;
     }
 
-    qCWarning(QGCFileDownloadLog) << "Download error:" << errorMsg << "url:"
-                                  << _url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment);
+    qCWarning(QGCFileDownloadLog) << "Download error:" << errorMsg << "url:" << _url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment);
     _setErrorString(errorMsg);
 }
 
-void QGCFileDownload::_onDecompressionFinished(bool success)
+void QGCFileDownload::_onDecompressionFinished(const Compression::Outcome& outcome, const QString& decompressedPath)
 {
-    if (_state == State::Cancelled) {
-        _compressedFilePath.clear();
-        return;
-    }
-
-    if (success) {
-        const QString decompressedPath = _decompressionJob->outputPath();
+    if (outcome) {
         qCDebug(QGCFileDownloadLog) << "Decompression completed:" << decompressedPath;
 
         // Remove compressed file if different from output
@@ -375,7 +371,7 @@ void QGCFileDownload::_onDecompressionFinished(bool success)
         _setState(State::Completed);
         _emitFinished(true, _localPath, QString());
     } else {
-        const QString error = tr("Decompression failed: %1").arg(_decompressionJob->errorString());
+        const QString error = tr("Decompression failed: %1").arg(outcome.description());
         qCWarning(QGCFileDownloadLog) << error;
         _setErrorString(error);
         _setState(State::Failed);
@@ -412,7 +408,7 @@ void QGCFileDownload::_setProgress(qreal progress)
     }
 }
 
-void QGCFileDownload::_setErrorString(const QString &error)
+void QGCFileDownload::_setErrorString(const QString& error)
 {
     if (_errorString != error) {
         _errorString = error;
@@ -428,16 +424,13 @@ void QGCFileDownload::_cleanup()
         _currentReply = nullptr;
     }
 
-    if (_outputFile != nullptr) {
-        if (_outputFile->isOpen()) {
-            _outputFile->close();
-        }
-        delete _outputFile;
-        _outputFile = nullptr;
-    }
+    // Deleting a file that was not committed discards what was staged
+    delete _outputFile;
+    _outputFile = nullptr;
+    _receivedHash.reset();
 }
 
-void QGCFileDownload::_emitFinished(bool success, const QString &localPath, const QString &errorMessage)
+void QGCFileDownload::_emitFinished(bool success, const QString& localPath, const QString& errorMessage)
 {
     if (_finishEmitted) {
         return;
@@ -446,7 +439,7 @@ void QGCFileDownload::_emitFinished(bool success, const QString &localPath, cons
     emit finished(success, localPath, errorMessage);
 }
 
-bool QGCFileDownload::_writeReplyData(const QByteArray &data)
+bool QGCFileDownload::_writeReplyData(const QByteArray& data)
 {
     if (data.isEmpty()) {
         return true;
@@ -456,13 +449,18 @@ bool QGCFileDownload::_writeReplyData(const QByteArray &data)
         return false;
     }
 
-    return _outputFile->write(data) == data.size();
+    if (_outputFile->write(data) != data.size()) {
+        return false;
+    }
+    if (_receivedHash) {
+        _receivedHash->addData(data);
+    }
+    return true;
 }
 
-bool QGCFileDownload::_failForWriteError(const QString &context)
+bool QGCFileDownload::_failForWriteError(const QString& context)
 {
-    const QString error = tr("Failed to write downloaded file (%1): %2")
-                              .arg(context, _outputFile != nullptr ? _outputFile->errorString() : QString());
+    const QString error = tr("Failed to write downloaded file (%1): %2").arg(context, _outputFile != nullptr ? _outputFile->errorString() : QString());
     qCWarning(QGCFileDownloadLog) << error;
     _setErrorString(error);
     _setState(State::Failed);
@@ -477,23 +475,11 @@ bool QGCFileDownload::_failForWriteError(const QString &context)
     return false;
 }
 
-QString QGCFileDownload::_generateOutputPath(const QString &remoteUrl) const
+QString QGCFileDownload::_generateOutputPath(const QString& remoteUrl) const
 {
     // Use custom output path if set
     if (!_outputPath.isEmpty()) {
         return _outputPath;
-    }
-
-    // Extract filename from URL
-    QString fileName = QUrl(remoteUrl).fileName();
-    if (fileName.isEmpty()) {
-        fileName = QStringLiteral("DownloadedFile");
-    }
-
-    // Strip query parameters
-    const int queryIndex = fileName.indexOf(QLatin1Char('?'));
-    if (queryIndex != -1) {
-        fileName = fileName.left(queryIndex);
     }
 
     // Find writable directory
@@ -507,22 +493,38 @@ QString QGCFileDownload::_generateOutputPath(const QString &remoteUrl) const
         return QString();
     }
 
-    return QGCFileHelper::joinPath(downloadDir, fileName);
+    return QGCFileHelper::joinPath(downloadDir, outputFileName(remoteUrl));
+}
+
+QString QGCFileDownload::outputFileName(const QString& remoteUrl)
+{
+    QString fileName = QUrl(remoteUrl).fileName();
+
+    // Strip query parameters
+    const qsizetype queryIndex = fileName.indexOf(QLatin1Char('?'));
+    if (queryIndex != -1) {
+        fileName = fileName.left(queryIndex);
+    }
+
+    // QUrl::fileName() returns the last path segment percent-decoded, so an encoded separator (%5C, a directory
+    // separator on Windows) is a literal one by now
+    fileName = QGCFileHelper::safeFileName(fileName);
+
+    return fileName.isEmpty() ? QStringLiteral("DownloadedFile") : fileName;
 }
 
 bool QGCFileDownload::_verifyHash()
 {
     qCDebug(QGCFileDownloadLog) << "Verifying hash for:" << _localPath;
 
-    const QString actualHash = QGCFileHelper::computeFileHash(_localPath);
-    if (actualHash.isEmpty()) {
+    if (!_receivedHash) {
         _setErrorString(tr("Failed to compute file hash"));
         return false;
     }
+    const QString actualHash = QString::fromLatin1(_receivedHash->result().toHex());
 
     if (actualHash.compare(_expectedHash, Qt::CaseInsensitive) != 0) {
-        _setErrorString(tr("Hash verification failed. Expected: %1, Got: %2")
-                        .arg(_expectedHash, actualHash));
+        _setErrorString(tr("Hash verification failed. Expected: %1, Got: %2").arg(_expectedHash, actualHash));
         return false;
     }
 
@@ -533,19 +535,13 @@ bool QGCFileDownload::_verifyHash()
 void QGCFileDownload::_startDecompression()
 {
     _compressedFilePath = _localPath;
-    const QString decompressedPath = QGCCompression::strippedPath(_localPath);
+    const QString decompressedPath = Compression::strippedPath(_localPath);
 
     qCDebug(QGCFileDownloadLog) << "Starting decompression:" << _localPath << "->" << decompressedPath;
 
     _setState(State::Decompressing);
 
-    if (_decompressionJob == nullptr) {
-        _decompressionJob = new QGCCompressionJob(this);
-        connect(_decompressionJob, &QGCCompressionJob::progressChanged,
-                this, &QGCFileDownload::decompressionProgress);
-        connect(_decompressionJob, &QGCCompressionJob::finished,
-                this, &QGCFileDownload::_onDecompressionFinished);
-    }
-
-    _decompressionJob->decompressFile(_localPath, decompressedPath);
+    _decompressionJob = CompressionJob::startDecompression(this, _localPath, decompressedPath, Compression::kDefaultMaxDecompressedFileBytes,
+                                                           [this, decompressedPath](const Compression::Outcome& outcome) { _onDecompressionFinished(outcome, decompressedPath); });
+    connect(_decompressionJob, &BackgroundJob::progressChanged, this, &QGCFileDownload::decompressionProgress);
 }

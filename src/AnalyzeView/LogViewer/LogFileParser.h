@@ -1,19 +1,20 @@
 #pragma once
 
+#include <QtCore/QDateTime>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
 #include <QtCore/QVariantList>
-#include <QtCore/QDateTime>
 #include <QtCore/QVector>
 #include <QtCore/QtGlobal>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include <atomic>
-#include <memory>
+class BackgroundJob;
 
 /// \brief Unified log file parser for both DataFlash (.bin/.log) and PX4 ULog (.ulg) files.
 ///
@@ -34,6 +35,7 @@ class LogFileParser : public QObject
     Q_OBJECT
     QML_ELEMENT
 
+    // clang-format off
     Q_PROPERTY(bool         parsing             READ parsing             NOTIFY parsingChanged)
     Q_PROPERTY(float        parseProgress       READ parseProgress       NOTIFY parseProgressChanged)
     Q_PROPERTY(bool         parseComplete       READ parseComplete       NOTIFY parseCompleteChanged)
@@ -51,9 +53,10 @@ class LogFileParser : public QObject
     Q_PROPERTY(double       maxTimestamp        READ maxTimestamp        NOTIFY timeRangeChanged)
     Q_PROPERTY(int          sampleCount         READ sampleCount         NOTIFY sampleCountChanged)
     Q_PROPERTY(QDateTime    startTime           READ startTime           NOTIFY startTimeChanged)
+    // clang-format on
 
 public:
-    explicit LogFileParser(QObject *parent = nullptr);
+    explicit LogFileParser(QObject* parent = nullptr);
     ~LogFileParser();
 
     bool parseComplete() const { return _parseComplete; }
@@ -74,19 +77,19 @@ public:
     bool parsing() const { return _parsing; }
     float parseProgress() const { return _parseProgress; }
 
-    Q_INVOKABLE bool parseFile(const QString &filePath);
-    Q_INVOKABLE void startParsingAsync(const QString &filePath);
+    Q_INVOKABLE bool parseFile(const QString& filePath);
+    Q_INVOKABLE void startParsingAsync(const QString& filePath);
     Q_INVOKABLE void clear();
-    Q_INVOKABLE QVariantList fieldSamples(const QString &fieldName) const;
-    Q_INVOKABLE QVariantList fieldSamplesFiltered(const QString &fieldName, double minX, double maxX, int pixelWidth) const;
-    Q_INVOKABLE QVariantMap  fieldMinMax(const QString &fieldName) const;
-    Q_INVOKABLE double fieldValueAt(const QString &fieldName, double timestampSeconds) const;
+    Q_INVOKABLE QVariantList fieldSamples(const QString& fieldName) const;
+    Q_INVOKABLE QVariantList fieldSamplesFiltered(const QString& fieldName, double minX, double maxX, int pixelWidth) const;
+    Q_INVOKABLE QVariantMap fieldMinMax(const QString& fieldName) const;
+    Q_INVOKABLE double fieldValueAt(const QString& fieldName, double timestampSeconds) const;
     Q_INVOKABLE QString modeAt(double timestampSeconds) const;
-    Q_INVOKABLE QString modeColor(const QString &modeName) const;
+    Q_INVOKABLE QString modeColor(const QString& modeName) const;
     Q_INVOKABLE QVariantList eventsNear(double timestampSeconds, double thresholdSeconds) const;
 
-    /// Returns a list of GPS path points as QVariantMap entries with `latitude` and `longitude` keys
-    /// (compatible with QML MapPolyline.path via implicit coordinate coercion).
+    /// Returns the GPS path as a list of QGeoCoordinate. The points carry their altitude (meters AMSL) when the
+    /// log has a finite one for every point, and none of them do otherwise.
     /// Tries known field name patterns for both PX4 ULog and APM DataFlash.
     /// Returns an empty list if no GPS data is found.
     Q_INVOKABLE QVariantList gpsPath() const;
@@ -96,9 +99,15 @@ public:
     /// Must be called after gpsPath() has been evaluated.
     Q_INVOKABLE QString gpsAltitudeFieldName() const;
 
-    /// Returns {latitude, longitude} for the GPS position nearest to timestampSeconds.
-    /// Returns an empty map if GPS data is not available.
-    Q_INVOKABLE QVariantMap gpsCoordAt(double timestampSeconds) const;
+    /// Returns the first point of the GPS path at which the log records the vehicle on the ground (the PX4 land
+    /// detector, ArduCopter land events, ArduPlane flying status), with its altitude. An ArduRover log is on the
+    /// ground throughout. Invalid when the log does not say so for any point, or the path has no altitudes. Must be
+    /// called after gpsPath() has been evaluated.
+    Q_INVOKABLE QGeoCoordinate gpsGroundPoint() const;
+
+    /// Returns the GPS position nearest to timestampSeconds, with its altitude when the path has altitudes
+    /// (see gpsPath). Returns an invalid coordinate if GPS data is not available.
+    Q_INVOKABLE QGeoCoordinate gpsCoordAt(double timestampSeconds) const;
 
 signals:
     void parseCompleteChanged();
@@ -117,11 +126,12 @@ signals:
     void startTimeChanged();
     void parsingChanged();
     void parseProgressChanged();
-    void parseFileFinished(const QString &filePath, bool ok, const QString &errorMessage);
+    void parseFileFinished(const QString& filePath, bool ok, const QString& errorMessage);
 
 private:
-    void _setParseError(const QString &error);
-    void _applyResult(const struct LogParseResult &result);
+    void _setParseError(const QString& error);
+    void _onParsed(const QString& filePath, const struct LogParseResult& result);
+    void _applyResult(const struct LogParseResult& result);
 
     bool _parseComplete = false;
     QString _parseError;
@@ -137,11 +147,10 @@ private:
     double _minTimestamp = -1.0;
     double _maxTimestamp = -1.0;
     int _sampleCount = 0;
-    quint64 _parseRequestId = 0;
     QDateTime _startTime;
     bool _parsing = false;
     float _parseProgress = 0.f;
-    std::shared_ptr<std::atomic<bool>> _cancelToken;
+    QPointer<BackgroundJob> _parseJob;
 
     QStringList _modeNames;
     QHash<QString, int> _modeColorCache;
@@ -150,4 +159,6 @@ private:
     mutable QString _gpsLatField;
     mutable QString _gpsLonField;
     mutable QString _gpsAltField;
+    mutable bool _gpsPathHasAltitude = false;
+    mutable QGeoCoordinate _gpsGroundPoint;
 };

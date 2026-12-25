@@ -38,8 +38,8 @@ camera advertises a stream. The camera's other streams, and those of the vehicle
 [tiles](../fly_view/video.md#video-tiles).
 
 A stream its camera reports as rotated (by 90, 180 or 270 degrees) is shown turned clockwise by that angle, and so are
-the photos taken of it; recordings keep the stream as it arrives. The rotation adds to any orientation the stream itself
-carries, so a camera should report only one of the two.
+the photos taken of it; recordings keep the stream as it arrives. With GStreamer and FFmpeg, an H.264 or H.265 stream
+that says itself how it is turned is shown that way instead, whatever its camera reports.
 
 GStreamer shows interlaced video (576i or 1080i, as some analog video encoders send) as it is decoded, without
 deinterlacing it, so moving edges look like a comb. Set such an encoder to progressive video where it can send that.
@@ -49,7 +49,8 @@ deinterlacing it, so moving edges look like a comb. Set such an encoder to progr
 Connection settings vary by source type:
 
 - **RTSP URL** — full RTSP stream address. An `rtsp://` stream arrives over UDP, or over TCP when no UDP data arrives;
-  enter `rtspt://` instead to receive it over TCP from the start, as through a firewall that blocks UDP.
+  enter `rtspt://` instead to receive it over TCP from the start, as through a firewall that blocks UDP. An `rtsps://`
+  stream, which is encrypted, needs a certificate this system trusts, or **Accept self-signed certificates** below.
 - **TCP URL** — TCP stream address
 - **UDP URL** — the local address and port to listen on for a UDP stream (default: `0.0.0.0:5600`). `:5600` alone
   listens on every IPv4 address. With GStreamer, the stream doesn't start while another program is listening on
@@ -62,13 +63,16 @@ Connection settings vary by source type:
   a stream by encoding the video on display anew, as it does a USB camera, so only while the video is shown, and with
   the [Recording Codec and Recording Quality](#local-video-storage) settings; it doesn't
   measure a stream's bitrate or packet loss, and the decoder, CPU video path and RTP jitter latency settings don't
-  apply to it, so they are hidden. Changing it restarts the video stream. Builds without GStreamer always
-  use Qt Multimedia and don't show the setting. When GStreamer fails to start, QGroundControl says so in a message and
+  apply to it, so they are hidden. After a lost packet, it freezes an H.265 stream until the next keyframe, where the
+  other backends go on with a damaged picture. On macOS, GStreamer freezes it as well while Apple's VideoToolbox
+  decodes: set **Force video decoder priority** to **Software** to avoid that. Changing it restarts the video stream. Builds without GStreamer always
+  use Qt Multimedia and don't show the setting. On Android, Qt Multimedia decodes streams in software, as it can't record
+  them otherwise, which takes more of the processor than GStreamer's hardware decoding. When GStreamer fails to start, QGroundControl says so in a message and
   plays the streams with Qt Multimedia, whatever this setting.
   On Linux and Android there is a third choice, **FFmpeg (experimental)**, which plays the same streams with the
   FFmpeg libraries directly and shows each frame as soon as it is decoded. It records a stream as GStreamer does,
-  without encoding it again. It doesn't measure packet loss, and of the **Force video decoder priority** choices it
-  follows only **Software**.
+  without encoding it again. It doesn't measure an RTSP stream's packet loss, and of the **Force video decoder
+  priority** choices it follows only **Software**.
 - **Aspect Ratio** — the shape the video is shown with: **Auto** (default), 16:9, 4:3, 5:4, 3:2 or 1:1. Auto shows
   the video with the ratio of its frames. Choose a ratio for a camera whose video looks squeezed or stretched, as that
   of an analog camera behind a digital encoder may: the video is then stretched to that ratio, in the main view and
@@ -76,6 +80,11 @@ Connection settings vary by source type:
   it arrives. It applies to the video source set on this page, not to the streams a vehicle's camera announces, to
   a thermal stream or to a USB camera, and is hidden while a camera's stream plays. Changing between Auto and a
   ratio restarts the video stream.
+- **Rotation** — turns the video clockwise by 0° (default), 90°, 180° or 270°, for a camera mounted on its side or
+  upside down. Like **Aspect Ratio**, it applies to the video source set on this page, in the main view and in its
+  tile, and is hidden while a camera's stream plays: a vehicle's camera reports the rotation of the streams it
+  announces itself. The turn is on top of any the stream already carries, and a chosen aspect ratio is that of the
+  picture before it: 16:9 turned by 90° is shown as 9:16. Photos follow; recordings keep the stream as it arrives.
 - **Video Tiles** — how many other video sources are shown in [tiles](../fly_view/video.md#video-tiles) beside the main
   video: 0 to 4 (default: 3). 0 shows none. A video too narrow for that many shows as many as fit. Each tile takes a
   network connection and a video decoder, of which tablets have few, and its stream takes bandwidth on the vehicle's
@@ -85,7 +94,8 @@ Connection settings vary by source type:
   vehicle's camera is asked to stop sending its video meanwhile, so the stream takes none of the link's bandwidth.
   The stream starts again when the vehicle arms, when this setting is turned off, or when video is started again with
   **Restart Video**, which lasts until the vehicle next arms or disarms.
-- **Low Latency Mode** — minimize video decode latency at the cost of some smoothness
+- **Low Latency Mode** — minimize video decode latency at the cost of some smoothness. Leave it off if the camera
+  sends B-frames: until the stream's next keyframe, its first pictures may be shown out of order
 - **RTP jitter latency** — how long RTSP and UDP h.264/h.265 streams hold packets before showing them (default: 80 ms).
   A lower value shortens the video delay; a higher one leaves more time to reorder packets and to recover lost ones by
   retransmission, which values below about 40 ms prevent. An MPEG-TS stream over UDP is delayed by this value too,
@@ -102,6 +112,11 @@ Connection settings vary by source type:
   the stream starts. A stream times out when nothing arrives for 3 s, or for 8 s if it is an RTSP stream. Only the RTSP
   time can be changed, with the `rtspTimeout` setting (in seconds, at least 1), which has no control on this page: a
   [settings override file](../../qgc-dev-guide/file_formats/settings_override.md) or a custom build sets it.
+- **Accept self-signed certificates** — play `rtsps://` streams from a camera or server whose certificate is self-signed
+  (default: off). QGroundControl saves the first certificate of each address and port once its stream plays, and refuses
+  a different one later; turn this setting off to forget them all. Connect for the first time over a network you trust,
+  as nothing vouches for that first certificate. The name in a self-signed certificate isn't checked, but an expired
+  one is refused. Hidden for **Qt Multimedia**, which can't play these streams.
 - **Force CPU video path** — disable hardware-accelerated rendering (use if video displays incorrectly). Changing it
   restarts the video stream.
 - **Force video decoder priority** — override the automatic decoder selection: Default / Software / Hardware / NVIDIA / VA-API / Direct3D / VideoToolbox / Intel. Only the families of the installed decoders are listed. Changing it restarts the video stream.
@@ -133,7 +148,8 @@ has the same settings.
 
 Recordings are saved in the `Video` folder of the [Application Load/Save Path](general.md#load_save_path). A recording
 needs 256 MB free on that storage: with less it isn't started, and one that is running is stopped, with a message.
-Free space that can't be read keeps nothing from being recorded.
+Free space that can't be read keeps nothing from being recorded. On Android, recordings and photos also show in the
+device's gallery app.
 
 - **Record File Format** — mp4 / mov / mkv
 - **Recording Codec** (USB cameras, and streams with the Qt Multimedia [video backend](#settings)) — the codec a
@@ -146,6 +162,8 @@ Free space that can't be read keeps nothing from being recorded.
 - **Recording Quality** (the same recordings) — Very Low / Low / Normal / High / Very High (default: High). A lower
   quality makes a smaller file. On Android these recordings are several times larger than the quality asks for, a defect
   in Qt 6.12: about 340 MB a minute for 1080p at High and 45 MB at Very Low on the tablet tested.
+- **Save Telemetry Subtitles** — save the telemetry as a [subtitle file](../fly_view/video_overlay.md) beside each
+  recording (default: on)
 - **Auto-Delete Saved Recordings** — automatically delete the oldest recordings when the storage limit is reached. The
   limit is checked when a recording starts and every minute while one runs. At a start it makes room first: the free
   space a recording needs is looked at once the oldest recordings are deleted. Files being recorded are kept, so a long

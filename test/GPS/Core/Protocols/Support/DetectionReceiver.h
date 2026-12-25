@@ -45,24 +45,24 @@ inline bool textCommand(QByteArrayView bytes)
 inline bool parsesCommand(Dialect dialect, QByteArrayView write)
 {
     switch (dialect) {
-        case Dialect::UBX:
-            // A UBX frame is written in parts; only whole text commands are foreign.
-            return !textCommand(write);
-        case Dialect::Ashtech:
-            return write.startsWith("$PASH");
-        case Dialect::SBF:
-            return textCommand(write);
-        case Dialect::Femto:
-            for (const QByteArrayView command : {"UNLOGALL ", "VERSION\r", "LOG ", "POSAVE ", "FIX "}) {
-                if (write.startsWith(command)) {
-                    return textCommand(write);
-                }
+    case Dialect::UBX:
+        // A UBX frame is written in parts; only whole text commands are foreign.
+        return !textCommand(write);
+    case Dialect::Ashtech:
+        return write.startsWith("$PASH");
+    case Dialect::SBF:
+        return textCommand(write);
+    case Dialect::Femto:
+        for (const QByteArrayView command : {"UNLOGALL ", "VERSION\r", "LOG ", "POSAVE ", "UNDULATION ", "FIX "}) {
+            if (write.startsWith(command)) {
+                return textCommand(write);
             }
-            return false;
-        case Dialect::Unicore:
-            return textCommand(write) && write.endsWith("\r\n") && write.front() >= 'A' && write.front() <= 'Z';
-        case Dialect::Quectel:
-            return write.startsWith("$PQTM");
+        }
+        return false;
+    case Dialect::Unicore:
+        return textCommand(write) && write.endsWith("\r\n") && write.front() >= 'A' && write.front() <= 'Z';
+    case Dialect::Quectel:
+        return write.startsWith("$PQTM");
     }
     return false;
 }
@@ -75,8 +75,7 @@ public:
     static constexpr uint64_t STREAM_INTERVAL_US = 100000;
 
     /// @a atRate reports whether the host link runs at the receiver's current rate.
-    DetectionReceiver(ScriptedReceiver::Model& model, Dialect dialect, GPSTestClock& clock,
-                      std::function<bool()> atRate)
+    DetectionReceiver(ScriptedReceiver::Model& model, Dialect dialect, GPSTestClock& clock, std::function<bool()> atRate)
         : ForwardingModel(model)
         , _dialect(dialect)
         , _clock(clock)
@@ -86,15 +85,14 @@ public:
     /// Starts filtering the writes of @a receiver, which must already use this model.
     void attach(ScriptedReceiver& receiver)
     {
-        receiver.setWriteHandler(
-            [this](const QByteArray& bytes, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
-                writes.push_back(bytes);
-                if (_atRate() && parsesCommand(_dialect, bytes)) {
-                    return std::nullopt;
-                }
-                const int length = static_cast<int>(bytes.size());
-                return GPSWriteResult{GPSWriteStatus::Completed, length, length};
-            });
+        receiver.setWriteHandler([this](const QByteArray& bytes, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
+            writes.push_back(bytes);
+            if (_atRate() && parsesCommand(_dialect, bytes)) {
+                return std::nullopt;
+            }
+            const int length = static_cast<int>(bytes.size());
+            return GPSWriteResult{GPSWriteStatus::Completed, length, length};
+        });
     }
 
     /// Output at the receiver's rate, one copy per STREAM_INTERVAL_US while nothing else is queued.

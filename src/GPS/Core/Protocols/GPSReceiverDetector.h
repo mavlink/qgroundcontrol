@@ -38,7 +38,7 @@ public:
     [[nodiscard]] const std::optional<Match>& match() const { return _match; }
 
     /// Standard NMEA sentences or RTCM3 frames arrived, so the link runs at the receiver's rate.
-    [[nodiscard]] bool framedTraffic() const { return _framedTraffic; }
+    [[nodiscard]] GPSFrameKinds framedTraffic() const { return _framedTraffic; }
 
 private:
     void frame(const GPSFrame& frame) override;
@@ -46,7 +46,7 @@ private:
     std::span<const GPSReceiverFamily* const> _families;
     GPSStreamDemux _demux;
     std::optional<Match> _match;
-    bool _framedTraffic = false;
+    GPSFrameKinds _framedTraffic;
 };
 
 /// The receiver detection found, or why it found none.
@@ -67,11 +67,12 @@ struct GPSReceiverDetection
 
 /// Identifies the receiver family on a link, without changing receiver settings. At each rate it first listens for
 /// LISTEN_WINDOW with every framer enabled and stops at the first family signature. Otherwise it sends the read-only
-/// identity probe of each family that supports the rate, in table order, and stops at the first answer, or at a
+/// identity probe of each family that supports the rate and stops at the first answer, or at a
 /// signature in the replies. Standard NMEA or RTCM3 at a rate means the receiver runs at it, so detection ends there.
 /// Detection never runs longer than TIMEOUT.
 ///
-/// Rates follow BAUD_PRIORITY, the likeliest receiver defaults first: 115200 (Septentrio, Femtomes, Trimble, Unicore
+/// A previous connection can move one rate and family to the front of the search. Otherwise families follow table
+/// order and rates follow BAUD_PRIORITY, the likeliest receiver defaults first: 115200 (Septentrio, Femtomes, Trimble, Unicore
 /// and u-blox after QGroundControl configured it), 38400 (u-blox F9), 460800 (Quectel LG290P), 9600 (older u-blox),
 /// then 230400, 921600, 57600 and 19200. Rates no family lists are skipped; a rate only some family lists but
 /// BAUD_PRIORITY does not follows in ascending order.
@@ -86,16 +87,18 @@ public:
 
     /// @a families are the candidates, in probe order; a family without baud candidates is never detected. Probe
     /// commands reach @a commandFinished. Decoded events are never published.
-    GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io,
-                        std::function<void(const GPSConfigurationEvidence&)> commandFinished = {});
+    GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io, std::function<void(const GPSConfigurationEvidence&)> commandFinished = {});
 
     Q_DISABLE_COPY(GPSReceiverDetector)
 
     /// The rates detection tries without a fixed rate: every candidate rate of @a families, in likelihood order.
     [[nodiscard]] static std::vector<unsigned> baudCandidates(std::span<const GPSReceiverFamily* const> families);
 
-    /// Identifies the receiver at @a baud, which then every family is probed at, or else at each baudCandidates() rate.
-    [[nodiscard]] GPSReceiverDetection detect(unsigned baud = 0);
+    /// Reports listening as automatic, then each family queried.
+    using Progress = std::function<void(unsigned baud, unsigned index, unsigned count, GPSType family)>;
+
+    /// Probe all families at the fixed @a baud or search the candidates, trying the previous rate and family first.
+    [[nodiscard]] GPSReceiverDetection detect(unsigned baud = 0, GPSReceiverHint preferred = {}, const Progress& progress = {});
 
 private:
     enum class Listen : uint8_t
@@ -111,6 +114,7 @@ private:
 
     std::span<const GPSReceiverFamily* const> _families;
     GPSReceiverSignatures _signatures;
+    bool _receivedData = false;
     GPSRuntimeIO _io;
     std::function<void(const GPSConfigurationEvidence&)> _commandFinished;
 };

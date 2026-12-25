@@ -1,23 +1,26 @@
 #include "FTPManager.h"
-#include "MAVLinkProtocol.h"
+
+#include <cerrno>
+#include <iterator>
+#include <limits>
+
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+
 #include "AppMessages.h"
+#include "MAVLinkProtocol.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include "VehicleSigningController.h"
 
-#include <QtCore/QFile>
-#include <QtCore/QFileInfo>
-#include <QtCore/QDir>
-#include <cerrno>
-#include <iterator>
-#include <limits>
-
 QGC_LOGGING_CATEGORY(FTPManagerLog, "Vehicle.FTPManager")
 
 FTPManager::FTPManager(Vehicle* vehicle)
-    : QObject   (vehicle)
-    , _vehicle  (vehicle)
+    : QObject(vehicle)
+    , _vehicle(vehicle)
 {
     _ackOrNakTimeoutTimer.setSingleShot(true);
     _ackOrNakTimeoutTimer.setInterval(QGC::runningUnitTests() ? kTestAckTimeoutMs : _ackOrNakTimeoutMsecs);
@@ -31,10 +34,7 @@ FTPManager::FTPManager(Vehicle* vehicle)
 
 bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QString& toDir, const QString& fileName, bool checksize)
 {
-    qCDebug(FTPManagerLog) << "Download fromCompId:" << fromCompId
-        << "fromURI:" << fromURI
-        << "to:" << toDir
-        << "fileName:" << fileName;
+    qCDebug(FTPManagerLog) << "Download fromCompId:" << fromCompId << "fromURI:" << fromURI << "to:" << toDir << "fileName:" << fileName;
 
     if (!_rgStateMachine.isEmpty()) {
         qCDebug(FTPManagerLog) << "Cannot download. Already in another operation";
@@ -60,27 +60,18 @@ bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QStr
         return false;
     }
 
-    // We need to strip off the file name from the fully qualified path. We can't use the usual QDir
-    // routines because this path does not exist locally.
-    int lastDirSlashIndex;
-    for (lastDirSlashIndex=_downloadState.fullPathOnVehicle.size()-1; lastDirSlashIndex>=0; lastDirSlashIndex--) {
-        if (_downloadState.fullPathOnVehicle[lastDirSlashIndex] == '/') {
-            break;
-        }
-    }
-    lastDirSlashIndex++; // move past slash
-
-    if (fileName.isEmpty()) {
-        _downloadState.fileName = _downloadState.fullPathOnVehicle.right(_downloadState.fullPathOnVehicle.size() - lastDirSlashIndex);
-    } else {
-        // fileName can originate from the vehicle: a MAVLink-FTP ListDirectory entry is
-        // surfaced to QML and handed straight back here as the local name. Reduce it the
-        // same way the derived branch above already does, so it cannot act as a path.
-        _downloadState.fileName = QFileInfo(fileName).fileName();
+    // Both can originate from the vehicle: the URI does, and an explicit fileName is a MAVLink-FTP ListDirectory
+    // entry that is surfaced to QML and handed straight back here. Neither may act as a path.
+    const QString& localName = fileName.isEmpty() ? _downloadState.fullPathOnVehicle : fileName;
+    _downloadState.fileName = QGCFileHelper::safeFileName(localName);
+    if (_downloadState.fileName.isEmpty()) {
+        qCWarning(FTPManagerLog) << "Cannot download. Local name does not name a file:" << localName;
+        return false;
     }
 
     qCDebug(FTPManagerLog) << "_downloadState.fullPathOnVehicle:_downloadState.fileName" << _downloadState.fullPathOnVehicle << _downloadState.fileName;
 
+    // clang-format off
     static const StateFunctions_t rgDownloadStateMachine[] = {
         { &FTPManager::_openFileROBegin,            &FTPManager::_openFileROAckOrNak,           &FTPManager::_openFileROTimeout },
         { &FTPManager::_burstReadFileBegin,         &FTPManager::_burstReadFileAckOrNak,        &FTPManager::_burstReadFileTimeout },
@@ -88,6 +79,7 @@ bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QStr
         { &FTPManager::_resetSessionsBegin,         &FTPManager::_resetSessionsAckOrNak,        &FTPManager::_resetSessionsTimeout },
         { &FTPManager::_downloadCompleteNoError,    nullptr,                                    nullptr },
     };
+    // clang-format on
     _setStateMachine(rgDownloadStateMachine, std::size(rgDownloadStateMachine));
 
     _downloadState.active = true;
@@ -125,12 +117,12 @@ bool FTPManager::upload(uint8_t toCompId, const QString& toURI, const QString& f
         return false;
     }
 
-    _uploadState.fileSize         = static_cast<uint32_t>(sourceInfo.size());
+    _uploadState.fileSize = static_cast<uint32_t>(sourceInfo.size());
     _uploadState.totalBytesSent = 0;
-    _uploadState.lastChunkSize  = 0;
-    _uploadState.retryCount       = 0;
-    _uploadState.sessionId        = 0;
-    _uploadState.cancelled        = false;
+    _uploadState.lastChunkSize = 0;
+    _uploadState.retryCount = 0;
+    _uploadState.sessionId = 0;
+    _uploadState.cancelled = false;
 
     if (!_parseURI(toCompId, toURI, _uploadState.fullPathOnVehicle, _ftpCompId)) {
         qCWarning(FTPManagerLog) << "_parseURI failed";
@@ -138,12 +130,14 @@ bool FTPManager::upload(uint8_t toCompId, const QString& toURI, const QString& f
         return false;
     }
 
+    // clang-format off
     static const StateFunctions_t rgUploadStateMachine[] = {
         { &FTPManager::_createFileBegin,    &FTPManager::_createFileAckOrNak,       &FTPManager::_createFileTimeout },
         { &FTPManager::_writeFileBegin,     &FTPManager::_writeFileAckOrNak,        &FTPManager::_writeFileTimeout },
         { &FTPManager::_resetSessionsBegin, &FTPManager::_resetSessionsAckOrNak,    &FTPManager::_resetSessionsTimeout },
         { &FTPManager::_uploadFinalize,     nullptr,                                nullptr },
     };
+    // clang-format on
     _setStateMachine(rgUploadStateMachine, std::size(rgUploadStateMachine));
 
     _startStateMachine();
@@ -163,17 +157,14 @@ bool FTPManager::listDirectory(uint8_t fromCompId, const QString& fromURI)
     _listDirectoryState.reset();
 
     // Prefer the timestamped listing unless we already learned this vehicle doesn't support it.
-    _listDirectoryState.opCode = (_listDirWithTimeSupport == WithTimeSupport_t::Unsupported)
-            ? MavlinkFTP::kCmdListDirectory
-            : MavlinkFTP::kCmdListDirectoryWithTime;
+    _listDirectoryState.opCode = (_listDirWithTimeSupport == WithTimeSupport_t::Unsupported) ? MavlinkFTP::kCmdListDirectory : MavlinkFTP::kCmdListDirectoryWithTime;
 
     // Re-report the cached capability on every listing so any log capture window shows it
-    const char* supportStr =
-            (_listDirWithTimeSupport == WithTimeSupport_t::Supported)   ? "vehicle supports it" :
-            (_listDirWithTimeSupport == WithTimeSupport_t::Unsupported) ? "vehicle Nak'ed it earlier this connection" :
-                                                                          "support unknown, probing";
-    qCDebug(FTPManagerLog) << "listDirectory using" << MavlinkFTP::opCodeToString(_listDirectoryState.opCode)
-                           << "-" << supportStr;
+    const char* supportStr = (_listDirWithTimeSupport == WithTimeSupport_t::Supported) ? "vehicle supports it"
+        : (_listDirWithTimeSupport == WithTimeSupport_t::Unsupported)
+        ? "vehicle Nak'ed it earlier this connection"
+        : "support unknown, probing";
+    qCDebug(FTPManagerLog) << "listDirectory using" << MavlinkFTP::opCodeToString(_listDirectoryState.opCode) << "-" << supportStr;
 
     if (!_parseURI(fromCompId, fromURI, _listDirectoryState.fullPathOnVehicle, _ftpCompId)) {
         qCWarning(FTPManagerLog) << "_parseURI failed";
@@ -182,10 +173,12 @@ bool FTPManager::listDirectory(uint8_t fromCompId, const QString& fromURI)
 
     qCDebug(FTPManagerLog) << "_listDirectoryState.fullPathOnVehicle" << _listDirectoryState.fullPathOnVehicle;
 
+    // clang-format off
     static const StateFunctions_t rgStateMachine[] = {
         { &FTPManager::_listDirectoryBegin,             &FTPManager::_listDirectoryAckOrNak,        &FTPManager::_listDirectoryTimeout },
         { &FTPManager::_listDirectoryCompleteNoError,   nullptr,                                    nullptr },
     };
+    // clang-format on
     _setStateMachine(rgStateMachine, std::size(rgStateMachine));
 
     _startStateMachine();
@@ -211,10 +204,12 @@ bool FTPManager::deleteFile(uint8_t fromCompId, const QString& fromURI)
 
     qCDebug(FTPManagerLog) << "_deleteState.fullPathOnVehicle" << _deleteState.fullPathOnVehicle;
 
+    // clang-format off
     static const StateFunctions_t rgStateMachine[] = {
         { &FTPManager::_deleteFileBegin,            &FTPManager::_deleteFileAckOrNak,        &FTPManager::_deleteFileTimeout },
         { &FTPManager::_deleteCompleteNoError,      nullptr,                                 nullptr },
     };
+    // clang-format on
     _setStateMachine(rgStateMachine, std::size(rgStateMachine));
 
     _startStateMachine();
@@ -258,10 +253,10 @@ void FTPManager::cancelUpload()
 
     if (_uploadState.sessionId != 0) {
         static const StateFunctions_t rgTerminateStateMachine[] = {
-            { &FTPManager::_terminateUploadSessionBegin, &FTPManager::_terminateUploadSessionAckOrNak, &FTPManager::_terminateUploadSessionTimeout },
-            { &FTPManager::_uploadFinalize,              nullptr,                                      nullptr },
+            {&FTPManager::_terminateUploadSessionBegin, &FTPManager::_terminateUploadSessionAckOrNak, &FTPManager::_terminateUploadSessionTimeout},
+            {&FTPManager::_uploadFinalize, nullptr, nullptr},
         };
-        for (size_t i=0; i<sizeof(rgTerminateStateMachine)/sizeof(rgTerminateStateMachine[0]); i++) {
+        for (size_t i = 0; i < sizeof(rgTerminateStateMachine) / sizeof(rgTerminateStateMachine[0]); i++) {
             _rgStateMachine.append(rgTerminateStateMachine[i]);
         }
         _uploadState.retryCount = 0;
@@ -286,8 +281,8 @@ void FTPManager::_downloadComplete(const QString& errorMsg)
 {
     qCDebug(FTPManagerLog) << QString("_downloadComplete: errorMsg(%1)").arg(errorMsg);
 
-    QString downloadFilePath    = _downloadState.toDir.absoluteFilePath(_downloadState.fileName);
-    QString error               = errorMsg;
+    QString downloadFilePath = _downloadState.toDir.absoluteFilePath(_downloadState.fileName);
+    QString error = errorMsg;
 
     _ackOrNakTimeoutTimer.stop();
     _rgStateMachine.clear();
@@ -335,9 +330,9 @@ void FTPManager::_deleteFileBegin(void)
 
     MavlinkFTP::Request request{};
     request.hdr.session = 0;
-    request.hdr.opcode  = MavlinkFTP::kCmdRemoveFile;
-    request.hdr.offset  = 0;
-    request.hdr.size    = 0;
+    request.hdr.opcode = MavlinkFTP::kCmdRemoveFile;
+    request.hdr.offset = 0;
+    request.hdr.size = 0;
     _fillRequestDataWithString(&request, _deleteState.fullPathOnVehicle);
     _sendRequestExpectAck(&request);
 }
@@ -396,9 +391,9 @@ void FTPManager::_createFileBegin(void)
 
     MavlinkFTP::Request request{};
     request.hdr.session = 0;
-    request.hdr.opcode  = MavlinkFTP::kCmdCreateFile;
-    request.hdr.offset  = 0;
-    request.hdr.size    = 0;
+    request.hdr.opcode = MavlinkFTP::kCmdCreateFile;
+    request.hdr.offset = 0;
+    request.hdr.size = 0;
     _fillRequestDataWithString(&request, _uploadState.fullPathOnVehicle);
     _sendRequestExpectAck(&request);
 }
@@ -455,8 +450,8 @@ void FTPManager::_writeFileWorker(bool firstRequest)
 
     MavlinkFTP::Request request{};
     request.hdr.session = _uploadState.sessionId;
-    request.hdr.opcode  = MavlinkFTP::kCmdWriteFile;
-    request.hdr.offset  = _uploadState.totalBytesSent;
+    request.hdr.opcode = MavlinkFTP::kCmdWriteFile;
+    request.hdr.offset = _uploadState.totalBytesSent;
 
     if (firstRequest) {
         _uploadState.retryCount = 0;
@@ -483,7 +478,7 @@ void FTPManager::_writeFileWorker(bool firstRequest)
         return;
     }
 
-    request.hdr.size           = static_cast<uint8_t>(bytesRead);
+    request.hdr.size = static_cast<uint8_t>(bytesRead);
     _uploadState.lastChunkSize = static_cast<uint32_t>(bytesRead);
 
     _sendRequestExpectAck(&request);
@@ -554,7 +549,7 @@ void FTPManager::_terminateUploadSessionBegin(void)
 
     MavlinkFTP::Request request{};
     request.hdr.session = _uploadState.sessionId;
-    request.hdr.opcode  = MavlinkFTP::kCmdTerminateSession;
+    request.hdr.opcode = MavlinkFTP::kCmdTerminateSession;
     _sendRequestExpectAck(&request);
 }
 
@@ -566,7 +561,8 @@ void FTPManager::_terminateUploadSessionAckOrNak(const MavlinkFTP::Request* ackO
         return;
     }
     if (ackOrNak->hdr.seqNumber != _expectedIncomingSeqNumber) {
-        qCDebug(FTPManagerLog) << "_terminateUploadSessionAckOrNak: Ack disregarding ack for incorrect sequence actual:expected" << ackOrNak->hdr.seqNumber << _expectedIncomingSeqNumber;
+        qCDebug(FTPManagerLog) << "_terminateUploadSessionAckOrNak: Ack disregarding ack for incorrect sequence actual:expected" << ackOrNak->hdr.seqNumber
+                               << _expectedIncomingSeqNumber;
         return;
     }
 
@@ -600,9 +596,7 @@ void FTPManager::_uploadFinalize(void)
 
 void FTPManager::_uploadComplete(const QString& errorMsg)
 {
-    qCDebug(FTPManagerLog) << QString("_uploadComplete: errorMsg(%1)").arg(errorMsg)
-                           << "local" << _uploadState.localFilePath
-                           << "remote" << _uploadState.fullPathOnVehicle;
+    qCDebug(FTPManagerLog) << QString("_uploadComplete: errorMsg(%1)").arg(errorMsg) << "local" << _uploadState.localFilePath << "remote" << _uploadState.fullPathOnVehicle;
 
     QString remotePath = _uploadState.fullPathOnVehicle;
 
@@ -621,8 +615,7 @@ void FTPManager::_uploadComplete(const QString& errorMsg)
 
 void FTPManager::_mavlinkMessageReceived(const mavlink_message_t& message)
 {
-    if (message.msgid != MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL ||
-            message.sysid != _vehicle->id() || message.compid != _ftpCompId) {
+    if (message.msgid != MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL || message.sysid != _vehicle->id() || message.compid != _ftpCompId) {
         return;
     }
 
@@ -639,7 +632,7 @@ void FTPManager::_mavlinkMessageReceived(const mavlink_message_t& message)
         return;
     }
 
-    MavlinkFTP::Request* request = (MavlinkFTP::Request*)&data.payload[0];
+    MavlinkFTP::Request* request = (MavlinkFTP::Request*) &data.payload[0];
 
     // Reject messages where hdr.size exceeds data array bounds to prevent over-reads
     if (request->hdr.size > sizeof(request->data)) {
@@ -650,19 +643,18 @@ void FTPManager::_mavlinkMessageReceived(const mavlink_message_t& message)
     // Ignore old/reordered packets (handle wrap-around properly). Burst data is the exception: its offset says
     // where it goes, and a late packet from an earlier burst is still good data.
     uint16_t actualIncomingSeqNumber = request->hdr.seqNumber;
-    const bool isBurstData = (request->hdr.opcode == MavlinkFTP::kRspAck)
-                          && (request->hdr.req_opcode == MavlinkFTP::kCmdBurstReadFile)
-                          && (_rgStateMachine[_currentStateMachineIndex].ackNakFn == &FTPManager::_burstReadFileAckOrNak);
-    if (!isBurstData && (uint16_t)((_expectedIncomingSeqNumber - 1) - actualIncomingSeqNumber) < (std::numeric_limits<uint16_t>::max()/2)) {
+    const bool isBurstData = (request->hdr.opcode == MavlinkFTP::kRspAck) && (request->hdr.req_opcode == MavlinkFTP::kCmdBurstReadFile) &&
+        (_rgStateMachine[_currentStateMachineIndex].ackNakFn == &FTPManager::_burstReadFileAckOrNak);
+    if (!isBurstData && (uint16_t) ((_expectedIncomingSeqNumber - 1) - actualIncomingSeqNumber) < (std::numeric_limits<uint16_t>::max() / 2)) {
         qCDebug(FTPManagerLog) << "_mavlinkMessageReceived: Received old packet seqNum expected:actual" << _expectedIncomingSeqNumber << actualIncomingSeqNumber
-                               << "hdr.opcode:hdr.req_opcode" << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode)) <<  MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.req_opcode));
+                               << "hdr.opcode:hdr.req_opcode" << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode))
+                               << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.req_opcode));
 
         return;
     }
 
-    qCDebug(FTPManagerLog) << "_mavlinkMessageReceived: hdr.opcode:hdr.req_opcode:seqNumber"
-                           << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode)) <<  MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.req_opcode))
-                           << request->hdr.seqNumber;
+    qCDebug(FTPManagerLog) << "_mavlinkMessageReceived: hdr.opcode:hdr.req_opcode:seqNumber" << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode))
+                           << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.req_opcode)) << request->hdr.seqNumber;
 
     (this->*_rgStateMachine[_currentStateMachineIndex].ackNakFn)(request);
 }
@@ -686,8 +678,8 @@ void FTPManager::_ackOrNakTimeout(void)
 
 void FTPManager::_fillRequestDataWithString(MavlinkFTP::Request* request, const QString& str)
 {
-    strncpy((char *)&request->data[0], str.toStdString().c_str(), sizeof(request->data));
-    request->hdr.size = static_cast<uint8_t>(strnlen((const char *)&request->data[0], sizeof(request->data)));
+    strncpy((char*) &request->data[0], str.toStdString().c_str(), sizeof(request->data));
+    request->hdr.size = static_cast<uint8_t>(strnlen((const char*) &request->data[0], sizeof(request->data)));
 }
 
 QString FTPManager::_errorMsgFromNak(const MavlinkFTP::Request* nak)
@@ -701,8 +693,7 @@ QString FTPManager::_errorMsgFromNak(const MavlinkFTP::Request* nak)
     } else if (errorCode == MavlinkFTP::kErrFailErrno) {
         // PX4 reports a missing file as errno rather than kErrFailFileNotFound. The value is the
         // vehicle's, but ENOENT is 2 on every platform PX4 runs on.
-        errorMsg = (nak->data[1] == ENOENT) ? MavlinkFTP::errorCodeToString(MavlinkFTP::kErrFailFileNotFound)
-                                            : tr("errno %1").arg(nak->data[1]);
+        errorMsg = (nak->data[1] == ENOENT) ? MavlinkFTP::errorCodeToString(MavlinkFTP::kErrFailFileNotFound) : tr("errno %1").arg(nak->data[1]);
     } else {
         errorMsg = MavlinkFTP::errorCodeToString(errorCode);
     }
@@ -714,9 +705,9 @@ void FTPManager::_openFileROBegin(void)
 {
     MavlinkFTP::Request request{};
     request.hdr.session = 0;
-    request.hdr.opcode  = MavlinkFTP::kCmdOpenFileRO;
-    request.hdr.offset  = 0;
-    request.hdr.size    = 0;
+    request.hdr.opcode = MavlinkFTP::kCmdOpenFileRO;
+    request.hdr.offset = 0;
+    request.hdr.size = 0;
     _fillRequestDataWithString(&request, _downloadState.fullPathOnVehicle);
     _sendRequestExpectAck(&request);
 }
@@ -765,9 +756,9 @@ void FTPManager::_openFileROAckOrNak(const MavlinkFTP::Request* ackOrNak)
             return;
         }
 
-        _downloadState.sessionId        = ackOrNak->hdr.session;
-        _downloadState.fileSize         = ackOrNak->openFileLength;
-        _downloadState.expectedOffset   = 0;
+        _downloadState.sessionId = ackOrNak->hdr.session;
+        _downloadState.fileSize = ackOrNak->openFileLength;
+        _downloadState.expectedOffset = 0;
 
         _downloadState.file.setFileName(_downloadState.toDir.filePath(_downloadState.fileName));
         if (_downloadState.file.open(QFile::WriteOnly | QFile::Truncate)) {
@@ -798,13 +789,14 @@ uint8_t FTPManager::_readChunkSize(void) const
 void FTPManager::_burstReadFileWorker(bool firstRequest)
 {
     const uint8_t chunkSize = _readChunkSize();
-    qCDebug(FTPManagerLog) << "_burstReadFileWorker: starting burst at offset:firstRequest:retryCount:chunkSize" << _downloadState.expectedOffset << firstRequest << _downloadState.retryCount << chunkSize;
+    qCDebug(FTPManagerLog) << "_burstReadFileWorker: starting burst at offset:firstRequest:retryCount:chunkSize" << _downloadState.expectedOffset << firstRequest
+                           << _downloadState.retryCount << chunkSize;
 
     MavlinkFTP::Request request{};
     request.hdr.session = _downloadState.sessionId;
-    request.hdr.opcode  = MavlinkFTP::kCmdBurstReadFile;
-    request.hdr.offset  = _downloadState.expectedOffset;
-    request.hdr.size    = chunkSize;
+    request.hdr.opcode = MavlinkFTP::kCmdBurstReadFile;
+    request.hdr.offset = _downloadState.expectedOffset;
+    request.hdr.size = chunkSize;
 
     if (firstRequest) {
         _downloadState.retryCount = 0;
@@ -837,7 +829,8 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
     _ackOrNakTimeoutTimer.stop();
 
     if (ackOrNak->hdr.opcode == MavlinkFTP::kRspAck) {
-        qCDebug(FTPManagerLog) << QString("_burstReadFileAckOrNak: Ack offset(%1) size(%2) burstComplete(%3)").arg(ackOrNak->hdr.offset).arg(ackOrNak->hdr.size).arg(ackOrNak->hdr.burstComplete);
+        qCDebug(FTPManagerLog)
+            << QString("_burstReadFileAckOrNak: Ack offset(%1) size(%2) burstComplete(%3)").arg(ackOrNak->hdr.offset).arg(ackOrNak->hdr.size).arg(ackOrNak->hdr.burstComplete);
 
         if (ackOrNak->hdr.offset < _downloadState.expectedOffset) {
             // Behind the frontier: a late packet from an earlier burst or a duplicate. Keep it if it plugs a hole,
@@ -845,7 +838,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
             if (_claimMissingRange(ackOrNak->hdr.offset, ackOrNak->hdr.size)) {
                 qCDebug(FTPManagerLog) << "_burstReadFileAckOrNak: late packet fills hole at offset" << ackOrNak->hdr.offset;
                 _downloadState.file.seek(ackOrNak->hdr.offset);
-                if (_downloadState.file.write((const char*)ackOrNak->data, ackOrNak->hdr.size) != ackOrNak->hdr.size) {
+                if (_downloadState.file.write((const char*) ackOrNak->data, ackOrNak->hdr.size) != ackOrNak->hdr.size) {
                     _downloadComplete(tr("Download failed: Error saving file"));
                     return;
                 }
@@ -855,7 +848,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
             }
             _ackOrNakTimeoutTimer.start();
             if (_downloadState.fileSize != 0) {
-                emit commandProgress((float)(_downloadState.bytesWritten) / (float)_downloadState.fileSize);
+                emit commandProgress((float) (_downloadState.bytesWritten) / (float) _downloadState.fileSize);
             }
             return;
         }
@@ -863,14 +856,14 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         if (ackOrNak->hdr.offset > _downloadState.expectedOffset) {
             // There is a hole in our data, record it as missing and continue on
             MissingData_t missingData;
-            missingData.offset          = _downloadState.expectedOffset;
-            missingData.cBytesMissing   = ackOrNak->hdr.offset - _downloadState.expectedOffset;
+            missingData.offset = _downloadState.expectedOffset;
+            missingData.cBytesMissing = ackOrNak->hdr.offset - _downloadState.expectedOffset;
             _downloadState.rgMissingData.append(missingData);
             qCDebug(FTPManagerLog) << "_handleBurstReadFileAck: adding missing data offset:cBytesMissing" << missingData.offset << missingData.cBytesMissing;
         }
 
         _downloadState.file.seek(ackOrNak->hdr.offset);
-        int bytesWritten = _downloadState.file.write((const char*)ackOrNak->data, ackOrNak->hdr.size);
+        int bytesWritten = _downloadState.file.write((const char*) ackOrNak->data, ackOrNak->hdr.size);
         if (bytesWritten != ackOrNak->hdr.size) {
             _downloadComplete(tr("Download failed: Error saving file"));
             return;
@@ -890,7 +883,7 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
 
         // Emit progress last, as cancel could be called in there
         if (_downloadState.fileSize != 0) {
-            emit commandProgress((float)(_downloadState.bytesWritten) / (float)_downloadState.fileSize);
+            emit commandProgress((float) (_downloadState.bytesWritten) / (float) _downloadState.fileSize);
         }
     } else if (ackOrNak->hdr.opcode == MavlinkFTP::kRspNak) {
         MavlinkFTP::ErrorCode_t errorCode = static_cast<MavlinkFTP::ErrorCode_t>(ackOrNak->data[0]);
@@ -899,8 +892,8 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
             // Burst sequence has gone through the whole file
             if (ackOrNak->hdr.seqNumber != _expectedIncomingSeqNumber) {
                 qCDebug(FTPManagerLog) << "_burstReadFileAckOrNak: EOF Nak"
-                    "with incorrect sequence nr actual:expected"
-                    << ackOrNak->hdr.seqNumber << _expectedIncomingSeqNumber;
+                                          "with incorrect sequence nr actual:expected"
+                                       << ackOrNak->hdr.seqNumber << _expectedIncomingSeqNumber;
                 /* We have received the EOF Nak but out of sequence, i.e. data is missing */
                 _expectedIncomingSeqNumber = ackOrNak->hdr.seqNumber;
                 _burstReadFileWorker(true); /* Retry from last expected offset */
@@ -930,7 +923,7 @@ bool FTPManager::_claimMissingRange(uint32_t offset, uint32_t cBytes)
             continue;
         }
 
-        const MissingData_t after{ offset + cBytes, holeEnd - (offset + cBytes) };
+        const MissingData_t after{offset + cBytes, holeEnd - (offset + cBytes)};
         if (offset == hole.offset) {
             if (after.cBytesMissing == 0) {
                 _downloadState.rgMissingData.removeAt(i);
@@ -981,9 +974,9 @@ void FTPManager::_listDirectoryWorker(bool firstRequest)
 
     MavlinkFTP::Request request{};
     request.hdr.session = _downloadState.sessionId;
-    request.hdr.opcode  = _listDirectoryState.opCode;
-    request.hdr.offset  = _listDirectoryState.expectedOffset;
-    request.hdr.size    = sizeof(request.data);
+    request.hdr.opcode = _listDirectoryState.opCode;
+    request.hdr.offset = _listDirectoryState.expectedOffset;
+    request.hdr.size = sizeof(request.data);
     _fillRequestDataWithString(&request, _listDirectoryState.fullPathOnVehicle);
 
     if (firstRequest) {
@@ -1025,8 +1018,8 @@ void FTPManager::_listDirectoryAckOrNak(const MavlinkFTP::Request* ackOrNak)
         qCDebug(FTPManagerLog) << QString("_listDirectoryAckOrNak: Ack size(%1)").arg(ackOrNak->hdr.size);
 
         // Parse entries in ackOrNak->data into _listDirectoryState.rgDirectoryList
-        const char* curDataPtr = (const char*)ackOrNak->data;
-        while (curDataPtr < (const char*)ackOrNak->data + ackOrNak->hdr.size) {
+        const char* curDataPtr = (const char*) ackOrNak->data;
+        while (curDataPtr < (const char*) ackOrNak->data + ackOrNak->hdr.size) {
             QString dirEntry = curDataPtr;
             curDataPtr += dirEntry.size() + 1;
             _listDirectoryState.rgDirectoryList.append(dirEntry);
@@ -1042,7 +1035,8 @@ void FTPManager::_listDirectoryAckOrNak(const MavlinkFTP::Request* ackOrNak)
         if (errorCode == MavlinkFTP::kErrEOF) {
             // All entries returned
             if (ackOrNak->hdr.seqNumber != _expectedIncomingSeqNumber) {
-                qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak: Disregarding Nak due to incorrect sequence actual:expected" << ackOrNak->hdr.seqNumber << _expectedIncomingSeqNumber;
+                qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak: Disregarding Nak due to incorrect sequence actual:expected" << ackOrNak->hdr.seqNumber
+                                       << _expectedIncomingSeqNumber;
                 _ackOrNakTimeoutTimer.start();
                 return;
             } else {
@@ -1053,19 +1047,18 @@ void FTPManager::_listDirectoryAckOrNak(const MavlinkFTP::Request* ackOrNak)
                 _advanceStateMachine();
             }
         } else if (_listDirectoryState.opCode == MavlinkFTP::kCmdListDirectoryWithTime &&
-                   (errorCode == MavlinkFTP::kErrUnknownCommand ||
-                    (errorCode == MavlinkFTP::kErrFail && _listDirWithTimeSupport == WithTimeSupport_t::Unknown))) {
+                   (errorCode == MavlinkFTP::kErrUnknownCommand || (errorCode == MavlinkFTP::kErrFail && _listDirWithTimeSupport == WithTimeSupport_t::Unknown))) {
             // Server doesn't implement kCmdListDirectoryWithTime. Remember that, fall back to the
             // plain listing and restart from the beginning. ArduPilot Naks unknown opcodes with a
             // generic kErrFail rather than kErrUnknownCommand, so kErrFail is also treated as
             // unsupported while probing. We act on it without a strict sequence check; the restart
             // is idempotent (offset and accumulated entries are reset).
             qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak: kCmdListDirectoryWithTime unsupported, falling back to kCmdListDirectory";
-            _listDirWithTimeSupport             = WithTimeSupport_t::Unsupported;
-            _listDirectoryState.opCode          = MavlinkFTP::kCmdListDirectory;
-            _listDirectoryState.expectedOffset  = 0;
+            _listDirWithTimeSupport = WithTimeSupport_t::Unsupported;
+            _listDirectoryState.opCode = MavlinkFTP::kCmdListDirectory;
+            _listDirectoryState.expectedOffset = 0;
             _listDirectoryState.rgDirectoryList.clear();
-            _expectedIncomingSeqNumber          = ackOrNak->hdr.seqNumber;
+            _expectedIncomingSeqNumber = ackOrNak->hdr.seqNumber;
             _listDirectoryWorker(true /* firstRequest */);
         } else { /* Don't care is this is out of sequence */
             qCDebug(FTPManagerLog) << "_listDirectoryAckOrNak: Nak -" << _errorMsgFromNak(ackOrNak);
@@ -1081,7 +1074,8 @@ void FTPManager::_listDirectoryTimeout(void)
         _listDirectoryComplete(tr("List directory failed"));
     } else {
         // Try again
-        qCDebug(FTPManagerLog) << QString("_listDirectoryTimeout: retrying - retryCount(%1) offset(%2)").arg(_listDirectoryState.retryCount).arg(_listDirectoryState.expectedOffset);
+        qCDebug(FTPManagerLog)
+            << QString("_listDirectoryTimeout: retrying - retryCount(%1) offset(%2)").arg(_listDirectoryState.retryCount).arg(_listDirectoryState.expectedOffset);
         _listDirectoryWorker(false /* firstReqeust */);
     }
 }
@@ -1090,16 +1084,16 @@ void FTPManager::_fillMissingBlocksWorker(bool firstRequest)
 {
     if (_downloadState.rgMissingData.count()) {
         MavlinkFTP::Request request{};
-        MissingData_t&      missingData = _downloadState.rgMissingData.first();
+        MissingData_t& missingData = _downloadState.rgMissingData.first();
 
         uint32_t cBytesToRead = qMin(static_cast<uint32_t>(_readChunkSize()), missingData.cBytesMissing);
 
         qCDebug(FTPManagerLog) << "_fillMissingBlocksBegin: offset:cBytesToRead" << missingData.offset << cBytesToRead;
 
-        request.hdr.session                 = _downloadState.sessionId;
-        request.hdr.opcode                  = MavlinkFTP::kCmdReadFile;
-        request.hdr.offset                  = missingData.offset;
-        request.hdr.size                    = cBytesToRead;
+        request.hdr.session = _downloadState.sessionId;
+        request.hdr.opcode = MavlinkFTP::kCmdReadFile;
+        request.hdr.offset = missingData.offset;
+        request.hdr.size = cBytesToRead;
 
         if (firstRequest) {
             _downloadState.retryCount = 0;
@@ -1115,7 +1109,8 @@ void FTPManager::_fillMissingBlocksWorker(bool firstRequest)
         if (_downloadState.checksize == false || _downloadState.bytesWritten == _downloadState.fileSize) {
             _advanceStateMachine();
         } else {
-            qCDebug(FTPManagerLog) << "_fillMissingBlocksWorker: no missing blocks but file still incomplete - bytesWritten:fileSize" << _downloadState.bytesWritten << _downloadState.fileSize;
+            qCDebug(FTPManagerLog) << "_fillMissingBlocksWorker: no missing blocks but file still incomplete - bytesWritten:fileSize" << _downloadState.bytesWritten
+                                   << _downloadState.fileSize;
             _downloadComplete(tr("Download failed"));
         }
     }
@@ -1156,13 +1151,14 @@ void FTPManager::_fillMissingBlocksAckOrNak(const MavlinkFTP::Request* ackOrNak)
             }
 
             // Ask for current offset again
-            qCDebug(FTPManagerLog) << QString("_fillMissingBlocksAckOrNak: Ack offset mismatch retry, retryCount(%1) offset(%2)").arg(_downloadState.retryCount).arg(_downloadState.expectedOffset);
+            qCDebug(FTPManagerLog)
+                << QString("_fillMissingBlocksAckOrNak: Ack offset mismatch retry, retryCount(%1) offset(%2)").arg(_downloadState.retryCount).arg(_downloadState.expectedOffset);
             _fillMissingBlocksWorker(false /* firstReqeust */);
             return;
         }
 
         _downloadState.file.seek(ackOrNak->hdr.offset);
-        int bytesWritten = _downloadState.file.write((const char*)ackOrNak->data, ackOrNak->hdr.size);
+        int bytesWritten = _downloadState.file.write((const char*) ackOrNak->data, ackOrNak->hdr.size);
         if (bytesWritten != ackOrNak->hdr.size) {
             _downloadComplete(tr("Download failed: Error saving file"));
             return;
@@ -1182,7 +1178,7 @@ void FTPManager::_fillMissingBlocksAckOrNak(const MavlinkFTP::Request* ackOrNak)
 
         // Emit progress last, as cancel could be called in there
         if (_downloadState.fileSize != 0) {
-            emit commandProgress((float)(_downloadState.bytesWritten) / (float)_downloadState.fileSize);
+            emit commandProgress((float) (_downloadState.bytesWritten) / (float) _downloadState.fileSize);
         }
     } else if (ackOrNak->hdr.opcode == MavlinkFTP::kRspNak) {
         MavlinkFTP::ErrorCode_t errorCode = static_cast<MavlinkFTP::ErrorCode_t>(ackOrNak->data[0]);
@@ -1219,8 +1215,8 @@ void FTPManager::_fillMissingBlocksTimeout(void)
 void FTPManager::_resetSessionsBegin(void)
 {
     MavlinkFTP::Request request{};
-    request.hdr.opcode  = MavlinkFTP::kCmdResetSessions;
-    request.hdr.size    = 0;
+    request.hdr.opcode = MavlinkFTP::kCmdResetSessions;
+    request.hdr.size = 0;
     _sendRequestExpectAck(&request);
 }
 
@@ -1256,7 +1252,7 @@ void FTPManager::_resetSessionsTimeout(void)
 
 void FTPManager::_setStateMachine(const StateFunctions_t* rgStates, size_t cStates)
 {
-    _rgStateMachine.append({ &FTPManager::_clearStaleSessionsBegin, &FTPManager::_clearStaleSessionsAckOrNak, &FTPManager::_clearStaleSessionsTimeout });
+    _rgStateMachine.append({&FTPManager::_clearStaleSessionsBegin, &FTPManager::_clearStaleSessionsAckOrNak, &FTPManager::_clearStaleSessionsTimeout});
     for (size_t i = 0; i < cStates; i++) {
         _rgStateMachine.append(rgStates[i]);
     }
@@ -1306,22 +1302,16 @@ void FTPManager::_sendResetSessionsNoAck(void)
     }
 
     MavlinkFTP::Request request{};
-    request.hdr.opcode  = MavlinkFTP::kCmdResetSessions;
-    request.hdr.size    = 0;
+    request.hdr.opcode = MavlinkFTP::kCmdResetSessions;
+    request.hdr.size = 0;
     request.hdr.seqNumber = _expectedIncomingSeqNumber + 1;
     _expectedIncomingSeqNumber += 2;
 
     qCDebug(FTPManagerLog) << "_sendResetSessionsNoAck seqNumber:" << request.hdr.seqNumber;
 
     mavlink_message_t message;
-    mavlink_msg_file_transfer_protocol_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                 MAVLinkProtocol::getComponentId(),
-                                                 sharedLink->mavlinkChannel(),
-                                                 &message,
-                                                 0,
-                                                 _vehicle->id(),
-                                                 _ftpCompId,
-                                                 (uint8_t*)&request);
+    mavlink_msg_file_transfer_protocol_pack_chan(
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, 0, _vehicle->id(), _ftpCompId, (uint8_t*) &request);
     _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
 }
 
@@ -1331,20 +1321,18 @@ void FTPManager::_sendRequestExpectAck(MavlinkFTP::Request* request)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        request->hdr.seqNumber = _expectedIncomingSeqNumber + 1;    // Outgoing is 1 past last incoming
+        request->hdr.seqNumber = _expectedIncomingSeqNumber + 1;  // Outgoing is 1 past last incoming
         _expectedIncomingSeqNumber += 2;
 
-        qCDebug(FTPManagerLog) << "_sendRequestExpectAck opcode:" << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode)) << "seqNumber:" << request->hdr.seqNumber;
+        qCDebug(FTPManagerLog) << "_sendRequestExpectAck opcode:" << MavlinkFTP::opCodeToString(static_cast<MavlinkFTP::OpCode_t>(request->hdr.opcode))
+                               << "seqNumber:" << request->hdr.seqNumber;
 
         mavlink_message_t message;
-        mavlink_msg_file_transfer_protocol_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                     MAVLinkProtocol::getComponentId(),
-                                                     sharedLink->mavlinkChannel(),
-                                                     &message,
-                                                     0,                                                     // Target network, 0=broadcast?
-                                                     _vehicle->id(),
-                                                     _ftpCompId,
-                                                     (uint8_t*)request);                                    // Payload
+        mavlink_msg_file_transfer_protocol_pack_chan(
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message,
+            0,                    // Target network, 0=broadcast?
+            _vehicle->id(), _ftpCompId,
+            (uint8_t*) request);  // Payload
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     } else {
         qCDebug(FTPManagerLog) << "_sendRequestExpectAck No primary link. Allowing timeout to fail sequence.";
@@ -1353,8 +1341,8 @@ void FTPManager::_sendRequestExpectAck(MavlinkFTP::Request* request)
 
 bool FTPManager::_parseURI(uint8_t fromCompId, const QString& uri, QString& parsedURI, uint8_t& compId)
 {
-    parsedURI   = uri;
-    compId      = (fromCompId == MAV_COMP_ID_ALL) ? (uint8_t)MAV_COMP_ID_AUTOPILOT1 : fromCompId;
+    parsedURI = uri;
+    compId = (fromCompId == MAV_COMP_ID_ALL) ? (uint8_t) MAV_COMP_ID_AUTOPILOT1 : fromCompId;
 
     // Pull scheme off the front if there
     QString ftpPrefix(QStringLiteral("%1://").arg(mavlinkFTPScheme));
@@ -1367,7 +1355,7 @@ bool FTPManager::_parseURI(uint8_t fromCompId, const QString& uri, QString& pars
     }
 
     // Pull component id off the front if there
-    QRegularExpression      regEx("^/??\\[\\;comp\\=(\\d+)\\]");
+    QRegularExpression regEx("^/??\\[\\;comp\\=(\\d+)\\]");
     QRegularExpressionMatch match = regEx.match(parsedURI);
     if (match.hasMatch()) {
         bool ok;

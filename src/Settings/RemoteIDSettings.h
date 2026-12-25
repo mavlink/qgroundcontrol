@@ -11,20 +11,23 @@ class RemoteIDSettings : public SettingsGroup
     QML_UNCREATABLE("")
 
 public:
-    enum class RegionOperation {
+    enum class RegionOperation
+    {
         FAA,
         EU
     };
     Q_ENUM(RegionOperation)
 
-    enum class LocationType {
+    enum class LocationType
+    {
         TAKEOFF,
         LIVE,
         FIXED
     };
     Q_ENUM(LocationType)
 
-    enum class ClassificationType {
+    enum class ClassificationType
+    {
         UNDEFINED,
         EU
     };
@@ -33,13 +36,19 @@ public:
     RemoteIDSettings(QObject* parent = nullptr);
     DEFINE_SETTING_NAME_GROUP()
 
+    // clang-format off
     /// true: the current region's operator ID is set. EU IDs are valid by construction:
     /// writes are gated by an EN 4709-002 validator and sanitized to the 16-char public part.
     Q_PROPERTY(bool operatorIDValidForRegion READ operatorIDValidForRegion NOTIFY operatorIDValidForRegionChanged)
+    // clang-format on
+
     bool operatorIDValidForRegion() const { return _operatorIDValidForRegion; }
 
+    // clang-format off
     /// true: the basic ID entered in settings is complete enough to broadcast
     Q_PROPERTY(bool basicIDValid READ basicIDValid NOTIFY basicIDValidChanged)
+    // clang-format on
+
     bool basicIDValid() const { return _basicIDValid; }
 
     /// Migrates legacy single-fact operator ID storage to the per-region facts.

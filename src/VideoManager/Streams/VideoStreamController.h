@@ -40,29 +40,39 @@ class VideoStreamController : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(VideoStreamResolver::Role role READ role NOTIFY roleChanged FINAL)
+
+    // clang-format off
+    Q_PROPERTY(VideoStreamResolver::Role role              READ role              NOTIFY roleChanged              FINAL)
     /// The source is shown in a tile of the video view, rather than as the main picture or with it.
-    Q_PROPERTY(bool tile READ tile NOTIFY tileChanged FINAL)
+    Q_PROPERTY(bool                      tile              READ tile              NOTIFY tileChanged              FINAL)
     /// What the user knows the source by: the camera's and the stream's names, the video source, or the local camera.
-    Q_PROPERTY(QString displayName READ displayName NOTIFY displayNameChanged FINAL)
-    Q_PROPERTY(bool decoding READ decoding NOTIFY decodingChanged FINAL)
-    Q_PROPERTY(bool reconnecting READ reconnecting NOTIFY reconnectingChanged FINAL)
-    Q_PROPERTY(bool encodesRecordings READ encodesRecordings NOTIFY encodesRecordingsChanged FINAL)
-    Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged FINAL)
-    Q_PROPERTY(int rotation READ rotation NOTIFY rotationChanged FINAL)
-    Q_PROPERTY(bool mirrored READ mirrored NOTIFY mirroredChanged FINAL)
-    Q_PROPERTY(double aspectRatio READ aspectRatio NOTIFY aspectRatioChanged FINAL)
+    Q_PROPERTY(QString                   displayName       READ displayName       NOTIFY displayNameChanged       FINAL)
+    Q_PROPERTY(bool                      decoding          READ decoding          NOTIFY decodingChanged          FINAL)
+    Q_PROPERTY(bool                      reconnecting      READ reconnecting      NOTIFY reconnectingChanged      FINAL)
+    Q_PROPERTY(bool                      frozen            READ frozen            NOTIFY frozenChanged            FINAL)
+    Q_PROPERTY(bool                      encodesRecordings READ encodesRecordings NOTIFY encodesRecordingsChanged FINAL)
+    Q_PROPERTY(QSize                     videoSize         READ videoSize         NOTIFY videoSizeChanged         FINAL)
+    Q_PROPERTY(int                       rotation          READ rotation          NOTIFY rotationChanged          FINAL)
+    Q_PROPERTY(bool                      mirrored          READ mirrored          NOTIFY mirroredChanged          FINAL)
+    /// How the picture is turned and then mirrored as shown, against how its camera sends it: as its outputs do
+    /// (rotation, mirrored), or as the stream itself says. What a camera tells of its picture goes by the one it sends.
+    Q_PROPERTY(int                       pictureRotation   READ pictureRotation   NOTIFY orientationChanged       FINAL)
+    Q_PROPERTY(bool                      pictureMirrored   READ pictureMirrored   NOTIFY orientationChanged       FINAL)
+    Q_PROPERTY(double                    aspectRatio       READ aspectRatio       NOTIFY aspectRatioChanged       FINAL)
     /// Width over height the stream's outputs stretch its picture to (VideoSettings::forcedAspectRatio); 0 for the
     /// video's own, which any stream but the manually configured one keeps.
-    Q_PROPERTY(double forcedAspectRatio READ forcedAspectRatio NOTIFY forcedAspectRatioChanged FINAL)
-    Q_PROPERTY(VideoStreamStats stats READ stats NOTIFY statsChanged FINAL)
-    Q_PROPERTY(QGCVideoStreamInfo* streamInfo READ streamInfo NOTIFY streamInfoChanged FINAL)
-    Q_PROPERTY(QString uri READ uri NOTIFY uriChanged FINAL)
-    Q_PROPERTY(QString transport READ transport NOTIFY uriChanged FINAL)
+    Q_PROPERTY(double                    forcedAspectRatio READ forcedAspectRatio NOTIFY forcedAspectRatioChanged FINAL)
+    Q_PROPERTY(VideoStreamStats          stats             READ stats             NOTIFY statsChanged             FINAL)
+    Q_PROPERTY(QGCVideoStreamInfo*       streamInfo        READ streamInfo        NOTIFY streamInfoChanged        FINAL)
+    Q_PROPERTY(QString                   uri               READ uri               NOTIFY uriChanged               FINAL)
+    Q_PROPERTY(QString                   transport         READ transport         NOTIFY uriChanged               FINAL)
+    // clang-format on
+
     Q_MOC_INCLUDE("QGCVideoStreamInfo.h")
 
     friend class VideoManagerTest;
     friend class VideoManagerVehicleTest;
+    friend class VideoQmlTest;
 
 public:
     using Role = VideoStreamResolver::Role;
@@ -71,10 +81,12 @@ public:
     /// in tiles once their row is no longer shown (VideoManager::tileRoom). A view that is back within that time,
     /// as when the video changes places with the map and back, finds its streams playing.
     static constexpr std::chrono::seconds kIdleGrace{15};
+    /// How long a picture may stay unchanged before it counts as frozen(): longer than any usable frame rate leaves
+    /// between two frames, and much shorter than a stream that sends nothing takes to count as lost.
+    static constexpr std::chrono::seconds kFrozenAfter{2};
 
     /// @p ownReceiver, when given, is the source's receiver for good; the source takes ownership of it.
-    VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent = nullptr,
-                          VideoReceiver* ownReceiver = nullptr);
+    VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent = nullptr, VideoReceiver* ownReceiver = nullptr);
     ~VideoStreamController() override;
 
     Role role() const { return _role; }
@@ -154,8 +166,7 @@ public:
     bool canRecord() const;
     /// Records the source (VideoReceiver::startRecording()), which connects for it when it hasn't yet: the thermal
     /// stream out of use does.
-    void startRecording(const QString& file, VideoReceiver::FileFormat format,
-                        const VideoReceiver::RecordingEncoding& encoding = {});
+    void startRecording(const QString& file, VideoReceiver::FileFormat format, const VideoReceiver::RecordingEncoding& encoding = {});
     void stopRecording();
 
     /// True when the receiver encodes the source's recordings anew (VideoReceiver::encodesRecordings()), which the
@@ -173,15 +184,24 @@ public:
     /// local camera, whose picture goes with it.
     bool reconnecting() const { return _reconnecting; }
 
+    /// True while the stream counts as decoding() but has given its output no new frame for kFrozenAfter: the picture on
+    /// display is an old one, though the stream isn't lost yet.
+    bool frozen() const { return _frozen; }
+
     bool recording() const;
 
-    /// The clockwise rotation, in degrees, the camera reports for the stream (VIDEO_STREAM_INFORMATION.rotation), which
-    /// the outputs showing it add to the frames' own: 0, 90, 180 or 270, and 0 for any other angle or without a
-    /// camera's stream. The local camera's is the one setTransform() gave.
-    int rotation() const { return _rotation; }
+    /// The clockwise rotation, in degrees, the outputs showing the stream turn its frames by: 0, 90, 180 or 270. The one
+    /// the camera reports for it (VIDEO_STREAM_INFORMATION.rotation), plus VideoSettings::videoRotation for the manually
+    /// configured stream. The camera's is left out when it isn't a right angle, and for a stream that says itself how it
+    /// is turned (VideoReceiver::pictureOriented()): the camera means the same rotation, and the frames have it already.
+    /// The local camera's is the one setTransform() gave.
+    int rotation() const;
 
     /// Whether the outputs mirror the picture after turning it: the local camera's, as setTransform() said.
     bool mirrored() const { return _mirrored; }
+
+    int pictureRotation() const;
+    bool pictureMirrored() const;
 
     /// Has the local camera's outputs turn its picture clockwise by @p rotation, a multiple of 90 degrees, and then
     /// mirror it when @p mirrored.
@@ -209,11 +229,13 @@ signals:
     void displayNameChanged();
     void decodingChanged();
     void reconnectingChanged();
+    void frozenChanged();
     void recordingChanged(bool recording);
     void encodesRecordingsChanged();
     void videoSizeChanged();
     void rotationChanged();
     void mirroredChanged();
+    void orientationChanged();
     void aspectRatioChanged();
     void forcedAspectRatioChanged();
     void statsChanged();
@@ -224,12 +246,15 @@ signals:
     void recordingStarted(const QString& file);
     void recordingFinished(const QString& file, const QString& error);
     void errorOccurred(const QString& message);
+    /// VideoReceiver::certificateTrusted().
+    void certificateTrusted(const QString& endpoint, const QString& digest);
 
 private:
     /// What the receiver is (or will be) configured with; nullopt when there is no stream to play.
     std::optional<VideoReceiver::Config> _resolvedConfig() const;
     VideoReceiver::DisplayConfig _resolvedDisplayConfig() const;
     void _updateForcedAspectRatio();
+    void _updateConfiguredRotation();
     void _apply();
     void _onStreamInfoChanged();
     /// Takes the receiver's output away once no output is registered.
@@ -238,6 +263,9 @@ private:
     /// Forgets that the stream was decoded: what follows is a new stream, not a reconnect.
     void _forgetDecoded();
     void _updateReconnecting();
+    /// Watches the frames of the output the stream is decoded into, if any, from now on.
+    void _watchFrames();
+    void _setFrozen(bool frozen);
     /// Shown in an output, or recorded.
     bool _inUse() const;
     /// The thermal stream, after what _inUse() tells changed: connects for a new use, and starts kIdleGrace once it has
@@ -267,7 +295,14 @@ private:
     bool _applyPending = false;
     bool _decoded = false;
     bool _reconnecting = false;
+    bool _frozen = false;
+    /// Runs from each frame at the output to the next.
+    QTimer _frozenTimer;
+    QMetaObject::Connection _frameConnection;
+    /// The rotation the camera reports or setTransform() gave: not used for a stream that says itself how it is turned.
     int _rotation = 0;
+    /// The turn the user set for the manually configured stream (VideoSettings::videoRotation), on top of any other.
+    int _configuredRotation = 0;
     bool _mirrored = false;
     double _forcedAspectRatio = 0;
 };

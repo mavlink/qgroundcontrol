@@ -1,8 +1,6 @@
 #include "BluetoothConfigurationTest.h"
 
-#include "BluetoothConfiguration.h"
-#include "LinkConfiguration.h"
-#include "LinkManager.h"
+#include <memory>
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
@@ -10,7 +8,10 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
-#include <memory>
+
+#include "BluetoothConfiguration.h"
+#include "LinkConfiguration.h"
+#include "LinkManager.h"
 
 void BluetoothConfigurationTest::init()
 {
@@ -19,18 +20,13 @@ void BluetoothConfigurationTest::init()
     // Qt's Bluetooth stack emits environment-dependent warnings when BlueZ is
     // unavailable or no adapter is present (e.g. headless CI). These are infrastructure
     // noise, not behavior under test.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
-    ignoreLogMessage("qt.bluetooth", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg,
-                     QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
+    ignoreLogMessage("qt.bluetooth", QtWarningMsg, QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
+    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg, QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
     ignoreLogMessage("qt.bluetooth.bluez", QtWarningMsg,
-                     QRegularExpression(QStringLiteral(
-                         "Cannot open HCI socket|Cannot determine bluetoothd version|"
-                         "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter")));
-    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
+                     QRegularExpression(QStringLiteral("Cannot open HCI socket|Cannot determine bluetoothd version|"
+                                                       "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter")));
+    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg, QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
 }
 
 void BluetoothConfigurationTest::_testConstruction()
@@ -58,12 +54,11 @@ void BluetoothConfigurationTest::_testCopyConstruction()
 
 void BluetoothConfigurationTest::_testFactoryCreateAndDuplicate()
 {
-    std::unique_ptr<LinkConfiguration> created(
-        LinkConfiguration::createSettings(LinkConfiguration::TypeBluetooth, "TestBT_factoryCreate"));
+    std::unique_ptr<LinkConfiguration> created(LinkConfiguration::createSettings(LinkConfiguration::TypeBluetooth, "TestBT_factoryCreate"));
     QVERIFY(created);
     QCOMPARE(created->type(), LinkConfiguration::TypeBluetooth);
 
-    auto *createdBluetoothConfig = qobject_cast<BluetoothConfiguration *>(created.get());
+    auto* createdBluetoothConfig = qobject_cast<BluetoothConfiguration*>(created.get());
     QVERIFY(createdBluetoothConfig);
 
     createdBluetoothConfig->setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
@@ -73,7 +68,7 @@ void BluetoothConfigurationTest::_testFactoryCreateAndDuplicate()
     QVERIFY(duplicate);
     QCOMPARE(duplicate->type(), LinkConfiguration::TypeBluetooth);
 
-    auto *duplicateBluetoothConfig = qobject_cast<BluetoothConfiguration *>(duplicate.get());
+    auto* duplicateBluetoothConfig = qobject_cast<BluetoothConfiguration*>(duplicate.get());
     QVERIFY(duplicateBluetoothConfig);
     QCOMPARE(duplicateBluetoothConfig->mode(), createdBluetoothConfig->mode());
     QCOMPARE(duplicateBluetoothConfig->serviceUuid(), createdBluetoothConfig->serviceUuid());
@@ -189,8 +184,7 @@ void BluetoothConfigurationTest::_testBleAddressRotationUpdatesSelectedDevice()
     rotatedInfo.setCoreConfigurations(QBluetoothDeviceInfo::LowEnergyCoreConfiguration);
     rotatedInfo.setRssi(-60);
 
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothDeviceInfo, firstInfo)));
+    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, firstInfo)));
 
     QVariantList model = config.devicesModel();
     QCOMPARE(model.size(), 1);
@@ -202,8 +196,7 @@ void BluetoothConfigurationTest::_testBleAddressRotationUpdatesSelectedDevice()
     deviceSpy.clear();
     selectedRssiSpy.clear();
 
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothDeviceInfo, rotatedInfo)));
+    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, rotatedInfo)));
 
     model = config.devicesModel();
     QCOMPARE(model.size(), 1);
@@ -229,8 +222,7 @@ void BluetoothConfigurationTest::_testClassicDiscoveryWithZeroRssiIsListed()
     info.setCoreConfigurations(QBluetoothDeviceInfo::BaseRateCoreConfiguration);
     info.setRssi(0);
 
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothDeviceInfo, info)));
+    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
 
     const QVariantList model = config.devicesModel();
     QCOMPARE(model.size(), 1);
@@ -256,8 +248,7 @@ void BluetoothConfigurationTest::_testBleDiscoveryWithZeroRssiIsListed()
     info.setCoreConfigurations(QBluetoothDeviceInfo::LowEnergyCoreConfiguration);
     info.setRssi(0);
 
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothDeviceInfo, info)));
+    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
 
     const QVariantList model = config.devicesModel();
     QCOMPARE(model.size(), 1);
@@ -283,8 +274,7 @@ void BluetoothConfigurationTest::_testBleDiscoveryWithUnknownCoreConfigIsListed(
     // Leave core configuration as unknown on purpose.
     info.setRssi(-65);
 
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection,
-                                      Q_ARG(QBluetoothDeviceInfo, info)));
+    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
 
     const QVariantList model = config.devicesModel();
     QCOMPARE(model.size(), 1);
@@ -298,7 +288,7 @@ void BluetoothConfigurationTest::_testAdapterDiscoverablePropertyMeta()
 {
     BluetoothConfiguration config("TestBT_discoverableMeta");
 
-    const QMetaObject *meta = config.metaObject();
+    const QMetaObject* meta = config.metaObject();
     const int propertyIndex = meta->indexOfProperty("adapterDiscoverable");
     QVERIFY(propertyIndex >= 0);
 
@@ -314,10 +304,10 @@ void BluetoothConfigurationTest::_testDestroyDuringAsyncRefresh()
     // Test that destruction with pending async operations doesn't crash
     {
         BluetoothConfiguration config("TestBT_destroy");
-        config.getAllAvailableAdapters(); // triggers async refresh
+        config.getAllAvailableAdapters();  // triggers async refresh
         // config destroyed here with potential in-flight QtConcurrent task
     }
     QVERIFY2(true, "destruction during async refresh must not crash");
 }
 
-UT_REGISTER_TEST(BluetoothConfigurationTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothConfigurationTest)

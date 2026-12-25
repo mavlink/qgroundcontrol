@@ -27,5 +27,3 @@ To select the frame type for Sub:
 1. First select the **Gear** icon (Vehicle Setup) in the top toolbar and then **Frame** in the sidebar.
 1. Select the frame type that matches your vehicle (selecting a frame applies the selection).
 1. Make sure that all **green** thrusters have **clockwise** propellers and all **blue** thrusters have **counter-clockwise** propellers (or vice-versa).
-
-   - You can also click **Load Vehicle Default Parameters** to load default parameter set for ArduSub.

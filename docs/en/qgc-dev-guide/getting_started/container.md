@@ -35,7 +35,7 @@ uv run --frozen --project tools python deploy/docker/run_docker.py run qgc-ubunt
 ```
 
 The script runs the container as your user, with no extra privileges, and mounts the source and build directories.
-The build packages the AppImage without FUSE and skips the AppImageLint compatibility check, which only runs when you package QGC outside a container.
+The build packages the AppImage without FUSE.
 Environment variables adjust the run:
 
 | Variable      | Purpose                                                     |
@@ -82,6 +82,21 @@ docker run --rm -v %cd%:/project/source -v %cd%/build:/project/build qgc-ubuntu-
 These commands run the build as `root`; the script runs it as your user instead.
 See [`run_docker.py`](https://github.com/mavlink/qgroundcontrol/blob/master/deploy/docker/run_docker.py) for the exact `docker run` options the script uses.
 :::
+
+## Running just Recipes in a Container
+
+On Linux, `just container <recipe>` runs any `just` recipe in the [Dev Container image](#vs-code-dev-container) with Docker or Podman, so the host needs neither Qt nor a compiler:
+
+```sh
+just container configure
+just container build
+just container test
+```
+
+It uses your checkout, with a separate build directory in `.cache/container/build`.
+The first run downloads the image, which takes about 11 GB of disk space.
+Recipes run without a display, so use `just run` on the host to start QGroundControl.
+Set `QGC_DEV_IMAGE` to use another image, for example one you built from the `devcontainer` target.
 
 ## VS Code Dev Container
 

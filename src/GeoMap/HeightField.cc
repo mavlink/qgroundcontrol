@@ -17,7 +17,9 @@
 QGC_LOGGING_CATEGORY(GeoMapHeightFieldLog, "GeoMap.HeightField")
 QGC_LOGGING_CATEGORY(GeoMapHeightFieldVerboseLog, "GeoMap.HeightField.Verbose")
 
-HeightField::HeightField(QObject* parent) : QObject(parent) {}
+HeightField::HeightField(QObject* parent)
+    : QObject(parent)
+{}
 
 bool HeightField::insertTile(const TileMath::TileKey& key, ElevationTilePyramid::Grid grid)
 {
@@ -26,8 +28,7 @@ bool HeightField::insertTile(const TileMath::TileKey& key, ElevationTilePyramid:
     const int gridHeight = grid.height;
     TileMath::TileKey evicted{0, 0, -1};
     if (!_pyramid.insertTile(key, std::move(grid), &evicted)) {
-        qCWarning(GeoMapHeightFieldLog) << "insertTile rejected: key" << key << "grid" << gridWidth << "x"
-                                        << gridHeight;
+        qCWarning(GeoMapHeightFieldLog) << "insertTile rejected: key" << key << "grid" << gridWidth << "x" << gridHeight;
         return false;
     }
     _memoView = ElevationTilePyramid::View{};  // grid pointers die on insert
@@ -46,8 +47,12 @@ bool HeightField::insertTile(const TileMath::TileKey& key, ElevationTilePyramid:
     return true;
 }
 
-double HeightField::heightAt(const QPointF& world) const
+double HeightField::heightAt(const QPointF& unwrappedWorld) const
 {
+    // The east edge of the world is its west edge: one answer for the antimeridian, from the tile to its east
+    const double half = TileMath::worldSize() / 2.0;
+    const double wrappedX = TileMath::wrapWorldX(unwrappedWorld.x());
+    const QPointF world((wrappedX >= half) ? -half : wrappedX, unwrappedWorld.y());
     const TileMath::TileKey query = TileMath::tileForWorld(world, TileMath::kMaxZoom);
 
     // Memoized fast path: the last resolved tile answers when the position
@@ -87,8 +92,7 @@ double HeightField::heightAt(const QPointF& world) const
     return PatchSampler::heightAtUV(*view.grid, u, v);
 }
 
-QList<float> HeightField::samplePatch(const TileMath::TileKey& key, int gridSize,
-                                      PatchSampler::EdgeStep* edgeStep) const
+QList<float> HeightField::samplePatch(const TileMath::TileKey& key, int gridSize, PatchSampler::EdgeStep* edgeStep) const
 {
     if ((gridSize < 1) || (gridSize > kMaxGridSize) || !TileMath::isValidKey(key)) {
         qCWarning(GeoMapHeightFieldLog) << "samplePatch rejected: key" << key << "gridSize" << gridSize;

@@ -16,10 +16,8 @@ file(REMOVE_RECURSE "${FIXTURE_BINARY_DIR}")
 function(_qgc_configure_fixture name salt)
     set(_build "${FIXTURE_BINARY_DIR}/build-${name}")
     execute_process(
-        COMMAND
-            "${CMAKE_COMMAND}" --fresh -G "${GENERATOR}" -S "${FIXTURE_SOURCE_DIR}" -B "${_build}"
-            "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}" "-DQGC_CHECK_RESULT_CACHE_DIR=${_results_dir}"
-            "-DQGC_CHECK_RESULT_CACHE_SALT=${salt}" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" --fresh -G "${GENERATOR}" -S "${FIXTURE_SOURCE_DIR}" -B "${_build}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
+                "-DQGC_CHECK_RESULT_CACHE_DIR=${_results_dir}" "-DQGC_CHECK_RESULT_CACHE_SALT=${salt}" ${ARGN}
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE _output
         ERROR_VARIABLE _error
@@ -39,9 +37,7 @@ function(_qgc_configure_fixture name salt)
     )
 endfunction()
 
-set(_all_checks FIXTURE_HAVE_STDIO_H FIXTURE_MISSING_HEADER FIXTURE_HAVE_PRINTF FIXTURE_SIZEOF_INT
-                HAVE_FIXTURE_SIZEOF_INT FIXTURE_COMPILES
-)
+set(_all_checks FIXTURE_HAVE_STDIO_H FIXTURE_MISSING_HEADER FIXTURE_HAVE_PRINTF FIXTURE_SIZEOF_INT HAVE_FIXTURE_SIZEOF_INT FIXTURE_COMPILES)
 
 _qgc_configure_fixture(cold salt-a)
 if(NOT seeded STREQUAL "")
@@ -86,8 +82,13 @@ _qgc_configure_fixture(other-salt salt-b)
 if(NOT seeded STREQUAL "")
     message(FATAL_ERROR "Results seeded across fingerprints: ${seeded}")
 endif()
+
+_qgc_configure_fixture(other-policy salt-a -DCMAKE_POLICY_DEFAULT_CMP0075=OLD)
+if(NOT seeded STREQUAL "")
+    message(FATAL_ERROR "Results seeded across policy defaults: ${seeded}")
+endif()
 file(GLOB _saved "${_results_dir}/*.cmake")
 list(LENGTH _saved _saved_count)
-if(NOT _saved_count EQUAL 2)
-    message(FATAL_ERROR "Expected a second result file for the new fingerprint, found: ${_saved}")
+if(NOT _saved_count EQUAL 3)
+    message(FATAL_ERROR "Expected a result file for each of the three fingerprints, found: ${_saved}")
 endif()

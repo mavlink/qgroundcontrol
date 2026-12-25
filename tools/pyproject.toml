@@ -12,11 +12,14 @@ scripts = [
   # fastcrc ships no Windows ARM64 wheel, and mavgen falls back to pure-Python CRCs without it.
   "fastcrc>=0.3; platform_machine != 'ARM64'",
   "jinja2>=3.1",
+  # CMake reads the GStreamer SDK with it on macOS, which has no pkg-config of its own.
+  "pkgconf>=3.0; sys_platform == 'darwin'",
 ]
 precommit = [
   # prek runs .pre-commit-config.yaml; pre-commit stays as a fallback runner for one release.
-  "prek==0.5.7",
+  "prek==0.6.1",
   "pre-commit",
+  "pyyaml>=6",
 ]
 test = [
   {include-group = "scripts"},
@@ -29,8 +32,8 @@ test = [
   "syrupy>=6.1",
   "jsonschema>=4.23",
   "pyyaml>=6",
-  # Ships the presets schema test_validate_cmake_presets.py validates against; build sets the range.
-  "cmake",
+  # Ships the presets schema test_validate_cmake_presets.py validates against.
+  {include-group = "cmake"},
 ]
 qt = [
   {include-group = "scripts"},
@@ -55,6 +58,10 @@ simulation = [
 release = [
   "git-cliff==2.14.2",
 ]
+# Node.js and npm for `just docs`, of the major version docs/.nvmrc names.
+docs = [
+  "nodejs-wheel>=24,<25",
+]
 # The first-setup profile. simulation is here because CI's Python test job installs it, so the mock
 # vehicle tests run instead of skipping. terrain is not: rasterio ships wheels only for macOS 15+,
 # glibc 2.28+ and Windows, and elsewhere builds from source against GDAL. `just test-python` and the
@@ -67,32 +74,34 @@ dev = [
   {include-group = "release"},
   {include-group = "simulation"},
 ]
+# What configures and builds QGC, in CI too (build-setup). The floor is the project's minimum CMake.
+cmake = [
+  "cmake>=3.28,<5",
+  "ninja",
+]
 # The devcontainer's /opt/qgc-venv syncs only scripts, qt and build, so build keeps prek, gcovr and
 # just; install_dependencies installs build on Linux.
 build = [
   {include-group = "scripts"},
+  {include-group = "cmake"},
   {include-group = "precommit"},
   {include-group = "coverage"},
-  # The lock stays on the major of CI's build.cmake_version (.github/build-config.json), so local builds
-  # meet the same policies; the floor is the project's minimum CMake.
-  "cmake>=3.28,<5",
   "meson",
-  "ninja",
   "rust-just>=1.55.1",
 ]
 lint = [
   {include-group = "scripts"},
-  "ruff==0.16.5",
-  "pyright==1.1.411",
+  "ruff==0.17.7",
+  "pyright==1.1.414",
   "import-linter>=2.0",
   "jsonschema>=4.23",
-  "clang-format==23.1.0",
+  "clang-format==23.1.5",
 ]
 
 [tool.uv]
 default-groups = []
 # The single uv version: CI installs this floor exactly, as do install_uv.py and the builder and fuzzing images.
-required-version = ">=0.12.8"
+required-version = ">=0.13.15"
 
 [tool.uv.sources]
 # install_qt.py's fallback installer and parity reference (--installer aqt). Qt 6.12's split iOS SDKs

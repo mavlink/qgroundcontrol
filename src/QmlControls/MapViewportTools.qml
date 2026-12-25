@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 
 /// Helpers for the part of a map that Plan View tools leave free: the map's centerViewport, or the whole map when it
-/// has none. They work with any map that has toCoordinate(), QtLocation or GeoMap.
+/// has none. They work with any map that has toCoordinate().
 QtObject {
     /// The part of the map in view, in map coordinates
     function viewportRect(map) {

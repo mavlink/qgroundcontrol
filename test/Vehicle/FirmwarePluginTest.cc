@@ -1,10 +1,19 @@
 #include "FirmwarePluginTest.h"
 
+#include <memory>
+
+#include <QtCore/QFile>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QString>
 
+#include "APMFirmwarePlugin.h"
 #include "ArduCopterFirmwarePlugin.h"
+#include "ArduPlaneFirmwarePlugin.h"
+#include "ArduRoverFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
 #include "FirmwarePlugin.h"
+#include "Vehicle.h"
 
 void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion_data()
 {
@@ -27,6 +36,58 @@ void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion()
     QFETCH(bool, expected);
 
     QCOMPARE(FirmwarePlugin::isStableFirmwareVersionUnseen(latest, seen), expected);
+}
+
+void FirmwarePluginTest::_minimumSupportedVersionWarning_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<MAV_TYPE>("vehicleType");
+    QTest::addColumn<QVersionNumber>("version");
+    QTest::addColumn<QString>("expectedWarning");
+
+    const QVersionNumber notSet;
+    const QString unknown = QStringLiteral("Unable to determine the firmware version");
+    const QString unsupported = QStringLiteral("running firmware version %1\\. Versions older than .* %2 are unsupported");
+
+    QTest::newRow("px4 below") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << QVersionNumber(1, 13, 3) << unsupported.arg("1.13.3", "1.14.0");
+    QTest::newRow("px4 minimum") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << QVersionNumber(1, 14, 0) << QString();
+    QTest::newRow("px4 unknown") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << notSet << unknown;
+    QTest::newRow("copter below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 4, 4) << unsupported.arg("4.4.4", "4.5.0");
+    QTest::newRow("copter minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << QVersionNumber(4, 5, 0) << QString();
+    QTest::newRow("copter unknown") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << notSet << unknown;
+    QTest::newRow("plane below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_FIXED_WING << QVersionNumber(4, 4, 4) << unsupported.arg("4.4.4", "4.5.0");
+    QTest::newRow("rover below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_GROUND_ROVER << QVersionNumber(4, 4, 0) << unsupported.arg("4.4.0", "4.5.0");
+    QTest::newRow("sub below") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 1, 2) << unsupported.arg("4.1.2", "4.5.0");
+    QTest::newRow("sub minimum") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_SUBMARINE << QVersionNumber(4, 5, 0) << QString();
+    QTest::newRow("generic has no minimum") << MAV_AUTOPILOT_GENERIC << MAV_TYPE_QUADROTOR << notSet << QString();
+}
+
+void FirmwarePluginTest::_minimumSupportedVersionWarning()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(MAV_TYPE, vehicleType);
+    QFETCH(QVersionNumber, version);
+    QFETCH(QString, expectedWarning);
+
+    if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    Vehicle vehicle(autopilot, vehicleType);
+    if (version.isNull()) {
+        vehicle.setFirmwareVersion(Vehicle::versionNotSetValue, Vehicle::versionNotSetValue, Vehicle::versionNotSetValue);
+    } else {
+        vehicle.setFirmwareVersion(version.majorVersion(), version.minorVersion(), version.microVersion());
+    }
+
+    // An app message which is not expected fails the test
+    if (!expectedWarning.isEmpty()) {
+        expectAppMessage(QRegularExpression(expectedWarning));
+    }
+    vehicle.firmwarePlugin()->checkMinimumSupportedVersion(&vehicle);
+    if (!expectedWarning.isEmpty()) {
+        verifyExpectedLogMessage();
+    }
 }
 
 void FirmwarePluginTest::_arduSubHasNoRtlFlightMode()
@@ -57,4 +118,138 @@ void FirmwarePluginTest::_apmSplineWaypointOnlyForMultiRotor()
     QCOMPARE(commands.contains(MAV_CMD_NAV_SPLINE_WAYPOINT), expected);
 }
 
-UT_REGISTER_TEST(FirmwarePluginTest, TestLabel::Unit, TestLabel::Vehicle)
+void FirmwarePluginTest::_pressureOffsetRepresentativeValues_data()
+{
+    QTest::addColumn<quint32>("pressure");
+    QTest::addColumn<qreal>("expectedOffset");
+
+    QTest::newRow("sea level") << quint32{101325} << qreal{0.0};
+    QTest::newRow("approximately 1000 meters") << quint32{90000} << qreal{-993.7585724004891};
+    QTest::newRow("high altitude") << quint32{70000} << qreal{-3027.783111644925};
+}
+
+void FirmwarePluginTest::_pressureOffsetRepresentativeValues()
+{
+    QFETCH(quint32, pressure);
+    QFETCH(qreal, expectedOffset);
+
+    const qreal offset = APMFirmwarePlugin::calcAltOffsetP(101325, pressure);
+    QVERIFY2(qAbs(offset - expectedOffset) < 1e-9, qPrintable(QStringLiteral("offset %1 differs from %2").arg(offset).arg(expectedOffset)));
+}
+
+void FirmwarePluginTest::_temperatureAdjustedOffsetRepresentativeValues_data()
+{
+    QTest::addColumn<quint32>("pressure");
+    QTest::addColumn<qreal>("temperature");
+    QTest::addColumn<qreal>("expectedOffset");
+
+    QTest::newRow("sea level") << quint32{101325} << qreal{15.0} << qreal{0.0};
+    QTest::newRow("moderate altitude warm") << quint32{90000} << qreal{15.0} << qreal{-994.2761179120674};
+    QTest::newRow("high altitude cold") << quint32{70000} << qreal{-40.0} << qreal{-2451.1375213708234};
+}
+
+void FirmwarePluginTest::_temperatureAdjustedOffsetRepresentativeValues()
+{
+    QFETCH(quint32, pressure);
+    QFETCH(qreal, temperature);
+    QFETCH(qreal, expectedOffset);
+
+    const qreal offset = APMFirmwarePlugin::calcAltOffsetPT(101325, 15.0, pressure, temperature);
+    QVERIFY2(qAbs(offset - expectedOffset) < 1e-9, qPrintable(QStringLiteral("offset %1 differs from %2").arg(offset).arg(expectedOffset)));
+}
+
+void FirmwarePluginTest::_pressureOffsetMonotonic()
+{
+    const qreal sea = APMFirmwarePlugin::calcAltOffsetP(101325, 101325);
+    const qreal midAltitude = APMFirmwarePlugin::calcAltOffsetP(101325, 90000);
+    const qreal highAltitude = APMFirmwarePlugin::calcAltOffsetP(101325, 70000);
+
+    QCOMPARE(sea, 0.0);
+    QVERIFY(midAltitude < sea);
+    QVERIFY(highAltitude < midAltitude);
+}
+
+namespace {
+
+/// Parameters of a bundled ArduPilot metadata file by name, or empty when the file is not bundled
+QJsonObject apmParamMetaData(const QString& vehicle, int minorVersion)
+{
+    QFile file(QStringLiteral(":/FirmwarePlugin/APM/APMParameterFactMetaData.%1.4.%2.json").arg(vehicle).arg(minorVersion));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+
+    QJsonObject params;
+    const QJsonObject groups = QJsonDocument::fromJson(file.readAll()).object();
+    for (const QJsonValue& group : groups) {
+        const QJsonObject groupParams = group.toObject();
+        for (auto it = groupParams.constBegin(); it != groupParams.constEnd(); ++it) {
+            params.insert(it.key(), it.value());
+        }
+    }
+    return params;
+}
+
+std::unique_ptr<FirmwarePlugin> apmFirmwarePlugin(const QString& vehicle)
+{
+    if (vehicle == QStringLiteral("Copter")) {
+        return std::make_unique<ArduCopterFirmwarePlugin>();
+    }
+    if (vehicle == QStringLiteral("Plane")) {
+        return std::make_unique<ArduPlaneFirmwarePlugin>();
+    }
+    if (vehicle == QStringLiteral("Rover")) {
+        return std::make_unique<ArduRoverFirmwarePlugin>();
+    }
+    return std::make_unique<ArduSubFirmwarePlugin>();
+}
+
+}  // namespace
+
+void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames_data()
+{
+    QTest::addColumn<QString>("vehicle");
+
+    QTest::newRow("copter") << QStringLiteral("Copter");
+    QTest::newRow("plane") << QStringLiteral("Plane");
+    QTest::newRow("rover") << QStringLiteral("Rover");
+    QTest::newRow("sub") << QStringLiteral("Sub");
+}
+
+// A remapped name is read and written with the new name's metadata, so the old parameter must hold the same kind of value
+void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames()
+{
+    QFETCH(QString, vehicle);
+
+    const std::unique_ptr<FirmwarePlugin> plugin = apmFirmwarePlugin(vehicle);
+    const FirmwarePlugin::remapParamNameMinorVersionRemapMap_t minorVersionRemaps = plugin->paramNameRemapMajorVersionMap().value(4);
+    QVERIFY(!minorVersionRemaps.isEmpty());
+
+    for (auto minorIt = minorVersionRemaps.constBegin(); minorIt != minorVersionRemaps.constEnd(); ++minorIt) {
+        const int renamedIn = minorIt.key();
+        const QJsonObject renamedParams = apmParamMetaData(vehicle, renamedIn);
+        QVERIFY2(!renamedParams.isEmpty(), qPrintable(QStringLiteral("no metadata for %1 4.%2").arg(vehicle).arg(renamedIn)));
+
+        QJsonObject previousParams;
+        for (int minor = renamedIn - 1; (minor >= 0) && previousParams.isEmpty(); minor--) {
+            previousParams = apmParamMetaData(vehicle, minor);
+        }
+        QVERIFY2(!previousParams.isEmpty(), qPrintable(QStringLiteral("no metadata for %1 before 4.%2").arg(vehicle).arg(renamedIn)));
+
+        const FirmwarePlugin::remapParamNameMap_t& remap = minorIt.value();
+        for (auto it = remap.constBegin(); it != remap.constEnd(); ++it) {
+            const QString entry = QStringLiteral("%1 4.%2 %3 <- %4").arg(vehicle).arg(renamedIn).arg(it.key(), it.value());
+            QVERIFY2(renamedParams.contains(it.key()), qPrintable(entry + QStringLiteral(": new name missing")));
+            QVERIFY2(previousParams.contains(it.value()), qPrintable(entry + QStringLiteral(": old name missing")));
+            QVERIFY2(!renamedParams.contains(it.value()), qPrintable(entry + QStringLiteral(": old name still present")));
+
+            const QJsonObject renamed = renamedParams.value(it.key()).toObject();
+            const QJsonObject previous = previousParams.value(it.value()).toObject();
+            for (const QString& field : {QStringLiteral("Units"), QStringLiteral("Values"), QStringLiteral("Bitmask")}) {
+                QVERIFY2(renamed.value(field) == previous.value(field), qPrintable(entry + QStringLiteral(": %1 differs").arg(field)));
+            }
+        }
+    }
+}
+
+UT_REGISTER_TEST(FirmwarePluginTest)

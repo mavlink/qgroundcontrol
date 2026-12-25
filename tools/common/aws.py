@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from .proc import run_captured
+from .proc import run_captured, run_with_retry
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -55,13 +55,22 @@ def upload_public_file(
     *,
     env: Mapping[str, str] | None = None,
 ) -> None:
-    """Upload *source* with the public-read ACL after validating bucket and key."""
+    """Upload *source* with the public-read ACL after validating bucket and key.
+
+    A failed upload is repeated: it leaves the object as it was.
+    """
     if not source.is_file():
         raise ValueError(f"Artifact not found: {source}")
     destination = public_s3_uri(bucket, key)
-    result = run_captured(
+    result = run_with_retry(
         ["aws", "s3", "cp", str(source), destination, "--acl", "public-read"],
         env=env,
+        retry_result_if=lambda attempt: attempt.returncode != 0,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if result.returncode != 0:
         detail = result.stderr.strip() or f"aws exited with status {result.returncode}"

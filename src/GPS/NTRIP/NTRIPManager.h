@@ -3,16 +3,20 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QString>
-#include <QtCore/QVector>
+#include <QtCore/QStringList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "ExponentialBackoff.h"
-#include "NTRIPConfiguration.h"
+#include "NTRIPCasterSelector.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPConnectionStats.h"
 #include "NTRIPGgaReporter.h"
 #include "NTRIPSourceTableController.h"
@@ -30,8 +34,8 @@ struct NTRIPRTCMFilterConfig
     QString whitelist;
     bool operator==(const NTRIPRTCMFilterConfig&) const = default;
 
-    /// The positive message IDs of the whitelist; entries that are not one are skipped.
-    [[nodiscard]] QVector<int> messageIds() const;
+    /// An empty set allows all IDs; an invalid filter allows none.
+    [[nodiscard]] std::optional<QSet<int>> messageIds() const;
 };
 
 /// Services an NTRIPManager uses, which must outlive it.
@@ -55,14 +59,22 @@ class NTRIPManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Provided by the GPS manager")
     Q_MOC_INCLUDE("NTRIPConnectionStats.h")
-    Q_PROPERTY(ConnectionStatus connectionStatus READ connectionStatus NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged FINAL)
-    /// Short connection state for compact views.
-    Q_PROPERTY(QString connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString securityWarning READ securityWarning NOTIFY securityWarningChanged FINAL)
-    Q_PROPERTY(QString ggaSource READ ggaSource NOTIFY ggaSourceChanged FINAL)
+
+    // clang-format off
     Q_PROPERTY(NTRIPSourceTableController* sourceTableController READ sourceTableController CONSTANT FINAL)
-    Q_PROPERTY(NTRIPConnectionStats* connectionStats READ connectionStats CONSTANT FINAL)
+    Q_PROPERTY(NTRIPConnectionStats*       connectionStats       READ connectionStats       CONSTANT FINAL)
+
+    Q_PROPERTY(ConnectionStatus connectionStatus     READ connectionStatus     NOTIFY connectionStatusChanged   FINAL)
+    Q_PROPERTY(QString          statusMessage        READ statusMessage        NOTIFY statusMessageChanged      FINAL)
+    /// Short connection state for compact views.
+    Q_PROPERTY(QString          connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged   FINAL)
+    Q_PROPERTY(QString          streamMountpoint     READ streamMountpoint     NOTIFY streamMountpointChanged   FINAL)
+    Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
+    Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
+    Q_PROPERTY(QStringList      failoverIssues       READ failoverIssues       NOTIFY failoverIssuesChanged     FINAL)
+    Q_PROPERTY(QString          activeBackup         READ activeBackup         NOTIFY activeBackupChanged       FINAL)
+    Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
+    // clang-format on
 
     friend class NTRIPManagerTest;
 
@@ -90,9 +102,12 @@ public:
         TransportFatalError,  ///< NTRIPTransport emitted a non-retryable error.
         ReconnectDue,         ///< The reconnect delay elapsed or the network returned.
         ReconnectGaveUp,      ///< The reconnect attempt ceiling was reached.
+        NoVehicle,            ///< Vehicle-only streaming has no connected vehicle or receiver that takes corrections.
         HotReconfigure,       ///< Transport-affecting setting changed while connected; reconnect in place.
     };
     Q_ENUM(Event)
+
+    using SavedCaster = NTRIPCasterSelector::SavedCaster;
 
     /// The NTRIP settings as values; the application's settings binding supplies them.
     struct Configuration
@@ -101,19 +116,20 @@ public:
         NTRIPConnectionConfig connection;
         NTRIPRTCMFilterConfig filter;
         NTRIPGgaReporter::Configuration gga;
+        bool failover = false;
+        QList<SavedCaster> savedCasters = {};
+        bool requireVehicle = false;
         bool operator==(const Configuration&) const = default;
     };
 
     using Dependencies = NTRIPManagerDependencies;
 
-    explicit NTRIPManager(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
-                          const Dependencies& dependencies = {});
+    explicit NTRIPManager(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, const Dependencies& dependencies = {});
     ~NTRIPManager() override;
 
     /// Applies the configuration; call once the position providers are installed.
     void init();
-    /// Before init() the configuration is only stored. After it, stream changes apply after a short debounce, so
-    /// editing a field does not reconnect per keystroke, and GGA changes apply at once.
+    /// Connection changes are debounced after init(). GGA and routing filter changes apply without reconnecting.
     void setConfiguration(const Configuration& configuration);
 
     const Configuration& configuration() const { return _configuration; }
@@ -122,12 +138,24 @@ public:
 
     QString connectionStatusText() const;
 
-    QString statusMessage() const { return _statusMessage; }
+    QString statusMessage() const;
+    QString streamMountpoint() const { return _runningConnection.mountpoint; }
 
     /// Set while a connected stream sends its credentials without TLS.
     QString securityWarning() const;
 
     QString ggaSource() const { return _ggaReporter.currentSource(); }
+
+    /// Reports whether any vehicle is connected, independently of the active GGA source.
+    void setVehicleConnected(bool connected);
+    /// Reports whether a ground station receiver that takes corrections is connected. It counts like a vehicle for
+    /// Configuration::requireVehicle.
+    void setReceiverConnected(bool connected);
+    /// One reason per saved caster in priority order. Empty entries are ready for failover.
+    QStringList failoverIssues() const { return _failoverIssues; }
+    QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _casters.savedCaster() ? _casters.savedCaster()->name : QString(); }
+
+    QString messageFilterError() const { return _messageFilterError; }
 
     NTRIPSourceTableController* sourceTableController() { return &_sourceTableController; }
 
@@ -152,26 +180,41 @@ public:
 
 signals:
     void connectionStatusChanged();
+    void streamMountpointChanged();
     void statusMessageChanged();
     void securityWarningChanged();
     void ggaSourceChanged();
+    void failoverIssuesChanged();
+    void activeBackupChanged();
+    void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
     /// The trusted self-signed caster certificate changed, or was forgotten (empty); the settings should store it.
     void certificatePinChanged(const QString& pin);
 
 private:
+    /// What a Reconnecting stream waits for instead of its retry timer.
+    enum class ReconnectWait
+    {
+        None,
+        Vehicle,
+        Network,
+    };
+
     /// What the change signals last announced.
     struct Notified
     {
         ConnectionStatus status = ConnectionStatus::Disconnected;
         QString message;
+        QString streamMountpoint;
+        QString activeBackup;
         QString securityWarning;
     };
 
     /// Emits one change signal for each property that differs from what the signals last announced. Public operations
     /// and event handlers call it once the state machine has settled, so observers never see a half-entered state.
     void _publish();
+    void _publishStatusMessage();
     /// Starts with a fresh retry budget, unless already connecting or connected, and publishes the result.
     void _start();
     /// Stops, cancelling deferred settings work and reconnects, and publishes the result.
@@ -197,24 +240,38 @@ private:
     /// Ends the correction source, retires the transport, and stops GGA and statistics.
     void _stopStreaming();
 
-    // The single-shot reconnect timer fires ReconnectDue; a failure after the attempt ceiling fires ReconnectGaveUp.
+    // The single-shot reconnect timer fires ReconnectDue; a failure after the attempt ceiling fires ReconnectGaveUp,
+    // unless this connection has delivered corrections: a long outage must not end it.
     static constexpr int MAX_RECONNECT_ATTEMPTS = 100;
 
     void _scheduleReconnect(std::chrono::milliseconds retryAfter = {});
 
     void _cancelReconnect();
 
+    /// Hands the selector the configuration's casters; call whenever they change.
+    void _updateCasters();
+    void _useEnteredCaster();
+    void _refreshFailoverIssues();
+    /// Refreshes the failover issues again when the next caster's requested delay ends.
+    void _expireRetryDelays();
+
+    static constexpr std::chrono::seconds VEHICLE_HOLD{10};
+    bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected && !_receiverConnected; }
+    void _setConnected(bool vehicle, bool receiver);
+    bool _deferReconnect();
+    void _resumeReconnect();
+
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
-    void _waitForNetwork();
 
-    bool _reconnectExhausted() const { return _reconnectBackoff.attempts() >= MAX_RECONNECT_ATTEMPTS; }
+    bool _reconnectExhausted() const { return !_correctionsDelivered && _reconnectBackoff.attempts() >= MAX_RECONNECT_ATTEMPTS; }
 
     void _onTransportConnected();
     void _onTransportError(const NTRIPFailure& failure);
     void _onCertificatePinned(const QString& pin);
     void _setPinnedCertificate(const QString& pin);
     void _onCorrectionFrame(const RTCMDecodedFrame& frame);
+    void _refreshMessageFilterError();
     /// Brings the connection in line with the latest configuration.
     void _applyConfiguration();
 
@@ -222,7 +279,10 @@ private:
 
     RuntimeScheduler* const _scheduler;
     ScheduledTask _settingsDebounceTask;
+    ScheduledTask _vehicleHoldTask;
     ScheduledTask _reconnectTask;
+    ScheduledTask _countdownTask;
+    ScheduledTask _retryExpiryTask;
     NTRIPGgaReporter _ggaReporter;
     NTRIPConnectionStats _stats;
 
@@ -238,17 +298,26 @@ private:
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<QGCNetworkAvailabilityMonitor> _networkMonitor;
 
-    // Latest supplied configuration, and the one the current transport uses.
     Configuration _configuration;
-    Configuration _running;
+    NTRIPConnectionConfig _runningConnection;
+    std::optional<QSet<int>> _messageIds = QSet<int>{};
+    QString _messageFilterError;
 
+    const std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     NTRIPSourceTableController _sourceTableController;
 
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};
-    ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30),
-                                         NTRIPFailure::MAX_RETRY_AFTER};
+    ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
-    bool _waitingForNetwork = false;
+    qint64 _reconnectAtMs = 0;
+    NTRIPCasterSelector _casters;
+    QStringList _failoverIssues;
+    ReconnectWait _reconnectWait = ReconnectWait::None;
+    bool _streamServed = false;          ///< By the caster in use.
+    bool _correctionsDelivered = false;  ///< By any caster since the connection was started or reconfigured.
+    bool _vehicleConnected = false;
+    bool _receiverConnected = false;
+    bool _reconfigureStream = false;
     bool _initialized = false;
     bool _shutdown = false;
 };

@@ -82,9 +82,8 @@ void TerrainTileTest::_testPublishedTileHeights()
 
     const QList<Expected> expected = {
         {19.8207000, -155.4681000, 4201.225},  // the summit: 4207 m is published for it
-        {19.8287254, -155.4565430, 3887.563}, {19.8169770, -155.4767561, 3990.812},
-        {19.8444693, -155.4440975, 3749.999}, {19.8345548, -155.4652462, 3954.640},
-        {19.8090070, -155.4354458, 3556.150}, {19.8488288, -155.4779148, 3754.251},
+        {19.8287254, -155.4565430, 3887.563}, {19.8169770, -155.4767561, 3990.812}, {19.8444693, -155.4440975, 3749.999},
+        {19.8345548, -155.4652462, 3954.640}, {19.8090070, -155.4354458, 3556.150}, {19.8488288, -155.4779148, 3754.251},
     };
     for (const Expected& point : expected) {
         const std::optional<TerrainSample> sample = TerrainSample::at(QGeoCoordinate(point.latitude, point.longitude));
@@ -92,10 +91,7 @@ void TerrainTileTest::_testPublishedTileHeights()
         QCOMPARE(sample->tile(), key);
         // The expected heights are given to the millimeter
         QVERIFY2(std::abs(heightFrom(tiles, *sample) - point.height) < 0.002,
-                 qPrintable(QStringLiteral("%1 at %2, %3")
-                                .arg(heightFrom(tiles, *sample), 0, 'f', 3)
-                                .arg(point.latitude, 0, 'f', 7)
-                                .arg(point.longitude, 0, 'f', 7)));
+                 qPrintable(QStringLiteral("%1 at %2, %3").arg(heightFrom(tiles, *sample), 0, 'f', 3).arg(point.latitude, 0, 'f', 7).arg(point.longitude, 0, 'f', 7)));
     }
 }
 
@@ -144,14 +140,12 @@ void TerrainTileTest::_testHeightNearATileEdge()
     // One slope across both tiles: a meter a pixel eastward
     const TerrainTile::Key east{.x = kTile.x + 1, .y = kTile.y};
     const std::optional<TerrainTile> westTile = TerrainTile::fromPng(terrariumPng([](int px, int) { return px; }));
-    const std::optional<TerrainTile> eastTile =
-        TerrainTile::fromPng(terrariumPng([](int px, int) { return TerrainTile::kSizePixels + px; }));
+    const std::optional<TerrainTile> eastTile = TerrainTile::fromPng(terrariumPng([](int px, int) { return TerrainTile::kSizePixels + px; }));
     QVERIFY(westTile.has_value());
     QVERIFY(eastTile.has_value());
 
     // A quarter of a pixel from the east edge: past the center of the tile's last pixel
-    const std::optional<TerrainSample> sample =
-        TerrainSample::at(coordinateAt(kTile, TerrainTile::kSizePixels - 0.25, 100.5));
+    const std::optional<TerrainSample> sample = TerrainSample::at(coordinateAt(kTile, TerrainTile::kSizePixels - 0.25, 100.5));
     QVERIFY(sample.has_value());
     QCOMPARE(sample->tile(), kTile);
     QCOMPARE(sample->neighborTiles().count(), 1);
@@ -237,4 +231,4 @@ void TerrainTileTest::_testNoNeighborBeyondTheNorthernmostRow()
     QCOMPARE(heightFrom(Tiles{{top, *tile}}, *sample), 0.0);
 }
 
-UT_REGISTER_TEST(TerrainTileTest, TestLabel::Unit, TestLabel::Terrain)
+UT_REGISTER_TEST_LIGHTWEIGHT(TerrainTileTest)

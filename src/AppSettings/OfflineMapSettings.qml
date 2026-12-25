@@ -46,6 +46,7 @@ Item {
             LabelledButton {
                 label:      qsTr("Add New Set")
                 buttonText: qsTr("Add")
+                buttonObjectName: "offlineMaps_addButton"
                 enabled:    !_currentlyImportOrExporting
                 onClicked:  offlineMapEditorComponent.createObject(mainWindow.contentItem).addNewSet()
             }
@@ -53,6 +54,7 @@ Item {
             LabelledButton {
                 label:      qsTr("Import Map Tiles")
                 buttonText: qsTr("Import")
+                buttonObjectName: "offlineMaps_importButton"
                 visible:    QGroundControl.corePlugin.options.showOfflineMapImport
                 enabled:    !_currentlyImportOrExporting
                 onClicked: {
@@ -64,6 +66,7 @@ Item {
             LabelledButton {
                 label:      qsTr("Export Map Tiles")
                 buttonText: qsTr("Export")
+                buttonObjectName: "offlineMaps_exportButton"
                 visible:    QGroundControl.corePlugin.options.showOfflineMapExport
                 enabled:    !_currentlyImportOrExporting
                 onClicked:  exportDialogFactory.open()
@@ -74,6 +77,7 @@ Item {
                 visible: _currentlyImportOrExporting
 
                 QGCLabel {
+                    objectName:         "offlineMaps_progressLabel"
                     Layout.fillWidth:   true
                     text:               _mapEngineManager.importAction === QGCMapEngineManager.ImportAction.ActionExporting ? qsTr("Exporting") : qsTr("Importing")
                     font.bold:          true
@@ -90,8 +94,8 @@ Item {
 
     QGCFileDialog {
         id:             fileDialog
+        objectName:     "offlineMaps_fileDialog"
         folder:         _appSettings.missionSavePath
-        nameFilters:    [ qsTr("Tile Sets (*.%1)").arg(defaultSuffix) ]
         defaultSuffix:  _appSettings.tilesetFileExtension
 
         onAcceptedForSave: (file) => {
@@ -120,6 +124,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Export Tiles")
+                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForSave()
             }
 
@@ -130,6 +135,7 @@ Item {
                     model: _mapEngineManager.tileSets
 
                     QGCCheckBox {
+                        objectName: "offlineMaps_exportCheckbox_" + object.name
                         text:       object.name
                         checked:    object.selected
                         onClicked:  object.selected = checked
@@ -154,6 +160,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Import Tiles")
+                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1 *.zip)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForLoad()
             }
 
@@ -161,11 +168,13 @@ Item {
                 spacing: ScreenTools.defaultFontPixelWidth / 2
 
                 QGCRadioButton {
+                    objectName: "offlineMaps_importAppendRadio"
                     text:       qsTr("Append to existing sets")
                     checked:    !_mapEngineManager.importReplace
                     onClicked:  _mapEngineManager.importReplace = !checked
                 }
                 QGCRadioButton {
+                    objectName: "offlineMaps_importReplaceRadio"
                     text:       qsTr("Replace existing sets")
                     checked:    _mapEngineManager.importReplace
                     onClicked:  _mapEngineManager.importReplace = checked
@@ -194,6 +203,7 @@ Item {
 
         OfflineMapEditor {
             id:             offlineMapEditor
+            objectName:     "offlineMapEditor"
             anchors.fill:   parent
             z:              QGroundControl.zOrderTopMost
         }

@@ -1,8 +1,9 @@
 #include "SecureMemoryTest.h"
 
-#include <QtCore/QByteArray>
 #include <array>
 #include <cstring>
+
+#include <QtCore/QByteArray>
 
 #include "SecureMemory.h"
 
@@ -53,4 +54,4 @@ void SecureMemoryTest::_testSecureZeroStdArray()
     }
 }
 
-QGC_REGISTER_PORTABLE_TEST(SecureMemoryTest, TestLabel::Unit, TestLabel::Utilities)
+QGC_REGISTER_PORTABLE_TEST(SecureMemoryTest)

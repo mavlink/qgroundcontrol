@@ -13,9 +13,8 @@ namespace {
 constexpr QLatin1String kStableUsbNamePrefix("usb:");
 
 constexpr qint32 kStandardBaudRates[] = {
-    50,     75,     110,     134,     150,     200,     300,     600,     1200,    1800,
-    2400,   4800,   9600,    19200,   38400,   57600,   115200,  230400,  460800,  500000,
-    576000, 921600, 1000000, 1152000, 1500000, 2000000, 2500000, 3000000, 3500000, 4000000,
+    50,    75,     110,    134,    150,    200,    300,    600,     1200,    1800,    2400,    4800,    9600,    19200,   38400,
+    57600, 115200, 230400, 460800, 500000, 576000, 921600, 1000000, 1152000, 1500000, 2000000, 2500000, 3000000, 3500000, 4000000,
 };
 
 }  // namespace
@@ -63,10 +62,10 @@ QList<QSerialPortInfo> QSerialPortInfo::availablePorts(const QString& devDir, co
 QString QSerialPortInfo::portNameToSystemLocation(const QString& portName)
 {
     // A stable name of a USB port is not the name of a device node, and Java opens the port by it as it is.
-    return (portName.startsWith(QLatin1Char('/')) || portName.startsWith(QLatin1String("./")) ||
-            portName.startsWith(QLatin1String("../")) || portName.startsWith(kStableUsbNamePrefix))
-               ? portName
-               : (QLatin1String("/dev/") + portName);
+    return (portName.startsWith(QLatin1Char('/')) || portName.startsWith(QLatin1String("./")) || portName.startsWith(QLatin1String("../")) ||
+            portName.startsWith(kStableUsbNamePrefix))
+        ? portName
+        : (QLatin1String("/dev/") + portName);
 }
 
 QString QSerialPortInfo::portNameFromSystemLocation(const QString& systemLocation)

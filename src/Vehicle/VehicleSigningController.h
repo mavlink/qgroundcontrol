@@ -27,8 +27,9 @@ class VehicleSigningController : public QObject
     QML_UNCREATABLE("")
 
 public:
-    Q_PROPERTY(
-        SigningStatus signingStatus READ signingStatus BINDABLE bindableSigningStatus NOTIFY signingStatusChanged)
+    // clang-format off
+    Q_PROPERTY(SigningStatus signingStatus READ signingStatus BINDABLE bindableSigningStatus NOTIFY signingStatusChanged)
+    // clang-format on
 
     explicit VehicleSigningController(Vehicle* vehicle);
     ~VehicleSigningController() override;
@@ -74,6 +75,5 @@ private:
     QTimer _retryTimer;
     MAVLinkSigning::SigningKey _pendingKey{};
     bool _pendingHasKey = false;
-    Q_OBJECT_BINDABLE_PROPERTY(VehicleSigningController, SigningStatus, _signingStatus,
-                               &VehicleSigningController::signingStatusChanged)
+    Q_OBJECT_BINDABLE_PROPERTY(VehicleSigningController, SigningStatus, _signingStatus, &VehicleSigningController::signingStatusChanged)
 };

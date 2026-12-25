@@ -1,25 +1,28 @@
 #include "LogFileParserTest.h"
 
-#include "LogFileParser.h"
-#include "LogViewerDataFlashParser.h"
-#include "LogViewerULogParser.h"
-
+#include <cmath>
 #include <cstring>
 #include <functional>
+#include <string>
 #include <vector>
-
-#include <QtCore/QByteArray>
-#include <QtCore/QDir>
-#include <QtCore/QDateTime>
-#include <QtCore/QPointF>
-#include <QtCore/QTemporaryFile>
-#include <QtCore/QThreadPool>
-#include <QtCore/QTimeZone>
-#include <QtCore/QVariantList>
-#include <QtTest/QSignalSpy>
 
 #include <ulog_cpp/messages.hpp>
 #include <ulog_cpp/writer.hpp>
+
+#include <QtCore/QByteArray>
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QPointF>
+#include <QtCore/QThreadPool>
+#include <QtCore/QTimeZone>
+#include <QtCore/QVariantList>
+#include <QtPositioning/QGeoCoordinate>
+#include <QtTest/QSignalSpy>
+
+#include "DataFlashTestLog.h"
+#include "LogFileParser.h"
+#include "LogViewerDataFlashParser.h"
+#include "LogViewerULogParser.h"
 
 // ============================================================================
 // In-memory ULog builder helpers
@@ -29,14 +32,12 @@ namespace {
 
 // Build a minimal but complete ULog byte stream via ulog_cpp::Writer.
 // Callers add formats, subscriptions, and data messages via the callbacks.
-using WriterFn = std::function<void(ulog_cpp::Writer &)>;
+using WriterFn = std::function<void(ulog_cpp::Writer&)>;
 
 QByteArray buildULog(WriterFn headerFn, WriterFn dataFn, uint64_t headerTimestampUs = 0)
 {
     std::vector<uint8_t> buffer;
-    ulog_cpp::Writer writer([&](const uint8_t *data, int length) {
-        buffer.insert(buffer.end(), data, data + length);
-    });
+    ulog_cpp::Writer writer([&](const uint8_t* data, int length) { buffer.insert(buffer.end(), data, data + length); });
 
     writer.fileHeader(ulog_cpp::FileHeader{headerTimestampUs});
     if (headerFn) {
@@ -47,25 +48,28 @@ QByteArray buildULog(WriterFn headerFn, WriterFn dataFn, uint64_t headerTimestam
         dataFn(writer);
     }
 
-    return QByteArray(reinterpret_cast<const char *>(buffer.data()), static_cast<int>(buffer.size()));
+    return QByteArray(reinterpret_cast<const char*>(buffer.data()), static_cast<int>(buffer.size()));
 }
 
-// Write bytes to a QTemporaryFile with a given suffix and leave it closed.
-// Returns false if writing failed.
-bool writeTempFile(QTemporaryFile &tmp, const QByteArray &bytes)
+void verifyGpsPath(const QVariantList& path, const QList<QGeoCoordinate>& expected)
 {
-    if (!tmp.open()) {
-        return false;
+    QCOMPARE(path.size(), expected.size());
+    for (int i = 0; i < path.size(); i++) {
+        const QGeoCoordinate coordinate = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coordinate.latitude() - expected[i].latitude()) < 1e-6);
+        QVERIFY(qAbs(coordinate.longitude() - expected[i].longitude()) < 1e-6);
     }
-    const bool ok = (tmp.write(bytes) == bytes.size());
-    tmp.close();
-    return ok;
+}
+
+bool parseLog(LogFileParser& parser, const QString& path)
+{
+    return parser.parseFile(path) && parser.parseComplete() && parser.parseError().isEmpty();
 }
 
 std::vector<uint8_t> makePayload64Float(uint64_t ts, float value)
 {
     std::vector<uint8_t> buf(12);
-    memcpy(buf.data(),     &ts,    8);
+    memcpy(buf.data(), &ts, 8);
     memcpy(buf.data() + 8, &value, 4);
     return buf;
 }
@@ -73,12 +77,12 @@ std::vector<uint8_t> makePayload64Float(uint64_t ts, float value)
 std::vector<uint8_t> makePayload64Int32(uint64_t ts, int32_t value)
 {
     std::vector<uint8_t> buf(12);
-    memcpy(buf.data(),     &ts,    8);
+    memcpy(buf.data(), &ts, 8);
     memcpy(buf.data() + 8, &value, 4);
     return buf;
 }
 
-} // anonymous namespace
+}  // anonymous namespace
 
 // ============================================================================
 // Tests
@@ -87,28 +91,18 @@ std::vector<uint8_t> makePayload64Int32(uint64_t ts, int32_t value)
 void LogFileParserTest::_parseULogNumericTopicTest()
 {
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_combined",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "gyro_rad_x"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro_rad_x"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});
             // Two samples
             w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 0.1f)});
             w.data(ulog_cpp::Data{1, makePayload64Float(1000000ULL, 0.2f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-    QCOMPARE(parser.parseError(), QString());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.ulg"), bytes)), qPrintable(parser.parseError()));
 
     // Field should appear in both available and plottable lists
     QVERIFY(parser.availableFields().contains(QStringLiteral("sensor_combined.gyro_rad_x")));
@@ -138,8 +132,7 @@ void LogFileParserTest::_parseULogArrayFieldTest()
 
     const QByteArray bytes = buildULog(
         [](ulog_cpp::Writer& w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "actuator_motors", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "control", 3}}});
+            w.messageFormat(ulog_cpp::MessageFormat{"actuator_motors", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "control", 3}}});
         },
         [&makePayload](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "actuator_motors"});
@@ -147,13 +140,8 @@ void LogFileParserTest::_parseULogArrayFieldTest()
             w.data(ulog_cpp::Data{1, makePayload(1000000ULL, 0.4f, 0.5f, 0.6f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.ulg"), bytes)), qPrintable(parser.parseError()));
 
     const QStringList expectedFields = {
         QStringLiteral("actuator_motors.control[0]"),
@@ -192,12 +180,9 @@ void LogFileParserTest::_parseULogNestedArrayFieldTest()
 
     const QByteArray bytes = buildULog(
         [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"esc_report", {ulog_cpp::Field{"int32_t", "esc_rpm"}, ulog_cpp::Field{"float", "esc_voltage"}}});
             w.messageFormat(ulog_cpp::MessageFormat{
-                "esc_report", {ulog_cpp::Field{"int32_t", "esc_rpm"}, ulog_cpp::Field{"float", "esc_voltage"}}});
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "esc_status",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint8_t", "esc_count"},
-                 ulog_cpp::Field{"esc_report", "esc", 2}}});
+                "esc_status", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint8_t", "esc_count"}, ulog_cpp::Field{"esc_report", "esc", 2}}});
         },
         [&makePayload](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "esc_status"});
@@ -205,18 +190,12 @@ void LogFileParserTest::_parseULogNestedArrayFieldTest()
             w.data(ulog_cpp::Data{1, makePayload(1000000ULL, 2000, 14.9f, 2100, 14.8f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.ulg"), bytes)), qPrintable(parser.parseError()));
 
     const QStringList expectedFields = {
-        QStringLiteral("esc_status.esc[0].esc_rpm"), QStringLiteral("esc_status.esc[0].esc_voltage"),
-        QStringLiteral("esc_status.esc[1].esc_rpm"), QStringLiteral("esc_status.esc[1].esc_voltage"),
-        QStringLiteral("esc_status.esc_count"),
+        QStringLiteral("esc_status.esc[0].esc_rpm"),     QStringLiteral("esc_status.esc[0].esc_voltage"), QStringLiteral("esc_status.esc[1].esc_rpm"),
+        QStringLiteral("esc_status.esc[1].esc_voltage"), QStringLiteral("esc_status.esc_count"),
     };
     QCOMPARE(parser.plottableFields(), expectedFields);
 
@@ -234,28 +213,19 @@ void LogFileParserTest::_parseULogNestedArrayFieldTest()
 void LogFileParserTest::_parseULogParameterTest()
 {
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             // Include a format so the file is fully valid
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_combined",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "gyro_rad_x"}}
-            });
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro_rad_x"}}});
             // Parameter in header section — name only, type inferred from value type
             w.parameter(ulog_cpp::Parameter{"MY_PARAM", 42.0f});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});
             w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 0.0f)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.ulg"), bytes)), qPrintable(parser.parseError()));
 
     QCOMPARE(parser.parameters().count(), 1);
     const QVariantMap param = parser.parameters().first().toMap();
@@ -266,28 +236,18 @@ void LogFileParserTest::_parseULogParameterTest()
 void LogFileParserTest::_parseULogWarningEventTest()
 {
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &) {},
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer&) {},
+        [](ulog_cpp::Writer& w) {
             // Warning-level message → should appear in both messages AND events
-            w.logging(ulog_cpp::Logging{
-                ulog_cpp::Logging::Level::Warning,
-                "Low battery warning",
-                500000ULL
-            });
+            w.logging(ulog_cpp::Logging{ulog_cpp::Logging::Level::Warning, "Low battery warning", 500000ULL});
             // Debug-level message → messages only, NOT events
-            w.logging(ulog_cpp::Logging{
-                ulog_cpp::Logging::Level::Debug,
-                "Debug info",
-                1000000ULL
-            });
+            w.logging(ulog_cpp::Logging{ulog_cpp::Logging::Level::Debug, "Debug info", 1000000ULL});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     QCOMPARE(parser.messages().count(), 2);
     QCOMPARE(parser.events().count(), 1);
@@ -301,33 +261,27 @@ void LogFileParserTest::_parseULogModeSegmentsTest()
 {
     // Two nav_state changes: Manual(0) at t=0.5s, then Mission(3) at t=1.0s
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_status",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"int32_t", "nav_state"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_status", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"int32_t", "nav_state"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 2, "vehicle_status"});
-            w.data(ulog_cpp::Data{2, makePayload64Int32(500000ULL,  0)});  // Manual
+            w.data(ulog_cpp::Data{2, makePayload64Int32(500000ULL, 0)});   // Manual
             w.data(ulog_cpp::Data{2, makePayload64Int32(1000000ULL, 3)});  // Mission
             w.data(ulog_cpp::Data{2, makePayload64Int32(2000000ULL, 3)});  // Mission (continues)
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     // Should have two mode segments: Manual and Mission
     QVERIFY(parser.modeSegments().count() >= 2);
 
     const QStringList modes = [&]() {
         QStringList list;
-        for (const QVariant &seg : parser.modeSegments()) {
+        for (const QVariant& seg : parser.modeSegments()) {
             list << seg.toMap().value(QStringLiteral("mode")).toString();
         }
         return list;
@@ -343,11 +297,8 @@ void LogFileParserTest::_parseULogStaleInitialSamplesTest()
     constexpr uint64_t logStartUs = 148300000ULL;
     const QByteArray bytes = buildULog(
         [](ulog_cpp::Writer& w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "transponder_report",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "altitude"}}});
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro_rad_x"}}});
+            w.messageFormat(ulog_cpp::MessageFormat{"transponder_report", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "altitude"}}});
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro_rad_x"}}});
         },
         [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "transponder_report"});
@@ -358,12 +309,10 @@ void LogFileParserTest::_parseULogStaleInitialSamplesTest()
         },
         logStartUs);
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     QCOMPARE_LT(qAbs(parser.minTimestamp() - 148.3), 1e-6);
     QCOMPARE_LT(qAbs(parser.maxTimestamp() - 212.5), 1e-6);
@@ -381,33 +330,27 @@ void LogFileParserTest::_parseULogStaleInitialSamplesTest()
 void LogFileParserTest::_parseULogDropoutTest()
 {
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_combined",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "gyro_rad_x"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro_rad_x"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});
             w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 1.0f)});
             // 100 ms dropout after the data message
             w.dropout(ulog_cpp::Dropout{100});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     QCOMPARE(parser.dropouts().count(), 1);
 
     const QVariantMap dropout = parser.dropouts().first().toMap();
     // start should be around 0.5 s (the timestamp of the preceding data message)
     const double start = dropout.value(QStringLiteral("start")).toDouble();
-    const double end   = dropout.value(QStringLiteral("end")).toDouble();
+    const double end = dropout.value(QStringLiteral("end")).toDouble();
     QVERIFY(start >= 0.0);
     QVERIFY(end > start);
     // Duration should be approximately 0.1 s
@@ -416,14 +359,10 @@ void LogFileParserTest::_parseULogDropoutTest()
 
 void LogFileParserTest::_parseULogInvalidFileTest()
 {
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(tmp.open());
-    tmp.write("this is not a valid ulg file", 28);
-    tmp.close();
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), "this is not a valid ulg file");
 
     LogFileParser parser;
-    QVERIFY(!parser.parseFile(tmp.fileName()));
+    QVERIFY(!parser.parseFile(path));
     QVERIFY(!parser.parseComplete());
     QVERIFY(!parser.parseError().isEmpty());
 }
@@ -432,23 +371,22 @@ void LogFileParserTest::_parseDataFlashRegressionTest()
 {
     // Build a minimal DataFlash binary log to verify the .bin parse path
     // still works via LogFileParser (regression guard for APMDataFlashLogParser).
-    auto makeFmt = [](uint8_t type, uint8_t len, const char *name,
-                      const char *fmt, const char *cols) -> QByteArray {
+    auto makeFmt = [](uint8_t type, uint8_t len, const char* name, const char* fmt, const char* cols) -> QByteArray {
         QByteArray p(86, '\0');
         p[0] = static_cast<char>(type);
         p[1] = static_cast<char>(len);
-        memcpy(p.data() + 2,  name, qMin<int>(4,  static_cast<int>(strlen(name))));
-        memcpy(p.data() + 6,  fmt,  qMin<int>(16, static_cast<int>(strlen(fmt))));
+        memcpy(p.data() + 2, name, qMin<int>(4, static_cast<int>(strlen(name))));
+        memcpy(p.data() + 6, fmt, qMin<int>(16, static_cast<int>(strlen(fmt))));
         memcpy(p.data() + 22, cols, qMin<int>(64, static_cast<int>(strlen(cols))));
         return p;
     };
-    auto appendMsg = [](QByteArray &b, uint8_t type, const QByteArray &payload) {
+    auto appendMsg = [](QByteArray& b, uint8_t type, const QByteArray& payload) {
         b.append(static_cast<char>(0xA3));
         b.append(static_cast<char>(0x95));
         b.append(static_cast<char>(type));
         b.append(payload);
     };
-    auto makeParam = [](const char *name, float value) -> QByteArray {
+    auto makeParam = [](const char* name, float value) -> QByteArray {
         QByteArray p(20, '\0');
         memcpy(p.data(), name, qMin<int>(16, static_cast<int>(strlen(name))));
         memcpy(p.data() + 16, &value, sizeof(value));
@@ -459,26 +397,17 @@ void LogFileParserTest::_parseDataFlashRegressionTest()
     appendMsg(bytes, 128, makeFmt(150, 23, "PARM", "Nf", "Name,Value"));
     appendMsg(bytes, 150, makeParam("ARMING_CHECK", 1.0f));
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.bin"), bytes)), qPrintable(parser.parseError()));
     QCOMPARE(parser.parameters().count(), 1);
 }
 
 void LogFileParserTest::_parseUnsupportedExtensionTest()
 {
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.txt"));
-    QVERIFY(tmp.open());
-    tmp.write("dummy", 5);
-    tmp.close();
+    const QString path = writeTempFile(QStringLiteral("log.txt"), "dummy");
 
     LogFileParser parser;
-    QVERIFY(!parser.parseFile(tmp.fileName()));
+    QVERIFY(!parser.parseFile(path));
     QVERIFY(!parser.parseComplete());
     QVERIFY(!parser.parseError().isEmpty());
 }
@@ -502,34 +431,31 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     // 500 > 4×10=40 → filtering applies; expected output = 40 points.
     // -----------------------------------------------------------------------
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sens",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float",    "val"}}
-            });
-        },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sens", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "val"}}}); },
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sens"});
             for (int i = 0; i < 500; i++) {
-                const uint64_t ts     = static_cast<uint64_t>(i) * 2000ULL + 1000ULL;
-                const int      b      = i / 50;   // macro-bucket 0..9
-                const int      offset = i % 50;   // position within bucket
+                const uint64_t ts = static_cast<uint64_t>(i) * 2000ULL + 1000ULL;
+                const int b = i / 50;       // macro-bucket 0..9
+                const int offset = i % 50;  // position within bucket
                 float y = 0.0f;
-                if      (offset ==  0) y =  1000.0f + static_cast<float>(b);
-                else if (offset == 15) y = -9999.0f;
-                else if (offset == 30) y = +9999.0f;
-                else if (offset == 49) y = -(1000.0f + static_cast<float>(b));
+                if (offset == 0) {
+                    y = 1000.0f + static_cast<float>(b);
+                } else if (offset == 15) {
+                    y = -9999.0f;
+                } else if (offset == 30) {
+                    y = +9999.0f;
+                } else if (offset == 49) {
+                    y = -(1000.0f + static_cast<float>(b));
+                }
                 w.data(ulog_cpp::Data{1, makePayload64Float(ts, y)});
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
     QCOMPARE(parser.fieldSamples(QStringLiteral("sens.val")).size(), 500);
 
     // -----------------------------------------------------------------------
@@ -538,23 +464,30 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     // Each bucket has 4 distinct landmarks → exactly 40 output points.
     // -----------------------------------------------------------------------
     {
-        const QVariantList result = parser.fieldSamplesFiltered(
-            QStringLiteral("sens.val"), 0.0, 1.0, 10);
+        const QVariantList result = parser.fieldSamplesFiltered(QStringLiteral("sens.val"), 0.0, 1.0, 10);
 
         QCOMPARE(result.size(), 40);
 
         int minCount = 0, maxCount = 0, firstCount = 0, lastCount = 0;
-        for (const QVariant &v : result) {
+        for (const QVariant& v : result) {
             const double y = v.toPointF().y();
-            if (qAbs(y - (-9999.0)) < 0.01) ++minCount;
-            if (qAbs(y - (+9999.0)) < 0.01) ++maxCount;
-            if (y >= 1000.0 && y <= 1009.0)   ++firstCount;  // 1000+b, b=0..9
-            if (y <= -1000.0 && y >= -1009.0)  ++lastCount;  // -(1000+b)
+            if (qAbs(y - (-9999.0)) < 0.01) {
+                ++minCount;
+            }
+            if (qAbs(y - (+9999.0)) < 0.01) {
+                ++maxCount;
+            }
+            if (y >= 1000.0 && y <= 1009.0) {
+                ++firstCount;  // 1000+b, b=0..9
+            }
+            if (y <= -1000.0 && y >= -1009.0) {
+                ++lastCount;  // -(1000+b)
+            }
         }
-        QCOMPARE(minCount,   10);  // one per bucket
-        QCOMPARE(maxCount,   10);
+        QCOMPARE(minCount, 10);  // one per bucket
+        QCOMPARE(maxCount, 10);
         QCOMPARE(firstCount, 10);
-        QCOMPARE(lastCount,  10);
+        QCOMPARE(lastCount, 10);
 
         for (int i = 1; i < result.size(); i++) {
             QVERIFY(result[i].toPointF().x() >= result[i - 1].toPointF().x());
@@ -565,8 +498,7 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     // Passthrough: pixelWidth=500 → threshold 4×500=2000 ≥ 500 → no filtering
     // -----------------------------------------------------------------------
     {
-        const QVariantList result = parser.fieldSamplesFiltered(
-            QStringLiteral("sens.val"), 0.0, 1.0, 500);
+        const QVariantList result = parser.fieldSamplesFiltered(QStringLiteral("sens.val"), 0.0, 1.0, 500);
         QCOMPARE(result.size(), 500);
     }
 
@@ -576,18 +508,21 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     // Sub-buckets 0,2,4,6,8 contain the min; sub-buckets 1,3,5,7,9 the max.
     // -----------------------------------------------------------------------
     {
-        const QVariantList result = parser.fieldSamplesFiltered(
-            QStringLiteral("sens.val"), 0.0, 0.5, 10);
+        const QVariantList result = parser.fieldSamplesFiltered(QStringLiteral("sens.val"), 0.0, 0.5, 10);
 
         QVERIFY(result.size() > 0);
         QVERIFY(result.size() <= 40);
 
         int minCount = 0, maxCount = 0;
-        for (const QVariant &v : result) {
+        for (const QVariant& v : result) {
             const QPointF p = v.toPointF();
             QVERIFY(p.x() >= 0.0 && p.x() <= 0.5);
-            if (qAbs(p.y() - (-9999.0)) < 0.01) ++minCount;
-            if (qAbs(p.y() - (+9999.0)) < 0.01) ++maxCount;
+            if (qAbs(p.y() - (-9999.0)) < 0.01) {
+                ++minCount;
+            }
+            if (qAbs(p.y() - (+9999.0)) < 0.01) {
+                ++maxCount;
+            }
         }
         QCOMPARE(minCount, 5);
         QCOMPARE(maxCount, 5);
@@ -607,20 +542,27 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     //   offset 49 → col 9  (y = -1000.0  last of b=0)
     // -----------------------------------------------------------------------
     {
-        const QVariantList result = parser.fieldSamplesFiltered(
-            QStringLiteral("sens.val"), 0.0, 0.1, 10);
+        const QVariantList result = parser.fieldSamplesFiltered(QStringLiteral("sens.val"), 0.0, 0.1, 10);
 
         QVERIFY(result.size() > 0);
         QVERIFY(result.size() <= 40);
 
         bool hasFirst = false, hasMin = false, hasMax = false, hasLast = false;
-        for (const QVariant &v : result) {
+        for (const QVariant& v : result) {
             const QPointF p = v.toPointF();
             QVERIFY(p.x() >= 0.0 && p.x() <= 0.1);
-            if (qAbs(p.y() -   1000.0) < 0.01) hasFirst = true;
-            if (qAbs(p.y() - (-9999.0)) < 0.01) hasMin   = true;
-            if (qAbs(p.y() -   9999.0) < 0.01) hasMax   = true;
-            if (qAbs(p.y() - (-1000.0)) < 0.01) hasLast  = true;
+            if (qAbs(p.y() - 1000.0) < 0.01) {
+                hasFirst = true;
+            }
+            if (qAbs(p.y() - (-9999.0)) < 0.01) {
+                hasMin = true;
+            }
+            if (qAbs(p.y() - 9999.0) < 0.01) {
+                hasMax = true;
+            }
+            if (qAbs(p.y() - (-1000.0)) < 0.01) {
+                hasLast = true;
+            }
         }
         QVERIFY(hasFirst);
         QVERIFY(hasMin);
@@ -636,8 +578,7 @@ void LogFileParserTest::_fieldSamplesFilteredComprehensiveTest()
     // Out-of-range: no samples in [5.0, 6.0] → empty result
     // -----------------------------------------------------------------------
     {
-        const QVariantList result = parser.fieldSamplesFiltered(
-            QStringLiteral("sens.val"), 5.0, 6.0, 100);
+        const QVariantList result = parser.fieldSamplesFiltered(QStringLiteral("sens.val"), 5.0, 6.0, 100);
         QCOMPARE(result.size(), 0);
     }
 }
@@ -652,8 +593,8 @@ namespace {
 std::vector<uint8_t> makePayload64DoubleDouble(uint64_t ts, double lat, double lon)
 {
     std::vector<uint8_t> buf(24);
-    memcpy(buf.data(),      &ts,  8);
-    memcpy(buf.data() +  8, &lat, 8);
+    memcpy(buf.data(), &ts, 8);
+    memcpy(buf.data() + 8, &lat, 8);
     memcpy(buf.data() + 16, &lon, 8);
     return buf;
 }
@@ -666,38 +607,21 @@ QByteArray makePOSPayload(uint64_t timeUs, double latDeg, double lonDeg)
     memcpy(payload.data(), &timeUs, 8);
     const int32_t latRaw = static_cast<int32_t>(latDeg * 1.0e7);
     const int32_t lonRaw = static_cast<int32_t>(lonDeg * 1.0e7);
-    memcpy(payload.data() + 8,  &latRaw, 4);
+    memcpy(payload.data() + 8, &latRaw, 4);
     memcpy(payload.data() + 12, &lonRaw, 4);
     return payload;
 }
 
-void appendBinMessage(QByteArray &bytes, uint8_t type, const QByteArray &payload)
-{
-    bytes.append(static_cast<char>(0xA3));
-    bytes.append(static_cast<char>(0x95));
-    bytes.append(static_cast<char>(type));
-    bytes.append(payload);
-}
-
-QByteArray makeFmtPayloadStr(uint8_t type, uint8_t length, const char *name,
-                              const char *format, const char *columns)
-{
-    QByteArray p(86, '\0');
-    p[0] = static_cast<char>(type);
-    p[1] = static_cast<char>(length);
-    memcpy(p.data() + 2,  name,    qMin<int>(4,  static_cast<int>(strlen(name))));
-    memcpy(p.data() + 6,  format,  qMin<int>(16, static_cast<int>(strlen(format))));
-    memcpy(p.data() + 22, columns, qMin<int>(64, static_cast<int>(strlen(columns))));
-    return p;
-}
+using DataFlashTestLog::appendBinMessage;
+using DataFlashTestLog::makeFmtPayloadStr;
 
 // DataFlash GPS message payload: Q(TimeUS) + H(GWk) + I(GMS) = 14 bytes
 QByteArray makeGPSBinPayload(uint64_t timeUs, uint16_t gwk, uint32_t gms)
 {
     QByteArray payload(14, '\0');
-    memcpy(payload.data(),      &timeUs, 8);
-    memcpy(payload.data() + 8,  &gwk,   2);
-    memcpy(payload.data() + 10, &gms,   4);
+    memcpy(payload.data(), &timeUs, 8);
+    memcpy(payload.data() + 8, &gwk, 2);
+    memcpy(payload.data() + 10, &gms, 4);
     return payload;
 }
 
@@ -705,7 +629,7 @@ QByteArray makeGPSBinPayload(uint64_t timeUs, uint16_t gwk, uint32_t gms)
 std::vector<uint8_t> makePayloadUint64Uint64(uint64_t a, uint64_t b)
 {
     std::vector<uint8_t> buf(16);
-    memcpy(buf.data(),     &a, 8);
+    memcpy(buf.data(), &a, 8);
     memcpy(buf.data() + 8, &b, 8);
     return buf;
 }
@@ -719,165 +643,64 @@ std::vector<uint8_t> makePayloadTimestampNested(uint64_t ts, const std::vector<u
     return buf;
 }
 
-} // anonymous namespace
+}  // anonymous namespace
 
-void LogFileParserTest::_gpsPathULogVehicleGlobalPositionTest()
+void LogFileParserTest::_gpsPathULogTest_data()
 {
-    // Build a ULog with vehicle_global_position containing lat/lon as double (degrees).
-    // Three samples at known coordinates.
-    struct Sample { double lat; double lon; };
-    static const Sample samples[] = {
-        { 47.397742, 8.545594 },
-        { 47.397800, 8.545700 },
-        { 47.397900, 8.545800 },
-    };
+    QTest::addColumn<QString>("topic");
+    QTest::addColumn<QString>("latitudeField");
+    QTest::addColumn<QString>("longitudeField");
+    QTest::addColumn<bool>("nested");
 
-    const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_global_position",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"double",   "lat"},
-                 ulog_cpp::Field{"double",   "lon"}}
-            });
-        },
-        [](ulog_cpp::Writer &w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_global_position"});
-            uint64_t ts = 500000ULL;
-            for (const auto &s : samples) {
-                w.data(ulog_cpp::Data{1, makePayload64DoubleDouble(ts, s.lat, s.lon)});
-                ts += 500000ULL;
-            }
-        });
-
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
-    LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
-    }
+    // The later topics are fallbacks for a log without vehicle_global_position
+    QTest::newRow("vehicle_global_position") << QStringLiteral("vehicle_global_position") << QStringLiteral("lat") << QStringLiteral("lon") << false;
+    QTest::newRow("vehicle_gps_position in degrees") << QStringLiteral("vehicle_gps_position") << QStringLiteral("latitude_deg") << QStringLiteral("longitude_deg") << false;
+    // The selected receiver's sensor_gnss sample is nested under 'receiver'
+    QTest::newRow("vehicle_gnss") << QStringLiteral("vehicle_gnss") << QStringLiteral("latitude") << QStringLiteral("longitude") << true;
 }
 
-void LogFileParserTest::_gpsPathULogVehicleGpsPositionLatDegTest()
+void LogFileParserTest::_gpsPathULogTest()
 {
-    // Simulates newer PX4 firmware that logs vehicle_gps_position with
-    // latitude_deg/longitude_deg (double, degrees) instead of lat/lon.
-    // vehicle_global_position is intentionally absent to confirm fallback.
-    struct Sample { double lat; double lon; };
-    static const Sample samples[] = {
-        { 47.397742, 8.545594 },
-        { 47.397800, 8.545700 },
-        { 47.397900, 8.545800 },
-    };
+    QFETCH(QString, topic);
+    QFETCH(QString, latitudeField);
+    QFETCH(QString, longitudeField);
+    QFETCH(bool, nested);
 
+    const QList<QGeoCoordinate> expected = {{47.397742, 8.545594}, {47.397800, 8.545700}, {47.397900, 8.545800}};
+
+    const std::string topicName = topic.toStdString();
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
+        [&](ulog_cpp::Writer& w) {
             w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_gps_position",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"double",   "latitude_deg"},
-                 ulog_cpp::Field{"double",   "longitude_deg"}}
-            });
+                nested ? "sensor_gnss" : topicName,
+                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", latitudeField.toStdString()}, ulog_cpp::Field{"double", longitudeField.toStdString()}}});
+            if (nested) {
+                w.messageFormat(ulog_cpp::MessageFormat{topicName, {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
+            }
         },
-        [](ulog_cpp::Writer &w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_gps_position"});
+        [&](ulog_cpp::Writer& w) {
+            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, topicName});
             uint64_t ts = 500000ULL;
-            for (const auto &s : samples) {
-                w.data(ulog_cpp::Data{1, makePayload64DoubleDouble(ts, s.lat, s.lon)});
+            for (const QGeoCoordinate& coordinate : expected) {
+                const std::vector<uint8_t> sample = makePayload64DoubleDouble(ts, coordinate.latitude(), coordinate.longitude());
+                w.data(ulog_cpp::Data{1, nested ? makePayloadTimestampNested(ts, sample) : sample});
                 ts += 500000ULL;
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
-    }
-}
-
-void LogFileParserTest::_gpsPathULogVehicleGnssTest()
-{
-    // PX4 logs vehicle_gnss with the selected receiver's sensor_gnss sample nested under 'receiver'.
-    // vehicle_global_position is intentionally absent to confirm fallback.
-    struct Sample
-    {
-        double lat;
-        double lon;
-    };
-
-    static const Sample samples[] = {
-        {47.397742, 8.545594},
-        {47.397800, 8.545700},
-        {47.397900, 8.545800},
-    };
-
-    const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer& w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_gnss",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", "latitude"},
-                 ulog_cpp::Field{"double", "longitude"}}});
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_gnss",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
-        },
-        [](ulog_cpp::Writer& w) {
-            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_gnss"});
-            uint64_t ts = 500000ULL;
-            for (const auto& s : samples) {
-                w.data(ulog_cpp::Data{1, makePayloadTimestampNested(ts, makePayload64DoubleDouble(ts, s.lat, s.lon))});
-                ts += 500000ULL;
-            }
-        });
-
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
-    LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
-
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
-    }
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.ulg"), bytes)), qPrintable(parser.parseError()));
+    QVERIFY_NO_FAILURE(verifyGpsPath(parser.gpsPath(), expected));
 }
 
 void LogFileParserTest::_gpsPathAPMDataFlashPOSTest()
 {
     // Build a minimal DataFlash .bin with a POS message (format QLL).
     // 'L' type: int32 stored, value = raw / 1e7 (degrees).
-    struct Sample { double lat; double lon; };
-    static const Sample samples[] = {
-        { -35.363261, 149.165230 },
-        { -35.363100, 149.165400 },
-        { -35.362900, 149.165600 },
+    const QList<QGeoCoordinate> expected = {
+        {-35.363261, 149.165230},
+        {-35.363100, 149.165400},
+        {-35.362900, 149.165600},
     };
 
     QByteArray bytes;
@@ -885,80 +708,247 @@ void LogFileParserTest::_gpsPathAPMDataFlashPOSTest()
     appendBinMessage(bytes, 128, makeFmtPayloadStr(155, 19, "POS", "QLL", "TimeUS,Lat,Lng"));
 
     uint64_t ts = 1000000ULL;
-    for (const auto &s : samples) {
-        appendBinMessage(bytes, 155, makePOSPayload(ts, s.lat, s.lon));
+    for (const QGeoCoordinate& coordinate : expected) {
+        appendBinMessage(bytes, 155, makePOSPayload(ts, coordinate.latitude(), coordinate.longitude()));
         ts += 1000000ULL;
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.bin"), bytes)), qPrintable(parser.parseError()));
 
-    const QVariantList path = parser.gpsPath();
-    QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
-
-    for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        // 'L' precision is 1e-7 degrees; allow a small rounding tolerance
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
-    }
+    // 'L' precision is 1e-7 degrees
+    QVERIFY_NO_FAILURE(verifyGpsPath(parser.gpsPath(), expected));
 }
 
 void LogFileParserTest::_gpsPathAPMDataFlashMultiInstanceTest()
 {
-    // GPS: Q(TimeUS) + B(I) + B(Status) + L(Lat) + L(Lng) + e(Alt) = 22 byte payload
     QByteArray bytes;
-    appendBinMessage(bytes, 128, makeFmtPayloadStr(153, 25, "GPS", "QBBLLe", "TimeUS,I,Status,Lat,Lng,Alt"));
-    appendBinMessage(bytes, 128, makeFmtPayloadStr(177, 44, "FMTU", "QBNN", "TimeUS,FmtType,UnitIds,MultIds"));
-
-    QByteArray fmtu(41, '\0');
-    fmtu[8] = static_cast<char>(153);
-    memcpy(fmtu.data() + 9, "s#-DUm", 6);
-    memcpy(fmtu.data() + 25, "F--GGB", 6);
-    appendBinMessage(bytes, 177, fmtu);
-
-    const auto makeGps = [](int i, uint8_t instance, uint8_t status, double lat, double lon) {
-        QByteArray payload(22, '\0');
-        const uint64_t timeUs = static_cast<uint64_t>(i + 1) * 1000000ULL;
-        const int32_t latRaw = static_cast<int32_t>(lat * 1.0e7);
-        const int32_t lonRaw = static_cast<int32_t>(lon * 1.0e7);
-        const int32_t altRaw = 58400;
-        memcpy(payload.data(), &timeUs, 8);
-        payload[8] = static_cast<char>(instance);
-        payload[9] = static_cast<char>(status);
-        memcpy(payload.data() + 10, &latRaw, 4);
-        memcpy(payload.data() + 14, &lonRaw, 4);
-        memcpy(payload.data() + 18, &altRaw, 4);
-        return payload;
-    };
+    DataFlashTestLog::appendGpsFormat(bytes);
 
     // Instance 0 never gets a 3D fix, so the path must come from instance 1
     for (int i = 0; i < 3; i++) {
-        appendBinMessage(bytes, 153, makeGps(i, 0, 1, 10.0, 20.0));
-        appendBinMessage(bytes, 153, makeGps(i, 1, 3, -35.0 + (i * 0.001), 149.0));
+        const uint64_t timeUs = static_cast<uint64_t>(i + 1) * 1000000ULL;
+        DataFlashTestLog::appendGps(bytes, timeUs, 0, 1, QGeoCoordinate(10.0, 20.0, 584.0 + i));
+        DataFlashTestLog::appendGps(bytes, timeUs, 1, 3, QGeoCoordinate(-35.0 + (i * 0.001), 149.0, 584.0 + i));
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.bin"), bytes)), qPrintable(parser.parseError()));
 
     const QVariantList path = parser.gpsPath();
     QCOMPARE(path.size(), 3);
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble() - (-35.0 + (i * 0.001))) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - 149.0) < 1e-6);
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coord.latitude() - (-35.0 + (i * 0.001))) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - 149.0) < 1e-6);
+        QCOMPARE(coord.altitude(), 584.0 + i);
     }
     QCOMPARE(parser.gpsAltitudeFieldName(), QStringLiteral("GPS[1].Alt"));
+
+    // Nearest sample in time (samples are at 1, 2 and 3 seconds), with its altitude
+    const QGeoCoordinate nearest = parser.gpsCoordAt(2.4);
+    QVERIFY(qAbs(nearest.latitude() - (-35.0 + 0.001)) < 1e-6);
+    QCOMPARE(nearest.altitude(), 585.0);
+}
+
+namespace {
+
+// The path of the ground point test logs: one point a second, from 1 second
+const QList<QGeoCoordinate> groundPointLogPath = {
+    QGeoCoordinate(47.3977, 8.5455, 100.0),
+    QGeoCoordinate(47.3978, 8.5456, 110.0),
+    QGeoCoordinate(47.3979, 8.5457, 120.0),
+    QGeoCoordinate(47.3980, 8.5458, 130.0),
+};
+
+uint64_t microseconds(double seconds)
+{
+    return static_cast<uint64_t>(seconds * 1.0e6);
+}
+
+// What a ground point test log has for the altitude of its path
+enum class PathAltitude
+{
+    Finite,
+    None,
+    NotANumberAtThirdPoint,
+};
+
+// A PX4 log of groundPointLogPath, with the land detector at states: (seconds, landed)
+QByteArray buildGroundPointULog(bool landDetector, const QList<QPointF>& states, PathAltitude altitudes)
+{
+    const bool pathAltitude = altitudes != PathAltitude::None;
+    return buildULog(
+        [pathAltitude](ulog_cpp::Writer& w) {
+            std::vector<ulog_cpp::Field> positionFields = {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"double", "lat"}, ulog_cpp::Field{"double", "lon"}};
+            if (pathAltitude) {
+                positionFields.push_back(ulog_cpp::Field{"float", "alt"});
+            }
+            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_global_position", positionFields});
+            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_land_detected", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"bool", "landed"}}});
+        },
+        [&](ulog_cpp::Writer& w) {
+            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_global_position"});
+            for (qsizetype i = 0; i < groundPointLogPath.size(); i++) {
+                const QGeoCoordinate& point = groundPointLogPath[i];
+                std::vector<uint8_t> payload = makePayload64DoubleDouble(microseconds(i + 1), point.latitude(), point.longitude());
+                if (pathAltitude) {
+                    const bool notANumber = (altitudes == PathAltitude::NotANumberAtThirdPoint) && (i == 2);
+                    const float altitude = notANumber ? qQNaN() : static_cast<float>(point.altitude());
+                    payload.resize(payload.size() + sizeof(altitude));
+                    memcpy(payload.data() + 24, &altitude, sizeof(altitude));
+                }
+                w.data(ulog_cpp::Data{1, payload});
+            }
+            if (landDetector) {
+                w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 2, "vehicle_land_detected"});
+                for (const QPointF& state : states) {
+                    std::vector<uint8_t> payload(9);
+                    const uint64_t timeUs = microseconds(state.x());
+                    memcpy(payload.data(), &timeUs, 8);
+                    payload[8] = static_cast<uint8_t>(state.y());
+                    w.data(ulog_cpp::Data{2, payload});
+                }
+            }
+        });
+}
+
+// An ArduPilot log of groundPointLogPath. stateSource is the message with states: "EV" (seconds, event id), "EV.Event"
+// (the same with the event id in a column named Event) or "STAT" (seconds, isFlying). Any other is the firmware name
+// of the log's version message, with no states.
+QByteArray buildGroundPointDataFlashLog(const QString& stateSource, const QList<QPointF>& states)
+{
+    constexpr uint8_t kPosType = 155;
+    constexpr uint8_t kEventType = 160;
+    constexpr uint8_t kStatusType = 161;
+    constexpr uint8_t kTextType = 162;
+    const bool eventColumn = stateSource == QStringLiteral("EV.Event");
+    const bool events = eventColumn || (stateSource == QStringLiteral("EV"));
+    const bool status = stateSource == QStringLiteral("STAT");
+
+    QByteArray bytes;
+    // POS: Q(TimeUS) + L(Lat) + L(Lng) + f(Alt) = 20 byte payload
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kPosType, 23, "POS", "QLLf", "TimeUS,Lat,Lng,Alt"));
+    // EV and STAT: Q(TimeUS) + B = 9 byte payload
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kEventType, 12, "EV", "QB", eventColumn ? "TimeUS,Event" : "TimeUS,Id"));
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kStatusType, 12, "STAT", "QB", "TimeUS,isFlying"));
+    // MSG: Q(TimeUS) + Z(Message, 64 chars) = 72 byte payload
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kTextType, 75, "MSG", "QZ", "TimeUS,Message"));
+
+    if (!events && !status) {
+        QByteArray payload(72, '\0');
+        const uint64_t timeUs = microseconds(0.5);
+        const QByteArray version = stateSource.toLatin1() + " V4.5.0";
+        memcpy(payload.data(), &timeUs, 8);
+        memcpy(payload.data() + 8, version.constData(), qMin<qsizetype>(64, version.size()));
+        appendBinMessage(bytes, kTextType, payload);
+    }
+    for (qsizetype i = 0; i < groundPointLogPath.size(); i++) {
+        const QGeoCoordinate& point = groundPointLogPath[i];
+        QByteArray payload = makePOSPayload(microseconds(i + 1), point.latitude(), point.longitude());
+        const float altitude = static_cast<float>(point.altitude());
+        payload.append(reinterpret_cast<const char*>(&altitude), sizeof(altitude));
+        appendBinMessage(bytes, kPosType, payload);
+    }
+    for (const QPointF& state : states) {
+        QByteArray payload(9, '\0');
+        const uint64_t timeUs = microseconds(state.x());
+        memcpy(payload.data(), &timeUs, 8);
+        payload[8] = static_cast<char>(state.y());
+        appendBinMessage(bytes, events ? kEventType : kStatusType, payload);
+    }
+    return bytes;
+}
+
+}  // namespace
+
+void LogFileParserTest::_gpsGroundPointIsFirstPointLoggedOnGround_data()
+{
+    QTest::addColumn<QString>("stateSource");    // what the log records the ground state with
+    QTest::addColumn<QList<QPointF>>("states");  // (seconds, value) of that source
+    QTest::addColumn<PathAltitude>("pathAltitude");
+    QTest::addColumn<int>("expectedPathIndex");  // -1: the log does not say the vehicle was on the ground
+
+    // The path points are at 1, 2, 3 and 4 seconds
+    constexpr double kLandComplete = 18;
+    constexpr double kNotLanded = 28;
+    constexpr double kArmed = 10;
+    const QString px4 = QStringLiteral("vehicle_land_detected");
+    const QString copter = QStringLiteral("EV");
+    const QString plane = QStringLiteral("STAT");
+
+    QTest::newRow("PX4 landed at log start") << px4 << QList<QPointF>{{0.5, 1}, {2.5, 0}} << PathAltitude::Finite << 0;
+    QTest::newRow("PX4 lands after starting in the air") << px4 << QList<QPointF>{{0.5, 0}, {2.5, 1}} << PathAltitude::Finite << 2;
+    QTest::newRow("PX4 never landed") << px4 << QList<QPointF>{{0.5, 0}} << PathAltitude::Finite << -1;
+    QTest::newRow("PX4 without land detector") << QString() << QList<QPointF>{} << PathAltitude::Finite << -1;
+    // A point without altitude cannot be put on the terrain
+    QTest::newRow("PX4 landed, path without altitude") << px4 << QList<QPointF>{{0.5, 1}} << PathAltitude::None << -1;
+    // All points or none: one altitude which is not a number leaves the path without any
+    QTest::newRow("PX4 landed, one altitude not a number") << px4 << QList<QPointF>{{0.5, 1}} << PathAltitude::NotANumberAtThirdPoint << -1;
+    // ArduCopter logs the changes only: it was landed before a Not Landed event
+    QTest::newRow("Copter takes off") << copter << QList<QPointF>{{2.5, kNotLanded}} << PathAltitude::Finite << 0;
+    // The event id column can also be named Event
+    QTest::newRow("Copter takes off, Event column") << QStringLiteral("EV.Event") << QList<QPointF>{{2.5, kNotLanded}} << PathAltitude::Finite << 0;
+    QTest::newRow("Copter lands after starting in the air") << copter << QList<QPointF>{{2.5, kLandComplete}} << PathAltitude::Finite << 2;
+    QTest::newRow("Copter without land events") << copter << QList<QPointF>{{0.5, kArmed}} << PathAltitude::Finite << -1;
+    QTest::newRow("Plane on the ground at log start") << plane << QList<QPointF>{{0.5, 0}, {2.5, 1}} << PathAltitude::Finite << 0;
+    QTest::newRow("Plane flying throughout") << plane << QList<QPointF>{{0.5, 1}} << PathAltitude::Finite << -1;
+    // A rover never leaves the ground, and its log has nothing to say so
+    QTest::newRow("Rover") << QStringLiteral("ArduRover") << QList<QPointF>{} << PathAltitude::Finite << 0;
+    QTest::newRow("Copter without ground state") << QStringLiteral("ArduCopter") << QList<QPointF>{} << PathAltitude::Finite << -1;
+}
+
+void LogFileParserTest::_gpsGroundPointIsFirstPointLoggedOnGround()
+{
+    QFETCH(QString, stateSource);
+    QFETCH(QList<QPointF>, states);
+    QFETCH(PathAltitude, pathAltitude);
+    QFETCH(int, expectedPathIndex);
+
+    const bool ulog = stateSource.isEmpty() || (stateSource == QStringLiteral("vehicle_land_detected"));
+    const QByteArray bytes = ulog ? buildGroundPointULog(!stateSource.isEmpty(), states, pathAltitude) : buildGroundPointDataFlashLog(stateSource, states);
+
+    LogFileParser parser;
+    QVERIFY(parser.parseFile(writeTempFile(ulog ? QStringLiteral("log.ulg") : QStringLiteral("log.bin"), bytes)));
+    const QVariantList path = parser.gpsPath();
+    QCOMPARE(path.size(), groundPointLogPath.size());
+    for (const QVariant& point : path) {
+        QCOMPARE(std::isfinite(point.value<QGeoCoordinate>().altitude()), pathAltitude == PathAltitude::Finite);
+    }
+
+    const QGeoCoordinate groundPoint = parser.gpsGroundPoint();
+    if (expectedPathIndex < 0) {
+        QVERIFY2(!groundPoint.isValid(), qPrintable(groundPoint.toString()));
+        return;
+    }
+    QVERIFY(groundPoint.isValid());
+    QVERIFY(groundPoint.distanceTo(groundPointLogPath[expectedPathIndex]) < 1.0);
+    QCOMPARE(groundPoint.altitude(), groundPointLogPath[expectedPathIndex].altitude());
+}
+
+void LogFileParserTest::_gpsGroundPointIsOfLastParsedLog()
+{
+    const QString landedLog = writeTempFile(QStringLiteral("landedLog.ulg"), buildGroundPointULog(true, {{0.5, 1}}, PathAltitude::Finite));
+
+    // No position topic at all
+    const QString pathlessLog = writeTempFile(
+        QStringLiteral("pathlessLog.ulg"),
+        buildULog(
+            [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sensor_combined", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro"}}}); },
+            [](ulog_cpp::Writer& w) {
+                w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});
+                w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 0.1f)});
+            }));
+
+    LogFileParser parser;
+    QVERIFY(parser.parseFile(landedLog));
+    QVERIFY(!parser.gpsPath().isEmpty());
+    QVERIFY(parser.gpsGroundPoint().isValid());
+
+    // Parsing a new log resets what the previous one cached
+    QVERIFY(parser.parseFile(pathlessLog));
+    QVERIFY(parser.gpsPath().isEmpty());
+    QVERIFY(!parser.gpsGroundPoint().isValid());
 }
 
 void LogFileParserTest::_parseDataFlashMultiInstanceTest()
@@ -991,13 +981,8 @@ void LogFileParserTest::_parseDataFlashMultiInstanceTest()
         appendBinMessage(bytes, 151, makeRecord(i, 0, 3.0f));
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
-
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
-    QVERIFY(parser.parseComplete());
+    QVERIFY2(parseLog(parser, writeTempFile(QStringLiteral("log.bin"), bytes)), qPrintable(parser.parseError()));
 
     QVERIFY(parser.availableFields().contains(QStringLiteral("IMU[0].GyrX")));
     QVERIFY(parser.availableFields().contains(QStringLiteral("IMU[1].GyrX")));
@@ -1032,12 +1017,10 @@ void LogFileParserTest::_startTimeAPMFromGwkGmsTest()
     appendBinMessage(bytes, 128, makeFmtPayloadStr(153, 17, "GPS", "QHI", "TimeUS,GWk,GMS"));
     appendBinMessage(bytes, 153, makeGPSBinPayload(0ULL, uint16_t(2243), uint32_t(18000)));
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.bin"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     const QDateTime startTime = parser.startTime();
     QVERIFY(!startTime.isNull());
@@ -1052,12 +1035,10 @@ void LogFileParserTest::_startTimeAPMInvalidGwkTest()
     appendBinMessage(bytes, 128, makeFmtPayloadStr(153, 17, "GPS", "QHI", "TimeUS,GWk,GMS"));
     appendBinMessage(bytes, 153, makeGPSBinPayload(0ULL, uint16_t(500), uint32_t(18000)));
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.bin"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
     QVERIFY(parser.startTime().isNull());
 }
 
@@ -1067,24 +1048,18 @@ void LogFileParserTest::_startTimePX4FromSensorGpsTest()
     // startMs = (1,672,531,202,000,000 - 2,000,000) / 1000 = 1,672,531,200,000
     // Expected startTime: 2023-01-01 00:00:00 UTC.
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_gps",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"uint64_t", "time_utc_usec"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_gps", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint64_t", "time_utc_usec"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_gps"});
             w.data(ulog_cpp::Data{1, makePayloadUint64Uint64(2000000ULL, 1672531202000000ULL)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     const QDateTime startTime = parser.startTime();
     QVERIFY(!startTime.isNull());
@@ -1098,25 +1073,18 @@ void LogFileParserTest::_startTimePX4FromVehicleGnssTest()
     // from the sensors module, so the start time must use receiver.timestamp.
     const QByteArray bytes = buildULog(
         [](ulog_cpp::Writer& w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_gnss",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint64_t", "time_utc_usec"}}});
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "vehicle_gnss",
-                {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_gnss", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint64_t", "time_utc_usec"}}});
+            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_gnss", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"sensor_gnss", "receiver"}}});
         },
         [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_gnss"});
-            w.data(ulog_cpp::Data{
-                1, makePayloadTimestampNested(2005000ULL, makePayloadUint64Uint64(2000000ULL, 1672531202000000ULL))});
+            w.data(ulog_cpp::Data{1, makePayloadTimestampNested(2005000ULL, makePayloadUint64Uint64(2000000ULL, 1672531202000000ULL))});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
 
     const QDateTime startTime = parser.startTime();
     QVERIFY(!startTime.isNull());
@@ -1128,24 +1096,18 @@ void LogFileParserTest::_startTimePX4ZeroUtcTest()
 {
     // time_utc_usec=0 means no GPS fix; startTime must remain null.
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_gps",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"uint64_t", "time_utc_usec"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_gps", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint64_t", "time_utc_usec"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_gps"});
             w.data(ulog_cpp::Data{1, makePayloadUint64Uint64(1000000ULL, 0ULL)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
     QVERIFY(parser.startTime().isNull());
 }
 
@@ -1153,24 +1115,18 @@ void LogFileParserTest::_startTimeClearedOnResetTest()
 {
     // Parse a ULog with a valid GPS fix, then verify clear() resets startTime.
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sensor_gps",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"uint64_t", "time_utc_usec"}}
-            });
+        [](ulog_cpp::Writer& w) {
+            w.messageFormat(ulog_cpp::MessageFormat{"sensor_gps", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"uint64_t", "time_utc_usec"}}});
         },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_gps"});
             w.data(ulog_cpp::Data{1, makePayloadUint64Uint64(2000000ULL, 1672531202000000ULL)});
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
-    QVERIFY(parser.parseFile(tmp.fileName()));
+    QVERIFY(parser.parseFile(path));
     QVERIFY(!parser.startTime().isNull());
 
     parser.clear();
@@ -1186,28 +1142,18 @@ void LogFileParserTest::_parseProgressULogTest()
     // Build a ULog with enough data so the 64 KB chunk loop fires at least once.
     // ~100 KB of float samples: 8000 messages × 12 bytes each ≈ 96 KB.
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sens",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "val"}}
-            });
-        },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sens", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "val"}}}); },
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sens"});
             for (int i = 0; i < 8000; ++i) {
                 w.data(ulog_cpp::Data{1, makePayload64Float(static_cast<uint64_t>(i) * 1000ULL, static_cast<float>(i))});
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     QList<float> progressValues;
-    QVERIFY(ULogParser::parseFile(tmp.fileName(), [&](float v) {
-        progressValues.append(v);
-    }).ok);
+    QVERIFY(ULogParser::parseFile(path, [&](float v) { progressValues.append(v); }).ok);
 
     // Must have fired at least once (file > 64 KB)
     QVERIFY(!progressValues.isEmpty());
@@ -1230,17 +1176,16 @@ void LogFileParserTest::_parseProgressULogTest()
 void LogFileParserTest::_parseProgressDataFlashTest()
 {
     // Build a DataFlash log with >1000 messages to trigger the progress callback.
-    auto makeFmt = [](uint8_t type, uint8_t len, const char *name,
-                      const char *fmt, const char *cols) -> QByteArray {
+    auto makeFmt = [](uint8_t type, uint8_t len, const char* name, const char* fmt, const char* cols) -> QByteArray {
         QByteArray p(86, '\0');
         p[0] = static_cast<char>(type);
         p[1] = static_cast<char>(len);
-        memcpy(p.data() + 2,  name, qMin<int>(4,  static_cast<int>(strlen(name))));
-        memcpy(p.data() + 6,  fmt,  qMin<int>(16, static_cast<int>(strlen(fmt))));
+        memcpy(p.data() + 2, name, qMin<int>(4, static_cast<int>(strlen(name))));
+        memcpy(p.data() + 6, fmt, qMin<int>(16, static_cast<int>(strlen(fmt))));
         memcpy(p.data() + 22, cols, qMin<int>(64, static_cast<int>(strlen(cols))));
         return p;
     };
-    auto appendMsg = [](QByteArray &b, uint8_t type, const QByteArray &payload) {
+    auto appendMsg = [](QByteArray& b, uint8_t type, const QByteArray& payload) {
         b.append(static_cast<char>(0xA3));
         b.append(static_cast<char>(0x95));
         b.append(static_cast<char>(type));
@@ -1260,14 +1205,10 @@ void LogFileParserTest::_parseProgressDataFlashTest()
         appendMsg(bytes, 150, payload);
     }
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.bin"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.bin"), bytes);
 
     QList<float> progressValues;
-    QVERIFY(DataFlashParser::parseFile(tmp.fileName(), [&](float v) {
-        progressValues.append(v);
-    }).ok);
+    QVERIFY(DataFlashParser::parseFile(path, [&](float v) { progressValues.append(v); }).ok);
 
     // Must have fired at least twice (2000 messages / 1000 per callback = 2)
     QVERIFY(progressValues.size() >= 2);
@@ -1288,36 +1229,28 @@ void LogFileParserTest::_startParsingAsyncProgressTest()
 {
     // Build a ULog file — same dataset as _parseProgressULogTest
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sens",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "val"}}
-            });
-        },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sens", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "val"}}}); },
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sens"});
             for (int i = 0; i < 8000; ++i) {
                 w.data(ulog_cpp::Data{1, makePayload64Float(static_cast<uint64_t>(i) * 1000ULL, static_cast<float>(i))});
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
     QSignalSpy progressSpy(&parser, &LogFileParser::parseProgressChanged);
-    QSignalSpy parsingSpy (&parser, &LogFileParser::parsingChanged);
-    QSignalSpy doneSpy    (&parser, &LogFileParser::parseFileFinished);
+    QSignalSpy parsingSpy(&parser, &LogFileParser::parsingChanged);
+    QSignalSpy doneSpy(&parser, &LogFileParser::parseFileFinished);
 
     // parsing must be true immediately after startParsingAsync returns
-    parser.startParsingAsync(tmp.fileName());
+    parser.startParsingAsync(path);
     QCOMPARE(parser.parsing(), true);
     QCOMPARE(parser.parseProgress(), 0.f);
 
     // Wait for the async parse to complete (up to 10 seconds)
-    QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, TestTimeout::longMs());
 
     // parsing must be false after completion
     QCOMPARE(parser.parsing(), false);
@@ -1337,28 +1270,20 @@ void LogFileParserTest::_clearDuringAsyncParseTest()
 {
     // Build a large ULog file so the background parse is still running when we call clear().
     const QByteArray bytes = buildULog(
-        [](ulog_cpp::Writer &w) {
-            w.messageFormat(ulog_cpp::MessageFormat{
-                "sens",
-                {ulog_cpp::Field{"uint64_t", "timestamp"},
-                 ulog_cpp::Field{"float", "val"}}
-            });
-        },
-        [](ulog_cpp::Writer &w) {
+        [](ulog_cpp::Writer& w) { w.messageFormat(ulog_cpp::MessageFormat{"sens", {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "val"}}}); },
+        [](ulog_cpp::Writer& w) {
             w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sens"});
             for (int i = 0; i < 50000; ++i) {
                 w.data(ulog_cpp::Data{1, makePayload64Float(static_cast<uint64_t>(i) * 1000ULL, static_cast<float>(i))});
             }
         });
 
-    QTemporaryFile tmp;
-    tmp.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
-    QVERIFY(writeTempFile(tmp, bytes));
+    const QString path = writeTempFile(QStringLiteral("log.ulg"), bytes);
 
     LogFileParser parser;
     QSignalSpy parsingSpy(&parser, &LogFileParser::parsingChanged);
 
-    parser.startParsingAsync(tmp.fileName());
+    parser.startParsingAsync(path);
     QCOMPARE(parser.parsing(), true);
 
     // Cancel immediately — parsing() must go false synchronously.
@@ -1370,9 +1295,8 @@ void LogFileParserTest::_clearDuringAsyncParseTest()
 
     // Wait for the cancelled worker to drain off the global pool, then flush its
     // queued finished-slot, instead of blindly sleeping for a fixed duration.
-    QVERIFY(UnitTest::waitForCondition(
-        [] { return QThreadPool::globalInstance()->activeThreadCount() == 0; }, TestTimeout::mediumMs(),
-        QStringLiteral("global thread pool drained")));
+    QVERIFY(
+        UnitTest::waitForCondition([] { return QThreadPool::globalInstance()->activeThreadCount() == 0; }, TestTimeout::mediumMs(), QStringLiteral("global thread pool drained")));
     QCoreApplication::processEvents();
 
     // The cancelled result must NOT have been applied.
@@ -1381,4 +1305,4 @@ void LogFileParserTest::_clearDuringAsyncParseTest()
     QVERIFY(parser.availableFields().isEmpty());
 }
 
-UT_REGISTER_TEST(LogFileParserTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogFileParserTest)

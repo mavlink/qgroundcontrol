@@ -32,16 +32,16 @@ TakeoffMissionItem::TakeoffMissionItem(const MissionItem& missionItem, PlanMaste
     _init(forLoad);
 }
 
-TakeoffMissionItem::~TakeoffMissionItem()
-{
-
-}
+TakeoffMissionItem::~TakeoffMissionItem() {}
 
 void TakeoffMissionItem::_init(bool forLoad)
 {
     _editorQml = QStringLiteral("qrc:/qml/QGroundControl/PlanView/SimpleItemEditor.qml");
 
     connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::launchCoordinateChanged);
+    connect(_settingsItem, &MissionSettingsItem::homePositionFromVehicleChanged, this, &TakeoffMissionItem::homePositionFromVehicleChanged);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::_followVehicleHomePosition);
+    connect(_settingsItem, &MissionSettingsItem::homePositionFromVehicleChanged, this, &TakeoffMissionItem::_followVehicleHomePosition);
 
     if (_flyView) {
         _initLaunchTakeoffAtSameLocation();
@@ -89,7 +89,11 @@ void TakeoffMissionItem::_setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSam
     if (launchTakeoffAtSameLocation != _launchTakeoffAtSameLocation) {
         _launchTakeoffAtSameLocation = launchTakeoffAtSameLocation;
         if (_launchTakeoffAtSameLocation) {
-            _setLaunchCoordinate(coordinate());
+            if (homePositionFromVehicle()) {
+                _followVehicleHomePosition();
+            } else {
+                _setLaunchCoordinate(coordinate());
+            }
         }
         emit launchTakeoffAtSameLocationChanged(_launchTakeoffAtSameLocation);
         setDirty(true);
@@ -101,8 +105,26 @@ QGeoCoordinate TakeoffMissionItem::launchCoordinate(void) const
     return _settingsItem->coordinate();
 }
 
+bool TakeoffMissionItem::homePositionFromVehicle(void) const
+{
+    return _settingsItem->homePositionFromVehicle();
+}
+
+void TakeoffMissionItem::_followVehicleHomePosition(void)
+{
+    const QGeoCoordinate homePosition = _settingsItem->coordinate();
+    if (_launchTakeoffAtSameLocation && homePositionFromVehicle() && homePosition.isValid() &&
+        (coordinate().latitude() != homePosition.latitude() || coordinate().longitude() != homePosition.longitude())) {
+        SimpleMissionItem::setCoordinate(homePosition);
+    }
+}
+
 void TakeoffMissionItem::setCoordinate(const QGeoCoordinate& coordinate)
 {
+    if (_launchTakeoffAtSameLocation && homePositionFromVehicle()) {
+        return;
+    }
+
     if (coordinate != this->coordinate()) {
         SimpleMissionItem::setCoordinate(coordinate);
         if (_launchTakeoffAtSameLocation) {
@@ -118,9 +140,11 @@ bool TakeoffMissionItem::isTakeoffCommand(MAV_CMD command)
 
 bool TakeoffMissionItem::isVTOLMulticopterTakeoff(Vehicle* vehicle, MAV_CMD command)
 {
-    return vehicle
-        && command == MAV_CMD_NAV_TAKEOFF
-        && vehicle->firmwarePlugin()->isCapable(vehicle, FirmwarePlugin::VTOLMulticopterTakeoffCapability);
+    // clang-format off
+    return vehicle &&
+           command == MAV_CMD_NAV_TAKEOFF &&
+           vehicle->firmwarePlugin()->isCapable(vehicle, FirmwarePlugin::VTOLMulticopterTakeoffCapability);
+    // clang-format on
 }
 
 QString TakeoffMissionItem::commandDescription(void) const
@@ -132,40 +156,37 @@ QString TakeoffMissionItem::commandDescription(void) const
 
 QString TakeoffMissionItem::commandName(void) const
 {
-    return isVTOLMulticopterTakeoff(_controllerVehicle, mavCommand())
-        ? tr("Multicopter takeoff")
-        : SimpleMissionItem::commandName();
+    return isVTOLMulticopterTakeoff(_controllerVehicle, mavCommand()) ? tr("Multicopter takeoff") : SimpleMissionItem::commandName();
 }
 
 void TakeoffMissionItem::_initLaunchTakeoffAtSameLocation(void)
 {
     if (specifiesCoordinate()) {
-        if (_controllerVehicle->fixedWing()
-            || (_controllerVehicle->vtol() && !isVTOLMulticopterTakeoff(_controllerVehicle, mavCommand()))) {
+        if (_controllerVehicle->fixedWing() || (_controllerVehicle->vtol() && !isVTOLMulticopterTakeoff(_controllerVehicle, mavCommand()))) {
             _setLaunchTakeoffAtSameLocation(false);
         } else {
             // PX4 specifies a coordinate for takeoff even for multi-rotor. But it makes more sense to not have a coordinate
             // from and end user standpoint. So even for PX4 we try to keep launch and takeoff at the same position. Unless the
             // user has moved/loaded launch at a different location than takeoff.
             if (coordinate().isValid() && _settingsItem->coordinate().isValid()) {
-                _setLaunchTakeoffAtSameLocation(coordinate().latitude() == _settingsItem->coordinate().latitude() && coordinate().longitude() == _settingsItem->coordinate().longitude());
+                _setLaunchTakeoffAtSameLocation(
+                    coordinate().latitude() == _settingsItem->coordinate().latitude() && coordinate().longitude() == _settingsItem->coordinate().longitude());
             } else {
                 _setLaunchTakeoffAtSameLocation(true);
             }
-
         }
     } else {
         _setLaunchTakeoffAtSameLocation(true);
     }
 }
 
-bool TakeoffMissionItem::load(QTextStream &loadStream)
+bool TakeoffMissionItem::load(QTextStream& loadStream)
 {
     bool success = SimpleMissionItem::load(loadStream);
     if (success) {
         _initLaunchTakeoffAtSameLocation();
     }
-    _wizardMode = false; // Always be off for loaded items
+    _wizardMode = false;  // Always be off for loaded items
     return success;
 }
 
@@ -175,7 +196,7 @@ bool TakeoffMissionItem::load(const QJsonObject& json, int sequenceNumber, QStri
     if (success) {
         _initLaunchTakeoffAtSameLocation();
     }
-    _wizardMode = false; // Always be off for loaded items
+    _wizardMode = false;  // Always be off for loaded items
     return success;
 }
 
@@ -185,10 +206,12 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
         return;
     }
 
-    _settingsItem->setCoordinate(launchCoordinate);
+    if (!homePositionFromVehicle()) {
+        _settingsItem->setCoordinate(launchCoordinate);
+    }
 
     if (!coordinate().isValid()) {
-        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(launchCoordinate));
+        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(_settingsItem->coordinate()));
     }
 }
 
@@ -218,8 +241,7 @@ QGeoCoordinate TakeoffMissionItem::_defaultTakeoffCoordinate(const QGeoCoordinat
             }
         } else {
             // An AMSL altitude includes the height of the launch position, which is no part of the climb
-            if ((altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameAbsolute) &&
-                !qIsNaN(launchCoordinate.altitude())) {
+            if ((altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameAbsolute) && !qIsNaN(launchCoordinate.altitude())) {
                 altitude -= launchCoordinate.altitude();
             }
             // Without a climb the point would be on or behind the launch position

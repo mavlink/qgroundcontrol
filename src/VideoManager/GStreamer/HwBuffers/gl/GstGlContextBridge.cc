@@ -2,8 +2,9 @@
 
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
 
-#include <gst/gl/gl.h>
 #include <utility>
+
+#include <gst/gl/gl.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMutexLocker>
@@ -108,8 +109,7 @@ bool GlContextBridge::primeLocked()
                 GstGLDisplayWayland* displayWl = gst_gl_display_wayland_new_with_display(wlDisp);
                 if (displayWl) {
                     _display = GST_GL_DISPLAY(displayWl);
-                    if (const std::unique_ptr<GstGLDisplayEGL, GStreamer::GstObjectDeleter> derived{
-                            gst_gl_display_egl_from_gl_display(_display)}) {
+                    if (const std::unique_ptr<GstGLDisplayEGL, GStreamer::GstObjectDeleter> derived{gst_gl_display_egl_from_gl_display(_display)}) {
                         gst_gl_display_egl_set_foreign(derived.get(), TRUE);
                     }
                 }
@@ -127,8 +127,7 @@ bool GlContextBridge::primeLocked()
             _display = GST_GL_DISPLAY(displayEgl);
         }
 
-        _context = gst_gl_context_new_wrapped(_display, reinterpret_cast<guintptr>(eglCtx), GST_GL_PLATFORM_EGL,
-                                              wrappedGlApi(*qtCtx));
+        _context = gst_gl_context_new_wrapped(_display, reinterpret_cast<guintptr>(eglCtx), GST_GL_PLATFORM_EGL, wrappedGlApi(*qtCtx));
         if (!_context) {
             qCWarning(GstGlBridgeLog) << "gst_gl_context_new_wrapped (EGL) failed";
             gst_clear_object(&_display);
@@ -164,8 +163,7 @@ bool GlContextBridge::primeLocked()
             return retryLater();
         }
         _display = GST_GL_DISPLAY(displayX11);
-        _context = gst_gl_context_new_wrapped(_display, reinterpret_cast<guintptr>(glx->nativeContext()),
-                                              GST_GL_PLATFORM_GLX, wrappedGlApi(*qtCtx));
+        _context = gst_gl_context_new_wrapped(_display, reinterpret_cast<guintptr>(glx->nativeContext()), GST_GL_PLATFORM_GLX, wrappedGlApi(*qtCtx));
         if (!_context) {
             qCWarning(GstGlBridgeLog) << "gst_gl_context_new_wrapped (GLX) failed";
             gst_clear_object(&_display);
@@ -224,9 +222,7 @@ void GlContextBridge::clearLocked()
 bool GlContextBridge::shares(GstGLContext* context)
 {
     const QMutexLocker lock(&_mutex);
-    const auto sharesWith = [context](GstGLContext* wrapped) {
-        return wrapped && ((wrapped == context) || gst_gl_context_can_share(wrapped, context));
-    };
+    const auto sharesWith = [context](GstGLContext* wrapped) { return wrapped && ((wrapped == context) || gst_gl_context_can_share(wrapped, context)); };
     return context && (sharesWith(_context) || sharesWith(_retiredContext));
 }
 

@@ -8,6 +8,7 @@
 #include <QtNetwork/QUdpSocket>
 
 #include "GPSCancellation.h"
+#include "Transport/Support/UnreachableProxy.h"
 #include "Transport/Support/UnusedUdpPort.h"
 #include "UDPGPSTransport.h"
 
@@ -15,6 +16,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// One poll of the datagrams the test's sockets just sent; the QTRY loops around it bound the wait.
 constexpr std::chrono::milliseconds POLL{20};
 
@@ -31,10 +33,10 @@ QByteArray readAll(UDPGPSTransport& transport, std::chrono::milliseconds timeout
         timeout = 0ms;
     }
 }
+
 }  // namespace
 
-std::unique_ptr<UDPGPSTransport> UDPGPSTransportTest::_openUnusedPort(quint16& port, GPSCancelToken cancelToken,
-                                                                      std::chrono::milliseconds peerIdleTimeout)
+std::unique_ptr<UDPGPSTransport> UDPGPSTransportTest::_openUnusedPort(quint16& port, GPSCancelToken cancelToken, std::chrono::milliseconds peerIdleTimeout)
 {
     std::unique_ptr<UDPGPSTransport> transport;
     int failures = 0;
@@ -46,8 +48,7 @@ std::unique_ptr<UDPGPSTransport> UDPGPSTransportTest::_openUnusedPort(quint16& p
         failures);
     if (failures > 0) {
         // Another process took a probed port before the transport bound it; the next port was tried.
-        ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
+        ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
     }
     return port != 0 ? std::move(transport) : nullptr;
 }
@@ -68,8 +69,7 @@ void UDPGPSTransportTest::_receivesSelectedSender()
     QCOMPARE(second.writeDatagram("ignored", QHostAddress::LocalHost, port), 7);
     QCOMPARE(first.writeDatagram("00\r\n", QHostAddress::LocalHost, port), 4);
     QByteArray received;
-    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$GPGGA,1*00\r\n"),
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$GPGGA,1*00\r\n"), TestTimeout::mediumMs());
     QCOMPARE(readAll(transport, 0ms), QByteArray());
 }
 
@@ -86,8 +86,7 @@ void UDPGPSTransportTest::_receivesIPv6Sender()
     UDPGPSTransport& transport = *opened;
     QCOMPARE(sender.writeDatagram("$GPGGA,6*00\r\n", QHostAddress::LocalHostIPv6, port), 13);
     QByteArray received;
-    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$GPGGA,6*00\r\n"),
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$GPGGA,6*00\r\n"), TestTimeout::mediumMs());
 }
 
 void UDPGPSTransportTest::_idleSenderIsReplaced()
@@ -104,12 +103,9 @@ void UDPGPSTransportTest::_idleSenderIsReplaced()
     QVERIFY(second.bind(QHostAddress::LocalHost, 0));
     QCOMPARE(first.writeDatagram("$partial", QHostAddress::LocalHost, port), 8);
     QByteArray received;
-    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$partial"),
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$partial"), TestTimeout::mediumMs());
     // Once the selected sender is idle, another sender takes over without inheriting its bytes.
-    QTRY_VERIFY_WITH_TIMEOUT(
-        second.writeDatagram("$next", QHostAddress::LocalHost, port) == 5 && readAll(transport, POLL).endsWith("$next"),
-        TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(second.writeDatagram("$next", QHostAddress::LocalHost, port) == 5 && readAll(transport, POLL).endsWith("$next"), TestTimeout::mediumMs());
 }
 
 void UDPGPSTransportTest::_receiveOnlyLink()
@@ -125,6 +121,14 @@ void UDPGPSTransportTest::_receiveOnlyLink()
     QCOMPARE(written.acceptedBytes, 0);
     std::array<uint8_t, 8> buffer{};
     QCOMPARE(transport.read(buffer, 0ms).status, GPSReadStatus::TimedOut);
+}
+
+void UDPGPSTransportTest::_listensDespiteProxy()
+{
+    const UnreachableProxy proxy;
+    GPSCancelSource stop;
+    UDPGPSTransport transport(0, stop.token());
+    QCOMPARE(transport.open().status, GPSOpenStatus::Opened);
 }
 
 void UDPGPSTransportTest::_cancelledRead()
@@ -147,8 +151,7 @@ void UDPGPSTransportTest::_portInUse()
     QVERIFY(owner.bind(QHostAddress::Any, 0));
     GPSCancelSource stop;
     UDPGPSTransport transport(owner.localPort(), stop.token());
-    expectLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot listen for receiver data on UDP port")));
+    expectLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot listen for receiver data on UDP port")));
     const auto opened = transport.open();
     verifyExpectedLogMessage();
     QCOMPARE(opened.status, GPSOpenStatus::Error);
@@ -156,4 +159,4 @@ void UDPGPSTransportTest::_portInUse()
     QVERIFY(transport.fatalError());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UDPGPSTransportTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(UDPGPSTransportTest)

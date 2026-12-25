@@ -14,6 +14,8 @@ QGC_LOGGING_CATEGORY(GeoMapCameraLog, "GeoMap.GeoMapCamera")
 
 namespace {
 
+constexpr double NEAR_PLANE_FRACTION = 0.001;
+
 struct Vec3
 {
     double x = 0;
@@ -56,12 +58,10 @@ Vec3 cameraOffset(qreal headingDeg, qreal tiltDeg, qreal distance)
     const double tiltRad = qDegreesToRadians(tiltDeg);
     const double headingRad = qDegreesToRadians(headingDeg);
     const double sinTilt = std::sin(tiltRad);
-    return Vec3{distance * sinTilt * std::sin(headingRad), -distance * sinTilt * std::cos(headingRad),
-                distance * std::cos(tiltRad)};
+    return Vec3{distance * sinTilt * std::sin(headingRad), -distance * sinTilt * std::cos(headingRad), distance * std::cos(tiltRad)};
 }
 
-Ray pickRay(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation,
-            const QSizeF& viewport, qreal fov, const QPointF& screenPos)
+Ray pickRay(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation, const QSizeF& viewport, qreal fov, const QPointF& screenPos)
 {
     const double aspect = viewport.width() / viewport.height();
     const double tanHalfFov = std::tan(qDegreesToRadians(fov) / 2.0);
@@ -75,12 +75,10 @@ Ray pickRay(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distanc
 }
 
 // World point (mercator meters, z in scene units) in camera space: the camera looks along -z
-Vec3 worldToCameraSpace(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation,
-                        const QPointF& worldGround, double worldZ)
+Vec3 worldToCameraSpace(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation, const QPointF& worldGround, double worldZ)
 {
     const Vec3 offset = cameraOffset(heading, tilt, distance);
-    const Vec3 d{worldGround.x() - (centerWorld.x() + offset.x), worldGround.y() - (centerWorld.y() + offset.y),
-                 worldZ - (centerElevation + offset.z)};
+    const Vec3 d{worldGround.x() - (centerWorld.x() + offset.x), worldGround.y() - (centerWorld.y() + offset.y), worldZ - (centerElevation + offset.z)};
 
     // World-to-camera: inverse of the pose rotation, R^T = Rx(-tilt) * Rz(-heading)
     const double h = qDegreesToRadians(heading);
@@ -102,8 +100,7 @@ QPointF cameraSpaceToScreen(const Vec3& c, const QSizeF& viewport, qreal fov)
 
 // Inverse of pickRay: world point (mercator meters, z in scene units) to screen
 // pixels; std::nullopt at or behind the camera plane
-std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance,
-                                       qreal centerElevation, const QSizeF& viewport, qreal fov,
+std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation, const QSizeF& viewport, qreal fov,
                                        const QPointF& worldGround, double worldZ)
 {
     const Vec3 c = worldToCameraSpace(centerWorld, heading, tilt, distance, centerElevation, worldGround, worldZ);
@@ -116,7 +113,9 @@ std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading
 
 }  // namespace
 
-GeoMapCamera::GeoMapCamera(QObject* parent) : QObject(parent) {}
+GeoMapCamera::GeoMapCamera(QObject* parent)
+    : QObject(parent)
+{}
 
 QGeoCoordinate GeoMapCamera::center() const
 {
@@ -125,13 +124,36 @@ QGeoCoordinate GeoMapCamera::center() const
 
 void GeoMapCamera::setCenter(const QGeoCoordinate& center)
 {
-    _setCenterWorld(TileMath::geoToWorld(center));
+    if (!center.isValid()) {
+        return;
+    }
+    _setCenterWorld(_nearestWorld(TileMath::geoToWorld(center), _centerWorld.x()));
+}
+
+QPointF GeoMapCamera::_nearestWorld(const QPointF& world, double referenceX) const
+{
+    if (!_positioned) {
+        return world;
+    }
+    return QPointF(TileMath::unwrapWorldX(world.x(), referenceX), world.y());
 }
 
 void GeoMapCamera::_setCenterWorld(const QPointF& world)
 {
     const double half = TileMath::worldSize() / 2.0;
-    const QPointF clamped(std::clamp(world.x(), -half, half), std::clamp(world.y(), -half, half));
+    QPointF clamped(world.x(), std::clamp(world.y(), -half, half));
+    // The world repeats east-west, so x is free to leave the canonical world: the view pans over the antimeridian
+    // without a jump. It comes back only a whole world away, which keeps x bounded without ever jumping
+    // where the view was just panned to.
+    if (std::abs(clamped.x()) > TileMath::worldSize()) {
+        const double shift = TileMath::wrapWorldX(clamped.x()) - clamped.x();
+        clamped.rx() += shift;
+        for (std::optional<QPointF>* const anchor : {&_panAnchorWorld, &_orbitAnchorWorld, &_lookCameraGround}) {
+            if (*anchor) {
+                (*anchor)->rx() += shift;
+            }
+        }
+    }
     const bool firstPosition = !_positioned;
     _positioned = true;  // any explicit center counts, even one equal to the default
     if ((clamped == _centerWorld) && !firstPosition) {
@@ -258,8 +280,7 @@ void GeoMapCamera::lookAt(const QGeoCoordinate& center, qreal heading, qreal til
 QVector3D GeoMapCamera::cameraPosition() const
 {
     const Vec3 offset = cameraOffset(_heading, _tilt, _distance);
-    return QVector3D(static_cast<float>(_centerWorld.x() + offset.x), static_cast<float>(_centerWorld.y() + offset.y),
-                     static_cast<float>(_centerElevation + offset.z));
+    return QVector3D(static_cast<float>(_centerWorld.x() + offset.x), static_cast<float>(_centerWorld.y() + offset.y), static_cast<float>(_centerElevation + offset.z));
 }
 
 QPointF GeoMapCamera::cameraGroundPosition() const
@@ -281,8 +302,7 @@ QVector3D GeoMapCamera::scenePosition() const
 {
     // World offset computed in doubles before the float cast
     const Vec3 offset = cameraOffset(_heading, _tilt, _distance);
-    return QVector3D(static_cast<float>((_centerWorld.x() - _sceneOrigin.x()) + offset.x),
-                     static_cast<float>((_centerWorld.y() - _sceneOrigin.y()) + offset.y),
+    return QVector3D(static_cast<float>((_centerWorld.x() - _sceneOrigin.x()) + offset.x), static_cast<float>((_centerWorld.y() - _sceneOrigin.y()) + offset.y),
                      static_cast<float>(_centerElevation + offset.z));
 }
 
@@ -290,8 +310,7 @@ QQuaternion GeoMapCamera::sceneRotation() const
 {
     // R = Rz(heading) * Rx(tilt): identity is top-down (camera -z look direction
     // points down the scene z axis) with north (+y) up on screen
-    return QQuaternion::fromAxisAndAngle(0, 0, 1, static_cast<float>(_heading)) *
-           QQuaternion::fromAxisAndAngle(1, 0, 0, static_cast<float>(_tilt));
+    return QQuaternion::fromAxisAndAngle(0, 0, 1, static_cast<float>(_heading)) * QQuaternion::fromAxisAndAngle(1, 0, 0, static_cast<float>(_tilt));
 }
 
 std::optional<GeoMapCamera::PickRay> GeoMapCamera::pickRayAt(const QPointF& screenPos) const
@@ -300,8 +319,7 @@ std::optional<GeoMapCamera::PickRay> GeoMapCamera::pickRayAt(const QPointF& scre
         return std::nullopt;
     }
 
-    const Ray ray = pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize,
-                            verticalFieldOfView(), screenPos);
+    const Ray ray = pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), screenPos);
     return PickRay{ray.origin.x, ray.origin.y, ray.origin.z, ray.dir.x, ray.dir.y, ray.dir.z};
 }
 
@@ -311,8 +329,7 @@ std::optional<QPointF> GeoMapCamera::screenToGround(const QPointF& screenPos, do
         return std::nullopt;
     }
 
-    const Ray ray =
-        pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), screenPos);
+    const Ray ray = pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), screenPos);
     if (ray.dir.z >= 0.0) {
         return std::nullopt;  // at or above the horizon
     }
@@ -339,8 +356,7 @@ std::optional<QPointF> GeoMapCamera::groundPointCapped(const QPointF& screenPos,
         return std::nullopt;
     }
 
-    const Ray ray =
-        pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), screenPos);
+    const Ray ray = pickRay(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), screenPos);
     const QPointF cameraGround(ray.origin.x, ray.origin.y);
 
     if (ray.dir.z < 0.0) {
@@ -368,17 +384,15 @@ std::optional<QPointF> GeoMapCamera::worldToScreen(const QPointF& worldGround, d
         return std::nullopt;
     }
 
-    return projectToScreen(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize,
-                           verticalFieldOfView(), worldGround, worldZ);
+    return projectToScreen(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize, verticalFieldOfView(), worldGround, worldZ);
 }
 
 qreal GeoMapCamera::clipNear() const
 {
-    return std::max<qreal>(1.0, _distance / 1000.0);
+    return std::max<qreal>(1.0, _distance * NEAR_PLANE_FRACTION);
 }
 
-std::optional<GeoMapCamera::ScreenSegment> GeoMapCamera::worldSegmentToScreen(const QPointF& fromGround, double fromZ,
-                                                                              const QPointF& toGround, double toZ) const
+std::optional<GeoMapCamera::ScreenSegment> GeoMapCamera::worldSegmentToScreen(const QPointF& fromGround, double fromZ, const QPointF& toGround, double toZ) const
 {
     if (_viewportSize.isEmpty()) {
         return std::nullopt;
@@ -443,9 +457,7 @@ qreal GeoMapCamera::zoomLevelForDistance(qreal distance) const
     return std::log2(TileMath::worldSize() / (TileMath::kTilePixels * metersPerPixel));
 }
 
-QGeoCoordinate GeoMapCamera::centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate,
-                                                              const QPointF& screenPos, double worldZ,
-                                                              double centerElevation) const
+QGeoCoordinate GeoMapCamera::centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos, double worldZ, double centerElevation) const
 {
     if (_viewportSize.isEmpty()) {
         return center();
@@ -455,8 +467,7 @@ QGeoCoordinate GeoMapCamera::centerForCoordinateAtScreenPoint(const QGeoCoordina
     // ground plane instead would center the coordinate's ground footprint, leaving
     // an elevated point (e.g. a flying vehicle) high on screen under a tilted camera.
     const double pivotElevation = std::isfinite(centerElevation) ? centerElevation : _centerElevation;
-    const Ray ray =
-        pickRay(_centerWorld, _heading, _tilt, _distance, pivotElevation, _viewportSize, verticalFieldOfView(), screenPos);
+    const Ray ray = pickRay(_centerWorld, _heading, _tilt, _distance, pivotElevation, _viewportSize, verticalFieldOfView(), screenPos);
     if (ray.dir.z >= 0.0) {
         return center();  // at or above the horizon
     }
@@ -466,7 +477,7 @@ QGeoCoordinate GeoMapCamera::centerForCoordinateAtScreenPoint(const QGeoCoordina
     }
 
     const QPointF hit(ray.origin.x + (s * ray.dir.x), ray.origin.y + (s * ray.dir.y));
-    const QPointF delta = TileMath::geoToWorld(coordinate) - hit;
+    const QPointF delta = _nearestWorld(TileMath::geoToWorld(coordinate), hit.x()) - hit;
     return TileMath::worldToGeo(_centerWorld + delta);
 }
 
@@ -476,21 +487,31 @@ void GeoMapCamera::fitToRegion(const QGeoRectangle& region)
         return;
     }
 
-    const QPointF topLeft = TileMath::geoToWorld(region.topLeft());
-    const QPointF bottomRight = TileMath::geoToWorld(region.bottomRight());
-    const std::array<QPointF, 4> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()),
-                                         QPointF(bottomRight.x(), topLeft.y())};
+    QPointF topLeft = TileMath::geoToWorld(region.topLeft());
+    QPointF bottomRight = TileMath::geoToWorld(region.bottomRight());
+    if (bottomRight.x() < topLeft.x()) {
+        bottomRight.rx() += TileMath::worldSize();  // the region is over the antimeridian
+    }
+    const double middleX = (topLeft.x() + bottomRight.x()) / 2.0;
+    const double nearestCopy = _nearestWorld(QPointF(middleX, 0), _centerWorld.x()).x() - middleX;
+    topLeft.rx() += nearestCopy;
+    bottomRight.rx() += nearestCopy;
 
     // Center first: consumers re-sample centerElevation on centerChanged, and
     // the corners are fitted on that pivot plane
-    _setCenterWorld((topLeft + bottomRight) / 2.0);
+    const QPointF requestedCenter = (topLeft + bottomRight) / 2.0;
+    _setCenterWorld(requestedCenter);
+    // The center comes back by a world when it is more than one out: the corners are those of the copy it is in
+    const double centerCopy = _centerWorld.x() - requestedCenter.x();
+    topLeft.rx() += centerCopy;
+    bottomRight.rx() += centerCopy;
+    const std::array<QPointF, 4> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()), QPointF(bottomRight.x(), topLeft.y())};
 
     const QRectF viewport(QPointF(0, 0), _viewportSize);
     const qreal fov = verticalFieldOfView();
     const auto fits = [&](double distance) {
         return std::ranges::all_of(corners, [&](const QPointF& corner) {
-            const auto screen = projectToScreen(_centerWorld, _heading, _tilt, distance, _centerElevation,
-                                                _viewportSize, fov, corner, _centerElevation);
+            const auto screen = projectToScreen(_centerWorld, _heading, _tilt, distance, _centerElevation, _viewportSize, fov, corner, _centerElevation);
             return screen && viewport.contains(*screen);
         });
     };
@@ -511,6 +532,29 @@ void GeoMapCamera::fitToRegion(const QGeoRectangle& region)
         }
     }
     setDistance(fitDistance);
+}
+
+double GeoMapCamera::distanceToFitPoint(const QGeoCoordinate& coordinate, double worldZ, const QRectF& available) const
+{
+    const QRectF screen(QPointF(), _viewportSize);
+    const QPointF center = screen.center();
+    const QRectF bounds = screen.intersected(available);
+    if (!coordinate.isValid() || !std::isfinite(worldZ) || !bounds.contains(center)) {
+        return _distance;
+    }
+
+    // Backing away changes only depth. Solve the perspective divide for the two edges facing the point.
+    const auto world = _nearestWorld(TileMath::geoToWorld(coordinate), _centerWorld.x());
+    const auto point = worldToCameraSpace(_centerWorld, _heading, _tilt, 0, _centerElevation, world, worldZ);
+    const double width = point.x < 0 ? center.x() - bounds.left() : bounds.right() - center.x();
+    const double height = point.y < 0 ? bounds.bottom() - center.y() : center.y() - bounds.top();
+    if (width <= 0 || height <= 0) {
+        return _distance;
+    }
+    const double depth = std::max(std::abs(point.x) / width, std::abs(point.y) / height) / unitsPerPixelAtUnitDistance();
+    // The near plane also recedes as the camera backs away. Require distance - point.z >= clipNear at the new distance.
+    const double nearLimit = std::max(point.z + 1.0, point.z / (1.0 - NEAR_PLANE_FRACTION));
+    return std::clamp(std::max(point.z + depth, nearLimit), kMinDistance, kMaxDistance);
 }
 
 void GeoMapCamera::beginPan(const QPointF& screenPos, double anchorZ)

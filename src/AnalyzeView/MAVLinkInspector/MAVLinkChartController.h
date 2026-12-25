@@ -17,27 +17,29 @@ class MAVLinkChartController : public QObject
     Q_MOC_INCLUDE("MAVLinkMessageField.h")
     Q_MOC_INCLUDE("QtGraphs/qabstractseries.h")
 
-    Q_PROPERTY(MAVLinkInspectorController*  inspectorController READ inspectorController WRITE setInspectorController REQUIRED)
-    Q_PROPERTY(int          chartIndex  MEMBER _chartIndex                          REQUIRED)
-    Q_PROPERTY(QVariantList chartFields READ chartFields                            NOTIFY chartFieldsChanged)
-    Q_PROPERTY(qreal        rangeXMin   READ rangeXMin                              NOTIFY rangeXMinChanged)
-    Q_PROPERTY(qreal        rangeXMax   READ rangeXMax                              NOTIFY rangeXMaxChanged)
-    Q_PROPERTY(qreal        rangeYMin   READ rangeYMin                              NOTIFY rangeYMinChanged)
-    Q_PROPERTY(qreal        rangeYMax   READ rangeYMax                              NOTIFY rangeYMaxChanged)
-    Q_PROPERTY(quint32      rangeYIndex READ rangeYIndex    WRITE setRangeYIndex    NOTIFY rangeYIndexChanged)
-    Q_PROPERTY(quint32      rangeXIndex READ rangeXIndex    WRITE setRangeXIndex    NOTIFY rangeXIndexChanged)
-    Q_PROPERTY(qreal        rangeXMs    READ rangeXMs                               NOTIFY rangeXIndexChanged)
-    Q_PROPERTY(int          plotPixelWidth READ plotPixelWidth WRITE setPlotPixelWidth NOTIFY plotPixelWidthChanged)
+    // clang-format off
+    Q_PROPERTY(int                         chartIndex          MEMBER _chartIndex                                                                   REQUIRED)
+    Q_PROPERTY(QVariantList                chartFields         READ   chartFields                                      NOTIFY chartFieldsChanged)
+    Q_PROPERTY(qreal                       rangeXMin           READ   rangeXMin                                        NOTIFY rangeXMinChanged)
+    Q_PROPERTY(qreal                       rangeXMax           READ   rangeXMax                                        NOTIFY rangeXMaxChanged)
+    Q_PROPERTY(qreal                       rangeYMin           READ   rangeYMin                                        NOTIFY rangeYMinChanged)
+    Q_PROPERTY(qreal                       rangeYMax           READ   rangeYMax                                        NOTIFY rangeYMaxChanged)
+    Q_PROPERTY(quint32                     rangeYIndex         READ   rangeYIndex         WRITE setRangeYIndex         NOTIFY rangeYIndexChanged)
+    Q_PROPERTY(quint32                     rangeXIndex         READ   rangeXIndex         WRITE setRangeXIndex         NOTIFY rangeXIndexChanged)
+    Q_PROPERTY(qreal                       rangeXMs            READ   rangeXMs                                         NOTIFY rangeXIndexChanged)
+    Q_PROPERTY(int                         plotPixelWidth      READ   plotPixelWidth      WRITE setPlotPixelWidth      NOTIFY plotPixelWidthChanged)
+    Q_PROPERTY(MAVLinkInspectorController* inspectorController READ   inspectorController WRITE setInspectorController                              REQUIRED)
+    // clang-format on
 
 public:
-    explicit MAVLinkChartController(QObject *parent = nullptr);
+    explicit MAVLinkChartController(QObject* parent = nullptr);
     ~MAVLinkChartController();
 
-    Q_INVOKABLE void addSeries(QGCMAVLinkMessageField *field, QAbstractSeries *series);
-    Q_INVOKABLE void delSeries(QGCMAVLinkMessageField *field);
+    Q_INVOKABLE void addSeries(QGCMAVLinkMessageField* field, QAbstractSeries* series);
+    Q_INVOKABLE void delSeries(QGCMAVLinkMessageField* field);
 
-    void setInspectorController(MAVLinkInspectorController *inspectorController);
-    MAVLinkInspectorController *inspectorController() const { return _inspectorController; }
+    void setInspectorController(MAVLinkInspectorController* inspectorController);
+    MAVLinkInspectorController* inspectorController() const { return _inspectorController; }
     QVariantList chartFields() const { return _chartFields; }
     qreal rangeXMin() const { return _rangeXMin; }
     qreal rangeXMax() const { return _rangeXMax; }
@@ -71,15 +73,15 @@ private slots:
 private:
     void _resetFieldBucketing();
     int _chartIndex = 0;
-    MAVLinkInspectorController *_inspectorController = nullptr;
-    QTimer *_updateSeriesTimer = nullptr;
+    MAVLinkInspectorController* _inspectorController = nullptr;
+    QTimer* _updateSeriesTimer = nullptr;
 
     qreal _rangeXMin = 0;
     qreal _rangeXMax = 0;
     qreal _rangeYMin = 0;
     qreal _rangeYMax = 1;
-    quint32 _rangeXIndex = 0;   ///< 5 Seconds
-    quint32 _rangeYIndex = 0;   ///< Auto Range
+    quint32 _rangeXIndex = 0;  ///< 5 Seconds
+    quint32 _rangeYIndex = 0;  ///< Auto Range
     int _plotPixelWidth = 0;
     QVariantList _chartFields;
 

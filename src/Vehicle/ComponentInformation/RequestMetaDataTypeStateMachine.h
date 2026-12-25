@@ -1,11 +1,11 @@
 #pragma once
 
-#include "QGCStateMachine.h"
+#include <QtCore/QElapsedTimer>
+
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
+#include "QGCStateMachine.h"
 #include "VehicleTypes.h"
-
-#include <QtCore/QElapsedTimer>
 class Vehicle;
 class ComponentInformationManager;
 class CompInfo;
@@ -24,14 +24,15 @@ public:
         int compInfoRequest;
         int metaDataDownload;
         int translation;
+        /// How long an FTP download runs before its projected duration is trusted to abort it as too slow
+        int slowDownloadCheck;
     };
 
     /// Vehicle gives a message request up by itself, after three command attempts and the wait for the message
     /// at the latest (about 6.7 s). The request timeout is a backstop above that.
-    static constexpr Timeouts defaultTimeouts{8000, 30000, 15000};
+    static constexpr Timeouts defaultTimeouts{8000, 30000, 15000, 5000};
 
-    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr,
-                                             const Timeouts& timeouts = defaultTimeouts);
+    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr, const Timeouts& timeouts = defaultTimeouts);
     ~RequestMetaDataTypeStateMachine() override;
 
     void request(CompInfo* compInfo);
@@ -63,17 +64,18 @@ private:
     bool _shouldSkipTranslation() const;
 
     // Download helpers
-    void _requestFile(CompletionWaitState* state, const QString& cacheFileTag, bool crcValid, const QString& uri,
-                      QString& outputFileName, bool trackMetadataSource);
+    void _requestFile(CompletionWaitState* state, const QString& cacheFileTag, bool crcValid, const QString& uri, QString& outputFileName, bool trackMetadataSource);
     QString _downloadCompleteJsonWorker(const QString& jsonFileName, const QString& cacheFileTag, bool crcValid);
     void _ftpDownloadProgress(float progress);
     static bool _uriIsMAVLinkFTP(const QString& uri);
+    static QString _uriForLogging(const QString& uri);
 
     // What a state that is left gives up, so that nothing of it reaches a later state
     void _cancelMessageRequest();
     void _cancelTransfer();
 
-    enum class MetadataSource {
+    enum class MetadataSource
+    {
         None,
         Cache,
         FTP,
@@ -102,6 +104,7 @@ private:
     bool _jsonMetadataCrcValid = false;
     QString _jsonTranslationFileName;
 
+    const int _slowDownloadCheckMs;
     Transfer _transferInFlight = Transfer::None;
     QElapsedTimer _downloadStartTime;
     MetadataSource _metadataSource = MetadataSource::None;

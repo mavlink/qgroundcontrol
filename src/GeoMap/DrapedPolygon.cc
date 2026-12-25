@@ -4,10 +4,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <mapbox/earcut.hpp>
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include <mapbox/earcut.hpp>
 
 #include <QtCore/QRectF>
 #include <QtCore/QVarLengthArray>
@@ -56,8 +57,7 @@ bool segmentTouches(const QPointF& from, const QPointF& to, const QRectF& rect)
         last = std::min(last, std::max(atLow, atHigh));
         return first <= last;
     };
-    return clipAxis(from.x(), to.x() - from.x(), rect.left(), rect.right()) &&
-           clipAxis(from.y(), to.y() - from.y(), rect.top(), rect.bottom());
+    return clipAxis(from.x(), to.x() - from.x(), rect.left(), rect.right()) && clipAxis(from.y(), to.y() - from.y(), rect.top(), rect.bottom());
 }
 
 Corners counterClockwise(const Corners& corners)
@@ -74,8 +74,7 @@ double heightOn(const PatchMesh::Triangle& triangle, const QPointF& point)
     }
     const double weight1 = cross(triangle.corners[0], point, triangle.corners[2]) / area;
     const double weight2 = cross(triangle.corners[0], triangle.corners[1], point) / area;
-    return triangle.heights[0] + ((triangle.heights[1] - triangle.heights[0]) * weight1) +
-           ((triangle.heights[2] - triangle.heights[0]) * weight2);
+    return triangle.heights[0] + ((triangle.heights[1] - triangle.heights[0]) * weight1) + ((triangle.heights[2] - triangle.heights[0]) * weight2);
 }
 
 /// A simple polygon as counterclockwise triangles. ring has its outer ring first, then its holes: ringStarts is where
@@ -105,8 +104,7 @@ QList<Corners> triangulate(const QList<QPointF>& ring, const QList<qsizetype>& r
 
 QRectF united(const QRectF& a, const QRectF& b)
 {
-    return QRectF(QPointF(std::min(a.left(), b.left()), std::min(a.top(), b.top())),
-                  QPointF(std::max(a.right(), b.right()), std::max(a.bottom(), b.bottom())));
+    return QRectF(QPointF(std::min(a.left(), b.left()), std::min(a.top(), b.top())), QPointF(std::max(a.right(), b.right()), std::max(a.bottom(), b.bottom())));
 }
 
 /// The part of the subject triangle inside the clip triangle, both counterclockwise (Sutherland-Hodgman)
@@ -246,8 +244,7 @@ Shape::Shape(const QList<QPointF>& ring, bool closed, const QList<QList<QPointF>
         // Ear clipping leaves long thin parts: one is listed only in the cells it crosses, not all those of its bounds
         for (int band = _band(bounds.top()); band <= _band(bounds.bottom()); band++) {
             const double bandTop = _bounds.top() + (band * bandHeight);
-            const std::optional<std::pair<double, double>> extent =
-                xExtentInBand(_parts[part], bandTop, bandTop + bandHeight);
+            const std::optional<std::pair<double, double>> extent = xExtentInBand(_parts[part], bandTop, bandTop + bandHeight);
             if (!extent) {
                 continue;
             }
@@ -274,8 +271,7 @@ bool Shape::_crossesItself() const
             for (qsizetype j = i + 1; j < edges.count(); j++) {
                 const qsizetype other = edges[j];
                 // Edges that share a vertex meet without crossing; two that share several bands are tested in the first
-                if ((_edgeEnds[edge] == other) || (_edgeEnds[other] == edge) ||
-                    (band != std::max(firstBand[static_cast<size_t>(edge)], firstBand[static_cast<size_t>(other)]))) {
+                if ((_edgeEnds[edge] == other) || (_edgeEnds[other] == edge) || (band != std::max(firstBand[static_cast<size_t>(edge)], firstBand[static_cast<size_t>(other)]))) {
                     continue;
                 }
                 const QPointF& otherFrom = _ring[other];
@@ -316,8 +312,7 @@ bool Shape::_contains(const QPointF& point) const
     for (const qsizetype edge : _bandEdges[_band(point.y())]) {
         const QPointF& from = _ring[edge];
         const QPointF& to = _edgeEnd(edge);
-        if (((from.y() > point.y()) != (to.y() > point.y())) &&
-            (point.x() < (from.x() + ((to.x() - from.x()) * (point.y() - from.y()) / (to.y() - from.y()))))) {
+        if (((from.y() > point.y()) != (to.y() > point.y())) && (point.x() < (from.x() + ((to.x() - from.x()) * (point.y() - from.y()) / (to.y() - from.y()))))) {
             inside = !inside;
         }
     }
@@ -353,8 +348,7 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
         Vertex* vertex = piece.area.data();
         for (const PatchMesh::Triangle& triangle : surface) {
             for (int corner = 0; corner < 3; corner++) {
-                *vertex++ =
-                    Vertex{triangle.corners[corner].x(), triangle.corners[corner].y(), triangle.heights[corner]};
+                *vertex++ = Vertex{triangle.corners[corner].x(), triangle.corners[corner].y(), triangle.heights[corner]};
             }
         }
         return piece;
@@ -392,8 +386,7 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
             if (first <= last) {
                 crossed = true;
                 for (const double fraction : {first, last}) {
-                    piece.crossings.append(
-                        Crossing{edge, fraction, heightOn(triangle, from + ((to - from) * fraction))});
+                    piece.crossings.append(Crossing{edge, fraction, heightOn(triangle, from + ((to - from) * fraction))});
                 }
             }
         }
@@ -404,8 +397,7 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
         if (!crossed) {
             if (_contains(triangle.corners[0])) {
                 for (int corner = 0; corner < 3; corner++) {
-                    piece.area.append(
-                        Vertex{triangle.corners[corner].x(), triangle.corners[corner].y(), triangle.heights[corner]});
+                    piece.area.append(Vertex{triangle.corners[corner].x(), triangle.corners[corner].y(), triangle.heights[corner]});
                 }
             }
             continue;
@@ -433,8 +425,7 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
     return piece;
 }
 
-QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
-                             const std::function<double(const QPointF&)>& heightAt) const
+QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings, const std::function<double(const QPointF&)>& heightAt) const
 {
     QList<Vertex> vertices;
     if (!isValid()) {
@@ -444,12 +435,10 @@ QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
     for (const QList<Crossing>& pieceCrossings : crossings) {
         all.append(pieceCrossings);
     }
-    std::sort(all.begin(), all.end(), [](const Crossing& a, const Crossing& b) {
-        return (a.edge != b.edge) ? (a.edge < b.edge) : (a.fraction < b.fraction);
-    });
+    std::sort(all.begin(), all.end(), [](const Crossing& a, const Crossing& b) { return (a.edge != b.edge) ? (a.edge < b.edge) : (a.fraction < b.fraction); });
 
     qsizetype next = 0;
-    qsizetype lineStart = 0;  // of the ring being laid, in vertices
+    qsizetype lineStart = 0;              // of the ring being laid, in vertices
     qsizetype ring = 0;
     std::optional<double> pathEndHeight;  // of an open path's last vertex, where the surface covers it
     for (qsizetype edge = 0; edge < _edgeCount(); edge++) {
@@ -462,8 +451,7 @@ QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
         }
         const QPointF& from = _ring[edge];
         const QPointF& to = _edgeEnd(edge);
-        const bool startsOnSurface =
-            (next < all.count()) && (all[next].edge == edge) && (all[next].fraction <= kSameFraction);
+        const bool startsOnSurface = (next < all.count()) && (all[next].edge == edge) && (all[next].fraction <= kSameFraction);
         double previousFraction = -1.0;
         if (!startsOnSurface) {
             vertices.append(Vertex{from.x(), from.y(), heightAt ? heightAt(from) : 0.0});

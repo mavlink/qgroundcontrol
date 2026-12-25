@@ -1,15 +1,18 @@
 #include "ShapeFileHelper.h"
+
 #include "KMLHelper.h"
-#include "SHPFileHelper.h"
 #include "QGCLoggingCategory.h"
+#include "SHPFileHelper.h"
 
 QGC_LOGGING_CATEGORY(ShapeFileHelperLog, "Utilities.ShapeFileHelper")
 
 namespace {
+
 constexpr const char* _shapeFileErrorPrefix = QT_TRANSLATE_NOOP("ShapeFileHelper", "Shape file load failed. %1");
+
 }
 
-ShapeFileHelper::ShapeFileType ShapeFileHelper::_getShapeFileType(const QString &file, QString &errorString)
+ShapeFileHelper::ShapeFileType ShapeFileHelper::_getShapeFileType(const QString& file, QString& errorString)
 {
     errorString.clear();
 
@@ -21,14 +24,13 @@ ShapeFileHelper::ShapeFileType ShapeFileHelper::_getShapeFileType(const QString 
         // Strip leading dots for user-friendly error message
         const QString kmlExt = QString(kmlFileExtension).mid(1);
         const QString shpExt = QString(shpFileExtension).mid(1);
-        errorString = tr(_shapeFileErrorPrefix)
-                          .arg(tr("Unsupported file type. Only %1 and %2 are supported.").arg(kmlExt, shpExt));
+        errorString = tr(_shapeFileErrorPrefix).arg(tr("Unsupported file type. Only %1 and %2 are supported.").arg(kmlExt, shpExt));
     }
 
     return ShapeFileType::None;
 }
 
-ShapeFileHelper::ShapeType ShapeFileHelper::determineShapeType(const QString &file, QString &errorString)
+ShapeFileHelper::ShapeType ShapeFileHelper::determineShapeType(const QString& file, QString& errorString)
 {
     errorString.clear();
 
@@ -43,7 +45,7 @@ ShapeFileHelper::ShapeType ShapeFileHelper::determineShapeType(const QString &fi
     }
 }
 
-int ShapeFileHelper::getEntityCount(const QString &file, QString &errorString)
+int ShapeFileHelper::getEntityCount(const QString& file, QString& errorString)
 {
     errorString.clear();
 
@@ -58,7 +60,7 @@ int ShapeFileHelper::getEntityCount(const QString &file, QString &errorString)
     }
 }
 
-bool ShapeFileHelper::loadPolygonsFromFile(const QString &file, QList<QList<QGeoCoordinate>> &polygons, QString &errorString, double filterMeters)
+bool ShapeFileHelper::loadPolygonsFromFile(const QString& file, QList<QList<QGeoCoordinate>>& polygons, QString& errorString, double filterMeters)
 {
     errorString.clear();
     polygons.clear();
@@ -74,7 +76,7 @@ bool ShapeFileHelper::loadPolygonsFromFile(const QString &file, QList<QList<QGeo
     }
 }
 
-bool ShapeFileHelper::loadPolylinesFromFile(const QString &file, QList<QList<QGeoCoordinate>> &polylines, QString &errorString, double filterMeters)
+bool ShapeFileHelper::loadPolylinesFromFile(const QString& file, QList<QList<QGeoCoordinate>>& polylines, QString& errorString, double filterMeters)
 {
     errorString.clear();
     polylines.clear();
@@ -90,7 +92,7 @@ bool ShapeFileHelper::loadPolylinesFromFile(const QString &file, QList<QList<QGe
     }
 }
 
-bool ShapeFileHelper::loadPointsFromFile(const QString &file, QList<QGeoCoordinate> &points, QString &errorString)
+bool ShapeFileHelper::loadPointsFromFile(const QString& file, QList<QGeoCoordinate>& points, QString& errorString)
 {
     errorString.clear();
     points.clear();
@@ -108,12 +110,12 @@ bool ShapeFileHelper::loadPointsFromFile(const QString &file, QList<QGeoCoordina
 
 QStringList ShapeFileHelper::fileDialogKMLFilters()
 {
-    static const QStringList filters = QStringList(tr("KML Files (*%1)").arg(kmlFileExtension));
+    static const QStringList filters = QStringList(tr("KML Files") + QStringLiteral(" (*%1)").arg(kmlFileExtension));
     return filters;
 }
 
 QStringList ShapeFileHelper::fileDialogKMLOrSHPFilters()
 {
-    static const QStringList filters = QStringList(tr("KML/SHP Files (*%1 *%2)").arg(kmlFileExtension, shpFileExtension));
+    static const QStringList filters = QStringList(tr("KML/SHP Files") + QStringLiteral(" (*%1 *%2)").arg(kmlFileExtension, shpFileExtension));
     return filters;
 }

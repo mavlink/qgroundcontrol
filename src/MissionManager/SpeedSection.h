@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Section.h"
 #include "Fact.h"
+#include "Section.h"
 
 class PlanMasterController;
 class QmlObjectListModel;
@@ -13,40 +13,43 @@ class SpeedSection : public Section
 public:
     SpeedSection(PlanMasterController* masterController, QObject* parent = nullptr);
 
-    Q_PROPERTY(bool     specifyFlightSpeed  READ specifyFlightSpeed WRITE setSpecifyFlightSpeed NOTIFY specifyFlightSpeedChanged)
-    Q_PROPERTY(Fact*    flightSpeed         READ flightSpeed                                    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(Fact* flightSpeed READ flightSpeed CONSTANT)
 
-    bool    specifyFlightSpeed      (void) const { return _specifyFlightSpeed; }
-    Fact*   flightSpeed             (void) { return &_flightSpeedFact; }
-    void    setSpecifyFlightSpeed   (bool specifyFlightSpeed);
+    Q_PROPERTY(bool specifyFlightSpeed READ specifyFlightSpeed WRITE setSpecifyFlightSpeed NOTIFY specifyFlightSpeedChanged)
+    // clang-format on
+
+    bool specifyFlightSpeed(void) const { return _specifyFlightSpeed; }
+    Fact* flightSpeed(void) { return &_flightSpeedFact; }
+    void setSpecifyFlightSpeed(bool specifyFlightSpeed);
 
     ///< Signals specifiedFlightSpeedChanged
     ///< @return The flight speed specified by this item, NaN if not specified
     double specifiedFlightSpeed(void) const;
 
     // Overrides from Section
-    bool available          (void) const override { return _available; }
-    bool dirty              (void) const override { return _dirty; }
-    void setAvailable       (bool available) override;
-    void setDirty           (bool dirty) override;
-    bool scanForSection     (QmlObjectListModel* visualItems, int scanIndex) override;
-    void appendSectionItems (QList<MissionItem*>& items, QObject* missionItemParent, int& seqNum) override;
-    int  itemCount          (void) const override;
-    bool settingsSpecified  (void) const override;
+    bool available(void) const override { return _available; }
+    bool dirty(void) const override { return _dirty; }
+    void setAvailable(bool available) override;
+    void setDirty(bool dirty) override;
+    bool scanForSection(QmlObjectListModel* visualItems, int scanIndex) override;
+    void appendSectionItems(QList<MissionItem*>& items, QObject* missionItemParent, int& seqNum) override;
+    int itemCount(void) const override;
+    bool settingsSpecified(void) const override;
 
 signals:
-    void specifyFlightSpeedChanged      (bool specifyFlightSpeed);
-    void specifiedFlightSpeedChanged    (double flightSpeed);
+    void specifyFlightSpeedChanged(bool specifyFlightSpeed);
+    void specifiedFlightSpeedChanged(double flightSpeed);
 
 private slots:
     void _updateSpecifiedFlightSpeed(void);
-    void _flightSpeedChanged        (void);
+    void _flightSpeedChanged(void);
 
 private:
-    bool    _available;
-    bool    _dirty;
-    bool    _specifyFlightSpeed;
-    Fact    _flightSpeedFact;
+    bool _available;
+    bool _dirty;
+    bool _specifyFlightSpeed;
+    Fact _flightSpeedFact;
 
     static QMap<QString, FactMetaData*> _metaDataMap;
 

@@ -33,8 +33,8 @@ constexpr qint64 kMaxStreamStepUs = 1000000;
 /// keyframe it starts on. FFmpeg needs 2048 bytes to tell a format.
 /// Not for MPEG-TS, whose streams FFmpeg finds by reading it: a read too short to meet the video plays none.
 constexpr int kDescribedStreamProbeBytes = 8192;
-/// Android keeps FFmpeg's default, untried: its MediaCodec decoders are given the picture size as they are created,
-/// which is before a short read has met it.
+/// Android keeps FFmpeg's default, untried: a MediaCodec decoder, which the user can still ask Qt for
+/// (VideoBackend::configureQtMultimedia()), is given the picture size as it is created, before a short read has met it.
 #ifdef Q_OS_ANDROID
 constexpr bool kShortProbe = false;
 #else
@@ -43,7 +43,7 @@ constexpr bool kShortProbe = true;
 
 constexpr const char* kRtspTransportEnv = "QT_FFMPEG_RTSP_TRANSPORT";
 
-/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.0:
+/// Qt's FFmpeg player takes the RTSP transport from the environment alone, as it loads a source (seen in Qt 6.12.1:
 /// loadMedia(), qtmultimedia/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegmediadataholder.cpp); QPlaybackOptions
 /// has no transport. A stream opening at the same time may get the other's, which costs it no more than FFmpeg's own
 /// fallback from UDP to TCP. Once QPlaybackOptions carries the transport (Qt's QTBUG-117074 asks for a way to choose
@@ -73,14 +73,13 @@ QtMultimediaVideoReceiver::QtMultimediaVideoReceiver(QObject* parent)
     (void) connect(_recorder, &QtVideoRecorder::recordingStarted, this, &QtMultimediaVideoReceiver::recordingStarted);
     (void) connect(_recorder, &QtVideoRecorder::recordingFinished, this, &QtMultimediaVideoReceiver::recordingFinished);
     // Each file's times start at its first frame, also after a format that failed to encode.
-    (void) connect(_recorder->mediaRecorder(), &QMediaRecorder::recorderStateChanged, this,
-                   [this](QMediaRecorder::RecorderState state) {
-                       if (state == QMediaRecorder::RecordingState) {
-                           _sinceRecordingStarted.invalidate();
-                           _lastRecordedUs = -1;
-                           _lastStreamUs = -1;
-                       }
-                   });
+    (void) connect(_recorder->mediaRecorder(), &QMediaRecorder::recorderStateChanged, this, [this](QMediaRecorder::RecorderState state) {
+        if (state == QMediaRecorder::RecordingState) {
+            _sinceRecordingStarted.invalidate();
+            _lastRecordedUs = -1;
+            _lastStreamUs = -1;
+        }
+    });
 }
 
 QtMultimediaVideoReceiver::~QtMultimediaVideoReceiver()
@@ -107,8 +106,7 @@ void QtMultimediaVideoReceiver::onVideoOutputChanged()
     _watchdog.excuseSinkSilence(StreamWatchdog::now());
 }
 
-void QtMultimediaVideoReceiver::beginRecording(const QString& file, FileFormat format,
-                                               const RecordingEncoding& encoding)
+void QtMultimediaVideoReceiver::beginRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding)
 {
     if (_recorder->active()) {
         qCWarning(QtMultimediaVideoReceiverLog) << "Not recording" << name() << "to" << file << "- recording already";
@@ -153,7 +151,7 @@ void QtMultimediaVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& 
 {
     _player = new QMediaPlayer(this);
     QPlaybackOptions options;
-    options.setNetworkTimeout(_sessionConfig.timeout);
+    options.setNetworkTimeout(networkTimeout());
     if (_sessionConfig.lowLatency) {
         options.setPlaybackIntent(QPlaybackOptions::PlaybackIntent::LowLatencyStreaming);
     }
@@ -162,8 +160,7 @@ void QtMultimediaVideoReceiver::openSession(const VideoStreamUri::FFmpegSource& 
     }
     _player->setPlaybackOptions(options);
     (void) connect(_player, &QMediaPlayer::mediaStatusChanged, this, &QtMultimediaVideoReceiver::_onMediaStatusChanged);
-    (void) connect(_player, &QMediaPlayer::errorOccurred, this,
-                   [this](QMediaPlayer::Error, const QString& errorString) { fail(errorString); });
+    (void) connect(_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& errorString) { fail(errorString); });
     _bindVideoSink();
     if (source.url.scheme().compare(QStringLiteral("rtsp"), Qt::CaseInsensitive) == 0) {
         setRtspTransport(source.rtspOverTcp);
@@ -212,8 +209,7 @@ void QtMultimediaVideoReceiver::_bindVideoSink()
     QVideoSink* const sink = videoSink();
     (void) disconnect(_frameConnection);
     if (sink) {
-        _frameConnection =
-            connect(sink, &QVideoSink::videoFrameChanged, this, &QtMultimediaVideoReceiver::_onVideoFrame);
+        _frameConnection = connect(sink, &QVideoSink::videoFrameChanged, this, &QtMultimediaVideoReceiver::_onVideoFrame);
     }
     if (_player) {
         _player->setVideoSink(sink);
@@ -226,17 +222,17 @@ void QtMultimediaVideoReceiver::_bindVideoSink()
 void QtMultimediaVideoReceiver::_onMediaStatusChanged(QMediaPlayer::MediaStatus status)
 {
     switch (status) {
-        case QMediaPlayer::BufferedMedia:
-            _supervisor->sessionStreaming();
-            break;
-        case QMediaPlayer::EndOfMedia:
-            fail(tr("the stream ended"));
-            break;
-        case QMediaPlayer::InvalidMedia:
-            fail(_player ? _player->errorString() : QString());
-            break;
-        default:
-            break;
+    case QMediaPlayer::BufferedMedia:
+        _supervisor->sessionStreaming();
+        break;
+    case QMediaPlayer::EndOfMedia:
+        fail(tr("the stream ended"));
+        break;
+    case QMediaPlayer::InvalidMedia:
+        fail(_player ? _player->errorString() : QString());
+        break;
+    default:
+        break;
     }
 }
 
@@ -246,12 +242,9 @@ void QtMultimediaVideoReceiver::_onVideoFrame(const QVideoFrame& frame)
     if (!_player || !frame.isValid()) {
         return;
     }
-    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
     ++_frames;
     _gpuFrames = (frame.handleType() != QVideoFrame::NoHandle);
-    setVideoSize(presentedSize(frame));
-    _supervisor->sessionStreaming();
-    setDecoding(true);
+    noteShownFrame(frame);
     _recordFrame(frame);
 }
 
@@ -265,8 +258,7 @@ void QtMultimediaVideoReceiver::_recordFrame(const QVideoFrame& frame)
     }
     // A frame of its own: its times are the recording's, not the stream's, and copies of a frame share them.
     QVideoFrame recorded = SharedVideoFrame::withOwnMetadata(frame);
-    const qint64 recordedUs = recordingTimeUs(_lastRecordedUs, _lastStreamUs, frame.startTime(),
-                                              _sinceRecordingStarted.nsecsElapsed() / 1000);
+    const qint64 recordedUs = recordingTimeUs(_lastRecordedUs, _lastStreamUs, frame.startTime(), _sinceRecordingStarted.nsecsElapsed() / 1000);
     recorded.setStartTime(recordedUs);
     recorded.setEndTime(-1);
     // One the encoder can't take yet is dropped, as the display drops a frame it can't show in time.
@@ -276,16 +268,14 @@ void QtMultimediaVideoReceiver::_recordFrame(const QVideoFrame& frame)
     }
 }
 
-qint64 QtMultimediaVideoReceiver::recordingTimeUs(qint64 lastRecordedUs, qint64 lastStreamUs, qint64 streamUs,
-                                                  qint64 arrivalUs)
+qint64 QtMultimediaVideoReceiver::recordingTimeUs(qint64 lastRecordedUs, qint64 lastStreamUs, qint64 streamUs, qint64 arrivalUs)
 {
     if (lastRecordedUs < 0) {
         return arrivalUs;
     }
     // Frames queued while the GUI thread was busy arrive together, so they take the stream's spacing.
     const qint64 streamStepUs = ((streamUs >= 0) && (lastStreamUs >= 0)) ? (streamUs - lastStreamUs) : -1;
-    const qint64 timeUs =
-        ((streamStepUs > 0) && (streamStepUs < kMaxStreamStepUs)) ? (lastRecordedUs + streamStepUs) : arrivalUs;
+    const qint64 timeUs = ((streamStepUs > 0) && (streamStepUs < kMaxStreamStepUs)) ? (lastRecordedUs + streamStepUs) : arrivalUs;
     return std::max(timeUs, lastRecordedUs + kMinFrameStepUs);
 }
 
@@ -302,8 +292,7 @@ void QtMultimediaVideoReceiver::sampleSession()
     stats.hardwareDecoder = _gpuFrames;
     stats.gpuPath = _gpuFrames ? QStringLiteral("GPU") : QStringLiteral("CPU");
     const auto codec = _player->metaData().value(QMediaMetaData::VideoCodec).value<QMediaFormat::VideoCodec>();
-    stats.codec =
-        (codec == QMediaFormat::VideoCodec::Unspecified) ? QString() : QMediaFormat::videoCodecDescription(codec);
+    stats.codec = (codec == QMediaFormat::VideoCodec::Unspecified) ? QString() : QMediaFormat::videoCodecDescription(codec);
     // The player doesn't tell how many bytes it received, so there is no bitrate.
     VideoStreamStatsMeter::Counters counters;
     counters.framesDisplayed = _frames;

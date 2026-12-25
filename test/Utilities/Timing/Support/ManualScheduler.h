@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QPointer>
-
 #include <map>
+
+#include <QtCore/QPointer>
 
 #include "RuntimeScheduler.h"
 
@@ -20,6 +20,8 @@ public:
     void cancel(TaskId task) override;
     bool advanceToUs(quint64 targetUs);
     bool advanceBy(std::chrono::microseconds duration);
+    /// Run the next live deadline, leaving time unchanged if none is within maxDelay.
+    bool advanceToNext(std::chrono::microseconds maxDelay);
     qsizetype pendingCount() const;
 
 private:

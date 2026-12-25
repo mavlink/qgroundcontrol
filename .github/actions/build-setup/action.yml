@@ -83,22 +83,11 @@ runs:
       with:
         remove-android: ${{ inputs.mode != 'android' }}
 
+    # The cmake group has the CMake and Ninja that local builds use; the environment comes first on PATH.
     - id: python
       uses: ./.github/actions/setup-python
       with:
-        groups: ${{ inputs.python-groups }}
-
-    # The one CMake and Ninja for CI builds. After setup-python, so they precede the CMake and
-    # Ninja that the build and dev groups add to tools/.venv (local development keeps those).
-    - id: cmake
-      uses: lukka/get-cmake@fffaaafeea488556c2c12dad60690008bc1caacb # v4.4.2
-      with:
-        cmakeVersion: ${{ steps.plan.outputs.cmake_version }}
-        ninjaVersion: ${{ steps.plan.outputs.ninja_version }}
-        # Copilot sessions (event "dynamic") cannot write the cache, and the input covers both
-        # restore and save; they download the two binaries instead.
-        useCloudCache: ${{ github.event_name != 'dynamic' }}
-        useLocalCache: false
+        groups: ${{ inputs.python-groups }},cmake
 
     # setup-gradle needs the java executable, which RunsOn's Windows image does not provide.
     - name: Setup Java Environment
@@ -183,7 +172,7 @@ runs:
     - name: Setup MSVC environment (Windows desktop)
       id: msvc
       if: inputs.mode == 'desktop' && runner.os == 'Windows'
-      uses: TheMrMilchmann/setup-msvc-dev@368ef7d1ee4d1171b31d4a7f67f4d954f903f5a9 # v4.1.0
+      uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ steps.plan.outputs.msvc_arch }}
 
@@ -199,17 +188,9 @@ runs:
           echo "Renamed Git link.exe to prevent Rust linker conflict"
         fi
 
-    # Off macOS the plan step pointed ANDROID_SDK_ROOT at $RUNNER_TEMP/android-sdk.
-    - name: Setup Android Environment
-      id: android
-      if: inputs.mode == 'android'
-      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-      with:
-        cmdline-tools-version: ${{ steps.plan.outputs.cmdline_tools }}
-        packages: ''
-        log-accepted-android-sdk-licenses: false
-
-    # Installs build-config.json's NDK, platform, and build-tools versions.
+    # Installs build-config.json's command-line tools, NDK, platform, and build-tools versions into
+    # ANDROID_SDK_ROOT: the image's SDK on macOS, else the $RUNNER_TEMP/android-sdk the plan step chose.
+    # Not cached: the compiler caches need the space in GitHub's 10 GB more (#14474).
     - name: Install Android SDK / NDK / Tools
       id: android-sdk
       if: inputs.mode == 'android'
@@ -269,8 +250,6 @@ runs:
         QT_ANDROID_ARM64_V8A_SOURCE: ${{ steps.qt-android-arm64.outputs.source }}
         QT_ANDROID_ARMV7_SOURCE: ${{ steps.qt-android-armv7.outputs.source }}
         QT_ANDROID_X86_64_SOURCE: ${{ steps.qt-android-x86_64.outputs.source }}
-        CMAKE_VERSION: ${{ steps.plan.outputs.cmake_version }}
-        NINJA_VERSION: ${{ steps.plan.outputs.ninja_version }}
         XCODE_VERSION: ${{ steps.plan.outputs.xcode_version }}
         JDK_VERSION: ${{ steps.java.outputs.version }}
         JDK_REQUESTED: ${{ steps.plan.outputs.java_version }}

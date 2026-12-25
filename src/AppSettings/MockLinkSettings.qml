@@ -11,11 +11,11 @@ ColumnLayout {
     function saveSettings() {
         subEditConfig.firmware = firmwareTypeCombo.selectedFirmware
         if (firmwareTypeCombo.apmFirmwareSelected) {
-            if (vehicleTypeCombo.currentIndex === 1) {
-                subEditConfig.vehicle = MAVLinkEnums.MAV_TYPE_FIXED_WING
-            } else {
-                subEditConfig.vehicle = MAVLinkEnums.MAV_TYPE_QUADROTOR
-            }
+            subEditConfig.vehicle = vehicleTypeCombo.selectedVehicle
+            subEditConfig.firmwareVersion = apmFirmwareVersionCombo.currentText
+        } else {
+            subEditConfig.vehicle = MAVLinkEnums.MAV_TYPE_QUADROTOR
+            subEditConfig.firmwareVersion = ""
         }
         subEditConfig.sendStatus = sendStatus.checked
         subEditConfig.apmStartFreshParams = apmStartFreshParams.checked
@@ -53,11 +53,8 @@ ColumnLayout {
             firmwareIndex = 0
         }
         firmwareTypeCombo.currentIndex = firmwareIndex
-        if (subEditConfig.vehicle === MAVLinkEnums.MAV_TYPE_FIXED_WING) {
-            vehicleTypeCombo.currentIndex = 1
-        } else {
-            vehicleTypeCombo.currentIndex = 0
-        }
+        vehicleTypeCombo.currentIndex = Math.max(vehicleTypeCombo._vehicleValues.indexOf(subEditConfig.vehicle), 0)
+        apmFirmwareVersionCombo.currentIndex = Math.max(apmFirmwareVersionCombo.model.indexOf(subEditConfig.firmwareVersion), 0)
         videoStreamTypeCombo.currentIndex = subEditConfig.videoStreamType
         homeLocationCombo.currentIndex = subEditConfig.homeLocation
     }
@@ -118,6 +115,9 @@ ColumnLayout {
             if (QGroundControl.apmFirmwareSupported) {
                 entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, name: qsTr("ArduPilot") })
             }
+            if (QGroundControl.betaflightFirmwareSupported) {
+                entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_BETAFLIGHT, name: qsTr("Betaflight") })
+            }
             entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_GENERIC, name: qsTr("Generic MAVLink") })
             return entries
         }
@@ -127,11 +127,28 @@ ColumnLayout {
     }
 
     LabelledComboBox {
-        id:                     vehicleTypeCombo
-        Layout.fillWidth:  true
-        label:                  qsTr("Vehicle Type")
-        model:                  [ qsTr("ArduCopter"), qsTr("ArduPlane") ]
-        visible:                firmwareTypeCombo.apmFirmwareSelected
+        id: vehicleTypeCombo
+        Layout.fillWidth: true
+        label: qsTr("Vehicle Type")
+        model: _vehicleEntries.map(entry => entry.name)
+        visible: firmwareTypeCombo.apmFirmwareSelected
+
+        readonly property var _vehicleEntries: [
+            { value: MAVLinkEnums.MAV_TYPE_QUADROTOR, name: qsTr("ArduCopter") },
+            { value: MAVLinkEnums.MAV_TYPE_FIXED_WING, name: qsTr("ArduPlane") },
+            { value: MAVLinkEnums.MAV_TYPE_SUBMARINE, name: qsTr("ArduSub") },
+            { value: MAVLinkEnums.MAV_TYPE_GROUND_ROVER, name: qsTr("ArduRover") }
+        ]
+        readonly property var _vehicleValues: _vehicleEntries.map(entry => entry.value)
+        readonly property int selectedVehicle: _vehicleValues[Math.max(currentIndex, 0)]
+    }
+
+    LabelledComboBox {
+        id: apmFirmwareVersionCombo
+        Layout.fillWidth: true
+        label: qsTr("Firmware Version")
+        model: QGroundControl.mockLinkApmFirmwareVersions(vehicleTypeCombo.selectedVehicle)
+        visible: firmwareTypeCombo.apmFirmwareSelected
     }
 
     LabelledComboBox {

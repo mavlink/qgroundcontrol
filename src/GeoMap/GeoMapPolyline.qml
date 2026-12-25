@@ -4,8 +4,8 @@ import QtQuick.Shapes
 import QGroundControl
 import QGroundControl.GeoMap
 
-/// Line through a coordinate list, open; GeoMapPolylineVisuals is the full
-/// QGCMapPolylineVisuals counterpart (adds drag and split handles).
+/// Line through a coordinate list, open; GeoMapPolylineVisuals adds drag and
+/// split handles.
 /// Lies on the terrain by default, following the ground between the vertices
 /// (see GeoMapDrapedArea); set altitudeMode to GeoMapItem.Absolute to render
 /// flat at the vertex coordinates' altitude.

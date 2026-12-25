@@ -103,6 +103,12 @@ Item {
             var scaleLinePixelLength = 100
             var leftCoord  = mapControl.toCoordinate(Qt.point(0, control.y), false /* clipToViewPort */)
             var rightCoord = mapControl.toCoordinate(Qt.point(scaleLinePixelLength, control.y), false /* clipToViewPort */)
+            // A GeoMap resolves screen points against its rendered terrain, which streams in after the
+            // map opens: retry until the picks land, or the scale would stay empty until the next zoom
+            if (!leftCoord.isValid || !rightCoord.isValid) {
+                retryTimer.start()
+                return
+            }
             var scaleLineMeters = Math.round(leftCoord.distanceTo(rightCoord))
             if (QGroundControl.settingsManager.unitsSettings.horizontalDistanceUnits.value === UnitsSettings.HorizontalDistanceUnitsFeet) {
                 calculateFeetRatio(scaleLineMeters, scaleLinePixelLength)
@@ -122,6 +128,12 @@ Item {
     }
 
     Component.onCompleted: calculateScale()
+
+    Timer {
+        id:             retryTimer
+        interval:       250
+        onTriggered:    calculateScale()
+    }
 
     Connections {
         target: mapControl

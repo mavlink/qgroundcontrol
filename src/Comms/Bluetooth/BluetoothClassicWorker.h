@@ -1,24 +1,24 @@
 #pragma once
 
-#include "BluetoothWorker.h"
-
 #include <QtBluetooth/QBluetoothServiceDiscoveryAgent>
 #include <QtBluetooth/QBluetoothServiceInfo>
 #include <QtBluetooth/QBluetoothSocket>
+
+#include "BluetoothWorker.h"
 
 class BluetoothClassicWorker : public BluetoothWorker
 {
     Q_OBJECT
 
 public:
-    explicit BluetoothClassicWorker(const BluetoothConfiguration *config, QObject *parent = nullptr);
+    explicit BluetoothClassicWorker(const BluetoothConfiguration* config, QObject* parent = nullptr);
     ~BluetoothClassicWorker() override;
 
 protected:
     void onSetupConnection() override;
     void onConnectLink() override;
     void onDisconnectLink() override;
-    void onWriteData(const QByteArray &data) override;
+    void onWriteData(const QByteArray& data) override;
     void onServiceDiscoveryTimeout() override;
     void onResetAfterConsecutiveFailures() override;
 
@@ -28,7 +28,7 @@ private slots:
     void _onSocketReadyRead();
     void _onSocketBytesWritten(qint64 bytes);
     void _onSocketErrorOccurred(QBluetoothSocket::SocketError socketError);
-    void _onClassicServiceDiscovered(const QBluetoothServiceInfo &serviceInfo);
+    void _onClassicServiceDiscovered(const QBluetoothServiceInfo& serviceInfo);
     void _onClassicServiceDiscoveryFinished();
     void _onClassicServiceDiscoveryCanceled();
     void _onClassicServiceDiscoveryError(QBluetoothServiceDiscoveryAgent::Error error);
@@ -36,7 +36,7 @@ private slots:
 private:
     void _setupClassicSocket();
     void _startClassicServiceDiscovery();
-    void _writeClassicData(const QByteArray &data);
+    void _writeClassicData(const QByteArray& data);
 
     QPointer<QBluetoothSocket> _socket;
     QPointer<QBluetoothServiceDiscoveryAgent> _classicDiscovery;

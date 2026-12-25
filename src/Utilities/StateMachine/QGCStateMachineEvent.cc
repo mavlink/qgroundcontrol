@@ -6,5 +6,4 @@ QGCStateMachineEvent::QGCStateMachineEvent(const QString& name, const QVariant& 
     : QEvent(EventType)
     , _name(name)
     , _data(data)
-{
-}
+{}

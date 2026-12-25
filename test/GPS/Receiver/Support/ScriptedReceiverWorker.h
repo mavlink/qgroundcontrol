@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <utility>
 
 #include <QtCore/QByteArray>
@@ -20,8 +21,7 @@ class ScriptedReceiverWorker : public GPSReceiverWorker
     Q_OBJECT
 
 public:
-    ScriptedReceiverWorker(GPSReceiverWorker::TransportFactory transportFactory, GPSType type,
-                           const GPSReceiverConfig& config, QObject* parent = nullptr)
+    ScriptedReceiverWorker(GPSReceiverWorker::TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent = nullptr)
         : GPSReceiverWorker(std::move(transportFactory), type, config, parent)
         , _type(type)
         , _capturedConfig(config)
@@ -37,15 +37,30 @@ public:
 
     bool stopped() const { return _stopped; }
 
+    /// Advance the last decoded receipt without publishing a position or restarting the worker.
+    using GPSReceiverWorker::recordDecodedMessage;
+
+    void opened()
+    {
+        emit transportOpened();
+        deliverQueuedCalls();
+    }
+
     void detected(GPSType type)
     {
         emit receiverDetected(type);
         deliverQueuedCalls();
     }
 
-    void ready(const QString& identity = {})
+    void ready(const QString& identity = {}, unsigned baud = 0)
     {
-        emit receiverReady(identity);
+        emit receiverReady(identity, baud);
+        deliverQueuedCalls();
+    }
+
+    void data(const QByteArray& bytes)
+    {
+        emit dataReceived(bytes);
         deliverQueuedCalls();
     }
 
@@ -79,6 +94,12 @@ public:
         deliverQueuedCalls();
     }
 
+    void positionSetup(const QString& error)
+    {
+        emit positionSetupFinished(error);
+        deliverQueuedCalls();
+    }
+
     void fail(GPSConnectionError error, const QString& detail = {})
     {
         emit connectionError(error, detail);
@@ -102,22 +123,21 @@ class ScriptedReceiverWorkerFactory
 public:
     GPSReceiver::WorkerFactory workerFactory()
     {
-        return [this](GPSReceiverWorker::TransportFactory transportFactory, GPSType type,
-                      const GPSReceiverConfig& config, QObject* parent) {
+        return [workers = _workers](GPSReceiverWorker::TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent) {
             auto* worker = new ScriptedReceiverWorker(std::move(transportFactory), type, config, parent);
-            _workers.append(worker);
+            workers->created.append(worker);
             return worker;
         };
     }
 
-    qsizetype count() const { return _workers.size(); }
+    qsizetype count() const { return _workers->created.size(); }
 
-    ScriptedReceiverWorker* current() const { return _workers.isEmpty() ? nullptr : _workers.last().data(); }
+    ScriptedReceiverWorker* current() const { return _workers->created.isEmpty() ? nullptr : _workers->created.last().data(); }
 
     /// Completes the cancellation of retired workers, which hold their serial port until then.
     void finishRetired() const
     {
-        for (const QPointer<ScriptedReceiverWorker>& retired : _workers) {
+        for (const QPointer<ScriptedReceiverWorker>& retired : std::as_const(_workers->created)) {
             if (retired && retired->stopped()) {
                 retired->finish();
             }
@@ -126,7 +146,22 @@ public:
     }
 
 private:
-    QList<QPointer<ScriptedReceiverWorker>> _workers;
+    // A retired worker has no parent and no real thread to signal finished(). Keep it available for late
+    // callbacks until both the factory and the receiver holding its callable have gone away.
+    struct Workers
+    {
+        ~Workers()
+        {
+            for (const auto& worker : std::as_const(created)) {
+                if (worker && !worker->parent()) {
+                    delete worker.data();
+                }
+            }
+        }
+
+        QList<QPointer<ScriptedReceiverWorker>> created;
+    };
+    const std::shared_ptr<Workers> _workers = std::make_shared<Workers>();
 };
 
 }  // namespace GPSTest

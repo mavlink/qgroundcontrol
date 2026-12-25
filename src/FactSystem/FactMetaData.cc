@@ -1,15 +1,16 @@
 #include "FactMetaData.h"
-#include "JsonParsing.h"
-#include "MAVLinkLib.h"
-#include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
-#include "UnitsSettings.h"
+
+#include <limits>
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QtMath>
 
-#include <limits>
+#include "JsonParsing.h"
+#include "MAVLinkLib.h"
+#include "QGCLoggingCategory.h"
+#include "SettingsManager.h"
+#include "UnitsSettings.h"
 
 QGC_LOGGING_CATEGORY(FactMetaDataLog, "FactSystem.FactMetaData")
 
@@ -18,6 +19,7 @@ QGC_LOGGING_CATEGORY(FactMetaDataLog, "FactSystem.FactMetaData")
 static constexpr int kMaxBitmaskIndex = std::numeric_limits<unsigned int>::digits - 1;
 
 // Built in translations for all Facts
+// clang-format off
 const FactMetaData::BuiltInTranslation_s FactMetaData::_rgBuiltInTranslations[] = {
     { "centi-degrees",  "deg",  FactMetaData::_centiDegreesToDegrees,                   FactMetaData::_degreesToCentiDegrees },
     { "radians",        "deg",  FactMetaData::_radiansToDegrees,                        FactMetaData::_degreesToRadians },
@@ -26,60 +28,63 @@ const FactMetaData::BuiltInTranslation_s FactMetaData::_rgBuiltInTranslations[] 
     { "norm",           "%",    FactMetaData::_normToPercent,                           FactMetaData::_percentToNorm },
     { "centi-celsius",  "C",    FactMetaData::_centiCelsiusToCelsius,                   FactMetaData::_celsiusToCentiCelsius },
 };
+// clang-format on
 
 // Translations driven by app settings
+// clang-format off
 const FactMetaData::AppSettingsTranslation_s FactMetaData::_rgAppSettingsTranslations[] = {
-    { "m",      "m",        FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "meter",  "meter",    FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "meters", "meters",   FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "m",          "m",      FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "meter",      "meter",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "meters",     "meters", FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
     // NOTE: we've coined an artificial "raw unit" of "vertical metre" to separate it from the horizontal metre - a bit awkward but this is all the design permits
-    { "vertical m",  "m",   FactMetaData::UnitVerticalDistance,      UnitsSettings::VerticalDistanceUnitsMeters,   FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "cm/px",  "cm/px",    FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m/s",    "m/s",      FactMetaData::UnitSpeed,                 UnitsSettings::SpeedUnitsMetersPerSecond,     FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "C",      "C",        FactMetaData::UnitTemperature,           UnitsSettings::TemperatureUnitsCelsius,       FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m^2",    "m^2",      FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsSquareMeters,         FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "m",      "ft",       FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "meter",  "ft",       FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "meters", "ft",       FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "vertical m",  "ft",  FactMetaData::UnitVerticalDistance,      UnitsSettings::VerticalDistanceUnitsFeet,     FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "cm/px",  "in/px",    FactMetaData::UnitHorizontalDistance,    UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_centimetersToInches,                 FactMetaData::_inchesToCentimeters },
-    { "m^2",    "km^2",     FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsSquareKilometers,     FactMetaData::_squareMetersToSquareKilometers,      FactMetaData::_squareKilometersToSquareMeters },
-    { "m^2",    "ha",       FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsHectares,             FactMetaData::_squareMetersToHectares,              FactMetaData::_hectaresToSquareMeters },
-    { "m^2",    "ft^2",     FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsSquareFeet,           FactMetaData::_squareMetersToSquareFeet,            FactMetaData::_squareFeetToSquareMeters },
-    { "m^2",    "ac",       FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsAcres,                FactMetaData::_squareMetersToAcres,                 FactMetaData::_acresToSquareMeters },
-    { "m^2",    "mi^2",     FactMetaData::UnitArea,                  UnitsSettings::AreaUnitsSquareMiles,          FactMetaData::_squareMetersToSquareMiles,           FactMetaData::_squareMilesToSquareMeters },
-    { "m/s",    "ft/s",     FactMetaData::UnitSpeed,                 UnitsSettings::SpeedUnitsFeetPerSecond,       FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
-    { "m/s",    "mph",      FactMetaData::UnitSpeed,                 UnitsSettings::SpeedUnitsMilesPerHour,        FactMetaData::_metersPerSecondToMilesPerHour,       FactMetaData::_milesPerHourToMetersPerSecond },
-    { "m/s",    "km/h",     FactMetaData::UnitSpeed,                 UnitsSettings::SpeedUnitsKilometersPerHour,   FactMetaData::_metersPerSecondToKilometersPerHour,  FactMetaData::_kilometersPerHourToMetersPerSecond },
-    { "m/s",    "kn",       FactMetaData::UnitSpeed,                 UnitsSettings::SpeedUnitsKnots,               FactMetaData::_metersPerSecondToKnots,              FactMetaData::_knotsToMetersPerSecond },
-    { "C",      "F",        FactMetaData::UnitTemperature,           UnitsSettings::TemperatureUnitsFarenheit,     FactMetaData::_celsiusToFarenheit,                  FactMetaData::_farenheitToCelsius },
-    { "g",      "g",        FactMetaData::UnitWeight,                UnitsSettings::WeightUnitsGrams,              FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
-    { "g",      "kg",       FactMetaData::UnitWeight,                UnitsSettings::WeightUnitsKg,                 FactMetaData::_gramsToKilograms,                    FactMetaData::_kilogramsToGrams },
-    { "g",      "oz",       FactMetaData::UnitWeight,                UnitsSettings::WeightUnitsOz,                 FactMetaData::_gramsToOunces,                       FactMetaData::_ouncesToGrams },
-    { "g",      "lbs",      FactMetaData::UnitWeight,                UnitsSettings::WeightUnitsLbs,                FactMetaData::_gramsToPunds,                        FactMetaData::_poundsToGrams },
+    { "vertical m", "m",      FactMetaData::UnitVerticalDistance,    UnitsSettings::VerticalDistanceUnitsMeters,   FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "cm/px",      "cm/px",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsMeters, FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "m/s",        "m/s",    FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsMetersPerSecond,     FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "C",          "C",      FactMetaData::UnitTemperature,         UnitsSettings::TemperatureUnitsCelsius,       FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "m^2",        "m^2",    FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareMeters,         FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "m",          "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
+    { "meter",      "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
+    { "meters",     "ft",     FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
+    { "vertical m", "ft",     FactMetaData::UnitVerticalDistance,    UnitsSettings::VerticalDistanceUnitsFeet,     FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
+    { "cm/px",      "in/px",  FactMetaData::UnitHorizontalDistance,  UnitsSettings::HorizontalDistanceUnitsFeet,   FactMetaData::_centimetersToInches,                 FactMetaData::_inchesToCentimeters },
+    { "m^2",        "km^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareKilometers,     FactMetaData::_squareMetersToSquareKilometers,      FactMetaData::_squareKilometersToSquareMeters },
+    { "m^2",        "ha",     FactMetaData::UnitArea,                UnitsSettings::AreaUnitsHectares,             FactMetaData::_squareMetersToHectares,              FactMetaData::_hectaresToSquareMeters },
+    { "m^2",        "ft^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareFeet,           FactMetaData::_squareMetersToSquareFeet,            FactMetaData::_squareFeetToSquareMeters },
+    { "m^2",        "ac",     FactMetaData::UnitArea,                UnitsSettings::AreaUnitsAcres,                FactMetaData::_squareMetersToAcres,                 FactMetaData::_acresToSquareMeters },
+    { "m^2",        "mi^2",   FactMetaData::UnitArea,                UnitsSettings::AreaUnitsSquareMiles,          FactMetaData::_squareMetersToSquareMiles,           FactMetaData::_squareMilesToSquareMeters },
+    { "m/s",        "ft/s",   FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsFeetPerSecond,       FactMetaData::_metersToFeet,                        FactMetaData::_feetToMeters },
+    { "m/s",        "mph",    FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsMilesPerHour,        FactMetaData::_metersPerSecondToMilesPerHour,       FactMetaData::_milesPerHourToMetersPerSecond },
+    { "m/s",        "km/h",   FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsKilometersPerHour,   FactMetaData::_metersPerSecondToKilometersPerHour,  FactMetaData::_kilometersPerHourToMetersPerSecond },
+    { "m/s",        "kn",     FactMetaData::UnitSpeed,               UnitsSettings::SpeedUnitsKnots,               FactMetaData::_metersPerSecondToKnots,              FactMetaData::_knotsToMetersPerSecond },
+    { "C",          "F",      FactMetaData::UnitTemperature,         UnitsSettings::TemperatureUnitsFarenheit,     FactMetaData::_celsiusToFarenheit,                  FactMetaData::_farenheitToCelsius },
+    { "g",          "g",      FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsGrams,              FactMetaData::_defaultTranslator,                   FactMetaData::_defaultTranslator },
+    { "g",          "kg",     FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsKg,                 FactMetaData::_gramsToKilograms,                    FactMetaData::_kilogramsToGrams },
+    { "g",          "oz",     FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsOz,                 FactMetaData::_gramsToOunces,                       FactMetaData::_ouncesToGrams },
+    { "g",          "lbs",    FactMetaData::UnitWeight,              UnitsSettings::WeightUnitsLbs,                FactMetaData::_gramsToPunds,                        FactMetaData::_poundsToGrams },
 };
+// clang-format on
 
-FactMetaData::FactMetaData(QObject *parent)
+FactMetaData::FactMetaData(QObject* parent)
     : QObject(parent)
 {
     // qCDebug(FactMetaDataLog) << Q_FUNC_INFO << this;
 }
 
-FactMetaData::FactMetaData(ValueType_t type, QObject *parent)
+FactMetaData::FactMetaData(ValueType_t type, QObject* parent)
     : QObject(parent)
     , _type(type)
 {
     // qCDebug(FactMetaDataLog) << Q_FUNC_INFO << this;
 }
 
-FactMetaData::FactMetaData(const FactMetaData &other, QObject *parent)
+FactMetaData::FactMetaData(const FactMetaData& other, QObject* parent)
     : QObject(parent)
 {
     // qCDebug(FactMetaDataLog) << Q_FUNC_INFO << this;
     *this = other;
 }
 
-FactMetaData::FactMetaData(ValueType_t type, const QString &name, QObject *parent)
+FactMetaData::FactMetaData(ValueType_t type, const QString& name, QObject* parent)
     : QObject(parent)
     , _type(type)
     , _name(name)
@@ -92,7 +97,7 @@ FactMetaData::~FactMetaData()
     // qCDebug(FactMetaDataLog) << Q_FUNC_INFO << this;
 }
 
-const FactMetaData &FactMetaData::operator=(const FactMetaData &other)
+const FactMetaData& FactMetaData::operator=(const FactMetaData& other)
 {
     _decimalPlaces = other._decimalPlaces;
     _maxStringLength = other._maxStringLength;
@@ -136,8 +141,7 @@ void FactMetaData::setMaxStringLength(int maxStringLength)
 {
     if (maxStringLength < 0) {
         qCWarning(FactMetaDataLog) << "Invalid maxStringLength, must be >= 0,"
-                                   << "name:" << name()
-                                   << "value:" << maxStringLength;
+                                   << "name:" << name() << "value:" << maxStringLength;
         maxStringLength = 0;
     }
     _maxStringLength = maxStringLength;
@@ -153,27 +157,24 @@ QVariant FactMetaData::rawDefaultValue() const
     }
 }
 
-void FactMetaData::setRawDefaultValue(const QVariant &rawDefaultValue)
+void FactMetaData::setRawDefaultValue(const QVariant& rawDefaultValue)
 {
     if ((_type == valueTypeString) || (isInRawMinLimit(rawDefaultValue) && isInRawMaxLimit(rawDefaultValue))) {
         _rawDefaultValue = rawDefaultValue;
         _defaultValueAvailable = true;
     } else {
-        qCWarning(FactMetaDataLog) << "Attempt to set default value which is outside min/max range. Name:" << name()
-                                   << ", attempted value:" << rawDefaultValue
-                                   << ", type:" << type()
-                                   << ", min:" << _rawMin
-                                   << ", max:" << _rawMax;
+        qCWarning(FactMetaDataLog) << "Attempt to set default value which is outside min/max range. Name:" << name() << ", attempted value:" << rawDefaultValue
+                                   << ", type:" << type() << ", min:" << _rawMin << ", max:" << _rawMax;
     }
 }
 
-void FactMetaData::setRawDefaultValueFirmwareForce(const QVariant &rawDefaultValue)
+void FactMetaData::setRawDefaultValueFirmwareForce(const QVariant& rawDefaultValue)
 {
     _rawDefaultValue = rawDefaultValue;
     _defaultValueAvailable = true;
 }
 
-void FactMetaData::setRawMin(const QVariant &rawMin)
+void FactMetaData::setRawMin(const QVariant& rawMin)
 {
     if (isInRawMinLimit(rawMin)) {
         _rawMin = rawMin;
@@ -181,16 +182,14 @@ void FactMetaData::setRawMin(const QVariant &rawMin)
             _rawUserMin = _rawMin;
         }
     } else {
-        qCWarning(FactMetaDataLog) << "Attempt to set min below allowable value for fact:" << name()
-                                   << ", attempted value:" << rawMin
-                                   << ", type:" << type()
+        qCWarning(FactMetaDataLog) << "Attempt to set min below allowable value for fact:" << name() << ", attempted value:" << rawMin << ", type:" << type()
                                    << ", min for type:" << _minForType();
         _rawMin = _minForType();
         _rawUserMin = _rawMin;
     }
 }
 
-void FactMetaData::setRawMax(const QVariant &rawMax)
+void FactMetaData::setRawMax(const QVariant& rawMax)
 {
     if (isInRawMaxLimit(rawMax)) {
         _rawMax = rawMax;
@@ -198,42 +197,36 @@ void FactMetaData::setRawMax(const QVariant &rawMax)
             _rawUserMax = _rawMax;
         }
     } else {
-        qCWarning(FactMetaDataLog) << "Attempt to set max above allowable value for fact:" << name()
-                                   << ", attempted value:" << rawMax
-                                   << ", type:" << type()
+        qCWarning(FactMetaDataLog) << "Attempt to set max above allowable value for fact:" << name() << ", attempted value:" << rawMax << ", type:" << type()
                                    << ", max for type:" << _maxForType();
         _rawMax = _maxForType();
         _rawUserMax = _rawMax;
     }
 }
 
-void FactMetaData::setRawUserMin(const QVariant &rawUserMin)
+void FactMetaData::setRawUserMin(const QVariant& rawUserMin)
 {
     if (isInRawMinLimit(rawUserMin)) {
         _rawUserMin = rawUserMin;
     } else {
-        qCWarning(FactMetaDataLog) << "Attempt to set user min below allowable value for fact:" << name()
-                                   << ", attempted value:" << rawUserMin
-                                   << ", type:" << type()
+        qCWarning(FactMetaDataLog) << "Attempt to set user min below allowable value for fact:" << name() << ", attempted value:" << rawUserMin << ", type:" << type()
                                    << ", min:" << _rawMin;
         _rawUserMin = _rawMin;
     }
 }
 
-void FactMetaData::setRawUserMax(const QVariant &rawUserMax)
+void FactMetaData::setRawUserMax(const QVariant& rawUserMax)
 {
     if (isInRawMaxLimit(rawUserMax)) {
         _rawUserMax = rawUserMax;
     } else {
-        qCWarning(FactMetaDataLog) << "Attempt to set user max above allowable value for fact:" << name()
-                                   << ", attempted value:" << rawUserMax
-                                   << ", type:" << type()
+        qCWarning(FactMetaDataLog) << "Attempt to set user max above allowable value for fact:" << name() << ", attempted value:" << rawUserMax << ", type:" << type()
                                    << ", max:" << _rawMax;
         _rawUserMax = _rawMax;
     }
 }
 
-bool FactMetaData::isInRawMinLimit(const QVariant &variantValue) const
+bool FactMetaData::isInRawMinLimit(const QVariant& variantValue) const
 {
     switch (_type) {
     case valueTypeUint8:
@@ -261,7 +254,7 @@ bool FactMetaData::isInRawMinLimit(const QVariant &variantValue) const
     }
 }
 
-bool FactMetaData::isInRawMaxLimit(const QVariant &variantValue) const
+bool FactMetaData::isInRawMaxLimit(const QVariant& variantValue) const
 {
     switch (_type) {
     case valueTypeUint8:
@@ -305,9 +298,9 @@ QVariant FactMetaData::minForType(ValueType_t type)
     case valueTypeInt32:
         return QVariant(std::numeric_limits<int32_t>::min());
     case valueTypeUint64:
-        return QVariant((qulonglong)std::numeric_limits<uint64_t>::min());
+        return QVariant((qulonglong) std::numeric_limits<uint64_t>::min());
     case valueTypeInt64:
-        return QVariant((qlonglong)std::numeric_limits<int64_t>::min());
+        return QVariant((qlonglong) std::numeric_limits<int64_t>::min());
     case valueTypeFloat:
         return QVariant(-std::numeric_limits<float>::max());
     case valueTypeDouble:
@@ -340,9 +333,9 @@ QVariant FactMetaData::maxForType(ValueType_t type)
     case valueTypeInt32:
         return QVariant(std::numeric_limits<int32_t>::max());
     case valueTypeUint64:
-        return QVariant((qulonglong)std::numeric_limits<uint64_t>::max());
+        return QVariant((qulonglong) std::numeric_limits<uint64_t>::max());
     case valueTypeInt64:
-        return QVariant((qlonglong)std::numeric_limits<int64_t>::max());
+        return QVariant((qlonglong) std::numeric_limits<int64_t>::max());
     case valueTypeFloat:
         return QVariant(std::numeric_limits<float>::max());
     case valueTypeElapsedTimeInSeconds:
@@ -358,7 +351,7 @@ QVariant FactMetaData::maxForType(ValueType_t type)
     }
 }
 
-bool FactMetaData::convertAndValidateRaw(const QVariant &rawValue, bool convertOnly, QVariant &typedValue, QString &errorString) const
+bool FactMetaData::convertAndValidateRaw(const QVariant& rawValue, bool convertOnly, QVariant& typedValue, QString& errorString) const
 {
     bool convertOk = false;
 
@@ -439,7 +432,7 @@ bool FactMetaData::convertAndValidateRaw(const QVariant &rawValue, bool convertO
     return (convertOk && errorString.isEmpty());
 }
 
-bool FactMetaData::convertAndValidateCooked(const QVariant &cookedValue, bool convertOnly, QVariant &typedValue, QString &errorString) const
+bool FactMetaData::convertAndValidateCooked(const QVariant& cookedValue, bool convertOnly, QVariant& typedValue, QString& errorString) const
 {
     bool convertOk = false;
 
@@ -530,7 +523,7 @@ bool FactMetaData::convertAndValidateCooked(const QVariant &cookedValue, bool co
     return (convertOk && errorString.isEmpty());
 }
 
-bool FactMetaData::clampValue(const QVariant &cookedValue, QVariant &typedValue) const
+bool FactMetaData::clampValue(const QVariant& cookedValue, QVariant& typedValue) const
 {
     bool convertOk = false;
 
@@ -593,7 +586,7 @@ bool FactMetaData::clampValue(const QVariant &cookedValue, QVariant &typedValue)
     return convertOk;
 }
 
-void FactMetaData::setBitmaskInfo(const QStringList &strings, const QVariantList &values)
+void FactMetaData::setBitmaskInfo(const QStringList& strings, const QVariantList& values)
 {
     if (strings.count() != values.count()) {
         qCWarning(FactMetaDataLog) << "Count mismatch strings:values" << strings.count() << values.count();
@@ -605,13 +598,13 @@ void FactMetaData::setBitmaskInfo(const QStringList &strings, const QVariantList
     setBuiltInTranslator();
 }
 
-void FactMetaData::addBitmaskInfo(const QString &name, const QVariant &value)
+void FactMetaData::addBitmaskInfo(const QString& name, const QVariant& value)
 {
     _bitmaskStrings << name;
     _bitmaskValues << value;
 }
 
-void FactMetaData::setEnumInfo(const QStringList &strings, const QVariantList &values)
+void FactMetaData::setEnumInfo(const QStringList& strings, const QVariantList& values)
 {
     if (strings.count() != values.count()) {
         qCWarning(FactMetaDataLog) << "Count mismatch strings:values" << strings.count() << values.count();
@@ -623,13 +616,13 @@ void FactMetaData::setEnumInfo(const QStringList &strings, const QVariantList &v
     setBuiltInTranslator();
 }
 
-void FactMetaData::addEnumInfo(const QString &name, const QVariant &value)
+void FactMetaData::addEnumInfo(const QString& name, const QVariant& value)
 {
     _enumStrings << name;
     _enumValues << value;
 }
 
-void FactMetaData::removeEnumInfo(const QVariant &value)
+void FactMetaData::removeEnumInfo(const QVariant& value)
 {
     const int index = _enumValues.indexOf(value);
     if (index < 0) {
@@ -657,7 +650,7 @@ void FactMetaData::setBuiltInTranslator()
         return;
     } else {
         for (size_t i = 0; i < std::size(_rgBuiltInTranslations); i++) {
-            const BuiltInTranslation_s *pBuiltInTranslation = &_rgBuiltInTranslations[i];
+            const BuiltInTranslation_s* pBuiltInTranslation = &_rgBuiltInTranslations[i];
 
             if (pBuiltInTranslation->rawUnits.toLower() == _rawUnits.toLower()) {
                 _cookedUnits = pBuiltInTranslation->cookedUnits;
@@ -671,37 +664,37 @@ void FactMetaData::setBuiltInTranslator()
     _setAppSettingsTranslators();
 }
 
-QVariant FactMetaData::_degreesToRadians(const QVariant &degrees)
+QVariant FactMetaData::_degreesToRadians(const QVariant& degrees)
 {
     return QVariant(qDegreesToRadians(degrees.toDouble()));
 }
 
-QVariant FactMetaData::_radiansToDegrees(const QVariant &radians)
+QVariant FactMetaData::_radiansToDegrees(const QVariant& radians)
 {
     return QVariant(qRadiansToDegrees(radians.toDouble()));
 }
 
-QVariant FactMetaData::_centiDegreesToDegrees(const QVariant &centiDegrees)
+QVariant FactMetaData::_centiDegreesToDegrees(const QVariant& centiDegrees)
 {
     return QVariant(centiDegrees.toReal() / 100.0);
 }
 
-QVariant FactMetaData::_degreesToCentiDegrees(const QVariant &degrees)
+QVariant FactMetaData::_degreesToCentiDegrees(const QVariant& degrees)
 {
     return QVariant(qRound(degrees.toReal() * 100.0));
 }
 
-QVariant FactMetaData::_centiCelsiusToCelsius(const QVariant &centiCelsius)
+QVariant FactMetaData::_centiCelsiusToCelsius(const QVariant& centiCelsius)
 {
     return QVariant(centiCelsius.toReal() / 100.0);
 }
 
-QVariant FactMetaData::_celsiusToCentiCelsius(const QVariant &celsius)
+QVariant FactMetaData::_celsiusToCentiCelsius(const QVariant& celsius)
 {
     return QVariant(qRound(celsius.toReal() * 100.0));
 }
 
-QVariant FactMetaData::_userGimbalDegreesToMavlinkGimbalDegrees(const QVariant &userGimbalDegrees)
+QVariant FactMetaData::_userGimbalDegreesToMavlinkGimbalDegrees(const QVariant& userGimbalDegrees)
 {
     // User facing gimbal degree values are from 0 (level) to 90 (straight down)
     // Mavlink gimbal degree values are from 0 (level) to -90 (straight down)
@@ -715,87 +708,87 @@ QVariant FactMetaData::_mavlinkGimbalDegreesToUserGimbalDegrees(const QVariant& 
     return (mavlinkGimbalDegrees.toDouble() * -1.0);
 }
 
-QVariant FactMetaData::_metersToFeet(const QVariant &meters)
+QVariant FactMetaData::_metersToFeet(const QVariant& meters)
 {
     return QVariant((meters.toDouble() * 1.0) / constants.feetToMeters);
 }
 
-QVariant FactMetaData::_feetToMeters(const QVariant &feet)
+QVariant FactMetaData::_feetToMeters(const QVariant& feet)
 {
     return QVariant(feet.toDouble() * constants.feetToMeters);
 }
 
-QVariant FactMetaData::_squareMetersToSquareKilometers(const QVariant &squareMeters)
+QVariant FactMetaData::_squareMetersToSquareKilometers(const QVariant& squareMeters)
 {
     return QVariant(squareMeters.toDouble() * 0.000001);
 }
 
-QVariant FactMetaData::_squareKilometersToSquareMeters(const QVariant &squareKilometers)
+QVariant FactMetaData::_squareKilometersToSquareMeters(const QVariant& squareKilometers)
 {
     return QVariant(squareKilometers.toDouble() * 1000000.0);
 }
 
-QVariant FactMetaData::_squareMetersToHectares(const QVariant &squareMeters)
+QVariant FactMetaData::_squareMetersToHectares(const QVariant& squareMeters)
 {
     return QVariant(squareMeters.toDouble() * 0.0001);
 }
 
-QVariant FactMetaData::_hectaresToSquareMeters(const QVariant &hectares)
+QVariant FactMetaData::_hectaresToSquareMeters(const QVariant& hectares)
 {
     return QVariant(hectares.toDouble() * 10000.0);
 }
 
-QVariant FactMetaData::_squareMetersToSquareFeet(const QVariant &squareMeters)
+QVariant FactMetaData::_squareMetersToSquareFeet(const QVariant& squareMeters)
 {
     return QVariant(squareMeters.toDouble() * constants.squareMetersToSquareFeet);
 }
 
-QVariant FactMetaData::_squareFeetToSquareMeters(const QVariant &squareFeet)
+QVariant FactMetaData::_squareFeetToSquareMeters(const QVariant& squareFeet)
 {
     return QVariant(squareFeet.toDouble() * constants.feetToSquareMeters);
 }
 
-QVariant FactMetaData::_squareMetersToAcres(const QVariant &squareMeters)
+QVariant FactMetaData::_squareMetersToAcres(const QVariant& squareMeters)
 {
     return QVariant(squareMeters.toDouble() * constants.squareMetersToAcres);
 }
 
-QVariant FactMetaData::_acresToSquareMeters(const QVariant &acres)
+QVariant FactMetaData::_acresToSquareMeters(const QVariant& acres)
 {
     return QVariant(acres.toDouble() * constants.acresToSquareMeters);
 }
 
-QVariant FactMetaData::_squareMetersToSquareMiles(const QVariant &squareMeters)
+QVariant FactMetaData::_squareMetersToSquareMiles(const QVariant& squareMeters)
 {
     return QVariant(squareMeters.toDouble() * constants.squareMetersToSquareMiles);
 }
 
-QVariant FactMetaData::_squareMilesToSquareMeters(const QVariant &squareMiles)
+QVariant FactMetaData::_squareMilesToSquareMeters(const QVariant& squareMiles)
 {
     return QVariant(squareMiles.toDouble() * constants.squareMilesToSquareMeters);
 }
 
-QVariant FactMetaData::_metersPerSecondToMilesPerHour(const QVariant &metersPerSecond)
+QVariant FactMetaData::_metersPerSecondToMilesPerHour(const QVariant& metersPerSecond)
 {
     return QVariant(((metersPerSecond.toDouble() * 1.0) / constants.milesToMeters) * constants.secondsPerHour);
 }
 
-QVariant FactMetaData::_milesPerHourToMetersPerSecond(const QVariant &milesPerHour)
+QVariant FactMetaData::_milesPerHourToMetersPerSecond(const QVariant& milesPerHour)
 {
     return QVariant((milesPerHour.toDouble() * constants.milesToMeters) / constants.secondsPerHour);
 }
 
-QVariant FactMetaData::_metersPerSecondToKilometersPerHour(const QVariant &metersPerSecond)
+QVariant FactMetaData::_metersPerSecondToKilometersPerHour(const QVariant& metersPerSecond)
 {
     return QVariant((metersPerSecond.toDouble() / 1000.0) * constants.secondsPerHour);
 }
 
-QVariant FactMetaData::_kilometersPerHourToMetersPerSecond(const QVariant &kilometersPerHour)
+QVariant FactMetaData::_kilometersPerHourToMetersPerSecond(const QVariant& kilometersPerHour)
 {
     return QVariant((kilometersPerHour.toDouble() * 1000.0) / constants.secondsPerHour);
 }
 
-QVariant FactMetaData::_metersPerSecondToKnots(const QVariant &metersPerSecond)
+QVariant FactMetaData::_metersPerSecondToKnots(const QVariant& metersPerSecond)
 {
     return QVariant((metersPerSecond.toDouble() * constants.secondsPerHour) / (1000.0 * constants.knotsToKPH));
 }
@@ -805,67 +798,67 @@ QVariant FactMetaData::_knotsToMetersPerSecond(const QVariant& knots)
     return QVariant(knots.toDouble() * (1000.0 * constants.knotsToKPH / constants.secondsPerHour));
 }
 
-QVariant FactMetaData::_percentToNorm(const QVariant &percent)
+QVariant FactMetaData::_percentToNorm(const QVariant& percent)
 {
     return QVariant(percent.toDouble() / 100.0);
 }
 
-QVariant FactMetaData::_normToPercent(const QVariant &normalized)
+QVariant FactMetaData::_normToPercent(const QVariant& normalized)
 {
     return QVariant(normalized.toDouble() * 100.0);
 }
 
-QVariant FactMetaData::_centimetersToInches(const QVariant &centimeters)
+QVariant FactMetaData::_centimetersToInches(const QVariant& centimeters)
 {
     return QVariant((centimeters.toDouble() * 1.0) / constants.inchesToCentimeters);
 }
 
-QVariant FactMetaData::_inchesToCentimeters(const QVariant &inches)
+QVariant FactMetaData::_inchesToCentimeters(const QVariant& inches)
 {
     return QVariant(inches.toDouble() * constants.inchesToCentimeters);
 }
 
-QVariant FactMetaData::_celsiusToFarenheit(const QVariant &celsius)
+QVariant FactMetaData::_celsiusToFarenheit(const QVariant& celsius)
 {
     return QVariant((celsius.toDouble() * (9.0 / 5.0)) + 32);
 }
 
-QVariant FactMetaData::_farenheitToCelsius(const QVariant &farenheit)
+QVariant FactMetaData::_farenheitToCelsius(const QVariant& farenheit)
 {
     return QVariant((farenheit.toDouble() - 32) * (5.0 / 9.0));
 }
 
-QVariant FactMetaData::_kilogramsToGrams(const QVariant &kg)
+QVariant FactMetaData::_kilogramsToGrams(const QVariant& kg)
 {
     return QVariant(kg.toDouble() * 1000);
 }
 
-QVariant FactMetaData::_ouncesToGrams(const QVariant &oz)
+QVariant FactMetaData::_ouncesToGrams(const QVariant& oz)
 {
     return QVariant(oz.toDouble() * constants.ouncesToGrams);
 }
 
-QVariant FactMetaData::_poundsToGrams(const QVariant &lbs)
+QVariant FactMetaData::_poundsToGrams(const QVariant& lbs)
 {
     return QVariant(lbs.toDouble() * constants.poundsToGrams);
 }
 
-QVariant FactMetaData::_gramsToKilograms(const QVariant &g)
+QVariant FactMetaData::_gramsToKilograms(const QVariant& g)
 {
     return QVariant(g.toDouble() / 1000);
 }
 
-QVariant FactMetaData::_gramsToOunces(const QVariant &g)
+QVariant FactMetaData::_gramsToOunces(const QVariant& g)
 {
     return QVariant(g.toDouble() / constants.ouncesToGrams);
 }
 
-QVariant FactMetaData::_gramsToPunds(const QVariant &g)
+QVariant FactMetaData::_gramsToPunds(const QVariant& g)
 {
     return QVariant(g.toDouble() / constants.poundsToGrams);
 }
 
-void FactMetaData::setRawUnits(const QString &rawUnits)
+void FactMetaData::setRawUnits(const QString& rawUnits)
 {
     _rawUnits = rawUnits;
     _cookedUnits = rawUnits;
@@ -873,7 +866,7 @@ void FactMetaData::setRawUnits(const QString &rawUnits)
     setBuiltInTranslator();
 }
 
-FactMetaData::ValueType_t FactMetaData::stringToType(const QString &typeString, bool &unknownType)
+FactMetaData::ValueType_t FactMetaData::stringToType(const QString& typeString, bool& unknownType)
 {
     unknownType = false;
 
@@ -931,13 +924,13 @@ void FactMetaData::_setAppSettingsTranslators()
     // We can only translate between real numbers
     if (_enumStrings.isEmpty() && ((type() == valueTypeDouble) || (type() == valueTypeFloat))) {
         for (size_t i = 0; i < std::size(_rgAppSettingsTranslations); i++) {
-            const AppSettingsTranslation_s *pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
+            const AppSettingsTranslation_s* pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
 
             if (_rawUnits.toLower() != pAppSettingsTranslation->rawUnits.toLower()) {
                 continue;
             }
 
-            UnitsSettings *const settings = SettingsManager::instance()->unitsSettings();
+            UnitsSettings* const settings = SettingsManager::instance()->unitsSettings();
             Fact* settingsFact = nullptr;
 
             switch (pAppSettingsTranslation->unitType) {
@@ -966,8 +959,7 @@ void FactMetaData::_setAppSettingsTranslators()
             if (settingsFact && (settingsFact->rawValue().toUInt() == pAppSettingsTranslation->unitOption)) {
                 _cookedUnits = pAppSettingsTranslation->cookedUnits;
                 setTranslators(pAppSettingsTranslation->rawTranslator, pAppSettingsTranslation->cookedTranslator);
-                _appSettingsUnitsConnection =
-                    connect(settingsFact, &Fact::rawValueChanged, this, &FactMetaData::_appSettingsUnitsChanged);
+                _appSettingsUnitsConnection = connect(settingsFact, &Fact::rawValueChanged, this, &FactMetaData::_appSettingsUnitsChanged);
                 return;
             }
         }
@@ -986,17 +978,17 @@ void FactMetaData::_appSettingsUnitsChanged()
     emit appSettingsUnitsChanged();
 }
 
-const FactMetaData::AppSettingsTranslation_s* FactMetaData::_findAppSettingsUnitsTranslation(const QString &rawUnits, UnitTypes type)
+const FactMetaData::AppSettingsTranslation_s* FactMetaData::_findAppSettingsUnitsTranslation(const QString& rawUnits, UnitTypes type)
 {
     for (size_t i = 0; i < std::size(_rgAppSettingsTranslations); i++) {
-        const AppSettingsTranslation_s *const pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
+        const AppSettingsTranslation_s* const pAppSettingsTranslation = &_rgAppSettingsTranslations[i];
 
         if (rawUnits.toLower() != pAppSettingsTranslation->rawUnits.toLower()) {
             continue;
         }
 
         uint unitOption = 0;
-        UnitsSettings *unitsSettings = SettingsManager::instance()->unitsSettings();
+        UnitsSettings* unitsSettings = SettingsManager::instance()->unitsSettings();
         switch (type) {
         case UnitHorizontalDistance:
             unitOption = unitsSettings->horizontalDistanceUnits()->rawValue().toUInt();
@@ -1026,9 +1018,9 @@ const FactMetaData::AppSettingsTranslation_s* FactMetaData::_findAppSettingsUnit
     return nullptr;
 }
 
-QVariant FactMetaData::metersToAppSettingsHorizontalDistanceUnits(const QVariant &meters)
+QVariant FactMetaData::metersToAppSettingsHorizontalDistanceUnits(const QVariant& meters)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->rawTranslator(meters);
     } else {
@@ -1036,9 +1028,9 @@ QVariant FactMetaData::metersToAppSettingsHorizontalDistanceUnits(const QVariant
     }
 }
 
-QVariant FactMetaData::metersToAppSettingsVerticalDistanceUnits(const QVariant &meters)
+QVariant FactMetaData::metersToAppSettingsVerticalDistanceUnits(const QVariant& meters)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->rawTranslator(meters);
     } else {
@@ -1046,9 +1038,9 @@ QVariant FactMetaData::metersToAppSettingsVerticalDistanceUnits(const QVariant &
     }
 }
 
-QVariant FactMetaData::appSettingsHorizontalDistanceUnitsToMeters(const QVariant &distance)
+QVariant FactMetaData::appSettingsHorizontalDistanceUnitsToMeters(const QVariant& distance)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedTranslator(distance);
     } else {
@@ -1056,9 +1048,9 @@ QVariant FactMetaData::appSettingsHorizontalDistanceUnitsToMeters(const QVariant
     }
 }
 
-QVariant FactMetaData::appSettingsVerticalDistanceUnitsToMeters(const QVariant &distance)
+QVariant FactMetaData::appSettingsVerticalDistanceUnitsToMeters(const QVariant& distance)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedTranslator(distance);
     } else {
@@ -1068,7 +1060,7 @@ QVariant FactMetaData::appSettingsVerticalDistanceUnitsToMeters(const QVariant &
 
 QString FactMetaData::appSettingsHorizontalDistanceUnitsString()
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m", UnitHorizontalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedUnits;
     } else {
@@ -1078,7 +1070,7 @@ QString FactMetaData::appSettingsHorizontalDistanceUnitsString()
 
 QString FactMetaData::appSettingsVerticalDistanceUnitsString()
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("vertical m", UnitVerticalDistance);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedUnits;
     } else {
@@ -1088,7 +1080,7 @@ QString FactMetaData::appSettingsVerticalDistanceUnitsString()
 
 QString FactMetaData::appSettingsWeightUnitsString()
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedUnits;
     } else {
@@ -1096,9 +1088,9 @@ QString FactMetaData::appSettingsWeightUnitsString()
     }
 }
 
-QVariant FactMetaData::squareMetersToAppSettingsAreaUnits(const QVariant &squareMeters)
+QVariant FactMetaData::squareMetersToAppSettingsAreaUnits(const QVariant& squareMeters)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->rawTranslator(squareMeters);
     } else {
@@ -1106,9 +1098,9 @@ QVariant FactMetaData::squareMetersToAppSettingsAreaUnits(const QVariant &square
     }
 }
 
-QVariant FactMetaData::appSettingsAreaUnitsToSquareMeters(const QVariant &area)
+QVariant FactMetaData::appSettingsAreaUnitsToSquareMeters(const QVariant& area)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedTranslator(area);
     } else {
@@ -1118,7 +1110,7 @@ QVariant FactMetaData::appSettingsAreaUnitsToSquareMeters(const QVariant &area)
 
 QString FactMetaData::appSettingsAreaUnitsString()
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m^2", UnitArea);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedUnits;
     } else {
@@ -1126,8 +1118,9 @@ QString FactMetaData::appSettingsAreaUnitsString()
     }
 }
 
-QVariant FactMetaData::gramsToAppSettingsWeightUnits(const QVariant &grams) {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
+QVariant FactMetaData::gramsToAppSettingsWeightUnits(const QVariant& grams)
+{
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->rawTranslator(grams);
     } else {
@@ -1135,8 +1128,9 @@ QVariant FactMetaData::gramsToAppSettingsWeightUnits(const QVariant &grams) {
     }
 }
 
-QVariant FactMetaData::appSettingsWeightUnitsToGrams(const QVariant &weight) {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
+QVariant FactMetaData::appSettingsWeightUnitsToGrams(const QVariant& weight)
+{
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("g", UnitWeight);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedTranslator(weight);
     } else {
@@ -1144,9 +1138,9 @@ QVariant FactMetaData::appSettingsWeightUnitsToGrams(const QVariant &weight) {
     }
 }
 
-QVariant FactMetaData::metersSecondToAppSettingsSpeedUnits(const QVariant &metersSecond)
+QVariant FactMetaData::metersSecondToAppSettingsSpeedUnits(const QVariant& metersSecond)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->rawTranslator(metersSecond);
     } else {
@@ -1154,9 +1148,9 @@ QVariant FactMetaData::metersSecondToAppSettingsSpeedUnits(const QVariant &meter
     }
 }
 
-QVariant FactMetaData::appSettingsSpeedUnitsToMetersSecond(const QVariant &speed)
+QVariant FactMetaData::appSettingsSpeedUnitsToMetersSecond(const QVariant& speed)
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedTranslator(speed);
     } else {
@@ -1166,7 +1160,7 @@ QVariant FactMetaData::appSettingsSpeedUnitsToMetersSecond(const QVariant &speed
 
 QString FactMetaData::appSettingsSpeedUnitsString()
 {
-    const AppSettingsTranslation_s *const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
+    const AppSettingsTranslation_s* const pAppSettingsTranslation = _findAppSettingsUnitsTranslation("m/s", UnitSpeed);
     if (pAppSettingsTranslation) {
         return pAppSettingsTranslation->cookedUnits;
     } else {
@@ -1221,7 +1215,7 @@ int FactMetaData::decimalPlaces() const
     return actualDecimalPlaces;
 }
 
-FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const QMap<QString, QString> &defineMap, QObject *metaDataParent)
+FactMetaData* FactMetaData::createFromJsonObject(const QJsonObject& json, const QMap<QString, QString>& defineMap, QObject* metaDataParent)
 {
     QString errorString;
 
@@ -1268,7 +1262,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
         return new FactMetaData(valueTypeUint32, metaDataParent);
     }
 
-    FactMetaData *const metaData = new FactMetaData(type, metaDataParent);
+    FactMetaData* const metaData = new FactMetaData(type, metaDataParent);
 
     metaData->_name = json[_nameJsonKey].toString();
 
@@ -1305,9 +1299,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
                     metaData->addEnumInfo(rgDescriptions[i], convertedValueVariant);
                 } else {
                     qCWarning(FactMetaDataLog) << QStringLiteral("FactMetaData::createFromJsonObject convertAndValidateRaw on enum value for %1 failed.").arg(metaData->name())
-                                               << "type:" << metaData->type()
-                                               << "value:" << rawValueVariant
-                                               << "error:" << enumErrorString;
+                                               << "type:" << metaData->type() << "value:" << rawValueVariant << "error:" << enumErrorString;
                 }
             }
         }
@@ -1345,10 +1337,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
                 metaData->setRawDefaultValue(typedValue);
             } else {
                 qCWarning(FactMetaDataLog) << "Invalid default value,"
-                                           << "name:" << metaData->name()
-                                           << "type:" << metaData->type()
-                                           << "value:" << initialValue
-                                           << "error:" << defaultValueErrorString;
+                                           << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << defaultValueErrorString;
             }
         }
     }
@@ -1361,10 +1350,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
             metaData->setRawIncrement(typedValue.toDouble());
         } else {
             qCWarning(FactMetaDataLog) << "Invalid increment value,"
-                                       << "name:" << metaData->name()
-                                       << "type:" << metaData->type()
-                                       << "value:" << initialValue
-                                       << "error:" << incrementErrorString;
+                                       << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << incrementErrorString;
         }
     }
 
@@ -1376,10 +1362,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
             metaData->setRawMin(typedValue);
         } else {
             qCWarning(FactMetaDataLog) << "Invalid min value,"
-                                       << "name:" << metaData->name()
-                                       << "type:" << metaData->type()
-                                       << "value:" << initialValue
-                                       << "error:" << minErrorString;
+                                       << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << minErrorString;
         }
     }
 
@@ -1391,10 +1374,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
             metaData->setRawMax(typedValue);
         } else {
             qCWarning(FactMetaDataLog) << "Invalid max value,"
-                                       << "name:" << metaData->name()
-                                       << "type:" << metaData->type()
-                                       << "value:" << initialValue
-                                       << "error:" << maxErrorString;
+                                       << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << maxErrorString;
         }
     }
 
@@ -1408,10 +1388,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
             metaData->setRawUserMin(typedValue);
         } else {
             qCWarning(FactMetaDataLog) << "Invalid userMin value,"
-                                       << "name:" << metaData->name()
-                                       << "type:" << metaData->type()
-                                       << "value:" << initialValue
-                                       << "error:" << userMinErrorString;
+                                       << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << userMinErrorString;
         }
     }
 
@@ -1423,10 +1400,7 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
             metaData->setRawUserMax(typedValue);
         } else {
             qCWarning(FactMetaDataLog) << "Invalid userMax value,"
-                                       << "name:" << metaData->name()
-                                       << "type:" << metaData->type()
-                                       << "value:" << initialValue
-                                       << "error:" << userMaxErrorString;
+                                       << "name:" << metaData->name() << "type:" << metaData->type() << "value:" << initialValue << "error:" << userMaxErrorString;
         }
     }
 
@@ -1470,32 +1444,30 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
     return metaData;
 }
 
-void FactMetaData::_loadJsonDefines(const QJsonObject &jsonDefinesObject, QMap<QString, QString> &defineMap)
+void FactMetaData::_loadJsonDefines(const QJsonObject& jsonDefinesObject, QMap<QString, QString>& defineMap)
 {
-    for (const QString &defineName: jsonDefinesObject.keys()) {
+    for (const QString& defineName : jsonDefinesObject.keys()) {
         const QString mapKey = _jsonMetaDataDefinesName + QStringLiteral(".") + defineName;
         defineMap[mapKey] = jsonDefinesObject[defineName].toString();
     }
 }
 
-QMap<QString, FactMetaData*> FactMetaData::createMapFromJsonFile(const QString &jsonFilename, QObject *metaDataParent)
+QMap<QString, FactMetaData*> FactMetaData::createMapFromJsonFile(const QString& jsonFilename, QObject* metaDataParent)
 {
     QMap<QString, FactMetaData*> metaDataMap;
 
     QString errorString;
     int version;
     const QJsonObject jsonObject = JsonParsing::openInternalQGCJsonFile(
-        jsonFilename, qgcFileType, 1, 1, version, errorString,
-        QStringList{"label", "shortDesc", "longDesc", "enumStrings"},
-        QStringList{"name"});
+        jsonFilename, qgcFileType, 1, 1, version, errorString, QStringList{"label", "shortDesc", "longDesc", "enumStrings"}, QStringList{"name"});
     if (!errorString.isEmpty()) {
         qCWarning(FactMetaDataLog) << "Internal Error:" << errorString;
         return metaDataMap;
     }
 
     static const QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { FactMetaData::_jsonMetaDataDefinesName, QJsonValue::Object, false },
-        { FactMetaData::_jsonMetaDataFactsName, QJsonValue::Array, true },
+        {FactMetaData::_jsonMetaDataDefinesName, QJsonValue::Object, false},
+        {FactMetaData::_jsonMetaDataFactsName, QJsonValue::Array, true},
     };
     if (!JsonParsing::validateKeys(jsonObject, keyInfoList, errorString)) {
         qCWarning(FactMetaDataLog) << "Json document incorrect format:" << errorString;
@@ -1509,17 +1481,17 @@ QMap<QString, FactMetaData*> FactMetaData::createMapFromJsonFile(const QString &
     return createMapFromJsonArray(factArray, defineMap, metaDataParent);
 }
 
-QMap<QString, FactMetaData*> FactMetaData::createMapFromJsonArray(const QJsonArray &jsonArray, const QMap<QString, QString> &defineMap, QObject *metaDataParent)
+QMap<QString, FactMetaData*> FactMetaData::createMapFromJsonArray(const QJsonArray& jsonArray, const QMap<QString, QString>& defineMap, QObject* metaDataParent)
 {
     QMap<QString, FactMetaData*> metaDataMap;
-    for (const QJsonValue &jsonValue : jsonArray) {
+    for (const QJsonValue& jsonValue : jsonArray) {
         if (!jsonValue.isObject()) {
             qCWarning(FactMetaDataLog) << "JsonValue is not an object";
             continue;
         }
 
         const QJsonObject jsonObject = jsonValue.toObject();
-        FactMetaData *const metaData = createFromJsonObject(jsonObject, defineMap, metaDataParent);
+        FactMetaData* const metaData = createFromJsonObject(jsonObject, defineMap, metaDataParent);
         if (metaDataMap.contains(metaData->name())) {
             qCWarning(FactMetaDataLog) << "Duplicate fact name:" << metaData->name();
             delete metaData;
@@ -1548,17 +1520,18 @@ void FactMetaData::setVolatileValue(bool bValue)
     _volatile = bValue;
 }
 
-QStringList FactMetaData::splitTranslatedList(const QString &translatedList)
+QStringList FactMetaData::splitTranslatedList(const QString& translatedList)
 {
-    const QRegularExpression splitRegex("[,，、]"); // Note chinese commas for translations which have modified the english comma
+    const QRegularExpression splitRegex("[,，、]");  // Note chinese commas for translations which have modified the english comma
     QStringList valueList = translatedList.split(splitRegex, Qt::SkipEmptyParts);
-    for (QString &value: valueList) {
+    for (QString& value : valueList) {
         value = value.trimmed();
     }
     return valueList;
 }
 
-bool FactMetaData::_parseEnum(const QString& name, const QJsonObject &jsonObject, const DefineMap_t &defineMap, QStringList &rgDescriptions, QStringList &rgValues, QString &errorString)
+bool FactMetaData::_parseEnum(const QString& name, const QJsonObject& jsonObject, const DefineMap_t& defineMap, QStringList& rgDescriptions, QStringList& rgValues,
+                              QString& errorString)
 {
     rgDescriptions.clear();
     rgValues.clear();
@@ -1574,17 +1547,23 @@ bool FactMetaData::_parseEnum(const QString& name, const QJsonObject &jsonObject
 
     const QString jsonValues = jsonObject.value(_enumValuesJsonKey).toString();
     const QString defineMapValues = defineMap.value(jsonValues, jsonValues);
-    rgValues = splitTranslatedList(defineMapValues); // Never translated but still useful to use common string splitting code
+    rgValues = splitTranslatedList(defineMapValues);  // Never translated but still useful to use common string splitting code
 
     if (rgDescriptions.count() != rgValues.count()) {
-        errorString = QStringLiteral("Enum strings/values count mismatch - name: '%1' strings: '%2'[%3] values: '%4'[%5]").arg(name).arg(defineMapStrings).arg(rgDescriptions.count()).arg(defineMapValues).arg(rgValues.count());
+        errorString =
+            QStringLiteral("Enum strings/values count mismatch - name: '%1' strings: '%2'[%3] values: '%4'[%5]")
+                .arg(name)
+                .arg(defineMapStrings)
+                .arg(rgDescriptions.count())
+                .arg(defineMapValues)
+                .arg(rgValues.count());
         return false;
     }
 
     return true;
 }
 
-bool FactMetaData::_parseValuesArray(const QJsonObject &jsonObject, QStringList &rgDescriptions, QList<double> &rgValues, QString &errorString)
+bool FactMetaData::_parseValuesArray(const QJsonObject& jsonObject, QStringList& rgDescriptions, QList<double>& rgValues, QString& errorString)
 {
     rgDescriptions.clear();
     rgValues.clear();
@@ -1599,14 +1578,14 @@ bool FactMetaData::_parseValuesArray(const QJsonObject &jsonObject, QStringList 
         {_enumValuesArrayValueJsonKey.data(), QJsonValue::Double, true},
     };
 
-    const QJsonArray &rgValueDescription = jsonObject[_enumValuesArrayJsonKey].toArray();
+    const QJsonArray& rgValueDescription = jsonObject[_enumValuesArrayJsonKey].toArray();
     for (const QJsonValue& jsonValue : rgValueDescription) {
         if (jsonValue.type() != QJsonValue::Object) {
             errorString = QStringLiteral("Value in \"values\" array is not an object.");
             return false;
         }
 
-        const QJsonObject &valueDescriptionObject = jsonValue.toObject();
+        const QJsonObject& valueDescriptionObject = jsonValue.toObject();
         if (!JsonParsing::validateKeys(valueDescriptionObject, keyInfoList, errorString)) {
             errorString = QStringLiteral("Object in \"values\" array failed validation '%2'.").arg(errorString);
             return false;
@@ -1619,7 +1598,7 @@ bool FactMetaData::_parseValuesArray(const QJsonObject &jsonObject, QStringList 
     return true;
 }
 
-bool FactMetaData::_parseBitmaskArray(const QJsonObject &jsonObject, QStringList &rgDescriptions, QList<int> &rgValues, QString &errorString)
+bool FactMetaData::_parseBitmaskArray(const QJsonObject& jsonObject, QStringList& rgDescriptions, QList<int>& rgValues, QString& errorString)
 {
     rgDescriptions.clear();
     rgValues.clear();
@@ -1634,14 +1613,14 @@ bool FactMetaData::_parseBitmaskArray(const QJsonObject &jsonObject, QStringList
         {_enumBitmaskArrayIndexJsonKey.data(), QJsonValue::Double, true},
     };
 
-    const QJsonArray &rgValueDescription = jsonObject[_enumBitmaskArrayJsonKey].toArray();
-    for (const QJsonValue &jsonValue : rgValueDescription) {
+    const QJsonArray& rgValueDescription = jsonObject[_enumBitmaskArrayJsonKey].toArray();
+    for (const QJsonValue& jsonValue : rgValueDescription) {
         if (jsonValue.type() != QJsonValue::Object) {
             errorString = QStringLiteral("Value in \"values\" array is not an object.");
             return false;
         }
 
-        const QJsonObject &valueDescriptionObject = jsonValue.toObject();
+        const QJsonObject& valueDescriptionObject = jsonValue.toObject();
         if (!JsonParsing::validateKeys(valueDescriptionObject, keyInfoList, errorString)) {
             errorString = QStringLiteral("Object in \"values\" array failed validation '%2'.").arg(errorString);
             return false;

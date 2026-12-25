@@ -5,6 +5,7 @@
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 
 #include "GstHwVideoBuffer.h"
+#include "GstHwVideoInfo.h"
 #include "GstQtDmaBufImport.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -19,8 +20,7 @@ class GstDmaBufVideoBuffer final : public GstHwVideoBuffer
 {
 public:
     /// @p eglDisplay is Qt's EGLDisplay for an import under OpenGL (eglDisplayFor()); EGL_NO_DISPLAY otherwise.
-    GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format,
-                         EGLDisplay eglDisplay);
+    GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format, EGLDisplay eglDisplay);
 
     /// @p context's importer when it is Qt's EGLDisplay, as under OpenGL. EGL_NO_DISPLAY when it is the Vulkan device,
     /// which EGL must never be asked about.
@@ -34,19 +34,19 @@ public:
     QVideoFrameTexturesUPtr importTextures(QRhi& rhi, QVideoFrameTexturesUPtr& oldTextures) override;
     bool validatePlaneHandles() const override;
 
-    /// Failed imports of one layout in a row that disable the path: Qt's importer warns on every one.
+    /// Failed imports of one layout in a row that disable the path for it: Qt's importer warns on every one.
     static constexpr int kMaxConsecutiveImportFailures = 30;
 
     /// How importTextures() ended, for the disable latch.
     using ImportOutcome = GstQtDmaBufImport::ImportOutcome;
 
-    /// True once an import failed in a way later frames can't avoid; cleared by resetCachedState().
-    static bool importDisabled() noexcept;
+    /// True once imports of @p layout failed in a way its later frames can't avoid; cleared by resetCachedState().
+    static bool importDisabled(const GstHw::DmaBufLayout& layout) noexcept;
     static void resetCachedState() noexcept;
 
 #ifdef QGC_UNITTEST_BUILD
-    /// Feeds one import the driver refused, of no particular frame, into the disable latch.
-    static void recordImportFailureForTest(bool unrecoverable);
+    /// Feeds one unrecoverable import of a frame of @p layout into the disable latch.
+    static void recordImportFailureForTest(const GstHw::DmaBufLayout& layout);
     /// Feeds the outcome of one import of this frame into the disable latch, as importTextures() does.
     void noteImportOutcomeForTest(ImportOutcome outcome) const;
     /// The wait on the producer's writes importTextures() runs before importing @p buffer; true once they completed.
@@ -64,7 +64,7 @@ private:
     QVideoFrameTexturesUPtr importVulkan(QRhi& rhi, GstBuffer* buffer, ImportOutcome& failure);
 #endif
     QVideoFrameTexturesUPtr importGl(QRhi& rhi, GstBuffer* buffer, ImportOutcome& failure);
-    /// Counts @p outcome in the run of failed imports of this frame's layout, which disables the path at
+    /// Counts @p outcome in the run of failed imports of this frame's layout, which disables the path for it at
     /// kMaxConsecutiveImportFailures: a refusal by the driver, and a tiled frame that could not be imported. An fd
     /// that could not be duplicated counts for a tiled frame alone, which has no other way to the screen.
     void noteImportOutcome(ImportOutcome outcome) const;
@@ -74,8 +74,7 @@ private:
     bool hasCpuLayout() const override { return !isTiled() && GstHwVideoBuffer::hasCpuLayout(); }
 
     EGLDisplay _eglDisplay = EGL_NO_DISPLAY;
-    /// From DMA_DRM caps; DRM_FORMAT_MOD_INVALID (implicit, driver-resolved) for legacy DMABuf caps.
-    guint64 _drmModifier;
+    const GstHw::DmaBufLayout _layout;
     /// eglfs quirk: DRM YUYV/UYVY fourcc imported as one image the driver converts to RGBA; 0 otherwise.
     quint32 _packedYuvFourcc = 0;
 };

@@ -55,6 +55,7 @@ Values are settable even if no vehicle is connected. 차량 재시동이 필요�
 - **배터리 부족 알림**: _QGroundContro&#x6C;_&#xC774; 배터리 부족 알리는 배터리 수준입니다.
 
 - <a id="load_save_path"></a>**Application Load/Save Path**: Default location for loading/saving application files, including: parameters, telemetry logs, and mission plans.
+  - On Android the path is not selectable. Files are saved in a `QGroundControl` folder at the root of the SD card, when the device has one and **Don't save to SD card, even if available** is off, and otherwise in the device's shared `Documents` folder. _QGroundControl_ asks for the storage access that this needs. On Android 11 and later that is **All files access**: without it the files are still saved in `Documents`, but _QGroundControl_ only lists the files that it saved itself, and not ones copied into the folder. Android 9 and 10 do not allow apps to save to the SD card: there the files are saved in the `Documents` folder and the setting turns itself on. If the storage permission is refused on Android 9 or 10, the files are saved in the app's own folder (`Android/data/org.mavlink.qgroundcontrol/files`) and _QGroundControl_ asks again at the next start.
 
 ## 데이터 지속성 {#data_persistence}
 

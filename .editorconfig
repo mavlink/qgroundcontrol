@@ -11,20 +11,22 @@ trim_trailing_whitespace = true
 end_of_line = lf
 
 # C++ source files
-[*.{cc,h,cpp,hpp,cxx}]
+[*.{cc,h,cpp,hpp,cxx,mm}]
 indent_style = space
 indent_size = 4
-max_line_length = 120
+max_line_length = 180
 
 # CMake files
 [{CMakeLists.txt,*.cmake}]
 indent_style = space
 indent_size = 4
+max_line_length = 180
 
 # QML and JavaScript
 [*.{qml,js}]
 indent_style = space
 indent_size = 4
+max_line_length = 180
 
 # JSON files
 [*.json]

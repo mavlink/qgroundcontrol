@@ -9,12 +9,12 @@
 
 #include "GeoMapSpriteLayer.h"
 
+#include <cmath>
+
 #include <QtCore/QAbstractItemModel>
 #include <QtQuick/QSGGeometryNode>
 #include <QtQuick/QSGTextureMaterial>
 #include <QtQuick/QSGTextureProvider>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
@@ -24,7 +24,8 @@
 
 QGC_LOGGING_CATEGORY(GeoMapSpriteLayerLog, "GeoMap.GeoMapSpriteLayer")
 
-GeoMapSpriteLayer::GeoMapSpriteLayer(QQuickItem* parent) : QQuickItem(parent)
+GeoMapSpriteLayer::GeoMapSpriteLayer(QQuickItem* parent)
+    : QQuickItem(parent)
 {
     setFlag(ItemHasContents);
     _terrainResampleTimer.setSingleShot(true);
@@ -66,8 +67,7 @@ void GeoMapSpriteLayer::setSurfaceModel(SurfacePatchModel* surfaceModel)
     }
     _surfaceModel = surfaceModel;
     if (_surfaceModel) {
-        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this,
-                &GeoMapSpriteLayer::_scheduleTerrainResample);
+        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this, &GeoMapSpriteLayer::_scheduleTerrainResample);
         connect(_surfaceModel, &QObject::destroyed, this, [this] {
             _surfaceModel = nullptr;
             _markPointsDirty();
@@ -257,7 +257,7 @@ QSGNode* GeoMapSpriteLayer::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     std::vector<QPointF> screenPositions;
     screenPositions.reserve(_points.size());
     for (const CachedPoint& point : _points) {
-        const auto screen = camera->worldToScreen(point.world, point.terrainAlt * zScale);
+        const auto screen = camera->worldToScreen(_scene->nearestWorld(point.world), point.terrainAlt * zScale);
         if (screen) {
             screenPositions.push_back(*screen);
         }

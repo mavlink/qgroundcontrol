@@ -1,6 +1,7 @@
 #include "HwBuffers/gl/GstHwBuffersGlTest.h"
 
 #include <atomic>
+
 #include <gst/gst.h>
 
 #include <QtCore/QRegularExpression>
@@ -31,34 +32,27 @@ void GstHwBuffersGlTest::_testGlMemoryDispatch_data()
 void GstHwBuffersGlTest::_testGlMemoryDispatch()
 {
     QFETCH(int, mode);
-#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("This plugin does not support createPlatformOpenGLContext")));
-#endif
 #ifdef Q_OS_MACOS
     // GStreamer-GL emits an NSApplication warning on macOS when running outside the main thread.
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("An NSApplication needs to be running")));
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("An NSApplication needs to be running")));
 #endif
-    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true},
-                                              .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true}, .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
 
     GSTTEST_SKIP_UNLESS_FACTORIES("glupload");
 
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin =
-        GstQgcTest::launchIntoSinkBin(pipeline,
-                                      QStringLiteral("videotestsrc num-buffers=10 ! "
-                                                     "video/x-raw,format=RGBA,width=320,height=240,framerate=30/1 ! "
-                                                     "glupload ! "
-                                                     "video/x-raw(memory:GLMemory)"),
-                                      {.gpuZeroCopy = true, .environment = environment});
+    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
+        pipeline,
+        QStringLiteral("videotestsrc num-buffers=10 ! "
+                       "video/x-raw,format=RGBA,width=320,height=240,framerate=30/1 ! "
+                       "glupload ! "
+                       "video/x-raw(memory:GLMemory)"),
+        {.gpuZeroCopy = true, .environment = environment});
     if (!sinkBin) {
         QSKIP(qPrintable(QStringLiteral("GLMemory pipeline parse skipped: %1").arg(pipeline.error())));
     }
 
-    const GStreamer::GstPadPtr sinkPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(sinkBin.qvideosink.get(), "sink"));
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(sinkBin.qvideosink.get(), "sink"));
     QVERIFY2(sinkPad, "qgcqvideosink has no sink pad");
 
     struct ProbeState
@@ -73,8 +67,7 @@ void GstHwBuffersGlTest::_testGlMemoryDispatch()
         if (buf) {
             st->bufferCount.fetch_add(1, std::memory_order_relaxed);
             GstMemory* mem = gst_buffer_peek_memory(buf, 0);
-            if (mem && mem->allocator && mem->allocator->mem_type &&
-                g_str_has_prefix(mem->allocator->mem_type, "GLMemory")) {
+            if (mem && mem->allocator && mem->allocator->mem_type && g_str_has_prefix(mem->allocator->mem_type, "GLMemory")) {
                 st->glMemoryCount.fetch_add(1, std::memory_order_relaxed);
             }
         }
@@ -90,8 +83,7 @@ void GstHwBuffersGlTest::_testGlMemoryDispatch()
     const GStreamer::GstMessagePtr msg = pipeline.waitForEosOrError();
     if (msg && (GST_MESSAGE_TYPE(msg.get()) == GST_MESSAGE_ERROR)) {
         // A headless host without an EGL/GLX-capable display fails here.
-        QSKIP(qPrintable(
-            QStringLiteral("GLMemory pipeline error (likely no GL context): %1").arg(GstTest::errorText(msg.get()))));
+        QSKIP(qPrintable(QStringLiteral("GLMemory pipeline error (likely no GL context): %1").arg(GstTest::errorText(msg.get()))));
     }
     const QString negotiatedStr = GstTest::currentCapsString(sinkPad.get());
     QVERIFY2(probe.bufferCount.load() > 0, "No buffers reached qgcqvideosink under GLMemory caps");
@@ -100,8 +92,7 @@ void GstHwBuffersGlTest::_testGlMemoryDispatch()
                                        "Buffers: %1, negotiated caps: %2")
                             .arg(probe.bufferCount.load())
                             .arg(negotiatedStr)));
-    QVERIFY2(negotiatedStr.contains(QStringLiteral("memory:GLMemory")),
-             qPrintable(QStringLiteral("qgcqvideosink negotiated caps lack memory:GLMemory: %1").arg(negotiatedStr)));
+    QVERIFY2(negotiatedStr.contains(QStringLiteral("memory:GLMemory")), qPrintable(QStringLiteral("qgcqvideosink negotiated caps lack memory:GLMemory: %1").arg(negotiatedStr)));
 }
 
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
@@ -120,10 +111,8 @@ void GstHwBuffersGlTest::_testGlUploadBinTakesSoftwareFrames_data()
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
     // Its switchbin sends system memory through the same glupload chain.
     const int dmaBufOrGlUpload = int(GstQgc::GpuBinMode::DmaBufOrGlUpload);
-    QTest::newRow("Y444, DMABuf-or-glupload bin")
-        << dmaBufOrGlUpload << QStringLiteral("Y444") << QStringLiteral("1/1");
-    QTest::newRow("non-square pixels, DMABuf-or-glupload bin")
-        << dmaBufOrGlUpload << QStringLiteral("BGRA") << QStringLiteral("12/11");
+    QTest::newRow("Y444, DMABuf-or-glupload bin") << dmaBufOrGlUpload << QStringLiteral("Y444") << QStringLiteral("1/1");
+    QTest::newRow("non-square pixels, DMABuf-or-glupload bin") << dmaBufOrGlUpload << QStringLiteral("BGRA") << QStringLiteral("12/11");
 #endif
 }
 
@@ -133,19 +122,17 @@ void GstHwBuffersGlTest::_testGlUploadBinTakesSoftwareFrames()
     QFETCH(int, mode);
     QFETCH(QString, format);
     QFETCH(QString, pixelAspectRatio);
-    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true},
-                                              .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true}, .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+
+    // Where gst-gl gets a context, as on Android, Qt has none here to share with it. Warned once per process.
+    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBuf", QtWarningMsg, QRegularExpression(QStringLiteral("doesn't share with Qt's")));
 
     QVideoSink videoSink;
-    const QByteArray capsLine =
-        QStringLiteral("video/x-raw,format=%1,width=320,height=240,pixel-aspect-ratio=%2,framerate=30/1")
-            .arg(format, pixelAspectRatio)
-            .toLatin1();
-    const GstQgcTest::PipelineRunResult r = GstQgcTest::runPipelineThroughQVideoSink(
-        videoSink, capsLine.constData(), /*numBuffers*/ 5, {.gpuZeroCopy = true, .environment = environment});
+    const QByteArray capsLine = QStringLiteral("video/x-raw,format=%1,width=320,height=240,pixel-aspect-ratio=%2,framerate=30/1").arg(format, pixelAspectRatio).toLatin1();
+    const GstQgcTest::PipelineRunResult r =
+        GstQgcTest::runPipelineThroughQVideoSink(videoSink, capsLine.constData(), /*numBuffers*/ 5, {.gpuZeroCopy = true, .environment = environment});
     // The bin's glupload needs an EGL/GL context, which a headless runner may not have.
-    if (!r.eos && (r.errorMessage.contains(QStringLiteral("egl"), Qt::CaseInsensitive) ||
-                   r.errorMessage.contains(QStringLiteral("gl context"), Qt::CaseInsensitive))) {
+    if (!r.eos && (r.errorMessage.contains(QStringLiteral("egl"), Qt::CaseInsensitive) || r.errorMessage.contains(QStringLiteral("gl context"), Qt::CaseInsensitive))) {
         QSKIP(qPrintable(QStringLiteral("glupload needs a GL context (headless env): %1").arg(r.errorMessage)));
     }
     QVERIFY2(r.eos, qUtf8Printable(QStringLiteral("Pipeline: %1").arg(r.errorMessage)));
@@ -160,10 +147,8 @@ void GstHwBuffersGlTest::_testGlUploadBinTakesSoftwareFrames()
     const QSize frameSize = r.lastFormat.frameSize();
     QCOMPARE(frameSize.height(), 240);
     QVERIFY2(qAbs((double(frameSize.width()) / frameSize.height()) - displayAspect) < 0.01,
-             qPrintable(QStringLiteral("frame %1x%2 doesn't have the source's display aspect ratio")
-                            .arg(frameSize.width())
-                            .arg(frameSize.height())));
+             qPrintable(QStringLiteral("frame %1x%2 doesn't have the source's display aspect ratio").arg(frameSize.width()).arg(frameSize.height())));
 }
 #endif
 
-UT_REGISTER_TEST(GstHwBuffersGlTest, TestLabel::Integration)
+UT_REGISTER_TEST(GstHwBuffersGlTest)

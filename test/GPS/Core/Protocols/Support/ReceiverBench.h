@@ -96,8 +96,7 @@ struct EventLog
     template <typename T>
     size_t count() const
     {
-        return static_cast<size_t>(
-            std::ranges::count_if(events, [](const auto& event) { return std::holds_alternative<T>(event); }));
+        return static_cast<size_t>(std::ranges::count_if(events, [](const auto& event) { return std::holds_alternative<T>(event); }));
     }
 
     /// The latest @a T delivered, or a default one.
@@ -166,8 +165,7 @@ public:
     /// Whether a command starting with @a prefix was written.
     bool sent(QByteArrayView prefix) const
     {
-        return std::ranges::any_of(commands(),
-                                   [prefix](const QByteArray& command) { return command.startsWith(prefix); });
+        return std::ranges::any_of(commands(), [prefix](const QByteArray& command) { return command.startsWith(prefix); });
     }
 
     GPSTestClock& clock;

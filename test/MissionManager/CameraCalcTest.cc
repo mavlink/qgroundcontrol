@@ -38,9 +38,8 @@ void CameraCalcTest::_testDirty()
     _multiSpy->clearAllSignals();
     // These facts should set dirty when changed
     QList<Fact*> rgFacts;
-    rgFacts << _cameraCalc->valueSetIsDistance() << _cameraCalc->distanceToSurface() << _cameraCalc->imageDensity()
-            << _cameraCalc->frontalOverlap() << _cameraCalc->sideOverlap() << _cameraCalc->adjustedFootprintSide()
-            << _cameraCalc->adjustedFootprintFrontal();
+    rgFacts << _cameraCalc->valueSetIsDistance() << _cameraCalc->distanceToSurface() << _cameraCalc->imageDensity() << _cameraCalc->frontalOverlap() << _cameraCalc->sideOverlap()
+            << _cameraCalc->adjustedFootprintSide() << _cameraCalc->adjustedFootprintFrontal();
     for (Fact* fact : rgFacts) {
         qCDebug(UnitTestLog) << fact->name();
         QVERIFY(!_cameraCalc->dirty());
@@ -54,9 +53,8 @@ void CameraCalcTest::_testDirty()
         _multiSpy->clearAllSignals();
     }
     rgFacts.clear();
-    _cameraCalc->setDistanceMode(_cameraCalc->distanceMode() == QGroundControlQmlGlobal::AltitudeFrameRelative
-                                     ? QGroundControlQmlGlobal::AltitudeFrameAbsolute
-                                     : QGroundControlQmlGlobal::AltitudeFrameRelative);
+    _cameraCalc->setDistanceMode(_cameraCalc->distanceMode() == QGroundControlQmlGlobal::AltitudeFrameRelative ? QGroundControlQmlGlobal::AltitudeFrameAbsolute
+                                                                                                               : QGroundControlQmlGlobal::AltitudeFrameRelative);
     QVERIFY(_cameraCalc->dirty());
     _multiSpy->clearAllSignals();
     _cameraCalc->setCameraBrand(CameraCalc::canonicalManualCameraName());
@@ -100,4 +98,4 @@ void CameraCalcTest::_testAltDensityRecalc()
     QVERIFY(distanceToSurface != _cameraCalc->distanceToSurface()->rawValue().toDouble());
 }
 
-UT_REGISTER_TEST(CameraCalcTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(CameraCalcTest)

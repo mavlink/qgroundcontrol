@@ -17,7 +17,7 @@
 #include "VideoStreamController.h"
 #include "VideoTestHelpers.h"
 
-UT_REGISTER_TEST(TopLevelViewsTest, TestLabel::Integration)
+UT_REGISTER_TEST(TopLevelViewsTest)
 
 // This test assumes Advanced UI mode is enabled (the default). All views including
 // Analyze are expected to be visible.
@@ -69,9 +69,8 @@ static QList<QQuickItem*> findSettingsDividers(QQuickItem* root)
 {
     QList<QQuickItem*> dividers;
     collectSettingsDividers(root, dividers);
-    std::sort(dividers.begin(), dividers.end(), [](const QQuickItem* a, const QQuickItem* b) {
-        return a->objectName().section('_', 1).toInt() < b->objectName().section('_', 1).toInt();
-    });
+    std::sort(dividers.begin(), dividers.end(),
+              [](const QQuickItem* a, const QQuickItem* b) { return a->objectName().section('_', 1).toInt() < b->objectName().section('_', 1).toInt(); });
     return dividers;
 }
 
@@ -95,9 +94,8 @@ static QQuickItem* findFirstVisibleSettingsButton(QQuickItem* root)
 {
     QList<QQuickItem*> buttons;
     collectVisibleSettingsButtons(root, buttons);
-    const auto first = std::min_element(buttons.cbegin(), buttons.cend(), [](const QQuickItem* a, const QQuickItem* b) {
-        return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y();
-    });
+    const auto first =
+        std::min_element(buttons.cbegin(), buttons.cend(), [](const QQuickItem* a, const QQuickItem* b) { return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y(); });
     return (first == buttons.cend()) ? nullptr : *first;
 }
 
@@ -117,15 +115,6 @@ static QQuickItem* findVisibleFactControl(QQuickItem* root, const Fact* fact)
         }
     }
     return nullptr;
-}
-
-// Sets the video source and returns a guard restoring the original value on scope exit
-[[nodiscard]] static auto setVideoSourceWithRestore(const char* source)
-{
-    Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    const QVariant savedVideoSource = videoSource->rawValue();
-    videoSource->setRawValue(QString::fromLatin1(source));
-    return qScopeGuard([videoSource, savedVideoSource] { videoSource->setRawValue(savedVideoSource); });
 }
 
 // A settings page's control by its label, whether it is shown or not
@@ -155,8 +144,7 @@ QQuickItem* TopLevelViewsTest::_clickSettingsButton(const QString& pageName)
         return nullptr;
     }
     if (!scrollIntoView(button, QStringLiteral("settings_buttonList"))) {
-        QTest::qFail(qPrintable(QStringLiteral("Failed to scroll settings button into view: %1").arg(pageName)),
-                     __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Failed to scroll settings button into view: %1").arg(pageName)), __FILE__, __LINE__);
         return nullptr;
     }
     if (!_clickItemAt(button, 0.5, 0.5, objectName)) {
@@ -167,29 +155,23 @@ QQuickItem* TopLevelViewsTest::_clickSettingsButton(const QString& pageName)
 
 void TopLevelViewsTest::_testNavigateViews()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_qgcLogo")), "Q logo button not found");
 
     // Navigate to a view and verify which main panels become visible
-    auto navigateAndVerify = [this](const QString& view, bool expectFlyView, bool expectPlanView,
-                                    bool expectToolDrawer) {
+    auto navigateAndVerify = [this](const QString& view, bool expectFlyView, bool expectPlanView, bool expectToolDrawer) {
         const QString buttonName = QStringLiteral("toolbar_view") + view;
-        QVERIFY2(clickToolSelectDropdownButton(buttonName),
-                 qPrintable(QStringLiteral("Failed to navigate to %1").arg(view)));
+        QVERIFY2(clickToolSelectDropdownButton(buttonName), qPrintable(QStringLiteral("Failed to navigate to %1").arg(view)));
 
-        const int flyTimeout = expectFlyView ? 1000 : 0;
-        const int planTimeout = expectPlanView ? 1000 : 0;
-        const int drawerTimeout = expectToolDrawer ? 1000 : 0;
+        const int flyTimeout = expectFlyView ? TestTimeout::mediumMs() : 0;
+        const int planTimeout = expectPlanView ? TestTimeout::mediumMs() : 0;
+        const int drawerTimeout = expectToolDrawer ? TestTimeout::mediumMs() : 0;
         QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_fly"), flyTimeout) != nullptr) == expectFlyView,
                  qPrintable(QStringLiteral("mainView_fly visibility wrong after switching to %1").arg(view)));
-        QVERIFY2(
-            (findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), planTimeout) != nullptr) == expectPlanView,
-            qPrintable(QStringLiteral("mainView_plan visibility wrong after switching to %1").arg(view)));
-        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_toolDrawer"), drawerTimeout) != nullptr) ==
-                     expectToolDrawer,
+        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), planTimeout) != nullptr) == expectPlanView,
+                 qPrintable(QStringLiteral("mainView_plan visibility wrong after switching to %1").arg(view)));
+        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_toolDrawer"), drawerTimeout) != nullptr) == expectToolDrawer,
                  qPrintable(QStringLiteral("mainView_toolDrawer visibility wrong after switching to %1").arg(view)));
         QTest::qWait(_viewDelay);
     };
@@ -206,10 +188,9 @@ void TopLevelViewsTest::_testNavigateViews()
         navigateAndVerify(QStringLiteral("Settings"), false, true, true);
 
         const QStringList settingsPages = {
-            QStringLiteral("General"),        QStringLiteral("Fly View"),   QStringLiteral("Plan View"),
-            QStringLiteral("ADSB Server"),    QStringLiteral("Comm Links"), QStringLiteral("App Logging"),
-            QStringLiteral("App Log Viewer"), QStringLiteral("Maps"),       QStringLiteral("Remote ID"),
-            QStringLiteral("Telemetry"),      QStringLiteral("Video"),      QStringLiteral("Help"),
+            QStringLiteral("General"),    QStringLiteral("Fly View"),    QStringLiteral("Plan View"),      QStringLiteral("ADSB Server"),
+            QStringLiteral("Comm Links"), QStringLiteral("App Logging"), QStringLiteral("App Log Viewer"), QStringLiteral("Maps"),
+            QStringLiteral("Remote ID"),  QStringLiteral("Telemetry"),   QStringLiteral("Video"),          QStringLiteral("Help"),
         };
 
         for (const QString& page : settingsPages) {
@@ -218,8 +199,7 @@ void TopLevelViewsTest::_testNavigateViews()
             }
 
             const QString expectedObjectName = QStringLiteral("settingsPage_") + QString(page).remove(' ');
-            QVERIFY2(findVisibleItem(_rootItem, expectedObjectName),
-                     qPrintable(QStringLiteral("Settings page objectName not found: %1").arg(expectedObjectName)));
+            QVERIFY2(findVisibleItem(_rootItem, expectedObjectName), qPrintable(QStringLiteral("Settings page objectName not found: %1").arg(expectedObjectName)));
         }
     }
 
@@ -228,11 +208,9 @@ void TopLevelViewsTest::_testNavigateViews()
 
 void TopLevelViewsTest::_testSettingsSectionVisibility()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -244,6 +222,7 @@ void TopLevelViewsTest::_testSettingsSectionVisibility()
 
     QQuickItem* settingsSection = nullptr;
     QTRY_VERIFY((settingsSection = findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings"))));
+    QVERIFY(scrollIntoView(settingsSection, QStringLiteral("settings_buttonList")));
     QVERIFY(_clickItemAt(settingsSection, 0.5, 0.5, QStringLiteral("section Settings")));
 
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Settings")));
@@ -260,11 +239,9 @@ void TopLevelViewsTest::_testSettingsSectionVisibility()
 // after another page is selected and the Video page contents unload.
 void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -301,11 +278,9 @@ void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 // a checked item.
 void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -333,9 +308,7 @@ void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 // the first available page instead of leaving stale content or a blank panel.
 void TopLevelViewsTest::_testSettingsPageUnavailableFallback()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     const auto restoreUserVisible = qScopeGuard([videoSettings] { videoSettings->setUserVisible(true); });
@@ -364,11 +337,9 @@ void TopLevelViewsTest::_testSettingsPageUnavailableFallback()
 // Search must not match or offer navigation to sections that are hidden.
 void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
 
@@ -395,9 +366,7 @@ void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
 // trailing divider precedes the debug-only pages, so it must hide in release builds.
 void TopLevelViewsTest::_testSettingsDividerVisibility()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settings_buttonList")));
@@ -428,12 +397,10 @@ void TopLevelViewsTest::_testSettingsDividerVisibility()
 // Parameters/Firmware must not leave a dangling gap.
 void TopLevelViewsTest::_testVehicleConfigDividersNoVehicle()
 {
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewConfigure")));
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root"), 3000));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root")));
 
     QQuickItem* const parametersButton = findItem(_rootItem, QStringLiteral("vehicleConfig_parametersButton"));
     QQuickItem* const firmwareButton = findItem(_rootItem, QStringLiteral("vehicleConfig_firmwareButton"));
@@ -456,17 +423,12 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
     QSKIP("GStreamer receiver settings are unavailable in this build");
 #else
     // The default source: a camera-advertised stream plays without the user picking one, and nothing writes it.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoDisabled);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoDisabled));
 
     Fact* const lowLatencyMode = SettingsManager::instance()->videoSettings()->lowLatencyMode();
-    const QVariant savedLowLatencyMode = lowLatencyMode->rawValue();
-    const auto restoreLowLatencyMode =
-        qScopeGuard([lowLatencyMode, savedLowLatencyMode] { lowLatencyMode->setRawValue(savedLowLatencyMode); });
     lowLatencyMode->setRawValue(false);
 
-    startUI();
-    if (QTest::currentTestFailed())
-        return;
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
@@ -492,18 +454,20 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
     QTRY_VERIFY((tileCameraControl = findVisibleFactControl(sourceGroup, videoSettings->uvcTileCamera())));
     QVERIFY(tileCameraControl->isEnabled());
     QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Connection"), 0));
-    // A camera says what its stream is: there is no ratio to force on it.
+    // A camera says what its stream is: there is no ratio to force on it, and no rotation to set.
     QTRY_VERIFY(!findVisibleFactControl(videoPage, videoSettings->forcedAspectRatio()));
+    QTRY_VERIFY(!findVisibleFactControl(videoPage, videoSettings->videoRotation()));
 
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_disableWhenDisarmed"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_lowLatencyMode"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsTextField_rtpJitterLatencyMs"), 0));
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsCheckBox_rtspAutoReconnect"), 0));
 
-    // A stream configured here can be stretched to one.
+    // A stream configured here can be stretched and turned.
     setVideoSource(VideoSettings::videoSourceRTSP);
     QVERIFY(videoPage->setProperty("autoStreamConfig", false));
     QTRY_VERIFY(findVisibleFactControl(videoPage, videoSettings->forcedAspectRatio()));
+    QTRY_VERIFY(findVisibleFactControl(videoPage, videoSettings->videoRotation()));
 
     stopUI();
 #endif
@@ -512,14 +476,11 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
 void TopLevelViewsTest::_testRecordingEncodingSettingsVisible()
 {
     // A stream source, which shows the recording settings. Without a URL it plays nothing.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
     VideoStreamController* const stream = VideoManager::instance()->primaryStream();
     const auto restoreReceiver = qScopeGuard([stream] { stream->setReceiver(nullptr); });
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
@@ -561,19 +522,12 @@ void TopLevelViewsTest::_testRecordingEncodingSettingsVisible()
 void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
 {
     // A stream source: a USB camera plays beside it in a tile, not as the main picture.
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
-    const auto restoreCamera =
-        qScopeGuard([videoSettings, videoManager, tileCamera = videoSettings->uvcTileCamera()->rawValue()] {
-            videoManager->_cameraAttached = &UVCDevices::deviceExists;
-            videoSettings->uvcTileCamera()->setRawValue(tileCamera);
-        });
+    const auto restoreCamera = qScopeGuard([videoManager] { videoManager->_cameraAttached = &UVCDevices::deviceExists; });
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
@@ -602,12 +556,9 @@ void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
 void TopLevelViewsTest::_testVideoDisplaySettingsShown()
 {
     // A USB camera, which the display settings apply to as they do to a stream. It isn't attached.
-    const auto restoreVideoSource = setVideoSourceWithRestore("Unplugged USB Camera");
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QStringLiteral("Unplugged USB Camera"));
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
@@ -617,8 +568,7 @@ void TopLevelViewsTest::_testVideoDisplaySettingsShown()
     QQuickItem* const displayGroup = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoDisplay"));
     QVERIFY(displayGroup);
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
-    for (const Fact* const fact :
-         {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
+    for (const Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
         QVERIFY2(findVisibleFactControl(displayGroup, fact), qPrintable(fact->name()));
     }
 
@@ -632,30 +582,25 @@ void TopLevelViewsTest::_testVideoDisplaySettingsShown()
 
 void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
 {
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoDisabled);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoDisabled));
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();
     Fact* const disableWhenDisarmed = SettingsManager::instance()->videoSettings()->disableWhenDisarmed();
-    const auto restoreVideo =
-        qScopeGuard([videoManager, stream, disableWhenDisarmed, disable = disableWhenDisarmed->rawValue()] {
-            disableWhenDisarmed->setRawValue(disable);
-            videoManager->startVideo();
-            stream->setReceiver(nullptr);
-        });
+    const auto restoreVideo = qScopeGuard([videoManager, stream] {
+        videoManager->startVideo();
+        stream->setReceiver(nullptr);
+    });
     auto* const receiver = new FakeVideoReceiver;
     stream->setReceiver(receiver);
     // A main window that closed, as an earlier test's, left the video stopped.
     videoManager->startVideo();
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     // No source, no indicator. The GPS indicator, which always shows, tells that the indicators are up.
     const QString indicatorName = QStringLiteral("toolbar_videoStreamIndicator");
     const QString stateName = QStringLiteral("videoStreamState");
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator"), TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator")));
     QVERIFY(!findVisibleItem(_rootItem, indicatorName, 0));
 
     // A stream that hasn't arrived is awaited, with nothing to measure.
@@ -683,7 +628,7 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
     QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
-    QVERIFY(findVisibleItem(_rootItem, restartName, TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, restartName));
     const int restartsBefore = receiver->restarts;
     QVERIFY(clickButton(restartName));
     QCOMPARE(receiver->restarts, restartsBefore + 1);
@@ -709,13 +654,12 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
 
 void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
 {
-    const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceUDPH264);
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();
-    const auto restoreVideo =
-        qScopeGuard([videoSettings, videoManager, stream, tileCamera = videoSettings->uvcTileCamera()->rawValue(),
-                     mainPicture = videoSettings->uvcTileCameraAsMainPicture()->rawValue()] {
+    const auto restoreVideo = qScopeGuard(
+        [videoSettings, videoManager, stream, tileCamera = videoSettings->uvcTileCamera()->rawValue(), mainPicture = videoSettings->uvcTileCameraAsMainPicture()->rawValue()] {
             videoManager->_cameraAttached = &UVCDevices::deviceExists;
             videoSettings->uvcTileCameraAsMainPicture()->setRawValue(mainPicture);
             videoSettings->uvcTileCamera()->setRawValue(tileCamera);
@@ -725,10 +669,7 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
     // A main window that closed, as an earlier test's, left the video stopped.
     videoManager->startVideo();
 
-    startUI();
-    if (QTest::currentTestFailed()) {
-        return;
-    }
+    QVERIFY_NO_FAILURE(startUI());
 
     const QString indicatorName = QStringLiteral("toolbar_videoStreamIndicator");
     QQuickItem* indicator = nullptr;
@@ -737,7 +678,7 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
     QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
     const QString cpuPathName = QStringLiteral("videoForceCpuPath");
-    QVERIFY(findVisibleItem(_rootItem, restartName, TestTimeout::mediumMs()));
+    QVERIFY(findVisibleItem(_rootItem, restartName));
     // Which decoding settings there are to show depends on the build.
     const bool decodingShown = findVisibleItem(_rootItem, cpuPathName, 0);
 

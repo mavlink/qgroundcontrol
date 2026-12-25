@@ -16,9 +16,6 @@ private slots:
     void _setupCompleteIgnoresCellsForExternalBattery();
 
 private:
-    /// Sets BAT1_SOURCE and accepts the reboot notice that follows. Check QTest::currentTestFailed() afterwards.
+    /// Sets BAT1_SOURCE and accepts the reboot notice that follows. Call through QVERIFY_NO_FAILURE().
     void _setBattery1Source(Vehicle* vehicle, int source);
-
-    /// Opens the Battery page from the Fly view. Check QTest::currentTestFailed() afterwards.
-    void _openBatteryPage();
 };

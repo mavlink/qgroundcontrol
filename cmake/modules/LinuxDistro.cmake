@@ -3,6 +3,7 @@
 
 include_guard(GLOBAL)
 
+# Set the detected distro, its ID_LIKE values, and the matching package family in the caller's scope.
 function(_qgc_detect_linux_distro)
     set(_distro "unknown")
     set(_like "")
@@ -37,9 +38,18 @@ function(_qgc_detect_linux_distro)
         set(_family "suse")
     endif()
 
-    set(QGC_LINUX_DISTRO "${_distro}" PARENT_SCOPE)
-    set(QGC_LINUX_DISTRO_LIKE "${_like}" PARENT_SCOPE)
-    set(QGC_LINUX_DISTRO_FAMILY "${_family}" PARENT_SCOPE)
+    set(QGC_LINUX_DISTRO
+        "${_distro}"
+        PARENT_SCOPE
+    )
+    set(QGC_LINUX_DISTRO_LIKE
+        "${_like}"
+        PARENT_SCOPE
+    )
+    set(QGC_LINUX_DISTRO_FAMILY
+        "${_family}"
+        PARENT_SCOPE
+    )
 endfunction()
 
 _qgc_detect_linux_distro()

@@ -19,8 +19,9 @@ private slots:
     void _downloadAndTranslateMissingLocale_test();
     void _downloadAndTranslateMissingUrl_test();
     void _downloadAndTranslateInvalidSummaryJson_test();
+    UT_PARAMETERIZED_TEST(_summaryUrlMustBeHttp);
     void _onDownloadCompletedFailurePropagatesError_test();
-    void _onDownloadCompletedMissingTsPropagatesError_test();
+    UT_PARAMETERIZED_TEST(_downloadedTranslationIsReadAndRemoved);
 
 private:
     void readJson(const QByteArray& bytes, QJsonDocument& jsonDoc);

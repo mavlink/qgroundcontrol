@@ -2,8 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-import QGroundControl.FactControls
+import QGroundControl
 import QGroundControl.Controls
+import QGroundControl.FactControls
+
+import "APMBatteryRows.js" as BatteryRows
 
 QGCPopupDialog {
     id:         popupDialog
@@ -13,12 +16,7 @@ QGCPopupDialog {
     property int  batteryIndex: 0
     property var  _controller:       controller
     property var  _batteryFactGroup: controller.vehicle.getFactGroup("battery" + batteryIndex)
-
-    APMBatteryParams {
-        id:             batParams
-        controller:     _controller
-        batteryIndex:   popupDialog.batteryIndex
-    }
+    property Fact _battAmpPerVolt: _controller.getParameterFact(-1, BatteryRows.batteryPrefix(batteryIndex) + "AMP_PERVLT")
 
     ColumnLayout {
         spacing: ScreenTools.defaultFontPixelHeight
@@ -54,7 +52,7 @@ QGCPopupDialog {
             }
 
             QGCLabel { text: qsTr("Amps per volt:") }
-            FactLabel { fact: batParams.battAmpPerVolt }
+            FactLabel { fact: _battAmpPerVolt }
         }
 
         QGCButton {
@@ -66,9 +64,9 @@ QGCPopupDialog {
                 if (measuredCurrentValue === 0 || isNaN(measuredCurrentValue)) {
                     return
                 }
-                let newAmpsPerVolt = (measuredCurrentValue * batParams.battAmpPerVolt.value) / _batteryFactGroup.current.value
+                let newAmpsPerVolt = (measuredCurrentValue * _battAmpPerVolt.value) / _batteryFactGroup.current.value
                 if (newAmpsPerVolt !== 0) {
-                    batParams.battAmpPerVolt.value = newAmpsPerVolt
+                    _battAmpPerVolt.value = newAmpsPerVolt
                 }
             }
         }

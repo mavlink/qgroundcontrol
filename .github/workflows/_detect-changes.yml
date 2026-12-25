@@ -12,7 +12,7 @@ on:
         description: 'Whether the caller should build: relevant PR changes, a Stable* release tag, or any other event'
         value: ${{ jobs.detect.outputs.should_build }}
       matrix:
-        description: 'Android and Docker build legs as a JSON include-list (empty for other platforms)'
+        description: 'Android, Windows and Docker build legs as a JSON include-list (empty for other platforms)'
         value: ${{ jobs.detect.outputs.matrix }}
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
       matrix: ${{ steps.detect.outputs.matrix }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

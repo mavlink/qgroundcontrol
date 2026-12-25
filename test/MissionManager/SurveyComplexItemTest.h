@@ -38,6 +38,7 @@ private slots:
     void _testSplitConcaveCameraShots();
     void _testSplitConcaveSaveLoad();
     void _testSplitConcaveLegacyLoad();
+    void _testConditionGateFirmwareSupport();
 
 private:
     double _clampGridAngle180(double gridAngle);
@@ -46,8 +47,7 @@ private:
     void _setLocalSurveyPolygon(const QPolygonF& localPolygon);
     void _setupSplitConcaveSurvey();
     QList<MAV_CMD> _createExpectedCommands(bool hasTurnaround, bool useConditionGate);
-    void _testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate,
-                                   const QList<MAV_CMD>& expectedCommands);
+    void _testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands);
 
     std::unique_ptr<MultiSignalSpy> _multiSpy;
     SurveyComplexItem* _surveyItem = nullptr;

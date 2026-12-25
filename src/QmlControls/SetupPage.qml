@@ -1,10 +1,7 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
-import QGroundControl.FactControls
 import QGroundControl.Controls
 
 /// Base view control for all Setup pages
@@ -71,6 +68,7 @@ Item {
 
             QGCCheckBox {
                 id:         advancedCheckBox
+                objectName: "setupPage_advancedCheckBox"
                 text:       qsTr("Advanced")
                 visible:    showAdvanced
             }

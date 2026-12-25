@@ -8,13 +8,8 @@
 // implementation; a re-architecture re-implements that file, and must reproduce every golden byte for byte.
 //
 // Contract of an implementation:
-// - Configure exactly as GPSDriver::configure() does: gpsReceiverConfigError() validation first, then the baud
-//   selection (the configured rate, else the transport's fixed rate, else the family's automatic rate), then
-//   configuration, then completion of any outstanding write-only command, then an empty decode that flushes events
-//   published by the final command. A validation or fixed-baud failure performs no I/O and reports only `error`.
-//   GPSType::automatic first detects the family (GPSReceiverDetector) at the configured or fixed rate, else at every
-//   candidate rate, then fits the request to it and configures it from the detected rate. The mismatch hint GPSDriver
-//   appends to a configured type's error is a diagnostic, not part of the transcript.
+// - Use GPSDriver for detection, configuration and streaming. Record decoded RTCM independently of whether
+//   the driver passes it to the correction sink.
 // - Drive all I/O through Link::receiver on Link::clock. Time never passes except through a read, which ends at
 //   its deadline when no data arrives, or through Link::wait. Real sleeps are not allowed.
 // - Record, in order, every transport write call (bytes and result), every baud change (rate and status), every
@@ -41,6 +36,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
+#include <QtCore/QList>
 #include <QtCore/QString>
 
 #include "GPSCommand.h"
@@ -51,8 +47,10 @@
 #include "GPSType.h"
 
 namespace GPSTest {
+
 class GPSTestClock;
 class ScriptedReceiver;
+
 }  // namespace GPSTest
 
 namespace GPSTest::Golden {
@@ -98,6 +96,7 @@ enum class Failure
     Protocol,
     InvalidArgument,
     ConsentRequired,
+    DifferentReceiver,
 };
 
 struct Write
@@ -122,17 +121,8 @@ struct Position
 
 struct Satellites
 {
-    struct System
-    {
-        GPSConstellation constellation = GPSConstellation::Unknown;
-        int inView = 0;
-        std::optional<int> inUse = std::nullopt;
-        uint64_t inViewTimestampUs = 0;
-        uint64_t inUseTimestampUs = 0;
-    };
-
     bool fullSnapshot = true;
-    std::vector<System> systems{};
+    QList<GPSSatelliteSystem> systems{};
 };
 
 struct SatelliteUsage
@@ -150,9 +140,11 @@ struct Survey
 struct RTCM
 {
     QByteArray frame;
+    /// No forwarding decision for a decoder armed without a driver.
+    std::optional<bool> forwarded = std::nullopt;
 };
 
-using Event = std::variant<Position, GPSIntegrityReport, Satellites, SatelliteUsage, Survey, RTCM, GPSInputProtocol>;
+using Event = std::variant<Position, GPSIntegrityReport, GPSHeadingReport, Satellites, SatelliteUsage, Survey, RTCM, GPSInputProtocol>;
 
 struct Record
 {

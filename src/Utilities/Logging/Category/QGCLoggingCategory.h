@@ -1,19 +1,19 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStringList>
-
-#include <functional>
 class QObject;
 
 class QString;
 
-#define QGC_LOGGING_CATEGORY(name, categoryStr)               \
-    static QGCLoggingCategory qgcCategory##name(categoryStr); \
+#define QGC_LOGGING_CATEGORY(name, categoryStr)                                                  \
+    [[maybe_unused]] static const bool qgcCategory##name = QGCLoggingCategory::add(categoryStr); \
     Q_LOGGING_CATEGORY(name, categoryStr, QtWarningMsg)
 
-#define QGC_LOGGING_CATEGORY_ON(name, categoryStr)            \
-    static QGCLoggingCategory qgcCategory##name(categoryStr); \
+#define QGC_LOGGING_CATEGORY_ON(name, categoryStr)                                               \
+    [[maybe_unused]] static const bool qgcCategory##name = QGCLoggingCategory::add(categoryStr); \
     Q_LOGGING_CATEGORY(name, categoryStr, QtInfoMsg)
 
 /// Process-wide catalogue of unique category names, independent of application services.
@@ -21,6 +21,9 @@ class QGCLoggingCategory
 {
 public:
     explicit QGCLoggingCategory(const QString& category);
+
+    /// Registers a category; always true, so that a static bool can hold the result.
+    static bool add(const char* category);
 };
 
 /// Replaces the single process-wide sink and atomically returns the existing catalogue.

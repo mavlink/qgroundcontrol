@@ -1,9 +1,8 @@
 #pragma once
 
-#include <rhi/qrhi.h>
-
 #include <QtCore/QSize>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <rhi/qrhi.h>
 
 #include "GstHwTypes.h"
 
@@ -16,7 +15,6 @@ namespace GstHwImportPreflight {
 /// (format supported AND within TextureSizeMax). Each plane's QRhiTexture::Format + plane size come from
 /// QVideoTextureHelper: NV12 (R8/RG8), P010 (R16/RG16). A rejection records an ImportUnsupported fallback for @p path
 /// so it shows up in the per-(path,reason) breakdown. Call it on @p rhi's thread (importTextures()).
-bool preflightOrRecord(QRhi& rhi, HwVideoBufferPath path, QVideoFrameFormat::PixelFormat pixelFormat, const QSize& size,
-                       QRhiTexture::Flags flags = {});
+bool preflightOrRecord(QRhi& rhi, HwVideoBufferPath path, QVideoFrameFormat::PixelFormat pixelFormat, const QSize& size, QRhiTexture::Flags flags = {});
 
 }  // namespace GstHwImportPreflight

@@ -13,33 +13,36 @@
 using namespace std::chrono_literals;
 
 namespace {
+
 using Error = GPSReceiverConfigError;
 
 constexpr double NAN_DOUBLE = std::numeric_limits<double>::quiet_NaN();
-constexpr std::pair<const char*, GPSType> SETTINGS_RECEIVERS[] = {{"ublox", GPSType::ublox},
-                                                                  {"unicore", GPSType::unicore},
-                                                                  {"quectel", GPSType::quectel},
-                                                                  {"passive", GPSType::passive}};
-constexpr GPSEllipsoidPosition SAVED_FIXED_POSITION{
-    .latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 512.0f};
+constexpr std::pair<const char*, GPSType> SETTINGS_RECEIVERS[] = {
+    {"ublox", GPSType::ublox},
+    {"unicore", GPSType::unicore},
+    {"quectel", GPSType::quectel},
+    {"passive", GPSType::passive},
+};
+constexpr GPSEllipsoidPosition SAVED_FIXED_POSITION{.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 512.0f};
 
 /// The base settings for @a mode, a BaseModeDefinition::Mode value.
 GPSBaseStationConfig savedSettings(int mode)
 {
     GPSBaseStationConfig base;
     switch (mode) {
-        case 1:
-            base.mode = GPSBaseStationConfig::Fixed{.position = SAVED_FIXED_POSITION, .accuracyMeters = 1.5f};
-            break;
-        case 2:
-            base.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s};
-            break;
-        default:
-            base.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s};
-            break;
+    case 1:
+        base.mode = GPSBaseStationConfig::Fixed{.position = SAVED_FIXED_POSITION, .accuracyMeters = 1.5f};
+        break;
+    case 2:
+        base.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s};
+        break;
+    default:
+        base.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s};
+        break;
     }
     return base;
 }
+
 }  // namespace
 
 void GPSBaseStationSettingsTest::_configForSettings_data()
@@ -49,8 +52,7 @@ void GPSBaseStationSettingsTest::_configForSettings_data()
     QTest::addColumn<bool>("accepted");
     for (const auto& [name, type] : SETTINGS_RECEIVERS) {
         for (const int mode : {0, 1, 2}) {
-            const bool accepted = type == GPSType::passive || mode == 1 ||
-                                  (mode == 2 ? type == GPSType::unicore : type != GPSType::unicore);
+            const bool accepted = type == GPSType::passive || mode == 1 || (mode == 2 ? type == GPSType::unicore : type != GPSType::unicore);
             QTest::addRow("%s-mode-%d", name, mode) << type << mode << accepted;
         }
     }
@@ -70,12 +72,9 @@ void GPSBaseStationSettingsTest::_configForSettings()
         QCOMPARE(config.base, GPSBaseStationConfig{});
         return;
     }
-    const GPSBaseStationConfig::Mode expected =
-        mode == 1 ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = SAVED_FIXED_POSITION,
-                                                                           .accuracyMeters = 1.5f}}
-        : mode == 2
-            ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s}}
-            : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s}};
+    const GPSBaseStationConfig::Mode expected = mode == 1 ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = SAVED_FIXED_POSITION, .accuracyMeters = 1.5f}}
+        : mode == 2                                       ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s}}
+                                                          : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s}};
     QVERIFY(config.base.mode == expected);
 }
 
@@ -94,8 +93,7 @@ void GPSBaseStationSettingsTest::_settingsDiagnostics_data()
     QTest::newRow("excess-averaging") << GPSType::unicore << 2 << 3601U << 115200U << invalidAveraging;
     QTest::newRow("minimum-averaging") << GPSType::unicore << 2 << 1U << 115200U << QString();
     QTest::newRow("maximum-averaging") << GPSType::unicore << 2 << 3600U << 115200U << QString();
-    QTest::newRow("passive-needs-baud") << GPSType::passive << 0 << 60U << 0U
-                                        << gpsReceiverConfigErrorText(Error::InvalidBaudRate);
+    QTest::newRow("passive-auto-baud") << GPSType::passive << 0 << 60U << 0U << QString();
     QTest::newRow("passive-ignores-base-settings") << GPSType::passive << 2 << 0U << 115200U << QString();
 }
 
@@ -122,8 +120,7 @@ void GPSBaseStationSettingsTest::_compactObservationsFollowSupport()
     for (const bool compact : {false, true}) {
         settings.compactObservations = compact;
         QString error;
-        QCOMPARE(gpsReceiverConfigFor(settings, GPSType::ublox, 115200, false, &error).base.compactObservations,
-                 compact);
+        QCOMPARE(gpsReceiverConfigFor(settings, GPSType::ublox, 115200, false, &error).base.compactObservations, compact);
         QVERIFY(error.isEmpty());
         // Receivers without MSM4 support ignore the hidden option instead of failing to connect.
         QVERIFY(!gpsReceiverConfigFor(settings, GPSType::septentrio, 115200, false, &error).base.compactObservations);
@@ -155,9 +152,7 @@ void GPSBaseStationSettingsTest::_persistentConsent()
 void GPSBaseStationSettingsTest::_baseStationState()
 {
     using Mode = BaseModeDefinition::Mode;
-    const auto stateFor = [](int mode, GPSType type) {
-        return gpsBaseStationStateFor(type, gpsReceiverConfigFor(savedSettings(mode), type, 0, false, nullptr));
-    };
+    const auto stateFor = [](int mode, GPSType type) { return gpsBaseStationStateFor(type, gpsReceiverConfigFor(savedSettings(mode), type, 0, false, nullptr)); };
     const auto passive = gpsBaseStationStateFor(GPSType::passive, {.baudRate = 115200});
     QVERIFY(!passive.mode);
     QVERIFY(!passive.position);
@@ -207,9 +202,8 @@ void GPSBaseStationSettingsTest::_surveyUpdatesBasePosition()
     QFETCH(double, meanAccuracy);
     QFETCH(double, expectedAccuracy);
     const GPSType type = mode == 2 ? GPSType::unicore : GPSType::ublox;
-    auto state = mode < 0
-                     ? gpsBaseStationStateFor(GPSType::passive, {.baudRate = 115200})
-                     : gpsBaseStationStateFor(type, gpsReceiverConfigFor(savedSettings(mode), type, 0, false, nullptr));
+    auto state = mode < 0 ? gpsBaseStationStateFor(GPSType::passive, {.baudRate = 115200})
+                          : gpsBaseStationStateFor(type, gpsReceiverConfigFor(savedSettings(mode), type, 0, false, nullptr));
     GPSSurveyReport report;
     report.valid = true;
     report.position = {.latitudeDegrees = 10.0, .longitudeDegrees = 20.0, .altitudeMeters = 400.0f};
@@ -226,4 +220,4 @@ void GPSBaseStationSettingsTest::_surveyUpdatesBasePosition()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSBaseStationSettingsTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSBaseStationSettingsTest)

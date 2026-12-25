@@ -5,7 +5,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-VehicleSetpointFactGroup::VehicleSetpointFactGroup(QObject *parent)
+VehicleSetpointFactGroup::VehicleSetpointFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/SetpointFact.json"), parent)
 {
     _addFact(&_rollFact);
@@ -23,7 +23,7 @@ VehicleSetpointFactGroup::VehicleSetpointFactGroup(QObject *parent)
     _yawRateFact.setRawValue(qQNaN());
 }
 
-void VehicleSetpointFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleSetpointFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
@@ -40,7 +40,7 @@ void VehicleSetpointFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
     roll()->setRawValue(qRadiansToDegrees(targetRoll));
     pitch()->setRawValue(qRadiansToDegrees(targetPitch));
     if (targetYaw < 0.f) {
-        targetYaw += 2.f * static_cast<float>(M_PI); // bring to range [0, 2pi] to match the heading angle
+        targetYaw += 2.f * static_cast<float>(M_PI);  // bring to range [0, 2pi] to match the heading angle
     }
     yaw()->setRawValue(qRadiansToDegrees(targetYaw));
 

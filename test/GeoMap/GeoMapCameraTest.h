@@ -9,6 +9,8 @@ class GeoMapCameraTest : public UnitTest
 private slots:
     void _defaults();
     void _positionedOnExplicitCenter();
+    void _invalidCenterIsIgnored();
+    void _centerTakesShortWayAroundWorld();
     void _clamps();
     void _fieldOfView();
     void _reset();
@@ -25,6 +27,7 @@ private slots:
     void _centerForCoordinateAtScreenPoint();
     void _fitToRegionInvariant_data();
     void _fitToRegionInvariant();
+    void _fitElevatedPoint();
     void _centerElevation();
     void _panAnchorInvariant_data();
     void _panAnchorInvariant();

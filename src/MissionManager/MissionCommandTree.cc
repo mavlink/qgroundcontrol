@@ -1,4 +1,7 @@
 #include "MissionCommandTree.h"
+
+#include <QtCore/QApplicationStatic>
+
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
 #include "MissionCommandList.h"
@@ -6,13 +9,11 @@
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
-#include <QtCore/QApplicationStatic>
-
 QGC_LOGGING_CATEGORY(MissionCommandTreeLog, "Plan.MissionCommandTree");
 
 Q_APPLICATION_STATIC(MissionCommandTree, _missionCommandTreeInstance);
 
-MissionCommandTree::MissionCommandTree(bool unitTest, QObject *parent)
+MissionCommandTree::MissionCommandTree(bool unitTest, QObject* parent)
     : QObject(parent)
 {
     qCDebug(MissionCommandTreeLog) << this;
@@ -27,9 +28,10 @@ MissionCommandTree::MissionCommandTree(bool unitTest, QObject *parent)
         _staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassRoverBoat] = new MissionCommandList(":/unittest/UT-MavCmdInfoRover.json", false, this);
     } else {
         // Load all levels of hierarchy
-        for (const QGCMAVLink::FirmwareClass_t firmwareClass: FirmwarePluginManager::instance()->supportedFirmwareClasses()) {
-            const FirmwarePlugin *const plugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(QGCMAVLink::firmwareClassToAutopilot(firmwareClass), MAV_TYPE_QUADROTOR);
-            for (const QGCMAVLink::VehicleClass_t vehicleClass: QGCMAVLink::allVehicleClasses()) {
+        for (const QGCMAVLink::FirmwareClass_t firmwareClass : FirmwarePluginManager::instance()->supportedFirmwareClasses()) {
+            const FirmwarePlugin* const plugin =
+                FirmwarePluginManager::instance()->firmwarePluginForAutopilot(QGCMAVLink::firmwareClassToAutopilot(firmwareClass), MAV_TYPE_QUADROTOR);
+            for (const QGCMAVLink::VehicleClass_t vehicleClass : QGCMAVLink::allVehicleClasses()) {
                 const QString overrideFile = plugin->missionCommandOverrides(vehicleClass);
                 if (!overrideFile.isEmpty()) {
                     const bool baseCommandList = ((firmwareClass == QGCMAVLink::FirmwareClassGeneric) && (vehicleClass == QGCMAVLink::VehicleClassGeneric));
@@ -42,9 +44,9 @@ MissionCommandTree::MissionCommandTree(bool unitTest, QObject *parent)
 
 MissionCommandTree::~MissionCommandTree()
 {
-    for (const auto &vehicleMap : std::as_const(_allCommands)) {
-        for (const auto &commandMap : vehicleMap) {
-            for (MissionCommandUIInfo *const uiInfo : commandMap) {
+    for (const auto& vehicleMap : std::as_const(_allCommands)) {
+        for (const auto& commandMap : vehicleMap) {
+            for (MissionCommandUIInfo* const uiInfo : commandMap) {
                 delete uiInfo;
             }
         }
@@ -54,20 +56,19 @@ MissionCommandTree::~MissionCommandTree()
     qCDebug(MissionCommandTreeLog) << this;
 }
 
-MissionCommandTree *MissionCommandTree::instance()
+MissionCommandTree* MissionCommandTree::instance()
 {
     return _missionCommandTreeInstance();
 }
 
-void MissionCommandTree::_collapseHierarchy(const MissionCommandList* cmdList,
-                                            QMap<MAV_CMD, MissionCommandUIInfo*>& collapsedTree, bool baseList) const
+void MissionCommandTree::_collapseHierarchy(const MissionCommandList* cmdList, QMap<MAV_CMD, MissionCommandUIInfo*>& collapsedTree, bool baseList) const
 {
     if (!cmdList) {
         return;
     }
 
-    for (const MAV_CMD command: cmdList->commandIds()) {
-        MissionCommandUIInfo *const uiInfo = cmdList->getUIInfo(command);
+    for (const MAV_CMD command : cmdList->commandIds()) {
+        MissionCommandUIInfo* const uiInfo = cmdList->getUIInfo(command);
         if (uiInfo) {
             if (collapsedTree.contains(command)) {
                 collapsedTree[command]->_overrideInfo(uiInfo);
@@ -81,10 +82,10 @@ void MissionCommandTree::_collapseHierarchy(const MissionCommandList* cmdList,
     }
 }
 
-void MissionCommandTree::_buildAllCommands(Vehicle *vehicle, QGCMAVLink::VehicleClass_t vtolMode)
+void MissionCommandTree::_buildAllCommands(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode)
 {
     QGCMAVLink::FirmwareClass_t firmwareClass;
-    QGCMAVLink::VehicleClass_t  vehicleClass;
+    QGCMAVLink::VehicleClass_t vehicleClass;
 
     _firmwareAndVehicleClassInfo(vehicle, vtolMode, firmwareClass, vehicleClass);
 
@@ -93,11 +94,10 @@ void MissionCommandTree::_buildAllCommands(Vehicle *vehicle, QGCMAVLink::Vehicle
         return;
     }
 
-    QMap<MAV_CMD, MissionCommandUIInfo*> &collapsedTree = _allCommands[firmwareClass][vehicleClass];
+    QMap<MAV_CMD, MissionCommandUIInfo*>& collapsedTree = _allCommands[firmwareClass][vehicleClass];
 
     // Base of the tree is all commands
-    _collapseHierarchy(_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric], collapsedTree,
-                       true /* baseList */);
+    _collapseHierarchy(_staticCommandTree[MAV_AUTOPILOT_GENERIC][QGCMAVLink::VehicleClassGeneric], collapsedTree, true /* baseList */);
 
     // Add the overrides for specific vehicle types
     if (vehicleClass != QGCMAVLink::VehicleClassGeneric) {
@@ -116,7 +116,7 @@ void MissionCommandTree::_buildAllCommands(Vehicle *vehicle, QGCMAVLink::Vehicle
 
     // Build category list from supported commands
     QList<MAV_CMD> supportedCommands = vehicle->firmwarePlugin()->supportedMissionCommands(vehicleClass);
-    for (const MAV_CMD cmd: collapsedTree.keys()) {
+    for (const MAV_CMD cmd : collapsedTree.keys()) {
         if (supportedCommands.contains(cmd)) {
             const QString newCategory = collapsedTree[cmd]->category();
             if (!_supportedCategories[firmwareClass][vehicleClass].contains(newCategory)) {
@@ -128,10 +128,10 @@ void MissionCommandTree::_buildAllCommands(Vehicle *vehicle, QGCMAVLink::Vehicle
     _supportedCategories[firmwareClass][vehicleClass].append(_allCommandsCategory);
 }
 
-QStringList MissionCommandTree::_availableCategoriesForVehicle(Vehicle *vehicle)
+QStringList MissionCommandTree::_availableCategoriesForVehicle(Vehicle* vehicle)
 {
     QGCMAVLink::FirmwareClass_t firmwareClass;
-    QGCMAVLink::VehicleClass_t  vehicleClass;
+    QGCMAVLink::VehicleClass_t vehicleClass;
 
     _firmwareAndVehicleClassInfo(vehicle, QGCMAVLink::VehicleClassGeneric, firmwareClass, vehicleClass);
     _buildAllCommands(vehicle, QGCMAVLink::VehicleClassGeneric);
@@ -141,42 +141,42 @@ QStringList MissionCommandTree::_availableCategoriesForVehicle(Vehicle *vehicle)
 
 QString MissionCommandTree::friendlyName(MAV_CMD command) const
 {
-    const MissionCommandList *const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo *const uiInfo = commandList->getUIInfo(command);
+    const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
+    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
 
     return uiInfo ? uiInfo->friendlyName() : QStringLiteral("MAV_CMD(%1)").arg(static_cast<int>(command));
 }
 
 QString MissionCommandTree::rawName(MAV_CMD command) const
 {
-    const MissionCommandList *const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo *const uiInfo = commandList->getUIInfo(command);
+    const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
+    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
 
     return uiInfo ? uiInfo->rawName() : QStringLiteral("MAV_CMD(%1)").arg(static_cast<int>(command));
 }
 
 bool MissionCommandTree::isLandCommand(MAV_CMD command) const
 {
-    const MissionCommandList *const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo *const uiInfo = commandList->getUIInfo(command);
+    const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
+    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
 
     return (uiInfo && uiInfo->isLandCommand());
 }
 
 bool MissionCommandTree::isTakeoffCommand(MAV_CMD command) const
 {
-    const MissionCommandList *const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo *const uiInfo = commandList->getUIInfo(command);
+    const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
+    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
 
     return (uiInfo && uiInfo->isTakeoffCommand());
 }
 
-const QList<MAV_CMD> &MissionCommandTree::allCommandIds() const
+const QList<MAV_CMD>& MissionCommandTree::allCommandIds() const
 {
     return _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric]->commandIds();
 }
 
-const MissionCommandUIInfo *MissionCommandTree::getUIInfo(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode,  MAV_CMD command)
+const MissionCommandUIInfo* MissionCommandTree::getUIInfo(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode, MAV_CMD command)
 {
     QGCMAVLink::FirmwareClass_t firmwareClass;
     QGCMAVLink::VehicleClass_t vehicleClass;
@@ -184,9 +184,9 @@ const MissionCommandUIInfo *MissionCommandTree::getUIInfo(Vehicle* vehicle, QGCM
     _firmwareAndVehicleClassInfo(vehicle, vtolMode, firmwareClass, vehicleClass);
     _buildAllCommands(vehicle, vtolMode);
 
-    MissionCommandUIInfo *result = nullptr;
+    MissionCommandUIInfo* result = nullptr;
 
-    const QMap<MAV_CMD, MissionCommandUIInfo*> &infoMap = _allCommands[firmwareClass][vehicleClass];
+    const QMap<MAV_CMD, MissionCommandUIInfo*>& infoMap = _allCommands[firmwareClass][vehicleClass];
     if (infoMap.contains(command)) {
         result = infoMap[command];
     }
@@ -194,12 +194,12 @@ const MissionCommandUIInfo *MissionCommandTree::getUIInfo(Vehicle* vehicle, QGCM
     return result;
 }
 
-QStringList MissionCommandTree::categoriesForVehicle(Vehicle *vehicle)
+QStringList MissionCommandTree::categoriesForVehicle(Vehicle* vehicle)
 {
     return _availableCategoriesForVehicle(vehicle);
 }
 
-QVariantList MissionCommandTree::getCommandsForCategory(Vehicle *vehicle, const QString &category, bool showFlyThroughCommands)
+QVariantList MissionCommandTree::getCommandsForCategory(Vehicle* vehicle, const QString& category, bool showFlyThroughCommands)
 {
     QGCMAVLink::FirmwareClass_t firmwareClass;
     QGCMAVLink::VehicleClass_t vehicleClass;
@@ -209,15 +209,17 @@ QVariantList MissionCommandTree::getCommandsForCategory(Vehicle *vehicle, const 
 
     // vehicle can be null in which case _firmwareAndVehicleClassInfo will tell of the firmware/vehicle type for the offline editing vehicle.
     // We then use that to get a firmware plugin so we can get the list of supported commands.
-    const FirmwarePlugin *const firmwarePlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(QGCMAVLink::firmwareClassToAutopilot(firmwareClass), QGCMAVLink::vehicleClassToMavType(vehicleClass));
+    const FirmwarePlugin* const firmwarePlugin =
+        FirmwarePluginManager::instance()->firmwarePluginForAutopilot(QGCMAVLink::firmwareClassToAutopilot(firmwareClass), QGCMAVLink::vehicleClassToMavType(vehicleClass));
     const QList<MAV_CMD> supportedCommands = firmwarePlugin->supportedMissionCommands(vehicleClass);
 
     const QMap<MAV_CMD, MissionCommandUIInfo*> commandMap = _allCommands[firmwareClass][vehicleClass];
     QVariantList list;
-    for (const MAV_CMD command: commandMap.keys()) {
+    for (const MAV_CMD command : commandMap.keys()) {
         if (supportedCommands.isEmpty() || supportedCommands.contains(command)) {
             MissionCommandUIInfo* uiInfo = commandMap[command];
-            if ((uiInfo->category() == category || category == _allCommandsCategory) && (showFlyThroughCommands || !uiInfo->specifiesCoordinate() || uiInfo->isStandaloneCoordinate())) {
+            if ((uiInfo->category() == category || category == _allCommandsCategory) &&
+                (showFlyThroughCommands || !uiInfo->specifiesCoordinate() || uiInfo->isStandaloneCoordinate())) {
                 list.append(QVariant::fromValue(uiInfo));
             }
         }
@@ -226,7 +228,8 @@ QVariantList MissionCommandTree::getCommandsForCategory(Vehicle *vehicle, const 
     return list;
 }
 
-void MissionCommandTree::_firmwareAndVehicleClassInfo(Vehicle *vehicle, QGCMAVLink::VehicleClass_t vtolMode, QGCMAVLink::FirmwareClass_t &firmwareClass, QGCMAVLink::VehicleClass_t &vehicleClass) const
+void MissionCommandTree::_firmwareAndVehicleClassInfo(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode, QGCMAVLink::FirmwareClass_t& firmwareClass,
+                                                      QGCMAVLink::VehicleClass_t& vehicleClass) const
 {
     firmwareClass = QGCMAVLink::firmwareClass(vehicle->firmwareType());
     vehicleClass = QGCMAVLink::vehicleClass(vehicle->vehicleType());

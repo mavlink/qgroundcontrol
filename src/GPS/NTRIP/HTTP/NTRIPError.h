@@ -6,6 +6,7 @@
 #include <QtCore/QString>
 
 namespace NTRIPErrors {
+
 Q_NAMESPACE
 
 enum class NTRIPError
@@ -18,10 +19,11 @@ enum class NTRIPError
     ServerDisconnected,
     InvalidHttpResponse,
     HttpError,
-    /// HTTP 400 or 403: the caster refuses the request as sent, so repeating it cannot succeed.
+    /// The caster refused or redirected the request; repeating it unchanged cannot succeed.
     RequestRejected,
     HeaderTooLarge,
     InvalidMountpoint,
+    InvalidStream,
     InvalidConfig,
     Unknown
 };

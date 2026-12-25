@@ -3,8 +3,7 @@
 
 Subcommands:
     apply   Count additions + deletions across the PR's files (skipping lock files and
-            translations), swap in the matching size/* label, remove stale ones and
-            post a one-time notice on size/XL PRs.
+            translations), swap in the matching size/* label and remove stale ones.
 """
 
 from __future__ import annotations
@@ -28,19 +27,6 @@ SIZE_LIMITS = (("size/XS", 150), ("size/S", 500), ("size/M", 1000), ("size/L", 1
 XL_LABEL = "size/XL"
 # fnmatch, like the shell patterns this replaced: `*` also matches `/`.
 IGNORED_FILES = ("docs/package-lock.json", "*.lock", "translations/*")
-XL_NOTICE_HEADING = "## Large PR Warning"
-XL_NOTICE = f"""{XL_NOTICE_HEADING}
-
-This PR has **more than 1500 lines** changed, which can be difficult to review thoroughly.
-
-Consider:
-- Splitting into smaller, focused PRs
-- Separating refactoring from feature changes
-- Breaking out unrelated changes into separate PRs
-
-Smaller PRs get reviewed faster and reduce the risk of bugs slipping through.
-"""
-NOTICE_AUTHOR = "github-actions[bot]"
 
 
 def _pr_number(arg: str | None) -> str:
@@ -127,37 +113,8 @@ def remove_label(repo: str, pr: str, label: str) -> bool:
     return False
 
 
-def has_xl_notice(repo: str, pr: str) -> bool:
-    """Return whether the workflow already posted the size/XL notice on this PR."""
-    notices = _gh_lines(
-        "--paginate",
-        f"repos/{repo}/issues/{pr}/comments",
-        "-F",
-        "per_page=100",
-        "--jq",
-        f'.[] | select(.user.login == "{NOTICE_AUTHOR}" and '
-        f'(.body | startswith("{XL_NOTICE_HEADING}"))) | .id',
-    )
-    return bool(notices)
-
-
-def post_xl_notice(repo: str, pr: str) -> bool:
-    result = gh(
-        "api",
-        "--method",
-        "POST",
-        f"repos/{repo}/issues/{pr}/comments",
-        "-f",
-        f"body={XL_NOTICE}",
-        check=False,
-    )
-    if result.returncode != 0:
-        gh_warning(f"failed to post the size/XL notice: {result.stderr.strip()}")
-    return result.returncode == 0
-
-
 def cmd_apply(args: argparse.Namespace) -> int:
-    """Label the PR by size, remove stale size labels and post the XL notice once."""
+    """Label the PR by size and remove stale size labels."""
     repo = require_repository()
     pr = _pr_number(args.pr_number)
     current = list_size_labels(repo, pr)
@@ -170,8 +127,6 @@ def cmd_apply(args: argparse.Namespace) -> int:
         if stale != label:
             print(f"Removing stale size label: {stale}")
             ok = remove_label(repo, pr, stale) and ok
-    if label == XL_LABEL and not has_xl_notice(repo, pr):
-        ok = post_xl_notice(repo, pr) and ok
     return int(not ok)
 
 

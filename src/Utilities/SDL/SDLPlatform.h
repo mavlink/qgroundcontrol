@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QString>
-
 #include <functional>
+
+#include <QtCore/QString>
 
 /**
  * SDL platform utilities
@@ -25,16 +25,16 @@ QString getRevision();
 // ============================================================================
 
 /// Set an SDL hint
-bool setHint(const QString &name, const QString &value);
+bool setHint(const QString& name, const QString& value);
 
 /// Get an SDL hint value
-QString getHint(const QString &name);
+QString getHint(const QString& name);
 
 /// Get an SDL hint as boolean
-bool getHintBoolean(const QString &name, bool defaultValue = false);
+bool getHintBoolean(const QString& name, bool defaultValue = false);
 
 /// Reset an SDL hint to default
-bool resetHint(const QString &name);
+bool resetHint(const QString& name);
 
 /// Reset all hints to defaults
 void resetHints();
@@ -92,7 +92,8 @@ QString getAndroidInternalStoragePath();
 QString getAndroidExternalStoragePath();
 
 /// Android external storage state flags
-enum AndroidStorageState {
+enum AndroidStorageState
+{
     StorageStateNone = 0,
     StorageStateRead = 0x01,
     StorageStateWrite = 0x02
@@ -107,7 +108,7 @@ int getAndroidExternalStorageState();
 /// @param callback Called with (granted) when permission result is available
 /// @return true if request was initiated, false on error
 /// On non-Android platforms, callback is called immediately with granted=true
-bool requestAndroidPermission(const QString &permission, std::function<void(bool granted)> callback);
+bool requestAndroidPermission(const QString& permission, std::function<void(bool granted)> callback);
 
 // ============================================================================
 // Device Power Info
@@ -117,6 +118,6 @@ bool requestAndroidPermission(const QString &permission, std::function<void(bool
 /// @param seconds Output: seconds of battery remaining, or -1 if unknown
 /// @param percent Output: battery percentage (0-100), or -1 if unknown
 /// @return Power state string
-QString getDevicePowerInfo(int *seconds = nullptr, int *percent = nullptr);
+QString getDevicePowerInfo(int* seconds = nullptr, int* percent = nullptr);
 
-} // namespace SDLPlatform
+}  // namespace SDLPlatform

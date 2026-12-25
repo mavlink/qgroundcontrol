@@ -6,6 +6,7 @@
 
 #include <QtCore/QFile>
 
+#include "FFmpegError.h"
 #include "FFmpegVideoReceiver.h"
 #include "QGCLoggingCategory.h"
 
@@ -14,29 +15,21 @@ extern "C" {
 #include <libavcodec/bsf.h>
 #include <libavformat/avformat.h>
 #include <libavutil/dict.h>
-#include <libavutil/error.h>
 #include <libavutil/mathematics.h>
 #include <libavutil/mem.h>
 }
 
 namespace {
 
-QString ffmpegRecorderError(int code)
-{
-    char buffer[AV_ERROR_MAX_STRING_SIZE] = {};
-    (void) av_strerror(code, buffer, sizeof(buffer));
-    return QString::fromUtf8(buffer);
-}
-
 const char* ffmpegMuxerName(VideoReceiver::FileFormat format)
 {
     switch (format) {
-        case VideoReceiver::FileFormat::Mov:
-            return "mov";
-        case VideoReceiver::FileFormat::Mp4:
-            return "mp4";
-        case VideoReceiver::FileFormat::Mkv:
-            break;
+    case VideoReceiver::FileFormat::Mov:
+        return "mov";
+    case VideoReceiver::FileFormat::Mp4:
+        return "mp4";
+    case VideoReceiver::FileFormat::Mkv:
+        break;
     }
     return "matroska";
 }
@@ -57,8 +50,7 @@ void FFmpegStreamRecorder::completeParameters(AVCodecParameters& parameters, con
             const FFmpegPointers::BitstreamFilter bsf(context);
             FFmpegPointers::Packet in(av_packet_clone(&keyframe));
             const FFmpegPointers::Packet out(av_packet_alloc());
-            if (in && out && (avcodec_parameters_copy(bsf->par_in, &parameters) >= 0) &&
-                (av_bsf_init(bsf.get()) >= 0) && (av_bsf_send_packet(bsf.get(), in.get()) >= 0) &&
+            if (in && out && (avcodec_parameters_copy(bsf->par_in, &parameters) >= 0) && (av_bsf_init(bsf.get()) >= 0) && (av_bsf_send_packet(bsf.get(), in.get()) >= 0) &&
                 (av_bsf_receive_packet(bsf.get(), out.get()) >= 0)) {
                 size_t size = 0;
                 const uint8_t* const data = av_packet_get_side_data(out.get(), AV_PKT_DATA_NEW_EXTRADATA, &size);
@@ -82,8 +74,7 @@ void FFmpegStreamRecorder::completeParameters(AVCodecParameters& parameters, con
             parser->flags |= PARSER_FLAG_COMPLETE_FRAMES;
             uint8_t* parsed = nullptr;
             int parsedSize = 0;
-            (void) av_parser_parse2(parser.get(), context.get(), &parsed, &parsedSize, keyframe.data, keyframe.size,
-                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            (void) av_parser_parse2(parser.get(), context.get(), &parsed, &parsedSize, keyframe.data, keyframe.size, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
             if ((parser->width > 0) && (parser->height > 0)) {
                 parameters.width = parser->width;
                 parameters.height = parser->height;
@@ -243,7 +234,7 @@ void FFmpegStreamRecorder::_writeQueued(Queued& queued)
     const int result = av_write_frame(_output.get(), &packet);
     if (result < 0) {
         _targetRefused = true;
-        _close(ffmpegRecorderError(result));
+        _close(ffmpegErrorString(result));
         return;
     }
     _lastDts = outDts;
@@ -265,14 +256,12 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     };
 
     AVFormatContext* context = nullptr;
-    const int allocated =
-        avformat_alloc_output_context2(&context, nullptr, ffmpegMuxerName(target.format), path.constData());
+    const int allocated = avformat_alloc_output_context2(&context, nullptr, ffmpegMuxerName(target.format), path.constData());
     FFmpegPointers::Output output(context);
     if ((allocated < 0) || !output) {
-        return refuse(ffmpegRecorderError(allocated));
+        return refuse(ffmpegErrorString(allocated));
     }
-    if ((target.format != VideoReceiver::FileFormat::Mkv) &&
-        (avformat_query_codec(output->oformat, stream.parameters->codec_id, FF_COMPLIANCE_NORMAL) != 1)) {
+    if ((target.format != VideoReceiver::FileFormat::Mkv) && (avformat_query_codec(output->oformat, stream.parameters->codec_id, FF_COMPLIANCE_NORMAL) != 1)) {
         _targetRefused = true;
         _listener.onRecordingNeedsFormat(target.file, VideoReceiver::FileFormat::Mkv);
         return false;
@@ -280,16 +269,18 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
 
     AVStream* const outStream = avformat_new_stream(output.get(), nullptr);
     if (!outStream || (avcodec_parameters_copy(outStream->codecpar, stream.parameters.get()) < 0)) {
-        return refuse(ffmpegRecorderError(AVERROR(ENOMEM)));
+        return refuse(ffmpegErrorString(AVERROR(ENOMEM)));
     }
     outStream->codecpar->codec_tag = 0;
     completeParameters(*outStream->codecpar, keyframe);
     outStream->time_base = AVRational{stream.timeBaseNum, stream.timeBaseDen};
     (void) av_dict_set(&output->metadata, "comment", _comment.constData(), 0);
+    // To the file with each packet: libavformat's buffer holds many seconds of a low bitrate, which a crash would lose.
+    output->flags |= AVFMT_FLAG_FLUSH_PACKETS;
 
     int result = avio_open(&output->pb, path.constData(), AVIO_FLAG_WRITE);
     if (result < 0) {
-        return refuse(ffmpegRecorderError(result));
+        return refuse(ffmpegErrorString(result));
     }
     AVDictionary* options = nullptr;
     if (target.format != VideoReceiver::FileFormat::Mkv) {
@@ -299,7 +290,7 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     av_dict_free(&options);
     if (result < 0) {
         (void) avio_closep(&output->pb);
-        return refuse(ffmpegRecorderError(result), true);
+        return refuse(ffmpegErrorString(result), true);
     }
 
     _output = std::move(output);
@@ -321,10 +312,10 @@ void FFmpegStreamRecorder::_close(const QString& error)
     QString closeError = error;
     const int result = av_write_trailer(_output.get());
     if ((result < 0) && closeError.isEmpty()) {
-        closeError = ffmpegRecorderError(result);
+        closeError = ffmpegErrorString(result);
     }
     if (avio_closep(&_output->pb) < 0 && closeError.isEmpty()) {
-        closeError = ffmpegRecorderError(AVERROR(EIO));
+        closeError = ffmpegErrorString(AVERROR(EIO));
     }
     _output.reset();
     const QString file = std::exchange(_openFile, QString());

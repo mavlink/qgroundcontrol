@@ -27,7 +27,6 @@ bool generateDataFlashLog(const QString& filename, const QList<CameraCaptureEven
 /// @param startTimestamp_us Starting timestamp in microseconds
 /// @param intervalSec Interval between events in seconds
 /// @return List of generated events
-QList<CameraCaptureEvent> generateSampleEvents(int count, uint64_t startTimestamp_us = 1000000,
-                                               double intervalSec = 2.0);
+QList<CameraCaptureEvent> generateSampleEvents(int count, uint64_t startTimestamp_us = 1000000, double intervalSec = 2.0);
 
 }  // namespace DataFlashTestGenerator

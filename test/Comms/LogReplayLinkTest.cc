@@ -22,8 +22,7 @@ QByteArray buildTlogBytes(int cMessages, quint64 baseTimeUSecs)
         (void) tlog.append(reinterpret_cast<const char*>(&timestampUSecs), sizeof(timestampUSecs));
 
         mavlink_message_t msg{};
-        (void) mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &msg, MAV_TYPE_QUADROTOR, MAV_AUTOPILOT_PX4, 0, 0,
-                                          MAV_STATE_ACTIVE);
+        (void) mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &msg, MAV_TYPE_QUADROTOR, MAV_AUTOPILOT_PX4, 0, 0, MAV_STATE_ACTIVE);
 
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN]{};
         const int cBuffer = mavlink_msg_to_send_buffer(buffer, &msg);
@@ -125,8 +124,7 @@ void LogReplayLinkTest::_testTrailingBytesIgnored()
     QSignalSpy statsSpy(&worker, &LogReplayWorker::logFileStats);
 
     if (expectWarning) {
-        expectLogMessage("Comms.LogReplayLink", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Ignoring trailing bytes")));
+        expectLogMessage("Comms.LogReplayLink", QtWarningMsg, QRegularExpression(QStringLiteral("Ignoring trailing bytes")));
     }
     worker.connectToLog();
     if (expectWarning) {
@@ -157,8 +155,7 @@ void LogReplayLinkTest::_testGarbageOnlyLogFails()
     QSignalSpy connectedSpy(&worker, &LogReplayWorker::connected);
     QSignalSpy errorSpy(&worker, &LogReplayWorker::errorOccurred);
 
-    expectLogMessage("Comms.LogReplayLink", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("No complete MAVLink message found")));
+    expectLogMessage("Comms.LogReplayLink", QtWarningMsg, QRegularExpression(QStringLiteral("No complete MAVLink message found")));
     worker.connectToLog();
     verifyExpectedLogMessage();
 
@@ -201,4 +198,4 @@ void LogReplayLinkTest::_testTruncatedLogFails()
     QVERIFY(errorSpy.first().first().toString().contains(QStringLiteral("corrupt or empty")));
 }
 
-UT_REGISTER_TEST(LogReplayLinkTest, TestLabel::Unit, TestLabel::Comms)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogReplayLinkTest)

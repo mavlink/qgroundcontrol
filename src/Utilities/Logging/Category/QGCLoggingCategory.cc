@@ -5,6 +5,7 @@
 #include <QtCore/QPointer>
 
 namespace {
+
 struct Registry
 {
     QMutex mutex;
@@ -18,19 +19,26 @@ Registry& registry()
     static Registry state;
     return state;
 }
+
 }  // namespace
 
 QGCLoggingCategory::QGCLoggingCategory(const QString& category)
 {
     auto& state = registry();
     QMutexLocker lock(&state.mutex);
-    if (state.categories.contains(category))
+    if (state.categories.contains(category)) {
         return;
+    }
     state.categories.append(category);
     if (state.context && state.observer) {
-        QMetaObject::invokeMethod(
-            state.context, [observer = state.observer, category] { observer(category); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(state.context, [observer = state.observer, category] { observer(category); }, Qt::QueuedConnection);
     }
+}
+
+bool QGCLoggingCategory::add(const char* category)
+{
+    const QGCLoggingCategory registration(QString::fromUtf8(category));
+    return true;
 }
 
 QStringList qgcObserveLoggingCategories(QObject* context, std::function<void(const QString&)> observer)

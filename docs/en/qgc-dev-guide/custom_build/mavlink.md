@@ -14,6 +14,7 @@ To modify the version of MAVLink used by QGC:
   - QGC_MAVLINK_GIT_REPO - This is a link to the git repo to use, by default this is a link to <https://github.com/mavlink/mavlink>.
                            You can also [build your own libraries](https://mavlink.io/en/getting_started/generate_libraries.html) using the MAVLink toolchain and upload to your own git repo.
   - QGC_MAVLINK_GIT_TAG - This points to the git tag you would like to use in the chosen repo. This should likely be updated on occasion to use the latest version of MAVLink.
+    Existing build directories automatically follow QGC's updated default when they still use the previous default; custom pins are preserved.
 
   - You can also set the mavlink directory to a local path by using the CMake variable CPM_mavlink_SOURCE.
   Just add to [/qgroundcontrol/cmake/CustomOptions.cmake](https://github.com/mavlink/qgroundcontrol/blob/master/cmake/CustomOptions.cmake):

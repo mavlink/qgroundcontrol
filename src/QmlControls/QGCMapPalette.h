@@ -13,7 +13,7 @@
 
          1.0
 
-        FlightMap {
+        GeoMapView {
             id:             map
             anchors.fill:   parent
 
@@ -31,17 +31,18 @@ class QGCMapPalette : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(bool lightColors READ lightColors WRITE setLightColors NOTIFY paletteChanged)
-
-    Q_PROPERTY(QColor text          READ text          NOTIFY paletteChanged)
-    Q_PROPERTY(QColor textOutline   READ textOutline   NOTIFY paletteChanged)
+    // clang-format off
+    Q_PROPERTY(bool   lightColors READ lightColors WRITE setLightColors NOTIFY paletteChanged)
+    Q_PROPERTY(QColor text        READ text                             NOTIFY paletteChanged)
+    Q_PROPERTY(QColor textOutline READ textOutline                      NOTIFY paletteChanged)
+    // clang-format on
 
 public:
     QGCMapPalette(QObject* parent = nullptr);
 
     /// Text color
-    QColor text(void)           const { return _text[_lightColors ? 0 : 1]; }
-    QColor textOutline(void)    const { return _textOutline[_lightColors ? 0 : 1]; }
+    QColor text(void) const { return _text[_lightColors ? 0 : 1]; }
+    QColor textOutline(void) const { return _textOutline[_lightColors ? 0 : 1]; }
 
     bool lightColors(void) const { return _lightColors; }
     void setLightColors(bool lightColors);

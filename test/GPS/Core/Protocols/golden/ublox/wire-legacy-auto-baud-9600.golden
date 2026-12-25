@@ -1,16 +1,22 @@
 about NEO-M8P detected at 9600 and raised with CFG-PRT
 request type=ublox role=rtk-base mode=survey-in accuracy=1.0000m duration=60s compact=0 persistent=0 baud=0
-configure configured=1 baud=0->115200 failure=none ready=1 elapsed=4060ms
+configure configured=1 baud=0->115200 failure=none ready=1 elapsed=4560ms
   identity "NEO-M8P HPG 1.32"
   baud 38400 configured
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
   baud 57600 configured
   write "UBX-MON-VER" 8 timed-out required
     b5620a0400000e34
+  write "UBX-MON-VER" 8 timed-out required
+    b5620a0400000e34
   baud 9600 configured
   write "UBX-MON-VER" 8 acknowledged required
     b5620a0400000e34
+  write "UBX-NAV-SVIN before configuration" 8 readback-verified required
+    b562013b00003cb5
   write "UBX-CFG-PRT" 48 acknowledged required
     b5620600280001000000d008000080250000010021000000000003000000d008
     0000802500000100230000000000722e
@@ -60,6 +66,8 @@ configure configured=1 baud=0->115200 failure=none ready=1 elapsed=4060ms
     00000000000000000000000000009f93
   write "UBX-CFG-TMODE3 disabled readback" 8 readback-verified required
     b56206710000776b
+  write "UBX-CFG-RST GNSS hot start" 12 written required
+    b56206040400000002001068
   write "UBX-NAV-SVIN stopped" 8 readback-verified required
     b562013b00003cb5
   write "UBX-CFG-TMODE3" 48 acknowledged required

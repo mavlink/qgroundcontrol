@@ -1,13 +1,14 @@
 #pragma once
 
-#include <gst/gst.h>
-#include <gst/video/video-format.h>
 #include <span>
 #include <string>
 
+#include <gst/gst.h>
+#include <gst/video/video-format.h>
+
 #include <QtMultimedia/QVideoFrameFormat>
 
-/// Defined only in builds with the DMABuf path (QGC_HAS_GST_DMABUF_GPU_PATH) on GStreamer 1.24 or later.
+/// Defined only in builds with the DMABuf path (QGC_HAS_GST_DMABUF_GPU_PATH).
 namespace GstHw {
 
 /// The Qt pixel format the sink shows the frames of a GStreamer format as.
@@ -20,8 +21,7 @@ using QtPixelFormatOf = QVideoFrameFormat::PixelFormat (*)(GstVideoFormat format
 /// Returns a single ready-to-prepend "video/x-raw(memory:DMABuf), format=DMA_DRM, drm-format={ FMT:0xMOD, ... }; "
 /// fragment, or "" on ANY failure (null display, no modifier query). Additive only: callers must keep the existing
 /// system catch-all.
-std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, QtPixelFormatOf pixelFormatOf,
-                                     void* display);
+std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, QtPixelFormatOf pixelFormatOf, void* display);
 
 /// The same fragment for Qt Quick on Vulkan: the (format, modifier) pairs of @p formats every plane of which Qt's
 /// Vulkan device imports as an image of its own (GstDmaBufVulkan::probeDevice()). "" until that device is known, when

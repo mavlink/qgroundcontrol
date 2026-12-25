@@ -1,7 +1,8 @@
 #include "VehicleClockFactGroup.h"
+
 #include "QGCApplication.h"
 
-VehicleClockFactGroup::VehicleClockFactGroup(QObject *parent)
+VehicleClockFactGroup::VehicleClockFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/ClockFact.json"), parent)
 {
     _addFact(&_currentTimeFact);

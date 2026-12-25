@@ -55,8 +55,7 @@ public:
     /// Stops the recordings; the sources finish their files. Gives up a start that waits for the storage limit.
     void stopRecording();
 
-    static QString recordingFile(const QString& directory, const QString& baseName, const VideoStreamController* source,
-                                 VideoReceiver::FileFormat format);
+    static QString recordingFile(const QString& directory, const QString& baseName, const VideoStreamController* source, VideoReceiver::FileFormat format);
     /// @p time as "yyyy-MM-dd_hh.mm.ss", suffixed "_2", "_3"... while files of that name exist in @p directory.
     static QString uniqueBaseName(const QString& directory, const QDateTime& time);
     /// Deletes the oldest recordings and subtitle files in @p directory until they use less than @p maxBytes. Leaves

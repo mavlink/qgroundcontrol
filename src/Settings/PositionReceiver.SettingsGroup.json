@@ -1,0 +1,81 @@
+{
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "enabled",
+            "shortDesc": "Track the operator with a separate receiver. While enabled, the RTK base never supplies the ground station position, even if this receiver disconnects.",
+            "longDesc": "QGroundControl listens for NMEA, u-blox UBX or Septentrio SBF positions without configuring this receiver or forwarding its RTCM. Best available falls back to this device if the position receiver loses its fix. The receiver connects at startup and reconnects after a connection loss. Disconnect pauses automatic reconnection.",
+            "type": "bool",
+            "default": false,
+            "label": "Use a position receiver",
+            "keywords": "position receiver,second receiver,gcs position,ground station position,nmea,external gps"
+        },
+        {
+            "name": "connectionType",
+            "shortDesc": "Receiver connection",
+            "longDesc": "Serial connects a receiver on a local port. TCP connects a receiver's network port or a serial-to-TCP bridge. UDP listens for the receiver's output.",
+            "type": "uint8",
+            "enumStrings": "Serial,TCP,UDP",
+            "enumValues": "0,1,2",
+            "default": 0,
+            "label": "Receiver connection"
+        },
+        {
+            "name": "tcpHost",
+            "shortDesc": "Receiver host",
+            "longDesc": "Host name or address of the receiver or serial-to-TCP bridge.",
+            "type": "string",
+            "default": "",
+            "label": "Receiver host"
+        },
+        {
+            "name": "tcpPort",
+            "shortDesc": "Receiver TCP port",
+            "longDesc": "TCP port of the receiver or serial-to-TCP bridge.",
+            "type": "uint32",
+            "default": 0,
+            "min": 0,
+            "max": 65535,
+            "decimalPlaces": 0,
+            "label": "Receiver TCP port"
+        },
+        {
+            "name": "udpPort",
+            "shortDesc": "Listens on this local port for the receiver's output. The first sender is used until it stops sending. Use a port the GNSS receiver does not listen on.",
+            "type": "uint32",
+            "default": 14402,
+            "min": 1,
+            "max": 65535,
+            "decimalPlaces": 0,
+            "label": "Receiver UDP port"
+        },
+        {
+            "name": "serialDevice",
+            "shortDesc": "Serial device",
+            "longDesc": "Automatic RTK base discovery skips this USB device even when the position receiver is off. Forget the device to release it.",
+            "type": "string",
+            "default": "",
+            "label": "Serial device"
+        },
+        {
+            "name": "serialBaudRate",
+            "shortDesc": "Baud rate",
+            "longDesc": "Serial rate of the position receiver. Auto (0) finds the rate by listening at the usual rates, without sending the receiver anything.",
+            "type": "uint32",
+            "default": 0,
+            "min": 0,
+            "max": 4000000,
+            "decimalPlaces": 0,
+            "label": "Baud rate"
+        },
+        {
+            "name": "sendCorrections",
+            "shortDesc": "Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.",
+            "type": "bool",
+            "default": false,
+            "label": "Send corrections to this receiver",
+            "keywords": "rtk,rover,ntrip,rtcm,corrections"
+        }
+    ]
+}

@@ -4,6 +4,7 @@
 
 #include <QtCore/QPointer>
 #include <QtNetwork/QNetworkDatagram>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QUdpSocket>
 
 #include "MonotonicClock.h"
@@ -14,6 +15,7 @@
 QGC_LOGGING_CATEGORY(RTCMUdpInputLog, "GPS.Corrections.RTCMUdpInput")
 
 namespace {
+
 /// The dual-stack socket reports IPv4 senders as IPv4-mapped IPv6 addresses; identify them by their IPv4 address.
 QHostAddress senderAddress(const QNetworkDatagram& datagram)
 {
@@ -22,6 +24,7 @@ QHostAddress senderAddress(const QNetworkDatagram& datagram)
     const quint32 address = sender.toIPv4Address(&ipv4);
     return ipv4 ? QHostAddress(address) : sender;
 }
+
 }  // namespace
 
 RTCMUdpInput::RTCMUdpInput(QObject* parent, RuntimeScheduler* scheduler)
@@ -41,6 +44,8 @@ bool RTCMUdpInput::start(quint16 port, QString* errorString)
 {
     stop();
     auto* const socket = new QUdpSocket(this);
+    // A SOCKS system proxy would take over the local port.
+    socket->setProxy(QNetworkProxy::NoProxy);
     if (!socket->bind(QHostAddress::Any, port)) {
         qCDebug(RTCMUdpInputLog) << "Failed to bind UDP socket on port" << port << ":" << socket->errorString();
         if (errorString) {
@@ -50,9 +55,8 @@ bool RTCMUdpInput::start(quint16 port, QString* errorString)
         return false;
     }
     connect(socket, &QUdpSocket::readyRead, this, &RTCMUdpInput::_readDatagrams);
-    connect(socket, &QAbstractSocket::errorOccurred, this, [socket]() {
-        qCWarning(RTCMUdpInputLog) << "UDP socket error on port" << socket->localPort() << ":" << socket->errorString();
-    });
+    connect(socket, &QAbstractSocket::errorOccurred, this,
+            [socket]() { qCWarning(RTCMUdpInputLog) << "UDP socket error on port" << socket->localPort() << ":" << socket->errorString(); });
     _socket = socket;
     qCDebug(RTCMUdpInputLog) << "Listening for RTCM data on UDP port" << socket->localPort();
     return true;
@@ -112,8 +116,7 @@ void RTCMUdpInput::_readDatagrams()
             return;
         }
 
-        qCDebug(RTCMUdpInputLog) << "Datagram" << data.size() << "bytes -" << "framesFound:" << framesFound
-                                 << "framesDropped:" << framesDropped;
+        qCDebug(RTCMUdpInputLog) << "Datagram" << data.size() << "bytes -" << "framesFound:" << framesFound << "framesDropped:" << framesDropped;
     }
     _scheduleRead();
 }
@@ -140,9 +143,7 @@ std::shared_ptr<RTCMUdpInput::PeerParser> RTCMUdpInput::_parserForPeer(const QHo
 {
     const qint64 now = _scheduler->nowMs();
     for (auto it = _peerParsers.begin(); it != _peerParsers.end();) {
-        if (const auto idle = MonotonicClock::age(std::chrono::milliseconds(it.value()->lastReceivedMs),
-                                                  std::chrono::milliseconds(now));
-            idle && *idle >= PEER_IDLE_TIMEOUT) {
+        if (const auto idle = MonotonicClock::age(std::chrono::milliseconds(it.value()->lastReceivedMs), std::chrono::milliseconds(now)); idle && *idle >= PEER_IDLE_TIMEOUT) {
             it = _peerParsers.erase(it);
         } else {
             ++it;

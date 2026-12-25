@@ -1,6 +1,7 @@
 add_library(QGCDiagnostics INTERFACE)
 
-target_sources(QGCDiagnostics
+target_sources(
+    QGCDiagnostics
     INTERFACE
         EdgeTriggeredCounter.h
 )

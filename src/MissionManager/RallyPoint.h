@@ -21,9 +21,7 @@ class RallyPoint : public QObject
     Q_OBJECT
 
 public:
-    RallyPoint(const QGeoCoordinate& coordinate,
-               QGroundControlQmlGlobal::AltitudeFrame altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative,
-               QObject* parent = nullptr);
+    RallyPoint(const QGeoCoordinate& coordinate, QGroundControlQmlGlobal::AltitudeFrame altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative, QObject* parent = nullptr);
     RallyPoint(const RallyPoint& other, QObject* parent = nullptr);
 
     ~RallyPoint();
@@ -31,13 +29,14 @@ public:
     const RallyPoint& operator=(const RallyPoint& other);
 
     // clang-format off
-    Q_PROPERTY(QGeoCoordinate   coordinate          READ coordinate         WRITE setCoordinate NOTIFY coordinateChanged)
-    Q_PROPERTY(bool             terrainQueryFailed  READ terrainQueryFailed                     NOTIFY terrainQueryFailedChanged)
-    Q_PROPERTY(bool             dirty               READ dirty              WRITE setDirty      NOTIFY dirtyChanged)
-    Q_PROPERTY(Fact*            latitude            READ latitude                               CONSTANT)
-    Q_PROPERTY(Fact*            longitude           READ longitude                              CONSTANT)
-    Q_PROPERTY(Fact*            altitude            READ altitude                               CONSTANT)
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame READ altitudeFrame WRITE setAltitudeFrame NOTIFY altitudeFrameChanged)
+    Q_PROPERTY(Fact* latitude  READ latitude  CONSTANT)
+    Q_PROPERTY(Fact* longitude READ longitude CONSTANT)
+    Q_PROPERTY(Fact* altitude  READ altitude  CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate                         coordinate         READ coordinate         WRITE setCoordinate    NOTIFY coordinateChanged)
+    Q_PROPERTY(bool                                   terrainQueryFailed READ terrainQueryFailed                        NOTIFY terrainQueryFailedChanged)
+    Q_PROPERTY(bool                                   dirty              READ dirty              WRITE setDirty         NOTIFY dirtyChanged)
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame      READ altitudeFrame      WRITE setAltitudeFrame NOTIFY altitudeFrameChanged)
     // clang-format on
 
     QGeoCoordinate coordinate(void) const;
@@ -64,8 +63,7 @@ public:
     /// User-driven frame change. The frame switches immediately and the altitude is reset to seedAltitude, except
     /// Absolute with seedFromTerrain which asks for the terrain elevation at the point instead (see
     /// useTerrainAltitude). Selecting a frame other than Absolute also cancels a pending terrain request.
-    Q_INVOKABLE void changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude = 0,
-                                         bool seedFromTerrain = false);
+    Q_INVOKABLE void changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude = 0, bool seedFromTerrain = false);
 
     /// Asks for the terrain elevation at the point. On success the point switches to the Absolute frame with that
     /// elevation as altitude and follows the terrain while it moves, until the altitude is edited. On failure the

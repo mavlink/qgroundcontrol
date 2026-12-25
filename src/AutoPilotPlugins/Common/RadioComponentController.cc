@@ -1,15 +1,17 @@
 #include "RadioComponentController.h"
+
+#include <QtCore/QSettings>
+
 #include "Fact.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
+#include "QGCMAVLink.h"
 #include "Vehicle.h"
-
-#include <QtCore/QSettings>
 
 QGC_LOGGING_CATEGORY(RadioComponentControllerLog, "AutoPilotPlugins.RadioComponentController")
 QGC_LOGGING_CATEGORY(RadioComponentControllerVerboseLog, "AutoPilotPlugins.RadioComponentController:verbose")
 
-RadioComponentController::RadioComponentController(QObject *parent)
+RadioComponentController::RadioComponentController(QObject* parent)
     : RemoteControlCalibrationController(parent)
 {
     // qCDebug(RadioComponentControllerLog) << Q_FUNC_INFO << this;
@@ -18,7 +20,7 @@ RadioComponentController::RadioComponentController(QObject *parent)
 
     _calDefaultMinValue = 1000;
     _calDefaultMaxValue = 2000;
-    _calCenterPoint= ((_calDefaultMaxValue - _calDefaultMinValue) / 2.0f) + _calDefaultMinValue;
+    _calCenterPoint = ((_calDefaultMaxValue - _calDefaultMinValue) / 2.0f) + _calDefaultMinValue;
     _calRoughCenterDelta = 50;
     _calMoveDelta = 300;
     _calSettleDelta = 20;
@@ -31,11 +33,11 @@ RadioComponentController::RadioComponentController(QObject *parent)
     if (parameterExists(ParameterManager::defaultComponentId, QStringLiteral("RC1_REVERSED"))) {
         // Newer ardupilot firmwares have a different reverse param naming scheme and value scheme
         _revParamFormat = "RC%1_REVERSED";
-        _revParamIsBool = true; // param value is boolean 0/1 for reversed or not
+        _revParamIsBool = true;  // param value is boolean 0/1 for reversed or not
     } else {
         // Older ardupilot firmwares share the same naming convention as PX4
         _revParamFormat = "RC%1_REV";
-        _revParamIsBool = false; // param value if -1 indicates reversed
+        _revParamIsBool = false;  // param value if -1 indicates reversed
     }
 
     // Let the mav known we are starting calibration. This should turn off motors and so forth.
@@ -56,7 +58,6 @@ void RadioComponentController::start(void)
 {
     RemoteControlCalibrationController::start();
     (void) connect(_vehicle, &Vehicle::rcChannelsClampedChanged, this, &RemoteControlCalibrationController::_clampedChannelValuesChanged);
-
 }
 
 void RadioComponentController::spektrumBindMode(int mode)
@@ -71,7 +72,7 @@ void RadioComponentController::crsfBindMode()
 
 bool RadioComponentController::_channelReversedParamValue(int channel)
 {
-    Fact *const paramFact = getParameterFact(ParameterManager::defaultComponentId, _revParamFormat.arg(channel+1));
+    Fact* const paramFact = getParameterFact(ParameterManager::defaultComponentId, _revParamFormat.arg(channel + 1));
     if (paramFact) {
         if (_revParamIsBool) {
             return paramFact->rawValue().toBool();
@@ -91,7 +92,7 @@ bool RadioComponentController::_channelReversedParamValue(int channel)
 
 void RadioComponentController::_setChannelReversedParamValue(int channel, bool reversed)
 {
-    Fact *const paramFact = getParameterFact(ParameterManager::defaultComponentId, _revParamFormat.arg(channel+1));
+    Fact* const paramFact = getParameterFact(ParameterManager::defaultComponentId, _revParamFormat.arg(channel + 1));
     if (paramFact) {
         if (_revParamIsBool) {
             paramFact->setRawValue(reversed);
@@ -103,7 +104,8 @@ void RadioComponentController::_setChannelReversedParamValue(int channel, bool r
 
 void RadioComponentController::_saveStoredCalibrationValues()
 {
-    if (!_vehicle->px4Firmware() && ((_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) || _vehicle->multiRotor()) && _rgChannelInfo[_rgFunctionChannelMapping[stickFunctionThrottle]].channelReversed) {
+    if (!_vehicle->px4Firmware() && ((_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) || _vehicle->multiRotor()) &&
+        _rgChannelInfo[_rgFunctionChannelMapping[stickFunctionThrottle]].channelReversed) {
         // A reversed throttle could lead to dangerous power up issues if the firmware doesn't handle it absolutely correctly in all places.
         // So in this case fail the calibration for anything other than PX4 which is known to be able to handle this correctly.
         emit throttleReversedCalFailure();
@@ -115,11 +117,11 @@ void RadioComponentController::_saveStoredCalibrationValues()
         const QString trimTpl("RC%1_TRIM");
 
         // Note that the rc parameters are all float, so you must cast to float in order to get the right QVariant
-        for (int chan = 0; chan<_chanMax; chan++) {
-            ChannelInfo *const info = &_rgChannelInfo[chan];
+        for (int chan = 0; chan < _chanMax; chan++) {
+            ChannelInfo* const info = &_rgChannelInfo[chan];
             const int oneBasedChannel = chan + 1;
 
-            if (!parameterExists(ParameterManager::defaultComponentId, minTpl.arg(chan+1))) {
+            if (!parameterExists(ParameterManager::defaultComponentId, minTpl.arg(chan + 1))) {
                 continue;
             }
 
@@ -189,7 +191,7 @@ void RadioComponentController::_readStoredCalibrationValues()
     // Initialize all function mappings to not set
 
     for (int i = 0; i < _chanMax; i++) {
-        ChannelInfo *const info = &_rgChannelInfo[i];
+        ChannelInfo* const info = &_rgChannelInfo[i];
         info->stickFunction = stickFunctionMaxRadio;
     }
 
@@ -204,9 +206,9 @@ void RadioComponentController::_readStoredCalibrationValues()
     const QString trimTpl("RC%1_TRIM");
 
     for (int i = 0; i < _chanMax; ++i) {
-        ChannelInfo *const info = &_rgChannelInfo[i];
+        ChannelInfo* const info = &_rgChannelInfo[i];
 
-        if (!parameterExists(ParameterManager::defaultComponentId, minTpl.arg(i+1))) {
+        if (!parameterExists(ParameterManager::defaultComponentId, minTpl.arg(i + 1))) {
             info->channelTrim = 1500;
             info->channelMin = 1100;
             info->channelMax = 1900;
@@ -214,29 +216,29 @@ void RadioComponentController::_readStoredCalibrationValues()
             continue;
         }
 
-        Fact *paramFact = getParameterFact(ParameterManager::defaultComponentId, trimTpl.arg(i+1));
+        Fact* paramFact = getParameterFact(ParameterManager::defaultComponentId, trimTpl.arg(i + 1));
         if (paramFact) {
             info->channelTrim = paramFact->rawValue().toInt();
         }
 
-        paramFact = getParameterFact(ParameterManager::defaultComponentId, minTpl.arg(i+1));
+        paramFact = getParameterFact(ParameterManager::defaultComponentId, minTpl.arg(i + 1));
         if (paramFact) {
             info->channelMin = paramFact->rawValue().toInt();
         }
 
-        paramFact = getParameterFact(ParameterManager::defaultComponentId, maxTpl.arg(i+1));
+        paramFact = getParameterFact(ParameterManager::defaultComponentId, maxTpl.arg(i + 1));
         if (paramFact) {
-            info->channelMax = getParameterFact(ParameterManager::defaultComponentId, maxTpl.arg(i+1))->rawValue().toInt();
+            info->channelMax = getParameterFact(ParameterManager::defaultComponentId, maxTpl.arg(i + 1))->rawValue().toInt();
         }
 
         info->channelReversed = _channelReversedParamValue(i);
     }
 
-    for (int i=0; i<stickFunctionMaxRadio; i++) {
+    for (int i = 0; i < stickFunctionMaxRadio; i++) {
         int32_t paramChannel;
 
         QString paramName = _stickFunctionToParamName(static_cast<StickFunction>(i));
-        Fact *const paramFact = getParameterFact(ParameterManager::defaultComponentId, paramName);
+        Fact* const paramFact = getParameterFact(ParameterManager::defaultComponentId, paramName);
         if (paramFact) {
             paramChannel = paramFact->rawValue().toInt();
 
@@ -252,21 +254,25 @@ void RadioComponentController::_readStoredCalibrationValues()
 
 QString RadioComponentController::_stickFunctionToParamName(RemoteControlCalibrationController::StickFunction function) const
 {
+    // clang-format off
     static const QHash<StickFunction, QString> rgStickFunctionParamsPX4({
         { stickFunctionRoll,     "RC_MAP_ROLL"     },
         { stickFunctionPitch,    "RC_MAP_PITCH"    },
         { stickFunctionYaw,      "RC_MAP_YAW"      },
         { stickFunctionThrottle, "RC_MAP_THROTTLE" },
     });
+    // clang-format on
 
+    // clang-format off
     static const QHash<StickFunction, QString> rgStickFunctionParamsAPM({
         { stickFunctionRoll,     "RCMAP_ROLL"     },
         { stickFunctionPitch,    "RCMAP_PITCH"    },
         { stickFunctionYaw,      "RCMAP_YAW"      },
         { stickFunctionThrottle, "RCMAP_THROTTLE" },
     });
+    // clang-format on
 
-    const auto &rgStickFunctionParams = _vehicle->px4Firmware() ? rgStickFunctionParamsPX4 : rgStickFunctionParamsAPM;
+    const auto& rgStickFunctionParams = _vehicle->px4Firmware() ? rgStickFunctionParamsPX4 : rgStickFunctionParamsAPM;
 
     if (!rgStickFunctionParams.contains(function)) {
         qCWarning(RadioComponentControllerLog) << "Internal Error: Invalid stick function";

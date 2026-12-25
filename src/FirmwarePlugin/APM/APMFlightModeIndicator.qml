@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -12,9 +11,9 @@ QGCGroupBox {
     visible:                activeVehicle.multiRotor
 
     property var activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
-    property Fact rtlAltFact: controller.getParameterFact(-1, "RTL_ALT_M")
     // RTL_ALT_M (4.7+) is in meters, RTL_ALT (pre-4.7) is in centimeters
-    property bool _rtlAltIsMeters: controller.parameterExists(-1, "noremap.RTL_ALT_M")
+    property bool _rtlAltIsMeters: controller.parameterExists(-1, "RTL_ALT_M")
+    property Fact rtlAltFact: controller.getParameterFact(-1, _rtlAltIsMeters ? "RTL_ALT_M" : "RTL_ALT")
 
     FactPanelController { id: controller }
 
@@ -47,7 +46,6 @@ QGCGroupBox {
                 if (index === 0) {
                     rtlAltFact.rawValue = 0
                 } else {
-                    // RTL_ALT_M (4.7+) is in meters, RTL_ALT (pre-4.7) is in centimeters
                     rtlAltFact.rawValue = _rtlAltIsMeters ? 15 : 1500
                 }
             }

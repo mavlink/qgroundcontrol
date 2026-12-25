@@ -28,8 +28,7 @@ APMMotorIdentificationController::APMMotorIdentificationController(QObject* pare
         return;
     }
     (void) connect(_vehicle, &Vehicle::mavCommandResult, this, &APMMotorIdentificationController::_mavCommandResult);
-    (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, this,
-                   &APMMotorIdentificationController::_communicationLostChanged);
+    (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, this, &APMMotorIdentificationController::_communicationLostChanged);
 
     // Rover also has FRAME_CLASS/FRAME_TYPE, with values which match Copter layouts
     if (_vehicle->rover()) {
@@ -44,10 +43,8 @@ APMMotorIdentificationController::APMMotorIdentificationController(QObject* pare
         return;
     }
 
-    const int frameClass =
-        parameterManager->getParameter(ParameterManager::defaultComponentId, frameClassParam)->rawValue().toInt();
-    const int frameType =
-        parameterManager->getParameter(ParameterManager::defaultComponentId, frameTypeParam)->rawValue().toInt();
+    const int frameClass = parameterManager->getParameter(ParameterManager::defaultComponentId, frameClassParam)->rawValue().toInt();
+    const int frameType = parameterManager->getParameter(ParameterManager::defaultComponentId, frameTypeParam)->rawValue().toInt();
     const std::optional<Layout> layout = loadLayout(frameClass, frameType);
     if (!layout) {
         qCDebug(APMMotorIdentificationControllerLog) << "No layout"
@@ -63,8 +60,7 @@ APMMotorIdentificationController::~APMMotorIdentificationController()
     _stopMotor(std::exchange(_currentMotor, -1));
 }
 
-std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationController::loadLayout(int frameClass,
-                                                                                                     int frameType)
+std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationController::loadLayout(int frameClass, int frameType)
 {
     QJsonDocument layoutsDocument;
     QString errorString;
@@ -76,8 +72,7 @@ std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationCo
     const QJsonArray layouts = layoutsDocument.object().value(QStringLiteral("layouts")).toArray();
     for (const QJsonValue& layoutValue : layouts) {
         const QJsonObject layoutObject = layoutValue.toObject();
-        if ((layoutObject.value(QStringLiteral("class")).toInt() != frameClass) ||
-            (layoutObject.value(QStringLiteral("type")).toInt() != frameType)) {
+        if ((layoutObject.value(QStringLiteral("class")).toInt() != frameClass) || (layoutObject.value(QStringLiteral("type")).toInt() != frameType)) {
             continue;
         }
 
@@ -99,8 +94,7 @@ std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationCo
             }
             for (const double otherAngle : layout.angles) {
                 if (_angleDifference(angle, otherAngle) < 1.0) {
-                    qCDebug(APMMotorIdentificationControllerLog)
-                        << "Motors share a position in frame" << frameClass << frameType;
+                    qCDebug(APMMotorIdentificationControllerLog) << "Motors share a position in frame" << frameClass << frameType;
                     return std::nullopt;
                 }
             }
@@ -137,9 +131,7 @@ int APMMotorIdentificationController::motorNumberForFunction(int function)
     return -1;
 }
 
-QMap<int, int> APMMotorIdentificationController::remapServoFunctions(const QList<int>& motorNumbers,
-                                                                     const QList<int>& selectedPositions,
-                                                                     const QMap<int, int>& servoFunctions)
+QMap<int, int> APMMotorIdentificationController::remapServoFunctions(const QList<int>& motorNumbers, const QList<int>& selectedPositions, const QMap<int, int>& servoFunctions)
 {
     // The motor driven by an output spun at the selected position, so the output takes the function of the motor
     // which belongs there
@@ -236,9 +228,7 @@ QStringList APMMotorIdentificationController::remapChanges() const
     const QMap<int, int> servoFunctions = _servoFunctions();
     const QMap<int, int> newFunctions = remapServoFunctions(_layout.motorNumbers, _selectedPositions, servoFunctions);
     for (auto it = newFunctions.constBegin(); it != newFunctions.constEnd(); ++it) {
-        changes.append(
-            tr("%1: %2 to %3")
-                .arg(_servoFunctionParam(it.key()), motorName(servoFunctions[it.key()]), motorName(it.value())));
+        changes.append(tr("%1: %2 to %3").arg(_servoFunctionParam(it.key()), motorName(servoFunctions[it.key()]), motorName(it.value())));
     }
     return changes;
 }
@@ -330,13 +320,10 @@ void APMMotorIdentificationController::remapMotors()
         return;
     }
 
-    const QMap<int, int> newFunctions =
-        remapServoFunctions(_layout.motorNumbers, _selectedPositions, _servoFunctions());
+    const QMap<int, int> newFunctions = remapServoFunctions(_layout.motorNumbers, _selectedPositions, _servoFunctions());
     for (auto it = newFunctions.constBegin(); it != newFunctions.constEnd(); ++it) {
         qCDebug(APMMotorIdentificationControllerLog) << _servoFunctionParam(it.key()) << "->" << it.value();
-        _vehicle->parameterManager()
-            ->getParameter(ParameterManager::defaultComponentId, _servoFunctionParam(it.key()))
-            ->setRawValue(it.value());
+        _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, _servoFunctionParam(it.key()))->setRawValue(it.value());
     }
 
     cancel();
@@ -348,18 +335,15 @@ void APMMotorIdentificationController::_pulseCurrentMotor()
         return;
     }
 
-    qCDebug(APMMotorIdentificationControllerLog)
-        << "Pulsing motor:" << motorTestNumber(_currentMotor) << "throttle:" << _throttlePercent;
+    qCDebug(APMMotorIdentificationControllerLog) << "Pulsing motor:" << motorTestNumber(_currentMotor) << "throttle:" << _throttlePercent;
     _setMotorPulsing(true);
     // A failed pulse is reported by _mavCommandResult
     _vehicle->motorTest(motorTestNumber(_currentMotor), _throttlePercent, _pulseDurationSecs, false);
 }
 
-void APMMotorIdentificationController::_mavCommandResult(quint32 vehicleId, int /*targetComponent*/, int command,
-                                                         int ackResult, int failureCode)
+void APMMotorIdentificationController::_mavCommandResult(quint32 vehicleId, int /*targetComponent*/, int command, int ackResult, int failureCode)
 {
-    if (!running() || !_vehicle || (vehicleId != static_cast<quint32>(_vehicle->id())) ||
-        (command != MAV_CMD_DO_MOTOR_TEST)) {
+    if (!running() || !_vehicle || (vehicleId != static_cast<quint32>(_vehicle->id())) || (command != MAV_CMD_DO_MOTOR_TEST)) {
         return;
     }
     // A stop sent before the previous pulse was acknowledged is dropped as a duplicate. The pulse then just runs
@@ -422,8 +406,7 @@ QMap<int, int> APMMotorIdentificationController::_servoFunctions() const
     for (int servo = 1; servo <= _maxServoOutputs; servo++) {
         const QString param = _servoFunctionParam(servo);
         if (parameterManager->parameterExists(ParameterManager::defaultComponentId, param)) {
-            servoFunctions[servo] =
-                parameterManager->getParameter(ParameterManager::defaultComponentId, param)->rawValue().toInt();
+            servoFunctions[servo] = parameterManager->getParameter(ParameterManager::defaultComponentId, param)->rawValue().toInt();
         }
     }
     return servoFunctions;

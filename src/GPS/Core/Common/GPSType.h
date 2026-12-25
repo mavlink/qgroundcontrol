@@ -3,6 +3,7 @@
 #include <QtCore/QMetaType>
 
 namespace GPSTypes {
+
 Q_NAMESPACE
 
 enum class GPSType

@@ -1,9 +1,7 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
-import QGroundControl.FactControls
 import QGroundControl.Controls
 
 Item {
@@ -38,24 +36,25 @@ Item {
 
                     text:  sensorParams.rgCompassAvailable[index] ?
                                 (sensorParams.rgCompassCalibrated[index] ?
-                                     getPriority(index) +
                                      (sensorParams.rgCompassExternalParamAvailable[index] ?
-                                          (sensorParams.rgCompassExternal[index] ? ", External" : ", Internal" ) :
-                                          "") :
+                                          qsTr("%1, %2", "compass priority, then External or Internal")
+                                              .arg(getPriority(index))
+                                              .arg(sensorParams.rgCompassExternal[index] ? qsTr("External") : qsTr("Internal")) :
+                                          getPriority(index)) :
                                      qsTr("Setup required")) :
                                 qsTr("Not installed")
 
                     function getPriority (index) {
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[0].value) {
-                            return "Primary"
+                            return qsTr("Primary")
                         }
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[1].value) {
-                            return "Secondary"
+                            return qsTr("Secondary")
                         }
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[2].value) {
-                            return "Tertiary"
+                            return qsTr("Tertiary")
                         }
-                        return "Unused"
+                        return qsTr("Unused")
                     }
                 }
 
@@ -83,7 +82,7 @@ Item {
 
         VehicleSummaryRow {
             labelText: qsTr("Barometer(s):")
-            valueText: sensorParams.baroIdAvailable ? "" : qsTr("Not Supported(Over APM 4.1)")
+            valueText: sensorParams.baroIdAvailable ? "" : qsTr("Not Supported")
         }
 
         Repeater {

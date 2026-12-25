@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 
 import "../../../../src/AutoPilotPlugins/PX4/PX4CollisionRows.js" as Rows
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as ConfigRows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as ConfigRows
 
 /// Tests the row definitions behind PX4CollisionComponent.qml.
 TestCase {

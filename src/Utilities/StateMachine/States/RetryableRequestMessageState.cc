@@ -1,27 +1,21 @@
 #include "RetryableRequestMessageState.h"
+
+#include <QtCore/QMetaObject>
+
+#include "QGCLoggingCategory.h"
 #include "QGCStateMachine.h"
 #include "Vehicle.h"
 
-#include "QGCLoggingCategory.h"
-#include <QtCore/QMetaObject>
-
 QGC_LOGGING_CATEGORY(RetryableRequestMessageStateLog, "Utilities.StateMachine.RetryableRequestMessageState")
 
-RetryableRequestMessageState::RetryableRequestMessageState(
-    const QString& stateName,
-    QState* parent,
-    uint32_t messageId,
-    MessageHandler messageHandler,
-    int maxRetries,
-    int compId,
-    int timeoutMsecs)
+RetryableRequestMessageState::RetryableRequestMessageState(const QString& stateName, QState* parent, uint32_t messageId, MessageHandler messageHandler, int maxRetries, int compId,
+                                                           int timeoutMsecs)
     : WaitStateBase(stateName, parent, timeoutMsecs)
     , _messageId(messageId)
     , _messageHandler(std::move(messageHandler))
     , _compId(compId)
     , _maxRetries(maxRetries)
-{
-}
+{}
 
 RetryableRequestMessageState::~RetryableRequestMessageState()
 {
@@ -66,8 +60,7 @@ void RetryableRequestMessageState::_vehicleDestroyed()
     }
 
     // Nothing answers the outstanding request any more, and no timeout runs while a retry waits for it
-    qCWarning(RetryableRequestMessageStateLog)
-        << stateName() << "Vehicle destroyed while requesting message" << _messageId;
+    qCWarning(RetryableRequestMessageStateLog) << stateName() << "Vehicle destroyed while requesting message" << _messageId;
     _requestActive = false;
     waitFailed();
 }
@@ -80,20 +73,17 @@ void RetryableRequestMessageState::_sendRequest()
         return;
     }
 
-    qCDebug(RetryableRequestMessageStateLog) << stateName() << "Requesting message" << _messageId
-                                 << "attempt" << (_retryCount + 1) << "of" << (_maxRetries + 1);
+    qCDebug(RetryableRequestMessageStateLog) << stateName() << "Requesting message" << _messageId << "attempt" << (_retryCount + 1) << "of" << (_maxRetries + 1);
 
     _requestActive = true;
     _requestRefused = false;
     _requestVehicle = v;
     // Queued, so that a state deleted along with its vehicle is gone before this is delivered. The two flags are
     // combined as Qt documents it, to a value that is not an enumerator.
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     const auto queuedOnce = static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection);
     connect(v, &QObject::destroyed, this, &RetryableRequestMessageState::_vehicleDestroyed, queuedOnce);
     v->requestMessage(
-        [](void* resultHandlerData, MAV_RESULT result,
-           VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message) {
+        [](void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message) {
             auto* self = static_cast<RetryableRequestMessageState*>(resultHandlerData);
             if (!self->_requestActive) {
                 return;
@@ -110,24 +100,23 @@ void RetryableRequestMessageState::_queueRetry()
 
     // Defer retries so Vehicle can finish command-list cleanup from the prior callback.
     // Immediate resend from within the callback can hit duplicate-request rejection.
-    QMetaObject::invokeMethod(this, [this]() {
-        if (!_requestActive) {
-            return;
-        }
-        _sendRequest();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this]() {
+            if (!_requestActive) {
+                return;
+            }
+            _sendRequest();
+        },
+        Qt::QueuedConnection);
 }
 
-void RetryableRequestMessageState::_handleResult(
-    MAV_RESULT result,
-    VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
-    const mavlink_message_t& message)
+void RetryableRequestMessageState::_handleResult(MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message)
 {
     _lastResult = result;
     _lastFailureCode = failureCode;
 
-    if ((failureCode == VehicleTypes::RequestMessageFailureDuplicate) && !_retryWhenRequestFails &&
-        (timeoutMsecs() > 0)) {
+    if ((failureCode == VehicleTypes::RequestMessageFailureDuplicate) && !_retryWhenRequestFails && (timeoutMsecs() > 0)) {
         // Vehicle has refused the request, because another one for this message is outstanding. A retry sent now
         // would be refused as well, and nothing of this state is outstanding that could call it back: the attempt
         // ends at its timeout.
@@ -178,8 +167,7 @@ void RetryableRequestMessageState::onWaitTimeout()
 {
     qCDebug(RetryableRequestMessageStateLog) << stateName() << "Timeout waiting for message";
 
-    _lastFailureCode = _requestRefused ? VehicleTypes::RequestMessageFailureDuplicate
-                                       : VehicleTypes::RequestMessageFailureMessageNotReceived;
+    _lastFailureCode = _requestRefused ? VehicleTypes::RequestMessageFailureDuplicate : VehicleTypes::RequestMessageFailureMessageNotReceived;
 
     if (_retryCount < _maxRetries) {
         _retryCount++;
@@ -208,7 +196,7 @@ void RetryableRequestMessageState::onWaitTimeout()
             WaitStateBase::onWaitTimeout();  // Emits timedOut()
             waitFailed();                    // Emits error()
         } else {
-            waitComplete();  // Advance anyway
+            waitComplete();                  // Advance anyway
         }
     }
 }

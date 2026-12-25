@@ -9,7 +9,7 @@
 /// auto-connect and lets tests call _connectMockLink() manually.
 /// Use this when tests need to:
 /// - Create MockLinks with specific failure modes
-/// - Create MockLinks directly via MockLink::startPX4MockLink()
+/// - Connect a vehicle that needs a MockConfiguration of its own
 /// - Control exactly when connection happens
 ///
 /// Example:
@@ -30,9 +30,9 @@ class VehicleTestManualConnect : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit VehicleTestManualConnect(QObject* parent = nullptr) : VehicleTest(parent)
-    {
-    }
+    explicit VehicleTestManualConnect(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {}
 
 protected slots:
 
@@ -40,12 +40,5 @@ protected slots:
     {
         UnitTest::init();
         MultiVehicleManager::instance()->init();
-    }
-
-    void cleanup() override
-    {
-        dumpFailureContextIfTestFailed(QStringLiteral("before VehicleTestManualConnect teardown"));
-        _disconnectMockLink();
-        UnitTest::cleanup();
     }
 };

@@ -32,7 +32,9 @@
 QGC_LOGGING_CATEGORY(GeoMapSurfacePatchModelLog, "GeoMap.SurfacePatchModel")
 QGC_LOGGING_CATEGORY(GeoMapSurfacePatchModelVerboseLog, "GeoMap.SurfacePatchModel.Verbose")
 
-SurfacePatchModel::SurfacePatchModel(QObject* parent) : QAbstractListModel(parent) {}
+SurfacePatchModel::SurfacePatchModel(QObject* parent)
+    : QAbstractListModel(parent)
+{}
 
 SurfacePatchModel::~SurfacePatchModel() = default;
 
@@ -161,7 +163,7 @@ void SurfacePatchModel::_requestTileImage(const TileMath::TileKey& key)
     if (!_tileSource) {
         return;
     }
-    const int requestId = _tileSource->requestTileImage(key);
+    const int requestId = _tileSource->requestTileImage(TileMath::canonicalKey(key));
     _imageRequestKey.insert(requestId, key);
     _imageRequestByKey.insert(key, requestId);
 }
@@ -199,8 +201,7 @@ void SurfacePatchModel::_invalidateFallbacks(const TileMath::TileKey& tile)
     }
     for (auto it = _fallbackCache.begin(); it != _fallbackCache.end();) {
         const int down = it.key().zoom - tile.zoom;
-        if ((down > 0) && (down <= kMaxAncestorFallbackLevels) && ((it.key().x >> down) == tile.x) &&
-            ((it.key().y >> down) == tile.y)) {
+        if ((down > 0) && (down <= kMaxAncestorFallbackLevels) && ((it.key().x >> down) == tile.x) && ((it.key().y >> down) == tile.y)) {
             it = _fallbackCache.erase(it);
         } else {
             ++it;
@@ -221,8 +222,7 @@ void SurfacePatchModel::_notifyTileImageChanged(const TileMath::TileKey& key)
                 affected = (rowKey.x == (key.x >> 1)) && (rowKey.y == (key.y >> 1));
             } else if (rowKey.zoom > key.zoom) {
                 const int up = rowKey.zoom - key.zoom;
-                affected =
-                    (up <= kMaxAncestorFallbackLevels) && ((rowKey.x >> up) == key.x) && ((rowKey.y >> up) == key.y);
+                affected = (up <= kMaxAncestorFallbackLevels) && ((rowKey.x >> up) == key.x) && ((rowKey.y >> up) == key.y);
             }
         }
         if (affected) {
@@ -295,21 +295,18 @@ void SurfacePatchModel::_rebuildSurfaceModel()
         } else {
             _heightSource = new FlatHeightSource(this);
         }
-        qCDebug(GeoMapSurfacePatchModelLog) << "rebuilding surface model, height source:"
-                                            << (_debugHills ? "debug hills" : (_terrain ? "terrain" : "flat"));
+        qCDebug(GeoMapSurfacePatchModelLog) << "rebuilding surface model, height source:" << (_debugHills ? "debug hills" : (_terrain ? "terrain" : "flat"));
         _heightField = new HeightField(this);
         connect(_heightField, &HeightField::regionChanged, this, &SurfacePatchModel::terrainDataChanged);
         _heightSource->setHeightField(_heightField);
         // Queued: the rebuild deletes the source that is emitting
-        connect(_heightSource, &HeightSource::sourceDataReplaced, this, &SurfacePatchModel::_rebuildSurfaceModel,
-                Qt::QueuedConnection);
+        connect(_heightSource, &HeightSource::sourceDataReplaced, this, &SurfacePatchModel::_rebuildSurfaceModel, Qt::QueuedConnection);
         _surfaceModel = new SurfaceModel(camera, _heightSource, _heightField, this);
         // Via the surface model, so patches are re-meshed before consumers re-query
         connect(_surfaceModel, &SurfaceModel::surfaceHeightsChanged, this, &SurfacePatchModel::terrainHeightsChanged);
         connect(_surfaceModel, &SurfaceModel::patchAdded, this, &SurfacePatchModel::_patchAdded);
         connect(_surfaceModel, &SurfaceModel::patchMeshChanged, this, &SurfacePatchModel::_patchReady);
-        connect(_surfaceModel, &SurfaceModel::patchEdgeDeltasChanged, this,
-                &SurfacePatchModel::_patchEdgeDeltasChanged);
+        connect(_surfaceModel, &SurfaceModel::patchEdgeDeltasChanged, this, &SurfacePatchModel::_patchEdgeDeltasChanged);
         connect(_surfaceModel, &SurfaceModel::patchRemoved, this, &SurfacePatchModel::_patchRemoved);
     }
     endResetModel();
@@ -350,18 +347,17 @@ double SurfacePatchModel::terrainDataHeightAt(const QGeoCoordinate& coordinate) 
     return _heightField->heightAt(TileMath::geoToWorld(coordinate));
 }
 
-bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to,
-                                            double ignoreStartMeters, double ignoreEndMeters) const
+bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, double ignoreStartMeters, double ignoreEndMeters) const
 {
     if (!_heightField || !from.isValid() || !to.isValid() || std::isnan(from.altitude()) || std::isnan(to.altitude())) {
         return false;
     }
     const double distance = from.distanceTo(to);
-    const int steps =
-        std::clamp(static_cast<int>(std::ceil(distance / kSegmentSampleSpacingMeters)), 1, kMaxSegmentSamples);
+    const int steps = std::clamp(static_cast<int>(std::ceil(distance / kSegmentSampleSpacingMeters)), 1, kMaxSegmentSamples);
     // Linear in mercator, as the mission path draws the segment
     const QPointF fromWorld = TileMath::geoToWorld(from);
-    const QPointF toWorld = TileMath::geoToWorld(to);
+    QPointF toWorld = TileMath::geoToWorld(to);
+    toWorld.setX(TileMath::unwrapWorldX(toWorld.x(), fromWorld.x()));
     for (int i = 0; i <= steps; i++) {
         const double fraction = static_cast<double>(i) / steps;
         const double along = distance * fraction;
@@ -386,8 +382,7 @@ double SurfacePatchModel::_surfaceHeightAt(const QPointF& world) const
     return _heightField->heightAt(world);
 }
 
-QGeoCoordinate SurfacePatchModel::surfaceCoordinateAtScreenPoint(const GeoMapCamera* camera, const QPointF& screenPos,
-                                                                 double zScale) const
+QGeoCoordinate SurfacePatchModel::surfaceCoordinateAtScreenPoint(const GeoMapCamera* camera, const QPointF& screenPos, double zScale) const
 {
     // Negative zScale would invert the terrain band math below
     if (!camera || !_heightField || (zScale < 0.0)) {
@@ -436,9 +431,7 @@ QGeoCoordinate SurfacePatchModel::surfaceCoordinateAtScreenPoint(const GeoMapCam
         return QGeoCoordinate();
     }
 
-    const auto coordinateAt = [&](double t) {
-        return TileMath::worldToGeo(QPointF(ray.originX + (t * ray.dirX), ray.originY + (t * ray.dirY)));
-    };
+    const auto coordinateAt = [&](double t) { return TileMath::worldToGeo(QPointF(ray.originX + (t * ray.dirX), ray.originY + (t * ray.dirY))); };
 
     if (surfaceOffset(tStart) <= 0.0) {
         // Already at/below the surface at the band entry (includes the zScale=0
@@ -479,8 +472,7 @@ QGeoCoordinate SurfacePatchModel::surfaceCoordinateAtScreenPoint(const GeoMapCam
     return QGeoCoordinate();  // sky: no crossing within the rendered range
 }
 
-bool SurfacePatchModel::surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate,
-                                          double zScale) const
+bool SurfacePatchModel::surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate, double zScale) const
 {
     if (!camera || !_heightField || !coordinate.isValid() || !std::isfinite(coordinate.altitude()) || (zScale <= 0.0)) {
         return false;
@@ -491,7 +483,8 @@ bool SurfacePatchModel::surfaceHidesPoint(const GeoMapCamera* camera, const QGeo
         return false;
     }
     const QPointF from(ray->originX, ray->originY);
-    const QPointF to = TileMath::geoToWorld(coordinate);
+    QPointF to = TileMath::geoToWorld(coordinate);
+    to.setX(TileMath::unwrapWorldX(to.x(), from.x()));
     const double fromZ = ray->originZ;
     const double toZ = coordinate.altitude() * zScale;
 
@@ -580,38 +573,39 @@ void SurfacePatchModel::setStatsEnabled(bool enabled)
 
 void SurfacePatchModel::_statsTick()
 {
-    const SurfaceModel::UpdateStats stats =
-        _surfaceModel ? _surfaceModel->takeUpdateStats() : SurfaceModel::UpdateStats{};
+    const SurfaceModel::UpdateStats stats = _surfaceModel ? _surfaceModel->takeUpdateStats() : SurfaceModel::UpdateStats{};
     const double avgMs = stats.updates ? (stats.totalUs / 1000.0) / stats.updates : 0.0;
     const double maxMs = stats.maxUs / 1000.0;
     const double addAvgMs = stats.updates ? (stats.addTotalUs / 1000.0) / stats.updates : 0.0;
     const double addMaxMs = stats.addMaxUs / 1000.0;
-    _statsText = QStringLiteral("upd/s %1  avg %2 ms  max %3 ms  |  patch +%4 -%5 /s  comp/s %6")
-                     .arg(stats.updates)
-                     .arg(avgMs, 0, 'f', 2)
-                     .arg(maxMs, 0, 'f', 2)
-                     .arg(_statAdds)
-                     .arg(_statRemoves)
-                     .arg(_statComposites);
+    _statsText =
+        QStringLiteral("upd/s %1  avg %2 ms  max %3 ms  |  patch +%4 -%5 /s  comp/s %6")
+            .arg(stats.updates)
+            .arg(avgMs, 0, 'f', 2)
+            .arg(maxMs, 0, 'f', 2)
+            .arg(_statAdds)
+            .arg(_statRemoves)
+            .arg(_statComposites);
     if (_capturing) {
         _captureWorstMaxMs = std::max(_captureWorstMaxMs, maxMs);
         _captureWorstAvgMs = std::max(_captureWorstAvgMs, avgMs);
         GeoMapCamera* const camera = _camera();
-        _captureRows.append(QStringLiteral("%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11,%12,%13,%14")
-                                .arg(_captureClock.elapsed() / 1000.0, 0, 'f', 1)
-                                .arg(stats.updates)
-                                .arg(avgMs, 0, 'f', 3)
-                                .arg(maxMs, 0, 'f', 3)
-                                .arg(addAvgMs, 0, 'f', 3)
-                                .arg(addMaxMs, 0, 'f', 3)
-                                .arg(_statAdds)
-                                .arg(_statRemoves)
-                                .arg(_statComposites)
-                                .arg(patchCount())
-                                .arg(pendingCount())
-                                .arg(maxZoomLevel())
-                                .arg(camera ? camera->distance() : 0.0, 0, 'f', 0)
-                                .arg(camera ? camera->tilt() : 0.0, 0, 'f', 1));
+        _captureRows.append(
+            QStringLiteral("%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11,%12,%13,%14")
+                .arg(_captureClock.elapsed() / 1000.0, 0, 'f', 1)
+                .arg(stats.updates)
+                .arg(avgMs, 0, 'f', 3)
+                .arg(maxMs, 0, 'f', 3)
+                .arg(addAvgMs, 0, 'f', 3)
+                .arg(addMaxMs, 0, 'f', 3)
+                .arg(_statAdds)
+                .arg(_statRemoves)
+                .arg(_statComposites)
+                .arg(patchCount())
+                .arg(pendingCount())
+                .arg(maxZoomLevel())
+                .arg(camera ? camera->distance() : 0.0, 0, 'f', 0)
+                .arg(camera ? camera->tilt() : 0.0, 0, 'f', 1));
     }
     _statAdds = 0;
     _statRemoves = 0;
@@ -630,9 +624,9 @@ void SurfacePatchModel::startCapture()
     _captureRows.clear();
     _captureWorstMaxMs = 0.0;
     _captureWorstAvgMs = 0.0;
-    _captureRows.append(
-        QStringLiteral("time_s,updates,avg_ms,max_ms,add_avg_ms,add_max_ms,patch_adds,patch_removes,composites,"
-                       "patches,pending,max_zoom,cam_dist_m,cam_tilt_deg"));
+    _captureRows.append(QStringLiteral(
+        "time_s,updates,avg_ms,max_ms,add_avg_ms,add_max_ms,patch_adds,patch_removes,composites,"
+        "patches,pending,max_zoom,cam_dist_m,cam_tilt_deg"));
     _captureClock.start();
     // Run the sampler directly rather than via statsEnabled: that property is
     // QML-bound to the overlay toggle, and writing it here would fight the
@@ -652,8 +646,7 @@ QString SurfacePatchModel::stopCapture()
         _statsTimer->stop();
     }
 
-    const QString path = QDir::temp().filePath(
-        QStringLiteral("qgc-geomap-capture-%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss")));
+    const QString path = QDir::temp().filePath(QStringLiteral("qgc-geomap-capture-%1.csv").arg(QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss")));
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         qWarning() << "GeoMap capture: cannot write" << path;
@@ -686,10 +679,7 @@ QString SurfacePatchModel::stopCapture()
     // No log output on success: the overlay shows the path, and UI tests run
     // with strict log checking. The worst-case summary makes the overlay a
     // one-glance verdict without reading the CSV.
-    _statsText = QStringLiteral("capture: worst max %1 ms  worst avg %2 ms  ->  %3")
-                     .arg(_captureWorstMaxMs, 0, 'f', 2)
-                     .arg(_captureWorstAvgMs, 0, 'f', 2)
-                     .arg(path);
+    _statsText = QStringLiteral("capture: worst max %1 ms  worst avg %2 ms  ->  %3").arg(_captureWorstMaxMs, 0, 'f', 2).arg(_captureWorstAvgMs, 0, 'f', 2).arg(path);
     emit statsTextChanged();
     return path;
 }
@@ -713,8 +703,7 @@ void SurfacePatchModel::analyzeSurface() const
     if (!viewport.isEmpty()) {
         for (int row = 0; row < kScreenGrid; row++) {
             for (int col = 0; col < kScreenGrid; col++) {
-                const QPointF screenPos(viewport.width() * (col + 0.5) / kScreenGrid,
-                                        viewport.height() * (row + 0.5) / kScreenGrid);
+                const QPointF screenPos(viewport.width() * (col + 0.5) / kScreenGrid, viewport.height() * (row + 0.5) / kScreenGrid);
                 const std::optional<QPointF> ground = camera->groundPointCapped(screenPos, maxRange);
                 if (ground) {
                     view.groundSamples.append(*ground);
@@ -727,13 +716,11 @@ void SurfacePatchModel::analyzeSurface() const
     // flattened, so comparing against real heights would be wrong)
     if (_scene && (camera->tilt() > 0.0)) {
         view.cameraGround = camera->cameraGroundPosition();
-        view.cameraHeight =
-            camera->centerElevation() + (camera->distance() * std::cos(qDegreesToRadians(camera->tilt())));
+        view.cameraHeight = camera->centerElevation() + (camera->distance() * std::cos(qDegreesToRadians(camera->tilt())));
         view.heightScale = _scene->verticalScale();
     }
 
-    const SurfaceAnalysis::Report report =
-        SurfaceAnalysis::analyze(_surfaceModel->patches(), SurfaceModel::kGridSize, view);
+    const SurfaceAnalysis::Report report = SurfaceAnalysis::analyze(_surfaceModel->patches(), SurfaceModel::kGridSize, view);
     qDebug().noquote() << report.text();  // user-triggered diagnostic: always emitted
 }
 
@@ -755,49 +742,49 @@ QVariant SurfacePatchModel::data(const QModelIndex& index, int role) const
     const QPointF origin = _scene ? _scene->sceneOrigin() : QPointF();
 
     switch (role) {
-        case CenterXRole:
-            return (TileMath::tileMinCorner(key).x() + (span / 2.0)) - origin.x();
-        case CenterYRole:
-            return (TileMath::tileMinCorner(key).y() + (span / 2.0)) - origin.y();
-        case SpanRole:
-            return span;
-        case ZoomRole:
-            return key.zoom;
-        case TileXRole:
-            return key.x;
-        case TileYRole:
-            return key.y;
-        case HeightsRole: {
-            const auto patch = _surfaceModel->patch(key);
-            return patch ? QVariant::fromValue(patch->heights) : QVariant::fromValue(QList<float>());
+    case CenterXRole:
+        return (TileMath::tileMinCorner(key).x() + (span / 2.0)) - origin.x();
+    case CenterYRole:
+        return (TileMath::tileMinCorner(key).y() + (span / 2.0)) - origin.y();
+    case SpanRole:
+        return span;
+    case ZoomRole:
+        return key.zoom;
+    case TileXRole:
+        return key.x;
+    case TileYRole:
+        return key.y;
+    case HeightsRole: {
+        const auto patch = _surfaceModel->patch(key);
+        return patch ? QVariant::fromValue(patch->heights) : QVariant::fromValue(QList<float>());
+    }
+    case ReadyRole: {
+        const auto patch = _surfaceModel->patch(key);
+        return patch ? patch->ready : false;
+    }
+    case CoveredRole: {
+        const auto patch = _surfaceModel->patch(key);
+        return patch ? patch->covered : false;
+    }
+    case EdgeLodDeltasRole:
+        return QVariant::fromValue(_surfaceModel->edgeLodDeltas(key));
+    case TileImageRole: {
+        const QImage own = _tileImages.value(key);
+        if (!own.isNull()) {
+            return own;
         }
-        case ReadyRole: {
-            const auto patch = _surfaceModel->patch(key);
-            return patch ? patch->ready : false;
+        const auto cached = _fallbackCache.constFind(key);
+        if (cached != _fallbackCache.constEnd()) {
+            return *cached;
         }
-        case CoveredRole: {
-            const auto patch = _surfaceModel->patch(key);
-            return patch ? patch->covered : false;
-        }
-        case EdgeLodDeltasRole:
-            return QVariant::fromValue(_surfaceModel->edgeLodDeltas(key));
-        case TileImageRole: {
-            const QImage own = _tileImages.value(key);
-            if (!own.isNull()) {
-                return own;
-            }
-            const auto cached = _fallbackCache.constFind(key);
-            if (cached != _fallbackCache.constEnd()) {
-                return *cached;
-            }
-            const QImage fallback = _fallbackImage(key);
-            _fallbackCache.insert(key, fallback);
-            return fallback;
-        }
-        case HasTileImageRole:
-            return _tileImages.contains(key) || _fallbackAvailable(key);
-        default:
-            return {};
+        const QImage fallback = _fallbackImage(key);
+        _fallbackCache.insert(key, fallback);
+        return fallback;
+    }
+    case HasTileImageRole:
+        return _tileImages.contains(key) || _fallbackAvailable(key);
+    default:
+        return {};
     }
 }
 
@@ -834,8 +821,7 @@ QImage SurfacePatchModel::_compositeFromChildren(const TileMath::TileKey& key) c
     bool anyChild = false;
     for (int childY = 0; (childY < 2) && !anyChild; childY++) {
         for (int childX = 0; (childX < 2) && !anyChild; childX++) {
-            anyChild =
-                _tileImages.contains(TileMath::TileKey{(key.x * 2) + childX, (key.y * 2) + childY, key.zoom + 1});
+            anyChild = _tileImages.contains(TileMath::TileKey{(key.x * 2) + childX, (key.y * 2) + childY, key.zoom + 1});
         }
     }
     if (!anyChild) {
@@ -848,12 +834,10 @@ QImage SurfacePatchModel::_compositeFromChildren(const TileMath::TileKey& key) c
     QPainter painter(&canvas);
     for (int childY = 0; childY < 2; childY++) {
         for (int childX = 0; childX < 2; childX++) {
-            const QImage child =
-                _tileImages.value(TileMath::TileKey{(key.x * 2) + childX, (key.y * 2) + childY, key.zoom + 1});
+            const QImage child = _tileImages.value(TileMath::TileKey{(key.x * 2) + childX, (key.y * 2) + childY, key.zoom + 1});
             if (!child.isNull()) {
                 // Tile y grows south and image row 0 is north, so child y maps to top half directly
-                painter.drawImage(QRect((childX * kCanvas) / 2, (childY * kCanvas) / 2, kCanvas / 2, kCanvas / 2),
-                                  child);
+                painter.drawImage(QRect((childX * kCanvas) / 2, (childY * kCanvas) / 2, kCanvas / 2, kCanvas / 2), child);
             }
         }
     }
@@ -868,14 +852,8 @@ QImage SurfacePatchModel::_cropFromAncestor(const TileMath::TileKey& key) const
         if (image.isNull()) {
             continue;
         }
-        const int split = 1 << up;
-        const double cellWidth = static_cast<double>(image.width()) / split;
-        const double cellHeight = static_cast<double>(image.height()) / split;
-        const int cellX = key.x - (ancestor.x << up);
-        const int cellY = key.y - (ancestor.y << up);
         _statComposites++;
-        return image.copy(QRect(qRound(cellX * cellWidth), qRound(cellY * cellHeight), qMax(1, qRound(cellWidth)),
-                                qMax(1, qRound(cellHeight))));
+        return TileImageSource::imageWithin(image, ancestor, key);
     }
     return {};
 }

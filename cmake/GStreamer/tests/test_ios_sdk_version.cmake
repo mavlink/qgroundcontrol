@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 # The iOS SDK version comes from gst/gstversion.h: an xcframework slice holds only libGStreamer.a and Headers.
-include("${CMAKE_CURRENT_LIST_DIR}/_assert.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../../tests/_assert.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../SdkState.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../platform/IOS.cmake")
 
@@ -15,9 +15,8 @@ function(_qgc_test_version_header dir version)
     list(GET _parts 0 _major)
     list(GET _parts 1 _minor)
     list(GET _parts 2 _micro)
-    file(WRITE "${dir}/gst/gstversion.h"
-         "/**\n * GST_VERSION_MAJOR:\n */\n#define GST_VERSION_MAJOR (${_major})\n"
-         "#define GST_VERSION_MINOR (${_minor})\n#define GST_VERSION_MICRO (${_micro})\n#define GST_VERSION_NANO (0)\n"
+    file(WRITE "${dir}/gst/gstversion.h" "/**\n * GST_VERSION_MAJOR:\n */\n#define GST_VERSION_MAJOR (${_major})\n"
+                                         "#define GST_VERSION_MINOR (${_minor})\n#define GST_VERSION_MICRO (${_micro})\n#define GST_VERSION_NANO (0)\n"
     )
 endfunction()
 

@@ -1,16 +1,17 @@
 #include "QGCFencePolygon.h"
+
 #include "JsonParsing.h"
 
 QGCFencePolygon::QGCFencePolygon(bool inclusion, QObject* parent)
-    : QGCMapPolygon (parent)
-    , _inclusion    (inclusion)
+    : QGCMapPolygon(parent)
+    , _inclusion(inclusion)
 {
     _init();
 }
 
 QGCFencePolygon::QGCFencePolygon(const QGCFencePolygon& other, QObject* parent)
-    : QGCMapPolygon (other, parent)
-    , _inclusion    (other._inclusion)
+    : QGCMapPolygon(other, parent)
+    , _inclusion(other._inclusion)
 {
     _init();
 }
@@ -45,10 +46,12 @@ bool QGCFencePolygon::loadFromJson(const QJsonObject& json, bool required, QStri
 {
     errorString.clear();
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,  QJsonValue::Double, true },
         { _jsonInclusionKey,            QJsonValue::Bool,   true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }

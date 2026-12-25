@@ -12,26 +12,22 @@ public:
 
 private slots:
     // Coordinate Fixtures
-    void _testCoordOrigin();
-    void _testCoordStandardLocations();
-    void _testCoordEdgeCases();
-    void _testCoordPolygon();
+    void _testCoordinateComparisons_data();
+    void _testCoordinateComparisons();
     void _testCoordWaypointPath();
 
     // TempFile/TempDir Fixtures
-    void _testTempFileFixture();
-    void _testTempFileFixtureWithTemplate();
-    void _testTempJsonFileFixture();
-    void _testTempDirFixture();
-    void _testTempDirFixtureCreateFile();
+    void _testTempFolder_data();
+    void _testTempFolder();
     void _testNetworkReplyFixture();
     void _testSingleInstanceLockFixture();
 
     void _testWaitForSignalCountHelper();
 
-    // SettingsFixture
-    void _testSettingsFixtureRestore();
-    void _testSettingsFixtureFactValue();
+    // UnitTest isolation
+    void _testSettingsRestored_data();
+    void _testSettingsRestored();
+    void _testLeftoversNameVehiclesAndLinks();
 
     // LoggingCategoryFixture
     void _testLoggingCategoryFixtureRestore();

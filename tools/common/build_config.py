@@ -25,11 +25,7 @@ DEFAULT_EXPORT_KEYS = [
     "android.platform",
     "android.min_sdk",
     "android.build_tools",
-    "android.cmdline_tools",
-    "android.cmdline_tools_sha256",
     "build.cmake_minimum_version",
-    "build.cmake_version",
-    "build.ninja_version",
     "build.platform_workflows",
 ]
 IOS_QT_MODULE_EXCLUDES = {"qtserialport"}

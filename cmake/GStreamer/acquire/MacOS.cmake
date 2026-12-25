@@ -3,6 +3,19 @@
 
 include_guard(GLOBAL)
 
+# Expands <pkg> with pkgutil --expand-full into <expanded_dir> and fails configure unless that yields package payloads.
+function(_qgc_gst_pkgutil_expand_and_validate pkg expanded_dir label)
+    message(STATUS "Expanding GStreamer ${label} package...")
+    execute_process(COMMAND pkgutil --expand-full "${pkg}" "${expanded_dir}" RESULT_VARIABLE _pkgutil_rc)
+    if(NOT _pkgutil_rc EQUAL 0)
+        message(FATAL_ERROR "pkgutil failed to expand GStreamer ${label} .pkg (exit code: ${_pkgutil_rc})")
+    endif()
+    file(GLOB _payloads "${expanded_dir}/*.pkg/Payload")
+    if(NOT _payloads)
+        message(FATAL_ERROR "pkgutil expanded GStreamer ${label} package but no payloads were found in ${expanded_dir}")
+    endif()
+endfunction()
+
 # _qgc_gst_macos_extract(<staging> <runtime_pkg;devel_pkg>)
 # qgc_gst_acquire_sdk extractor: expands both .pkg files into <staging> and merges their payloads into the flat SDK
 # root <staging>/root, which is all it leaves there. The static libraries (3.2 of the 4 GB of 1.28.8) stay out: QGC
@@ -33,10 +46,7 @@ function(_qgc_gst_macos_extract staging archives)
                         get_filename_component(_link_target "${_entry}" REALPATH)
                         cmake_path(IS_PREFIX _expanded_dir "${_link_target}" NORMALIZE _link_safe)
                         if(NOT _link_safe)
-                            message(
-                                FATAL_ERROR "GStreamer: SDK entry '${_entry_name}' symlinks outside the payload: "
-                                            "${_link_target}"
-                            )
+                            message(FATAL_ERROR "GStreamer: SDK entry '${_entry_name}' symlinks outside the payload: " "${_link_target}")
                         endif()
                     endif()
                     file(
@@ -54,9 +64,8 @@ function(_qgc_gst_macos_extract staging archives)
     foreach(_required IN ITEMS lib/gstreamer-1.0 include/gstreamer-1.0 lib/pkgconfig/gstreamer-1.0.pc)
         if(NOT EXISTS "${_root}/${_required}")
             message(
-                FATAL_ERROR
-                    "Downloaded macOS GStreamer SDK is incomplete (${_required} not found).\n"
-                    "Install manually from https://gstreamer.freedesktop.org/download/ or set GStreamer_ROOT_DIR."
+                FATAL_ERROR "Downloaded macOS GStreamer SDK is incomplete (${_required} not found).\n"
+                            "Install manually from https://gstreamer.freedesktop.org/download/ or set GStreamer_ROOT_DIR."
             )
         endif()
     endforeach()

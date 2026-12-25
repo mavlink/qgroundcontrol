@@ -74,6 +74,9 @@ Rectangle {
                         entries.push({ name: qsTr("APM ArduSub Vehicle"), linkName: "ArduSub MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, vehicle: MAVLinkEnums.MAV_TYPE_SUBMARINE })
                         entries.push({ name: qsTr("APM ArduRover Vehicle"), linkName: "ArduRover MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, vehicle: MAVLinkEnums.MAV_TYPE_GROUND_ROVER })
                     }
+                    if (QGroundControl.betaflightFirmwareSupported) {
+                        entries.push({ name: qsTr("Betaflight Vehicle"), linkName: "Betaflight MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_BETAFLIGHT, vehicle: MAVLinkEnums.MAV_TYPE_QUADROTOR })
+                    }
                     entries.push({ name: qsTr("Generic Vehicle"), linkName: "Generic MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_GENERIC, vehicle: MAVLinkEnums.MAV_TYPE_QUADROTOR })
                     return entries
                 }
@@ -81,6 +84,13 @@ Rectangle {
                 // Entries are ordered supported firmwares first, Generic last resort
                 readonly property var selectedEntry: _vehicleEntries[Math.max(currentIndex, 0)]
                 readonly property bool apmSelected: selectedEntry.firmware === MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA
+            }
+            LabelledComboBox {
+                id:                 apmFirmwareVersionCombo
+                label:              qsTr("Firmware Version")
+                Layout.fillWidth:   true
+                visible:            vehicleTypeCombo.apmSelected
+                model:              vehicleTypeCombo.apmSelected ? QGroundControl.mockLinkApmFirmwareVersions(vehicleTypeCombo.selectedEntry.vehicle) : []
             }
             LabelledComboBox {
                 id:                 homeLocationCombo
@@ -115,6 +125,7 @@ Rectangle {
                         name:                   entry.linkName,
                         firmware:               entry.firmware,
                         vehicle:                entry.vehicle,
+                        firmwareVersion:        vehicleTypeCombo.apmSelected ? apmFirmwareVersionCombo.currentText : "",
                         sendStatus:             sendStatusText.checked,
                         enableCamera:           enableCamera.checked,
                         enableGimbal:           enableGimbal.checked,

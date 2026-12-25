@@ -9,14 +9,15 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
-#include <gst/video/video.h>
 #include <memory>
-#include <rhi/qrhi.h>
+
+#include <gst/video/video.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMutex>
 #include <QtCore/QMutexLocker>
 #include <QtCore/QSize>
+#include <rhi/qrhi.h>
 
 #include "QGCLoggingCategory.h"
 #include <CoreVideo/CVMetalTexture.h>
@@ -69,21 +70,21 @@ CVMetalTextureCacheRef ensureCacheLocked(id<MTLDevice> device)
 MTLPixelFormat metalPixelFormatForPlane(QVideoFrameFormat::PixelFormat fmt, int plane)
 {
     switch (fmt) {
-        case QVideoFrameFormat::Format_NV12:
-        case QVideoFrameFormat::Format_NV21:
-            return plane == 0 ? MTLPixelFormatR8Unorm : MTLPixelFormatRG8Unorm;
-        case QVideoFrameFormat::Format_YUV420P:
-        case QVideoFrameFormat::Format_YV12:
-            return MTLPixelFormatR8Unorm;
-        case QVideoFrameFormat::Format_BGRA8888:
-        case QVideoFrameFormat::Format_BGRX8888:
-            return MTLPixelFormatBGRA8Unorm;
-        case QVideoFrameFormat::Format_ARGB8888:
-            return MTLPixelFormatRGBA8Unorm;
-        case QVideoFrameFormat::Format_P010:
-            return plane == 0 ? MTLPixelFormatR16Unorm : MTLPixelFormatRG16Unorm;
-        default:
-            return MTLPixelFormatInvalid;
+    case QVideoFrameFormat::Format_NV12:
+    case QVideoFrameFormat::Format_NV21:
+        return plane == 0 ? MTLPixelFormatR8Unorm : MTLPixelFormatRG8Unorm;
+    case QVideoFrameFormat::Format_YUV420P:
+    case QVideoFrameFormat::Format_YV12:
+        return MTLPixelFormatR8Unorm;
+    case QVideoFrameFormat::Format_BGRA8888:
+    case QVideoFrameFormat::Format_BGRX8888:
+        return MTLPixelFormatBGRA8Unorm;
+    case QVideoFrameFormat::Format_ARGB8888:
+        return MTLPixelFormatRGBA8Unorm;
+    case QVideoFrameFormat::Format_P010:
+        return plane == 0 ? MTLPixelFormatR16Unorm : MTLPixelFormatRG16Unorm;
+    default:
+        return MTLPixelFormatInvalid;
     }
 }
 
@@ -119,8 +120,9 @@ private:
 bool GstIOSurfaceVideoBuffer::validatePlaneHandles() const
 {
     return validatePlanes([](GstMemory* mem) {
-        if (!mem || !mem->allocator)
+        if (!mem || !mem->allocator) {
             return false;
+        }
         return g_strcmp0(mem->allocator->mem_type, "AppleCoreVideoMemory") == 0;
     });
 }
@@ -160,17 +162,15 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
         coreVideoMetaApiType = g_type_from_name("GstCoreVideoMetaAPI");
         s_coreVideoMetaApiType.store(coreVideoMetaApiType, std::memory_order_release);
     }
-    auto* cvMeta = reinterpret_cast<CoreVideoMetaMirror*>(
-        coreVideoMetaApiType ? gst_buffer_get_meta(buffer, coreVideoMetaApiType) : nullptr);
+    auto* cvMeta = reinterpret_cast<CoreVideoMetaMirror*>(coreVideoMetaApiType ? gst_buffer_get_meta(buffer, coreVideoMetaApiType) : nullptr);
     if (!cvMeta) {
         QGC_HW_WARN_ONCE(GstIOSurfaceLog, "mapTextures: GstCoreVideoMeta not found on buffer");
         return {};
     }
     if (!cvMeta->meta.info || cvMeta->meta.info->size != sizeof(CoreVideoMetaMirror)) {
-        QGC_HW_WARN_ONCE(GstIOSurfaceLog, "mapTextures: GstCoreVideoMeta size"
-                                              << (cvMeta->meta.info ? cvMeta->meta.info->size : 0)
-                                              << "!= mirrored layout size" << sizeof(CoreVideoMetaMirror)
-                                              << "— upstream layout changed");
+        QGC_HW_WARN_ONCE(GstIOSurfaceLog,
+                         "mapTextures: GstCoreVideoMeta size"
+                             << (cvMeta->meta.info ? cvMeta->meta.info->size : 0) << "!= mirrored layout size" << sizeof(CoreVideoMetaMirror) << "— upstream layout changed");
         return {};
     }
 
@@ -184,8 +184,9 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
     IOSurfaceRef ioSurface = CVPixelBufferGetIOSurface(pixelBuffer);
     if (!ioSurface) {
         CFRelease(pixelBuffer);
-        QGC_HW_WARN_ONCE(GstIOSurfaceLog, "mapTextures: CVPixelBufferGetIOSurface returned null "
-                                          "(non-IOSurface-backed CVPixelBuffer?)");
+        QGC_HW_WARN_ONCE(GstIOSurfaceLog,
+                         "mapTextures: CVPixelBufferGetIOSurface returned null "
+                         "(non-IOSurface-backed CVPixelBuffer?)");
         return {};
     }
 
@@ -203,9 +204,7 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
         return n == 0 ? 1 : int(n);  // non-planar IOSurfaces report 0 planes
     }();
     if (gstPlaneCount != ioSurfacePlaneCount) {
-        QGC_HW_WARN_ONCE(GstIOSurfaceLog, "GstVideoInfo plane count" << gstPlaneCount
-                                                                     << "differs from IOSurface plane count"
-                                                                     << ioSurfacePlaneCount << "— using minimum");
+        QGC_HW_WARN_ONCE(GstIOSurfaceLog, "GstVideoInfo plane count" << gstPlaneCount << "differs from IOSurface plane count" << ioSurfacePlaneCount << "— using minimum");
     }
     const int planeCount = (std::min) ({gstPlaneCount, ioSurfacePlaneCount, kMaxPlanes});
     CVMetalTextureCacheRef cache = nullptr;
@@ -214,8 +213,9 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
         cache = ensureCacheLocked(device);
         // Flush stale entries from prior frames so the cache can release MTLTextures whose
         // CVPixelBuffers have been recycled. Apple's docs recommend a flush-per-frame.
-        if (cache)
+        if (cache) {
             CVMetalTextureCacheFlush(cache, 0);
+        }
     }
     if (!cache) {
         CFRelease(pixelBuffer);
@@ -227,8 +227,7 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
     for (int i = 0; i < planeCount; ++i) {
         const MTLPixelFormat fmt = metalPixelFormatForPlane(_format.pixelFormat(), i);
         if (fmt == MTLPixelFormatInvalid) {
-            QGC_HW_WARN_ONCE(GstIOSurfaceLog,
-                             "mapTextures: unsupported pixel format" << int(_format.pixelFormat()) << "for plane" << i);
+            QGC_HW_WARN_ONCE(GstIOSurfaceLog, "mapTextures: unsupported pixel format" << int(_format.pixelFormat()) << "for plane" << i);
             CFRelease(pixelBuffer);
             return {};
         }
@@ -237,12 +236,11 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
         const NSUInteger w = IOSurfaceGetWidthOfPlane(ioSurface, i);
         const NSUInteger h = IOSurfaceGetHeightOfPlane(ioSurface, i);
         CVMetalTextureRef ct = nullptr;
-        const CVReturn r = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, pixelBuffer, nullptr,
-                                                                     fmt, w, h, NSUInteger(i), &ct);
+        const CVReturn r = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, pixelBuffer, nullptr, fmt, w, h, NSUInteger(i), &ct);
         if (r != kCVReturnSuccess || !ct) {
-            QGC_HW_WARN_ONCE(GstIOSurfaceLog, "mapTextures: CVMetalTextureCacheCreateTextureFromImage failed for plane"
-                                                  << i << "(format=" << int(fmt) << "size=" << QSize(w, h)
-                                                  << "CVReturn=" << int(r) << ")");
+            QGC_HW_WARN_ONCE(
+                GstIOSurfaceLog,
+                "mapTextures: CVMetalTextureCacheCreateTextureFromImage failed for plane" << i << "(format=" << int(fmt) << "size=" << QSize(w, h) << "CVReturn=" << int(r) << ")");
             CFRelease(pixelBuffer);
             return {};
         }
@@ -264,9 +262,7 @@ QVideoFrameTexturesUPtr GstIOSurfaceVideoBuffer::importTextures(QRhi& rhi, QVide
 // gst-applemedia exports no public gst_is_apple_core_video_memory() predicate, so match the allocator's memory type.
 constinit const HwPathDescriptor GstHwPaths::kIOSurface = {
     .path = HwVideoBufferPath::IOSurface,
-    .matches = [](GstMemory* mem) -> bool {
-        return mem->allocator && (g_strcmp0(mem->allocator->mem_type, "AppleCoreVideoMemory") == 0);
-    },
+    .matches = [](GstMemory* mem) -> bool { return mem->allocator && (g_strcmp0(mem->allocator->mem_type, "AppleCoreVideoMemory") == 0); },
     .construct = &GstHwPaths::construct<GstIOSurfaceVideoBuffer>,
     .resetCaches = &GstIOSurfaceVideoBuffer::resetTextureCache,
 };

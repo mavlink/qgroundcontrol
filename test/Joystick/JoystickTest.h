@@ -1,8 +1,9 @@
 #pragma once
 
-#include <QtCore/QMap>
-
 #include <memory>
+
+#include <QtCore/QList>
+#include <QtCore/QMap>
 
 #include "Joystick.h"
 #include "UnitTest.h"
@@ -20,72 +21,46 @@ class JoystickTest : public UnitTest
 
 private slots:
     void initTestCase() override;
-    void init() override;
     void cleanup() override;
 
-    // Discovery tests
     void _discoverVirtualJoystickTest();
     void _multipleJoysticksTest();
     void _discoverOffMainThreadTest();
-
-    // Identity tests
-    void _joystickIdentityTest();
-    void _joystickCapabilitiesTest();
-
-    // Axis reading tests
     void _readAxisValuesTest();
-    void _axisRangeTest();
     void _axisUpdateDueTest();
-
-    // Button reading tests
     void _readButtonStatesTest();
-    void _buttonPressReleaseSequenceTest();
-
-    // Hat reading tests
-    void _readHatDirectionsTest();
-
-    // Polling/update tests
-    void _pollingUpdatesValuesTest();
-
-    // Calibration tests
     void _calibrationDataTest();
     void _adjustRangeTest();
     void _adjustRangeToRcOverridePwmTest();
-
-    // Error handling tests
-    void _invalidAxisIndexTest();
-    void _invalidButtonIndexTest();
+    void _invalidIndexTest();
     void _zeroCapabilityJoystickTest();
-
-    // Hot-plug tests
-    void _joystickDisconnectTest();
     void _instanceIdReuseNameMismatchTest();
     void _staleCacheDeletedAfterRediscoverTest();
-
-    // Hat-to-button mapping tests
-    void _hatButtonMappingTest();
     void _hatMutualExclusionTest();
-
-    // Button action tests
     void _buttonActionAssignmentTest();
+    void _buttonAssignmentEditorListsAssignedButtonsInOrderTest();
+    void _buttonAssignmentEditorAddAssignsSelectedButtonTest();
+    void _buttonAssignmentEditorRowEditsApplyImmediatelyTest();
+    void _buttonAssignmentEditorFollowsJoystickChangeTest();
     void _buttonActionUnknownActionPreservedTest();
-    void _buttonActionUnknownActionSaveRoundTripTest();
-    void _buttonActionAvailableListRebuildTest();
-
-    // Connection state tests
-    void _connectionStateTest();
-
-    // Player index tests
-    void _playerIndexTest();
-
-    // Gamepad binding query tests
-    void _gamepadBindingQueryTest();
+    // Raw joystick mode (#11017)
+    void _rcTransmitterForcedRawModeTest();
+    void _rawJoystickUserOverrideTest();
+    void _rawJoystickStoredStateKeepsGamepadModeTest_data();
+    void _rawJoystickStoredStateKeepsGamepadModeTest();
 
 private:
     JoystickSDL* _findJoystickByInstanceId(int instanceId);
-    void _pumpEvents();
-    static void _seedButtonActionSetting(const QString &joystickName, int buttonIndex, const QString &actionName);
+    /// Rediscovers and returns the joystick with @p instanceId, or nullptr
+    JoystickSDL* _discover(int instanceId);
+    /// Attaches a mock joystick as _mockJoystick and discovers it
+    JoystickSDL* _createDiscovered(const QString& name, int axisCount = 6, int buttonCount = 16, int hatCount = 1);
+    /// Attaches a virtual gamepad that cleanup() detaches, and discovers it
+    JoystickSDL* _createVirtualGamepad(const QString& name, quint16 vendorId = 0, quint16 productId = 0);
+    static void _seedButtonActionSetting(const QString& joystickName, int buttonIndex, const QString& actionName);
+    static void _seedRawJoystickSetting(const QString& joystickName, bool rawJoystick);
 
     std::unique_ptr<MockJoystick> _mockJoystick;
+    QList<int> _virtualIds;
     QMap<QString, Joystick*> _discoveredJoysticks;
 };

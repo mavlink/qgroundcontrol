@@ -9,9 +9,7 @@ include_guard(GLOBAL)
 function(qgc_find_ios_xcframework_slice)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "XCFRAMEWORK;PLATFORM;OUT_VAR" "ARCHITECTURES")
     if(ARG_KEYWORDS_MISSING_VALUES OR ARG_UNPARSED_ARGUMENTS)
-        message(FATAL_ERROR "qgc_find_ios_xcframework_slice: malformed arguments "
-                            "(missing='${ARG_KEYWORDS_MISSING_VALUES}', unknown='${ARG_UNPARSED_ARGUMENTS}')"
-        )
+        message(FATAL_ERROR "qgc_find_ios_xcframework_slice: malformed arguments " "(missing='${ARG_KEYWORDS_MISSING_VALUES}', unknown='${ARG_UNPARSED_ARGUMENTS}')")
     endif()
     foreach(required_arg IN ITEMS XCFRAMEWORK PLATFORM OUT_VAR)
         if(NOT ARG_${required_arg})
@@ -25,9 +23,7 @@ function(qgc_find_ios_xcframework_slice)
         message(FATAL_ERROR "qgc_find_ios_xcframework_slice: xcframework not found: ${ARG_XCFRAMEWORK}")
     endif()
     if(NOT ARG_PLATFORM MATCHES "^(iphoneos|iphonesimulator)$")
-        message(FATAL_ERROR "qgc_find_ios_xcframework_slice: PLATFORM must be iphoneos or iphonesimulator, "
-                            "got '${ARG_PLATFORM}'"
-        )
+        message(FATAL_ERROR "qgc_find_ios_xcframework_slice: PLATFORM must be iphoneos or iphonesimulator, " "got '${ARG_PLATFORM}'")
     endif()
 
     cmake_path(GET ARG_XCFRAMEWORK STEM framework_name)
@@ -70,9 +66,7 @@ function(qgc_find_ios_xcframework_slice)
     list(SORT candidate_paths)
     list(LENGTH candidate_paths candidate_count)
     if(candidate_count EQUAL 0)
-        message(FATAL_ERROR "QGC: ${framework_name}.xcframework has no ${ARG_PLATFORM} slice "
-                            "for architectures '${ARG_ARCHITECTURES}'"
-        )
+        message(FATAL_ERROR "QGC: ${framework_name}.xcframework has no ${ARG_PLATFORM} slice " "for architectures '${ARG_ARCHITECTURES}'")
     endif()
     list(GET candidate_paths 0 selected)
     set(${ARG_OUT_VAR}

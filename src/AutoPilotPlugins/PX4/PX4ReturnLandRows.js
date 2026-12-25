@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions for PX4ReturnLandComponent.qml, in the PX4ConfigRows.js schema plus:
+// Row definitions for PX4ReturnLandComponent.qml, in the ConfigRows.js schema plus:
 // Cell: overriddenBy?  parameter which, while at or above zero, makes the firmware set this one itself
 
 /// True while the firmware sets the cell's parameter itself. rawValueOf(name) returns undefined for a missing parameter.

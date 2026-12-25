@@ -9,10 +9,11 @@
 
 #include "Viewer3DCameraControllerTest.h"
 
+#include <cmath>
+
 #include <QtCore/QtMath>
 #include <QtGui/QVector3D>
 #include <QtTest/QSignalSpy>
-#include <cmath>
 
 #include "Viewer3DCameraController.h"
 
@@ -23,8 +24,7 @@ const QPointF kCenterPixel(400.0, 300.0);
 
 bool vectorsClose(const QVector3D& actual, const QVector3D& expected, float epsilon = 0.5f)
 {
-    return (std::fabs(actual.x() - expected.x()) < epsilon) && (std::fabs(actual.y() - expected.y()) < epsilon) &&
-           (std::fabs(actual.z() - expected.z()) < epsilon);
+    return (std::fabs(actual.x() - expected.x()) < epsilon) && (std::fabs(actual.y() - expected.y()) < epsilon) && (std::fabs(actual.z() - expected.z()) < epsilon);
 }
 
 bool scalarsClose(qreal actual, qreal expected, qreal epsilon = 1e-6)
@@ -502,4 +502,4 @@ void Viewer3DCameraControllerTest::_testGesturesWithoutViewportNoop()
     QCOMPARE(controller.distance(), 1000.0);
 }
 
-UT_REGISTER_TEST(Viewer3DCameraControllerTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(Viewer3DCameraControllerTest)

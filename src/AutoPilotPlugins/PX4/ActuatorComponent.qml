@@ -203,12 +203,16 @@ SetupPage {
                             spacing: ScreenTools.defaultFontPixelWidth
                             visible: actuators.actuatorTest.actuators.count > 0
 
-                            Switch {
+                            QGCCheckBoxSlider {
                                 id:      safetySwitch
                                 enabled: !actuators.motorAssignmentActive &&  !actuators.actuatorTest.hadFailure
+                                textColor: qgcPal.warningText
+                                text:    checked
+                                             ? qsTr("Careful: Actuator sliders are enabled")
+                                             : qsTr("Propellers are removed - Enable sliders")
                                 Connections {
                                     target: actuators.actuatorTest
-                                    onHadFailureChanged: {
+                                    function onHadFailureChanged() {
                                         if (actuators.actuatorTest.hadFailure) {
                                             safetySwitch.checked = false;
                                             safetySwitch.switchUpdated();
@@ -228,11 +232,6 @@ SetupPage {
                                     }
                                     actuators.actuatorTest.setActive(checked);
                                 }
-                            }
-
-                            QGCLabel {
-                                color:  qgcPal.warningText
-                                text: safetySwitch.checked ? qsTr("Careful: Actuator sliders are enabled") : qsTr("Propellers are removed - Enable sliders")
                             }
                         } // Row
 

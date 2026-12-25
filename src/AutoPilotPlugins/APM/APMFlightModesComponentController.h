@@ -13,21 +13,26 @@ class APMFlightModesComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QString      modeParamPrefix         MEMBER _modeParamPrefix         CONSTANT)
-    Q_PROPERTY(QString      modeChannelParam        MEMBER _modeChannelParam        CONSTANT)
-    Q_PROPERTY(int          activeFlightMode        READ activeFlightMode           NOTIFY activeFlightModeChanged)
-    Q_PROPERTY(int          channelCount            MEMBER _channelCount            CONSTANT)
-    Q_PROPERTY(QVariantList channelOptionEnabled    READ channelOptionEnabled       NOTIFY channelOptionEnabledChanged)
-    Q_PROPERTY(bool         simpleModesSupported    MEMBER _simpleModesSupported    CONSTANT)
-    Q_PROPERTY(QStringList  simpleModeNames         MEMBER _simpleModeNames         CONSTANT)
-    Q_PROPERTY(int          simpleMode              MEMBER _simpleMode              NOTIFY simpleModeChanged)
-    Q_PROPERTY(QVariantList simpleModeEnabled       MEMBER _simpleModeEnabled       NOTIFY simpleModeEnabledChanged)
-    Q_PROPERTY(QVariantList superSimpleModeEnabled  MEMBER _superSimpleModeEnabled  NOTIFY superSimpleModeEnabledChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString     modeParamPrefix      MEMBER _modeParamPrefix      CONSTANT)
+    Q_PROPERTY(QString     modeChannelParam     MEMBER _modeChannelParam     CONSTANT)
+    Q_PROPERTY(int         channelCount         MEMBER _channelCount         CONSTANT)
+    Q_PROPERTY(bool        simpleModesSupported MEMBER _simpleModesSupported CONSTANT)
+    Q_PROPERTY(QStringList simpleModeNames      MEMBER _simpleModeNames      CONSTANT)
+
+    Q_PROPERTY(int          activeFlightMode       READ   activeFlightMode        NOTIFY activeFlightModeChanged)
+    Q_PROPERTY(QVariantList channelOptionEnabled   READ   channelOptionEnabled    NOTIFY channelOptionEnabledChanged)
+    Q_PROPERTY(int          simpleMode             MEMBER _simpleMode             NOTIFY simpleModeChanged)
+    Q_PROPERTY(QVariantList simpleModeEnabled      MEMBER _simpleModeEnabled      NOTIFY simpleModeEnabledChanged)
+    Q_PROPERTY(QVariantList superSimpleModeEnabled MEMBER _superSimpleModeEnabled NOTIFY superSimpleModeEnabledChanged)
+    // clang-format on
 
 public:
-    explicit APMFlightModesComponentController(QObject *parent = nullptr);
+    explicit APMFlightModesComponentController(QObject* parent = nullptr);
 
-    enum SimpleModeValues {
+    enum SimpleModeValues
+    {
         SimpleModeStandard = 0,
         SimpleModeSimple,
         SimpleModeSuperSimple,
@@ -54,15 +59,15 @@ private slots:
     void _setupSimpleModeEnabled();
 
 private:
-    Fact *_simpleModeFact = nullptr;
-    Fact *_superSimpleModeFact = nullptr;
+    Fact* _simpleModeFact = nullptr;
+    Fact* _superSimpleModeFact = nullptr;
     const bool _simpleModesSupported = false;
     int _activeFlightMode = 0;
     int _channelCount = QGCMAVLinkTypes::maxRcChannels;
     int _simpleMode = SimpleModeStandard;
     QString _modeChannelParam;
     QString _modeParamPrefix;
-    const QStringList _simpleModeNames = { tr("Off"), tr("Simple"), tr("Super-Simple"), tr("Custom") };
+    const QStringList _simpleModeNames = {tr("Off"), tr("Simple"), tr("Super-Simple"), tr("Custom")};
     QVariantList _rgChannelOptionEnabled;
 
     QVariantList _simpleModeEnabled;
@@ -73,6 +78,6 @@ private:
     static constexpr int _cSimpleModeBits = 8;
     static constexpr int _cFltModes = 6;
 
-    static constexpr const char *_simpleParamName = "SIMPLE";
-    static constexpr const char *_superSimpleParamName = "SUPER_SIMPLE";
+    static constexpr const char* _simpleParamName = "SIMPLE";
+    static constexpr const char* _superSimpleParamName = "SUPER_SIMPLE";
 };

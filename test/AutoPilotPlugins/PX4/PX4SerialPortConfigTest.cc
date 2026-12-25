@@ -2,7 +2,7 @@
 
 #include "PX4SerialPortConfig.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4SerialPortConfigTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(PX4SerialPortConfigTest)
 
 namespace {
 
@@ -94,8 +94,7 @@ void PX4SerialPortConfigTest::_functionLabel_data()
     QTest::addColumn<QString>("shortDescription");
     QTest::addColumn<QString>("expected");
 
-    QTest::newRow("px4Description") << QStringLiteral("Serial Configuration for MAVLink (instance 1)")
-                                    << QStringLiteral("MAVLink (instance 1)");
+    QTest::newRow("px4Description") << QStringLiteral("Serial Configuration for MAVLink (instance 1)") << QStringLiteral("MAVLink (instance 1)");
     QTest::newRow("otherDescription") << QStringLiteral("Custom port") << QStringLiteral("Custom port");
     QTest::newRow("noDescription") << QString() << QStringLiteral("MAV_1_CONFIG");
 }
@@ -111,10 +110,8 @@ void PX4SerialPortConfigTest::_functionLabel()
 void PX4SerialPortConfigTest::_portsAreUnionOfFunctionPortsInIdOrder()
 {
     const QList<Function> functions = {
-        makeFunction(QStringLiteral("MAV_0_CONFIG"), QString(), {0, 102, 1000},
-                     {QStringLiteral("Disabled"), QStringLiteral("TELEM 2"), QStringLiteral("Ethernet")}, 0),
-        makeFunction(QStringLiteral("GPS_1_CONFIG"), QString(), {0, 201, 101},
-                     {QStringLiteral("Disabled"), QStringLiteral("GPS 1"), QStringLiteral("TELEM 1")}, 0),
+        makeFunction(QStringLiteral("MAV_0_CONFIG"), QString(), {0, 102, 1000}, {QStringLiteral("Disabled"), QStringLiteral("TELEM 2"), QStringLiteral("Ethernet")}, 0),
+        makeFunction(QStringLiteral("GPS_1_CONFIG"), QString(), {0, 201, 101}, {QStringLiteral("Disabled"), QStringLiteral("GPS 1"), QStringLiteral("TELEM 1")}, 0),
     };
 
     const QList<Port> result = ports(functions);
@@ -126,8 +123,7 @@ void PX4SerialPortConfigTest::_portsAreUnionOfFunctionPortsInIdOrder()
         labels.append(port.label);
     }
     QCOMPARE(ids, (QList<int>{101, 102, 201, kEthernetPortId}));
-    QCOMPARE(labels, (QStringList{QStringLiteral("TELEM 1"), QStringLiteral("TELEM 2"), QStringLiteral("GPS 1"),
-                                  QStringLiteral("Ethernet")}));
+    QCOMPARE(labels, (QStringList{QStringLiteral("TELEM 1"), QStringLiteral("TELEM 2"), QStringLiteral("GPS 1"), QStringLiteral("Ethernet")}));
 }
 
 void PX4SerialPortConfigTest::_functionsOnPort()
@@ -135,8 +131,7 @@ void PX4SerialPortConfigTest::_functionsOnPort()
     const QList<Function> functions = testFunctions();
 
     QCOMPARE(functionsOnPort(functions, 101), QStringList{QStringLiteral("MAV_0_CONFIG")});
-    QCOMPARE(functionsOnPort(functions, 201),
-             (QStringList{QStringLiteral("GPS_1_CONFIG"), QStringLiteral("GPS_2_CONFIG")}));
+    QCOMPARE(functionsOnPort(functions, 201), (QStringList{QStringLiteral("GPS_1_CONFIG"), QStringLiteral("GPS_2_CONFIG")}));
     QCOMPARE(functionsOnPort(functions, 102), QStringList());
 }
 
@@ -160,26 +155,18 @@ void PX4SerialPortConfigTest::_functionsForPortListUsualFunctionsFirst_data()
     QTest::addColumn<QStringList>("expected");
 
     // Functions are given in parameter name order: GPS_1, MAV_0, RC_CRSF, RC_PORT, SEP_PORT1, TEL_FRSKY, UXRCE_DDS
-    QTest::newRow("gps") << 201 << QStringList{QStringLiteral("GPS_1_CONFIG"),   QStringLiteral("SEP_PORT1_CFG"),
-                                               QStringLiteral("MAV_0_CONFIG"),   QStringLiteral("RC_CRSF_PRT_CFG"),
-                                               QStringLiteral("RC_PORT_CONFIG"), QStringLiteral("TEL_FRSKY_CONFIG"),
-                                               QStringLiteral("UXRCE_DDS_CFG")};
-    QTest::newRow("telem") << 102 << QStringList{QStringLiteral("MAV_0_CONFIG"),    QStringLiteral("UXRCE_DDS_CFG"),
-                                                 QStringLiteral("GPS_1_CONFIG"),    QStringLiteral("RC_CRSF_PRT_CFG"),
-                                                 QStringLiteral("RC_PORT_CONFIG"),  QStringLiteral("SEP_PORT1_CFG"),
-                                                 QStringLiteral("TEL_FRSKY_CONFIG")};
-    QTest::newRow("rc") << 300 << QStringList{QStringLiteral("RC_CRSF_PRT_CFG"), QStringLiteral("RC_PORT_CONFIG"),
-                                              QStringLiteral("GPS_1_CONFIG"),    QStringLiteral("MAV_0_CONFIG"),
-                                              QStringLiteral("SEP_PORT1_CFG"),   QStringLiteral("TEL_FRSKY_CONFIG"),
-                                              QStringLiteral("UXRCE_DDS_CFG")};
-    QTest::newRow("noUsualFunctions") << 6
-                                      << QStringList{
-                                             QStringLiteral("GPS_1_CONFIG"),    QStringLiteral("MAV_0_CONFIG"),
-                                             QStringLiteral("RC_CRSF_PRT_CFG"), QStringLiteral("RC_PORT_CONFIG"),
-                                             QStringLiteral("SEP_PORT1_CFG"),   QStringLiteral("TEL_FRSKY_CONFIG"),
-                                             QStringLiteral("UXRCE_DDS_CFG")};
-    QTest::newRow("onlyAllowedFunctions")
-        << kEthernetPortId << QStringList{QStringLiteral("MAV_0_CONFIG"), QStringLiteral("UXRCE_DDS_CFG")};
+    QTest::newRow("gps") << 201
+                         << QStringList{QStringLiteral("GPS_1_CONFIG"),   QStringLiteral("SEP_PORT1_CFG"),    QStringLiteral("MAV_0_CONFIG"), QStringLiteral("RC_CRSF_PRT_CFG"),
+                                        QStringLiteral("RC_PORT_CONFIG"), QStringLiteral("TEL_FRSKY_CONFIG"), QStringLiteral("UXRCE_DDS_CFG")};
+    QTest::newRow("telem") << 102
+                           << QStringList{QStringLiteral("MAV_0_CONFIG"),   QStringLiteral("UXRCE_DDS_CFG"), QStringLiteral("GPS_1_CONFIG"),    QStringLiteral("RC_CRSF_PRT_CFG"),
+                                          QStringLiteral("RC_PORT_CONFIG"), QStringLiteral("SEP_PORT1_CFG"), QStringLiteral("TEL_FRSKY_CONFIG")};
+    QTest::newRow("rc") << 300 << QStringList{QStringLiteral("RC_CRSF_PRT_CFG"), QStringLiteral("RC_PORT_CONFIG"),   QStringLiteral("GPS_1_CONFIG"), QStringLiteral("MAV_0_CONFIG"),
+                                              QStringLiteral("SEP_PORT1_CFG"),   QStringLiteral("TEL_FRSKY_CONFIG"), QStringLiteral("UXRCE_DDS_CFG")};
+    QTest::newRow("noUsualFunctions") << 6 << QStringList{QStringLiteral("GPS_1_CONFIG"),   QStringLiteral("MAV_0_CONFIG"),  QStringLiteral("RC_CRSF_PRT_CFG"),
+                                                          QStringLiteral("RC_PORT_CONFIG"), QStringLiteral("SEP_PORT1_CFG"), QStringLiteral("TEL_FRSKY_CONFIG"),
+                                                          QStringLiteral("UXRCE_DDS_CFG")};
+    QTest::newRow("onlyAllowedFunctions") << kEthernetPortId << QStringList{QStringLiteral("MAV_0_CONFIG"), QStringLiteral("UXRCE_DDS_CFG")};
 }
 
 void PX4SerialPortConfigTest::_functionsForPortListUsualFunctionsFirst()
@@ -190,12 +177,9 @@ void PX4SerialPortConfigTest::_functionsForPortListUsualFunctionsFirst()
     const QList<int> serialPorts{6, 102, 201, 300};
     const QList<int> networkPorts{6, 102, 201, 300, kEthernetPortId};
     const QList<Function> functions = {
-        makeTestFunction(QStringLiteral("GPS_1_CONFIG"), serialPorts, 0),
-        makeTestFunction(QStringLiteral("MAV_0_CONFIG"), networkPorts, 0),
-        makeTestFunction(QStringLiteral("RC_CRSF_PRT_CFG"), serialPorts, 0),
-        makeTestFunction(QStringLiteral("RC_PORT_CONFIG"), serialPorts, 0),
-        makeTestFunction(QStringLiteral("SEP_PORT1_CFG"), serialPorts, 0),
-        makeTestFunction(QStringLiteral("TEL_FRSKY_CONFIG"), serialPorts, 0),
+        makeTestFunction(QStringLiteral("GPS_1_CONFIG"), serialPorts, 0),    makeTestFunction(QStringLiteral("MAV_0_CONFIG"), networkPorts, 0),
+        makeTestFunction(QStringLiteral("RC_CRSF_PRT_CFG"), serialPorts, 0), makeTestFunction(QStringLiteral("RC_PORT_CONFIG"), serialPorts, 0),
+        makeTestFunction(QStringLiteral("SEP_PORT1_CFG"), serialPorts, 0),   makeTestFunction(QStringLiteral("TEL_FRSKY_CONFIG"), serialPorts, 0),
         makeTestFunction(QStringLiteral("UXRCE_DDS_CFG"), networkPorts, 0),
     };
 
@@ -212,28 +196,20 @@ void PX4SerialPortConfigTest::_assignPort_data()
     QTest::addColumn<QString>("functionParamName");
     QTest::addColumn<QStringList>("expectedWrites");
 
-    QTest::newRow("assignToEmptyPort") << 102 << QStringLiteral("MAV_1_CONFIG")
-                                       << QStringList{QStringLiteral("MAV_1_CONFIG=102")};
-    QTest::newRow("moveFromOtherPort") << 102 << QStringLiteral("MAV_0_CONFIG")
-                                       << QStringList{QStringLiteral("MAV_0_CONFIG=102")};
-    QTest::newRow("replaceExisting") << 101 << QStringLiteral("MAV_1_CONFIG")
-                                     << QStringList{QStringLiteral("MAV_0_CONFIG=0"),
-                                                    QStringLiteral("MAV_1_CONFIG=101")};
+    QTest::newRow("assignToEmptyPort") << 102 << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_1_CONFIG=102")};
+    QTest::newRow("moveFromOtherPort") << 102 << QStringLiteral("MAV_0_CONFIG") << QStringList{QStringLiteral("MAV_0_CONFIG=102")};
+    QTest::newRow("replaceExisting") << 101 << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_0_CONFIG=0"), QStringLiteral("MAV_1_CONFIG=101")};
     QTest::newRow("clearPort") << 101 << QString() << QStringList{QStringLiteral("MAV_0_CONFIG=0")};
-    QTest::newRow("resolveConflict") << 201 << QStringLiteral("GPS_1_CONFIG")
-                                     << QStringList{QStringLiteral("GPS_2_CONFIG=0")};
+    QTest::newRow("resolveConflict") << 201 << QStringLiteral("GPS_1_CONFIG") << QStringList{QStringLiteral("GPS_2_CONFIG=0")};
     QTest::newRow("alreadyAssigned") << 101 << QStringLiteral("MAV_0_CONFIG") << QStringList();
     QTest::newRow("portNotAllowed") << kEthernetPortId << QStringLiteral("GPS_1_CONFIG") << QStringList();
     QTest::newRow("unknownFunction") << 102 << QStringLiteral("XXX_CONFIG") << QStringList();
     // Several functions can share Ethernet, so assigning one there keeps the others
-    QTest::newRow("sharedPortKeepsOthers")
-        << kEthernetPortId << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_1_CONFIG=1000")};
+    QTest::newRow("sharedPortKeepsOthers") << kEthernetPortId << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_1_CONFIG=1000")};
     // Disabling RC Input Driver doesn't free its default port, so it is left alone
-    QTest::newRow("rcDefaultPortKeepsRcInput")
-        << 300 << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_1_CONFIG=300")};
+    QTest::newRow("rcDefaultPortKeepsRcInput") << 300 << QStringLiteral("MAV_1_CONFIG") << QStringList{QStringLiteral("MAV_1_CONFIG=300")};
     QTest::newRow("rcDefaultPortNone") << 300 << QString() << QStringList();
-    QTest::newRow("rcMovedOffDefaultPort")
-        << 102 << QStringLiteral("RC_PORT_CONFIG") << QStringList{QStringLiteral("RC_PORT_CONFIG=102")};
+    QTest::newRow("rcMovedOffDefaultPort") << 102 << QStringLiteral("RC_PORT_CONFIG") << QStringList{QStringLiteral("RC_PORT_CONFIG=102")};
 }
 
 void PX4SerialPortConfigTest::_assignPort()
@@ -251,8 +227,7 @@ void PX4SerialPortConfigTest::_removeFromPort_data()
     QTest::addColumn<QString>("functionParamName");
     QTest::addColumn<QStringList>("expectedWrites");
 
-    QTest::newRow("onPort") << kEthernetPortId << QStringLiteral("UXRCE_DDS_CFG")
-                            << QStringList{QStringLiteral("UXRCE_DDS_CFG=0")};
+    QTest::newRow("onPort") << kEthernetPortId << QStringLiteral("UXRCE_DDS_CFG") << QStringList{QStringLiteral("UXRCE_DDS_CFG=0")};
     QTest::newRow("notOnPort") << kEthernetPortId << QStringLiteral("MAV_1_CONFIG") << QStringList();
     QTest::newRow("onOtherPort") << 102 << QStringLiteral("MAV_0_CONFIG") << QStringList();
     QTest::newRow("unknownFunction") << kEthernetPortId << QStringLiteral("XXX_CONFIG") << QStringList();
@@ -275,13 +250,10 @@ void PX4SerialPortConfigTest::_optionParamNames_data()
     QTest::addColumn<QStringList>("expected");
 
     QTest::newRow("mavlinkSerial") << QStringLiteral("MAV_1_CONFIG") << 102
-                                   << QStringList{QStringLiteral("MAV_1_MODE"), QStringLiteral("MAV_1_RATE"),
-                                                  QStringLiteral("MAV_1_FORWARD"), QStringLiteral("MAV_1_FLOW_CTRL")};
+                                   << QStringList{QStringLiteral("MAV_1_MODE"), QStringLiteral("MAV_1_RATE"), QStringLiteral("MAV_1_FORWARD"), QStringLiteral("MAV_1_FLOW_CTRL")};
     QTest::newRow("mavlinkEthernet") << QStringLiteral("MAV_0_CONFIG") << kEthernetPortId
-                                     << QStringList{
-                                            QStringLiteral("MAV_0_MODE"),       QStringLiteral("MAV_0_RATE"),
-                                            QStringLiteral("MAV_0_FORWARD"),    QStringLiteral("MAV_0_UDP_PRT"),
-                                            QStringLiteral("MAV_0_REMOTE_PRT"), QStringLiteral("MAV_0_BROADCAST")};
+                                     << QStringList{QStringLiteral("MAV_0_MODE"),    QStringLiteral("MAV_0_RATE"),       QStringLiteral("MAV_0_FORWARD"),
+                                                    QStringLiteral("MAV_0_UDP_PRT"), QStringLiteral("MAV_0_REMOTE_PRT"), QStringLiteral("MAV_0_BROADCAST")};
     QTest::newRow("gps") << QStringLiteral("GPS_2_CONFIG") << 202 << QStringList{QStringLiteral("GPS_2_PROTOCOL")};
     QTest::newRow("noOptions") << QStringLiteral("RC_PORT_CONFIG") << 300 << QStringList();
     QTest::newRow("disabled") << QStringLiteral("MAV_1_CONFIG") << kDisabledPortId << QStringList();

@@ -4,11 +4,11 @@
 #include <QtCore/QRegularExpression>
 
 #include "CoordFixtures.h"
-#include "UnitTestCoords.h"
 #include "MultiSignalSpy.h"
 #include "QGCMapPolygon.h"
 #include "QGCQGeoCoordinate.h"
 #include "QmlObjectListModel.h"
+#include "UnitTestCoords.h"
 
 QGCMapPolygonTest::QGCMapPolygonTest()
 {
@@ -22,8 +22,7 @@ void QGCMapPolygonTest::init()
     _pathModel = _mapPolygon->qmlPathModel();
     QVERIFY(_pathModel);
     _multiSpyPolygon = std::make_unique<MultiSignalSpy>();
-    QVERIFY(_multiSpyPolygon->init(_mapPolygon,
-                                   {"countChanged", "pathChanged", "dirtyChanged", "cleared", "centerChanged"}));
+    QVERIFY(_multiSpyPolygon->init(_mapPolygon, {"countChanged", "pathChanged", "dirtyChanged", "cleared", "centerChanged"}));
     _multiSpyModel = std::make_unique<MultiSignalSpy>();
     QVERIFY(_multiSpyModel->init(_pathModel, {"countChanged", "dirtyChanged"}));
 }
@@ -87,11 +86,9 @@ void QGCMapPolygonTest::_testVertexManipulation()
         _mapPolygon->appendVertex(_polyPoints[i]);
         QCoreApplication::processEvents();
         if (i >= 2) {
-            QVERIFY2(_multiSpyPolygon->onlyEmittedOnce("pathChanged", "dirtyChanged", "countChanged", "centerChanged"),
-                     qPrintable(_multiSpyPolygon->summary()));
+            QVERIFY2(_multiSpyPolygon->onlyEmittedOnce("pathChanged", "dirtyChanged", "countChanged", "centerChanged"), qPrintable(_multiSpyPolygon->summary()));
         } else {
-            QVERIFY2(_multiSpyPolygon->onlyEmittedOnce("pathChanged", "dirtyChanged", "countChanged"),
-                     qPrintable(_multiSpyPolygon->summary()));
+            QVERIFY2(_multiSpyPolygon->onlyEmittedOnce("pathChanged", "dirtyChanged", "countChanged"), qPrintable(_multiSpyPolygon->summary()));
         }
         QVERIFY(_multiSpyModel->onlyEmittedOnce("dirtyChanged", "countChanged"));
         QCOMPARE(_multiSpyPolygon->argument<int>("countChanged"), i + 1);
@@ -278,7 +275,7 @@ void QGCMapPolygonTest::_testCenterExtraVertex()
     // The shape is identical to the rectangle so the area centroid should be the same,
     // but a naive vertex average would shift toward the side with the extra vertex.
     const QGeoCoordinate topLeft(47.636, -122.093);
-    const QGeoCoordinate topMid(47.636, -122.089);   // midpoint of top edge
+    const QGeoCoordinate topMid(47.636, -122.089);  // midpoint of top edge
     const QGeoCoordinate topRight(47.636, -122.085);
     const QGeoCoordinate bottomRight(47.630, -122.085);
     const QGeoCoordinate bottomLeft(47.630, -122.093);
@@ -341,4 +338,4 @@ void QGCMapPolygonTest::_testOffset()
 
 #include "UnitTest.h"
 
-UT_REGISTER_TEST(QGCMapPolygonTest, TestLabel::Unit, TestLabel::MissionManager)
+UT_REGISTER_TEST(QGCMapPolygonTest)

@@ -3,7 +3,6 @@
 #include <QMetaMethod>
 
 #include "AppMessages.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "QGCApplication.h"
 #include "QGCGeo.h"
@@ -15,17 +14,17 @@
 QGC_LOGGING_CATEGORY(QGCMapPolylineLog, "QMLControls.QGCMapPolyline")
 
 QGCMapPolyline::QGCMapPolyline(QObject* parent)
-    : QObject               (parent)
-    , _dirty                (false)
-    , _interactive          (false)
+    : QObject(parent)
+    , _dirty(false)
+    , _interactive(false)
 {
     _init();
 }
 
 QGCMapPolyline::QGCMapPolyline(const QGCMapPolyline& other, QObject* parent)
-    : QObject               (parent)
-    , _dirty                (false)
-    , _interactive          (false)
+    : QObject(parent)
+    , _dirty(false)
+    , _interactive(false)
 {
     *this = other;
 
@@ -42,7 +41,7 @@ const QGCMapPolyline& QGCMapPolyline::operator=(const QGCMapPolyline& other)
     clear();
 
     QVariantList vertices = other.path();
-    for (int i=0; i<vertices.count(); i++) {
+    for (int i = 0; i < vertices.count(); i++) {
         appendVertex(vertices[i].value<QGeoCoordinate>());
     }
 
@@ -138,7 +137,7 @@ void QGCMapPolyline::setPath(const QList<QGeoCoordinate>& path)
 
     _polylinePath.clear();
     _polylineModel.clearAndDeleteContents();
-    for (const QGeoCoordinate& coord: path) {
+    for (const QGeoCoordinate& coord : path) {
         _polylinePath.append(QVariant::fromValue(coord));
         _polylineModel.append(new QGCQGeoCoordinate(coord, this));
     }
@@ -154,7 +153,7 @@ void QGCMapPolyline::setPath(const QVariantList& path)
 
     _polylinePath = path;
     _polylineModel.clearAndDeleteContents();
-    for (int i=0; i<_polylinePath.count(); i++) {
+    for (int i = 0; i < _polylinePath.count(); i++) {
         _polylineModel.append(new QGCQGeoCoordinate(_polylinePath[i].value<QGeoCoordinate>(), this));
     }
     setDirty(true);
@@ -162,12 +161,11 @@ void QGCMapPolyline::setPath(const QVariantList& path)
     endReset();
 }
 
-
 void QGCMapPolyline::saveToJson(QJsonObject& json)
 {
     QJsonValue jsonValue;
 
-    GeoJsonHelper::saveGeoCoordinateArray(_polylinePath, false /* writeAltitude*/, jsonValue);
+    JsonParsing::saveGeoCoordinateArray(_polylinePath, false /* writeAltitude*/, jsonValue);
     json.insert(jsonPolylineKey, jsonValue);
     setDirty(false);
 }
@@ -185,11 +183,11 @@ bool QGCMapPolyline::loadFromJson(const QJsonObject& json, bool required, QStrin
         return true;
     }
 
-    if (!GeoJsonHelper::loadGeoCoordinateArray(json[jsonPolylineKey], false /* altitudeRequired */, _polylinePath, errorString)) {
+    if (!JsonParsing::loadGeoCoordinateArray(json[jsonPolylineKey], false /* altitudeRequired */, _polylinePath, errorString)) {
         return false;
     }
 
-    for (int i=0; i<_polylinePath.count(); i++) {
+    for (int i = 0; i < _polylinePath.count(); i++) {
         _polylineModel.append(new QGCQGeoCoordinate(_polylinePath[i].value<QGeoCoordinate>(), this));
     }
 
@@ -203,7 +201,7 @@ QList<QGeoCoordinate> QGCMapPolyline::coordinateList(void) const
 {
     QList<QGeoCoordinate> coords;
 
-    for (int i=0; i<_polylinePath.count(); i++) {
+    for (int i = 0; i < _polylinePath.count(); i++) {
         coords.append(_polylinePath[i].value<QGeoCoordinate>());
     }
 
@@ -254,11 +252,11 @@ void QGCMapPolyline::removeVertex(int vertexIndex)
 
     QObject* coordObj = _polylineModel.removeAt(vertexIndex);
     coordObj->deleteLater();
-    if(vertexIndex == _selectedVertexIndex) {
+    if (vertexIndex == _selectedVertexIndex) {
         selectVertex(-1);
     } else if (vertexIndex < _selectedVertexIndex) {
         selectVertex(_selectedVertexIndex - 1);
-    } // else do nothing - keep current selected vertex
+    }  // else do nothing - keep current selected vertex
 
     _polylinePath.removeAt(vertexIndex);
     emit pathChanged();
@@ -296,12 +294,12 @@ QGeoCoordinate QGCMapPolyline::vertexCoordinate(int vertex) const
 
 QList<QPointF> QGCMapPolyline::nedPolyline(void)
 {
-    QList<QPointF>  nedPolyline;
+    QList<QPointF> nedPolyline;
 
     if (count() > 0) {
-        QGeoCoordinate  tangentOrigin = vertexCoordinate(0);
+        QGeoCoordinate tangentOrigin = vertexCoordinate(0);
 
-        for (int i=0; i<_polylinePath.count(); i++) {
+        for (int i = 0; i < _polylinePath.count(); i++) {
             double y, x, down;
             QGeoCoordinate vertex = vertexCoordinate(i);
             if (i == 0) {
@@ -335,7 +333,7 @@ QList<QGeoCoordinate> QGCMapPolyline::offsetPolyline(double distance)
     return result;
 }
 
-bool QGCMapPolyline::loadKMLOrSHPFile(const QString &file)
+bool QGCMapPolyline::loadKMLOrSHPFile(const QString& file)
 {
     QString errorString;
     QList<QList<QGeoCoordinate>> polylines;
@@ -369,14 +367,13 @@ void QGCMapPolyline::_polylineModelCountChanged(int count)
     emit countChanged(count);
 }
 
-
 double QGCMapPolyline::length(void) const
 {
     double length = 0;
 
-    for (int i=0; i<_polylinePath.count() - 1; i++) {
+    for (int i = 0; i < _polylinePath.count() - 1; i++) {
         QGeoCoordinate from = _polylinePath[i].value<QGeoCoordinate>();
-        QGeoCoordinate to = _polylinePath[i+1].value<QGeoCoordinate>();
+        QGeoCoordinate to = _polylinePath[i + 1].value<QGeoCoordinate>();
         length += from.distanceTo(to);
     }
 
@@ -388,7 +385,7 @@ void QGCMapPolyline::appendVertices(const QList<QGeoCoordinate>& coordinates)
     beginReset();
 
     QList<QObject*> objects;
-    for (const QGeoCoordinate& coordinate: coordinates) {
+    for (const QGeoCoordinate& coordinate : coordinates) {
         objects.append(new QGCQGeoCoordinate(coordinate, this));
         _polylinePath.append(QVariant::fromValue(coordinate));
     }
@@ -419,14 +416,20 @@ void QGCMapPolyline::setTraceMode(bool traceMode)
 
 void QGCMapPolyline::selectVertex(int index)
 {
-    if(index == _selectedVertexIndex) return;   // do nothing
+    if (index == _selectedVertexIndex) {
+        return;  // do nothing
+    }
 
-    if(-1 <= index && index < count()) {
+    if (-1 <= index && index < count()) {
         _selectedVertexIndex = index;
     } else {
-        qCWarning(QGCMapPolylineLog) << QStringLiteral("QGCMapPolyline: Selected vertex index (%1) is out of bounds! "
-                                     "Polyline vertices indexes range is [%2..%3].").arg(index).arg(0).arg(count()-1);
-        _selectedVertexIndex = -1;   // deselect vertex
+        qCWarning(QGCMapPolylineLog) << QStringLiteral(
+                                            "QGCMapPolyline: Selected vertex index (%1) is out of bounds! "
+                                            "Polyline vertices indexes range is [%2..%3].")
+                                            .arg(index)
+                                            .arg(0)
+                                            .arg(count() - 1);
+        _selectedVertexIndex = -1;  // deselect vertex
     }
 
     emit selectedVertexChanged(_selectedVertexIndex);

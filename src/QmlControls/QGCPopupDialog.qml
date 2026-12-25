@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 
 import QGroundControl
 import QGroundControl.Controls
@@ -66,6 +65,7 @@ Popup {
     property bool   _acceptAllowed:     acceptButton.visible
     property bool   _rejectAllowed:     rejectButton.visible
     property int    _previousValidationErrorCount: 0
+    property bool   _navigationBlockedBefore: false     ///< By the page below, which closing the dialog does not leave
 
     background: QGCMouseArea {
         width:  mainWindow.width
@@ -93,6 +93,7 @@ Popup {
 
     onAboutToShow: {
         _previousValidationErrorCount = globals.validationErrorCount
+        _navigationBlockedBefore = globals.navigationBlockedReason !== ""
         setupDialogButtons(buttons)
     }
 
@@ -106,8 +107,12 @@ Popup {
 
     onButtonsChanged: setupDialogButtons(buttons)
 
+    function _closeAllowed() {
+        return bypassNavigationCheck || mainWindow.allowViewSwitch(_previousValidationErrorCount, true, _navigationBlockedBefore)
+    }
+
     function _accept() {
-        if (_acceptAllowed && (bypassNavigationCheck || mainWindow.allowViewSwitch(_previousValidationErrorCount))) {
+        if (_acceptAllowed && _closeAllowed()) {
             accepted()
             if (preventClose) {
                 preventClose = false
@@ -119,7 +124,7 @@ Popup {
 
     function _reject() {
         // Dialogs with cancel button are allowed to close with validation errors
-        if (_rejectAllowed && ((buttons & Dialog.Cancel) || bypassNavigationCheck || mainWindow.allowViewSwitch(_previousValidationErrorCount))) {
+        if (_rejectAllowed && ((buttons & Dialog.Cancel) || _closeAllowed())) {
             rejected()
             if (preventClose) {
                 preventClose = false
@@ -258,6 +263,7 @@ Popup {
             property real maxAvailableHeight:   mainWindow.height - titleRowLayout.height - _contentMargin * 5
 
             QGCFlickable {
+                objectName:         "popupDialog_flickable"
                 anchors.margins:    _contentMargin
                 anchors.fill:       parent
                 contentWidth:       dialogContentParent.childrenRect.width

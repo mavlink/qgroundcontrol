@@ -1,10 +1,11 @@
 #include "TerrainProfile.h"
-#include "MissionController.h"
-#include "QmlObjectListModel.h"
-#include "FlightPathSegment.h"
+
 #include "ComplexMissionItem.h"
-#include "QGCLoggingCategory.h"
+#include "FlightPathSegment.h"
+#include "MissionController.h"
 #include "QGCApplication.h"
+#include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
 
 QGC_LOGGING_CATEGORY(TerrainProfileLog, "Terrain.TerrainProfile")
 
@@ -34,14 +35,14 @@ void TerrainProfile::componentComplete(void)
 void TerrainProfile::setMissionController(MissionController* missionController)
 {
     if (missionController != _missionController) {
-        _missionController =    missionController;
-        _visualItems =          _missionController->visualItems();
+        _missionController = missionController;
+        _visualItems = _missionController->visualItems();
 
         emit missionControllerChanged();
 
-        connect(_missionController, &MissionController::visualItemsReset,           this, &TerrainProfile::_newVisualItems);
-        connect(this,               &TerrainProfile::visibleWidthChanged,           this, &TerrainProfile::_updateSignal, Qt::QueuedConnection);
-        connect(_missionController, &MissionController::recalcTerrainProfile,       this, &TerrainProfile::_updateSignal, Qt::QueuedConnection);
+        connect(_missionController, &MissionController::visualItemsReset, this, &TerrainProfile::_newVisualItems);
+        connect(this, &TerrainProfile::visibleWidthChanged, this, &TerrainProfile::_updateSignal, Qt::QueuedConnection);
+        connect(_missionController, &MissionController::recalcTerrainProfile, this, &TerrainProfile::_updateSignal, Qt::QueuedConnection);
 
         emit _updateSignal();
     }
@@ -53,10 +54,8 @@ void TerrainProfile::_newVisualItems(void)
     emit _updateSignal();
 }
 
-void TerrainProfile::_updateSegmentCounts(FlightPathSegment* segment, int& cFlightProfileSegments,
-                                          int& cTerrainProfilePoints, int& cMissingTerrainSegments,
-                                          int& cTerrainCollisionSegments, double& minProfileHeight,
-                                          double& maxProfileHeight)
+void TerrainProfile::_updateSegmentCounts(FlightPathSegment* segment, int& cFlightProfileSegments, int& cTerrainProfilePoints, int& cMissingTerrainSegments,
+                                          int& cTerrainCollisionSegments, double& minProfileHeight, double& maxProfileHeight)
 {
     if (_shouldAddFlightProfileSegment(segment)) {
         if (segment->segmentType() == FlightPathSegment::SegmentTypeTerrainFrame) {
@@ -70,7 +69,7 @@ void TerrainProfile::_updateSegmentCounts(FlightPathSegment* segment, int& cFlig
         cMissingTerrainSegments += 1;
     } else {
         cTerrainProfilePoints += segment->amslTerrainHeights().count();
-        for (int i=0; i<segment->amslTerrainHeights().count(); i++) {
+        for (int i = 0; i < segment->amslTerrainHeights().count(); i++) {
             minProfileHeight = std::fmin(minProfileHeight, segment->amslTerrainHeights()[i].value<double>());
             maxProfileHeight = std::fmax(maxProfileHeight, segment->amslTerrainHeights()[i].value<double>());
         }
@@ -94,28 +93,27 @@ void TerrainProfile::_updateProfile(void)
         return;
     }
 
-    int    cTerrainProfilePoints =     0;
-    int    cMissingTerrainSegments =   0;
-    int    cFlightProfileSegments =    0;
-    int    cTerrainCollisionSegments = 0;
+    int cTerrainProfilePoints = 0;
+    int cMissingTerrainSegments = 0;
+    int cFlightProfileSegments = 0;
+    int cTerrainCollisionSegments = 0;
     double minProfileHeight = qQNaN();
     double maxProfileHeight = qQNaN();
 
-    for (int viIndex=0; viIndex<_visualItems->count(); viIndex++) {
-        VisualMissionItem*  visualItem =    _visualItems->value<VisualMissionItem*>(viIndex);
-        ComplexMissionItem* complexItem =   _visualItems->value<ComplexMissionItem*>(viIndex);
+    for (int viIndex = 0; viIndex < _visualItems->count(); viIndex++) {
+        VisualMissionItem* visualItem = _visualItems->value<VisualMissionItem*>(viIndex);
+        ComplexMissionItem* complexItem = _visualItems->value<ComplexMissionItem*>(viIndex);
 
         if (visualItem->simpleFlightPathSegment()) {
             FlightPathSegment* segment = visualItem->simpleFlightPathSegment();
-            _updateSegmentCounts(segment, cFlightProfileSegments, cTerrainProfilePoints, cMissingTerrainSegments,
-                                 cTerrainCollisionSegments, minProfileHeight, maxProfileHeight);
+            _updateSegmentCounts(segment, cFlightProfileSegments, cTerrainProfilePoints, cMissingTerrainSegments, cTerrainCollisionSegments, minProfileHeight, maxProfileHeight);
         }
 
         if (complexItem) {
-            for (int segmentIndex=0; segmentIndex<complexItem->flightPathSegments()->count(); segmentIndex++) {
+            for (int segmentIndex = 0; segmentIndex < complexItem->flightPathSegments()->count(); segmentIndex++) {
                 FlightPathSegment* segment = complexItem->flightPathSegments()->value<FlightPathSegment*>(segmentIndex);
-                _updateSegmentCounts(segment, cFlightProfileSegments, cTerrainProfilePoints, cMissingTerrainSegments,
-                                     cTerrainCollisionSegments, minProfileHeight, maxProfileHeight);
+                _updateSegmentCounts(
+                    segment, cFlightProfileSegments, cTerrainProfilePoints, cMissingTerrainSegments, cTerrainCollisionSegments, minProfileHeight, maxProfileHeight);
             }
         }
     }
@@ -135,16 +133,11 @@ void TerrainProfile::_updateProfile(void)
     _pixelsPerMeter = (missionTotalDistance > 0.0) ? (_visibleWidth / missionTotalDistance) : 0.0;
 
     static int counter = 0;
-    qCDebug(TerrainProfileLog).noquote() << "counter" << counter++ << "\n\tmissionController minAMSLAltitude"
-                                         << _missionController->minAMSLAltitude()
-                                         << "\n\tmissionController maxAMSLAltitude"
-                                         << _missionController->maxAMSLAltitude() << "\n\tcFlightProfileSegments"
-                                         << cFlightProfileSegments << "\n\tcTerrainProfilePoints"
-                                         << cTerrainProfilePoints << "\n\tcMissingTerrainSegments"
-                                         << cMissingTerrainSegments << "\n\tcTerrainCollisionSegments"
-                                         << cTerrainCollisionSegments << "\n\t_minAMSLAlt" << _minAMSLAlt
-                                         << "\n\t_maxAMSLAlt" << _maxAMSLAlt << "\n\tmaxProfileHeight"
-                                         << maxProfileHeight;
+    qCDebug(TerrainProfileLog).noquote()
+        << "counter" << counter++ << "\n\tmissionController minAMSLAltitude" << _missionController->minAMSLAltitude() << "\n\tmissionController maxAMSLAltitude"
+        << _missionController->maxAMSLAltitude() << "\n\tcFlightProfileSegments" << cFlightProfileSegments << "\n\tcTerrainProfilePoints" << cTerrainProfilePoints
+        << "\n\tcMissingTerrainSegments" << cMissingTerrainSegments << "\n\tcTerrainCollisionSegments" << cTerrainCollisionSegments << "\n\t_minAMSLAlt" << _minAMSLAlt
+        << "\n\t_maxAMSLAlt" << _maxAMSLAlt << "\n\tmaxProfileHeight" << maxProfileHeight;
 
     setImplicitWidth(_visibleWidth);
     setWidth(implicitWidth());
@@ -168,21 +161,21 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
 
     double currentDistance = 0;
 
-    for (int viIndex=0; viIndex<_visualItems->count(); viIndex++) {
-        VisualMissionItem*  visualItem =    _visualItems->value<VisualMissionItem*>(viIndex);
-        ComplexMissionItem* complexItem =   _visualItems->value<ComplexMissionItem*>(viIndex);
+    for (int viIndex = 0; viIndex < _visualItems->count(); viIndex++) {
+        VisualMissionItem* visualItem = _visualItems->value<VisualMissionItem*>(viIndex);
+        ComplexMissionItem* complexItem = _visualItems->value<ComplexMissionItem*>(viIndex);
 
         if (complexItem) {
             if (complexItem->flightPathSegments()->count() == 0) {
                 currentDistance += complexItem->complexDistance();
             } else {
-                for (int segmentIndex=0; segmentIndex<complexItem->flightPathSegments()->count(); segmentIndex++) {
+                for (int segmentIndex = 0; segmentIndex < complexItem->flightPathSegments()->count(); segmentIndex++) {
                     FlightPathSegment* segment = complexItem->flightPathSegments()->value<FlightPathSegment*>(segmentIndex);
 
-                    _addTerrainPoints   (segment, currentDistance, terrainPoints);
-                    _addFlightPoints    (segment, currentDistance, flightPoints);
-                    _addMissingPoints   (segment, currentDistance, missingPoints);
-                    _addCollisionPoints (segment, currentDistance, collisionPoints);
+                    _addTerrainPoints(segment, currentDistance, terrainPoints);
+                    _addFlightPoints(segment, currentDistance, flightPoints);
+                    _addMissingPoints(segment, currentDistance, missingPoints);
+                    _addCollisionPoints(segment, currentDistance, collisionPoints);
 
                     currentDistance += segment->totalDistance();
                 }
@@ -192,10 +185,10 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
         if (visualItem->simpleFlightPathSegment()) {
             FlightPathSegment* segment = visualItem->simpleFlightPathSegment();
 
-            _addTerrainPoints   (segment, currentDistance, terrainPoints);
-            _addFlightPoints    (segment, currentDistance, flightPoints);
-            _addMissingPoints   (segment, currentDistance, missingPoints);
-            _addCollisionPoints (segment, currentDistance, collisionPoints);
+            _addTerrainPoints(segment, currentDistance, terrainPoints);
+            _addFlightPoints(segment, currentDistance, flightPoints);
+            _addMissingPoints(segment, currentDistance, missingPoints);
+            _addCollisionPoints(segment, currentDistance, collisionPoints);
 
             currentDistance += segment->totalDistance();
         }
@@ -220,7 +213,10 @@ void TerrainProfile::updateSeries(QXYSeries* terrainSeries, QXYSeries* flightSer
     }
 
     qCDebug(TerrainProfileLog).noquote() << QStringLiteral("updateSeries terrainPoints:%1 flightPoints:%2 missingPoints:%3 collisionPoints:%4")
-        .arg(terrainPoints.count()).arg(flightPoints.count()).arg(missingPoints.count()).arg(collisionPoints.count());
+                                                .arg(terrainPoints.count())
+                                                .arg(flightPoints.count())
+                                                .arg(missingPoints.count())
+                                                .arg(collisionPoints.count());
 }
 
 void TerrainProfile::_addTerrainPoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points)
@@ -233,7 +229,7 @@ void TerrainProfile::_addTerrainPoints(FlightPathSegment* segment, double curren
     }
 
     double terrainDistance = 0;
-    for (int heightIndex=0; heightIndex<segment->amslTerrainHeights().count(); heightIndex++) {
+    for (int heightIndex = 0; heightIndex < segment->amslTerrainHeights().count(); heightIndex++) {
         if (heightIndex > 0) {
             terrainDistance += segment->distanceBetween();
         }
@@ -260,8 +256,7 @@ void TerrainProfile::_addFlightPoints(FlightPathSegment* segment, double current
 }
 
 // The flown altitude over each terrain sample of a terrain-frame leg
-void TerrainProfile::_addTerrainFrameAltitudePoints(FlightPathSegment* segment, double currentDistance,
-                                                    QList<QPointF>& points)
+void TerrainProfile::_addTerrainFrameAltitudePoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points)
 {
     // A spline with no horizontal extent has a terrain sample only at each end, so the altitudes in between come
     // from its own samples
@@ -276,14 +271,12 @@ void TerrainProfile::_addTerrainFrameAltitudePoints(FlightPathSegment* segment, 
             terrainDistance += segment->distanceBetween();
         }
 
-        points.append(QPointF((currentDistance + terrainDistance) * _horizontalScale,
-                              segment->terrainFrameAltitudeAt(heightIndex, terrainDistance) * _verticalScale));
+        points.append(QPointF((currentDistance + terrainDistance) * _horizontalScale, segment->terrainFrameAltitudeAt(heightIndex, terrainDistance) * _verticalScale));
     }
 }
 
 // The flown altitude along the leg: at every spline sample for a spline leg, otherwise a straight ramp
-void TerrainProfile::_addFlightAltitudePoints(FlightPathSegment* segment, double currentDistance,
-                                              QList<QPointF>& points)
+void TerrainProfile::_addFlightAltitudePoints(FlightPathSegment* segment, double currentDistance, QList<QPointF>& points)
 {
     const QList<double>& sampleDistances = segment->splineSampleDistances();
     if (sampleDistances.count() > 1) {
@@ -291,8 +284,7 @@ void TerrainProfile::_addFlightAltitudePoints(FlightPathSegment* segment, double
         for (int i = 0; i < sampleDistances.count(); i++) {
             const double sampleAlt = segment->splinePath()[i].value<QGeoCoordinate>().altitude();
             const double altitude = qIsNaN(sampleAlt) ? segment->amslAltitudeAtDistance(sampleDistances[i]) : sampleAlt;
-            points.append(
-                QPointF((currentDistance + sampleDistances[i]) * _horizontalScale, altitude * _verticalScale));
+            points.append(QPointF((currentDistance + sampleDistances[i]) * _horizontalScale, altitude * _verticalScale));
         }
     } else {
         points.append(QPointF(currentDistance * _horizontalScale, segment->coord1AMSLAlt() * _verticalScale));
@@ -306,7 +298,8 @@ void TerrainProfile::_addMissingPoints(FlightPathSegment* segment, double curren
         if (!points.isEmpty()) {
             points.append(QPointF(currentDistance * _horizontalScale, qQNaN()));
         }
-        const double minAlt = _minAMSLAlt * _verticalScale;
+        // Along the bottom of the chart, which starts at 0 while no altitude is known
+        const double minAlt = qIsNaN(_minAMSLAlt) ? 0.0 : (_minAMSLAlt * _verticalScale);
         points.append(QPointF(currentDistance * _horizontalScale, minAlt));
         points.append(QPointF((currentDistance + segment->totalDistance()) * _horizontalScale, minAlt));
     }

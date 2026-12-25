@@ -1,16 +1,18 @@
 #pragma once
 
 #include <chrono>
+#include <memory>
 
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 
-#include "NTRIPConfiguration.h"
+#include "NTRIPConnectionConfig.h"
 #include "NTRIPTransport.h"
 #include "RTCMFramer.h"
 #include "ScheduledTask.h"
 
 class NTRIPHttpSession;
+class NTRIPCasterVersions;
 class RuntimeScheduler;
 
 class NTRIPHttpTransport : public NTRIPTransport
@@ -20,17 +22,16 @@ class NTRIPHttpTransport : public NTRIPTransport
 
 public:
     static constexpr std::chrono::milliseconds CONNECT_TIMEOUT{10000};
+    static constexpr std::chrono::minutes FIRST_DATA_TIMEOUT{2};
     static constexpr std::chrono::milliseconds DATA_WATCHDOG{30000};
 
-    NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist,
-                       QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
+    explicit NTRIPHttpTransport(const NTRIPConnectionConfig& config, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
+                                std::shared_ptr<NTRIPCasterVersions> casterVersions = {});
     ~NTRIPHttpTransport() override;
 
     void start() override;
     void stop() override;
     void sendNMEA(const QByteArray& nmea) override;
-
-    void setRtcmWhitelist(const QVector<int>& messageIds) override { _rtcmDecoder.setWhitelist(messageIds); }
 
 private:
     /// Makes @a session the live attempt and follows its response; also the test seam for socketless sessions.
@@ -50,11 +51,13 @@ private:
 
     QPointer<NTRIPHttpSession> _session;
     RuntimeScheduler* const _scheduler;
+    const std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     ScheduledTask _connectTimeoutTask;
     ScheduledTask _dataWatchdogTask;
 
     RTCMFrameDecoder _rtcmDecoder;
     qint64 _lastValidFrameMs = 0;
+    bool _dataReceived = false;
     bool _dataSinceValidFrame = false;
     bool _stopped = false;
 };

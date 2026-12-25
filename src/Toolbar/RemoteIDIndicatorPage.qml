@@ -11,6 +11,7 @@ ToolIndicatorPage {
     property var    _activeVehicle:     QGroundControl.multiVehicleManager.activeVehicle
 
     property bool   gpsFlag:            _activeVehicle && _activeVehicle.remoteIDManager ? _activeVehicle.remoteIDManager.gcsPositionUsable             : false
+    property string gpsError:           _activeVehicle && _activeVehicle.remoteIDManager ? _activeVehicle.remoteIDManager.gcsPositionError              : ""
     property bool   basicIDFlag:        _activeVehicle && _activeVehicle.remoteIDManager ? !_activeVehicle.remoteIDManager.vehicleReportsBasicIDMissing : false
     property bool   armFlag:            _activeVehicle && _activeVehicle.remoteIDManager ? _activeVehicle.remoteIDManager.armStatusGoodToArm            : false
     property bool   commsFlag:          _activeVehicle && _activeVehicle.remoteIDManager ? _activeVehicle.remoteIDManager.ridDeviceCommsGood            : false
@@ -43,11 +44,11 @@ ToolIndicatorPage {
         EU
     }
 
-    function goToSettings() {
+    // section is the untranslated section name from RemoteID.SettingsUI.json
+    function goToSettings(section = "") {
         if (mainWindow.allowViewSwitch()) {
             mainWindow.closeIndicatorDrawer()
-            globals.commingFromRIDIndicator = true
-            mainWindow.showSettingsTool()
+            mainWindow.showSettingsTool("Remote ID", section)
         }
     }
 
@@ -132,6 +133,7 @@ ToolIndicatorPage {
 
                     Image {
                         id:                 gpsFlagImage
+                        objectName:         "remoteIDLocationFlag"
                         width:              flagsWidth
                         height:             flagsHeight
                         source:             gpsFlag ? "/qmlimages/RidFlagBackgroundGreen.svg" : "/qmlimages/RidFlagBackgroundRed.svg"
@@ -141,7 +143,7 @@ ToolIndicatorPage {
 
                         QGCLabel {
                             anchors.fill:           parent
-                            text:                   qsTr("GCS GPS")
+                            text:                   qsTr("OPERATOR LOCATION")
                             wrapMode:               Text.WordWrap
                             horizontalAlignment:    Text.AlignHCenter
                             verticalAlignment:      Text.AlignVCenter
@@ -151,7 +153,7 @@ ToolIndicatorPage {
 
                         QGCMouseArea {
                             anchors.fill:   parent
-                            onClicked:      goToSettings()
+                            onClicked:      goToSettings("GroundStation Location")
                         }
                     }
 
@@ -204,6 +206,17 @@ ToolIndicatorPage {
                             onClicked:      goToSettings()
                         }
                     }
+                }
+
+                QGCLabel {
+                    objectName:             "remoteIDLocationError"
+                    width:                  parent.width
+                    text:                   gpsError
+                    visible:                commsFlag && gpsError !== ""
+                    wrapMode:               Text.WordWrap
+                    horizontalAlignment:    Text.AlignHCenter
+                    font.pointSize:         ScreenTools.smallFontPointSize
+                    color:                  qgcPal.warningText
                 }
             }
 

@@ -24,8 +24,7 @@ class ReplayGPSTransport final : public GPSTransport
 public:
     static constexpr int DEFAULT_CHUNK_BYTES = 1024;
 
-    ReplayGPSTransport(QString path, GPSCancelToken cancelToken, unsigned baudrate = 0,
-                       int chunkBytes = DEFAULT_CHUNK_BYTES);
+    ReplayGPSTransport(QString path, GPSCancelToken cancelToken, unsigned baudrate = 0, int chunkBytes = DEFAULT_CHUNK_BYTES);
     ~ReplayGPSTransport() override;
 
     GPSOpenResult open() override;

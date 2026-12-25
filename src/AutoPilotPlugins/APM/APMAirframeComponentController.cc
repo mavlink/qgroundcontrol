@@ -1,25 +1,20 @@
-#include "QmlObjectListModel.h"
 #include "APMAirframeComponentController.h"
+
+#include <QtCore/QVariant>
+
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
-#include "AppMessages.h"
-#include "QGCFileDownload.h"
 #include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
 #include "Vehicle.h"
-
-#include <QtCore/QJsonObject>
-#include <QtCore/QJsonParseError>
-#include <QtCore/QVariant>
-#include <QtGui/QCursor>
-#include <QtGui/QGuiApplication>
 
 QGC_LOGGING_CATEGORY(APMAirframeComponentControllerLog, "AutoPilotPlugins.APMAirframeComponentController")
 
 /*===========================================================================*/
 
-APMAirframeComponentController::APMAirframeComponentController(QObject *parent)
+APMAirframeComponentController::APMAirframeComponentController(QObject* parent)
     : FactPanelController(parent)
     , _frameClassFact(getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS"), false /* reportMissing */))
     , _frameTypeFact(getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("FRAME_TYPE"), false /* reportMissing */))
@@ -37,17 +32,11 @@ APMAirframeComponentController::~APMAirframeComponentController()
 
 void APMAirframeComponentController::_fillFrameClasses()
 {
-    FirmwarePlugin *const fwPlugin = _vehicle->firmwarePlugin();
+    FirmwarePlugin* const fwPlugin = _vehicle->firmwarePlugin();
 
     if (qobject_cast<ArduCopterFirmwarePlugin*>(fwPlugin)) {
         static const QList<int> frameTypeNotSupported = {
-            FRAME_CLASS_HELI,
-            FRAME_CLASS_SINGLECOPTER,
-            FRAME_CLASS_COAXCOPTER,
-            FRAME_CLASS_BICOPTER,
-            FRAME_CLASS_HELI_DUAL,
-            FRAME_CLASS_HELIQUAD
-        };
+            FRAME_CLASS_HELI, FRAME_CLASS_SINGLECOPTER, FRAME_CLASS_COAXCOPTER, FRAME_CLASS_BICOPTER, FRAME_CLASS_HELI_DUAL, FRAME_CLASS_HELIQUAD};
 
         for (qsizetype i = 1; i < _frameClassFact->enumStrings().count(); i++) {
             const QString frameClassName = _frameClassFact->enumStrings()[i];
@@ -69,95 +58,9 @@ void APMAirframeComponentController::_fillFrameClasses()
     }
 }
 
-void APMAirframeComponentController::_loadParametersFromDownloadFile(const QString &downloadedParamFile)
-{
-    QFile parametersFile(downloadedParamFile);
-    if (!parametersFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qCWarning(APMAirframeComponentControllerLog) << "Unable to open downloaded parameter file" << downloadedParamFile << parametersFile.errorString();
-        QGuiApplication::restoreOverrideCursor();
-        return;
-    }
-
-    QTextStream reader(&parametersFile);
-    while (!reader.atEnd()) {
-        const QString line = reader.readLine().trimmed();
-        if (line.isEmpty() || (line.at(0) == QChar('#'))) {
-            continue;
-        }
-
-        const QStringList aux = line.split(',');
-        if (parameterExists(-1, aux.at(0))) {
-            Fact *const param = getParameterFact(-1, aux.at(0));
-            param->setRawValue(QVariant::fromValue(aux.at(1)));
-        }
-    }
-    QGuiApplication::restoreOverrideCursor();
-    _vehicle->parameterManager()->refreshAllParameters();
-}
-
-void APMAirframeComponentController::loadParameters(const QString &paramFile)
-{
-    QGuiApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-
-    QGCFileDownload *const downloader = new QGCFileDownload(this);
-    (void) connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-    (void) connect(downloader, &QGCFileDownload::finished, this, &APMAirframeComponentController::_githubJsonDownloadComplete);
-    const QString paramFileUrl = QStringLiteral("https://api.github.com/repos/ArduPilot/ardupilot/contents/Tools/Frame_params/%1?ref=master");
-    if (!downloader->start(paramFileUrl.arg(paramFile))) {
-        QGC::showAppMessage(tr("Param file github json download failed to start: %1").arg(downloader->errorString()));
-        QGuiApplication::restoreOverrideCursor();
-        downloader->deleteLater();
-    }
-}
-
-void APMAirframeComponentController::_githubJsonDownloadComplete(bool success, const QString &localFile, const QString &errorMsg)
-{
-    if (success) {
-        QFile jsonFile(localFile);
-        if (!jsonFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            qCWarning(APMAirframeComponentControllerLog) << "Unable to open github json file" << localFile << jsonFile.errorString();
-            QGuiApplication::restoreOverrideCursor();
-            return;
-        }
-        const QByteArray bytes = jsonFile.readAll();
-        jsonFile.close();
-
-        QJsonParseError jsonParseError;
-        const QJsonDocument doc = QJsonDocument::fromJson(bytes, &jsonParseError);
-        if (jsonParseError.error != QJsonParseError::NoError) {
-            qCWarning(APMAirframeComponentControllerLog) <<  "Unable to open json document" << localFile << jsonParseError.errorString();
-            QGuiApplication::restoreOverrideCursor();
-            return;
-        }
-
-        QGCFileDownload *const downloader = new QGCFileDownload(this);
-        (void) connect(downloader, &QGCFileDownload::finished, downloader, &QObject::deleteLater);
-        (void) connect(downloader, &QGCFileDownload::finished, this, &APMAirframeComponentController::_paramFileDownloadComplete);
-        const QJsonObject json = doc.object();
-        if (!downloader->start(json[QLatin1String("download_url")].toString())) {
-            QGC::showAppMessage(tr("Param file download failed to start: %1").arg(downloader->errorString()));
-            QGuiApplication::restoreOverrideCursor();
-            downloader->deleteLater();
-        }
-    } else if (!errorMsg.isEmpty()) {
-        QGC::showAppMessage(tr("Param file github json download failed: %1").arg(errorMsg));
-        QGuiApplication::restoreOverrideCursor();
-    }
-}
-
-void APMAirframeComponentController::_paramFileDownloadComplete(bool success, const QString &localFile, const QString &errorMsg)
-{
-    if (success) {
-        _loadParametersFromDownloadFile(localFile);
-    } else if (!errorMsg.isEmpty()) {
-        QGC::showAppMessage(tr("Param file download failed: %1").arg(errorMsg));
-        QGuiApplication::restoreOverrideCursor();
-    }
-}
-
 /*===========================================================================*/
 
-APMFrameClass::APMFrameClass(const QString &name, bool copter, int frameClass, Fact *frameTypeFact, QObject *parent)
+APMFrameClass::APMFrameClass(const QString& name, bool copter, int frameClass, Fact* frameTypeFact, QObject* parent)
     : QObject(parent)
     , _name(name)
     , _copter(copter)
@@ -172,7 +75,7 @@ APMFrameClass::APMFrameClass(const QString &name, bool copter, int frameClass, F
     if (copter) {
         QList<int> rgSupportedFrameTypes;
 
-        for (const FrameToImageInfo &pFrameToImageInfo : _rgFrameToImageCopter) {
+        for (const FrameToImageInfo& pFrameToImageInfo : _rgFrameToImageCopter) {
             if (pFrameToImageInfo.frameClass == frameClass) {
                 if (_defaultFrameType == -1) {
                     // Default frame type/icon is the first item found to match frameClass
@@ -192,7 +95,7 @@ APMFrameClass::APMFrameClass(const QString &name, bool copter, int frameClass, F
         }
 
         // Filter the enums
-        for (const int frameType: rgSupportedFrameTypes) {
+        for (const int frameType : rgSupportedFrameTypes) {
             const int index = frameTypeFact->enumValues().indexOf(frameType);
             if (index != -1) {
                 _frameTypeEnumValues.append(frameType);
@@ -207,10 +110,7 @@ APMFrameClass::APMFrameClass(const QString &name, bool copter, int frameClass, F
     _frameTypeSupported = _defaultFrameType != -1;
 }
 
-APMFrameClass::~APMFrameClass()
-{
-
-}
+APMFrameClass::~APMFrameClass() {}
 
 int APMFrameClass::frameType() const
 {
@@ -231,12 +131,10 @@ QString APMFrameClass::imageResource() const
     return QStringLiteral("/qmlimages/Airframe/%1").arg(imageResource);
 }
 
-
-QString APMFrameClass::_findImageResourceCopter(int frameClass, int &frameType)
+QString APMFrameClass::_findImageResourceCopter(int frameClass, int& frameType)
 {
-    for (const FrameToImageInfo &pFrameToImageInfo : _rgFrameToImageCopter) {
-        if (((pFrameToImageInfo.frameClass == frameClass) && (frameType == -1)) ||
-            ((pFrameToImageInfo.frameClass == frameClass) && (pFrameToImageInfo.frameType == frameType))) {
+    for (const FrameToImageInfo& pFrameToImageInfo : _rgFrameToImageCopter) {
+        if (((pFrameToImageInfo.frameClass == frameClass) && (frameType == -1)) || ((pFrameToImageInfo.frameClass == frameClass) && (pFrameToImageInfo.frameType == frameType))) {
             frameType = pFrameToImageInfo.frameType;
             return pFrameToImageInfo.imageResource;
         }
@@ -250,11 +148,11 @@ QString APMFrameClass::_findImageResourceRover(int frameClass, int frameType)
     Q_UNUSED(frameType);
 
     static const QList<FrameToImageInfo> s_rgFrameToImageRover = {
-        { FRAME_CLASS_ROVER, -1, "Rover" },
-        { FRAME_CLASS_BOAT,  -1, "Boat" },
+        {FRAME_CLASS_ROVER, -1, "Rover"},
+        {FRAME_CLASS_BOAT, -1, "Boat"},
     };
 
-    for (const FrameToImageInfo &pFrameToImageInfo : s_rgFrameToImageRover) {
+    for (const FrameToImageInfo& pFrameToImageInfo : s_rgFrameToImageRover) {
         if (pFrameToImageInfo.frameClass == frameClass) {
             return pFrameToImageInfo.imageResource;
         }

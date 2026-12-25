@@ -1,16 +1,25 @@
 #pragma once
 
-#include "QGCMAVLinkTypes.h"
+#include <QtCore/QSet>
+#include <QtCore/QString>
+
 #include "UnitTest.h"
 
-/// This unit test is meant to be used stand-alone to generate images for each mission item editor for review
+class QQmlApplicationEngine;
+
+/// The editor of every mission command each firmware supports for each kind of vehicle.
 class MissionCommandTreeEditorTest : public UnitTest
 {
     Q_OBJECT
 
 private slots:
-    void testEditors();
+    void initTestCase() override;
+    void cleanupTestCase() override;
+    void _testEditors_data();
+    void _testEditors();
 
 private:
-    void _testEditorsWorker(QGCMAVLinkTypes::FirmwareClass_t firmwareClass, QGCMAVLinkTypes::VehicleClass_t vehicleClass);
+    QQmlApplicationEngine* _engine = nullptr;
+    /// What the editors tested so far depend on
+    QSet<QString> _testedEditors;
 };

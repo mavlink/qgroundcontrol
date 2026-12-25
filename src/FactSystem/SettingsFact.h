@@ -13,24 +13,27 @@ class SettingsFact : public Fact
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+
+    // clang-format off
     /// Whether this setting should be shown in the UI. When false the setting is
     /// hidden from the user and its value is forced to the default. Controlled by
     /// QGCCorePlugin::adjustSettingMetaData and settings-override JSON files.
     Q_PROPERTY(bool userVisible MEMBER _userVisible CONSTANT)
+    // clang-format on
 
 public:
-    explicit SettingsFact(QObject *parent = nullptr);
-    explicit SettingsFact(const QString &settingsGroup, FactMetaData *metaData, QObject *parent = nullptr);
-    explicit SettingsFact(const SettingsFact &other, QObject *parent = nullptr);
+    explicit SettingsFact(QObject* parent = nullptr);
+    explicit SettingsFact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent = nullptr);
+    explicit SettingsFact(const SettingsFact& other, QObject* parent = nullptr);
     ~SettingsFact();
 
-    const SettingsFact &operator=(const SettingsFact &other);
+    const SettingsFact& operator=(const SettingsFact& other);
 
     // Must be called before any references to fact
     void setUserVisible(bool userVisible) { _userVisible = userVisible; }
 
 private slots:
-    void _rawValueChanged(const QVariant &value);
+    void _rawValueChanged(const QVariant& value);
 
 private:
     QString _settingsGroup;

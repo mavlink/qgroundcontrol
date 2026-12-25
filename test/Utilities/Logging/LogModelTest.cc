@@ -1,9 +1,10 @@
 #include "LogModelTest.h"
-#include "LogModel.h"
-#include "UnitTest.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtTest/QSignalSpy>
+
+#include "LogModel.h"
+#include "UnitTest.h"
 
 void LogModelTest::_appendAndRowCount()
 {
@@ -118,8 +119,9 @@ void LogModelTest::_maxEntries()
     QCOMPARE(model.maxEntries(), 5000);
 }
 
-static void populateWithMixedEntries(LogModel &model)
+static void populateWithMixedEntries(LogModel& model)
 {
+    // clang-format off
     const struct { LogEntry::Level level; QString category; QString message; } data[] = {
         {LogEntry::Debug,    QStringLiteral("cat.a"), QStringLiteral("debug msg")},
         {LogEntry::Info,     QStringLiteral("cat.b"), QStringLiteral("info msg")},
@@ -127,7 +129,8 @@ static void populateWithMixedEntries(LogModel &model)
         {LogEntry::Critical, QStringLiteral("cat.c"), QStringLiteral("error 42")},
         {LogEntry::Info,     QStringLiteral("cat.b"), QStringLiteral("another info")},
     };
-    for (const auto &d : data) {
+    // clang-format on
+    for (const auto& d : data) {
         LogEntry entry;
         entry.level = d.level;
         entry.category = d.category;
@@ -360,4 +363,4 @@ void LogModelTest::_multiData()
     QCOMPARE(roleData[2].data().toString(), QStringLiteral("multi.test"));
 }
 
-UT_REGISTER_TEST(LogModelTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(LogModelTest)

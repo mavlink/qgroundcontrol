@@ -1,17 +1,15 @@
-"""clang-format analyzer and changed-region pre-commit hook.
+"""clang-format analyzer and whole-file pre-commit hook.
 
 Usage:
     python3 tools/analyzers/clang_format.py [--fix] FILE...
 
-The hook checks (or with --fix, formats) only the lines that differ from the PR merge base
-(PRE_COMMIT_FROM_REF/PRE_COMMIT_TO_REF) or, locally, from HEAD. New files, explicitly selected
-unchanged files and the tools/coding-style examples are checked in full; deletion-only changes are skipped.
+The hook checks (or with --fix, formats) each selected file in full. The analyzer can
+limit its checks to changed lines.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +18,7 @@ from typing import ClassVar
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import _bootstrap as _bootstrap
-from common.git import changed_ranges, diff_base, run_git
+from common.git import changed_ranges, run_git
 from common.logging import log_error, log_info, log_ok
 from common.proc import run_captured
 from common.tool_version import probe_version, uv_lock_version
@@ -148,22 +146,16 @@ class ClangFormatAnalyzer(AnalyzerBase):
 
 def main(argv: list[str] | None = None) -> int:
     """Pre-commit entry point; clang-format's own diagnostics are passed through."""
-    parser = argparse.ArgumentParser(
-        description="Check C++ formatting without rewriting untouched regions of existing files."
-    )
+    parser = argparse.ArgumentParser(description="Check complete C++ files with clang-format.")
     parser.add_argument("--fix", action="store_true", help="Format the checked regions in place")
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
-    analyzer = ClangFormatAnalyzer(Path.cwd(), Path.cwd())
     failed = False
     try:
-        analyzer.diff_base = diff_base(
-            os.environ.get("PRE_COMMIT_FROM_REF"), os.environ.get("PRE_COMMIT_TO_REF", "HEAD")
-        )
-        for file, lines in analyzer._line_ranges(args.files).items():
-            command = _clang_format_command(file, lines, fix=args.fix)
+        for file in args.files:
+            command = _clang_format_command(file, [], fix=args.fix)
             failed |= subprocess.run(command, check=False).returncode != 0
-    except (OSError, subprocess.CalledProcessError) as error:
+    except OSError as error:
         print(f"clang-format check failed: {error}", file=sys.stderr)
         return 1
     return int(failed)

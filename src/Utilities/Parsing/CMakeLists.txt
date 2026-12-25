@@ -180,6 +180,7 @@ target_link_libraries(
     QGCParsing
     PUBLIC
         Qt6::Core
+        Qt6::Positioning
         QGCJsonValidation
         exif
         ulog_cpp::ulog_cpp

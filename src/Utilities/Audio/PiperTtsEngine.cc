@@ -112,8 +112,7 @@ QList<QVoice> PiperTtsEngine::_findVoices()
     QList<QVoice> voices;
     QStringList names;
 
-    const QStringList voiceDirs = QStandardPaths::locateAll(
-        QStandardPaths::GenericDataLocation, QStringLiteral("piper-voices"), QStandardPaths::LocateDirectory);
+    const QStringList voiceDirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("piper-voices"), QStandardPaths::LocateDirectory);
     for (const QString& voiceDir : voiceDirs) {
         QDirIterator it(voiceDir, {QStringLiteral("*.onnx")}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
@@ -129,8 +128,7 @@ QList<QVoice> PiperTtsEngine::_findVoices()
                 continue;
             }
             const QJsonObject config = QJsonDocument::fromJson(configFile.readAll()).object();
-            const QString languageCode =
-                config.value(QStringLiteral("language")).toObject().value(QStringLiteral("code")).toString();
+            const QString languageCode = config.value(QStringLiteral("language")).toObject().value(QStringLiteral("code")).toString();
             if (languageCode.isEmpty()) {
                 qCDebug(PiperTtsEngineLog) << "Skipping voice without language code:" << model.filePath();
                 continue;
@@ -153,12 +151,9 @@ void PiperTtsEngine::_startProcess()
     // Python Piper logs written files to stderr, the older C++ Piper prints them to stdout.
     _process->setProcessChannelMode(QProcess::MergedChannels);
     (void) connect(_process, &QProcess::readyReadStandardOutput, this, &PiperTtsEngine::_readProcessOutput);
-    (void) connect(_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-        _setError(QTextToSpeech::ErrorReason::Initialization, _process->errorString());
-    });
-    (void) connect(_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus) {
-        _setError(QTextToSpeech::ErrorReason::Initialization, tr("Piper exited with code %1").arg(exitCode));
-    });
+    (void) connect(_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) { _setError(QTextToSpeech::ErrorReason::Initialization, _process->errorString()); });
+    (void) connect(_process, &QProcess::finished, this,
+                   [this](int exitCode, QProcess::ExitStatus) { _setError(QTextToSpeech::ErrorReason::Initialization, tr("Piper exited with code %1").arg(exitCode)); });
 
     const QString modelPath = voiceData(_voice).toString();
     qCDebug(PiperTtsEngineLog) << "Starting" << _executable << "with voice" << modelPath;

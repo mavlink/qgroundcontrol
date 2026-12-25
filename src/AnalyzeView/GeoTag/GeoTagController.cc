@@ -1,11 +1,4 @@
 #include "GeoTagController.h"
-#include "DataFlashParser.h"
-#include "ExifParser.h"
-#include "GeoTagImageModel.h"
-#include "QGCCompression.h"
-#include "QGCFileHelper.h"
-#include "QGCLoggingCategory.h"
-#include "ULogParser.h"
 
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore/QDir>
@@ -14,14 +7,21 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QMimeDatabase>
 #include <QtCore/QMultiMap>
-#include <QtCore/QMutexLocker>
 #include <QtCore/QSet>
+
+#include "DataFlashParser.h"
+#include "ExifParser.h"
+#include "GeoTagImageModel.h"
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
+#include "ULogParser.h"
 
 QGC_LOGGING_CATEGORY(GeoTagControllerLog, "AnalyzeView.GeoTagController")
 
 namespace {
 
 // Supported image extensions for geotagging (case variations for QDir filtering)
+// clang-format off
 const QStringList kImageExtensionFilters = {
     QStringLiteral("*.jpg"),  QStringLiteral("*.JPG"),
     QStringLiteral("*.jpeg"), QStringLiteral("*.JPEG"),
@@ -29,32 +29,34 @@ const QStringList kImageExtensionFilters = {
     QStringLiteral("*.tif"),  QStringLiteral("*.TIF"),
     QStringLiteral("*.dng"),  QStringLiteral("*.DNG")
 };
+// clang-format on
 
 // Supported MIME types for verification
+// clang-format off
 const QSet<QString> kSupportedMimeTypes = {
     QStringLiteral("image/jpeg"),
     QStringLiteral("image/tiff"),
     QStringLiteral("image/x-adobe-dng"),
     QStringLiteral("image/x-dcraw")
 };
+// clang-format on
 
 /// Check if a MIME type is supported for geotagging
-bool isSupportedImageMimeType(const QMimeType &mimeType)
+bool isSupportedImageMimeType(const QMimeType& mimeType)
 {
     if (kSupportedMimeTypes.contains(mimeType.name())) {
         return true;
     }
 
     // Check parent MIME types (e.g., image/x-adobe-dng inherits from image/tiff)
-    for (const QString &parent : mimeType.parentMimeTypes()) {
+    for (const QString& parent : mimeType.parentMimeTypes()) {
         if (kSupportedMimeTypes.contains(parent)) {
             return true;
         }
     }
 
     // Accept files if MIME detection returns generic type (extension already matched)
-    if (mimeType.name() == QStringLiteral("application/octet-stream") ||
-        mimeType.name().startsWith(QStringLiteral("application/"))) {
+    if (mimeType.name() == QStringLiteral("application/octet-stream") || mimeType.name().startsWith(QStringLiteral("application/"))) {
         return true;
     }
 
@@ -70,7 +72,7 @@ double calculateStageProgress(double stageStart, double stageEnd, int completed,
     return stageStart + (stageEnd - stageStart) * completed / total;
 }
 
-} // namespace
+}  // namespace
 
 // ============================================================================
 // Stage name helper for debug logging
@@ -79,13 +81,20 @@ double calculateStageProgress(double stageStart, double stageEnd, int completed,
 const char* GeoTagController::stageName(Stage stage)
 {
     switch (stage) {
-    case Stage::Idle:          return "Idle";
-    case Stage::LoadingImages: return "LoadingImages";
-    case Stage::ParsingExif:   return "ParsingExif";
-    case Stage::ParsingLogs:   return "ParsingLogs";
-    case Stage::Calibrating:   return "Calibrating";
-    case Stage::TaggingImages: return "TaggingImages";
-    case Stage::Finished:      return "Finished";
+    case Stage::Idle:
+        return "Idle";
+    case Stage::LoadingImages:
+        return "LoadingImages";
+    case Stage::ParsingExif:
+        return "ParsingExif";
+    case Stage::ParsingLogs:
+        return "ParsingLogs";
+    case Stage::Calibrating:
+        return "Calibrating";
+    case Stage::TaggingImages:
+        return "TaggingImages";
+    case Stage::Finished:
+        return "Finished";
     }
     return "Unknown";
 }
@@ -94,10 +103,7 @@ const char* GeoTagController::stageName(Stage stage)
 // GeoTagCalibrator implementation
 // ============================================================================
 
-CalibrationResult GeoTagCalibrator::calibrate(const QList<qint64> &imageTimestamps,
-                                               const QList<GeoTagData> &triggers,
-                                               qint64 timeOffsetSecs,
-                                               qint64 toleranceSecs)
+CalibrationResult GeoTagCalibrator::calibrate(const QList<qint64>& imageTimestamps, const QList<GeoTagData>& triggers, qint64 timeOffsetSecs, qint64 toleranceSecs)
 {
     CalibrationResult result;
 
@@ -129,7 +135,7 @@ CalibrationResult GeoTagCalibrator::calibrate(const QList<qint64> &imageTimestam
     QSet<int> usedImageIndices;
 
     for (int triggerIdx = 0; triggerIdx < triggers.size(); ++triggerIdx) {
-        const GeoTagData &trigger = triggers[triggerIdx];
+        const GeoTagData& trigger = triggers[triggerIdx];
         if (!trigger.isValid() || !trigger.coordinate.isValid()) {
             ++result.skippedTriggers;
             continue;
@@ -174,23 +180,19 @@ CalibrationResult GeoTagCalibrator::calibrate(const QList<qint64> &imageTimestam
 // GeoTagController implementation
 // ============================================================================
 
-GeoTagController::GeoTagController(QObject *parent)
+GeoTagController::GeoTagController(QObject* parent)
     : QObject(parent)
     , _imageModel(new GeoTagImageModel(this))
 {
     qCDebug(GeoTagControllerLog) << this;
 
     // Connect EXIF parsing watcher signals
-    (void) connect(&_exifWatcher, &QFutureWatcher<ExifResult>::progressValueChanged,
-                   this, &GeoTagController::_onExifProgress);
-    (void) connect(&_exifWatcher, &QFutureWatcher<ExifResult>::finished,
-                   this, &GeoTagController::_onExifFinished);
+    (void) connect(&_exifWatcher, &QFutureWatcher<ExifResult>::progressValueChanged, this, &GeoTagController::_onExifProgress);
+    (void) connect(&_exifWatcher, &QFutureWatcher<ExifResult>::finished, this, &GeoTagController::_onExifFinished);
 
     // Connect tagging watcher signals
-    (void) connect(&_tagWatcher, &QFutureWatcher<TagResult>::progressValueChanged,
-                   this, &GeoTagController::_onTagProgress);
-    (void) connect(&_tagWatcher, &QFutureWatcher<TagResult>::finished,
-                   this, &GeoTagController::_onTagFinished);
+    (void) connect(&_tagWatcher, &QFutureWatcher<TagResult>::progressValueChanged, this, &GeoTagController::_onTagProgress);
+    (void) connect(&_tagWatcher, &QFutureWatcher<TagResult>::finished, this, &GeoTagController::_onTagFinished);
 }
 
 GeoTagController::~GeoTagController()
@@ -203,7 +205,7 @@ GeoTagController::~GeoTagController()
     _tagWatcher.waitForFinished();
 }
 
-void GeoTagController::setLogFile(const QString &file)
+void GeoTagController::setLogFile(const QString& file)
 {
     const QString path = QGCFileHelper::toLocalPath(file);
 
@@ -226,7 +228,7 @@ void GeoTagController::setLogFile(const QString &file)
     _setErrorMessage(QString());
 }
 
-void GeoTagController::setImageDirectory(const QString &dir)
+void GeoTagController::setImageDirectory(const QString& dir)
 {
     const QString path = QGCFileHelper::toLocalPath(dir);
 
@@ -257,7 +259,7 @@ void GeoTagController::setImageDirectory(const QString &dir)
     _setErrorMessage(QString());
 }
 
-void GeoTagController::setSaveDirectory(const QString &dir)
+void GeoTagController::setSaveDirectory(const QString& dir)
 {
     const QString path = QGCFileHelper::toLocalPath(dir);
 
@@ -323,7 +325,7 @@ void GeoTagController::setRecursiveScan(bool recursive)
     }
 }
 
-void GeoTagController::_setErrorMessage(const QString &errorMsg)
+void GeoTagController::_setErrorMessage(const QString& errorMsg)
 {
     if (errorMsg != _errorMessage) {
         _errorMessage = errorMsg;
@@ -443,7 +445,7 @@ void GeoTagController::_transitionTo(Stage stage)
     }
 }
 
-void GeoTagController::_finishWithError(const QString &errorMsg)
+void GeoTagController::_finishWithError(const QString& errorMsg)
 {
     qCDebug(GeoTagControllerLog) << "Finishing with error:" << errorMsg;
     qCDebug(GeoTagControllerLog) << "Total processing time:" << _totalTimer.elapsed() << "ms";
@@ -496,8 +498,7 @@ void GeoTagController::_startLoadImages()
 void GeoTagController::_startParseExif()
 {
     // Launch parallel EXIF parsing
-    QFuture<ExifResult> future = QtConcurrent::mapped(_state.imageList,
-        [this](const QFileInfo &info) { return _parseExifForImage(info); });
+    QFuture<ExifResult> future = QtConcurrent::mapped(_state.imageList, [this](const QFileInfo& info) { return _parseExifForImage(info); });
 
     _exifWatcher.setFuture(future);
     // Progress and completion handled by _onExifProgress and _onExifFinished
@@ -527,7 +528,7 @@ void GeoTagController::_onExifFinished()
     QList<int> failedIndices;
 
     for (int i = 0; i < results.size(); ++i) {
-        const ExifResult &result = results[i];
+        const ExifResult& result = results[i];
         if (result.success) {
             _state.imageTimestamps.append(result.timestamp);
         } else {
@@ -541,8 +542,7 @@ void GeoTagController::_onExifFinished()
     // Mark failed images in the model
     for (int idx : failedIndices) {
         if (idx < _state.imageList.size()) {
-            _imageModel->setStatus(idx, GeoTagImageModel::Skipped,
-                                   tr("Could not read EXIF timestamp"));
+            _imageModel->setStatus(idx, GeoTagImageModel::Skipped, tr("Could not read EXIF timestamp"));
         }
         ++_state.skippedCount;
     }
@@ -592,9 +592,7 @@ void GeoTagController::_startCalibrate()
 void GeoTagController::_startTagImages()
 {
     const bool preview = _previewMode;
-    const QString outputDir = _saveDirectory.isEmpty()
-        ? QGCFileHelper::joinPath(_imageDirectory, QStringLiteral("TAGGED"))
-        : _saveDirectory;
+    const QString outputDir = _saveDirectory.isEmpty() ? QGCFileHelper::joinPath(_imageDirectory, QStringLiteral("TAGGED")) : _saveDirectory;
 
     QString errorMsg;
 
@@ -616,13 +614,12 @@ void GeoTagController::_startTagImages()
     }
 
     // Mark images being processed
-    for (const TagTask &task : tagTasks) {
+    for (const TagTask& task : tagTasks) {
         _imageModel->setStatus(task.imageIndex, GeoTagImageModel::Processing);
     }
 
     // Launch parallel tagging (tagTasks copied into future)
-    QFuture<TagResult> future = QtConcurrent::mapped(tagTasks,
-        [this](const TagTask &task) { return _tagImage(task); });
+    QFuture<TagResult> future = QtConcurrent::mapped(tagTasks, [this](const TagTask& task) { return _tagImage(task); });
 
     _tagWatcher.setFuture(future);
     // Progress and completion handled by _onTagProgress and _onTagFinished
@@ -647,7 +644,7 @@ void GeoTagController::_onTagFinished()
     // Process results
     const QList<TagResult> results = _tagWatcher.future().results();
 
-    for (const TagResult &result : results) {
+    for (const TagResult& result : results) {
         if (result.success) {
             _imageModel->setStatus(result.imageIndex, GeoTagImageModel::Tagged);
             _imageModel->setCoordinate(result.imageIndex, result.coordinate);
@@ -671,7 +668,7 @@ void GeoTagController::_onTagFinished()
 // Synchronous helper methods
 // ============================================================================
 
-bool GeoTagController::_loadImages(QString &errorMsg)
+bool GeoTagController::_loadImages(QString& errorMsg)
 {
     _state.imageList.clear();
 
@@ -682,16 +679,14 @@ bool GeoTagController::_loadImages(QString &errorMsg)
         flags = QDirIterator::Subdirectories;
     }
 
-    QDirIterator it(_imageDirectory, kImageExtensionFilters,
-                    QDir::Files | QDir::Readable | QDir::NoSymLinks, flags);
+    QDirIterator it(_imageDirectory, kImageExtensionFilters, QDir::Files | QDir::Readable | QDir::NoSymLinks, flags);
     while (it.hasNext()) {
         it.next();
         candidateFiles.append(it.fileInfo());
     }
 
     // Sort by name for consistent ordering
-    std::sort(candidateFiles.begin(), candidateFiles.end(),
-              [](const QFileInfo &a, const QFileInfo &b) { return a.fileName() < b.fileName(); });
+    std::sort(candidateFiles.begin(), candidateFiles.end(), [](const QFileInfo& a, const QFileInfo& b) { return a.fileName() < b.fileName(); });
 
     if (candidateFiles.isEmpty()) {
         errorMsg = tr("The image directory doesn't contain supported images. Supported formats: JPEG, TIFF, DNG");
@@ -700,13 +695,12 @@ bool GeoTagController::_loadImages(QString &errorMsg)
 
     // Verify MIME types to filter out misnamed files
     static const QMimeDatabase mimeDb;
-    for (const QFileInfo &fileInfo : candidateFiles) {
+    for (const QFileInfo& fileInfo : candidateFiles) {
         const QMimeType mimeType = mimeDb.mimeTypeForFile(fileInfo);
         if (isSupportedImageMimeType(mimeType)) {
             _state.imageList.append(fileInfo);
         } else {
-            qCDebug(GeoTagControllerLog) << "Skipping misnamed file:" << fileInfo.fileName()
-                                          << "MIME:" << mimeType.name();
+            qCDebug(GeoTagControllerLog) << "Skipping misnamed file:" << fileInfo.fileName() << "MIME:" << mimeType.name();
         }
     }
 
@@ -717,17 +711,16 @@ bool GeoTagController::_loadImages(QString &errorMsg)
 
     // Populate image model
     _imageModel->clear();
-    for (const QFileInfo &info : _state.imageList) {
+    for (const QFileInfo& info : _state.imageList) {
         _imageModel->addImage(info.absoluteFilePath());
     }
 
-    qCDebug(GeoTagControllerLog) << "Found" << _state.imageList.count() << "images"
-                                  << (_recursiveScan ? "(recursive)" : "");
+    qCDebug(GeoTagControllerLog) << "Found" << _state.imageList.count() << "images" << (_recursiveScan ? "(recursive)" : "");
 
     return true;
 }
 
-GeoTagController::ExifResult GeoTagController::_parseExifForImage(const QFileInfo &imageInfo)
+GeoTagController::ExifResult GeoTagController::_parseExifForImage(const QFileInfo& imageInfo)
 {
     ExifResult result;
     result.success = false;
@@ -755,7 +748,7 @@ GeoTagController::ExifResult GeoTagController::_parseExifForImage(const QFileInf
     return result;
 }
 
-bool GeoTagController::_parseLogs(QString &errorMsg)
+bool GeoTagController::_parseLogs(QString& errorMsg)
 {
     _state.triggerList.clear();
 
@@ -772,8 +765,8 @@ bool GeoTagController::_parseLogs(QString &errorMsg)
     }
 
     // Memory-map the file for efficient parsing of large logs
-    const uchar *mappedData = logFile.map(0, fileSize);
-    const char *data = nullptr;
+    const uchar* mappedData = logFile.map(0, fileSize);
+    const char* data = nullptr;
     qint64 dataSize = fileSize;
     QByteArray fallbackBuffer;
 
@@ -827,17 +820,15 @@ bool GeoTagController::_parseLogs(QString &errorMsg)
     qCDebug(GeoTagControllerLog) << "Found" << _state.triggerList.count() << "camera capture events";
 
     if (_state.imageList.count() > _state.triggerList.count()) {
-        qCDebug(GeoTagControllerLog) << "Detected missing feedback packets:"
-                                      << (_state.imageList.count() - _state.triggerList.count()) << "images without triggers";
+        qCDebug(GeoTagControllerLog) << "Detected missing feedback packets:" << (_state.imageList.count() - _state.triggerList.count()) << "images without triggers";
     } else if (_state.imageList.count() < _state.triggerList.count()) {
-        qCDebug(GeoTagControllerLog) << "Detected missing image frames:"
-                                      << (_state.triggerList.count() - _state.imageList.count()) << "triggers without images";
+        qCDebug(GeoTagControllerLog) << "Detected missing image frames:" << (_state.triggerList.count() - _state.imageList.count()) << "triggers without images";
     }
 
     return true;
 }
 
-bool GeoTagController::_calibrate(QString &errorMsg)
+bool GeoTagController::_calibrate(QString& errorMsg)
 {
     _state.imageIndices.clear();
     _state.triggerIndices.clear();
@@ -851,18 +842,15 @@ bool GeoTagController::_calibrate(QString &errorMsg)
     // Run the matching algorithm
     const qint64 timeOffsetSec = static_cast<qint64>(_timeOffsetSecs);
     const qint64 toleranceSec = static_cast<qint64>(_toleranceSecs);
-    const CalibrationResult calibration = GeoTagCalibrator::calibrate(
-        _state.imageTimestamps, _state.triggerList, timeOffsetSec, toleranceSec);
+    const CalibrationResult calibration = GeoTagCalibrator::calibrate(_state.imageTimestamps, _state.triggerList, timeOffsetSec, toleranceSec);
 
     // Store results in processing state
     _state.imageIndices = calibration.imageIndices;
     _state.triggerIndices = calibration.triggerIndices;
     _state.skippedCount = calibration.skippedTriggers;
 
-    qCDebug(GeoTagControllerLog) << "Calibration complete:"
-                                  << _state.imageIndices.count() << "matched,"
-                                  << _state.skippedCount << "skipped (invalid),"
-                                  << calibration.unmatchedImages.count() << "unmatched";
+    qCDebug(GeoTagControllerLog) << "Calibration complete:" << _state.imageIndices.count() << "matched," << _state.skippedCount << "skipped (invalid),"
+                                 << calibration.unmatchedImages.count() << "unmatched";
 
     // Mark unmatched images as Skipped in the model
     if (!calibration.unmatchedImages.isEmpty()) {
@@ -880,12 +868,11 @@ bool GeoTagController::_calibrate(QString &errorMsg)
     return true;
 }
 
-bool GeoTagController::_validateOutputDirectory(const QString &outputDir, QString &errorMsg)
+bool GeoTagController::_validateOutputDirectory(const QString& outputDir, QString& errorMsg)
 {
     const qint64 requiredSpace = _estimateOutputSize();
     if (!QGCFileHelper::hasSufficientDiskSpace(outputDir, requiredSpace)) {
-        errorMsg = tr("Geotagging failed. Insufficient disk space. Need approximately %1 MB.")
-                   .arg(requiredSpace / (1024 * 1024));
+        errorMsg = tr("Geotagging failed. Insufficient disk space. Need approximately %1 MB.").arg(requiredSpace / (1024 * 1024));
         return false;
     }
 
@@ -897,7 +884,7 @@ bool GeoTagController::_validateOutputDirectory(const QString &outputDir, QStrin
     return true;
 }
 
-QList<GeoTagController::TagTask> GeoTagController::_buildTagTasks(const QString &outputDir, bool preview, QString &errorMsg)
+QList<GeoTagController::TagTask> GeoTagController::_buildTagTasks(const QString& outputDir, bool preview, QString& errorMsg)
 {
     const qsizetype maxIndex = std::min(_state.imageIndices.count(), _state.triggerIndices.count());
 
@@ -909,14 +896,12 @@ QList<GeoTagController::TagTask> GeoTagController::_buildTagTasks(const QString 
         const int triggerIndex = _state.triggerIndices[i];
 
         if (imageIndex >= _state.imageList.count()) {
-            errorMsg = tr("Geotagging failed. Requesting image #%1, but only %2 images present.")
-                       .arg(imageIndex).arg(_state.imageList.count());
+            errorMsg = tr("Geotagging failed. Requesting image #%1, but only %2 images present.").arg(imageIndex).arg(_state.imageList.count());
             return {};
         }
 
         if (triggerIndex >= _state.triggerList.count()) {
-            errorMsg = tr("Geotagging failed. Requesting trigger #%1, but only %2 triggers present.")
-                       .arg(triggerIndex).arg(_state.triggerList.count());
+            errorMsg = tr("Geotagging failed. Requesting trigger #%1, but only %2 triggers present.").arg(triggerIndex).arg(_state.triggerList.count());
             return {};
         }
 
@@ -948,7 +933,7 @@ qint64 GeoTagController::_estimateOutputSize() const
     return static_cast<qint64>(totalSize * 1.1);
 }
 
-GeoTagController::TagResult GeoTagController::_tagImage(const TagTask &task)
+GeoTagController::TagResult GeoTagController::_tagImage(const TagTask& task)
 {
     TagResult result;
     result.imageIndex = task.imageIndex;
@@ -993,10 +978,10 @@ GeoTagController::TagResult GeoTagController::_tagImage(const TagTask &task)
 // Image cache methods
 // ============================================================================
 
-QByteArray GeoTagController::_readImageCached(const QString &path, QString *errorString)
+QByteArray GeoTagController::_readImageCached(const QString& path, QString* errorString)
 {
     {
-        QMutexLocker locker(&_bufferMutex);
+        QGCMutexLocker locker(_bufferMutex);
         auto it = _imageBuffers.constFind(path);
         if (it != _imageBuffers.constEnd()) {
             return it.value();
@@ -1005,7 +990,7 @@ QByteArray GeoTagController::_readImageCached(const QString &path, QString *erro
 
     // Read from disk (outside lock to allow parallel reads)
     QString error;
-    QByteArray data = QGCCompression::readFile(path, &error);
+    QByteArray data = QGCFileHelper::readFile(path, &error);
 
     if (data.isEmpty()) {
         if (errorString) {
@@ -1016,7 +1001,7 @@ QByteArray GeoTagController::_readImageCached(const QString &path, QString *erro
 
     // Cache the data
     {
-        QMutexLocker locker(&_bufferMutex);
+        QGCMutexLocker locker(_bufferMutex);
         _imageBuffers.insert(path, data);
     }
 
@@ -1032,7 +1017,7 @@ void GeoTagController::_evictUnmatchedImages()
         }
     }
 
-    QMutexLocker locker(&_bufferMutex);
+    QGCMutexLocker locker(_bufferMutex);
     auto it = _imageBuffers.begin();
     while (it != _imageBuffers.end()) {
         if (!matchedPaths.contains(it.key())) {
@@ -1047,6 +1032,6 @@ void GeoTagController::_evictUnmatchedImages()
 
 void GeoTagController::_clearImageCache()
 {
-    QMutexLocker locker(&_bufferMutex);
+    QGCMutexLocker locker(_bufferMutex);
     _imageBuffers.clear();
 }

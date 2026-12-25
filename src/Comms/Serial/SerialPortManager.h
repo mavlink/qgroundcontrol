@@ -24,19 +24,24 @@ class SerialPortManager : public QObject
 
     friend class GPSReceiverConnectionPolicyTest;
     friend class LinkManagerTest;
+    friend class SerialPortManagerTest;
+
+    // clang-format off
+    Q_PROPERTY(QStringList serialBaudRates READ supportedBaudRates CONSTANT)
 
     Q_PROPERTY(QStringList serialPorts READ serialPorts NOTIFY serialPortsChanged)
-    Q_PROPERTY(QStringList serialBaudRates READ supportedBaudRates CONSTANT)
+    // clang-format on
 
 public:
     struct Port
     {
-        QString systemLocation;
-        QString portName;
+        QString systemLocation = {};
+        QString portName = {};
         QGCSerialPortInfo::BoardType_t boardType = QGCSerialPortInfo::BoardTypeUnknown;
-        QString boardName;
+        QString boardName = {};
         bool bootloader = false;
-        /// Shared by interfaces with the same VID/PID/serial; empty when identity is unavailable.
+        /// Shared by interfaces of a USB device. Linux falls back to the current USB parent path when
+        /// there is no serial number. Empty when identity is unavailable.
         QString physicalDeviceId = {};
         QString description = {};
         QString displayName = {};
@@ -49,14 +54,12 @@ public:
         bool hardwareFlowControl = true;
 
         /// Whether @a name is the port's system location, port name or stable name.
-        bool hasName(const QString& name) const
-        {
-            return !name.isEmpty() && (name == systemLocation || name == portName || name == stableName);
-        }
+        bool hasName(const QString& name) const { return !name.isEmpty() && (name == systemLocation || name == portName || name == stableName); }
     };
 
     struct Reservation
     {
+        /// The reserved device: for a link to one (see linkTarget()), the device that it led to when it was reserved.
         QString systemLocation;
         /// What holds the port, in words for the user; empty when the holder gave none.
         QString owner = {};
@@ -80,6 +83,9 @@ public:
     /// A port without a device identity is always primary.
     static bool isPrimaryInterface(const Port& port, QSet<QString>& seenDevices);
 
+    /// See Port::physicalDeviceId
+    static QString physicalDeviceId(const QSerialPortInfo& info);
+
     QList<Port> availablePorts();
     /// As availablePorts(), without reusing a scan made less than a second ago.
     void rescan();
@@ -88,6 +94,19 @@ public:
     QStringList serialPorts() const { return _serialPorts; }
 
     static QStringList supportedBaudRates();
+    /// Where the path @a name leads once its links are followed, when that is somewhere else: the port that a
+    /// link such as /dev/serial/by-id/usb-ArduPilot_Pixhawk6X_<serial>-if00 or a udev alias points to. A port is
+    /// found by such a path as by its own names. A name that is not a path is one in /dev, as QSerialPort opens
+    /// it: serial/by-id/... is /dev/serial/by-id/.... Empty when @a name is not such a path, or leads nowhere.
+    /// Only on Linux.
+    static QString linkTarget(const QString& name);
+    /// The device that @a name opens now: where it leads if it is a link (see linkTarget()), else the name itself.
+    static QString deviceLocation(const QString& name);
+    /// The links in @a directory that lead to listed ports, such as the ones udev makes in /dev/serial/by-id, which
+    /// are named after each USB device's maker, product and serial number. Only on Linux.
+    QStringList portLinks(const QString& directory = QStringLiteral("/dev/serial/by-id")) const;
+    /// A link to a device is reserved as the device that it leads to now, which the reservation then holds even if
+    /// the link is pointed at another one.
     ReservationPtr reservePort(const QString& systemLocation, const QString& owner = {});
     bool canReservePort(const QString& systemLocation) const;
     bool isPortReserved(const QString& systemLocation) const;
@@ -102,6 +121,8 @@ public:
     /// The only listed port with this name, whichever of its names that is. None when no listed port has the name,
     /// or when several share it as their stable name.
     std::optional<Port> port(const QString& name) const;
+    /// The listed device reports a serial number that distinguishes it from every other listed port.
+    bool hasUniqueSerialNumber(const QString& name) const;
 
     /// Whether QGC has the user's permission to open the port, or needs none. Android alone has such a
     /// permission, for the device of a USB port: such a port has access only while its device is attached and
@@ -129,13 +150,18 @@ signals:
 
 private:
     static QList<Port> _enumeratePorts();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    static QString _usbDevicePath(const QString& sysTtyPath);
+#endif
     static bool _hasPlatformAccess(const QString& name);
     static bool _requestPlatformAccess(const QString& name);
     static bool _platformAccessDenied(const QString& name);
     /// The only listed port with this name, or null. A stable name that several listed ports share stands for
-    /// none of them: the first one found could be on another vehicle than the one that was meant.
+    /// none of them: the first one found could be on another vehicle than the one that was meant. A name that
+    /// is none of a port's names may be a link to it (see linkTarget()).
     const Port* _portNamed(const QString& name) const;
-    /// The system location of the listed port with this name, or the name itself if it stands for no listed port.
+    /// The system location of the listed port with this name, or the device that the name opens if it stands for no
+    /// listed port.
     QString _systemLocation(const QString& name) const;
     /// The live reservation of the port with this name, under whichever of the port's names it was made.
     ReservationPtr _reservationOf(const QString& name) const;
@@ -173,9 +199,7 @@ public:
     {
         const auto it = _deadlinesUs.constFind(port);
         if (it == _deadlinesUs.cend()) {
-            _deadlinesUs.insert(port, nowUs + std::chrono::duration_cast<std::chrono::microseconds>(
-                                                  SerialPortManager::NEW_PORT_SETTLE_DELAY)
-                                                  .count());
+            _deadlinesUs.insert(port, nowUs + std::chrono::duration_cast<std::chrono::microseconds>(SerialPortManager::NEW_PORT_SETTLE_DELAY).count());
             return false;
         }
         return nowUs >= *it;

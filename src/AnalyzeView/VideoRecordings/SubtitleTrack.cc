@@ -184,8 +184,7 @@ void SubtitleTrack::_parse(const QString& content)
                     styleRead = true;
                     bool fontSizeOk = false;
                     const double fontSize = field(QStringLiteral("Fontsize")).toDouble(&fontSizeOk);
-                    _fontSize =
-                        (fontSizeOk && (fontSize > 0) && (fontSize <= kMaxResolution)) ? fontSize : kDefaultFontSize;
+                    _fontSize = (fontSizeOk && (fontSize > 0) && (fontSize <= kMaxResolution)) ? fontSize : kDefaultFontSize;
                     styleAlignment = field(QStringLiteral("Alignment")).toInt();
                     marginL = field(QStringLiteral("MarginL")).toInt();
                     marginR = field(QStringLiteral("MarginR")).toInt();

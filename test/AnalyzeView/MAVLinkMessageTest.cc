@@ -69,7 +69,7 @@ void MAVLinkMessageTest::_fieldsPopulatedTest()
     const mavlink_message_t msg = MAVLinkTestHelpers::makeHeartbeat();
     QGCMAVLinkMessage message(msg);
 
-    const QmlObjectListModel *fields = message.fields();
+    const QmlObjectListModel* fields = message.fields();
     QVERIFY(fields != nullptr);
 
     // HEARTBEAT has 6 fields: type, autopilot, base_mode, custom_mode, system_status, mavlink_version
@@ -113,4 +113,4 @@ void MAVLinkMessageTest::_updateFreqTest()
     QCOMPARE_FUZZY(message.actualRateHz(), 1.6, 1e-9);
 }
 
-UT_REGISTER_TEST(MAVLinkMessageTest, TestLabel::Unit, TestLabel::AnalyzeView)
+UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkMessageTest)

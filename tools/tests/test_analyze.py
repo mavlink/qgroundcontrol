@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import json
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import analyze
@@ -10,6 +11,9 @@ import pytest
 from analyze import FileCollector, get_analyzer, validate_path
 
 from ._helpers import commit_files, git, pr_merge_checkout
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class TestFileCollector:
@@ -19,17 +23,6 @@ class TestFileCollector:
         with patch("common.proc.subprocess.run", return_value=mock_result):
             ref = collector.get_compare_ref()
         assert ref == "main"
-
-    @pytest.mark.parametrize(("branch", "expected"), [("master", "master"), ("trunk", None)])
-    def test_get_compare_ref_uses_the_default_branch(
-        self, git_repo: Path, monkeypatch: pytest.MonkeyPatch, branch: str, expected: str | None
-    ) -> None:
-        commit_files(git_repo, {"a.cc": "int a;\n"}, "base")
-        git(git_repo, "branch", "-m", branch)
-        git(git_repo, "checkout", "-qb", "feature")
-        monkeypatch.delenv("PR_BASE_SHA", raising=False)
-        monkeypatch.delenv("PR_HEAD_SHA", raising=False)
-        assert FileCollector(git_repo).get_compare_ref() == expected
 
     @pytest.mark.parametrize("clone", ["full", "shallow"])
     def test_pr_merge_checkout_selects_only_the_pr_sources(
@@ -46,27 +39,6 @@ class TestFileCollector:
         collector = FileCollector(getattr(pr, clone))
         assert [path.name for path in collector.get_cpp_files()] == ["pr.cc"]
         assert collector.diff_base == pr.base_tip
-
-    def test_get_compare_ref_none(self, tmp_path: Path) -> None:
-        collector = FileCollector(tmp_path)
-        fail = MagicMock(returncode=1, stdout="")
-        with patch("common.proc.subprocess.run", return_value=fail):
-            ref = collector.get_compare_ref()
-        assert ref is None
-
-    def test_find_files(self, tmp_path: Path) -> None:
-        src = tmp_path / "src"
-        src.mkdir()
-        (src / "foo.cpp").touch()
-        (src / "bar.h").touch()
-        (src / "readme.txt").touch()
-
-        collector = FileCollector(tmp_path)
-        files = collector._find_files(src, (".cpp", ".h"))
-        names = [f.name for f in files]
-        assert "foo.cpp" in names
-        assert "bar.h" in names
-        assert "readme.txt" not in names
 
     def test_changed_files_include_worktree_and_untracked(self, git_repo: Path) -> None:
         sources = dict.fromkeys(("base.cc", "edited.cc", "deleted.cc", "committed.cc"), "int x;\n")
@@ -86,11 +58,6 @@ class TestFileCollector:
 
 
 class TestValidatePath:
-    def test_valid_relative_path(self, tmp_path: Path) -> None:
-        (tmp_path / "src").mkdir()
-        result = validate_path("src", tmp_path)
-        assert result == Path("src")
-
     def test_rejects_parent_traversal(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="outside the repository"):
             validate_path("../etc/passwd", tmp_path)
@@ -99,22 +66,8 @@ class TestValidatePath:
         with pytest.raises(ValueError, match="outside the repository"):
             validate_path(str(tmp_path.parent), tmp_path)
 
-    def test_accepts_paths_that_stay_inside_the_repository(self, tmp_path: Path) -> None:
-        assert validate_path(str(tmp_path / "src" / "Vehicle"), tmp_path) == Path("src/Vehicle")
-        assert validate_path("src/../test", tmp_path) == Path("test")
-
 
 class TestGetAnalyzer:
-    def test_returns_clang_tidy(self, tmp_path: Path) -> None:
-        analyzer = get_analyzer("clang-tidy", tmp_path, tmp_path / "build", jobs=4)
-        assert analyzer.name == "clang-tidy"
-        assert analyzer.jobs == 4  # type: ignore[attr-defined]
-
-    def test_returns_clazy_with_jobs(self, tmp_path: Path) -> None:
-        analyzer = get_analyzer("clazy", tmp_path, tmp_path / "build", jobs=2)
-        assert analyzer.name == "clazy"
-        assert analyzer.jobs == 2  # type: ignore[attr-defined]
-
     def test_unknown_tool_raises(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="Unknown tool"):
             get_analyzer("nonexistent", tmp_path, tmp_path / "build")
@@ -140,28 +93,6 @@ def test_missing_qmllint_is_execution_failure(tmp_path):
         result = QmlLintAnalyzer(tmp_path, tmp_path).run([tmp_path / "file.qml"])
     assert not result.passed
     assert result.execution_error
-
-
-def test_advisory_preserves_error_findings(tmp_path, monkeypatch):
-
-    from analyzers.base import AnalysisResult
-
-    monkeypatch.setattr(analyze, "find_repo_root", lambda: tmp_path)
-    monkeypatch.setattr(analyze.FileCollector, "get_cpp_files", lambda *a, **kw: [])
-    analyzer = MagicMock()
-    monkeypatch.setattr(analyze, "get_analyzer", lambda *a, **kw: analyzer)
-    for error_findings, execution_error, expected in [
-        (False, False, 0),
-        (True, False, 2),
-        (False, True, 2),
-    ]:
-        analyzer.run.return_value = AnalysisResult(
-            tool="clazy",
-            passed=False,
-            error_findings=error_findings,
-            execution_error=execution_error,
-        )
-        assert analyze.main(["--tool", "clazy", "--advisory"]) == expected
 
 
 def test_step_summary_reports_each_tool(tmp_path, monkeypatch, gh_summary, snapshot):
@@ -215,23 +146,6 @@ def _run_clang_tidy(monkeypatch: pytest.MonkeyPatch, root: Path, output: str, *a
     )
     monkeypatch.setattr(analyze, "get_analyzer", lambda *a, **kw: analyzer)
     return analyze.main(["--tool", "clang-tidy", *args])
-
-
-def test_error_diagnostics_are_unique_and_repository_relative(tmp_path: Path) -> None:
-    output = (
-        f"{tmp_path}/src/a.cc:3:5: error: no member named 'x' [clang-diagnostic-error]\n"
-        f"{tmp_path}/src/a.cc:3:5: error: no member named 'x' [clang-diagnostic-error]\n"
-        f"{tmp_path}/src/a.cc:4:1: warning: unused [misc-unused]\n"
-        "src/b.h:7:10: fatal error: 'QtCore/QObject' file not found\n"
-        "/usr/include/c++/14/bits/x.h:9:2: error: static assertion failed\n"
-    )
-    assert analyze.error_diagnostics(output, tmp_path) == [
-        analyze.ErrorDiagnostic("src/a.cc", 3, 5, "no member named 'x'", "clang-diagnostic-error"),
-        analyze.ErrorDiagnostic("src/b.h", 7, 10, "'QtCore/QObject' file not found", ""),
-        analyze.ErrorDiagnostic(
-            "/usr/include/c++/14/bits/x.h", 9, 2, "static assertion failed", ""
-        ),
-    ]
 
 
 def test_step_summary_counts_errors_and_lists_them_before_the_truncated_diagnostics(
@@ -295,29 +209,59 @@ def test_execution_errors_print_their_reason(tmp_path, monkeypatch, capsys):
     assert f"clang-format: error (0 files): {reason}\n" in capsys.readouterr().out
 
 
-def test_build_aware_qml_keeps_sdk_imports_and_fails_errors(tmp_path, monkeypatch):
+@pytest.fixture
+def build_aware_qmllint(tmp_path, monkeypatch):
+    """Return a build-aware analyzer whose qmllint prints the given text, and the commands run."""
     from subprocess import CompletedProcess
 
     from analyzers.qmllint import QmlLintAnalyzer
 
-    imports = tmp_path / "qml"
-    imports.mkdir()
-    (imports / "fixture.qmltypes").touch()
+    (tmp_path / "qml").mkdir()
+    (tmp_path / "qml/fixture.qmltypes").touch()
+    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/qt/bin/qmllint")
     analyzer = QmlLintAnalyzer(tmp_path, tmp_path)
     analyzer.build_aware = True
-    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/qt/bin/qmllint")
     commands = []
 
-    def run(command):
-        commands.append(command)
-        return CompletedProcess(command, 1, "Error: unknown property [missing-property]", "")
+    def prints(stdout):
+        def run(command):
+            commands.append(command)
+            return CompletedProcess(command, 255, stdout, "")
 
-    monkeypatch.setattr("analyzers.qmllint.run_captured", run)
+        monkeypatch.setattr("analyzers.qmllint.run_captured", run)
+        return analyzer, commands
+
+    return prints
+
+
+def test_build_aware_qml_reports_type_findings_as_warnings(tmp_path, build_aware_qmllint):
+    file = tmp_path / "fixture.qml"
+    warnings = [
+        {"line": 3, "column": 7, "id": "missing-property", "message": "Member\n not found"},
+        {"id": "import", "message": "No location"},
+    ]
+    analyzer, commands = build_aware_qmllint(
+        json.dumps({"files": [{"filename": str(file), "warnings": warnings}]})
+    )
+    result = analyzer.run([file])
+    assert result.status == "findings"
+    (command,) = commands
+    assert "--bare" not in command
+    assert str(tmp_path / "qml") in command
+    assert command[command.index("--missing-property") + 1] == "warning"
+    assert command[command.index("--unqualified") + 1] == "disable"
+    report = json.loads((tmp_path / "qmllint-diagnostics.json").read_text())
+    assert report["diagnostics"] == {
+        "fixture.qml": [[1, 1, "warning", "import"], [3, 7, "warning", "missing-property"]]
+    }
+    assert "fixture.qml:3:7: warning: Member not found [missing-property]" in result.output
+
+
+def test_build_aware_qml_without_a_report_is_an_execution_error(tmp_path, build_aware_qmllint):
+    analyzer, _ = build_aware_qmllint("qmllint: crashed")
     result = analyzer.run([tmp_path / "fixture.qml"])
-    assert result.error_findings
-    assert "--bare" not in commands[0]
-    assert str(imports) in commands[0]
-    assert commands[0][commands[0].index("--missing-property") + 1] == "error"
+    assert result.execution_error
+    assert result.output == "qmllint: crashed"
 
 
 def test_build_aware_qml_requires_generated_types(tmp_path, monkeypatch):

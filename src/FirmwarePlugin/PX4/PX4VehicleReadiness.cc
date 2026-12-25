@@ -11,14 +11,14 @@ VehicleReadiness::ActionFlightModes PX4VehicleReadiness::_actionFlightModes(Guid
 {
     QString flightMode;
     switch (action) {
-        case GuidedAction::Takeoff:
-            // guidedModeTakeoff and startTakeoff both switch to Takeoff mode, then arm
-            flightMode = _vehicle->firmwarePlugin()->takeOffFlightMode();
-            break;
-        case GuidedAction::StartMission:
-            // startMission switches to Mission mode, then arms
-            flightMode = _vehicle->firmwarePlugin()->missionFlightMode();
-            break;
+    case GuidedAction::Takeoff:
+        // guidedModeTakeoff and startTakeoff both switch to Takeoff mode, then arm
+        flightMode = _vehicle->firmwarePlugin()->takeOffFlightMode();
+        break;
+    case GuidedAction::StartMission:
+        // startMission switches to Mission mode, then arms
+        flightMode = _vehicle->firmwarePlugin()->missionFlightMode();
+        break;
     }
     return ActionFlightModes{.armFlightMode = flightMode, .targetFlightMode = flightMode};
 }

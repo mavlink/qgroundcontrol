@@ -1,24 +1,23 @@
 #include "PowerModulePresetController.h"
-#include "JsonParsing.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 
+#include "JsonParsing.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(PowerModulePresetControllerLog, "AutoPilotPlugins.PowerModulePresetController")
 
-PowerModulePresetController::PowerModulePresetController(QObject *parent)
+PowerModulePresetController::PowerModulePresetController(QObject* parent)
     : FactPanelController(parent)
-{
-}
+{}
 
 QVariantList PowerModulePresetController::powerModulePresets() const
 {
     int version;
     QString errorString;
-    const QJsonObject root = JsonParsing::openInternalQGCJsonFile(
-        QStringLiteral(":/json/PowerModulePresets.json"),
-        QStringLiteral("PowerModulePresets"), 1, 1, version, errorString);
+    const QJsonObject root =
+        JsonParsing::openInternalQGCJsonFile(QStringLiteral(":/json/PowerModulePresets.json"), QStringLiteral("PowerModulePresets"), 1, 1, version, errorString);
     if (root.isEmpty()) {
         qCCritical(PowerModulePresetControllerLog) << errorString;
         return {};
@@ -29,12 +28,14 @@ QVariantList PowerModulePresetController::powerModulePresets() const
         return {};
     }
 
+    // clang-format off
     static const QList<JsonParsing::KeyValidateInfo> keyInfo = {
         { "name",       QJsonValue::String, true },
         { "voltMult",   QJsonValue::Double, true },
         { "ampPerVolt", QJsonValue::Double, true },
         { "ampOffset",  QJsonValue::Double, true },
     };
+    // clang-format on
 
     const QJsonArray modules = root.value(QStringLiteral("powerModules")).toArray();
     QVariantList result;

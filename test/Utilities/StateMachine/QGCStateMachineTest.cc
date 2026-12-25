@@ -8,11 +8,13 @@
 #include "StateTestCommon.h"
 
 namespace {
+
 float _spyFloatArg(const QSignalSpy& spy, int index)
 {
     return spy.at(index).at(0).toFloat();
 }
-}
+
+}  // namespace
 
 void QGCStateMachineTest::_testInProgressSpansQueuedStart_data()
 {
@@ -36,8 +38,7 @@ void QGCStateMachineTest::_testInProgressSpansQueuedStart()
     QSignalSpy inProgressSpy(&machine, &QGCStateMachine::inProgressChanged);
 
     if (!hasInitialState) {
-        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                         QRegularExpression(QStringLiteral("start\\(\\) called without an initial state")));
+        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression(QStringLiteral("start\\(\\) called without an initial state")));
         machine.start();
         verifyExpectedLogMessage();
         QVERIFY(!machine.inProgress());
@@ -111,8 +112,7 @@ void QGCStateMachineTest::_testStartWhileInProgressIsCritical()
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
 
     machine.start();
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("already in progress")));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression(QStringLiteral("already in progress")));
     machine.start();
     verifyExpectedLogMessage();
 
@@ -133,8 +133,7 @@ void QGCStateMachineTest::_testStartBypassIsCritical()
     QSignalSpy startedSpy(&machine, &QStateMachine::started);
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
 
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("started without QGCStateMachine::start\\(\\)")));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression(QStringLiteral("started without QGCStateMachine::start\\(\\)")));
     static_cast<QStateMachine&>(machine).start();
     QVERIFY(!machine.inProgress());
     QVERIFY(spyTriggered(startedSpy));
@@ -155,11 +154,9 @@ void QGCStateMachineTest::_testErrorInMachineIsCritical()
     machine.setInitialState(compoundState);
 
     QSignalSpy stoppedSpy(&machine, &QStateMachine::stopped);
-    expectLogMessage("default", QtWarningMsg,
-                     QRegularExpression("Unrecoverable error detected in running state machine"));
+    expectLogMessage("default", QtWarningMsg, QRegularExpression("Unrecoverable error detected in running state machine"));
     expectLogMessage(
-        "Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-        QRegularExpression("\"MachineErrorTest\" stopped after an error in the machine: \"Missing initial state"));
+        "Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression("\"MachineErrorTest\" stopped after an error in the machine: \"Missing initial state"));
     machine.start();
     QVERIFY(spyTriggered(stoppedSpy));
     verifyExpectedLogMessage();
@@ -186,8 +183,7 @@ void QGCStateMachineTest::_testTargetOutsideMachineIsExplained()
 
     // Qt's text names the child mode of the machine, which is not at fault, so the message adds the cause
     QSignalSpy stoppedSpy(&machine, &QStateMachine::stopped);
-    expectLogMessage("default", QtWarningMsg,
-                     QRegularExpression("Unrecoverable error detected in running state machine"));
+    expectLogMessage("default", QtWarningMsg, QRegularExpression("Unrecoverable error detected in running state machine"));
     expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
                      QRegularExpression("\"TargetOutsideTest\" stopped after an error in the machine: \"Child mode of "
                                         "state machine 'TargetOutsideTest' is not 'ExclusiveStates'\\. Qt reports this "
@@ -291,14 +287,12 @@ void QGCStateMachineTest::_testTransitionBuildersTakeSignalOfDerivedState()
     QVERIFY(guardCalled);
 
     // The machine is a state as well: a transition of the machine itself, on a signal that its class declares
-    QSignalTransition* const fromMachine =
-        machine.addTransition(&machine, &QGCStateMachine::inProgressChanged, finalState);
+    QSignalTransition* const fromMachine = machine.addTransition(&machine, &QGCStateMachine::inProgressChanged, finalState);
     QCOMPARE(fromMachine->sourceState(), &machine);
     QCOMPARE(fromMachine->senderObject(), &machine);
 
     // So does the retry builder
-    RetryTransition* const retryFromMachine =
-        machine.addRetryTransition(&machine, &QGCStateMachine::inProgressChanged, finalState, []() {});
+    RetryTransition* const retryFromMachine = machine.addRetryTransition(&machine, &QGCStateMachine::inProgressChanged, finalState, []() {});
     QCOMPARE(retryFromMachine->sourceState(), &machine);
     QCOMPARE(retryFromMachine->senderObject(), &machine);
 }
@@ -367,8 +361,7 @@ void QGCStateMachineTest::_testRepeatedRestartRequests()
 
     // Both before the machine has stopped
     if (firstFromStoppedListener) {
-        (void) connect(
-            &machine, &QStateMachine::stopped, this, [&machine]() { machine.restart(); }, Qt::SingleShotConnection);
+        (void) connect(&machine, &QStateMachine::stopped, this, [&machine]() { machine.restart(); }, Qt::SingleShotConnection);
     } else {
         machine.restart();
     }
@@ -529,4 +522,4 @@ void QGCStateMachineTest::_testProgressWeightsReplaced()
     QCOMPARE(machine.progress(), 0.0f);
 }
 
-UT_REGISTER_TEST(QGCStateMachineTest, TestLabel::Unit, TestLabel::Utilities)
+UT_REGISTER_TEST_LIGHTWEIGHT(QGCStateMachineTest)

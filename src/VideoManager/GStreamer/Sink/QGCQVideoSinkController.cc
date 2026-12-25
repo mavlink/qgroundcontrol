@@ -29,13 +29,12 @@ void QGCQVideoSinkController::followWindowVisibility(QQuickItem* videoOutput)
 {
     (void) QObject::disconnect(_visibilityConnection);
     _videoOutput = videoOutput;
-    // Qt defect, seen in Qt 6.12.0: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
+    // Qt defect, seen in Qt 6.12.1: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
     // (qtmultimedia/src/multimediaquick/qquickvideooutput.cpp), so the output emits no windowChanged. The window is
     // taken now, and VideoStreamOutput.qml registers an output again after it moved to another window. Once the minimum
     // Qt has the fix, connect to QQuickItem::windowChanged here and drop that re-registration.
     if (QQuickWindow* window = videoOutput ? videoOutput->window() : nullptr) {
-        _visibilityConnection = QObject::connect(window, &QWindow::visibilityChanged, this,
-                                                 &QGCQVideoSinkController::_applyWindowVisibility);
+        _visibilityConnection = QObject::connect(window, &QWindow::visibilityChanged, this, &QGCQVideoSinkController::_applyWindowVisibility);
     }
     _applyWindowVisibility();
 }
@@ -54,8 +53,9 @@ void QGCQVideoSinkController::setActive(bool active)
         return;
     }
     _active = active;
-    if (!_element || _bindingReleased)
+    if (!_element || _bindingReleased) {
         return;
+    }
     GstQgc::setSinkActive(_element.get(), active);
 }
 
@@ -65,8 +65,9 @@ void QGCQVideoSinkController::setVideoSink(QPointer<QVideoSink> sink)
         qCCritical(QGCQVideoSinkControllerLog) << "called from wrong thread";
         return;
     }
-    if (!_element)
+    if (!_element) {
         return;
+    }
     if (_sinkDestroyedConnection) {
         QObject::disconnect(_sinkDestroyedConnection);
         _sinkDestroyedConnection = {};
@@ -85,8 +86,7 @@ void QGCQVideoSinkController::setVideoSink(QPointer<QVideoSink> sink)
         _clearVideoSinkFrame();
     }
     _videoSink = raw;
-    _sinkDestroyedConnection =
-        QObject::connect(raw, &QObject::destroyed, this, [this]() { setVideoSink(QPointer<QVideoSink>()); });
+    _sinkDestroyedConnection = QObject::connect(raw, &QObject::destroyed, this, [this]() { setVideoSink(QPointer<QVideoSink>()); });
     _bindingReleased = false;
 }
 
@@ -115,10 +115,20 @@ QSize QGCQVideoSinkController::pictureSize() const
     return _element ? GstQgc::sinkPictureSize(_element.get()) : QSize();
 }
 
+PictureOrientation QGCQVideoSinkController::streamOrientation() const
+{
+    if (!_element) {
+        return {};
+    }
+    const auto [rotation, mirrored] = GstQgc::sinkStreamOrientation(_element.get());
+    return {.rotation = rotation, .mirrored = mirrored};
+}
+
 void QGCQVideoSinkController::_releaseElementBinding()
 {
-    if (!_element || _bindingReleased)
+    if (!_element || _bindingReleased) {
         return;
+    }
 
     if (_sinkDestroyedConnection) {
         QObject::disconnect(_sinkDestroyedConnection);
@@ -138,8 +148,7 @@ void QGCQVideoSinkController::_clearVideoSinkFrame()
 
 namespace GStreamer {
 
-std::shared_ptr<const GstQgc::SinkBin> createVideoSink(const QByteArray& conversionElement,
-                                                       bool disablePixelAspectRatio, [[maybe_unused]] bool gpuZeroCopy)
+std::shared_ptr<const GstQgc::SinkBin> createVideoSink(const QByteArray& conversionElement, bool disablePixelAspectRatio, [[maybe_unused]] bool gpuZeroCopy)
 {
     GstQgc::SinkBinConfig config{.conversionElement = conversionElement, .disablePar = disablePixelAspectRatio};
 #if defined(QGC_HAS_ANY_GPU_PATH)
@@ -155,8 +164,7 @@ std::shared_ptr<const GstQgc::SinkBin> createVideoSink(const QByteArray& convers
     return std::make_shared<const GstQgc::SinkBin>(std::move(sinkBin));
 }
 
-QGCQVideoSinkController* setupQVideoSinkElement(GstElement* qvideosink, QVideoSink* videoSink,
-                                                QObject* controllerParent)
+QGCQVideoSinkController* setupQVideoSinkElement(GstElement* qvideosink, QVideoSink* videoSink, QObject* controllerParent)
 {
     if (!qvideosink || !videoSink || !controllerParent) {
         // controllerParent owns the controller's QObject lifetime — else it leaks (caller has no handle).

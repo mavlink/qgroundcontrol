@@ -3,10 +3,10 @@
 #include <array>
 #include <limits>
 #include <memory>
-#include <rhi/qrhi.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QRegularExpression>
+#include <rhi/qrhi.h>
 
 #include "GStreamerTestHelpers.h"
 #include "GstHwPathTelemetry.h"
@@ -46,8 +46,7 @@ private:
 
 GstTest::SamplePtr makeSample(GstVideoInfo* info)
 {
-    return GstTest::SamplePtr(
-        GstTest::makeVideoSample(GST_VIDEO_FORMAT_NV12, kFrameSize.width(), kFrameSize.height(), info));
+    return GstTest::SamplePtr(GstTest::makeVideoSample(GST_VIDEO_FORMAT_NV12, kFrameSize.width(), kFrameSize.height(), info));
 }
 
 }  // namespace
@@ -83,8 +82,7 @@ void GstHwFrameTexturesTest::_testHwFrameTexturesNeedEveryPlane()
     const quint64 mapFailedBefore = count(GstHwPathTelemetry::HwFallbackReason::MapFailed);
 
     if (!wrapped) {
-        expectLogMessage("Video.GStreamer.Test.HwFrameTextures", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("createFrom failed")));
+        expectLogMessage("Video.GStreamer.Test.HwFrameTextures", QtWarningMsg, QRegularExpression(QStringLiteral("createFrom failed")));
     }
     QVideoFrameTexturesUPtr old;
     const QVideoFrameTexturesUPtr textures = frame.mapTextures(*rhi, old);
@@ -103,8 +101,7 @@ void GstHwFrameTexturesTest::_testHwFrameTexturesNeedEveryPlane()
     // The cause is warned of once, and again once the GPU caches were reset: a new device may fail anew.
     QVERIFY(!frame.mapTextures(*rhi, old));
     GstHw::rearmOnceLatches();
-    expectLogMessage("Video.GStreamer.Test.HwFrameTextures", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("createFrom failed")));
+    expectLogMessage("Video.GStreamer.Test.HwFrameTextures", QtWarningMsg, QRegularExpression(QStringLiteral("createFrom failed")));
     QVERIFY(!frame.mapTextures(*rhi, old));
     verifyExpectedLogMessage();
 }
@@ -144,4 +141,4 @@ void GstHwFrameTexturesTest::_testHwFrameTexturesKeepSampleUntilDestroyed()
     QVERIFY2(sampleReleased, "Destroying the textures must release the frame's sample");
 }
 
-UT_REGISTER_TEST(GstHwFrameTexturesTest, TestLabel::Unit)
+UT_REGISTER_TEST(GstHwFrameTexturesTest)

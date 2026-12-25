@@ -15,5 +15,4 @@ public:
     DEFINE_SETTING_NAME_GROUP()
 
     DEFINE_SETTINGFACT(maxCacheDiskSize)
-    DEFINE_SETTINGFACT(maxCacheMemorySize)
 };

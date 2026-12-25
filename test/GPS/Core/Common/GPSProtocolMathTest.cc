@@ -1,5 +1,6 @@
 #include "GPSProtocolMathTest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <ctime>
@@ -17,8 +18,7 @@ void GPSProtocolMathTest::_ecefConversion_data()
     QTest::newRow("equator") << GPSEllipsoidPosition{0, 0, 0} << 6378137.0 << 0.0 << 0.0;
     QTest::newRow("equator-east-height") << GPSEllipsoidPosition{0, 90, 100} << 0.0 << 6378237.0 << 0.0;
     QTest::newRow("north-pole") << GPSEllipsoidPosition{90, 45, 0} << 0.0 << 0.0 << 6356752.314245;
-    QTest::newRow("south-pole-below-ellipsoid")
-        << GPSEllipsoidPosition{-90, -120, -30} << 0.0 << 0.0 << -6356722.314245;
+    QTest::newRow("south-pole-below-ellipsoid") << GPSEllipsoidPosition{-90, -120, -30} << 0.0 << 0.0 << -6356722.314245;
     QTest::newRow("oblique") << GPSEllipsoidPosition{45, 45, 0} << 3194419.145061 << 3194419.145061 << 4487348.408866;
     QTest::newRow("antimeridian") << GPSEllipsoidPosition{0, 180, -30} << -6378107.0 << 0.0 << 0.0;
     QTest::newRow("unknown") << GPSEllipsoidPosition{} << qQNaN() << qQNaN() << qQNaN();
@@ -51,14 +51,71 @@ void GPSProtocolMathTest::_ecefConversion()
     QVERIFY(std::abs(restored.altitudeMeters - position.altitudeMeters) < 0.00001f);
 }
 
+void GPSProtocolMathTest::_degreesE7_data()
+{
+    QTest::addColumn<int32_t>("value");
+    QTest::newRow("zero") << int32_t{0};
+    QTest::newRow("largest") << int32_t{1800000000};
+    QTest::newRow("smallest") << int32_t{-1800000000};
+    // Multiplying its degrees by 1e7 gives slightly less, which truncation would turn into -899999998.
+    QTest::newRow("rounded") << int32_t{-899999999};
+}
+
+void GPSProtocolMathTest::_degreesE7()
+{
+    QFETCH(int32_t, value);
+    QCOMPARE(GPSProtocolMath::degreesToE7(GPSProtocolMath::degreesFromE7(value)), value);
+}
+
+void GPSProtocolMathTest::_fixedBaseCheck_data()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<GPSEllipsoidPosition>("fixed");
+    QTest::addColumn<GPSEllipsoidPosition>("own");
+    QTest::addColumn<Result>("result");
+    QTest::addColumn<double>("apart");
+    const GPSEllipsoidPosition fixed{47, 8, 500};
+    QTest::newRow("same") << fixed << GPSEllipsoidPosition{47, 8, 500} << Result::Plausible << 0.0;
+    QTest::newRow("within-reach") << fixed << GPSEllipsoidPosition{47, 8, 549} << Result::Plausible << 49.0;
+    QTest::newRow("beyond-reach") << fixed << GPSEllipsoidPosition{47, 8, 551} << Result::Implausible << 51.0;
+    QTest::newRow("height-below") << fixed << GPSEllipsoidPosition{47, 8, 440} << Result::Implausible << 60.0;
+    QTest::newRow("across-the-street") << fixed << GPSEllipsoidPosition{47.0004, 8, 500} << Result::Plausible << 44.472;
+    QTest::newRow("next-village") << fixed << GPSEllipsoidPosition{47.02, 8, 500} << Result::Implausible << 2223.6;
+    QTest::newRow("wrong-longitude-sign") << fixed << GPSEllipsoidPosition{47, -8, 500} << Result::Implausible << 1213041.0;
+    QTest::newRow("at-limit") << fixed << GPSEllipsoidPosition{47, 8, 550} << Result::Plausible << 50.0;
+    QTest::newRow("missing-fixed-height") << GPSEllipsoidPosition{47, 8, qQNaN()} << fixed << Result::Unchecked << qQNaN();
+    const double maxHeight = (std::numeric_limits<double>::max)();
+    QTest::newRow("distance-overflow") << GPSEllipsoidPosition{0, 0, maxHeight} << GPSEllipsoidPosition{0, 180, maxHeight} << Result::Unchecked << qQNaN();
+    QTest::newRow("invalid-latitude") << fixed << GPSEllipsoidPosition{123, 8, 500} << Result::Unchecked << qQNaN();
+    QTest::newRow("invalid-longitude") << fixed << GPSEllipsoidPosition{47, 368, 500} << Result::Unchecked << qQNaN();
+    QTest::newRow("no-position") << fixed << GPSEllipsoidPosition{} << Result::Unchecked << qQNaN();
+    QTest::newRow("antimeridian") << GPSEllipsoidPosition{0, 179.9999, 0} << GPSEllipsoidPosition{0, -179.9999, 0} << Result::Plausible << 22.264;
+    QTest::newRow("across-north-pole") << GPSEllipsoidPosition{89.9999, 0, 0} << GPSEllipsoidPosition{89.9999, 180, 0} << Result::Plausible << 22.339;
+    QTest::newRow("across-south-pole") << GPSEllipsoidPosition{-89.999, -90, 0} << GPSEllipsoidPosition{-89.999, 90, 0} << Result::Implausible << 223.388;
+}
+
+void GPSProtocolMathTest::_fixedBaseCheck()
+{
+    QFETCH(GPSEllipsoidPosition, fixed);
+    QFETCH(GPSEllipsoidPosition, own);
+    QFETCH(GPSFixedBaseCheck::Result, result);
+    QFETCH(double, apart);
+    const GPSFixedBaseCheck check = GPSProtocolMath::checkFixedBase(fixed, own);
+    QCOMPARE(check.result, result);
+    if (std::isnan(apart)) {
+        QVERIFY(std::isnan(check.distanceMeters));
+    } else {
+        // The far distances are as good as their figures.
+        QVERIFY2(std::abs(check.distanceMeters - apart) <= (std::max) (0.01, apart * 1e-4), qPrintable(QString::number(check.distanceMeters, 'f', 3)));
+    }
+}
+
 void GPSProtocolMathTest::_utcMicroseconds_data()
 {
     QTest::addColumn<QList<int>>("calendar");
     QTest::addColumn<int>("nanoseconds");
     QTest::addColumn<qint64>("epoch");
-    const auto row = [](const char* name, QList<int> calendar, int nanoseconds, qint64 epoch) {
-        QTest::newRow(name) << calendar << nanoseconds << epoch;
-    };
+    const auto row = [](const char* name, QList<int> calendar, int nanoseconds, qint64 epoch) { QTest::newRow(name) << calendar << nanoseconds << epoch; };
     // 2026-07-12T23:00:00Z is 1783897200 s after the epoch.
     row("sub-second", {2026, 7, 12, 23, 0, 0}, 250000000, 1783897200);
     row("negative-sub-second", {2026, 7, 12, 23, 0, 0}, -1000, 1783897200);
@@ -85,12 +142,9 @@ void GPSProtocolMathTest::_utcMicroseconds()
     QFETCH(int, nanoseconds);
     QFETCH(qint64, epoch);
     // Dates the platform's time_t cannot hold are unknown.
-    const bool representable =
-        static_cast<uint64_t>(epoch) <= static_cast<uint64_t>((std::numeric_limits<time_t>::max)());
+    const bool representable = static_cast<uint64_t>(epoch) <= static_cast<uint64_t>((std::numeric_limits<time_t>::max)());
     const quint64 expected = epoch > 0 && representable ? quint64(epoch) * 1000000ULL + nanoseconds / 1000 : 0;
-    QCOMPARE(GPSProtocolMath::utcMicroseconds(calendar[0], calendar[1], calendar[2], calendar[3], calendar[4],
-                                              calendar[5], nanoseconds),
-             expected);
+    QCOMPARE(GPSProtocolMath::utcMicroseconds(calendar[0], calendar[1], calendar[2], calendar[3], calendar[4], calendar[5], nanoseconds), expected);
 }
 
 void GPSProtocolMathTest::_towAdvances_data()
@@ -152,4 +206,4 @@ void GPSProtocolMathTest::_fixedDecimals()
     QCOMPARE(gpsFixedDecimal(value, decimals), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolMathTest, TestLabel::Unit)
+UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolMathTest)

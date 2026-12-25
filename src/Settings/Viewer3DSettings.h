@@ -12,7 +12,8 @@ class Viewer3DSettings : public SettingsGroup
 public:
     Viewer3DSettings(QObject* parent = nullptr);
 
-    enum MapProvider {
+    enum MapProvider
+    {
         MapProviderOSM = 0,
     };
     Q_ENUM(MapProvider)

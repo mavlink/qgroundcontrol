@@ -19,7 +19,10 @@ class PatchTextureData : public QQuick3DTextureData
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // clang-format off
     Q_PROPERTY(QImage image READ image WRITE setImage NOTIFY imageChanged)
+    // clang-format on
 
 public:
     explicit PatchTextureData(QQuick3DObject* parent = nullptr);

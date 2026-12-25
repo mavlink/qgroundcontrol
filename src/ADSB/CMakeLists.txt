@@ -3,7 +3,8 @@
 # Automatic Dependent Surveillance-Broadcast for air traffic awareness
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         ADSBTCPLink.cc
         ADSBTCPLink.h

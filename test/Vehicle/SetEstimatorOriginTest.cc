@@ -7,11 +7,13 @@
 #include "Vehicle.h"
 
 namespace {
+
 using CommandSupportedResult = FirmwarePluginInstanceData::CommandSupportedResult;
 
 // Arbitrary valid origin (Zurich) used for all cases.
 const QGeoCoordinate kOrigin(47.3977419, 8.5455938, 488.0);
-}
+
+}  // namespace
 
 /// When the command is already known to be unsupported, setEstimatorOrigin must skip the
 /// command entirely and send the deprecated SET_GPS_GLOBAL_ORIGIN message directly.
@@ -27,8 +29,7 @@ void SetEstimatorOriginTest::_cachedUnsupported_sendsLegacyMessageOnly()
     _mockLink->clearReceivedMavlinkMessageCounts();
     _vehicle->setEstimatorOrigin(kOrigin);
 
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1,
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1, TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN), 0);
 }
 
@@ -46,8 +47,7 @@ void SetEstimatorOriginTest::_cachedSupported_sendsCommandIntOnly()
     _mockLink->clearReceivedMavlinkMessageCounts();
     _vehicle->setEstimatorOrigin(kOrigin);
 
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN) == 1,
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN) == 1, TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN), 0);
     // The cached-supported path installs no fallback handler, so the vehicle's UNSUPPORTED ack
     // must not re-cache the command or trigger the legacy message.
@@ -69,8 +69,7 @@ void SetEstimatorOriginTest::_probeUnsupported_fallsBackAndCachesUnsupported()
     _vehicle->setEstimatorOrigin(kOrigin);
 
     // Probe goes out as a COMMAND_INT, then the legacy message is sent once the NAK arrives.
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1,
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1, TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN), 1);
     QVERIFY(instanceData->getCommandSupported(MAV_CMD_DO_SET_GLOBAL_ORIGIN) == CommandSupportedResult::UNSUPPORTED);
 
@@ -80,9 +79,8 @@ void SetEstimatorOriginTest::_probeUnsupported_fallsBackAndCachesUnsupported()
     _mockLink->clearReceivedMavlinkMessageCounts();
     _vehicle->setEstimatorOrigin(kOrigin);
 
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1,
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SET_GPS_GLOBAL_ORIGIN) == 1, TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_GLOBAL_ORIGIN), 0);
 }
 
-UT_REGISTER_TEST(SetEstimatorOriginTest, TestLabel::Integration, TestLabel::Vehicle)
+UT_REGISTER_TEST(SetEstimatorOriginTest)

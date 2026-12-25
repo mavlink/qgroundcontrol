@@ -82,8 +82,7 @@ inline std::vector<uint8_t> ubxFrame(uint16_t message, std::span<const uint8_t> 
         ModelViolations::record("UBX payload too large");
         return {};
     }
-    std::vector<uint8_t> result{
-        0xb5, 0x62, uint8_t(message), uint8_t(message >> 8), uint8_t(payload.size()), uint8_t(payload.size() >> 8)};
+    std::vector<uint8_t> result{0xb5, 0x62, uint8_t(message), uint8_t(message >> 8), uint8_t(payload.size()), uint8_t(payload.size() >> 8)};
     result.insert(result.end(), payload.begin(), payload.end());
     result.insert(result.end(), {0, 0});
     ubxChecksum(result);
@@ -130,8 +129,7 @@ inline std::vector<uint8_t> rtcmPacket(std::string_view payload)
     return rtcmPacket({reinterpret_cast<const uint8_t*>(payload.data()), payload.size()});
 }
 
-inline std::vector<uint8_t> sbfBlock(uint16_t id, std::span<const uint8_t> payload, uint32_t tow = 0,
-                                     uint16_t week = 2435)
+inline std::vector<uint8_t> sbfBlock(uint16_t id, std::span<const uint8_t> payload, uint32_t tow = 0, uint16_t week = 2435)
 {
     if (payload.size() > UINT16_MAX - 14) {
         ModelViolations::record("SBF payload too large");
@@ -176,6 +174,18 @@ inline QByteArray ubxBytes(uint16_t message, std::initializer_list<uint8_t> payl
 inline QByteArray rtcmBytes(QByteArrayView payload)
 {
     return toByteArray(rtcmPacket({reinterpret_cast<const uint8_t*>(payload.data()), size_t(payload.size())}));
+}
+
+/// Recorded u-blox station announcement from fixtures/mixed.gps.
+inline QByteArray rtcmStation1005()
+{
+    return QByteArray::fromHex("d300133ed000038a58d9493c872f34109d07d6af48205ad7f7");
+}
+
+/// Sydney reference point with a 3.2769 m antenna height and the adjacent indicator bits set.
+inline QByteArray rtcmStation1006()
+{
+    return rtcmBytes(QByteArray::fromHex("3eeffffff52eb688dac5f1d7e7e6f7c55452398001"));
 }
 
 /// An RTCM3 frame of message @a messageId whose payload carries @a extraPayloadBytes counting bytes after the ID.
