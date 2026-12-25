@@ -1180,7 +1180,7 @@
             "friendlyEdit":         true,
             "category":             "Advanced",
             "param1": {
-                "label":            "Rewind distance",
+                "label":            "Rewind dist",
                 "units":            "m",
                 "default":          0,
                 "decimalPlaces":    1,

@@ -167,6 +167,7 @@ Rectangle {
                         Layout.fillWidth: true
                         label: object.name
                         fact: object
+                        compact: true
                         enabled: !object.readOnly
                         warnOnUserMinMaxInvalid: false
                     }
@@ -179,6 +180,7 @@ Rectangle {
                         Layout.fillWidth: true
                         label: object.name
                         fact: object
+                        compact: true
                         showEnableCheckbox: true
                         enableCheckBoxChecked: !isNaN(object.rawValue)
                         warnOnUserMinMaxInvalid: false
@@ -250,6 +252,7 @@ Rectangle {
                         Layout.fillWidth: true
                         label: object.name
                         fact: object
+                        compact: true
                         enabled: !object.readOnly
                         warnOnUserMinMaxInvalid: false
                     }
@@ -262,6 +265,7 @@ Rectangle {
                         Layout.fillWidth: true
                         label: object.name
                         fact: object
+                        compact: true
                         showEnableCheckbox: true
                         enableCheckBoxChecked: !isNaN(object.rawValue)
                         warnOnUserMinMaxInvalid: false
