@@ -79,6 +79,22 @@ double ScreenToolsController::defaultFontDescent(int pointSize)
     return QFontMetrics(QFont(normalFontFamily(), pointSize)).descent();
 }
 
+int ScreenToolsController::androidFontPointSize(double pixelDensity)
+{
+    // Limits the effect of devices which report a wrong screen size
+    constexpr int kMinPointSize = 11;
+    constexpr int kMaxPointSize = 14;
+    // The density at which one device independent pixel, and so one point, is its nominal 1/160 inch
+    constexpr double kNominalPixelDensity = 160.0 / 25.4;
+
+    if (pixelDensity <= 0.0) {
+        return kMaxPointSize;
+    }
+
+    // Whole points, so that a small error in the reported density does not change the layout
+    return qBound(kMinPointSize, qRound(kMaxPointSize * pixelDensity / kNominalPixelDensity), kMaxPointSize);
+}
+
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
 bool ScreenToolsController::fakeMobile()
 {

@@ -38,6 +38,12 @@ public:
     // QFontMetrics::descent for default font
     Q_INVOKABLE static double defaultFontDescent(int pointSize);
 
+    /// Default font size, within 11 to 14 points, which gives text the same physical height on Android screens. Android
+    /// scales point sizes by its density setting, which on some devices is well above or below the real density of the
+    /// screen.
+    ///     @param pixelDensity Device independent pixels per millimeter of the screen
+    Q_INVOKABLE static int androidFontPointSize(double pixelDensity);
+
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     static bool isMobile() { return true; }
     static bool fakeMobile() { return false; }

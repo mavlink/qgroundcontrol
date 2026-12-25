@@ -22,6 +22,7 @@ add_qgc_test_suites(
     QmlObjectListModelTest
     QmlUnitsConversionTest
     RCToParamDialogControllerTest
+    ScreenToolsControllerTest
     LABELS Unit
 )
 add_qgc_test(RCToParamDialogControllerVehicleTest LABELS Integration Vehicle)
