@@ -48,6 +48,7 @@ bool hasVisibleContent(QQuickItem* item)
 
 void VehicleConfigUITestBase::navigateToConfigureView()
 {
+    QVERIFY(widenWindowForSidebar());
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewConfigure")), "Failed to navigate to Configure view");
     QTest::qWait(_viewDelay);
 

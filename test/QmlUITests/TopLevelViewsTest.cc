@@ -399,6 +399,7 @@ void TopLevelViewsTest::_testVehicleConfigDividersNoVehicle()
 {
     QVERIFY_NO_FAILURE(startUI());
 
+    QVERIFY(widenWindowForSidebar());
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewConfigure")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root")));
 

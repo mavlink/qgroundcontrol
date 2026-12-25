@@ -115,6 +115,52 @@ void PX4VehicleConfigUITest::_testSearchMatchesComponentKeywords()
         });
 }
 
+// Just below the width where the sidebar hides, the page gets its space: the sidebar covers the page only while it is
+// open, and the rows keep their cells below their title.
+void PX4VehicleConfigUITest::_testNarrowViewHidesSidebar()
+{
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+                        QVERIFY_NO_FAILURE(navigateToConfigureView());
+                        QQuickItem* const sidebar = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_sidebar"));
+                        QVERIFY(sidebar);
+                        QVERIFY(setWindowWidth(narrowViewWidth() - 1));
+                        QVERIFY2(!sidebar->isVisible(), "Sidebar slides over the page when the view gets narrow");
+                        const QQuickItem* const title = findVisibleItem(_rootItem, QStringLiteral("toolbar_drawerTitle"));
+                        QVERIFY(title);
+                        QCOMPARE(title->property("text").toString(), QStringLiteral("Overview"));
+
+                        const auto openSidebar = [&] {
+                            QVERIFY(clickButton(QStringLiteral("toolbar_sidebarButton")));
+                            QTRY_VERIFY_WITH_TIMEOUT(sidebar->isVisible() && (sidebar->x() > 0), TestTimeout::shortMs());
+                        };
+
+                        QVERIFY_NO_FAILURE(openSidebar());
+                        QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_comp_Battery")));
+                        QTRY_VERIFY_WITH_TIMEOUT(!sidebar->isVisible(), TestTimeout::shortMs());
+
+                        const QQuickItem* const batteryRow = findVisibleItem(_rootItem, QStringLiteral("battery_row_battery2"));
+                        QVERIFY(batteryRow);
+                        QVERIFY2(batteryRow->property("_stacked").toBool(), "Cells are beside the row title");
+                        QCOMPARE(title->property("text").toString(), QStringLiteral("Battery"));
+
+                        QVERIFY_NO_FAILURE(openSidebar());
+                        QVERIFY(clickItemFraction(QStringLiteral("vehicleConfig_sidebarScrim"), 0.9, 0.5));
+                        QTRY_VERIFY_WITH_TIMEOUT(!sidebar->isVisible(), TestTimeout::shortMs());
+
+                        // The shortcut is Android-only; enable it to drive the real key routing here.
+                        QObject* const backShortcut = _window->findChild<QObject*>(QStringLiteral("androidBackShortcut"));
+                        QVERIFY(backShortcut);
+                        QVERIFY(backShortcut->setProperty("enabled", true));
+                        _window->requestActivate();
+                        QVERIFY(QTest::qWaitForWindowActive(_window, TestTimeout::mediumMs()));
+                        QVERIFY_NO_FAILURE(openSidebar());
+                        QTest::keyClick(_window, Qt::Key_Back);
+                        QTRY_VERIFY_WITH_TIMEOUT(!sidebar->isVisible(), TestTimeout::shortMs());
+                        QVERIFY2(!_window->property("_reentrantCloseGuard").toBool(), "Back with the sidebar open started the close checks");
+                    });
+}
+
 // Cycle through the axis buttons on a PID tuning tab. Each click exercises
 // the LineSeries remove/re-add path on GraphsView; qWait lets the polish pass run.
 void PX4VehicleConfigUITest::_cycleAxisButtons(const QStringList& axisNames)

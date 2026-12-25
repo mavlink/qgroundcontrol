@@ -150,6 +150,18 @@ protected:
     /// Convenience: findVisibleItemScrolled() followed by clickButton().
     bool clickButtonScrolled(const QString& objectName, const QString& flickableObjectName);
 
+    /// Resize the main window to \a width, below its minimum if needed, and wait for the UI to follow. Returns false
+    /// after recording a test failure.
+    bool setWindowWidth(int width);
+
+    /// ScreenTools.narrowViewWidth rounded up: the smallest window width at which Vehicle Configuration shows its
+    /// sidebar beside the page. Returns 0 after recording a test failure.
+    int narrowViewWidth();
+
+    /// Widen the main window if Vehicle Configuration would hide its sidebar. The offscreen screen is 800 pixels wide,
+    /// which is above or below that limit depending on the platform's font.
+    bool widenWindowForSidebar();
+
     /// Open the toolbar Q-logo tool-select dropdown and click the entry with
     /// objectName \a viewObjectName (e.g. "toolbar_viewPlan", "toolbar_viewClose").
     /// Clicks the Q logo, waits up to \a timeoutMs for the entry to appear, then

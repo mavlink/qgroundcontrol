@@ -21,7 +21,7 @@ protected:
     virtual QString languageAnchorObjectName() const;
 
     /// Navigate from the Fly view to the Configure view and wait for
-    /// vehicleConfig_root to appear.
+    /// vehicleConfig_root to appear, in a window wide enough to show the sidebar.
     void navigateToConfigureView();
 
     /// Click the vehicle config sidebar button with \a objectName (component or

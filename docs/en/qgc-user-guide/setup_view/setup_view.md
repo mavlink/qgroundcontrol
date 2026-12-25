@@ -14,6 +14,8 @@ Use the **search bar** at the top of the configuration sidebar to find any setti
 
 To the left of the screen are the available configuration pages. A page is marked with a red icon if there are still settings needed to be adjusted/specified. You should not fly if any of these are red.
 
+On narrow screens this list is hidden to leave more room for the page. Use the menu button in the toolbar to open it.
+
 ::: info
 The set of pages shown and the contents of each page may differ based on whether the vehicle is running PX4, ArduPilot or Betaflight firmware.
 :::
