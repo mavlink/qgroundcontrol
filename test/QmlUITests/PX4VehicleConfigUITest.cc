@@ -85,7 +85,7 @@ void PX4VehicleConfigUITest::_testSidebarDividers()
                     });
 }
 
-// Row-based pages have no vehicleConfigJson() sections, so search relies on their component-level keywords.
+// Search matches a component on its keywords as well as its name.
 void PX4VehicleConfigUITest::_testSearchMatchesComponentKeywords()
 {
     runWithMockLink(

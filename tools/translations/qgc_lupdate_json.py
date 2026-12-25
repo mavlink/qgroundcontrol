@@ -22,7 +22,6 @@ DISAMBIGUATION_PREFIX = "#loc.disambiguation#"
 FILE_TYPE_DEFAULTS: dict[str, tuple[str, str]] = {
     "MavCmdInfo": ("label,enumStrings,friendlyName,description,category", "rawName,comment"),
     "FactMetaData": ("shortDesc,longDesc,enumStrings,label,keywords", "name"),
-    "VehicleConfig": ("title,label,text,heading,keywords", "title"),
     "SettingsUI": ("heading,sectionName,label,text,placeholder,keywords", "heading,sectionName"),
     "SettingsPages": ("name", "name"),
 }

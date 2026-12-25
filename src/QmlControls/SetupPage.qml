@@ -16,23 +16,9 @@ Item {
     property real   availableHeight:        height - pageLoader.y
     property bool   showAdvanced:           false
     property alias  advanced:               advancedCheckBox.checked
-    property string sectionIdFilter:        ""
 
     function scrollToTop() {
         pageFlickable.contentY = 0
-    }
-
-    function sectionVisible(sectionId) {
-        if (pageLoader.item && typeof pageLoader.item.sectionVisible === "function") {
-            return pageLoader.item.sectionVisible(sectionId)
-        }
-        return true
-    }
-
-    onSectionIdFilterChanged: {
-        if (pageLoader.item && typeof pageLoader.item.sectionIdFilter !== "undefined") {
-            pageLoader.item.sectionIdFilter = sectionIdFilter
-        }
     }
 
     property bool   _vehicleArmed:          globals.activeVehicle ? globals.activeVehicle.armed : false
@@ -45,9 +31,6 @@ Item {
     Component.onCompleted: {
         if(pageLoader.item && pageLoader.item.setupPageCompleted) {
             pageLoader.item.setupPageCompleted()
-        }
-        if (pageLoader.item && typeof pageLoader.item.sectionIdFilter !== "undefined") {
-            pageLoader.item.sectionIdFilter = sectionIdFilter
         }
     }
 

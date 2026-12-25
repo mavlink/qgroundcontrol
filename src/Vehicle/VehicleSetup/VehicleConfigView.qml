@@ -31,13 +31,10 @@ Rectangle {
     property bool   _fullParameterVehicleAvailable: _activeVehicle && QGroundControl.multiVehicleManager.parameterReadyVehicleAvailable && !_activeVehicle.parameterManager.missingParameters
     property var    _corePlugin:                    QGroundControl.corePlugin
 
-    // Tree view state
+    // Sidebar state
     property int    _selectedComponentIndex: -1     // -1 = summary or special button
-    property int    _selectedSectionIndex:   -1
     property string _selectedSpecial:        ""     // "summary", "parameters", "firmware", "opticalflow"
     property bool   _showingPrereqMessage:   false  // Panel area shows prerequisite message instead of selected component
-    property var    _expandedComponents:     ({})
-    property int    _expandedRevision:       0
     property string _searchQuery:            ""
     property real   _fullListWidth:          0      // Button column width with no search active
 
@@ -47,98 +44,16 @@ Rectangle {
         restoreMode: Binding.RestoreNone
     }
 
-    function _setExpanded(compIndex, value) {
-        _expandedComponents[compIndex] = value
-        _expandedRevision++
-    }
-
-    function _isExpanded(compIndex) {
-        void _expandedRevision
-        return !!_expandedComponents[compIndex]
-    }
-
-    /// Translated display name for a section ID. JSON-driven components translate via the JSON
-    /// filename context; hand-coded components provide sectionDisplayName().
-    function _sectionDisplayName(component, sectionId) {
-        let context = _translationContext(component)
-        if (context) {
-            return qsTranslate(context, sectionId)
-        }
-        if (component && typeof component.sectionDisplayName === "function") {
-            return component.sectionDisplayName(sectionId)
-        }
-        return sectionId
-    }
-
-    /// Get the section ID for a sidebar entry.
-    function _sectionId(compIndex, sectionIndex) {
-        if (sectionIndex < 0 || !_fullParameterVehicleAvailable) return ""
-        var components = _activeVehicle.autopilotPlugin.vehicleComponents
-        if (compIndex < 0 || compIndex >= components.length) return ""
-        var secs = components[compIndex].sectionIds
-        if (sectionIndex < secs.length) return secs[sectionIndex]
-        return ""
-    }
-
-    /// Extract the translation context (JSON filename) from a component.
-    function _translationContext(component) {
-        if (!component || !component.vehicleConfigJson) return ""
-        var path = component.vehicleConfigJson.toString()
-        var slash = path.lastIndexOf("/")
-        return slash >= 0 ? path.substring(slash + 1) : path
-    }
-
     function _componentMatchesSearch(component) {
         if (_searchQuery.trim() === "") return true
         var query = _searchQuery.toLowerCase().trim()
         if (component.name.toLowerCase().indexOf(query) !== -1) return true
-        var context = _translationContext(component)
-        var secs = component.sectionIds
-        if (secs) {
-            for (var i = 0; i < secs.length; i++) {
-                if (secs[i].toLowerCase().indexOf(query) !== -1) return true
-                let displayName = _sectionDisplayName(component, secs[i])
-                if (displayName !== secs[i] && displayName.toLowerCase().indexOf(query) !== -1) {
-                    return true
-                }
-            }
-        }
-        var keywords = component.sectionKeywords
-        if (keywords) {
-            for (var key in keywords) {
-                var terms = keywords[key]
-                for (var j = 0; j < terms.length; j++) {
-                    if (terms[j].toLowerCase().indexOf(query) !== -1) return true
-                    if (context && qsTranslate(context, terms[j]).toLowerCase().indexOf(query) !== -1) return true
-                }
-            }
-        }
         var componentKeywords = component.searchKeywords
         if (componentKeywords) {
             for (var k = 0; k < componentKeywords.length; k++) {
                 if (componentKeywords[k].toLowerCase().indexOf(query) !== -1) {
                     return true
                 }
-            }
-        }
-        return false
-    }
-
-    function _sectionMatchesSearch(component, sectionId) {
-        if (_searchQuery.trim() === "") return true
-        var query = _searchQuery.toLowerCase().trim()
-        if (sectionId.toLowerCase().indexOf(query) !== -1) return true
-        var context = _translationContext(component)
-        let displayName = _sectionDisplayName(component, sectionId)
-        if (displayName !== sectionId && displayName.toLowerCase().indexOf(query) !== -1) {
-            return true
-        }
-        var keywords = component.sectionKeywords
-        if (keywords && keywords[sectionId]) {
-            var terms = keywords[sectionId]
-            for (var i = 0; i < terms.length; i++) {
-                if (terms[i].toLowerCase().indexOf(query) !== -1) return true
-                if (context && qsTranslate(context, terms[i]).toLowerCase().indexOf(query) !== -1) return true
             }
         }
         return false
@@ -167,7 +82,6 @@ Rectangle {
     function _showSummaryPanel() {
         _selectedSpecial = "summary"
         _selectedComponentIndex = -1
-        _selectedSectionIndex = -1
         if (_fullParameterVehicleAvailable) {
             if (_activeVehicle.autopilotPlugin.vehicleComponents.length === 0) {
                 panelLoader.setSourceComponent(noComponentsVehicleSummaryComponent)
@@ -188,12 +102,11 @@ Rectangle {
         if (mainWindow.allowViewSwitch()) {
             _selectedSpecial = specialName
             _selectedComponentIndex = -1
-            _selectedSectionIndex = -1
             panelLoader.setSource(qmlSource)
         }
     }
 
-    function _navigateToComponent(compIndex, sectionIndex) {
+    function _navigateToComponent(compIndex) {
         if (!mainWindow.allowViewSwitch()) return
         if (!_fullParameterVehicleAvailable) return
 
@@ -203,17 +116,11 @@ Rectangle {
 
         _selectedSpecial = ""
 
-        // If component opts in and root was clicked, auto-select first section
-        if (sectionIndex < 0 && vehicleComponent.showFirstSectionOnRootClick && vehicleComponent.sectionIds.length > 0) {
-            sectionIndex = 0
-        }
-        _selectedSectionIndex = sectionIndex
-
         var autopilotPlugin = _activeVehicle.autopilotPlugin
         var prereq = autopilotPlugin.prerequisiteSetup(vehicleComponent)
         if (prereq !== "") {
-            // Selection state still updates so the tree expands and highlights
-            // normally; only the panel area shows the prerequisite message
+            // Selection state still updates so the sidebar highlights normally;
+            // only the panel area shows the prerequisite message
             _selectedComponentIndex = compIndex
             _showingPrereqMessage = true
             _messagePanelText = qsTr("%1 setup must be completed prior to %2 setup.").arg(prereq).arg(vehicleComponent.name)
@@ -225,11 +132,6 @@ Rectangle {
             _selectedComponentIndex = compIndex
             _showingPrereqMessage = false
             panelLoader.setSource(vehicleComponent.setupSource, vehicleComponent)
-        }
-
-        // Apply section filter
-        if (panelLoader.item && typeof panelLoader.item.sectionIdFilter !== "undefined") {
-            panelLoader.item.sectionIdFilter = _sectionId(compIndex, sectionIndex)
         }
     }
 
@@ -244,7 +146,7 @@ Rectangle {
         var components = _activeVehicle.autopilotPlugin.vehicleComponents
         for (var i = 0; i < components.length; i++) {
             if (components[i] === vehicleComponent) {
-                _navigateToComponent(i, -1)
+                _navigateToComponent(i)
                 return
             }
         }
@@ -266,15 +168,6 @@ Rectangle {
         function onParameterReadyVehicleAvailableChanged(parametersReady) {
             if (parametersReady || _selectedSpecial === "summary" || _selectedSpecial !== "firmware") {
                 _showSummaryPanel()
-            }
-        }
-    }
-
-    Connections {
-        target: panelLoader
-        function onLoaded() {
-            if (panelLoader.item && typeof panelLoader.item.sectionIdFilter !== "undefined") {
-                panelLoader.item.sectionIdFilter = _sectionId(_selectedComponentIndex, _selectedSectionIndex)
             }
         }
     }
@@ -437,134 +330,23 @@ Rectangle {
                                  parametersButton.visible || firmwareButton.visible)
                 }
 
-                // Vehicle component tree
                 Repeater {
-                    id:     componentRepeater
-                    model:  _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : 0
+                    model: _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : 0
 
-                    ColumnLayout {
-                        id:             compColumn
-                        spacing:        0
+                    ConfigButton {
+                        id: componentButton
+                        objectName: "vehicleConfig_comp_" + text.replace(/ /g, "")
                         Layout.fillWidth: true
+                        icon.source: modelData ? modelData.iconResource : ""
+                        setupComplete: modelData ? modelData.setupComplete : true
+                        text: modelData ? modelData.name : ""
+                        checked: vehicleConfigView._selectedComponentIndex === index && vehicleConfigView._selectedSpecial === ""
+                        visible: vehicleConfigView._componentVisible(modelData)
 
                         required property int index
                         required property var modelData
 
-                        property var    comp:           modelData
-                        property string compName:       comp ? comp.name : ""
-                        property var    compSectionIds: comp ? comp.sectionIds : []
-                        property bool   isSelected:     vehicleConfigView._selectedComponentIndex === index && vehicleConfigView._selectedSpecial === ""
-                        property bool   hasSections:    compSectionIds.length > 1
-                        property bool   isSearching:    vehicleConfigView._searchQuery.trim() !== ""
-                        property bool   matchesSearch:  comp ? vehicleConfigView._componentMatchesSearch(comp) : false
-                        property bool   isExpanded:     hasSections && (isSearching ? matchesSearch : vehicleConfigView._isExpanded(index))
-
-                        visible: vehicleConfigView._componentVisible(comp)
-
-                        ConfigButton {
-                            Layout.fillWidth:   true
-                            objectName:         "vehicleConfig_comp_" + compColumn.compName.replace(/ /g, "")
-                            icon.source:        compColumn.comp ? compColumn.comp.iconResource : ""
-                            setupComplete:      compColumn.comp ? compColumn.comp.setupComplete : true
-                            text:               compColumn.compName
-                            expandable:         compColumn.hasSections
-                            expanded:           compColumn.isExpanded
-                            checked:            compColumn.isSelected && vehicleConfigView._selectedSectionIndex === -1
-
-                            onClicked: {
-                                // Only a click on the already-selected component collapses it
-                                const wasSelected = compColumn.isSelected
-                                vehicleConfigView._navigateToComponent(compColumn.index, -1)
-                                if (compColumn.hasSections) {
-                                    if (wasSelected && compColumn.isExpanded) {
-                                        vehicleConfigView._setExpanded(compColumn.index, false)
-                                    } else if (!compColumn.isExpanded) {
-                                        vehicleConfigView._setExpanded(compColumn.index, true)
-                                    }
-                                }
-                            }
-
-                            onToggleExpand: {
-                                if (!mainWindow.allowViewSwitch()) return
-                                var expanding = !compColumn.isExpanded
-                                vehicleConfigView._setExpanded(compColumn.index, expanding)
-                                if (!expanding && compColumn.isSelected) {
-                                    vehicleConfigView._navigateToComponent(compColumn.index, -1)
-                                }
-                            }
-                        }
-
-                        // Section sub-items
-                        Repeater {
-                            model: compColumn.isExpanded ? compColumn.compSectionIds : []
-
-                            Button {
-                                id:             sectionBtn
-                                objectName:     "vehicleConfig_section_" + modelData.replace(/ /g, "")
-                                Layout.fillWidth: true
-                                padding:        ScreenTools.defaultFontPixelWidth * 0.75
-                                leftPadding:    ScreenTools.defaultFontPixelWidth
-                                hoverEnabled:   !ScreenTools.isMobile
-
-                                property int sectionIndex: index
-                                property bool sectionChecked: compColumn.isSelected && vehicleConfigView._selectedSectionIndex === sectionIndex
-                                property bool sectionSetupComplete: {
-                                    if (!compColumn.comp) {
-                                        return true
-                                    }
-                                    // Referencing comp.setupComplete re-evaluates this binding whenever a
-                                    // setup trigger parameter changes, since sectionSetupComplete() is a
-                                    // plain function call which QML cannot otherwise track
-                                    void compColumn.comp.setupComplete
-                                    return typeof compColumn.comp.sectionSetupComplete === "function"
-                                               ? compColumn.comp.sectionSetupComplete(modelData)
-                                               : true
-                                }
-                                property bool sectionMatchesSearch: {
-                                    if (!compColumn.isSearching) return true
-                                    return vehicleConfigView._sectionMatchesSearch(compColumn.comp, modelData)
-                                }
-                                property bool sectionContentVisible: {
-                                    if (!compColumn.isSelected) return true
-                                    if (!panelLoader.item) return true
-                                    if (typeof panelLoader.item.sectionVisible !== "function") return true
-                                    return panelLoader.item.sectionVisible(modelData)
-                                }
-                                property color textColor: qgcPal.textPrimary
-                                visible: sectionMatchesSearch && sectionContentVisible
-
-                                background: Rectangle {
-                                    color:          sectionBtn.sectionChecked || sectionBtn.pressed ? qgcPal.accentSubtle : (sectionBtn.enabled && sectionBtn.hovered ? qgcPal.windowCard : "transparent")
-                                    border.width:   sectionBtn.sectionChecked || sectionBtn.pressed ? 1 : 0
-                                    border.color:   qgcPal.accent
-                                    radius:         ScreenTools.defaultFontPixelWidth / 2
-                                }
-
-                                contentItem: RowLayout {
-                                    spacing: ScreenTools.defaultFontPixelWidth * 0.5
-
-                                    Rectangle {
-                                        width:   ScreenTools.defaultFontPixelWidth
-                                        height:  width
-                                        radius:  width / 2
-                                        color:   sectionBtn.sectionSetupComplete ? qgcPal.colorGreen : qgcPal.colorOrange
-                                        visible: !sectionBtn.sectionSetupComplete
-                                    }
-
-                                    QGCLabel {
-                                        text:  vehicleConfigView._sectionDisplayName(compColumn.comp, modelData)
-                                        color: sectionBtn.textColor
-                                        font.pointSize: ScreenTools.defaultFontPointSize * 0.9
-                                        horizontalAlignment: Text.AlignLeft
-                                        Layout.fillWidth: true
-                                    }
-                                }
-
-                                onClicked: {
-                                    vehicleConfigView._navigateToComponent(compColumn.index, sectionIndex)
-                                }
-                            }
-                        }
+                        onClicked: vehicleConfigView._navigateToComponent(componentButton.index)
                     }
                 }
 
