@@ -6,6 +6,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QThread>
+#include <QtCore/QTimer>
 
 #include "QGCLoggingCategory.h"
 #include "SerialPortManager.h"
@@ -164,6 +165,10 @@ void SerialWorker::setupPort()
     (void) connect(_port, &QSerialPort::readyRead, this, &SerialWorker::_onPortReadyRead);
     (void) connect(_port, &QSerialPort::errorOccurred, this, &SerialWorker::_onPortErrorOccurred);
 
+    _firstDataTimer = new QTimer(this);
+    _firstDataTimer->setInterval(FIRST_DATA_READ_INTERVAL);
+    (void) connect(_firstDataTimer, &QTimer::timeout, this, &SerialWorker::_onPortReadyRead);
+
     /* if (SerialLinkLog().isDebugEnabled()) {
         (void) connect(_port, &QSerialPort::bytesWritten, this, &SerialWorker::_onPortBytesWritten);
     } */
@@ -273,6 +278,10 @@ void SerialWorker::_onPortConnected()
     _isConnected = true;
     _errorEmitted = false;
     emit connected();
+
+    // Windows may never announce the data that a USB device sent before or while the port opened, and QSerialPort
+    // does not read until it does. Asking for data makes it read, so ask until the first data arrives.
+    _firstDataTimer->start();
 }
 
 void SerialWorker::_onPortDisconnected()
@@ -281,6 +290,7 @@ void SerialWorker::_onPortDisconnected()
 
     _isConnected = false;
     _errorEmitted = false;
+    _firstDataTimer->stop();
     emit disconnected();
 }
 
@@ -288,6 +298,7 @@ void SerialWorker::_onPortReadyRead()
 {
     const QByteArray data = _port->readAll();
     if (!data.isEmpty()) {
+        _firstDataTimer->stop();
         // qCDebug(SerialLinkLog) << data.size();
         emit dataReceived(data);
     }

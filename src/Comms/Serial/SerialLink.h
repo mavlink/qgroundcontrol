@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 
 #include <QtCore/QString>
 #include <QtSerialPort/QSerialPort>
@@ -10,6 +11,7 @@
 #include "SerialPortManager.h"
 
 class QThread;
+class QTimer;
 
 /// Captured on the application thread; changes take effect on the next connection.
 struct SerialConnectionSettings
@@ -200,11 +202,15 @@ private slots:
 private:
     bool _configurePort();
 
+    /// How often an open port is read without a readyRead until its first data arrives.
+    static constexpr std::chrono::milliseconds FIRST_DATA_READ_INTERVAL{500};
+
     const SerialConnectionSettings _settings;
     const SerialPortManager::ReservationPtr _reservation;
     /// The device opened: the port name's, or where the name led as a link when the port was reserved.
     QString _location;
     QSerialPort* _port = nullptr;
+    QTimer* _firstDataTimer = nullptr;
     std::atomic<bool> _isConnected{false};
     bool _errorEmitted = false;
 };
