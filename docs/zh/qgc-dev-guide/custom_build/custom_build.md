@@ -30,8 +30,9 @@ A custom build can restrict the firmwares QGC exposes to the user by disabling t
 
 - `QGC_DISABLE_APM_PLUGIN_FACTORY` - Don't register the standard ArduPilot plugin factory
 - `QGC_DISABLE_PX4_PLUGIN_FACTORY` - Don't register the standard PX4 plugin factory
+- `QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY` - Don't register the standard Betaflight plugin factory
 
-All firmware plugin code is always compiled into the build. Disabling a factory only removes the firmware from the set returned by `FirmwarePluginManager::supportedFirmwareClasses()`, and the UI adapts at runtime: firmware-specific settings, pickers and pages are hidden for unsupported firmwares. From QML this is available as `QGroundControl.apmFirmwareSupported` and `QGroundControl.px4ProFirmwareSupported`, which you can use in your own custom UI as well. A custom build which implements its own `FirmwarePluginFactory` (see the custom example's PX4-based factory) determines the supported set through the firmware classes its factory reports from `FirmwarePluginFactory::supportedFirmwareClasses()`.
+All firmware plugin code is always compiled into the build. Disabling a factory only removes the firmware from the set returned by `FirmwarePluginManager::supportedFirmwareClasses()`, and the UI adapts at runtime: firmware-specific settings, pickers and pages are hidden for unsupported firmwares. From QML this is available as `QGroundControl.apmFirmwareSupported`, `QGroundControl.betaflightFirmwareSupported` and `QGroundControl.px4ProFirmwareSupported`, which you can use in your own custom UI as well. A custom build which implements its own `FirmwarePluginFactory` (see the custom example's PX4-based factory) determines the supported set through the firmware classes its factory reports from `FirmwarePluginFactory::supportedFirmwareClasses()`.
 
 “高级模式”的概念也是QGC的内部概念。标准的 QGC 构建总是在高级模式下运行。自定义构建总是以常规/非高级模式开始。在构建版本中有一个更简便的开启高级模式的方法，即快速连续点击飞行视图按钮5次。如果您在自定义构建中进行此操作，您将被警告进入高级模式。这里的理念是将普通用户不应接触到的内容隐藏在高级模式之后。例如，商业载具不需要进入面向DIY安装的大多数安装页面。所以自定义构建可以隐藏它。自定义示例代码显示了如何做到这一点。
 

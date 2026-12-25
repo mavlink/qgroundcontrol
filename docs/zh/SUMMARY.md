@@ -64,6 +64,8 @@
       - [ArduCopter 调试](qgc-user-guide/setup_view/tuning_arducopter.md)
       - [ArduSub 调试](qgc-user-guide/setup_view/tuning_ardusub.md)
     - [Vehicle-Specific](qgc-user-guide/setup_view/ardupilot/vehicle_specific.md)
+  - [Betaflight](qgc-user-guide/setup_view/betaflight/index.md)
+    - [Safety](qgc-user-guide/setup_view/betaflight/safety.md)
   - [虚拟操纵杆 (PX4)](qgc-user-guide/settings_view/virtual_joystick.md)
   - [固件](qgc-user-guide/setup_view/firmware.md)
   - [参数](qgc-user-guide/setup_view/parameters.md)

@@ -2,6 +2,7 @@
 
 The _GNSS Receiver_ settings (**SettingsView > GNSS Receiver**) connect an external GNSS receiver over serial, TCP or UDP.
 _QGroundControl_ can configure a supported receiver as an RTK base station whose corrections reach vehicles, or use a receiver's existing output for the ground station position.
+If your RTK base stays on a tripod, you can carry a separate [position receiver](#position_receiver) for the ground station.
 Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip_rtk.md).
 
 ## GNSS Receiver Status {#status}
@@ -9,6 +10,26 @@ Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip
 The receiver status shows the connection, the receiver's fix and satellites, and any jamming or spoofing it reports.
 An identified receiver family or output protocol is shown as _Detected_.
 The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, also from a passive receiver); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
+
+### Satellite signals
+
+In the GNSS indicator or the receiver settings, **Used / In view** shows how many satellites each receiver uses for its fix and how many it sees in each constellation.
+A dash means the receiver did not report that count.
+The base and the separate position receiver each show their own satellites.
+
+Choose **Show signals** to inspect individual satellites when the receiver supplies details.
+Select a constellation count to show that system in both charts. Select it again to show all systems.
+The checkbox below the constellation counts limits the charts to satellites the receiver confirms it used in the fix.
+Each receiver has its own filters. The match count shows how many satellites meet the filters out of all satellites with reported details.
+The charts show the first 128 matches. Filtering leaves the receiver and constellation totals unchanged.
+
+- The sky plot shows north at the top and east on the right. The outer circle is the horizon, the inner rings mark 30° and 60° elevation, and the center is directly overhead.
+- Each bar shows the strongest reported signal for that satellite in dB-Hz. The signal list includes satellites below the horizon and those without a reported direction. The sky plot omits both.
+- Filled symbols mark satellites used in the fix. Hollow circles mark unused satellites. A square marker and a question mark after the satellite code indicate unknown usage.
+- Select a bar or sky marker to see the satellite's constellation, number, signal, azimuth, elevation, and use. Select it again to clear the selection.
+- Press **Tab** to reach the signal bars. Use the arrow keys to move between bars and **Enter** or **Space** to select a satellite or clear its selection.
+
+If a receiver reports totals without individual satellite details, the status shows the totals and hides **Show signals**.
 
 ## GNSS Receiver {#receiver}
 
@@ -23,12 +44,14 @@ The settings are:
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
 - **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
   Builds without serial port support connect a _Serial_ selection over TCP.
-  - **Receiver host** and **Receiver TCP port:** The receiver or bridge to connect to. A bridge must already run the receiver link at 115200 baud.
+  - Enter the **Receiver host** and **Receiver TCP port** for the receiver or bridge.
+    Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
-  - **Baud rate:** The serial rate. _Auto_ lets a configured base detect the rate; a passive receiver needs the rate it already uses. _Custom_ accepts any other rate.
+  - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
+    Use _Custom_ to enter another rate.
 - **Base mode** (_Configured base_ only), as the receiver supports it:
   - **Survey-In:** The receiver surveys its own position.
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
@@ -50,19 +73,85 @@ When a u-blox receiver reports that it produces more output than its connection 
 ### RTK Base Station {#base_station}
 
 A configured base can survey its own position, or start from a known position for the base station.
+_QGroundControl_ forwards corrections only while the base reports a valid position, so output left over from an earlier survey cannot reach vehicles during a new survey.
+The receiver status shows when corrections are on hold during Survey-In, receiver-managed averaging, or while the receiver confirms a fixed position.
+The toolbar shows **Survey** during a survey or averaging, **Waiting** when corrections are otherwise on hold for a valid position, and **Base** when the position check allows forwarding.
+Septentrio receivers are an exception: forwarding starts as soon as configuration succeeds.
+
+If a configured base stops sending useful data, _QGroundControl_ warns after a few seconds but keeps the connection open for up to 30 seconds.
+This lets a brief interruption pass without restarting a survey.
+If the receiver stays silent or the connection fails, **Connect automatically** reconnects and configures the base again.
+Receiver-specific errors can end the session sooner: a Trimble MB-Two base needs position messages to start setup, and a Unicore base needs status messages while averaging.
+If those messages stop for more than five seconds, other traffic does not keep the session open.
+
+#### Survey-In progress
+
+During Survey-In, open the GNSS indicator or **GNSS Receiver** settings to check progress.
+The status uses the settings from the start of the connection.
+For a survey with a time bar, **minimum met** means the receiver has collected the required observation time.
+The receiver decides when the survey is complete, even if the progress bars are full.
+
+- **u-blox** must reach both the minimum observation time and the position accuracy limit.
+  The status explains whether the survey needs more time, a better position estimate, or confirmation from the receiver.
+  The accuracy bar fills as the reported error decreases and can move back if the estimate gets worse.
+  If the error still exceeds the limit three minutes after the minimum time, the status warns you to check the antenna's view of the sky.
+  The toolbar shows **RTK!** and, when no vehicle GPS is available, **Overdue**.
+  Corrections stay on hold until the receiver confirms a valid base position.
+- **Accepted observation time** counts samples that pass the receiver's filter, so the time bar can pause while the receiver rejects samples.
+  The observation filter does not set a target for the final position accuracy.
+- **Averaging** shows elapsed time without a progress bar for receivers that report when averaging ends.
+  If the receiver supports a configurable averaging duration, the status also shows that target.
 
 :::info
-The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
-The process takes measurements over time, leading to increasing position accuracy.
-Both of the setting conditions must be met for the Survey-In process to complete.
+When starting a new survey on a u-blox base, _QGroundControl_ restarts GNSS navigation so that measurements from the previous site do not carry over.
+A u-blox base may send its position in an RTCM message as soon as the survey completes.
+The satellite observations the rover needs for RTK can take another minute or more to arrive.
 For more information see [RTK GPS](https://docs.px4.io/main/en/gps_compass/rtk_gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).
 :::
 
 :::tip
-Survey-In is time consuming, so save its result: when a survey completes, the receiver status offers **Save Survey Position**.
+After a survey, review the latitude, longitude, and WGS84 ellipsoid height in **GNSS Receiver** settings.
+In the toolbar drawer, select **Show surveyed position** to see the coordinates.
+Select **Save Survey Position** to keep the result.
+If the receiver omits the height or accuracy, you can still see the reported coordinates and the status explains why saving is unavailable.
 Select **Fixed position** to start the base from the saved position next time.
 The values persist across QGC reboots until they are changed.
 :::
+
+#### Saved base sites
+
+If you use a base at several locations, save each one under a name.
+A site includes latitude, longitude, WGS84 ellipsoid height, and accuracy.
+You can keep up to 50 sites with names of up to 64 characters.
+
+- After a survey, enter a new **Site name** and select **Save Survey Position**.
+  Leave the name blank to update the fixed position without saving a site.
+- To save coordinates you entered, select **Fixed position**, enter a name, and select **Save Site**.
+- To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
+  If the name, saved site, or position changes, confirm the replacement again.
+- To return to a site, select **Fixed position** and choose a saved site.
+  Review its coordinates, WGS84 ellipsoid height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
+  The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
+  If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
+- To remove a site, choose **Delete Site**, then **Confirm Delete**.
+  Removing a site keeps the current fixed position and any active connection.
+
+#### Checking a fixed position
+
+When you connect in **Fixed position** mode, QGroundControl compares the coordinates and ellipsoid height with an independent receiver fix when available.
+
+- **u-blox** restarts GNSS navigation to clear the previous base position, then waits up to 30 seconds for a 3D fix.
+  QGroundControl holds corrections during the check. Disconnecting cancels the check and stops setup.
+  Both the horizontal and vertical accuracy estimates must be within 50 m.
+  If no suitable fix arrives, the base starts with the configured position and the status says the check was unavailable.
+- The **MB-Two** uses the position it reports before QGroundControl sets the base coordinates.
+- Other receiver families skip this comparison.
+
+The GNSS receiver status shows the distance between the two positions in your preferred distance units.
+If it exceeds 50 m (about 164 ft), the toolbar shows **RTK!**.
+Corrections still use the configured position.
+Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.
+The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.
 
 ### Passive Receiver {#passive}
 
@@ -71,19 +160,81 @@ The _Passive_ role uses the receiver's existing output without configuring it or
 
 - The receiver may output standard NMEA, u-blox UBX or Septentrio SBF; QGC identifies the protocol from the data and shows it as _Detected_ in the receiver status.
   When a receiver sends both NMEA and a binary protocol, positions come from the one recognized first, until it stops reporting positions.
+  For NMEA, enable **GGA** or **GNS**. QGroundControl combines each fix with speed, course and accuracy when available.
+  For a GNS fix, QGroundControl uses the strongest mode reported across all constellations, even when GPS itself is unused.
+  If the receiver sends both sentences for the same time, QGroundControl takes the position and fix quality from the first one.
+  A combined GNS report (GNGNS) can update the satellite count even if a single constellation reports first.
+  An unavailable count leaves the earlier count unchanged. An explicit zero replaces it.
+  After two consecutive fixes with a late GNGNS satellite count, QGroundControl waits for that report before publishing the position.
+  If a GSA or GNS sentence reports a loss for just one constellation, QGroundControl keeps the combined fix.
+  A receiver-wide loss clears the fix immediately.
+  QGroundControl ignores out-of-order fixes and loss reports while the receiver clock is current.
+  After five seconds without a timed navigation message, QGroundControl accepts a change in receiver time, even if the clock moved backward.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
-- Select the connection (**Serial** with the receiver's existing baud rate, **TCP**, or **UDP** with the port QGC listens on).
+- Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
+  With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
+  QGC sends nothing to the receiver.
+  The status shows the current rate and its place in the list, skipping rates the link cannot use.
+  After connecting, _Receiver_ shows the rate that worked.
+  When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
+  Listening can miss a receiver that reports less often than every two seconds, so select the rate of such a receiver.
 
-A passive receiver stays connected while it reports no position, and after a few seconds the message below the settings explains why: no data at all (wrong device, or another program uses it), data that isn't GNSS output (wrong device or baud rate), or a recognized protocol without position messages (enable NMEA GGA, u-blox NAV-PVT or Septentrio PVTGeodetic output).
+A passive receiver stays connected while it reports no position.
+After a few seconds, the message below the settings distinguishes between no data, unrecognized data and a recognized protocol without position messages.
+Check the device, baud rate and whether another program is using the receiver. For a recognized protocol, enable NMEA GGA or GNS, u-blox NAV-PVT or Septentrio PVTGeodetic output.
 A u-blox receiver that QGC configured as a base station keeps its USB NMEA output, so it also works as a passive receiver afterwards.
 
 A separate _NMEA GPS Device_ from an earlier version becomes a passive receiver, unless RTK GPS auto-connect had been turned on explicitly or an RTK receiver's serial device was saved.
 In that case the RTK base station stays the receiver; select the NMEA device again with the _Passive_ role to use it instead.
 
+## Position receiver {#position_receiver}
+
+Enable **Use a position receiver** to track the operator independently of the RTK base.
+The second receiver also works when the main receiver is disconnected.
+
+1. Use the manufacturer's tool to enable NMEA, UBX, or SBF position output.
+2. Select **Serial**, **TCP** or **UDP** and choose a different device or network endpoint from the main receiver.
+   For serial input, **Auto** listens for the [passive receiver](#passive) without sending commands.
+3. Select **Connect** and check **GCS Position**.
+   The **Using** field shows _Position receiver_ once QGC is using its fix.
+
+QGC reconnects the saved position receiver at startup and after a connection loss.
+On Linux, QGC saves the USB socket path when available after connecting.
+Use the same USB socket so QGC can find the receiver even if the serial port number changes.
+**Disconnect** pauses reconnection and lets you edit the connection.
+The toolbar GPS dropdown shows both receivers and lets you reconnect the position receiver independently.
+
+While this option is enabled, QGC never uses the base antenna as the ground station position, even if you disconnect the position receiver.
+With **Best available**, QGC falls back to the device's own location when available.
+**GCS Position** shows when QGC uses this fallback.
+If the device still has a fix, QGC switches back after the position receiver has held a usable fix for five seconds.
+With **GNSS receiver**, the ground station has no usable position until the position receiver has a fresh, accurate fix.
+**This device** ignores both external receivers.
+Turn off **Use a position receiver** to let the main receiver supply the ground station position again.
+
+Automatic RTK base discovery skips the saved USB device, including its other serial interfaces, even when the position receiver is off.
+To allow discovery to use it as a base, disconnect the position receiver and select **Forget device**.
+You can also select a different serial device to replace the saved one.
+
+The position receiver never forwards RTCM to vehicles.
+For NTRIP GGA reporting, the ground station source follows **GCS Position**, while the RTK receiver source still uses the main receiver.
+
 ## GCS Position {#gcs_position}
 
 _QGroundControl_ will automatically use an internal GPS to display its own location on the map with a purple `Q` icon (if the GPS provides a heading, this will be also indicated by the icon).
 It may also use the GPS as a location source for _Follow Me Mode_.
+If the device stops reporting positions, for example while stationary, the map dims the icon at its last known position and hides the heading.
+The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
+
+_Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
+If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
+If neither altitude is available, _Follow Me_ skips the update.
+Automatic home updates wait for the vehicle to report its home altitude, then use the current ground station position if it is still fresh.
+If the vehicle was not ready to accept an earlier home update, _QGroundControl_ tries once more when the vehicle reports home.
+If the ground station moves while an automatic update is pending, _QGroundControl_ sends the latest fresh position once the vehicle accepts the previous update.
+If you select _Set home here_ while a previous home command is pending, _QGroundControl_ waits for the vehicle's response.
+If the previous command times out, _QGroundControl_ cancels your queued selection and notifies you.
+Check the vehicle's home position before trying again.
 
 A connected GNSS receiver can provide the ground station position instead; use the [Passive](#passive) role for a receiver that only does that.
 The settings are:
