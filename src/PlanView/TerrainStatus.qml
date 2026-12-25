@@ -24,7 +24,7 @@ Rectangle {
     property real _indicatorSpacing:        5
     property real _minAMSLAltitude:         isNaN(terrainProfile.minAMSLAlt) ? 0 : terrainProfile.minAMSLAlt
     property real _maxAMSLAltitude:         isNaN(terrainProfile.maxAMSLAlt) ? 100 : terrainProfile.maxAMSLAlt
-    property real _missionTotalDistance:    missionController.missionTotalDistance > 0 ? missionController.missionTotalDistance : 100
+    property real _missionTotalDistance:    missionController.missionProfileDistance > 0 ? missionController.missionProfileDistance : 100
     property var  _unitsConversion:         QGroundControl.unitsConversion
 
     QGCPalette { id: qgcPal }
@@ -136,30 +136,35 @@ Rectangle {
 
                 onProfileChanged:   terrainProfile.updateSeries(terrainSeries, flightSeries, missingSeries, collisionSeries)
 
+                // One delegate per pass of every flown item (terrainProfile.chartPins), so
+                // DO_JUMP loops repeat their markers along the distance axis
                 Repeater {
-                    model: missionController.visualItems
+                    model: terrainProfile.chartPins
 
                     Item {
-                        id:             topLevelItem
+                        id:             pinItem
                         anchors.fill:   parent
-                        visible:        object.specifiesCoordinate && !object.standaloneCoordinate
+                        visible:        missionItem.specifiesCoordinate && !missionItem.standaloneCoordinate
+
+                        readonly property var  missionItem:  modelData.item
+                        readonly property real distance:     modelData.distance
 
                         Rectangle {
                             id:         simpleItem
                             height:     terrainProfile.height
                             width:      1
                             color:      qgcPal.textPrimary
-                            x:          (object.distanceFromStart * terrainProfile.pixelsPerMeter)
-                            visible:    object.isSimpleItem || object.isSingleItem
+                            x:          (pinItem.distance * terrainProfile.pixelsPerMeter)
+                            visible:    missionItem.isSimpleItem || missionItem.isSingleItem
 
                             MissionItemIndexLabel {
                                 anchors.horizontalCenter:   parent.horizontalCenter
                                 anchors.bottom:             parent.bottom
                                 small:                      true
-                                checked:                    object.isCurrentItem
-                                label:                      object.abbreviation.charAt(0)
-                                index:                      object.abbreviation !== "" ? -1 : object.sequenceNumber
-                                onClicked:                  root.setCurrentSeqNum(object.sequenceNumber)
+                                checked:                    missionItem.isCurrentItem
+                                label:                      missionItem.abbreviation.charAt(0)
+                                index:                      missionItem.abbreviation !== "" ? -1 : missionItem.sequenceNumber
+                                onClicked:                  root.setCurrentSeqNum(missionItem.sequenceNumber)
                             }
                         }
 
@@ -168,16 +173,16 @@ Rectangle {
                             height:     terrainProfile.height
                             width:      1
                             color:      qgcPal.textPrimary
-                            x:          (object.distanceFromStart * terrainProfile.pixelsPerMeter)
+                            x:          (pinItem.distance * terrainProfile.pixelsPerMeter)
                             visible:    complexItem.visible
 
                             MissionItemIndexLabel {
                                 anchors.horizontalCenter:   parent.horizontalCenter
                                 anchors.bottom:             parent.bottom
                                 small:                      true
-                                checked:                    object.isCurrentItem
-                                index:                      object.sequenceNumber
-                                onClicked:                  root.setCurrentSeqNum(object.sequenceNumber)
+                                checked:                    missionItem.isCurrentItem
+                                index:                      missionItem.sequenceNumber
+                                onClicked:                  root.setCurrentSeqNum(missionItem.sequenceNumber)
                             }
                         }
 
@@ -186,44 +191,55 @@ Rectangle {
                             height:     terrainProfile.height
                             width:      1
                             color:      qgcPal.textPrimary
-                            x:          ((object.distanceFromStart + object.complexDistance) * terrainProfile.pixelsPerMeter)
+                            x:          ((pinItem.distance + missionItem.complexDistance) * terrainProfile.pixelsPerMeter)
                             visible:    complexItem.visible
 
                             MissionItemIndexLabel {
                                 anchors.horizontalCenter:   parent.horizontalCenter
                                 anchors.bottom:             parent.bottom
                                 small:                      true
-                                checked:                    object.isCurrentItem
-                                index:                      object.lastSequenceNumber
-                                onClicked:                  root.setCurrentSeqNum(object.sequenceNumber)
+                                checked:                    missionItem.isCurrentItem
+                                index:                      missionItem.lastSequenceNumber
+                                onClicked:                  root.setCurrentSeqNum(missionItem.sequenceNumber)
                             }
                         }
 
                         Rectangle {
                             id:             complexItem
                             anchors.bottom: parent.bottom
-                            x:              (object.distanceFromStart * terrainProfile.pixelsPerMeter)
-                            width:          complexItem.visible ? object.complexDistance * terrainProfile.pixelsPerMeter : 0
+                            x:              (pinItem.distance * terrainProfile.pixelsPerMeter)
+                            width:          complexItem.visible ? missionItem.complexDistance * terrainProfile.pixelsPerMeter : 0
                             height:         patternNameLabel.height
                             color:          "green"
                             opacity:        0.5
-                            visible:        !object.isSimpleItem && !object.isSingleItem
+                            visible:        !missionItem.isSimpleItem && !missionItem.isSingleItem
 
                             QGCMouseArea {
                                 anchors.fill:   parent
-                                onClicked:      root.setCurrentSeqNum(object.sequenceNumber)
+                                onClicked:      root.setCurrentSeqNum(missionItem.sequenceNumber)
                             }
 
                             QGCLabel {
                                 id:                         patternNameLabel
                                 anchors.horizontalCenter:   parent.horizontalCenter
-                                text:                       complexItem.visible ? object.patternName : ""
+                                text:                       complexItem.visible ? missionItem.patternName : ""
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // An endless (repeat = -1) DO_JUMP loop is graphed as a single round; flag that it repeats
+    QGCLabel {
+        anchors.top:        parent.top
+        anchors.right:      parent.right
+        anchors.margins:    _margins
+        visible:            missionController && (missionController.endlessLoopTime > 0 || missionController.endlessLoopDistance > 0)
+        text:               qsTr("∞ repeating")
+        font.pointSize:     ScreenTools.smallFontPointSize
+        color:              qgcPal.warningText
     }
 
     function applyOpacity(colorIn, opacity){

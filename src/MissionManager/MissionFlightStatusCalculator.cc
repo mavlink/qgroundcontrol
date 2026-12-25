@@ -1,5 +1,8 @@
 #include "MissionFlightStatusCalculator.h"
 
+#include <QtCore/QHash>
+#include <QtCore/QList>
+#include <QtCore/QSet>
 #include <QtMath>
 
 #include "AppSettings.h"
@@ -8,12 +11,15 @@
 #include "FlightPathSegment.h"
 #include "MissionSettingsItem.h"
 #include "PlanViewSettings.h"
+#include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "TakeoffMissionItem.h"
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
+
+QGC_LOGGING_CATEGORY(MissionFlightStatusCalculatorLog, "PlanManager.MissionFlightStatusCalculator")
 
 void MissionFlightStatusCalculator::reset(Vehicle* controllerVehicle, Vehicle* managerVehicle, bool missionStartsInVTOLMulticopterMode)
 {
@@ -41,6 +47,10 @@ void MissionFlightStatusCalculator::reset(Vehicle* controllerVehicle, Vehicle* m
     _status.batteriesRequired = -1;
     _status.vtolMode = missionStartsInVTOLMulticopterMode ? QGCMAVLink::VehicleClassMultiRotor : QGCMAVLink::VehicleClassFixedWing;
 
+    _endlessLoopTime = 0;
+    _endlessLoopDistance = 0;
+    _rtlDistance = 0;
+
     controllerVehicle->firmwarePlugin()->batteryConsumptionData(controllerVehicle, _status.mAhBattery, _status.hoverAmps, _status.cruiseAmps);
     if (_status.mAhBattery != 0) {
         double batteryPercentRemainingAnnounce = SettingsManager::instance()->appSettings()->batteryPercentRemainingAnnounce()->rawValue().toDouble();
@@ -50,6 +60,31 @@ void MissionFlightStatusCalculator::reset(Vehicle* controllerVehicle, Vehicle* m
 
 void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, MissionSettingsItem* settingsItem, Vehicle* controllerVehicle, Vehicle* managerVehicle,
                                            AppSettings* appSettings, PlanViewSettings* planViewSettings, bool missionStartsInVTOLMulticopterMode)
+{
+    const EndlessLoop endlessLoop = _findEndlessLoop(visualItems);
+    const QList<int> displayWalk = buildFlightWalk(visualItems);
+    if (endlessLoop.walk.isEmpty()) {
+        _recalc(visualItems, settingsItem, controllerVehicle, managerVehicle, appSettings, planViewSettings, missionStartsInVTOLMulticopterMode, displayWalk, false, {});
+        return;
+    }
+
+    const auto recalcWalk = [&](const QList<int>& walk, bool calculateEndlessLoopCosts, const QSet<int>& endlessLoopVisits) {
+        _recalc(visualItems, settingsItem, controllerVehicle, managerVehicle, appSettings, planViewSettings, missionStartsInVTOLMulticopterMode, walk, calculateEndlessLoopCosts,
+                endlessLoopVisits);
+    };
+
+    // Cost the detected cycle separately so its repeated visits do not inflate the displayed mission.
+    recalcWalk(endlessLoop.walk, true, endlessLoop.costVisits);
+    const double endlessLoopTime = _endlessLoopTime;
+    const double endlessLoopDistance = _endlessLoopDistance;
+    recalcWalk(displayWalk, false, {});
+    _endlessLoopTime = endlessLoopTime;
+    _endlessLoopDistance = endlessLoopDistance;
+}
+
+void MissionFlightStatusCalculator::_recalc(QmlObjectListModel* visualItems, MissionSettingsItem* settingsItem, Vehicle* controllerVehicle, Vehicle* managerVehicle,
+                                            AppSettings* appSettings, PlanViewSettings* planViewSettings, bool missionStartsInVTOLMulticopterMode, const QList<int>& flightWalk,
+                                            bool calculateEndlessLoopCosts, const QSet<int>& endlessLoopVisits)
 {
     bool firstCoordinateItem = true;
     VisualMissionItem* lastFlyThroughVI = qobject_cast<VisualMissionItem*>(visualItems->get(0));
@@ -75,19 +110,60 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
     bool pastLandCommand = false;
     double totalHorizontalDistance = 0;
 
+    // Walk the mission in flight order, following MAV_CMD_DO_JUMP control flow, so repeated
+    // segments (jump loops) are counted once per repetition. Without jumps the walk visits every
+    // item in list order, matching the previous behaviour.
+    QSet<int> firstPassItems;
+
+    // Per-visit costs let an endless DO_JUMP loop cost one cyclic iteration, including item delays
+    // and internal costs without depending on the path taken to reach the loop target.
+    struct VisitCost
+    {
+        double distance = 0;
+        double time = 0;
+        double incomingDistance = 0;
+        double incomingTime = 0;
+        double timePerMeter = 0;
+        bool pastLandCommand = false;
+        bool foundRTL = false;
+    };
+    QList<VisitCost> visitCosts;
+    visitCosts.resize(flightWalk.count());
+    const auto currentTimePerMeter = [this, controllerVehicle]() {
+        const bool useHoverSpeed = controllerVehicle->vtol() ? _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor : controllerVehicle->multiRotor();
+        const double speed = useHoverSpeed ? _status.hoverSpeed : _status.cruiseSpeed;
+        return speed > 0.0 ? 1.0 / speed : 0.0;
+    };
+
+    // The cyclic pass can visit items which the display pass skips, so reset all per-item display state.
     for (int i = 0; i < visualItems->count(); i++) {
+        VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
+        item->setAltDifference(0);
+        item->setAzimuth(0);
+        item->setDistance(0);
+        item->setDistanceFromStart(0);
+        item->setMissionVehicleYaw(qQNaN());
+    }
+
+    for (int w = 0; w < flightWalk.count(); w++) {
+        const int i = flightWalk[w];
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
         SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(item);
         ComplexMissionItem* complexItem = qobject_cast<ComplexMissionItem*>(item);
+        const bool firstPass = !firstPassItems.contains(i);
+
+        firstPassItems.insert(i);
+
+        auto& cost = visitCosts[w];
+        cost.timePerMeter = currentTimePerMeter();
+        const double startDistance = totalHorizontalDistance;
+        const double startTime = _status.totalTime;
+        double incomingDistance = 0;
+        double incomingTime = 0;
 
         if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
             foundRTL = true;
         }
-
-        // Assume the worst
-        item->setAzimuth(0);
-        item->setDistance(0);
-        item->setDistanceFromStart(0);
 
         // Gimbal states reflect the state AFTER executing the item
 
@@ -119,7 +195,11 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
         // We don't need to do any more processing if:
         //  Mission Settings Item
         //  We are after an RTL command
-        if (i != 0 && !foundRTL) {
+        if ((i != 0 || !firstPass) && !foundRTL) {
+            if (i == 0) {
+                // A jump back to the home item must link the following waypoint to home.
+                linkStartToHome = true;
+            }
             // We must set the mission flight status prior to querying for any values from the item. This is because things like
             // current speed, gimbal, vtol state  impact the values.
             item->setMissionFlightStatus(_status);
@@ -170,7 +250,9 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                         } else {
                             _status.vehicleYaw = newVehicleYaw;
                         }
-                        simpleItem->setMissionVehicleYaw(_status.vehicleYaw);
+                        if (firstPass) {
+                            simpleItem->setMissionVehicleYaw(_status.vehicleYaw);
+                        }
                     }
 
                     if (lastFlyThroughVI != settingsItem || linkStartToHome) {
@@ -181,21 +263,28 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
 
                         // If the last waypoint was a land command, there's a discontinuity at this point
                         if (!lastFlyThroughVI->isLandCommand()) {
+                            incomingDistance = distance;
                             totalHorizontalDistance += distance;
-                            item->setDistance(distance);
+                            if (firstPass) {
+                                item->setDistance(distance);
+                            }
 
                             if (!pastLandCommand) {
                                 // Calculate time/distance
                                 double hoverTime = distance / _status.hoverSpeed;
                                 double cruiseTime = distance / _status.cruiseSpeed;
+                                const double timeBeforeLeg = _status.totalTime;
                                 _addTimeDistance(
                                     controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, 0, distance, item->sequenceNumber());
+                                incomingTime = _status.totalTime - timeBeforeLeg;
                             }
                         }
 
-                        item->setAltDifference(altDifference);
-                        item->setAzimuth(azimuth);
-                        item->setDistanceFromStart(totalHorizontalDistance);
+                        if (firstPass) {
+                            item->setAltDifference(altDifference);
+                            item->setAzimuth(azimuth);
+                            item->setDistanceFromStart(totalHorizontalDistance);
+                        }
 
                         _status.maxTelemetryDistance = qMax(_status.maxTelemetryDistance, calcDistanceToHome(item, settingsItem));
                     }
@@ -225,6 +314,80 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                     }
 
                     lastFlyThroughVI = item;
+                }
+            }
+        }
+
+        // Cost one actual cyclic iteration at the detector-selected visits for the "(+loop*n)"
+        // repeat display. Each visit stores its intrinsic cost and the incoming leg actually counted
+        // by the recalc, including land and RTL discontinuities.
+        if (calculateEndlessLoopCosts && endlessLoopVisits.contains(w) && !foundRTL && simpleItem && simpleItem->mavCommand() == MAV_CMD_DO_JUMP &&
+            simpleItem->missionItem().param2() < 0) {
+            const int target = _findItemIndexBySequenceNumber(visualItems, simpleItem->missionItem().param1());
+            if (target >= 0 && target < visualItems->count() && target != i && w > 0) {
+                // Use the latest target visit: earlier finite jumps may already have added legs
+                // which are not part of the endless iteration. The repeated cycles keep this
+                // target visit in the stabilized portion of the walk for forward and backward jumps.
+                int targetWalkIndex = -1;
+                for (int previous = w - 1; previous >= 0; --previous) {
+                    if (flightWalk[previous] == target) {
+                        targetWalkIndex = previous;
+                        break;
+                    }
+                }
+                if (targetWalkIndex >= 0) {
+                    QList<VisualMissionItem*> coordinates;
+                    double loopDistance = 0;
+                    double loopTime = 0;
+                    bool firstCoordinate = true;
+                    bool loopPastLandCommand = visitCosts[targetWalkIndex].pastLandCommand;
+                    bool loopFoundRTL = visitCosts[targetWalkIndex].foundRTL;
+                    for (int index = targetWalkIndex; index < w; ++index) {
+                        VisualMissionItem* loopItem = qobject_cast<VisualMissionItem*>(visualItems->get(flightWalk[index]));
+                        if (!loopItem) {
+                            continue;
+                        }
+                        const auto& itemCost = visitCosts[index];
+                        const bool wasPastLandCommand = loopPastLandCommand;
+                        loopPastLandCommand = loopPastLandCommand || itemCost.pastLandCommand;
+                        loopFoundRTL = loopFoundRTL || itemCost.foundRTL;
+                        loopDistance += itemCost.distance;
+                        loopTime += itemCost.time;
+                        const bool isCoordinate = loopItem->specifiesCoordinate() && !loopItem->isStandaloneCoordinate();
+                        if (!isCoordinate) {
+                            loopDistance += itemCost.incomingDistance;
+                            loopTime += itemCost.incomingTime;
+                        } else {
+                            if (firstCoordinate) {
+                                firstCoordinate = false;
+                            } else if (coordinates.count() == 1 && coordinates.first()->sequenceNumber() == 0) {
+                                // A jump to home links the first outbound leg even when the initial
+                                // home leg was not counted because the mission has no takeoff item.
+                                double azimuth, distance, altDifference;
+                                calcPrevWaypointValues(loopItem, coordinates.last(), &azimuth, &distance, &altDifference);
+                                loopDistance += distance;
+                                if (!wasPastLandCommand) {
+                                    loopTime += distance * itemCost.timePerMeter;
+                                }
+                            } else {
+                                loopDistance += itemCost.incomingDistance;
+                                loopTime += itemCost.incomingTime;
+                            }
+                            coordinates.append(loopItem);
+                        }
+                    }
+                    if (!coordinates.isEmpty() && !loopFoundRTL) {
+                        double azimuth, returnDistance, altDifference;
+                        calcPrevWaypointValues(coordinates.first(), coordinates.last(), &azimuth, &returnDistance, &altDifference);
+                        if (!coordinates.last()->isLandCommand()) {
+                            loopDistance += returnDistance;
+                        }
+                        if (!loopPastLandCommand) {
+                            loopTime += returnDistance * cost.timePerMeter;
+                        }
+                    }
+                    _endlessLoopDistance += loopDistance;
+                    _endlessLoopTime += loopTime;
                 }
             }
         }
@@ -279,6 +442,13 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
         if (item->isLandCommand()) {
             pastLandCommand = true;
         }
+
+        cost.distance = totalHorizontalDistance - startDistance - incomingDistance;
+        cost.time = _status.totalTime - startTime - incomingTime;
+        cost.incomingDistance = incomingDistance;
+        cost.incomingTime = incomingTime;
+        cost.pastLandCommand = pastLandCommand;
+        cost.foundRTL = foundRTL;
     }
     lastFlyThroughVI->setMissionVehicleYaw(_status.vehicleYaw);
 
@@ -294,6 +464,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
             double cruiseTime = distance / _status.cruiseSpeed;
             // An item that follows the terrain has no altitude to descend from
             double landTime = qIsNaN(altDifference) ? 0.0 : qAbs(altDifference) / appSettings->offlineEditingDescentSpeed()->rawValue().toDouble();
+            _rtlDistance = distance;
             _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, landTime, distance, -1);
         }
     }
@@ -329,6 +500,187 @@ static const FlightPathSegment* splineLegSegment(VisualMissionItem* currentItem,
         return nullptr;
     }
     return segment;
+}
+
+MissionFlightStatusCalculator::EndlessLoop MissionFlightStatusCalculator::_findEndlessLoop(QmlObjectListModel* visualItems) const
+{
+    bool hasEndlessJump = false;
+    for (int i = 0; i < visualItems->count(); ++i) {
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(visualItems->get(i));
+        if (simpleItem && simpleItem->mavCommand() == MAV_CMD_DO_JUMP && simpleItem->missionItem().param2() < 0) {
+            hasEndlessJump = true;
+            break;
+        }
+    }
+    if (!hasEndlessJump) {
+        return {};
+    }
+
+    // Finite repeat counters only decrease. A repeated program counter with the same counters is
+    // therefore a real cycle; merely revisiting an item in the bounded walk is not sufficient.
+    static constexpr int MaxWalkSteps = 100000;
+    QHash<int, int> jumpsRemaining;
+    QHash<int, QList<QHash<int, int>>> seenStates;
+    QHash<int, QList<int>> seenPathIndices;
+    QList<int> path;
+    int pc = 0;
+
+    for (int step = 0; step < MaxWalkSteps && pc >= 0 && pc < visualItems->count(); ++step) {
+        auto& states = seenStates[pc];
+        auto& pathIndices = seenPathIndices[pc];
+        int cycleStart = -1;
+        for (int i = 0; i < states.count(); ++i) {
+            if (states[i] == jumpsRemaining) {
+                cycleStart = pathIndices[i];
+                break;
+            }
+        }
+        if (cycleStart >= 0) {
+            EndlessLoop result;
+            const QList<int> cycle = path.mid(cycleStart);
+            const int costCycleStart = path.count() + cycle.count();
+            result.walk = path;
+            // The last two cycles give every endless jump a complete target-to-jump segment while
+            // keeping target visits in stabilized cycles, even for home or forward targets.
+            for (int i = cycleStart; i < path.count(); ++i) {
+                SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(visualItems->get(path[i]));
+                if (simpleItem && simpleItem->mavCommand() == MAV_CMD_DO_JUMP && simpleItem->missionItem().param2() < 0) {
+                    result.costVisits.insert(costCycleStart + i - cycleStart);
+                }
+            }
+            result.walk.append(cycle);
+            result.walk.append(cycle);
+            return result;
+        }
+        states.append(jumpsRemaining);
+        pathIndices.append(path.count());
+        path.append(pc);
+
+        VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(pc));
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(item);
+        if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+            break;
+        }
+        if (!simpleItem || simpleItem->mavCommand() != MAV_CMD_DO_JUMP) {
+            ++pc;
+            continue;
+        }
+
+        const double repeat = simpleItem->missionItem().param2();
+        const int target = _findItemIndexBySequenceNumber(visualItems, simpleItem->missionItem().param1());
+        const bool validTarget = (target >= 0 && target < visualItems->count() && target != pc);
+        bool doJump = false;
+        if (repeat < 0 && validTarget) {
+            doJump = true;
+        } else {
+            auto it = jumpsRemaining.find(pc);
+            if (it != jumpsRemaining.end()) {
+                if (it.value() > 0) {
+                    it.value()--;
+                    doJump = true;
+                }
+            } else if (repeat >= 1) {
+                jumpsRemaining[pc] = static_cast<int>(qMin(repeat, static_cast<double>(MaxWalkSteps))) - 1;
+                doJump = true;
+            }
+        }
+        if (doJump && validTarget) {
+            pc = target;
+        } else {
+            ++pc;
+        }
+    }
+
+    return {};
+}
+
+QList<int> MissionFlightStatusCalculator::buildFlightWalk(QmlObjectListModel* visualItems) const
+{
+    return _buildFlightWalk(visualItems);
+}
+
+QList<int> MissionFlightStatusCalculator::_buildFlightWalk(QmlObjectListModel* visualItems) const
+{
+    // Follows MAV_CMD_DO_JUMP control flow so the returned order matches how the vehicle actually
+    // flies the mission. param2 is the repeat count: a positive value jumps that many times. The
+    // display walk follows each endless jump at most once before falling through, which bounds the
+    // walk and lets later items and loops be visited.
+    static constexpr int MaxWalkSteps = 100000;
+
+    QList<int> walk;
+    QHash<int, int> jumpsRemaining;  // DO_JUMP item index -> repeats left
+    QSet<int> endlessJumps;
+    QSet<int> visitedItems;
+    int pc = 0;
+    int steps = 0;
+
+    while (pc >= 0 && pc < visualItems->count()) {
+        if (++steps > MaxWalkSteps) {
+            qCWarning(MissionFlightStatusCalculatorLog) << "Flight walk hit step limit (huge DO_JUMP repeat count?)";
+            break;
+        }
+        walk.append(pc);
+        visitedItems.insert(pc);
+
+        VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(pc));
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(item);
+
+        if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+            break;
+        }
+
+        if (simpleItem && simpleItem->mavCommand() == MAV_CMD_DO_JUMP) {
+            const double repeat = simpleItem->missionItem().param2();
+            const int target = _findItemIndexBySequenceNumber(visualItems, simpleItem->missionItem().param1());
+            const bool validTarget = (target >= 0 && target < visualItems->count() && target != pc);
+
+            bool doJump = false;
+            if (repeat < 0 && validTarget) {
+                if (!endlessJumps.contains(pc)) {
+                    endlessJumps.insert(pc);
+                    // Follow a forward target once, but do not repeat a target already visited.
+                    doJump = !visitedItems.contains(target);
+                }
+                // A second visit falls through so later items and loops remain reachable.
+            } else {
+                auto it = jumpsRemaining.find(pc);
+                if (it != jumpsRemaining.end()) {
+                    if (it.value() > 0) {
+                        it.value()--;
+                        doJump = true;
+                    }
+                    // it.value() == 0: repeats used up, fall through to the next item
+                } else if (repeat >= 1) {
+                    // Clamp so a pathological repeat count cannot overflow the cast; the step cap bounds the walk
+                    jumpsRemaining[pc] = static_cast<int>(qMin(repeat, static_cast<double>(MaxWalkSteps))) - 1;
+                    doJump = true;
+                }
+                // Zero and invalid targets fall through to the next item.
+            }
+
+            if (doJump && validTarget) {
+                pc = target;
+                continue;
+            }
+            // Invalid or self target: fall through to the next item
+        }
+
+        pc++;
+    }
+
+    return walk;
+}
+
+int MissionFlightStatusCalculator::_findItemIndexBySequenceNumber(QmlObjectListModel* visualItems, double sequenceNumber) const
+{
+    const int seq = static_cast<int>(sequenceNumber);
+    for (int i = 0; i < visualItems->count(); i++) {
+        VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
+        if (item && item->sequenceNumber() == seq) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 void MissionFlightStatusCalculator::calcPrevWaypointValues(VisualMissionItem* currentItem, VisualMissionItem* prevItem, double* azimuth, double* distance, double* altDifference)

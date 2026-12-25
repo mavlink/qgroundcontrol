@@ -67,8 +67,11 @@ public:
     Q_PROPERTY(VisualMissionItem*                     currentPlanViewItem                  READ   currentPlanViewItem                                               NOTIFY planViewStateChanged)
     Q_PROPERTY(TakeoffMissionItem*                    takeoffMissionItem                   READ   takeoffMissionItem                                                NOTIFY takeoffMissionItemChanged)
     Q_PROPERTY(double                                 missionTotalDistance                 READ   missionTotalDistance                                              NOTIFY missionTotalDistanceChanged)
+    Q_PROPERTY(double                                 missionProfileDistance               READ   missionProfileDistance                                            NOTIFY missionProfileDistanceChanged)
     Q_PROPERTY(double                                 missionPlannedDistance               READ   missionPlannedDistance                                            NOTIFY missionPlannedDistanceChanged)
     Q_PROPERTY(double                                 missionTime                          READ   missionTime                                                       NOTIFY missionTimeChanged)
+    Q_PROPERTY(double                                 endlessLoopTime                      READ   endlessLoopTime                                           NOTIFY endlessLoopTimeChanged)
+    Q_PROPERTY(double                                 endlessLoopDistance                  READ   endlessLoopDistance                                       NOTIFY endlessLoopDistanceChanged)
     Q_PROPERTY(double                                 missionHoverDistance                 READ   missionHoverDistance                                              NOTIFY missionHoverDistanceChanged)
     Q_PROPERTY(double                                 missionCruiseDistance                READ   missionCruiseDistance                                             NOTIFY missionCruiseDistanceChanged)
     Q_PROPERTY(double                                 missionHoverTime                     READ   missionHoverTime                                                  NOTIFY missionHoverTimeChanged)
@@ -250,6 +253,9 @@ public:
     // Property accessors
 
     QmlObjectListModel* visualItems(void) { return _visualItems; }
+
+    /// Visual item indices in the order the vehicle flies them, following MAV_CMD_DO_JUMP control flow
+    QList<int> flightWalk(void) const { return _flightStatusCalc.buildFlightWalk(_visualItems); }
     QmlObjectListModel* simpleFlightPathSegments(void) { return &_simpleFlightPathSegments; }
     QmlObjectListModel* directionArrows(void) { return &_directionArrows; }
     QVariantList complexMissionItems(void) const;
@@ -272,8 +278,11 @@ public:
     int currentPlanViewVIIndex(void) const { return _currentPlanViewVIIndex; }
 
     double missionTotalDistance(void) const { return _missionFlightStatus.totalDistance; }
+    double missionProfileDistance(void) const { return _missionFlightStatus.totalDistance + _flightStatusCalc.rtlDistance(); }
     double missionPlannedDistance(void) const { return _missionFlightStatus.plannedDistance; }
     double missionTime(void) const { return _missionFlightStatus.totalTime; }
+    double endlessLoopTime(void) const { return _endlessLoopTime; }
+    double endlessLoopDistance(void) const { return _endlessLoopDistance; }
     double missionHoverDistance(void) const { return _missionFlightStatus.hoverDistance; }
     double missionHoverTime(void) const { return _missionFlightStatus.hoverTime; }
     double missionCruiseDistance(void) const { return _missionFlightStatus.cruiseDistance; }
@@ -295,8 +304,11 @@ signals:
     void splitSegmentChanged(void);
     void newItemsFromVehicle(void);
     void missionTotalDistanceChanged(double missionTotalDistance);
+    void missionProfileDistanceChanged(double missionProfileDistance);
     void missionPlannedDistanceChanged(double missionPlannedDistance);
     void missionTimeChanged(void);
+    void endlessLoopTimeChanged(void);
+    void endlessLoopDistanceChanged(void);
     void missionHoverDistanceChanged(double missionHoverDistance);
     void missionHoverTimeChanged(void);
     void missionCruiseDistanceChanged(double missionCruiseDistance);
@@ -423,6 +435,8 @@ private:
     bool _flyThroughCommandsAllowed = false;
     double _minAMSLAltitude = 0;
     double _maxAMSLAltitude = 0;
+    double _endlessLoopTime = 0;
+    double _endlessLoopDistance = 0;
     bool _missionStartsInVTOLMulticopterMode = false;
     bool _applyDefaultMissionAltitudeAvailable = false;
 

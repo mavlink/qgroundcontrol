@@ -8,6 +8,7 @@ class MissionControllerSplineTest : public MissionControllerTestBase
 
 private slots:
     void _testSplineWaypointPath();
+    void _testDoJumpLoopUsesSplineDistance();
     void _testSplineWaypointStraightWhenNotFlownAsSpline_data();
     void _testSplineWaypointStraightWhenNotFlownAsSpline();
     void _testSplineFollowsLoadedPlanVehicleType();
