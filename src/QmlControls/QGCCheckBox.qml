@@ -66,7 +66,6 @@ CheckBox {
         QGCColoredImage {
             source:             "/qmlimages/checkbox-check.svg"
             color:              qgcPal.accent
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             width:              parent.implicitWidth * 0.75
             height:             width

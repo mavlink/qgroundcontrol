@@ -27,7 +27,6 @@ QGCGroupBox {
                 width:                  height
                 sourceSize.height:      height
                 fillMode:               Image.PreserveAspectFit
-                mipmap:                 true
                 smooth:                 true
                 color:                  qgcPalEdit.textPrimary
                 source:                 "/res/pencil.svg"
@@ -51,7 +50,6 @@ QGCGroupBox {
                 width:                  height
                 sourceSize.height:      height
                 fillMode:               Image.PreserveAspectFit
-                mipmap:                 true
                 smooth:                 true
                 color:                  qgcPalDelete.textPrimary
                 source:                 "/res/TrashDelete.svg"

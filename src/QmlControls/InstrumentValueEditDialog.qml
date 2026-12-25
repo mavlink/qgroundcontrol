@@ -113,7 +113,6 @@ QGCPopupDialog {
                                         source:             "/InstrumentValueIcons/" + (instrumentValueData.icon ? instrumentValueData.icon : instrumentValueData.factValueGrid.iconNames[0])
                                         sourceSize.height:  height
                                         fillMode:           Image.PreserveAspectFit
-                                        mipmap:             true
                                         smooth:             true
                                         color:              valueIcon.status === Image.Error ? "red" : qgcPal.textPrimary
                                     }
@@ -445,7 +444,6 @@ QGCPopupDialog {
                                 source:             "/InstrumentValueIcons/" + modelData
                                 sourceSize.height:  height
                                 fillMode:           Image.PreserveAspectFit
-                                mipmap:             true
                                 smooth:             true
                                 color:              qgcPal.textPrimary
 
@@ -598,7 +596,6 @@ QGCPopupDialog {
                             source:             "/InstrumentValueIcons/" + modelData
                             sourceSize.height:  height
                             fillMode:           Image.PreserveAspectFit
-                            mipmap:             true
                             smooth:             true
                             color:              currentSelection ? qgcPal.window : qgcPal.textPrimary
 

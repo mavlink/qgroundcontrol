@@ -74,7 +74,6 @@ Rectangle {
         Image {
             id:                 cogPointer
             source:             "/qmlimages/cOGPointer.svg"
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             anchors.fill:       parent
             sourceSize.height:  parent.height
@@ -85,7 +84,6 @@ Rectangle {
         Image {
             id:                 nextWPPointer
             source:             "/qmlimages/compassDottedLine.svg"
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             anchors.fill:       parent
             sourceSize.height:  parent.height

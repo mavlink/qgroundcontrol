@@ -11,6 +11,7 @@ add_qgc_test_suites(
     MavlinkSettingsTest
     RemoteIDSettingsTest
     SettingsManagerTest
+    UnitsSettingsTest
     VideoSettingsTest
     LABELS Unit
 )

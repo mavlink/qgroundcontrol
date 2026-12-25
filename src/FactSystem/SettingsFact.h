@@ -18,7 +18,7 @@ class SettingsFact : public Fact
     /// Whether this setting should be shown in the UI. When false the setting is
     /// hidden from the user and its value is forced to the default. Controlled by
     /// QGCCorePlugin::adjustSettingMetaData and settings-override JSON files.
-    Q_PROPERTY(bool userVisible MEMBER _userVisible CONSTANT)
+    Q_PROPERTY(bool userVisible READ userVisible CONSTANT)
     // clang-format on
 
 public:
@@ -28,6 +28,8 @@ public:
     ~SettingsFact();
 
     const SettingsFact& operator=(const SettingsFact& other);
+
+    bool userVisible() const { return _userVisible; }
 
     // Must be called before any references to fact
     void setUserVisible(bool userVisible) { _userVisible = userVisible; }

@@ -374,7 +374,6 @@ Rectangle {
             QGCColoredImage {
                 Layout.alignment: Qt.AlignHCenter
                 source: "/res/gear-black.svg"
-                mipmap: true
                 Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 1.5
                 Layout.preferredWidth: Layout.preferredHeight
                 sourceSize.height: Layout.preferredHeight

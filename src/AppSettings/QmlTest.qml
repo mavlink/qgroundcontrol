@@ -1057,7 +1057,6 @@ Rectangle {
                     width:                      ScreenTools.defaultFontPixelWidth * 2
                     height:                     width
                     sourceSize.height:          width
-                    mipmap:                     true
                     fillMode:                   Image.PreserveAspectFit
                     source:                     "/qmlimages/Gears.svg"
                 }
@@ -1067,7 +1066,6 @@ Rectangle {
                     width:                      ScreenTools.defaultFontPixelWidth * 2
                     height:                     width
                     sourceSize.height:          width
-                    mipmap:                     true
                     fillMode:                   Image.PreserveAspectFit
                     source:                     "/qmlimages/Gears.svg"
                 }
@@ -1077,7 +1075,6 @@ Rectangle {
                     width:                      ScreenTools.defaultFontPixelWidth * 2
                     height:                     width
                     sourceSize.height:          width
-                    mipmap:                     true
                     fillMode:                   Image.PreserveAspectFit
                     source:                     "/qmlimages/Gears.svg"
                 }
@@ -1087,7 +1084,6 @@ Rectangle {
                     width:                      ScreenTools.defaultFontPixelWidth * 2
                     height:                     width
                     sourceSize.height:          width
-                    mipmap:                     true
                     fillMode:                   Image.PreserveAspectFit
                     source:                     "/qmlimages/Gears.svg"
                 }
@@ -1097,7 +1093,6 @@ Rectangle {
                     width:                      ScreenTools.defaultFontPixelWidth * 2
                     height:                     width
                     sourceSize.height:          width
-                    mipmap:                     true
                     fillMode:                   Image.PreserveAspectFit
                     source:                     "/qmlimages/Gears.svg"
                 }

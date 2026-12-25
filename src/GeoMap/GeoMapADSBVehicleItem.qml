@@ -90,7 +90,6 @@ Item {
         Image {
             anchors.fill: parent
             source: root._iconSource
-            mipmap: true
             sourceSize.width: root.size
             fillMode: Image.PreserveAspectFit
             opacity: iconItem.contentOpacity2D

@@ -345,6 +345,8 @@ Item {
 
         QGCLabel {
             Layout.fillWidth: true
+            // Wrap to the width the content needs instead of widening the group box to fit the unwrapped text
+            Layout.preferredWidth: 0
             text: control.headingDescription
             wrapMode: Text.WordWrap
             font.pointSize: ScreenTools.smallFontPointSize

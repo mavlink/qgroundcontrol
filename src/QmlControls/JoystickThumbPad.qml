@@ -177,7 +177,6 @@ Item {
         height:                     ScreenTools.defaultFontPixelHeight
         width:                      height
         sourceSize.height:          height
-        mipmap:                     true
         fillMode:                   Image.PreserveAspectFit
         source:                     "/res/clockwise-arrow.svg"
         anchors.right:              parent.right
@@ -191,7 +190,6 @@ Item {
         height:                     ScreenTools.defaultFontPixelHeight
         width:                      height
         sourceSize.height:          height
-        mipmap:                     true
         fillMode:                   Image.PreserveAspectFit
         source:                     "/res/counter-clockwise-arrow.svg"
         anchors.left:               parent.left
@@ -205,7 +203,6 @@ Item {
         height:                     ScreenTools.defaultFontPixelHeight
         width:                      height
         sourceSize.height:          height
-        mipmap:                     true
         fillMode:                   Image.PreserveAspectFit
         source:                     "/res/chevron-double-up.svg"
         anchors.top:                parent.top
@@ -219,7 +216,6 @@ Item {
         height:                     ScreenTools.defaultFontPixelHeight
         width:                      height
         sourceSize.height:          height
-        mipmap:                     true
         fillMode:                   Image.PreserveAspectFit
         source:                     "/res/chevron-double-down.svg"
         anchors.bottom:             parent.bottom

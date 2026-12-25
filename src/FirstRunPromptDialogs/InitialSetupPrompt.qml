@@ -13,30 +13,6 @@ FirstRunPrompt {
     property var _unitsSettings: QGroundControl.settingsManager.unitsSettings
     property bool _multipleFirmware: !QGroundControl.singleFirmwareSupport
     property bool _multipleVehicleTypes: !QGroundControl.singleVehicleSupport
-    property var _rgFacts: [ _unitsSettings.horizontalDistanceUnits, _unitsSettings.verticalDistanceUnits, _unitsSettings.areaUnits, _unitsSettings.speedUnits, _unitsSettings.temperatureUnits ]
-    property var _rgLabels: [ qsTr("Horizontal Distance"), qsTr("Vertical Distance"), qsTr("Area"), qsTr("Speed"), qsTr("Temperature") ]
-    property real _descriptionWidth: ScreenTools.defaultFontPixelWidth * 40
-
-    function changeSystemOfUnits(metric) {
-        unitComboBoxRepeater.model = 0
-        unitComboBoxRepeater.model = _rgFacts.length
-
-        if (_unitsSettings.horizontalDistanceUnits.userVisible) {
-            _unitsSettings.horizontalDistanceUnits.value = metric ? UnitsSettings.HorizontalDistanceUnitsMeters : UnitsSettings.HorizontalDistanceUnitsFeet
-        }
-        if (_unitsSettings.verticalDistanceUnits.userVisible) {
-            _unitsSettings.verticalDistanceUnits.value = metric ? UnitsSettings.VerticalDistanceUnitsMeters : UnitsSettings.VerticalDistanceUnitsFeet
-        }
-        if (_unitsSettings.areaUnits.userVisible) {
-            _unitsSettings.areaUnits.value = metric ? UnitsSettings.AreaUnitsSquareMeters : UnitsSettings.AreaUnitsSquareFeet
-        }
-        if (_unitsSettings.speedUnits.userVisible) {
-            _unitsSettings.speedUnits.value = metric ? UnitsSettings.SpeedUnitsMetersPerSecond : UnitsSettings.SpeedUnitsFeetPerSecond
-        }
-        if (_unitsSettings.temperatureUnits.userVisible) {
-            _unitsSettings.temperatureUnits.value = metric ? UnitsSettings.TemperatureUnitsCelsius : UnitsSettings.TemperatureUnitsFarenheit
-        }
-    }
 
     onAccepted: {
         if (_appSettings.preferredFirmwareClass.rawValue !== 0) {
@@ -52,7 +28,6 @@ FirstRunPrompt {
 
         QGCGroupBox {
             Layout.fillWidth: true
-            Layout.maximumWidth: _descriptionWidth
             visible: QGroundControl.corePlugin.showInitialSetupVehiclePreferences
             heading: qsTr("Vehicle Preferences")
             headingDescription: qsTr("Select the firmware and vehicle type you typically use.")
@@ -76,7 +51,6 @@ FirstRunPrompt {
 
         QGCGroupBox {
             Layout.fillWidth: true
-            Layout.maximumWidth: _descriptionWidth
             visible: QGroundControl.corePlugin.showInitialSetupMeasurementUnits
             heading: qsTr("Measurement Units")
             headingDescription: qsTr("Choose the measurement units you want to use. You can also change it later in General Settings.")
@@ -94,20 +68,7 @@ FirstRunPrompt {
                     sizeToContents: true
                     model: [ qsTr("Metric System"), qsTr("Imperial System") ]
                     currentIndex: _unitsSettings.horizontalDistanceUnits.value === UnitsSettings.HorizontalDistanceUnitsMeters ? 0 : 1
-                    onActivated: (index) => { changeSystemOfUnits(currentIndex === 0) }
-                }
-            }
-
-            Repeater {
-                id: unitComboBoxRepeater
-                model: _rgFacts.length
-
-                LabelledFactComboBox {
-                    Layout.fillWidth: true
-                    label: _rgLabels[index]
-                    fact: _rgFacts[index]
-                    indexModel: false
-                    visible: _rgFacts[index].userVisible
+                    onActivated: (index) => { _unitsSettings.setSystemOfUnits(index === 0) }
                 }
             }
         }

@@ -48,7 +48,6 @@ Item {
             anchors.fill:       parent
             sourceSize.height:  parent.height
             fillMode:           Image.PreserveAspectFit
-            mipmap:             true
             smooth:             true
             color:              checked ? qgcPal.accentText : qgcPal.textPrimary
 

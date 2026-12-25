@@ -37,7 +37,6 @@ Item {
         Image {
             id:                 pointer
             source:             "/qmlimages/attitudePointer.svg"
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             anchors.fill:       parent
             sourceSize.height:  parent.height
@@ -47,7 +46,6 @@ Item {
         Image {
             id:                 instrumentDial
             source:             "/qmlimages/attitudeDial.svg"
-            mipmap:             true
             fillMode:           Image.PreserveAspectFit
             anchors.fill:       parent
             sourceSize.height:  parent.height
@@ -74,7 +72,6 @@ Item {
             id:                 crossHair
             anchors.centerIn:   parent
             source:             "/qmlimages/crossHair.svg"
-            mipmap:             true
             width:              size * 0.75
             sourceSize.width:   width
             fillMode:           Image.PreserveAspectFit
