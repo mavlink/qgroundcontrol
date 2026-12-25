@@ -427,7 +427,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[3], .groups[GNSS Receiver].keywords[5]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[3], .groups[GNSS Receiver].keywords[5], .groups[Position Receiver].keywords[12]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>base station</source>
             <translation type="unfinished" />
@@ -451,19 +451,37 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[7]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[7], .groups[Position Receiver].keywords[2]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>satellites</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[8]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[8], .groups[Position Receiver].keywords[3]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>constellations</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[9], .groups[Position Receiver].keywords[4]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>sky plot</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[10], .groups[Position Receiver].keywords[5]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>signal strength</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[11]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>jamming</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[9]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[12]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>spoofing</source>
             <translation type="unfinished" />
@@ -475,13 +493,13 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[3], .groups[GCS Position].keywords[5]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[3], .groups[Position Receiver].keywords[8], .groups[GCS Position].keywords[5]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>nmea</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[4]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[4], .groups[Position Receiver].keywords[9]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>external gps</source>
             <translation type="unfinished" />
@@ -493,13 +511,13 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[8]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[8], .groups[Position Receiver].keywords[10]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>passive</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[9]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[9], .groups[Position Receiver].keywords[11]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>position only</source>
             <translation type="unfinished" />
@@ -519,73 +537,103 @@
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[12]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>u-blox</source>
+            <source>saved base sites</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[13]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>septentrio</source>
+            <source>u-blox</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[14]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>automatic</source>
+            <source>septentrio</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[15]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>detection</source>
+            <source>automatic</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[16]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>detection</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver].keywords[17], .groups[Position Receiver].keywords[14]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>serial</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[17]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[18], .groups[Position Receiver].keywords[15]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>tcp</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[18]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[19], .groups[Position Receiver].keywords[16]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>udp</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[19]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[20]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>startup</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[20]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[21]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>auto connect</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].sectionName</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>Position Receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[0]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>position receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[1]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>second receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[6], .groups[GCS Position].keywords[0]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>gcs position</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[7], .groups[GCS Position].keywords[1]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>ground station position</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[13]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>tripod</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GCS Position].sectionName</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>GCS Position</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[GCS Position].keywords[0]</extracomment>
-            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>gcs position</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[GCS Position].keywords[1]</extracomment>
-            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>ground station position</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -1405,7 +1453,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Connection].keywords[0], .groups[GGA Position Reporting].keywords[5], .groups[NTRIP Message Filter].keywords[3]</extracomment>
+            <extracomment>.groups[NTRIP Connection].keywords[0], .groups[Saved Casters].keywords[0], .groups[GGA Position Reporting].keywords[5], .groups[NTRIP Message Filter].keywords[3]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>ntrip</source>
             <translation type="unfinished" />
@@ -1429,7 +1477,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Server].keywords[2]</extracomment>
+            <extracomment>.groups[NTRIP Server].keywords[2], .groups[Saved Casters].keywords[1]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>caster</source>
             <translation type="unfinished" />
@@ -1465,6 +1513,24 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.groups[NTRIP Server].keywords[8]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>vehicle</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Server].keywords[9]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>data limit</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Server].keywords[10]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>metered</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.groups[NTRIP Mountpoint].sectionName</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>NTRIP Mountpoint</source>
@@ -1492,6 +1558,30 @@
             <extracomment>.groups[NTRIP Mountpoint].keywords[3]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>source table</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].sectionName</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>Saved Casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[2]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>profile</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[3]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>backup</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[4]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>failover</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -1636,6 +1726,12 @@
             <extracomment>.groups[Correction Routing].keywords[6]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>priority</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Correction Routing].keywords[7]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>active vehicle</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -4128,6 +4224,18 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[targetDuration].shortDesc</extracomment>
+            <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
+            <source>Survey-In Minimum Duration</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[targetAccuracy].shortDesc</extracomment>
+            <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
+            <source>Survey-In Accuracy Limit</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[valid].shortDesc</extracomment>
             <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
             <source>Survey-In Valid</source>
@@ -5953,12 +6061,6 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.mavCmdInfo[MAV_CMD_OVERRIDE_GOTO].friendlyName</extracomment>
-            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
-            <source>Override goto</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <extracomment>.mavCmdInfo[MAV_CMD_MISSION_START].friendlyName</extracomment>
             <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
             <source>Mission start</source>
@@ -6620,7 +6722,7 @@
             <extracomment>.QGC.MetaData.Facts[preferredFirmwareClass].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>No preference,ArduPilot,PX4 Pro</source>
+            <source>No preference,ArduPilot,PX4 Pro,Betaflight</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -6633,7 +6735,7 @@
             <extracomment>.QGC.MetaData.Facts[preferredFirmwareClass].keywords</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>firmware,ardupilot,px4</source>
+            <source>firmware,ardupilot,px4,betaflight</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -6678,7 +6780,7 @@
             <extracomment>.QGC.MetaData.Facts[offlineEditingFirmwareClass].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>ArduPilot,PX4 Pro,MAVLink</source>
+            <source>ArduPilot,PX4 Pro,Betaflight,MAVLink</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -7632,19 +7734,6 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.QGC.MetaData.Facts[apmChibiOS].enumStrings</extracomment>
-            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
-            <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
-            <source>ChibiOS,NuttX</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[apmChibiOS].label</extracomment>
-            <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
-            <source>apmChibiOS</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <extracomment>.QGC.MetaData.Facts[apmVehicleType].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
@@ -8094,6 +8183,25 @@
             <extracomment>.QGC.MetaData.Facts[correctionSource].label</extracomment>
             <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
             <source>Vehicle correction source</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].shortDesc</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Send corrections on all eligible primary links or only the active vehicle's primary link. Other vehicles on the same link can also receive them.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>All vehicles,Active vehicle only</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].label</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Send corrections to</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8818,7 +8926,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ntripMountpoint].longDesc</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
-            <source>NTRIP mount point. Leave blank for RTCM over TCP</source>
+            <source>Enter the stream name or use Browse to select a mount point before connecting.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8855,7 +8963,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ntripUseTls].longDesc</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
-            <source>Connect using TLS/SSL encryption (required for some SPARTN casters on port 2102)</source>
+            <source>Use TLS to encrypt the connection to the caster, including credentials and position reports.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8929,6 +9037,84 @@
             <extracomment>.QGC.MetaData.Facts[ntripGgaIntervalSec].label</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
             <source>GGA Send Interval</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripVersion1Casters].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Casters that take NTRIP version 1 requests only</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripVersion1Casters].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>NTRIP version 1 casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripSavedCasters].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Saved NTRIP casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripSavedCasters].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Saved casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Try saved casters in order after three failed connection attempts.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].longDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Try the next saved caster after three consecutive temporary failures. Check the primary login and mountpoint if the caster rejects the request.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Fall back to saved casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Connect only while a vehicle is connected</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].longDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Start streaming when a vehicle connects. Pause 10 seconds after the last vehicle disconnects.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Connect only with a vehicle</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripDataCapMB].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Stop after downloading this many MB. Enter 0 for unlimited use.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripDataCapMB].longDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>End the NTRIP connection once this many megabytes have arrived from the caster since it was connected, across reconnects. 0 sets no limit. The count starts again with Connect or Retry and is not kept when the application is closed.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripDataCapMB].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Data limit</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -9082,6 +9268,113 @@
         </message>
     </context>
     <context>
+        <name>PositionReceiver.SettingsGroup.json</name>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].shortDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Track the operator with a separate receiver. While enabled, the RTK base never supplies the ground station position, even if this receiver disconnects.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>QGroundControl listens for NMEA, u-blox UBX or Septentrio SBF positions without configuring this receiver or forwarding its RTCM. Best available falls back to this device if the position receiver loses its fix. The receiver connects at startup and reconnects after a connection loss. Disconnect pauses automatic reconnection.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Use a position receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>position receiver,second receiver,gcs position,ground station position,nmea,external gps</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].shortDesc, .QGC.MetaData.Facts[connectionType].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver connection</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial connects a receiver on a local port. TCP connects a receiver's network port or a serial-to-TCP bridge. UDP listens for the receiver's output.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial,TCP,UDP</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpHost].shortDesc, .QGC.MetaData.Facts[tcpHost].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver host</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpHost].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Host name or address of the receiver or serial-to-TCP bridge.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpPort].shortDesc, .QGC.MetaData.Facts[tcpPort].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver TCP port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpPort].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>TCP port of the receiver or serial-to-TCP bridge.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[udpPort].shortDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Listens on this local port for the receiver's output. The first sender is used until it stops sending. Use a port the GNSS receiver does not listen on.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[udpPort].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver UDP port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialDevice].shortDesc, .QGC.MetaData.Facts[serialDevice].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial device</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialDevice].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Automatic RTK base discovery skips this USB device even when the position receiver is off. Forget the device to release it.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialBaudRate].shortDesc, .QGC.MetaData.Facts[serialBaudRate].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Baud rate</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialBaudRate].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial rate of the position receiver. Auto (0) finds the rate by listening at the usual rates, without sending the receiver anything.</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
         <name>RTK.SettingsGroup.json</name>
         <message>
             <extracomment>.QGC.MetaData.Facts[receiverRole].shortDesc, .QGC.MetaData.Facts[receiverRole].label</extracomment>
@@ -9228,7 +9521,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[gcsPositionSource].longDesc</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
-            <source>Source of the ground station position. Best available uses the connected GNSS receiver, then this device, and switches when the preferred source loses its fix.</source>
+            <source>Source of the ground station position. Best available prefers a usable receiver fix and falls back to this device. When a separate position receiver is enabled, only that receiver can supply the GNSS fix.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9266,7 +9559,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[serialBaudRate].longDesc</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
-            <source>Serial rate for an explicitly selected receiver. Auto (0) lets configurable receivers detect the rate; passive input requires the rate already configured on the receiver.</source>
+            <source>Serial rate for an explicitly selected receiver. Auto (0) probes a configured base or listens for passive input at common rates without sending commands.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9382,6 +9675,24 @@
             <extracomment>.QGC.MetaData.Facts[compactRtcmCorrections].label</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Compact RTCM corrections (MSM4)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Base positions saved under a name</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].longDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>JSON array of the saved base sites. Each entry holds name, latitude and longitude in degrees, altitude in meters above the WGS84 ellipsoid, and accuracy in meters.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Saved base sites</source>
             <translation type="unfinished" />
         </message>
     </context>
