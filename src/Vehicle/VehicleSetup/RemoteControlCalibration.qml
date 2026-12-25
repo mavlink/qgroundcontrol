@@ -245,7 +245,8 @@ ColumnLayout {
 
     // Command Buttons and Status Text
     RowLayout {
-        Layout.preferredWidth: parent.width
+        Layout.fillWidth: true
+        Layout.preferredWidth: 0
         spacing: ScreenTools.defaultFontPixelWidth
 
         QGCButton {
@@ -345,7 +346,8 @@ ColumnLayout {
 
             Loader {
                 id: additionalMonitorLoader
-                Layout.preferredWidth: parent.width
+                Layout.fillWidth: true
+                Layout.preferredWidth: root._channelValueDisplayWidth
                 sourceComponent: additionalMonitorComponent
             }
         }

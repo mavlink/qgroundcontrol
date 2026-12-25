@@ -149,6 +149,7 @@ SetupPage {
                         id: _additionalSetupComponent
 
                         QGCGroupBox {
+                            objectName: "joystickSetup_tabs"
                             contentSpacing: ScreenTools.defaultFontPixelHeight / 2
                             showDividers: false
                             enabled: !controller.calibrating
@@ -161,6 +162,28 @@ SetupPage {
                                     Layout.fillWidth: true
                                     joystick: _activeJoystick
                                     controller: _controller
+                                }
+
+                                JoystickComponentCommands {
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            QGCGroupBoxTab {
+                                title: qsTr("Axes")
+
+                                JoystickComponentAxes {
+                                    Layout.fillWidth: true
+                                    joystick: _activeJoystick
+                                }
+                            }
+
+                            QGCGroupBoxTab {
+                                title: qsTr("Mixing")
+
+                                JoystickComponentMixing {
+                                    Layout.fillWidth: true
+                                    joystick: _activeJoystick
                                 }
                             }
 
