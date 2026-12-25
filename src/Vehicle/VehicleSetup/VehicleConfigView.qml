@@ -38,6 +38,36 @@ Rectangle {
     property string _searchQuery:            ""
     property real   _fullListWidth:          0      // Button column width with no search active
 
+    /// True when the view is too narrow to keep the sidebar beside the page, so it slides over the page instead
+    readonly property bool sidebarCollapsible: width < ScreenTools.narrowViewWidth
+    property bool sidebarOpen: false
+    /// Name of the page being shown
+    readonly property string pageTitle: {
+        switch (_selectedSpecial) {
+        case "summary":
+            return summaryButton.text
+        case "parameters":
+            return parametersButton.text
+        case "firmware":
+            return firmwareButton.text
+        case "opticalflow":
+            return opticalFlowButton.text
+        }
+        const components = _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : []
+        return _selectedComponentIndex >= 0 && _selectedComponentIndex < components.length ? components[_selectedComponentIndex].name : ""
+    }
+
+    onSidebarCollapsibleChanged: closeSidebar()
+
+    function closeSidebar() {
+        if (!sidebarOpen) {
+            return
+        }
+        sidebarOpen = false
+        // Dismisses the on-screen keyboard
+        searchField.focus = false
+    }
+
     Binding on _fullListWidth {
         when: vehicleConfigView._searchQuery.trim() === ""
         value: buttonColumn.implicitWidth
@@ -74,6 +104,7 @@ Rectangle {
     }
 
     function showSummaryPanel() {
+        closeSidebar()
         if (mainWindow.allowViewSwitch()) {
             _showSummaryPanel()
         }
@@ -96,6 +127,7 @@ Rectangle {
     }
 
     function showPanel(specialName, qmlSource) {
+        closeSidebar()
         if (_selectedSpecial === specialName) {
             return
         }
@@ -107,6 +139,7 @@ Rectangle {
     }
 
     function _navigateToComponent(compIndex) {
+        closeSidebar()
         if (!mainWindow.allowViewSwitch()) return
         if (!_fullParameterVehicleAvailable) return
 
@@ -265,24 +298,56 @@ Rectangle {
         }
     }
 
+    // Dims the page under the open sidebar, and closes the sidebar when clicked
+    Rectangle {
+        objectName: "vehicleConfig_sidebarScrim"
+        anchors.fill: parent
+        z: 1
+        color: "black"
+        opacity: 0.5
+        visible: sidebarCollapsible && sidebarOpen
+
+        DeadMouseArea {
+            anchors.fill: parent
+            onClicked: closeSidebar()
+        }
+    }
+
     Rectangle {
         anchors.fill:       leftPanel
         anchors.margins:    -_horizontalMargin * 2
+        z:                  leftPanel.z
+        visible:            leftPanel.visible
         color:              qgcPal.windowPanel
         border.color:       qgcPal.borderSubtle
         radius:             ScreenTools.defaultBorderRadius
+
+        // Keeps clicks between the buttons from reaching the scrim
+        DeadMouseArea {
+            anchors.fill: parent
+        }
     }
 
     ColumnLayout {
         id:                 leftPanel
+        objectName:         "vehicleConfig_sidebar"
+        x:                  _shownX - (sidebarCollapsible ? (1 - _openFraction) * (_shownX + width + _horizontalMargin * 2) : 0)
+        z:                  2
+        visible:            !sidebarCollapsible || _openFraction > 0
         width:              Math.max(buttonColumn.implicitWidth, _fullListWidth, ScreenTools.isMobile ? 0 : ScreenTools.defaultFontPixelWidth * 22)
         anchors.topMargin:  _verticalMargin * 1.5
         anchors.bottomMargin: _verticalMargin * 1.5
         anchors.top:        parent.top
         anchors.bottom:     parent.bottom
-        anchors.leftMargin: _horizontalMargin * 3
-        anchors.left:       parent.left
         spacing:            _verticalMargin / 2
+
+        readonly property real _shownX: _horizontalMargin * 3
+        // Animated in place of x, which also changes with the widths of the view and the list
+        property real _openFraction: sidebarOpen ? 1 : 0
+
+        Behavior on _openFraction {
+            NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
+        }
 
         QGCTextField {
             id:                 searchField
@@ -401,9 +466,9 @@ Rectangle {
         objectName:             "vehicleConfig_panelLoader"
         anchors.topMargin:      _verticalMargin
         anchors.bottomMargin:   _verticalMargin
-        anchors.leftMargin:     _horizontalMargin * 4
+        anchors.leftMargin:     sidebarCollapsible ? _horizontalMargin : _horizontalMargin * 4
         anchors.rightMargin:    _horizontalMargin
-        anchors.left:           leftPanel.right
+        anchors.left:           sidebarCollapsible ? parent.left : leftPanel.right
         anchors.right:          parent.right
         anchors.top:            parent.top
         anchors.bottom:         parent.bottom

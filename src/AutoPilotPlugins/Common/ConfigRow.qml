@@ -5,7 +5,7 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// One row of a row-based setup page: a separator, an identity column (status dot, title, parameter names, then any
-/// children) and the row's cells, which wrap instead of widening the page.
+/// children) and the row's cells, which wrap instead of widening the page. Narrow rows stack the cells below the identity.
 ColumnLayout {
     id: control
 
@@ -19,6 +19,7 @@ ColumnLayout {
     property alias          cellsData:      cellFlow.data
 
     readonly property real _cellPadding: ScreenTools.defaultFontPixelWidth * 1.5
+    readonly property bool _stacked: width < ScreenTools.narrowViewWidth
 
     Layout.fillWidth:   true
     spacing:            ScreenTools.defaultFontPixelHeight * 0.5
@@ -33,15 +34,18 @@ ColumnLayout {
         visible:            control.showSeparator
     }
 
-    RowLayout {
+    GridLayout {
         Layout.fillWidth:   true
-        spacing:            ScreenTools.defaultFontPixelHeight * 0.5
+        columns:            control._stacked ? 1 : 2
+        columnSpacing:      ScreenTools.defaultFontPixelHeight * 0.5
+        rowSpacing:         columnSpacing
 
         ColumnLayout {
             id:                     identityColumn
+            Layout.fillWidth:       control._stacked
             Layout.alignment:       Qt.AlignTop
             Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 30
-            Layout.maximumWidth:    Layout.preferredWidth
+            Layout.maximumWidth:    control._stacked ? Number.POSITIVE_INFINITY : Layout.preferredWidth
             Layout.topMargin:       control._cellPadding
             spacing:                ScreenTools.defaultFontPixelHeight * 0.25
 

@@ -14,6 +14,8 @@
 #include <QtCore/QtMath>
 #include <QtGui/QImage>
 #include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlContext>
+#include <QtQml/QQmlExpression>
 #include <QtQml/QQmlIncubationController>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -547,6 +549,35 @@ bool QmlUITestBase::clickButtonScrolled(const QString& objectName, const QString
         return false;
     }
     return clickButton(objectName);
+}
+
+bool QmlUITestBase::setWindowWidth(int width)
+{
+    // MainWindowSavedState sets a minimum size that onscreen platforms enforce
+    _window->setMinimumWidth(0);
+    _window->resize(width, _window->height());
+    if (!QTest::qWaitFor([this, width] { return qRound(_rootItem->width()) == width; }, TestTimeout::shortMs())) {
+        QTest::qFail(qPrintable(QStringLiteral("Window width is %1 instead of %2").arg(_rootItem->width()).arg(width)), __FILE__, __LINE__);
+        return false;
+    }
+    return true;
+}
+
+int QmlUITestBase::narrowViewWidth()
+{
+    QQmlExpression expression(qmlContext(_window), _window, QStringLiteral("ScreenTools.narrowViewWidth"));
+    const int width = qCeil(expression.evaluate().toReal());
+    if (width <= 0) {
+        QTest::qFail(qPrintable(QStringLiteral("No ScreenTools.narrowViewWidth: %1").arg(expression.error().toString())), __FILE__, __LINE__);
+        return 0;
+    }
+    return width;
+}
+
+bool QmlUITestBase::widenWindowForSidebar()
+{
+    const int width = narrowViewWidth();
+    return (width > 0) && ((_window->width() >= width) || setWindowWidth(width));
 }
 
 bool QmlUITestBase::clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs)

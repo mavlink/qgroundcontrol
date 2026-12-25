@@ -18,6 +18,7 @@ private slots:
     void _testDisconnectWithPIDTuningOpen();
     void _testSidebarDividers();
     void _testSearchMatchesComponentKeywords();
+    void _testNarrowViewHidesSidebar();
 
 protected:
     // The Advanced tab of the Sensors page. Its title uses SetupPage's "Advanced" translation, so the text follows the

@@ -350,12 +350,18 @@ ApplicationWindow {
     }
 
     // Since Qt 6.12 an unhandled Android back press backgrounds the app without a close event.
-    // Route back through the close checks while they would warn; open popups still take back first.
+    // Route back through the close checks while they would warn; open popups still take back first, then an open sidebar.
     Shortcut {
         objectName:     "androidBackShortcut"
         sequences:      [ "Back" ]
-        enabled:        Qt.platform.os === "android" && mainWindow._closeNeedsConfirmation()
-        onActivated:    mainWindow.close()
+        enabled:        Qt.platform.os === "android" && (toolDrawer.sidebarOpen || mainWindow._closeNeedsConfirmation())
+        onActivated: {
+            if (toolDrawer.sidebarOpen) {
+                toolDrawerLoader.item.closeSidebar()
+            } else {
+                mainWindow.close()
+            }
+        }
     }
 
     background: Rectangle {
@@ -459,6 +465,10 @@ ApplicationWindow {
         property alias toolSource:  toolDrawerLoader.source
         property var toolIcon
 
+        /// The tool's sidebar is hidden to save width, and opens from the toolbar
+        readonly property bool _sidebarCollapsible: toolDrawerLoader.item?.sidebarCollapsible ?? false
+        readonly property bool sidebarOpen: toolDrawerLoader.item?.sidebarOpen ?? false
+
         onVisibleChanged: {
             if (!toolDrawer.visible) {
                 toolDrawerLoader.source = ""
@@ -495,9 +505,24 @@ ApplicationWindow {
                     onClicked: mainWindow.showToolSelectDialog()
                 }
 
+                QGCToolBarButton {
+                    objectName: "toolbar_sidebarButton"
+                    Layout.fillHeight: true
+                    icon.source: "/qmlimages/Hamburger.svg"
+                    visible: toolDrawer._sidebarCollapsible
+                    onClicked: {
+                        if (toolDrawer.sidebarOpen) {
+                            toolDrawerLoader.item.closeSidebar()
+                        } else {
+                            toolDrawerLoader.item.sidebarOpen = true
+                        }
+                    }
+                }
+
                 QGCLabel {
                     id:             toolbarDrawerText
-                    text:           toolDrawer.toolTitle
+                    objectName:     "toolbar_drawerTitle"
+                    text:           toolDrawer._sidebarCollapsible ? toolDrawerLoader.item.pageTitle : toolDrawer.toolTitle
                     font.pointSize: ScreenTools.largeFontPointSize
                 }
             }

@@ -50,6 +50,10 @@ Item {
     property real mediumFontPixelWidth:     defaultFontPixelWidth * mediumFontPointRatio
     property real smallFontPixelWidth:      defaultFontPixelWidth * smallFontPointRatio
 
+    /// Below this width Vehicle Configuration hides its sidebar until it is asked for, and ConfigRow stacks its cells below its title.
+    /// Both use the same width, so the space a hidden sidebar frees goes to the cells.
+    readonly property real narrowViewWidth: defaultFontPixelWidth * 110
+
     /// QFontMetrics::descent for default font at default point size
     property real defaultFontDescent:       0
 
