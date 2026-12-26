@@ -106,8 +106,7 @@ void MissionManager::generateResumeMission(int resumeIndex)
     // If any command in this list occurs before the resumeIndex it will be added to the front of the mission
     includedResumeCommands << MAV_CMD_DO_CONTROL_VIDEO << MAV_CMD_DO_SET_ROI << MAV_CMD_DO_DIGICAM_CONFIGURE << MAV_CMD_DO_DIGICAM_CONTROL << MAV_CMD_DO_MOUNT_CONFIGURE
                            << MAV_CMD_DO_MOUNT_CONTROL << MAV_CMD_DO_SET_CAM_TRIGG_DIST << MAV_CMD_DO_FENCE_ENABLE << MAV_CMD_IMAGE_START_CAPTURE << MAV_CMD_IMAGE_STOP_CAPTURE
-                           << MAV_CMD_VIDEO_START_CAPTURE << MAV_CMD_VIDEO_STOP_CAPTURE << MAV_CMD_DO_CHANGE_SPEED << MAV_CMD_SET_CAMERA_MODE
-                           << MAV_CMD_DO_SET_RESUME_REPEAT_DIST;
+                           << MAV_CMD_VIDEO_START_CAPTURE << MAV_CMD_VIDEO_STOP_CAPTURE << MAV_CMD_DO_CHANGE_SPEED << MAV_CMD_SET_CAMERA_MODE << MAV_CMD_DO_SET_RESUME_REPEAT_DIST;
 
     bool addHomePosition = _vehicle->firmwarePlugin()->sendHomePositionToVehicle();
 

@@ -159,8 +159,7 @@ bool SurveyComplexItem::resumeRepeatDistanceSupported() const
     }
 
     FirmwarePlugin* const firmwarePlugin = vehicle->firmwarePlugin();
-    return firmwarePlugin &&
-           firmwarePlugin->supportedMissionCommands(vehicle->vehicleClass()).contains(MAV_CMD_DO_SET_RESUME_REPEAT_DIST);
+    return firmwarePlugin && firmwarePlugin->supportedMissionCommands(vehicle->vehicleClass()).contains(MAV_CMD_DO_SET_RESUME_REPEAT_DIST);
 }
 
 bool SurveyComplexItem::_resumeRepeatDistanceEnabled() const
@@ -204,9 +203,8 @@ void SurveyComplexItem::appendMissionItems(QList<MissionItem*>& items, QObject* 
 
     if (_resumeRepeatDistanceEnabled()) {
         items.insert(firstAppendedItemIndex,
-                     new MissionItem(_sequenceNumber, MAV_CMD_DO_SET_RESUME_REPEAT_DIST, MAV_FRAME_MISSION,
-                                     _resumeRepeatDistanceFact.rawValue().toDouble(), 0, 0, 0, 0, 0, 0, true, false,
-                                     missionItemParent));
+                     new MissionItem(_sequenceNumber, MAV_CMD_DO_SET_RESUME_REPEAT_DIST, MAV_FRAME_MISSION, _resumeRepeatDistanceFact.rawValue().toDouble(), 0, 0, 0, 0, 0, 0, true,
+                                     false, missionItemParent));
     }
 
     int sequenceNumber = _sequenceNumber;
@@ -326,7 +324,7 @@ bool SurveyComplexItem::_loadV4V6(const QJsonObject& complexObject, int sequence
     // clang-format on
 
     if (version >= 5) {
-        JsonParsing::KeyValidateInfo jSplitPolygon = { _jsonSplitConcavePolygonsKey, QJsonValue::Bool, true };
+        JsonParsing::KeyValidateInfo jSplitPolygon = {_jsonSplitConcavePolygonsKey, QJsonValue::Bool, true};
         keyInfoList.append(jSplitPolygon);
     }
 

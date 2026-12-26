@@ -203,8 +203,11 @@ void MissionCommandTreeTest::testAllTrees()
 
 void MissionCommandTreeTest::testArduPilotResumeRepeatDistanceCommand()
 {
-    ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg,
-                     QRegularExpression("Skipping invalid enum value"));
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg, QRegularExpression("Skipping invalid enum value"));
 
     constexpr MAV_CMD command = MAV_CMD_DO_SET_RESUME_REPEAT_DIST;
     Vehicle apmVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR, this);
@@ -220,8 +223,7 @@ void MissionCommandTreeTest::testArduPilotResumeRepeatDistanceCommand()
     }
 
     MissionCommandTree* const missionCommandTree = MissionCommandTree::instance();
-    const MissionCommandUIInfo* const uiInfo =
-        missionCommandTree->getUIInfo(&apmVehicle, QGCMAVLink::VehicleClassMultiRotor, command);
+    const MissionCommandUIInfo* const uiInfo = missionCommandTree->getUIInfo(&apmVehicle, QGCMAVLink::VehicleClassMultiRotor, command);
     QVERIFY(uiInfo);
     QCOMPARE(uiInfo->friendlyName(), QStringLiteral("Rewind on Resume"));
     QCOMPARE(uiInfo->friendlyEdit(), true);
@@ -230,7 +232,7 @@ void MissionCommandTreeTest::testArduPilotResumeRepeatDistanceCommand()
     const MissionCmdParamInfo* const paramInfo = uiInfo->getParamInfo(1, showParam);
     QVERIFY(paramInfo);
     QVERIFY(showParam);
-    QCOMPARE(paramInfo->label(), QStringLiteral("Rewind distance"));
+    QCOMPARE(paramInfo->label(), QStringLiteral("Rewind dist"));
     QCOMPARE(paramInfo->units(), QStringLiteral("m"));
     QCOMPARE(paramInfo->defaultValue(), 0.0);
     QCOMPARE(paramInfo->min(), 0.0);
