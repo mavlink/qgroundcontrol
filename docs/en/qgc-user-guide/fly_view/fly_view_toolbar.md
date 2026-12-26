@@ -17,16 +17,20 @@ Next are multiple toolbar indicators for vehicle status. The dropdowns for each 
 
 ### Flight Status <img src="../../../assets/fly/toolbar/main_status_indicator.png" alt="Flight Status indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
-The Flight Status indicator shows you whether the vehicle is ready to fly or not. It can be in one of the following states:
+The Flight Status indicator shows an icon for the type of the connected vehicle. The color behind it shows whether the vehicle is ready to fly or not. Click the icon to open the dropdown, which shows the status as text at the top. The vehicle can be in one of the following states:
 
-- **Ready To Fly** (_green background_) - Vehicle is ready to fly
-- **Ready To Fly** (_yellow background_) - Vehicle is ready to fly in the current flight mode. But there are warnings which may cause problems.
+- **Ready** (_green background_) - Vehicle is ready to fly
+- **Ready** (_yellow background_) - Vehicle is ready to fly in the current flight mode. But there are warnings which may cause problems.
 - **Not Ready** (_red background_) - Vehicle reports that it would not arm, an enforced [Pre-Flight Checklist](fly_tools.md#preflight_checklist) is incomplete, or, for vehicles which report neither, a sensor is unhealthy or vehicle setup is incomplete.
 - **Not Ready** (_yellow background_) - QGroundControl is still syncing with the vehicle after connecting, waiting for the vehicle's first health and arming check report, or the vehicle's health report does not cover the current flight mode.
-- **Armed** - Vehicle is armed and ready to Takeoff.
+- **Armed** - Vehicle is armed and ready to Takeoff. An **Armed** badge is shown on the icon while the vehicle is on the ground.
 - **Flying** - Vehicle is in the air and flying.
 - **Landing** - Vehicle is in the process of landing.
-- **Communication Lost** - QGroundControl has lost communication with the vehicle.
+- **Comms Lost** (_red background_) - QGroundControl has lost communication with the vehicle. This status is also shown as text next to the icon.
+
+While armed, flying or landing the background is green, yellow if there are warnings or the vehicle's readiness is not known, or red if the vehicle reports a problem that would prevent arming.
+
+When no vehicle is connected, the indicator shows **Disconnected - Click to manually connect** instead of an icon.
 
 When the vehicle reports that it would not accept them, **Arm**, **Takeoff** and **Start Mission** are shown disabled. Takeoff and Start Mission are checked against the flight mode they use, so they can be disabled while the vehicle is ready to arm in its current mode.
 
@@ -36,7 +40,7 @@ The Flight Status indicator dropdown fills the window and also gives you access 
 - **Disarm** - Disarming a vehicle stops the motors. For aircraft it is only available when the vehicle is on the ground. Generally you do not need to explicitly disarm as vehicles will disarm automatically after landing, or shortly after arming if you do not take off.
 - **Emergency Stop** - Replaces **Disarm** while an aircraft is flying. It is a red button which you must press and hold to confirm. It stops the motors while in the air. For emergency use only, your vehicle will crash! Ground vehicles and submarines keep the normal **Disarm** button.
 - **Force Arm** - Arms the vehicle while bypassing pre-arm checks. Only shown when **Allow Force Arm** is enabled in [Fly View Settings](../settings_view/fly_view.md).
-- **Reboot Vehicle** - Shown at the right when the vehicle needs a reboot (see [Vehicle Reboot Required](#vehicle-reboot-required)).
+- **Reboot Vehicle** - Shown when the vehicle needs a reboot (see [Vehicle Reboot Required](#vehicle-reboot-required)).
 - **Firmware update available** - Shown when the vehicle is not running the latest stable firmware (see [Firmware Update Available](#firmware-update-available)).
 - **Vehicle Messages** - The messages sent by the vehicle. Unread messages are shown in bold. Use **Mark as Read** to mark them all as read, or **Clear** to delete them.
 
@@ -46,7 +50,7 @@ Once each issue is resolved it will disappear from the UI. When all issues block
 
 #### Acknowledging Warnings
 
-With PX4 health and arming checks, press **Acknowledge All Warnings** on the **Overall Status** tab once you have reviewed the warnings, for example high wind or magnetic interference. Acknowledged warnings stay in the list, dimmed and marked **Acknowledged**, but no longer count toward the **Warning** status label or the yellow **Ready To Fly** background, so a new warning still gets your attention.
+With PX4 health and arming checks, press **Acknowledge All Warnings** on the **Overall Status** tab once you have reviewed the warnings, for example high wind or magnetic interference. Acknowledged warnings stay in the list, dimmed and marked **Acknowledged**, but no longer count toward the **Warning** status label or the yellow **Ready** background, so a new warning still gets your attention.
 
 An acknowledgement is kept while the warning persists, even if values in its message (such as the wind speed) change or you switch flight modes. It is cleared if the warning becomes an error or is resolved, so the warning shows again if it comes back. Errors cannot be acknowledged, and acknowledging never affects whether the vehicle can arm. Acknowledgements are not kept after the vehicle disconnects.
 
@@ -62,7 +66,7 @@ The Flight Mode indicator shows you the current flight mode. The dropdown allows
 
 ![Flight Status badges](../../../assets/fly/toolbar/main_status_indicator_badges.png)
 
-Small badges can appear at the top right of the Flight Status indicator: a blue update icon when newer stable vehicle firmware is available, an orange power icon when the vehicle needs a reboot, and a status label showing the most severe issue across the dropdown tabs. Click the indicator to open the dropdown and act on them.
+Small badges can appear along the top of the Flight Status indicator: a blue update icon when newer stable vehicle firmware is available, an **Armed** badge while the vehicle is armed on the ground, an orange **Reboot** badge when the vehicle needs a reboot, and a status label showing the most severe issue across the dropdown tabs. Click the indicator to open the dropdown and act on them.
 
 While QGroundControl is still loading the vehicle's parameters, plan and other information after connecting, a **Vehicle Sync** badge (_yellow_) replaces all of the other badges. Progress is shown as a line along the bottom of the toolbar. **Arm**, **Takeoff** and **Start Mission** are disabled until the sync completes, and joystick **Arm** and **Toggle Arm** buttons will not arm the vehicle. **Force Arm** is not locked out by the sync.
 
@@ -82,15 +86,15 @@ Critical messages are also shown in a **Vehicle Alert** popup below the toolbar.
 
 #### Vehicle Reboot Required
 
-Some parameter changes and sensor calibrations only take effect after the vehicle reboots. When you make such a change an orange power icon is shown next to the status label, and stays there until the vehicle is rebooted. You can make several changes and reboot once at the end.
+Some parameter changes and sensor calibrations only take effect after the vehicle reboots. When you make such a change an orange **Reboot** badge is shown next to the status label, and stays there until the vehicle is rebooted. You can make several changes and reboot once at the end.
 
 When a parameter change needs a reboot, a message also reminds you that the change will not take effect until the vehicle is rebooted. The message is not repeated for further changes made within 2 minutes.
 
-To reboot, open the Flight Status dropdown and press and hold **Reboot Vehicle** on the right. The vehicle can only be rebooted while disarmed. If it is armed, the button is replaced by a reminder to disarm first.
+To reboot, open the Flight Status dropdown and press and hold **Reboot Vehicle**. The vehicle can only be rebooted while disarmed. If it is armed, the button is replaced by a reminder to disarm first.
 
 #### Firmware Update Available
 
-When the vehicle connects, QGroundControl checks whether it is running the latest stable firmware release. The check only applies to official (non-development) firmware. If a newer stable release is available a blue update icon is shown at the top right of the Flight Status indicator, and the dropdown shows the current and latest stable versions.
+When the vehicle connects, QGroundControl checks whether it is running the latest stable firmware release. The check only applies to official (non-development) firmware. If a newer stable release is available a blue update icon is shown at the top of the Flight Status indicator, and the dropdown shows the current and latest stable versions.
 
 A message about the out of date firmware is shown once for each new stable release. Press **Acknowledge and Hide** in the dropdown to hide the update icon. It stays hidden, across reconnects and restarts, until a newer stable release is available. The dropdown still shows the version information.
 

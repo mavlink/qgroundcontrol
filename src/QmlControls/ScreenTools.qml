@@ -117,6 +117,8 @@ Item {
     property real controlVerticalPadding:           Math.round(defaultFontPixelHeight * 0.3)
     property real implicitSliderHeight:             defaultFontPixelHeight
     property real defaultBorderRadius:              defaultFontPixelWidth / 2
+    readonly property real edgeMargin:              2   ///< Pixels between a view's edge and the controls placed along it
+    readonly property real toolbarMargin:           edgeMargin + Math.round(defaultFontPixelHeight * 0.25)   ///< From the toolbar's edge to the elements in it
 
     // It's not possible to centralize an even number of pixels, checkBoxIndicatorSize should be an odd number to allow centralization
     property real checkBoxIndicatorSize:            2 * Math.floor(defaultFontPixelHeight / 2) + 1
@@ -168,7 +170,7 @@ Item {
             // If using physical sizing takes up too much of the vertical real estate fall back to font based sizing
             minTouchPixels      = defaultFontPixelHeight * 3
         }
-        toolbarHeight           = defaultFontPixelHeight * 3
+        toolbarHeight           = (defaultFontPixelHeight * 2) + (toolbarMargin * 2)
         toolbarHeight           = toolbarHeight * QGroundControl.corePlugin.options.toolbarHeightMultiplier
     }
 

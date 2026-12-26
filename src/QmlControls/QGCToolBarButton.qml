@@ -9,14 +9,12 @@ import QGroundControl.Controls
 
 Button {
     id:                 button
-    height:             ScreenTools.defaultFontPixelHeight * 3
-    leftPadding:        _horizontalMargin
-    rightPadding:       _horizontalMargin
+    height:             ScreenTools.toolbarHeight
+    leftPadding:        ScreenTools.toolbarMargin
+    rightPadding:       ScreenTools.defaultFontPixelWidth
     checkable:          false
 
     property bool logo: false
-
-    property real _horizontalMargin: ScreenTools.defaultFontPixelWidth
 
     onCheckedChanged: checkable = false
 
@@ -44,7 +42,6 @@ Button {
                 z:                  1   // VectorImage adds its rendered SVG as a later child
                 anchors.top:        parent.top
                 anchors.right:      parent.right
-                anchors.topMargin:  -height * 0.25
                 anchors.rightMargin: -width * 0.25
                 width:              ScreenTools.defaultFontPixelHeight
                 height:             width

@@ -54,7 +54,7 @@ Item {
         horizontalCenter:   root.parent ? root.parent.horizontalCenter : undefined
         verticalCenter:     root.parent ? root.parent.verticalCenter : undefined
         // Apply only in the pip state, which anchors the top left corner instead.
-        topMargin:          root.pipTopInset + (ScreenTools.defaultFontPixelHeight * 0.5)
+        topMargin:          root.pipTopInset + ScreenTools.edgeMargin
         leftMargin:         ScreenTools.defaultFontPixelWidth * 12
     }
 

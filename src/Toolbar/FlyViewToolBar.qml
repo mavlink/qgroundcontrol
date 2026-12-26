@@ -15,7 +15,7 @@ Item {
     property var    _activeVehicle:     QGroundControl.multiVehicleManager.activeVehicle
     property bool   _communicationLost: _activeVehicle ? _activeVehicle.vehicleLinkManager.communicationLost : false
     property color  _mainStatusBGColor: qgcPal.brandPrimary
-    property real   _leftRightMargin:   ScreenTools.defaultFontPixelWidth * 0.75
+    property real   _panelMargin:       ScreenTools.defaultFontPixelWidth * 1.5
     property var    _guidedController:  globals.guidedControllerFlyView
 
     function dropMainStatusIndicatorTool(showMessages = false) {
@@ -27,7 +27,35 @@ Item {
     QGCFlickable {
         anchors.fill:       parent
         contentWidth:       toolBarLayout.width
+        interactive:        contentWidth - width > 1    // Otherwise it takes touches on the map between the panels
         flickableDirection: Flickable.HorizontalFlick
+
+        // Status color on the left, constant opacity below the controls and a quick fade to a more transparent middle
+        ToolBarBackground {
+            id:                 background
+            anchors.fill:       toolBarLayout
+            border.width:       0
+
+            property color  _controlsColor: qgcPal.windowTransparent
+            property color  _middleColor:   guidedActionConfirm.visible ? _controlsColor : Qt.alpha(qgcPal.window, 0.25)
+            // Ends before the left panel does. Without a stretch of plain color between the two fades, a bright line shows where they meet.
+            property real   _statusColorWidth: _activeVehicle ? mainStatusLayout.width : qgcButton.width
+            property real   _fadeWidth:     Math.min(ScreenTools.defaultFontPixelHeight * 2, centerPanel.width / 2)
+
+            function _stop(toolBarX) {
+                return Math.max(0, Math.min((toolBarX - x) / width, 1))
+            }
+
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.alpha(_mainStatusBGColor, background._controlsColor.a) }
+                GradientStop { position: background._stop(background._statusColorWidth); color: background._controlsColor }
+                GradientStop { position: background._stop(centerPanel.x); color: background._controlsColor }
+                GradientStop { position: background._stop(centerPanel.x + background._fadeWidth); color: background._middleColor }
+                GradientStop { position: background._stop(rightPanel.x - background._fadeWidth); color: background._middleColor }
+                GradientStop { position: background._stop(rightPanel.x); color: background._controlsColor }
+            }
+        }
 
         Row {
             id:         toolBarLayout
@@ -36,36 +64,14 @@ Item {
 
             Item {
                 id:     leftPanel
-                width:  leftPanelLayout.implicitWidth
+                width:  Math.max(leftPanelLayout.implicitWidth, mainStatusLayout.width - mainStatusIndicator.width + mainStatusIndicator.badgesWidth)
                 height: parent.height
-
-                // Gradient background behind Q button and main status indicator
-                Rectangle {
-                    id:         gradientBackground
-                    height:     parent.height
-                    width:      mainStatusLayout.width
-                    opacity:    qgcPal.windowTransparent.a
-
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: _mainStatusBGColor }
-                        //GradientStop { position: qgcButton.x + qgcButton.width; color: _mainStatusBGColor }
-                        GradientStop { position: 1; color: qgcPal.window }
-                    }
-                }
-
-                // Standard toolbar background to the right of the gradient
-                Rectangle {
-                    anchors.left:   gradientBackground.right
-                    anchors.right:  parent.right
-                    height:         parent.height
-                    color:          qgcPal.windowTransparent
-                }
 
                 RowLayout {
                     id:         leftPanelLayout
                     height:     parent.height
-                    spacing:    ScreenTools.defaultFontPixelWidth * 2
+                    // Without status text the flight mode is as far from the vehicle icon as the icon is from the Q button
+                    spacing:    ScreenTools.defaultFontPixelWidth * (mainStatusIndicator.showText ? 2 : 1)
 
                     RowLayout {
                         id:         mainStatusLayout
@@ -105,13 +111,8 @@ Item {
             Item {
                 id:     centerPanel
                 // center panel takes up all remaining space in toolbar between left and right panels
-                width:  Math.max(guidedActionConfirm.visible ? guidedActionConfirm.width : 0, control.width - (leftPanel.width + rightPanel.width))
+                width:  Math.max(guidedActionConfirm.visible ? guidedActionConfirm.width + (_panelMargin * 2) : _panelMargin, control.width - (leftPanel.width + rightPanel.width))
                 height: parent.height
-
-                Rectangle {
-                    anchors.fill:   parent
-                    color:          qgcPal.windowTransparent
-                }
 
                 GuidedActionConfirm {
                     id:                         guidedActionConfirm
@@ -127,11 +128,6 @@ Item {
                 id:     rightPanel
                 width:  flyViewIndicators.width
                 height: parent.height
-
-                Rectangle {
-                    anchors.fill:   parent
-                    color:          qgcPal.windowTransparent
-                }
 
                 FlyViewToolBarIndicators {
                     id:     flyViewIndicators

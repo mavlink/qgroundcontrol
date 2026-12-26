@@ -33,7 +33,6 @@ Item {
     property var    _guidedController:      guidedActionsController
     property var    _guidedValueSlider:     guidedValueSlider
     property var    _widgetLayer:           widgetLayer
-    property real   _toolsMargin:           ScreenTools.defaultFontPixelWidth * 0.75
     property real   _rightPanelWidth:       ScreenTools.defaultFontPixelWidth * 30
     property var    _mapControl:            mapEngineLoader.item
     property real   _widgetMargin:          ScreenTools.defaultFontPixelWidth * 0.75
@@ -79,13 +78,14 @@ Item {
         FlyViewVideo {
             id:         videoControl
             pipView:    _pipView
-            topInset:   toolbar.height
+            topInset:   toolbar.height - ScreenTools.edgeMargin // The toolbar's own margin is the gap below it
 
             // Held in full screen, so that the full screen button stays under the finger, also while the widgets it
             // hides change their size.
             Binding on rightInset {
                 when:           !QGroundControl.videoManager.fullScreen
-                value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) + widgetLayer.topRightWidth
+                value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) - ScreenTools.edgeMargin +
+                                    (widgetLayer.topRightWidth > 0 ? widgetLayer.topRightWidth + _widgetMargin : 0)
                 restoreMode:    Binding.RestoreNone
             }
         }
@@ -95,7 +95,7 @@ Item {
             objectName:             "flyViewPipView"
             anchors.left:           parent.left
             anchors.bottom:         parent.bottom
-            anchors.margins:        _toolsMargin
+            anchors.margins:        ScreenTools.edgeMargin
             item1IsFullSettingsKey: "MainFlyWindowIsMap"
             item1:                  _mapControl
             item2:                  QGroundControl.videoManager.hasVideo ? videoControl : null
@@ -112,8 +112,8 @@ Item {
             anchors.bottom:         parent.bottom
             anchors.left:           parent.left
             anchors.right:          guidedValueSlider.visible ? guidedValueSlider.left : parent.right
-            anchors.margins:        _widgetMargin
-            anchors.topMargin:      toolbar.height + _widgetMargin
+            anchors.margins:        ScreenTools.edgeMargin
+            anchors.topMargin:      toolbar.height
             z:                      _fullItemZorder + 2
             pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
             mapControl:             _mapControl
@@ -153,6 +153,7 @@ Item {
             anchors.right:      parent.right
             anchors.top:        parent.top
             anchors.bottom:     parent.bottom
+            anchors.margins:    ScreenTools.edgeMargin
             anchors.topMargin:  toolbar.height
             z:                  QGroundControl.zOrderTopMost
             visible:            false

@@ -17,7 +17,6 @@ RowLayout {
     property var    _readiness:         _activeVehicle ? _activeVehicle.readiness : null
     property bool   _vehicleSyncing:    _readiness ? _readiness.status === VehicleReadiness.Status.Syncing : false
     property var    _vehicleInAir:      _activeVehicle ? _activeVehicle.airborne || _activeVehicle.landing : false
-    property bool   _vtolInFWDFlight:   _activeVehicle ? _activeVehicle.vtolInFwdFlight : false
     property bool   _rebootRequired:    _activeVehicle ? _activeVehicle.rebootRequired : false
     property bool   _checklistEnabled:  QGroundControl.settingsManager.appSettings.useChecklist.rawValue
     property bool   _preVehicleChecklistActive: _checklistEnabled && !!preVehicleLoader.item && preVehicleLoader.item.hasGroups
@@ -33,6 +32,11 @@ RowLayout {
                                                 _activeVehicle.healthAndArmingCheckReport.errorCount : 0
     property int    _healthWarningCount:    _healthAndArmingChecksSupported ?
                                                 _activeVehicle.healthAndArmingCheckReport.warningCount : 0
+
+    /// Only problems with the connection are spelled out. Otherwise the background color shows the status.
+    readonly property bool showText: !_activeVehicle || _communicationLost
+    /// The badges don't take part in the layout, so they can reach above the flight mode
+    readonly property real badgesWidth: badgeRow.x + badgeRow.width
 
     readonly property int tabChecklist: 0
     readonly property int tabMessages:  1
@@ -111,18 +115,13 @@ RowLayout {
 
     on_ActiveVehicleChanged: _flownSinceArming = false
 
-    QGCLabel {
-        id:                     mainStatusLabel
+    Item {
+        id:                     statusItem
         objectName:             "mainStatusText"
         Layout.fillHeight:      true
-        Layout.preferredWidth:  Math.max(contentWidth + leftPadding + rightPadding, badgeRow.width)
-        leftPadding:            ScreenTools.defaultFontPixelWidth / 2
-        rightPadding:           ScreenTools.defaultFontPixelWidth / 2
-        horizontalAlignment:    Text.AlignRight
-        verticalAlignment:      Text.AlignVCenter
-        text:                   mainStatusText()
-        color:                  qgcPal.textPrimary
-        font.pointSize:         ScreenTools.largeFontPointSize
+        Layout.preferredWidth:  vehicleIcon.width + (showText ? statusLabel.contentWidth + ScreenTools.defaultFontPixelWidth : 0)
+
+        readonly property string text: mainStatusText()
 
         property string _commLostText:      qsTr("Comms Lost")
         property string _readyToFlyText:    qsTr("Ready")
@@ -136,7 +135,7 @@ RowLayout {
             if (_activeVehicle) {
                 if (_communicationLost) {
                     _mainStatusBGColor = "red"
-                    return mainStatusLabel._commLostText
+                    return statusItem._commLostText
                 }
 
                 const readinessStatus = _readiness ? _readiness.status : VehicleReadiness.Status.Unknown
@@ -153,31 +152,74 @@ RowLayout {
                     }
 
                     if (_activeVehicle.underway) {
-                        return mainStatusLabel._flyingText
+                        return statusItem._flyingText
                     } else if (_activeVehicle.landing) {
-                        return mainStatusLabel._landingText
+                        return statusItem._landingText
                     } else {
-                        return mainStatusLabel._armedText
+                        return statusItem._armedText
                     }
                 }
 
                 if (readinessStatus === VehicleReadiness.Status.Ready) {
                     _mainStatusBGColor = healthWarnings ? "yellow" : "green"
-                    return mainStatusLabel._readyToFlyText
+                    return statusItem._readyToFlyText
                 }
                 _mainStatusBGColor = (readinessStatus === VehicleReadiness.Status.NotReady) ? "red" : "yellow"
-                return mainStatusLabel._notReadyToFlyText
+                return statusItem._notReadyToFlyText
             } else {
                 _mainStatusBGColor = qgcPal.brandPrimary
-                return mainStatusLabel._disconnectedText
+                return statusItem._disconnectedText
             }
+        }
+
+        QGCVectorImage {
+            id:                     vehicleIcon
+            objectName:             "mainStatusVehicleIcon"
+            anchors.verticalCenter: parent.verticalCenter
+            width:                  _activeVehicle ? height : 0
+            height:                 ScreenTools.defaultFontPixelHeight * 2
+            source:                 _vehicleIconSource()
+            visible:                _activeVehicle
+
+            function _vehicleIconSource() {
+                if (!_activeVehicle) {
+                    return ""
+                }
+                if (_activeVehicle.vtol) {
+                    return "/qmlimages/VehicleVTOL.svg"
+                } else if (_activeVehicle.fixedWing) {
+                    return "/qmlimages/VehicleFixedWing.svg"
+                } else if (_activeVehicle.multiRotor) {
+                    return "/qmlimages/VehicleMultiRotor.svg"
+                } else if (_activeVehicle.rover) {
+                    return "/qmlimages/VehicleRover.svg"
+                } else if (_activeVehicle.sub) {
+                    return "/qmlimages/VehicleSub.svg"
+                }
+                return "/qmlimages/VehicleGeneric.svg"
+            }
+        }
+
+        QGCLabel {
+            id:                     statusLabel
+            objectName:             "mainStatusLabel"
+            anchors.top:            parent.top
+            anchors.bottom:         parent.bottom
+            anchors.left:           vehicleIcon.right
+            anchors.right:          parent.right
+            horizontalAlignment:    Text.AlignHCenter
+            verticalAlignment:      Text.AlignVCenter
+            text:                   statusItem.text
+            color:                  qgcPal.textPrimary
+            font.pointSize:         ScreenTools.largeFontPointSize
+            visible:                showText
         }
 
         Row {
             id:                 badgeRow
             anchors.top:        parent.top
-            anchors.topMargin:  2
-            anchors.right:      parent.right
+            anchors.topMargin:  ScreenTools.toolbarMargin
+            x:                  Math.max(0, (vehicleIcon.width - width) / 2)    // Never over the Q button
             spacing:            ScreenTools.defaultFontPixelWidth * 0.25
 
             Rectangle {
@@ -194,6 +236,14 @@ RowLayout {
                     source:         "/res/UpdateAvailable.svg"
                     color:          qgcPal.colorBlue
                 }
+            }
+
+            // The background is the same color for Ready and Armed
+            StatusPill {
+                objectName:         "mainStatusArmedBadge"
+                text:               qsTr("Armed")
+                color:              qgcPal.brandPrimary
+                visible:            _armed && !_vehicleInAir && !showText && !_vehicleSyncing
             }
 
             StatusPill {
@@ -237,27 +287,13 @@ RowLayout {
         }
 
         QGCMouseArea {
-            anchors.fill:   parent
+            anchors.fill:   badgeRow
             onClicked:      dropMainStatusIndicator()
         }
-    }
-
-    QGCLabel {
-        id:                 vtolModeLabel
-        Layout.fillHeight:  true
-        verticalAlignment:  Text.AlignVCenter
-        text:               _vtolInFWDFlight ? qsTr("FW(vtol)") : qsTr("MR(vtol)")
-        color:              qgcPal.textPrimary
-        font.pointSize:     _vehicleInAir ? ScreenTools.largeFontPointSize : ScreenTools.defaultFontPointSize
-        visible:            _activeVehicle && _activeVehicle.vtol
 
         QGCMouseArea {
-            anchors.fill: parent
-            onClicked: {
-                if (_vehicleInAir) {
-                    mainWindow.showIndicatorDrawer(vtolTransitionIndicatorPage)
-                }
-            }
+            anchors.fill:   parent
+            onClicked:      dropMainStatusIndicator()
         }
     }
 
@@ -304,6 +340,12 @@ RowLayout {
                 function onTabRequested(tab) { statusTabs.currentIndex = tab }
             }
 
+            QGCLabel {
+                objectName:     "mainStatusDropdownText"
+                text:           statusItem.text
+                font.pointSize: ScreenTools.mediumFontPointSize
+            }
+
             QGCGroupBox {
                 Layout.fillWidth:   true
                 heading:            qsTr("Commands")
@@ -311,7 +353,8 @@ RowLayout {
                 // Stop controls must stay reachable without parameters
                 visible:            parametersReady || _guidedController.showEmergencyStop || _guidedController.showDisarm || _rebootRequired
 
-                RowLayout {
+                Flow {
+                    Layout.fillWidth:   true
                     spacing:            ScreenTools.defaultFontPixelWidth
 
                     QGCDelayButton {
@@ -352,7 +395,6 @@ RowLayout {
 
                     LabelledComboBox {
                         id:                 primaryLinkCombo
-                        Layout.alignment:   Qt.AlignTop
                         label:              qsTr("Primary Link")
                         alternateText:      _primaryLinkName
                         visible:            parametersReady && _activeVehicle && _activeVehicle.vehicleLinkManager.linkNames.length > 1
@@ -382,8 +424,8 @@ RowLayout {
                     }
 
                     QGCLabel {
-                        Layout.maximumWidth:    ScreenTools.defaultFontPixelWidth * 16
-                        Layout.maximumHeight:   rebootButton.height
+                        width:                  ScreenTools.defaultFontPixelWidth * 16
+                        height:                 rebootButton.height
                         text:                   qsTr("Reboot required for changes to take effect")
                         font.pointSize:         ScreenTools.smallFontPointSize
                         wrapMode:               Text.WordWrap
@@ -394,8 +436,8 @@ RowLayout {
 
                     QGCLabel {
                         objectName:             "mainStatusRebootDisarmLabel"
-                        Layout.maximumWidth:    ScreenTools.defaultFontPixelWidth * 16
-                        Layout.maximumHeight:   rebootButton.height
+                        width:                  ScreenTools.defaultFontPixelWidth * 16
+                        height:                 rebootButton.height
                         text:                   qsTr("Reboot required. Disarm vehicle first.")
                         font.pointSize:         ScreenTools.smallFontPointSize
                         wrapMode:               Text.WordWrap
@@ -443,6 +485,7 @@ RowLayout {
 
             QGCGroupBox {
                 id:                 statusTabs
+                wrapTabs:           true
                 Layout.fillWidth:   true
                 showDividers:       false
                 contentSpacing:     _spacing

@@ -27,7 +27,7 @@ Item {
 
     // Margins let the Fly View host push the chrome clear of its own widgets
     property real buttonsTopMargin: ScreenTools.defaultFontPixelWidth
-    property real buttonsRightMargin: ScreenTools.defaultFontPixelWidth
+    property real buttonsRightMargin: ScreenTools.edgeMargin
     property real overlayBottomMargin: ScreenTools.defaultFontPixelWidth / 2
 
     readonly property bool _debugUIEnabled: QGroundControl.settingsManager.flyViewSettings.geoMapDebugUI.rawValue
@@ -38,7 +38,7 @@ Item {
     Rectangle {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
+        anchors.leftMargin: ScreenTools.edgeMargin
         anchors.bottomMargin: root.overlayBottomMargin
         width: debugOverlayLabel.implicitWidth + ScreenTools.defaultFontPixelWidth
         height: debugOverlayLabel.implicitHeight + ScreenTools.defaultFontPixelWidth

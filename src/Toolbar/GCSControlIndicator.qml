@@ -65,7 +65,7 @@ Item {
         id:                 backgroundRectangle
         anchors.centerIn:   parent
         width:              height
-        height:             parent.height * 1.4
+        height:             parent.height * 1.25
         color:              isThisGCSinControl ? qgcPal.colorGreen : qgcPal.textPrimary
         radius:             margins
         opacity:            0.0

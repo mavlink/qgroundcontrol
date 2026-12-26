@@ -480,17 +480,19 @@ ApplicationWindow {
             anchors.fill: parent
         }
 
-        Rectangle {
+        Item {
             id:             toolDrawerToolbar
             anchors.left:   parent.left
             anchors.right:  parent.right
             anchors.top:    parent.top
             height:         ScreenTools.toolbarHeight
-            color:          qgcPal.toolbarBackground
+
+            ToolBarBackground {
+                anchors.fill: parent
+            }
 
             RowLayout {
                 id:                 toolDrawerToolbarLayout
-                anchors.leftMargin: ScreenTools.defaultFontPixelWidth
                 anchors.left:       parent.left
                 anchors.top:        parent.top
                 anchors.bottom:     parent.bottom

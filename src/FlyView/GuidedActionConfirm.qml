@@ -83,8 +83,8 @@ Item {
 
     RowLayout {
         id:         mainLayout
-        y:          2
-        height:     parent.height - 4
+        y:          ScreenTools.toolbarMargin
+        height:     parent.height - (ScreenTools.toolbarMargin * 2)
         spacing:    ScreenTools.defaultFontPixelWidth
 
         QGCDelayButton {

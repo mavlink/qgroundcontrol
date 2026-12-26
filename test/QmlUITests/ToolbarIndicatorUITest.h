@@ -29,6 +29,9 @@ private slots:
     void _testEmergencyStopReplacesDisarmInFlight_data();
     void _testEmergencyStopReplacesDisarmInFlight();
     void _testActionsDisabledWhileVehicleNotReady();
+    void _testVehicleIconMatchesType_data();
+    void _testVehicleIconMatchesType();
+    void _testVehicleIconOpensStatus();
     void _testTakeoffLandShareSlot();
     void _testArmRequiresEnforcedChecklist();
     void _testDisarmReachableWithoutParameters();

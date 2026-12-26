@@ -197,7 +197,7 @@ Item {
             objectName:     "videoViewTiles"
             x:              root._thermalPipShown ? thermalOverlay.x + thermalOverlay.width + root._tilesMargin
                                                   : ScreenTools.defaultFontPixelWidth * 12
-            y:              root.thermalPipTopInset + root._tilesMargin
+            y:              root.thermalPipTopInset + ScreenTools.edgeMargin
             maximumWidth:   (fullScreenButton.visible ? fullScreenButton.x : root.width - root.tilesRightInset) - tiles.x - root._tilesMargin
             videoManager:   root.videoManager
             shown:          root.showTiles
@@ -328,8 +328,8 @@ Item {
         id: fullScreenButton
 
         objectName:     "videoViewFullScreenButton"
-        x:              root.width - root.tilesRightInset - root._tilesMargin - fullScreenButton.width
-        y:              root.thermalPipTopInset + root._tilesMargin
+        x:              root.width - root.tilesRightInset - ScreenTools.edgeMargin - fullScreenButton.width
+        y:              root.thermalPipTopInset + ScreenTools.edgeMargin
         width:          Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
         height:         fullScreenButton.width
         radius:         ScreenTools.defaultBorderRadius

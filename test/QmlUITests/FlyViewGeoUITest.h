@@ -27,6 +27,8 @@ private slots:
     void _testCameraGestures();
     void _testGesturesOnItemsAboveMap_data();
     void _testGesturesOnItemsAboveMap();
+    void _testMapPansThroughToolbarGap();
+    void _testNarrowToolbarScrolls();
     void _testVirtualJoystickKeepsThumb_data();
     void _testVirtualJoystickKeepsThumb();
     void _testModeToggleAndCompass();

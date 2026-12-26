@@ -4,7 +4,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.PlanView
 
-Rectangle {
+Item {
     id: _root
 
     property var planMasterController
@@ -17,18 +17,11 @@ Rectangle {
 
     width: parent.width
     height: ScreenTools.toolbarHeight
-    color: qgcPal.toolbarBackground
 
     QGCPalette { id: qgcPal }
 
-    /// Bottom single pixel divider
-    Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 1
-        color: "black"
-        visible: qgcPal.globalTheme === QGCPalette.Light
+    ToolBarBackground {
+        anchors.fill: parent
     }
 
     QGCToolBarButton {
@@ -42,7 +35,8 @@ Rectangle {
 
     QGCFlickable {
         id: toolsFlickable
-        anchors.bottomMargin: 1
+        anchors.margins: ScreenTools.edgeMargin
+        anchors.leftMargin: 0
         anchors.left: qgcButton.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -64,11 +58,16 @@ Rectangle {
     Rectangle {
         id: progressBar
         anchors.left: parent.left
+        anchors.leftMargin: _inset
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: ScreenTools.edgeMargin
         height: 4
-        width: _controllerProgressPct * parent.width
+        width: _controllerProgressPct * (parent.width - (_inset * 2))
         color: qgcPal.colorGreen
         visible: false
+
+        // Clear of the background's rounded corners
+        readonly property real _inset: ScreenTools.edgeMargin + ScreenTools.defaultBorderRadius
 
         onVisibleChanged: {
             if (visible) {
@@ -84,17 +83,19 @@ Rectangle {
         property bool _userHide: false
         property bool _showLargeProgress: progressBar.visible && !_userHide && qgcPal.globalTheme === QGCPalette.Light
 
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: parent.height
-        color: qgcPal.window
+        anchors.fill: parent
+        anchors.margins: ScreenTools.edgeMargin
+        radius: ScreenTools.defaultBorderRadius
+        border.width: 1
+        border.color: qgcPal.borderSubtle
+        color: qgcPal.windowPanel
         visible: _showLargeProgress
 
         Rectangle {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: _controllerProgressPct * parent.width
+            radius: parent.radius
             color: qgcPal.colorGreen
         }
 

@@ -5,16 +5,14 @@ import QGroundControl.Controls
 
 Item {
     objectName:    "flyViewToolBarIndicators"
-    implicitWidth: mainLayout.width + _widthMargin
+    implicitWidth: mainLayout.width + ScreenTools.toolbarMargin
 
-    property var  _activeVehicle:           QGroundControl.multiVehicleManager.activeVehicle
-    property real _toolIndicatorMargins:    ScreenTools.defaultFontPixelHeight * 0.66
-    property real _widthMargin:             _toolIndicatorMargins * 2
+    property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
 
     Row {
         id:                 mainLayout
-        anchors.margins:    _toolIndicatorMargins
-        anchors.left:       parent.left
+        anchors.margins:    ScreenTools.toolbarMargin
+        anchors.right:      parent.right
         anchors.top:        parent.top
         anchors.bottom:     parent.bottom
         spacing:            ScreenTools.defaultFontPixelWidth * 1.75

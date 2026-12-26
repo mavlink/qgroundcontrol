@@ -203,7 +203,7 @@ VideoView {
     }
 
     readonly property real pipX: ScreenTools.defaultFontPixelWidth * 12
-    readonly property real pipY: thermalPipTopInset + (ScreenTools.defaultFontPixelHeight * 0.5)
+    readonly property real pipY: thermalPipTopInset + ScreenTools.edgeMargin
 }
 )QML";
 

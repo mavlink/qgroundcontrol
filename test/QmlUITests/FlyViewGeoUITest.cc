@@ -636,6 +636,59 @@ void FlyViewGeoUITest::_testGesturesOnItemsAboveMap()
     stopUI();
 }
 
+// The middle of the toolbar shows the map, so a drag there pans it. A drag on the panels beside it does not.
+void FlyViewGeoUITest::_testMapPansThroughToolbarGap()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
+
+    QQuickItem* const logo = findVisibleItem(_rootItem, QStringLiteral("toolbar_qgcLogo"));
+    QQuickItem* const status = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
+    QQuickItem* const indicators = findVisibleItem(_rootItem, QStringLiteral("flyViewToolBarIndicators"));
+    QVERIFY(logo && status && indicators);
+    const qreal gapLeft = status->mapToScene(QPointF(status->width(), 0)).x();
+    const qreal gapRight = indicators->mapToScene(QPointF(0, 0)).x();
+    QVERIFY2(gapRight - gapLeft > 40, "No gap between the toolbar panels");
+
+    const auto drag = [this](const QPointF& from) { dragMouse(from.toPoint(), from.toPoint() + QPoint(0, 150)); };
+
+    cam->lookAt(QGeoCoordinate(0, 0), 0, 0, 1500);
+    const QGeoCoordinate centerBefore = cam->center();
+    QVERIFY_NO_FAILURE(drag(logo->mapToScene(QPointF(logo->width() / 2, logo->height() / 2))));
+    QCOMPARE(cam->center(), centerBefore);
+
+    QVERIFY_NO_FAILURE(drag(QPointF((gapLeft + gapRight) / 2, logo->height() / 2)));
+    QTRY_VERIFY_WITH_TIMEOUT(cam->center().distanceTo(centerBefore) > 1.0, TestTimeout::mediumMs());
+
+    stopUI();
+}
+
+// A toolbar wider than the window takes horizontal drags, so that the indicators past the edge can be reached
+void FlyViewGeoUITest::_testNarrowToolbarScrolls()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
+
+    QQuickItem* const logo = findVisibleItem(_rootItem, QStringLiteral("toolbar_qgcLogo"));
+    QQuickItem* const status = findVisibleItem(_rootItem, QStringLiteral("toolbar_mainStatusIndicator"));
+    QVERIFY(logo && status);
+
+    // The panels right of the status text no longer fit
+    const int width = qFloor(status->mapToScene(QPointF(status->width(), 0)).x());
+    QVERIFY(setWindowWidth(width));
+
+    const QGeoCoordinate centerBefore = cam->center();
+    const qreal logoXBefore = logo->mapToScene(QPointF(0, 0)).x();
+    const QPoint from(width / 2, qRound(logo->height() / 2));
+    dragMouse(from, from - QPoint(width / 4, 0));
+    QTRY_COMPARE_LT_WITH_TIMEOUT(logo->mapToScene(QPointF(0, 0)).x(), logoXBefore, TestTimeout::mediumMs());
+    QCOMPARE(cam->center(), centerBefore);
+
+    stopUI();
+}
+
 void FlyViewGeoUITest::_testVirtualJoystickKeepsThumb_data()
 {
     QTest::addColumn<bool>("fingerOnMap");

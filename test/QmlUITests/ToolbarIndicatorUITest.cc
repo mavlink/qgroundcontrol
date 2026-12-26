@@ -6,6 +6,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QUrl>
 #include <QtCore/QVariant>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -401,6 +402,67 @@ void ToolbarIndicatorUITest::_testActionsDisabledWhileVehicleNotReady()
                         QTRY_COMPARE_WITH_TIMEOUT(statusText->property("text").toString(), QStringLiteral("Ready"), TestTimeout::mediumMs());
                         QTRY_VERIFY_WITH_TIMEOUT(armButton->isEnabled(), TestTimeout::mediumMs());
                         QVERIFY(takeoffButton->isEnabled());
+                    });
+}
+
+void ToolbarIndicatorUITest::_testVehicleIconMatchesType_data()
+{
+    QTest::addColumn<int>("vehicleType");
+    QTest::addColumn<QString>("icon");
+
+    QTest::newRow("multirotor") << int(MAV_TYPE_QUADROTOR) << QStringLiteral("VehicleMultiRotor.svg");
+    QTest::newRow("fixed wing") << int(MAV_TYPE_FIXED_WING) << QStringLiteral("VehicleFixedWing.svg");
+    QTest::newRow("vtol") << int(MAV_TYPE_VTOL_FIXEDROTOR) << QStringLiteral("VehicleVTOL.svg");
+    QTest::newRow("rover") << int(MAV_TYPE_GROUND_ROVER) << QStringLiteral("VehicleRover.svg");
+    QTest::newRow("sub") << int(MAV_TYPE_SUBMARINE) << QStringLiteral("VehicleSub.svg");
+    QTest::newRow("other") << int(MAV_TYPE_AIRSHIP) << QStringLiteral("VehicleGeneric.svg");
+}
+
+void ToolbarIndicatorUITest::_testVehicleIconMatchesType()
+{
+    QFETCH(int, vehicleType);
+    QFETCH(QString, icon);
+
+    runWithMockLink(
+        [vehicleType] {
+            auto* const mockConfig = new MockConfiguration(QStringLiteral("Vehicle Icon MockLink"));
+            mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
+            mockConfig->setVehicleType(static_cast<MAV_TYPE>(vehicleType));
+            return MockLink::startMockLink(mockConfig);
+        },
+        [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+            QQuickItem* const vehicleIcon = findVisibleItem(_rootItem, QStringLiteral("mainStatusVehicleIcon"));
+            QVERIFY(vehicleIcon);
+            QCOMPARE(vehicleIcon->property("source").toUrl().fileName(), icon);
+            QVERIFY2(vehicleIcon->implicitWidth() > 0, "Vehicle icon image not loaded");
+        });
+}
+
+void ToolbarIndicatorUITest::_testVehicleIconOpensStatus()
+{
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        const QString statusLabelName = QStringLiteral("mainStatusLabel");
+                        const QString armedBadgeName = QStringLiteral("mainStatusArmedBadge");
+
+                        QVERIFY2(!findVisibleItem(_rootItem, statusLabelName, 0), "Status text shown while connected");
+                        QVERIFY(!findVisibleItem(_rootItem, armedBadgeName, 0));
+                        vehicle->setArmed(true, false /* showError */);
+                        QVERIFY2(findVisibleItem(_rootItem, armedBadgeName), "Armed badge not shown on the ground");
+
+                        for (const QString& name : {armedBadgeName, QStringLiteral("mainStatusVehicleIcon")}) {
+                            QVERIFY(clickButton(name));
+                            QQuickItem* const statusText = findVisibleItem(_rootItem, QStringLiteral("mainStatusDropdownText"));
+                            QVERIFY(statusText);
+                            QCOMPARE(statusText->property("text").toString(), QStringLiteral("Armed"));
+                            QVERIFY(_closeIndicatorDrawer());
+                        }
+
+                        mockLink->setCommLost(true);
+                        QQuickItem* const statusLabel = findVisibleItem(_rootItem, statusLabelName, TestTimeout::longMs());
+                        QVERIFY2(statusLabel, "Status text not shown after losing the link");
+                        QCOMPARE(statusLabel->property("text").toString(), QStringLiteral("Comms Lost"));
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("mainStatusVehicleIcon")));
                     });
 }
 
