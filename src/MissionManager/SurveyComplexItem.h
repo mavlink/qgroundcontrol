@@ -18,6 +18,8 @@ public:
     Q_PROPERTY(Fact* gridAngle             READ gridAngle             CONSTANT)
     Q_PROPERTY(Fact* flyAlternateTransects READ flyAlternateTransects CONSTANT)
     Q_PROPERTY(Fact* splitConcavePolygons  READ splitConcavePolygons  CONSTANT)
+    Q_PROPERTY(Fact* resumeRepeatDistance  READ resumeRepeatDistance  CONSTANT)
+    Q_PROPERTY(bool resumeRepeatDistanceSupported READ resumeRepeatDistanceSupported NOTIFY resumeRepeatDistanceSupportedChanged)
 
     Q_PROPERTY(QGeoCoordinate centerCoordinate READ centerCoordinate WRITE setCenterCoordinate)
     // clang-format on
@@ -25,6 +27,8 @@ public:
     Fact* gridAngle(void) { return &_gridAngleFact; }
     Fact* flyAlternateTransects(void) { return &_flyAlternateTransectsFact; }
     Fact* splitConcavePolygons(void) { return &_splitConcavePolygonsFact; }
+    Fact* resumeRepeatDistance(void) { return &_resumeRepeatDistanceFact; }
+    bool resumeRepeatDistanceSupported(void) const;
 
     Q_INVOKABLE void rotateEntryPoint(void);
 
@@ -46,6 +50,8 @@ public:
     void save(QJsonArray& planItems) final;
     bool specifiesCoordinate(void) const final { return true; }
     double timeBetweenShots(void) final;
+    int lastSequenceNumber(void) const final;
+    void appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent) final;
 
     // Overrides from VisualMissionionItem
     QString commandDescription(void) const final { return tr("Survey"); }
@@ -66,6 +72,7 @@ public:
     };
 
     static constexpr const char* canonicalName = QT_TR_NOOP("Survey");
+    static constexpr const char* resumeRepeatDistanceName = "ResumeRepeatDistance";
 
     static constexpr const char* jsonComplexItemTypeValue = "survey";
     static constexpr const char* jsonV3ComplexItemTypeValue = "survey";
@@ -78,6 +85,7 @@ public:
 
 signals:
     void refly90DegreesChanged(bool refly90Degrees);
+    void resumeRepeatDistanceSupportedChanged();
 
 private slots:
     void _updateWizardMode(void);
@@ -100,8 +108,10 @@ private:
     double _clampGridAngle90(double gridAngle);
     bool _hasTurnaround(void) const;
     bool _loadV3(const QJsonObject& complexObject, int sequenceNumber, QString& errorString);
-    bool _loadV4V5(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets);
+    bool _loadV4V6(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets);
     void _saveCommon(QJsonObject& complexObject);
+    bool _resumeRepeatDistanceEnabled(void) const;
+    int _resumeRepeatDistanceMissionItemCount(void) const;
     void _rebuildTransectsPhase1WorkerSinglePolygon(bool refly);
 
     QMap<QString, FactMetaData*> _metaDataMap;
@@ -109,9 +119,11 @@ private:
     SettingsFact _gridAngleFact;
     SettingsFact _flyAlternateTransectsFact;
     SettingsFact _splitConcavePolygonsFact;
+    SettingsFact _resumeRepeatDistanceFact;
     int _entryPoint;
 
     static constexpr const char* _jsonGridAngleKey = "angle";
+    static constexpr const char* _jsonResumeRepeatDistanceKey = "resumeRepeatDistance";
     static constexpr const char* _jsonEntryPointKey = "entryLocation";
 
     static constexpr const char* _jsonV3GridObjectKey = "grid";

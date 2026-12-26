@@ -8,6 +8,7 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "FirmwarePlugin.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
@@ -102,6 +103,7 @@ SurveyComplexItem::SurveyComplexItem(PlanMasterController* masterController, boo
     , _gridAngleFact(settingsGroup, _metaDataMap[gridAngleName])
     , _flyAlternateTransectsFact(settingsGroup, _metaDataMap[flyAlternateTransectsName])
     , _splitConcavePolygonsFact(settingsGroup, _metaDataMap[splitConcavePolygonsName])
+    , _resumeRepeatDistanceFact(settingsGroup, _metaDataMap[resumeRepeatDistanceName])
     , _entryPoint(EntryLocationTopLeft)
 {
     _editorQml = "qrc:/qml/QGroundControl/PlanView/SurveyItemEditor.qml";
@@ -119,6 +121,10 @@ SurveyComplexItem::SurveyComplexItem(PlanMasterController* masterController, boo
     connect(&_gridAngleFact, &Fact::rawValueChanged, this, &SurveyComplexItem::_setDirty);
     connect(&_flyAlternateTransectsFact, &Fact::rawValueChanged, this, &SurveyComplexItem::_setDirty);
     connect(&_splitConcavePolygonsFact, &Fact::rawValueChanged, this, &SurveyComplexItem::_setDirty);
+    connect(&_resumeRepeatDistanceFact, &Fact::rawValueChanged, this, [this] {
+        _setDirty();
+        emit lastSequenceNumberChanged(lastSequenceNumber());
+    });
     connect(this, &SurveyComplexItem::refly90DegreesChanged, this, &SurveyComplexItem::_setDirty);
 
     connect(&_gridAngleFact, &Fact::valueChanged, this, &SurveyComplexItem::_rebuildTransects);
@@ -129,11 +135,82 @@ SurveyComplexItem::SurveyComplexItem(PlanMasterController* masterController, boo
     connect(&_surveyAreaPolygon, &QGCMapPolygon::isValidChanged, this, &SurveyComplexItem::_updateWizardMode);
     connect(&_surveyAreaPolygon, &QGCMapPolygon::traceModeChanged, this, &SurveyComplexItem::_updateWizardMode);
 
+    if (_controllerVehicle) {
+        const auto firmwareSupportChanged = [this] {
+            emit resumeRepeatDistanceSupportedChanged();
+            emit lastSequenceNumberChanged(lastSequenceNumber());
+        };
+        connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, firmwareSupportChanged);
+        connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, firmwareSupportChanged);
+    }
+
     if (!kmlOrShpFile.isEmpty()) {
         _surveyAreaPolygon.loadKMLOrSHPFile(kmlOrShpFile);
         _surveyAreaPolygon.setDirty(false);
     }
     setDirty(false);
+}
+
+bool SurveyComplexItem::resumeRepeatDistanceSupported() const
+{
+    Vehicle* const vehicle = _controllerVehicle;
+    if (!vehicle) {
+        return false;
+    }
+
+    FirmwarePlugin* const firmwarePlugin = vehicle->firmwarePlugin();
+    return firmwarePlugin && firmwarePlugin->supportedMissionCommands(vehicle->vehicleClass()).contains(MAV_CMD_DO_SET_RESUME_REPEAT_DIST);
+}
+
+bool SurveyComplexItem::_resumeRepeatDistanceEnabled() const
+{
+    return resumeRepeatDistanceSupported() && (_resumeRepeatDistanceFact.rawValue().toDouble() > 0.0);
+}
+
+int SurveyComplexItem::_resumeRepeatDistanceMissionItemCount() const
+{
+    int existingCommandCount = 0;
+    for (const MissionItem* const item : _loadedMissionItems) {
+        if (item && (item->command() == MAV_CMD_DO_SET_RESUME_REPEAT_DIST)) {
+            ++existingCommandCount;
+        }
+    }
+
+    const bool hasMissionItems = !_loadedMissionItems.isEmpty() || !_transects.isEmpty();
+    const int desiredCommandCount = hasMissionItems && _resumeRepeatDistanceEnabled() ? 1 : 0;
+    return desiredCommandCount - existingCommandCount;
+}
+
+int SurveyComplexItem::lastSequenceNumber() const
+{
+    return TransectStyleComplexItem::lastSequenceNumber() + _resumeRepeatDistanceMissionItemCount();
+}
+
+void SurveyComplexItem::appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent)
+{
+    const int firstAppendedItemIndex = items.count();
+    TransectStyleComplexItem::appendMissionItems(items, missionItemParent);
+
+    if (items.count() == firstAppendedItemIndex) {
+        return;
+    }
+
+    for (int i = items.count() - 1; i >= firstAppendedItemIndex; --i) {
+        if (items.at(i)->command() == MAV_CMD_DO_SET_RESUME_REPEAT_DIST) {
+            delete items.takeAt(i);
+        }
+    }
+
+    if (_resumeRepeatDistanceEnabled()) {
+        items.insert(firstAppendedItemIndex,
+                     new MissionItem(_sequenceNumber, MAV_CMD_DO_SET_RESUME_REPEAT_DIST, MAV_FRAME_MISSION, _resumeRepeatDistanceFact.rawValue().toDouble(), 0, 0, 0, 0, 0, 0, true,
+                                     false, missionItemParent));
+    }
+
+    int sequenceNumber = _sequenceNumber;
+    for (int i = firstAppendedItemIndex; i < items.count(); ++i) {
+        items.at(i)->setSequenceNumber(sequenceNumber++);
+    }
 }
 
 void SurveyComplexItem::save(QJsonArray& planItems)
@@ -156,13 +233,14 @@ void SurveyComplexItem::_saveCommon(QJsonObject& saveObject)
 {
     TransectStyleComplexItem::_save(saveObject);
 
-    saveObject[JsonParsing::jsonVersionKey] = 5;
+    saveObject[JsonParsing::jsonVersionKey] = 6;
     saveObject[VisualMissionItem::jsonTypeKey] = VisualMissionItem::jsonTypeComplexItemValue;
     saveObject[ComplexMissionItem::jsonComplexItemTypeKey] = jsonComplexItemTypeValue;
     saveObject[_jsonGridAngleKey] = _gridAngleFact.rawValue().toDouble();
     saveObject[_jsonFlyAlternateTransectsKey] = _flyAlternateTransectsFact.rawValue().toBool();
     saveObject[_jsonSplitConcavePolygonsKey] = _splitConcavePolygonsFact.rawValue().toBool();
     saveObject[_jsonEntryPointKey] = _entryPoint;
+    saveObject[_jsonResumeRepeatDistanceKey] = _resumeRepeatDistanceFact.rawValue().toDouble();
 
     // Polygon shape
     _surveyAreaPolygon.saveToJson(saveObject);
@@ -173,7 +251,7 @@ void SurveyComplexItem::loadPreset(const QString& presetName)
     QString errorString;
 
     QJsonObject presetObject = _loadPresetJson(presetName);
-    if (!_loadV4V5(presetObject, 0, errorString, 5, true /* forPresets */)) {
+    if (!_loadV4V6(presetObject, 0, errorString, 6, true /* forPresets */)) {
         QGC::showAppMessage(tr("Internal Error: Preset load failed. Name: %1 Error: %2").arg(presetName).arg(errorString));
     }
     _rebuildTransects();
@@ -196,13 +274,13 @@ bool SurveyComplexItem::load(const QJsonObject& complexObject, int sequenceNumbe
     }
 
     int version = complexObject[JsonParsing::jsonVersionKey].toInt();
-    if (version < 2 || version > 5) {
+    if (version < 2 || version > 6) {
         errorString = tr("Survey items do not support version %1").arg(version);
         return false;
     }
 
-    if (version == 4 || version == 5) {
-        if (!_loadV4V5(complexObject, sequenceNumber, errorString, version, false /* forPresets */)) {
+    if (version >= 4) {
+        if (!_loadV4V6(complexObject, sequenceNumber, errorString, version, false /* forPresets */)) {
             return false;
         }
 
@@ -232,7 +310,7 @@ bool SurveyComplexItem::load(const QJsonObject& complexObject, int sequenceNumbe
     return true;
 }
 
-bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets)
+bool SurveyComplexItem::_loadV4V6(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets)
 {
     // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
@@ -240,11 +318,12 @@ bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequence
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
         { _jsonEntryPointKey,                           QJsonValue::Double, true },
         { _jsonGridAngleKey,                            QJsonValue::Double, true },
+        { _jsonResumeRepeatDistanceKey,                 QJsonValue::Double, false },
         { _jsonFlyAlternateTransectsKey,                QJsonValue::Bool,   false },
     };
     // clang-format on
 
-    if (version == 5) {
+    if (version >= 5) {
         JsonParsing::KeyValidateInfo jSplitPolygon = {_jsonSplitConcavePolygonsKey, QJsonValue::Bool, true};
         keyInfoList.append(jSplitPolygon);
     }
@@ -281,6 +360,18 @@ bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequence
 
     // The key is missing from version 4 plans; default it off rather than inheriting the last used value
     _splitConcavePolygonsFact.setRawValue(complexObject[_jsonSplitConcavePolygonsKey].toBool(false));
+
+    if (complexObject.contains(_jsonResumeRepeatDistanceKey)) {
+        _resumeRepeatDistanceFact.setRawValue(complexObject[_jsonResumeRepeatDistanceKey].toDouble());
+    } else {
+        double resumeRepeatDistance = 0.0;
+        for (const MissionItem* const item : _loadedMissionItems) {
+            if (item && (item->command() == MAV_CMD_DO_SET_RESUME_REPEAT_DIST)) {
+                resumeRepeatDistance = item->param1();
+            }
+        }
+        _resumeRepeatDistanceFact.setRawValue(resumeRepeatDistance);
+    }
 
     _entryPoint = complexObject[_jsonEntryPointKey].toInt();
 
@@ -320,6 +411,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
     _ignoreRecalc = true;
 
     setSequenceNumber(sequenceNumber);
+    _resumeRepeatDistanceFact.setRawValue(0.0);
 
     _hoverAndCaptureFact.setRawValue(complexObject[_jsonV3HoverAndCaptureKey].toBool(false));
     _refly90DegreesFact.setRawValue(complexObject[_jsonV3Refly90DegreesKey].toBool(false));

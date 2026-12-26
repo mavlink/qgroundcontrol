@@ -1172,6 +1172,21 @@
                 "default":          1
             }
         },
+        {
+            "id":                   215,
+            "rawName":              "MAV_CMD_DO_SET_RESUME_REPEAT_DIST",
+            "friendlyName":         "Rewind on Resume",
+            "description":          "Set the distance to repeat on mission resume. Set to 0 to disable; MIS_RESTART must be 0.",
+            "friendlyEdit":         true,
+            "category":             "Advanced",
+            "param1": {
+                "label":            "Rewind dist",
+                "units":            "m",
+                "default":          0,
+                "decimalPlaces":    1,
+                "min":              0
+            }
+        },
         { "id": 220, "rawName": "MAV_CMD_DO_MOUNT_CONTROL_QUAT" },
         { "id": 221, "rawName": "MAV_CMD_DO_GUIDED_MASTER" },
         {

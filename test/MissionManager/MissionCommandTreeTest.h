@@ -19,6 +19,7 @@ private slots:
     void testJsonLoad();
     void testOverride();
     void testAllTrees();
+    void testArduPilotResumeRepeatDistanceCommand();
     void testUnknownCommandFallbacks();
     void testBadCommandSkipped();
     void testOverrideWithoutBaseSkipped();

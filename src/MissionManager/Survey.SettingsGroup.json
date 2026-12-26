@@ -25,6 +25,16 @@
     "longDesc": "Transects which cross a concave gap are split into separate segments. The vehicle still flies straight across the gap. Images are only stopped over the gap when images in turnarounds is disabled.",
     "type":             "bool",
     "default":     false
+},
+{
+    "name":             "ResumeRepeatDistance",
+    "shortDesc": "Distance to repeat when resuming from this survey onward.",
+    "longDesc": "A positive distance sets ArduPilot rewind on resume from this survey onward. Set to 0 to leave the current setting unchanged. ArduPilot MIS_RESTART must be 0.",
+    "type":             "double",
+    "units":            "m",
+    "min":              0,
+    "decimalPlaces":    1,
+    "default":          0
 }
 ]
 }
