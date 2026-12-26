@@ -17,7 +17,6 @@ Rectangle {
     property alias textFieldShowHelp:       factTextField.textFieldShowHelp
     property alias textField:               factTextField
     property alias enableCheckBoxChecked:   enableCheckbox.checked
-    property bool  compact:                  false ///< true: no card background or padding
     property bool  warnOnUserMinMaxInvalid: true  ///< true: warn if userMin/userMax are invalid, false: no warning
 
     property bool   showEnableCheckbox: false ///< true: show enable/disable checkbox, false: hide
@@ -30,14 +29,14 @@ Rectangle {
 
     id:             control
     implicitHeight: mainLayout.implicitHeight + _padding * 2
-    color:          compact ? "transparent" : backgroundColor
-    border.color:   compact ? "transparent" : qgcPal.borderSubtle
-    radius:         compact ? 0 : ScreenTools.defaultBorderRadius
+    color:          backgroundColor
+    border.color:   qgcPal.borderSubtle
+    radius:         ScreenTools.defaultBorderRadius
 
     property bool _loadComplete:            false
     property bool _showSlider:              _sliderMin !== undefined && _sliderMax !== undefined
     property color _ftfsBackgroundColor:    qgcPal.windowCard
-    property real _padding:                 compact ? 0 : ScreenTools.defaultFontPixelWidth
+    property real _padding:                 ScreenTools.defaultFontPixelWidth
     property var  _sliderMin:               sliderMin !== undefined ? sliderMin : (fact.userMin !== undefined ? fact.userMin : (allowUsingMinMax ? fact.min : undefined))
     property var  _sliderMax:               sliderMax !== undefined ? sliderMax : (fact.userMax !== undefined ? fact.userMax : (allowUsingMinMax ? fact.max : undefined))
 

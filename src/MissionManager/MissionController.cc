@@ -1869,35 +1869,6 @@ QVariantList MissionController::complexMissionItems(void) const
 
 void MissionController::resumeMission(int resumeIndex)
 {
-    const QList<MAV_CMD> supportedCommands =
-        _controllerVehicle->firmwarePlugin()->supportedMissionCommands(_controllerVehicle->vehicleClass());
-    if (supportedCommands.contains(MAV_CMD_DO_SET_RESUME_REPEAT_DIST)) {
-        bool rewindEnabled = false;
-        const int lastCurrentIndex = _missionManager->lastCurrentIndex();
-        for (int i = 1; i < _visualItems->count(); i++) {
-            VisualMissionItem* const visualItem = _visualItems->value<VisualMissionItem*>(i);
-            if (!visualItem || (visualItem->sequenceNumber() >= lastCurrentIndex)) {
-                continue;
-            }
-
-            if (SimpleMissionItem* const simpleItem = qobject_cast<SimpleMissionItem*>(visualItem)) {
-                if (simpleItem->command() == MAV_CMD_DO_SET_RESUME_REPEAT_DIST) {
-                    rewindEnabled = simpleItem->missionItem().param1() > 0.0;
-                }
-            } else if (SurveyComplexItem* const surveyItem = qobject_cast<SurveyComplexItem*>(visualItem)) {
-                if (surveyItem->resumeRepeatDistanceSupported()) {
-                    rewindEnabled = surveyItem->resumeRepeatDistance()->rawValue().toDouble() > 0.0;
-                }
-            }
-        }
-
-        if (rewindEnabled) {
-            // Uploading a rebuilt resume mission clears ArduPilot's waypoint history.
-            _controllerVehicle->startMission();
-            return;
-        }
-    }
-
     if (!_controllerVehicle->firmwarePlugin()->sendHomePositionToVehicle()) {
         resumeIndex--;
     }
