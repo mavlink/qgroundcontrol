@@ -39,6 +39,9 @@ Item {
     property var    _layerOccluders:        widgetLayer.occluders
     property var    _mapOccluders:          _layerOccluders.all.concat(customOverlay.customOccluders).map(r => Qt.rect(r.x + widgetLayer.x, r.y + widgetLayer.y, r.width, r.height))
 
+    // The video keeps its full state when it goes away, and the map then has the full view
+    readonly property bool _videoIsMain: QGroundControl.videoManager.hasVideo && videoControl.pipState.state === videoControl.pipState.fullState
+
     property real   _fullItemZorder:    0
     property real   _pipItemZorder:     QGroundControl.zOrderWidgets
 
@@ -78,12 +81,19 @@ Item {
         FlyViewVideo {
             id:         videoControl
             pipView:    _pipView
-            topInset:   toolbar.height - ScreenTools.edgeMargin // The toolbar's own margin is the gap below it
+            // The toolbar's own margin is the gap below it
+            topInset:   QGroundControl.videoManager.fullScreen ? 0 : toolbar.height - ScreenTools.edgeMargin
+            leftInset:  QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.x + widgetLayer.topLeftWidth
             showFullScreenButton: widgetLayer.multiVehiclePanelInUse
+            onFullScreenToggled: doubleClickTimer.restart()
 
-            // Held in full screen, so that the full screen button stays under the finger, also while the widgets it
-            // hides change their size.
-            Binding on rightInset {
+            // The multi-vehicle panel, which full screen hides, leaves the corner to the video's own full screen button
+            rightInset: QGroundControl.videoManager.fullScreen && widgetLayer.multiVehiclePanelInUse ? 0 : widgetsRightInset
+
+            property real widgetsRightInset: 0
+
+            // Held in full screen, so that the tiles stay clear of the strip while the widgets it hides change their size
+            Binding on widgetsRightInset {
                 when:           !QGroundControl.videoManager.fullScreen
                 value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) - ScreenTools.edgeMargin +
                                     (widgetLayer.topRightWidth > 0 ? widgetLayer.topRightWidth + _widgetMargin : 0)
@@ -119,23 +129,26 @@ Item {
             pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
             mapControl:             _mapControl
             viewer3DCameraController: viewer3DLoader.item ? viewer3DLoader.item.cameraController : null
-            infoStripRect:          infoStrip.visible ? Qt.rect(infoStrip.x - x, infoStrip.y - y, infoStrip.width, infoStrip.height) : Qt.rect(width, 0, 0, 0)
+            cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, 0, 0, 0)
             visible:                !QGroundControl.videoManager.fullScreen
         }
 
         // Outside the widget layer, which full screen video hides: its full screen button is how to leave full screen.
+        // In full screen it takes the corner that the toolbar leaves.
         // The multi-vehicle panel has the top right corner to itself, and the video keeps its own button.
-        FlyViewInfoStrip {
-            id:                     infoStrip
-            objectName:             "flyViewInfoStrip"
-            anchors.top:            widgetLayer.top
-            anchors.topMargin:      widgetLayer.infoStripTopMargin
+        // Over the video and the 3D view, but under the widget layer, whose tool strip a wide strip must not cover.
+        FlyViewCameraStrip {
+            id:                     cameraStrip
+            objectName:             "flyViewCameraStrip"
+            anchors.top:            parent.top
+            anchors.topMargin:      QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : toolbar.height + widgetLayer.cameraStripTopMargin
             anchors.right:          widgetLayer.right
-            z:                      _fullItemZorder + 3
+            z:                      _fullItemZorder + 1.5
             showInfo:               !QGroundControl.videoManager.fullScreen && !widgetLayer.multiVehiclePanelInUse
-            showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && QGroundControl.videoManager.hasVideo &&
-                                        videoControl.pipState.state === videoControl.pipState.fullState
+            showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && _videoIsMain
+            showZoom:               !widgetLayer.multiVehiclePanelInUse && _videoIsMain
             showTrackingButton:     !widgetLayer.multiVehiclePanelInUse
+            onFullScreenToggled:    doubleClickTimer.restart()
         }
 
         FlyViewCustomLayer {
@@ -201,5 +214,19 @@ Item {
         id:                 toolbar
         guidedValueSlider:  _guidedValueSlider
         visible:            !QGroundControl.videoManager.fullScreen
+    }
+
+    // The full screen button moves when clicked. This takes the second click of a double-click, which would otherwise
+    // reach what is there now: the video, which would toggle back, or the toolbar.
+    MouseArea {
+        objectName:     "flyViewDoubleClickGuard"
+        anchors.fill:   parent
+        z:              QGroundControl.zOrderTopMost
+        visible:        doubleClickTimer.running
+
+        Timer {
+            id:         doubleClickTimer
+            interval:   Qt.styleHints.mouseDoubleClickInterval
+        }
     }
 }

@@ -10,6 +10,8 @@ Item {
     property Item pipView
     /// Height the Fly View toolbar covers at the top of the full-size video.
     property real topInset: 0
+    /// Width the Fly View's widgets cover at the top left of the full-size video.
+    property real leftInset: 0
     /// Width the Fly View's widgets cover at the top right of the full-size video.
     property real rightInset: 0
     property Item pipState: videoPipState
@@ -18,6 +20,8 @@ Item {
     /// VideoView's camera, which the user has track what they point at.
     property alias camera: videoStreaming.camera
     property alias showFullScreenButton: videoStreaming.showFullScreenButton
+
+    signal fullScreenToggled()
 
     PipState {
         id:         videoPipState
@@ -37,11 +41,13 @@ Item {
         anchors.fill:       parent
         useSmallFont:       root.pipState.state !== root.pipState.fullState
         thermalPipTopInset: root.pipState.state === root.pipState.fullState ? root.topInset : 0
+        leftInset:          root.pipState.state === root.pipState.fullState ? root.leftInset : 0
         showTiles:          root.pipState.state === root.pipState.fullState
         tilesRightInset:    root.rightInset
         videoManager:       root.videoManager
         showVideo:          root.videoManager.isStreamSource || root.videoManager.isUvc
         interactive:        root.pipState.state === root.pipState.fullState
+        onFullScreenToggled: root.fullScreenToggled()
 
         onClicked: (x, y) => {
             if (videoStreaming.showsVehicleVideo) {

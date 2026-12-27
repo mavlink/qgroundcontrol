@@ -18,6 +18,8 @@ Item {
     property real thermalPipTopInset: 0
     /// Whether the other video sources are shown in tiles: for a view with room for them, not a picture-in-picture.
     property bool showTiles: false
+    /// Width covered at the left of the view, which the thermal picture-in-picture and the tiles stay clear of.
+    property real leftInset: 0
     /// Width covered at the right of the view, which the tiles and the full screen button stay clear of.
     property real tilesRightInset: 0
     /// The camera whose thermal mode the view follows and whose zoom two fingers step: the active vehicle's current
@@ -102,6 +104,8 @@ Item {
     signal dragMoved(real x, real y)
     /// The drag ended at @p x, @p y: where it was released, or where it began once a second finger made it a pinch.
     signal dragEnded(real x, real y)
+    /// The full screen button was clicked.
+    signal fullScreenToggled()
 
     /// Whether a tile is at @p x, @p y of the view: a press there is the tile's.
     function tileAt(x, y) {
@@ -188,39 +192,21 @@ Item {
                 objectName:     "videoViewThermal"
                 camera:         root.camera
                 pipTopInset:    root.thermalPipTopInset
+                pipLeftInset:   root.leftInset
                 videoManager:   root.videoManager
             }
         }
 
-        // Along the top, right of the thermal picture-in-picture, or in its place: clear of the Fly View's tool strip,
-        // as that one is.
+        // Along the top, right of the thermal picture-in-picture, or in its place.
         VideoTiles {
             id:             tiles
             objectName:     "videoViewTiles"
             x:              root._thermalPipShown ? thermalOverlay.x + thermalOverlay.width + root._tilesMargin
-                                                  : ScreenTools.defaultFontPixelWidth * 12
+                                                  : root.leftInset + ScreenTools.edgeMargin
             y:              root.thermalPipTopInset + ScreenTools.edgeMargin
             maximumWidth:   (fullScreenButton.visible ? fullScreenButton.x : root.width - root.tilesRightInset) - tiles.x - root._tilesMargin
             videoManager:   root.videoManager
             shown:          root.showTiles
-        }
-    }
-
-    QGCLabel {
-        id: fullScreenHint
-
-        text: qsTr("Double-click to exit full screen")
-        font.pointSize: ScreenTools.largeFontPointSize
-        visible: root.interactive && root.videoManager.fullScreen
-        anchors.centerIn: parent
-
-        // Starts over each time the hint is shown. Left to itself it runs once, from when the view was created.
-        PropertyAnimation on opacity {
-            running: fullScreenHint.visible
-            duration: 10000
-            from: 1.0
-            to: 0.0
-            easing.type: Easing.InExpo
         }
     }
 
@@ -334,5 +320,6 @@ Item {
         y:              root.thermalPipTopInset + ScreenTools.edgeMargin
         videoManager:   root.videoManager
         visible:        root.interactive && root.videoManager.hasVideo && root.showFullScreenButton
+        onToggled:      root.fullScreenToggled()
     }
 }

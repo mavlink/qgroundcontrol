@@ -17,12 +17,15 @@ You can further configure video display using controls on the switcher:
 
 ## Full Screen
 
-Press the button at the right end of the information strip below the toolbar, or double-click the video, to hide the
+Press the button at the right end of the camera strip below the toolbar, or double-click the video, to hide the
 toolbar, the map and the tools around it. The button is there while the video is in the foreground, with or without a
-vehicle connected. Press it, or double-click, again to bring everything back. The strip also shows the camera's free
-storage and battery, and its shutter speed, ISO, EV and aperture where they apply, all of which full screen hides.
-The camera tracking button beside the full screen button stays, so that you can choose a target on the full screen video.
-Under auto exposure these show the setting (such as _Auto_), not the values the camera picked.
+vehicle connected. In full screen it moves to the top right corner. Press it, or double-click, again to bring everything
+back.
+
+The strip also shows the camera's free storage and battery, and its shutter speed, ISO, EV and aperture where they
+apply, all of which full screen hides. Under auto exposure these show the setting (such as _Auto_), not the values the
+camera picked. The camera's zoom level and buttons and its tracking button stay, so that you can zoom and choose a
+target on the full screen video.
 
 Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
 to the vehicle is lost, or when there is no video to show any more.
@@ -33,9 +36,10 @@ The virtual joysticks are hidden as well: don't use full screen while you fly wi
 
 ## Camera Zoom
 
-When the vehicle's camera can zoom and the video is in the foreground, the camera's zoom level is shown in the top left
-corner, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it down to keep
-zooming until you let go. Pinching the video with two fingers also zooms one step.
+When the vehicle's camera can zoom and the video is in the foreground, the camera strip below the toolbar shows the
+camera's zoom level, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it
+down to keep zooming until you let go. Pinching the video with two fingers also zooms one step. While the
+multi-vehicle panel is shown, the zoom level and buttons are hidden, but pinching still works.
 
 ## When There Is No Picture
 
@@ -84,7 +88,7 @@ The vehicle is asked to send the thermal stream only while it is shown or record
 ## Video Tiles
 
 While the video is in the foreground, _QGroundControl_ shows the other video it can play in small tiles along the top
-of the video, each under its name:
+of the video, from the top left corner in full screen, each under its name:
 
 1. The USB camera chosen as **USB Camera Tile** in [Application Settings > Video](../settings_view/video.md#video-source),
    while the video source is a stream.
