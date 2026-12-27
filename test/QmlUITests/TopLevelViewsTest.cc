@@ -10,6 +10,7 @@
 #include "Fact.h"
 #include "QtMultimediaVideoReceiver.h"
 #include "ScreenToolsController.h"
+#include "SettingsFact.h"
 #include "SettingsManager.h"
 #include "UVCDevices.h"
 #include "VideoManager.h"
@@ -278,6 +279,16 @@ void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 // a checked item.
 void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 {
+    // As in a custom build that hides them: their section would stay without a source.
+    VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
+    const auto setDisplaySettingsVisible = [videoSettings](bool visible) {
+        for (Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
+            qobject_cast<SettingsFact*>(fact)->setUserVisible(visible);
+        }
+    };
+    setDisplaySettingsVisible(false);
+    const auto restoreDisplaySettings = qScopeGuard([setDisplaySettingsVisible] { setDisplaySettingsVisible(true); });
+
     QVERIFY_NO_FAILURE(startUI());
 
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
@@ -296,7 +307,7 @@ void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
     QVERIFY(_clickItemAt(sourceSection, 0.5, 0.5, QStringLiteral("section Video Source")));
     QTRY_VERIFY(!videoButton->property("checked").toBool());
 
-    // Disabling the source hides all other sections, leaving only "Video Source"
+    // Disabling the source hides the other sections, leaving only "Video Source"
     setVideoSource(VideoSettings::videoDisabled);
 
     QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Video Source")));
@@ -556,27 +567,41 @@ void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
 
 void TopLevelViewsTest::_testVideoDisplaySettingsShown()
 {
-    // A USB camera, which the display settings apply to as they do to a stream. It isn't attached.
-    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QStringLiteral("Unplugged USB Camera"));
+    setVideoSource(VideoSettings::videoSourceUDPH264);
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
-    if (!_clickSettingsButton(QStringLiteral("Video"))) {
-        return;
-    }
+    const QString indicatorName = QStringLiteral("flyViewCameraStrip_video");
+    QQuickItem* indicator = nullptr;
+    QTRY_VERIFY((indicator = findVisibleItem(_rootItem, indicatorName, 0)));
+    QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
 
-    QQuickItem* const displayGroup = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoDisplay"));
+    QQuickItem* const displayGroup = findVisibleItem(_rootItem, QStringLiteral("cameraPanel_videoDisplay"));
     QVERIFY(displayGroup);
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     for (const Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
         QVERIFY2(findVisibleFactControl(displayGroup, fact), qPrintable(fact->name()));
     }
 
-    // Without a source there is no video to display.
+    // Without a vehicle there is no camera or gimbal to have a tab.
+    QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("cameraPanel_cameraTab"), 0));
+    QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("cameraPanel_gimbalTab"), 0));
+
+    stopUI();
+}
+
+void TopLevelViewsTest::_testVideoDisplaySettingsShownWithoutSource()
+{
     setVideoSource(VideoSettings::videoDisabled);
-    QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoDisplay"), 0));
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource")));
+
+    QVERIFY_NO_FAILURE(startUI());
+
+    // The Fly View has no way to the camera panel then.
+    QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip_video"), 0));
+
+    QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
+    QVERIFY(_clickSettingsButton(QStringLiteral("Video")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoDisplay")));
 
     stopUI();
 }
@@ -599,8 +624,7 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     QVERIFY_NO_FAILURE(startUI());
 
     // No source, no indicator. The GPS indicator, which always shows, tells that the indicators are up.
-    const QString indicatorName = QStringLiteral("toolbar_videoStreamIndicator");
-    const QString stateName = QStringLiteral("videoStreamState");
+    const QString indicatorName = QStringLiteral("flyViewCameraStrip_video");
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator")));
     QVERIFY(!findVisibleItem(_rootItem, indicatorName, 0));
 
@@ -608,26 +632,25 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     setVideoSource(VideoSettings::videoSourceUDPH264);
     QQuickItem* indicator = nullptr;
     QTRY_VERIFY((indicator = findVisibleItem(_rootItem, indicatorName, 0)));
-    QVERIFY(verifyText(stateName, QStringLiteral("Waiting"), QStringLiteral("awaited stream")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Waiting"), QStringLiteral("awaited stream")));
     QTRY_VERIFY(receiver->active());
 
     // Its figures take the state's place while it plays.
     VideoStreamStats stats;
     stats.valid = true;
+    stats.fps = 24.0;
     receiver->setState(VideoReceiver::State::Streaming);
     receiver->setDecoding(true);
     receiver->setStats(stats);
-    QTRY_VERIFY(!findVisibleItem(indicator, stateName, 0));
-    QVERIFY(indicator->isVisible());
+    QVERIFY(verifyText(indicatorName, QStringLiteral("24"), QStringLiteral("playing stream")));
 
     receiver->setStats({});
     receiver->setState(VideoReceiver::State::Reconnecting);
     receiver->setDecoding(false);
-    QVERIFY(verifyText(stateName, QStringLiteral("Reconnecting"), QStringLiteral("lost stream")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Reconnecting"), QStringLiteral("lost stream")));
 
-    // The drawer's "Restart Video" has the stream connect at once.
+    // The camera panel's "Restart Video" has the stream connect at once.
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
-    QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
     QVERIFY(findVisibleItem(_rootItem, restartName));
     const int restartsBefore = receiver->restarts;
@@ -636,24 +659,24 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
 
     // It lifts what stopped the video, and what disabled it for a disarmed vehicle, which leaves no video to have.
     videoManager->stopVideo();
-    QVERIFY(verifyText(stateName, QStringLiteral("Stopped"), QStringLiteral("stopped video")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Stopped"), QStringLiteral("stopped video")));
     QVERIFY(clickButton(restartName));
-    QVERIFY(verifyText(stateName, QStringLiteral("Waiting"), QStringLiteral("restarted video")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Waiting"), QStringLiteral("restarted video")));
     QTRY_VERIFY(receiver->active());
 
     disableWhenDisarmed->setRawValue(true);
     videoManager->_onArmedChanged(false);
     QVERIFY(!videoManager->hasVideo());
-    QVERIFY(verifyText(stateName, QStringLiteral("Disabled while disarmed"), QStringLiteral("disarmed vehicle")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Disabled while disarmed"), QStringLiteral("disarmed vehicle")));
     QTRY_VERIFY(!receiver->active());
     QVERIFY(clickButton(restartName));
-    QVERIFY(verifyText(stateName, QStringLiteral("Waiting"), QStringLiteral("video enabled again")));
+    QVERIFY(verifyText(indicatorName, QStringLiteral("Waiting"), QStringLiteral("video enabled again")));
     QTRY_VERIFY(receiver->active());
 
     stopUI();
 }
 
-void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
+void TopLevelViewsTest::_testCameraPanelRestartsStreamBesideMainCamera()
 {
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
@@ -672,16 +695,12 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    const QString indicatorName = QStringLiteral("toolbar_videoStreamIndicator");
+    const QString indicatorName = QStringLiteral("flyViewCameraStrip_video");
     QQuickItem* indicator = nullptr;
     QTRY_VERIFY((indicator = findVisibleItem(_rootItem, indicatorName, 0)));
     QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
-    QVERIFY(clickButton(QStringLiteral("indicatorDrawerExpandButton")));
     const QString restartName = QStringLiteral("videoStreamRestartButton");
-    const QString cpuPathName = QStringLiteral("videoForceCpuPath");
     QVERIFY(findVisibleItem(_rootItem, restartName));
-    // Which decoding settings there are to show depends on the build.
-    const bool decodingShown = findVisibleItem(_rootItem, cpuPathName, 0);
 
     // The camera the test attaches isn't one Qt knows.
     ignoreLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
@@ -691,9 +710,8 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
     QTRY_VERIFY(videoManager->isUvc());
     QVERIFY(stream->tile());
 
-    // The stream plays on in a tile: its decoding settings and a restart still apply to it.
+    // The stream plays on in a tile: a restart still applies to it.
     QVERIFY(findVisibleItem(_rootItem, restartName, 0));
-    QCOMPARE(findVisibleItem(_rootItem, cpuPathName, 0) != nullptr, decodingShown);
 
     stopUI();
 }

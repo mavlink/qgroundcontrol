@@ -87,6 +87,7 @@ public:
     Q_INVOKABLE void startTrackingRect(QRectF rec) override;
     Q_INVOKABLE void startTrackingPoint(QPointF point, double radius) override;
     Q_INVOKABLE void stopTracking() override;
+    Q_INVOKABLE void toggleTracking() override;
 
     int version() const override { return _version; }
     QString modelName() const override { return _modelName; }
@@ -148,6 +149,9 @@ public:
     void setPhotoLapse(qreal interval) override;
     void setPhotoLapseCount(int count) override;
 
+    QSizeF fieldOfView(const QGCVideoStreamInfo* stream) const override;
+
+    void handleCameraFovStatus(const mavlink_camera_fov_status_t& fovStatus) override;
     void handleCameraSettings(const mavlink_camera_settings_t& settings) override;
     void handleCameraCaptureStatus(const mavlink_camera_capture_status_t& cameraCaptureStatus) override;
     void handleParamExtAck(const mavlink_param_ext_ack_t& paramExtAck) override;
@@ -158,8 +162,7 @@ public:
     void handleVideoStreamInformation(const mavlink_video_stream_information_t& videoStreamInformation) override;
     void handleVideoStreamStatus(const mavlink_video_stream_status_t& videoStreamStatus) override;
 
-    bool trackingEnabled() const override { return _trackingEnabled; }
-    void setTrackingEnabled(bool set) override;
+    TrackingState trackingState() const override { return _trackingState; }
 
     bool trackingImageIsActive() const override { return _trackingImageIsActive; }
     bool trackingImageIsPoint() const override { return _trackingImageIsPoint; }
@@ -236,6 +239,7 @@ protected:
     virtual void _requestStreamInfo(uint8_t streamID);
     virtual void _requestStreamStatus(uint8_t streamID);
     virtual void _requestTrackingStatus();
+    void _setTrackingState(TrackingState state);
     virtual QGCVideoStreamInfo* _findStream(uint8_t streamID, bool report = true);
     virtual QGCVideoStreamInfo* _findStream(const QString name);
     /// @return The definition that the application has for this model of camera, empty if it has none
@@ -349,11 +353,15 @@ protected:
     /// The zoom command (type, value) to send once the camera answers the one it was sent before. Only the latest is
     /// kept: a stop that the vehicle refused as a duplicate would leave a continuous zoom running.
     std::optional<std::pair<CAMERA_ZOOM_TYPE, float>> _queuedZoomCommand;
-    ThermalViewMode _thermalMode = THERMAL_BLEND;
+    /// What CAMERA_FOV_STATUS reported, by stream ID: 0 is for every stream. Without a height where that was unknown.
+    QHash<quint8, QSizeF> _reportedFieldsOfView;
+    ThermalViewMode _thermalMode = THERMAL_PIP;
     double _thermalOpacity = 85.0;
     bool _hasTrackingRectCapability = false;
     bool _hasTrackingPointCapability = false;
-    bool _trackingEnabled = false;
+    TrackingState _trackingState = TRACKING_OFF;
+    /// Until the camera accepts a target, what it reports may still be about the one before.
+    bool _trackingAccepted = false;
     bool _trackingImageIsActive = false;
     bool _trackingImageIsPoint = false;
     mavlink_camera_tracking_image_status_t _trackingImageStatus{};

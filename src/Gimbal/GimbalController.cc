@@ -3,11 +3,15 @@
 #include <cmath>
 #include <cstring>
 
+#include <QtCore/QSizeF>
+#include <QtCore/QtMath>
+
 #include "AppMessages.h"
 #include "Gimbal.h"
 #include "GimbalControllerSettings.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MavlinkCameraControlInterface.h"
 #include "ParameterManager.h"
 #include "QGCCameraManager.h"
 #include "QGCLoggingCategory.h"
@@ -472,10 +476,16 @@ bool GimbalController::_tryGetGimbalControl()
         emit showAcquireGimbalControlPopup();
         return false;
     } else if (!_activeGimbal->gimbalHaveControl()) {
-        qCDebug(GimbalControllerLog) << "Nobody in control, acquiring control ourselves..";
-        acquireGimbalControl();
+        // A drag comes here again before the vehicle has answered
+        if (!_vehicle->isMavCommandPending(_activeGimbal->managerCompid()->rawValue().toInt(), MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE)) {
+            qCDebug(GimbalControllerLog) << "Nobody in control, acquiring control ourselves..";
+            acquireGimbalControl();
+        }
     }
 
+    if (QGCCameraManager* const cameraManager = _vehicle->cameraManager()) {
+        cameraManager->stopTracking();
+    }
     return true;
 }
 
@@ -589,49 +599,68 @@ void GimbalController::tilt90Gimbal()
     }
 }
 
-void GimbalController::gimbalOnScreenControl(float panPct, float tiltPct, bool clickAndPoint, bool clickAndDrag, bool /*rateControl*/, bool /*retract*/, bool /*neutral*/,
-                                             bool /*yawlock*/)
+void GimbalController::pointAtPicture(float x, float y, QGCVideoStreamInfo* stream, bool pictureOnSide)
 {
-    // Pan and tilt comes as +-(0-1)
-
     if (!_activeGimbal) {
-        qCCritical(GimbalControllerLog) << "gimbalOnScreenControl: active gimbal is nullptr, returning";
+        qCCritical(GimbalControllerLog) << "pointAtPicture: active gimbal is nullptr, returning";
         return;
     }
 
-    if (clickAndPoint) {  // based on FOV
-        const float hFov = SettingsManager::instance()->gimbalControllerSettings()->cameraHFov()->rawValue().toFloat();
-        const float vFov = SettingsManager::instance()->gimbalControllerSettings()->cameraVFov()->rawValue().toFloat();
-
-        const float panIncDesired = panPct * hFov * 0.5f;
-        const float tiltIncDesired = tiltPct * vFov * 0.5f;
-
-        const float panDesired = panIncDesired + _activeGimbal->bodyYaw()->rawValue().toFloat();
-        const float tiltDesired = tiltIncDesired + _activeGimbal->absolutePitch()->rawValue().toFloat();
-
-        if (_activeGimbal->yawLock()) {
-            sendPitchAbsoluteYaw(tiltDesired, panIncDesired + _activeGimbal->absoluteYaw()->rawValue().toFloat(), false);
-        } else {
-            sendPitchBodyYaw(tiltDesired, panDesired, false);
-        }
-    } else if (clickAndDrag) {  // based on maximum speed
-        // Should send rate commands, but it seems for some reason it is not working on AP side.
-        // Pitch works ok but yaw doesn't stop, it keeps like inertia, like if it was buffering the messages.
-        // So we do a workaround with angle targets
-        const float maxSpeed = SettingsManager::instance()->gimbalControllerSettings()->cameraSlideSpeed()->rawValue().toFloat();
-
-        const float panIncDesired = panPct * maxSpeed * 0.1f;
-        const float tiltIncDesired = tiltPct * maxSpeed * 0.1f;
-
-        const float panDesired = panIncDesired + _activeGimbal->bodyYaw()->rawValue().toFloat();
-        const float tiltDesired = tiltIncDesired + _activeGimbal->absolutePitch()->rawValue().toFloat();
-
-        if (_activeGimbal->yawLock()) {
-            sendPitchAbsoluteYaw(tiltDesired, panIncDesired + _activeGimbal->absoluteYaw()->rawValue().toFloat(), false);
-        } else {
-            sendPitchBodyYaw(tiltDesired, panDesired, false);
+    QGCCameraManager* const cameraManager = _vehicle->cameraManager();
+    MavlinkCameraControlInterface* camera = cameraManager ? cameraManager->currentCameraInstance() : nullptr;
+    if (camera && !stream) {
+        stream = camera->currentStreamInstance();
+    } else if (camera && !camera->streams()->contains(stream)) {
+        // The thermal picture may be another camera's
+        for (int i = 0; i < cameraManager->cameras()->count(); i++) {
+            auto* const candidate = cameraManager->cameras()->value<MavlinkCameraControlInterface*>(i);
+            if (candidate && candidate->streams()->contains(stream)) {
+                camera = candidate;
+                break;
+            }
         }
     }
+    QSizeF fov = camera ? camera->fieldOfView(stream) : QSizeF();
+    if (fov.isEmpty()) {
+        GimbalControllerSettings* const settings = SettingsManager::instance()->gimbalControllerSettings();
+        fov = QSizeF(qBound(1.0, settings->cameraHFov()->rawValue().toDouble(), 179.0), qBound(1.0, settings->cameraVFov()->rawValue().toDouble(), 179.0));
+    } else if (pictureOnSide) {
+        fov.transpose();
+    }
+
+    // The direction of the spot seen from the camera, then turned by the camera's pitch: when the camera looks down,
+    // a spot beside the centre is mostly a matter of yaw.
+    const double right = x * std::tan(qDegreesToRadians(fov.width() / 2.0));
+    const double up = y * std::tan(qDegreesToRadians(fov.height() / 2.0));
+    const double pitch = qDegreesToRadians(_activeGimbal->absolutePitch()->rawValue().toDouble());
+    const double levelForward = std::cos(pitch) - up * std::sin(pitch);
+    const double levelUp = std::sin(pitch) + up * std::cos(pitch);
+    const float targetPitch = static_cast<float>(qRadiansToDegrees(std::atan2(levelUp, std::hypot(levelForward, right))));
+    const float yawIncrement = static_cast<float>(qRadiansToDegrees(std::atan2(right, levelForward)));
+    if (_activeGimbal->yawLock()) {
+        sendPitchAbsoluteYaw(targetPitch, _activeGimbal->absoluteYaw()->rawValue().toFloat() + yawIncrement, false);
+    } else {
+        sendPitchBodyYaw(targetPitch, std::remainder(_activeGimbal->bodyYaw()->rawValue().toFloat() + yawIncrement, 360.0f), false);
+    }
+}
+
+void GimbalController::dragPicture(float x, float y)
+{
+    if (!_activeGimbal) {
+        qCCritical(GimbalControllerLog) << "dragPicture: active gimbal is nullptr, returning";
+        return;
+    }
+    if (!_tryGetGimbalControl()) {
+        return;
+    }
+
+    // The drag supersedes the rates of the joystick buttons
+    _rateSenderTimer.stop();
+    _activeGimbal->setPitchRate(0.0f);
+    _activeGimbal->setYawRate(0.0f);
+
+    const float maxSpeed = SettingsManager::instance()->gimbalControllerSettings()->cameraSlideSpeed()->rawValue().toFloat();
+    _sendGimbalAttitudeRates(qBound(-1.0f, y, 1.0f) * maxSpeed, qBound(-1.0f, x, 1.0f) * maxSpeed);
 }
 
 void GimbalController::sendPitchBodyYaw(float pitch, float yaw, bool showError)
@@ -641,7 +670,7 @@ void GimbalController::sendPitchBodyYaw(float pitch, float yaw, bool showError)
     }
 
     // An angle target supersedes rate control. absolutePitch is left alone: it is the measured
-    // attitude, and click-and-drag builds its next target on it.
+    // attitude, and pointAtPicture builds its target on it.
     _rateSenderTimer.stop();
     _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
@@ -746,12 +775,14 @@ void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s, float ya
         flags |= GIMBAL_MANAGER_FLAGS_YAW_LOCK;
     }
 
+    // Only the attitude is left out: ArduPilot takes a roll rate of NAN for an internal error, which keeps it from
+    // arming.
     const float qnan[4] = {NAN, NAN, NAN, NAN};
     mavlink_message_t msg;
 
     mavlink_msg_gimbal_manager_set_attitude_pack_chan(
         MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
-        static_cast<uint8_t>(_activeGimbal->managerCompid()->rawValue().toUInt()), flags, static_cast<uint8_t>(_activeGimbal->deviceId()->rawValue().toUInt()), qnan, NAN,
+        static_cast<uint8_t>(_activeGimbal->managerCompid()->rawValue().toUInt()), flags, static_cast<uint8_t>(_activeGimbal->deviceId()->rawValue().toUInt()), qnan, 0.0f,
         qDegreesToRadians(pitch_rate_deg_s), qDegreesToRadians(yaw_rate_deg_s));
 
     _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);

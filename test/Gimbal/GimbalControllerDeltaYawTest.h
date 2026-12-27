@@ -13,6 +13,5 @@ private slots:
     void _testDeltaYawTracksChanges();
     void _testVehicleHeadingIgnoredWhenDeltaYawValid();
     void _testDeltaYawAvailabilityIsPerMessage();
-    void _testOnScreenControlYawLockUsesAbsoluteYaw_data();
-    void _testOnScreenControlYawLockUsesAbsoluteYaw();
+    void _testPointAtPictureYawLockUsesAbsoluteYaw();
 };

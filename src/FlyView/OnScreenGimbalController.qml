@@ -2,72 +2,110 @@ import QtQuick
 
 import QGroundControl
 
+// Points the active gimbal at a spot of the video, or moves it for as long as the user drags on the video.
 Item {
-    id: rootItem
-    anchors.fill: parent
+    id: root
 
-    required property bool cameraTrackingEnabled
+    /// Presses on the video choose the camera's target meanwhile.
+    required property bool choosingTarget
+    /// Size of the video fitted to this item, about its centre.
+    required property real videoWidth
+    required property real videoHeight
+    /// The camera's stream that the video is of: null when no camera advertises it.
+    required property QGCVideoStreamInfo streamInfo
+    /// How the picture is turned clockwise, in degrees, and then mirrored as shown (VideoStreamController).
+    required property int pictureRotation
+    required property bool pictureMirrored
 
-    property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
-    property var _gimbalController: _activeVehicle ? _activeVehicle.gimbalController : undefined
-    property var _activeGimbal: _gimbalController ? _gimbalController.activeGimbal : undefined
-    property bool _gimbalAvailable: _activeGimbal != undefined
-    property var _gimbalControllerSettings: QGroundControl.settingsManager.gimbalControllerSettings
-    property bool _shouldProcessClicks: _gimbalControllerSettings.enableOnScreenControl.value && _activeGimbal && !cameraTrackingEnabled ? true : false
+    /// Whether presses on the video move a gimbal.
+    readonly property bool available: !!_gimbalController && !!_gimbalController.activeGimbal && !choosingTarget
 
-    property real _mouseX: 0
-    property real _mouseY: 0
-    property real _dragStartNormX: 0
-    property real _dragStartNormY: 0
+    readonly property Vehicle _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
+    readonly property var _gimbalController: _activeVehicle ? _activeVehicle.gimbalController : null
+    readonly property int _panDirection: pictureMirrored ? -1 : 1
 
-    function _toNormX(mouseX) { return  ((mouseX / width)  * 2) - 1 }
-    function _toNormY(mouseY) { return -((mouseY / height) * 2) + 1 }
+    // The gimbal controller a drag moves, also while the drag stops it: the active vehicle may change meanwhile.
+    property var _dragController: null
+    // How often the end of the drag is still to be sent. The message has no acknowledgement and may get lost.
+    property int _stopsLeft: 0
+    property point _dragStart
+    property point _dragCurrent
 
-    function mouseClicked(mouseX, mouseY) {
-        if (!_shouldProcessClicks) {
+    function pointAt(mouseX, mouseY) {
+        if (!available || videoWidth <= 0 || videoHeight <= 0) {
             return
         }
-        if (_gimbalControllerSettings.clickAndDrag.rawValue) {
+        const x = (mouseX - width / 2) / (videoWidth / 2)
+        const y = (height / 2 - mouseY) / (videoHeight / 2)
+        // Beside the picture, on the black bars.
+        if (Math.abs(x) > 1 || Math.abs(y) > 1) {
             return
         }
-        if (rootItem._gimbalAvailable) {
-            _gimbalController.gimbalOnScreenControl(_toNormX(mouseX), _toNormY(mouseY), true, false, false)
-        }
+        _gimbalController.pointAtPicture(x * _panDirection, y, streamInfo, pictureRotation % 180 !== 0)
     }
 
     function mouseDragStart(mouseX, mouseY) {
-        if (!_shouldProcessClicks) {
+        if (!available) {
             return
         }
-        if (!_gimbalControllerSettings.clickAndDrag.rawValue) {
-            return
-        }
-        _mouseX = mouseX
-        _mouseY = mouseY
-        _dragStartNormX = _toNormX(mouseX)
-        _dragStartNormY = _toNormY(mouseY)
-        sendRateTimer.start()
+        _dragStart = Qt.point(mouseX, mouseY)
+        _dragCurrent = _dragStart
+        _dragController = _gimbalController
+        _stopsLeft = 0
+        dragTimer.start()
     }
 
     function mouseDragPositionChanged(mouseX, mouseY) {
-        _mouseX = mouseX
-        _mouseY = mouseY
+        if (_stopsLeft === 0) {
+            _dragCurrent = Qt.point(mouseX, mouseY)
+        }
     }
 
     function mouseDragEnd() {
-        sendRateTimer.stop()
+        if (dragTimer.running && _stopsLeft === 0) {
+            _dragCurrent = _dragStart
+            _stopsLeft = 3
+            _sendDrag()
+        }
     }
 
+    function _sendDrag() {
+        if (!_dragController || !_dragController.activeGimbal) {
+            dragTimer.stop()
+            return
+        }
+        const right = (_dragCurrent.x - _dragStart.x) / (width / 2)
+        const up = (_dragStart.y - _dragCurrent.y) / (height / 2)
+        _dragController.dragPicture(right * _panDirection, up)
+        if (_stopsLeft > 0) {
+            _stopsLeft--
+            if (_stopsLeft === 0) {
+                dragTimer.stop()
+            }
+        }
+    }
+
+    onAvailableChanged: {
+        if (!available) {
+            mouseDragEnd()
+        }
+    }
+
+    on_GimbalControllerChanged: mouseDragEnd()
+
     Timer {
-        id: sendRateTimer
+        id: dragTimer
         interval: 100
         repeat: true
-        onTriggered: {
-            if (rootItem._gimbalAvailable) {
-                var dx = rootItem._toNormX(rootItem._mouseX) - rootItem._dragStartNormX
-                var dy = rootItem._toNormY(rootItem._mouseY) - rootItem._dragStartNormY
-                _gimbalController.gimbalOnScreenControl(dx, dy, false, true, true)
-            }
+        onTriggered: root._sendDrag()
+    }
+
+    // The prompt to take control of the gimbal opens over the video: the drag it interrupts doesn't go on behind it.
+    Connections {
+        target: root._dragController
+
+        function onShowAcquireGimbalControlPopup() {
+            dragTimer.stop()
         }
     }
 }

@@ -7,8 +7,8 @@ import QGroundControl.Controls
 
 // The video of the primary stream or the UVC camera, fitted to the view, with grid lines, the telemetry overlay and the
 // thermal stream. Where it is asked to, it shows the other video sources in tiles along its top, and takes the presses
-// on the video: it reports clicks and drags, and a button or a double-click toggles full screen. Two fingers zoom the
-// camera.
+// on the video: it reports clicks, holds and drags, and a button or a double-click toggles full screen. Two
+// fingers zoom the camera.
 Item {
     id: root
 
@@ -34,6 +34,8 @@ Item {
     /// Whether the view takes the presses on the video, for clicks, drags and double-clicks. A press on a tile is the
     /// tile's.
     property bool interactive: false
+    /// Whether a press held in place is reported with held(). It is a click otherwise.
+    property bool reportsHolds: false
     /// false: the host shows its own full screen button, for instance beside widgets that cover the video.
     property bool showFullScreenButton: true
 
@@ -72,6 +74,12 @@ Item {
         return root.height
     }
 
+    /// The source whose picture is on top, which the user points at, and its size: the thermal one in the thermal mode
+    /// that covers the video.
+    readonly property VideoStreamController topSource: root._thermalCovers ? root.videoManager.thermalStream : root._mainSource
+    readonly property real topWidth: root._thermalCovers ? thermalOverlay.width : root.videoWidth
+    readonly property real topHeight: root._thermalCovers ? thermalOverlay.height : root.videoHeight
+
     readonly property VideoSettings _videoSettings: QGroundControl.settingsManager.videoSettings
     readonly property Vehicle _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property VideoStreamController _mainSource: root.videoManager.mainSource
@@ -96,8 +104,13 @@ Item {
     readonly property bool _thermalPipShown: thermalOverlay.visible && !!root.camera
                                              && root.camera.thermalMode === MavlinkCameraControlInterface.THERMAL_PIP
 
+    readonly property bool _thermalCovers: root.videoManager.hasThermal && !!root.camera
+                                           && root.camera.thermalMode === MavlinkCameraControlInterface.THERMAL_FULL
+
     /// A click at @p x, @p y, reported once the double-click interval has passed without a second click.
     signal clicked(real x, real y)
+    /// A press at @p x, @p y was held in place. It is neither a click nor a drag, whatever follows until its release.
+    signal held(real x, real y)
     /// A drag began at @p x, @p y, where it was pressed.
     signal dragStarted(real x, real y)
     /// The drag is at @p x, @p y.
@@ -221,10 +234,13 @@ Item {
         property bool _doubleClicked: false
         // A second finger made the press a pinch, which is neither a click nor a drag.
         property bool _pinched: false
+        // The press was reported as held.
+        property bool _held: false
         readonly property real _dragThreshold: 10
 
         function pinchBegan() {
             mouseArea._pinched = true
+            holdTimer.stop()
             if (mouseArea._dragging) {
                 // The drag spans nothing: it ends where it began.
                 root.dragEnded(mouseArea._pressX, mouseArea._pressY)
@@ -251,6 +267,19 @@ Item {
             onTriggered: root.clicked(singleClickTimer.clickX, singleClickTimer.clickY)
         }
 
+        Timer {
+            id: holdTimer
+            objectName: "videoViewHoldTimer"
+            interval: 500
+
+            onTriggered: {
+                if (root.reportsHolds) {
+                    mouseArea._held = true
+                    root.held(mouseArea._pressX, mouseArea._pressY)
+                }
+            }
+        }
+
         onDoubleClicked: (mouse) => {
             if (root.tileAt(mouse.x, mouse.y)) {
                 mouse.accepted = false
@@ -259,6 +288,7 @@ Item {
             // Fires on the second press of a double-click. The second release still emits
             // onReleased, so flag it to prevent re-arming the single-click timer.
             mouseArea._doubleClicked = true
+            holdTimer.stop()
             singleClickTimer.stop()
             root.videoManager.fullScreen = !root.videoManager.fullScreen
         }
@@ -273,19 +303,24 @@ Item {
             mouseArea._pressY = mouse.y
             mouseArea._dragging = false
             mouseArea._pinched = false
+            mouseArea._held = false
+            if (root.reportsHolds) {
+                holdTimer.restart()
+            }
             // Clear any stale flag (e.g. double-click followed by drag releases through the
             // drag branch without consuming it). Safe: pressed is emitted before doubleClicked.
             mouseArea._doubleClicked = false
         }
 
         onPositionChanged: (mouse) => {
-            if (mouseArea._pinched) {
+            if (mouseArea._pinched || mouseArea._held) {
                 return
             }
             if (!mouseArea._dragging
                     && (Math.abs(mouse.x - mouseArea._pressX) >= mouseArea._dragThreshold
                         || Math.abs(mouse.y - mouseArea._pressY) >= mouseArea._dragThreshold)) {
                 mouseArea._dragging = true
+                holdTimer.stop()
                 root.dragStarted(mouseArea._pressX, mouseArea._pressY)
             }
             if (mouseArea._dragging) {
@@ -293,8 +328,17 @@ Item {
             }
         }
 
+        onCanceled: {
+            holdTimer.stop()
+            if (mouseArea._dragging) {
+                mouseArea._dragging = false
+                root.dragEnded(mouseArea._pressX, mouseArea._pressY)
+            }
+        }
+
         onReleased: (mouse) => {
-            if (mouseArea._pinched) {
+            holdTimer.stop()
+            if (mouseArea._pinched || mouseArea._held) {
                 return
             }
             if (mouseArea._dragging) {
@@ -309,6 +353,14 @@ Item {
             }
             mouseArea._dragging = false
         }
+    }
+
+    PressHoldRing {
+        objectName: "videoViewHoldRing"
+        x: mouseArea._pressX - width / 2
+        y: mouseArea._pressY - height / 2
+        running: holdTimer.running
+        duration: holdTimer.interval
     }
 
     // Over the mouse area, which would take its taps.

@@ -142,4 +142,19 @@ void QGCCameraManagerTest::_testCamerasOfOneModelAreToldApart()
     QTRY_COMPARE_WITH_TIMEOUT(cameraManager->cameraLabels(), QStringList({"Twin (100)", "Other", "Twin (102)"}), TestTimeout::mediumMs());
 }
 
+void QGCCameraManagerTest::_testStepStreamWithoutCamera()
+{
+    QGCCameraManager* const cameraManager = vehicle()->cameraManager();
+    QVERIFY(cameraManager);
+    MavlinkCameraControlInterface* const camera = cameraManager->currentCameraInstance();
+    QVERIFY(qobject_cast<SimulatedCameraControl*>(camera));
+
+    for (const int direction : {1, -1}) {
+        // Steps that follow each other sooner are ignored
+        QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->_lastCameraChange.elapsed(), 1000, TestTimeout::mediumMs());
+        cameraManager->_stepStream(direction);
+        QCOMPARE(camera->currentStream(), 0);
+    }
+}
+
 UT_REGISTER_TEST(QGCCameraManagerTest)

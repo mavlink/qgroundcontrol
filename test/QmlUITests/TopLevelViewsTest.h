@@ -27,8 +27,9 @@ private slots:
     void _testRecordingEncodingSettingsVisible();
     void _testUsbCameraSettingsShowForTileCamera();
     void _testVideoDisplaySettingsShown();
+    void _testVideoDisplaySettingsShownWithoutSource();
     void _testVideoIndicatorShownWithoutStream();
-    void _testVideoDrawerKeepsStreamControlsBesideMainCamera();
+    void _testCameraPanelRestartsStreamBesideMainCamera();
 
 private:
     QQuickItem* _clickSettingsButton(const QString& pageName);

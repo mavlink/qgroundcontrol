@@ -6,8 +6,8 @@ class MavlinkCameraControlInterface;
 class MockLink;
 
 /// UI tests for the camera zoom in the Fly View. The camera strip has the zoom control only while the video is full
-/// size, also in full screen, with the camera-reported zoom level; the multi-vehicle panel takes the strip's place. A tap
-/// on its buttons steps the zoom and a hold zooms continuously until released.
+/// size, also in full screen, with the camera-reported zoom level; beside the multi-vehicle panel the strip
+/// has no buttons. A tap on its buttons steps the zoom and a hold zooms continuously until released.
 /// Two fingers pinching the full-size video step the zoom, while one finger is still a click or a drag there
 /// and the touches on other controls stay theirs. Its full screen button toggles once per tap or double tap, and leaves
 /// no virtual joystick deflected. The camera tracking button toggles tracking, also in full screen.
@@ -19,6 +19,7 @@ private slots:
     void _testZoomControlShowsLevelOverFullSizeVideoOnly();
     UT_PARAMETERIZED_TEST(_testZoomButtonTapStepsAndHoldZoomsContinuously);
     void _testPinchOnFullSizeVideoStepsZoom();
+    void _testHoldAndDragOnVideoMoveGimbal();
     void _testDoubleClickOnFullScreenButtonTogglesOnce();
     void _testMultiVehiclePanelLeavesFullScreenButtonOverVideo();
     void _testFullScreenReleasesVirtualJoysticks();

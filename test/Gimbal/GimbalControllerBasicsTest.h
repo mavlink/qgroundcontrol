@@ -13,8 +13,9 @@ private slots:
     void _testControlArbitration();
     void _testWideGcsSystemIdBlocksControl();
     void _testYawLockRoundTrip();
-    void _testOnScreenControlBodyFrame_data();
-    void _testOnScreenControlBodyFrame();
+    void _testPointAtPicture_data();
+    void _testPointAtPicture();
+    void _testDragPicture();
     void _testCommandPaths();
     void _testAngleCommandKeepsMeasuredPitch();
     void _testCenterAndTilt90YawLock_data();

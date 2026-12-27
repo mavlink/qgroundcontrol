@@ -20,6 +20,9 @@ Item {
     /// VideoView's camera, which the user has track what they point at.
     property alias camera: videoStreaming.camera
     property alias showFullScreenButton: videoStreaming.showFullScreenButton
+    /// Whether the user can choose the target of the vehicle's camera on the picture. The camera tracks in its main
+    /// video: what is seen in a thermal picture in place of that may be elsewhere in it, or not to be seen.
+    readonly property bool canChooseTarget: videoStreaming.showsVehicleVideo && videoStreaming.topSource === root.videoManager.mainSource
 
     signal fullScreenToggled()
 
@@ -49,12 +52,9 @@ Item {
         interactive:        root.pipState.state === root.pipState.fullState
         onFullScreenToggled: root.fullScreenToggled()
 
-        onClicked: (x, y) => {
-            if (videoStreaming.showsVehicleVideo) {
-                onScreenGimbalController.mouseClicked(x, y)
-            }
-            cameraTrackingController.mouseClicked(x, y)
-        }
+        reportsHolds:       videoStreaming.showsVehicleVideo && onScreenGimbalController.available
+        onClicked: (x, y) => cameraTrackingController.mouseClicked(x, y)
+        onHeld: (x, y) => onScreenGimbalController.pointAt(x, y)
         onDragStarted: (x, y) => {
             if (videoStreaming.showsVehicleVideo) {
                 onScreenGimbalController.mouseDragStart(x, y)
@@ -74,13 +74,18 @@ Item {
     OnScreenGimbalController {
         id:                      onScreenGimbalController
         anchors.fill:            parent
-        cameraTrackingEnabled:   !!(videoStreaming.camera && videoStreaming.camera.trackingEnabled)
+        choosingTarget:          cameraTrackingController.choosing
+        videoWidth:              videoStreaming.topWidth
+        videoHeight:             videoStreaming.topHeight
+        streamInfo:              videoStreaming.topSource.streamInfo
+        pictureRotation:         videoStreaming.topSource.pictureRotation
+        pictureMirrored:         videoStreaming.topSource.pictureMirrored
     }
 
     OnScreenCameraTrackingController {
         id:                      cameraTrackingController
         anchors.fill:            parent
-        camera:                  videoStreaming.showsVehicleVideo ? videoStreaming.camera : null
+        camera:                  root.canChooseTarget ? videoStreaming.camera : null
         videoWidth:              videoStreaming.videoWidth
         videoHeight:             videoStreaming.videoHeight
         pictureRotation:         root.videoManager.mainSource.pictureRotation

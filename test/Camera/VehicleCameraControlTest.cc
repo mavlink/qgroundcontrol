@@ -697,6 +697,161 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, MAV_COMP_ID_CAMERA2), 0);
 }
 
+void VehicleCameraControlTest::_testTrackingState()
+{
+    auto* mockConfig = newMockConfiguration(QStringLiteral("CameraTrackingTest"));
+    mockConfig->setEnableCamera(true);
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
+    MavlinkCameraControlInterface* const camera = _firstCamera();
+    QVERIFY(camera);
+    QVERIFY(camera->supportsTrackingPoint());
+    QSignalSpy lostSpy(camera, &MavlinkCameraControlInterface::trackingLost);
+    const auto stops = [this] { return _mockLink->receivedMavCommandCount(MAV_CMD_CAMERA_STOP_TRACKING); };
+    const auto report = [camera](uint8_t trackingStatus) {
+        mavlink_camera_tracking_image_status_t status{};
+        status.tracking_status = trackingStatus;
+        status.tracking_mode = CAMERA_TRACKING_MODE_POINT;
+        status.point_x = 0.5f;
+        status.point_y = 0.5f;
+        status.radius = 0.1f;
+        camera->handleTrackingImageStatus(status);
+    };
+    const auto track = [camera] {
+        camera->toggleTracking();
+        camera->startTrackingPoint(QPointF(0.5, 0.5), 0.1);
+        QVERIFY_TRUE_WAIT(camera->trackingImageIsActive(), TestTimeout::mediumMs());
+    };
+
+    // Giving up on choosing a target has nothing to stop.
+    camera->toggleTracking();
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_CHOOSING);
+    camera->toggleTracking();
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    QCOMPARE(stops(), 0);
+
+    // Until the camera accepts the target, a lost one is the target before.
+    camera->toggleTracking();
+    camera->startTrackingPoint(QPointF(0.5, 0.5), 0.1);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_ACTIVE);
+    report(CAMERA_TRACKING_STATUS_FLAGS_ERROR);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_ACTIVE);
+    QVERIFY_TRUE_WAIT(camera->trackingImageIsActive(), TestTimeout::mediumMs());
+
+    // A hidden target is still tracked.
+    report(CAMERA_TRACKING_STATUS_FLAGS_ACTIVE | CAMERA_TRACKING_STATUS_FLAGS_COASTING);
+    QVERIFY(camera->trackingImageIsActive());
+
+    camera->toggleTracking();
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    QVERIFY(!camera->trackingImageIsActive());
+    QVERIFY_TRUE_WAIT(stops() == 1, TestTimeout::mediumMs());
+    QCOMPARE(lostSpy.count(), 0);
+
+    // A lost target ends the tracking, and so does a camera that stopped by itself.
+    QVERIFY_NO_FAILURE(track());
+    report(CAMERA_TRACKING_STATUS_FLAGS_ERROR);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    QVERIFY(!camera->trackingImageIsActive());
+    QCOMPARE(lostSpy.count(), 1);
+    QVERIFY_TRUE_WAIT(stops() == 2, TestTimeout::mediumMs());
+
+    QVERIFY_NO_FAILURE(track());
+    report(CAMERA_TRACKING_STATUS_FLAGS_IDLE);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    QCOMPARE(lostSpy.count(), 1);
+    QVERIFY_TRUE_WAIT(stops() == 3, TestTimeout::mediumMs());
+
+    // Pointing the gimbal at a location ends it as well.
+    QVERIFY_NO_FAILURE(track());
+    QVERIFY_TRUE_WAIT(!qIsNaN(_vehicle->homePosition().altitude()), TestTimeout::mediumMs());
+    QVERIFY(_vehicle->guidedModeROI(_vehicle->homePosition(), 0));
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    QVERIFY_TRUE_WAIT(stops() == 4, TestTimeout::mediumMs());
+
+    // Another current camera ends the choice of a target for this one, and not its tracking.
+    QGCCameraManager* const cameraManager = _vehicle->cameraManager();
+    QVERIFY_TRUE_WAIT(cameraManager->cameras()->count() > 1, TestTimeout::longMs());
+    const int index = cameraManager->cameras()->indexOf(camera);
+    cameraManager->setCurrentCamera(index);
+    camera->toggleTracking();
+    cameraManager->setCurrentCamera(index == 0 ? 1 : 0);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+    cameraManager->setCurrentCamera(index);
+    QVERIFY_NO_FAILURE(track());
+    cameraManager->setCurrentCamera(index == 0 ? 1 : 0);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_ACTIVE);
+    camera->stopTracking();
+    QVERIFY_TRUE_WAIT(!_vehicle->isMavCommandPending(camera->compID(), MAV_CMD_CAMERA_STOP_TRACKING), TestTimeout::mediumMs());
+
+    // A camera that refuses the target tracks none.
+    camera->toggleTracking();
+    camera->startTrackingPoint(QPointF(0.5, 0.5), 0.1);
+    emit _vehicle->mavCommandResult(_vehicle->id(), camera->compID(), MAV_CMD_CAMERA_TRACK_POINT, MAV_RESULT_DENIED, 0);
+    QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+}
+
+void VehicleCameraControlTest::_testFieldOfView()
+{
+    auto* mockConfig = newMockConfiguration(QStringLiteral("CameraFieldOfViewTest"));
+    mockConfig->setEnableCamera(true);
+    mockConfig->setCameraHasVideoStream(true);
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
+    MavlinkCameraControlInterface* const camera = _firstCamera();
+    QVERIFY(camera);
+    QVERIFY_TRUE_WAIT(camera->currentStreamInstance(), TestTimeout::longMs());
+
+    const auto report = [camera](float hfov, float vfov, uint8_t streamId = 0) {
+        mavlink_camera_fov_status_t status{};
+        status.hfov = hfov;
+        status.vfov = vfov;
+        status.stream_id = streamId;
+        camera->handleCameraFovStatus(status);
+    };
+    const auto compareFieldOfView = [camera](double width, double height) {
+        const QSizeF fov = camera->fieldOfView(camera->currentStreamInstance());
+        QCOMPARE_LT(qAbs(fov.width() - width), 0.01);
+        QCOMPARE_LT(qAbs(fov.height() - height), 0.01);
+    };
+
+    // The stream's own is used until the camera reports one, which has no height: that follows from the 16:9 picture.
+    mavlink_video_stream_information_t stream{};
+    stream.stream_id = camera->currentStreamInstance()->streamID();
+    stream.count = 1;
+    stream.type = VIDEO_STREAM_TYPE_RTPUDP;
+    stream.flags = VIDEO_STREAM_STATUS_FLAGS_RUNNING;
+    stream.resolution_h = 1920;
+    stream.resolution_v = 1080;
+    qstrncpy(stream.uri, "udp://127.0.0.1:5610", sizeof(stream.uri));
+    camera->handleVideoStreamInformation(stream);
+    QVERIFY(camera->fieldOfView(camera->currentStreamInstance()).isEmpty());
+    stream.hfov = 90;
+    camera->handleVideoStreamInformation(stream);
+    QVERIFY_NO_FAILURE(compareFieldOfView(90.0, 58.72));
+
+    // Both angles as the camera reports them, for the current stream rather than for all, and not another stream's.
+    report(40.0f, 30.0f);
+    QVERIFY_NO_FAILURE(compareFieldOfView(40.0, 30.0));
+    report(10.0f, 8.0f, stream.stream_id + 1);
+    QVERIFY_NO_FAILURE(compareFieldOfView(40.0, 30.0));
+    report(20.0f, 15.0f, stream.stream_id);
+    QVERIFY_NO_FAILURE(compareFieldOfView(20.0, 15.0));
+
+    // A thermal picture has a lens of its own, which one report for every stream isn't of.
+    mavlink_video_stream_information_t thermal = stream;
+    thermal.stream_id = stream.stream_id + 2;
+    thermal.flags |= VIDEO_STREAM_STATUS_FLAGS_THERMAL;
+    thermal.hfov = 24;
+    const QGCVideoStreamInfo thermalInfo(thermal);
+    QCOMPARE(camera->fieldOfView(&thermalInfo).width(), 24.0);
+    report(12.0f, 9.0f, thermal.stream_id);
+    QCOMPARE(camera->fieldOfView(&thermalInfo), QSizeF(12.0, 9.0));
+
+    // Unknown again
+    report(qQNaN(), qQNaN(), stream.stream_id);
+    report(qQNaN(), qQNaN());
+    QVERIFY_NO_FAILURE(compareFieldOfView(90.0, 58.72));
+}
+
 void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed_data()
 {
     QTest::addColumn<MockConfiguration::CameraThermalStream>("thermalStream");
@@ -735,6 +890,7 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
     QVERIFY_TRUE_WAIT((firstCamera->streamLabels().size() == 1) && thermalCamera->thermalStreamInstance(), TestTimeout::longMs());
     const QGCVideoStreamInfo* const thermal = thermalCamera->thermalStreamInstance();
     QCOMPARE(thermal->streamID(), thermalStreamId);
+    QCOMPARE(thermalCamera->thermalMode(), MavlinkCameraControlInterface::THERMAL_PIP);
 
     const auto transmitted = [this, thermalCompId, thermalStreamId] {
         return _mockLink->cameraStreamTransmitted(static_cast<uint8_t>(thermalCompId), static_cast<uint8_t>(thermalStreamId));

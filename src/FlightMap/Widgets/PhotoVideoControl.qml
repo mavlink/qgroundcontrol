@@ -57,7 +57,7 @@ Rectangle {
                 width: ScreenTools.defaultFontPixelWidth * 5
                 // The two buttons overlap a little: a third less space between their icons than if they just touched
                 height: width * (2 - 1 / 6)
-                color: qgcPal.windowCard
+                color: "transparent"
                 border.color: qgcPal.borderSubtle
                 radius: width * 0.5
                 visible: _camera.hasModes
@@ -70,7 +70,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
                     height: parent.width
-                    color: _cameraInVideoMode ? qgcPal.window : qgcPal.windowCard
+                    color: _cameraInVideoMode ? qgcPal.window : "transparent"
                     radius: height * 0.5
                     anchors.top: parent.top
                     border.color: qgcPal.textPrimary
@@ -95,7 +95,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
                     height: parent.width
-                    color: _cameraInPhotoMode ? qgcPal.window : qgcPal.windowCard
+                    color: _cameraInPhotoMode ? qgcPal.window : "transparent"
                     radius: height * 0.5
                     anchors.bottom: parent.bottom
                     border.color: qgcPal.textPrimary
@@ -328,7 +328,16 @@ Rectangle {
                 Rectangle {
                     objectName: "photoVideoControl_trackingButton"
                     Layout.alignment: Qt.AlignHCenter
-                    color: _camera.trackingEnabled ? qgcPal.colorRed : qgcPal.windowCard
+                    color: {
+                        switch (_camera.trackingState) {
+                        case MavlinkCameraControlInterface.TRACKING_CHOOSING:
+                            return qgcPal.accent
+                        case MavlinkCameraControlInterface.TRACKING_ACTIVE:
+                            return qgcPal.successIndicator
+                        default:
+                            return qgcPal.windowCard
+                        }
+                    }
                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
                     Layout.preferredHeight: Layout.preferredWidth
                     border.color: qgcPal.textPrimary
@@ -341,13 +350,12 @@ Rectangle {
                         source: "/qmlimages/TrackingIcon.svg"
                         fillMode: Image.PreserveAspectFit
                         sourceSize.height: height
-                        color: qgcPal.textPrimary
+                        color: _camera.trackingState === MavlinkCameraControlInterface.TRACKING_OFF ? qgcPal.textPrimary : qgcPal.accentText
                     }
 
                     MouseArea {
                         anchors.fill: parent
-                        // Turning tracking off also stops it
-                        onClicked: _camera.trackingEnabled = !_camera.trackingEnabled
+                        onClicked: _camera.toggleTracking()
                     }
                 }
 
@@ -359,6 +367,7 @@ Rectangle {
             }
 
             QGCColoredImage {
+                id: settingsButton
                 objectName: "photoVideoControl_settingsButton"
                 Layout.alignment: Qt.AlignHCenter
                 source: "/res/gear-black.svg"
@@ -371,23 +380,15 @@ Rectangle {
 
                 QGCMouseArea {
                     fillItem: parent
-                    onClicked: settingsDialogFactory.open()
+                    onClicked: mainWindow.showIndicatorDrawer(cameraPanelComponent, settingsButton)
                 }
             }
         }
 
-        QGCPopupDialogFactory {
-            id: settingsDialogFactory
-
-            dialogComponent: settingsDialogComponent
-        }
-
         Component {
-            id: settingsDialogComponent
+            id: cameraPanelComponent
 
-            CameraSettingsDialog {
-                cameraManager: _cameraManager
-            }
+            CameraPanel { }
         }
     }
 }

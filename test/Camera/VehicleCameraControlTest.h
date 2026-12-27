@@ -21,6 +21,8 @@ private slots:
     void _testZoomTriggersCameraSettingsRequest();
     void _testZoomCommandNotDroppedWhilePreviousPending();
     void _testExtraStreamsStartAndStop();
+    void _testFieldOfView();
+    void _testTrackingState();
     void _testThermalStreamStartsOnceNamed_data();
     void _testThermalStreamStartsOnceNamed();
     void _testStreamAnnouncedAnewIsUpdated();
