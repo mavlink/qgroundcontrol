@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Window
 
 import QGroundControl
@@ -41,6 +42,13 @@ Item {
 
     // The video keeps its full state when it goes away, and the map then has the full view
     readonly property bool _videoIsMain: QGroundControl.videoManager.hasVideo && videoControl.pipState.state === videoControl.pipState.fullState
+
+    // The prompt is about the vehicle that refused the command
+    on_ActiveVehicleChanged: {
+        if (gimbalControlConnections.prompt) {
+            gimbalControlConnections.prompt.close()
+        }
+    }
 
     property real   _fullItemZorder:    0
     property real   _pipItemZorder:     QGroundControl.zOrderWidgets
@@ -130,12 +138,14 @@ Item {
             mapControl:             _mapControl
             viewer3DCameraController: viewer3DLoader.item ? viewer3DLoader.item.cameraController : null
             cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, 0, 0, 0)
+            cameraControlsRect:     cameraControls.visible ? Qt.rect(cameraControls.x - x, cameraControls.y - y, cameraControls.width, cameraControls.childrenRect.height) : Qt.rect(width, 0, 0, 0)
             visible:                !QGroundControl.videoManager.fullScreen
         }
 
         // Outside the widget layer, which full screen video hides: its full screen button is how to leave full screen.
         // In full screen it takes the corner that the toolbar leaves.
-        // The multi-vehicle panel has the top right corner to itself, and the video keeps its own button.
+        // The multi-vehicle panel has the camera controls, and the video keeps its own button: beside that panel the
+        // strip has only the state of the video and the gimbal.
         // Over the video and the 3D view, but under the widget layer, whose tool strip a wide strip must not cover.
         FlyViewCameraStrip {
             id:                     cameraStrip
@@ -143,12 +153,28 @@ Item {
             anchors.top:            parent.top
             anchors.topMargin:      QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : toolbar.height + widgetLayer.cameraStripTopMargin
             anchors.right:          widgetLayer.right
+            anchors.rightMargin:    widgetLayer.multiVehiclePanelInUse ? widgetLayer.multiVehiclePanelWidth + _widgetMargin : 0
             z:                      _fullItemZorder + 1.5
-            showInfo:               !QGroundControl.videoManager.fullScreen && !widgetLayer.multiVehiclePanelInUse
+            maximumWidth:           widgetLayer.width - widgetLayer.topLeftWidth - _widgetMargin - anchors.rightMargin
+            showInfo:               !QGroundControl.videoManager.fullScreen
+            showCameraInfo:         !widgetLayer.multiVehiclePanelInUse
             showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && _videoIsMain
             showZoom:               !widgetLayer.multiVehiclePanelInUse && _videoIsMain
-            showTrackingButton:     !widgetLayer.multiVehiclePanelInUse
+            // Without a video to choose a target on, only to end the tracking
+            showTrackingButton:     !widgetLayer.multiVehiclePanelInUse && (showTrackingMessages || cameraStrip.trackingOn)
+            showTrackingMessages:   _videoIsMain && videoControl.canChooseTarget
             onFullScreenToggled:    doubleClickTimer.restart()
+        }
+
+        // Beside the strip rather than in the widget layer, so that full screen video keeps the capture buttons
+        FlyViewTopRightColumnLayout {
+            id: cameraControls
+            objectName: "flyViewCameraControls"
+            anchors.top: cameraStrip.visible ? cameraStrip.bottom : cameraStrip.top
+            anchors.topMargin: cameraStrip.visible ? _widgetMargin : 0
+            anchors.right: widgetLayer.right
+            z: cameraStrip.z
+            visible: !widgetLayer.multiVehiclePanelInUse
         }
 
         FlyViewCustomLayer {
@@ -227,6 +253,41 @@ Item {
         Timer {
             id:         doubleClickTimer
             interval:   Qt.styleHints.mouseDoubleClickInterval
+        }
+    }
+
+    // Any gimbal command can be refused, whether it comes from the camera panel, the video or a joystick
+    Connections {
+        id:     gimbalControlConnections
+        target: _activeVehicle ? _activeVehicle.gimbalController : null
+
+        property var prompt: null
+
+        function onShowAcquireGimbalControlPopup() {
+            if (!prompt) {
+                prompt = gimbalControlPromptFactory.open()
+            }
+        }
+    }
+
+    QGCPopupDialogFactory {
+        id: gimbalControlPromptFactory
+        dialogComponent: gimbalControlPromptComponent
+    }
+
+    Component {
+        id: gimbalControlPromptComponent
+
+        QGCSimpleMessageDialog {
+            title: qsTr("Take Gimbal Control?")
+            text: qsTr("Another user has control of the gimbal, so your command was not sent. Take control now?")
+            buttons: Dialog.Yes | Dialog.No
+            acceptFunction: function() {
+                if (gimbalControlConnections.target) {
+                    gimbalControlConnections.target.acquireGimbalControl()
+                }
+            }
+            closeFunction: function() { gimbalControlConnections.prompt = null }
         }
     }
 }

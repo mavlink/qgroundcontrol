@@ -2,7 +2,6 @@
 
 #include <array>
 #include <functional>
-#include <optional>
 
 #include <QtCore/QLineF>
 #include <QtCore/QPointer>
@@ -13,7 +12,6 @@
 
 #include "MavlinkCameraControlInterface.h"
 #include "UVCCameraController.h"
-#include "VideoDecoderOptions.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
 #include "VideoStreamController.h"
@@ -28,26 +26,6 @@ using VideoTestHelpers::makeStreamInfo;
 using VideoTestHelpers::showFrame;
 using VideoTestHelpers::showsText;
 
-// The Video indicator's decoding settings.
-constexpr const char* kDecodingSettingsQml = R"QML(
-import QtQuick
-import QGroundControl.VideoManager
-
-VideoDecodingSettingsGroup {
-    width: 400
-}
-)QML";
-
-// The Video indicator's network stream settings.
-constexpr const char* kStreamSettingsQml = R"QML(
-import QtQuick
-import QGroundControl.VideoManager
-
-VideoStreamSettingsGroup {
-    width: 400
-}
-)QML";
-
 constexpr const char* kStatsGroupQml = R"QML(
 import QtQuick
 import QGroundControl.VideoManager
@@ -56,26 +34,14 @@ VideoStreamStatsGroup {
 }
 )QML";
 
-// The Video indicator in a stand-in toolbar, which gives it its height.
-constexpr const char* kIndicatorQml = R"QML(
-import QtQuick
-import QGroundControl.Toolbar
+constexpr const char* kVideoHealthQml = R"QML(
+import QGroundControl.VideoManager
 
-Item {
-    id: root
-
-    property var videoManager
-
-    width: 400
-    height: 40
-
-    VideoStreamIndicator {
-        videoManager: root.videoManager
-    }
+VideoHealth {
 }
 )QML";
 
-// The statistics in the Video indicator's drawer.
+// The statistics in the camera panel's Video tab.
 constexpr const char* kSourceStatsQml = R"QML(
 import QtQuick
 import QGroundControl.VideoManager
@@ -125,13 +91,14 @@ CameraPinchZoom {
 // The tracking of a stand-in camera, which records what it is told to track and then reports tracking it.
 constexpr const char* kCameraTrackingQml = R"QML(
 import QtQuick
+import QGroundControl
 import QGroundControl.VideoManager
 
 OnScreenCameraTrackingController {
     width: 400
     height: 400
     camera: QtObject {
-        property bool trackingEnabled: true
+        property int trackingState: MavlinkCameraControlInterface.TRACKING_CHOOSING
         property bool supportsTrackingPoint: true
         property bool supportsTrackingRect: true
         property bool trackingImageIsActive: false
@@ -143,6 +110,7 @@ OnScreenCameraTrackingController {
 
         function startTrackingPoint(point, radius) {
             requests++
+            trackingState = MavlinkCameraControlInterface.TRACKING_ACTIVE
             trackingImagePoint = point
             trackingImageRadius = radius
             trackingImageIsPoint = true
@@ -151,6 +119,7 @@ OnScreenCameraTrackingController {
 
         function startTrackingRect(rect) {
             requests++
+            trackingState = MavlinkCameraControlInterface.TRACKING_ACTIVE
             trackingImageRect = rect
             trackingImageIsPoint = false
             trackingImageIsActive = true
@@ -234,6 +203,7 @@ VideoView {
 // The Fly View's video as its main view, which a stand-in picture-in-picture view makes it.
 constexpr const char* kFlyViewVideoQml = R"QML(
 import QtQuick
+import QGroundControl
 import QGroundControl.FlyView
 
 Item {
@@ -246,7 +216,7 @@ Item {
         property int thermalMode: 0
         property real thermalOpacity: 100
         property bool hasZoom: true
-        property bool trackingEnabled: true
+        property int trackingState: MavlinkCameraControlInterface.TRACKING_CHOOSING
         property bool supportsTrackingPoint: true
         property bool supportsTrackingRect: false
         property bool trackingImageIsActive: false
@@ -297,104 +267,7 @@ QList<QQuickItem*> shownTiles(const QQuickItem* tiles)
     return shown;
 }
 
-/// A videoBackend value whose receiver takes the decoder settings, where this build has such a receiver.
-std::optional<int> decoderSettingsBackend(VideoSettings* settings)
-{
-    for (const QVariant& value : settings->videoBackend()->enumValues()) {
-        if (settings->backendTakesDecoderSettings(value.toInt())) {
-            return value.toInt();
-        }
-    }
-    return std::nullopt;
-}
-
 }  // namespace
-
-void VideoQmlTest::_testDecodingSettingsGroupRestartsStreams()
-{
-    Fact* const decoderFact = _videoSettings->forceVideoDecoder();
-    Fact* const cpuPathFact = _videoSettings->forceCpuVideoPath();
-    Fact* const backendFact = _videoSettings->videoBackend();
-    _facts->set(decoderFact, static_cast<int>(VideoDecoderOption::Default));
-    _facts->set(cpuPathFact, false);
-    _settle();
-    _resetCounters();
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QObject> group = engine.create(kDecodingSettingsQml);
-    QVERIFY2(group, qPrintable(engine.error()));
-
-    QObject* const decoderControl = group->findChild<QObject*>(QStringLiteral("videoDecoderPriority"));
-    QObject* const cpuPathControl = group->findChild<QObject*>(QStringLiteral("videoForceCpuPath"));
-    QVERIFY(decoderControl);
-    QVERIFY(cpuPathControl);
-    // Shown for a backend whose receiver takes them. Which one is chosen changes only once the restarts are counted:
-    // a new backend gives the sources new receivers.
-    const auto shownFor = [this, decoderControl, cpuPathControl, decoderFact, cpuPathFact](int backend) {
-        const bool taken = _videoSettings->backendTakesDecoderSettings(backend);
-        return (decoderControl->property("visible").toBool() == (taken && decoderFact->property("userVisible").toBool())) &&
-            (cpuPathControl->property("visible").toBool() == (taken && cpuPathFact->property("userVisible").toBool()));
-    };
-    QVERIFY(shownFor(backendFact->rawValue().toInt()));
-
-    // As a click on the switch does.
-    QVERIFY(cpuPathControl->setProperty("checked", true));
-    QVERIFY(QMetaObject::invokeMethod(cpuPathControl, "clicked"));
-    _settle();
-    QVERIFY(cpuPathFact->rawValue().toBool());
-    QCOMPARE(_primary->restarts, 1);
-
-    // As picking the software decoder in the combo box does.
-    QObject* const comboBox = decoderControl->property("comboBox").value<QObject*>();
-    QVERIFY(comboBox);
-    const int softwareIndex = decoderFact->enumValues().indexOf(QVariant(static_cast<int>(VideoDecoderOption::Software)));
-    QVERIFY(softwareIndex >= 0);
-    QVERIFY(QMetaObject::invokeMethod(comboBox, "activated", Q_ARG(int, softwareIndex)));
-    _settle();
-    QCOMPARE(decoderFact->rawValue().toInt(), static_cast<int>(VideoDecoderOption::Software));
-    QCOMPARE(_primary->restarts, 2);
-    QCOMPARE(_primary->configChanges, 0);
-
-    // The decoder is a setting of every build with a receiver that takes it, which Qt Multimedia's doesn't.
-    QVERIFY(!_videoSettings->backendTakesDecoderSettings(VideoSettings::VideoBackendQtMultimedia));
-    QCOMPARE(decoderFact->property("userVisible").toBool(), decoderSettingsBackend(_videoSettings).has_value());
-    for (const QVariant& backend : backendFact->enumValues()) {
-        _facts->set(backendFact, backend);
-        QVERIFY2(shownFor(backend.toInt()), qPrintable(backendFact->enumStringValue()));
-    }
-}
-
-void VideoQmlTest::_testStreamSettingsGroupFollowsLowLatency()
-{
-    const std::optional<int> backend = decoderSettingsBackend(_videoSettings);
-    if (!backend) {
-        QSKIP("No receiver of this build has an RTP jitter latency");
-    }
-    _facts->set(_videoSettings->videoBackend(), *backend);
-    _facts->set(_videoSettings->lowLatencyMode(), false);
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QObject> group = engine.create(kStreamSettingsQml);
-    QVERIFY2(group, qPrintable(engine.error()));
-
-    QObject* const lowLatencyControl = group->findChild<QObject*>(QStringLiteral("videoLowLatencyMode"));
-    QObject* const jitterControl = group->findChild<QObject*>(QStringLiteral("videoRtpJitterLatency"));
-    QVERIFY(lowLatencyControl);
-    QVERIFY(jitterControl);
-    QCOMPARE(lowLatencyControl->property("fact").value<Fact*>(), _videoSettings->lowLatencyMode());
-    QCOMPARE(jitterControl->property("fact").value<Fact*>(), _videoSettings->rtpJitterLatencyMs());
-    QVERIFY(jitterControl->property("visible").toBool());
-
-    // Low Latency Mode has no jitter buffer, so its latency is hidden.
-    _facts->set(_videoSettings->lowLatencyMode(), true);
-    QVERIFY(!jitterControl->property("visible").toBool());
-
-    // Nor has Qt Multimedia's receiver one.
-    _facts->set(_videoSettings->lowLatencyMode(), false);
-    QVERIFY(jitterControl->property("visible").toBool());
-    _facts->set(_videoSettings->videoBackend(), static_cast<int>(VideoSettings::VideoBackendQtMultimedia));
-    QVERIFY(!jitterControl->property("visible").toBool());
-}
 
 void VideoQmlTest::_testPlaceholderTellsWhyThereIsNoVideo_data()
 {
@@ -622,69 +495,63 @@ void VideoQmlTest::_testStatsGroupShowsCamera()
     QVERIFY(showsText(group.get(), name));
 }
 
-void VideoQmlTest::_testIndicatorReportsMeasuredSource()
+void VideoQmlTest::_testVideoHealthReportsMeasuredSource()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> toolbar = engine.create<QQuickItem>(kIndicatorQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(toolbar, qPrintable(engine.error()));
-    // Items outside a scene are never visible.
-    QQuickWindow window;
-    toolbar->setParentItem(window.contentItem());
-    const QQuickItem* const indicator = toolbar->findChild<QQuickItem*>(QStringLiteral("toolbar_videoStreamIndicator"));
-    QVERIFY(indicator);
+    const std::unique_ptr<QObject> health = engine.create(kVideoHealthQml);
+    QVERIFY2(health, qPrintable(engine.error()));
+    QVERIFY(health->setProperty("videoManager", QVariant::fromValue(_videoManager.get())));
+    const auto shown = [&health] { return health->property("shown").toBool(); };
+    const auto fps = [&health] {
+        const auto stats = health->property("stats").value<VideoStreamStats>();
+        return stats.valid ? stats.fps : -1.0;
+    };
 
     // Only the thermal stream is measured: the figures are its own.
     VideoStreamStats thermalStats;
     thermalStats.valid = true;
     thermalStats.fps = 9.0;
-    thermalStats.bitrateKbps = 850.0;
     _thermal->setStats(thermalStats);
-    QVERIFY(indicator->property("showIndicator").toBool());
-    QVERIFY(showsText(indicator, QStringLiteral("9 fps")));
-    QVERIFY(showsText(indicator, QStringLiteral("850 kbit/s")));
+    QVERIFY(shown());
+    QCOMPARE(fps(), 9.0);
 
     // The primary stream's come before them.
     VideoStreamStats primaryStats;
     primaryStats.valid = true;
     primaryStats.fps = 30.0;
-    primaryStats.bitrateKbps = 8000.0;
     _primary->setStats(primaryStats);
-    QVERIFY(showsText(indicator, QStringLiteral("30 fps")));
-    QVERIFY(showsText(indicator, QStringLiteral("8.0 Mbit/s")));
+    QCOMPARE(fps(), 30.0);
 
-    // The USB camera, which runs in the primary stream's place, has no bitrate to show: its resolution instead.
+    // No source is measured, and the video is awaited: the state says so.
     _primary->setStats({});
     _thermal->setStats({});
-    // No source is measured, and the video is awaited: the indicator says so in place of the figures.
-    QVERIFY(indicator->property("showIndicator").toBool());
-    QVERIFY(showsText(indicator, QStringLiteral("Waiting")));
+    QVERIFY(shown());
+    QCOMPARE(fps(), -1.0);
+    QCOMPARE(health->property("stateText").toString(), QStringLiteral("Waiting"));
+
+    // The USB camera runs in the primary stream's place.
     UVCCameraController* const camera = _videoManager->uvcCamera();
     VideoStreamStats cameraStats;
     cameraStats.valid = true;
     cameraStats.fps = 25.0;
-    cameraStats.bitrateKbps = -1.0;
-    camera->setVideoSize(QSize(1280, 720));
     camera->setStats(cameraStats);
-    QVERIFY(indicator->property("showIndicator").toBool());
-    QVERIFY(showsText(indicator, QStringLiteral("25 fps")));
-    QVERIFY(showsText(indicator, QStringLiteral("720p")));
+    QVERIFY(shown());
+    QCOMPARE(fps(), 25.0);
 
-    // A source that drops frames colours the icon, whichever source the figures are of.
-    const QQuickItem* const icon = indicator->findChild<QQuickItem*>(QStringLiteral("videoStreamIcon"));
-    QVERIFY(icon);
-    const QVariant steadyColor = icon->property("color");
+    // A source that drops frames degrades the video, whichever source the figures are of.
+    QVERIFY(!_videoManager->degraded());
     cameraStats.droppedFps = 2.0;
     camera->setStats(cameraStats);
-    QVERIFY(icon->property("color") != steadyColor);
+    QVERIFY(_videoManager->degraded());
     _primary->setStats(primaryStats);
-    QVERIFY(showsText(indicator, QStringLiteral("30 fps")));
-    QVERIFY(icon->property("color") != steadyColor);
+    QCOMPARE(fps(), 30.0);
+    QVERIFY(_videoManager->degraded());
     // With the primary stream in a tile, the figures are those of the camera that took the main picture from it.
     _videoManager->primaryStream()->setTile(true);
-    QVERIFY(showsText(indicator, QStringLiteral("25 fps")));
+    QCOMPARE(fps(), 25.0);
     _videoManager->primaryStream()->setTile(false);
     camera->setStats({});
-    QCOMPARE(icon->property("color"), steadyColor);
+    QVERIFY(!_videoManager->degraded());
 }
 
 void VideoQmlTest::_testSourceStatsShowMeasuredSources()
@@ -940,6 +807,13 @@ void VideoQmlTest::_testCameraTracksWhatIsPointedAt()
     QVERIFY(status->isVisible());
     QVERIFY(near(marked(), QRectF(click - QPointF(20, 20), QSizeF(40, 40))));
 
+    // Clicks and drags are for the gimbal again, until the user asks to choose another target.
+    QVERIFY(call("mouseClicked", onScreen(0.5, 0.4)));
+    QVERIFY(call("mouseDragStart", onScreen(0.5, 0.4)));
+    QVERIFY(call("mouseDragEnd", click));
+    QCOMPARE(camera->property("requests").toInt(), 1);
+    (void) camera->setProperty("trackingState", MavlinkCameraControlInterface::TRACKING_CHOOSING);
+
     // So does a drag with the rectangle.
     QVERIFY(call("mouseDragStart", onScreen(0.5, 0.4)));
     QVERIFY(call("mouseDragPositionChanged", click));
@@ -949,6 +823,7 @@ void VideoQmlTest::_testCameraTracksWhatIsPointedAt()
     QVERIFY(near(marked(), QRectF(click, onScreen(0.5, 0.4))));
 
     // There is nothing to track beside the picture.
+    (void) camera->setProperty("trackingState", MavlinkCameraControlInterface::TRACKING_CHOOSING);
     QVERIFY(call("mouseClicked", QPointF(5, 5)));
     QVERIFY(call("mouseClicked", QPointF(395, 395)));
     QCOMPARE(camera->property("requests").toInt(), 2);
@@ -1314,6 +1189,62 @@ void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
     QVERIFY_SIGNAL_WAIT(clicked, TestTimeout::shortMs());
     QCOMPARE(clicked.count(), 1);
     QCOMPARE(clicked.first(), QVariantList({300.0, 300.0}));
+}
+
+void VideoQmlTest::_testVideoViewReportsHolds()
+{
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QVERIFY2(view, qPrintable(engine.error()));
+    QVERIFY(view->setProperty("interactive", true));
+    QQuickWindow window;
+    window.resize(400, 400);
+    view->setParentItem(window.contentItem());
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    const auto* const clickTimer = view->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
+    QVERIFY(clickTimer);
+    const auto* const holdTimer = view->findChild<QObject*>(QStringLiteral("videoViewHoldTimer"));
+    QVERIFY(holdTimer);
+    const auto* const ring = view->findChild<QQuickItem*>(QStringLiteral("videoViewHoldRing"));
+    QVERIFY(ring);
+    const auto holdRunning = [holdTimer] { return holdTimer->property("running").toBool(); };
+    QSignalSpy held(view.get(), SIGNAL(held(double, double)));
+    QSignalSpy dragStarted(view.get(), SIGNAL(dragStarted(double, double)));
+
+    // Nobody to report holds to: a long press stays a click.
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 200));
+    QVERIFY(!holdRunning());
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 200));
+    QTRY_VERIFY(!clickTimer->property("running").toBool());
+
+    // A held press is reported once, about a ring, and is then neither a click nor a drag.
+    QVERIFY(view->setProperty("reportsHolds", true));
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 200));
+    QTRY_VERIFY(ring->isVisible());
+    QCOMPARE(ring->mapToScene(QPointF(ring->width() / 2, ring->height() / 2)), QPointF(100, 200));
+    QVERIFY_SIGNAL_WAIT(held, TestTimeout::shortMs());
+    QCOMPARE(held.first(), QVariantList({100.0, 200.0}));
+    QVERIFY(!ring->isVisible());
+    QTest::mouseMove(&window, QPoint(150, 200));
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(150, 200));
+    QCOMPARE(dragStarted.count(), 0);
+    QVERIFY(!clickTimer->property("running").toBool());
+
+    // Moving or letting go ends the wait for the hold, and so does the second press of a double-click.
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 100));
+    QVERIFY(holdRunning());
+    QTest::mouseMove(&window, QPoint(230, 100));
+    QCOMPARE(dragStarted.count(), 1);
+    QVERIFY(!holdRunning());
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(230, 100));
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(300, 300));
+    QVERIFY(!holdRunning());
+    QTRY_VERIFY(!clickTimer->property("running").toBool());
+    QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
+    QVERIFY(_videoManager->fullScreen());
+    QVERIFY(!holdRunning());
+    QCOMPARE(held.count(), 1);
 }
 
 void VideoQmlTest::_testThermalDecodesOnlyWhileShown()

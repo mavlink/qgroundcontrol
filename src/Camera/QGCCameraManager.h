@@ -85,6 +85,8 @@ public:
     int currentCamera() const { return _currentCameraIndex; }
     MavlinkCameraControlInterface* currentCameraInstance();
     void setCurrentCamera(int sel);
+    /// Ends the tracking of every camera that tracks a target, for something else to move the gimbal.
+    void stopTracking();
     QGCVideoStreamInfo* currentStreamInstance();
     QGCVideoStreamInfo* thermalStreamInstance();
 
@@ -94,8 +96,6 @@ public:
 
     CameraStruct* findCameraStruct(uint8_t compId) const { return _cameraInfoRequest.value(QString::number(compId), nullptr); }
 
-    double aspectForComp(int compId) const;
-    double currentCameraAspect();
     Q_INVOKABLE void requestCameraFovForComp(int compId);
 
 signals:
@@ -158,6 +158,4 @@ private:
     static QVariantList _cameraList;
     bool _initialConnectComplete = false;
     int _silentTimeoutMs = 5000;  ///< A camera without heartbeats for this long is lost. Shortened by tests.
-
-    QHash<int, double> _aspectByCompId;
 };

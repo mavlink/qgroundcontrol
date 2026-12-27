@@ -18,10 +18,13 @@ Item {
     property var    viewer3DCameraController
     /// The Fly View's camera strip, which lies above the top right widgets, in this layer's coordinates.
     property rect   cameraStripRect:        Qt.rect(width, 0, 0, 0)
+    /// The camera controls below the strip, in this layer's coordinates.
+    property rect   cameraControlsRect:     Qt.rect(width, 0, 0, 0)
 
     readonly property bool multiVehiclePanelInUse: topRightPanel.inUse
+    readonly property real multiVehiclePanelWidth: topRightPanel.width
     /// Where the camera strip starts: below the terrain progress, which is above it
-    readonly property real cameraStripTopMargin: terrainProgressHolder.height > 0 ? terrainProgressHolder.height + _toolsMargin : 0
+    readonly property real cameraStripTopMargin: !topRightPanel.inUse && terrainProgressHolder.height > 0 ? terrainProgressHolder.height + _toolsMargin : 0
 
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _planMasterController:  globals.planMasterControllerFlyView
@@ -36,7 +39,8 @@ Item {
     property bool   _showSingleVehicleUI:   true
 
     /// Width of the widgets in the top right corner. Unlike their occluder, it stays while full screen video hides them.
-    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : Math.max(topRightColumnLayout.width, cameraStripRect.width, terrainProgressHolder.width)
+    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width + (cameraStripRect.width > 0 ? cameraStripRect.width + _toolsMargin : 0)
+                                                                 : Math.max(cameraControlsRect.width, cameraStripRect.width, terrainProgressHolder.width)
 
     /// Width of the widgets in the top left corner that stay while the video has the full view.
     readonly property real topLeftWidth: toolStrip.visible ? toolStrip.x + toolStrip.width : 0
@@ -62,12 +66,8 @@ Item {
             if (topRightPanel.visible) {
                 return Qt.rect(topRightPanel.x, topRightPanel.y, topRightPanel.width, topRightPanel.height)
             }
-            const column = topRightColumnLayout
             const terrain = terrainProgressHolder
-            let rect = _root.cameraStripRect
-            if (column.visible) {
-                rect = _root._uniteRects(rect, Qt.rect(column.x, column.y, column.width, column.childrenRect.height))
-            }
+            let rect = _root._uniteRects(_root.cameraStripRect, _root.cameraControlsRect)
             rect = _root._uniteRects(rect, Qt.rect(terrain.x, terrain.y, terrain.width, terrain.height))
             return rect.width > 0 && rect.height > 0 ? rect : Qt.rect(_root.width, 0, 0, 0)
         }
@@ -106,15 +106,6 @@ Item {
             id:             terrainProgress
             anchors.fill:   parent
         }
-    }
-
-    FlyViewTopRightColumnLayout {
-        id:                 topRightColumnLayout
-        anchors.top:        parent.top
-        anchors.topMargin:  cameraStripRect.height > 0 ? cameraStripRect.y + cameraStripRect.height + _toolsMargin : cameraStripTopMargin
-        anchors.right:      parent.right
-        spacing:            _layoutSpacing
-        visible:           !topRightPanel.visible
     }
 
     FlyViewBottomRightRowLayout {

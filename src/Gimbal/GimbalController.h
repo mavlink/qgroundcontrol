@@ -5,6 +5,7 @@
 
 #include "Gimbal.h"
 #include "MAVLinkMessageType.h"
+#include "QGCVideoStreamInfo.h"
 #include "VehicleTypes.h"
 
 class QmlObjectListModel;
@@ -42,8 +43,15 @@ public:
     void setActiveGimbal(Gimbal* gimbal);
 
     void sendPitchYawFlags(uint32_t flags);
-    Q_INVOKABLE void gimbalOnScreenControl(float panpct, float tiltpct, bool clickAndPoint, bool clickAndDrag, bool rateControl, bool retract = false, bool neutral = false,
-                                           bool yawlock = false);
+    /// Points the gimbal at a spot of a camera's picture.
+    /// @param x -1 at the left edge of the picture to 1 at the right
+    /// @param y -1 at the bottom of the picture to 1 at the top
+    /// @param stream the stream of the vehicle's that the picture is of. Null: the current camera's current one.
+    /// @param pictureOnSide the picture is shown a quarter turn from how the camera sends it
+    Q_INVOKABLE void pointAtPicture(float x, float y, QGCVideoStreamInfo* stream = nullptr, bool pictureOnSide = false);
+    /// Moves the gimbal to the right at @p x and up at @p y, each -1 to 1 of the maximum drag speed and limited to
+    /// that, until told otherwise. Not resent here: the caller repeats it for as long as the drag lasts.
+    Q_INVOKABLE void dragPicture(float x, float y);
     Q_INVOKABLE void sendPitchBodyYaw(float pitch, float yaw, bool showError = true);
     Q_INVOKABLE void sendPitchAbsoluteYaw(float pitch, float yaw, bool showError = true);
     Q_INVOKABLE void setGimbalRetract(bool set);
@@ -118,6 +126,8 @@ private:
     void _handleGimbalDeviceAttitudeStatus(const mavlink_message_t& message);
     void _handleGimbalDeviceInformation(const mavlink_message_t& message);
     void _checkComplete(Gimbal& gimbal, GimbalPairId pairId);
+    /// Whether a command may move the gimbal. Call it only to send one: it ends the tracking by the vehicle's cameras,
+    /// which move the gimbal too.
     bool _tryGetGimbalControl();
     bool _yawInVehicleFrame(uint32_t flags);
     static bool _gcsSystemIdSupportsGimbalControl();

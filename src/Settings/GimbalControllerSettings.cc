@@ -8,11 +8,9 @@ DECLARE_SETTINGGROUP(GimbalController, "GimbalController")
     settings.beginGroup(_name);
     // clang-format off
     static const QMap<QString, QString> renamedKeys = {
-        { "EnableOnScreenControl", "enableOnScreenControl" },
-        { "ControlType",           "clickAndDrag" },
-        { "CameraVFov",            "cameraVFov" },
-        { "CameraHFov",            "cameraHFov" },
-        { "CameraSlideSpeed",      "cameraSlideSpeed" },
+        { "CameraVFov",       "cameraVFov" },
+        { "CameraHFov",       "cameraHFov" },
+        { "CameraSlideSpeed", "cameraSlideSpeed" },
     };
     // clang-format on
     for (auto it = renamedKeys.constBegin(); it != renamedKeys.constEnd(); ++it) {
@@ -24,13 +22,10 @@ DECLARE_SETTINGGROUP(GimbalController, "GimbalController")
     settings.endGroup();
 }
 
-DECLARE_SETTINGSFACT(GimbalControllerSettings, enableOnScreenControl)
-DECLARE_SETTINGSFACT(GimbalControllerSettings, clickAndDrag)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, cameraVFov)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, cameraHFov)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, cameraSlideSpeed)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, showAzimuthIndicatorOnMap)
-DECLARE_SETTINGSFACT(GimbalControllerSettings, toolbarIndicatorShowAzimuth)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, toolbarIndicatorShowAcquireReleaseControl)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, joystickButtonsSpeed)
 DECLARE_SETTINGSFACT(GimbalControllerSettings, zoomMaxSpeed)

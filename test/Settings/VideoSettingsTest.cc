@@ -1,5 +1,6 @@
 #include "VideoSettingsTest.h"
 
+#include <algorithm>
 #include <memory>
 
 #include <QtTest/QSignalSpy>
@@ -23,6 +24,17 @@ FactComboBox {
 )QML";
 
 }  // namespace
+
+void VideoSettingsTest::_testDecoderSettingsShownWithBackendThatTakesThem()
+{
+    VideoSettings videoSettings;
+    QVERIFY(!videoSettings.backendTakesDecoderSettings(VideoSettings::VideoBackendQtMultimedia));
+
+    const QVariantList backends = videoSettings.videoBackend()->enumValues();
+    const bool anyTakesThem =
+        std::any_of(backends.cbegin(), backends.cend(), [&videoSettings](const QVariant& backend) { return videoSettings.backendTakesDecoderSettings(backend.toInt()); });
+    QCOMPARE(videoSettings.forceVideoDecoder()->property("userVisible").toBool(), anyTakesThem);
+}
 
 void VideoSettingsTest::_videoFitEnumMatchesMetaData()
 {

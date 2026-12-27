@@ -78,7 +78,7 @@ class MavlinkCameraControlInterface : public FactGroup
     Q_PROPERTY(ThermalViewMode     thermalMode           READ thermalMode           WRITE setThermalMode      NOTIFY thermalModeChanged)
     Q_PROPERTY(double              thermalOpacity        READ thermalOpacity        WRITE setThermalOpacity   NOTIFY thermalOpacityChanged)
     // Camera tracking properties
-    Q_PROPERTY(bool                trackingEnabled       READ trackingEnabled       WRITE setTrackingEnabled  NOTIFY trackingEnabledChanged)
+    Q_PROPERTY(TrackingState       trackingState         READ trackingState                                   NOTIFY trackingStateChanged)
     Q_PROPERTY(bool                trackingImageIsActive READ trackingImageIsActive                           NOTIFY trackingImageIsActiveChanged)
     Q_PROPERTY(bool                trackingImageIsPoint  READ trackingImageIsPoint                            NOTIFY trackingImageIsPointChanged)
     Q_PROPERTY(QRectF              trackingImageRect     READ trackingImageRect                               NOTIFY trackingImageRectChanged)
@@ -153,6 +153,14 @@ public:
     };
     Q_ENUM(ThermalViewMode)
 
+    enum TrackingState
+    {
+        TRACKING_OFF = 0,
+        TRACKING_CHOOSING,  ///< The user is to choose a target on the video
+        TRACKING_ACTIVE,    ///< The camera was given a target
+    };
+    Q_ENUM(TrackingState)
+
     Q_INVOKABLE virtual void setCameraModeVideo() = 0;
     Q_INVOKABLE virtual void setCameraModePhoto() = 0;
     Q_INVOKABLE virtual void toggleCameraMode() = 0;
@@ -174,6 +182,8 @@ public:
     Q_INVOKABLE virtual void startTrackingRect(QRectF rec) = 0;
     Q_INVOKABLE virtual void startTrackingPoint(QPointF point, double radius) = 0;
     Q_INVOKABLE virtual void stopTracking() = 0;
+    /// Has the user choose a target, or ends that or the tracking.
+    Q_INVOKABLE virtual void toggleTracking() = 0;
 
     virtual int version() const = 0;
     virtual QString modelName() const = 0;
@@ -222,6 +232,9 @@ public:
 
     virtual QmlObjectListModel* streams() = 0;
     virtual QGCVideoStreamInfo* currentStreamInstance() = 0;
+    /// How wide and high an angle the picture of @p stream covers, in degrees, as the camera sends it. Null stands for
+    /// a camera without streams. Empty where the camera doesn't report it.
+    virtual QSizeF fieldOfView(const QGCVideoStreamInfo* stream) const = 0;
     virtual QGCVideoStreamInfo* thermalStreamInstance() = 0;
     virtual int currentStream() const = 0;
     virtual void setCurrentStream(int stream) = 0;
@@ -257,8 +270,7 @@ public:
     virtual void setPhotoLapse(qreal interval) = 0;
     virtual void setPhotoLapseCount(int count) = 0;
 
-    virtual bool trackingEnabled() const = 0;
-    virtual void setTrackingEnabled(bool set) = 0;
+    virtual TrackingState trackingState() const = 0;
 
     virtual bool trackingImageIsActive() const = 0;
     virtual bool trackingImageIsPoint() const = 0;
@@ -274,6 +286,7 @@ public:
     virtual void handleCameraCaptureStatus(const mavlink_camera_capture_status_t& cameraCaptureStatus) = 0;
     virtual void handleParamExtAck(const mavlink_param_ext_ack_t& paramExtAck) = 0;
     virtual void handleParamExtValue(const mavlink_param_ext_value_t& paramExtValue) = 0;
+    virtual void handleCameraFovStatus(const mavlink_camera_fov_status_t& fovStatus) = 0;
     virtual void handleCameraSettings(const mavlink_camera_settings_t& settings) = 0;
     virtual void handleStorageInformation(const mavlink_storage_information_t& storageInformation) = 0;
     virtual void handleTrackingImageStatus(const mavlink_camera_tracking_image_status_t& trackingImageStatus) = 0;
@@ -309,7 +322,9 @@ signals:
     void autoStreamChanged();
     void recordTimeChanged();
     void streamLabelsChanged();
-    void trackingEnabledChanged();
+    void trackingStateChanged();
+    /// The camera lost its target, which ended the tracking.
+    void trackingLost();
     void trackingImageIsActiveChanged();
     void trackingImageIsPointChanged();
     void trackingImageRectChanged();

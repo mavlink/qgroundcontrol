@@ -50,6 +50,7 @@ public:
     /// Last GIMBAL_MANAGER_SET_ATTITUDE received (rates in deg/s)
     struct SetAttitudeCommand
     {
+        float rollRateDegS = NAN;
         float pitchRateDegS = NAN;
         float yawRateDegS = NAN;
         uint32_t flags = 0;

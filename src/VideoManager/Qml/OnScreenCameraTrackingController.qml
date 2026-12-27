@@ -1,7 +1,10 @@
 import QtQuick
 
-// Has the camera track what the user clicks or drags a rectangle around on its video, and marks what it tracks. The
-// camera's positions are fractions of the picture as it sends it, which may be shown turned or mirrored.
+import QGroundControl
+import QGroundControl.Controls
+
+// Once asked to, has the camera track what the user clicks or drags a rectangle around on its video, and marks what it
+// tracks. The camera's positions are fractions of the picture as it sends it, which may be shown turned or mirrored.
 Item {
     id: root
 
@@ -13,15 +16,17 @@ Item {
     required property int pictureRotation
     required property bool pictureMirrored
 
+    /// Whether the next click or drag on the video chooses the target.
+    readonly property bool choosing: !!root.camera && root.camera.trackingState === MavlinkCameraControlInterface.TRACKING_CHOOSING
+
     // Where a drag began and where it is, in this item's coordinates.
     property point _dragStart
     property point _dragCurrent
     property bool _dragging: false
 
-    readonly property bool _trackingEnabled: !!root.camera && root.camera.trackingEnabled
-    readonly property bool _canTrackPoint: root._trackingEnabled && root.camera.supportsTrackingPoint
-    readonly property bool _canTrackRect: root._trackingEnabled && root.camera.supportsTrackingRect
-    readonly property bool _trackingActive: root._trackingEnabled && root.camera.trackingImageIsActive
+    readonly property bool _canTrackPoint: root.choosing && root.camera.supportsTrackingPoint
+    readonly property bool _canTrackRect: root.choosing && root.camera.supportsTrackingRect
+    readonly property bool _trackingActive: !!root.camera && root.camera.trackingImageIsActive
     readonly property bool _isPoint: root._trackingActive && root.camera.trackingImageIsPoint
     readonly property bool _hasPicture: root.videoWidth > 0 && root.videoHeight > 0
     // Letterbox margins, negative where the view crops the video.
@@ -130,13 +135,17 @@ Item {
         return Qt.point(root._marginH + (root.pictureMirrored ? 1 - x : x) * root.videoWidth, root._marginV + y * root.videoHeight)
     }
 
+    QGCPalette {
+        id: qgcPal
+    }
+
     // The rectangle being dragged.
     Rectangle {
         readonly property rect _selection: root._rectBetween(root._dragStart, root._dragCurrent)
 
         visible: root._dragging
         color: Qt.rgba(0.1, 0.85, 0.1, 0.25)
-        border.color: "green"
+        border.color: qgcPal.colorGreen
         border.width: 1
         x: _selection.x
         y: _selection.y
@@ -147,7 +156,7 @@ Item {
     Rectangle {
         objectName: "cameraTrackingStatus"
         color: "transparent"
-        border.color: "red"
+        border.color: qgcPal.colorGreen
         border.width: 5
         radius: root._isPoint ? width / 2 : 5
         visible: root._trackingActive

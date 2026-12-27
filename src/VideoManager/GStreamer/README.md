@@ -313,8 +313,8 @@ the layout that keeps their contents (`dmabuf/GstDmaBufVulkanImport`):
 ### Stream statistics
 
 `VideoReceiver::stats` (`VideoStreamStats`, a QML value type that `VideoStreamController` forwards) tells how healthy a
-stream is. The Fly View toolbar's video indicator shows those of `VideoManager::measuredSource`, and turns orange while
-`VideoManager::degraded` tells that a source falls short (`VideoStreamStats::degraded()`). While the stream is
+stream is. The camera panel's Video tab shows them for each source. The Fly View's camera strip shows the frame rate of
+`VideoManager::measuredSource`, and turns it orange while `VideoManager::degraded` tells that a source falls short (`VideoStreamStats::degraded()`). While the stream is
 `Streaming`, `GstReceiverWorker` samples
 its `PipelineSession` on each watchdog tick (once a second) through `VideoStreamStatsSampler`
 (`../Receiver/Stats/VideoStreamStatsSampler.h`, shared with the Qt Multimedia receiver): its `VideoStreamStatsMeter`, a pure

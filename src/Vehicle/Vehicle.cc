@@ -1999,6 +1999,9 @@ bool Vehicle::guidedModeROI(const QGeoCoordinate& centerCoord, double relativeAl
         relativeAltitudeMeters = 0;
     }
 
+    if (_cameraManager) {
+        _cameraManager->stopTracking();
+    }
     if (!_firmwarePlugin->guidedModeROI(this, centerCoord, relativeAltitudeMeters)) {
         return false;
     }

@@ -11,6 +11,7 @@ private slots:
     void _testLostCameraCleanupWithPendingRequest();
     void _testLostCurrentCameraIsAnnounced();
     void _testCamerasOfOneModelAreToldApart();
+    void _testStepStreamWithoutCamera();
 
 private:
     /// A camera appears on the vehicle: one heartbeat, and its answer to the request for its information.

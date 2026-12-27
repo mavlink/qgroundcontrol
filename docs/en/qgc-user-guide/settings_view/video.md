@@ -136,8 +136,8 @@ Connection settings vary by source type:
 
 ## Video Display
 
-How the video is shown in the Fly View. The [Video indicator](../fly_view/fly_view_toolbar.md#video)'s expanded page
-has the same settings.
+How the video is shown in the Fly View. The **Video** tab of the [camera panel](../fly_view/camera_tools.md) has the
+same settings.
 
 - **Video Display Fit** — Fit Width / Fit Height / Fill / No Crop (default: Fit Height)
 - **Video Grid Lines** — draw a grid over the video

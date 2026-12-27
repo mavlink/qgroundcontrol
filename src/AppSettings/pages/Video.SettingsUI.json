@@ -155,7 +155,6 @@
         {
             "heading": "Video Display",
             "keywords": ["grid lines", "telemetry overlay", "osd", "display fit", "fit width", "fit height", "fill", "crop"],
-            "showWhen": "!sourceDisabled",
             "controls": [
                 {
                     "setting": "videoSettings.videoFit",

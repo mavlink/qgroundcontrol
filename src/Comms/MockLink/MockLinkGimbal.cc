@@ -364,6 +364,7 @@ void MockLinkGimbal::_handleGimbalManagerSetAttitude(const mavlink_message_t& ms
                                << "flags:" << setAttitude.flags;
 
     QGCMutexLocker locker(_stateMutex);
+    _lastSetAttitudeCommand.rollRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_x);
     _lastSetAttitudeCommand.pitchRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_y);
     _lastSetAttitudeCommand.yawRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_z);
     _lastSetAttitudeCommand.flags = setAttitude.flags;

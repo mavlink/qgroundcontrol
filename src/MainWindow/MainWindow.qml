@@ -698,7 +698,7 @@ ApplicationWindow {
     Popup {
         id:             indicatorDrawer
         x:              calcXPosition()
-        y:              ScreenTools.toolbarHeight + _margins
+        y:              _top
         leftInset:      0
         rightInset:     0
         topInset:       0
@@ -714,6 +714,7 @@ ApplicationWindow {
 
         property bool _expanded:    false
         property real _margins:     ScreenTools.defaultFontPixelHeight / 4
+        property real _top:         calcYPosition()
         property bool _fillWindow:  indicatorDrawerLoader.item ? indicatorDrawerLoader.item.fillWindow === true : false
 
         function calcXPosition() {
@@ -726,6 +727,17 @@ ApplicationWindow {
             } else {
                 return _margins
             }
+        }
+
+        // Below the item, which stays in view: a drawer too tall for the room there scrolls. An item in the lower half
+        // of the window leaves too little room, so its drawer drops from the toolbar.
+        function calcYPosition() {
+            const top = ScreenTools.toolbarHeight + _margins
+            if (!indicatorItem) {
+                return top
+            }
+            const itemBottom = indicatorItem.mapToItem(mainWindow.contentItem, 0, indicatorItem.height).y
+            return itemBottom > mainWindow.contentItem.height / 2 ? top : Math.max(top, itemBottom + _margins)
         }
 
         onOpened: {
@@ -774,13 +786,14 @@ ApplicationWindow {
 
         contentItem: QGCFlickable {
             id:             indicatorDrawerLoaderFlickable
+            objectName:     "indicatorDrawerFlickable"
             implicitWidth:  indicatorDrawer._fillWindow ? _availableWidth : Math.min(_availableWidth, indicatorDrawerLoader.width)
             implicitHeight: indicatorDrawer._fillWindow ? _availableHeight : Math.min(_availableHeight, indicatorDrawerLoader.height)
             contentWidth:   indicatorDrawerLoader.width
             contentHeight:  indicatorDrawerLoader.height
 
             property real _availableWidth:  mainWindow.contentItem.width - (2 * indicatorDrawer._margins) - (indicatorDrawer.padding * 2)
-            property real _availableHeight: mainWindow.contentItem.height - ScreenTools.toolbarHeight - (2 * indicatorDrawer._margins) - (indicatorDrawer.padding * 2)
+            property real _availableHeight: mainWindow.contentItem.height - indicatorDrawer._top - indicatorDrawer._margins - (indicatorDrawer.padding * 2)
 
             Loader {
                 id:         indicatorDrawerLoader

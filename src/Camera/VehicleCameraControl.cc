@@ -1,11 +1,13 @@
 #include "VehicleCameraControl.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
+#include <QtCore/QtMath>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtQml/QQmlEngine>
@@ -51,6 +53,11 @@ QGCCameraOptionRange::QGCCameraOptionRange(QObject* parent, QString param_, QStr
     , optNames(optNames_)
     , optValues(optValues_)
 {}
+
+static bool isFieldOfView(double degrees)
+{
+    return std::isfinite(degrees) && (degrees > 0.0) && (degrees < 180.0);
+}
 
 static bool read_attribute(QDomNode& node, const char* tagName, bool& target)
 {
@@ -200,7 +207,7 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     _photoLapse = settings.value(kPhotoLapse, 1.0).toDouble();
     _photoLapseCount = settings.value(kPhotoLapseCount, 0).toInt();
     _thermalOpacity = settings.value(kThermalOpacity, 85.0).toDouble();
-    _thermalMode = static_cast<ThermalViewMode>(settings.value(kThermalMode, static_cast<uint32_t>(THERMAL_BLEND)).toUInt());
+    _thermalMode = static_cast<ThermalViewMode>(settings.value(kThermalMode, static_cast<uint32_t>(THERMAL_PIP)).toUInt());
 
     _videoRecordTimeUpdateTimer.setSingleShot(false);
     _videoRecordTimeUpdateTimer.setInterval(333);
@@ -844,6 +851,13 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
         const auto [zoomType, value] = *_queuedZoomCommand;
         _queuedZoomCommand.reset();
         _sendZoomCommand(zoomType, value);
+    }
+    if (((command == MAV_CMD_CAMERA_TRACK_POINT) || (command == MAV_CMD_CAMERA_TRACK_RECTANGLE)) && (result != MAV_RESULT_IN_PROGRESS) && (_trackingState == TRACKING_ACTIVE)) {
+        if (result == MAV_RESULT_ACCEPTED) {
+            _trackingAccepted = true;
+        } else {
+            stopTracking();
+        }
     }
     if (result == MAV_RESULT_IN_PROGRESS) {
         //-- Do Nothing
@@ -1632,6 +1646,48 @@ void VehicleCameraControl::_requestStorageInfo()
     }
 }
 
+void VehicleCameraControl::handleCameraFovStatus(const mavlink_camera_fov_status_t& fovStatus)
+{
+    if (isFieldOfView(fovStatus.hfov)) {
+        _reportedFieldsOfView.insert(fovStatus.stream_id, QSizeF(fovStatus.hfov, isFieldOfView(fovStatus.vfov) ? fovStatus.vfov : -1.0));
+    } else {
+        _reportedFieldsOfView.remove(fovStatus.stream_id);
+    }
+}
+
+QSizeF VehicleCameraControl::fieldOfView(const QGCVideoStreamInfo* stream) const
+{
+    const QSizeF everyStream = _reportedFieldsOfView.value(0);
+    QSizeF fov = everyStream;
+    if (stream) {
+        // One for every stream can't be that of a thermal picture as well, whose own lens the stream tells of.
+        const bool ownFirst = stream->isThermal() && isFieldOfView(stream->hfov());
+        fov = _reportedFieldsOfView.value(stream->streamID(), ownFirst ? QSizeF() : everyStream);
+        if (fov.width() <= 0.0) {
+            fov.setWidth(stream->hfov());
+        }
+    }
+    if (!isFieldOfView(fov.width())) {
+        return QSizeF();
+    }
+
+    if (fov.height() <= 0.0) {
+        QSizeF picture = stream ? QSizeF(stream->resolution()) : QSizeF();
+        if (picture.isEmpty()) {
+            picture = QSizeF(_mavlinkCameraInfo.resolution_h, _mavlinkCameraInfo.resolution_v);
+        }
+        if (picture.isEmpty()) {
+            picture = sensorSize();
+        }
+        if (picture.isEmpty()) {
+            picture = QSizeF(16.0, 9.0);
+        }
+        const double halfWidth = std::tan(qDegreesToRadians(fov.width() / 2.0));
+        fov.setHeight(qRadiansToDegrees(2.0 * std::atan(halfWidth * picture.height() / picture.width())));
+    }
+    return fov;
+}
+
 void VehicleCameraControl::handleCameraSettings(const mavlink_camera_settings_t& settings)
 {
     qCDebug(VehicleCameraControlLog).noquote() << "Received CAMERA_SETTINGS - stopping timer, resetting retries:"
@@ -1827,17 +1883,27 @@ void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracki
         << "\n\tPoint:" << trackingImageStatus.point_x << "," << trackingImageStatus.point_y << "\n\tRectangle:" << trackingImageStatus.rec_top_x << ","
         << trackingImageStatus.rec_top_y << " -> " << trackingImageStatus.rec_bottom_x << "," << trackingImageStatus.rec_bottom_y << "\n\tRadius:" << trackingImageStatus.radius;
 
+    if (!_trackingAccepted) {
+        return;
+    }
+
     _trackingImageStatus = trackingImageStatus;
 
-    const bool active = ((_trackingImageStatus.tracking_status & CAMERA_TRACKING_STATUS_FLAGS_ACTIVE) != 0) && trackingEnabled();
-    const bool isPoint = active && (_trackingImageStatus.tracking_mode == CAMERA_TRACKING_MODE_POINT);
-
+    const bool active = (_trackingImageStatus.tracking_status & CAMERA_TRACKING_STATUS_FLAGS_ACTIVE) != 0;
     if (!active) {
-        qCDebug(VehicleCameraControlLog) << "Tracking off";
-        _trackingImageRect = {};
-        _trackingImagePoint = {};
-        _trackingImageRadius = 0.0;
-    } else if (isPoint) {
+        const bool lost = (_trackingImageStatus.tracking_status & CAMERA_TRACKING_STATUS_FLAGS_ERROR) != 0;
+        // A camera that is idle before it was active is still looking for the target
+        if (lost || _trackingImageIsActive) {
+            stopTracking();
+        }
+        if (lost) {
+            emit trackingLost();
+        }
+        return;
+    }
+    const bool isPoint = (_trackingImageStatus.tracking_mode == CAMERA_TRACKING_MODE_POINT);
+
+    if (isPoint) {
         const QPointF point(std::clamp(static_cast<qreal>(_trackingImageStatus.point_x), 0.0, 1.0), std::clamp(static_cast<qreal>(_trackingImageStatus.point_y), 0.0, 1.0));
         qreal radius = static_cast<qreal>(_trackingImageStatus.radius);
         if (qIsNaN(radius) || radius <= 0) {
@@ -1871,8 +1937,8 @@ void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracki
         }
     }
 
-    if (_trackingImageIsActive != active) {
-        _trackingImageIsActive = active;
+    if (!_trackingImageIsActive) {
+        _trackingImageIsActive = true;
         emit trackingImageIsActiveChanged();
     }
     if (_trackingImageIsPoint != isPoint) {
@@ -2514,16 +2580,28 @@ Fact* VehicleCameraControl::mode()
     return _paramComplete && factExists(kCAM_MODE) ? getFact(kCAM_MODE) : nullptr;
 }
 
-void VehicleCameraControl::setTrackingEnabled(bool set)
+void VehicleCameraControl::toggleTracking()
 {
-    if (_trackingEnabled == set) {
-        return;
-    }
-    _trackingEnabled = set;
-    if (!set) {
+    switch (_trackingState) {
+    case TRACKING_OFF:
+        _setTrackingState(TRACKING_CHOOSING);
+        break;
+    case TRACKING_CHOOSING:
+        _setTrackingState(TRACKING_OFF);
+        break;
+    case TRACKING_ACTIVE:
         stopTracking();
+        break;
     }
-    emit trackingEnabledChanged();
+}
+
+void VehicleCameraControl::_setTrackingState(TrackingState state)
+{
+    _trackingAccepted = false;
+    if (_trackingState != state) {
+        _trackingState = state;
+        emit trackingStateChanged();
+    }
 }
 
 void VehicleCameraControl::startTrackingRect(QRectF rec)
@@ -2536,6 +2614,7 @@ void VehicleCameraControl::startTrackingRect(QRectF rec)
     qCDebug(VehicleCameraControlLog) << "Start Tracking (Rectangle: [" << static_cast<float>(rec.x()) << ", " << static_cast<float>(rec.y()) << "] - ["
                                      << static_cast<float>(rec.x() + rec.width()) << ", " << static_cast<float>(rec.y() + rec.height()) << "]";
 
+    _setTrackingState(TRACKING_ACTIVE);
     _vehicle->sendMavCommand(_compID, MAV_CMD_CAMERA_TRACK_RECTANGLE, true, static_cast<float>(rec.x()), static_cast<float>(rec.y()), static_cast<float>(rec.x() + rec.width()),
                              static_cast<float>(rec.y() + rec.height()));
 
@@ -2552,6 +2631,7 @@ void VehicleCameraControl::startTrackingPoint(QPointF point, double radius)
     qCDebug(VehicleCameraControlLog) << "Start Tracking (Point: [" << static_cast<float>(point.x()) << ", " << static_cast<float>(point.y())
                                      << "], Radius:  " << static_cast<float>(radius);
 
+    _setTrackingState(TRACKING_ACTIVE);
     _vehicle->sendMavCommand(_compID, MAV_CMD_CAMERA_TRACK_POINT, true, static_cast<float>(point.x()), static_cast<float>(point.y()), static_cast<float>(radius));
 
     _requestTrackingStatus();
@@ -2579,6 +2659,7 @@ void VehicleCameraControl::stopTracking()
         _trackingImageIsPoint = false;
         emit trackingImageIsPointChanged();
     }
+    _setTrackingState(TRACKING_OFF);
 }
 
 void VehicleCameraControl::_requestTrackingStatus()

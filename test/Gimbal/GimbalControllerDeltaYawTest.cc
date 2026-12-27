@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include <QtCore/QtMath>
 #include <QtTest/QTest>
 
 #include "Gimbal.h"
@@ -148,18 +149,8 @@ void GimbalControllerDeltaYawTest::_testDeltaYawAvailabilityIsPerMessage()
     }
 }
 
-void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw_data()
+void GimbalControllerDeltaYawTest::_testPointAtPictureYawLockUsesAbsoluteYaw()
 {
-    QTest::addColumn<bool>("clickAndPoint");
-
-    QTest::newRow("click-and-point") << true;
-    QTest::newRow("click-and-drag") << false;
-}
-
-void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw()
-{
-    QFETCH(bool, clickAndPoint);
-
     // Delta yaw deliberately differs from vehicle heading so the two heading sources give different targets
     constexpr float kDeltaYawDeg = 170.0f;
     constexpr float kExpectedAbsolute = -170.0f;  // wrap180(20 + 170)
@@ -185,11 +176,14 @@ void GimbalControllerDeltaYawTest::_testOnScreenControlYawLockUsesAbsoluteYaw()
     const float bodyAfterLock = gimbal->bodyYaw()->rawValue().toFloat();
     QVERIFY2(_near(bodyAfterLock, kGimbalBodyYawDeg), qPrintable(_describe("bodyYaw after yaw lock", bodyAfterLock, kGimbalBodyYawDeg)));
 
-    const float panInc = clickAndPoint ? settings->cameraHFov()->rawValue().toFloat() * 0.5f : settings->cameraSlideSpeed()->rawValue().toFloat() * 0.1f;
+    // The edge of the picture is half its field of view away, which is more in yaw the further the camera looks down
+    const float pitch = qDegreesToRadians(gimbal->absolutePitch()->rawValue().toFloat());
+    const float edge = std::tan(qDegreesToRadians(settings->cameraHFov()->rawValue().toFloat() * 0.5f));
+    const float panInc = qRadiansToDegrees(std::atan2(edge, std::cos(pitch)));
     const float expectedYaw = wrap180(kExpectedAbsolute + panInc);
     const int countBefore = mock->lastPitchYawCommand().count;
 
-    controller->gimbalOnScreenControl(1.0f, 0.0f, clickAndPoint, !clickAndPoint, false);
+    controller->pointAtPicture(1.0f, 0.0f);
 
     QVERIFY_TRUE_WAIT(mock->lastPitchYawCommand().count > countBefore, TestTimeout::mediumMs());
     const MockLinkGimbal::PitchYawCommand cmd = mock->lastPitchYawCommand();

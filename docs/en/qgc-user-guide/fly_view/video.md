@@ -24,8 +24,8 @@ back.
 
 The strip also shows the camera's free storage and battery, and its shutter speed, ISO, EV and aperture where they
 apply, all of which full screen hides. Under auto exposure these show the setting (such as _Auto_), not the values the
-camera picked. The camera's zoom level and buttons and its tracking button stay, so that you can zoom and choose a
-target on the full screen video.
+camera picked. The camera's zoom level and buttons, its tracking button and its photo and video controls stay, so
+that you can zoom, capture and choose a target on the full screen video.
 
 Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
 to the vehicle is lost, or when there is no video to show any more.
@@ -74,7 +74,7 @@ the app returns, and a recording's telemetry subtitles have a gap for that time.
 ## Thermal Video
 
 A thermal stream that the vehicle's cameras advertise is shown over the video, in the thermal view mode of the
-current camera: blended with the video, in its place, or as a small picture in the top left corner.
+current camera: as a small picture in the top left corner (the default), blended with the video, or in its place.
 
 The thermal stream is the current camera's own. When that camera has none, it is the thermal stream of the first of
 the vehicle's other cameras that has one: camera software that presents every stream as a camera of its own, such as
@@ -132,10 +132,10 @@ to a tile while it is being recorded goes on being recorded until you stop the r
 
 ## Video Statistics
 
-While a video stream plays, the [Video indicator](fly_view_toolbar.md#video) in the Fly View toolbar shows its frame
-rate and bitrate (its resolution with the Qt Multimedia video backend, which can't measure the bitrate). The indicator turns orange while a stream loses packets, drops frames, or shows less than three
-quarters of the frame rate its camera advertises. To check the health of the video link, click the indicator: its
-dropdown shows, about once a second:
+While a video stream plays, the [camera strip](camera_tools.md#camera-strip) below the Fly View toolbar shows its frame
+rate. It turns orange while a stream loses packets, drops frames, or shows less than three quarters of the frame rate its
+camera advertises. To check the health of the video link, click it: the **Video** tab of the
+[camera panel](camera_tools.md) shows, about once a second:
 
 - **Source** and **URL**: how the stream arrives (RTSP, RTP/UDP, MPEG-TS over UDP or TCP) and its address, without
   user name, password or query values.
@@ -196,13 +196,10 @@ under **USB Camera**:
 QGroundControl tells you when the USB camera reports an error, and tries it again a few times, two seconds apart. It
 also tells you when the camera is unplugged, and shows its video again once it is plugged back in.
 
-Expand the dropdown (">") to change, without leaving the Fly View, the **Low Latency Mode** and **RTP jitter latency**
-of a network stream (under **Video Stream**), the **Video Backend**, **Decoder Priority** and **Force CPU Video Path**
-(under **Decoding**; changing any restarts the video) and the **Grid Lines**,
+The same tab sets the thermal view of a camera with a thermal stream (**Thermal View**), and the **Grid Lines**,
 [Telemetry Overlay](video_overlay.md#live-overlay) and **Display Fit** of the video (under **Video Display**).
 **Restart Video** reconnects the streams, and **All Video Settings** opens
-[Application Settings > Video](../settings_view/video.md). For a USB camera with no network stream beside it, only the
-**Video Display** settings and **All Video Settings** are shown.
+[Application Settings > Video](../settings_view/video.md).
 
 ## Record Video
 
@@ -214,7 +211,7 @@ Video stored on the camera may be of much higher quality, but it is likely that 
 
 ### Record Video Stream (on GCS)
 
-Video stream recording is controlled on the [video stream instrument page](camera_tools.md#video_instrument_page).
+Video stream recording is controlled with the record button of the [camera controls](camera_tools.md#video_instrument_page).
 Press the red circle to start recording a new video (a new video file is created each time the circle is pressed); the circle will change into a red square while recording is in progress.
 The file starts with the stream's next keyframe that comes with the stream's parameter sets, as the keyframes of most cameras do.
 If the camera sends keyframes but none that a file can start with, QGroundControl reports five seconds later that the recording failed, rather than record nothing.

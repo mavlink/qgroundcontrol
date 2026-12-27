@@ -14,7 +14,6 @@ qt_add_qml_module(
         FlyViewToolBar.qml
         FlyViewToolBarIndicators.qml
         GCSControlIndicator.qml
-        GimbalIndicator.qml
         GPSIndicator.qml
         GPSIndicatorPage.qml
         JoystickIndicator.qml
@@ -35,7 +34,6 @@ qt_add_qml_module(
         TelemetryRSSIIndicator.qml
         ToolBarBackground.qml
         VehicleMessageList.qml
-        VideoStreamIndicator.qml
     NO_PLUGIN
 )
 

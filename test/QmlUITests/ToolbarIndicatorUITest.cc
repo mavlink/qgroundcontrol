@@ -261,7 +261,6 @@ void ToolbarIndicatorUITest::_runIndicatorTest(const std::function<MockLink*()>&
             {"toolbar_gpsIndicator", "GPS", true},
             {"toolbar_batteryIndicator", "Battery", true},
             {"toolbar_remoteIDIndicator", "RemoteID", true},
-            {"toolbar_gimbalIndicator", "Gimbal", true},
             {"toolbar_escIndicator", "ESC", false},
             {"toolbar_telemetryRSSIIndicator", "TelemetryRSSI", false},
         };

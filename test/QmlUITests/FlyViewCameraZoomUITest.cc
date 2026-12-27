@@ -1,5 +1,7 @@
 #include "FlyViewCameraZoomUITest.h"
 
+#include <QtCore/QScopeGuard>
+#include <QtGui/QColor>
 #include <QtGui/QPointingDevice>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -10,14 +12,21 @@
 #include "AppSettings.h"
 #include "Fact.h"
 #include "FirmwarePluginManager.h"
+#include "Gimbal.h"
+#include "GimbalController.h"
+#include "GimbalControllerSettings.h"
 #include "MavlinkCameraControlInterface.h"
+#include "MockConfiguration.h"
 #include "MockLink.h"
+#include "MockLinkGimbal.h"
 #include "QGCCameraManager.h"
 #include "QGCMAVLink.h"
+#include "QGCVideoStreamInfo.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
+#include "VideoStreamController.h"
 
 UT_REGISTER_TEST(FlyViewCameraZoomUITest)
 
@@ -264,6 +273,123 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                     });
 }
 
+void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
+{
+    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
+
+    const auto startMockLink = [] {
+        auto* const config = new MockConfiguration(QStringLiteral("Gimbal Camera MockLink"));
+        config->setFirmwareType(MAV_AUTOPILOT_PX4);
+        config->setVehicleType(MAV_TYPE_QUADROTOR);
+        config->setEnableCamera(true);
+        config->setCameraThermalStream(MockConfiguration::CameraThermalStreamSecondStream);
+        config->setEnableGimbal(true);
+        return MockLink::startMockLink(config);
+    };
+    runWithMockLink(startMockLink, [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+        MavlinkCameraControlInterface* camera = nullptr;
+        QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
+        QTRY_VERIFY(vehicle->gimbalController()->activeGimbal());
+        QVERIFY_NO_FAILURE(_showVideoFullSize());
+        QObject* const holdTimer = findItem(_rootItem, QStringLiteral("videoViewMouseArea"))->findChild<QObject*>(QStringLiteral("videoViewHoldTimer"));
+        QVERIFY(holdTimer);
+
+        mavlink_camera_fov_status_t fov{};
+        fov.hfov = 40.0f;
+        fov.vfov = 20.0f;
+        camera->handleCameraFovStatus(fov);
+        const auto commands = [mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW); };
+        const int before = commands();
+        // The mock gimbal sways until it is told where to point
+        MockLinkGimbal* const gimbal = mockLink->mockLinkGimbal();
+        QVERIFY(gimbal);
+        const float yawBefore = 5.0f;
+        gimbal->setAttitudeDeg(0.0f, 0.0f, yawBefore);
+        const Fact* const bodyYaw = vehicle->gimbalController()->activeGimbal()->bodyYaw();
+        QTRY_COMPARE_LT_WITH_TIMEOUT(qAbs(bodyYaw->rawValue().toFloat() - yawBefore), 0.1f, TestTimeout::mediumMs());
+
+        // Halfway from the centre to the right edge
+        const QPoint spot(_window->width() * 3 / 4, _window->height() / 2);
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QVERIFY(holdTimer->property("running").toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(commands(), before + 1, TestTimeout::mediumMs());
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot);
+
+        mavlink_message_t message{};
+        QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, message));
+        mavlink_command_long_t command{};
+        mavlink_msg_command_long_decode(&message, &command);
+        QCOMPARE_LT(qAbs(command.param2 - yawBefore - 10.3f), 0.5f);
+
+        // The thermal picture in place of the video covers an angle of its own
+        QTRY_VERIFY(camera->thermalStreamInstance());
+        // The application, not the test, has the video manager follow the vehicle
+        VideoStreamController* const thermalStream = VideoManager::instance()->thermalStream();
+        const auto restoreThermalStream = qScopeGuard([thermalStream] { thermalStream->setStreamInfo(nullptr); });
+        thermalStream->setStreamInfo(camera->thermalStreamInstance());
+        QVERIFY(VideoManager::instance()->hasThermal());
+        fov.hfov = 10.0f;
+        fov.vfov = 5.0f;
+        fov.stream_id = camera->thermalStreamInstance()->streamID();
+        camera->handleCameraFovStatus(fov);
+        const QString trackingButtonName = QStringLiteral("flyViewCameraStrip_trackingButton");
+        QVERIFY(findVisibleItem(_rootItem, trackingButtonName));
+        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_FULL);
+        QVERIFY2(!findVisibleItem(_rootItem, trackingButtonName, 0), "Tracking offered on the thermal picture");
+        const QQuickItem* const thermal = findItem(_rootItem, QStringLiteral("videoViewThermal"));
+        QVERIFY(thermal);
+        QVERIFY(QQuickTest::qWaitForPolish(_window));
+        const QPoint thermalEdge = thermal->mapToScene(QPointF(thermal->width() - 2, thermal->height() / 2)).toPoint();
+        const float yawBeforeThermal = command.param2;
+        QTRY_COMPARE_LT_WITH_TIMEOUT(qAbs(bodyYaw->rawValue().toFloat() - yawBeforeThermal), 0.1f, TestTimeout::mediumMs());
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, thermalEdge);
+        QTRY_COMPARE_WITH_TIMEOUT(commands(), before + 2, TestTimeout::mediumMs());
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, thermalEdge);
+        QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, message));
+        mavlink_msg_command_long_decode(&message, &command);
+        QCOMPARE_LT(qAbs(command.param2 - yawBeforeThermal - 5.0f), 0.5f);
+
+        // A drag moves the gimbal at a steady rate, and its end stops it
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTest::mouseMove(_window, spot - QPoint(_window->width() / 4, 0));
+        QTRY_COMPARE_GT(gimbal->lastSetAttitudeCommand().count, 1);
+        const float maxSpeed = SettingsManager::instance()->gimbalControllerSettings()->cameraSlideSpeed()->rawValue().toFloat();
+        QCOMPARE_LT(qAbs(gimbal->lastSetAttitudeCommand().yawRateDegS + (maxSpeed / 2.0f)), 0.5f);
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot - QPoint(_window->width() / 4, 0));
+        QTRY_COMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+
+        // While the user is to choose the camera's target, a press is for that
+        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_OFF);
+        camera->toggleTracking();
+        QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_CHOOSING);
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QVERIFY(!holdTimer->property("running").toBool());
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTRY_COMPARE_WITH_TIMEOUT(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_ACTIVE, TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(camera->trackingImageIsActive(), TestTimeout::mediumMs());
+        QCOMPARE(commands(), before + 2);
+
+        // What is tracked is not marked on the thermal picture, where it is elsewhere, but the tracking can be ended
+        const QQuickItem* const marker = findItem(_rootItem, QStringLiteral("cameraTrackingStatus"));
+        QVERIFY(marker);
+        QVERIFY(marker->isVisible());
+        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_FULL);
+        QVERIFY(!marker->isVisible());
+        QVERIFY(findVisibleItem(_rootItem, trackingButtonName));
+        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_OFF);
+        QVERIFY(marker->isVisible());
+        QCOMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+
+        // With the target chosen a drag moves the gimbal again, which ends the tracking
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTest::mouseMove(_window, spot - QPoint(_window->width() / 4, 0));
+        QTRY_COMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+        QTRY_COMPARE_LT(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot - QPoint(_window->width() / 4, 0));
+        QTRY_COMPARE(mockLink->receivedMavCommandCount(MAV_CMD_CAMERA_STOP_TRACKING), 1);
+    });
+}
+
 void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
 {
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
@@ -275,7 +401,8 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                         QVERIFY(button);
                         const auto buttonRect = [button] { return button->mapRectToScene(button->boundingRect()); };
 
-                        // The button ends the camera strip, above the camera's controls, which full screen hides.
+                        // The button ends the camera strip, above the camera's controls, which stay below it in full
+                        // screen.
                         const QQuickItem* const cameraControl = findVisibleItem(_rootItem, QStringLiteral("photoVideoControl_photoModeButton"));
                         QVERIFY(cameraControl);
                         QGCCameraManager* const cameraManager = vehicle->cameraManager();
@@ -285,7 +412,7 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
 
                         // In full screen the strip moves up into the toolbar's corner, from under the second click, and
                         // the video tiles into the other one.
-                        const QQuickItem* const toolbarItem = findVisibleItem(_rootItem, QStringLiteral("toolbar_videoStreamIndicator"));
+                        const QQuickItem* const toolbarItem = findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator"));
                         QVERIFY(toolbarItem);
                         const qreal toolbarCenterY = toolbarItem->mapToScene(toolbarItem->boundingRect().center()).y();
                         const QQuickItem* const guard = findItem(_rootItem, QStringLiteral("flyViewDoubleClickGuard"));
@@ -302,9 +429,10 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                         for (const bool fullScreen : {true, false}) {
                             QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, buttonRect().center().toPoint());
                             QCOMPARE(VideoManager::instance()->fullScreen(), fullScreen);
-                            QTRY_COMPARE(cameraControl->isVisible(), !fullScreen);
                             QTRY_VERIFY(!guard->isVisible());
                             QVERIFY(QQuickTest::qWaitForPolish(_window));
+                            QVERIFY(cameraControl->isVisible());
+                            QCOMPARE_LT(buttonRect().bottom(), cameraControl->mapToScene(QPointF()).y());
                             QCOMPARE(tiles->y() < toolbarCenterY, fullScreen);
                             QCOMPARE(tiles->x(), fullScreen ? edgeMargin : toolStripRight + edgeMargin);
                             if (fullScreen) {
@@ -318,6 +446,11 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
 
                         // Controls of another width below the strip do not move it.
                         VideoManager::instance()->setFullScreen(true);
+                        QVERIFY(QQuickTest::qWaitForPolish(_window));
+                        // A double-click on the controls is not one on the video, which would leave full screen.
+                        QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, cameraControl->mapToScene(cameraControl->boundingRect().center()).toPoint());
+                        QVERIFY(VideoManager::instance()->fullScreen());
+                        QTRY_COMPARE_WITH_TIMEOUT(cameraManager->currentCameraInstance()->cameraMode(), MavlinkCameraControlInterface::CAM_MODE_PHOTO, TestTimeout::mediumMs());
                         cameraManager->setCurrentCamera(1 - cameraManager->currentCamera());
                         QVERIFY(QQuickTest::qWaitForPolish(_window));
                         QCOMPARE(buttonRect(), fullScreenRect);
@@ -340,12 +473,17 @@ void FlyViewCameraZoomUITest::_testMultiVehiclePanelLeavesFullScreenButtonOverVi
                         QVERIFY(connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); }).first);
                         QVERIFY2(acceptDialog(), "The notice of the second vehicle never shown");
 
-                        // The panel has the camera strip's place
+                        // The strip leaves the corner to the panel, and the camera's controls with it
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
                         QVERIFY2(button, "No full screen button on the video");
                         const QQuickItem* const strip = findItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
                         QVERIFY(strip);
-                        QVERIFY(!strip->isVisible());
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip_video")));
+                        for (const QString& name : {QStringLiteral("flyViewCameraStrip_zoom"), QStringLiteral("flyViewCameraStrip_trackingButton"),
+                                                    QStringLiteral("flyViewCameraStrip_settingsIcon"), QStringLiteral("flyViewFullScreenButton")}) {
+                            QVERIFY2(!findVisibleItem(_rootItem, name, 0), qPrintable(name));
+                        }
+                        QTRY_COMPARE_LE(button->mapRectToScene(button->boundingRect()).right(), strip->mapToScene(QPointF()).x());
 
                         // The video tiles start right of the tool strip
                         const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
@@ -384,23 +522,62 @@ void FlyViewCameraZoomUITest::_testTrackingButtonTogglesTrackingAlsoInFullScreen
                         MavlinkCameraControlInterface* camera = nullptr;
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
                         QVERIFY(camera->hasTracking());
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
 
+                        // Over the map there is no video to choose a target on, but tracking can be ended
                         const QString buttonName = QStringLiteral("flyViewCameraStrip_trackingButton");
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip")));
+                        QVERIFY2(!findVisibleItem(_rootItem, buttonName, 0), "Tracking button shown over the map");
+                        camera->startTrackingPoint(QPointF(0.5, 0.5), 0.05);
+                        QVERIFY2(findVisibleItem(_rootItem, buttonName), "No button to end the tracking");
+                        QVERIFY(clickButton(buttonName));
+                        QTRY_COMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+                        QVERIFY(!findVisibleItem(_rootItem, buttonName, 0));
+                        QTRY_VERIFY(!vehicle->isMavCommandPending(camera->compID(), MAV_CMD_CAMERA_TRACK_POINT));
+
+                        QVERIFY_NO_FAILURE(_showVideoFullSize());
                         QVERIFY2(findVisibleItem(_rootItem, buttonName), "Tracking button not in the camera strip");
                         const QQuickItem* const controlButton = findItem(_rootItem, QStringLiteral("photoVideoControl_trackingButton"));
                         QVERIFY(controlButton);
                         QVERIFY2(!controlButton->isVisible(), "The camera controls still have a tracking button");
 
-                        QVERIFY(!camera->trackingEnabled());
+                        const auto buttonColor = [this, &buttonName] { return findItem(_rootItem, buttonName)->property("backgroundColor").value<QColor>(); };
+                        const QColor offColor = buttonColor();
+                        QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
                         QVERIFY(clickButton(buttonName));
-                        QTRY_VERIFY(camera->trackingEnabled());
+                        QTRY_COMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_CHOOSING);
+                        // The strip has nothing else then than how to choose the target
+                        const QQuickItem* const message = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip_trackingMessage"));
+                        QVERIFY2(message, "Not told how to choose a target");
+                        QCOMPARE(message->property("text").toString(), QStringLiteral("Click a target or drag a box around it"));
+                        QVERIFY(findVisibleItem(_rootItem, buttonName));
+                        const QStringList otherNames{QStringLiteral("flyViewCameraStrip_video"), QStringLiteral("flyViewCameraStrip_zoom"),
+                                                     QStringLiteral("flyViewCameraStrip_settingsIcon"), QStringLiteral("flyViewFullScreenButton")};
+                        for (const QString& name : otherNames) {
+                            QVERIFY2(!findVisibleItem(_rootItem, name, 0), qPrintable(name));
+                        }
+                        const QColor choosingColor = buttonColor();
+                        QCOMPARE_NE(choosingColor, offColor);
+
+                        camera->startTrackingPoint(QPointF(0.5, 0.5), 0.05);
+                        QCOMPARE_NE(buttonColor(), offColor);
+                        QCOMPARE_NE(buttonColor(), choosingColor);
+                        QVERIFY(!message->isVisible());
+                        for (const QString& name : otherNames) {
+                            QVERIFY2(findVisibleItem(_rootItem, name), qPrintable(name));
+                        }
 
                         VideoManager::instance()->setFullScreen(true);
                         QVERIFY2(findVisibleItem(_rootItem, buttonName), "Tracking button hidden in full screen");
                         QVERIFY(clickButton(buttonName));
-                        QTRY_VERIFY(!camera->trackingEnabled());
+                        QTRY_COMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_OFF);
+                        QCOMPARE(buttonColor(), offColor);
                         VideoManager::instance()->setFullScreen(false);
+
+                        // A lost target is reported in the same place, for a while
+                        emit camera->trackingLost();
+                        QVERIFY(message->isVisible());
+                        QCOMPARE(message->property("text").toString(), QStringLiteral("Target lost"));
+                        QTRY_VERIFY_WITH_TIMEOUT(!message->isVisible(), TestTimeout::longMs());
                     });
 }
 

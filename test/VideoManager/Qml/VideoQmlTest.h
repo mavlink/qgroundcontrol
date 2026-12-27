@@ -2,22 +2,20 @@
 
 #include "VideoManagerTestBase.h"
 
-/// The video's QML: VideoView with its tiles and overlays, the Fly View's video around it, and the Video indicator
-/// with the settings and statistics in its drawer, each showing a VideoManager whose sources play into
+/// The video's QML: VideoView with its tiles and overlays, the Fly View's video around it, the video health
+/// and statistics, each showing a VideoManager whose sources play into
 /// FakeVideoReceivers.
 class VideoQmlTest : public VideoManagerTestBase
 {
     Q_OBJECT
 
 private slots:
-    void _testDecodingSettingsGroupRestartsStreams();
-    void _testStreamSettingsGroupFollowsLowLatency();
     void _testPlaceholderTellsWhyThereIsNoVideo_data();
     void _testPlaceholderTellsWhyThereIsNoVideo();
     void _testQmlVideoOutputRegistersItself();
     void _testStreamStatsReachQml();
     void _testStatsGroupShowsCamera();
-    void _testIndicatorReportsMeasuredSource();
+    void _testVideoHealthReportsMeasuredSource();
     void _testSourceStatsShowMeasuredSources();
     void _testVideoViewFitsVideo_data();
     void _testVideoViewFitsVideo();
@@ -32,6 +30,7 @@ private slots:
     void _testFlyViewLeavesTapsOnTilesToThem();
     void _testObstaclesLeaveSmallVideo();
     void _testVideoViewReportsClicksAndDrags();
+    void _testVideoViewReportsHolds();
     void _testThermalDecodesOnlyWhileShown();
     void _testThermalOverlayHasThePicturesShape();
 };

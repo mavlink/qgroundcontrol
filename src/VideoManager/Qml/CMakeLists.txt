@@ -14,19 +14,19 @@ qt_add_qml_module(
         CameraPinchZoom.qml
         NoVideoPlaceholder.qml
         OnScreenCameraTrackingController.qml
+        PressHoldRing.qml
         TelemetryOverlayText.qml
         ThermalVideoOverlay.qml
         UVCControlSlider.qml
-        VideoDecodingSettingsGroup.qml
         VideoDisplaySettingsGroup.qml
         VideoFullScreenButton.qml
         VideoGridLines.qml
+        VideoHealth.qml
         VideoLossLabel.qml
         VideoSourceStats.qml
         VideoStatusLabel.qml
         VideoStreamFormat.js
         VideoStreamOutput.qml
-        VideoStreamSettingsGroup.qml
         VideoStreamStatsGroup.qml
         VideoTile.qml
         VideoTiles.qml

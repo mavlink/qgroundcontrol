@@ -38,17 +38,17 @@ If using _Windows Defender_:
 
 ## Video Does Not Show {#video_troubleshooting}
 
-The [Video indicator](../fly_view/fly_view_toolbar.md#video) in the Fly View toolbar tells whether a stream arrives:
-its dropdown shows the bitrate, decoder, display path and packet loss of each stream
+The [camera strip](../fly_view/camera_tools.md#camera-strip) below the Fly View toolbar tells whether a stream arrives:
+click its **FPS** or **Video** value for the **Video** tab, which shows the bitrate, decoder, display path and packet loss of each stream
 (see [Video Statistics](../fly_view/video.md#video-statistics)).
 
-- **Nothing arrives** (the view says **WAITING FOR VIDEO**, and the dropdown shows no frame rate): check the
+- **Nothing arrives** (the view says **WAITING FOR VIDEO**, and the strip shows no frame rate): check the
   **Source** and its address in [Application Settings > Video](../settings_view/video.md), that no other program
   listens on the same UDP port, and that no firewall blocks the stream (on Windows, allow _QGroundControl_ through the
   firewall as described [above](#waiting_for_connection)). To receive an RTSP stream over TCP, enter its address as
   `rtspt://`.
 - **The stream arrives but has no picture**: _QGroundControl_ says in a message why it can't decode the stream. When
-  the dropdown names a hardware **Decoder**, set **Force video decoder priority** to **Software**.
+  the tab names a hardware **Decoder**, set **Force video decoder priority** to **Software**.
 - **The picture is wrong** (wrong colours, or a green or torn picture): turn on **Force CPU video path**. If that
   doesn't help, set **Force video decoder priority** to **Software**.
 - **_QGroundControl_ says at startup that GStreamer failed to initialize**: it plays the streams with Qt Multimedia

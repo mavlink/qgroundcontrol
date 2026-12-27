@@ -88,7 +88,7 @@ void GimbalControllerBasicsTest::_testControlArbitration()
     QVERIFY(spy.init(controller));
     const int pitchYawBefore = mock->lastPitchYawCommand().count;
 
-    controller->gimbalOnScreenControl(1.0f, 0.0f, true /* clickAndPoint */, false, false);
+    controller->pointAtPicture(1.0f, 0.0f);
 
     QVERIFY(spy.emittedOnce("showAcquireGimbalControlPopup"));
     // No command may reach the gimbal
@@ -160,54 +160,74 @@ void GimbalControllerBasicsTest::_testYawLockRoundTrip()
     QVERIFY_TRUE_WAIT(!gimbal->yawLock(), TestTimeout::mediumMs());
 }
 
-void GimbalControllerBasicsTest::_testOnScreenControlBodyFrame_data()
+void GimbalControllerBasicsTest::_testPointAtPicture_data()
 {
-    QTest::addColumn<bool>("clickAndPoint");
-    QTest::addColumn<float>("panPct");
-    QTest::addColumn<float>("tiltPct");
+    QTest::addColumn<float>("pitch");
+    QTest::addColumn<float>("x");
+    QTest::addColumn<float>("y");
+    QTest::addColumn<float>("expectedPitch");
+    QTest::addColumn<float>("expectedYawIncrement");
 
-    QTest::newRow("click-and-point") << true << 0.5f << -0.5f;
-    QTest::newRow("click-and-drag") << false << -1.0f << 1.0f;
+    // For a picture of 90 by 60 degrees
+    QTest::newRow("centre") << -20.0f << 0.0f << 0.0f << -20.0f << 0.0f;
+    QTest::newRow("right edge") << 0.0f << 1.0f << 0.0f << 0.0f << 45.0f;
+    QTest::newRow("halfway to the left edge") << 0.0f << -0.5f << 0.0f << 0.0f << -26.57f;
+    QTest::newRow("bottom edge") << -20.0f << 0.0f << -1.0f << -50.0f << 0.0f;
+    QTest::newRow("right edge, looking down") << -45.0f << 1.0f << 0.0f << -30.0f << 54.74f;
 }
 
-void GimbalControllerBasicsTest::_testOnScreenControlBodyFrame()
+void GimbalControllerBasicsTest::_testPointAtPicture()
 {
-    QFETCH(bool, clickAndPoint);
-    QFETCH(float, panPct);
-    QFETCH(float, tiltPct);
+    QFETCH(float, pitch);
+    QFETCH(float, x);
+    QFETCH(float, y);
+    QFETCH(float, expectedPitch);
+    QFETCH(float, expectedYawIncrement);
 
     GimbalController* const controller = gimbalController();
-    Gimbal* const gimbal = activeGimbal();
     MockLinkGimbal* const mock = mockGimbal();
     GimbalControllerSettings* const settings = SettingsManager::instance()->gimbalControllerSettings();
+    settings->cameraHFov()->setRawValue(90);
+    settings->cameraVFov()->setRawValue(60);
 
     PUSH_ATTITUDE(kVehicleHeadingDeg, kGimbalBodyYawDeg, MockLinkGimbal::DeltaYawMode::Unknown, 0.0f);
-    controller->acquireGimbalControl();
-    QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
+    controller->sendPitchBodyYaw(pitch, kGimbalBodyYawDeg, false);
+    QVERIFY_TRUE_WAIT(mock->lastPitchYawCommand().count > 0, TestTimeout::mediumMs());
+    mock->sendGimbalDeviceAttitudeStatusNow();
+    QVERIFY_TRUE_WAIT(_near(activeGimbal()->absolutePitch()->rawValue().toFloat(), pitch), TestTimeout::mediumMs());
+    const int count = mock->lastPitchYawCommand().count;
 
-    const float pitchBefore = gimbal->absolutePitch()->rawValue().toFloat();
-    float panInc = 0.0f;
-    float tiltInc = 0.0f;
-    if (clickAndPoint) {
-        panInc = panPct * settings->cameraHFov()->rawValue().toFloat() * 0.5f;
-        tiltInc = tiltPct * settings->cameraVFov()->rawValue().toFloat() * 0.5f;
-    } else {
-        const float maxSpeed = settings->cameraSlideSpeed()->rawValue().toFloat();
-        panInc = panPct * maxSpeed * 0.1f;
-        tiltInc = tiltPct * maxSpeed * 0.1f;
-    }
-    const float expectedYaw = panInc + kGimbalBodyYawDeg;
-    const float expectedPitch = tiltInc + pitchBefore;
-    const int countBefore = mock->lastPitchYawCommand().count;
+    // No camera of the vehicle has the stream: the angles are those of the settings
+    QGCVideoStreamInfo stream(mavlink_video_stream_information_t{});
+    controller->pointAtPicture(x, y, &stream);
 
-    controller->gimbalOnScreenControl(panPct, tiltPct, clickAndPoint, !clickAndPoint, false);
-
-    QVERIFY_TRUE_WAIT(mock->lastPitchYawCommand().count > countBefore, TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(mock->lastPitchYawCommand().count > count, TestTimeout::mediumMs());
     const MockLinkGimbal::PitchYawCommand cmd = mock->lastPitchYawCommand();
+    const float expectedYaw = kGimbalBodyYawDeg + expectedYawIncrement;
     QVERIFY2(_near(cmd.yawDeg, expectedYaw), qPrintable(_describe("yaw", cmd.yawDeg, expectedYaw)));
     QVERIFY2(_near(cmd.pitchDeg, expectedPitch), qPrintable(_describe("pitch", cmd.pitchDeg, expectedPitch)));
     QVERIFY(cmd.flags & GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME);
     QVERIFY(!(cmd.flags & GIMBAL_MANAGER_FLAGS_YAW_LOCK));
+}
+
+void GimbalControllerBasicsTest::_testDragPicture()
+{
+    GimbalController* const controller = gimbalController();
+    MockLinkGimbal* const mock = mockGimbal();
+    SettingsManager::instance()->gimbalControllerSettings()->cameraSlideSpeed()->setRawValue(30);
+
+    // A drag across more than half the view is no faster than the maximum
+    controller->dragPicture(-2.0f, 0.5f);
+
+    QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().count > 0, TestTimeout::mediumMs());
+    const MockLinkGimbal::SetAttitudeCommand cmd = mock->lastSetAttitudeCommand();
+    QVERIFY2(_near(cmd.yawRateDegS, -30.0f), qPrintable(_describe("yaw rate", cmd.yawRateDegS, -30.0f)));
+    QVERIFY2(_near(cmd.pitchRateDegS, 15.0f), qPrintable(_describe("pitch rate", cmd.pitchRateDegS, 15.0f)));
+    // ArduPilot reports an internal error for one that isn't a number
+    QCOMPARE(cmd.rollRateDegS, 0.0f);
+
+    // Whoever drags repeats it: a drag that is gone must not go on
+    QVERIFY(!QTest::qWaitFor([mock, &cmd]() { return mock->lastSetAttitudeCommand().count > cmd.count; }, kNoCommandWindowMs));
 }
 
 void GimbalControllerBasicsTest::_testCommandPaths()

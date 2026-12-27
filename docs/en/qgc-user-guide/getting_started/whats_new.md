@@ -29,6 +29,27 @@ An icon for the vehicle type replaces the status text, such as **Ready** or **Fl
 The text is still shown in the toolbar when no vehicle is connected or communication is lost.
 See [Flight Status](../fly_view/fly_view_toolbar.md#flight-status) for details.
 
+### Camera Panel
+
+Camera, gimbal and video settings are now in one panel, with a tab for each.
+The camera strip below the toolbar opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
+Gimbal angles are no longer shown there, but can be added to the instrument panel.
+The camera's photo and video controls now stay visible in full screen video.
+A thermal stream now starts as a small picture in the corner of the video, instead of blended over it.
+See [Camera Tools](../fly_view/camera_tools.md) for details.
+
+### Point the Gimbal from the Video
+
+Hold on a spot of the video to point the gimbal at it, or drag to move it.
+This replaces the **On-Screen Control** settings: it is always available when the vehicle has a gimbal, and a single click no longer moves the gimbal.
+See [Point the gimbal from the video](../fly_view/camera_tools.md#gimbal_video) for details.
+
+### Target Tracking
+
+The tracking button now lets you choose one target each time you press it. It turns green while the camera has a target.
+Tracking ends when you press it again, move the gimbal or the camera loses the target.
+See [Track a target](../fly_view/camera_tools.md#tracking) for details.
+
 ### Flight Status Severity Label
 
 The red count of critical messages on the **Flight Status** indicator is replaced by a label showing the most severe issue: **Error**, **Warning** or **Info**.
