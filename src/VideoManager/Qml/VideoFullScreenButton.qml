@@ -11,6 +11,8 @@ Rectangle {
     property bool showBackground: true ///< false: only the icon, as in a panel of its own
     property color iconColor: "white"
 
+    signal toggled()
+
     implicitWidth: Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
     implicitHeight: implicitWidth
     radius: ScreenTools.defaultBorderRadius
@@ -28,7 +30,10 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.videoManager.fullScreen = !root.videoManager.fullScreen
+        onClicked: {
+            root.videoManager.fullScreen = !root.videoManager.fullScreen
+            root.toggled()
+        }
         // Takes the second click of a double-click, which would toggle back.
         onDoubleClicked: {}
     }

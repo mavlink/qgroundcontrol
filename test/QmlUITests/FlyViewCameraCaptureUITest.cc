@@ -2,6 +2,7 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
@@ -104,7 +105,7 @@ void FlyViewCameraCaptureUITest::_testTitleTellsCamerasOfOneModelApart()
                     });
 }
 
-void FlyViewCameraCaptureUITest::_testInfoStripShowsCameraStatusAndOpensSettings()
+void FlyViewCameraCaptureUITest::_testCameraStripShowsCameraStatusAndOpensSettings()
 {
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
@@ -115,9 +116,9 @@ void FlyViewCameraCaptureUITest::_testInfoStripShowsCameraStatusAndOpensSettings
             QVERIFY_TRUE_WAIT((camera = qobject_cast<MavlinkCameraControlInterface*>(cameraManager->currentCameraInstance())) && camera->compID() != 0, TestTimeout::longMs());
             QVERIFY_TRUE_WAIT(camera->storageStatus() == MavlinkCameraControlInterface::STORAGE_READY, TestTimeout::longMs());
 
-            const QString freeName = QStringLiteral("flyViewInfoStrip_cameraFree");
-            const QString batteryName = QStringLiteral("flyViewInfoStrip_cameraBattery");
-            QVERIFY2(findVisibleItem(_rootItem, freeName), "Camera free storage not shown in the information strip");
+            const QString freeName = QStringLiteral("flyViewCameraStrip_free");
+            const QString batteryName = QStringLiteral("flyViewCameraStrip_battery");
+            QVERIFY2(findVisibleItem(_rootItem, freeName), "Camera free storage not shown in the camera strip");
             QVERIFY(verifyText(freeName, camera->storageFreeStr(), QStringLiteral("free storage")));
             const QQuickItem* const battery = findItem(_rootItem, batteryName);
             QVERIFY(battery);
@@ -144,12 +145,12 @@ void FlyViewCameraCaptureUITest::_testInfoStripShowsCameraStatusAndOpensSettings
 
             QVERIFY(!dialogVisible(QStringLiteral("Settings")));
             QVERIFY(clickButton(freeName));
-            QVERIFY2(waitForDialog(QStringLiteral("Settings")), "Clicking the information strip did not open the camera settings");
+            QVERIFY2(waitForDialog(QStringLiteral("Settings")), "Clicking the camera strip did not open the camera settings");
             QVERIFY(rejectDialog());
         });
 }
 
-void FlyViewCameraCaptureUITest::_testInfoStripOpensSettingsOfCameraWithNothingToShow()
+void FlyViewCameraCaptureUITest::_testCameraStripOpensSettingsOfCameraWithNothingToShow()
 {
     // Without a MAVLink camera the vehicle has QGC's own, which reports no storage, battery, exposure or tracking
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
@@ -158,8 +159,8 @@ void FlyViewCameraCaptureUITest::_testInfoStripOpensSettingsOfCameraWithNothingT
                         QVERIFY(cameraManager);
                         QTRY_VERIFY(cameraManager->currentCameraInstance());
 
-                        const QString gearName = QStringLiteral("flyViewInfoStrip_settingsIcon");
-                        QVERIFY2(findVisibleItem(_rootItem, gearName), "No information strip to open the camera settings from");
+                        const QString gearName = QStringLiteral("flyViewCameraStrip_settingsIcon");
+                        QVERIFY2(findVisibleItem(_rootItem, gearName), "No camera strip to open the camera settings from");
                         QVERIFY(clickButton(gearName));
                         QVERIFY2(waitForDialog(QStringLiteral("Settings")), "Clicking the strip's gear did not open the camera settings");
 
@@ -169,7 +170,7 @@ void FlyViewCameraCaptureUITest::_testInfoStripOpensSettingsOfCameraWithNothingT
                     });
 }
 
-void FlyViewCameraCaptureUITest::_testInfoStripShowsExposureSettingsThatApply()
+void FlyViewCameraCaptureUITest::_testCameraStripShowsExposureSettingsThatApply()
 {
     // The downloaded camera definition is cached there: a fresh folder has it come over MAVLink FTP each time
     SettingsManager::instance()->appSettings()->savePath()->setRawValue(tempDirPath());
@@ -183,8 +184,8 @@ void FlyViewCameraCaptureUITest::_testInfoStripShowsExposureSettingsThatApply()
                                           TestTimeout::longMs());
                         QVERIFY_TRUE_WAIT(camera->paramComplete() && camera->exposureMode(), TestTimeout::longMs());
 
-                        const QStringList names = {QStringLiteral("flyViewInfoStrip_cameraShutterSpeed"), QStringLiteral("flyViewInfoStrip_cameraIso"),
-                                                   QStringLiteral("flyViewInfoStrip_cameraEv"), QStringLiteral("flyViewInfoStrip_cameraAperture")};
+                        const QStringList names = {QStringLiteral("flyViewCameraStrip_shutterSpeed"), QStringLiteral("flyViewCameraStrip_iso"),
+                                                   QStringLiteral("flyViewCameraStrip_ev"), QStringLiteral("flyViewCameraStrip_aperture")};
                         const auto shown = [this, &names] {
                             QStringList texts;
                             for (const QString& name : names) {
@@ -199,5 +200,16 @@ void FlyViewCameraCaptureUITest::_testInfoStripShowsExposureSettingsThatApply()
 
                         camera->exposureMode()->setRawValue(1);
                         QTRY_COMPARE(shown(), QStringList({QStringLiteral("1/500"), QStringLiteral("200"), QString(), QStringLiteral("f/2.8")}));
+
+                        // In a window too narrow for the strip, the tool strip stays on top and keeps its clicks
+                        const QQuickItem* const strip = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
+                        const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
+                        QVERIFY(strip && toolStrip);
+                        const auto sceneRect = [](const QQuickItem* item) { return item->mapRectToScene(item->boundingRect()); };
+                        _window->resize(_window->width() - qRound(sceneRect(strip).left() - sceneRect(toolStrip).left()), _window->height());
+                        QTRY_COMPARE_LT(sceneRect(strip).left(), sceneRect(toolStrip).center().x());
+                        const QPointF overlap = sceneRect(strip).intersected(sceneRect(toolStrip)).center();
+                        QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, overlap.toPoint());
+                        QVERIFY2(!dialogVisible(QStringLiteral("Settings")), "The camera strip took a click on the tool strip");
                     });
 }

@@ -13,11 +13,11 @@ Rectangle {
     color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.5)
     radius: _margins
     // With the strip, a camera that can only stream has nothing left here: the strip opens its stream settings
-    visible: _camera.canRecordVideo || _camera.canTakePhoto || (!infoStripShown && (_camera.hasTracking || _camera.hasVideoStream))
+    visible: _camera.canRecordVideo || _camera.canTakePhoto || (!cameraStripShown && (_camera.hasTracking || _camera.hasVideoStream))
 
-    /// true: the Fly View's information strip shows the camera's free storage and battery, opens its settings and has
+    /// true: the Fly View's camera strip shows the camera's free storage and battery, opens its settings and has
     /// its tracking button, so these controls leave them out
-    property bool infoStripShown: false
+    property bool cameraStripShown: false
 
     property real _margins: ScreenTools.defaultFontPixelHeight / 2
     property real _smallMargins: ScreenTools.defaultFontPixelWidth / 2
@@ -302,7 +302,7 @@ Rectangle {
 
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 0
-                visible: !photoVideoControl.infoStripShown && (_storageReady || _batteryReported)
+                visible: !photoVideoControl.cameraStripShown && (_storageReady || _batteryReported)
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignHCenter
@@ -323,7 +323,7 @@ Rectangle {
                 id: trackingControls
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 0
-                visible: _camera.hasTracking && !photoVideoControl.infoStripShown
+                visible: _camera.hasTracking && !photoVideoControl.cameraStripShown
 
                 Rectangle {
                     objectName: "photoVideoControl_trackingButton"
@@ -367,7 +367,7 @@ Rectangle {
                 sourceSize.height: Layout.preferredHeight
                 color: qgcPal.textPrimary
                 fillMode: Image.PreserveAspectFit
-                visible: !photoVideoControl.infoStripShown
+                visible: !photoVideoControl.cameraStripShown
 
                 QGCMouseArea {
                     fillItem: parent

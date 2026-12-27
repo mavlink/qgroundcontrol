@@ -14,6 +14,8 @@ Item {
     property var camera: null
     /// Height covered at the top of the view, which the picture-in-picture stays below.
     property real pipTopInset: 0
+    /// Width covered at the left of the view, which the picture-in-picture stays clear of.
+    property real pipLeftInset: 0
     /// The manager whose thermal stream is shown.
     property VideoManager videoManager: QGroundControl.videoManager
 
@@ -55,7 +57,7 @@ Item {
         verticalCenter:     root.parent ? root.parent.verticalCenter : undefined
         // Apply only in the pip state, which anchors the top left corner instead.
         topMargin:          root.pipTopInset + ScreenTools.edgeMargin
-        leftMargin:         ScreenTools.defaultFontPixelWidth * 12
+        leftMargin:         root.pipLeftInset + ScreenTools.edgeMargin
     }
 
     // The stream decodes while it has an output: none while the overlay isn't shown.

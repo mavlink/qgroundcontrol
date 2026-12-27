@@ -21,7 +21,7 @@ ColumnLayout {
             id: photoVideoControlComponent
 
             PhotoVideoControl {
-                infoStripShown: true
+                cameraStripShown: true
             }
         }
     }

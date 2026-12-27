@@ -196,13 +196,14 @@ VideoView {
     width: 400
     height: 400
     thermalPipTopInset: 30
+    leftInset: 50
     camera: QtObject {
         property int thermalMode: MavlinkCameraControlInterface.THERMAL_PIP
         property real thermalOpacity: 100
         property bool hasZoom: false
     }
 
-    readonly property real pipX: ScreenTools.defaultFontPixelWidth * 12
+    readonly property real pipX: leftInset + ScreenTools.edgeMargin
     readonly property real pipY: thermalPipTopInset + ScreenTools.edgeMargin
 }
 )QML";
@@ -219,13 +220,14 @@ VideoView {
     height: 400
     showTiles: true
     thermalPipTopInset: 30
+    leftInset: 50
     camera: QtObject {
         property int thermalMode: MavlinkCameraControlInterface.THERMAL_OFF
         property real thermalOpacity: 100
         property bool hasZoom: false
     }
 
-    readonly property real pipX: ScreenTools.defaultFontPixelWidth * 12
+    readonly property real pipX: leftInset + ScreenTools.edgeMargin
 }
 )QML";
 
