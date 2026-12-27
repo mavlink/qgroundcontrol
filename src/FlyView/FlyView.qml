@@ -79,6 +79,7 @@ Item {
             id:         videoControl
             pipView:    _pipView
             topInset:   toolbar.height - ScreenTools.edgeMargin // The toolbar's own margin is the gap below it
+            showFullScreenButton: widgetLayer.multiVehiclePanelInUse
 
             // Held in full screen, so that the full screen button stays under the finger, also while the widgets it
             // hides change their size.
@@ -118,7 +119,23 @@ Item {
             pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
             mapControl:             _mapControl
             viewer3DCameraController: viewer3DLoader.item ? viewer3DLoader.item.cameraController : null
+            infoStripRect:          infoStrip.visible ? Qt.rect(infoStrip.x - x, infoStrip.y - y, infoStrip.width, infoStrip.height) : Qt.rect(width, 0, 0, 0)
             visible:                !QGroundControl.videoManager.fullScreen
+        }
+
+        // Outside the widget layer, which full screen video hides: its full screen button is how to leave full screen.
+        // The multi-vehicle panel has the top right corner to itself, and the video keeps its own button.
+        FlyViewInfoStrip {
+            id:                     infoStrip
+            objectName:             "flyViewInfoStrip"
+            anchors.top:            widgetLayer.top
+            anchors.topMargin:      widgetLayer.infoStripTopMargin
+            anchors.right:          widgetLayer.right
+            z:                      _fullItemZorder + 3
+            showInfo:               !QGroundControl.videoManager.fullScreen && !widgetLayer.multiVehiclePanelInUse
+            showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && QGroundControl.videoManager.hasVideo &&
+                                        videoControl.pipState.state === videoControl.pipState.fullState
+            showTrackingButton:     !widgetLayer.multiVehiclePanelInUse
         }
 
         FlyViewCustomLayer {

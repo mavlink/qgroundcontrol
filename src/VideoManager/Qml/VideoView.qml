@@ -32,6 +32,8 @@ Item {
     /// Whether the view takes the presses on the video, for clicks, drags and double-clicks. A press on a tile is the
     /// tile's.
     property bool interactive: false
+    /// false: the host shows its own full screen button, for instance beside widgets that cover the video.
+    property bool showFullScreenButton: true
 
     /// Whether the main picture may be the vehicle's, whose camera and gimbal the user then points and zooms on it. Not
     /// the USB camera that took a stream's place; one that is the video source can be how the vehicle's video arrives.
@@ -324,34 +326,13 @@ Item {
     }
 
     // Over the mouse area, which would take its taps.
-    Rectangle {
+    VideoFullScreenButton {
         id: fullScreenButton
 
         objectName:     "videoViewFullScreenButton"
         x:              root.width - root.tilesRightInset - ScreenTools.edgeMargin - fullScreenButton.width
         y:              root.thermalPipTopInset + ScreenTools.edgeMargin
-        width:          Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
-        height:         fullScreenButton.width
-        radius:         ScreenTools.defaultBorderRadius
-        color:          Qt.rgba(0, 0, 0, 0.5)
-        visible:        root.interactive && root.videoManager.hasVideo
-
-        QGCColoredImage {
-            anchors.centerIn:   parent
-            width:              parent.width * 0.6
-            height:             width
-            sourceSize.height:  height
-            source:             root.videoManager.fullScreen ? "/InstrumentValueIcons/close.svg"
-                                                             : "/InstrumentValueIcons/screen-full.svg"
-            fillMode:           Image.PreserveAspectFit
-            color:              "white"
-        }
-
-        MouseArea {
-            anchors.fill:   parent
-            onClicked:      root.videoManager.fullScreen = !root.videoManager.fullScreen
-            // Takes the second click of a double-click, which would toggle back.
-            onDoubleClicked: {}
-        }
+        videoManager:   root.videoManager
+        visible:        root.interactive && root.videoManager.hasVideo && root.showFullScreenButton
     }
 }

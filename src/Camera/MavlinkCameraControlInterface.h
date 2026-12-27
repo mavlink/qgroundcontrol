@@ -284,6 +284,8 @@ public:
     QString captureImageStatusToStr(uint8_t image_status);
     QString captureVideoStatusToStr(uint8_t video_status);
     QString storageStatusToStr(uint8_t status);
+    /// A recording time as minutes and seconds, with hours ahead of them only from the first hour on: 00:05, 1:02:03
+    static QString recordTimeToString(quint32 milliseconds);
 
 signals:
     void infoChanged();

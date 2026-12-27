@@ -9,6 +9,7 @@
 #include <QtCore/QTimer>
 
 #include "MockLink.h"
+#include "MockLinkCamera.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MockLinkFTPLog, "Comms.MockLink.MockLinkFTP")
@@ -152,6 +153,8 @@ void MockLinkFTP::_openCommand(quint32 senderSystemId, uint8_t senderComponentId
     if (path.startsWith(sizePrefix)) {
         const QString sizeString = path.right(path.length() - sizePrefix.length());
         tmpFilename = _createTestTempFile(sizeString.toInt());
+    } else if (path == MockLinkCamera::kDefinitionPath) {
+        tmpFilename = QStringLiteral(":MockLink/Camera.Definition.xml");
     } else if (path == "/general.json" || path == "general.json") {
         tmpFilename = QStringLiteral(":MockLink/General.MetaData.json");
     } else if (path == "/general.json.xz" || path == "general.json.xz") {

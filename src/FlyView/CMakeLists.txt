@@ -21,7 +21,9 @@ qt_add_qml_module(
         FlyViewAdditionalCustomActionsList.qml
         FlyViewBaseStation.qml
         FlyViewBottomRightRowLayout.qml
+        FlyViewCameraZoomControl.qml
         FlyViewCustomLayer.qml
+        FlyViewInfoStrip.qml
         FlyViewInstrumentPanel.qml
         FlyViewGotoMarker.qml
         FlyViewGripperButton.qml

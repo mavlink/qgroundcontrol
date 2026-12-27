@@ -3,7 +3,10 @@
 The camera tools are used to capture still images and video, and to configure the camera.
 
 The camera capture and configuration options depend on the connected camera.
-The configuration options are selected using the panel gear icon.
+The configuration options open when you click the information strip below the toolbar (it starts with a gear icon), which shows the camera's
+storage, battery and exposure settings. With several vehicles connected, use the gear icon of the camera panel instead.
+For a camera that can track a target, the strip's tracking button, beside the full screen button, turns tracking on
+(red) or off; while it is on, click or drag on the video to choose the target.
 The configuration for a simple autopilot-connected camera are shown below.
 
 When connected to camera that supports the [MAVLink Camera Protocol](https://mavlink.io/en/services/camera.html) you can additionally configure and use other camera services that it makes available.

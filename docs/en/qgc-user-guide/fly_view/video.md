@@ -17,9 +17,12 @@ You can further configure video display using controls on the switcher:
 
 ## Full Screen
 
-Press the button in the top right corner of the video, or double-click the video, to hide the toolbar, the map and the
-tools around it. The button is there while the video is in the foreground, with or without a vehicle connected. Press
-it, or double-click, again to bring everything back.
+Press the button at the right end of the information strip below the toolbar, or double-click the video, to hide the
+toolbar, the map and the tools around it. The button is there while the video is in the foreground, with or without a
+vehicle connected. Press it, or double-click, again to bring everything back. The strip also shows the camera's free
+storage and battery, and its shutter speed, ISO, EV and aperture where they apply, all of which full screen hides.
+The camera tracking button beside the full screen button stays, so that you can choose a target on the full screen video.
+Under auto exposure these show the setting (such as _Auto_), not the values the camera picked.
 
 Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
 to the vehicle is lost, or when there is no video to show any more.
@@ -27,6 +30,12 @@ to the vehicle is lost, or when there is no video to show any more.
 ::: warning
 The virtual joysticks are hidden as well: don't use full screen while you fly with them.
 :::
+
+## Camera Zoom
+
+When the vehicle's camera can zoom and the video is in the foreground, the camera's zoom level is shown in the top left
+corner, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it down to keep
+zooming until you let go. Pinching the video with two fingers also zooms one step.
 
 ## When There Is No Picture
 

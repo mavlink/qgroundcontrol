@@ -1,12 +1,16 @@
 #include "FlyViewCameraCaptureUITest.h"
 
 #include <QtCore/QRegularExpression>
+#include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
+#include "AppSettings.h"
+#include "Fact.h"
 #include "MAVLinkLib.h"
 #include "MavlinkCameraControlInterface.h"
 #include "MockLink.h"
 #include "QGCCameraManager.h"
+#include "SettingsManager.h"
 #include "Vehicle.h"
 
 UT_REGISTER_TEST(FlyViewCameraCaptureUITest)
@@ -97,5 +101,103 @@ void FlyViewCameraCaptureUITest::_testTitleTellsCamerasOfOneModelApart()
                             cameraManager->setCurrentCamera(static_cast<int>(cameraManager->cameraLabels().indexOf(label)));
                             QVERIFY(verifyText(titleName, label, QStringLiteral("current camera %1").arg(compId)));
                         }
+                    });
+}
+
+void FlyViewCameraCaptureUITest::_testInfoStripShowsCameraStatusAndOpensSettings()
+{
+    runWithMockLink(
+        [] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
+        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+            QGCCameraManager* const cameraManager = vehicle->cameraManager();
+            QVERIFY(cameraManager);
+            MavlinkCameraControlInterface* camera = nullptr;
+            QVERIFY_TRUE_WAIT((camera = qobject_cast<MavlinkCameraControlInterface*>(cameraManager->currentCameraInstance())) && camera->compID() != 0, TestTimeout::longMs());
+            QVERIFY_TRUE_WAIT(camera->storageStatus() == MavlinkCameraControlInterface::STORAGE_READY, TestTimeout::longMs());
+
+            const QString freeName = QStringLiteral("flyViewInfoStrip_cameraFree");
+            const QString batteryName = QStringLiteral("flyViewInfoStrip_cameraBattery");
+            QVERIFY2(findVisibleItem(_rootItem, freeName), "Camera free storage not shown in the information strip");
+            QVERIFY(verifyText(freeName, camera->storageFreeStr(), QStringLiteral("free storage")));
+            const QQuickItem* const battery = findItem(_rootItem, batteryName);
+            QVERIFY(battery);
+            QVERIFY2(!battery->isVisible(), "Camera battery shown before the camera reported it");
+
+            mavlink_battery_status_t status{};
+            // An id of the camera's own: the vehicle's battery 1 is not what is shown
+            status.id = 5;
+            status.battery_remaining = 64;
+            mavlink_message_t message{};
+            (void) mavlink_msg_battery_status_encode_chan(vehicle->id(), static_cast<uint8_t>(camera->compID()), mockLink->mavlinkChannel(), &message, &status);
+            mockLink->respondWithMavlinkMessage(message);
+            QVERIFY_TRUE_WAIT(camera->batteryRemaining() == 64, TestTimeout::mediumMs());
+            QTRY_VERIFY(battery->isVisible());
+            QVERIFY(verifyText(batteryName, camera->batteryRemainingStr(), QStringLiteral("camera battery")));
+
+            // The camera controls below no longer repeat them
+            const QQuickItem* const controlStatus = findItem(_rootItem, QStringLiteral("photoVideoControl_statusInfo"));
+            QVERIFY(controlStatus);
+            QVERIFY(!controlStatus->isVisible());
+            const QQuickItem* const settingsButton = findItem(_rootItem, QStringLiteral("photoVideoControl_settingsButton"));
+            QVERIFY(settingsButton);
+            QVERIFY2(!settingsButton->isVisible(), "The camera controls still have a settings button");
+
+            QVERIFY(!dialogVisible(QStringLiteral("Settings")));
+            QVERIFY(clickButton(freeName));
+            QVERIFY2(waitForDialog(QStringLiteral("Settings")), "Clicking the information strip did not open the camera settings");
+            QVERIFY(rejectDialog());
+        });
+}
+
+void FlyViewCameraCaptureUITest::_testInfoStripOpensSettingsOfCameraWithNothingToShow()
+{
+    // Without a MAVLink camera the vehicle has QGC's own, which reports no storage, battery, exposure or tracking
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        QGCCameraManager* const cameraManager = vehicle->cameraManager();
+                        QVERIFY(cameraManager);
+                        QTRY_VERIFY(cameraManager->currentCameraInstance());
+
+                        const QString gearName = QStringLiteral("flyViewInfoStrip_settingsIcon");
+                        QVERIFY2(findVisibleItem(_rootItem, gearName), "No information strip to open the camera settings from");
+                        QVERIFY(clickButton(gearName));
+                        QVERIFY2(waitForDialog(QStringLiteral("Settings")), "Clicking the strip's gear did not open the camera settings");
+
+                        // The camera goes with the vehicle, and so must its settings
+                        disconnectMockLink(mockLink);
+                        QTRY_VERIFY2(!dialogVisible(QStringLiteral("Settings")), "The camera settings stayed open after the vehicle was lost");
+                    });
+}
+
+void FlyViewCameraCaptureUITest::_testInfoStripShowsExposureSettingsThatApply()
+{
+    // The downloaded camera definition is cached there: a fresh folder has it come over MAVLink FTP each time
+    SettingsManager::instance()->appSettings()->savePath()->setRawValue(tempDirPath());
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionCameraDefinition); },
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
+                        QGCCameraManager* const cameraManager = vehicle->cameraManager();
+                        QVERIFY(cameraManager);
+                        MavlinkCameraControlInterface* camera = nullptr;
+                        QVERIFY_TRUE_WAIT((camera = qobject_cast<MavlinkCameraControlInterface*>(cameraManager->currentCameraInstance())) && camera->compID() == MAV_COMP_ID_CAMERA,
+                                          TestTimeout::longMs());
+                        QVERIFY_TRUE_WAIT(camera->paramComplete() && camera->exposureMode(), TestTimeout::longMs());
+
+                        const QStringList names = {QStringLiteral("flyViewInfoStrip_cameraShutterSpeed"), QStringLiteral("flyViewInfoStrip_cameraIso"),
+                                                   QStringLiteral("flyViewInfoStrip_cameraEv"), QStringLiteral("flyViewInfoStrip_cameraAperture")};
+                        const auto shown = [this, &names] {
+                            QStringList texts;
+                            for (const QString& name : names) {
+                                const QQuickItem* const item = findItem(_rootItem, name);
+                                texts.append(item && item->isVisible() ? item->property("text").toString() : QString());
+                            }
+                            return texts;
+                        };
+
+                        // Auto exposure: only exposure compensation applies
+                        QTRY_COMPARE(shown(), QStringList({QString(), QString(), QStringLiteral("0"), QString()}));
+
+                        camera->exposureMode()->setRawValue(1);
+                        QTRY_COMPARE(shown(), QStringList({QStringLiteral("1/500"), QStringLiteral("200"), QString(), QStringLiteral("f/2.8")}));
                     });
 }

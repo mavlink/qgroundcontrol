@@ -109,6 +109,7 @@ GeoMapView {
             scene: root.scene
             surfaceModel: root.surfaceModel
             vehicle: object
+            size: root.pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
         }
     }
 
@@ -197,7 +198,7 @@ GeoMapView {
             callsign: object.callsign
             heading: object.heading
             alert: object.alert
-            size: ScreenTools.defaultFontPixelHeight * 2.5
+            size: root.pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 2.5
             homeTerrainBias: root._activeVehicleHomeTerrainBias
         }
     }

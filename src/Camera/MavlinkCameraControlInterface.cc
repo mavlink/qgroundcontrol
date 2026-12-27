@@ -17,6 +17,14 @@ MavlinkCameraControlInterface::~MavlinkCameraControlInterface()
     qCDebug(CameraControlLog) << this;
 }
 
+QString MavlinkCameraControlInterface::recordTimeToString(quint32 milliseconds)
+{
+    const quint32 seconds = milliseconds / 1000;
+    const quint32 hours = seconds / 3600;
+    const QString minutesSeconds = QStringLiteral("%1:%2").arg((seconds / 60) % 60, 2, 10, QLatin1Char('0')).arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    return hours > 0 ? QStringLiteral("%1:%2").arg(hours).arg(minutesSeconds) : minutesSeconds;
+}
+
 QString MavlinkCameraControlInterface::captureImageStatusToStr(uint8_t image_status)
 {
     switch (image_status) {

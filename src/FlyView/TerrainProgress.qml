@@ -5,8 +5,9 @@ import QGroundControl
 import QGroundControl.Controls
 
 Rectangle {
-    implicitWidth:  mainLayout.width + (_margins * 2)
-    implicitHeight: mainLayout.height + (_margins * 2)
+    // Its own width, so that it keeps its size while the widgets around it change theirs
+    implicitWidth:  Math.max(ScreenTools.defaultFontPixelWidth * 20, mainLayout.implicitWidth) + (_margins * 2)
+    implicitHeight: mainLayout.implicitHeight + (_margins * 2)
     color:          qgcPal.window
     radius:         ScreenTools.defaultBorderRadius
     visible:        false
@@ -51,6 +52,7 @@ Rectangle {
         anchors.margins:    _margins
         anchors.top:        parent.top
         anchors.left:       parent.left
+        anchors.right:      parent.right
         spacing:            _margins
 
         QGCLabel {
