@@ -427,7 +427,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[3], .groups[GNSS Receiver].keywords[5]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[3], .groups[GNSS Receiver].keywords[5], .groups[Position Receiver].keywords[19]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>base station</source>
             <translation type="unfinished" />
@@ -445,25 +445,85 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[6]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[6], .groups[Position Receiver].keywords[2]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>connection details</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[7], .groups[Position Receiver].keywords[3]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>retry</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[8], .groups[Position Receiver].keywords[4]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>uptime</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[9], .groups[Position Receiver].keywords[5]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>failures</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[10], .groups[Position Receiver].keywords[6]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>availability</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[11], .groups[Position Receiver].keywords[7]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>first fix</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[12], .groups[Position Receiver].keywords[8]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>diagnostics</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[13]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>fix</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[7]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[14], .groups[Position Receiver].keywords[9]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>satellites</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[8]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[15], .groups[Position Receiver].keywords[10]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>constellations</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[16], .groups[Position Receiver].keywords[11]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>sky plot</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[17], .groups[Position Receiver].keywords[12]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>signal strength</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver Status].keywords[18]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>jamming</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver Status].keywords[9]</extracomment>
+            <extracomment>.groups[GNSS Receiver Status].keywords[19]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>spoofing</source>
             <translation type="unfinished" />
@@ -475,13 +535,13 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[3], .groups[GCS Position].keywords[5]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[3], .groups[Position Receiver].keywords[15], .groups[GCS Position].keywords[5]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>nmea</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[4]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[4], .groups[Position Receiver].keywords[16]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>external gps</source>
             <translation type="unfinished" />
@@ -493,13 +553,13 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[8]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[8], .groups[Position Receiver].keywords[17]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>passive</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[9]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[9], .groups[Position Receiver].keywords[18]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>position only</source>
             <translation type="unfinished" />
@@ -519,73 +579,121 @@
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[12]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>u-blox</source>
+            <source>ECEF</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[13]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>septentrio</source>
+            <source>antenna height</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[14]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>automatic</source>
+            <source>correction constellations</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[15]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>detection</source>
+            <source>saved base sites</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[16]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>serial</source>
+            <source>u-blox</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[17]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>tcp</source>
+            <source>septentrio</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[18]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>udp</source>
+            <source>automatic</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GNSS Receiver].keywords[19]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>detection</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver].keywords[20], .groups[Position Receiver].keywords[21]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>serial</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver].keywords[21], .groups[Position Receiver].keywords[22]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>tcp</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver].keywords[22], .groups[Position Receiver].keywords[23]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>udp</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GNSS Receiver].keywords[23]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>startup</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[GNSS Receiver].keywords[20]</extracomment>
+            <extracomment>.groups[GNSS Receiver].keywords[24]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>auto connect</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].sectionName</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>Position Receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[0]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>position receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[1]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>second receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[13], .groups[GCS Position].keywords[0]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>gcs position</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[14], .groups[GCS Position].keywords[1]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>ground station position</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Position Receiver].keywords[20]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>tripod</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[GCS Position].sectionName</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>GCS Position</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[GCS Position].keywords[0]</extracomment>
-            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>gcs position</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[GCS Position].keywords[1]</extracomment>
-            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
-            <source>ground station position</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -604,6 +712,18 @@
             <extracomment>.groups[GCS Position].keywords[4]</extracomment>
             <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
             <source>this device</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GCS Position].keywords[7]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>heading</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GCS Position].keywords[8]</extracomment>
+            <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json" />
+            <source>dual antenna</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -1363,21 +1483,39 @@
     <context>
         <name>RTKCorrections.SettingsUI.json</name>
         <message>
-            <extracomment>.groups[Corrections Status].sectionName</extracomment>
+            <extracomment>.groups[NTRIP Connection].sectionName</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
-            <source>Corrections Status</source>
+            <source>NTRIP Connection</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[Corrections Status].keywords[0], .groups[NTRIP Connection].keywords[3], .groups[UDP RTCM Input].keywords[2], .groups[Correction Routing].keywords[0]</extracomment>
+            <extracomment>.groups[NTRIP Connection].keywords[0], .groups[Saved Casters].keywords[0], .groups[GGA Position Reporting].keywords[5], .groups[NTRIP Message Filter].keywords[3]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>ntrip</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Connection].keywords[1], .groups[Corrections Status].keywords[1], .groups[NTRIP Server].keywords[1]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>rtk</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Connection].keywords[2]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>connection status</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Connection].keywords[3], .groups[Corrections Status].keywords[0], .groups[UDP RTCM Input].keywords[2], .groups[Correction Routing].keywords[0]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>corrections</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[Corrections Status].keywords[1], .groups[NTRIP Connection].keywords[1], .groups[NTRIP Server].keywords[1]</extracomment>
+            <extracomment>.groups[Corrections Status].sectionName</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
-            <source>rtk</source>
+            <source>Corrections Status</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -1399,37 +1537,19 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Connection].sectionName</extracomment>
-            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
-            <source>NTRIP Connection</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[NTRIP Connection].keywords[0], .groups[GGA Position Reporting].keywords[5], .groups[NTRIP Message Filter].keywords[3]</extracomment>
-            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
-            <source>ntrip</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.groups[NTRIP Connection].keywords[2]</extracomment>
-            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
-            <source>connection status</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <extracomment>.groups[NTRIP Server].heading</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>NTRIP Server</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Server].keywords[0]</extracomment>
+            <extracomment>.groups[NTRIP Server].keywords[0], .groups[NTRIP Caster].keywords[1]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>ntrip server</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Server].keywords[2]</extracomment>
+            <extracomment>.groups[NTRIP Server].keywords[2], .groups[Saved Casters].keywords[1]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>caster</source>
             <translation type="unfinished" />
@@ -1453,7 +1573,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Server].keywords[6]</extracomment>
+            <extracomment>.groups[NTRIP Server].keywords[6], .groups[NTRIP Caster].keywords[5]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>password</source>
             <translation type="unfinished" />
@@ -1462,6 +1582,18 @@
             <extracomment>.groups[NTRIP Server].keywords[7]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>tls</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Server].keywords[8]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>vehicle</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Server].keywords[9]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>metered</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -1492,6 +1624,30 @@
             <extracomment>.groups[NTRIP Mountpoint].keywords[3]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>source table</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].sectionName</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>Saved Casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[2]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>profile</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[3]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>backup</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Saved Casters].keywords[4]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>failover</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -1537,7 +1693,7 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.groups[NTRIP Message Filter].keywords[0], .groups[UDP Forwarding].keywords[4], .groups[Correction Routing].keywords[1]</extracomment>
+            <extracomment>.groups[NTRIP Message Filter].keywords[0], .groups[UDP Forwarding].keywords[4], .groups[NTRIP Caster].keywords[3], .groups[Correction Routing].keywords[1]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>rtcm</source>
             <translation type="unfinished" />
@@ -1609,6 +1765,30 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.groups[NTRIP Caster].heading</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>NTRIP Caster</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Caster].keywords[0]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>ntrip caster</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Caster].keywords[2]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>share corrections</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[NTRIP Caster].keywords[4]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>base station</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.groups[Correction Routing].heading</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>Correction Routing</source>
@@ -1636,6 +1816,12 @@
             <extracomment>.groups[Correction Routing].keywords[6]</extracomment>
             <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
             <source>priority</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Correction Routing].keywords[7]</extracomment>
+            <location filename="../src/AppSettings/pages/RTKCorrections.SettingsUI.json" />
+            <source>active vehicle</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -1837,6 +2023,12 @@
             <extracomment>.groups[GroundStation Location].controls[4].properties.heading</extracomment>
             <location filename="../src/AppSettings/pages/RemoteID.SettingsUI.json" />
             <source>""</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[GroundStation Location].controls[5].properties.text</extracomment>
+            <location filename="../src/AppSettings/pages/RemoteID.SettingsUI.json" />
+            <source>locationError</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -2343,79 +2535,97 @@
         <message>
             <extracomment>.groups[Settings].keywords[1]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>low latency</source>
+            <source>rotation</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[2]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>decoder</source>
+            <source>low latency</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[3]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>hardware decode</source>
+            <source>decoder</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[4]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>disable when disarmed</source>
+            <source>hardware decode</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[5]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>gpu</source>
+            <source>disable when disarmed</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[6]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>zero-copy</source>
+            <source>gpu</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[7]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>backend</source>
+            <source>zero-copy</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[8]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>gstreamer</source>
+            <source>backend</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[9]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>qt multimedia</source>
+            <source>gstreamer</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[10]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>ffmpeg</source>
+            <source>qt multimedia</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[11]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>tiles</source>
+            <source>ffmpeg</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[12]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
-            <source>audio</source>
+            <source>tiles</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.groups[Settings].keywords[13]</extracomment>
             <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>audio</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Settings].keywords[14]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
             <source>sound</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Settings].keywords[15]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>rtsps</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.groups[Settings].keywords[16]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>certificate</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -2532,6 +2742,12 @@
             <source>quality</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <extracomment>.groups[Local Video Storage].keywords[9]</extracomment>
+            <location filename="../src/AppSettings/pages/Video.SettingsUI.json" />
+            <source>subtitle</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>Viewer3D.SettingsUI.json</name>
@@ -2630,1413 +2846,6 @@
         </message>
     </context>
     <context>
-        <name>APMFailsafes.VehicleConfig.json</name>
-        <message>
-            <extracomment>.sections[Battery Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Battery Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>voltage</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>mah</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>capacity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>low battery</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>critical battery</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>lipo</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>power</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Low action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Critical action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Low voltage threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Critical voltage threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Low mAh threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery Failsafe].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Critical mAh threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].title, .sections[Ground Station Failsafe].title, .sections[Ground Station Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Ground Station Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[0], .sections[Ground Station Failsafe].keywords[0], .sections[Ground Station Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>gcs</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[1], .sections[Ground Station Failsafe].keywords[1], .sections[Ground Station Failsafe].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>ground station</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[2], .sections[Ground Station Failsafe].keywords[2], .sections[Ground Station Failsafe].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>heartbeat</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[3], .sections[Ground Station Failsafe].keywords[3], .sections[Ground Station Failsafe].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>telemetry</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[4], .sections[Ground Station Failsafe].keywords[4], .sections[Ground Station Failsafe].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>link loss</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[5], .sections[Ground Station Failsafe].keywords[5], .sections[Ground Station Failsafe].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>disconnect</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].keywords[6], .sections[Ground Station Failsafe].keywords[6], .sections[Ground Station Failsafe].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>rssi</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[0].label, .sections[Ground Station Failsafe].controls[0].label, .sections[Ground Station Failsafe].controls[0].label, .sections[Throttle Failsafe].controls[0].label, .sections[Throttle Failsafe].controls[0].label, .sections[EKF Failsafe].controls[0].label, .sections[EKF Failsafe].controls[0].label, .sections[Dead Reckoning Failsafe].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Enabled</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[1].label, .sections[Ground Station Failsafe].controls[1].label, .sections[Throttle Failsafe].controls[2].label, .sections[Dead Reckoning Failsafe].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Timeout</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].label, .sections[Throttle Failsafe].controls[2].label, .sections[Throttle Failsafe].controls[3].label, .sections[EKF Failsafe].controls[2].label, .sections[EKF Failsafe].controls[2].label, .sections[Dead Reckoning Failsafe].controls[2].label, .sections[Other Failsafe Options].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Action:</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[0].label, .sections[Throttle Failsafe].controls[3].options[1].label, .sections[Dead Reckoning Failsafe].controls[2].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[1].label, .sections[Dead Reckoning Failsafe].controls[2].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[2].label, .sections[Throttle Failsafe].controls[3].options[3].label, .sections[Dead Reckoning Failsafe].controls[2].options[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>SmartRTL or RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[3].label, .sections[Dead Reckoning Failsafe].controls[2].options[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>SmartRTL or Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[4].label, .sections[Throttle Failsafe].controls[2].options[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Auto DO_LAND_START or RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[2].options[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Brake or Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[3].label, .sections[Ground Station Failsafe].controls[2].label, .sections[RC Failsafe].controls[1].label, .sections[Throttle Failsafe].controls[3].label, .sections[Throttle Failsafe].controls[4].label, .sections[EKF Failsafe].controls[3].label, .sections[Dead Reckoning Failsafe].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Ignore failsafe if:</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[4].label, .sections[Ground Station Failsafe].controls[3].label, .sections[RC Failsafe].controls[2].label, .sections[Throttle Failsafe].controls[4].label, .sections[Throttle Failsafe].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>In Auto mode</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>In pilot control</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Trigger:</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[1].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Heartbeat</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[1].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Heartbeat and Remote RSSI</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[1].options[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Heartbeat and AUTO</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Ground Station Failsafe].controls[4].label, .sections[Throttle Failsafe].controls[6].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>In Hold mode</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Failsafe Triggers</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].keywords[0], .sections[Throttle Failsafe].keywords[0], .sections[Throttle Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>throttle</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].keywords[1], .sections[Throttle Failsafe].keywords[1], .sections[Throttle Failsafe].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>pwm</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>short failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>long failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>vtol transition</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Throttle PWM threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[1].label, .sections[Throttle Failsafe].controls[1].label, .sections[Throttle Failsafe].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>PWM threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Short failsafe action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Long failsafe action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Long failsafe timeout</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>VTOL transition failure action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Failsafe Triggers].controls[6].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>VTOL transition failure timeout</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>RC Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>radio</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].keywords[1], .sections[Throttle Failsafe].keywords[2], .sections[Throttle Failsafe].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>receiver</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>transmitter</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].keywords[3], .sections[Throttle Failsafe].keywords[3], .sections[Throttle Failsafe].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>rc loss</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].keywords[4], .sections[Throttle Failsafe].keywords[4], .sections[Throttle Failsafe].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>signal loss</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always enabled</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].controls[3].label, .sections[Throttle Failsafe].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>In Guided mode</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[RC Failsafe].controls[4].label, .sections[Throttle Failsafe].controls[6].label, .sections[EKF Failsafe].controls[4].label, .sections[Dead Reckoning Failsafe].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Landing</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].title, .sections[Throttle Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Throttle Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[2].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[2].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[2].options[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always SmartRTL or RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[2].options[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always SmartRTL or Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[2].options[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Always Brake or Land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[3].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Nothing</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[3].options[2].label, .sections[EKF Failsafe].controls[2].options[0].label, .sections[Other Failsafe Options].controls[1].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Hold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[3].options[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>SmartRTL or Hold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[3].options[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Terminate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Throttle Failsafe].controls[3].options[6].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Loiter or Hold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].title, .sections[EKF Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>EKF Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].keywords[0], .sections[EKF Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>ekf</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].keywords[1], .sections[EKF Failsafe].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>extended kalman filter</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].keywords[2], .sections[EKF Failsafe].keywords[2], .sections[Dead Reckoning Failsafe].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>position estimate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].keywords[3], .sections[EKF Failsafe].keywords[3], .sections[Dead Reckoning Failsafe].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>navigation</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].keywords[4], .sections[EKF Failsafe].keywords[4], .sections[Dead Reckoning Failsafe].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>gps loss</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].controls[1].label, .sections[EKF Failsafe].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Threshold</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].controls[2].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Land if position required</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].controls[2].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>AltHold if position required</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].controls[2].options[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Land from all modes</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[EKF Failsafe].controls[2].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Report only</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Dead Reckoning Failsafe].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Dead Reckoning Failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Dead Reckoning Failsafe].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>dead reckoning</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Dead Reckoning Failsafe].controls[2].options[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Auto Land/Return or RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].title, .sections[Other Failsafe Options].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Other Failsafe Options</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].keywords[0], .sections[Other Failsafe Options].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>crash</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].keywords[1], .sections[Other Failsafe Options].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>vibration</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].keywords[2], .sections[Other Failsafe Options].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>gripper</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].controls[0].label, .sections[Other Failsafe Options].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Crash check failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Vibration failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Release gripper on any failsafe</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Other Failsafe Options].controls[1].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFailsafes.VehicleConfig.json" />
-            <source>Hold and Disarm</source>
-            <translation type="unfinished" />
-        </message>
-    </context>
-    <context>
-        <name>APMFlightSafety.VehicleConfig.json</name>
-        <message>
-            <extracomment>.sections[Return to Launch].title, .sections[Return to Launch].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return to Launch</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[0], .sections[Return to Launch].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>rtl</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[1], .sections[Return to Launch].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>return home</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[2], .sections[Return to Launch].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>return to launch</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[3], .sections[Return to Launch].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>loiter</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[4], .sections[Return to Launch].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>land</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].keywords[5], .sections[Return to Launch].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return at specified altitude:</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[0].options[0].label, .sections[Return to Launch].controls[0].options[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return at current altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[0].options[1].label, .sections[Return to Launch].controls[0].options[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return at specified altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[1].label, .sections[Return to Launch].controls[1].label, .sections[GeoFence].controls[12].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Loiter above Home</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Loiter time</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Final land stage altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Final land stage descent speed</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return altitude:</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Loiter radius</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>0 = use Waypoint Loiter Radius (WP_LOITER_RAD), negative = counter-clockwise</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Return to Launch].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Auto land after RTL</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].title, .sections[GeoFence].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>GeoFence</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[0], .sections[GeoFence].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>geofence</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[1], .sections[GeoFence].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>boundary</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[2], .sections[GeoFence].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>fence</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[3], .sections[GeoFence].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>containment</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[4], .sections[GeoFence].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>rally</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[5], .sections[GeoFence].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>breach</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[6], .sections[GeoFence].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>radius</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[7], .sections[GeoFence].keywords[7]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>inclusion</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].keywords[8], .sections[GeoFence].keywords[8]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>exclusion</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[0].label, .sections[GeoFence].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Enabled</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[1].label, .sections[GeoFence].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Maximum Altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[2].label, .sections[GeoFence].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Maximum altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[3].label, .sections[GeoFence].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Minimum Altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[4].label, .sections[GeoFence].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Minimum altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[5].label, .sections[GeoFence].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Circle centered on Home</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[6].label, .sections[GeoFence].controls[6].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Circle radius</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[7].label, .sections[GeoFence].controls[7].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Inclusion/Exclusion Circles+Polygons</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[8].label, .sections[GeoFence].controls[8].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Fence margin</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[9].label, .sections[GeoFence].controls[9].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Auto-enable</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[10].label, .sections[GeoFence].controls[10].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Breach action</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[11].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Custom return altitude</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[GeoFence].controls[13].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Return to nearest rally point</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Arming Checks</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>arming</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>pre-arm</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>preflight</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>safety check</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Warning: Skipping arming checks can lead to loss of Vehicle control.</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Arming checks</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Arming Checks].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMFlightSafety.VehicleConfig.json" />
-            <source>Skip arming checks</source>
-            <translation type="unfinished" />
-        </message>
-    </context>
-    <context>
-        <name>APMLogging.VehicleConfig.json</name>
-        <message>
-            <extracomment>.sections[Storage].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Storage</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>logging</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>log</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>backend</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>bitmask</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>sd card</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>onboard flash</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>mavlink stream</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[7]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>max files</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].keywords[8]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>free space</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Logging backends</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Logged data groups</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Maximum retained log files</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Storage].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Minimum free space (MB)</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Rate Limits</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>rate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>hz</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>limit</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>file rate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>block rate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>mavlink rate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>logging rate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Maximum file logging rate (Hz)</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Maximum block logging rate (Hz)</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Rate Limits].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Maximum MAVLink stream rate (Hz)</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Options</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>disarmed</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>pre-arm</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>rotate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>replay</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>ekf</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>ekf3</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>log options</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Log while disarmed</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Rotate log file on disarm/rearm</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Log extra data for EKF replay</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>EKF3 logging verbosity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[3].enumValues[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Full logging</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[3].enumValues[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>XKF4 scaled innovations only</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[3].enumValues[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>XKF4 and GSF</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Options].controls[3].enumValues[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMLogging.VehicleConfig.json" />
-            <source>Disabled</source>
-            <translation type="unfinished" />
-        </message>
-    </context>
-    <context>
-        <name>APMPower.VehicleConfig.json</name>
-        <message>
-            <extracomment>.sections[Battery].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Battery</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>battery</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>voltage</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>current</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>power module</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>sensor</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>capacity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>amps</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].repeat.disabledSection.heading</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Disabled Batteries</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Battery monitor</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Battery capacity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Minimum arming voltage</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Voltage multiplier</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[3].dialogButton.text, .sections[Battery].controls[4].dialogButton.text</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Calculate</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Amps per volt</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Battery].controls[5].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMPower.VehicleConfig.json" />
-            <source>Amps offset</source>
-            <translation type="unfinished" />
-        </message>
-    </context>
-    <context>
-        <name>APMTuningCopter.VehicleConfig.json</name>
-        <message>
-            <extracomment>.sections[Flight Response].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Flight Response</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>tuning</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>pid</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>roll</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>pitch</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>climb</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[5]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>sensitivity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[6]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>thrust</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].keywords[7]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>motor</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Roll/Pitch Sensitivity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Climb Sensitivity</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>RC Roll/Pitch Feel</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Spin While Armed</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[Flight Response].controls[4].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Minimum Thrust</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>AutoTune</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>autotune</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>auto tune</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>axes</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>channel</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].keywords[4]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>switch</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Axes to AutoTune</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Aggressiveness</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[AutoTune].controls[3].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Minimum D gain</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].title</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>In Flight Tuning</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].keywords[0]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>in flight tuning</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].keywords[1]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>tune</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].keywords[2]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>channel 6</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].keywords[3]</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>rc tuning</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].controls[0].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>RC Channel 6 Option (Tuning)</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].controls[1].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Min</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.sections[In Flight Tuning].controls[2].label</extracomment>
-            <location filename="../src/AutoPilotPlugins/APM/VehicleConfig/APMTuningCopter.VehicleConfig.json" />
-            <source>Max</source>
-            <translation type="unfinished" />
-        </message>
-    </context>
-    <context>
         <name>APM-MavCmdInfoCommon.json</name>
         <message>
             <extracomment>.mavCmdInfo[MAV_CMD_NAV_TAKEOFF].description</extracomment>
@@ -4128,6 +2937,18 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[targetDuration].shortDesc</extracomment>
+            <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
+            <source>Survey-In Minimum Duration</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[targetAccuracy].shortDesc</extracomment>
+            <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
+            <source>Survey-In Accuracy Limit</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[valid].shortDesc</extracomment>
             <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
             <source>Survey-In Valid</source>
@@ -4179,7 +3000,7 @@
             <extracomment>.QGC.MetaData.Facts[fixType].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/GPS/Receiver/GPSReceiverFact.json" />
-            <source>Unknown,No Fix,2D Lock,3D Lock,3D DGPS Lock,3D RTK GPS Lock (float),3D RTK GPS Lock (fixed),Extrapolated</source>
+            <source>Unknown,No Fix,2D Lock,3D Lock,3D DGPS Lock,3D RTK GPS Lock (float),3D RTK GPS Lock (fixed),Static (fixed),Extrapolated</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -5953,12 +4774,6 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.mavCmdInfo[MAV_CMD_OVERRIDE_GOTO].friendlyName</extracomment>
-            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
-            <source>Override goto</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <extracomment>.mavCmdInfo[MAV_CMD_MISSION_START].friendlyName</extracomment>
             <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
             <source>Mission start</source>
@@ -6620,7 +5435,7 @@
             <extracomment>.QGC.MetaData.Facts[preferredFirmwareClass].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>No preference,ArduPilot,PX4 Pro</source>
+            <source>No preference,ArduPilot,PX4 Pro,Betaflight</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -6633,7 +5448,7 @@
             <extracomment>.QGC.MetaData.Facts[preferredFirmwareClass].keywords</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>firmware,ardupilot,px4</source>
+            <source>firmware,ardupilot,px4,betaflight</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -6678,7 +5493,7 @@
             <extracomment>.QGC.MetaData.Facts[offlineEditingFirmwareClass].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/App.SettingsGroup.json" />
-            <source>ArduPilot,PX4 Pro,MAVLink</source>
+            <source>ArduPilot,PX4 Pro,Betaflight,MAVLink</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -7632,19 +6447,6 @@
             <translation type="unfinished" />
         </message>
         <message>
-            <extracomment>.QGC.MetaData.Facts[apmChibiOS].enumStrings</extracomment>
-            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
-            <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
-            <source>ChibiOS,NuttX</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[apmChibiOS].label</extracomment>
-            <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
-            <source>apmChibiOS</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <extracomment>.QGC.MetaData.Facts[apmVehicleType].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/FirmwareUpgrade.SettingsGroup.json" />
@@ -7898,6 +6700,25 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[showRtkBaseStation].shortDesc</extracomment>
+            <location filename="../src/Settings/FlyView.SettingsGroup.json" />
+            <source>Mark the selected correction stream's base station on the Fly View map and draw a line to the active vehicle.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[showRtkBaseStation].label</extracomment>
+            <location filename="../src/Settings/FlyView.SettingsGroup.json" />
+            <source>Show RTK base station on map</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[showRtkBaseStation].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/FlyView.SettingsGroup.json" />
+            <source>rtcm,gnss,baseline</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[showSimpleCameraControl].shortDesc</extracomment>
             <location filename="../src/Settings/FlyView.SettingsGroup.json" />
             <source>Display simple camera trigger controls using MAVLink DIGICAM_CONTROL commands.</source>
@@ -8080,7 +6901,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[correctionSource].shortDesc</extracomment>
             <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
-            <source>Highest priority sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP. Choosing a source never falls back to another. UDP forwarding sends the same stream.</source>
+            <source>Highest priority sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP. Choosing a source never falls back to another. UDP forwarding and the NTRIP caster send the same stream.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8094,6 +6915,25 @@
             <extracomment>.QGC.MetaData.Facts[correctionSource].label</extracomment>
             <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
             <source>Vehicle correction source</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].shortDesc</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Send corrections on all eligible primary links or only the active vehicle's primary link. Other vehicles on the same link can also receive them.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>All vehicles,Active vehicle only</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[correctionVehicles].label</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Send corrections to</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8180,6 +7020,56 @@
             <extracomment>.QGC.MetaData.Facts[rtcmUdpOutputPort].label</extracomment>
             <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
             <source>UDP output port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterEnabled].shortDesc</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Let other devices on the network receive the correction stream selected for vehicles as NTRIP clients.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterEnabled].label</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Share corrections over NTRIP</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterEnabled].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>caster,ntrip server,share base</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterPort].shortDesc</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>TCP port that NTRIP clients connect to.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterPort].label</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Caster port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterPort].keywords, .QGC.MetaData.Facts[rtcmCasterPassword].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>caster,ntrip server</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterPassword].shortDesc</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Password that NTRIP clients need. They can use any username.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[rtcmCasterPassword].label</extracomment>
+            <location filename="../src/Settings/GPSCorrection.SettingsGroup.json" />
+            <source>Caster password</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -8812,13 +7702,13 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ntripMountpoint].shortDesc, .QGC.MetaData.Facts[ntripMountpoint].label</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
-            <source>Mount Point</source>
+            <source>Mountpoint</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[ntripMountpoint].longDesc</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
-            <source>NTRIP mount point. Leave blank for RTCM over TCP</source>
+            <source>Enter the stream name or use Browse to select a mountpoint before connecting.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8855,7 +7745,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ntripUseTls].longDesc</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
-            <source>Connect using TLS/SSL encryption (required for some SPARTN casters on port 2102)</source>
+            <source>Use TLS to encrypt the connection to the caster, including credentials and position reports.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -8929,6 +7819,54 @@
             <extracomment>.QGC.MetaData.Facts[ntripGgaIntervalSec].label</extracomment>
             <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
             <source>GGA Send Interval</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripSavedCasters].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Saved NTRIP casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripSavedCasters].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Saved casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Try saved casters in order after three failed connection attempts.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].longDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Try the next saved caster after three consecutive temporary failures. Check the primary login and mountpoint if the caster rejects the request.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripFailoverEnabled].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Fall back to saved casters</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].shortDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Connect only while a vehicle, or a GNSS receiver that takes corrections, is connected</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].longDesc</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Start streaming when a vehicle connects, or a GNSS receiver with Send corrections to this receiver turned on. Pause 10 seconds after the last one disconnects.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[ntripRequireVehicle].label</extracomment>
+            <location filename="../src/Settings/NTRIP.SettingsGroup.json" />
+            <source>Connect only with a vehicle</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -9082,6 +8020,132 @@
         </message>
     </context>
     <context>
+        <name>PositionReceiver.SettingsGroup.json</name>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].shortDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Track the operator with a separate receiver. While enabled, the RTK base never supplies the ground station position, even if this receiver disconnects.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>QGroundControl listens for NMEA, u-blox UBX or Septentrio SBF positions without configuring this receiver or forwarding its RTCM. Best available falls back to this device if the position receiver loses its fix. The receiver connects at startup and reconnects after a connection loss. Disconnect pauses automatic reconnection.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Use a position receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[enabled].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>position receiver,second receiver,gcs position,ground station position,nmea,external gps</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].shortDesc, .QGC.MetaData.Facts[connectionType].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver connection</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial connects a receiver on a local port. TCP connects a receiver's network port or a serial-to-TCP bridge. UDP listens for the receiver's output.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[connectionType].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial,TCP,UDP</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpHost].shortDesc, .QGC.MetaData.Facts[tcpHost].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver host</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpHost].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Host name or address of the receiver or serial-to-TCP bridge.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpPort].shortDesc, .QGC.MetaData.Facts[tcpPort].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver TCP port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[tcpPort].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>TCP port of the receiver or serial-to-TCP bridge.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[udpPort].shortDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Listens on this local port for the receiver's output. The first sender is used until it stops sending. Use a port the GNSS receiver does not listen on.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[udpPort].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Receiver UDP port</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialDevice].shortDesc, .QGC.MetaData.Facts[serialDevice].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial device</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialDevice].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Automatic RTK base discovery skips this USB device even when the position receiver is off. Forget the device to release it.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialBaudRate].shortDesc, .QGC.MetaData.Facts[serialBaudRate].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Baud rate</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[serialBaudRate].longDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Serial rate of the position receiver. Auto (0) finds the rate by listening at the usual rates, without sending the receiver anything.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].shortDesc</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].label</extracomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>Send corrections to this receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/PositionReceiver.SettingsGroup.json" />
+            <source>rtk,rover,ntrip,rtcm,corrections</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
         <name>RTK.SettingsGroup.json</name>
         <message>
             <extracomment>.QGC.MetaData.Facts[receiverRole].shortDesc, .QGC.MetaData.Facts[receiverRole].label</extracomment>
@@ -9112,6 +8176,25 @@
             <extracomment>.QGC.MetaData.Facts[forwardReceiverRtcm].label</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Forward receiver RTCM</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Sends the RTK corrections selected for vehicles to this receiver as well, for a more accurate ground station position. The receiver must support RTK and accept RTCM on this connection.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Send corrections to this receiver</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[sendCorrections].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>rtk,rover,ntrip,rtcm,corrections</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9228,7 +8311,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[gcsPositionSource].longDesc</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
-            <source>Source of the ground station position. Best available uses the connected GNSS receiver, then this device, and switches when the preferred source loses its fix.</source>
+            <source>Source of the ground station position. Best available prefers a usable receiver fix and falls back to this device. When a separate position receiver is enabled, only that receiver can supply the GNSS fix.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9243,6 +8326,25 @@
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>gcs position,ground station position,gps,gnss,rtk,nmea,location</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[gcsHeadingOffset].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Added to the heading of a dual-antenna GNSS receiver, clockwise, so that it matches the direction the ground station faces. Leave it at 0 if the receiver already corrects for how its antennas are mounted.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[gcsHeadingOffset].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Antenna heading offset</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[gcsHeadingOffset].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>heading,dual antenna,moving base,gcs heading,offset</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9266,7 +8368,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[serialBaudRate].longDesc</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
-            <source>Serial rate for an explicitly selected receiver. Auto (0) lets configurable receivers detect the rate; passive input requires the rate already configured on the receiver.</source>
+            <source>Serial rate for an explicitly selected receiver. Auto (0) probes a configured base or listens for passive input at common rates without sending commands.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9325,6 +8427,25 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[fixedBasePositionFormat].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Coordinate format for the fixed base position</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[fixedBasePositionFormat].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Latitude / longitude,ECEF X / Y / Z</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[fixedBasePositionFormat].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Base position format</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[fixedBasePositionLatitude].shortDesc, .QGC.MetaData.Facts[fixedBasePositionLatitude].label</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Base Position Latitude</source>
@@ -9361,6 +8482,18 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[fixedBaseAntennaHeight].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Vertical distance from the surveyed mark to the antenna reference point. Leave at zero if the coordinates already describe the antenna.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[fixedBaseAntennaHeight].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Antenna height above mark</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[fixedBasePositionAccuracy].shortDesc, .QGC.MetaData.Facts[fixedBasePositionAccuracy].label</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Base Position Accuracy</source>
@@ -9373,6 +8506,18 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.QGC.MetaData.Facts[baseCorrectionConstellations].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Select which observations to send to rovers. Sending fewer constellations uses less bandwidth. The receiver keeps tracking the same satellites.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[baseCorrectionConstellations].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Constellations in corrections</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.QGC.MetaData.Facts[compactRtcmCorrections].shortDesc</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Uses about a third less correction bandwidth, for example on slow telemetry radios. Doppler is omitted and measurements use lower resolution.</source>
@@ -9382,6 +8527,24 @@
             <extracomment>.QGC.MetaData.Facts[compactRtcmCorrections].label</extracomment>
             <location filename="../src/Settings/RTK.SettingsGroup.json" />
             <source>Compact RTCM corrections (MSM4)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].shortDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Base positions saved under a name</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].longDesc</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>JSON array of the saved base sites. Each entry holds name, latitude and longitude in degrees, altitude in meters above the WGS84 ellipsoid, accuracy and antenna height in meters.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[savedBaseSites].label</extracomment>
+            <location filename="../src/Settings/RTK.SettingsGroup.json" />
+            <source>Saved base sites</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -9706,7 +8869,7 @@
             <extracomment>.QGC.MetaData.Facts[locationType].enumStrings</extracomment>
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/RemoteID.SettingsGroup.json" />
-            <source>Takeoff(Not Supported),Live GNSS, Fixed (not for FAA)</source>
+            <source>Live GNSS,Fixed (not for FAA)</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -9775,19 +8938,19 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[altitudeFixed].shortDesc</extracomment>
             <location filename="../src/Settings/RemoteID.SettingsGroup.json" />
-            <source>Fixed altitude for operator location when not using live GNSS.</source>
+            <source>Fixed altitude above the WGS84 ellipsoid for operator location when not using live GNSS.</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[altitudeFixed].longDesc</extracomment>
             <location filename="../src/Settings/RemoteID.SettingsGroup.json" />
-            <source>Fixed Altitude to send on SYSTEM message</source>
+            <source>Fixed altitude to send on SYSTEM message, above the WGS84 ellipsoid. It can differ from the altitude above sea level by tens of meters.</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[altitudeFixed].label</extracomment>
             <location filename="../src/Settings/RemoteID.SettingsGroup.json" />
-            <source>Altitude Fixed</source>
+            <source>Altitude Fixed (WGS84 ellipsoid)</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -10005,7 +9168,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[forcedAspectRatio].longDesc</extracomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
-            <source>Auto shows the video with the aspect ratio of its frames. For a camera whose video looks squeezed or stretched, choose the ratio of its picture: the video, and the photos taken of it, are then stretched to that ratio. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Changing between Auto and a ratio restarts the video stream.</source>
+            <source>Auto shows the video with the aspect ratio of its frames. For a camera whose video looks squeezed or stretched, choose the ratio of its picture: the video, and the photos taken of it, are then stretched to that ratio, before Rotation turns them. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Changing between Auto and a ratio restarts the video stream.</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -10026,6 +9189,38 @@
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
             <source>aspect ratio,squeezed,stretched,anamorphic,16:9,4:3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[videoRotation].shortDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Rotates the video clockwise, for a camera mounted on its side or upside down.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[videoRotation].longDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Rotates the video clockwise on screen and in screenshots, for a camera mounted on its side or upside down. It applies to the video source set here, not to streams a vehicle's camera announces nor to USB cameras. Recordings keep the stream's own orientation.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[videoRotation].enumStrings, .QGC.MetaData.Facts[uvcCameraRotation].enumStrings</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>0°,90°,180°,270°</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[videoRotation].label</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Rotation</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[videoRotation].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>rotate,rotation,orientation,portrait,sideways,upside down</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -10126,6 +9321,31 @@
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
             <source>record,recording format,mp4,mkv</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[saveTelemetrySubtitles].shortDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Saves the telemetry shown while recording as a subtitle file beside each video recording.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[saveTelemetrySubtitles].longDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Saves the values of the telemetry bar as a subtitle file (.ass) beside each video recording, which players show over the video. A change applies from the next recording file.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[saveTelemetrySubtitles].label</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Save Telemetry Subtitles</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[saveTelemetrySubtitles].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>record,subtitle,telemetry,ass</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -10326,6 +9546,43 @@
             <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
             <source>reconnect,stream loss,timeout,recovery,rtsp,udp,tcp,mpegts</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[acceptSelfSignedCertificates].shortDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Plays rtsps:// streams from servers with a self-signed certificate.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[acceptSelfSignedCertificates].longDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>The first self-signed certificate of each server is saved once its stream plays, and a different one is refused later. Turning this off forgets the saved certificates. When off, only certificates this system trusts are accepted. Qt Multimedia's player doesn't use this setting.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[acceptSelfSignedCertificates].label</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Accept self-signed certificates</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[acceptSelfSignedCertificates].keywords</extracomment>
+            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>rtsps,tls,certificate,self-signed,secure,encryption</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[trustedCertificates].shortDesc</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Self-signed certificates trusted for rtsps:// video streams</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.QGC.MetaData.Facts[trustedCertificates].label</extracomment>
+            <location filename="../src/Settings/Video.SettingsGroup.json" />
+            <source>Trusted video server certificates</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -10570,13 +9827,6 @@
             <extracomment>.QGC.MetaData.Facts[uvcCameraRotation].longDesc</extracomment>
             <location filename="../src/Settings/Video.SettingsGroup.json" />
             <source>Rotates the USB camera's picture clockwise on screen and in screenshots, for a camera mounted on its side or upside down. Recordings keep the camera's own orientation.</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <extracomment>.QGC.MetaData.Facts[uvcCameraRotation].enumStrings</extracomment>
-            <translatorcomment>Only use english comma ',' to separate strings</translatorcomment>
-            <location filename="../src/Settings/Video.SettingsGroup.json" />
-            <source>0°,90°,180°,270°</source>
             <translation type="unfinished" />
         </message>
         <message>

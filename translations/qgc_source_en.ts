@@ -4,12 +4,34 @@
 <context>
     <name>AirframeComponent</name>
     <message numerus="yes">
-        <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="280"/>
-        <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="316"/>
+        <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="274"/>
+        <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="310"/>
         <source>%n airframe(s)</source>
         <translation>
             <numerusform>%n airframe</numerusform>
             <numerusform>%n airframes</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>GNSSPage</name>
+    <message numerus="yes">
+        <location filename="../src/GPS/Qml/Analyze/GNSSPage.qml" line="133"/>
+        <source>%n min</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>GPSHistoryChart</name>
+    <message numerus="yes">
+        <location filename="../src/GPS/Qml/Analyze/GPSHistoryChart.qml" line="195"/>
+        <source>%n min ago</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
 </context>
@@ -27,7 +49,7 @@
 <context>
     <name>OfflineMapInfo</name>
     <message numerus="yes">
-        <location filename="../src/AppSettings/OfflineMapInfo.qml" line="29"/>
+        <location filename="../src/AppSettings/OfflineMapInfo.qml" line="28"/>
         <source>%1 (%n tile(s))</source>
         <translation>
             <numerusform>%1 (%n tile)</numerusform>
@@ -38,7 +60,7 @@
 <context>
     <name>SensorsSetup</name>
     <message numerus="yes">
-        <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="381"/>
+        <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="379"/>
         <source>%n sensor(s) need calibration before flight</source>
         <translation>
             <numerusform>%n sensor needs calibration before flight</numerusform>
