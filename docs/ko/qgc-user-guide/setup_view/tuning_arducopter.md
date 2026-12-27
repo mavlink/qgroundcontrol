@@ -1,8 +1,22 @@
 # ArduCopter 튜닝
 
-## 튜닝 기초
+The _Tuning_ page (**Vehicle Config > Tuning**) is shown for Copter and helicopter vehicles.
+It only shows settings the connected vehicle has, and changes are written to the vehicle immediately.
+The per-axis rate gains, with live response charts, are on the _Tuning - Advanced_ page.
 
-원하는 슬라이더를 왼쪽이나 오른쪽으로 이동하여 비행 특성을 설정합니다.
+The Summary page shows the roll/pitch sensitivity, the AutoTune axes and the in-flight tuning parameter.
+
+## Flight Response
+
+Adjust the flight characteristics by moving the desired slider to the left or right:
+
+- **Roll/pitch sensitivity** — slide right if the copter is sluggish, left if it is twitchy.
+  The slider sets `ATC_RAT_RLL_P`, and the same value is copied to `ATC_RAT_RLL_I`, `ATC_RAT_PIT_P` and `ATC_RAT_PIT_I`.
+- **Climb sensitivity** — slide right to climb more aggressively, left to climb more gently.
+  The slider sets `PSC_ACCZ_P` (`PSC_D_ACC_P` from ArduPilot 4.7), and the I gain is set to twice its value.
+- **RC roll/pitch feel** — `ATC_INPUT_TC`: slide left for crisp control, right for soft control.
+- **Motor spin** — how fast the motors spin when armed (`MOT_SPIN_ARM`) and the minimum thrust in flight (`MOT_SPIN_MIN`).
+  Spin while armed should be lower than minimum thrust.
 
 ## 자동 튜닝
 
@@ -10,13 +24,14 @@
 
 자동 튜닝 수행:
 
-- 튜닝할 축을 선택합니다.
+- Select which axes you would like to tune (`AUTOTUNE_AXES`).
 
   > **도움말** 모든 축을 한 번에 조정하려면 상당한 시간이 소요되어 배터리가 부족할 수 있습니다.
   > 이를 방지하려면 한 번에 하나의 축만 조종하는 것이 좋습니다.
   > :::
 
-- 송신기 스위치 중 하나에 자동튜닝을 할당합니다.
+- Choose the transmitter channel (7 to 12) whose switch starts AutoTune.
+  The page sets that channel's `RCn_OPTION` to AutoTune.
   이륙하기 전에 스위치가 낮은 위치에 있는 지 확인하십시오.
 
 - 이륙하여 콥터를 AltHold에 넣습니다.
@@ -42,4 +57,5 @@
 ### In-Flight Tuning
 
 이것은 송신기 다이얼 채널 중 하나를 사용하여 비행 제어 매개변수를 조정할 수 있는 고급 옵션입니다.
-드롭다운에서 제어 옵션을 선택하고 다이얼에 할당할 값의 최소/최대를 지정합니다.
+Select the parameter to tune (`TUNE`) and specify the min/max for the values to assign to the dial (`TUNE_MIN`, `TUNE_MAX`).
+The dial is the channel whose `RCn_OPTION` is _Transmitter Tuning_ (channel 6 on older firmware).

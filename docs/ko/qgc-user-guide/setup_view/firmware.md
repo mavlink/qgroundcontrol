@@ -1,47 +1,88 @@
 # 펌웨어 로딩
 
-_QGroundControl_ **데스크탑** 버전을 이용하여 Pixhawk 비행 컨트롤러에 [PX4 Pro](http://px4.io/) 또는 [ArduPilot](http://ardupilot.com) 펌웨어를 설치할 수 있습니다. QGroundControl은 선택한 자동조종장치의 최신 안정적인 버전을 기본적으로 설치하며, 베타 버전, 일일 빌드 버전 또는 사용자 지정 버전의 펌웨어를 설치할 수 있습니다.
+_QGroundControl_ **데스크탑** 버전을 이용하여 Pixhawk 비행 컨트롤러에 [PX4 Pro](http://px4.io/) 또는 [ArduPilot](http://ardupilot.com) 펌웨어를 설치할 수 있습니다. By default QGC will install the current stable version of the selected autopilot, but you can also choose to install beta builds, development builds, or custom firmware files.
 
-_QGroundContro&#x6C;_&#xC740; SiK 라디오 및 PX4 Flow 기기용 펌웨어도 설치할 수 있습니다.
+_QGroundControl_ can also install the firmware for SiK Radios.
 
 > **Caution** 펌웨어 업로드는 현재 _QGroundContro&#x6C;_&#xC758; 태블릿이나 스마트폰 버전에서는 사용할 수 없습니다.
 
-## 펌웨어 업데이트를 위한 장치 연결
+To open the page, select the **Gear** icon (_Vehicle Setup_) in the top toolbar and then **Firmware** in the sidebar.
 
-> **Caution** 펌웨어를 설치 전에 기체에 모든 USB (직접 또는 원격 측정 라디오) 연결은 _해&#xC81C;_&#xD558;여야 합니다. 기체에 배터리를 연결하지 _않아야_ 합니다.
+The page has four steps: **Connect**, **Choose**, **Review** and **Install**.
+The bar at the top shows which step you are at, and the buttons at the bottom take you to the next step, back, or out of the update.
+Nothing on the device is changed until you press **Install**.
+Once a device is connected, complete or cancel the update before you leave the page.
 
-1. 상단 툴바에서 **기어** 아이콘 (_기체 설정_) 을 선택한 다음 사이드 바에서 **펌웨어**를 선택하십시오.
+## Connect
 
-2. USB를 통해 장치(Pixhawk, SiK Radio, PX4 Flow)를 컴퓨터에 직접 연결합니다.
+<img src="../../../assets/setup/firmware/firmware_connect.jpg" alt="Connect step with a flight controller selected" width="600" />
+
+> **Caution** The vehicle must _not be_ powered by a battery while you install firmware. Use USB power only.
+
+1. Connect your flight controller or SiK Radio directly to your computer via USB.
 
    ::: info
    컴퓨터에서 전원이 공급되는 USB 포트에 직접 연결합니다(USB 허브를 사용하여 연결하지 마십시오).
    :::
 
-## 업로드할 펌웨어 선택
+2. The device is selected for you if it is the only one. Otherwise choose it from the list.
+   If it is not recognized, look for its serial port under **Show other ports**.
 
-장치가 연결되면 업로드 펌웨어를 선택할 수 있습니다(QGroundControl은 연결된 하드웨어를 기반으로 최적의 옵션을 자동으로 제공합니다).
+3. Press **Continue**, and unplug the device and plug it back in if you are asked to.
 
-1. Pixhawk 호환 보드에서는 **PX4 Flight Stack vX.X.X Stable Release** 또는 **ArduPilot Flight Stack** 라디오 버튼을 선택하여 _현재 안정적인 릴리즈_ 버전를 다운로드하십시오.
+## Choose
 
-   _ArduPilo&#x74;_&#xC744; 선택하면 특정 펌웨어와 차량 유형도 선택하여야 합니다(아래의 그림 참조).
+<img src="../../../assets/setup/firmware/firmware_choose.jpg" alt="Choose step with the stable PX4 release selected and its release notes" width="600" />
 
-2. 특정 개발자 릴리즈를 선택하거나 로컬 파일 시스템에서 펌웨어를 설치하려면 **고급 설정**을 사용하십시오.
+The page only offers firmware for the board which you connected.
+SiK Radios skip this step, as they have only one firmware.
 
-## 펌웨어 업데이트
+1. Under **Flight stack** choose **PX4** or **ArduPilot**. For ArduPilot also choose the type of **Vehicle**.
+2. Choose the version:
 
-1. 업데이트를 시작하려면 **OK** 버튼을 클릭합니다.
+   - **Stable**: The current stable release. Use this unless you have a reason not to.
+   - **Beta**: For beta testers. The page tells you if it is older than the stable release.
+   - **Development**: The latest code, which has not been flight tested. It is only intended for developers.
 
-   펌웨어가 업그레이드(펌웨어 다운로드, 이전 펌웨어 삭제 등)를 진행합니다.
-   각 단계 화면을 표출하고, 전체 진행률이 표시줄에 출력됩니다.
+   The release notes of the selected version are shown next to the versions, or below them in a narrow window.
+   Press **Open in browser** for the web page they come from.
+   You can install a version without them, for example if they could not be downloaded.
+3. If several boards share the same board ID, choose yours under **Board**.
+4. Press **Continue** to download the firmware.
 
-펌웨어의 업로드가 완료되면, 장치가 재부팅되고 다시 연결됩니다.
+To install firmware from your computer, choose **Local file** instead and press **Choose file**.
+
+## Review
+
+<img src="../../../assets/setup/firmware/firmware_review.jpg" alt="Review step with the device and firmware to be installed" width="600" />
+
+The firmware is downloaded and checked against your board, then the page shows what will be installed on which device.
+
+1. Check the device and the firmware. Press **Change** next to one of them to choose another.
+2. For a development build, confirm that you understand that it was not flight tested.
+3. Press **Install**.
+
+If the download fails, or if a file is for another board, you can try again or choose other firmware without reconnecting the device.
+
+## Install
+
+<img src="../../../assets/setup/firmware/firmware_install.jpg" alt="Install step while the new firmware is written" width="600" />
+
+The page shows the progress of each stage: the old firmware is erased, and the new firmware is written and verified.
+
+> **Caution** Do not unplug the device during this step. It cannot be cancelled.
+
+Once the firmware has been installed the device restarts and reconnects.
 다음으로 [기체 프레임](../setup_view/airframe.md)을 지정하여야 합니다(그리고 센서, 라디오 등).
+
+If the installation fails, the page shows the reason and whether the old firmware was erased.
+A device whose firmware was erased does not work until firmware is installed, but it can still be updated: unplug it, plug it back in, and press **Try again**.
+Press **Show log** for the details, and **Copy** to add them to a problem report.
 
 ## Connected Vehicle Actions
 
-When a vehicle is connected, an **Advanced** checkbox is shown at the top of the _Firmware_ page.
-Checking it shows actions that are sent to the connected vehicle over MAVLink (they do not use the port selected for flashing).
+When a vehicle is connected, an **Advanced** checkbox is shown at the top of the _Firmware_ page during the **Connect** step.
+Checking it shows actions that are sent to the connected vehicle over MAVLink (they do not use the device selected for the update).
 The page shows which vehicle and link they will act on.
 
 - **Reboot to ROM Bootloader**: Reboots the flight controller into its processor's ROM bootloader (for example, STM32 USB DFU), so that vendor tools can rewrite all of its flash, including the flight stack's own bootloader.

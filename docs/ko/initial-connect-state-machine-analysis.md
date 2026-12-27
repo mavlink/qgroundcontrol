@@ -208,6 +208,8 @@ If AUTOPILOT_VERSION fails, QGC sets **assumed capabilities**:
 
 This allows connect flow to continue even without that message.
 
+In both cases `FirmwarePlugin::checkMinimumSupportedVersion(vehicle)` then warns the user if the firmware is older than `FirmwarePlugin::minimumSupportedVersion()`, or if its version is unknown. The warning does not gate state machine transitions. It is not shown when the AUTOPILOT_VERSION request is skipped.
+
 ## B) Standard modes captured
 
 QGC requests available standard modes one-by-one (`AVAILABLE_MODES`) and updates firmware plugin mode mapping.
