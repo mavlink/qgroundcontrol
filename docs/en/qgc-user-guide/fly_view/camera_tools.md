@@ -13,16 +13,16 @@ The strip below the toolbar shows the state of the video, camera and gimbal, eac
   **Disabled while disarmed**.
 - **Shutter**, **ISO**, **EV** and **Aperture** - the exposure settings that apply, where the window has room for them.
 - **Free** and **Camera Battery** - the camera's storage and battery.
-- **Gimbal** - [**Yaw Follow** or **Yaw Lock**](#yaw-lock-mode-toggle), or **Retracted**. Add the gimbal's angles to the
+- **Gimbal** - [**Follow Vehicle** or **Hold Heading**](#hold_heading), or **Retracted**. Add the gimbal's angles to the
   [instrument panel](instrument_panel.md) to see them.
 
 Click a value, or the gear, to open the camera panel.
 While the multi-vehicle panel is shown, the strip beside it has only the video and gimbal; use the gear icon of the camera controls in that panel for the rest.
 The panel has a tab for each of:
 
-- **Camera** - the camera's own settings and storage.
+- **Camera** - the camera's own settings, in sections by what they are for, and its storage. Mode and zoom are in the camera controls and the strip instead.
 - **Gimbal** - [gimbal commands and control settings](#gimbal), when the vehicle has a gimbal.
-- **Video** - [video statistics](video.md#video-statistics), the thermal view, and how the video is displayed.
+- **Video** - how the video is displayed, [video statistics](video.md#video-statistics), and the thermal view.
 
 For a camera that can track a target, press the strip's tracking button, then [choose the target](#tracking) on the video.
 The configuration for a simple autopilot-connected camera are shown below.
@@ -33,7 +33,7 @@ For example, if your camera supports video mode you will be able to switch betwe
 ::: info
 Most of the settings that are displayed depend on the camera (they are defined in its [MAVLink Camera Definition File](https://mavlink.io/en/services/camera_def.html)).
 
-> A few common settings at the end are hard-coded: Photo Mode (Single/Time Lapse), Photo Interval (if Time Lapse), Reset Camera Defaults (sends a reset command to the camera) and Format (storage)
+> A few common settings are hard-coded: Time Lapse and its Interval under **Photo Capture**, for a camera that captures images itself (shared by all cameras), and Format (storage) and Reset Camera Defaults (sends a reset command to the camera) under **Commands**
 > :::
 
 ## Gimbal {#gimbal}
@@ -42,11 +42,11 @@ The **Gimbal** tab is there when the vehicle supports the [MAVLink Gimbal Protoc
 
 ### Quick controls
 
-- **Center** - Points the gimbal forward (0° pitch, 0° yaw relative to vehicle)
-- **Tilt 90** - Points the gimbal straight down (-90° pitch)
-- **Point Home** - Points the gimbal towards the home position
+- **Look Forward** - Points the gimbal forward (0° pitch, 0° yaw relative to vehicle)
+- **Look Down** - Points the gimbal straight down (-90° pitch)
+- **Look at Home** - Points the gimbal towards the home position
 - **Retract** - Sets gimbal to retracted position. This is not supported by all gimbals.
-- **Yaw Lock/Unlock** - More info below
+- **Hold Heading** - More info below
 - **Gimbal Control Acquisition** - More info below
 
 ### Point the gimbal from the video {#gimbal_video}
@@ -75,12 +75,14 @@ also ends when you move the gimbal, or when the camera loses the target: the str
 You can't choose a target while the thermal picture fills the view, because the camera tracks in its main video. Switch the
 thermal view to another mode first.
 
-### Yaw Lock Mode Toggle
+### Hold Heading {#hold_heading}
 
-Toggle between two yaw control modes:
+The **Hold Heading** switch sets what the camera does when the vehicle turns:
 
-- **Yaw Lock** - Gimbal maintains a fixed heading relative to earth/north. When the vehicle rotates, the gimbal counter-rotates to maintain its absolute heading.
-- **Yaw Follow** - Gimbal yaw is relative to the vehicle body. When the vehicle rotates, the gimbal rotates with it.
+- **On** (yaw lock) - The camera keeps facing the same compass direction: the gimbal turns the opposite way to the vehicle.
+- **Off** (yaw follow) - The camera turns with the vehicle.
+
+You can still move the gimbal while it holds its heading: it then holds the new one.
 
 ### Gimbal Control Acquisition
 
@@ -89,16 +91,14 @@ If the option "Show Acquire/Release control button" is set, a new **Acquire/Rele
 - Click to request control from the current operator, or to release control if we have it.
 - Control is typically needed before sending gimbal commands. If not in control, **it will be requested automatically** when sending other commands.
 
-### Yaw Lock Behavior with Center and Tilt 90 Commands
+### Hold Heading with Look Forward and Look Down
 
-By default, the Center and Tilt 90 buttons preserve the current yaw lock status:
+By default, **Look Forward** and **Look Down** leave **Hold Heading** as it is. While it is on:
 
-- In Yaw Follow mode, both commands are sent relative to the vehicle and the gimbal stays in Yaw Follow mode.
-- In Yaw Lock mode, the gimbal stays in Yaw Lock mode. Center points the gimbal at the current vehicle heading and holds that earth heading, and Tilt 90 points the gimbal straight down while keeping its current earth heading.
+- **Look Forward** points the gimbal where the vehicle is heading, then holds that heading when the vehicle turns.
+- **Look Down** points the gimbal straight down and keeps its current heading.
 
-**Example**: If you're in Yaw Lock mode and press "Center", the gimbal points forward and then keeps that absolute earth heading when the vehicle rotates, instead of switching to Yaw Follow mode.
-
-To make these commands always switch the gimbal to Yaw Follow mode, turn off the setting "Keep yaw lock on Center and Tilt 90".
+To have these commands turn **Hold Heading** off, turn off the setting "Keep Hold Heading on with Look Forward and Look Down".
 
 ## Video Stream {#video_instrument_page}
 

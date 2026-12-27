@@ -70,6 +70,19 @@ ColumnLayout {
         heading:        qsTr("Commands")
         showDividers:   false
 
+        QGCCheckBoxSlider {
+            objectName: "cameraPanel_holdHeadingSwitch"
+            Layout.fillWidth: true
+            text: qsTr("Hold Heading")
+            checked: activeGimbal.yawLock
+            visible: activeGimbal.supportsYawLock
+            onClicked: {
+                gimbalController.setGimbalYawLock(checked)
+                // Show what the gimbal reports: it may refuse
+                checked = Qt.binding(() => activeGimbal.yawLock)
+            }
+        }
+
         GridLayout {
             Layout.fillWidth:   true
             columns:            2
@@ -77,17 +90,7 @@ ColumnLayout {
 
             QGCButton {
                 Layout.fillWidth:   true
-                text:               activeGimbal.yawLock ? qsTr("Yaw Follow") : qsTr("Yaw Lock")
-                visible:            activeGimbal.supportsYawLock
-                onClicked: {
-                    gimbalController.setGimbalYawLock(!activeGimbal.yawLock)
-                    mainWindow.closeIndicatorDrawer()
-                }
-            }
-
-            QGCButton {
-                Layout.fillWidth:   true
-                text:               qsTr("Center")
+                text:               qsTr("Look Forward")
                 onClicked: {
                     gimbalController.centerGimbal()
                     mainWindow.closeIndicatorDrawer()
@@ -96,7 +99,7 @@ ColumnLayout {
 
             QGCButton {
                 Layout.fillWidth:   true
-                text:               qsTr("Tilt 90")
+                text:               qsTr("Look Down")
                 onClicked: {
                     gimbalController.tilt90Gimbal()
                     mainWindow.closeIndicatorDrawer()
@@ -105,7 +108,7 @@ ColumnLayout {
 
             QGCButton {
                 Layout.fillWidth:   true
-                text:               qsTr("Point Home")
+                text:               qsTr("Look at Home")
                 onClicked: {
                     activeVehicle.guidedModeROI(activeVehicle.homePosition, 0)
                     mainWindow.closeIndicatorDrawer()
@@ -192,7 +195,7 @@ ColumnLayout {
 
         FactCheckBoxSlider {
             Layout.fillWidth:   true
-            text:               qsTr("Keep yaw lock on Center and Tilt 90")
+            text:               qsTr("Keep Hold Heading on with Look Forward and Look Down")
             fact:               _gimbalControllerSettings.preserveYawLockOnPositionCommands
         }
     }

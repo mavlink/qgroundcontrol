@@ -493,4 +493,35 @@ void FactMetaDataTest::_unknownKeyRejected_test()
     delete parsedMeta;
 }
 
+void FactMetaDataTest::_decimalPlacesFromIncrement_data()
+{
+    QTest::addColumn<double>("increment");
+    QTest::addColumn<QString>("rawUnits");
+    QTest::addColumn<int>("expected");
+
+    QTest::newRow("whole") << 1.0 << QString() << 0;
+    QTest::newRow("whole tens") << 50.0 << QString() << 0;
+    QTest::newRow("tenth") << 0.1 << QString() << 1;
+    QTest::newRow("tenth, read as float") << static_cast<double>(0.1f) << QString() << 1;
+    QTest::newRow("half") << 0.5 << QString() << 1;
+    QTest::newRow("one and a half") << 1.5 << QString() << 1;
+    QTest::newRow("quarter") << 0.25 << QString() << 2;
+    QTest::newRow("twentieth, read as float") << static_cast<double>(0.05f) << QString() << 2;
+    QTest::newRow("small") << 0.0005 << QString() << 4;
+    // Converted, an increment is rarely a round number: its exact digits say nothing about the ones worth showing
+    QTest::newRow("converted") << 0.1 << QStringLiteral("radians") << 0;
+}
+
+void FactMetaDataTest::_decimalPlacesFromIncrement()
+{
+    QFETCH(double, increment);
+    QFETCH(QString, rawUnits);
+    QFETCH(int, expected);
+
+    FactMetaData metaData(FactMetaData::valueTypeFloat);
+    metaData.setRawUnits(rawUnits);
+    metaData.setRawIncrement(increment);
+    QCOMPARE(metaData.decimalPlaces(), expected);
+}
+
 UT_REGISTER_TEST(FactMetaDataTest)

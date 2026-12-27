@@ -72,8 +72,8 @@ MockLinkCamera::MockLinkCamera(MockLink* mockLink, bool captureVideo, bool captu
             memcpy(setting.value.data(), &value, sizeof(value));
             return setting;
         };
-        _cameras[0].settings = {
-            uint32Setting("CAM_EXPMODE", 0), floatSetting("CAM_SHUTTERSPD", 0.002f), uint32Setting("CAM_ISO", 200), floatSetting("CAM_EV", 0.0f), uint32Setting("CAM_APERTURE", 1)};
+        _cameras[0].settings = {uint32Setting("CAM_EXPMODE", 0),  floatSetting("CAM_SHUTTERSPD", 0.002f), uint32Setting("CAM_ISO", 200), floatSetting("CAM_EV", 0.0f),
+                                uint32Setting("CAM_APERTURE", 1), uint32Setting("IMG_CONTRAST", 50),      uint32Setting("CAL_ID", 7)};
     }
 
     // Camera 2: photo-only (always CAPTURE_IMAGE only)

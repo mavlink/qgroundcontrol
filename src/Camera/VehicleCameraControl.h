@@ -145,9 +145,9 @@ public:
     void setZoomLevel(qreal level) override;
     void setFocusLevel(qreal level) override;
     void setCameraMode(CameraMode cameraMode) override;
+    // The mode is one choice for all cameras, kept in CameraSettings
+    PhotoCaptureMode photoCaptureMode() const override;
     void setPhotoCaptureMode(PhotoCaptureMode mode) override;
-    void setPhotoLapse(qreal interval) override;
-    void setPhotoLapseCount(int count) override;
 
     QSizeF fieldOfView(const QGCVideoStreamInfo* stream) const override;
 
@@ -216,9 +216,6 @@ public:
     static constexpr const char* kVendor = "vendor";
     static constexpr const char* kVersion = "version";
 
-    static constexpr const char* kPhotoMode = "PhotoCaptureMode";
-    static constexpr const char* kPhotoLapse = "PhotoLapse";
-    static constexpr const char* kPhotoLapseCount = "PhotoLapseCount";
     static constexpr const char* kThermalOpacity = "ThermalOpacity";
     static constexpr const char* kThermalMode = "ThermalMode";
 

@@ -67,11 +67,11 @@
         },
         {
             "name": "preserveYawLockOnPositionCommands",
-            "shortDesc": "Preserve yaw lock state when using position commands",
-            "longDesc": "When enabled, gimbal position commands will maintain the current yaw lock state instead of automatically switching to yaw follow mode.",
+            "shortDesc": "Keep Hold Heading on with Look Forward and Look Down",
+            "longDesc": "When enabled, Look Forward and Look Down leave Hold Heading (yaw lock) as it is. Otherwise they turn it off, and the gimbal follows the vehicle.",
             "type": "bool",
             "default": true,
-            "label": "Preserve yaw lock on position commands"
+            "label": "Keep Hold Heading on with Look Forward and Look Down"
         }
     ]
 }

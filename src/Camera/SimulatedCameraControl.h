@@ -113,8 +113,6 @@ public:
     void setFocusLevel(qreal /*level*/) override {}
     void setCameraMode(CameraMode cameraMode) override;
     void setPhotoCaptureMode(PhotoCaptureMode mode) override;
-    void setPhotoLapse(qreal /*interval*/) override {}
-    void setPhotoLapseCount(int /*count*/) override {}
 
     TrackingState trackingState() const override { return TRACKING_OFF; }
 

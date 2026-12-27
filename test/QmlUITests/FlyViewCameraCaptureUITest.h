@@ -2,6 +2,9 @@
 
 #include "QmlUITestBase.h"
 
+class MavlinkCameraControlInterface;
+class Vehicle;
+
 /// UI tests for the FlyView camera controls (PhotoVideoControl): a second click on the shutter button stops an interval
 /// capture (issue #15064), and the title tells cameras of the same model apart. The camera's free storage and battery
 /// show in the camera strip above the controls, not in the controls as well, with the exposure settings that apply.
@@ -19,5 +22,12 @@ private slots:
     void _testCameraStripOpensSettingsOfCameraWithNothingToShow();
     void _testCameraPanelOpensAtTabOfWhatWasClicked();
     void _testRefusedGimbalCommandOffersToRequestControl();
+    void _testHoldHeadingSwitchFollowsGimbal();
     void _testCameraStripShowsExposureSettingsThatApply();
+    void _testCameraSettingSliderShowsCurrentValue();
+    void _testCameraCommandsAskFirst();
+
+private:
+    /// The mock vehicle's first camera, once it is the current one; null if it isn't in time
+    static MavlinkCameraControlInterface* _firstCamera(Vehicle* vehicle);
 };

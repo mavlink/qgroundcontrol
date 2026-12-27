@@ -9,6 +9,7 @@
 #include "AppSettings.h"
 #include "AutoConnectSettings.h"
 #include "BatteryIndicatorSettings.h"
+#include "CameraSettings.h"
 #include "FirmwareUpgradeSettings.h"
 #include "FlightMapSettings.h"
 #include "FlightModeSettings.h"
@@ -64,6 +65,7 @@ void SettingsManager::init()
 
     _autoConnectSettings = new AutoConnectSettings(this);
     _batteryIndicatorSettings = new BatteryIndicatorSettings(this);
+    _cameraSettings = new CameraSettings(this);
     _mavlinkActionsSettings = new MavlinkActionsSettings(this);
     _firmwareUpgradeSettings = new FirmwareUpgradeSettings(this);
     _flightMapSettings = new FlightMapSettings(this);
@@ -137,6 +139,11 @@ AutoConnectSettings* SettingsManager::autoConnectSettings() const
 BatteryIndicatorSettings* SettingsManager::batteryIndicatorSettings() const
 {
     return _batteryIndicatorSettings;
+}
+
+CameraSettings* SettingsManager::cameraSettings() const
+{
+    return _cameraSettings;
 }
 MavlinkActionsSettings* SettingsManager::mavlinkActionsSettings() const
 {

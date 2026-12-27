@@ -507,6 +507,43 @@ void VehicleCameraControlTest::_testCameraCapFlags()
     }
 }
 
+void VehicleCameraControlTest::_testTimeLapseIgnoredWithoutImageCapture()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraTimeLapseTest"))));
+
+    mavlink_camera_information_t info{};
+    info.flags = CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM;
+    CameraControlProbe camera(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+
+    // The choice is shared by all cameras, so it can come from one that does capture images
+    camera.setPhotoCaptureMode(MavlinkCameraControlInterface::PHOTO_CAPTURE_TIMELAPSE);
+
+    // The photo comes from the video, of which there is none here
+    expectLogMessage("Video.VideoManager", QtWarningMsg, QRegularExpression(QStringLiteral("No video on display to take a screenshot from")));
+    expectAppMessage(QRegularExpression(QStringLiteral("no video is on display")));
+    QVERIFY(camera.takePhoto());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    QCOMPARE(camera.capturePhotosState(), MavlinkCameraControlInterface::CapturePhotosStateCapturingSinglePhoto);
+}
+
+void VehicleCameraControlTest::_testPhotoCaptureModeSharedByCameras()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraSharedModeTest"))));
+
+    mavlink_camera_information_t info{};
+    info.flags = CAMERA_CAP_FLAGS_CAPTURE_IMAGE;
+    CameraControlProbe changedCamera(&info, _vehicle, MAV_COMP_ID_CAMERA5);
+    const CameraControlProbe otherCamera(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+    QCOMPARE(otherCamera.photoCaptureMode(), MavlinkCameraControlInterface::PHOTO_CAPTURE_SINGLE);
+
+    const QSignalSpy modeSpy(&otherCamera, &MavlinkCameraControlInterface::photoCaptureModeChanged);
+    changedCamera.setPhotoCaptureMode(MavlinkCameraControlInterface::PHOTO_CAPTURE_TIMELAPSE);
+
+    QCOMPARE(otherCamera.photoCaptureMode(), MavlinkCameraControlInterface::PHOTO_CAPTURE_TIMELAPSE);
+    QCOMPARE(modeSpy.count(), 1);
+}
+
 void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
 {
     // A spec-minimal camera does not broadcast CAMERA_SETTINGS after a zoom change,

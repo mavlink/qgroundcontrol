@@ -16,6 +16,7 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "CameraSettings.h"
 #include "Compression.h"
 #include "FTPManager.h"
 #include "LinkInterface.h"
@@ -203,11 +204,10 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     }
 
     QSettings settings;
-    _photoCaptureMode = static_cast<PhotoCaptureMode>(settings.value(kPhotoMode, static_cast<int>(PHOTO_CAPTURE_SINGLE)).toInt());
-    _photoLapse = settings.value(kPhotoLapse, 1.0).toDouble();
-    _photoLapseCount = settings.value(kPhotoLapseCount, 0).toInt();
     _thermalOpacity = settings.value(kThermalOpacity, 85.0).toDouble();
     _thermalMode = static_cast<ThermalViewMode>(settings.value(kThermalMode, static_cast<uint32_t>(THERMAL_PIP)).toUInt());
+
+    connect(SettingsManager::instance()->cameraSettings()->photoCaptureMode(), &Fact::rawValueChanged, this, &VehicleCameraControl::photoCaptureModeChanged);
 
     _videoRecordTimeUpdateTimer.setSingleShot(false);
     _videoRecordTimeUpdateTimer.setInterval(333);
@@ -456,30 +456,14 @@ void VehicleCameraControl::setCameraMode(CameraMode cameraMode)
     }
 }
 
+MavlinkCameraControlInterface::PhotoCaptureMode VehicleCameraControl::photoCaptureMode() const
+{
+    return static_cast<PhotoCaptureMode>(SettingsManager::instance()->cameraSettings()->photoCaptureMode()->rawValue().toInt());
+}
+
 void VehicleCameraControl::setPhotoCaptureMode(PhotoCaptureMode mode)
 {
-    if (!_resetting) {
-        _photoCaptureMode = mode;
-        QSettings settings;
-        settings.setValue(kPhotoMode, static_cast<int>(mode));
-        emit photoCaptureModeChanged();
-    }
-}
-
-void VehicleCameraControl::setPhotoLapse(qreal interval)
-{
-    _photoLapse = interval;
-    QSettings settings;
-    settings.setValue(kPhotoLapse, interval);
-    emit photoLapseChanged();
-}
-
-void VehicleCameraControl::setPhotoLapseCount(int count)
-{
-    _photoLapseCount = count;
-    QSettings settings;
-    settings.setValue(kPhotoLapseCount, count);
-    emit photoLapseCountChanged();
+    SettingsManager::instance()->cameraSettings()->photoCaptureMode()->setRawValue(static_cast<int>(mode));
 }
 
 void VehicleCameraControl::_setCameraMode(CameraMode mode)
@@ -537,25 +521,27 @@ bool VehicleCameraControl::takePhoto()
     const bool canUseMavlinkImageCapture = (_mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAPTURE_IMAGE) && (_cameraMode != CAM_MODE_VIDEO || photosInVideoMode());
 
     if (canUseMavlinkImageCapture) {
-        const bool timelapse = _photoCaptureMode == PHOTO_CAPTURE_TIMELAPSE;
+        const bool timelapse = photoCaptureMode() == PHOTO_CAPTURE_TIMELAPSE;
+        CameraSettings* const cameraSettings = SettingsManager::instance()->cameraSettings();
         _vehicle->sendMavCommand(
             _compID, MAV_CMD_IMAGE_START_CAPTURE,
-            true,                                             // ShowError
-            0,                                                // All cameras
-            static_cast<float>(timelapse ? _photoLapse : 0),  // Duration between two consecutive pictures (in seconds--ignored if single image)
-            timelapse ? _photoLapseCount : 1);                // Number of images to capture total - 0 for unlimited capture
+            true,                                                                    // ShowError
+            0,                                                                       // All cameras
+            timelapse ? cameraSettings->photoLapse()->rawValue().toFloat() : 0.f,    // Duration between two consecutive pictures (in seconds--ignored if single image)
+            timelapse ? cameraSettings->photoLapseCount()->rawValue().toInt() : 1);  // Number of images to capture total - 0 for unlimited capture
         // Interval state must be visible immediately so the shutter can stop the sequence before the camera reports status
         _setPhotoCaptureStatus(timelapse ? PHOTO_CAPTURE_INTERVAL_IDLE : PHOTO_CAPTURE_IN_PROGRESS);
         _captureInfoRetries = 0;
         return true;
     } else {
-        if (_photoCaptureMode == PHOTO_CAPTURE_SINGLE) {
+        // The mode is shared by all cameras: one that can't capture images doesn't offer the choice
+        if (photoCaptureMode() == PHOTO_CAPTURE_SINGLE || !hasImageCapture()) {
             VideoManager::instance()->grabImage();
             _setPhotoCaptureStatus(PHOTO_CAPTURE_IN_PROGRESS);
             QTimer::singleShot(500, this, [this]() { _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE); });
             return true;
         } else {
-            QGC::showAppMessage(tr("Timelapse photo capture is not supported on cameras without still capture capability"));
+            QGC::showAppMessage(tr("This camera can't capture a time lapse in video mode"));
         }
     }
 

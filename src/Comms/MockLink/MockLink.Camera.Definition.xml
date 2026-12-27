@@ -62,5 +62,11 @@
                 <option name="f/5.6" value="3" />
             </options>
         </parameter>
+        <parameter name="IMG_CONTRAST" type="uint32" default="50" min="0" max="100" step="1">
+            <description>Contrast</description>
+        </parameter>
+        <parameter name="CAL_ID" type="uint32" default="7" min="0" max="1000000" step="1">
+            <description>Calibration ID</description>
+        </parameter>
     </parameters>
 </mavlinkcamera>
