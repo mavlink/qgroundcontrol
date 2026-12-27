@@ -3,21 +3,24 @@
 #include "QmlUITestBase.h"
 
 class MavlinkCameraControlInterface;
+class MockLink;
 
-/// UI tests for the camera zoom in the Fly View. The zoom slider (PhotoVideoControl) follows a camera-reported zoom
-/// level without echoing it back as a new zoom command, and user interaction with the slider still commands the
-/// camera. Two fingers pinching the full-size video step the zoom, while one finger is still a click or a drag there
+/// UI tests for the camera zoom in the Fly View. The zoom control shows only over the full-size video, with the
+/// camera-reported zoom level; a tap on its buttons steps the zoom and a hold zooms continuously until released.
+/// Two fingers pinching the full-size video step the zoom, while one finger is still a click or a drag there
 /// and the touches on other controls stay theirs. Its full screen button toggles once per tap or double tap, and leaves
-/// no virtual joystick deflected.
+/// no virtual joystick deflected. The camera tracking button beside it toggles tracking, also in full screen.
 class FlyViewCameraZoomUITest : public QmlUITestBase
 {
     Q_OBJECT
 
 private slots:
-    void _testZoomSliderTracksCameraWithoutEcho();
+    void _testZoomControlShowsLevelOverFullSizeVideoOnly();
+    UT_PARAMETERIZED_TEST(_testZoomButtonTapStepsAndHoldZoomsContinuously);
     void _testPinchOnFullSizeVideoStepsZoom();
     void _testDoubleClickOnFullScreenButtonTogglesOnce();
     void _testFullScreenReleasesVirtualJoysticks();
+    void _testTrackingButtonTogglesTrackingAlsoInFullScreen();
     UT_PARAMETERIZED_TEST(_testVirtualJoystickThrottleFollowsLayout);
 
 private:
@@ -27,4 +30,8 @@ private:
 
     /// Swaps the map and the small video, so that the video has the full view. Fails the test otherwise.
     void _showVideoFullSize();
+
+    /// Decodes the zoom type (param1) and its level or direction (param2) of the last MAV_CMD_SET_CAMERA_ZOOM that
+    /// @p mockLink received. Fails the test if there was none.
+    static void _lastZoomCommand(const MockLink* mockLink, int& zoomType, float& value);
 };

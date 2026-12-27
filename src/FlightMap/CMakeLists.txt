@@ -13,6 +13,7 @@ qt_add_qml_module(
     QML_FILES
         MapItems/MissionItemSelectionPanel.qml
         MapItems/SplitIndicator.qml
+        Widgets/CameraSettingsDialog.qml
         Widgets/CenterMapDropButton.qml
         Widgets/CompassDial.qml
         Widgets/CompassHeadingIndicator.qml

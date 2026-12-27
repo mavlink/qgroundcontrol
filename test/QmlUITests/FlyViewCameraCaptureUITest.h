@@ -3,7 +3,10 @@
 #include "QmlUITestBase.h"
 
 /// UI tests for the FlyView camera controls (PhotoVideoControl): a second click on the shutter button stops an interval
-/// capture (issue #15064), and the title tells cameras of the same model apart.
+/// capture (issue #15064), and the title tells cameras of the same model apart. The camera's free storage and battery
+/// show in the information strip above the controls, not in the controls as well, with the exposure settings that apply.
+/// Clicking the strip opens the camera settings, which the controls then have no button for; its gear keeps it there for
+/// a camera with nothing else to show.
 class FlyViewCameraCaptureUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -11,4 +14,7 @@ class FlyViewCameraCaptureUITest : public QmlUITestBase
 private slots:
     void _testTimelapseShutterStopsCapture();
     void _testTitleTellsCamerasOfOneModelApart();
+    void _testInfoStripShowsCameraStatusAndOpensSettings();
+    void _testInfoStripOpensSettingsOfCameraWithNothingToShow();
+    void _testInfoStripShowsExposureSettingsThatApply();
 };

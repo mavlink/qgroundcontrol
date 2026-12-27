@@ -19,6 +19,7 @@ qt_add_qml_module(
         UVCControlSlider.qml
         VideoDecodingSettingsGroup.qml
         VideoDisplaySettingsGroup.qml
+        VideoFullScreenButton.qml
         VideoGridLines.qml
         VideoLossLabel.qml
         VideoSourceStats.qml

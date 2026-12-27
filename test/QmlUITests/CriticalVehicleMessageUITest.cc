@@ -310,7 +310,7 @@ void CriticalVehicleMessageUITest::_testPopupShownOverFullScreenVideo()
                         QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::mediumMs());
                         QVERIFY2(pipView, "PiP view not visible");
                         QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-                        const QString buttonName = QStringLiteral("videoViewFullScreenButton");
+                        const QString buttonName = QStringLiteral("flyViewFullScreenButton");
                         const QString toolbarItemName = QStringLiteral("toolbar_videoStreamIndicator");
                         QVERIFY(findVisibleItem(_rootItem, toolbarItemName, TestTimeout::mediumMs()));
                         QVERIFY(clickButton(buttonName));

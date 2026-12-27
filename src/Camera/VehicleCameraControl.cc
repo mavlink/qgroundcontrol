@@ -219,6 +219,14 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
         _requestCameraSettings();
     });
 
+    // A continuous zoom is a single command, so the refresh after its ack would show only the level it started from
+    constexpr int kContinuousZoomRefreshMsecs = 250;
+    _continuousZoomRefreshTimer.setInterval(QGC::runningUnitTests() ? kTestCameraSettingsRefreshDelayMsecs : kContinuousZoomRefreshMsecs);
+    connect(&_continuousZoomRefreshTimer, &QTimer::timeout, this, [this]() {
+        _cameraSettingsRetries = 0;
+        _requestCameraSettings();
+    });
+
     //-- Tracking capabilities
     _hasTrackingRectCapability = _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_TRACKING_RECTANGLE;
     _hasTrackingPointCapability = _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_TRACKING_POINT;
@@ -361,7 +369,7 @@ QString VehicleCameraControl::firmwareVersion() const
 
 QString VehicleCameraControl::recordTimeStr() const
 {
-    return QTime(0, 0).addMSecs(static_cast<int>(recordTime())).toString("hh:mm:ss");
+    return recordTimeToString(recordTime());
 }
 
 QString VehicleCameraControl::storageFreeStr() const
@@ -663,12 +671,7 @@ void VehicleCameraControl::setZoomLevel(qreal level)
         //-- Limit
         level = std::min(std::max(level, 0.0), 100.0);
         if (_vehicle) {
-            _vehicle->sendMavCommand(
-                _compID,                     // Target component
-                MAV_CMD_SET_CAMERA_ZOOM,     // Command id
-                false,                       // ShowError
-                ZOOM_TYPE_RANGE,             // Zoom type
-                static_cast<float>(level));  // Level
+            _sendZoomCommand(ZOOM_TYPE_RANGE, static_cast<float>(level));
         }
     }
 }
@@ -722,12 +725,7 @@ void VehicleCameraControl::stepZoom(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera step zoom" << direction;
     if (_vehicle && hasZoom()) {
-        _vehicle->sendMavCommand(
-            _compID,                  // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
-            false,                    // ShowError
-            ZOOM_TYPE_STEP,           // Zoom type
-            direction);               // Direction (-1 wide, 1 tele)
+        _sendZoomCommand(ZOOM_TYPE_STEP, direction);  // Direction (-1 wide, 1 tele)
     }
 }
 
@@ -735,26 +733,32 @@ void VehicleCameraControl::startZoom(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera start zoom" << direction;
     if (_vehicle && hasZoom()) {
-        _vehicle->sendMavCommand(
-            _compID,                  // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
-            false,                    // ShowError
-            ZOOM_TYPE_CONTINUOUS,     // Zoom type
-            direction);               // Direction (-1 wide, 1 tele)
+        _sendZoomCommand(ZOOM_TYPE_CONTINUOUS, direction);  // Direction (-1 wide, 1 tele)
+        _continuousZoomRefreshTimer.start();
     }
 }
 
 void VehicleCameraControl::stopZoom()
 {
     qCDebug(VehicleCameraControlLog) << "Camera stop zoom";
+    _continuousZoomRefreshTimer.stop();
     if (_vehicle && hasZoom()) {
-        _vehicle->sendMavCommand(
-            _compID,                  // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
-            false,                    // ShowError
-            ZOOM_TYPE_CONTINUOUS,     // Zoom type
-            0);                       // Direction (-1 wide, 1 tele)
+        _sendZoomCommand(ZOOM_TYPE_CONTINUOUS, 0);
     }
+}
+
+void VehicleCameraControl::_sendZoomCommand(CAMERA_ZOOM_TYPE zoomType, float value)
+{
+    if (_vehicle->isMavCommandPending(_compID, MAV_CMD_SET_CAMERA_ZOOM)) {
+        _queuedZoomCommand = std::make_pair(zoomType, value);
+        return;
+    }
+    _vehicle->sendMavCommand(
+        _compID,                  // Target component
+        MAV_CMD_SET_CAMERA_ZOOM,  // Command id
+        false,                    // ShowError
+        zoomType,                 // Zoom type
+        value);                   // Level or direction, by zoom type
 }
 
 void VehicleCameraControl::stepFocus(int direction)
@@ -835,6 +839,11 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
         //-- Answered, or given up on: the next stream to stop or start can be
         _streamCommandPending = false;
         _syncStreams();
+    }
+    if ((command == MAV_CMD_SET_CAMERA_ZOOM) && (result != MAV_RESULT_IN_PROGRESS) && _queuedZoomCommand) {
+        const auto [zoomType, value] = *_queuedZoomCommand;
+        _queuedZoomCommand.reset();
+        _sendZoomCommand(zoomType, value);
     }
     if (result == MAV_RESULT_IN_PROGRESS) {
         //-- Do Nothing

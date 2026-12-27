@@ -35,6 +35,11 @@ target_sources(
 )
 
 set_source_files_properties(
+    MockLink.Camera.Definition.xml
+    PROPERTIES
+        QT_RESOURCE_ALIAS Camera.Definition.xml
+)
+set_source_files_properties(
     MockLink.General.MetaData.json
     PROPERTIES
         QT_RESOURCE_ALIAS General.MetaData.json
@@ -68,6 +73,7 @@ qt_add_resources(
         BetaflightMockLink.params
         GenericMockLink.params
         PX4MockLink.params
+        MockLink.Camera.Definition.xml
         MockLink.General.MetaData.json
         MockLink.General.MetaData.json.xz
         MockLink.Parameter.MetaData.json.xz

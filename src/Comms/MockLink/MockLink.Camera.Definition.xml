@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<mavlinkcamera>
+    <definition version="1">
+        <model>MockCam 1</model>
+        <vendor>MockLink</vendor>
+    </definition>
+    <parameters>
+        <parameter name="CAM_EXPMODE" type="uint32" default="0">
+            <description>Exposure Mode</description>
+            <options>
+                <option name="Auto" value="0">
+                    <exclusions>
+                        <exclude>CAM_ISO</exclude>
+                        <exclude>CAM_SHUTTERSPD</exclude>
+                        <exclude>CAM_APERTURE</exclude>
+                    </exclusions>
+                </option>
+                <option name="Manual" value="1">
+                    <exclusions>
+                        <exclude>CAM_EV</exclude>
+                    </exclusions>
+                </option>
+            </options>
+        </parameter>
+        <parameter name="CAM_SHUTTERSPD" type="float" default="0.002">
+            <description>Shutter Speed</description>
+            <options>
+                <option name="1/30" value="0.033333" />
+                <option name="1/60" value="0.016666" />
+                <option name="1/125" value="0.008" />
+                <option name="1/250" value="0.004" />
+                <option name="1/500" value="0.002" />
+                <option name="1/1000" value="0.001" />
+            </options>
+        </parameter>
+        <parameter name="CAM_ISO" type="uint32" default="200">
+            <description>ISO</description>
+            <options>
+                <option name="100" value="100" />
+                <option name="200" value="200" />
+                <option name="400" value="400" />
+                <option name="800" value="800" />
+                <option name="1600" value="1600" />
+            </options>
+        </parameter>
+        <parameter name="CAM_EV" type="float" default="0">
+            <description>Exposure Compensation</description>
+            <options>
+                <option name="-1" value="-1" />
+                <option name="-0.5" value="-0.5" />
+                <option name="0" value="0" />
+                <option name="+0.5" value="0.5" />
+                <option name="+1" value="1" />
+            </options>
+        </parameter>
+        <parameter name="CAM_APERTURE" type="uint32" default="1">
+            <description>Aperture</description>
+            <options>
+                <option name="f/2.0" value="0" />
+                <option name="f/2.8" value="1" />
+                <option name="f/4.0" value="2" />
+                <option name="f/5.6" value="3" />
+            </options>
+        </parameter>
+    </parameters>
+</mavlinkcamera>

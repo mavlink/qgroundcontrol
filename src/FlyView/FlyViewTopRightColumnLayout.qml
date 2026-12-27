@@ -9,10 +9,6 @@ import QGroundControl.FlightMap
 ColumnLayout {
     spacing: ScreenTools.defaultFontPixelHeight / 2
 
-    TerrainProgress {
-        Layout.fillWidth: true
-    }
-
     // We use a Loader to load the photoVideoControlComponent only when we have an active vehicle and a camera manager.
     // This make it easier to implement PhotoVideoControl without having to check for the mavlink camera
     // to be null all over the place
@@ -25,6 +21,7 @@ ColumnLayout {
             id: photoVideoControlComponent
 
             PhotoVideoControl {
+                infoStripShown: true
             }
         }
     }

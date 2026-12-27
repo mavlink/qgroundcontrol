@@ -38,6 +38,7 @@ MockConfiguration::MockConfiguration(const MockConfiguration* copy, QObject* par
     , _cameraHasBasicZoom(copy->cameraHasBasicZoom())
     , _cameraHasTrackingPoint(copy->cameraHasTrackingPoint())
     , _cameraHasTrackingRectangle(copy->cameraHasTrackingRectangle())
+    , _cameraHasDefinition(copy->cameraHasDefinition())
     , _videoStreamType(copy->videoStreamTypeEnum())
     , _cameraThermalStream(copy->cameraThermalStreamEnum())
     , _homeLocation(copy->homeLocationEnum())
@@ -87,6 +88,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration* source)
     setCameraHasBasicZoom(mockLinkSource->cameraHasBasicZoom());
     setCameraHasTrackingPoint(mockLinkSource->cameraHasTrackingPoint());
     setCameraHasTrackingRectangle(mockLinkSource->cameraHasTrackingRectangle());
+    setCameraHasDefinition(mockLinkSource->cameraHasDefinition());
     setVideoStreamType(mockLinkSource->videoStreamType());
     setCameraThermalStream(mockLinkSource->cameraThermalStream());
     setHomeLocation(mockLinkSource->homeLocation());
@@ -130,6 +132,7 @@ void MockConfiguration::loadSettings(QSettings& settings, const QString& root)
     setCameraHasBasicZoom(settings.value(_cameraHasBasicZoomKey, true).toBool());
     setCameraHasTrackingPoint(settings.value(_cameraHasTrackingPointKey, true).toBool());
     setCameraHasTrackingRectangle(settings.value(_cameraHasTrackingRectangleKey, true).toBool());
+    setCameraHasDefinition(settings.value(_cameraHasDefinitionKey, false).toBool());
     setVideoStreamType(settings.value(_videoStreamTypeKey, static_cast<int>(VideoStreamNone)).toInt());
     setCameraThermalStream(settings.value(_cameraThermalStreamKey, static_cast<int>(CameraThermalStreamNone)).toInt());
     setHomeLocation(settings.value(_homeLocationKey, static_cast<int>(HomeLocationPX4SITL)).toInt());
@@ -169,6 +172,7 @@ void MockConfiguration::saveSettings(QSettings& settings, const QString& root) c
     settings.setValue(_cameraHasBasicZoomKey, cameraHasBasicZoom());
     settings.setValue(_cameraHasTrackingPointKey, cameraHasTrackingPoint());
     settings.setValue(_cameraHasTrackingRectangleKey, cameraHasTrackingRectangle());
+    settings.setValue(_cameraHasDefinitionKey, cameraHasDefinition());
     settings.setValue(_videoStreamTypeKey, videoStreamType());
     settings.setValue(_cameraThermalStreamKey, cameraThermalStream());
     settings.setValue(_homeLocationKey, homeLocation());

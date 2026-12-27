@@ -37,6 +37,7 @@ ColumnLayout {
         subEditConfig.cameraHasBasicZoom = cameraHasBasicZoom.checked
         subEditConfig.cameraHasTrackingPoint = cameraHasTrackingPoint.checked
         subEditConfig.cameraHasTrackingRectangle = cameraHasTrackingRectangle.checked
+        subEditConfig.cameraHasDefinition = cameraHasDefinition.checked
         subEditConfig.gimbalHasRollAxis = gimbalHasRollAxis.checked
         subEditConfig.gimbalHasPitchAxis = gimbalHasPitchAxis.checked
         subEditConfig.gimbalHasYawAxis = gimbalHasYawAxis.checked
@@ -267,6 +268,14 @@ ColumnLayout {
             Layout.fillWidth: true
             text: "CAMERA_CAP_FLAGS_HAS_TRACKING_RECTANGLE"
             checked: subEditConfig.cameraHasTrackingRectangle
+            visible: enableCamera.checked
+        }
+
+        QGCCheckBoxSlider {
+            id: cameraHasDefinition
+            Layout.fillWidth: true
+            text: qsTr("Camera definition file (exposure settings)")
+            checked: subEditConfig.cameraHasDefinition
             visible: enableCamera.checked
         }
     }

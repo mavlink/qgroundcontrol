@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <QtCore/QDir>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QScopeGuard>
@@ -77,6 +78,28 @@ MockConfiguration* newMockConfiguration(const QString& name)
 }
 
 }  // namespace
+
+void VehicleCameraControlTest::_testRecordTimeShowsHoursOnlyWhenNeeded_data()
+{
+    QTest::addColumn<quint32>("milliseconds");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("start") << 0u << QStringLiteral("00:00");
+    QTest::newRow("part of a second") << 999u << QStringLiteral("00:00");
+    QTest::newRow("seconds") << 5000u << QStringLiteral("00:05");
+    QTest::newRow("last before an hour") << 3599999u << QStringLiteral("59:59");
+    QTest::newRow("an hour") << 3600000u << QStringLiteral("1:00:00");
+    QTest::newRow("hours") << 3723000u << QStringLiteral("1:02:03");
+    QTest::newRow("past a day") << 90000000u << QStringLiteral("25:00:00");
+}
+
+void VehicleCameraControlTest::_testRecordTimeShowsHoursOnlyWhenNeeded()
+{
+    QFETCH(quint32, milliseconds);
+    QFETCH(QString, expected);
+
+    QCOMPARE(MavlinkCameraControlInterface::recordTimeToString(milliseconds), expected);
+}
 
 void VehicleCameraControlTest::_testNameFieldReadIsBounded()
 {
@@ -519,12 +542,60 @@ void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
     // And the fresh settings update QGC's stale zoom level
     QVERIFY_TRUE_WAIT(qFuzzyCompare(camera->zoomLevel(), 50.0), TestTimeout::longMs());
 
-    // Continuous zoom (start/stop) must trigger a refresh as well
-    const int baselineAfterSetZoom = settingsRequestCount();
+    // A continuous zoom moves the level for as long as it runs: QGC keeps showing where it has got to, not only the
+    // level the camera had once the zoom started
     camera->startZoom(1);
+    QVERIFY_TRUE_WAIT(camera->zoomLevel() > 50.0, TestTimeout::longMs());
+    const qreal firstLevel = camera->zoomLevel();
+    QTRY_VERIFY2_WITH_TIMEOUT(camera->zoomLevel() > firstLevel, "Zoom level not updated again while the continuous zoom runs", TestTimeout::mediumMs());
+
+    // Once the zoom stops, so do the requests
     camera->stopZoom();
-    QTRY_VERIFY2_WITH_TIMEOUT(
-        settingsRequestCount() > baselineAfterSetZoom, "QGC did not re-request CAMERA_SETTINGS after startZoom/stopZoom were accepted", TestTimeout::longMs());
+    int lastCount = settingsRequestCount();
+    QElapsedTimer quiet;
+    quiet.start();
+    const bool settled = QTest::qWaitFor(
+        [&] {
+            const int count = settingsRequestCount();
+            if (count != lastCount) {
+                lastCount = count;
+                quiet.restart();
+            }
+            return quiet.elapsed() > TestTimeout::shortMs();
+        },
+        TestTimeout::longMs());
+    QVERIFY2(settled, "QGC kept requesting CAMERA_SETTINGS after the continuous zoom stopped");
+}
+
+void VehicleCameraControlTest::_testZoomCommandNotDroppedWhilePreviousPending()
+{
+    auto* mockConfig = newMockConfiguration(QStringLiteral("CameraZoomPendingTest"));
+    mockConfig->setEnableCamera(true);
+    mockConfig->setCameraCaptureImage(true);
+    mockConfig->setCameraHasBasicZoom(true);
+
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
+
+    MavlinkCameraControlInterface* const camera = _firstCamera();
+    QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
+    QVERIFY(camera->hasZoom());
+    QTRY_VERIFY(!_vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_SET_CAMERA_ZOOM));
+
+    const auto zoomCommandCount = [this] { return _mockLink->receivedMavCommandCount(MAV_CMD_SET_CAMERA_ZOOM, MAV_COMP_ID_CAMERA); };
+    const int baseline = zoomCommandCount();
+
+    // A hold released before the camera has answered the start of its continuous zoom
+    camera->startZoom(1);
+    QVERIFY(_vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_SET_CAMERA_ZOOM));
+    camera->stopZoom();
+
+    QTRY_COMPARE_WITH_TIMEOUT(zoomCommandCount(), baseline + 2, TestTimeout::longMs());
+    mavlink_message_t message{};
+    QVERIFY(_mockLink->lastReceivedMavCommand(MAV_CMD_SET_CAMERA_ZOOM, message));
+    mavlink_command_long_t command{};
+    mavlink_msg_command_long_decode(&message, &command);
+    QCOMPARE(static_cast<int>(command.param1), static_cast<int>(ZOOM_TYPE_CONTINUOUS));
+    QCOMPARE(command.param2, 0.0f);
 }
 
 void VehicleCameraControlTest::_testExtraStreamsStartAndStop()

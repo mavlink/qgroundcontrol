@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+#include <utility>
+
 #include <QtCore/QSet>
 
 #include "MAVLinkLib.h"
@@ -279,6 +282,8 @@ private:
     /// start those of them it doesn't transmit: one command at a time, the next once the camera answered the last.
     void _syncStreams();
     void _sendStreamCommand(MAV_CMD command, quint8 streamID);
+    /// Sends MAV_CMD_SET_CAMERA_ZOOM, or holds it back until the camera has answered the zoom command before it.
+    void _sendZoomCommand(CAMERA_ZOOM_TYPE zoomType, float value);
 
     QStringList _loadExclusions(QDomNode option);
     QStringList _loadUpdates(QDomNode option);
@@ -329,6 +334,7 @@ protected:
     QTimer _streamStatusTimer;
     QTimer _cameraSettingsTimer;
     QTimer _cameraSettingsRefreshTimer;
+    QTimer _continuousZoomRefreshTimer;  ///< Keeps the zoom level current while a continuous zoom runs
     QTimer _storageInfoTimer;
     QmlObjectListModel _streams;
     QStringList _streamLabels;
@@ -340,6 +346,9 @@ protected:
     /// The camera has yet to answer a stream's start or stop command. The vehicle refuses a command to a component
     /// that it awaits the answer to the same command from, so the next one waits.
     bool _streamCommandPending = false;
+    /// The zoom command (type, value) to send once the camera answers the one it was sent before. Only the latest is
+    /// kept: a stop that the vehicle refused as a duplicate would leave a continuous zoom running.
+    std::optional<std::pair<CAMERA_ZOOM_TYPE, float>> _queuedZoomCommand;
     ThermalViewMode _thermalMode = THERMAL_BLEND;
     double _thermalOpacity = 85.0;
     bool _hasTrackingRectCapability = false;

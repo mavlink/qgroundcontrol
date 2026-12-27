@@ -1,6 +1,8 @@
 #include "MockLinkCamera.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QLoggingCategory>
@@ -16,7 +18,7 @@ QGC_LOGGING_CATEGORY(MockLinkCameraLog, "Comms.MockLink.MockLinkCamera")
 
 MockLinkCamera::MockLinkCamera(MockLink* mockLink, bool captureVideo, bool captureImage, bool hasModes, bool hasVideoStream, bool canCaptureImageInVideoMode,
                                bool canCaptureVideoInImageMode, bool hasBasicZoom, bool hasTrackingPoint, bool hasTrackingRectangle,
-                               MockConfiguration::CameraThermalStream thermalStream)
+                               MockConfiguration::CameraThermalStream thermalStream, bool hasDefinition)
     : _mockLink(mockLink)
     , _thermalStream(thermalStream)
 {
@@ -56,6 +58,22 @@ MockLinkCamera::MockLinkCamera(MockLink* mockLink, bool captureVideo, bool captu
     _cameras[0].cameraMode = CAMERA_MODE_IMAGE;
     if ((configuredFlags & CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM) && (configuredFlags & CAMERA_CAP_FLAGS_HAS_MODES)) {
         _cameras[0].cameraMode = CAMERA_MODE_VIDEO;
+    }
+
+    if (hasDefinition) {
+        // The defaults of MockLink.Camera.Definition.xml
+        const auto uint32Setting = [](const char* id, uint32_t value) {
+            CameraSetting setting{id, MAV_PARAM_EXT_TYPE_UINT32, {}};
+            memcpy(setting.value.data(), &value, sizeof(value));
+            return setting;
+        };
+        const auto floatSetting = [](const char* id, float value) {
+            CameraSetting setting{id, MAV_PARAM_EXT_TYPE_REAL32, {}};
+            memcpy(setting.value.data(), &value, sizeof(value));
+            return setting;
+        };
+        _cameras[0].settings = {
+            uint32Setting("CAM_EXPMODE", 0), floatSetting("CAM_SHUTTERSPD", 0.002f), uint32Setting("CAM_ISO", 200), floatSetting("CAM_EV", 0.0f), uint32Setting("CAM_APERTURE", 1)};
     }
 
     // Camera 2: photo-only (always CAPTURE_IMAGE only)
@@ -189,7 +207,14 @@ void MockLinkCamera::run10HzTasks()
 
 bool MockLinkCamera::handleMavlinkMessage(const mavlink_message_t& msg)
 {
-    if (msg.msgid != MAVLINK_MSG_ID_COMMAND_LONG) {
+    switch (msg.msgid) {
+    case MAVLINK_MSG_ID_COMMAND_LONG:
+        break;
+    case MAVLINK_MSG_ID_PARAM_EXT_REQUEST_LIST:
+    case MAVLINK_MSG_ID_PARAM_EXT_REQUEST_READ:
+    case MAVLINK_MSG_ID_PARAM_EXT_SET:
+        return _handleParamExt(msg);
+    default:
         return false;
     }
 
@@ -208,6 +233,91 @@ bool MockLinkCamera::handleMavlinkMessage(const mavlink_message_t& msg)
     }
 
     return _handleCameraCommand(request, targetCompId);
+}
+
+bool MockLinkCamera::_handleParamExt(const mavlink_message_t& msg)
+{
+    uint8_t targetCompId = 0;
+    QByteArray paramId;
+    int16_t paramIndex = -1;
+    mavlink_param_ext_set_t set{};
+    switch (msg.msgid) {
+    case MAVLINK_MSG_ID_PARAM_EXT_REQUEST_LIST:
+        targetCompId = mavlink_msg_param_ext_request_list_get_target_component(&msg);
+        break;
+    case MAVLINK_MSG_ID_PARAM_EXT_REQUEST_READ: {
+        mavlink_param_ext_request_read_t read{};
+        mavlink_msg_param_ext_request_read_decode(&msg, &read);
+        targetCompId = read.target_component;
+        paramIndex = read.param_index;
+        paramId = QByteArray(read.param_id, static_cast<qsizetype>(qstrnlen(read.param_id, sizeof(read.param_id))));
+        break;
+    }
+    case MAVLINK_MSG_ID_PARAM_EXT_SET:
+        mavlink_msg_param_ext_set_decode(&msg, &set);
+        targetCompId = set.target_component;
+        paramId = QByteArray(set.param_id, static_cast<qsizetype>(qstrnlen(set.param_id, sizeof(set.param_id))));
+        break;
+    default:
+        return false;
+    }
+    if (targetCompId < MAV_COMP_ID_CAMERA || targetCompId > MAV_COMP_ID_CAMERA6) {
+        return false;
+    }
+
+    QGCMutexLocker locker(_camerasMutex);
+    CameraState* cam = _findCamera(targetCompId);
+    if (!cam) {
+        return true;
+    }
+    const auto count = static_cast<uint16_t>(cam->settings.size());
+
+    if (msg.msgid == MAVLINK_MSG_ID_PARAM_EXT_REQUEST_LIST) {
+        for (uint16_t i = 0; i < count; i++) {
+            _sendParamExtValue(targetCompId, cam->settings.at(i), count, i);
+        }
+        return true;
+    }
+
+    qsizetype index = paramIndex;
+    if (index < 0) {
+        index = -1;
+        for (qsizetype i = 0; i < cam->settings.size(); i++) {
+            if (cam->settings.at(i).id == paramId) {
+                index = i;
+                break;
+            }
+        }
+    }
+
+    if (msg.msgid == MAVLINK_MSG_ID_PARAM_EXT_REQUEST_READ) {
+        if ((index >= 0) && (index < cam->settings.size())) {
+            _sendParamExtValue(targetCompId, cam->settings.at(index), count, static_cast<uint16_t>(index));
+        }
+        return true;
+    }
+
+    uint8_t result = PARAM_ACK_VALUE_UNSUPPORTED;
+    if ((index >= 0) && (cam->settings.at(index).type == set.param_type)) {
+        memcpy(cam->settings[index].value.data(), set.param_value, sizeof(set.param_value));
+        result = PARAM_ACK_ACCEPTED;
+    }
+    const char* const value = (index >= 0) ? cam->settings.at(index).value.data() : set.param_value;
+    mavlink_message_t ack{};
+    (void) mavlink_msg_param_ext_ack_pack_chan(_mockLink->vehicleId(), targetCompId, _mockLink->outgoingMavlinkChannel(), &ack, set.param_id, value, set.param_type, result);
+    _mockLink->respondWithMavlinkMessage(ack);
+    qCDebug(MockLinkCameraLog) << "PARAM_EXT_SET" << paramId << "result" << result;
+    return true;
+}
+
+void MockLinkCamera::_sendParamExtValue(uint8_t compId, const CameraSetting& setting, uint16_t count, uint16_t index)
+{
+    char paramId[MAVLINK_MSG_PARAM_EXT_VALUE_FIELD_PARAM_ID_LEN] = {};
+    memcpy(paramId, setting.id.constData(), static_cast<size_t>(qMin(setting.id.size(), static_cast<qsizetype>(sizeof(paramId)))));
+    mavlink_message_t msg{};
+    (void) mavlink_msg_param_ext_value_pack_chan(
+        _mockLink->vehicleId(), compId, _mockLink->outgoingMavlinkChannel(), &msg, paramId, setting.value.data(), setting.type, count, index);
+    _mockLink->respondWithMavlinkMessage(msg);
 }
 
 bool MockLinkCamera::streamTransmitted(uint8_t compId, uint8_t streamId)
@@ -420,15 +530,23 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
     case MAV_CMD_SET_CAMERA_ZOOM:
         if (cam->capFlags & CAMERA_CAP_FLAGS_HAS_BASIC_ZOOM) {
             // param2 is an absolute level for ZOOM_TYPE_RANGE and a direction for
-            // ZOOM_TYPE_STEP. Continuous zoom is not modeled.
+            // ZOOM_TYPE_STEP and ZOOM_TYPE_CONTINUOUS (0 stops a continuous zoom).
+            _advanceContinuousZoom(cam);
             switch (static_cast<int>(request.param1)) {
             case ZOOM_TYPE_RANGE:
+                cam->zoomDirection = 0;
                 cam->zoomLevel = request.param2;
                 qCDebug(MockLinkCameraLog) << "Camera" << targetCompId << "zoom set to" << cam->zoomLevel;
                 break;
             case ZOOM_TYPE_STEP:
+                cam->zoomDirection = 0;
                 cam->zoomLevel = std::clamp(cam->zoomLevel + (request.param2 * kZoomStepPercent), kZoomMinPercent, kZoomMaxPercent);
                 qCDebug(MockLinkCameraLog) << "Camera" << targetCompId << "zoom stepped to" << cam->zoomLevel;
+                break;
+            case ZOOM_TYPE_CONTINUOUS:
+                cam->zoomDirection = (request.param2 > 0) - (request.param2 < 0);
+                cam->zoomAdvancedMs = QDateTime::currentMSecsSinceEpoch();
+                qCDebug(MockLinkCameraLog) << "Camera" << targetCompId << "continuous zoom direction" << cam->zoomDirection << "from" << cam->zoomLevel;
                 break;
             default:
                 break;
@@ -448,6 +566,7 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
     case MAV_CMD_RESET_CAMERA_SETTINGS:
         cam->cameraMode = CAMERA_MODE_IMAGE;
         cam->zoomLevel = 1.0f;
+        cam->zoomDirection = 0;
         cam->focusLevel = NAN;
         cam->image_status = ImageCaptureIdle;
         cam->image_interval = 0.0f;
@@ -613,7 +732,12 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
     const int cameraIndex = compId - MAV_COMP_ID_CAMERA;
 
     const uint8_t vendorName[32] = "MockLink";
-    const char cameraDefinitionUri[MAVLINK_MSG_CAMERA_INFORMATION_FIELD_CAM_DEFINITION_URI_LEN] = {};
+    char cameraDefinitionUri[MAVLINK_MSG_CAMERA_INFORMATION_FIELD_CAM_DEFINITION_URI_LEN] = {};
+    const uint16_t definitionVersion = cam->settings.isEmpty() ? 0 : 1;
+    if (!cam->settings.isEmpty()) {
+        // Served by the autopilot's MockLinkFTP
+        (void) std::snprintf(cameraDefinitionUri, sizeof(cameraDefinitionUri), "mftp://[;comp=%d]%s", MAV_COMP_ID_AUTOPILOT1, kDefinitionPath);
+    }
     const QString model = QStringLiteral("MockCam %1").arg(cameraIndex + 1);
     QByteArray modelBA = model.toLocal8Bit();
     modelBA.resize(MAVLINK_MSG_CAMERA_INFORMATION_FIELD_MODEL_NAME_LEN);
@@ -631,7 +755,7 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
         1080,                 // resolution_v
         0,                    // lens_id
         cam->capFlags,        // flags
-        0,                    // cam_definition_version
+        definitionVersion,    // cam_definition_version
         cameraDefinitionUri,  // cam_definition_uri
         0,                    // gimbal_device_id
         0);                   // flags (reserved)
@@ -640,12 +764,24 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
     qCDebug(MockLinkCameraLog) << "Sent CAMERA_INFORMATION for compId:" << compId << "model:" << model;
 }
 
+void MockLinkCamera::_advanceContinuousZoom(CameraState* cam)
+{
+    if (cam->zoomDirection == 0) {
+        return;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const float elapsedSeconds = static_cast<float>(now - cam->zoomAdvancedMs) / 1000.0f;
+    cam->zoomLevel = std::clamp(cam->zoomLevel + (cam->zoomDirection * kZoomContinuousPercentPerSecond * elapsedSeconds), kZoomMinPercent, kZoomMaxPercent);
+    cam->zoomAdvancedMs = now;
+}
+
 void MockLinkCamera::_sendCameraSettings(uint8_t compId)
 {
-    const CameraState* cam = _findCamera(compId);
+    CameraState* const cam = _findCamera(compId);
     if (!cam) {
         return;
     }
+    _advanceContinuousZoom(cam);
 
     mavlink_message_t msg{};
     (void) mavlink_msg_camera_settings_pack_chan(

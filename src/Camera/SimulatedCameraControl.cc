@@ -54,7 +54,7 @@ SimulatedCameraControl::~SimulatedCameraControl()
 
 QString SimulatedCameraControl::recordTimeStr() const
 {
-    return QTime(0, 0).addMSecs(static_cast<int>(recordTime())).toString("hh:mm:ss");
+    return recordTimeToString(recordTime());
 }
 
 void SimulatedCameraControl::setCameraMode(CameraMode cameraMode)

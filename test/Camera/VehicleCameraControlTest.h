@@ -17,7 +17,9 @@ private slots:
     void cleanup() override;
 
     void _testCameraCapFlags();
+    UT_PARAMETERIZED_TEST(_testRecordTimeShowsHoursOnlyWhenNeeded);
     void _testZoomTriggersCameraSettingsRequest();
+    void _testZoomCommandNotDroppedWhilePreviousPending();
     void _testExtraStreamsStartAndStop();
     void _testThermalStreamStartsOnceNamed_data();
     void _testThermalStreamStartsOnceNamed();

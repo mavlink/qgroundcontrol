@@ -17,6 +17,7 @@ Item {
     property VideoManager videoManager: QGroundControl.videoManager
     /// VideoView's camera, which the user has track what they point at.
     property alias camera: videoStreaming.camera
+    property alias showFullScreenButton: videoStreaming.showFullScreenButton
 
     PipState {
         id:         videoPipState

@@ -305,12 +305,11 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     , _boardProductId(_mockConfig->boardProductId())
     , _firmwareVersion(_mockConfig->firmwareVersion())
     , _missionItemHandler(new MockLinkMissionItemHandler(this))
-    , _mockLinkCamera(
-          _enableCamera
-              ? new MockLinkCamera(this, _mockConfig->cameraCaptureVideo(), _mockConfig->cameraCaptureImage(), _mockConfig->cameraHasModes(), _mockConfig->cameraHasVideoStream(),
-                                   _mockConfig->cameraCanCaptureImageInVideoMode(), _mockConfig->cameraCanCaptureVideoInImageMode(), _mockConfig->cameraHasBasicZoom(),
-                                   _mockConfig->cameraHasTrackingPoint(), _mockConfig->cameraHasTrackingRectangle(), _mockConfig->cameraThermalStreamEnum())
-              : nullptr)
+    , _mockLinkCamera(_enableCamera ? new MockLinkCamera(this, _mockConfig->cameraCaptureVideo(), _mockConfig->cameraCaptureImage(), _mockConfig->cameraHasModes(),
+                                                         _mockConfig->cameraHasVideoStream(), _mockConfig->cameraCanCaptureImageInVideoMode(),
+                                                         _mockConfig->cameraCanCaptureVideoInImageMode(), _mockConfig->cameraHasBasicZoom(), _mockConfig->cameraHasTrackingPoint(),
+                                                         _mockConfig->cameraHasTrackingRectangle(), _mockConfig->cameraThermalStreamEnum(), _mockConfig->cameraHasDefinition())
+                                    : nullptr)
     , _mockLinkGimbal(_enableGimbal ? new MockLinkGimbal(this, _mockConfig->gimbalHasRollAxis(), _mockConfig->gimbalHasPitchAxis(), _mockConfig->gimbalHasYawAxis(),
                                                          _mockConfig->gimbalHasYawFollow(), _mockConfig->gimbalHasYawLock(), _mockConfig->gimbalHasRetract(),
                                                          _mockConfig->gimbalHasNeutral(), static_cast<uint8_t>(_mockConfig->gimbalDeviceId()))
@@ -2956,6 +2955,7 @@ MockLink* MockLink::_startMockLinkWorker(const QString& configName, MAV_AUTOPILO
     mockConfig->setVehicleType(vehicleType);
     mockConfig->setSendStatusText(options.testFlag(MockConfiguration::OptionSendStatusText));
     mockConfig->setEnableCamera(options.testFlag(MockConfiguration::OptionEnableCamera));
+    mockConfig->setCameraHasDefinition(options.testFlag(MockConfiguration::OptionCameraDefinition));
     mockConfig->setEnableGimbal(options.testFlag(MockConfiguration::OptionEnableGimbal));
     mockConfig->setEnableProximity(options.testFlag(MockConfiguration::OptionEnableProximity));
     mockConfig->setPreloadMission(options.testFlag(MockConfiguration::OptionPreloadMission));

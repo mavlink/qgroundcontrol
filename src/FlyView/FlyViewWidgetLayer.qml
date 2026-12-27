@@ -16,6 +16,12 @@ Item {
     property var    occluders:              _occluders
     property var    mapControl
     property var    viewer3DCameraController
+    /// The Fly View's information strip, which lies above the top right widgets, in this layer's coordinates.
+    property rect   infoStripRect:          Qt.rect(width, 0, 0, 0)
+
+    readonly property bool multiVehiclePanelInUse: topRightPanel.inUse
+    /// Where the information strip starts: below the terrain progress, which is above it
+    readonly property real infoStripTopMargin: terrainProgressHolder.height > 0 ? terrainProgressHolder.height + _toolsMargin : 0
 
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _planMasterController:  globals.planMasterControllerFlyView
@@ -30,7 +36,19 @@ Item {
     property bool   _showSingleVehicleUI:   true
 
     /// Width of the widgets in the top right corner. Unlike their occluder, it stays while full screen video hides them.
-    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : topRightColumnLayout.width
+    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : Math.max(topRightColumnLayout.width, infoStripRect.width, terrainProgressHolder.width)
+
+    function _uniteRects(a, b) {
+        if (a.width <= 0 || a.height <= 0) {
+            return b
+        }
+        if (b.width <= 0 || b.height <= 0) {
+            return a
+        }
+        const left = Math.min(a.x, b.x)
+        const top = Math.min(a.y, b.y)
+        return Qt.rect(left, top, Math.max(a.x + a.width, b.x + b.width) - left, Math.max(a.y + a.height, b.y + b.height) - top)
+    }
 
     FlyViewOccluders {
         id:         _occluders
@@ -42,7 +60,13 @@ Item {
                 return Qt.rect(topRightPanel.x, topRightPanel.y, topRightPanel.width, topRightPanel.height)
             }
             const column = topRightColumnLayout
-            return column.visible ? Qt.rect(column.x, column.y, column.width, column.childrenRect.height) : Qt.rect(_root.width, 0, 0, 0)
+            const terrain = terrainProgressHolder
+            let rect = _root.infoStripRect
+            if (column.visible) {
+                rect = _root._uniteRects(rect, Qt.rect(column.x, column.y, column.width, column.childrenRect.height))
+            }
+            rect = _root._uniteRects(rect, Qt.rect(terrain.x, terrain.y, terrain.width, terrain.height))
+            return rect.width > 0 && rect.height > 0 ? rect : Qt.rect(_root.width, 0, 0, 0)
         }
         bottomRight: {
             const row = bottomRightRowLayout
@@ -66,9 +90,25 @@ Item {
         maximumHeight:          parent.height - (bottomRightRowLayout.height + _margins * 4)
     }
 
+    // Above the information strip. Its size follows TerrainProgress, which shows and hides itself.
+    Item {
+        id:                 terrainProgressHolder
+        anchors.top:        parent.top
+        anchors.right:      parent.right
+        width:              terrainProgress.visible ? terrainProgress.implicitWidth : 0
+        height:             terrainProgress.visible ? terrainProgress.implicitHeight : 0
+        visible:            !topRightPanel.visible
+
+        TerrainProgress {
+            id:             terrainProgress
+            anchors.fill:   parent
+        }
+    }
+
     FlyViewTopRightColumnLayout {
         id:                 topRightColumnLayout
         anchors.top:        parent.top
+        anchors.topMargin:  infoStripRect.height > 0 ? infoStripRect.y + infoStripRect.height + _toolsMargin : infoStripTopMargin
         anchors.right:      parent.right
         spacing:            _layoutSpacing
         visible:           !topRightPanel.visible
@@ -196,5 +236,16 @@ Item {
         controller:         _root.viewer3DCameraController
         autoHide:           true
         visible:            !ScreenTools.isTinyScreen && QGroundControl.corePlugin.options.flyView.showMapScale && QGCViewer3DManager.displayMode === QGCViewer3DManager.View3D && !!_root.viewer3DCameraController
+    }
+
+    // Placed where the map controls are, while the video has the full view
+    FlyViewCameraZoomControl {
+        objectName:         "cameraZoomControl"
+        anchors.left:       toolStrip.right
+        anchors.leftMargin: _toolsMargin
+        anchors.top:        parent.top
+        z:                  QGroundControl.zOrderWidgets
+        camera:             _root._activeVehicle && _root._activeVehicle.cameraManager ? _root._activeVehicle.cameraManager.currentCameraInstance : null
+        visible:            !!camera && camera.hasZoom && !QGroundControl.videoManager.fullScreen && !!_root.mapControl && _root.mapControl.pipState.state === _root.mapControl.pipState.pipState
     }
 }
