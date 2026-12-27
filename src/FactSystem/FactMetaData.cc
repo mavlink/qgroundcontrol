@@ -18,6 +18,24 @@ QGC_LOGGING_CATEGORY(FactMetaDataLog, "FactSystem.FactMetaData")
 // width of unsigned int. Keep this in sync with the shift in createFromJsonObject.
 static constexpr int kMaxBitmaskIndex = std::numeric_limits<unsigned int>::digits - 1;
 
+/// The fewest decimal places that show \a increment in full, allowing for one that was read as a float.
+/// kUnknownDecimalPlaces if there are more than anyone would choose for a step.
+static int decimalPlacesToShowInFull(double increment)
+{
+    constexpr int kMaxIncrementDecimalPlaces = 9;
+    constexpr double kFloatTolerance = 1e-6;
+
+    double scaled = fabs(increment);
+    for (int places = 0; places <= kMaxIncrementDecimalPlaces; places++) {
+        const double rounded = round(scaled);
+        if ((rounded >= 1.0) && (fabs(scaled - rounded) <= (scaled * kFloatTolerance))) {
+            return places;
+        }
+        scaled *= 10.0;
+    }
+    return FactMetaData::kUnknownDecimalPlaces;
+}
+
 // Built in translations for all Facts
 // clang-format off
 const FactMetaData::BuiltInTranslation_s FactMetaData::_rgBuiltInTranslations[] = {
@@ -1180,7 +1198,11 @@ int FactMetaData::decimalPlaces() const
 
     // First determine decimal places from increment
     double increment = _rawTranslator(this->rawIncrement()).toDouble();
-    if (!qIsNaN(increment)) {
+    if (increment == this->rawIncrement()) {
+        incrementDecimalPlaces = decimalPlacesToShowInFull(increment);
+    }
+    if (!qIsNaN(increment) && (incrementDecimalPlaces == kUnknownDecimalPlaces)) {
+        // Converted to other units an increment is rarely a round number, so go by its size
         double integralPart;
 
         // Get the fractional part only

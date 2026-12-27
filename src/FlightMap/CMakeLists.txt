@@ -15,6 +15,7 @@ qt_add_qml_module(
         MapItems/SplitIndicator.qml
         Widgets/CameraPanel.qml
         Widgets/CameraPanelCameraPage.qml
+        Widgets/CameraPanelCameraSetting.qml
         Widgets/CameraPanelGimbalPage.qml
         Widgets/CameraPanelVideoPage.qml
         Widgets/CenterMapDropButton.qml

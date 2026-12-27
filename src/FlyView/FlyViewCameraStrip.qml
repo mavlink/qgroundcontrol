@@ -283,7 +283,7 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 caption: root._gimbal && root._gimbalController.gimbals.count > 1
                          ? qsTr("Gimbal %1-%2").arg(root._gimbal.managerCompid.valueString).arg(root._gimbal.deviceId.valueString) : qsTr("Gimbal")
-                value: !root._gimbal ? "" : (root._gimbal.retracted ? qsTr("Retracted") : (root._gimbal.yawLock ? qsTr("Yaw Lock") : qsTr("Yaw Follow")))
+                value: !root._gimbal ? "" : (root._gimbal.retracted ? qsTr("Retracted") : (root._gimbal.yawLock ? qsTr("Hold Heading") : qsTr("Follow Vehicle")))
                 valueObjectName: "flyViewCameraStrip_gimbal"
                 tab: CameraPanel.Tab.Gimbal
                 visible: root._infoShown && !!root._gimbal

@@ -7,6 +7,9 @@ import QGroundControl.Controls
 Slider {
     property bool zeroCentered: false ///< Value indicator starts display from zero instead of min value
     property bool displayValue: false ///< true: Show value on handle
+    property int valueDecimalPlaces: to <= 1 ? 1 : 0 ///< Of the value on the handle
+    /// The value on the handle: while dragged, the one that letting go would set
+    readonly property string valueText: (pressed ? valueAt(position) : value).toFixed(valueDecimalPlaces)
     property bool showBoundaryValues: false ///< true: Show min/max values at slider ends
 
     id: control
@@ -50,15 +53,29 @@ Slider {
         y: control.horizontal ?
                control.topPadding + control.availableHeight / 2 - height / 2 :
                control.topPadding + control.visualPosition * (control.availableHeight - height)
-        implicitWidth: _radius * 2
+        // As wide as the range needs rather than the value, so that it keeps its size while dragged
+        implicitWidth: control.displayValue ? Math.max(_radius * 2, Math.ceil(Math.max(fromMetrics.width, toMetrics.width)) + _radius) : _radius * 2
         implicitHeight: _radius * 2
         color: qgcPal.accent
         radius: _radius
 
         property real _radius: ScreenTools.defaultFontPixelHeight / 2
 
+        TextMetrics {
+            id: fromMetrics
+            font: valueLabel.font
+            text: control.from.toFixed(control.valueDecimalPlaces)
+        }
+
+        TextMetrics {
+            id: toMetrics
+            font: valueLabel.font
+            text: control.to.toFixed(control.valueDecimalPlaces)
+        }
+
         Label {
-            text: control.value.toFixed(control.to <= 1 ? 1 : 0)
+            id: valueLabel
+            text: control.valueText
             visible: control.displayValue
             anchors.centerIn: parent
             font.family: ScreenTools.normalFontFamily

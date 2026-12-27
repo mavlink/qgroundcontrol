@@ -5,7 +5,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.VideoManager
 
-/// The Video tab of CameraPanel: the health of the video sources and how their video is shown
+/// The Video tab of CameraPanel: how the video is shown and the health of its sources
 ColumnLayout {
     id: root
 
@@ -16,6 +16,10 @@ ColumnLayout {
     readonly property bool _thermalBlend: !!camera && camera.thermalMode === MavlinkCameraControlInterface.THERMAL_BLEND
 
     spacing: ScreenTools.defaultFontPixelHeight / 2
+
+    VideoDisplaySettingsGroup {
+        objectName: "cameraPanel_videoDisplay"
+    }
 
     VideoSourceStats {
         Layout.fillWidth: true
@@ -51,10 +55,6 @@ ColumnLayout {
                 onMoved: root.camera.thermalOpacity = value
             }
         }
-    }
-
-    VideoDisplaySettingsGroup {
-        objectName: "cameraPanel_videoDisplay"
     }
 
     RowLayout {

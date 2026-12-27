@@ -1,0 +1,34 @@
+{
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "photoCaptureMode",
+            "shortDesc": "Whether the shutter takes one photo or starts a time lapse",
+            "type": "uint32",
+            "enumStrings": "Single,Time Lapse",
+            "enumValues": "0,1",
+            "default": 0,
+            "label": "Photo Capture Mode"
+        },
+        {
+            "name": "photoLapse",
+            "shortDesc": "Interval",
+            "longDesc": "Time between the photos of a time lapse.",
+            "type": "double",
+            "default": 1,
+            "min": 1,
+            "max": 60,
+            "increment": 1,
+            "units": "s",
+            "label": "Time Lapse Interval"
+        },
+        {
+            "name": "photoLapseCount",
+            "shortDesc": "Number of photos in a time lapse, 0 for no limit",
+            "type": "uint32",
+            "default": 0,
+            "label": "Time Lapse Photo Count"
+        }
+    ]
+}

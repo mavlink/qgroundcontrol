@@ -64,8 +64,6 @@ class MavlinkCameraControlInterface : public FactGroup
     Q_PROPERTY(qreal               focusLevel            READ focusLevel            WRITE setFocusLevel       NOTIFY focusLevelChanged)
     Q_PROPERTY(QStringList         activeSettings        READ activeSettings                                  NOTIFY activeSettingsChanged)
     Q_PROPERTY(StorageStatus       storageStatus         READ storageStatus                                   NOTIFY storageStatusChanged)
-    Q_PROPERTY(qreal               photoLapse            READ photoLapse            WRITE setPhotoLapse       NOTIFY photoLapseChanged)
-    Q_PROPERTY(int                 photoLapseCount       READ photoLapseCount       WRITE setPhotoLapseCount  NOTIFY photoLapseCountChanged)
     Q_PROPERTY(PhotoCaptureMode    photoCaptureMode      READ photoCaptureMode      WRITE setPhotoCaptureMode NOTIFY photoCaptureModeChanged)
     Q_PROPERTY(int                 currentStream         READ currentStream         WRITE setCurrentStream    NOTIFY currentStreamChanged)
     Q_PROPERTY(bool                autoStream            READ autoStream                                      NOTIFY autoStreamChanged)
@@ -211,11 +209,7 @@ public:
     virtual int compID() const = 0;
     virtual bool isBasic() const = 0;
 
-    virtual PhotoCaptureMode photoCaptureMode() const { return _photoCaptureMode; }
-
-    virtual qreal photoLapse() const { return _photoLapse; }
-
-    virtual int photoLapseCount() const { return _photoLapseCount; }
+    virtual PhotoCaptureMode photoCaptureMode() const { return PHOTO_CAPTURE_SINGLE; }
 
     virtual CameraMode cameraMode() const { return _cameraMode; }
 
@@ -267,8 +261,6 @@ public:
     virtual void setFocusLevel(qreal level) = 0;
     virtual void setCameraMode(CameraMode cameraMode) = 0;
     virtual void setPhotoCaptureMode(PhotoCaptureMode mode) = 0;
-    virtual void setPhotoLapse(qreal interval) = 0;
-    virtual void setPhotoLapseCount(int count) = 0;
 
     virtual TrackingState trackingState() const = 0;
 
@@ -305,8 +297,6 @@ signals:
     void videoCaptureStatusChanged();
     void photoCaptureStatusChanged();
     void photoCaptureModeChanged();
-    void photoLapseChanged();
-    void photoLapseCountChanged();
     void cameraModeChanged();
     void activeSettingsChanged();
     void storageFreeChanged();
@@ -366,8 +356,5 @@ protected:
     CameraMode _cameraMode = CAM_MODE_UNDEFINED;
     VideoCaptureStatus _videoCaptureStatusValue = VIDEO_CAPTURE_STATUS_STOPPED;
     PhotoCaptureStatus _photoCaptureStatusValue = PHOTO_CAPTURE_IDLE;
-    PhotoCaptureMode _photoCaptureMode = PHOTO_CAPTURE_SINGLE;
-    qreal _photoLapse = 1.0;
-    int _photoLapseCount = 0;
     QTimer _videoRecordTimeUpdateTimer;
 };

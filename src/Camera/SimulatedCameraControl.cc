@@ -248,10 +248,5 @@ void SimulatedCameraControl::setPhotoCaptureMode(MavlinkCameraControlInterface::
 {
     if (photoCaptureMode == PHOTO_CAPTURE_TIMELAPSE) {
         qCWarning(SimulatedCameraControlLog) << "Time lapse capture not supported by simulated camera";
-        return;
-    }
-    if (_photoCaptureMode != photoCaptureMode) {
-        _photoCaptureMode = photoCaptureMode;
-        emit photoCaptureModeChanged();
     }
 }

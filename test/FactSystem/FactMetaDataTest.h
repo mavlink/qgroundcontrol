@@ -37,4 +37,5 @@ private slots:
     void _maxStringLengthValidation_test();
     void _commentKeyAccepted_test();
     void _unknownKeyRejected_test();
+    UT_PARAMETERIZED_TEST(_decimalPlacesFromIncrement);
 };
