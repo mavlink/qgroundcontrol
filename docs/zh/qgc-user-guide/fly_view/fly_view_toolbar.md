@@ -17,16 +17,20 @@ Next are multiple toolbar indicators for vehicle status. 每个工具栏指示�
 
 ### Flight Status <img src="../../../assets/fly/toolbar/main_status_indicator.png" alt="Flight Status indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
-飞行状态指示器显示载具是否可以飞行。它可以是下列状态之一：
+The Flight Status indicator shows an icon for the type of the connected vehicle. The color behind it shows whether the vehicle is ready to fly or not. Click the icon to open the dropdown, which shows the status as text at the top. The vehicle can be in one of the following states:
 
-- **准备好飞速** (_绿色背景) - 载具已准备就绪。
-- **准备好飞行** (_黄色背景) - 载具已准备好在当前飞行模式下飞行。但有些警告可能造成问题。
+- **Ready** (_green background_) - Vehicle is ready to fly
+- **Ready** (_yellow background_) - Vehicle is ready to fly in the current flight mode. 但有些警告可能造成问题。
 - **Not Ready** (_red background_) - Vehicle reports that it would not arm, an enforced [Pre-Flight Checklist](fly_tools.md#preflight_checklist) is incomplete, or, for vehicles which report neither, a sensor is unhealthy or vehicle setup is incomplete.
 - **Not Ready** (_yellow background_) - QGroundControl is still syncing with the vehicle after connecting, waiting for the vehicle's first health and arming check report, or the vehicle's health report does not cover the current flight mode.
-- **解锁** - 载具已解锁并准备起飞。
+- **解锁** - 载具已解锁并准备起飞。 An **Armed** badge is shown on the icon while the vehicle is on the ground.
 - **飞行** - 载具在空中飞行和飞行中。
 - **着陆** - 载具正在着陆。
-- **通信丢失** - QGroundControl已失去与载具的通信。
+- **Comms Lost** (_red background_) - QGroundControl has lost communication with the vehicle. This status is also shown as text next to the icon.
+
+While armed, flying or landing the background is green, yellow if there are warnings or the vehicle's readiness is not known, or red if the vehicle reports a problem that would prevent arming.
+
+When no vehicle is connected, the indicator shows **Disconnected - Click to manually connect** instead of an icon.
 
 When the vehicle reports that it would not accept them, **Arm**, **Takeoff** and **Start Mission** are shown disabled. Takeoff and Start Mission are checked against the flight mode they use, so they can be disabled while the vehicle is ready to arm in its current mode.
 
@@ -36,7 +40,7 @@ The Flight Status indicator dropdown fills the window and also gives you access 
 - **Disarm** - Disarming a vehicle stops the motors. For aircraft it is only available when the vehicle is on the ground. 一般来说，你无需明确进行锁定操作，因为飞行器会在着陆后自动锁定，或者如果在解锁后若未起飞，不久后也会自动锁定。
 - **Emergency Stop** - Replaces **Disarm** while an aircraft is flying. It is a red button which you must press and hold to confirm. It stops the motors while in the air. 仅供紧急情况使用，你的飞行器会坠毁！ Ground vehicles and submarines keep the normal **Disarm** button.
 - **Force Arm** - Arms the vehicle while bypassing pre-arm checks. Only shown when **Allow Force Arm** is enabled in [Fly View Settings](../settings_view/fly_view.md).
-- **Reboot Vehicle** - Shown at the right when the vehicle needs a reboot (see [Vehicle Reboot Required](#vehicle-reboot-required)).
+- **Reboot Vehicle** - Shown when the vehicle needs a reboot (see [Vehicle Reboot Required](#vehicle-reboot-required)).
 - **Firmware update available** - Shown when the vehicle is not running the latest stable firmware (see [Firmware Update Available](#firmware-update-available)).
 - **Vehicle Messages** - The messages sent by the vehicle. Unread messages are shown in bold. Use **Mark as Read** to mark them all as read, or **Clear** to delete them.
 
@@ -46,7 +50,7 @@ The Flight Status indicator dropdown fills the window and also gives you access 
 
 #### Acknowledging Warnings
 
-With PX4 health and arming checks, press **Acknowledge All Warnings** on the **Overall Status** tab once you have reviewed the warnings, for example high wind or magnetic interference. Acknowledged warnings stay in the list, dimmed and marked **Acknowledged**, but no longer count toward the **Warning** status label or the yellow **Ready To Fly** background, so a new warning still gets your attention.
+With PX4 health and arming checks, press **Acknowledge All Warnings** on the **Overall Status** tab once you have reviewed the warnings, for example high wind or magnetic interference. Acknowledged warnings stay in the list, dimmed and marked **Acknowledged**, but no longer count toward the **Warning** status label or the yellow **Ready** background, so a new warning still gets your attention.
 
 An acknowledgement is kept while the warning persists, even if values in its message (such as the wind speed) change or you switch flight modes. It is cleared if the warning becomes an error or is resolved, so the warning shows again if it comes back. Errors cannot be acknowledged, and acknowledging never affects whether the vehicle can arm. Acknowledgements are not kept after the vehicle disconnects.
 
@@ -62,7 +66,7 @@ An acknowledgement is kept while the warning persists, even if values in its mes
 
 ![Flight Status badges](../../../assets/fly/toolbar/main_status_indicator_badges.png)
 
-Small badges can appear at the top right of the Flight Status indicator: a blue update icon when newer stable vehicle firmware is available, an orange power icon when the vehicle needs a reboot, and a status label showing the most severe issue across the dropdown tabs. Click the indicator to open the dropdown and act on them.
+Small badges can appear along the top of the Flight Status indicator: a blue update icon when newer stable vehicle firmware is available, an **Armed** badge while the vehicle is armed on the ground, an orange **Reboot** badge when the vehicle needs a reboot, and a status label showing the most severe issue across the dropdown tabs. Click the indicator to open the dropdown and act on them.
 
 While QGroundControl is still loading the vehicle's parameters, plan and other information after connecting, a **Vehicle Sync** badge (_yellow_) replaces all of the other badges. Progress is shown as a line along the bottom of the toolbar. **Arm**, **Takeoff** and **Start Mission** are disabled until the sync completes, and joystick **Arm** and **Toggle Arm** buttons will not arm the vehicle. **Force Arm** is not locked out by the sync.
 
@@ -82,30 +86,39 @@ Critical messages are also shown in a **Vehicle Alert** popup below the toolbar.
 
 #### Vehicle Reboot Required
 
-Some parameter changes and sensor calibrations only take effect after the vehicle reboots. When you make such a change an orange power icon is shown next to the status label, and stays there until the vehicle is rebooted. You can make several changes and reboot once at the end.
+Some parameter changes and sensor calibrations only take effect after the vehicle reboots. When you make such a change an orange **Reboot** badge is shown next to the status label, and stays there until the vehicle is rebooted. You can make several changes and reboot once at the end.
 
 When a parameter change needs a reboot, a message also reminds you that the change will not take effect until the vehicle is rebooted. The message is not repeated for further changes made within 2 minutes.
 
-To reboot, open the Flight Status dropdown and press and hold **Reboot Vehicle** on the right. The vehicle can only be rebooted while disarmed. If it is armed, the button is replaced by a reminder to disarm first.
+To reboot, open the Flight Status dropdown and press and hold **Reboot Vehicle**. The vehicle can only be rebooted while disarmed. If it is armed, the button is replaced by a reminder to disarm first.
 
 #### Firmware Update Available
 
-When the vehicle connects, QGroundControl checks whether it is running the latest stable firmware release. The check only applies to official (non-development) firmware. If a newer stable release is available a blue update icon is shown at the top right of the Flight Status indicator, and the dropdown shows the current and latest stable versions.
+When the vehicle connects, QGroundControl checks whether it is running the latest stable firmware release. The check only applies to official (non-development) firmware. If a newer stable release is available a blue update icon is shown at the top of the Flight Status indicator, and the dropdown shows the current and latest stable versions.
 
 A message about the out of date firmware is shown once for each new stable release. Press **Acknowledge and Hide** in the dropdown to hide the update icon. It stays hidden, across reconnects and restarts, until a newer stable release is available. The dropdown still shows the version information.
 
 To update the firmware use [Vehicle Configuration > Firmware](../setup_view/firmware.md).
+
+If the vehicle runs firmware older than the [minimum supported version](../getting_started/supported_firmware.md), a separate warning is shown each time it connects.
 
 ### GPS <img src="../../../assets/fly/toolbar/gps_indicator.png" alt="GPS indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
 The GPS indicator shows satellite and GNSS status in the toolbar, and the dropdown provides additional GPS details.
 
 While the vehicle reports GPS, the indicator shows its satellite count and HDOP. Otherwise it shows the connected [GNSS receiver](../settings_view/gnss_receiver.md): the satellites it uses and its fix, or the state of a configured base station.
-A vertical _RTK_ label appears while corrections for vehicles are configured or flowing (orange while they are awaited), and _GNSS_ while only a GNSS receiver is connected; the label turns orange when the receiver reports jamming, spoofing or an antenna fault.
+The vertical label shows _RTK_ for a fixed RTK solution and _Float_ for a float solution, even if corrections reach the vehicle independently of QGC.
+With corrections enabled, other vehicle fixes show _GNSS_ in orange. The label also turns orange while waiting for corrections or when the active vehicle's high-latency primary link prevents forwarding.
+Without vehicle GPS telemetry, _RTK_ indicates a configured correction source and _GNSS_ indicates a connected receiver without corrections.
+If the main receiver is disconnected, the indicator can show the [position receiver](../settings_view/gnss_receiver.md#position_receiver)'s satellites and fix.
+When both ground receivers are connected, the main receiver takes priority.
+Either ground receiver can turn the label orange by reporting jamming, spoofing, or an antenna fault.
 
 When the vehicle reports GPS resilience telemetry (authentication, spoofing, or jamming state), icons next to the indicator show the worse of the vehicle's GPS receivers, and the dropdown lists the state of each receiver that reports it.
 
-The dropdown also shows the GNSS receiver status, the correction stream sent to vehicles, the NTRIP connection with a **Connect** button once a caster is configured, and the ground station position. Expand it for the [GNSS Receiver](../settings_view/gnss_receiver.md#receiver) settings.
+The dropdown also shows the status of each enabled ground receiver, the selected correction stream, the NTRIP connection with a **Connect** button once a caster is configured, and the ground station position.
+The correction stream lists RTCM message types, counts, rates, observed constellations, and the distance to the base station when known. Open [RTK Corrections](../settings_view/ntrip_rtk.md) for the base coordinates.
+Expand the dropdown for the [GNSS Receiver](../settings_view/gnss_receiver.md#receiver) settings.
 
 ### Video
 
@@ -122,6 +135,10 @@ The Video indicator appears while a video source is set up, whether its video pl
 ### Remote ID <img src="../../../assets/fly/toolbar/remote_id_indicator.png" alt="Remote ID indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 
 The Remote ID indicator appears when Remote ID is available on the active vehicle. Its color indicates overall Remote ID health, and the dropdown shows Remote ID status details.
+If **Operator Location** is red, the reason is shown below the flags. Select the flag to open its settings.
+
+To declare an emergency for the active vehicle, press and hold **EMERGENCY** in the dropdown for about a second.
+Remote ID then broadcasts the **Emergency Text** from the [Remote ID settings](../settings_view/remote_id.md#self-id). To cancel it, press and hold **Clear Emergency** for 3 seconds.
 
 ### ESC <img src="../../../assets/fly/toolbar/esc_indicator.png" alt="ESC indicator" style="height: 1.15em; vertical-align: text-bottom;" />
 

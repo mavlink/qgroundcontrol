@@ -5,11 +5,7 @@ ArduSub가 제대로 작동하려면 모터가 올바르게 설정되어야 합�
 ROV를 방금 조립했다면 먼저 **수동 테스트** 섹션에서 추진기가 올바른 출력에 연결되었는 지 확인하십시오.
 각 슬라이더를 드래그하여 표시된 프레임에 따라 _올바른 모&#xD130;_&#xAC00; 회전하는 지 확인합니다.
 
-추진기가 적절한 출력에 연결되면, [자동 방향 감지](#automatic)(ArduSub 4.0에서 권장) 또는 [수동 테스트](#manual)로 _정확한 방향_(정방향/역방향)을 확인할 수 있습니다.
-
-:::info
-[수동 테스트](#manual)는 ArduSub 3.5까지 지원되며, ArduSub 4.0은 [수동 테스트](#manual)와 [자동 방향 감지](#automatic)를 모두 지원합니다.
-:::
+Once you know that the thrusters are connected to the proper outputs you can check for _correct direction_ (forward/reverse) using either [automatic direction detection](#automatic) (recommended) or the [manual test](#manual).
 
 ## 수동 테스트 {#manual}
 
@@ -27,7 +23,7 @@ ArduSub 모터 설정에서 각각의 모터를 테스트할 수 있습니다.
 
 ## 자동 방향 감지 {#automatic}
 
-Ardusub 4.0 이상 버전에서는 모터 방향의 자동 감지를 지원합니다.
+ArduSub can detect the motor directions automatically.
 이것은 각 모터에 펄스를 적용하고 프레임이 예상대로 반응하는 지 확인하고 필요한 경우 모터를 반대로 하여 작동합니다.
 이 과정은 약 1분 정도 걸립니다.
 

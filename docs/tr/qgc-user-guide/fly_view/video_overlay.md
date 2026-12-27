@@ -1,6 +1,7 @@
 # Video Overlay
 
 When QGroundControl is recording a video stream to a file, it will also export a subtitle file with telemetry data that can be used to overlay the telemetry on the video during playback. Whichever telemetry values are selected for display in the telemetry [values widget](instrument_panel.md) will also be exported to the overlay. The overlay values are updated at 1Hz, and each update carries the date and time it was taken, shown at the top left of the video.
+To record without it, turn off **Save Telemetry Subtitles** in [Application Settings > Video](../settings_view/video.md#local-video-storage).
 
 Seçilen değerler ekran kullanımını optimize etmek için 3 sütun halinde düzenlenmiştir.
 

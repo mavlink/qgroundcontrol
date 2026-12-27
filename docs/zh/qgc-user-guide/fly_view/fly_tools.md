@@ -9,7 +9,7 @@ Safety-critical actions (takeoff, land, RTL, etc.) require confirmation before t
 飞行前自动核对表可以用来进行标准检查，检查车辆配置正确，可以安全飞行。
 
 To view the checklist, first enable it by navigating to [Application Settings > General > Fly View](../settings_view/general.md) and selecting the **Use preflight checklist** checkbox.
-The checklist is then available on the **Pre-Flight Checklist** tab of the main status dropdown (click the status text at the left of the toolbar).
+The checklist is then available on the **Pre-Flight Checklist** tab of the main status dropdown (click the vehicle icon at the left of the toolbar).
 The dropdown opens on this tab until the checklist has passed.
 
 完成每项测试后，在用户界面上选择该项，将其标记为已完成。

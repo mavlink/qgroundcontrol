@@ -3,8 +3,7 @@
 [![Discuss](https://img.shields.io/badge/discuss-px4-ff69b4.svg)](http://discuss.px4.io/c/qgroundcontrol/qgroundcontrol-usage)
 [![Discuss](https://img.shields.io/badge/discuss-ardupilot-ff69b4.svg)](http://discuss.ardupilot.org/c/ground-control-software/qgroundcontrol)
 
-_QGroundControl_ 向PX4 或 ArduPilot 驱动的载具平台提供了全方位的飞行控制接口和载具设置接口。 它为初学者提供了方便直接的使用方法，同时仍然为有经验的用户提供高端功能支持。
-它为初学者提供了方便直接的使用方法，同时仍然为有经验的用户提供高端功能支持。
+_QGroundControl_ 向PX4 或 ArduPilot 驱动的载具平台提供了全方位的飞行控制接口和载具设置接口。 它为初学者提供了方便直接的使用方法，同时仍然为有经验的用户提供高端功能支持。它为初学者提供了方便直接的使用方法，同时仍然为有经验的用户提供高端功能支持。
 
 **主要特性：**
 
@@ -26,6 +25,7 @@ If you are using the stable release, see the [Stable V5.1 docs](https://docs.qgr
 
 - **[What's New](getting_started/whats_new.md)** — Changes since the last stable release.
 - **[Download & Install](getting_started/download_and_install.md)** — Get QGroundControl on your platform.
+- **[Supported Firmware Versions](getting_started/supported_firmware.md)** — Minimum PX4 and ArduPilot versions.
 - **[UI Overview](getting_started/ui_overview.md)** — A quick tour of the main views.
 - **[First Flight Guide](getting_started/quick_start.md)** — Connect, verify, and fly.
 
