@@ -678,6 +678,7 @@ ApplicationWindow {
     function showIndicatorDrawer(drawerComponent, indicatorItem) {
         indicatorDrawer.sourceComponent = drawerComponent
         indicatorDrawer.indicatorItem = indicatorItem
+        indicatorDrawer.updateItemTop()
         indicatorDrawer.open()
     }
 
@@ -698,7 +699,7 @@ ApplicationWindow {
     Popup {
         id:             indicatorDrawer
         x:              calcXPosition()
-        y:              _top
+        y:              _above ? Math.max(_top, _bottom - height) : _top
         leftInset:      0
         rightInset:     0
         topInset:       0
@@ -714,7 +715,13 @@ ApplicationWindow {
 
         property bool _expanded:    false
         property real _margins:     ScreenTools.defaultFontPixelHeight / 4
-        property real _top:         calcYPosition()
+        // The drawer opens beside the item, which stays in view: below it or above it, where there is more room.
+        // A drawer too tall for the room there scrolls.
+        property real _itemTop:     0
+        property real _itemBottom:  _itemTop + (indicatorItem ? indicatorItem.height : 0)
+        property bool _above:       _itemTop - ScreenTools.toolbarHeight > mainWindow.contentItem.height - _itemBottom
+        property real _top:         Math.max(ScreenTools.toolbarHeight, _above ? 0 : _itemBottom) + _margins
+        property real _bottom:      (_above ? _itemTop : mainWindow.contentItem.height) - _margins
         property bool _fillWindow:  indicatorDrawerLoader.item ? indicatorDrawerLoader.item.fillWindow === true : false
 
         function calcXPosition() {
@@ -729,15 +736,16 @@ ApplicationWindow {
             }
         }
 
-        // Below the item, which stays in view: a drawer too tall for the room there scrolls. An item in the lower half
-        // of the window leaves too little room, so its drawer drops from the toolbar.
-        function calcYPosition() {
-            const top = ScreenTools.toolbarHeight + _margins
-            if (!indicatorItem) {
-                return top
+        function updateItemTop() {
+            _itemTop = indicatorItem ? indicatorItem.mapToItem(mainWindow.contentItem, 0, 0).y : 0
+        }
+
+        // An item at the bottom moves with the window's height, once its anchors have followed it
+        Connections {
+            target: mainWindow.contentItem
+            function onHeightChanged() {
+                Qt.callLater(indicatorDrawer.updateItemTop)
             }
-            const itemBottom = indicatorItem.mapToItem(mainWindow.contentItem, 0, indicatorItem.height).y
-            return itemBottom > mainWindow.contentItem.height / 2 ? top : Math.max(top, itemBottom + _margins)
         }
 
         onOpened: {
@@ -793,7 +801,7 @@ ApplicationWindow {
             contentHeight:  indicatorDrawerLoader.height
 
             property real _availableWidth:  mainWindow.contentItem.width - (2 * indicatorDrawer._margins) - (indicatorDrawer.padding * 2)
-            property real _availableHeight: mainWindow.contentItem.height - indicatorDrawer._top - indicatorDrawer._margins - (indicatorDrawer.padding * 2)
+            property real _availableHeight: indicatorDrawer._bottom - indicatorDrawer._top - (indicatorDrawer.padding * 2)
 
             Loader {
                 id:         indicatorDrawerLoader

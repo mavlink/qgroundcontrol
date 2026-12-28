@@ -6,21 +6,24 @@ The camera capture and configuration options depend on the connected camera.
 
 ## Camera Strip
 
-The strip below the toolbar shows the state of the video, camera and gimbal, each while there is one:
+The strip above the [instrument panel](instrument_panel.md) shows the state of the video, camera and gimbal, each while there is one:
 
 - **FPS** - the video's frame rate. It turns orange while a stream loses packets, drops frames or falls well below the
   camera's frame rate. While no video plays, **Video** shows why instead: **Waiting**, **Reconnecting**, **Stopped** or
   **Disabled while disarmed**.
-- **Shutter**, **ISO**, **EV** and **Aperture** - the exposure settings that apply, where the window has room for them.
+- **Shutter**, **ISO**, **EV** and **Aperture** - the exposure settings that apply.
 - **Free** and **Camera Battery** - the camera's storage and battery.
 - **Gimbal** - [**Follow Vehicle** or **Hold Heading**](#hold_heading), or **Retracted**. Add the gimbal's angles to the
   [instrument panel](instrument_panel.md) to see them.
 
+Where the window has no room for all of these, the exposure settings are left out first, then the storage and battery,
+then the gimbal. The camera panel always has them.
+
 Click a value, or the gear, to open the camera panel.
-While the multi-vehicle panel is shown, the strip beside it has only the video and gimbal; use the gear icon of the camera controls in that panel for the rest.
+While the multi-vehicle panel is shown, the strip has only the video and gimbal; use the gear icon of the camera controls in that panel for the rest.
 The panel has a tab for each of:
 
-- **Camera** - the camera's own settings, in sections by what they are for, and its storage. Mode and zoom are in the camera controls and the strip instead.
+- **Camera** - the camera's own settings, in sections by what they are for, and its storage and battery. Mode and zoom are in the camera controls and the strip instead.
 - **Gimbal** - [gimbal commands and control settings](#gimbal), when the vehicle has a gimbal.
 - **Video** - how the video is displayed, and [video statistics](video.md#video-statistics).
 

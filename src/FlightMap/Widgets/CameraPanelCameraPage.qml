@@ -6,7 +6,7 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// The Camera tab of CameraPanel: the settings of the vehicle's current camera, those of its MAVLink camera definition
-/// among them, and its storage
+/// among them, and its storage and battery
 ColumnLayout {
     id: root
 
@@ -17,6 +17,8 @@ ColumnLayout {
     readonly property bool _multipleStreams: _camera.streamLabels.length > 1
     readonly property bool _timeLapse: _camera.hasImageCapture && _camera.photoCaptureMode === MavlinkCameraControlInterface.PHOTO_CAPTURE_TIMELAPSE
     readonly property bool _storageSupported: _camera.storageStatus !== MavlinkCameraControlInterface.STORAGE_NOT_SUPPORTED
+    readonly property bool _storageReady: _camera.storageStatus === MavlinkCameraControlInterface.STORAGE_READY
+    readonly property bool _batteryReported: _camera.batteryRemaining >= 0
     readonly property real _controlWidth: ScreenTools.defaultFontPixelWidth * 20
 
     // A camera definition doesn't group its settings, so they are sorted by name: by the whole name, or else by what comes
@@ -100,7 +102,7 @@ ColumnLayout {
     // Without a heading, as the tab already says Camera
     QGCGroupBox {
         showDividers: false
-        visible: root._multipleCameras || root._multipleStreams || root._sectionSettings.camera.length > 0
+        visible: root._multipleCameras || root._multipleStreams || root._storageReady || root._batteryReported || root._sectionSettings.camera.length > 0
 
         LabelledComboBox {
             Layout.fillWidth: true
@@ -120,6 +122,22 @@ ColumnLayout {
             currentIndex: root._camera.currentStream
             visible: root._multipleStreams
             onActivated: (index) => { root._camera.currentStream = index }
+        }
+
+        LabelledLabel {
+            objectName: "cameraPanel_freeStorage"
+            Layout.fillWidth: true
+            label: qsTr("Free Storage")
+            labelText: root._camera.storageFreeStr
+            visible: root._storageReady
+        }
+
+        LabelledLabel {
+            objectName: "cameraPanel_battery"
+            Layout.fillWidth: true
+            label: qsTr("Camera Battery")
+            labelText: root._camera.batteryRemainingStr
+            visible: root._batteryReported
         }
 
         SettingRows {
