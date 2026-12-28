@@ -87,6 +87,10 @@ public:
         _reorderBurstPacketPending = true;
     }
 
+    /// Goes quiet after packetCount packets of each burst, without marking the burst complete, as a download
+    /// from a SIYI A8 camera was seen to do. 0 disables.
+    void setStallBurstAfterPackets(int packetCount) { _stallBurstAfterPackets = packetCount; }
+
     /// Number of OpenFileRO requests acked since construction.
     int openFileROCount() const { return _openFileROCount; }
 
@@ -222,6 +226,7 @@ private:
     bool _ignoreResetSessions = false;
     int _expireSessionAfterBursts = 0;
     int _burstsServed = 0;
+    int _stallBurstAfterPackets = 0;
     uint32_t _dropBurstPacketOffset = 0;
     bool _dropBurstPacketPending = false;
     uint32_t _reorderBurstPacketOffset = 0;
