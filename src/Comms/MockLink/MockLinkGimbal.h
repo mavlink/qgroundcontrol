@@ -54,6 +54,7 @@ public:
         float pitchRateDegS = NAN;
         float yawRateDegS = NAN;
         uint32_t flags = 0;
+        uint8_t deviceId = 0;
         int count = 0;
     };
 

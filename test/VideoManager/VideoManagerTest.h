@@ -15,7 +15,6 @@ private slots:
     void _testRestartingSettingsRestartStreams();
     void _testStopVideoCancelsEverything();
     void _testAutoStreamLeavesSettingsAlone();
-    void _testThermalOnlyChangeReconfiguresThermal();
     UT_PARAMETERIZED_TEST(_testOtherStreamsPlayInTiles);
     void _testStateChangeWhileTileGoesIsTakenUp();
     void _testStreamInTileBecomesPrimaryAsItIs();
@@ -47,7 +46,7 @@ private slots:
     void _testUvcControlsReachCamera();
     void _testSourceFallingShortDegradesVideo_data();
     void _testSourceFallingShortDegradesVideo();
-    void _testThermalPlaysOnlyWhileInUse();
+    void _testRecordingKeepsTileSource();
     void _testStreamUriAndTransport_data();
     void _testStreamUriAndTransport();
 };

@@ -80,12 +80,12 @@
         {
             "name": "videoFit",
             "shortDesc": "How the video fills its view when the two differ in shape.",
-            "longDesc": "Handle Video Aspect Ratio.",
+            "longDesc": "Whole Picture shows all of the video, with black bars where its shape differs from the view's. Fill Window leaves no bars, and cuts off what doesn't fit.",
             "type": "uint32",
-            "enumStrings": "Fit Width,Fit Height,Fill,No Crop",
-            "enumValues": "0,1,2,3",
-            "default": 1,
-            "label": "Video Display Fit"
+            "enumStrings": "Whole Picture,Fill Window",
+            "enumValues": "3,2",
+            "default": 3,
+            "label": "Video Scaling"
         },
         {
             "name": "recordingFormat",

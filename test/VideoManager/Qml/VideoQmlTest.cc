@@ -128,56 +128,7 @@ OnScreenCameraTrackingController {
 }
 )QML";
 
-// A view holding a ThermalVideoOverlay that follows a stand-in camera, whose thermal mode the test changes.
-constexpr const char* kThermalOverlayQml = R"QML(
-import QtQuick
-import QGroundControl
-import QGroundControl.VideoManager
-
-Item {
-    id: root
-
-    property alias videoManager: overlay.videoManager
-    property QtObject camera: QtObject {
-        property int thermalMode: MavlinkCameraControlInterface.THERMAL_PIP
-        property real thermalOpacity: 100
-    }
-
-    width: 400
-    height: 400
-
-    ThermalVideoOverlay {
-        id: overlay
-        objectName: "overlay"
-        camera: root.camera
-    }
-}
-)QML";
-
-// A VideoView following a stand-in camera, whose thermal mode the test changes.
-constexpr const char* kThermalVideoViewQml = R"QML(
-import QtQuick
-import QGroundControl
-import QGroundControl.Controls
-import QGroundControl.VideoManager
-
-VideoView {
-    width: 400
-    height: 400
-    thermalPipTopInset: 30
-    leftInset: 50
-    camera: QtObject {
-        property int thermalMode: MavlinkCameraControlInterface.THERMAL_PIP
-        property real thermalOpacity: 100
-        property bool hasZoom: false
-    }
-
-    readonly property real pipX: leftInset + ScreenTools.edgeMargin
-    readonly property real pipY: thermalPipTopInset + ScreenTools.edgeMargin
-}
-)QML";
-
-// A VideoView with room for tiles, following a stand-in camera, whose thermal mode the test changes.
+// A VideoView with room for tiles, following a stand-in camera.
 constexpr const char* kTilesVideoViewQml = R"QML(
 import QtQuick
 import QGroundControl
@@ -188,15 +139,13 @@ VideoView {
     width: 800
     height: 400
     showTiles: true
-    thermalPipTopInset: 30
+    topInset: 30
     leftInset: 50
     camera: QtObject {
-        property int thermalMode: MavlinkCameraControlInterface.THERMAL_OFF
-        property real thermalOpacity: 100
         property bool hasZoom: false
     }
 
-    readonly property real pipX: leftInset + ScreenTools.edgeMargin
+    readonly property real tilesX: leftInset + ScreenTools.edgeMargin
 }
 )QML";
 
@@ -211,10 +160,10 @@ Item {
 
     property alias videoManager: video.videoManager
     property alias pipState: video.pipState
+    readonly property alias canChooseTarget: video.canChooseTarget
     // A stand-in camera that tracks points, and counts those it is told to.
     property QtObject camera: QtObject {
-        property int thermalMode: 0
-        property real thermalOpacity: 100
+        property int currentStream: 0
         property bool hasZoom: true
         property int trackingState: MavlinkCameraControlInterface.TRACKING_CHOOSING
         property bool supportsTrackingPoint: true
@@ -320,7 +269,6 @@ void VideoQmlTest::_testQmlVideoOutputRegistersItself()
     QCOMPARE(_videoManager->primaryStream()->videoOutput(), output);
     QCOMPARE(_primary->videoOutput(), output);
     QCOMPARE(_primary->videoOutputChanges, 1);
-    QCOMPARE(_thermal->videoOutput(), nullptr);
 
     // Each move to another window (the PiP pop-out) re-attaches the output.
     QQuickWindow mainWindow;
@@ -333,16 +281,21 @@ void VideoQmlTest::_testQmlVideoOutputRegistersItself()
 
     // The output follows a change of the stream to show, as the main picture's when a stream in a tile takes its
     // place. The stream it leaves is without an output on the next pass, no other output having taken it over.
-    QVERIFY(root->setProperty("stream", QVariant::fromValue(_videoManager->thermalStream())));
-    QCOMPARE(_videoManager->thermalStream()->videoOutput(), output);
-    QCOMPARE(_thermal->videoOutput(), output);
+    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QString()}, {{other.get(), nullptr, QString()}});
+    VideoStreamController* const otherStream = _videoManager->_sources.last();
+    const FakeVideoReceiver* const otherReceiver = _receiverOf(otherStream);
+    QVERIFY(root->setProperty("stream", QVariant::fromValue(otherStream)));
+    QCOMPARE(otherStream->videoOutput(), output);
+    QCOMPARE(otherReceiver->videoOutput(), output);
     QCOMPARE(_videoManager->primaryStream()->videoOutput(), nullptr);
     _settle();
     QCOMPARE(_primary->videoOutput(), nullptr);
 
     holder->setParentItem(root.get());
     root.reset();
-    QCOMPARE(_thermal->videoOutput(), nullptr);
+    QCOMPARE(otherReceiver->videoOutput(), nullptr);
 }
 
 void VideoQmlTest::_testStreamStatsReachQml()
@@ -365,7 +318,7 @@ void VideoQmlTest::_testStreamStatsReachQml()
     QCOMPARE(statsSpy.count(), 1);
     QVERIFY(stream->stats() == stats);
     QVERIFY(group->isVisible());
-    // A stream that isn't decoded, as the thermal stream while its view is off, shows no frames to count.
+    // A stream that isn't decoded, as one whose tile isn't shown, shows no frames to count.
     QVERIFY(!showsText(group.get(), QStringLiteral("29.5 fps")));
     _primary->setDecoding(true);
     QVERIFY(showsText(group.get(), QStringLiteral("29.5 fps")));
@@ -414,9 +367,9 @@ void VideoQmlTest::_testStreamStatsReachQml()
     QVERIFY(showsText(group.get(), QStringLiteral("1:02:05")));
     QVERIFY(showsText(group.get(), QStringLiteral("1:05, 2.0MB")));
 
-    // The same measurement again is no change, and the thermal stream's are its own.
+    // The same measurement again is no change, and another source's are its own.
     _primary->setStats(stats);
-    _thermal->setStats(stats);
+    _videoManager->uvcCamera()->setStats(stats);
     QCOMPARE(statsSpy.count(), 3);
 
     // A camera's advertised stream follows the measured values.
@@ -507,11 +460,16 @@ void VideoQmlTest::_testVideoHealthReportsMeasuredSource()
         return stats.valid ? stats.fps : -1.0;
     };
 
-    // Only the thermal stream is measured: the figures are its own.
-    VideoStreamStats thermalStats;
-    thermalStats.valid = true;
-    thermalStats.fps = 9.0;
-    _thermal->setStats(thermalStats);
+    // Only a stream in a tile is measured: the figures are its own.
+    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QString()}, {{other.get(), nullptr, QString()}});
+    _settle();
+    FakeVideoReceiver* const tile = _receiverOf(_videoManager->_sources.last());
+    VideoStreamStats tileStats;
+    tileStats.valid = true;
+    tileStats.fps = 9.0;
+    tile->setStats(tileStats);
     QVERIFY(shown());
     QCOMPARE(fps(), 9.0);
 
@@ -524,7 +482,7 @@ void VideoQmlTest::_testVideoHealthReportsMeasuredSource()
 
     // No source is measured, and the video is awaited: the state says so.
     _primary->setStats({});
-    _thermal->setStats({});
+    tile->setStats({});
     QVERIFY(shown());
     QCOMPARE(fps(), -1.0);
     QCOMPARE(health->property("stateText").toString(), QStringLiteral("Waiting"));
@@ -575,20 +533,17 @@ void VideoQmlTest::_testSourceStatsShowMeasuredSources()
         return groups;
     };
     QList<QQuickItem*> groups = sourceGroups();
-    QCOMPARE(groups.size(), 3);
+    QCOMPARE(groups.size(), 2);
     const auto group = [&groups](int index) { return groups.at(index); };
     QCOMPARE(group(0)->property("stream").value<VideoStreamController*>(), _videoManager->primaryStream());
     QCOMPARE(group(0)->property("heading").toString(), QStringLiteral("Video"));
-    QCOMPARE(group(1)->property("stream").value<VideoStreamController*>(), _videoManager->thermalStream());
-    QCOMPARE(group(1)->property("heading").toString(), QStringLiteral("Thermal"));
     UVCCameraController* const camera = _videoManager->uvcCamera();
-    QCOMPARE(group(2)->property("stream").value<VideoStreamController*>(), _videoManager->_cameraSource);
-    QCOMPARE(group(2)->property("heading").toString(), QStringLiteral("USB Camera"));
+    QCOMPARE(group(1)->property("stream").value<VideoStreamController*>(), _videoManager->_cameraSource);
+    QCOMPARE(group(1)->property("heading").toString(), QStringLiteral("USB Camera"));
 
     // A group shows while its source is measured.
-    const std::array<std::function<void(const VideoStreamStats&)>, 3> setStats{
+    const std::array<std::function<void(const VideoStreamStats&)>, 2> setStats{
         [this](const VideoStreamStats& stats) { _primary->setStats(stats); },
-        [this](const VideoStreamStats& stats) { _thermal->setStats(stats); },
         [camera](const VideoStreamStats& stats) { camera->setStats(stats); },
     };
     VideoStreamStats measured;
@@ -606,38 +561,42 @@ void VideoQmlTest::_testSourceStatsShowMeasuredSources()
     // A stream in a tile gets a group too, under its name.
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr, {{other.get(), nullptr, QStringLiteral("Gimbal: Wide")}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, {{other.get(), nullptr, QStringLiteral("Gimbal: Wide")}});
     groups = sourceGroups();
-    QCOMPARE(groups.size(), 4);
-    QCOMPARE(group(3)->property("stream").value<VideoStreamController*>(), _videoManager->_sources.last());
-    QCOMPARE(group(3)->property("heading").toString(), QStringLiteral("Gimbal: Wide"));
+    QCOMPARE(groups.size(), 3);
+    QCOMPARE(group(2)->property("stream").value<VideoStreamController*>(), _videoManager->_sources.last());
+    QCOMPARE(group(2)->property("heading").toString(), QStringLiteral("Gimbal: Wide"));
     QCOMPARE(group(0)->property("heading").toString(), QStringLiteral("Video"));
 }
 
 void VideoQmlTest::_testVideoViewFitsVideo_data()
 {
-    // For a stream of 64 × 48 frames in a square view: the ratio its picture is forced to, whether the fitted video
-    // takes its width from the view's height, and its height from the view's width, and whether it is cropped to the
-    // view.
+    // For a stream of 64 × 48 frames in a view 400 high: the view's width, the ratio its picture is forced to, whether
+    // the fitted video takes its width from the view's height, and its height from the view's width, and whether it is
+    // cropped to the view.
     QTest::addColumn<int>("fitMode");
+    QTest::addColumn<qreal>("viewWidth");
     QTest::addColumn<int>("forced");
     QTest::addColumn<bool>("widthFromHeight");
     QTest::addColumn<bool>("heightFromWidth");
     QTest::addColumn<bool>("crops");
 
     const int own = VideoSettings::AspectRatioAuto;
-    QTest::newRow("fit width") << int(VideoSettings::VideoFitWidth) << own << false << true << false;
-    QTest::newRow("fit height") << int(VideoSettings::VideoFitHeight) << own << true << false << true;
-    QTest::newRow("fill") << int(VideoSettings::VideoFitFill) << own << true << false << true;
-    QTest::newRow("no crop") << int(VideoSettings::VideoFitNoCrop) << own << false << true << false;
+    const int whole = VideoSettings::VideoFitWholePicture;
+    const int fill = VideoSettings::VideoFitFillWindow;
+    QTest::newRow("whole, narrower view") << whole << 400.0 << own << false << true << false;
+    QTest::newRow("whole, wider view") << whole << 800.0 << own << true << false << false;
+    QTest::newRow("fill, narrower view") << fill << 400.0 << own << true << false << true;
+    QTest::newRow("fill, wider view") << fill << 800.0 << own << false << true << true;
     const int forced = VideoSettings::AspectRatio16x9;
-    QTest::newRow("forced, no crop") << int(VideoSettings::VideoFitNoCrop) << forced << false << true << false;
-    QTest::newRow("forced, fill") << int(VideoSettings::VideoFitFill) << forced << true << false << true;
+    QTest::newRow("forced, whole") << whole << 400.0 << forced << false << true << false;
+    QTest::newRow("forced, fill") << fill << 400.0 << forced << true << false << true;
 }
 
 void VideoQmlTest::_testVideoViewFitsVideo()
 {
     QFETCH(int, fitMode);
+    QFETCH(qreal, viewWidth);
     QFETCH(int, forced);
     QFETCH(bool, widthFromHeight);
     QFETCH(bool, heightFromWidth);
@@ -648,6 +607,7 @@ void VideoQmlTest::_testVideoViewFitsVideo()
     InlineQmlEngine engine;
     const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
+    view->setWidth(viewWidth);
     auto* const output = view->findChild<QQuickItem*>(QStringLiteral("videoViewOutput"));
     QVERIFY(output);
 
@@ -655,14 +615,14 @@ void VideoQmlTest::_testVideoViewFitsVideo()
     const bool isForced = forced != VideoSettings::AspectRatioAuto;
     const qreal aspectRatio = isForced ? VideoSettings::aspectRatioOf(forced) : (64.0 / 48.0);
     if (!isForced) {
-        QCOMPARE(view->property("videoWidth").toReal(), 400.0);
+        QCOMPARE(view->property("videoWidth").toReal(), viewWidth);
         QCOMPARE(view->property("videoHeight").toReal(), 400.0);
     }
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
     QTRY_COMPARE_WITH_TIMEOUT(output->property("implicitHeight").toReal(), 48.0, TestTimeout::shortMs());
     QCOMPARE(view->property("_ar").toReal(), aspectRatio);
 
-    const QSizeF fitted(widthFromHeight ? (400 * aspectRatio) : 400, heightFromWidth ? (400 / aspectRatio) : 400);
+    const QSizeF fitted(widthFromHeight ? (400 * aspectRatio) : viewWidth, heightFromWidth ? (viewWidth / aspectRatio) : 400);
     QCOMPARE(view->property("videoWidth").toReal(), fitted.width());
     QCOMPARE(view->property("videoHeight").toReal(), fitted.height());
 
@@ -674,10 +634,10 @@ void VideoQmlTest::_testVideoViewFitsVideo()
         // To the precision of the item's transform, which is single.
         QVERIFY2(qAbs(drawn.width() - fitted.width()) < 0.01, qPrintable(QString::number(drawn.width())));
         QVERIFY2(qAbs(drawn.height() - fitted.height()) < 0.01, qPrintable(QString::number(drawn.height())));
-        QVERIFY(QLineF(drawn.center(), QPointF(200, 200)).length() < 0.01);
+        QVERIFY(QLineF(drawn.center(), QPointF(viewWidth / 2, 200)).length() < 0.01);
     } else {
         QCOMPARE(output->property("fillMode").toInt(), static_cast<int>(crops ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio));
-        QCOMPARE(drawn, QRectF(0, 0, 400, 400));
+        QCOMPARE(drawn, QRectF(0, 0, viewWidth, 400));
     }
 }
 
@@ -829,50 +789,15 @@ void VideoQmlTest::_testCameraTracksWhatIsPointedAt()
     QCOMPARE(camera->property("requests").toInt(), 2);
 }
 
-void VideoQmlTest::_testVideoViewPlacesThermalPip()
-{
-    InlineQmlEngine engine;
-    const std::unique_ptr<QObject> view = engine.create(kThermalVideoViewQml);
-    QVERIFY2(view, qPrintable(engine.error()));
-    auto* const thermal = view->findChild<QQuickItem*>(QStringLiteral("videoViewThermal"));
-    QVERIFY(thermal);
-    auto* const camera = view->property("camera").value<QObject*>();
-    QVERIFY(camera);
-
-    QCOMPARE(thermal->x(), view->property("pipX").toReal());
-    QCOMPARE(thermal->y(), view->property("pipY").toReal());
-
-    (void) view->setProperty("thermalPipTopInset", 60);
-    QCOMPARE(thermal->y(), view->property("pipY").toReal());
-
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_FULL);
-    QCOMPARE(thermal->height(), 400.0);
-    QCOMPARE(thermal->x() + (thermal->width() / 2), 200.0);
-    QCOMPARE(thermal->y(), 0.0);
-
-    // A view narrower than the thermal video bounds its width.
-    const qreal aspectRatio = thermal->width() / thermal->height();
-    (void) view->setProperty("width", 200);
-    QCOMPARE(thermal->width(), 200.0);
-    QCOMPARE(thermal->height(), 200.0 / aspectRatio);
-    QCOMPARE(thermal->y() + (thermal->height() / 2), 200.0);
-    (void) view->setProperty("width", 400);
-
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_PIP);
-    QCOMPARE(thermal->x(), view->property("pipX").toReal());
-    QCOMPARE(thermal->y(), view->property("pipY").toReal());
-}
-
 void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
-    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     const auto third = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
     _videoManager->_setAdvertisedStreams(
-        {current.get(), nullptr, QStringLiteral("Main")}, thermalInfo.get(), {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
+        {current.get(), nullptr, QStringLiteral("Main")}, {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
     _settle();
-    VideoStreamController* const secondSource = _videoManager->_sources.at(3);
+    VideoStreamController* const secondSource = _videoManager->_sources.at(2);
     FakeVideoReceiver* const secondReceiver = _receiverOf(secondSource);
 
     InlineQmlEngine engine;
@@ -894,7 +819,7 @@ void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
     QCOMPARE(secondTile->property("source").value<VideoStreamController*>(), secondSource);
     QVERIFY(showsText(secondTile, QStringLiteral("Second")));
     QVERIFY(showsText(shownTiles(tiles).last(), QStringLiteral("Third")));
-    QCOMPARE(tiles->x(), view->property("pipX").toReal());
+    QCOMPARE(tiles->x(), view->property("tilesX").toReal());
     QVERIFY(tiles->y() > 30);
     QVERIFY(tiles->width() > (2 * secondTile->width()));
     QVERIFY((tiles->x() + tiles->width()) < 800);
@@ -916,18 +841,6 @@ void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
     secondReceiver->setDecoding(false);
     QVERIFY(showsText(secondTile, QStringLiteral("VIDEO LOST - RECONNECTING")));
 
-    // The tiles start right of the thermal picture-in-picture.
-    auto* const thermalView = view->findChild<QQuickItem*>(QStringLiteral("videoViewThermal"));
-    auto* const camera = view->property("camera").value<QObject*>();
-    QVERIFY(thermalView && camera);
-    _primary->setState(VideoReceiver::State::Streaming);
-    _primary->setDecoding(true);
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_PIP);
-    QVERIFY(thermalView->isVisible());
-    QVERIFY(tiles->x() > (thermalView->x() + thermalView->width()));
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_OFF);
-    QCOMPARE(tiles->x(), view->property("pipX").toReal());
-
     // With less room, as beside the Fly View's widgets, the tiles are smaller, down to a tile's least size. With room
     // for one tile of that size, the first stream alone has a tile: the other one's source is gone, so nothing
     // connects to its stream.
@@ -937,7 +850,7 @@ void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
     (void) view->setProperty("tilesRightInset", tiles->property("maximumWidth").toReal() - (1.5 * minimumTileWidth));
     _settle();
     QCOMPARE(_videoManager->tileRoom(), 1);
-    QCOMPARE(_videoManager->_sources.size(), 4);
+    QCOMPARE(_videoManager->_sources.size(), 3);
     QCOMPARE(shownTiles(tiles).size(), 1);
     tiles->ensurePolished();
     QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), secondSource);
@@ -971,14 +884,14 @@ void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
     (void) view->setProperty("showTiles", false);
     QTRY_COMPARE_WITH_TIMEOUT(_videoManager->tileRoom(), 0, TestTimeout::mediumMs());
     _settle();
-    QCOMPARE(_videoManager->_sources.size(), 3);
+    QCOMPARE(_videoManager->_sources.size(), 2);
     QVERIFY(hiddenReceiver.isNull());
     (void) view->setProperty("showTiles", true);
     _settle();
-    QCOMPARE(_videoManager->_sources.size(), 5);
+    QCOMPARE(_videoManager->_sources.size(), 4);
     // The new sources' updates were queued by the manager's.
     _settle();
-    QVERIFY(_receiverOf(_videoManager->_sources.at(3))->active());
+    QVERIFY(_receiverOf(_videoManager->_sources.at(2))->active());
 }
 
 void VideoQmlTest::_testTappedTileBecomesMainPicture()
@@ -1050,9 +963,9 @@ void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr, {{second.get(), nullptr, QStringLiteral("Second")}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, {{second.get(), nullptr, QStringLiteral("Second")}});
     _settle();
-    const QPointer<VideoReceiver> tileReceiver = _videoManager->_sources.at(3)->receiver();
+    const QPointer<VideoReceiver> tileReceiver = _videoManager->_sources.at(2)->receiver();
     QVERIFY(tileReceiver);
 
     // The Fly View's video becomes the main view before it has that view's size: it shows its tiles while it still has
@@ -1137,6 +1050,36 @@ void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
     QVERIFY(_videoManager->isUvc());
     QVERIFY(clickOnVideo());
     QCOMPARE(vehicleCamera->property("points").toInt(), 2);
+}
+
+void VideoQmlTest::_testTargetIsChosenInCamerasMainVideo_data()
+{
+    QTest::addColumn<quint16>("flags");
+    QTest::addColumn<int>("currentStream");
+    QTest::addColumn<bool>("canChoose");
+
+    constexpr quint16 thermal = VIDEO_STREAM_STATUS_FLAGS_THERMAL;
+    QTest::newRow("first stream") << quint16(0) << 0 << true;
+    QTest::newRow("another stream in visible light") << quint16(0) << 1 << true;
+    QTest::newRow("thermal stream beside another") << thermal << 1 << false;
+    QTest::newRow("thermal camera") << thermal << 0 << true;
+}
+
+void VideoQmlTest::_testTargetIsChosenInCamerasMainVideo()
+{
+    QFETCH(quint16, flags);
+    QFETCH(int, currentStream);
+    QFETCH(bool, canChoose);
+
+    InlineQmlEngine engine;
+    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    QVERIFY(flyView->property("canChooseTarget").toBool());
+
+    const auto shown = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601", VIDEO_STREAM_ENCODING_H264, 0, "Shown", 1, flags);
+    QVERIFY(flyView->property("camera").value<QObject*>()->setProperty("currentStream", currentStream));
+    _videoManager->_setAdvertisedStreams({shown.get(), nullptr, QString()}, {});
+    QCOMPARE(flyView->property("canChooseTarget").toBool(), canChoose);
 }
 
 void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
@@ -1245,60 +1188,6 @@ void VideoQmlTest::_testVideoViewReportsHolds()
     QVERIFY(_videoManager->fullScreen());
     QVERIFY(!holdRunning());
     QCOMPARE(held.count(), 1);
-}
-
-void VideoQmlTest::_testThermalDecodesOnlyWhileShown()
-{
-    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
-    _videoManager->thermalStream()->setStreamInfo(thermalInfo.get());
-    QVERIFY(_videoManager->hasThermal());
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(view, qPrintable(engine.error()));
-    auto* const camera = view->property("camera").value<QObject*>();
-    QVERIFY(camera);
-
-    // The receiver decodes while it has an output: the overlay gives it one only while the thermal mode shows it. An
-    // output that goes is the receiver's until the next pass.
-    QVERIFY(_thermal->videoOutput());
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_OFF);
-    _settle();
-    QCOMPARE(_thermal->videoOutput(), nullptr);
-    (void) camera->setProperty("thermalMode", MavlinkCameraControlInterface::THERMAL_BLEND);
-    QVERIFY(_thermal->videoOutput());
-
-    // Hidden with the view it is in, it keeps its output: the stream decodes on.
-    QQuickWindow window;
-    view->setParentItem(window.contentItem());
-    view->setVisible(false);
-    QVERIFY(_thermal->videoOutput());
-
-    _videoManager->thermalStream()->setStreamInfo(nullptr);
-    QVERIFY(!_videoManager->hasThermal());
-    _settle();
-    QCOMPARE(_thermal->videoOutput(), nullptr);
-}
-
-void VideoQmlTest::_testThermalOverlayHasThePicturesShape()
-{
-    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
-    _videoManager->thermalStream()->setStreamInfo(thermalInfo.get());
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(view, qPrintable(engine.error()));
-    const auto* const overlay = view->findChild<QQuickItem*>(QStringLiteral("overlay"));
-    QVERIFY(overlay);
-    const auto shape = [overlay] { return overlay->width() / overlay->height(); };
-
-    // Until a frame arrives, the advertised resolution (1280 × 720) shapes the overlay.
-    QCOMPARE(shape(), 1280.0 / 720.0);
-
-    // Then the picture its output shows does, as for the main picture: here of another shape than the stream tells.
-    QVERIFY(_thermal->videoOutput());
-    showFrame(_thermal->videoOutput(), VideoTestHelpers::redTopLeftQuadrant());
-    QTRY_COMPARE_WITH_TIMEOUT(shape(), 64.0 / 48.0, TestTimeout::shortMs());
 }
 
 UT_REGISTER_TEST(VideoQmlTest)

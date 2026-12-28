@@ -25,8 +25,9 @@ private slots:
     void _testExtraStreamsStartAndStop();
     void _testFieldOfView();
     void _testTrackingState();
-    void _testThermalStreamStartsOnceNamed_data();
-    void _testThermalStreamStartsOnceNamed();
+    void _testThermalStreamIsOneToSelect_data();
+    void _testThermalStreamIsOneToSelect();
+    void _testSelectableStreams();
     void _testStreamAnnouncedAnewIsUpdated();
     void _testNameFieldReadIsBounded();
     void _testCameraNamesCannotSteerCachePath();

@@ -88,7 +88,6 @@ public:
     /// Ends the tracking of every camera that tracks a target, for something else to move the gimbal.
     void stopTracking();
     QGCVideoStreamInfo* currentStreamInstance();
-    QGCVideoStreamInfo* thermalStreamInstance();
 
     const QVariantList& cameraList() const;
 

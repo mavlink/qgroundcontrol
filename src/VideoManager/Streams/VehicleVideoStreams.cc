@@ -119,7 +119,7 @@ void VehicleVideoStreams::setPlaying(bool playing)
     }
 }
 
-void VehicleVideoStreams::setExtraStreams(const QList<Stream>& inTiles, const QList<const QGCVideoStreamInfo*>& mainStreams)
+void VehicleVideoStreams::setExtraStreams(const QList<Stream>& inTiles)
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
     if (!cameraManager) {
@@ -133,11 +133,6 @@ void VehicleVideoStreams::setExtraStreams(const QList<Stream>& inTiles, const QL
                 streamIds.append(stream.streamInfo->streamID());
             }
         }
-        // A thermal stream is never its camera's current one, whichever source plays it.
-        const QGCVideoStreamInfo* const thermal = camera->thermalStreamInstance();
-        if (thermal && mainStreams.contains(thermal)) {
-            streamIds.append(thermal->streamID());
-        }
         camera->setExtraStreams(streamIds);
     }
 }
@@ -149,7 +144,7 @@ void VehicleVideoStreams::select(Stream stream)
     if (!camera || !stream.streamInfo || !cameraManager) {
         return;
     }
-    const int streamIndex = static_cast<int>(camera->streamLabels().indexOf(stream.streamInfo->name()));
+    const int streamIndex = static_cast<int>(camera->selectableStreams().indexOf(stream.streamInfo.data()));
     // The stream first: the camera then becomes the current one with the stream to show.
     if (streamIndex >= 0) {
         camera->setCurrentStream(streamIndex);
@@ -161,7 +156,7 @@ void VehicleVideoStreams::_readStreams()
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
     if (!cameraManager) {
-        emit streamsChanged({}, nullptr, {});
+        emit streamsChanged({}, {});
         return;
     }
 
@@ -171,39 +166,20 @@ void VehicleVideoStreams::_readStreams()
     if (cameras.removeOne(currentCamera)) {
         cameras.prepend(currentCamera);
     }
-    const auto advertised = [&cameras, cameraManager](QGCVideoStreamInfo* streamInfo, MavlinkCameraControlInterface* camera) {
-        const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(cameraManager->cameraLabel(camera), streamInfo->name()) : streamInfo->name();
-        return Stream{streamInfo, camera, name};
-    };
-    QGCVideoStreamInfo* const currentStreamInfo = cameraManager->currentStreamInstance();
+    const QGCVideoStreamInfo* const currentStreamInfo = cameraManager->currentStreamInstance();
     Stream current;
-    // The current camera's thermal stream, else that of the first other camera that has one: a sender that makes a
-    // camera of each of its streams, as mavlink-camera-manager does, has the thermal one on a camera of its own.
-    QGCVideoStreamInfo* thermal = nullptr;
     QList<Stream> others;
     for (MavlinkCameraControlInterface* const camera : std::as_const(cameras)) {
-        if (!thermal) {
-            thermal = camera->thermalStreamInstance();
-        }
-        QmlObjectListModel* const streams = camera->streams();
-        for (int i = 0; streams && (i < streams->count()); ++i) {
-            auto* const streamInfo = qobject_cast<QGCVideoStreamInfo*>(streams->get(i));
-            if (!streamInfo || streamInfo->isThermal()) {
-                continue;
-            }
+        const QList<QGCVideoStreamInfo*> streams = camera->selectableStreams();
+        for (QGCVideoStreamInfo* const streamInfo : streams) {
+            const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(cameraManager->cameraLabel(camera), streamInfo->name()) : streamInfo->name();
+            const Stream stream{streamInfo, camera, name, camera == currentCamera};
             if (streamInfo == currentStreamInfo) {
-                current = advertised(streamInfo, camera);
+                current = stream;
             } else {
-                others.append(advertised(streamInfo, camera));
+                others.append(stream);
             }
         }
     }
-    // A current camera that advertises thermal streams only has its thermal stream as the main picture, with none
-    // over it.
-    QGCVideoStreamInfo* const ownThermal = currentCamera ? currentCamera->thermalStreamInstance() : nullptr;
-    if (!currentStreamInfo && ownThermal) {
-        current = advertised(ownThermal, currentCamera);
-        thermal = nullptr;
-    }
-    emit streamsChanged(current, thermal, others);
+    emit streamsChanged(current, others);
 }

@@ -889,7 +889,7 @@ void VehicleCameraControlTest::_testFieldOfView()
     QVERIFY_NO_FAILURE(compareFieldOfView(90.0, 58.72));
 }
 
-void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed_data()
+void VehicleCameraControlTest::_testThermalStreamIsOneToSelect_data()
 {
     QTest::addColumn<MockConfiguration::CameraThermalStream>("thermalStream");
     QTest::addColumn<int>("thermalCompId");
@@ -900,7 +900,7 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed_data()
     QTest::newRow("a camera's only stream") << MockConfiguration::CameraThermalStreamSecondCamera << static_cast<int>(MAV_COMP_ID_CAMERA2) << 1;
 }
 
-void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
+void VehicleCameraControlTest::_testThermalStreamIsOneToSelect()
 {
     QFETCH(MockConfiguration::CameraThermalStream, thermalStream);
     QFETCH(int, thermalCompId);
@@ -924,34 +924,89 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
         }
     }
     QVERIFY(thermalCamera);
-    QVERIFY_TRUE_WAIT((firstCamera->streamLabels().size() == 1) && thermalCamera->thermalStreamInstance(), TestTimeout::longMs());
-    const QGCVideoStreamInfo* const thermal = thermalCamera->thermalStreamInstance();
+    const bool besideAnother = (thermalCamera == firstCamera);
+    QVERIFY_TRUE_WAIT((firstCamera->selectableStreams().size() == (besideAnother ? 2 : 1)) && !thermalCamera->selectableStreams().isEmpty(), TestTimeout::longMs());
+    QGCVideoStreamInfo* const thermal = thermalCamera->selectableStreams().last();
+    QVERIFY(thermal->isThermal());
     QCOMPARE(thermal->streamID(), thermalStreamId);
-    QCOMPARE(thermalCamera->thermalMode(), MavlinkCameraControlInterface::THERMAL_PIP);
+    QCOMPARE(thermalCamera->streamLabels().last(), thermal->name());
 
     const auto transmitted = [this, thermalCompId, thermalStreamId] {
         return _mockLink->cameraStreamTransmitted(static_cast<uint8_t>(thermalCompId), static_cast<uint8_t>(thermalStreamId));
     };
-    const auto started = [this, thermalCompId] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, thermalCompId); };
     const auto stopped = [this, thermalCompId] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, thermalCompId); };
 
-    // A thermal stream is none of the streams to select from: a camera that has no other has no current stream.
-    QVERIFY(!thermalCamera->streamLabels().contains(thermal->name()));
-    QCOMPARE(thermalCamera->streamLabels().isEmpty(), thermalCamera != firstCamera);
-    QCOMPARE(thermalCamera->currentStreamInstance() == nullptr, thermalCamera != firstCamera);
-
-    // So the camera isn't asked for it until it is named as a stream on display, and is asked to stop it once it
-    // no longer is.
-    QCOMPARE(started(), 0);
-    QVERIFY(!transmitted());
-    thermalCamera->setExtraStreams({static_cast<quint8>(thermalStreamId)});
+    // A camera's first stream in visible light is the current one, and a thermal one where there is no other.
+    QCOMPARE(thermalCamera->currentStream(), 0);
+    QCOMPARE(thermalCamera->currentStreamInstance() == thermal, !besideAnother);
+    if (besideAnother) {
+        // The camera is asked for it while it is named as a stream on display, and while it is the current one.
+        QVERIFY(!transmitted());
+        thermalCamera->setExtraStreams({static_cast<quint8>(thermalStreamId)});
+        QVERIFY_TRUE_WAIT(transmitted(), TestTimeout::mediumMs());
+        thermalCamera->setExtraStreams({});
+        QVERIFY_TRUE_WAIT(!transmitted(), TestTimeout::mediumMs());
+        QCOMPARE(stopped(), 1);
+        thermalCamera->setCurrentStream(1);
+        QCOMPARE(thermalCamera->currentStreamInstance(), thermal);
+    }
+    // The current stream is asked for where the camera doesn't say that it transmits it.
     QVERIFY_TRUE_WAIT(transmitted(), TestTimeout::mediumMs());
-    QCOMPARE(started(), 1);
-    QCOMPARE(stopped(), 0);
-    thermalCamera->setExtraStreams({});
-    QVERIFY_TRUE_WAIT(!transmitted(), TestTimeout::mediumMs());
-    QCOMPARE(started(), 1);
-    QCOMPARE(stopped(), 1);
+}
+
+void VehicleCameraControlTest::_testSelectableStreams()
+{
+    auto* mockConfig = newMockConfiguration(QStringLiteral("CameraSelectableStreamsTest"));
+    mockConfig->setEnableCamera(true);
+    QVERIFY_NO_FAILURE(_connectVehicle(mockConfig));
+
+    // The mock vehicle's second camera has no streams of its own.
+    QmlObjectListModel* const cameras = _vehicle->cameraManager()->cameras();
+    QVERIFY_TRUE_WAIT(cameras->count() >= 2, TestTimeout::longMs());
+    MavlinkCameraControlInterface* camera = nullptr;
+    for (int i = 0; i < cameras->count(); i++) {
+        auto* const candidate = cameras->value<MavlinkCameraControlInterface*>(i);
+        if (candidate && (candidate->compID() == MAV_COMP_ID_CAMERA2)) {
+            camera = candidate;
+        }
+    }
+    QVERIFY(camera);
+    QVERIFY(camera->selectableStreams().isEmpty());
+    const auto announce = [camera](uint8_t id, const char* name, uint8_t type, uint16_t flags) {
+        mavlink_video_stream_information_t info{};
+        info.stream_id = id;
+        info.count = 5;
+        info.type = type;
+        info.flags = flags;
+        qstrncpy(info.name, name, sizeof(info.name));
+        qstrncpy(info.uri, "rtsp://127.0.0.1/stream", sizeof(info.uri));
+        camera->handleVideoStreamInformation(info);
+    };
+    const auto currentName = [camera] { return camera->currentStreamInstance() ? camera->currentStreamInstance()->name() : QString(); };
+
+    // A stream QGC has no receiver for, as a camera's raw thermal data under a type of its own, is none to select.
+    announce(1, "Raw", 200, VIDEO_STREAM_STATUS_FLAGS_THERMAL);
+    QCOMPARE(camera->streams()->count(), 1);
+    QVERIFY(camera->selectableStreams().isEmpty());
+    QVERIFY(!camera->currentStreamInstance());
+
+    // Every thermal stream is, after those in visible light, the first of which is the default whenever it is announced.
+    // Streams of the same name are different ones.
+    announce(2, "Thermal", VIDEO_STREAM_TYPE_RTSP, VIDEO_STREAM_STATUS_FLAGS_THERMAL);
+    announce(3, "Thermal", VIDEO_STREAM_TYPE_RTSP, VIDEO_STREAM_STATUS_FLAGS_THERMAL);
+    QCOMPARE(currentName(), QStringLiteral("Thermal"));
+    announce(4, "Wide", VIDEO_STREAM_TYPE_RTSP, VIDEO_STREAM_STATUS_FLAGS_RUNNING);
+    QCOMPARE(camera->streamLabels(), QStringList({QStringLiteral("Wide"), QStringLiteral("Thermal"), QStringLiteral("Thermal")}));
+    QCOMPARE(currentName(), QStringLiteral("Wide"));
+
+    // The stream that was selected stays the current one when another gets a place before it.
+    camera->setCurrentStream(2);
+    QCOMPARE(camera->currentStreamInstance()->streamID(), 3);
+    const QSignalSpy currentStreamSpy(camera, &MavlinkCameraControlInterface::currentStreamChanged);
+    announce(5, "Zoom", VIDEO_STREAM_TYPE_RTSP, VIDEO_STREAM_STATUS_FLAGS_RUNNING);
+    QCOMPARE(camera->currentStream(), 3);
+    QCOMPARE(currentStreamSpy.count(), 1);
+    QCOMPARE(camera->currentStreamInstance()->streamID(), 3);
 }
 
 void VehicleCameraControlTest::_testStreamAnnouncedAnewIsUpdated()

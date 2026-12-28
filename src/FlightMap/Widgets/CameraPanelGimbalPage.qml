@@ -15,53 +15,31 @@ ColumnLayout {
     readonly property var gimbalController: activeVehicle.gimbalController
     readonly property var gimbals: gimbalController.gimbals
     readonly property var activeGimbal: gimbalController.activeGimbal
-    readonly property bool multiGimbalSetup: gimbals.count > 1
     readonly property bool joystickButtonsAvailable: joystickManager.activeJoystickEnabledForActiveVehicle
     readonly property var _gimbalControllerSettings: QGroundControl.settingsManager.gimbalControllerSettings
 
-    /// Names a gimbal as "<manager compid>-<device id>", e.g. "154-1", so that gimbals
-    /// belonging to different managers can be told apart.
-    function gimbalName(gimbal) {
-        return gimbal ? (gimbal.managerCompid.valueString + "-" + gimbal.deviceId.valueString) : ""
-    }
-
     QGCGroupBox {
         heading: qsTr("Active Gimbal")
-        visible: multiGimbalSetup
+        visible: gimbalController.hasGimbalChoice
 
         QGCComboBox {
-            id:                     gimbalSelectorCombo
-            Layout.fillWidth:       true
-            visible:                multiGimbalSetup
+            id: gimbalSelectorCombo
+            Layout.fillWidth: true
             onActivated: (index) => { gimbalController.activeGimbal = gimbals.get(index) }
 
-            function _updateComboModel() {
-                let gimbalModel = []
-                let activeIndex = -1
-                for (var i = 0; i < gimbals.count; i++) {
-                    var gimbal = gimbals.get(i)
-                    gimbalModel.push(gimbal.deviceName ?
-                                         qsTr("%1 (%2)").arg(gimbal.deviceName).arg(gimbalName(gimbal)) :
-                                         qsTr("Gimbal %1").arg(gimbalName(gimbal)))
-                    if (gimbal === activeGimbal) {
-                        activeIndex = i
-                    }
-                }
-                gimbalSelectorCombo.model = gimbalModel
-                gimbalSelectorCombo.currentIndex = activeIndex
+            // Not bindings: a combo box resets its index as its model changes
+            function _update() {
+                model = gimbalController.gimbalLabels
+                currentIndex = gimbalController.activeGimbalIndex
             }
 
-            Component.onCompleted:  _updateComboModel()
+            Component.onCompleted: _update()
+
             Connections {
-                target: gimbals
-                function onCountChanged(count) { _updateComboModel() }
-            }
-            Instantiator {
-                model: gimbals
-                delegate: Connections {
-                    target: object
-                    function onDeviceNameChanged() { gimbalSelectorCombo._updateComboModel() }
-                }
+                target: gimbalController
+
+                function onGimbalLabelsChanged() { gimbalSelectorCombo._update() }
+                function onActiveGimbalChanged() { gimbalSelectorCombo._update() }
             }
         }
     }

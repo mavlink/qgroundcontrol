@@ -54,6 +54,7 @@ public:
     QSizeF sensorSize() const override { return QSizeF(qQNaN(), qQNaN()); }
     QSizeF fieldOfView(const QGCVideoStreamInfo* /*stream*/) const override { return QSizeF(); }
     QSize resolution() const override { return QSize(0, 0); }
+    uint8_t gimbalDeviceId() const override { return 0; }
     bool canRecordVideo() const override;
     bool canTakePhoto() const override;
     bool hasModes() const override;
@@ -85,7 +86,7 @@ public:
 
     QmlObjectListModel* streams() override { return &_streams; }
     QGCVideoStreamInfo* currentStreamInstance() override { return nullptr; }
-    QGCVideoStreamInfo* thermalStreamInstance() override { return nullptr; }
+    QList<QGCVideoStreamInfo*> selectableStreams() const override { return {}; }
     int currentStream() const override { return 0; }
     void setCurrentStream(int /*stream*/) override {}
 
@@ -103,11 +104,6 @@ public:
     Fact* mode() override { return nullptr; }
 
     QStringList streamLabels() const override { return QStringList(); }
-
-    ThermalViewMode thermalMode() const override { return THERMAL_OFF; }
-    void setThermalMode(ThermalViewMode /*mode*/) override {}
-    double thermalOpacity() const override { return 0.0; }
-    void setThermalOpacity(double /*val*/) override {}
 
     void setZoomLevel(qreal /*level*/) override {}
     void setFocusLevel(qreal /*level*/) override {}

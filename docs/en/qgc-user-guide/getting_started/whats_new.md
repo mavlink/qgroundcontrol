@@ -35,8 +35,15 @@ Camera, gimbal and video settings are now in one panel, with a tab for each.
 The camera strip below the toolbar opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
 Gimbal angles are no longer shown there, but can be added to the instrument panel.
 The camera's photo and video controls now stay visible in full screen video.
-A thermal stream now starts as a small picture in the corner of the video, instead of blended over it.
+A camera's thermal stream is now a video stream like any other: it is shown in a [tile](../fly_view/video.md#video-tiles), and a tap on the tile makes it the main picture. The thermal view modes are gone.
+On a vehicle with several gimbals, selecting a camera now also selects the gimbal it is on, when the camera reports it.
 See [Camera Tools](../fly_view/camera_tools.md) for details.
+
+### Video Scaling
+
+The video now shows the whole picture by default, with black bars where its shape differs from the window's. Before, it filled the window's height, which could cut off its sides.
+The **Video Scaling** setting replaces **Video Display Fit**. Choose **Fill Window** to have no bars and cut off what doesn't fit. **Fit Width** and **Fit Height** are gone, and change to **Whole Picture**.
+See [Video Display](../settings_view/video.md#video-display) for details.
 
 ### Point the Gimbal from the Video
 

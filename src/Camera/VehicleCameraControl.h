@@ -96,6 +96,7 @@ public:
     qreal focalLength() const override { return static_cast<qreal>(_mavlinkCameraInfo.focal_length); }
     QSizeF sensorSize() const override { return QSizeF(static_cast<qreal>(_mavlinkCameraInfo.sensor_size_h), static_cast<qreal>(_mavlinkCameraInfo.sensor_size_v)); }
     QSize resolution() const override { return QSize(_mavlinkCameraInfo.resolution_h, _mavlinkCameraInfo.resolution_v); }
+    uint8_t gimbalDeviceId() const override { return _mavlinkCameraInfo.gimbal_device_id; }
     bool canRecordVideo() const final;
     bool canTakePhoto() const final;
     bool hasModes() const override { return _mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_MODES; }
@@ -127,7 +128,7 @@ public:
 
     QmlObjectListModel* streams() override { return &_streams; }
     QGCVideoStreamInfo* currentStreamInstance() override;
-    QGCVideoStreamInfo* thermalStreamInstance() override;
+    QList<QGCVideoStreamInfo*> selectableStreams() const override { return _selectableStreams; }
     int currentStream() const override { return _currentStream; }
     void setCurrentStream(int stream) override;
     void setExtraStreams(const QList<quint8>& streamIds) override;
@@ -136,11 +137,6 @@ public:
     QString recordTimeStr() const override;
 
     QStringList streamLabels() const override { return _streamLabels; }
-
-    ThermalViewMode thermalMode() const override { return _thermalMode; }
-    void setThermalMode(ThermalViewMode mode) override;
-    double thermalOpacity() const override { return _thermalOpacity; }
-    void setThermalOpacity(double val) override;
 
     void setZoomLevel(qreal level) override;
     void setFocusLevel(qreal level) override;
@@ -216,9 +212,6 @@ public:
     static constexpr const char* kVendor = "vendor";
     static constexpr const char* kVersion = "version";
 
-    static constexpr const char* kThermalOpacity = "ThermalOpacity";
-    static constexpr const char* kThermalMode = "ThermalMode";
-
     //-----------------------------------------------------------------------------
     // Known Parameters
     static constexpr const char* kCAM_EV = "CAM_EV";
@@ -238,7 +231,6 @@ protected:
     virtual void _requestTrackingStatus();
     void _setTrackingState(TrackingState state);
     virtual QGCVideoStreamInfo* _findStream(uint8_t streamID, bool report = true);
-    virtual QGCVideoStreamInfo* _findStream(const QString name);
     /// @return The definition that the application has for this model of camera, empty if it has none
     virtual QByteArray _readOfflineDefinition();
 
@@ -279,6 +271,9 @@ private:
     void _ftpDownloadComplete(const QString& fileName, const QString& errorMsg);
     /// @return The camera definition in a file downloaded over FTP, empty if it cannot be read
     QByteArray _readFtpDefinition(const QString& fileName);
+    /// Reads the streams to select from out of _streams. The current one stays, unless it is the first: that is the
+    /// camera's default. True when they are others than before, or in another order.
+    bool _updateSelectableStreams();
     /// Asks the camera to stop the streams it transmits that are neither the current one nor an extra one, then to
     /// start those of them it doesn't transmit: one command at a time, the next once the camera answered the last.
     void _syncStreams();
@@ -338,9 +333,10 @@ protected:
     QTimer _continuousZoomRefreshTimer;  ///< Keeps the zoom level current while a continuous zoom runs
     QTimer _storageInfoTimer;
     QmlObjectListModel _streams;
+    QList<QGCVideoStreamInfo*> _selectableStreams;
     QStringList _streamLabels;
     QList<quint8> _extraStreams;
-    /// The streams the camera is taken to transmit: its first one, which it is never asked to start, and those it was.
+    /// The streams the camera is taken to transmit: its first one, if it says so, and those it was asked for.
     QSet<quint8> _transmittedStreams;
     /// Between stopStream() and resumeStream(): the current stream isn't one to transmit.
     bool _currentStreamStopped = false;
@@ -352,8 +348,6 @@ protected:
     std::optional<std::pair<CAMERA_ZOOM_TYPE, float>> _queuedZoomCommand;
     /// What CAMERA_FOV_STATUS reported, by stream ID: 0 is for every stream. Without a height where that was unknown.
     QHash<quint8, QSizeF> _reportedFieldsOfView;
-    ThermalViewMode _thermalMode = THERMAL_PIP;
-    double _thermalOpacity = 85.0;
     bool _hasTrackingRectCapability = false;
     bool _hasTrackingPointCapability = false;
     TrackingState _trackingState = TRACKING_OFF;

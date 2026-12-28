@@ -5,25 +5,23 @@ import QtQuick
 import QGroundControl
 import QGroundControl.Controls
 
-// The video of the primary stream or the UVC camera, fitted to the view, with grid lines, the telemetry overlay and the
-// thermal stream. Where it is asked to, it shows the other video sources in tiles along its top, and takes the presses
-// on the video: it reports clicks, holds and drags, and a button or a double-click toggles full screen. Two
-// fingers zoom the camera.
+// The video of the primary stream or the UVC camera, fitted to the view, with grid lines and the telemetry overlay.
+// Where it is asked to, it shows the other video sources in tiles along its top, and takes the presses on the video: it
+// reports clicks, holds and drags, and a button or a double-click toggles full screen. Two fingers zoom the camera.
 Item {
     id: root
 
     property bool useSmallFont: true
-    /// Height covered at the top of the view, which the thermal picture-in-picture, the tiles and the full screen button
-    /// stay below.
-    property real thermalPipTopInset: 0
+    /// Height covered at the top of the view, which the tiles and the full screen button stay below.
+    property real topInset: 0
     /// Whether the other video sources are shown in tiles: for a view with room for them, not a picture-in-picture.
     property bool showTiles: false
-    /// Width covered at the left of the view, which the thermal picture-in-picture and the tiles stay clear of.
+    /// Width covered at the left of the view, which the tiles stay clear of.
     property real leftInset: 0
     /// Width covered at the right of the view, which the tiles and the full screen button stay clear of.
     property real tilesRightInset: 0
-    /// The camera whose thermal mode the view follows and whose zoom two fingers step: the active vehicle's current
-    /// camera by default. Any object with the camera properties the view reads will do, as the tests' stand-ins.
+    /// The camera whose zoom two fingers step: the active vehicle's current camera by default. Any object with the
+    /// camera properties the view reads will do, as the tests' stand-ins.
     property var camera: root._activeVehicle && root._activeVehicle.cameraManager
                          ? root._activeVehicle.cameraManager.currentCameraInstance : null
     /// The manager whose video the view shows.
@@ -42,43 +40,9 @@ Item {
     /// Whether the main picture may be the vehicle's, whose camera and gimbal the user then points and zooms on it. Not
     /// the USB camera that took a stream's place; one that is the video source can be how the vehicle's video arrives.
     readonly property bool showsVehicleVideo: !(root.videoManager.isUvc && root.videoManager.isStreamSource)
-    /// Size of the video fitted to the view: larger than the view where the fit mode crops, smaller where it doesn't.
-    readonly property real videoWidth: {
-        if (root._ar > 0) {
-            if (root._isModeFitHeight
-                    || (root._isModeFill && (root.width / root.height < root._ar))
-                    || (root._isModeNoCrop && (root.width / root.height > root._ar))) {
-                // This return value has different implications depending on the mode
-                // For FIT_HEIGHT and FILL
-                //    makes so the video width will be larger than (or equal to) the screen width
-                // For NO_CROP Mode
-                //    makes so the video width will be smaller than (or equal to) the screen width
-                return root.height * root._ar
-            }
-        }
-        return root.width
-    }
-    readonly property real videoHeight: {
-        if (root._ar > 0) {
-            if (root._isModeFitWidth
-                    || (root._isModeFill && (root.width / root.height > root._ar))
-                    || (root._isModeNoCrop && (root.width / root.height < root._ar))) {
-                // This return value has different implications depending on the mode
-                // For FIT_WIDTH and FILL
-                //    makes so the video height will be larger than (or equal to) the screen height
-                // For NO_CROP Mode
-                //    makes so the video height will be smaller than (or equal to) the screen height
-                return root.width * (1 / root._ar)
-            }
-        }
-        return root.height
-    }
-
-    /// The source whose picture is on top, which the user points at, and its size: the thermal one in the thermal mode
-    /// that covers the video.
-    readonly property VideoStreamController topSource: root._thermalCovers ? root.videoManager.thermalStream : root._mainSource
-    readonly property real topWidth: root._thermalCovers ? thermalOverlay.width : root.videoWidth
-    readonly property real topHeight: root._thermalCovers ? thermalOverlay.height : root.videoHeight
+    /// Size of the video fitted to the view: larger than the view where it is cropped, smaller where bars are beside it.
+    readonly property real videoWidth: (root._ar > 0 && root._fillsView === (root._viewAr < root._ar)) ? root.height * root._ar : root.width
+    readonly property real videoHeight: (root._ar > 0 && root._fillsView === (root._viewAr > root._ar)) ? root.width / root._ar : root.height
 
     readonly property VideoSettings _videoSettings: QGroundControl.settingsManager.videoSettings
     readonly property Vehicle _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
@@ -89,23 +53,10 @@ Item {
     // The ratio of the picture shown: the one forced for the stream, else the video's own, known once its first frame
     // sets the output's implicit size. Until then the video fills the view.
     readonly property real _ar: mainOutput.aspectRatio
-    readonly property int _fitMode: root._videoSettings.videoFit.rawValue
-    readonly property bool _isModeFitWidth: root._fitMode === VideoSettings.VideoFitWidth
-    readonly property bool _isModeFitHeight: root._fitMode === VideoSettings.VideoFitHeight
-    readonly property bool _isModeFill: root._fitMode === VideoSettings.VideoFitFill
-    readonly property bool _isModeNoCrop: root._fitMode === VideoSettings.VideoFitNoCrop
-    // The output fills the view, and crops the video to it where the fitted video is larger.
     readonly property real _viewAr: root.width / root.height
-    readonly property bool _cropsVideo: root._isModeFill
-                                        || ((root._ar > 0)
-                                            && ((root._isModeFitWidth && (root._viewAr > root._ar))
-                                                || (root._isModeFitHeight && (root._viewAr < root._ar))))
+    // Whether the video is cropped to fill the view, instead of shown whole.
+    readonly property bool _fillsView: root._videoSettings.videoFit.rawValue === VideoSettings.VideoFitFillWindow
     readonly property real _tilesMargin: ScreenTools.defaultFontPixelHeight * 0.5
-    readonly property bool _thermalPipShown: thermalOverlay.visible && !!root.camera
-                                             && root.camera.thermalMode === MavlinkCameraControlInterface.THERMAL_PIP
-
-    readonly property bool _thermalCovers: root.videoManager.hasThermal && !!root.camera
-                                           && root.camera.thermalMode === MavlinkCameraControlInterface.THERMAL_FULL
 
     /// A click at @p x, @p y, reported once the double-click interval has passed without a second click.
     signal clicked(real x, real y)
@@ -166,7 +117,7 @@ Item {
                 objectName:     "videoViewOutput"
                 anchors.fill:   parent
                 stream:         root._mainSource
-                crop:           root._cropsVideo
+                crop:           root._fillsView
             }
 
             Item {
@@ -199,24 +150,13 @@ Item {
                 useSmallFont:       root.useSmallFont
                 stream:             root._mainSource
             }
-
-            ThermalVideoOverlay {
-                id:             thermalOverlay
-                objectName:     "videoViewThermal"
-                camera:         root.camera
-                pipTopInset:    root.thermalPipTopInset
-                pipLeftInset:   root.leftInset
-                videoManager:   root.videoManager
-            }
         }
 
-        // Along the top, right of the thermal picture-in-picture, or in its place.
         VideoTiles {
             id:             tiles
             objectName:     "videoViewTiles"
-            x:              root._thermalPipShown ? thermalOverlay.x + thermalOverlay.width + root._tilesMargin
-                                                  : root.leftInset + ScreenTools.edgeMargin
-            y:              root.thermalPipTopInset + ScreenTools.edgeMargin
+            x:              root.leftInset + ScreenTools.edgeMargin
+            y:              root.topInset + ScreenTools.edgeMargin
             maximumWidth:   (fullScreenButton.visible ? fullScreenButton.x : root.width - root.tilesRightInset) - tiles.x - root._tilesMargin
             videoManager:   root.videoManager
             shown:          root.showTiles
@@ -369,7 +309,7 @@ Item {
 
         objectName:     "videoViewFullScreenButton"
         x:              root.width - root.tilesRightInset - ScreenTools.edgeMargin - fullScreenButton.width
-        y:              root.thermalPipTopInset + ScreenTools.edgeMargin
+        y:              root.topInset + ScreenTools.edgeMargin
         videoManager:   root.videoManager
         visible:        root.interactive && root.videoManager.hasVideo && root.showFullScreenButton
         onToggled:      root.fullScreenToggled()

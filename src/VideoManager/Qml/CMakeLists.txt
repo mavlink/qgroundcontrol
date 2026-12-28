@@ -16,7 +16,6 @@ qt_add_qml_module(
         OnScreenCameraTrackingController.qml
         PressHoldRing.qml
         TelemetryOverlayText.qml
-        ThermalVideoOverlay.qml
         UVCControlSlider.qml
         VideoDisplaySettingsGroup.qml
         VideoFullScreenButton.qml

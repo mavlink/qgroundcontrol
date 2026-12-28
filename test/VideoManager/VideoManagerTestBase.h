@@ -15,8 +15,8 @@ class FactRestorer;
 
 }
 
-/// What VideoManagerTest and VideoQmlTest start each test with: a VideoManager whose primary and thermal streams play
-/// into FakeVideoReceivers, and the video settings it reads, which are restored after the test.
+/// What VideoManagerTest and VideoQmlTest start each test with: a VideoManager whose streams play into
+/// FakeVideoReceivers, and the video settings it reads, which are restored after the test.
 class VideoManagerTestBase : public UnitTest
 {
     Q_OBJECT
@@ -40,5 +40,4 @@ protected:
     std::unique_ptr<VideoTestHelpers::FactRestorer> _facts;
     std::unique_ptr<VideoManager> _videoManager;
     FakeVideoReceiver* _primary = nullptr;
-    FakeVideoReceiver* _thermal = nullptr;
 };

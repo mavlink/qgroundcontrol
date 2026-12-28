@@ -100,10 +100,15 @@ Item {
         onTriggered: root._sendDrag()
     }
 
-    // The prompt to take control of the gimbal opens over the video: the drag it interrupts doesn't go on behind it.
     Connections {
         target: root._dragController
 
+        // The gimbal controller has stopped the former gimbal: the drag doesn't go on with the new one.
+        function onActiveGimbalChanged() {
+            dragTimer.stop()
+        }
+
+        // The prompt to take control of the gimbal opens over the video: the drag it interrupts doesn't go on behind it.
         function onShowAcquireGimbalControlPopup() {
             dragTimer.stop()
         }

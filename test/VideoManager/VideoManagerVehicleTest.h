@@ -12,9 +12,8 @@ class VideoManagerVehicleTest : public VehicleTestManualConnect
 private slots:
     void _testTilesFollowCameraStreams();
     void _testVideoOffStopsCameraStream();
-    void _testThermalStreamOfAnyCameraIsShown_data();
-    void _testThermalStreamOfAnyCameraIsShown();
-    void _testThermalCameraIsMainPictureWhileCurrent();
+    void _testThermalStreamIsShownAsAnyOther_data();
+    void _testThermalStreamIsShownAsAnyOther();
 
 private:
     /// Makes the mock vehicle's first camera the current one, once its two streams, which share an address, are

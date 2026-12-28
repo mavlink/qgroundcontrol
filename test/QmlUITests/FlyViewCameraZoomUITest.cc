@@ -322,32 +322,31 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         QCOMPARE_LT(qAbs(command.param2 - yawBefore - 10.3f), 0.5f);
 
         // The thermal picture in place of the video covers an angle of its own
-        QTRY_VERIFY(camera->thermalStreamInstance());
+        QTRY_COMPARE(camera->selectableStreams().size(), 2);
         // The application, not the test, has the video manager follow the vehicle
-        VideoStreamController* const thermalStream = VideoManager::instance()->thermalStream();
-        const auto restoreThermalStream = qScopeGuard([thermalStream] { thermalStream->setStreamInfo(nullptr); });
-        thermalStream->setStreamInfo(camera->thermalStreamInstance());
-        QVERIFY(VideoManager::instance()->hasThermal());
-        fov.hfov = 10.0f;
-        fov.vfov = 5.0f;
-        fov.stream_id = camera->thermalStreamInstance()->streamID();
-        camera->handleCameraFovStatus(fov);
+        VideoStreamController* const primaryStream = VideoManager::instance()->primaryStream();
+        const auto restoreStream = qScopeGuard([primaryStream] { primaryStream->setStreamInfo(nullptr); });
+        const auto showThermal = [camera, primaryStream](bool thermal) {
+            camera->setCurrentStream(thermal ? 1 : 0);
+            primaryStream->setStreamInfo(thermal ? camera->currentStreamInstance() : nullptr);
+        };
         const QString trackingButtonName = QStringLiteral("flyViewCameraStrip_trackingButton");
         QVERIFY(findVisibleItem(_rootItem, trackingButtonName));
-        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_FULL);
+        showThermal(true);
+        QVERIFY(primaryStream->streamInfo()->isThermal());
         QVERIFY2(!findVisibleItem(_rootItem, trackingButtonName, 0), "Tracking offered on the thermal picture");
-        const QQuickItem* const thermal = findItem(_rootItem, QStringLiteral("videoViewThermal"));
-        QVERIFY(thermal);
-        QVERIFY(QQuickTest::qWaitForPolish(_window));
-        const QPoint thermalEdge = thermal->mapToScene(QPointF(thermal->width() - 2, thermal->height() / 2)).toPoint();
+        fov.hfov = 10.0f;
+        fov.vfov = 5.0f;
+        fov.stream_id = primaryStream->streamInfo()->streamID();
+        camera->handleCameraFovStatus(fov);
         const float yawBeforeThermal = command.param2;
         QTRY_COMPARE_LT_WITH_TIMEOUT(qAbs(bodyYaw->rawValue().toFloat() - yawBeforeThermal), 0.1f, TestTimeout::mediumMs());
-        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, thermalEdge);
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
         QTRY_COMPARE_WITH_TIMEOUT(commands(), before + 2, TestTimeout::mediumMs());
-        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, thermalEdge);
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot);
         QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, message));
         mavlink_msg_command_long_decode(&message, &command);
-        QCOMPARE_LT(qAbs(command.param2 - yawBeforeThermal - 5.0f), 0.5f);
+        QCOMPARE_LT(qAbs(command.param2 - yawBeforeThermal - 2.5f), 0.5f);
 
         // A drag moves the gimbal at a steady rate, and its end stops it
         QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
@@ -359,7 +358,7 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         QTRY_COMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
 
         // While the user is to choose the camera's target, a press is for that
-        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_OFF);
+        showThermal(false);
         camera->toggleTracking();
         QCOMPARE(camera->trackingState(), MavlinkCameraControlInterface::TRACKING_CHOOSING);
         QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
@@ -373,10 +372,10 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         const QQuickItem* const marker = findItem(_rootItem, QStringLiteral("cameraTrackingStatus"));
         QVERIFY(marker);
         QVERIFY(marker->isVisible());
-        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_FULL);
+        showThermal(true);
         QVERIFY(!marker->isVisible());
         QVERIFY(findVisibleItem(_rootItem, trackingButtonName));
-        camera->setThermalMode(MavlinkCameraControlInterface::THERMAL_OFF);
+        showThermal(false);
         QVERIFY(marker->isVisible());
         QCOMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
 
@@ -387,6 +386,22 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         QTRY_COMPARE_LT(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
         QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot - QPoint(_window->width() / 4, 0));
         QTRY_COMPARE(mockLink->receivedMavCommandCount(MAV_CMD_CAMERA_STOP_TRACKING), 1);
+        QTRY_COMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+
+        // A drag ends as another gimbal becomes the active one: it stops the former and leaves the new one alone
+        GimbalController* const gimbalController = vehicle->gimbalController();
+        Gimbal* const formerGimbal = gimbalController->activeGimbal();
+        Gimbal otherGimbal(*formerGimbal);
+        otherGimbal.deviceId()->setRawValue(MAV_COMP_ID_GIMBAL2);
+        const auto restoreGimbal = qScopeGuard([gimbalController, formerGimbal] { gimbalController->setActiveGimbal(formerGimbal); });
+        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, spot);
+        QTest::mouseMove(_window, spot - QPoint(_window->width() / 4, 0));
+        QTRY_COMPARE_LT(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+        gimbalController->setActiveGimbal(&otherGimbal);
+        QTRY_COMPARE(gimbal->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+        // Several of the drag's 100 ms repeats
+        QVERIFY(!QTest::qWaitFor([gimbal] { return gimbal->lastSetAttitudeCommand().deviceId == MAV_COMP_ID_GIMBAL2; }, 400));
+        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, spot - QPoint(_window->width() / 4, 0));
     });
 }
 

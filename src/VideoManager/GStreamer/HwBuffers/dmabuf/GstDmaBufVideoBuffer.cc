@@ -53,7 +53,7 @@ namespace {
 using GstHw::kMaxPlanes;
 
 /// The layouts whose imports fail in a way no later frame avoids, each disabled on its own: the streams shown at once
-/// (video and thermal) import in turn on the render thread, and one that the driver refuses says nothing of another.
+/// (the main picture and the tiles) import in turn on the render thread, and one that the driver refuses says nothing of another.
 /// Qt's importer warns on every failed frame, so this also bounds that log.
 class ImportLatch
 {

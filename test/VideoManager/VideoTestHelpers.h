@@ -114,16 +114,18 @@ private:
 
 /// A camera's VIDEO_STREAM_INFORMATION.
 inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type, const char* uri, VIDEO_STREAM_ENCODING encoding = VIDEO_STREAM_ENCODING_H264,
-                                                          bool thermal = false, quint16 rotation = 0)
+                                                          quint16 rotation = 0, const char* name = "", quint8 streamId = 0, quint16 flags = 0)
 {
     mavlink_video_stream_information_t info{};
     info.type = type;
     info.encoding = encoding;
     info.rotation = rotation;
-    info.flags = thermal ? VIDEO_STREAM_STATUS_FLAGS_THERMAL : 0;
+    info.stream_id = streamId;
+    info.flags = flags;
     info.resolution_h = 1280;
     info.resolution_v = 720;
     info.hfov = 90;
+    (void) qstrncpy(info.name, name, sizeof(info.name));
     (void) qstrncpy(info.uri, uri, sizeof(info.uri));
     return std::make_unique<QGCVideoStreamInfo>(info);
 }

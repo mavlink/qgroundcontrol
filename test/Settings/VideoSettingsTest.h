@@ -9,6 +9,7 @@ class VideoSettingsTest : public UnitTest
 private slots:
     void _testDecoderSettingsShownWithBackendThatTakesThem();
     void _videoFitEnumMatchesMetaData();
+    void _retiredVideoFitsShowWholePicture();
     void _forcedAspectRatioLabelsAreTheirRatios();
     void _videoSourcesFollowCameras();
     UT_PARAMETERIZED_TEST(_absentStoredCameraStaysSelected);

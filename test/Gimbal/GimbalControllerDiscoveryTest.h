@@ -23,11 +23,15 @@ private slots:
     void _testStatusBeforeInformation();
     void _testStatusIntervalRetryFallback();
     void _testDeviceInformationName();
+    void _testActiveGimbalFollowsCurrentCamera();
 
 private:
     /// Starts a PX4 MockLink with gimbal, letting the caller tweak the config and the mock gimbal before
     /// the initial connect sequence completes.
     void _startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure, const std::function<void(MockLinkGimbal*)>& prepareGimbal);
+
+    /// Has QGC find another gimbal of the autopilot's gimbal manager, which the MockLink doesn't have.
+    void _announceGimbal(uint8_t deviceId);
 
     GimbalController* gimbalController() const;
     Gimbal* activeGimbal() const;

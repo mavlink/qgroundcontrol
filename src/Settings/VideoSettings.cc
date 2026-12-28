@@ -1,5 +1,6 @@
 #include "VideoSettings.h"
 
+#include <QtCore/QSettings>
 #include <QtCore/QVariantList>
 #include <QtMultimedia/QMediaDevices>
 
@@ -29,6 +30,13 @@ bool hasDecoderSettings()
 
 DECLARE_SETTINGGROUP(Video, "Video")
 {
+    // Older versions also offered Fit Width (0) and Fit Height (1), which give way to the default.
+    QSettings settings;
+    settings.beginGroup(_settingsGroup);
+    if (settings.contains(videoFitName) && (settings.value(videoFitName).toInt() < VideoFitFillWindow)) {
+        settings.remove(videoFitName);
+    }
+
     _updateVideoSources();
     (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this, &VideoSettings::_updateVideoSources);
 

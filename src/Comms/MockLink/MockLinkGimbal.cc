@@ -368,6 +368,7 @@ void MockLinkGimbal::_handleGimbalManagerSetAttitude(const mavlink_message_t& ms
     _lastSetAttitudeCommand.pitchRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_y);
     _lastSetAttitudeCommand.yawRateDegS = qRadiansToDegrees(setAttitude.angular_velocity_z);
     _lastSetAttitudeCommand.flags = setAttitude.flags;
+    _lastSetAttitudeCommand.deviceId = setAttitude.gimbal_device_id;
     ++_lastSetAttitudeCommand.count;
 }
 
