@@ -8,9 +8,23 @@
 #include <QtNetwork/QNetworkRequest>
 #include <QtTest/QSignalSpy>
 
+#include "FileFixtures.h"
 #include "LocalHttpTestServer.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCFileDownload.h"
+
+void QGCCachedFileDownloadTest::init()
+{
+    UnitTest::init();
+    _tempLocation.emplace(tempDirPath());
+    QVERIFY(!_tempLocation->path().isEmpty());
+}
+
+void QGCCachedFileDownloadTest::cleanup()
+{
+    _tempLocation.reset();
+    UnitTest::cleanup();
+}
 
 // ============================================================================
 // QGCCachedFileDownload Tests
@@ -371,6 +385,26 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadSignals()
     QVERIFY(finishedSpy.first().at(0).toBool());  // success = true
     // running should be false at end
     QVERIFY(!downloader.isRunning());
+}
+
+// Each vehicle has its own downloader, and can download a file of the same name at the same time
+void QGCCachedFileDownloadTest::_downloadsHaveTheirOwnFile()
+{
+    const QString url = QStringLiteral(":/unittest/manifest.json.gz");
+    QStringList paths;
+    for (int i = 0; i < 2; i++) {
+        QGCCachedFileDownload downloader(tempDirPath(), this);
+        QSignalSpy finishedSpy(&downloader, &QGCCachedFileDownload::finished);
+        QVERIFY(downloader.download(url, 3600));
+        QVERIFY_SIGNAL_WAIT(finishedSpy, TestTimeout::mediumMs());
+        QVERIFY(finishedSpy.first().at(0).toBool());
+        paths.append(finishedSpy.first().at(1).toString());
+    }
+    QVERIFY(paths[0] != paths[1]);
+    for (const QString& path : paths) {
+        QVERIFY(path.endsWith(QStringLiteral(".gz")));
+        QCOMPARE(TestFixtures::readFile(path), TestFixtures::readFile(url));
+    }
 }
 
 UT_REGISTER_TEST(QGCCachedFileDownloadTest)

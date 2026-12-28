@@ -584,6 +584,28 @@ void QGCFileHelperTest::_testUniqueTempPath()
     QVERIFY(path4.endsWith(".txt"));
 }
 
+void QGCFileHelperTest::_downloadPathKeepsPlainExtension_data()
+{
+    QTest::addColumn<QString>("remoteName");
+    QTest::addColumn<QString>("suffix");
+
+    QTest::newRow("last extension") << "mftp://[;comp=1]parameter.json.lzma" << "lzma";
+    QTest::newRow("none") << "/directory.d/file" << "";
+    QTest::newRow("options") << "@PARAM/param.pck?withdefaults=1" << "";
+    QTest::newRow("path") << "file./../../escaped" << "";
+    QTest::newRow("too long") << "file.abcdefghi" << "";
+}
+
+void QGCFileHelperTest::_downloadPathKeepsPlainExtension()
+{
+    QFETCH(QString, remoteName);
+    QFETCH(QString, suffix);
+
+    const QFileInfo path(QGCFileHelper::uniqueDownloadPath(remoteName));
+    QCOMPARE(path.suffix(), suffix);
+    QCOMPARE(path.absolutePath(), QFileInfo(QGCFileHelper::tempDirectory()).absoluteFilePath());
+}
+
 void QGCFileHelperTest::_testCreateTempFile()
 {
     const QByteArray testData = "Hello, temporary file!";

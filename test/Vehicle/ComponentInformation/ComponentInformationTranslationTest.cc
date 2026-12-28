@@ -16,6 +16,10 @@ void ComponentInformationTranslationTest::_basic_test()
     ComponentInformationTranslation* translation = new ComponentInformationTranslation(this, new QGCCachedFileDownload("", this));
     QString tempFilename = translation->translateJsonUsingTS(translationJson, translationTs);
     QVERIFY(!tempFilename.isEmpty());
+    // Another vehicle can translate the same metadata before this file is read
+    const QString otherFilename = translation->translateJsonUsingTS(translationJson, translationTs);
+    QVERIFY(otherFilename != tempFilename);
+    QVERIFY(QFile::remove(otherFilename));
     // Compare json files
     QFile translationJsonFile(translationJson);
     QVERIFY(translationJsonFile.open(QFile::ReadOnly | QFile::Text));
@@ -25,6 +29,7 @@ void ComponentInformationTranslationTest::_basic_test()
     QFile tempJson(tempFilename);
     QVERIFY(tempJson.open(QFile::ReadOnly | QFile::Text));
     QByteArray translatedOutput = tempJson.readAll();
+    QVERIFY(tempJson.remove());
     QJsonDocument translatedJson;
     readJson(translatedOutput, translatedJson);
     QVERIFY(expectedJson == translatedJson);
@@ -83,7 +88,7 @@ void ComponentInformationTranslationTest::_downloadAndTranslateFromSummary_test(
     QFile translatedFile(translatedPath);
     QVERIFY(translatedFile.open(QIODevice::ReadOnly | QIODevice::Text));
     const QByteArray translatedData = translatedFile.readAll();
-    translatedFile.close();
+    QVERIFY(translatedFile.remove());
     QVERIFY(translatedData.contains("TRANSLATED"));
 }
 
@@ -247,6 +252,7 @@ void ComponentInformationTranslationTest::_downloadedTranslationIsReadAndRemoved
     QCOMPARE(translatedPath.isEmpty(), !error.isEmpty());
     if (error.isEmpty()) {
         QVERIFY(TestFixtures::readFile(translatedPath).contains("TRANSLATED"));
+        QVERIFY(QFile::remove(translatedPath));
     }
     QVERIFY(!QFile::exists(downloadPath));
 }

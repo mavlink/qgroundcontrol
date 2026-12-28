@@ -1,16 +1,15 @@
 #include "ComponentInformationTranslation.h"
 
-#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
-#include <QtCore/QStandardPaths>
 #include <QtCore/QXmlStreamReader>
 
 #include "Compression.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "QGCCachedFileDownload.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
 
@@ -195,7 +194,10 @@ QString ComponentInformationTranslation::translateJsonUsingTS(const QString& toT
     jsonDoc.setObject(translate(translationObj, translations, jsonDoc.object()));
 
     // Write to file
-    QString translatedFileName = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).absoluteFilePath("qgc_translated_metadata.json");
+    const QString translatedFileName = QGCFileHelper::uniqueTempPath(QStringLiteral("qgc_translated_metadata_XXXXXX.json"));
+    if (translatedFileName.isEmpty()) {
+        return "";
+    }
 
     QFile translatedFile(translatedFileName);
     if (!translatedFile.open(QFile::WriteOnly | QFile::Truncate)) {

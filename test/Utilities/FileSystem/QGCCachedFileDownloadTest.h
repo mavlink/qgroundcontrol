@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+
+#include "Fixtures/ProcessFixtures.h"
 #include "UnitTest.h"
 
 class QGCCachedFileDownloadTest : public UnitTest
@@ -7,6 +10,9 @@ class QGCCachedFileDownloadTest : public UnitTest
     Q_OBJECT
 
 private slots:
+    void init() override;
+    void cleanup() override;
+
     void _testCachedFileDownloadConstruction();
     void _testCachedFileDownloadCacheDirectory();
     void _testCachedFileDownloadMaxCacheSize();
@@ -27,4 +33,8 @@ private slots:
     void _testCachedFileDownloadRejectedStartNoFinishedSignal();
     void _testCachedFileDownloadReentrantStartFromCompletion();
     void _testCachedFileDownloadSignals();
+    void _downloadsHaveTheirOwnFile();
+
+private:
+    std::optional<TestFixtures::TempLocationFixture> _tempLocation;  ///< Downloads stay there until removed
 };

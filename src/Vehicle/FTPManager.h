@@ -16,6 +16,7 @@ class FTPManager : public QObject
 
 public:
     FTPManager(Vehicle* vehicle);
+    ~FTPManager() override;
 
     /// Downloads the specified file.
     ///     @param fromCompId Component id of the component to download from. If fromCompId is MAV_COMP_ID_ALL,
@@ -34,6 +35,9 @@ public:
     /// @return true: download has started, false: error, no download and no downloadComplete signal
     /// Signals downloadComplete, commandProgress
     bool download(uint8_t fromCompId, const QString& fromURI, const QString& toDir, const QString& fileName = "", bool checksize = true);
+
+    /// Same as download(), but to a uniquely named temporary file which the caller must remove. The file extension is kept.
+    bool downloadToTempFile(uint8_t fromCompId, const QString& fromURI, bool checksize = true);
 
     /// Uploads a local file to the specified URI on the vehicle.
     ///     @param toCompId Component id of the component to upload to. If toCompId is MAV_COMP_ID_ALL, then MAV_COMP_ID_AUTOPILOT1 is used.
