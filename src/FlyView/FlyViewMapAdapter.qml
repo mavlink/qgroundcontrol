@@ -15,20 +15,18 @@ import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
 /// Hosts a FlyViewMap and implements
-/// the mapControl contract the Fly View overlays consume (pipState,
+/// the mapControl contract the Fly View overlays consume (compact,
 /// isSatelliteMap, toCoordinate/fromCoordinate, zoomLevel, ...).
 Item {
     id: root
 
     // mapControl contract
-    property Item pipView
-    property Item pipState: _pipState
     property var rightPanelWidth
     property var planMasterController
-    property bool pipMode: false // true: map is shown in a small pip mode
+    property bool compact: false // true: map is shown small, in its tile or in a window of its own
     property rect viewportRect: Qt.rect(0, 0, width, height)  // Map area the vehicle is kept within
     // Map area a mission is fit to, see MapFitFunctions. viewportRect is in the full view whichever map shows there.
-    readonly property rect centerViewport: pipMode ? Qt.rect(0, 0, width, height) : viewportRect
+    readonly property rect centerViewport: compact ? Qt.rect(0, 0, width, height) : viewportRect
     property var occluders: []                               // Rects within the viewport covered by UI
     property real chromeTopMargin: 0     // Map controls on the right edge start below this
     property real chromeBottomMargin: 0  // Map overlays on the bottom left stay above this
@@ -48,8 +46,8 @@ Item {
     readonly property int cameraViewSaveDelayMs: 1000
 
     // Pull the camera back
-    // 3 zoom levels in the small window for situational context; the swap-back
-    // re-applies the shared saved zoom. PiP is also too small for a useful
+    // 3 zoom levels in the small view for situational context; the swap-back
+    // re-applies the shared saved zoom. That view is also too small for a useful
     // 3D view, so force 2D and restore the previous camera mode with it.
     property int _fullViewCameraMode: GeoMapCamera.Mode2D
 
@@ -62,9 +60,9 @@ Item {
     }
 
     function _scheduleCameraViewSave() {
-        // Closing disconnects the vehicles, and a vehicle's video going away swaps the map out of PiP:
+        // Closing disconnects the vehicles, and a vehicle's video going away swaps the map out of its tile:
         // not a view the user chose
-        if (!pipMode && !mainWindow._forceClose) {
+        if (!compact && !mainWindow._forceClose) {
             cameraViewSaveTimer.restart()
         }
     }
@@ -78,13 +76,13 @@ Item {
         }
     }
 
-    onPipModeChanged: {
+    onCompactChanged: {
         const camera = geoMapControl.camera
         // Pinned for the zoom change below, which must not be saved as the shared zoom, whichever
         // of this handler and the sharedZoom binding runs first
-        geoMapControl.sharedZoom = !pipMode
-        if (pipMode) {
-            // The forced PiP view below is never saved: keep the full view the user is leaving
+        geoMapControl.sharedZoom = !compact
+        if (compact) {
+            // The forced compact view below is never saved: keep the full view the user is leaving
             _flushCameraViewSave()
             _fullViewCameraMode = camera.mode
             camera.mode = GeoMapCamera.Mode2D
@@ -92,14 +90,14 @@ Item {
         } else {
             camera.mode = _fullViewCameraMode
         }
-        geoMapControl.sharedZoom = Qt.binding(() => !root.pipMode)
+        geoMapControl.sharedZoom = Qt.binding(() => !root.compact)
     }
 
     // MapFitFunctions contract
     function setVisibleRegion(region) {
         geoMapControl.setVisibleRegion(region)
-        // PiP zoom is otherwise never shared: save the fit so the swap back keeps it
-        if (pipMode && visible) {
+        // The compact zoom is otherwise never shared: save the fit so the swap back keeps it
+        if (compact && visible) {
             const camera = geoMapControl.camera
             QGroundControl.flightMapZoom = camera.zoomLevelForDistance(camera.distance)
         }
@@ -116,20 +114,20 @@ Item {
     FlyViewMap {
         id: geoMapControl
         anchors.fill: parent
-        pipMode: root.pipMode
+        compact: root.compact
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
 
-        sharedZoom: !root.pipMode
-        sharedHeading: !root.pipMode
-        // The PiP window is too small for free camera panning to be useful
-        keepVehicleCentered: root.pipMode || root._flyViewSettings.keepMapCenteredOnVehicle.rawValue
+        sharedZoom: !root.compact
+        sharedHeading: !root.compact
+        // The compact map is too small for free camera panning to be useful
+        keepVehicleCentered: root.compact || root._flyViewSettings.keepMapCenteredOnVehicle.rawValue
 
         // Guided-action popup on click.
         // Allowed at any tilt: toCoordinate picks the rendered terrain
         // surface, so the click lands where the user sees it even in 3D.
         onMapClicked: (position) => {
-            if (root.pipMode) {
+            if (root.compact) {
                 return
             }
             if (!globals.guidedControllerFlyView.guidedUIVisible &&
@@ -159,21 +157,15 @@ Item {
 
     ObstacleDistanceOverlayMap {
         mapControl: root
-        showText: !root.pipMode
+        showText: !root.compact
     }
 
     FlyViewMapChrome {
         anchors.fill: parent
         geoMap: geoMapControl
-        visible: !root.pipMode
+        visible: !root.compact
         buttonsTopMargin: root.chromeTopMargin
         overlayBottomMargin: root.chromeBottomMargin
-    }
-
-    PipState {
-        id: _pipState
-        pipView: root.pipView
-        isDark: _isFullWindowItemDark
     }
 
     MapFitFunctions {
@@ -246,8 +238,8 @@ Item {
         const mode = (_flyViewSettings.geoMapCameraMode.rawValue === GeoMapCamera.Mode3D)
                      ? GeoMapCamera.Mode3D : GeoMapCamera.Mode2D
         const heading = QGroundControl.flightMapHeading
-        if (pipMode) {
-            // Starting in PiP, which shows its own 2D view: the saved mode applies on the swap to the full view
+        if (compact) {
+            // Starting compact, which shows its own 2D view: the saved mode applies on the swap to the full view
             _fullViewCameraMode = mode
             geoMapControl.restoreCameraView(GeoMapCamera.Mode2D, heading, 0)
         } else {

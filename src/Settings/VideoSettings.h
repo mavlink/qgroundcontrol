@@ -53,8 +53,10 @@ public:
     DEFINE_SETTINGFACT(softwareDecoderThreads)
     DEFINE_SETTINGFACT(forceCpuVideoPath)
     DEFINE_SETTINGFACT(videoConversionElement)
-    /// How many other video sources the video view shows in tiles beside the main video; 0 for none.
-    DEFINE_SETTINGFACT(maxVideoTiles)
+    /// Tiles for the streams of the vehicle's other cameras too, not only the current one's.
+    DEFINE_SETTINGFACT(showAllCameras)
+    /// Tiles for all of a camera's streams, not only its current one.
+    DEFINE_SETTINGFACT(showAllStreams)
     /// The USB camera to show in a tile while the video source is a stream; empty for none.
     DEFINE_SETTINGFACT(uvcTileCamera)
     /// The tile's USB camera is the main picture, and the stream is in its tile: what a tap on the camera's tile chose.

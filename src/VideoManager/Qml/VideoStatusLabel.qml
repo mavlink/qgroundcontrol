@@ -8,7 +8,7 @@ Rectangle {
     id: root
 
     property alias text: label.text
-    /// Small text, for a picture-in-picture view.
+    /// Small text, for a tile.
     property bool useSmallFont: true
     /// The widest the line gets, for a view narrower than its text, which then wraps.
     property real maximumWidth: Number.POSITIVE_INFINITY

@@ -44,9 +44,9 @@ void GPSBaseStationMapTest::_stationVisibility()
     QCOMPARE(map.path->coordinates().last().value<QGeoCoordinate>(), vehicle->coordinate());
     QVERIFY(!map.label->isVisible());
 
-    QVERIFY(map.overlay->setProperty("pipMode", true));
+    QVERIFY(map.overlay->setProperty("compact", true));
     QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());
-    QVERIFY(map.overlay->setProperty("pipMode", false));
+    QVERIFY(map.overlay->setProperty("compact", false));
     QVERIFY(map.pin->isVisible() && map.path->projected());
     QVERIFY(map.stream.streamFor(61s, {{1077, 8}}));
     QVERIFY(!map.pin->isVisible() && map.path->coordinates().isEmpty());

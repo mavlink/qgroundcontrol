@@ -1,8 +1,19 @@
 #pragma once
 
+#include <memory>
+
 #include "VideoManagerTestBase.h"
 
-/// The video's QML: VideoView with its tiles and overlays, the Fly View's video around it, the video health
+class QQuickItem;
+class QQuickWindow;
+
+namespace VideoTestHelpers {
+
+class InlineQmlEngine;
+
+}  // namespace VideoTestHelpers
+
+/// The video's QML: VideoView with its overlays, the Fly View's video and tiles around it, the video health
 /// and statistics, each showing a VideoManager whose sources play into
 /// FakeVideoReceivers.
 class VideoQmlTest : public VideoManagerTestBase
@@ -23,13 +34,20 @@ private slots:
     void _testCameraPinchZoomSteps();
     void _testCameraTracksWhatIsPointedAt_data();
     void _testCameraTracksWhatIsPointedAt();
-    void _testVideoViewShowsOtherSourcesInTiles();
-    void _testTappedTileBecomesMainPicture();
-    void _testTilesOutlastViewOnItsWayToFullSize();
+    void _testTilesShowEveryOtherSource();
+    void _testHiddenTilesLetGoOfTheirStreams();
+    void _testTappedTileTakesMainView();
+    void _testDetachedTilePlaysInWindow();
+    void _testDraggedHandleResizesTiles();
     void _testFlyViewLeavesTapsOnTilesToThem();
     void _testTargetIsChosenInCamerasMainVideo_data();
     void _testTargetIsChosenInCamerasMainVideo();
-    void _testObstaclesLeaveSmallVideo();
     void _testVideoViewReportsClicksAndDrags();
     void _testVideoViewReportsHolds();
+
+private:
+    /// The Fly View's video and tiles in @p window, once that shows; null if it doesn't.
+    std::unique_ptr<QQuickItem> _showFlyView(VideoTestHelpers::InlineQmlEngine& engine, QQuickWindow& window);
+    /// Attaches a USB camera and chooses it for a tile.
+    void _playTileCamera();
 };

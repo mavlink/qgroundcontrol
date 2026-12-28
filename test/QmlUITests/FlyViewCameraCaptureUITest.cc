@@ -215,30 +215,27 @@ void FlyViewCameraCaptureUITest::_testCameraPanelOpensAtTabOfWhatWasClicked()
                         QVERIFY(clickButton(QStringLiteral("flyViewCameraStrip_settingsIcon")));
                         QVERIFY(findVisibleItem(_rootItem, kCameraPageName));
 
-                        // Above the strip and within the window, also with a tab too tall for the room there, which
+                        // Below the strip and within the window, also with a tab too tall for the room there, which
                         // scrolls
                         const QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("cameraPanel"));
                         const QQuickItem* const drawer = findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerFlickable"));
                         QVERIFY(panel && drawer);
-                        const auto aboveStrip = [strip, drawer] {
+                        const auto belowStrip = [this, strip, drawer] {
                             const QRectF rect = sceneRect(drawer);
-                            return (rect.top() >= 0) && (rect.bottom() <= strip->mapToScene(QPointF()).y());
+                            return (rect.top() >= sceneRect(strip).bottom()) && (rect.bottom() <= _window->height());
                         };
-                        QTRY_VERIFY(aboveStrip());
+                        QTRY_VERIFY(belowStrip());
                         QVERIFY(clickButton(QStringLiteral("cameraPanel_gimbalTab")));
                         QVERIFY(findVisibleItem(_rootItem, gimbalPageName));
                         QTRY_COMPARE_GT(panel->height(), drawer->height());
-                        QTRY_VERIFY(aboveStrip());
+                        QTRY_VERIFY(belowStrip());
 
-                        // It follows the strip as the window's height changes
+                        // Also as the window's height changes
                         const int windowHeight = _window->height();
                         for (const int height : {windowHeight - 60, windowHeight}) {
-                            const qreal stripTop = strip->mapToScene(QPointF()).y();
-                            const qreal drawerBottom = sceneRect(drawer).bottom();
                             _window->resize(_window->width(), height);
-                            QTRY_COMPARE_NE(strip->mapToScene(QPointF()).y(), stripTop);
-                            QTRY_COMPARE(sceneRect(drawer).bottom() - drawerBottom, strip->mapToScene(QPointF()).y() - stripTop);
-                            QVERIFY(aboveStrip());
+                            QTRY_COMPARE(_window->contentItem()->height(), height);
+                            QTRY_VERIFY(belowStrip());
                         }
                         QVERIFY(clickButton(QStringLiteral("cameraPanel_videoTab")));
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("cameraPanel_videoPage")));
@@ -329,8 +326,6 @@ void FlyViewCameraCaptureUITest::_testCameraStripShowsExposureSettingsThatApply(
 
                         // Where even the rest has no room beside the tool strip, that stays on top and keeps its clicks
                         QVERIFY(narrowUntil([strip, toolStrip] { return sceneRect(strip).left() < sceneRect(toolStrip).center().x(); }));
-                        _window->setMinimumHeight(0);
-                        _window->resize(_window->width(), _window->height() - qRound(sceneRect(strip).center().y() - sceneRect(toolStrip).center().y()));
                         const auto overlap = [strip, toolStrip] { return sceneRect(strip).intersected(sceneRect(toolStrip)); };
                         QTRY_VERIFY(!overlap().isEmpty());
                         QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, overlap().center().toPoint());

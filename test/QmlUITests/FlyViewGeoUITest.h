@@ -8,9 +8,9 @@
 /// wheel zoom, pinch zoom, two-finger twist) drive the camera correctly, while a drag
 /// starting on an item above the map, or a thumb on a virtual joystick, leaves it
 /// alone. Also covers the 2D/3D mode toggle and compass, orbit/loiter circle editing, and
-/// restoring the camera mode, heading and tilt at startup and saving them outside PiP,
+/// restoring the camera mode, heading and tilt at startup and saving them outside its tile,
 /// restoring the map position and zoom at startup and sharing them with Plan view,
-/// including across window resizes and PiP swaps, zooming to a mission
+/// including across window resizes and swaps with the video, zooming to a mission
 /// downloaded from the vehicle, picking among overlapping waypoint markers, and the
 /// gimbal azimuth arrow and vehicle label of the vehicle markers, and the buildings of an OSM file.
 class FlyViewGeoUITest : public QmlUITestBase
@@ -22,8 +22,8 @@ private slots:
     void _testStationaryGcsMarker();
     void _testCameraViewRestoredAtStartup_data();
     void _testCameraViewRestoredAtStartup();
-    void _testCameraViewSavedOutsidePip();
-    void _testCloseInPipKeepsSavedCameraView();
+    void _testCameraViewSavedOutsideTile();
+    void _testCloseInTileKeepsSavedCameraView();
     void _testCameraGestures();
     void _testGesturesOnItemsAboveMap_data();
     void _testGesturesOnItemsAboveMap();
@@ -40,7 +40,7 @@ private slots:
     void _testMapViewSharedWithPlanView();
     void _testHeadingSharedWithPlanViewModeAndTiltAreNot();
     void _testResizeKeepsSharedZoom();
-    void _testPipExitAppliesSharedZoom();
+    void _testTileExitAppliesSharedZoom();
     void _testFitRtkBase_data();
     void _testFitRtkBase();
     void _testCenterRtkBaseWithoutVehicle();

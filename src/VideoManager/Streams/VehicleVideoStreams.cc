@@ -173,7 +173,7 @@ void VehicleVideoStreams::_readStreams()
         const QList<QGCVideoStreamInfo*> streams = camera->selectableStreams();
         for (QGCVideoStreamInfo* const streamInfo : streams) {
             const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(cameraManager->cameraLabel(camera), streamInfo->name()) : streamInfo->name();
-            const Stream stream{streamInfo, camera, name, camera == currentCamera};
+            const Stream stream{streamInfo, camera, name, camera == currentCamera, streamInfo == camera->currentStreamInstance()};
             if (streamInfo == currentStreamInfo) {
                 current = stream;
             } else {

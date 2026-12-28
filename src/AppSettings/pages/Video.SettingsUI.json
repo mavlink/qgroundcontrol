@@ -7,7 +7,6 @@
         "autoStreamConfig": "QGroundControl.videoManager.autoStreamConfigured",
         "sourceDisabled": "videoSource === QGroundControl.settingsManager.videoSettings.disabledVideoSource && !autoStreamConfig",
         "isStreamSource": "QGroundControl.videoManager.isStreamSource",
-        "tilesShown": "QGroundControl.settingsManager.videoSettings.maxVideoTiles.rawValue > 0",
         "usbCamera": "QGroundControl.videoManager.hasUvcCamera",
         "rtpLatencyVisible": "!QGroundControl.settingsManager.videoSettings.lowLatencyMode.rawValue",
         "gstreamerBackend": "QGroundControl.settingsManager.videoSettings.videoBackend.rawValue === VideoSettings.VideoBackendGStreamer",
@@ -28,7 +27,7 @@
                 {
                     "setting": "videoSettings.uvcTileCamera",
                     "control": "combobox",
-                    "showWhen": "isStreamSource && tilesShown"
+                    "showWhen": "isStreamSource"
                 },
                 {
                     "setting": "videoSettings.uvcCameraFormat",
@@ -97,7 +96,7 @@
         },
         {
             "heading": "Settings",
-            "keywords": ["aspect ratio", "rotation", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound", "rtsps", "certificate"],
+            "keywords": ["aspect ratio", "rotation", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "audio", "sound", "rtsps", "certificate"],
             "showWhen": "!sourceDisabled && isStreamSource",
             "controls": [
                 {
@@ -113,9 +112,6 @@
                     "setting": "videoSettings.videoRotation",
                     "control": "combobox",
                     "showWhen": "!autoStreamConfig"
-                },
-                {
-                    "setting": "videoSettings.maxVideoTiles"
                 },
                 {
                     "setting": "videoSettings.disableWhenDisarmed"
@@ -149,6 +145,18 @@
                 {
                     "setting": "videoSettings.softwareDecoderThreads",
                     "showWhen": "decoderSettings"
+                }
+            ]
+        },
+        {
+            "heading": "Video Tiles",
+            "keywords": ["all cameras", "all streams", "tile", "multi-camera", "thermal", "bandwidth"],
+            "controls": [
+                {
+                    "setting": "videoSettings.showAllCameras"
+                },
+                {
+                    "setting": "videoSettings.showAllStreams"
                 }
             ]
         },

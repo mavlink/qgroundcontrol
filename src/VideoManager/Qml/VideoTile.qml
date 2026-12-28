@@ -5,8 +5,7 @@ import QtQuick
 import QGroundControl
 import QGroundControl.Controls
 
-// One video source in a tile: its picture over its name, or why there is no picture. A tap makes the source the main
-// picture.
+// One video source in a tile: its picture over its name, or why there is no picture.
 Rectangle {
     id: root
 
@@ -14,13 +13,15 @@ Rectangle {
     required property VideoStreamController source
     /// The manager the source is one of.
     property VideoManager videoManager: QGroundControl.videoManager
-    /// Whether the tile is on display, as its row is: the source plays into it only then.
+    /// Whether the tile is on display: the source plays into it only then.
     property bool shown: true
 
     // A lost stream's last frame stays up, under a notice, while it reconnects.
     readonly property bool _streamLost: root.source.reconnecting
     readonly property bool _hasPicture: root.source.decoding || root._streamLost
     readonly property real _margin: ScreenTools.defaultFontPixelWidth / 2
+
+    signal clicked()
 
     color:          qgcPal.mapWidgetBorderDark
     border.color:   qgcPal.mapWidgetBorderLight
@@ -57,39 +58,11 @@ Rectangle {
         stream:             root.source
     }
 
-    Rectangle {
-        height:             nameLabel.height + root._margin
-        color:              qgcPal.mapWidgetBorderDark
-        opacity:            0.6
-        visible:            nameLabel.text !== ""
-
-        anchors {
-            left:       parent.left
-            right:      parent.right
-            bottom:     parent.bottom
-            margins:    root.border.width
-        }
-    }
-
-    QGCLabel {
-        id:                     nameLabel
-        text:                   root.source.displayName
-        textFormat:             Text.PlainText
-        color:                  qgcPal.mapWidgetBorderLight
-        font.pointSize:         ScreenTools.smallFontPointSize
-        horizontalAlignment:    Text.AlignHCenter
-        elide:                  Text.ElideRight
-
-        anchors {
-            left:       parent.left
-            right:      parent.right
-            bottom:     parent.bottom
-            margins:    root._margin
-        }
-    }
+    TileNameLabel { text: root.source.displayName }
 
     MouseArea {
-        anchors.fill:   parent
-        onClicked:      root.videoManager.selectSource(root.source)
+        anchors.fill:       parent
+        onClicked:          root.clicked()
+        onDoubleClicked:    {} // The second click of a double-click on the tile that was here
     }
 }

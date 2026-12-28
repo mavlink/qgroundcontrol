@@ -6,31 +6,27 @@ import QGroundControl
 import QGroundControl.Controls
 
 // The video of the primary stream or the UVC camera, fitted to the view, with grid lines and the telemetry overlay.
-// Where it is asked to, it shows the other video sources in tiles along its top, and takes the presses on the video: it
-// reports clicks, holds and drags, and a button or a double-click toggles full screen. Two fingers zoom the camera.
+// Where it is asked to, it takes the presses on the video: it reports clicks, holds and drags, and a button or a
+// double-click toggles full screen. Two fingers zoom the camera.
 Item {
     id: root
 
     property bool useSmallFont: true
-    /// Height covered at the top of the view, which the tiles and the full screen button stay below.
+    /// Whether the view is on display: the main source plays into it only then, and otherwise into its tile.
+    property bool shown: true
+    /// Height covered at the top of the view, which the full screen button stays below.
     property real topInset: 0
-    /// Whether the other video sources are shown in tiles: for a view with room for them, not a picture-in-picture.
-    property bool showTiles: false
-    /// Width covered at the left of the view, which the tiles stay clear of.
-    property real leftInset: 0
-    /// Width covered at the right of the view, which the tiles and the full screen button stay clear of.
-    property real tilesRightInset: 0
+    /// Width covered at the right of the view, which the full screen button stays clear of.
+    property real rightInset: 0
     /// The camera whose zoom two fingers step: the active vehicle's current camera by default. Any object with the
     /// camera properties the view reads will do, as the tests' stand-ins.
     property var camera: root._activeVehicle && root._activeVehicle.cameraManager
                          ? root._activeVehicle.cameraManager.currentCameraInstance : null
     /// The manager whose video the view shows.
     property VideoManager videoManager: QGroundControl.videoManager
-    /// Whether the video is shown: the picture, or why there is none, and the tiles. Presses and pinches are taken
-    /// either way.
+    /// Whether the video is shown: the picture, or why there is none. Presses and pinches are taken either way.
     property bool showVideo: true
-    /// Whether the view takes the presses on the video, for clicks, drags and double-clicks. A press on a tile is the
-    /// tile's.
+    /// Whether the view takes the presses on the video, for clicks, drags and double-clicks.
     property bool interactive: false
     /// Whether a press held in place is reported with held(). It is a click otherwise.
     property bool reportsHolds: false
@@ -52,11 +48,11 @@ Item {
     readonly property bool _hasPicture: root._mainSource.decoding || root._streamLost
     // The ratio of the picture shown: the one forced for the stream, else the video's own, known once its first frame
     // sets the output's implicit size. Until then the video fills the view.
-    readonly property real _ar: mainOutput.aspectRatio
+    readonly property VideoStreamOutput _mainOutput: mainOutputLoader.item as VideoStreamOutput
+    readonly property real _ar: root._mainOutput ? root._mainOutput.aspectRatio : 0
     readonly property real _viewAr: root.width / root.height
     // Whether the video is cropped to fill the view, instead of shown whole.
     readonly property bool _fillsView: root._videoSettings.videoFit.rawValue === VideoSettings.VideoFitFillWindow
-    readonly property real _tilesMargin: ScreenTools.defaultFontPixelHeight * 0.5
 
     /// A click at @p x, @p y, reported once the double-click interval has passed without a second click.
     signal clicked(real x, real y)
@@ -71,16 +67,10 @@ Item {
     /// The full screen button was clicked.
     signal fullScreenToggled()
 
-    /// Whether a tile is at @p x, @p y of the view: a press there is the tile's.
-    function tileAt(x, y) {
-        return tiles.visible && !!tiles.childAt(x - tiles.x, y - tiles.y)
-    }
-
     // The grid lines span the fitted video, beyond the view where it crops.
     clip: true
 
-    // Under the tiles, which take their touches first, and under the mouse area. With one finger down as the mouse
-    // area's press, a second one reaches it: the two pinch.
+    // Under the mouse area. With one finger down as the mouse area's press, a second one reaches it: the two pinch.
     CameraPinchZoom {
         id:             pinchZoom
         anchors.fill:   parent
@@ -112,12 +102,16 @@ Item {
             color:          "black"
             visible:        root._hasPicture
 
-            VideoStreamOutput {
-                id:             mainOutput
-                objectName:     "videoViewOutput"
+            Loader {
+                id:             mainOutputLoader
                 anchors.fill:   parent
-                stream:         root._mainSource
-                crop:           root._fillsView
+                active:         root.shown
+
+                sourceComponent: VideoStreamOutput {
+                    objectName: "videoViewOutput"
+                    stream:     root._mainSource
+                    crop:       root._fillsView
+                }
             }
 
             Item {
@@ -151,20 +145,8 @@ Item {
                 stream:             root._mainSource
             }
         }
-
-        VideoTiles {
-            id:             tiles
-            objectName:     "videoViewTiles"
-            x:              root.leftInset + ScreenTools.edgeMargin
-            y:              root.topInset + ScreenTools.edgeMargin
-            maximumWidth:   (fullScreenButton.visible ? fullScreenButton.x : root.width - root.tilesRightInset) - tiles.x - root._tilesMargin
-            videoManager:   root.videoManager
-            shown:          root.showTiles
-        }
     }
 
-    // Over the tiles. It leaves a press to a tile by where the tiles are placed, not by whether one takes it: a press
-    // on a tile that doesn't take it, as can happen right after a tap selects a tile, is nobody's.
     MouseArea {
         id: mouseArea
 
@@ -220,11 +202,7 @@ Item {
             }
         }
 
-        onDoubleClicked: (mouse) => {
-            if (root.tileAt(mouse.x, mouse.y)) {
-                mouse.accepted = false
-                return
-            }
+        onDoubleClicked: {
             // Fires on the second press of a double-click. The second release still emits
             // onReleased, so flag it to prevent re-arming the single-click timer.
             mouseArea._doubleClicked = true
@@ -234,11 +212,6 @@ Item {
         }
 
         onPressed: (mouse) => {
-            // A press on a video tile is the tile's, which is below this area.
-            if (root.tileAt(mouse.x, mouse.y)) {
-                mouse.accepted = false
-                return
-            }
             mouseArea._pressX = mouse.x
             mouseArea._pressY = mouse.y
             mouseArea._dragging = false
@@ -308,7 +281,7 @@ Item {
         id: fullScreenButton
 
         objectName:     "videoViewFullScreenButton"
-        x:              root.width - root.tilesRightInset - ScreenTools.edgeMargin - fullScreenButton.width
+        x:              root.width - root.rightInset - ScreenTools.edgeMargin - fullScreenButton.width
         y:              root.topInset + ScreenTools.edgeMargin
         videoManager:   root.videoManager
         visible:        root.interactive && root.videoManager.hasVideo && root.showFullScreenButton

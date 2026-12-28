@@ -51,41 +51,43 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
                     });
 }
 
-// A collapsed PiP only covers the map with its restore button, so only that is an occluder
-void FlyViewOccluderUITest::_testCollapsedPipOccludesRestoreButtonOnly()
+// The hidden tiles only cover the map with the button that shows them, so only that is an occluder
+void FlyViewOccluderUITest::_testHiddenTilesOccludeShowButtonOnly()
 {
-    // A configured video stream is what makes the Fly View offer PiP
+    // A configured video stream is what makes the Fly View show tiles
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
     videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     QVERIFY_NO_FAILURE(startUI());
 
-    const QPointer<QQuickItem> pipView = findVisibleItem(_rootItem, QStringLiteral("flyViewPipView"), TestTimeout::longMs());
-    QVERIFY2(pipView, "PiP view not visible");
+    const QPointer<QQuickItem> tiles = findVisibleItem(_rootItem, QStringLiteral("flyViewTiles"), TestTimeout::longMs());
+    QVERIFY2(tiles, "Tiles not visible");
     QQuickItem* const widgetLayer = findVisibleItem(_rootItem, QStringLiteral("flyViewWidgetLayer"));
     QVERIFY2(widgetLayer, "Fly View widget layer not visible");
     QObject* const occluders = widgetLayer->property("occluders").value<QObject*>();
     QVERIFY2(occluders, "Widget layer occluders not found");
 
-    // The collapsed state is persisted: restore it even if an assertion bails out early
-    const auto expandGuard = qScopeGuard([pipView] {
-        if (pipView) {
-            QMetaObject::invokeMethod(pipView, "_setPipIsExpanded", Q_ARG(QVariant, true));
+    // The choice is saved: restore it even if an assertion bails out early
+    const auto expandGuard = qScopeGuard([tiles] {
+        if (tiles) {
+            QMetaObject::invokeMethod(tiles, "setExpanded", Q_ARG(QVariant, true));
         }
     });
-    const auto pipOccluderSize = [occluders] { return occluders->property("pipView").toRectF().size(); };
-    const auto pipOccupiedSize = [pipView] { return pipView->property("occupiedRect").toRectF().size(); };
+    const auto occluder = [occluders, widgetLayer] { return widgetLayer->mapRectToScene(occluders->property("tileStrip").toRectF()); };
 
-    QCOMPARE(pipOccupiedSize(), pipView->size());
-    QCOMPARE(pipOccluderSize(), pipView->size());
+    QCOMPARE(occluder(), sceneRect(tiles));
+    const qreal tileHeight = tiles->height();
 
     // The hide button only shows on hover
-    QVERIFY(QMetaObject::invokeMethod(pipView, "_setPipIsExpanded", Q_ARG(QVariant, false)));
-    QCOMPARE_LT(pipOccupiedSize().height(), pipView->height() / 2);
-    QCOMPARE(pipOccluderSize(), pipOccupiedSize());
+    QVERIFY(QMetaObject::invokeMethod(tiles, "setExpanded", Q_ARG(QVariant, false)));
+    QQuickItem* const showButton = findVisibleItem(_rootItem, QStringLiteral("flyViewTilesShowButton"));
+    QVERIFY(showButton);
+    QCOMPARE_LT(showButton->height(), tileHeight);
+    QCOMPARE(occluder(), sceneRect(showButton));
 
-    QVERIFY(QMetaObject::invokeMethod(pipView, "_setPipIsExpanded", Q_ARG(QVariant, true)));
-    QCOMPARE(pipOccluderSize(), pipView->size());
+    QVERIFY(clickButton(QStringLiteral("flyViewTilesShowButton")));
+    QTRY_COMPARE(tiles->height(), tileHeight);
+    QCOMPARE(occluder(), sceneRect(tiles));
 
     stopUI();
 }

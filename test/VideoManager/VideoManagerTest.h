@@ -16,6 +16,8 @@ private slots:
     void _testStopVideoCancelsEverything();
     void _testAutoStreamLeavesSettingsAlone();
     UT_PARAMETERIZED_TEST(_testOtherStreamsPlayInTiles);
+    void _testSettingsChooseStreamsInTiles_data();
+    void _testSettingsChooseStreamsInTiles();
     void _testStateChangeWhileTileGoesIsTakenUp();
     void _testStreamInTileBecomesPrimaryAsItIs();
     void _testTilesStopAndStartWithTheVideo();

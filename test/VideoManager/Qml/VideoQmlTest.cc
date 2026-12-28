@@ -2,15 +2,20 @@
 
 #include <array>
 #include <functional>
+#include <vector>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QLineF>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtGui/QWheelEvent>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 
 #include "MavlinkCameraControlInterface.h"
+#include "QGroundControlQmlGlobal.h"
 #include "UVCCameraController.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
@@ -128,28 +133,7 @@ OnScreenCameraTrackingController {
 }
 )QML";
 
-// A VideoView with room for tiles, following a stand-in camera.
-constexpr const char* kTilesVideoViewQml = R"QML(
-import QtQuick
-import QGroundControl
-import QGroundControl.Controls
-import QGroundControl.VideoManager
-
-VideoView {
-    width: 800
-    height: 400
-    showTiles: true
-    topInset: 30
-    leftInset: 50
-    camera: QtObject {
-        property bool hasZoom: false
-    }
-
-    readonly property real tilesX: leftInset + ScreenTools.edgeMargin
-}
-)QML";
-
-// The Fly View's video as its main view, which a stand-in picture-in-picture view makes it.
+// The Fly View's video and tiles, with the video in the main view and a stand-in for the map.
 constexpr const char* kFlyViewVideoQml = R"QML(
 import QtQuick
 import QGroundControl
@@ -159,7 +143,6 @@ Item {
     id: root
 
     property alias videoManager: video.videoManager
-    property alias pipState: video.pipState
     readonly property alias canChooseTarget: video.canChooseTarget
     // A stand-in camera that tracks points, and counts those it is told to.
     property QtObject camera: QtObject {
@@ -181,39 +164,61 @@ Item {
     width: 800
     height: 400
 
-    Item {
-        id: pipView
-
-        property Item _pipContentItem: pipContent
-        property Item _windowContentItem: pipContent
-
-        Item {
-            id: pipContent
-        }
-    }
-
     FlyViewVideo {
         id: video
-        pipView: pipView
-        camera: root.camera
         anchors.fill: parent
+        shown: !tiles.mapIsMain
+        camera: root.camera
+    }
 
-        Component.onCompleted: pipState.state = pipState.fullState
+    Item {
+        objectName: "map"
+        parent: tiles.mapTarget ? tiles.mapTarget : root
+        anchors.fill: parent
+    }
+
+    FlyViewTiles {
+        id: tiles
+        objectName: "flyViewTiles"
+        z: 1
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        videoManager: root.videoManager
+        maximumWidth: root.width
+        viewWidth: root.width
+        viewHeight: root.height
+        _mapChosen: false
+        _expanded: true
+        _tileLines: 0
     }
 }
 )QML";
 
-/// The tiles @p tiles, a VideoTiles, shows: each the item of a loader.
-QList<QQuickItem*> shownTiles(const QQuickItem* tiles)
+/// The video tiles below @p item that show, in the strip's order.
+QList<QQuickItem*> shownTiles(const QQuickItem* item)
 {
     QList<QQuickItem*> shown;
-    for (const QQuickItem* const child : tiles->childItems()) {
-        auto* const tile = child->property("item").value<QQuickItem*>();
-        if (child->isVisible() && tile) {
-            shown.append(tile);
+    for (QQuickItem* const child : item->childItems()) {
+        if (!child->isVisible()) {
+            continue;
+        }
+        if (child->objectName() == QLatin1String("flyViewVideoTile")) {
+            shown.append(child);
+        } else {
+            shown.append(shownTiles(child));
         }
     }
     return shown;
+}
+
+VideoStreamController* sourceOf(const QQuickItem* tile)
+{
+    return tile->property("source").value<VideoStreamController*>();
+}
+
+void clickOn(QQuickWindow* window, const QQuickItem* item)
+{
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, item->mapToScene(item->boundingRect().center()).toPoint());
 }
 
 }  // namespace
@@ -270,7 +275,7 @@ void VideoQmlTest::_testQmlVideoOutputRegistersItself()
     QCOMPARE(_primary->videoOutput(), output);
     QCOMPARE(_primary->videoOutputChanges, 1);
 
-    // Each move to another window (the PiP pop-out) re-attaches the output.
+    // Each move to another window (a detached tile) re-attaches the output.
     QQuickWindow mainWindow;
     QQuickWindow popOutWindow;
     root->setParentItem(mainWindow.contentItem());
@@ -789,112 +794,22 @@ void VideoQmlTest::_testCameraTracksWhatIsPointedAt()
     QCOMPARE(camera->property("requests").toInt(), 2);
 }
 
-void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
+std::unique_ptr<QQuickItem> VideoQmlTest::_showFlyView(VideoTestHelpers::InlineQmlEngine& engine, QQuickWindow& window)
 {
-    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
-    const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    const auto third = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
-    _videoManager->_setAdvertisedStreams(
-        {current.get(), nullptr, QStringLiteral("Main")}, {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
+    std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    if (flyView) {
+        window.resize(800, 400);
+        flyView->setParentItem(window.contentItem());
+        window.show();
+        if (!QTest::qWaitForWindowExposed(&window)) {
+            return nullptr;
+        }
+    }
     _settle();
-    VideoStreamController* const secondSource = _videoManager->_sources.at(2);
-    FakeVideoReceiver* const secondReceiver = _receiverOf(secondSource);
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(view, qPrintable(engine.error()));
-    // Items outside a scene are never visible.
-    QQuickWindow window;
-    view->setParentItem(window.contentItem());
-    auto* const tiles = view->findChild<QQuickItem*>(QStringLiteral("videoViewTiles"));
-    QVERIFY(tiles);
-
-    // Each other stream has a tile, under its name, below what covers the top of the view and clear of the tool
-    // strip at its left.
-    QVERIFY(tiles->isVisible());
-    QCOMPARE(shownTiles(tiles).size(), 2);
-    // The row places its tiles when it is polished, as a window does before each frame.
-    tiles->ensurePolished();
-    const QQuickItem* const secondTile = shownTiles(tiles).first();
-    QCOMPARE(secondTile->property("source").value<VideoStreamController*>(), secondSource);
-    QVERIFY(showsText(secondTile, QStringLiteral("Second")));
-    QVERIFY(showsText(shownTiles(tiles).last(), QStringLiteral("Third")));
-    QCOMPARE(tiles->x(), view->property("tilesX").toReal());
-    QVERIFY(tiles->y() > 30);
-    QVERIFY(tiles->width() > (2 * secondTile->width()));
-    QVERIFY((tiles->x() + tiles->width()) < 800);
-    QVERIFY(shownTiles(tiles).last()->mapToItem(tiles, QPointF()).x() > secondTile->width());
-    // A press on a tile is the tile's, which the view tells whoever takes the presses over it.
-    const auto tileAt = [&view](qreal x, qreal y) {
-        QVariant onTile;
-        return QMetaObject::invokeMethod(view.get(), "tileAt", Q_RETURN_ARG(QVariant, onTile), Q_ARG(QVariant, x), Q_ARG(QVariant, y)) && onTile.toBool();
-    };
-    QVERIFY(tileAt(tiles->x() + tiles->width() - 1, tiles->y() + 1));
-    QVERIFY(!tileAt(tiles->x() + tiles->width() + 1, tiles->y() + 1));
-
-    // The stream plays into its tile, which says what a main picture does while it has none to show.
-    QVERIFY(secondReceiver->videoOutput());
-    QVERIFY(showsText(secondTile, QStringLiteral("WAITING FOR VIDEO")));
-    secondReceiver->setState(VideoReceiver::State::Streaming);
-    secondReceiver->setDecoding(true);
-    QVERIFY(!showsText(secondTile, QStringLiteral("WAITING FOR VIDEO")));
-    secondReceiver->setDecoding(false);
-    QVERIFY(showsText(secondTile, QStringLiteral("VIDEO LOST - RECONNECTING")));
-
-    // With less room, as beside the Fly View's widgets, the tiles are smaller, down to a tile's least size. With room
-    // for one tile of that size, the first stream alone has a tile: the other one's source is gone, so nothing
-    // connects to its stream.
-    const qreal roomyWidth = tiles->width();
-    const qreal minimumTileWidth = tiles->property("minimumTileWidth").toReal();
-    QVERIFY(minimumTileWidth > 0);
-    (void) view->setProperty("tilesRightInset", tiles->property("maximumWidth").toReal() - (1.5 * minimumTileWidth));
-    _settle();
-    QCOMPARE(_videoManager->tileRoom(), 1);
-    QCOMPARE(_videoManager->_sources.size(), 3);
-    QCOMPARE(shownTiles(tiles).size(), 1);
-    tiles->ensurePolished();
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), secondSource);
-    QVERIFY(tiles->width() < roomyWidth);
-    QVERIFY(tiles->width() >= minimumTileWidth);
-
-    // A view without room for tiles, as the picture-in-picture, shows none: their streams aren't decoded. For the
-    // grace period it leaves the manager with the room there was, and so the tiles' sources as they are.
-    (void) view->setProperty("showTiles", false);
-    QVERIFY(!tiles->isVisible());
-    (void) view->setProperty("tilesRightInset", 0);
-    _settle();
-    QCOMPARE(secondReceiver->videoOutput(), nullptr);
-    QCOMPARE(_videoManager->tileRoom(), 1);
-    (void) view->setProperty("showTiles", true);
-    QVERIFY(secondReceiver->videoOutput());
-    _settle();
-    QCOMPARE(shownTiles(tiles).size(), 2);
-
-    // Out of sight behind another view, as the Fly View is behind the Plan view, the tiles play on, as the main picture
-    // does: their streams would otherwise wait for a keyframe once the view is back.
-    view->setVisible(false);
-    QVERIFY(!tiles->isVisible());
-    _settle();
-    QVERIFY(secondReceiver->videoOutput());
-
-    // A view that stays without its tiles for longer than the grace period has no room for them any more: their
-    // sources go, and with them the receivers of their streams. They are back, connecting anew, with the tiles.
-    const QPointer<VideoReceiver> hiddenReceiver = secondReceiver;
-    QVERIFY(tiles->setProperty("hiddenGrace", 1));
-    (void) view->setProperty("showTiles", false);
-    QTRY_COMPARE_WITH_TIMEOUT(_videoManager->tileRoom(), 0, TestTimeout::mediumMs());
-    _settle();
-    QCOMPARE(_videoManager->_sources.size(), 2);
-    QVERIFY(hiddenReceiver.isNull());
-    (void) view->setProperty("showTiles", true);
-    _settle();
-    QCOMPARE(_videoManager->_sources.size(), 4);
-    // The new sources' updates were queued by the manager's.
-    _settle();
-    QVERIFY(_receiverOf(_videoManager->_sources.at(2))->active());
+    return flyView;
 }
 
-void VideoQmlTest::_testTappedTileBecomesMainPicture()
+void VideoQmlTest::_playTileCamera()
 {
     const QString camera = QStringLiteral("QGC Test Camera");
     _videoManager->_cameraAttached = [camera](const QString& name) { return name == camera; };
@@ -903,127 +818,325 @@ void VideoQmlTest::_testTappedTileBecomesMainPicture()
     expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
     _settle();
     verifyExpectedLogMessage();
-    const UVCCameraController* const uvcCamera = _videoManager->uvcCamera();
-
-    InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(view, qPrintable(engine.error()));
-    QQuickWindow window;
-    window.resize(800, 400);
-    view->setParentItem(window.contentItem());
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
-    auto* const tiles = view->findChild<QQuickItem*>(QStringLiteral("videoViewTiles"));
-    QVERIFY(tiles);
-    const auto tapTile = [&window, tiles] {
-        const QQuickItem* const tile = shownTiles(tiles).value(0);
-        if (tile) {
-            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint());
-        }
-        return tile != nullptr;
-    };
-
-    // The camera plays in the one tile, the stream in the main picture.
-    QCOMPARE(shownTiles(tiles).size(), 1);
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->_cameraSource);
-    const QPointer<QQuickItem> streamOutput = _primary->videoOutput();
-    const QPointer<QQuickItem> cameraOutput = uvcCamera->videoOutput();
-    QVERIFY(streamOutput);
-    QVERIFY(cameraOutput);
-    _resetCounters();
-
-    // A tap on its tile makes the camera the main picture. The stream takes the tile, and each plays on into the
-    // output that took it over: the stream's receiver is never without one.
-    QVERIFY(tapTile());
-    QVERIFY(_videoManager->isUvc());
-    _settle();
-    QCOMPARE(shownTiles(tiles).size(), 1);
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->primaryStream());
-    QVERIFY(_primary->videoOutput());
-    QVERIFY(_primary->videoOutput() != streamOutput);
-    QCOMPARE(_primary->videoOutputChanges, 1);
-    QCOMPARE(_primary->activeChanges, 0);
-    // The camera plays into the main picture's output, which the stream left.
-    QVERIFY(streamOutput);
-    QCOMPARE(uvcCamera->videoOutput(), streamOutput.data());
-
-    // A tap on the stream's tile gives it the main picture back.
-    QVERIFY(tapTile());
-    QVERIFY(!_videoManager->isUvc());
-    _settle();
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->_cameraSource);
-    QCOMPARE(_primary->videoOutput(), streamOutput.data());
-    QVERIFY(uvcCamera->videoOutput());
-    QVERIFY(uvcCamera->videoOutput() != streamOutput);
-    QCOMPARE(_primary->videoOutputChanges, 2);
-    QCOMPARE(_primary->activeChanges, 0);
 }
 
-void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
+void VideoQmlTest::_testTilesShowEveryOtherSource()
+{
+    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    std::vector<decltype(makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, ""))> infos;
+    QList<VideoManager::AdvertisedStream> others;
+    constexpr int kOthers = 8;
+    for (int i = 0; i < kOthers; i++) {
+        infos.push_back(makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, qPrintable(QString::number(5602 + i))));
+        others.append({infos.back().get(), nullptr, QStringLiteral("Stream %1").arg(i)});
+    }
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, others);
+    _settle();
+
+    InlineQmlEngine engine;
+    QQuickWindow window;
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
+    auto* const flickable = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTilesFlickable"));
+    const auto* const mapTile = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewMapTile"));
+    const auto* const map = flyView->findChild<QQuickItem*>(QStringLiteral("map"));
+    QVERIFY(tiles && flickable && mapTile && map);
+    const auto receiverAt = [this](int other) { return _receiverOf(_videoManager->_sources.at(2 + other)); };
+
+    // The map and each other stream have a tile, under its name. All streams play, however many there are.
+    QVERIFY(mapTile->isVisible());
+    QVERIFY(mapTile->isAncestorOf(map));
+    QCOMPARE(shownTiles(tiles).size(), kOthers);
+    for (int i = 0; i < kOthers; i++) {
+        QCOMPARE(sourceOf(shownTiles(tiles).at(i)), _videoManager->_sources.at(2 + i));
+        QVERIFY(showsText(shownTiles(tiles).at(i), QStringLiteral("Stream %1").arg(i)));
+        QVERIFY(receiverAt(i)->active());
+    }
+
+    // They don't fit: the strip takes the room there is and scrolls, and only the streams in view are decoded.
+    QCOMPARE(tiles->width(), 800.0);
+    const qreal scrollRange = flickable->property("contentWidth").toReal() - flickable->width();
+    QCOMPARE_GT(scrollRange, 0.0);
+    QTRY_VERIFY(!receiverAt(kOthers - 1)->videoOutput());
+    QVERIFY(receiverAt(0)->videoOutput());
+    const QPoint onTiles = tiles->mapToScene(tiles->boundingRect().center()).toPoint();
+    for (int turn = 0; (turn < 100) && (flickable->property("contentX").toReal() < scrollRange); turn++) {
+        QWheelEvent wheel(onTiles, window.mapToGlobal(onTiles), QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(&window, &wheel);
+    }
+    QCOMPARE(flickable->property("contentX").toReal(), scrollRange);
+    QTRY_VERIFY(!receiverAt(0)->videoOutput());
+    QVERIFY(receiverAt(kOthers - 1)->videoOutput());
+    QVERIFY(receiverAt(0)->active());
+
+    // A tile says what a main picture does while it has none to show.
+    const QQuickItem* const lastTile = shownTiles(tiles).last();
+    FakeVideoReceiver* const lastReceiver = receiverAt(kOthers - 1);
+    QVERIFY(showsText(lastTile, QStringLiteral("WAITING FOR VIDEO")));
+    lastReceiver->setState(VideoReceiver::State::Streaming);
+    lastReceiver->setDecoding(true);
+    QVERIFY(!showsText(lastTile, QStringLiteral("WAITING FOR VIDEO")));
+    lastReceiver->setDecoding(false);
+    QVERIFY(showsText(lastTile, QStringLiteral("VIDEO LOST - RECONNECTING")));
+
+    // Out of sight behind another view, as the Fly View is behind the Plan view, the tiles play on: their streams would
+    // otherwise wait for a keyframe once the view is back.
+    flyView->setVisible(false);
+    _settle();
+    QVERIFY(lastReceiver->videoOutput());
+    flyView->setVisible(true);
+}
+
+void VideoQmlTest::_testHiddenTilesLetGoOfTheirStreams()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, {{second.get(), nullptr, QStringLiteral("Second")}});
     _settle();
-    const QPointer<VideoReceiver> tileReceiver = _videoManager->_sources.at(2)->receiver();
-    QVERIFY(tileReceiver);
-
-    // The Fly View's video becomes the main view before it has that view's size: it shows its tiles while it still has
-    // the room of the picture-in-picture, none.
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QQuickWindow window;
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
     QVERIFY2(flyView, qPrintable(engine.error()));
+    auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
+    QVERIFY(tiles);
+    QVERIFY(tiles->setProperty("_mapChosen", true));
     _settle();
+    QCOMPARE(shownTiles(tiles).size(), 2);
+    const QPointer<FakeVideoReceiver> receiver = _receiverOf(_videoManager->_sources.at(2));
+    QVERIFY(receiver->videoOutput());
 
-    // The stream in the tile played on through that: it didn't have to connect anew.
-    QVERIFY(_videoManager->tileRoom() > 0);
-    QVERIFY(tileReceiver);
+    // Hidden, the tiles' streams aren't decoded, but for that of the main picture, which photos are taken of. For the
+    // grace period they stay connected.
+    QVERIFY(tiles->setProperty("_expanded", false));
+    _settle();
+    QVERIFY(shownTiles(tiles).isEmpty());
+    QVERIFY(!receiver->videoOutput());
+    QVERIFY(receiver->active());
+    QVERIFY(_primary->videoOutput());
+
+    // After it, their sources go. They are back, connecting anew, with the tiles.
+    QVERIFY(tiles->setProperty("hiddenGrace", 1));
+    QTRY_VERIFY_WITH_TIMEOUT(!_videoManager->tilesShown(), TestTimeout::mediumMs());
+    _settle();
+    QCOMPARE(_videoManager->_sources.size(), 2);
+    QVERIFY(receiver.isNull());
+    QVERIFY(_primary->videoOutput());
+    QVERIFY(tiles->setProperty("_expanded", true));
+    _settle();
+    QCOMPARE(_videoManager->_sources.size(), 3);
+    // The new sources' updates were queued by the manager's.
+    _settle();
+    QVERIFY(_receiverOf(_videoManager->_sources.at(2))->active());
 }
 
-void VideoQmlTest::_testObstaclesLeaveSmallVideo()
+void VideoQmlTest::_testTappedTileTakesMainView()
+{
+    _playTileCamera();
+    const UVCCameraController* const uvcCamera = _videoManager->uvcCamera();
+    InlineQmlEngine engine;
+    QQuickWindow window;
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    const auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
+    const auto* const mapTile = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewMapTile"));
+    const auto* const map = flyView->findChild<QQuickItem*>(QStringLiteral("map"));
+    QVERIFY(tiles && mapTile && map);
+    const auto mapIsMain = [tiles] { return tiles->property("mapIsMain").toBool(); };
+    const auto tileOf = [tiles](const VideoStreamController* source) -> const QQuickItem* {
+        for (const QQuickItem* const tile : shownTiles(tiles)) {
+            if (sourceOf(tile) == source) {
+                return tile;
+            }
+        }
+        return nullptr;
+    };
+
+    // The camera plays in a tile, the stream in the main view.
+    QCOMPARE(shownTiles(tiles).size(), 1);
+    QVERIFY(tileOf(_videoManager->_cameraSource));
+    const QPointer<QQuickItem> mainOutput = _primary->videoOutput();
+    QVERIFY(mainOutput);
+    QVERIFY(uvcCamera->videoOutput());
+    _resetCounters();
+
+    // A tap on its tile gives the camera the main view. The stream takes a tile, and each plays on into the output that
+    // took it over: the stream's receiver is never without one.
+    clickOn(&window, tileOf(_videoManager->_cameraSource));
+    QVERIFY(_videoManager->isUvc());
+    _settle();
+    QCOMPARE(shownTiles(tiles).size(), 1);
+    QVERIFY(tileOf(_videoManager->primaryStream()));
+    QVERIFY(_primary->videoOutput());
+    QVERIFY(_primary->videoOutput() != mainOutput);
+    QCOMPARE(_primary->videoOutputChanges, 1);
+    QCOMPARE(_primary->activeChanges, 0);
+    QCOMPARE(uvcCamera->videoOutput(), mainOutput.data());
+
+    // A tap on the map's tile gives the map the main view, and the camera a tile as well: the same streams play on.
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    _videoManager->setFullScreen(true);
+    clickOn(&window, mapTile);
+    QVERIFY(mapIsMain());
+    QVERIFY(!_videoManager->fullScreen());
+    _settle();
+    QVERIFY(!mapTile->isVisible());
+    QCOMPARE(map->parentItem(), flyView.get());
+    QCOMPARE(shownTiles(tiles).size(), 2);
+    QVERIFY(uvcCamera->videoOutput());
+    QVERIFY(_primary->videoOutput());
+    QCOMPARE(_primary->activeChanges, 0);
+
+    // A tap on a tile gives the main view to its source at once, whichever was the main picture before.
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    clickOn(&window, tileOf(_videoManager->primaryStream()));
+    QVERIFY(!mapIsMain());
+    QVERIFY(!_videoManager->isUvc());
+    _settle();
+    QVERIFY(mapTile->isAncestorOf(map));
+    QCOMPARE(shownTiles(tiles).size(), 1);
+    QVERIFY(tileOf(_videoManager->_cameraSource));
+    QCOMPARE(_primary->activeChanges, 0);
+    const auto* const viewOutput = flyView->findChild<QQuickItem*>(QStringLiteral("videoViewOutput"));
+    QVERIFY(viewOutput);
+    QCOMPARE(_primary->videoOutput(), viewOutput);
+
+    // Without video the map has the main view, and the video takes it back on its return.
+    _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoDisabled));
+    QVERIFY(mapIsMain());
+    QVERIFY(!tiles->isVisible());
+    _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoSourceUDPH264));
+    QVERIFY(!mapIsMain());
+    QVERIFY(tiles->isVisible());
+}
+
+void VideoQmlTest::_testDetachedTilePlaysInWindow()
+{
+    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
+    const VideoManager::AdvertisedStream currentStream{current.get(), nullptr, QStringLiteral("Main")};
+    const VideoManager::AdvertisedStream secondStream{second.get(), nullptr, QStringLiteral("Second")};
+    _videoManager->_setAdvertisedStreams(currentStream, {secondStream});
+    _settle();
+    InlineQmlEngine engine;
+    QQuickWindow window;
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    const auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
+    const auto* const mapTile = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewMapTile"));
+    const auto* const map = flyView->findChild<QQuickItem*>(QStringLiteral("map"));
+    QVERIFY(tiles && mapTile && map);
+    const auto detach = [&window](const QQuickItem* tile) {
+        const auto* const button = tile->findChild<QQuickItem*>(QStringLiteral("flyViewTileDetachButton"));
+        const QPoint center = tile->mapToScene(tile->boundingRect().center()).toPoint();
+        for (const int offset : {-10, 0}) {
+            QTest::mouseMove(&window, center + QPoint(offset, 0));
+        }
+        const bool shown = button && QTest::qWaitFor([button] { return button->isVisible(); }, TestTimeout::shortMs());
+        if (shown) {
+            clickOn(&window, button);
+        }
+        return shown;
+    };
+    const auto videoWindow = [flyView = flyView.get()] { return flyView->findChild<QQuickWindow*>(QStringLiteral("flyViewVideoWindow")); };
+
+    // A detached video leaves the strip and plays on in a window under its name, until that is closed.
+    VideoStreamController* const source = _videoManager->_sources.at(2);
+    const FakeVideoReceiver* const receiver = _receiverOf(source);
+    _resetCounters();
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    QVERIFY(detach(shownTiles(tiles).first()));
+    _settle();
+    QVERIFY(shownTiles(tiles).isEmpty());
+    QVERIFY(videoWindow());
+    QCOMPARE(videoWindow()->title(), QStringLiteral("Second"));
+    QVERIFY(receiver->videoOutput());
+    QCOMPARE(receiver->videoOutput()->window(), videoWindow());
+    QCOMPARE(receiver->activeChanges, 0);
+    QVERIFY(videoWindow()->close());
+    QTRY_VERIFY(!videoWindow());
+    QCOMPARE(shownTiles(tiles).size(), 1);
+    QTRY_COMPARE(receiver->videoOutput()->window(), &window);
+
+    // The window goes as its source takes the main view.
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    QVERIFY(detach(shownTiles(tiles).first()));
+    QVERIFY(videoWindow());
+    _videoManager->_setAdvertisedStreams(secondStream, {currentStream});
+    QTRY_VERIFY(!videoWindow());
+    QCOMPARE(_videoManager->mainSource(), source);
+    QCOMPARE(receiver->videoOutput()->window(), &window);
+    QCOMPARE(shownTiles(tiles).size(), 1);
+
+    // And as its source goes.
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    QVERIFY(detach(shownTiles(tiles).first()));
+    QVERIFY(videoWindow());
+    _videoManager->_setAdvertisedStreams(secondStream, {});
+    QTRY_VERIFY(!videoWindow());
+
+    // The map's window goes as the map takes the main view.
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
+    QVERIFY(detach(mapTile));
+    QTRY_VERIFY(map->window() && (map->window() != &window));
+    QVERIFY(!tiles->isVisible());
+    // It keeps the size the user gives it, whatever becomes of the tiles'.
+    const QSize mapWindowSize = map->window()->size() + QSize(40, 30);
+    map->window()->resize(mapWindowSize);
+    const qreal tileHeight = tiles->property("tileHeight").toReal();
+    flyView->setWidth(flyView->width() / 2);
+    QCOMPARE_NE(tiles->property("tileHeight").toReal(), tileHeight);
+    QCOMPARE(map->window()->size(), mapWindowSize);
+    _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoDisabled));
+    _videoManager->_setAdvertisedStreams({}, {});
+    QTRY_COMPARE(map->window(), &window);
+}
+
+void VideoQmlTest::_testDraggedHandleResizesTiles()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    QQuickWindow window;
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
     QVERIFY2(flyView, qPrintable(engine.error()));
-    const auto* const obstacles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewVideoObstacles"));
-    QVERIFY(obstacles);
-    QVERIFY(obstacles->isVisible());
+    const auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
+    const auto* const handle = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTilesResizeHandle"));
+    QVERIFY(tiles && handle);
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
 
-    auto* const pipState = flyView->property("pipState").value<QObject*>();
-    QVERIFY(pipState);
-    pipState->setProperty("state", pipState->property("pipState"));
-    QVERIFY(!obstacles->isVisible());
-    pipState->setProperty("state", pipState->property("fullState"));
-    QVERIFY(obstacles->isVisible());
+    const qreal height = tiles->height();
+    const qreal ratio = tiles->width() / height;
+    // From the corner, clear of its rounding to a pixel outside
+    const QPoint start = tiles->mapToScene(QPointF(tiles->width() - 5, 5)).toPoint();
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, start);
+    QTest::mouseMove(&window, start - QPoint(0, 10));
+    QTest::mouseMove(&window, start - QPoint(0, 30));
+    QCOMPARE(tiles->height(), height + 30);
+    QCOMPARE_LT(qAbs(tiles->width() - ratio * tiles->height()), 2.0);
+    // No larger than half the view
+    QTest::mouseMove(&window, start - QPoint(0, 260));
+    QCOMPARE(tiles->height(), 200.0);
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, start - QPoint(0, 260));
+    QVERIFY(!tiles->property("mapIsMain").toBool());
+
+    // The size is saved.
+    QCOMPARE(QGroundControlQmlGlobal().loadGlobalSetting(QStringLiteral("FlyViewTileHeightLines"), QString()).toDouble(), tiles->property("_tileLines").toDouble());
 }
 
 void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
 {
-    const QString camera = QStringLiteral("QGC Test Camera");
-    _videoManager->_cameraAttached = [camera](const QString& name) { return name == camera; };
-    _facts->set(_videoSettings->uvcTileCamera(), camera);
-    // The camera the test attached isn't one Qt knows.
-    expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
-    _settle();
-    verifyExpectedLogMessage();
-
+    _playTileCamera();
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
-    QVERIFY2(flyView, qPrintable(engine.error()));
     QQuickWindow window;
-    window.resize(800, 400);
-    flyView->setParentItem(window.contentItem());
-    window.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&window));
-    auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("videoViewTiles"));
+    const std::unique_ptr<QQuickItem> flyView = _showFlyView(engine, window);
+    QVERIFY2(flyView, qPrintable(engine.error()));
+    const auto* const tiles = flyView->findChild<QQuickItem*>(QStringLiteral("flyViewTiles"));
     QVERIFY(tiles);
-    QVERIFY(tiles->isVisible());
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
     QCOMPARE(shownTiles(tiles).size(), 1);
 
-    // The Fly View takes the presses on its video, for the gimbal and for full screen. One on a tile it leaves to the
-    // tile, which lies below it.
+    // The Fly View takes the presses on its video, for the gimbal and for full screen, but not those on a tile.
     const QQuickItem* const tile = shownTiles(tiles).first();
-    const QPoint onTile = tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint();
+    const QPoint onTile = tile->mapToScene(tile->boundingRect().center()).toPoint();
     const auto* const clickTimer = flyView->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
     QVERIFY(clickTimer);
     const auto clickOnVideo = [&window, clickTimer] {
@@ -1042,11 +1155,12 @@ void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
 
     // A double tap selects once: the tile that takes the place of the selected one isn't selected with it.
     QCOMPARE(shownTiles(tiles).size(), 1);
+    QVERIFY(QQuickTest::qWaitForPolish(&window));
     QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, onTile);
     QVERIFY(!_videoManager->isUvc());
 
     // A USB camera that is the video source may bring the vehicle's video.
-    _facts->set(_videoSettings->videoSource(), camera);
+    _facts->set(_videoSettings->videoSource(), QStringLiteral("QGC Test Camera"));
     QVERIFY(_videoManager->isUvc());
     QVERIFY(clickOnVideo());
     QCOMPARE(vehicleCamera->property("points").toInt(), 2);

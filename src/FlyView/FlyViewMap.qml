@@ -20,7 +20,7 @@ import QGroundControl.GeoMap
 GeoMapView {
     id: root
 
-    property bool pipMode: false
+    property bool compact: false
     readonly property alias rtkFitCoordinates: baseStation.fitCoordinates
 
     allowGCSLocationCenter: true
@@ -91,7 +91,7 @@ GeoMapView {
         isSatelliteMap: root.isSatelliteMap
         vehiclePosition: root._trackedVehicleCoordinate
         launchPin: launchMarker
-        pipMode: root.pipMode
+        compact: root.compact
     }
 
     // Vehicle home (launch) location
@@ -115,7 +115,7 @@ GeoMapView {
             scene: root.scene
             surfaceModel: root.surfaceModel
             vehicle: object
-            size: root.pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
+            size: root.compact ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
         }
     }
 
@@ -204,7 +204,7 @@ GeoMapView {
             callsign: object.callsign
             heading: object.heading
             alert: object.alert
-            size: root.pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 2.5
+            size: root.compact ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 2.5
             homeTerrainBias: root._activeVehicleHomeTerrainBias
         }
     }

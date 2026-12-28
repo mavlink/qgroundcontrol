@@ -6,7 +6,7 @@ The camera capture and configuration options depend on the connected camera.
 
 ## Camera Strip
 
-The strip above the [instrument panel](instrument_panel.md) shows the state of the video, camera and gimbal, each while there is one:
+The strip in the top right corner, below the toolbar, shows the state of the video, camera and gimbal, each while there is one:
 
 - **FPS** - the video's frame rate. It turns orange while a stream loses packets, drops frames or falls well below the
   camera's frame rate. While no video plays, **Video** shows why instead: **Waiting**, **Reconnecting**, **Stopped** or

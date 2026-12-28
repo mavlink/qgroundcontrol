@@ -18,7 +18,7 @@ GeoMap {
     property real zoomLevel: 0
 
     /// false: the zoom is neither restored from nor saved to the shared view, and survives resizes untouched.
-    /// For a map that has its own zoom, such as a small picture-in-picture one.
+    /// For a map that has its own zoom, such as a small one in a tile.
     property bool sharedZoom: true
 
     /// false: the heading is neither restored from nor saved to the shared view, as sharedZoom for the zoom. The

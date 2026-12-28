@@ -77,9 +77,10 @@ void VideoManagerVehicleTest::_testTilesFollowCameraStreams()
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoTestHelpers::FactRestorer facts;
     facts.set(videoSettings->videoSource(), QString(VideoSettings::videoDisabled));
-    facts.set(videoSettings->maxVideoTiles(), 3);
     facts.set(videoSettings->uvcTileCamera(), QString());
     facts.set(videoSettings->disableWhenDisarmed(), false);
+    facts.set(videoSettings->showAllCameras(), true);
+    facts.set(videoSettings->showAllStreams(), true);
 
     _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableCamera);
     QVERIFY(_vehicle);
@@ -111,8 +112,8 @@ void VideoManagerVehicleTest::_testTilesFollowCameraStreams()
     QCOMPARE(videoManager._sources.size(), 2);
     QVERIFY_TRUE_WAIT(started() == 1, TestTimeout::mediumMs());
 
-    // The camera advertises a third stream, at an address of its own. No row of tiles is on screen, as with the
-    // video in the picture-in-picture: the stream gets no source, and the camera isn't asked to transmit it.
+    // The camera advertises a third stream, at an address of its own. No tiles are
+    // shown: the stream gets no source, and the camera isn't asked to transmit it.
     mavlink_video_stream_information_t zoom{};
     zoom.stream_id = 3;
     zoom.count = 3;
@@ -127,9 +128,8 @@ void VideoManagerVehicleTest::_testTilesFollowCameraStreams()
     QCOMPARE(videoManager._sources.size(), 2);
     QCOMPARE(started(), 1);
 
-    // A row of tiles is shown and tells its room: the stream plays in a tile, named after the camera, as the vehicle
-    // has two, and the stream, and the camera is asked to transmit it.
-    videoManager.setTileRoom(3);
+    // Tiles are shown: the stream plays in a tile, named after the camera, as the vehicle has two, and the stream, and the camera is asked to transmit it.
+    videoManager.setTilesShown(true);
     settle();
     QCOMPARE(videoManager._sources.size(), 3);
     VideoStreamController* const zoomSource = videoManager._sources.last();
@@ -177,19 +177,28 @@ void VideoManagerVehicleTest::_testTilesFollowCameraStreams()
     QVERIFY(_mockLink->cameraStreamTransmitted(MAV_COMP_ID_CAMERA, 1));
     QCOMPARE(stopped(), 2);
 
-    // The row has been out of view for longer than its grace period, as with the video back in the
-    // picture-in-picture, and tells that it has no room: the first stream leaves the display, and the camera is asked
-    // to stop it.
-    videoManager.setTileRoom(0);
+    // With only current streams shown, the camera is asked to stop the first one, and to start it again with all of them.
+    facts.set(videoSettings->showAllStreams(), false);
+    settle();
+    QCOMPARE(videoManager._sources.size(), 2);
+    QVERIFY_TRUE_WAIT(stopped() == 3, TestTimeout::mediumMs());
+    facts.set(videoSettings->showAllStreams(), true);
+    settle();
+    QCOMPARE(videoManager._sources.size(), 3);
+    QVERIFY_TRUE_WAIT(started() == 5, TestTimeout::mediumMs());
+
+    // The tiles have been hidden for longer than their grace period: the first stream leaves the display, and the camera
+    // is asked to stop it.
+    videoManager.setTilesShown(false);
     settle();
     QCOMPARE(videoManager._sources.size(), 2);
     QVERIFY_TRUE_WAIT(!_mockLink->cameraStreamTransmitted(MAV_COMP_ID_CAMERA, 1), TestTimeout::mediumMs());
-    QCOMPARE(stopped(), 3);
+    QCOMPARE(stopped(), 4);
 
     // The vehicle is no longer the one on display: its current stream is stopped.
     videoManager._vehicleStreams->setVehicle(nullptr);
-    QVERIFY_TRUE_WAIT(stopped() == 4, TestTimeout::mediumMs());
-    QCOMPARE(started(), 4);
+    QVERIFY_TRUE_WAIT(stopped() == 5, TestTimeout::mediumMs());
+    QCOMPARE(started(), 5);
 }
 
 void VideoManagerVehicleTest::_testVideoOffStopsCameraStream()
@@ -309,8 +318,9 @@ void VideoManagerVehicleTest::_testThermalStreamIsShownAsAnyOther()
     // A video source to fall back to, which a camera without a stream to show would get.
     facts.set(videoSettings->videoSource(), QString(VideoSettings::videoSourceUDPH264));
     facts.set(videoSettings->udpUrl(), QStringLiteral("0.0.0.0:5700"));
-    facts.set(videoSettings->maxVideoTiles(), 3);
     facts.set(videoSettings->uvcTileCamera(), QString());
+    facts.set(videoSettings->showAllCameras(), true);
+    facts.set(videoSettings->showAllStreams(), true);
     facts.set(videoSettings->disableWhenDisarmed(), false);
 
     QVERIFY(_connectThermalCameras(thermalStream));
@@ -345,7 +355,7 @@ void VideoManagerVehicleTest::_testThermalStreamIsShownAsAnyOther()
     videoManager._receiverFactory = [](QObject* parent) { return new FakeVideoReceiver(parent); };
     videoManager._createVideoReceivers();
     videoManager._vehicleStreams->setVehicle(_vehicle);
-    videoManager.setTileRoom(3);
+    videoManager.setTilesShown(true);
     settle();
 
     // One of the two streams is the main picture, and the other one has a tile.

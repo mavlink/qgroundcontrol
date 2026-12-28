@@ -28,14 +28,13 @@ class VideoTelemetryOverlay;
 /// stream, and recording covers the main picture and the streams of its camera that are in tiles. The other properties,
 /// such as hasVideo and isUvc, are the manager's own state.
 ///
-/// The tiles show what else there is to see, up to VideoSettings::maxVideoTiles of them, and no more than the row of
-/// tiles has room for (tileRoom): the USB camera VideoSettings::uvcTileCamera names, while a stream is the video
-/// source, then the other streams of the active vehicle's current camera, then its other cameras' streams. Each stream
-/// in a tile has a source of its own, which plays that stream for as long as it is shown or recorded. There are no
-/// tiles, and so none of their sources, until a row of tiles that is shown has told its room. When the vehicle's
-/// current stream becomes one that plays in a tile, that source becomes the primary stream and the former one takes a
-/// tile: neither stream restarts. The camera selected in its tile (selectSource()) is the main picture as well, with
-/// the primary stream in a tile, until a stream is selected: it stays the main picture whatever the room for tiles.
+/// The tiles show all else there is to see: the USB camera VideoSettings::uvcTileCamera names, while a stream is the
+/// video source, then the other streams of the active vehicle's current camera, then its other cameras' streams, as far
+/// as VideoSettings::showAllCameras and showAllStreams have them shown. Each stream in a tile has a source of its own,
+/// which plays that stream for as long as tiles are shown (tilesShown) or it is recorded. When the vehicle's current
+/// stream becomes one that plays in a tile, that source becomes the primary stream and the former one takes a tile:
+/// neither stream restarts. The camera selected in its tile (selectSource()) is the main picture as well, with the
+/// primary stream in a tile, until a stream is selected: it stays the main picture whether tiles are shown or not.
 class VideoManager : public QObject
 {
     Q_OBJECT
@@ -46,7 +45,7 @@ class VideoManager : public QObject
 
     // clang-format off
     Q_PROPERTY(UVCCameraController*   uvcCamera         READ uvcCamera         CONSTANT FINAL)
-    /// VideoStreamController::kIdleGrace in milliseconds, for the row of tiles.
+    /// VideoStreamController::kIdleGrace in milliseconds, for the view with the tiles.
     Q_PROPERTY(int                    idleSourceGraceMs READ idleSourceGraceMs CONSTANT FINAL)
 
     /// Every source, for what treats them alike: the primary stream, the USB camera, then the streams in tiles, in the
@@ -61,7 +60,7 @@ class VideoManager : public QObject
     /// stream's camera advertises, while the stream is decoded, or the USB camera's own.
     Q_PROPERTY(bool                                    degraded             READ degraded                                 NOTIFY degradedChanged             FINAL)
     Q_PROPERTY(bool                                    fullScreen           READ fullScreen           WRITE setFullScreen NOTIFY fullScreenChanged           FINAL)
-    /// A USB camera is there to play, as the main picture (isUvc) or in a tile: it plays while its tile has room.
+    /// A USB camera is there to play, as the main picture (isUvc) or in a tile: it plays while its tile is shown.
     Q_PROPERTY(bool                                    hasUvcCamera         READ hasUvcCamera                             NOTIFY hasUvcCameraChanged         FINAL)
     Q_PROPERTY(bool                                    hasVideo             READ hasVideo                                 NOTIFY hasVideoChanged             FINAL)
     Q_PROPERTY(bool                                    isStreamSource       READ isStreamSource                           NOTIFY isStreamSourceChanged       FINAL)
@@ -71,12 +70,9 @@ class VideoManager : public QObject
     Q_PROPERTY(VideoStreamController*                  measuredSource       READ measuredSource                           NOTIFY measuredSourceChanged       FINAL)
     Q_PROPERTY(NoVideoReason                           noVideoReason        READ noVideoReason                            NOTIFY noVideoReasonChanged        FINAL)
     Q_PROPERTY(bool                                    recording            READ recording                                NOTIFY recordingChanged            FINAL)
-    /// How many sources are shown in tiles.
-    Q_PROPERTY(int                                     tileCount            READ tileCount                                NOTIFY tileCountChanged            FINAL)
-    /// How many tiles the row of tiles has room for, which it tells while it is shown: no more sources than that play
-    /// in tiles, whatever VideoSettings::maxVideoTiles allows. A row that is no longer shown tells 0 once it has been
-    /// out of view for idleSourceGraceMs. -1 until a row tells, which leaves no room either: no row shows tiles.
-    Q_PROPERTY(int                                     tileRoom             READ tileRoom             WRITE setTileRoom   NOTIFY tileRoomChanged             FINAL)
+    /// A view shows the tiles, which it tells: nothing plays in tiles nobody sees. One that no longer shows them tells
+    /// so once they have been out of view for idleSourceGraceMs.
+    Q_PROPERTY(bool                                    tilesShown           READ tilesShown           WRITE setTilesShown NOTIFY tilesShownChanged           FINAL)
     /// The telemetry VideoView shows over the primary stream or the USB camera: empty while
     /// VideoSettings::showTelemetryOverlay is off.
     Q_PROPERTY(QString                                 telemetryOverlayText READ telemetryOverlayText                     NOTIFY telemetryOverlayTextChanged FINAL)
@@ -163,18 +159,16 @@ public:
 
     bool recording() const;
 
-    int tileCount() const { return _tileCount; }
-
-    int tileRoom() const { return _tileRoom; }
+    bool tilesShown() const { return _tilesShown; }
 
     int idleSourceGraceMs() const;
 
     QString telemetryOverlayText() const;
 
     void setFullScreen(bool on);
-    /// The sources follow on the next pass of the event loop, with the room there is then: a view on its way from the
-    /// picture-in-picture to its full size tells of the room it has on the way, which mustn't stop the tiles' streams.
-    void setTileRoom(int room);
+    /// The sources follow on the next pass of the event loop: a view tells from its bindings, which the change of the
+    /// sources would set off again.
+    void setTilesShown(bool shown);
 
 signals:
     void sourcesChanged();
@@ -192,8 +186,7 @@ signals:
     void noVideoReasonChanged();
     void recordingChanged(bool recording);
     void telemetryOverlayTextChanged();
-    void tileCountChanged();
-    void tileRoomChanged();
+    void tilesShownChanged();
 
 private:
     /// A stream a camera of the active vehicle advertises.
@@ -218,11 +211,11 @@ private:
     /// show in tiles. The source that plays @p current in a tile, if one does, becomes the primary stream; otherwise
     /// the primary stream plays it.
     void _setAdvertisedStreams(const AdvertisedStream& current, const QList<AdvertisedStream>& others);
-    /// Gives the first @p count of the streams to show in tiles a source each, and removes the other tiles' sources but
+    /// Gives each of the streams to show in tiles a source while @p play, and otherwise removes the tiles' sources but
     /// those that are recording. They go with the main picture where that is @p streamOnMain, and of the same camera. A
     /// stream whose address, its URI or the port it is listened for at, a stream on display already has gets none: its
     /// camera sends one of them at a time.
-    void _updateTileStreams(int count, bool streamOnMain);
+    void _updateTileStreams(bool play, bool streamOnMain);
     /// The tile's source that plays @p streamInfo, if any.
     VideoStreamController* _tileStream(const QGCVideoStreamInfo* streamInfo) const;
     /// Tells each camera of the active vehicle which of its streams play besides its current one: those in tiles. None
@@ -234,7 +227,7 @@ private:
     void _connectSource(VideoStreamController* source);
     /// In the background (hidden or suspended) no stream is displayed, so none is decoded for display.
     void _onApplicationStateChanged(Qt::ApplicationState state);
-    /// Recomputes what the sources amount to together: tileCount, measuredSource and degraded.
+    /// Recomputes what the sources amount to together: measuredSource and degraded.
     void _updateSourceSummary();
     void _onArmedChanged(bool armed);
     void _communicationLostChanged(bool communicationLost);
@@ -276,8 +269,7 @@ private:
     bool _videoStopped = false;
     /// How many tile sources there have been, which names the next one.
     int _tileStreamSerial = 0;
-    int _tileCount = 0;
-    int _tileRoom = -1;
+    bool _tilesShown = false;
     /// The active vehicle is disarmed; false without one.
     bool _vehicleDisarmed = false;
     /// startVideo() was called for video that was off for a disarmed vehicle: it plays until the vehicle's armed

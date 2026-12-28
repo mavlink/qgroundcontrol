@@ -32,12 +32,20 @@ See [Flight Status](../fly_view/fly_view_toolbar.md#flight-status) for details.
 ### Camera Panel
 
 Camera, gimbal and video settings are now in one panel, with a tab for each.
-The camera strip above the instrument panel opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
+The camera strip, now in the top right corner below the toolbar, opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
 Gimbal angles are no longer shown there, but can be added to the instrument panel.
 The camera's photo and video controls now stay visible in full screen video.
-A camera's thermal stream is now a video stream like any other: it is shown in a [tile](../fly_view/video.md#video-tiles), and a tap on the tile makes it the main picture. The thermal view modes are gone.
+A camera's thermal stream is now a video stream like any other: it can be shown in a [tile](../fly_view/video.md#video-tiles), and a tap on the tile makes it the main picture. The thermal view modes are gone.
 On a vehicle with several gimbals, selecting a camera now also selects the gimbal it is on, when the camera reports it.
 See [Camera Tools](../fly_view/camera_tools.md) for details.
+
+### Map and Video Tiles
+
+The map and all videos are now tiles in one strip in the bottom left corner of the Fly View. Tap a tile to show it in the main view.
+This replaces the video switcher window. As with that window, you can resize or hide the tiles, and detach one to a window of its own.
+There is no longer a limit to the number of tiles: the strip scrolls when they don't fit. The **Video Tiles** setting is gone.
+By default each of the vehicle's cameras is shown with its current stream. Turn on the new **Show All Streams of Each Camera** video setting to see their other streams too, or turn off **Show All Cameras** to see only the current camera. The tiles' videos also play while the map has the main view, so each takes some of the link's bandwidth.
+See [Tiles](../fly_view/video.md#video-tiles) for details.
 
 ### Video Scaling
 

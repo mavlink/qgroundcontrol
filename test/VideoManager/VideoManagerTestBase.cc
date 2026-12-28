@@ -26,12 +26,13 @@ void VideoManagerTestBase::init()
     _facts->set(_videoSettings->rtspAutoReconnect(), true);
     _facts->set(_videoSettings->rtspTimeout(), 8);
     _facts->set(_videoSettings->uvcTileCameraAsMainPicture(), false);
+    _facts->set(_videoSettings->showAllCameras(), true);
+    _facts->set(_videoSettings->showAllStreams(), true);
 
     _videoManager = std::make_unique<VideoManager>();
     _videoManager->_receiverFactory = [](QObject* parent) { return new FakeVideoReceiver(parent); };
     _videoManager->_createVideoReceivers();
-    // A row of tiles with room for them all is shown, as when the video is the Fly View's main view.
-    _videoManager->setTileRoom(4);
+    _videoManager->setTilesShown(true);
     _primary = qobject_cast<FakeVideoReceiver*>(_videoManager->primaryStream()->receiver());
     QVERIFY(_primary);
     _settle();

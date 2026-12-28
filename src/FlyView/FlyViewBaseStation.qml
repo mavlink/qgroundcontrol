@@ -18,7 +18,7 @@ Item {
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     property Vehicle vehicle: QGroundControl.multiVehicleManager.activeVehicle
     property geoCoordinate vehiclePosition: root.vehicle?.coordinate ?? QtPositioning.coordinate()
-    property bool pipMode: false
+    property bool compact: false
     property GeoMapItem launchPin: null
     readonly property bool placeLaunchBelow: _pinsOverlap && root.launchPin.y > pin.y
     readonly property real pinExtension: _pinsOverlap ? pin.width : 0
@@ -45,7 +45,7 @@ Item {
             : QtPositioning.coordinate()
     }
 
-    visible: !root.pipMode && QGroundControl.settingsManager.flyViewSettings.showRtkBaseStation.rawValue
+    visible: !root.compact && QGroundControl.settingsManager.flyViewSettings.showRtkBaseStation.rawValue
 
     on_BaseChanged: _updateGroundPoint()
     onSurfaceModelChanged: _updateGroundPoint()

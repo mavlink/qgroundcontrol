@@ -27,6 +27,8 @@ public:
         /// For the user: the camera's name, when the vehicle has several, and the stream's.
         QString name;
         bool ofCurrentCamera = false;
+        /// Its camera's current stream, whether that camera is the current one or not.
+        bool currentOfCamera = false;
     };
 
     explicit VehicleVideoStreams(QObject* parent = nullptr);

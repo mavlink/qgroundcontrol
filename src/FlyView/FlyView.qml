@@ -20,8 +20,6 @@ Item {
         Component.onCompleted:  start()
     }
 
-    property bool   _mainWindowIsMap:       _mapControl ? _mapControl.pipState.state === _mapControl.pipState.fullState : true
-    property bool   _isFullWindowItemDark:  _mainWindowIsMap ? (_mapControl ? _mapControl.isSatelliteMap : true) : true
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _missionController:     _planController.missionController
     property var    _geoFenceController:    _planController.geoFenceController
@@ -36,8 +34,7 @@ Item {
     property var    _layerOccluders:        widgetLayer.occluders
     property var    _mapOccluders:          _layerOccluders.all.concat(customOverlay.customOccluders).map(r => Qt.rect(r.x + widgetLayer.x, r.y + widgetLayer.y, r.width, r.height))
 
-    // The video keeps its full state when it goes away, and the map then has the full view
-    readonly property bool _videoIsMain: QGroundControl.videoManager.hasVideo && videoControl.pipState.state === videoControl.pipState.fullState
+    readonly property bool _videoIsMain: !tiles.mapIsMain
 
     // The prompt is about the vehicle that refused the command
     on_ActiveVehicleChanged: {
@@ -47,7 +44,6 @@ Item {
     }
 
     property real   _fullItemZorder:    0
-    property real   _pipItemZorder:     QGroundControl.zOrderWidgets
 
     function dropMainStatusIndicatorTool(showMessages = false) {
         toolbar.dropMainStatusIndicatorTool(showMessages);
@@ -57,7 +53,7 @@ Item {
         id:                 mapHolder
         anchors.fill:       parent
 
-        // The loaded item is positioned/reparented by its PipState, not the Loader.
+        // The loaded item is placed by the binding of its parent, not the Loader.
         Loader {
             id: mapEngineLoader
             Component.onCompleted: sourceComponent = geoMapEngineComponent
@@ -70,52 +66,48 @@ Item {
                 objectName:             "flyViewMapAdapter"
                 planMasterController:   _planController
                 rightPanelWidth:        ScreenTools.defaultFontPixelHeight * 9
-                pipView:                _pipView
-                pipMode:                !_mainWindowIsMap
+                anchors.fill:           parent
+                compact:                _videoIsMain
                 viewportRect:           Qt.rect(widgetLayer.x, widgetLayer.y, widgetLayer.width, widgetLayer.height)
                 occluders:              _mapOccluders
                 chromeTopMargin:        widgetLayer.y + _layerOccluders.topRight.y + _layerOccluders.topRight.height + _widgetMargin
-                chromeBottomMargin:     mapHolder.height - widgetLayer.y - Math.min(_layerOccluders.pipView.y, _layerOccluders.virtualJoystickLeft.y) + ScreenTools.defaultFontPixelWidth / 2
+                chromeBottomMargin:     mapHolder.height - widgetLayer.y - Math.min(_layerOccluders.tileStrip.y, _layerOccluders.virtualJoystickLeft.y) + ScreenTools.defaultFontPixelWidth / 2
                 mapName:                "FlightDisplayView"
             }
         }
 
         FlyViewVideo {
             id:         videoControl
-            pipView:    _pipView
-            // The toolbar's own margin is the gap below it
-            topInset:   QGroundControl.videoManager.fullScreen ? 0 : toolbar.height - ScreenTools.edgeMargin
-            leftInset:  QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.x + widgetLayer.topLeftWidth
+            anchors.fill: parent
+            shown:      _videoIsMain
+            // The toolbar's own margin is the gap below it. The camera strip has the corner before the button.
+            topInset:   (QGroundControl.videoManager.fullScreen ? 0 : toolbar.height - ScreenTools.edgeMargin) + (cameraStrip.visible ? cameraStrip.height + _widgetMargin : 0)
             showFullScreenButton: widgetLayer.multiVehiclePanelInUse
             onFullScreenToggled: doubleClickTimer.restart()
 
-            // The multi-vehicle panel, which full screen hides, leaves the corner to the video's own full screen button
-            rightInset: QGroundControl.videoManager.fullScreen && widgetLayer.multiVehiclePanelInUse ? 0 : widgetsRightInset
-
-            property real widgetsRightInset: 0
-
-            // Held in full screen, so that the tiles stay clear of the camera controls while the widgets it hides change their size
-            Binding on widgetsRightInset {
-                when:           !QGroundControl.videoManager.fullScreen
-                value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) - ScreenTools.edgeMargin +
-                                    (widgetLayer.topRightWidth > 0 ? widgetLayer.topRightWidth + _widgetMargin : 0)
-                restoreMode:    Binding.RestoreNone
-            }
+            // Full screen hides the widgets there
+            rightInset: QGroundControl.videoManager.fullScreen
+                        ? 0 : mapHolder.width - (widgetLayer.x + widgetLayer.width) - ScreenTools.edgeMargin +
+                              (widgetLayer.topRightWidth > 0 ? widgetLayer.topRightWidth + _widgetMargin : 0)
         }
 
-        PipView {
-            id:                     _pipView
-            objectName:             "flyViewPipView"
-            anchors.left:           parent.left
+        // Outside the widget layer, which full screen video hides, and over the map or the video, whose presses it takes
+        FlyViewTiles {
+            id:                     tiles
+            objectName:             "flyViewTiles"
+            anchors.left:           widgetLayer.left
             anchors.bottom:         parent.bottom
-            anchors.margins:        ScreenTools.edgeMargin
-            item1IsFullSettingsKey: "MainFlyWindowIsMap"
-            item1:                  _mapControl
-            item2:                  QGroundControl.videoManager.hasVideo ? videoControl : null
-            show:                   QGroundControl.videoManager.hasVideo && !QGroundControl.videoManager.fullScreen &&
-                                        (videoControl.pipState.state === videoControl.pipState.pipState ||
-                                         (_mapControl && _mapControl.pipState.state === _mapControl.pipState.pipState))
+            anchors.bottomMargin:   ScreenTools.edgeMargin + (QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.tileStripBottomMargin)
             z:                      QGroundControl.zOrderWidgets
+            viewWidth:              parent.width
+            viewHeight:             parent.height
+            maximumWidth:           widgetLayer.width - (QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.tileStripRightMargin)
+        }
+
+        Binding {
+            target:     mapEngineLoader.item
+            property:   "parent"
+            value:      tiles.mapTarget ? tiles.mapTarget : mapHolder
         }
 
         FlyViewWidgetLayer {
@@ -128,28 +120,26 @@ Item {
             anchors.margins:        ScreenTools.edgeMargin
             anchors.topMargin:      toolbar.height
             z:                      _fullItemZorder + 2
-            pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
+            tileStripRect:          tiles.visible ? Qt.rect(tiles.x - x, tiles.y - y, tiles.width, tiles.height) : Qt.rect(0, height, 0, 0)
+            tileWidth:              tiles.tileWidth
             mapControl:             _mapControl
-            cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, height, 0, 0)
-            cameraStripHeight:      cameraStrip.singleLineHeight
+            cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, 0, 0, 0)
             cameraControlsRect:     cameraControls.visible ? Qt.rect(cameraControls.x - x, cameraControls.y - y, cameraControls.width, cameraControls.childrenRect.height) : Qt.rect(width, 0, 0, 0)
             visible:                !QGroundControl.videoManager.fullScreen
         }
 
         // Outside the widget layer, which full screen video hides: its full screen button is how to leave full screen.
-        // In full screen it takes the corner that the instruments leave.
         // The multi-vehicle panel has the camera controls, and the video keeps its own button: with that panel the
         // strip has only the state of the video and the gimbal.
         // Over the video, but under the widget layer, whose tool strip a wide strip must not cover.
         FlyViewCameraStrip {
             id:                     cameraStrip
             objectName:             "flyViewCameraStrip"
-            anchors.bottom:         parent.bottom
-            anchors.bottomMargin:   ScreenTools.edgeMargin + (QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.cameraStripBottomMargin)
+            anchors.top:            parent.top
+            anchors.topMargin:      QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : widgetLayer.y
             anchors.right:          widgetLayer.right
-            anchors.rightMargin:    QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.cameraStripRightMargin
             z:                      _fullItemZorder + 1.5
-            maximumWidth:           widgetLayer.width - widgetLayer.cameraStripLeftInset - _widgetMargin - anchors.rightMargin
+            maximumWidth:           widgetLayer.width - widgetLayer.topLeftWidth - _widgetMargin
             showInfo:               !QGroundControl.videoManager.fullScreen
             showCameraInfo:         !widgetLayer.multiVehiclePanelInUse
             showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && _videoIsMain
@@ -164,9 +154,18 @@ Item {
         FlyViewTopRightColumnLayout {
             id: cameraControls
             objectName: "flyViewCameraControls"
-            anchors.top: parent.top
-            anchors.topMargin: QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : toolbar.height + widgetLayer.cameraControlsTopMargin
             anchors.right: widgetLayer.right
+            // Centered between the toolbar and the bottom edge, or as near to that as the widgets above and below allow
+            y: {
+                const fullScreen = QGroundControl.videoManager.fullScreen
+                const areaTop = fullScreen ? ScreenTools.edgeMargin : widgetLayer.y
+                const areaBottom = parent.height - ScreenTools.edgeMargin
+                const stripHeight = cameraStrip.visible ? cameraStrip.height + _widgetMargin : 0
+                const minimumY = areaTop + (fullScreen ? stripHeight : widgetLayer.cameraControlsTopMargin)
+                const tilesHeight = tiles.visible && tiles.x + tiles.width > x ? areaBottom - tiles.y + _widgetMargin : 0
+                const maximumY = areaBottom - Math.max(fullScreen ? 0 : widgetLayer.cameraControlsBottomMargin, tilesHeight) - height
+                return Math.round(Math.max(minimumY, Math.min((areaTop + areaBottom - height) / 2, maximumY)))
+            }
             z: cameraStrip.z
             visible: !widgetLayer.multiVehiclePanelInUse
         }

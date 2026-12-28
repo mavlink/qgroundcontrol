@@ -45,7 +45,7 @@ Item {
 
     // This is an example of how you can use the upstream occluders to position an element on the custom fly view layer
     // - we position the element below the toolstrip and size it to the same width
-    // - we keep the element above the PiP view and virtual joystick if they are shown
+    // - we keep the element above the strip of tiles and virtual joystick if they are shown
     // - we add the element to customOccluders so that the map will recenter if the vehicle flies behind this element
     Rectangle {
         id: exampleRectangle
@@ -54,7 +54,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.topMargin: occluders.toolStrip.y + occluders.toolStrip.height + _toolsMargin
-        anchors.bottomMargin: parent.height - Math.min(occluders.pipView.y, occluders.virtualJoystickLeft.y) + _toolsMargin
+        anchors.bottomMargin: parent.height - Math.min(occluders.tileStrip.y, occluders.virtualJoystickLeft.y) + _toolsMargin
         anchors.leftMargin: _toolsMargin
         width: occluders.toolStrip.width - _toolsMargin
         color: 'red'
