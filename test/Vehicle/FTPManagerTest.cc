@@ -440,6 +440,20 @@ void FTPManagerTest::_testLateBurstPacketIsKept()
     _disconnectMockLink();
 }
 
+// The retry limit is for a server that stopped answering. One that delivers data after every retry must be
+// allowed more stalls than that over a whole file.
+void FTPManagerTest::_testDownloadSurvivesRepeatedBurstStalls()
+{
+    _connectMockLinkNoInitialConnectSequence();
+    _mockLink->mockLinkFTP()->setStallBurstAfterPackets(2);
+
+    const int fileSize = 4 * 1024;
+    QString downloadedPath;
+    QCOMPARE(_downloadSizeFile(fileSize, &downloadedPath), QString());
+    _verifyFileContentsAndDelete(downloadedPath, fileSize);
+    _disconnectMockLink();
+}
+
 void FTPManagerTest::_testReadChunkSizeFollowsLinkType_data()
 {
     QTest::addColumn<MockConfiguration::Options>("options");

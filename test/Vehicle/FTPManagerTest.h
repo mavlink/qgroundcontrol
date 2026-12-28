@@ -35,6 +35,7 @@ private slots:
     void _testCancelDownloadIsImmediate();
     void _testCancelDownloadBeforeOpen();
     void _testLateBurstPacketIsKept();
+    void _testDownloadSurvivesRepeatedBurstStalls();
     void _testInvalidUriDoesNotBlockNextOperation();
     void _testReadChunkSizeFollowsLinkType_data();
     void _testReadChunkSizeFollowsLinkType();

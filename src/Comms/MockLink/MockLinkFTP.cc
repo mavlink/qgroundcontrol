@@ -372,6 +372,11 @@ void MockLinkFTP::_burstReadCommand(quint32 senderSystemId, uint8_t senderCompon
     bool haveReorderedResponse = false;
 
     while ((burstOffset < _currentFile.size()) && (burstCount++ < burstMax)) {
+        if ((_stallBurstAfterPackets > 0) && (burstCount - 1 > _stallBurstAfterPackets)) {
+            qCDebug(MockLinkFTPLog) << "MockLinkFTP: stalling burst at offset" << burstOffset;
+            break;
+        }
+
         _currentFile.seek(burstOffset);
 
         const uint8_t cBytes = static_cast<uint8_t>(qMin(maxRead, _currentFile.size() - burstOffset));

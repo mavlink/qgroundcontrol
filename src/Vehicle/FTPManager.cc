@@ -871,6 +871,10 @@ void FTPManager::_burstReadFileAckOrNak(const MavlinkFTP::Request* ackOrNak)
         }
         _downloadState.bytesWritten += ackOrNak->hdr.size;
         _downloadState.expectedOffset = ackOrNak->hdr.offset + ackOrNak->hdr.size;
+        if (ackOrNak->hdr.size > 0) {
+            // Some servers stall in every burst: only retries without new data in between count towards the limit
+            _downloadState.retryCount = 0;
+        }
 
         if (ackOrNak->hdr.burstComplete) {
             // The current burst is done, request next one in offset sequence
