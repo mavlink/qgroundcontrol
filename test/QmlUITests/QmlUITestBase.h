@@ -150,6 +150,9 @@ protected:
     /// Convenience: findVisibleItemScrolled() followed by clickButton().
     bool clickButtonScrolled(const QString& objectName, const QString& flickableObjectName);
 
+    /// The bounds of \a item in window coordinates.
+    static QRectF sceneRect(const QQuickItem* item);
+
     /// Resize the main window to \a width, below its minimum if needed, and wait for the UI to follow. Returns false
     /// after recording a test failure.
     bool setWindowWidth(int width);

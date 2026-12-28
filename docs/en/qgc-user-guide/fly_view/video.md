@@ -17,9 +17,9 @@ You can further configure video display using controls on the switcher:
 
 ## Full Screen
 
-Press the button at the right end of the camera strip below the toolbar, or double-click the video, to hide the
+Press the button at the right end of the camera strip above the instrument panel, or double-click the video, to hide the
 toolbar, the map and the tools around it. The button is there while the video is in the foreground, with or without a
-vehicle connected. In full screen it moves to the top right corner. Press it, or double-click, again to bring everything
+vehicle connected. In full screen it moves to the bottom right corner. Press it, or double-click, again to bring everything
 back.
 
 The strip also shows the camera's free storage and battery, and its shutter speed, ISO, EV and aperture where they
@@ -36,7 +36,7 @@ The virtual joysticks are hidden as well: don't use full screen while you fly wi
 
 ## Camera Zoom
 
-When the vehicle's camera can zoom and the video is in the foreground, the camera strip below the toolbar shows the
+When the vehicle's camera can zoom and the video is in the foreground, the camera strip above the instrument panel shows the
 camera's zoom level, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it
 down to keep zooming until you let go. Pinching the video with two fingers also zooms one step. While the
 multi-vehicle panel is shown, the zoom level and buttons are hidden, but pinching still works.
@@ -120,7 +120,7 @@ places with a tile or the tiles are no longer shown.
 
 ## Video Statistics
 
-While a video stream plays, the [camera strip](camera_tools.md#camera-strip) below the Fly View toolbar shows its frame
+While a video stream plays, the [camera strip](camera_tools.md#camera-strip) above the Fly View instrument panel shows its frame
 rate. It turns orange while a stream loses packets, drops frames, or shows less than three quarters of the frame rate its
 camera advertises. To check the health of the video link, click it: the **Video** tab of the
 [camera panel](camera_tools.md) shows, about once a second:

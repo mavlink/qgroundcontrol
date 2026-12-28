@@ -358,7 +358,7 @@ QString QmlUITestBase::failureContextSummary() const
             if (!item->isVisible()) {
                 return;
             }
-            if (!item->objectName().isEmpty() && windowRect.intersects(item->mapRectToScene(item->boundingRect()))) {
+            if (!item->objectName().isEmpty() && windowRect.intersects(sceneRect(item))) {
                 names.append(item->objectName());
             }
             const QList<QQuickItem*> children = item->childItems();
@@ -549,6 +549,11 @@ bool QmlUITestBase::clickButtonScrolled(const QString& objectName, const QString
         return false;
     }
     return clickButton(objectName);
+}
+
+QRectF QmlUITestBase::sceneRect(const QQuickItem* item)
+{
+    return item->mapRectToScene(item->boundingRect());
 }
 
 bool QmlUITestBase::setWindowWidth(int width)

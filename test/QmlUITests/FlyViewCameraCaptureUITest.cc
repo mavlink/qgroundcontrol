@@ -157,6 +157,14 @@ void FlyViewCameraCaptureUITest::_testCameraStripShowsCameraStatusAndOpensSettin
             QVERIFY(!findVisibleItem(_rootItem, kCameraPageName, 0));
             QVERIFY(clickButton(freeName));
             QVERIFY2(findVisibleItem(_rootItem, kCameraPageName), "Clicking the camera strip did not open the camera settings");
+
+            // Where the strip has no room for them, the panel is the only place that has them
+            const QString panelFreeName = QStringLiteral("cameraPanel_freeStorage");
+            const QString panelBatteryName = QStringLiteral("cameraPanel_battery");
+            QVERIFY(findVisibleItem(_rootItem, panelFreeName));
+            QVERIFY(findVisibleItem(_rootItem, panelBatteryName));
+            QVERIFY(verifyProperty(panelFreeName, "labelText", camera->storageFreeStr(), QStringLiteral("free storage in the panel")));
+            QVERIFY(verifyProperty(panelBatteryName, "labelText", camera->batteryRemainingStr(), QStringLiteral("camera battery in the panel")));
         });
 }
 
@@ -184,12 +192,20 @@ void FlyViewCameraCaptureUITest::_testCameraStripOpensSettingsOfCameraWithNothin
 void FlyViewCameraCaptureUITest::_testCameraPanelOpensAtTabOfWhatWasClicked()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); },
-                    [this](QPointer<MockLink>, Vehicle*) {
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
                         const QString gimbalPageName = QStringLiteral("cameraPanel_gimbalPage");
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip_gimbal")));
                         QVERIFY(clickButton(QStringLiteral("flyViewCameraStrip_gimbal")));
                         QVERIFY(findVisibleItem(_rootItem, gimbalPageName));
                         QVERIFY(!findVisibleItem(_rootItem, kCameraPageName, 0));
+
+                        const QString gimbalStatusName = QStringLiteral("cameraPanel_gimbalStatus");
+                        QVERIFY(!findVisibleItem(_rootItem, gimbalStatusName, 0));
+                        Gimbal* const gimbal = vehicle->gimbalController()->activeGimbal();
+                        QVERIFY(gimbal);
+                        gimbal->setRetracted(true);
+                        QVERIFY(findVisibleItem(_rootItem, gimbalStatusName, 0));
+                        gimbal->setRetracted(false);
 
                         QTest::keyClick(_window, Qt::Key_Escape);
                         QTRY_VERIFY(!findVisibleItem(_rootItem, gimbalPageName, 0));
@@ -199,20 +215,31 @@ void FlyViewCameraCaptureUITest::_testCameraPanelOpensAtTabOfWhatWasClicked()
                         QVERIFY(clickButton(QStringLiteral("flyViewCameraStrip_settingsIcon")));
                         QVERIFY(findVisibleItem(_rootItem, kCameraPageName));
 
-                        // Below the strip and within the window, also with a tab too tall for the room there, which
+                        // Above the strip and within the window, also with a tab too tall for the room there, which
                         // scrolls
                         const QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("cameraPanel"));
                         const QQuickItem* const drawer = findVisibleItem(_rootItem, QStringLiteral("indicatorDrawerFlickable"));
                         QVERIFY(panel && drawer);
-                        const auto belowStrip = [this, strip, drawer] {
-                            const QRectF rect = drawer->mapRectToScene(drawer->boundingRect());
-                            return (rect.top() >= strip->mapToScene(QPointF(0, strip->height())).y()) && (rect.bottom() <= _window->height());
+                        const auto aboveStrip = [strip, drawer] {
+                            const QRectF rect = sceneRect(drawer);
+                            return (rect.top() >= 0) && (rect.bottom() <= strip->mapToScene(QPointF()).y());
                         };
-                        QTRY_VERIFY(belowStrip());
+                        QTRY_VERIFY(aboveStrip());
                         QVERIFY(clickButton(QStringLiteral("cameraPanel_gimbalTab")));
                         QVERIFY(findVisibleItem(_rootItem, gimbalPageName));
                         QTRY_COMPARE_GT(panel->height(), drawer->height());
-                        QTRY_VERIFY(belowStrip());
+                        QTRY_VERIFY(aboveStrip());
+
+                        // It follows the strip as the window's height changes
+                        const int windowHeight = _window->height();
+                        for (const int height : {windowHeight - 60, windowHeight}) {
+                            const qreal stripTop = strip->mapToScene(QPointF()).y();
+                            const qreal drawerBottom = sceneRect(drawer).bottom();
+                            _window->resize(_window->width(), height);
+                            QTRY_COMPARE_NE(strip->mapToScene(QPointF()).y(), stripTop);
+                            QTRY_COMPARE(sceneRect(drawer).bottom() - drawerBottom, strip->mapToScene(QPointF()).y() - stripTop);
+                            QVERIFY(aboveStrip());
+                        }
                         QVERIFY(clickButton(QStringLiteral("cameraPanel_videoTab")));
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("cameraPanel_videoPage")));
                         QVERIFY(!findVisibleItem(_rootItem, gimbalPageName, 0));
@@ -278,24 +305,35 @@ void FlyViewCameraCaptureUITest::_testCameraStripShowsExposureSettingsThatApply(
                         camera->exposureMode()->setRawValue(1);
                         QTRY_COMPARE(shown(), QStringList({QStringLiteral("1/500"), QStringLiteral("200"), QString(), QStringLiteral("f/2.8")}));
 
-                        // A window too narrow for all of the strip has it without them, clear of the tool strip
                         const QQuickItem* const strip = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
                         const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
                         QVERIFY(strip && toolStrip);
-                        const auto sceneRect = [](const QQuickItem* item) { return item->mapRectToScene(item->boundingRect()); };
-                        const auto narrowOntoToolStrip = [this, &sceneRect, strip, toolStrip] {
-                            QVERIFY(QQuickTest::qWaitForPolish(_window));
-                            _window->resize(_window->width() - qRound(sceneRect(strip).left() - sceneRect(toolStrip).left()), _window->height());
+                        const auto narrowUntil = [this](const auto& condition) {
+                            while (!condition() && (_window->width() > 50)) {
+                                if (!setWindowWidth(_window->width() - 10) || !QQuickTest::qWaitForPolish(_window)) {
+                                    return false;
+                                }
+                            }
+                            return condition();
                         };
-                        narrowOntoToolStrip();
-                        QTRY_COMPARE(shown(), QStringList({QString(), QString(), QString(), QString()}));
-                        QTRY_COMPARE_GT(sceneRect(strip).left(), sceneRect(toolStrip).right());
 
-                        // In one too narrow for the rest as well, the tool strip stays on top and keeps its clicks
-                        narrowOntoToolStrip();
-                        QTRY_COMPARE_LT(sceneRect(strip).left(), sceneRect(toolStrip).center().x());
-                        const QPointF overlap = sceneRect(strip).intersected(sceneRect(toolStrip)).center();
-                        QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, overlap.toPoint());
+                        // As the window gets narrower the strip leaves out the exposure settings, then the storage
+                        const QString freeName = QStringLiteral("flyViewCameraStrip_free");
+                        const QStringList noneShown({QString(), QString(), QString(), QString()});
+                        QVERIFY(findVisibleItem(_rootItem, freeName));
+                        QVERIFY(narrowUntil([&shown, &noneShown] { return shown() == noneShown; }));
+                        QVERIFY(findVisibleItem(_rootItem, freeName, 0));
+                        QCOMPARE_GE(sceneRect(strip).left(), sceneRect(toolStrip).left());
+                        QVERIFY(narrowUntil([this, &freeName] { return !findVisibleItem(_rootItem, freeName, 0); }));
+                        QCOMPARE_GE(sceneRect(strip).left(), sceneRect(toolStrip).left());
+
+                        // Where even the rest has no room beside the tool strip, that stays on top and keeps its clicks
+                        QVERIFY(narrowUntil([strip, toolStrip] { return sceneRect(strip).left() < sceneRect(toolStrip).center().x(); }));
+                        _window->setMinimumHeight(0);
+                        _window->resize(_window->width(), _window->height() - qRound(sceneRect(strip).center().y() - sceneRect(toolStrip).center().y()));
+                        const auto overlap = [strip, toolStrip] { return sceneRect(strip).intersected(sceneRect(toolStrip)); };
+                        QTRY_VERIFY(!overlap().isEmpty());
+                        QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, overlap().center().toPoint());
                         QVERIFY2(!findVisibleItem(_rootItem, kCameraPageName, 0), "The camera strip took a click on the tool strip");
                     });
 }

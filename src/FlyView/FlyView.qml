@@ -100,7 +100,7 @@ Item {
 
             property real widgetsRightInset: 0
 
-            // Held in full screen, so that the tiles stay clear of the strip while the widgets it hides change their size
+            // Held in full screen, so that the tiles stay clear of the camera controls while the widgets it hides change their size
             Binding on widgetsRightInset {
                 when:           !QGroundControl.videoManager.fullScreen
                 value:          mapHolder.width - (widgetLayer.x + widgetLayer.width) - ScreenTools.edgeMargin +
@@ -137,25 +137,26 @@ Item {
             pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
             mapControl:             _mapControl
             viewer3DCameraController: viewer3DLoader.item ? viewer3DLoader.item.cameraController : null
-            cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, 0, 0, 0)
+            cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, height, 0, 0)
+            cameraStripHeight:      cameraStrip.singleLineHeight
             cameraControlsRect:     cameraControls.visible ? Qt.rect(cameraControls.x - x, cameraControls.y - y, cameraControls.width, cameraControls.childrenRect.height) : Qt.rect(width, 0, 0, 0)
             visible:                !QGroundControl.videoManager.fullScreen
         }
 
         // Outside the widget layer, which full screen video hides: its full screen button is how to leave full screen.
-        // In full screen it takes the corner that the toolbar leaves.
-        // The multi-vehicle panel has the camera controls, and the video keeps its own button: beside that panel the
+        // In full screen it takes the corner that the instruments leave.
+        // The multi-vehicle panel has the camera controls, and the video keeps its own button: with that panel the
         // strip has only the state of the video and the gimbal.
         // Over the video and the 3D view, but under the widget layer, whose tool strip a wide strip must not cover.
         FlyViewCameraStrip {
             id:                     cameraStrip
             objectName:             "flyViewCameraStrip"
-            anchors.top:            parent.top
-            anchors.topMargin:      QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : toolbar.height + widgetLayer.cameraStripTopMargin
+            anchors.bottom:         parent.bottom
+            anchors.bottomMargin:   ScreenTools.edgeMargin + (QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.cameraStripBottomMargin)
             anchors.right:          widgetLayer.right
-            anchors.rightMargin:    widgetLayer.multiVehiclePanelInUse ? widgetLayer.multiVehiclePanelWidth + _widgetMargin : 0
+            anchors.rightMargin:    QGroundControl.videoManager.fullScreen ? 0 : widgetLayer.cameraStripRightMargin
             z:                      _fullItemZorder + 1.5
-            maximumWidth:           widgetLayer.width - widgetLayer.topLeftWidth - _widgetMargin - anchors.rightMargin
+            maximumWidth:           widgetLayer.width - widgetLayer.cameraStripLeftInset - _widgetMargin - anchors.rightMargin
             showInfo:               !QGroundControl.videoManager.fullScreen
             showCameraInfo:         !widgetLayer.multiVehiclePanelInUse
             showFullScreenButton:   !widgetLayer.multiVehiclePanelInUse && _videoIsMain
@@ -166,12 +167,12 @@ Item {
             onFullScreenToggled:    doubleClickTimer.restart()
         }
 
-        // Beside the strip rather than in the widget layer, so that full screen video keeps the capture buttons
+        // Outside the widget layer as well, so that full screen video keeps the capture buttons
         FlyViewTopRightColumnLayout {
             id: cameraControls
             objectName: "flyViewCameraControls"
-            anchors.top: cameraStrip.visible ? cameraStrip.bottom : cameraStrip.top
-            anchors.topMargin: cameraStrip.visible ? _widgetMargin : 0
+            anchors.top: parent.top
+            anchors.topMargin: QGroundControl.videoManager.fullScreen ? ScreenTools.edgeMargin : toolbar.height + widgetLayer.cameraControlsTopMargin
             anchors.right: widgetLayer.right
             z: cameraStrip.z
             visible: !widgetLayer.multiVehiclePanelInUse
@@ -243,7 +244,7 @@ Item {
     }
 
     // The full screen button moves when clicked. This takes the second click of a double-click, which would otherwise
-    // reach what is there now: the video, which would toggle back, or the toolbar.
+    // reach what is there now: the video, which would toggle back, or the instrument values.
     MouseArea {
         objectName:     "flyViewDoubleClickGuard"
         anchors.fill:   parent

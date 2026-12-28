@@ -32,7 +32,7 @@ See [Flight Status](../fly_view/fly_view_toolbar.md#flight-status) for details.
 ### Camera Panel
 
 Camera, gimbal and video settings are now in one panel, with a tab for each.
-The camera strip below the toolbar opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
+The camera strip above the instrument panel opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
 Gimbal angles are no longer shown there, but can be added to the instrument panel.
 The camera's photo and video controls now stay visible in full screen video.
 A camera's thermal stream is now a video stream like any other: it is shown in a [tile](../fly_view/video.md#video-tiles), and a tap on the tile makes it the main picture. The thermal view modes are gone.

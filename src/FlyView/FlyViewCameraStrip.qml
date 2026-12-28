@@ -8,18 +8,19 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.VideoManager
 
-/// Camera strip under the toolbar at the right edge: the state of the video, camera and gimbal as values captioned in a
-/// small font, side by side, then the buttons. Hidden while it has nothing to show. Clicking it opens the camera panel,
-/// at the tab of the value clicked.
+/// Camera strip above the instrument values, left of the instrument panel: the state of the video, camera and gimbal as
+/// values captioned in a small font, side by side, then the buttons. Hidden while it has nothing to show. Clicking it
+/// opens the camera panel, at the tab of the value clicked.
 Rectangle {
     id: root
 
     /// false: only the zoom, tracking and full screen buttons, as while the video is full screen
     property bool showInfo: true
-    /// false: of the values only those of the video and the gimbal, as beside the multi-vehicle panel, which has the
+    /// false: of the values only those of the video and the gimbal, as with the multi-vehicle panel, which has the
     /// camera's
     property bool showCameraInfo: true
-    /// The width there is for the strip: the exposure settings show only where they fit, and in the camera panel always
+    /// The width there is for the strip. Where it is too narrow for all values the exposure settings go first, then the
+    /// storage and battery, then the gimbal: the camera panel has them always
     property real maximumWidth: Number.POSITIVE_INFINITY
     property bool showFullScreenButton: false
     /// The zoom level and buttons of a camera that can zoom; they stay in full screen
@@ -53,12 +54,17 @@ Rectangle {
     readonly property bool _cameraInfoShown: _infoShown && showCameraInfo && !!_camera
     // Not in full screen, where the strip is only for the video shown
     readonly property bool _panelAvailable: _cameraInfoShown || (_infoShown && (videoHealth.shown || !!_gimbal))
-    readonly property bool _exposureFits: videoItem.shownWidth + exposureRow.neededWidth + otherItems.implicitWidth
-                                          + (itemRow.spacing * 2) + (_smallMargins * 2) <= maximumWidth
+    // What the values need, each with the spacing after it, from the most to the least important
+    readonly property real _widthWithGimbal: (_smallMargins * 2) + iconRow.implicitWidth + videoItem.neededWidth + gimbalItem.neededWidth
+    readonly property real _widthWithStatus: _widthWithGimbal + freeItem.neededWidth + batteryItem.neededWidth
+    readonly property real _widthWithExposure: _widthWithStatus + shutterItem.neededWidth + isoItem.neededWidth + evItem.neededWidth + apertureItem.neededWidth
     readonly property real _margins: ScreenTools.defaultFontPixelHeight / 2
     readonly property real _smallMargins: ScreenTools.defaultFontPixelWidth / 2
     // As VideoFullScreenButton's
     readonly property real _buttonSize: Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
+
+    /// The strip's height, but for a message that wraps
+    readonly property real singleLineHeight: Math.max(heightReference.implicitHeight, _buttonSize) + (_smallMargins * 2)
 
     signal fullScreenToggled()
 
@@ -104,8 +110,10 @@ Rectangle {
         property color color: qgcPal.textPrimary
         /// The tab of the camera panel that a click opens
         property int tab: CameraPanel.Tab.Camera
-        /// The item's width, also while it is hidden
-        readonly property real naturalWidth: Math.max(captionLabel.implicitWidth, valueLabel.implicitWidth)
+        /// Whether there is a value to show, where it fits
+        property bool available: false
+        /// From the labels, not the implicit width: that of a hidden item is 0
+        readonly property real neededWidth: available ? Math.max(captionLabel.implicitWidth, valueLabel.implicitWidth) + root._margins : 0
 
         spacing: 0
 
@@ -137,7 +145,8 @@ Rectangle {
 
         Layout.alignment: Qt.AlignVCenter
         value: fact ? fact.enumOrValueString : ""
-        visible: !!fact
+        available: root._cameraInfoShown && !!fact
+        visible: available && root._widthWithExposure <= root.maximumWidth
     }
 
     component StripIcon: Item {
@@ -208,155 +217,143 @@ Rectangle {
         InfoItem {
             id: videoItem
 
-            readonly property real shownWidth: root.showInfo && videoHealth.shown ? naturalWidth : 0
-
             Layout.alignment: Qt.AlignVCenter
             caption: videoHealth.stats.valid ? qsTr("FPS") : qsTr("Video")
             value: videoHealth.stats.valid ? videoHealth.stats.fps.toFixed(0) : videoHealth.stateText
             valueObjectName: "flyViewCameraStrip_video"
             color: videoHealth.videoManager.degraded ? qgcPal.colorOrange : qgcPal.textPrimary
             tab: CameraPanel.Tab.Video
-            visible: root._infoShown && videoHealth.shown
+            available: root._infoShown && videoHealth.shown
+            visible: available
         }
 
-        RowLayout {
-            id: exposureRow
+        SettingInfoItem {
+            id: shutterItem
+            caption: qsTr("Shutter")
+            fact: root._shutterSpeedFact
+            valueObjectName: "flyViewCameraStrip_shutterSpeed"
+        }
 
-            readonly property var _items: [shutterItem, isoItem, evItem, apertureItem].filter((item) => !!item.fact)
-            /// From the values, not the implicit width: that of a hidden row is 0
-            readonly property real neededWidth: _items.reduce((sum, item) => sum + item.naturalWidth, 0) + spacing * Math.max(0, _items.length - 1)
+        SettingInfoItem {
+            id: isoItem
+            caption: qsTr("ISO")
+            fact: root._isoFact
+            valueObjectName: "flyViewCameraStrip_iso"
+        }
 
+        SettingInfoItem {
+            id: evItem
+            caption: qsTr("EV")
+            fact: root._evFact
+            valueObjectName: "flyViewCameraStrip_ev"
+        }
+
+        SettingInfoItem {
+            id: apertureItem
+            caption: qsTr("Aperture")
+            fact: root._apertureFact
+            valueObjectName: "flyViewCameraStrip_aperture"
+        }
+
+        InfoItem {
+            id: freeItem
             Layout.alignment: Qt.AlignVCenter
-            spacing: root._margins
-            visible: root._cameraInfoShown && _items.length > 0 && root._exposureFits
+            caption: qsTr("Free")
+            value: root._cameraStorageReady ? root._camera.storageFreeStr : ""
+            valueObjectName: "flyViewCameraStrip_free"
+            available: root._cameraInfoShown && root._cameraStorageReady
+            visible: available && root._widthWithStatus <= root.maximumWidth
+        }
 
-            SettingInfoItem {
-                id: shutterItem
-                caption: qsTr("Shutter")
-                fact: root._shutterSpeedFact
-                valueObjectName: "flyViewCameraStrip_shutterSpeed"
-            }
+        InfoItem {
+            id: batteryItem
+            Layout.alignment: Qt.AlignVCenter
+            caption: qsTr("Camera Battery")
+            value: root._cameraBatteryReported ? root._camera.batteryRemainingStr : ""
+            valueObjectName: "flyViewCameraStrip_battery"
+            available: root._cameraInfoShown && root._cameraBatteryReported
+            visible: available && root._widthWithStatus <= root.maximumWidth
+        }
 
-            SettingInfoItem {
-                id: isoItem
-                caption: qsTr("ISO")
-                fact: root._isoFact
-                valueObjectName: "flyViewCameraStrip_iso"
-            }
-
-            SettingInfoItem {
-                id: evItem
-                caption: qsTr("EV")
-                fact: root._evFact
-                valueObjectName: "flyViewCameraStrip_ev"
-            }
-
-            SettingInfoItem {
-                id: apertureItem
-                caption: qsTr("Aperture")
-                fact: root._apertureFact
-                valueObjectName: "flyViewCameraStrip_aperture"
-            }
+        InfoItem {
+            id: gimbalItem
+            Layout.alignment: Qt.AlignVCenter
+            caption: root._gimbal && root._gimbalController.hasGimbalChoice
+                     ? (root._gimbalController.gimbalLabels[root._gimbalController.activeGimbalIndex] ?? "") : qsTr("Gimbal")
+            value: !root._gimbal ? "" : (root._gimbal.retracted ? qsTr("Retracted") : (root._gimbal.yawLock ? qsTr("Hold Heading") : qsTr("Follow Vehicle")))
+            valueObjectName: "flyViewCameraStrip_gimbal"
+            tab: CameraPanel.Tab.Gimbal
+            available: root._infoShown && !!root._gimbal
+            visible: available && root._widthWithGimbal <= root.maximumWidth
         }
 
         RowLayout {
-            id: otherItems
-            spacing: root._margins
+            id: iconRow
+            Layout.alignment: Qt.AlignVCenter
+            // The buttons' own padding is enough for a mouse
+            spacing: ScreenTools.isMobile ? root._margins : 0
 
-            InfoItem {
-                Layout.alignment: Qt.AlignVCenter
-                caption: qsTr("Free")
-                value: root._cameraStorageReady ? root._camera.storageFreeStr : ""
-                valueObjectName: "flyViewCameraStrip_free"
-                visible: root._cameraInfoShown && root._cameraStorageReady
+            FlyViewCameraZoomControl {
+                objectName: "flyViewCameraStrip_zoom"
+                camera: root._camera
+                spacing: iconRow.spacing
+                buttonSize: root._buttonSize
+                visible: root._zoomShown
             }
 
-            InfoItem {
-                Layout.alignment: Qt.AlignVCenter
-                caption: qsTr("Camera Battery")
-                value: root._cameraBatteryReported ? root._camera.batteryRemainingStr : ""
-                valueObjectName: "flyViewCameraStrip_battery"
-                visible: root._cameraInfoShown && root._cameraBatteryReported
+            StripIcon {
+                objectName: "flyViewCameraStrip_trackingButton"
+                source: "/qmlimages/TrackingIcon.svg"
+                backgroundColor: {
+                    switch (root._trackingShown ? root._camera.trackingState : MavlinkCameraControlInterface.TRACKING_OFF) {
+                    case MavlinkCameraControlInterface.TRACKING_CHOOSING:
+                        return qgcPal.accent
+                    case MavlinkCameraControlInterface.TRACKING_ACTIVE:
+                        return qgcPal.successIndicator
+                    default:
+                        return "transparent"
+                    }
+                }
+                visible: root._trackingShown
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root._camera.toggleTracking()
+                }
             }
 
-            InfoItem {
-                Layout.alignment: Qt.AlignVCenter
-                caption: root._gimbal && root._gimbalController.hasGimbalChoice
-                         ? (root._gimbalController.gimbalLabels[root._gimbalController.activeGimbalIndex] ?? "") : qsTr("Gimbal")
-                value: !root._gimbal ? "" : (root._gimbal.retracted ? qsTr("Retracted") : (root._gimbal.yawLock ? qsTr("Hold Heading") : qsTr("Follow Vehicle")))
-                valueObjectName: "flyViewCameraStrip_gimbal"
-                tab: CameraPanel.Tab.Gimbal
-                visible: root._infoShown && !!root._gimbal
+            QGCLabel {
+                objectName: "flyViewCameraStrip_trackingMessage"
+                Layout.maximumWidth: root.maximumWidth - root._buttonSize - iconRow.spacing - Layout.leftMargin - Layout.rightMargin - (root._smallMargins * 2)
+                Layout.leftMargin: ScreenTools.defaultFontPixelWidth
+                Layout.rightMargin: root._smallMargins
+                wrapMode: Text.WordWrap
+                visible: root._trackingMessageShown
+                text: {
+                    if (!root._choosingTarget) {
+                        return qsTr("Target lost")
+                    }
+                    if (!root._camera.supportsTrackingRect) {
+                        return qsTr("Click a target")
+                    }
+                    return root._camera.supportsTrackingPoint ? qsTr("Click a target or drag a box around it") : qsTr("Drag a box around a target")
+                }
             }
 
-            RowLayout {
-                id: iconRow
-                Layout.alignment: Qt.AlignVCenter
-                // The buttons' own padding is enough for a mouse
-                spacing: ScreenTools.isMobile ? root._margins : 0
+            // The whole strip opens the panel; the gear says so, and keeps the strip for a camera with nothing else
+            // to show
+            StripIcon {
+                objectName: "flyViewCameraStrip_settingsIcon"
+                source: "/res/gear-black.svg"
+                visible: root._panelAvailable && root.showCameraInfo
+            }
 
-                FlyViewCameraZoomControl {
-                    objectName: "flyViewCameraStrip_zoom"
-                    camera: root._camera
-                    spacing: iconRow.spacing
-                    buttonSize: root._buttonSize
-                    visible: root._zoomShown
-                }
-
-                StripIcon {
-                    objectName: "flyViewCameraStrip_trackingButton"
-                    source: "/qmlimages/TrackingIcon.svg"
-                    backgroundColor: {
-                        switch (root._trackingShown ? root._camera.trackingState : MavlinkCameraControlInterface.TRACKING_OFF) {
-                        case MavlinkCameraControlInterface.TRACKING_CHOOSING:
-                            return qgcPal.accent
-                        case MavlinkCameraControlInterface.TRACKING_ACTIVE:
-                            return qgcPal.successIndicator
-                        default:
-                            return "transparent"
-                        }
-                    }
-                    visible: root._trackingShown
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root._camera.toggleTracking()
-                    }
-                }
-
-                QGCLabel {
-                    objectName: "flyViewCameraStrip_trackingMessage"
-                    Layout.maximumWidth: root.maximumWidth - root._buttonSize - iconRow.spacing - Layout.leftMargin - Layout.rightMargin - (root._smallMargins * 2)
-                    Layout.leftMargin: ScreenTools.defaultFontPixelWidth
-                    Layout.rightMargin: root._smallMargins
-                    wrapMode: Text.WordWrap
-                    visible: root._trackingMessageShown
-                    text: {
-                        if (!root._choosingTarget) {
-                            return qsTr("Target lost")
-                        }
-                        if (!root._camera.supportsTrackingRect) {
-                            return qsTr("Click a target")
-                        }
-                        return root._camera.supportsTrackingPoint ? qsTr("Click a target or drag a box around it") : qsTr("Drag a box around a target")
-                    }
-                }
-
-                // The whole strip opens the panel; the gear says so, and keeps the strip for a camera with nothing else
-                // to show
-                StripIcon {
-                    objectName: "flyViewCameraStrip_settingsIcon"
-                    source: "/res/gear-black.svg"
-                    visible: root._panelAvailable && root.showCameraInfo
-                }
-
-                VideoFullScreenButton {
-                    objectName: "flyViewFullScreenButton"
-                    showBackground: false
-                    iconColor: qgcPal.textPrimary
-                    visible: root.showFullScreenButton && !root._trackingMessageShown
-                    onToggled: root.fullScreenToggled()
-                }
+            VideoFullScreenButton {
+                objectName: "flyViewFullScreenButton"
+                showBackground: false
+                iconColor: qgcPal.textPrimary
+                visible: root.showFullScreenButton && !root._trackingMessageShown
+                onToggled: root.fullScreenToggled()
             }
         }
     }

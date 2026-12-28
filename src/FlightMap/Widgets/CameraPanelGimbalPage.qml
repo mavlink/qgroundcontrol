@@ -48,6 +48,14 @@ ColumnLayout {
         heading:        qsTr("Commands")
         showDividers:   false
 
+        LabelledLabel {
+            objectName: "cameraPanel_gimbalStatus"
+            Layout.fillWidth: true
+            label: qsTr("Status")
+            labelText: qsTr("Retracted")
+            visible: activeGimbal.retracted
+        }
+
         QGCCheckBoxSlider {
             objectName: "cameraPanel_holdHeadingSwitch"
             Layout.fillWidth: true

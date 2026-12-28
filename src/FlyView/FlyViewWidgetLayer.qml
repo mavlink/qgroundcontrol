@@ -16,15 +16,20 @@ Item {
     property var    occluders:              _occluders
     property var    mapControl
     property var    viewer3DCameraController
-    /// The Fly View's camera strip, which lies above the top right widgets, in this layer's coordinates.
-    property rect   cameraStripRect:        Qt.rect(width, 0, 0, 0)
-    /// The camera controls below the strip, in this layer's coordinates.
+    /// The Fly View's camera strip, which lies above the instrument values, in this layer's coordinates.
+    property rect   cameraStripRect:        Qt.rect(width, height, 0, 0)
+    /// The strip's height while it has no message that wraps, which would depend on the width the strip gets
+    property real   cameraStripHeight:      0
+    /// The camera controls in the top right corner, in this layer's coordinates.
     property rect   cameraControlsRect:     Qt.rect(width, 0, 0, 0)
 
     readonly property bool multiVehiclePanelInUse: topRightPanel.inUse
-    readonly property real multiVehiclePanelWidth: topRightPanel.width
-    /// Where the camera strip starts: below the terrain progress, which is above it
-    readonly property real cameraStripTopMargin: !topRightPanel.inUse && terrainProgressHolder.height > 0 ? terrainProgressHolder.height + _toolsMargin : 0
+    /// Where the camera controls start: below the terrain progress, which is above them
+    readonly property real cameraControlsTopMargin: terrainProgressHolder.height > 0 ? terrainProgressHolder.height + _toolsMargin : 0
+    /// Space below the camera strip: the instrument values
+    readonly property real cameraStripBottomMargin: bottomRightRowLayout.valuesHeight > 0 ? bottomRightRowLayout.valuesHeight + _toolsMargin : 0
+    /// Space right of the camera strip: the instrument panel
+    readonly property real cameraStripRightMargin: bottomRightRowLayout.valuesRightInset > 0 ? bottomRightRowLayout.valuesRightInset + _toolsMargin : 0
 
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _planMasterController:  globals.planMasterControllerFlyView
@@ -35,15 +40,25 @@ Item {
     property real   _margins:               ScreenTools.defaultFontPixelWidth / 2
     property real   _toolsMargin:           ScreenTools.defaultFontPixelWidth * 0.75
     property real   _rightPanelWidth:       ScreenTools.defaultFontPixelWidth * 30
-    property bool   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
+    property real   _layoutSpacing:         ScreenTools.defaultFontPixelWidth
     property bool   _showSingleVehicleUI:   true
 
     /// Width of the widgets in the top right corner. Unlike their occluder, it stays while full screen video hides them.
-    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width + (cameraStripRect.width > 0 ? cameraStripRect.width + _toolsMargin : 0)
-                                                                 : Math.max(cameraControlsRect.width, cameraStripRect.width, terrainProgressHolder.width)
+    readonly property real topRightWidth:   topRightPanel.inUse ? topRightPanel.width : Math.max(cameraControlsRect.width, terrainProgressHolder.width)
 
     /// Width of the widgets in the top left corner that stay while the video has the full view.
     readonly property real topLeftWidth: toolStrip.visible ? toolStrip.x + toolStrip.width : 0
+
+    /// Width at the left that the camera strip stays clear of: the tool strip and the picture-in-picture, each where it is level with the strip
+    readonly property real cameraStripLeftInset: {
+        const stripBottom = height - cameraStripBottomMargin
+        const toolStripIsBeside = toolStrip.y + toolStrip.height > stripBottom - cameraStripHeight
+        const pipIsBeside = pipViewRect.width > 0 && pipViewRect.y < stripBottom
+        return Math.max(toolStripIsBeside ? topLeftWidth : 0, pipIsBeside ? pipViewRect.x + pipViewRect.width : 0)
+    }
+    /// Height that the bottom right widgets and the camera strip cover. Also without the strip, so that the virtual
+    /// joysticks don't move under the pilot's thumbs as it comes and goes
+    readonly property real _bottomRightHeight: Math.max(bottomRightRowLayout.height, cameraStripBottomMargin + cameraStripHeight)
 
     function _uniteRects(a, b) {
         if (a.width <= 0 || a.height <= 0) {
@@ -67,13 +82,13 @@ Item {
                 return Qt.rect(topRightPanel.x, topRightPanel.y, topRightPanel.width, topRightPanel.height)
             }
             const terrain = terrainProgressHolder
-            let rect = _root._uniteRects(_root.cameraStripRect, _root.cameraControlsRect)
-            rect = _root._uniteRects(rect, Qt.rect(terrain.x, terrain.y, terrain.width, terrain.height))
+            const rect = _root._uniteRects(_root.cameraControlsRect, Qt.rect(terrain.x, terrain.y, terrain.width, terrain.height))
             return rect.width > 0 && rect.height > 0 ? rect : Qt.rect(_root.width, 0, 0, 0)
         }
         bottomRight: {
             const row = bottomRightRowLayout
-            return row.visible ? Qt.rect(row.x, row.y, row.width, row.height) : Qt.rect(_root.width, _root.height, 0, 0)
+            const rect = _root._uniteRects(_root.cameraStripRect, row.visible ? Qt.rect(row.x, row.y, row.width, row.height) : Qt.rect(0, 0, 0, 0))
+            return rect.width > 0 && rect.height > 0 ? rect : Qt.rect(_root.width, _root.height, 0, 0)
         }
         // The loader spans the full width but only the stick pads at each end cover the map
         virtualJoystickLeft: {
@@ -90,10 +105,10 @@ Item {
         id:                     topRightPanel
         anchors.top:            parent.top
         anchors.right:          parent.right
-        maximumHeight:          parent.height - (bottomRightRowLayout.height + _margins * 4)
+        maximumHeight:          parent.height - (_bottomRightHeight + _margins * 4)
     }
 
-    // Above the camera strip. Its size follows TerrainProgress, which shows and hides itself.
+    // Above the camera controls. Its size follows TerrainProgress, which shows and hides itself.
     Item {
         id:                 terrainProgressHolder
         anchors.top:        parent.top
@@ -147,8 +162,8 @@ Item {
         property bool autoCenterThrottle:      QGroundControl.settingsManager.appSettings.virtualJoystickAutoCenterThrottle.rawValue
         property bool leftHandedMode:          QGroundControl.settingsManager.appSettings.virtualJoystickLeftHandedMode.rawValue
         property bool _virtualJoystickEnabled: QGroundControl.settingsManager.appSettings.virtualJoystick.rawValue
-        property var  _pipViewMargin:          pipViewRect.height > 0 ? _root.height - pipViewRect.y + ScreenTools.defaultFontPixelHeight * 2 :
-                                               bottomRightRowLayout.height + ScreenTools.defaultFontPixelHeight * 1.5
+        property var  _pipViewMargin:          Math.max(pipViewRect.height > 0 ? _root.height - pipViewRect.y + ScreenTools.defaultFontPixelHeight * 2 : 0,
+                                                        _root._bottomRightHeight + ScreenTools.defaultFontPixelHeight * 1.5)
 
         property var  bottomLoaderMargin:      _pipViewMargin >= parent.height / 2 ? parent.height / 2 : _pipViewMargin
 

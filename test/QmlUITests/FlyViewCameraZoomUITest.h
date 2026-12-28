@@ -21,6 +21,7 @@ private slots:
     void _testPinchOnFullSizeVideoStepsZoom();
     void _testHoldAndDragOnVideoMoveGimbal();
     void _testDoubleClickOnFullScreenButtonTogglesOnce();
+    void _testCameraStripStaysClearOfInstrumentsAndPip();
     void _testMultiVehiclePanelLeavesFullScreenButtonOverVideo();
     void _testFullScreenReleasesVirtualJoysticks();
     void _testTrackingButtonTogglesTrackingAlsoInFullScreen();
