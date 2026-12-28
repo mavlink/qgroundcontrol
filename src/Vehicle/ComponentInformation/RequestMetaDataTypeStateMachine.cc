@@ -20,7 +20,6 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
-#include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryFile>
 
 QGC_LOGGING_CATEGORY(RequestMetaDataTypeStateMachineLog, "ComponentInformation.RequestMetaDataTypeStateMachine")
@@ -383,7 +382,8 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
     if (!_jsonMetadataCrcValid && !_jsonMetadataFileName.isEmpty()) {
         QFile(_jsonMetadataFileName).remove();
     }
-    if (!_jsonMetadataCrcValid && !_jsonTranslationFileName.isEmpty()) {
+    // The translation summary is never cached
+    if (!_jsonTranslationFileName.isEmpty()) {
         QFile(_jsonTranslationFileName).remove();
     }
 
@@ -484,7 +484,7 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
             state->complete();
         });
         _transferInFlight = Transfer::Ftp;
-        if (ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, QStandardPaths::writableLocation(QStandardPaths::TempLocation))) {
+        if (ftpManager->downloadToTempFile(MAV_COMP_ID_AUTOPILOT1, uri)) {
             // Throughput is measured from the first data packet (see _ftpDownloadProgress), not from here: the
             // leading session reset and open can take several seconds on a lossy link without saying anything
             // about transfer speed
@@ -492,7 +492,7 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
             state->connectWhileWaiting(ftpManager, &FTPManager::commandProgress, [this](float progress) { _ftpDownloadProgress(progress); });
         } else {
             _transferInFlight = Transfer::None;
-            qCWarning(RequestMetaDataTypeStateMachineLog) << "FTPManager::download returned failure";
+            qCWarning(RequestMetaDataTypeStateMachineLog) << "FTPManager::downloadToTempFile returned failure";
             state->complete();
         }
     } else {

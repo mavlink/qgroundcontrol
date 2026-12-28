@@ -43,6 +43,8 @@ private slots:
     void _testDownloadLocalNameIsBasename_data();
     void _testDownloadLocalNameIsBasename();
     void _testDownloadRejectsMissingDestination();
+    void _testTempFileDownloadsHaveTheirOwnFile();
+    void _testUnfinishedDownloadIsRemovedWithVehicle();
 
     // Overrides from UnitTest
     void cleanup() override;

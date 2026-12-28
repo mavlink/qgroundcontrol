@@ -75,22 +75,24 @@ QString ComponentInformationCache::insert(const QString& fileTag, const QString&
     QFile meta(metaFileName(fileTag));
     QFile data(dataFileName(fileTag));
     QFile fileToCache(fileName);
-    if (meta.exists() || data.exists()) {
+    if (meta.exists() && data.exists()) {
         qCDebug(ComponentInformationCacheLog) << "Not inserting, entry already exists" << fileTag;
         fileToCache.remove();
         return data.fileName();
     }
 
-    // move the file to the cache location (fall back to copy+remove for cross-device)
-    if (!fileToCache.rename(data.fileName())) {
-        qCDebug(ComponentInformationCacheLog) << "File rename failed from:to" << fileName << data.fileName() << fileToCache.errorString();
-        if (!fileToCache.copy(data.fileName())) {
-            qCWarning(ComponentInformationCacheLog) << "File copy failed from:to" << fileName << data.fileName() << fileToCache.errorString();
-            return "";
-        }
-        if (!fileToCache.remove()) {
-            qCWarning(ComponentInformationCacheLog) << "File remove failed after copy for" << fileToCache.fileName() << fileToCache.errorString();
-        }
+    QString readError;
+    const QByteArray bytes = QGCFileHelper::readFile(fileName, &readError);
+    // Also after a failure: the caller gets no path back to remove it by
+    if (!fileToCache.remove()) {
+        qCWarning(ComponentInformationCacheLog) << "File remove failed for" << fileToCache.fileName() << fileToCache.errorString();
+    }
+    if (!readError.isEmpty()) {
+        qCWarning(ComponentInformationCacheLog) << "Could not read file to cache" << readError;
+        return "";
+    }
+    if (!QGCFileHelper::atomicWrite(data.fileName(), bytes)) {
+        return "";
     }
 
     // write meta data

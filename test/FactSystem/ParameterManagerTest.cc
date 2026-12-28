@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
@@ -13,6 +14,8 @@
 #include <QtTest/QSignalSpy>
 
 #include "BulkRefreshJob.h"
+#include "Fixtures/FileFixtures.h"
+#include "Fixtures/ProcessFixtures.h"
 #include "LogManager.h"
 #include "MAVLinkLib.h"
 #include "MockLinkFTP.h"
@@ -876,6 +879,13 @@ void ParameterManagerTest::_FTPnoFailure()
     QFETCH(QString, versionParam);
     QFETCH(QString, otherVersionParam);
 
+    // Another vehicle can be downloading its param.pck at the same time
+    const TestFixtures::TempLocationFixture tempLocation(tempDirPath());
+    QVERIFY(!tempLocation.path().isEmpty());
+    const QDir downloadDir(tempLocation.path());
+    const QString otherDownload = downloadDir.filePath(QStringLiteral("param.pck"));
+    QVERIFY(TestFixtures::writeFile(otherDownload, "Other vehicle"));
+
     auto* mockConfig = new MockConfiguration(QStringLiteral("ArduPlane MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
     mockConfig->setVehicleType(MAV_TYPE_FIXED_WING);
@@ -886,6 +896,9 @@ void ParameterManagerTest::_FTPnoFailure()
     // Verify FTP was used and PARAM_REQUEST_LIST was not
     QVERIFY2(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL) > 0, "FTP messages should have been sent");
     QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), 0);
+
+    QCOMPARE(TestFixtures::readFile(otherDownload), QByteArray("Other vehicle"));
+    QCOMPARE(downloadDir.entryList({QStringLiteral("qgc_download_*")}, QDir::Files), QStringList());
 
     // Verify parameters were loaded with correct values from param.pck
     ParameterManager* paramManager = _vehicle->parameterManager();

@@ -2,7 +2,11 @@
 
 #include <utility>
 
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSemaphore>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QThreadPool>
 #include <QtCore/QtEnvironmentVariables>
 
@@ -41,6 +45,37 @@ EnvVarFixture::EnvVarFixture(EnvVarFixture&& other) noexcept
     , _wasSet(other._wasSet)
 {
     other._name = nullptr;
+}
+
+// ============================================================================
+// TempLocationFixture Implementation
+// ============================================================================
+
+#ifdef Q_OS_WIN
+static constexpr const char* kTempVariable = "TMP";
+#else
+static constexpr const char* kTempVariable = "TMPDIR";
+#endif
+
+TempLocationFixture::TempLocationFixture(const QString& dirPath)
+    : _restore(kTempVariable)
+{
+    if (!qputenv(kTempVariable, QFile::encodeName(dirPath)) || (QFileInfo(QDir::tempPath()).canonicalFilePath() != QFileInfo(dirPath).canonicalFilePath())) {
+        return;
+    }
+    // On macOS, test mode moves this one below the home folder, to a path that does not exist
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    _created = !QDir(path).exists();
+    if (QDir().mkpath(path)) {
+        _path = path;
+    }
+}
+
+TempLocationFixture::~TempLocationFixture()
+{
+    if (_created && !_path.isEmpty()) {
+        (void) QDir(_path).removeRecursively();
+    }
 }
 
 // ============================================================================

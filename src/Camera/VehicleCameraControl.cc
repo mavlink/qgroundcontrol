@@ -179,10 +179,10 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     _modelName = QGCMAVLink::boundedStringField(info->model_name);
     const QString definitionUri = QGCMAVLink::boundedStringField(info->cam_definition_uri);
 
-    _cacheFileToken = cacheFileToken(_vendor, _modelName, static_cast<int>(_mavlinkCameraInfo.cam_definition_version));
+    const QString fileToken = cacheFileToken(_vendor, _modelName, static_cast<int>(_mavlinkCameraInfo.cam_definition_version));
 
     const QString cacheDir = SettingsManager::instance()->appSettings()->parameterSavePath();
-    const QString cacheFilePath = QDir(cacheDir).filePath(_cacheFileToken + QStringLiteral(".xml"));
+    const QString cacheFilePath = QDir(cacheDir).filePath(fileToken + QStringLiteral(".xml"));
     if (cacheDir.isEmpty()) {
         qCWarning(VehicleCameraControlLog) << "Camera definition cache directory is not set";
     } else if (pathIsInside(cacheDir, cacheFilePath)) {
@@ -977,14 +977,9 @@ bool VehicleCameraControl::_loadCameraDefinitionFile(QByteArray& bytes)
         return false;
     }
     //-- If this is new, cache it
-    if (!_cached) {
+    if (!_cached && !_cacheFile.isEmpty()) {
         qCDebug(VehicleCameraControlLog) << "Saving camera definition file" << _cacheFile;
-        QFile file(_cacheFile);
-        if (!file.open(QIODevice::WriteOnly)) {
-            qWarning() << QString("Could not save cache file %1. Error: %2").arg(_cacheFile).arg(file.errorString());
-        } else {
-            file.write(originalData);
-        }
+        (void) QGCFileHelper::atomicWrite(_cacheFile, originalData);
     }
     return true;
 }
@@ -2278,53 +2273,47 @@ bool VehicleCameraControl::_loadNameValue(QDomNode option, const QString factNam
 
 void VehicleCameraControl::_handleDefinitionFile(const QString& url)
 {
-    //-- First check and see if we have it cached
-    QFile xmlFile(_cacheFile);
-
-    QString ftpPrefix(QStringLiteral("%1://").arg(FTPManager::mavlinkFTPScheme));
-    if (!xmlFile.exists() && url.startsWith(ftpPrefix, Qt::CaseInsensitive)) {
-        qCDebug(VehicleCameraControlLog) << "No camera definition file cached, attempt ftp download";
-        QString ext = "";
-        if (url.endsWith(".lzma", Qt::CaseInsensitive)) {
-            ext = ".lzma";
-        }
-        if (url.endsWith(".xz", Qt::CaseInsensitive)) {
-            ext = ".xz";
-        }
-        // Built from the sanitised token, not from the raw vendor/model strings, so the
-        // vehicle cannot steer FTPManager's toDir.filePath() join out of the cache folder.
-        QString fileName = _cacheFileToken + QStringLiteral(".xml") + ext;
-        connect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
-        if (!_vehicle->ftpManager()->download(_compID, url, SettingsManager::instance()->appSettings()->parameterSavePath(), fileName)) {
-            qCWarning(VehicleCameraControlLog) << "Could not start camera definition ftp download:" << url;
-            disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
-            emit dataReady(QByteArray());
-        }
+    const QByteArray cachedDefinition = _readCachedDefinition();
+    if (!cachedDefinition.isEmpty()) {
+        qCDebug(VehicleCameraControlLog) << "Using cached camera definition file:" << _cacheFile;
+        _cached = true;
+        emit dataReady(cachedDefinition);
         return;
     }
 
-    if (!xmlFile.exists()) {
-        qCDebug(VehicleCameraControlLog) << "No camera definition file cached, attempt http download";
+    const QString ftpPrefix(QStringLiteral("%1://").arg(FTPManager::mavlinkFTPScheme));
+    if (!url.startsWith(ftpPrefix, Qt::CaseInsensitive)) {
+        qCDebug(VehicleCameraControlLog) << "No usable camera definition file cached, attempt http download";
         _httpRequest(url);
         return;
+    }
+
+    qCDebug(VehicleCameraControlLog) << "No usable camera definition file cached, attempt ftp download";
+    connect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
+    if (!_vehicle->ftpManager()->downloadToTempFile(_compID, url)) {
+        qCWarning(VehicleCameraControlLog) << "Could not start camera definition ftp download:" << url;
+        disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
+        emit dataReady(QByteArray());
+    }
+}
+
+QByteArray VehicleCameraControl::_readCachedDefinition() const
+{
+    QFile xmlFile(_cacheFile);
+    if (!xmlFile.exists()) {
+        return {};
     }
     if (!xmlFile.open(QIODevice::ReadOnly)) {
-        qWarning() << "Could not read cached camera definition file:" << _cacheFile;
-        _httpRequest(url);
-        return;
+        qCWarning(VehicleCameraControlLog) << "Could not read cached camera definition file:" << _cacheFile;
+        return {};
     }
-    QByteArray bytes = xmlFile.readAll();
+    const QByteArray bytes = xmlFile.readAll();
     QDomDocument doc;
-    const QDomDocument::ParseResult result = doc.setContent(bytes, QDomDocument::ParseOption::Default);
-    if (!result) {
-        qWarning() << "Could not parse cached camera definition file:" << _cacheFile;
-        _httpRequest(url);
-        return;
+    if (!doc.setContent(bytes, QDomDocument::ParseOption::Default)) {
+        qCWarning(VehicleCameraControlLog) << "Could not parse cached camera definition file:" << _cacheFile;
+        return {};
     }
-    //-- We have it
-    qCDebug(VehicleCameraControlLog) << "Using cached camera definition file:" << _cacheFile;
-    _cached = true;
-    emit dataReady(bytes);
+    return bytes;
 }
 
 void VehicleCameraControl::_httpRequest(const QString& url)
@@ -2381,32 +2370,14 @@ void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const Q
 
 QByteArray VehicleCameraControl::_readFtpDefinition(const QString& fileName)
 {
-    if (Compression::isCompressedFile(fileName)) {
-        QByteArray bytes;
-        const Compression::Outcome outcome = Compression::decompressFileToMemory(fileName, bytes, Compression::kMaxMetadataBytes);
-        // Before the cache is written, which can have the name of the download
-        (void) QFile::remove(fileName);
-        if (!outcome) {
-            qCWarning(VehicleCameraControlLog) << "Inflate of compressed xml failed" << fileName << outcome.description();
-            return {};
-        }
-        _cached = QGCFileHelper::atomicWrite(_cacheFile, bytes);
-        return bytes;
-    }
-
-    QFile xmlFile(fileName);
-
-    if (!xmlFile.exists()) {
-        qCDebug(VehicleCameraControlLog) << "No camera definition file present after ftp download completed";
+    QByteArray bytes;
+    const Compression::Outcome outcome = Compression::decompressFileToMemory(fileName, bytes, Compression::kMaxMetadataBytes);
+    (void) QFile::remove(fileName);
+    if (!outcome) {
+        qCWarning(VehicleCameraControlLog) << "Could not read downloaded camera definition file:" << fileName << outcome.description();
         return {};
     }
-    if (!xmlFile.open(QIODevice::ReadOnly)) {
-        qWarning() << "Could not read downloaded camera definition file: " << fileName;
-        return {};
-    }
-
-    _cached = true;
-    return xmlFile.readAll();
+    return bytes;
 }
 
 void VehicleCameraControl::_dataReady(QByteArray data)

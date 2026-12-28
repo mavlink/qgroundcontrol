@@ -32,6 +32,14 @@ FTPManager::FTPManager(Vehicle* vehicle)
     _uploadState.reset();
 }
 
+FTPManager::~FTPManager()
+{
+    // Only open during a download: what is there is incomplete, and nothing else would remove it
+    if (_downloadState.file.isOpen()) {
+        (void) _downloadState.file.remove();
+    }
+}
+
 bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QString& toDir, const QString& fileName, bool checksize)
 {
     qCDebug(FTPManagerLog) << "Download fromCompId:" << fromCompId << "fromURI:" << fromURI << "to:" << toDir << "fileName:" << fileName;
@@ -86,6 +94,16 @@ bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QStr
     _startStateMachine();
 
     return true;
+}
+
+bool FTPManager::downloadToTempFile(uint8_t fromCompId, const QString& fromURI, bool checksize)
+{
+    const QString path = QGCFileHelper::uniqueDownloadPath(fromURI);
+    if (path.isEmpty()) {
+        return false;
+    }
+    const QFileInfo fileInfo(path);
+    return download(fromCompId, fromURI, fileInfo.absolutePath(), fileInfo.fileName(), checksize);
 }
 
 bool FTPManager::upload(uint8_t toCompId, const QString& toURI, const QString& fromFile)

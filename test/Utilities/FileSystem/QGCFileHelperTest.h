@@ -67,6 +67,7 @@ private slots:
     // Temporary file utilities tests
     void _testTempDirectory();
     void _testUniqueTempPath();
+    UT_PARAMETERIZED_TEST(_downloadPathKeepsPlainExtension);
     void _testCreateTempFile();
     void _testCreateTempFileWithTemplate();
     void _testCreateTempCopy();

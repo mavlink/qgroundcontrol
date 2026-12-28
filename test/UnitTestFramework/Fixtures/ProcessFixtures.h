@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <QtCore/QByteArray>
+#include <QtCore/QString>
 
 class QSemaphore;
 class QThreadPool;
@@ -34,6 +35,27 @@ private:
     const char* _name;
     QByteArray _value;
     bool _wasSet;
+};
+
+// ============================================================================
+// TempLocationFixture - RAII guard that moves the temporary directory
+// ============================================================================
+
+/// Moves the temporary directory, so that a test can check the files left there while other tests run
+class TempLocationFixture
+{
+public:
+    /// @param dirPath Existing directory to use, UnitTestBase::tempDirPath() for one that is cleaned up
+    explicit TempLocationFixture(const QString& dirPath);
+    ~TempLocationFixture();
+
+    /// QStandardPaths::TempLocation, which on macOS is not QDir::tempPath() in test mode. Empty if the move failed
+    QString path() const { return _path; }
+
+private:
+    EnvVarFixture _restore;
+    QString _path;
+    bool _created = false;
 };
 
 // ============================================================================

@@ -4,6 +4,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStorageInfo>
@@ -570,6 +571,7 @@ QString uniqueTempPath(const QString& templateName)
 {
     const QString name = normalizeTemplateName(templateName);
 
+    (void) ensureDirectoryExists(tempDirectory());
     QTemporaryFile temp(tempDirectory() + QLatin1Char('/') + name);
     if (!temp.open()) {
         qCWarning(QGCFileHelperLog) << "uniqueTempPath: failed to create temp file";
@@ -582,6 +584,12 @@ QString uniqueTempPath(const QString& templateName)
     QFile::remove(path);  // Remove so caller can create it themselves
 
     return path;
+}
+
+QString uniqueDownloadPath(const QString& remoteName)
+{
+    static const QRegularExpression plainExtension(QStringLiteral("\\.[A-Za-z0-9]{1,8}\\z"));
+    return uniqueTempPath(QStringLiteral("qgc_download_XXXXXX") + plainExtension.match(remoteName).captured());
 }
 
 std::unique_ptr<QTemporaryFile> createTempFile(const QByteArray& data, const QString& templateName)

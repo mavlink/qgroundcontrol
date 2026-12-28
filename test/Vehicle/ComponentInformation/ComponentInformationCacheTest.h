@@ -16,6 +16,8 @@ private slots:
     void _basic_test();
     void _lru_test();
     void _multi_test();
+    void _insertReplacesIncompleteEntry();
+    void _failedInsertRemovesFile();
 
 private:
     void _setup();

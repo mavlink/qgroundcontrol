@@ -213,6 +213,10 @@ QString tempDirectory();
 /// @return Unique temporary file path
 QString uniqueTempPath(const QString& templateName = QString());
 
+/// uniqueTempPath() for a download, which keeps the file extension of @a remoteName
+/// Only an extension of a few letters and digits is kept, as the name can come from an untrusted peer
+QString uniqueDownloadPath(const QString& remoteName);
+
 /// Safely replace a file using write-to-temp-then-rename pattern
 /// More control than atomicWrite - uses provided temp file
 /// @param tempFile Open temp file with new content (will be closed)

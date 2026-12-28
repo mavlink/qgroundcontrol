@@ -21,6 +21,7 @@
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
 #include "QGCApplication.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "QGCMath.h"
@@ -550,7 +551,9 @@ void ParameterManager::_ftpDownloadComplete(const QString& fileName, const QStri
 
     if (errorMsg.isEmpty()) {
         qCDebug(ParameterManagerLog) << "ParameterManager::_ftpDownloadComplete : Parameter file received:" << fileName;
-        if (_parseParamFile(fileName)) {
+        const bool parsed = _parseParamFile(fileName);
+        (void) QFile::remove(fileName);
+        if (parsed) {
             qCDebug(ParameterManagerLog) << "ParameterManager::_ftpDownloadComplete : Parsed!";
             _ftpParamsLoaded = true;
             for (const int componentId : _heartbeatComponentIds) {
@@ -711,12 +714,11 @@ void ParameterManager::_startParameterDownload(uint8_t componentId)
         if (!_anyComponentWaiting()) {
             _waitingParamTimeoutTimer.reset();
         }
-        if (ftpManager->download(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("@PARAM/param.pck?withdefaults=1"), QStandardPaths::writableLocation(QStandardPaths::TempLocation),
-                                 QStringLiteral("param.pck"), false /* No filesize check */)) {
+        if (ftpManager->downloadToTempFile(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("@PARAM/param.pck?withdefaults=1"), false /* No filesize check */)) {
             _ftpDownloadInProgress = true;
             (void) connect(ftpManager, &FTPManager::commandProgress, this, &ParameterManager::_ftpDownloadProgress);
         } else {
-            qCWarning(ParameterManagerLog) << "ParameterManager::_startParameterDownload FTPManager::download returned failure";
+            qCWarning(ParameterManagerLog) << "ParameterManager::_startParameterDownload FTPManager::downloadToTempFile returned failure";
             (void) disconnect(ftpManager, &FTPManager::downloadComplete, this, &ParameterManager::_ftpDownloadComplete);
             _refreshAllProgressActive = false;
         }
@@ -1147,13 +1149,13 @@ void ParameterManager::_writeLocalParamCache(quint32 vehicleId, int componentId)
         cacheMap[paramName] = ParamTypeVal(fact->type(), fact->rawValue());
     }
 
-    QFile cacheFile(parameterCacheFile(vehicleId, componentId));
-    if (cacheFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QDataStream ds(&cacheFile);
-        ds << cacheMap;
-        qCDebug(ParameterManagerLog) << "Parameter cache written" << cacheFile.fileName() << "paramCount:" << cacheMap.count();
-    } else {
-        qCWarning(ParameterManagerLog) << "Failed to open cache file for writing" << cacheFile.fileName();
+    QByteArray bytes;
+    QDataStream ds(&bytes, QIODevice::WriteOnly);
+    ds << cacheMap;
+
+    const QString cacheFile = parameterCacheFile(vehicleId, componentId);
+    if (QGCFileHelper::atomicWrite(cacheFile, bytes)) {
+        qCDebug(ParameterManagerLog) << "Parameter cache written" << cacheFile << "paramCount:" << cacheMap.count();
     }
 }
 
@@ -1194,6 +1196,8 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
     /* Deserialize the parameter cache table */
     QDataStream ds(&cacheFile);
     ds >> cacheMap;
+    // Loading the parameters below rewrites this file, and Windows can't replace an open file
+    cacheFile.close();
 
     /* compute the crc of the local cache to check against the remote */
     uint32_t crc32_value = 0;

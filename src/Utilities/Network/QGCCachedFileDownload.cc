@@ -441,6 +441,7 @@ bool QGCCachedFileDownload::_startDownload(const QString& url, bool forceNetwork
         });
     }
 
+    _fileDownload->setOutputPath(QGCFileHelper::uniqueDownloadPath(QGCFileDownload::outputFileName(url)));
     if (!_fileDownload->start(url, config)) {
         _setRunning(false);
         _setFromCache(false);

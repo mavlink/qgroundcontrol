@@ -268,8 +268,11 @@ private:
     void _updateRanges(Fact* pFact);
     void _httpRequest(const QString& url);
     void _handleDefinitionFile(const QString& url);
+    /// @return The cached camera definition, empty if there is none or it is damaged
+    QByteArray _readCachedDefinition() const;
     void _ftpDownloadComplete(const QString& fileName, const QString& errorMsg);
-    /// @return The camera definition in a file downloaded over FTP, empty if it cannot be read
+    /// Reads a camera definition downloaded over FTP, decompressed if it is compressed, and removes the file
+    /// @return The definition, empty if it cannot be read
     QByteArray _readFtpDefinition(const QString& fileName);
     /// Reads the streams to select from out of _streams. The current one stays, unless it is the first: that is the
     /// camera's default. True when they are others than before, or in another order.
@@ -300,7 +303,6 @@ protected:
     QString _modelName;
     QString _vendor;
     QString _cacheFile;
-    QString _cacheFileToken;  ///< sanitised "<vendor>_<model>_<hash>_<NNN>", no extension
     StorageStatus _storageStatus = STORAGE_NOT_SUPPORTED;
     QStringList _activeSettings;
     QStringList _settings;

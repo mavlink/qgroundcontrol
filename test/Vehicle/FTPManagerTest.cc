@@ -8,6 +8,8 @@
 #include <QtTest/QTest>
 
 #include "FTPManager.h"
+#include "Fixtures/FileFixtures.h"
+#include "Fixtures/ProcessFixtures.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigningKeys.h"
@@ -95,6 +97,50 @@ void FTPManagerTest::_testDownloadRejectsMissingDestination()
     QCOMPARE(_downloadSizeFile(3 * 1024, &downloadedPath), QString());
     _verifyFileSizeAndDelete(downloadedPath, 3 * 1024);
     _disconnectMockLink();
+}
+
+// Several vehicles can download the same file at the same time. The extension stays: legacy lzma is only recognized by it.
+void FTPManagerTest::_testTempFileDownloadsHaveTheirOwnFile()
+{
+    _connectMockLinkNoInitialConnectSequence();
+    FTPManager* ftpManager = _vehicle->ftpManager();
+
+    QStringList paths;
+    for (int i = 0; i < 2; i++) {
+        QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
+        QVERIFY(ftpManager->downloadToTempFile(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("/general.json.xz")));
+        QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
+        const QList<QVariant> arguments = spyDownloadComplete.takeFirst();
+        QCOMPARE(arguments[1].toString(), QString());
+        paths.append(arguments[0].toString());
+    }
+
+    QVERIFY(paths[0] != paths[1]);
+    for (const QString& path : paths) {
+        QCOMPARE(QFileInfo(path).suffix(), QStringLiteral("xz"));
+        QCOMPARE(TestFixtures::readFile(path), TestFixtures::readFile(QStringLiteral(":MockLink/General.MetaData.json.xz")));
+        QVERIFY(QFile::remove(path));
+    }
+    _disconnectMockLink();
+}
+
+// Nothing is told about the download any more, so nothing else could remove the file
+void FTPManagerTest::_testUnfinishedDownloadIsRemovedWithVehicle()
+{
+    const TestFixtures::TempLocationFixture tempLocation(tempDirPath());
+    QVERIFY(!tempLocation.path().isEmpty());
+    const auto downloads = [&tempLocation]() { return QDir(tempLocation.path()).entryList({QStringLiteral("qgc_download_*")}, QDir::Files); };
+
+    _connectMockLinkNoInitialConnectSequence();
+    _mockLink->mockLinkFTP()->setBurstReadDelayMs(100);
+    FTPManager* ftpManager = _vehicle->ftpManager();
+    QSignalSpy spyProgress(ftpManager, &FTPManager::commandProgress);
+    QVERIFY(ftpManager->downloadToTempFile(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(100 * 1024)));
+    QVERIFY_SIGNAL_WAIT(spyProgress, TestTimeout::longMs());
+    QCOMPARE(downloads().count(), 1);
+
+    _disconnectMockLink();
+    QTRY_COMPARE_WITH_TIMEOUT(downloads(), QStringList(), TestTimeout::mediumMs());
 }
 
 void FTPManagerTest::cleanup()
