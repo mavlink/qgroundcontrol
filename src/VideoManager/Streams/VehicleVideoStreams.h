@@ -26,6 +26,7 @@ public:
         QPointer<MavlinkCameraControlInterface> camera;
         /// For the user: the camera's name, when the vehicle has several, and the stream's.
         QString name;
+        bool ofCurrentCamera = false;
     };
 
     explicit VehicleVideoStreams(QObject* parent = nullptr);
@@ -47,21 +48,18 @@ public:
     /// Tells the current camera to stop transmitting its stream while the video isn't @p playing, and to resume once
     /// it is: a stream pushed to a UDP port would cross the vehicle's link all the same.
     void setPlaying(bool playing);
-    /// Tells each camera which of its streams play besides its current one: those of @p inTiles, and its thermal
-    /// stream when it is one of @p mainStreams, the streams the main picture and the view over it play.
-    void setExtraStreams(const QList<Stream>& inTiles, const QList<const QGCVideoStreamInfo*>& mainStreams);
+    /// Tells each camera which of its streams play besides its current one: those of @p inTiles.
+    void setExtraStreams(const QList<Stream>& inTiles);
     /// Makes @p stream its camera's current stream, and that camera the current one, as the camera panel selects
     /// them. By value: the cameras advertise their streams anew as each is told.
     void select(Stream stream);
 
 signals:
     void vehicleChanged();
-    /// The cameras' streams, read anew. @p current is the current camera's current stream, or its thermal stream
-    /// when it advertises no other; without a stream info when there is none. @p thermal is the thermal stream to
-    /// show over it: the current camera's or, when that has none, that of the first other camera that has one; null
-    /// when @p current is a thermal stream. @p others are the remaining streams that aren't thermal: the current
-    /// camera's first, then the other cameras', in the cameras' order.
-    void streamsChanged(const VehicleVideoStreams::Stream& current, QGCVideoStreamInfo* thermal, const QList<VehicleVideoStreams::Stream>& others);
+    /// The cameras' streams that QGC can play, read anew. @p current is the current camera's current stream, without a
+    /// stream info when there is none. @p others are the remaining ones: the current camera's first, then the other
+    /// cameras', in the cameras' order.
+    void streamsChanged(const VehicleVideoStreams::Stream& current, const QList<VehicleVideoStreams::Stream>& others);
     void armedChanged(bool armed);
     void communicationLostChanged(bool communicationLost);
 

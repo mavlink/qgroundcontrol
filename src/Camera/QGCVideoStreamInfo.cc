@@ -13,6 +13,20 @@ QGCVideoStreamInfo::QGCVideoStreamInfo(const mavlink_video_stream_information_t&
     (void) memcpy(&_streamInfo, &info, sizeof(mavlink_video_stream_information_t));
 }
 
+bool QGCVideoStreamInfo::isPlayable() const
+{
+    switch (_streamInfo.type) {
+    case VIDEO_STREAM_TYPE_RTSP:
+    case VIDEO_STREAM_TYPE_RTPUDP:
+    case VIDEO_STREAM_TYPE_TCP_MPEG:
+    case VIDEO_STREAM_TYPE_MPEG_TS:
+    case VIDEO_STREAM_TYPE_SRT:
+        return true;
+    default:
+        return false;
+    }
+}
+
 QString QGCVideoStreamInfo::uri() const
 {
     return QGCMAVLink::boundedStringField(_streamInfo.uri);

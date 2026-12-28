@@ -32,10 +32,9 @@ Configure video streaming and recording settings.
 The camera takes these settings each time it starts. The USB camera settings show while a USB camera plays, as the
 main picture or in a tile.
 
-When a MAVLink camera advertises its video stream, QGC plays that stream (and any thermal stream it advertises)
-instead of the configured source. Your source and connection settings are left unchanged and apply again once no
-camera advertises a stream. The camera's other streams, and those of the vehicle's other cameras, play in
-[tiles](../fly_view/video.md#video-tiles).
+When a MAVLink camera advertises its video stream, QGC plays that stream instead of the configured source. Your source
+and connection settings are left unchanged and apply again once no camera advertises a stream. The camera's other
+streams, and those of the vehicle's other cameras, play in [tiles](../fly_view/video.md#video-tiles).
 
 A stream its camera reports as rotated (by 90, 180 or 270 degrees) is shown turned clockwise by that angle, and so are
 the photos taken of it; recordings keep the stream as it arrives. With GStreamer and FFmpeg, an H.264 or H.265 stream
@@ -77,8 +76,8 @@ Connection settings vary by source type:
   the video with the ratio of its frames. Choose a ratio for a camera whose video looks squeezed or stretched, as that
   of an analog camera behind a digital encoder may: the video is then stretched to that ratio, in the main view and
   in its [tile](../fly_view/video.md#video-tiles), and so are the photos taken of it; recordings keep the stream as
-  it arrives. It applies to the video source set on this page, not to the streams a vehicle's camera announces, to
-  a thermal stream or to a USB camera, and is hidden while a camera's stream plays. Changing between Auto and a
+  it arrives. It applies to the video source set on this page, not to the streams a vehicle's camera announces
+  or to a USB camera, and is hidden while a camera's stream plays. Changing between Auto and a
   ratio restarts the video stream.
 - **Rotation** — turns the video clockwise by 0° (default), 90°, 180° or 270°, for a camera mounted on its side or
   upside down. Like **Aspect Ratio**, it applies to the video source set on this page, in the main view and in its
@@ -139,7 +138,9 @@ Connection settings vary by source type:
 How the video is shown in the Fly View. The **Video** tab of the [camera panel](../fly_view/camera_tools.md) has the
 same settings.
 
-- **Video Display Fit** — Fit Width / Fit Height / Fill / No Crop (default: Fit Height)
+- **Video Scaling** — how the video fits a window of another shape
+  - Whole Picture (default): shows all of the video, with black bars beside it
+  - Fill Window: leaves no bars, and cuts off what doesn't fit
 - **Video Grid Lines** — draw a grid over the video
 - **Telemetry Overlay** — show the telemetry bar's values along the bottom of the video
   (see [Live Overlay](../fly_view/video_overlay.md#live-overlay))

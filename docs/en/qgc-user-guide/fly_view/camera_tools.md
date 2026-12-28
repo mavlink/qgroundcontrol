@@ -22,7 +22,7 @@ The panel has a tab for each of:
 
 - **Camera** - the camera's own settings, in sections by what they are for, and its storage. Mode and zoom are in the camera controls and the strip instead.
 - **Gimbal** - [gimbal commands and control settings](#gimbal), when the vehicle has a gimbal.
-- **Video** - how the video is displayed, [video statistics](video.md#video-statistics), and the thermal view.
+- **Video** - how the video is displayed, and [video statistics](video.md#video-statistics).
 
 For a camera that can track a target, press the strip's tracking button, then [choose the target](#tracking) on the video.
 The configuration for a simple autopilot-connected camera are shown below.
@@ -39,6 +39,9 @@ Most of the settings that are displayed depend on the camera (they are defined i
 ## Gimbal {#gimbal}
 
 The **Gimbal** tab is there when the vehicle supports the [MAVLink Gimbal Protocol v2](https://mavlink.io/en/services/gimbal_v2.html).
+
+On a vehicle with several gimbals, selecting a camera in the **Camera** tab also selects the gimbal it is on, when the
+camera reports it. If some gimbal has no such camera, select the gimbal to control under **Active Gimbal**.
 
 ### Quick controls
 
@@ -72,8 +75,8 @@ without reporting its new field of view turns too far while zoomed in: drag inst
 Press the button again to stop, or to cancel before you choose a target. To track something else, start again. Tracking
 also ends when you move the gimbal, or when the camera loses the target: the strip then says **Target lost**.
 
-You can't choose a target while the thermal picture fills the view, because the camera tracks in its main video. Switch the
-thermal view to another mode first.
+You can't choose a target while a camera's thermal stream is the main picture beside its regular one, because the camera
+tracks in its main video. Tap the [tile](video.md#video-tiles) of the regular video first.
 
 ### Hold Heading {#hold_heading}
 

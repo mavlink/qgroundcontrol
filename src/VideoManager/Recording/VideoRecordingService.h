@@ -17,11 +17,11 @@ class QDateTime;
 class SubtitleWriter;
 class VideoStreamController;
 
-/// Records the video sources of the main picture: the primary stream or the USB camera, and the thermal stream. Names
-/// the files, keeps the recordings within the storage limit as one starts and while it runs, keeps from recording
-/// once the storage is nearly full (kFreeSpaceFloor), writes the telemetry subtitles of the video on display (the
-/// primary stream or the USB camera) and reports recording failures to the user. The sources in tiles aren't
-/// recorded; a recording goes on for a source that moves to a tile meanwhile.
+/// Records the main picture, of the primary stream or the USB camera, and the sources in tiles that go with it
+/// (VideoStreamController::goesWithMainPicture()). Names the files, keeps the recordings within the storage limit as one
+/// starts and while it runs, keeps from recording once the storage is nearly full (kFreeSpaceFloor), writes the
+/// telemetry subtitles of the source that was the main picture at the start and reports recording failures to the
+/// user. A recording goes on for a source that moves to a tile, or out of one, meanwhile.
 class VideoRecordingService : public QObject
 {
     Q_OBJECT
@@ -44,13 +44,12 @@ public:
     /// True while any source records.
     bool recording() const { return _recording; }
 
-    /// Records every source that plays and isn't in a tile into the video save directory as "<baseName>.<ext>", the
-    /// thermal stream as "<baseName>.thermalVideo.<ext>": also while its view is off, when it connects for the
-    /// recording. An empty @p baseName picks a timestamped name that no file has, under any extension; a given one
-    /// replaces the files of that name, in the other container too when the stream needs it. Refused, with a
-    /// warning logged, while a recording runs: that one goes on as it is. Refused, and the user told, with less
-    /// than kFreeSpaceFloor free. The storage limit, when it is on, makes room first: a start short of space waits
-    /// until it has, and another start is refused meanwhile.
+    /// Records the main picture into the video save directory as "<baseName>.<ext>", and the sources in tiles that go
+    /// with it under names of their own (VideoStreamController::taggedFile()). An empty @p baseName picks a timestamped
+    /// name that no file has, under any extension; a given one replaces the files of that name, in the other container
+    /// too when the stream needs it. Refused, with a warning logged, while a recording runs: that one goes on as it is.
+    /// Refused, and the user told, with less than kFreeSpaceFloor free. The storage limit, when it is on, makes room
+    /// first: a start short of space waits until it has, and another start is refused meanwhile.
     void startRecording(const QString& baseName = QString());
     /// Stops the recordings; the sources finish their files. Gives up a start that waits for the storage limit.
     void stopRecording();
@@ -69,7 +68,7 @@ signals:
 private:
     /// Logs @p source's recordings and reports their failures.
     void _connectRecordings(VideoStreamController* source);
-    /// Writes @p source's telemetry subtitles beside each file it records.
+    /// Writes the telemetry subtitles beside each file @p source records, while it is _subtitleSource.
     void _connectSubtitles(VideoStreamController* source);
     void _updateRecording();
     /// startRecording(); @p pruned once the storage limit's pruning that the start waited for is done.
@@ -85,6 +84,8 @@ private:
 
     QList<VideoStreamController*> _sources;
     SubtitleWriter* const _subtitleWriter;
+    /// The main picture when the recording started.
+    const VideoStreamController* _subtitleSource = nullptr;
     bool _recording = false;
     QSet<QString> _recordingFiles;
     /// While recording: the files grow, and a long recording's closed parts can make room for its next ones.

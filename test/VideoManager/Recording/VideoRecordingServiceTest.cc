@@ -53,21 +53,22 @@ void VideoRecordingServiceTest::init()
 
     _owner = std::make_unique<QObject>();
     _primaryStream = new VideoStreamController(VideoStreamController::Role::Primary, videoSettings, _owner.get());
-    _thermalStream = new VideoStreamController(VideoStreamController::Role::Thermal, videoSettings, _owner.get());
+    _tileStream = new VideoStreamController(VideoStreamController::Role::Tile, videoSettings, _owner.get());
     _primary = new FakeVideoReceiver();
-    _thermal = new FakeVideoReceiver();
+    _tile = new FakeVideoReceiver();
     _camera = new FakeVideoReceiver();
     _primaryStream->setReceiver(_primary);
-    _thermalStream->setReceiver(_thermal);
+    _tileStream->setReceiver(_tile);
+    _tileStream->setTile(true);
     _cameraStream = new VideoStreamController(VideoStreamController::Role::Camera, videoSettings, _owner.get(), _camera);
-    _service = new VideoRecordingService({_primaryStream, _thermalStream, _cameraStream}, _owner.get());
+    _service = new VideoRecordingService({_primaryStream, _tileStream, _cameraStream}, _owner.get());
 }
 
 void VideoRecordingServiceTest::cleanup()
 {
     _service = nullptr;
     _primary = nullptr;
-    _thermal = nullptr;
+    _tile = nullptr;
     _camera = nullptr;
     _owner.reset();
     _facts.reset();
@@ -90,8 +91,8 @@ void VideoRecordingServiceTest::_testUniqueBaseName()
     const QString dir = _saveDir->path();
     QCOMPARE(VideoRecordingService::uniqueBaseName(dir, time), QStringLiteral("2026-01-02_03.04.05"));
 
-    // Any file of that name is taken, a thermal recording or a subtitle file too.
-    writeFile(dir + QStringLiteral("/2026-01-02_03.04.05.thermalVideo.mkv"), 1, time);
+    // Any file of that name is taken, a recording of a stream in a tile or a subtitle file too.
+    writeFile(dir + QStringLiteral("/2026-01-02_03.04.05.Thermal-2.mkv"), 1, time);
     QCOMPARE(VideoRecordingService::uniqueBaseName(dir, time), QStringLiteral("2026-01-02_03.04.05_2"));
     writeFile(dir + QStringLiteral("/2026-01-02_03.04.05_2.ass"), 1, time);
     QCOMPARE(VideoRecordingService::uniqueBaseName(dir, time), QStringLiteral("2026-01-02_03.04.05_3"));
@@ -100,29 +101,33 @@ void VideoRecordingServiceTest::_testUniqueBaseName()
 void VideoRecordingServiceTest::_testRecordsActiveStreams()
 {
     _activate(_primaryStream);
-    const auto thermalInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
-    _thermalStream->setStreamInfo(thermalInfo.get());
-    // The thermal stream's view is off, so nothing connects to it: it connects to be recorded.
-    _thermalStream->setEnabled(true);
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
-    QVERIFY(!_thermal->active());
+    const auto tileInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, 0, "Thermal/IR", 2);
+    _tileStream->setStreamInfo(tileInfo.get());
+    _activate(_tileStream);
 
+    // The stream in the tile is another camera's than the main picture.
+    _service->startRecording(QStringLiteral("alone"));
+    QCOMPARE(_primary->recordings.size(), 1);
+    QCOMPARE(_primary->recordings.takeFirst().file, _videoDir + QStringLiteral("/alone.mkv"));
+    QVERIFY(_tile->recordings.isEmpty());
+
+    // One of the same camera goes with it, in a file named after the stream.
+    _tileStream->setGoesWithMainPicture(true);
     _service->startRecording(QStringLiteral("flight"));
     QCOMPARE(_primary->recordings.size(), 1);
     QCOMPARE(_primary->recordings.first().file, _videoDir + QStringLiteral("/flight.mkv"));
     QCOMPARE(_primary->recordings.first().format, VideoReceiver::FileFormat::Mkv);
-    QVERIFY(_thermal->active());
-    QCOMPARE(_thermal->recordings.size(), 1);
-    QCOMPARE(_thermal->recordings.first().file, _videoDir + QStringLiteral("/flight.thermalVideo.mkv"));
+    QCOMPARE(_tile->recordings.size(), 1);
+    QCOMPARE(_tile->recordings.first().file, _videoDir + QStringLiteral("/flight.Thermal_IR-2.mkv"));
 
     // A generated name is shared by both streams.
     _service->startRecording();
     const QString primaryFile = _primary->recordings.last().file;
     QVERIFY(primaryFile.endsWith(QStringLiteral(".mkv")));
-    QCOMPARE(_thermal->recordings.last().file, primaryFile.chopped(4) + QStringLiteral(".thermalVideo.mkv"));
+    QCOMPARE(_tile->recordings.last().file, primaryFile.chopped(4) + QStringLiteral(".Thermal_IR-2.mkv"));
 
     QSignalSpy recordingSpy(_service, &VideoRecordingService::recordingChanged);
-    _thermal->setRecording(true);
+    _tile->setRecording(true);
     _primary->setRecording(true);
     QVERIFY(_service->recording());
 
@@ -131,10 +136,10 @@ void VideoRecordingServiceTest::_testRecordsActiveStreams()
     _service->startRecording(QStringLiteral("second"));
     verifyExpectedLogMessage();
     QCOMPARE(_primary->recordings.size(), 2);
-    QCOMPARE(_thermal->recordings.size(), 2);
+    QCOMPARE(_tile->recordings.size(), 2);
     QCOMPARE(_primary->recordingStops, 0);
 
-    _thermal->setRecording(false);
+    _tile->setRecording(false);
     QVERIFY(_service->recording());
     _primary->setRecording(false);
     QVERIFY(!_service->recording());
@@ -142,7 +147,7 @@ void VideoRecordingServiceTest::_testRecordsActiveStreams()
 
     _service->stopRecording();
     QCOMPARE(_primary->recordingStops, 1);
-    QCOMPARE(_thermal->recordingStops, 1);
+    QCOMPARE(_tile->recordingStops, 1);
 }
 
 void VideoRecordingServiceTest::_testCameraRecordsAsTheVideo()
@@ -174,21 +179,10 @@ void VideoRecordingServiceTest::_testCameraRecordsAsTheVideo()
     QVERIFY(!_service->_subtitleWriter->capturing());
 }
 
-void VideoRecordingServiceTest::_testTilesAreNotRecorded()
+void VideoRecordingServiceTest::_testRecordingFollowsItsSource()
 {
     _activate(_primaryStream);
-    const auto tileInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    auto* const tileStream = new VideoStreamController(VideoStreamController::Role::Tile, SettingsManager::instance()->videoSettings(), _owner.get());
-    auto* const tile = new FakeVideoReceiver();
-    tileStream->setReceiver(tile);
-    tileStream->setStreamInfo(tileInfo.get());
-    tileStream->setTile(true);
-    _service->addSource(tileStream);
-    _activate(tileStream);
-
     _service->startRecording(QStringLiteral("flight"));
-    QCOMPARE(_primary->recordings.size(), 1);
-    QVERIFY(tile->recordings.isEmpty());
 
     // A source that moved to a tile while it records goes on recording, until the recording is stopped.
     _primary->setRecording(true);
@@ -198,10 +192,10 @@ void VideoRecordingServiceTest::_testTilesAreNotRecorded()
     QCOMPARE(_primary->recordingStops, 1);
 
     // A source that goes away takes its recording with it.
-    tile->setRecording(true);
+    _tile->setRecording(true);
     _primary->setRecording(false);
     QVERIFY(_service->recording());
-    delete tileStream;
+    delete _tileStream;
     QVERIFY(!_service->recording());
 }
 
@@ -211,7 +205,7 @@ void VideoRecordingServiceTest::_testNothingToRecord()
     _service->startRecording();
     verifyExpectedLogMessage();
     QVERIFY(_primary->recordings.isEmpty());
-    QVERIFY(_thermal->recordings.isEmpty());
+    QVERIFY(_tile->recordings.isEmpty());
 }
 
 void VideoRecordingServiceTest::_testSubtitlesFollowEachFile()
@@ -219,6 +213,8 @@ void VideoRecordingServiceTest::_testSubtitlesFollowEachFile()
     const SubtitleWriter* const subtitles = _service->_subtitleWriter;
     const QString file = _videoDir + QStringLiteral("/flight.mkv");
     const QString part2 = _videoDir + QStringLiteral("/flight_part2.mkv");
+    _activate(_primaryStream);
+    _service->startRecording(QStringLiteral("flight"));
 
     emit _primary->recordingStarted(file);
     QVERIFY(subtitles->capturing());
@@ -232,8 +228,17 @@ void VideoRecordingServiceTest::_testSubtitlesFollowEachFile()
     emit _primary->recordingFinished(file, QString());
     QVERIFY(subtitles->capturing());
 
-    // The thermal stream has no subtitles.
-    emit _thermal->recordingStarted(_videoDir + QStringLiteral("/flight.thermalVideo.mkv"));
+    // A stream recorded with the main picture has no subtitles, and the main picture's go on as its recording ends.
+    emit _tile->recordingStarted(_videoDir + QStringLiteral("/flight.Thermal-2.mkv"));
+    QCOMPARE(subtitles->videoFile(), part2);
+    _tile->setRecording(true);
+    _tile->setRecording(false);
+    QVERIFY(subtitles->capturing());
+
+    // They stay with it when it changes places with a tile.
+    _primaryStream->setTile(true);
+    _tileStream->setTile(false);
+    emit _tile->recordingStarted(_videoDir + QStringLiteral("/flight.Thermal-2_part2.mkv"));
     QCOMPARE(subtitles->videoFile(), part2);
 
     // Turned off while recording, the setting applies from the next part.
@@ -249,8 +254,8 @@ void VideoRecordingServiceTest::_testSubtitlesFollowEachFile()
 void VideoRecordingServiceTest::_testRecordingFailureReachesUser()
 {
     expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("disk full")));
-    expectAppMessage(QRegularExpression(QStringLiteral("flight\\.thermalVideo\\.mkv failed: disk full")));
-    emit _thermal->recordingFinished(_videoDir + QStringLiteral("/flight.thermalVideo.mkv"), QStringLiteral("disk full"));
+    expectAppMessage(QRegularExpression(QStringLiteral("flight\\.Thermal-2\\.mkv failed: disk full")));
+    emit _tile->recordingFinished(_videoDir + QStringLiteral("/flight.Thermal-2.mkv"), QStringLiteral("disk full"));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
 }

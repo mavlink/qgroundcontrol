@@ -71,20 +71,6 @@ later ask once whether _QGroundControl_ may show notifications; the stream and t
 without it too. Telemetry is not handled while the app is in the background: the vehicle's messages are handled when
 the app returns, and a recording's telemetry subtitles have a gap for that time.
 
-## Thermal Video
-
-A thermal stream that the vehicle's cameras advertise is shown over the video, in the thermal view mode of the
-current camera: as a small picture in the top left corner (the default), blended with the video, or in its place.
-
-The thermal stream is the current camera's own. When that camera has none, it is the thermal stream of the first of
-the vehicle's other cameras that has one: camera software that presents every stream as a camera of its own, such as
-mavlink-camera-manager, sends its thermal stream that way.
-
-When the current camera advertises a thermal stream and no other, that stream is the main picture, in place of the
-video source of the settings, and no thermal stream is shown over it.
-
-The vehicle is asked to send the thermal stream only while it is shown or recorded.
-
 ## Video Tiles
 
 While the video is in the foreground, _QGroundControl_ shows the other video it can play in small tiles along the top
@@ -92,14 +78,14 @@ of the video, from the top left corner in full screen, each under its name:
 
 1. The USB camera chosen as **USB Camera Tile** in [Application Settings > Video](../settings_view/video.md#video-source),
    while the video source is a stream.
-1. The other video streams of the vehicle's current camera: those that are neither on display already nor a thermal
-   stream. A thermal stream gets no tile: it is [shown with the video](#thermal-video).
+1. The other video streams of the vehicle's current camera, such as its thermal stream.
 1. The video streams of the vehicle's other MAVLink cameras, in the order the camera tools list the cameras.
 
 At most three tiles are shown. [Video Tiles](../settings_view/video.md#settings) sets how many, up to four, and 0 turns
 them off. The tiles are filled in that order: a source there is no tile left for isn't shown, connected to or
 decoded. A camera that advertises several streams at one address (the same URL or UDP port) sends one of them at a
-time, so only one of those streams gets a picture.
+time, so only one of those streams gets a picture. A stream of a type _QGroundControl_ can't play, such as raw thermal
+data, isn't offered.
 
 The tiles share the width of the video, and are never smaller than half their full size. Where the video is too narrow
 for all of them at that size, as on a phone held upright, it shows as many as fit, in the same order, and the sources
@@ -109,7 +95,7 @@ tile fits.
 Tap a tile to make it the main picture:
 
 - A camera's stream becomes that camera's current stream, and its camera the current camera, as when you select them in
-  the [camera tools](camera_tools.md)' settings. The camera controls, the thermal view, recordings and photos are then
+  the [camera tools](camera_tools.md)' settings. The camera controls, recordings and photos are then
   that camera's and that stream's. The stream that was the main picture takes the tile. Both streams keep playing: they
   aren't connected to again.
 - The USB camera becomes the main picture, and the stream takes the camera's tile. Tap the stream's tile to change them
@@ -127,8 +113,10 @@ video is in the foreground. A USB camera in a tile is turned off and on the same
 The vehicle is asked to send each stream that has a tile, and to stop it once it has none, so every tile takes some of
 the link's bandwidth, as well as a video decoder on the ground station.
 
-Recordings and photos are of the main picture, with its thermal stream: the tiles aren't recorded. A stream that moves
-to a tile while it is being recorded goes on being recorded until you stop the recording.
+Recordings and photos are of the main picture and of the tiles that show the same camera's other streams, each in a file
+of its own with the stream's name added (for example `2026-10-24_10.15.00.Thermal-2.mp4`). Other cameras' tiles aren't
+recorded. A stream that is being recorded goes on being recorded until you stop the recording, also when it changes
+places with a tile or the tiles are no longer shown.
 
 ## Video Statistics
 
@@ -176,12 +164,6 @@ camera advertises. To check the health of the video link, click it: the **Video*
 For a MAVLink camera, its advertised frame rate, bitrate and resolution follow the measured ones in brackets.
 The indicator's figures are the main picture's. The statistics of each stream in a [tile](#video-tiles) appear below
 those of the main picture, under the stream's name.
-When a [thermal stream](#thermal-video) goes with the video, its statistics appear below. The thermal stream is
-connected to only while the thermal view is on or the stream is being recorded: 15 seconds after the view was turned
-off it is disconnected, the vehicle is asked to stop sending it, and its statistics go. Turning the view on connects
-it again, and shows it from its next keyframe.
-GStreamer still records the thermal stream with the video while its view is off (the Qt Multimedia backend records
-only video on display): the stream connects for the recording, so its file can start a moment after the video's.
 
 For a USB camera, the indicator shows the frame rate and the resolution (for example `1080p`), and its dropdown shows
 under **USB Camera**:
@@ -196,8 +178,8 @@ under **USB Camera**:
 QGroundControl tells you when the USB camera reports an error, and tries it again a few times, two seconds apart. It
 also tells you when the camera is unplugged, and shows its video again once it is plugged back in.
 
-The same tab sets the thermal view of a camera with a thermal stream (**Thermal View**), and the **Grid Lines**,
-[Telemetry Overlay](video_overlay.md#live-overlay) and **Display Fit** of the video (under **Video Display**).
+The same tab sets the **Grid Lines**, [Telemetry Overlay](video_overlay.md#live-overlay) and **Video Scaling** (under
+**Video Display**).
 **Restart Video** reconnects the streams, and **All Video Settings** opens
 [Application Settings > Video](../settings_view/video.md).
 

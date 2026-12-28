@@ -12,7 +12,9 @@
 #include "GimbalController.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
+#include "MockLinkCamera.h"
 #include "MultiVehicleManager.h"
+#include "QGCCameraManager.h"
 #include "QmlObjectListModel.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
@@ -73,6 +75,96 @@ void GimbalControllerDiscoveryTest::_testDeviceInformationName()
     QVERIFY_TRUE_WAIT(activeGimbal() != nullptr, TestTimeout::longMs());
     // The name comes from GIMBAL_DEVICE_INFORMATION, which is requested once discovery completes
     QVERIFY_TRUE_WAIT(activeGimbal()->deviceName() == QStringLiteral("MockVendor MockGimbal"), TestTimeout::longMs());
+}
+
+void GimbalControllerDiscoveryTest::_announceGimbal(uint8_t deviceId)
+{
+    const auto sysid = static_cast<uint8_t>(_vehicle->id());
+    mavlink_message_t message{};
+
+    mavlink_gimbal_manager_information_t information{};
+    information.gimbal_device_id = deviceId;
+    (void) mavlink_msg_gimbal_manager_information_encode(sysid, MAV_COMP_ID_AUTOPILOT1, &message, &information);
+    emit _vehicle->mavlinkMessageReceived(message);
+
+    mavlink_gimbal_manager_status_t status{};
+    status.gimbal_device_id = deviceId;
+    (void) mavlink_msg_gimbal_manager_status_encode(sysid, MAV_COMP_ID_AUTOPILOT1, &message, &status);
+    emit _vehicle->mavlinkMessageReceived(message);
+
+    mavlink_gimbal_device_attitude_status_t attitude{};
+    attitude.q[0] = 1.0f;
+    (void) mavlink_msg_gimbal_device_attitude_status_encode(sysid, deviceId, &message, &attitude);
+    emit _vehicle->mavlinkMessageReceived(message);
+}
+
+void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
+{
+    MockConfiguration* const config = new MockConfiguration(QStringLiteral("Two gimbals MockLink"));
+    config->setFirmwareType(MAV_AUTOPILOT_PX4);
+    config->setVehicleType(MAV_TYPE_QUADROTOR);
+    config->setEnableGimbal(true);
+    config->setEnableCamera(true);
+    _connectMockLink([config]() -> MockLink* {
+        MockLink* const link = MockLink::startMockLink(config);
+        if (link) {
+            link->mockLinkCamera()->setGimbalDeviceId(MAV_COMP_ID_CAMERA, MAV_COMP_ID_GIMBAL);
+            link->mockLinkCamera()->setGimbalDeviceId(MAV_COMP_ID_CAMERA2, MAV_COMP_ID_GIMBAL2);
+        }
+        return link;
+    });
+    QVERIFY(_vehicle);
+    QGCCameraManager* const cameraManager = _vehicle->cameraManager();
+    QVERIFY_TRUE_WAIT(activeGimbal() && (cameraManager->cameraLabels().size() == 2), TestTimeout::longMs());
+    const int firstCamera = static_cast<int>(cameraManager->cameraLabels().indexOf(QStringLiteral("MockCam 1")));
+    const int secondCamera = 1 - firstCamera;
+    const auto activeDeviceId = [this] { return activeGimbal()->deviceId()->rawValue().toInt(); };
+
+    // The current camera's gimbal becomes the active one also when it is found after another.
+    cameraManager->setCurrentCamera(secondCamera);
+    QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL));
+    _announceGimbal(MAV_COMP_ID_GIMBAL2);
+    QCOMPARE(gimbalController()->gimbals()->count(), 2);
+    QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL2));
+    QCOMPARE(gimbalController()->gimbalLabels(), QStringList({QStringLiteral("MockCam 1"), QStringLiteral("MockCam 2")}));
+    QVERIFY(!gimbalController()->hasGimbalChoice());
+
+    cameraManager->setCurrentCamera(firstCamera);
+    QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL));
+
+    // A gimbal that turns as another camera is selected is stopped, by several messages as one may get lost.
+    gimbalController()->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(activeGimbal()->gimbalHaveControl(), TestTimeout::longMs());
+    const std::function<void()> turns[] = {
+        [this] { gimbalController()->gimbalYawStart(1); },
+        [this] { gimbalController()->dragPicture(1.0f, 0.0f); },
+    };
+    for (const auto& turn : turns) {
+        cameraManager->setCurrentCamera(firstCamera);
+        turn();
+        QVERIFY_TRUE_WAIT(mockGimbal()->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+        const int sentBefore = mockGimbal()->lastSetAttitudeCommand().count;
+        cameraManager->setCurrentCamera(secondCamera);
+        QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL2));
+        QVERIFY_TRUE_WAIT(mockGimbal()->lastSetAttitudeCommand().count >= (sentBefore + 3), TestTimeout::mediumMs());
+        QCOMPARE(mockGimbal()->lastSetAttitudeCommand().yawRateDegS, 0.0f);
+        QCOMPARE(mockGimbal()->lastSetAttitudeCommand().deviceId, static_cast<uint8_t>(MAV_COMP_ID_GIMBAL));
+    }
+
+    // One on its way to an angle, also after a drag, is left to get there.
+    cameraManager->setCurrentCamera(firstCamera);
+    gimbalController()->dragPicture(1.0f, 0.0f);
+    QVERIFY_TRUE_WAIT(mockGimbal()->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+    gimbalController()->sendPitchBodyYaw(-30.0f, 0.0f, false);
+    const int ratesSent = mockGimbal()->lastSetAttitudeCommand().count;
+    cameraManager->setCurrentCamera(secondCamera);
+    QVERIFY(!QTest::qWaitFor([this, ratesSent] { return mockGimbal()->lastSetAttitudeCommand().count > ratesSent; }, 5 * GimbalController::kTestRateResendIntervalMs));
+
+    // A gimbal without a camera is left to the user to select.
+    _announceGimbal(MAV_COMP_ID_GIMBAL3);
+    QCOMPARE(activeDeviceId(), static_cast<int>(MAV_COMP_ID_GIMBAL2));
+    QCOMPARE(gimbalController()->gimbalLabels().last(), QStringLiteral("Gimbal %1-%2").arg(MAV_COMP_ID_AUTOPILOT1).arg(MAV_COMP_ID_GIMBAL3));
+    QVERIFY(gimbalController()->hasGimbalChoice());
 }
 
 void GimbalControllerDiscoveryTest::_testAutopilotAttachedGimbal()

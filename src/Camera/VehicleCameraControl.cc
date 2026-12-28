@@ -6,7 +6,6 @@
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
-#include <QtCore/QSettings>
 #include <QtCore/QtMath>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -202,10 +201,6 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     } else {
         _initWhenReady();
     }
-
-    QSettings settings;
-    _thermalOpacity = settings.value(kThermalOpacity, 85.0).toDouble();
-    _thermalMode = static_cast<ThermalViewMode>(settings.value(kThermalMode, static_cast<uint32_t>(THERMAL_PIP)).toUInt());
 
     connect(SettingsManager::instance()->cameraSettings()->photoCaptureMode(), &Fact::rawValueChanged, this, &VehicleCameraControl::photoCaptureModeChanged);
 
@@ -631,30 +626,6 @@ bool VehicleCameraControl::stopVideoRecording()
     }
 
     return true;
-}
-
-void VehicleCameraControl::setThermalMode(ThermalViewMode mode)
-{
-    QSettings settings;
-    settings.setValue(kThermalMode, static_cast<uint32_t>(mode));
-    _thermalMode = mode;
-    emit thermalModeChanged();
-}
-
-void VehicleCameraControl::setThermalOpacity(double val)
-{
-    if (val < 0.0) {
-        val = 0.0;
-    }
-    if (val > 100.0) {
-        val = 100.0;
-    }
-    if (fabs(_thermalOpacity - val) > 0.1) {
-        _thermalOpacity = val;
-        QSettings settings;
-        settings.setValue(kThermalOpacity, val);
-        emit thermalOpacityChanged();
-    }
 }
 
 void VehicleCameraControl::setZoomLevel(qreal level)
@@ -1792,23 +1763,11 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
     if (known) {
         // A camera may announce a stream again, with another address, codec or name: whoever plays it follows
         // infoChanged().
-        const bool wasThermal = known->isThermal();
         if (known->update(videoStreamInformation)) {
             qCDebug(VehicleCameraControlLog) << "Stream announced anew, ID:" << videoStreamInformation.stream_id;
-            QStringList labels;
-            for (int i = 0; i < _streams.count(); i++) {
-                const QGCVideoStreamInfo* const stream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-                if (stream && !stream->isThermal()) {
-                    labels.append(stream->name());
-                }
-            }
-            if (labels != _streamLabels) {
-                _streamLabels = labels;
-                emit streamsChanged();
-                emit streamLabelsChanged();
-            }
-            if (wasThermal != known->isThermal()) {
-                emit thermalStreamChanged();
+            if (_updateSelectableStreams()) {
+                emit _vehicle->cameraManager()->streamChanged();
+                _syncStreams();
             }
         }
     } else {
@@ -1816,19 +1775,15 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
         QGCVideoStreamInfo* pStream = new QGCVideoStreamInfo(videoStreamInformation, this);
         QQmlEngine::setObjectOwnership(pStream, QQmlEngine::CppOwnership);
         _streams.append(pStream);
-        //-- Thermal is handled separately and not listed
-        if (!pStream->isThermal()) {
-            _streamLabels.append(pStream->name());
-            if (_streamLabels.size() == 1) {
-                //-- The camera's first stream is the current one, which it transmits without being asked
-                _transmittedStreams.insert(pStream->streamID());
-                //-- Unless stopStream() came before the stream was known: it is stopped now
-                _syncStreams();
-            }
-            emit streamsChanged();
-            emit streamLabelsChanged();
-        } else {
-            emit thermalStreamChanged();
+        emit streamsChanged();
+        if (pStream->isPlayable() && _selectableStreams.isEmpty() && (pStream->isActive() || _currentStreamStopped)) {
+            //-- The camera transmits its first stream without being asked, as it says. One it is to stop is stopped
+            //-- whatever it says.
+            _transmittedStreams.insert(pStream->streamID());
+        }
+        if (_updateSelectableStreams()) {
+            //-- Also stops the first stream if stopStream() came before it was known
+            _syncStreams();
         }
     }
     //-- Check for missing count
@@ -1935,7 +1890,7 @@ void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracki
 
 void VehicleCameraControl::setCurrentStream(int stream)
 {
-    if (stream != _currentStream && stream >= 0 && stream < _streamLabels.count()) {
+    if (stream != _currentStream && stream >= 0 && stream < _selectableStreams.count()) {
         _currentStream = stream;
         emit currentStreamChanged();
         //-- Whoever displays the streams names the extra ones here, before the camera is told which to stop and start
@@ -2029,27 +1984,40 @@ bool VehicleCameraControl::autoStream() const
 
 QGCVideoStreamInfo* VehicleCameraControl::currentStreamInstance()
 {
-    if (_currentStream < _streamLabels.count() && _streamLabels.count()) {
-        QGCVideoStreamInfo* pStream = _findStream(_streamLabels[_currentStream]);
-        return pStream;
-    }
-    return nullptr;
+    return _selectableStreams.value(_currentStream, nullptr);
 }
 
-QGCVideoStreamInfo* VehicleCameraControl::thermalStreamInstance()
+bool VehicleCameraControl::_updateSelectableStreams()
 {
-    //-- For now, it will return the first thermal listed (if any)
+    QList<QGCVideoStreamInfo*> visible;
+    QList<QGCVideoStreamInfo*> thermal;
     for (int i = 0; i < _streams.count(); i++) {
-        if (_streams[i]) {
-            QGCVideoStreamInfo* pStream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-            if (pStream) {
-                if (pStream->isThermal()) {
-                    return pStream;
-                }
-            }
+        auto* const stream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
+        if (stream && stream->isPlayable()) {
+            (stream->isThermal() ? thermal : visible).append(stream);
         }
     }
-    return nullptr;
+    const QList<QGCVideoStreamInfo*> selectable = visible + thermal;
+    QStringList labels;
+    for (const QGCVideoStreamInfo* const stream : selectable) {
+        labels.append(stream->name());
+    }
+
+    const bool changed = (selectable != _selectableStreams);
+    const QGCVideoStreamInfo* const former = currentStreamInstance();
+    const int formerIndex = _currentStream;
+    if (_currentStream > 0) {
+        _currentStream = std::max(static_cast<int>(selectable.indexOf(former)), 0);
+    }
+    _selectableStreams = selectable;
+    if (labels != _streamLabels) {
+        _streamLabels = labels;
+        emit streamLabelsChanged();
+    }
+    if ((currentStreamInstance() != former) || (_currentStream != formerIndex)) {
+        emit currentStreamChanged();
+    }
+    return changed;
 }
 
 void VehicleCameraControl::_requestStreamInfo(uint8_t streamID)
@@ -2116,21 +2084,6 @@ QGCVideoStreamInfo* VehicleCameraControl::_findStream(uint8_t id, bool report)
     }
     if (report) {
         qWarning() << "Stream id not found:" << id;
-    }
-    return nullptr;
-}
-
-QGCVideoStreamInfo* VehicleCameraControl::_findStream(const QString name)
-{
-    for (int i = 0; i < _streams.count(); i++) {
-        if (_streams[i]) {
-            QGCVideoStreamInfo* pStream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-            if (pStream) {
-                if (pStream->name() == name) {
-                    return pStream;
-                }
-            }
-        }
     }
     return nullptr;
 }

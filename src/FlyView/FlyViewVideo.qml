@@ -21,8 +21,12 @@ Item {
     property alias camera: videoStreaming.camera
     property alias showFullScreenButton: videoStreaming.showFullScreenButton
     /// Whether the user can choose the target of the vehicle's camera on the picture. The camera tracks in its main
-    /// video: what is seen in a thermal picture in place of that may be elsewhere in it, or not to be seen.
-    readonly property bool canChooseTarget: videoStreaming.showsVehicleVideo && videoStreaming.topSource === root.videoManager.mainSource
+    /// video: what is seen in a thermal picture beside that may be elsewhere in it, or not to be seen. A camera whose
+    /// first stream is a thermal one has no other main video.
+    readonly property bool canChooseTarget: videoStreaming.showsVehicleVideo
+                                            && !(root._streamInfo && root._streamInfo.isThermal && root.camera && root.camera.currentStream > 0)
+
+    readonly property QGCVideoStreamInfo _streamInfo: root.videoManager.mainSource.streamInfo
 
     signal fullScreenToggled()
 
@@ -43,7 +47,7 @@ Item {
         id:                 videoStreaming
         anchors.fill:       parent
         useSmallFont:       root.pipState.state !== root.pipState.fullState
-        thermalPipTopInset: root.pipState.state === root.pipState.fullState ? root.topInset : 0
+        topInset:           root.pipState.state === root.pipState.fullState ? root.topInset : 0
         leftInset:          root.pipState.state === root.pipState.fullState ? root.leftInset : 0
         showTiles:          root.pipState.state === root.pipState.fullState
         tilesRightInset:    root.rightInset
@@ -75,11 +79,11 @@ Item {
         id:                      onScreenGimbalController
         anchors.fill:            parent
         choosingTarget:          cameraTrackingController.choosing
-        videoWidth:              videoStreaming.topWidth
-        videoHeight:             videoStreaming.topHeight
-        streamInfo:              videoStreaming.topSource.streamInfo
-        pictureRotation:         videoStreaming.topSource.pictureRotation
-        pictureMirrored:         videoStreaming.topSource.pictureMirrored
+        videoWidth:              videoStreaming.videoWidth
+        videoHeight:             videoStreaming.videoHeight
+        streamInfo:              root._streamInfo
+        pictureRotation:         root.videoManager.mainSource.pictureRotation
+        pictureMirrored:         root.videoManager.mainSource.pictureMirrored
     }
 
     OnScreenCameraTrackingController {

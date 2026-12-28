@@ -26,9 +26,7 @@ ColumnLayout {
 
             // A stream in a tile goes by its name.
             heading:            group.modelData.role === VideoSourceRole.Camera ? qsTr("USB Camera")
-                                : (group.modelData.tile ? group.modelData.displayName
-                                   : (group.modelData.role === VideoSourceRole.Thermal ? qsTr("Thermal")
-                                                                                       : qsTr("Video")))
+                                : (group.modelData.tile ? group.modelData.displayName : qsTr("Video"))
             stream:             group.modelData
             Layout.fillWidth:   true
         }

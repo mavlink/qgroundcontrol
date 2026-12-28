@@ -28,7 +28,7 @@ QGCGroupBox {
     }
 
     LabelledFactComboBox {
-        label:              qsTr("Display Fit")
+        label:              qsTr("Video Scaling")
         fact:               root._videoSettings.videoFit
         indexModel:         false
         visible:            fact.userVisible

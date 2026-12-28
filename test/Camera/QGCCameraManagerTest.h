@@ -12,6 +12,7 @@ private slots:
     void _testLostCurrentCameraIsAnnounced();
     void _testCamerasOfOneModelAreToldApart();
     void _testStepStreamWithoutCamera();
+    void _testStepStreamCyclesSelectableStreams();
 
 private:
     /// A camera appears on the vehicle: one heartbeat, and its answer to the request for its information.

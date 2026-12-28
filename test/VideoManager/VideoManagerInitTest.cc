@@ -89,9 +89,8 @@ void VideoManagerInitTest::_testReceiversNeedBackendAndWindow()
         videoManager._onMainWindowReady();
     }
     QCOMPARE(videoManager._backendInit->state(), VideoBackendInit::State::Ready);
-    QCOMPARE(receiverCount, 2);
+    QCOMPARE(receiverCount, 1);
     QVERIFY(videoManager.primaryStream()->receiver());
-    QVERIFY(videoManager.thermalStream()->receiver());
 }
 
 void VideoManagerInitTest::_testBackendInitFailure_data()
@@ -132,13 +131,12 @@ void VideoManagerInitTest::_testBackendInitFailure()
         QCOMPARE(receiverCount, 0);
         videoManager._onMainWindowReady();
     }
-    QCOMPARE(receiverCount, 2);
+    QCOMPARE(receiverCount, 1);
     QVERIFY(videoManager.primaryStream()->receiver());
-    QVERIFY(videoManager.thermalStream()->receiver());
 
     // So does a change of the backend setting.
     restorer.set(backend, VideoSettings::VideoBackendQtMultimedia);
-    QCOMPARE(receiverCount, 4);
+    QCOMPARE(receiverCount, 2);
 }
 
 void VideoManagerInitTest::_testNothingStartsAfterCleanup()
@@ -152,10 +150,16 @@ void VideoManagerInitTest::_testNothingStartsAfterCleanup()
     videoManager._receiverFactory = countingFactory(receiverCount);
     PendingBackendInit backendInit(videoManager._backendInit);
     videoManager._onMainWindowReady();
+    auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    videoManager.primaryStream()->setStreamInfo(streamInfo.get());
 
     // The application exits while the backend still initializes: neither its completion nor a setting that replaces
     // the receivers creates one afterwards.
     videoManager.cleanup();
+    // The vehicle's streams may outlive the settings: a source that followed them would read those.
+    const QSignalSpy streamInfoSpy(videoManager.primaryStream(), &VideoStreamController::streamInfoChanged);
+    streamInfo.reset();
+    QCOMPARE(streamInfoSpy.count(), 0);
     backendInit.finish(true);
     QCOMPARE(receiverCount, 0);
     restorer.set(backend, VideoSettings::VideoBackendQtMultimedia);
@@ -181,11 +185,11 @@ void VideoManagerInitTest::_testWaitForBackendReady()
 
     QVERIFY(videoManager.waitForVideoBackendReady());
     QCOMPARE(videoManager._backendInit->state(), VideoBackendInit::State::Ready);
-    QCOMPARE(receiverCount, 2);
+    QCOMPARE(receiverCount, 1);
 
     // The continuation queued for the GUI thread finds the init complete.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
-    QCOMPARE(receiverCount, 2);
+    QCOMPARE(receiverCount, 1);
 }
 
 void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
@@ -200,29 +204,26 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     PendingBackendInit backendInit(videoManager._backendInit);
     videoManager._onMainWindowReady();
     backendInit.finish(true);
-    QCOMPARE(receiverCount, 2);
+    QCOMPARE(receiverCount, 1);
     const QPointer<VideoReceiver> primary = videoManager.primaryStream()->receiver();
-    const QPointer<VideoReceiver> thermal = videoManager.thermalStream()->receiver();
 
     // A stream shown in a tile, once the others have their receivers, gets one as well.
     videoManager.setTileRoom(1);
     const auto current = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    videoManager._setAdvertisedStreams({current.get(), nullptr, QString()}, nullptr, {{other.get(), nullptr, QString()}});
-    QCOMPARE(videoManager._sources.size(), 4);
-    QCOMPARE(receiverCount, 3);
+    videoManager._setAdvertisedStreams({current.get(), nullptr, QString()}, {{other.get(), nullptr, QString()}});
+    QCOMPARE(videoManager._sources.size(), 3);
+    QCOMPARE(receiverCount, 2);
     const VideoStreamController* const tileStream = videoManager._sources.last();
     const QPointer<VideoReceiver> tile = tileStream->receiver();
     QVERIFY(tile);
 
     // Another backend: each stream gets a new receiver.
     restorer.set(backend, VideoSettings::VideoBackendQtMultimedia);
-    QCOMPARE(receiverCount, 6);
+    QCOMPARE(receiverCount, 4);
     QVERIFY(primary.isNull());
-    QVERIFY(thermal.isNull());
     QVERIFY(tile.isNull());
     QVERIFY(videoManager.primaryStream()->receiver());
-    QVERIFY(videoManager.thermalStream()->receiver());
     QVERIFY(tileStream->receiver());
     // The USB camera's receiver is no backend's: it stays.
     QCOMPARE(videoManager._cameraSource->receiver(), videoManager.uvcCamera());

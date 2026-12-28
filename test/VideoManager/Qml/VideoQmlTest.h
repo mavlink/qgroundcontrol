@@ -23,14 +23,13 @@ private slots:
     void _testCameraPinchZoomSteps();
     void _testCameraTracksWhatIsPointedAt_data();
     void _testCameraTracksWhatIsPointedAt();
-    void _testVideoViewPlacesThermalPip();
     void _testVideoViewShowsOtherSourcesInTiles();
     void _testTappedTileBecomesMainPicture();
     void _testTilesOutlastViewOnItsWayToFullSize();
     void _testFlyViewLeavesTapsOnTilesToThem();
+    void _testTargetIsChosenInCamerasMainVideo_data();
+    void _testTargetIsChosenInCamerasMainVideo();
     void _testObstaclesLeaveSmallVideo();
     void _testVideoViewReportsClicksAndDrags();
     void _testVideoViewReportsHolds();
-    void _testThermalDecodesOnlyWhileShown();
-    void _testThermalOverlayHasThePicturesShape();
 };

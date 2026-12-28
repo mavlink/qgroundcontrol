@@ -108,6 +108,14 @@ MockLinkCamera::CameraState* MockLinkCamera::_findCamera(uint8_t compId)
     return nullptr;
 }
 
+void MockLinkCamera::setGimbalDeviceId(uint8_t compId, uint8_t gimbalDeviceId)
+{
+    QGCMutexLocker locker(_camerasMutex);
+    if (CameraState* const cam = _findCamera(compId)) {
+        cam->gimbalDeviceId = gimbalDeviceId;
+    }
+}
+
 const char* MockLinkCamera::_imageCaptureStatusToString(uint8_t status)
 {
     switch (status) {
@@ -757,7 +765,7 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
         cam->capFlags,        // flags
         definitionVersion,    // cam_definition_version
         cameraDefinitionUri,  // cam_definition_uri
-        0,                    // gimbal_device_id
+        cam->gimbalDeviceId,  // gimbal_device_id
         0);                   // flags (reserved)
     _mockLink->respondWithMavlinkMessage(msg);
 

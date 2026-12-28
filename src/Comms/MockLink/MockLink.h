@@ -116,6 +116,7 @@ public:
     void restoreTestState(const TestState& state);
 
     MockLinkFTP* mockLinkFTP() const;
+    MockLinkCamera* mockLinkCamera() const { return _mockLinkCamera; }
     MockLinkGimbal* mockLinkGimbal() const { return _mockLinkGimbal; }
 
     /// Test API: pins the simulated vehicle attitude (degrees) in place of the default sinusoid.

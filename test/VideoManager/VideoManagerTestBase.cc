@@ -32,9 +32,7 @@ void VideoManagerTestBase::init()
     // A row of tiles with room for them all is shown, as when the video is the Fly View's main view.
     _videoManager->setTileRoom(4);
     _primary = qobject_cast<FakeVideoReceiver*>(_videoManager->primaryStream()->receiver());
-    _thermal = qobject_cast<FakeVideoReceiver*>(_videoManager->thermalStream()->receiver());
     QVERIFY(_primary);
-    QVERIFY(_thermal);
     _settle();
     _resetCounters();
 }
@@ -42,7 +40,6 @@ void VideoManagerTestBase::init()
 void VideoManagerTestBase::cleanup()
 {
     _primary = nullptr;
-    _thermal = nullptr;
     _videoManager.reset();
     _facts.reset();
     _settle();

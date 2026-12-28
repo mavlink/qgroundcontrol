@@ -22,25 +22,20 @@ class VideoSettings;
 class VideoStreamController;
 class VideoTelemetryOverlay;
 
-/// QML facade of the video sources, each a VideoStreamController: the primary stream, the thermal stream, the USB
-/// camera, whose receiver is uvcCamera, and the streams shown in tiles. One of the primary stream and the camera is
-/// the main picture: the camera while the video source setting names one and no vehicle camera advertises a stream.
-/// decoding forwards to the primary stream, and recording covers the main picture and the thermal stream. The other
-/// properties, such as hasVideo and isUvc, are the manager's own state.
+/// QML facade of the video sources, each a VideoStreamController: the primary stream, the USB camera, whose receiver is
+/// uvcCamera, and the streams shown in tiles. One of the primary stream and the camera is the main picture: the camera
+/// while the video source setting names one and no vehicle camera advertises a stream. decoding forwards to the primary
+/// stream, and recording covers the main picture and the streams of its camera that are in tiles. The other properties,
+/// such as hasVideo and isUvc, are the manager's own state.
 ///
 /// The tiles show what else there is to see, up to VideoSettings::maxVideoTiles of them, and no more than the row of
 /// tiles has room for (tileRoom): the USB camera VideoSettings::uvcTileCamera names, while a stream is the video
 /// source, then the other streams of the active vehicle's current camera, then its other cameras' streams. Each stream
-/// in a tile has a source of its own, which plays that stream for as long as it is shown. There are no tiles, and so
-/// none of their sources, until a row of tiles that is shown has told its room. When the vehicle's current
-/// stream becomes one that plays in a tile, that source becomes the primary stream and the former one takes a tile:
-/// neither stream restarts. The camera selected in its tile (selectSource()) is the main picture as well, with the
-/// primary stream in a tile, until a stream is selected: it stays the main picture whatever the room for tiles.
-///
-/// The thermal stream is the active vehicle's: its current camera's or, when that camera has none, that of the first
-/// of its other cameras that has one, as with a sender that makes a camera of each stream. A current camera that
-/// advertises thermal streams only has its thermal stream played by the primary stream, as the main picture, and
-/// there is no thermal stream then.
+/// in a tile has a source of its own, which plays that stream for as long as it is shown or recorded. There are no
+/// tiles, and so none of their sources, until a row of tiles that is shown has told its room. When the vehicle's
+/// current stream becomes one that plays in a tile, that source becomes the primary stream and the former one takes a
+/// tile: neither stream restarts. The camera selected in its tile (selectSource()) is the main picture as well, with
+/// the primary stream in a tile, until a stream is selected: it stays the main picture whatever the room for tiles.
 class VideoManager : public QObject
 {
     Q_OBJECT
@@ -50,13 +45,12 @@ class VideoManager : public QObject
     Q_MOC_INCLUDE("VideoStreamController.h")
 
     // clang-format off
-    Q_PROPERTY(VideoStreamController* thermalStream     READ thermalStream     CONSTANT FINAL)
     Q_PROPERTY(UVCCameraController*   uvcCamera         READ uvcCamera         CONSTANT FINAL)
     /// VideoStreamController::kIdleGrace in milliseconds, for the row of tiles.
     Q_PROPERTY(int                    idleSourceGraceMs READ idleSourceGraceMs CONSTANT FINAL)
 
-    /// Every source, for what treats them alike: the primary stream, the thermal stream, the USB camera, then the
-    /// streams in tiles, in the tiles' order.
+    /// Every source, for what treats them alike: the primary stream, the USB camera, then the streams in tiles, in the
+    /// tiles' order.
     Q_PROPERTY(QQmlListProperty<VideoStreamController> sources              READ sources                                  NOTIFY sourcesChanged              FINAL)
     /// The source of the vehicle's current stream, or of the stream the settings configure. Never null.
     Q_PROPERTY(VideoStreamController*                  primaryStream        READ primaryStream                            NOTIFY primaryStreamChanged        FINAL)
@@ -67,15 +61,13 @@ class VideoManager : public QObject
     /// stream's camera advertises, while the stream is decoded, or the USB camera's own.
     Q_PROPERTY(bool                                    degraded             READ degraded                                 NOTIFY degradedChanged             FINAL)
     Q_PROPERTY(bool                                    fullScreen           READ fullScreen           WRITE setFullScreen NOTIFY fullScreenChanged           FINAL)
-    Q_PROPERTY(bool                                    hasThermal           READ hasThermal                               NOTIFY hasThermalChanged           FINAL)
     /// A USB camera is there to play, as the main picture (isUvc) or in a tile: it plays while its tile has room.
     Q_PROPERTY(bool                                    hasUvcCamera         READ hasUvcCamera                             NOTIFY hasUvcCameraChanged         FINAL)
     Q_PROPERTY(bool                                    hasVideo             READ hasVideo                                 NOTIFY hasVideoChanged             FINAL)
     Q_PROPERTY(bool                                    isStreamSource       READ isStreamSource                           NOTIFY isStreamSourceChanged       FINAL)
     Q_PROPERTY(bool                                    isUvc                READ isUvc                                    NOTIFY isUvcChanged                FINAL)
     /// The source whose figures stand for the video's: the first one that is measured, those of the main picture before
-    /// those in tiles, which puts the primary stream before the thermal stream; the USB camera runs in the primary
-    /// stream's place. The primary stream while none is measured. Never null.
+    /// those in tiles. The primary stream while none is measured. Never null.
     Q_PROPERTY(VideoStreamController*                  measuredSource       READ measuredSource                           NOTIFY measuredSourceChanged       FINAL)
     Q_PROPERTY(NoVideoReason                           noVideoReason        READ noVideoReason                            NOTIFY noVideoReasonChanged        FINAL)
     Q_PROPERTY(bool                                    recording            READ recording                                NOTIFY recordingChanged            FINAL)
@@ -113,9 +105,9 @@ public:
     Q_ENUM(NoVideoReason)
 
     /// Saves the frame on display, or the USB camera's photo, to @p imageFile (default: a timestamped file in the
-    /// photo directory), and the thermal stream's frame, when it is streaming, to the same name tagged
-    /// ".thermalVideo". The files are written off the GUI thread; the user is told when there is no video to save, or
-    /// a file can't be written.
+    /// photo directory), and those of its camera's streams in tiles beside it (VideoStreamController::taggedFile()).
+    /// The files are written off the GUI thread; the user is told when there is no video to save, or a file can't be
+    /// written.
     Q_INVOKABLE void grabImage(const QString& imageFile = QString());
     /// See VideoRecordingService::startRecording().
     Q_INVOKABLE void startRecording(const QString& baseName = QString());
@@ -145,8 +137,6 @@ public:
 
     VideoStreamController* primaryStream() const { return _primaryStream; }
 
-    VideoStreamController* thermalStream() const { return _thermalStream; }
-
     VideoStreamController* mainSource() const { return isUvc() ? _cameraSource : _primaryStream; }
 
     UVCCameraController* uvcCamera() const { return _uvcCamera; }
@@ -158,8 +148,6 @@ public:
     bool degraded() const { return _degraded; }
 
     bool fullScreen() const { return _fullScreen; }
-
-    bool hasThermal() const { return _hasThermal; }
 
     bool hasUvcCamera() const { return _hasUvcCamera; }
 
@@ -196,7 +184,6 @@ signals:
     void decodingChanged();
     void degradedChanged();
     void fullScreenChanged();
-    void hasThermalChanged();
     void hasUvcCameraChanged();
     void hasVideoChanged();
     void isStreamSourceChanged();
@@ -227,18 +214,19 @@ private:
     void _updateStateNow();
     /// The active vehicle changed, to none perhaps; its streams follow (_setAdvertisedStreams()).
     void _onVehicleChanged();
-    /// Shows @p current as the primary stream and @p thermal as the thermal stream; @p others, in the order they are
-    /// to fill the tiles, are the streams to show in tiles. The source that plays @p current in a tile, if one does,
-    /// becomes the primary stream; otherwise the primary stream plays it.
-    void _setAdvertisedStreams(const AdvertisedStream& current, QGCVideoStreamInfo* thermal, const QList<AdvertisedStream>& others);
-    /// Gives the first @p count of the streams to show in tiles a source each, and removes the other tiles' sources.
-    /// A stream whose address, its URI or the port it is listened for at, a stream on display already has gets none:
-    /// its camera sends one of them at a time.
-    void _updateTileStreams(int count);
+    /// Shows @p current as the primary stream; @p others, in the order they are to fill the tiles, are the streams to
+    /// show in tiles. The source that plays @p current in a tile, if one does, becomes the primary stream; otherwise
+    /// the primary stream plays it.
+    void _setAdvertisedStreams(const AdvertisedStream& current, const QList<AdvertisedStream>& others);
+    /// Gives the first @p count of the streams to show in tiles a source each, and removes the other tiles' sources but
+    /// those that are recording. They go with the main picture where that is @p streamOnMain, and of the same camera. A
+    /// stream whose address, its URI or the port it is listened for at, a stream on display already has gets none: its
+    /// camera sends one of them at a time.
+    void _updateTileStreams(int count, bool streamOnMain);
     /// The tile's source that plays @p streamInfo, if any.
     VideoStreamController* _tileStream(const QGCVideoStreamInfo* streamInfo) const;
-    /// Tells each camera of the active vehicle which of its streams play besides its current one: those in tiles, and
-    /// its thermal stream while the source that plays it wants it. None while the video is stopped.
+    /// Tells each camera of the active vehicle which of its streams play besides its current one: those in tiles. None
+    /// while the video is stopped.
     void _nameExtraStreams();
     /// VideoSettings::disableWhenDisarmed keeps the video off: the active vehicle is disarmed, and the video wasn't
     /// started again since.
@@ -261,7 +249,6 @@ private:
     /// The camera source's receiver.
     UVCCameraController* const _uvcCamera;
     VideoStreamController* _primaryStream;
-    VideoStreamController* const _thermalStream;
     VideoStreamController* const _cameraSource;
     /// The sources of the streams in tiles, in the tiles' order.
     QList<VideoStreamController*> _tileStreams;
@@ -298,7 +285,6 @@ private:
     bool _restartedWhileDisarmed = false;
     bool _autoStreamConfigured = false;
     bool _degraded = false;
-    bool _hasThermal = false;
     bool _hasUvcCamera = false;
     bool _hasVideo = false;
     bool _isStreamSource = false;

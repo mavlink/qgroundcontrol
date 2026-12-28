@@ -97,6 +97,7 @@ public:
         uint32_t transmittedStreams = 1;          ///< Bit (stream id - 1) per stream; stream 1 at boot
         uint8_t streamCount = kNumStreams;        ///< Streams advertised, with the ids 1 to streamCount
         uint8_t thermalStreamId = 0;              ///< The stream that is a thermal one (0 = none)
+        uint8_t gimbalDeviceId = 0;               ///< The gimbal the camera is on (0 = none)
         QList<CameraSetting> settings;            ///< Empty: the camera has no camera definition file
 
         // Tracking state
@@ -134,6 +135,9 @@ public:
     /// Whether camera @p compId transmits its stream @p streamId: its first stream until
     /// MAV_CMD_VIDEO_STOP_STREAMING, another one after MAV_CMD_VIDEO_START_STREAMING.
     bool streamTransmitted(uint8_t compId, uint8_t streamId);
+
+    /// Puts camera @p compId on a gimbal, before the camera is asked for its information.
+    void setGimbalDeviceId(uint8_t compId, uint8_t gimbalDeviceId);
 
 private:
     /// Handle a COMMAND_LONG that targets a camera component.

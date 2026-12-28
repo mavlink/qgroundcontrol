@@ -26,7 +26,7 @@ private slots:
     void _testUniqueBaseName();
     void _testRecordsActiveStreams();
     void _testCameraRecordsAsTheVideo();
-    void _testTilesAreNotRecorded();
+    void _testRecordingFollowsItsSource();
     void _testNothingToRecord();
     void _testSubtitlesFollowEachFile();
     void _testRecordingFailureReachesUser();
@@ -49,10 +49,10 @@ private:
     QString _videoDir;
     std::unique_ptr<QObject> _owner;
     VideoStreamController* _primaryStream = nullptr;
-    VideoStreamController* _thermalStream = nullptr;
+    VideoStreamController* _tileStream = nullptr;
     VideoStreamController* _cameraStream = nullptr;
     VideoRecordingService* _service = nullptr;
     FakeVideoReceiver* _primary = nullptr;
-    FakeVideoReceiver* _thermal = nullptr;
+    FakeVideoReceiver* _tile = nullptr;
     FakeVideoReceiver* _camera = nullptr;
 };

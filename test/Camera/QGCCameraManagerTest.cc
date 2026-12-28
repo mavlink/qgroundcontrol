@@ -157,4 +157,38 @@ void QGCCameraManagerTest::_testStepStreamWithoutCamera()
     }
 }
 
+void QGCCameraManagerTest::_testStepStreamCyclesSelectableStreams()
+{
+    // Nothing answers what the vehicle asks of the camera.
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
+
+    QGCCameraManager* const cameraManager = vehicle()->cameraManager();
+    QVERIFY(cameraManager);
+    // The camera sends one heartbeat.
+    cameraManager->_silentTimeoutMs = TestTimeout::longMs();
+    QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA, "Thermal"));
+    QTRY_COMPARE_WITH_TIMEOUT(cameraManager->cameraLabels(), QStringList({"Thermal"}), TestTimeout::mediumMs());
+    MavlinkCameraControlInterface* const camera = cameraManager->currentCameraInstance();
+
+    // The last one is of a type QGC can't play, as a camera's raw thermal data: a step passes it over.
+    const uint8_t types[] = {VIDEO_STREAM_TYPE_RTSP, VIDEO_STREAM_TYPE_RTSP, 200};
+    for (uint8_t i = 0; i < std::size(types); i++) {
+        mavlink_video_stream_information_t info{};
+        info.stream_id = i + 1;
+        info.count = std::size(types);
+        info.type = types[i];
+        (void) qstrncpy(info.uri, "rtsp://127.0.0.1/stream", sizeof(info.uri));
+        camera->handleVideoStreamInformation(info);
+    }
+    QCOMPARE(camera->streams()->count(), 3);
+    QCOMPARE(camera->selectableStreams().size(), 2);
+
+    for (const auto& [direction, stream] : {std::pair{-1, 1}, std::pair{1, 0}}) {
+        // Steps that follow each other sooner are ignored
+        QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->_lastCameraChange.elapsed(), 1000, TestTimeout::mediumMs());
+        cameraManager->_stepStream(direction);
+        QCOMPARE(camera->currentStream(), stream);
+    }
+}
+
 UT_REGISTER_TEST(QGCCameraManagerTest)

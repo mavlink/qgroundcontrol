@@ -57,7 +57,7 @@ QGCGroupBox {
         visible:            labelText !== ""
     }
 
-    // Frames shown: none for a stream that isn't decoded, as the thermal stream while its view is off.
+    // Frames shown: none for a stream that isn't decoded, as one whose tile isn't shown.
     LabelledLabel {
         label:      qsTr("Frame rate")
         labelText:  root._withCamera(qsTr("%1 fps").arg(root._stats.fps.toFixed(1)),

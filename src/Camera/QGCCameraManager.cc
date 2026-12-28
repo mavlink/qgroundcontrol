@@ -272,16 +272,6 @@ QGCVideoStreamInfo* QGCCameraManager::currentStreamInstance()
     return nullptr;
 }
 
-QGCVideoStreamInfo* QGCCameraManager::thermalStreamInstance()
-{
-    MavlinkCameraControlInterface* pCamera = currentCameraInstance();
-    if (pCamera) {
-        QGCVideoStreamInfo* pInfo = pCamera->thermalStreamInstance();
-        return pInfo;
-    }
-    return nullptr;
-}
-
 MavlinkCameraControlInterface* QGCCameraManager::_findCamera(int id)
 {
     for (int i = 0; i < _cameras.count(); i++) {
@@ -800,10 +790,11 @@ void QGCCameraManager::_stepStream(int direction)
         MavlinkCameraControlInterface* pCamera = currentCameraInstance();
         if (pCamera) {
             qCDebug(CameraManagerLog) << "Step Camera Stream" << direction;
+            const int streamCount = static_cast<int>(pCamera->selectableStreams().size());
             int stream = pCamera->currentStream() + direction;
             if (stream < 0) {
-                stream = pCamera->streams()->count() - 1;
-            } else if (stream >= pCamera->streams()->count()) {
+                stream = streamCount - 1;
+            } else if (stream >= streamCount) {
                 stream = 0;
             }
             pCamera->setCurrentStream(stream);

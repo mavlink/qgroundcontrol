@@ -154,7 +154,7 @@
         },
         {
             "heading": "Video Display",
-            "keywords": ["grid lines", "telemetry overlay", "osd", "display fit", "fit width", "fit height", "fill", "crop"],
+            "keywords": ["grid lines", "telemetry overlay", "osd", "scaling", "whole picture", "fill window", "fit", "crop"],
             "controls": [
                 {
                     "setting": "videoSettings.videoFit",

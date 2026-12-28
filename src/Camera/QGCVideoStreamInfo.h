@@ -46,6 +46,8 @@ public:
     bool isThermal() const { return (_streamInfo.flags & VIDEO_STREAM_STATUS_FLAGS_THERMAL); }
     QSize resolution() const { return QSize(_streamInfo.resolution_h, _streamInfo.resolution_v); }
     quint16 rotation() const { return _streamInfo.rotation; }
+    /// Whether QGC has a receiver for the stream's type. A camera may announce others, by a type of its own as well.
+    bool isPlayable() const;
     bool isActive() const { return (_streamInfo.flags & VIDEO_STREAM_STATUS_FLAGS_RUNNING); }
     uint32_t bitrate() const { return _streamInfo.bitrate; }
     qreal framerate() const { return _streamInfo.framerate; }

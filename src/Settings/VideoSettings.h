@@ -71,13 +71,11 @@ public:
     DEFINE_SETTINGFACT(uvcRecordingCodec)
     DEFINE_SETTINGFACT(uvcRecordingQuality)
 
-    /// videoFit's values (Video.SettingsGroup.json).
+    /// videoFit's values (Video.SettingsGroup.json). 0 and 1 were choices of older versions.
     enum VideoFit
     {
-        VideoFitWidth = 0,
-        VideoFitHeight = 1,
-        VideoFitFill = 2,
-        VideoFitNoCrop = 3,
+        VideoFitFillWindow = 2,
+        VideoFitWholePicture = 3,
     };
     Q_ENUM(VideoFit)
 

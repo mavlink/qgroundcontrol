@@ -9,11 +9,7 @@ import QGroundControl.VideoManager
 ColumnLayout {
     id: root
 
-    /// The camera whose thermal view is set: null without a vehicle
-    property var camera: null
     property VideoManager videoManager: QGroundControl.videoManager
-
-    readonly property bool _thermalBlend: !!camera && camera.thermalMode === MavlinkCameraControlInterface.THERMAL_BLEND
 
     spacing: ScreenTools.defaultFontPixelHeight / 2
 
@@ -24,37 +20,6 @@ ColumnLayout {
     VideoSourceStats {
         Layout.fillWidth: true
         videoManager: root.videoManager
-    }
-
-    QGCGroupBox {
-        heading: qsTr("Thermal View")
-        // The thermal stream on display may belong to another camera of the vehicle than the current one.
-        visible: root.videoManager.hasThermal && !!root.camera
-
-        LabelledComboBox {
-            Layout.fillWidth: true
-            label: qsTr("Mode")
-            model: [ qsTr("Off"), qsTr("Blend"), qsTr("Full"), qsTr("Picture In Picture") ]
-            currentIndex: root.camera ? root.camera.thermalMode : 0
-            onActivated: (index) => { root.camera.thermalMode = index }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: ScreenTools.defaultFontPixelWidth
-            visible: root._thermalBlend
-
-            QGCLabel { text: qsTr("Blend Opacity") }
-
-            QGCSlider {
-                Layout.fillWidth: true
-                from: 0
-                to: 100
-                value: root.camera ? root.camera.thermalOpacity : 0
-                live: true
-                onMoved: root.camera.thermalOpacity = value
-            }
-        }
     }
 
     RowLayout {

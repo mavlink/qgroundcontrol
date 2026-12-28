@@ -69,12 +69,9 @@ class MavlinkCameraControlInterface : public FactGroup
     Q_PROPERTY(bool                autoStream            READ autoStream                                      NOTIFY autoStreamChanged)
     Q_PROPERTY(QmlObjectListModel* streams               READ streams                                         NOTIFY streamsChanged)
     Q_PROPERTY(QGCVideoStreamInfo* currentStreamInstance READ currentStreamInstance                           NOTIFY currentStreamChanged)
-    Q_PROPERTY(QGCVideoStreamInfo* thermalStreamInstance READ thermalStreamInstance                           NOTIFY thermalStreamChanged)
     Q_PROPERTY(quint32             recordTime            READ recordTime                                      NOTIFY recordTimeChanged)
     Q_PROPERTY(QString             recordTimeStr         READ recordTimeStr                                   NOTIFY recordTimeChanged)
     Q_PROPERTY(QStringList         streamLabels          READ streamLabels                                    NOTIFY streamLabelsChanged)
-    Q_PROPERTY(ThermalViewMode     thermalMode           READ thermalMode           WRITE setThermalMode      NOTIFY thermalModeChanged)
-    Q_PROPERTY(double              thermalOpacity        READ thermalOpacity        WRITE setThermalOpacity   NOTIFY thermalOpacityChanged)
     // Camera tracking properties
     Q_PROPERTY(TrackingState       trackingState         READ trackingState                                   NOTIFY trackingStateChanged)
     Q_PROPERTY(bool                trackingImageIsActive READ trackingImageIsActive                           NOTIFY trackingImageIsActiveChanged)
@@ -142,15 +139,6 @@ public:
     };
     Q_ENUM(StorageStatus)
 
-    enum ThermalViewMode
-    {
-        THERMAL_OFF = 0,
-        THERMAL_BLEND,
-        THERMAL_FULL,
-        THERMAL_PIP,
-    };
-    Q_ENUM(ThermalViewMode)
-
     enum TrackingState
     {
         TRACKING_OFF = 0,
@@ -190,6 +178,8 @@ public:
     virtual qreal focalLength() const = 0;
     virtual QSizeF sensorSize() const = 0;
     virtual QSize resolution() const = 0;
+    /// The gimbal device the camera is on: its component id, or 1 to 6 for one without its own. 0: none is known.
+    virtual uint8_t gimbalDeviceId() const = 0;
     virtual bool canRecordVideo() const = 0;
     virtual bool canTakePhoto() const = 0;
     virtual bool hasModes() const = 0;
@@ -229,7 +219,10 @@ public:
     /// How wide and high an angle the picture of @p stream covers, in degrees, as the camera sends it. Null stands for
     /// a camera without streams. Empty where the camera doesn't report it.
     virtual QSizeF fieldOfView(const QGCVideoStreamInfo* stream) const = 0;
-    virtual QGCVideoStreamInfo* thermalStreamInstance() = 0;
+    /// The streams the user can select from, those QGC can play, in the order of streamLabels(): the ones in visible
+    /// light before the thermal ones.
+    virtual QList<QGCVideoStreamInfo*> selectableStreams() const = 0;
+    /// The index in selectableStreams() of the current one.
     virtual int currentStream() const = 0;
     virtual void setCurrentStream(int stream) = 0;
     /// Names the streams on display besides the current one, by their stream ids. The camera is asked to transmit
@@ -251,11 +244,6 @@ public:
     virtual Fact* mode() = 0;
 
     virtual QStringList streamLabels() const = 0;  ///< Stream names to show the user (for selection)
-
-    virtual ThermalViewMode thermalMode() const = 0;
-    virtual void setThermalMode(ThermalViewMode mode) = 0;
-    virtual double thermalOpacity() const = 0;
-    virtual void setThermalOpacity(double val) = 0;
 
     virtual void setZoomLevel(qreal level) = 0;
     virtual void setFocusLevel(qreal level) = 0;
@@ -308,7 +296,6 @@ signals:
     void focusLevelChanged();
     void streamsChanged();
     void currentStreamChanged();
-    void thermalStreamChanged();
     void autoStreamChanged();
     void recordTimeChanged();
     void streamLabelsChanged();
@@ -320,8 +307,6 @@ signals:
     void trackingImageRectChanged();
     void trackingImagePointChanged();
     void trackingImageRadiusChanged();
-    void thermalModeChanged();
-    void thermalOpacityChanged();
     void storageStatusChanged();
     void captureVideoStateChanged();
     void capturePhotosStateChanged();

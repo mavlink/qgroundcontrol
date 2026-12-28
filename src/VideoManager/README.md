@@ -17,8 +17,8 @@ the guide to the GStreamer backend.
 
 ## Folders
 
-- This folder: `VideoManager`, the QML facade of the sources (the primary stream, the thermal stream, the USB camera
-  and the streams in tiles).
+- This folder: `VideoManager`, the QML facade of the sources (the primary stream, the USB camera and the streams
+  in tiles).
 - `Streams/`: `VideoStreamController`, one for each source; `VideoStreamResolver`, which turns the video settings
   and a camera's advertised stream into a `VideoReceiver::Config`; and `VehicleVideoStreams`, which reads the streams
   the active vehicle's cameras advertise and tells the cameras which of them play.
@@ -72,8 +72,8 @@ advertises), `src/AnalyzeView/VideoRecordings` (the page that plays recordings) 
 ## Sources and tiles
 
 `VideoManager` is the QML facade of the video sources, each a `VideoStreamController` with a receiver of its own: the
-primary stream, the thermal stream, the USB camera, and one for each other stream shown in a tile beside the main
-picture (`Qml/VideoTiles.qml`, `Qml/VideoTile.qml`). Its class comment says which streams take the tiles.
+primary stream, the USB camera, and one for each other stream shown in a tile beside the main picture
+(`Qml/VideoTiles.qml`, `Qml/VideoTile.qml`). Its class comment says which streams take the tiles.
 
 - There are no tiles, and so none of their sources, until a row of tiles that is shown tells its room
   (`VideoManager::tileRoom`): the Fly View shows the row only while the video is its main view, not in the
@@ -90,22 +90,16 @@ picture (`Qml/VideoTiles.qml`, `Qml/VideoTile.qml`). Its class comment says whic
   one leaves takes the source over, so a source moves between the main picture and a tile without its receiver being
   without an output, which would take the decoder out of its pipeline. A tile's source has an output only while the
   tile is shown: hidden, its stream is received but not decoded, until its row tells that it has no room.
-- The thermal stream is the active vehicle's: its current camera's (`thermalStreamInstance()`) or, when that camera
-  has none, that of the first of its other cameras that has one. That is how mavlink-camera-manager sends it, which
-  makes a camera component of each stream, with stream id 1, and flags the thermal one `THERMAL` and not `RUNNING`. A
-  current camera that advertises thermal streams only has no current stream: the primary stream then plays its
-  thermal stream, in place of the video source of the settings, and there is no thermal stream
-  (`VehicleVideoStreams::_readStreams()`).
-- The thermal stream plays only while it is in use: while its view is on, which gives it an output, and from
-  `startRecording()` until its recording has ended. Out of use for `kIdleGrace` its receiver is deactivated, and
-  activated again with the next use: its picture then waits for the stream to connect and send a keyframe.
+- A thermal stream is one like any other. mavlink-camera-manager makes a camera component of each stream, so its
+  thermal one is another camera's than the visible-light one. The streams a camera offers
+  (`MavlinkCameraControlInterface::selectableStreams()`) leave out those of a type QGC has no receiver for
+  (`QGCVideoStreamInfo::isPlayable()`).
 - On Android and iOS no source has an output while the app is in the background (`Qt::ApplicationHidden` or
   `Qt::ApplicationSuspended`): nothing is decoded there. The streams are still received and recorded, for as long as
   the system lets them arrive: on Android, a foreground service keeps the app's network up while a recording runs
   (`AndroidInterface::setBackgroundWork()`).
 - The vehicle's cameras are told which of their streams play besides their current one
-  (`MavlinkCameraControlInterface::setExtraStreams()`): those in tiles, and a camera's thermal stream while the source
-  that plays it wants it (`VideoStreamController::wantsStream()`), which the thermal stream out of use doesn't.
+  (`MavlinkCameraControlInterface::setExtraStreams()`): those in tiles.
   `VehicleCameraControl` asks the camera to transmit them (`MAV_CMD_VIDEO_START_STREAMING`) and to stop those that left
   (`MAV_CMD_VIDEO_STOP_STREAMING`), and neither stops nor starts a stream that stays on display when the current stream
   changes.
@@ -114,7 +108,8 @@ picture (`Qml/VideoTiles.qml`, `Qml/VideoTile.qml`). Its class comment says whic
   (`stopStream()`), and none of its streams is named as an extra one: a stream pushed to a UDP port would otherwise
   cross the vehicle's link with nobody receiving it. The camera is told to resume (`resumeStream()`) once the video
   plays again.
-- Recordings and photos are of the main picture and its thermal stream, not of the tiles.
+- Recordings and photos are of the main picture and the streams of its camera that are in tiles
+  (`VideoStreamController::goesWithMainPicture()`). A tile's source stays while it records, whatever the room.
 
 ## A frame, from the network to the screen
 
@@ -148,8 +143,7 @@ the keyframe interval of the GStreamer and FFmpeg receivers.
 ## A recording
 
 1. `VideoManager::startRecording()` calls `Recording/VideoRecordingService`, which picks the file name, applies the
-   storage limit and calls `VideoStreamController::startRecording()` for the main picture and the thermal stream,
-   which connects for it if its view is off, so that its file starts a moment after the main picture's. While a
+   storage limit and calls `VideoStreamController::startRecording()` for each source to record. While a
    recording runs the service refuses another start, with a warning logged. It refuses one as well, and stops a
    recording that runs, while less than `VideoRecordingService::kFreeSpaceFloor` (256 MiB) is free on the volume of the
    video save directory: it looks at a start and every 10 s while recording, and a start short of space first waits

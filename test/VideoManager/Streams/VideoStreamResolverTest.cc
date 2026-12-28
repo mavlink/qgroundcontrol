@@ -39,7 +39,6 @@ void VideoStreamResolverTest::_testResolve_data()
     const QString udp264 = VideoSettings::videoSourceUDPH264;
     const QString rtsp = VideoSettings::videoSourceRTSP;
     const int primary = static_cast<int>(Role::Primary);
-    const int thermal = static_cast<int>(Role::Thermal);
     const int tile = static_cast<int>(Role::Tile);
     const int h264 = VIDEO_STREAM_ENCODING_H264;
     const int h265 = VIDEO_STREAM_ENCODING_H265;
@@ -61,7 +60,6 @@ void VideoStreamResolverTest::_testResolve_data()
     QTest::newRow("Yuneec Mantis G") << QString(VideoSettings::videoSourceYuneecMantisG) << QString() << kNoStreamInfo << h264 << QString() << primary << QStringLiteral("rtsp://192.168.42.1:554/live") << rtspTimeout;
     QTest::newRow("Herelink AirUnit") << QString(VideoSettings::videoSourceHerelinkAirUnit) << QString() << kNoStreamInfo << h264 << QString() << primary << QStringLiteral("rtsp://192.168.0.10:8554/H264Video") << rtspTimeout;
     QTest::newRow("Herelink Hotspot") << QString(VideoSettings::videoSourceHerelinkHotspot) << QString() << kNoStreamInfo << h264 << QString() << primary << QStringLiteral("rtsp://192.168.43.1:8554/fpv_stream") << rtspTimeout;
-    QTest::newRow("thermal ignores the manual source") << rtsp << QString() << kNoStreamInfo << h264 << QString() << thermal << QString() << 0;
     QTest::newRow("tile ignores the manual source") << rtsp << QString() << kNoStreamInfo << h264 << QString() << tile << QString() << 0;
 
     // A camera-advertised stream wins over the manual source, including a manual UDP address.
@@ -84,9 +82,7 @@ void VideoStreamResolverTest::_testResolve_data()
     QTest::newRow("auto MPEG-TS port") << udp264 << QString() << int(VIDEO_STREAM_TYPE_MPEG_TS) << h264 << QStringLiteral("5603") << primary << QStringLiteral("mpegts://0.0.0.0:5603") << timeout;
     QTest::newRow("auto TCP over manual TCP") << QString(VideoSettings::videoSourceTCP) << QString() << int(VIDEO_STREAM_TYPE_TCP_MPEG) << h264 << QStringLiteral("tcp://10.0.0.1:5000") << primary << QStringLiteral("tcp://10.0.0.1:5000") << timeout;
     QTest::newRow("auto without URI falls back to manual") << udp264 << QString() << int(VIDEO_STREAM_TYPE_RTSP) << h264 << QString() << primary << QStringLiteral("udp://0.0.0.0:5600") << timeout;
-    QTest::newRow("auto thermal RTSP") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTSP) << h264 << QStringLiteral("rtsp://10.0.0.1/thermal") << thermal << QStringLiteral("rtsp://10.0.0.1/thermal") << rtspTimeout;
-    QTest::newRow("auto thermal UDP port") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTPUDP) << h264 << QStringLiteral("5610") << thermal << QStringLiteral("udp://0.0.0.0:5610") << timeout;
-    QTest::newRow("auto thermal without URI") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTSP) << h264 << QString() << thermal << QString() << 0;
+    QTest::newRow("auto tile without URI") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTSP) << h264 << QString() << tile << QString() << 0;
     QTest::newRow("auto tile RTSP") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTSP) << h264 << QStringLiteral("rtsp://10.0.0.1/wide") << tile << QStringLiteral("rtsp://10.0.0.1/wide") << rtspTimeout;
     QTest::newRow("auto tile UDP h.265 port") << rtsp << QString() << int(VIDEO_STREAM_TYPE_RTPUDP) << h265 << QStringLiteral("5611") << tile << QStringLiteral("udp265://0.0.0.0:5611") << timeout;
     // clang-format on
@@ -135,10 +131,9 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
     settings.audio = true;
     // For rtsps:// streams only, which none of these is.
     settings.acceptSelfSignedCertificates = true;
-    const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal");
+    const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/tile");
 
-    for (const auto& [info, role] :
-         {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary}, std::pair{streamInfo.get(), Role::Thermal}, std::pair{streamInfo.get(), Role::Tile}}) {
+    for (const auto& [info, role] : {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary}, std::pair{streamInfo.get(), Role::Tile}}) {
         const std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, info, role);
         QVERIFY(config.has_value());
         QVERIFY(config->lowLatency);
@@ -221,7 +216,6 @@ void VideoStreamResolverTest::_testForcedAspectRatio_data()
     QTest::newRow("configured stream") << int(Role::Primary) << false << true;
     // A camera says what its streams are, the one it has for the main picture too.
     QTest::newRow("camera's main stream") << int(Role::Primary) << true << false;
-    QTest::newRow("thermal stream") << int(Role::Thermal) << true << false;
     QTest::newRow("stream in a tile") << int(Role::Tile) << true << false;
     QTest::newRow("USB camera") << int(Role::Camera) << false << false;
 }
@@ -251,7 +245,6 @@ void VideoStreamResolverTest::_testRotation_data()
     QTest::newRow("configured stream") << int(Role::Primary) << false << true;
     // A camera's streams turn as it reports, the one it has for the main picture too.
     QTest::newRow("camera's main stream") << int(Role::Primary) << true << false;
-    QTest::newRow("thermal stream") << int(Role::Thermal) << true << false;
     QTest::newRow("stream in a tile") << int(Role::Tile) << true << false;
     // The USB camera has its own rotation setting.
     QTest::newRow("USB camera") << int(Role::Camera) << false << false;

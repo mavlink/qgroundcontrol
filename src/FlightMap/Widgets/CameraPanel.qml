@@ -61,7 +61,6 @@ ToolIndicatorPage {
                     CameraPanelVideoPage {
                         objectName: "cameraPanel_videoPage"
                         Layout.fillWidth: true
-                        camera: root._camera
                     }
                 }
             }

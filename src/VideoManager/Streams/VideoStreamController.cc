@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include <QtCore/QRegularExpression>
 #include <QtMultimedia/QVideoSink>
 #include <QtQuick/QQuickItem>
 
@@ -21,8 +22,6 @@ QString nameForRole(VideoStreamResolver::Role role)
     switch (role) {
     case VideoStreamResolver::Role::Primary:
         break;
-    case VideoStreamResolver::Role::Thermal:
-        return QStringLiteral("thermalVideo");
     case VideoStreamResolver::Role::Camera:
         return QStringLiteral("uvcCamera");
     case VideoStreamResolver::Role::Tile:
@@ -52,7 +51,6 @@ VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSett
     , _role(role)
     , _name(nameForRole(role))
     , _videoSettings(videoSettings)
-    , _idle(role == Role::Thermal)
 {
     (void) connect(_videoSettings->forcedAspectRatio(), &Fact::rawValueChanged, this, [this] {
         _updateForcedAspectRatio();
@@ -61,9 +59,6 @@ VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSett
     });
     _updateConfiguredRotation();
     (void) connect(_videoSettings->videoRotation(), &Fact::rawValueChanged, this, &VideoStreamController::_updateConfiguredRotation);
-    _idleTimer.setSingleShot(true);
-    _idleTimer.setInterval(kIdleGrace);
-    (void) connect(&_idleTimer, &QTimer::timeout, this, &VideoStreamController::_onIdleTimeout);
     _frozenTimer.setSingleShot(true);
     _frozenTimer.setInterval(kFrozenAfter);
     (void) connect(&_frozenTimer, &QTimer::timeout, this, [this] { _setFrozen(true); });
@@ -104,14 +99,22 @@ void VideoStreamController::setDisplayName(const QString& displayName)
 
 QString VideoStreamController::taggedFile(const QString& file) const
 {
-    if (_role != Role::Thermal) {
+    if (!_tile || !_streamInfo) {
         return file;
     }
-    return RecordingPlan::insertBeforeExtension(file, QLatin1Char('.') + name());
+    static const QRegularExpression unsafe(QStringLiteral("[^\\p{L}\\p{N}]+"), QRegularExpression::UseUnicodePropertiesOption);
+    // The id tells the streams of a camera apart that have the same name.
+    const QString tag = _streamInfo->name().replace(unsafe, QStringLiteral("_"));
+    return RecordingPlan::insertBeforeExtension(file, QStringLiteral(".%1-%2").arg(tag).arg(_streamInfo->streamID()));
 }
 
 void VideoStreamController::shutDown()
 {
+    // As the application goes away, the vehicle's streams may be destroyed after the settings, which following them
+    // reads.
+    if (_streamInfo) {
+        (void) disconnect(_streamInfo, nullptr, this, nullptr);
+    }
     if (!_hasOwnReceiver) {
         setReceiver(nullptr);
         return;
@@ -140,7 +143,6 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     // No receiver is set while it goes: one that finishes a recording runs the event loop in its destructor, from
     // where this function may be called again.
     _decoded = false;
-    _recordingRequested = false;
     if (VideoReceiver* const oldReceiver = std::exchange(_receiver, nullptr)) {
         (void) disconnect(oldReceiver, nullptr, this, nullptr);
         delete oldReceiver;
@@ -166,13 +168,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
             emit decodingChanged();
         });
         (void) connect(_receiver, &VideoReceiver::stateChanged, this, &VideoStreamController::_onReceiverStateChanged);
-        (void) connect(_receiver, &VideoReceiver::recordingChanged, this, [this](bool recording) {
-            if (!recording) {
-                _recordingRequested = false;
-            }
-            _updateInUse();
-            emit recordingChanged(recording);
-        });
+        (void) connect(_receiver, &VideoReceiver::recordingChanged, this, &VideoStreamController::recordingChanged);
         (void) connect(_receiver, &VideoReceiver::videoSizeChanged, this, [this](QSize size) {
             qCDebug(VideoStreamControllerLog) << name() << "video size" << size;
             emit videoSizeChanged();
@@ -188,14 +184,7 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
         });
         (void) connect(_receiver, &VideoReceiver::statsChanged, this, &VideoStreamController::statsChanged);
         (void) connect(_receiver, &VideoReceiver::recordingStarted, this, &VideoStreamController::recordingStarted);
-        (void) connect(_receiver, &VideoReceiver::recordingFinished, this, [this](const QString& file, const QString& error) {
-            // A recording that failed before it began tells of its end this way alone.
-            if (!error.isEmpty() && !recording()) {
-                _recordingRequested = false;
-                _updateInUse();
-            }
-            emit recordingFinished(file, error);
-        });
+        (void) connect(_receiver, &VideoReceiver::recordingFinished, this, &VideoStreamController::recordingFinished);
         (void) connect(_receiver, &VideoReceiver::errorOccurred, this, &VideoStreamController::errorOccurred);
         (void) connect(_receiver, &VideoReceiver::certificateTrusted, this, &VideoStreamController::certificateTrusted);
         _receiver->setDisplayConfig(_resolvedDisplayConfig());
@@ -227,7 +216,6 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
     }
     _updateReconnecting();
     _watchFrames();
-    _updateInUse();
 }
 
 QGCVideoStreamInfo* VideoStreamController::streamInfo() const
@@ -369,13 +357,7 @@ void VideoStreamController::_apply()
     const bool displayChanged = (display != _receiver->displayConfig());
     _receiver->setDisplayConfig(display);
 
-    const bool wanted = _enabled && config.has_value();
-    if (!wanted && _recordingRequested) {
-        // The receiver ends its recording, one it has yet to begin too, as it stops.
-        _recordingRequested = false;
-        _updateInUse();
-    }
-    const bool active = wanted && !_idle;
+    const bool active = _enabled && config.has_value();
     if (!active) {
         _forgetDecoded();
     }
@@ -470,41 +452,6 @@ void VideoStreamController::_setFrozen(bool frozen)
     }
 }
 
-bool VideoStreamController::_inUse() const
-{
-    return _videoOutput || _recordingRequested || recording();
-}
-
-void VideoStreamController::_updateInUse()
-{
-    if (_role != Role::Thermal) {
-        return;
-    }
-    if (!_inUse()) {
-        if (!_idle && !_idleTimer.isActive()) {
-            _idleTimer.start();
-        }
-        return;
-    }
-    _idleTimer.stop();
-    if (_idle) {
-        qCDebug(VideoStreamControllerLog) << name() << "in use";
-        _idle = false;
-        scheduleApply();
-        emit idleChanged();
-    }
-}
-
-void VideoStreamController::_onIdleTimeout()
-{
-    if (!_inUse()) {
-        qCDebug(VideoStreamControllerLog) << name() << "out of use";
-        _idle = true;
-        _apply();
-        emit idleChanged();
-    }
-}
-
 QQuickItem* VideoStreamController::videoOutput() const
 {
     return _videoOutput;
@@ -518,14 +465,11 @@ void VideoStreamController::registerVideoOutput(QQuickItem* videoOutput)
 
     qCDebug(VideoStreamControllerLog) << name() << ((videoOutput == _videoOutput) ? "re-attaching video output" : "video output") << videoOutput;
     _videoOutput = videoOutput;
-    // An output that goes away without a word leaves the stream out of use as well.
-    (void) connect(videoOutput, &QObject::destroyed, this, &VideoStreamController::_updateInUse, Qt::UniqueConnection);
     // Also for the current output: the receiver binds it anew.
     if (_receiver && !_displaySuspended) {
         _receiver->setVideoOutput(videoOutput);
     }
     _watchFrames();
-    _updateInUse();
 }
 
 void VideoStreamController::unregisterVideoOutput(QQuickItem* videoOutput)
@@ -538,7 +482,6 @@ void VideoStreamController::unregisterVideoOutput(QQuickItem* videoOutput)
     _videoOutput = nullptr;
     // Queued: the output that takes this one's place, in the main picture or in a tile, registers in the same pass.
     (void) QMetaObject::invokeMethod(this, &VideoStreamController::_detachVideoOutput, Qt::QueuedConnection);
-    _updateInUse();
 }
 
 void VideoStreamController::_detachVideoOutput()
@@ -580,21 +523,16 @@ void VideoStreamController::startRecording(const QString& file, VideoReceiver::F
     if (!_receiver) {
         return;
     }
-    _recordingRequested = true;
-    _updateInUse();
-    // Now, not on the next pass: a receiver takes a recording only while it is active, which the thermal stream out
-    // of use isn't.
+    // Now, not on the next pass: a receiver takes a recording only while it is active.
     _apply();
     _receiver->startRecording(file, format, encoding);
 }
 
 void VideoStreamController::stopRecording()
 {
-    _recordingRequested = false;
     if (_receiver) {
         _receiver->stopRecording();
     }
-    _updateInUse();
 }
 
 bool VideoStreamController::encodesRecordings() const

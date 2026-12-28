@@ -17,7 +17,7 @@ class QGCVideoStreamInfo;
 class QQuickItem;
 class VideoSettings;
 
-/// One video source: the primary stream, the thermal stream, the local camera or a stream shown in a tile. Resolves the
+/// One video source: the primary stream, the local camera or a stream shown in a tile. Resolves the
 /// source's config from the video settings and the vehicle camera's advertised stream, drives the source's
 /// VideoReceiver, and connects the receiver to the QML VideoOutput that displays it.
 ///
@@ -32,9 +32,6 @@ class VideoSettings;
 /// outlives receivers, so an output registered before the video backend is ready is attached once a receiver exists.
 /// An output that registers as another one leaves takes the stream over from it: the receiver, which decodes only
 /// into an output, is never without one in between.
-///
-/// The thermal stream plays only while it is in use: while an output is registered for it, and from startRecording()
-/// until its recording has ended. Out of use for kIdleGrace it disconnects, and it connects again with its next use.
 class VideoStreamController : public QObject
 {
     Q_OBJECT
@@ -77,9 +74,8 @@ class VideoStreamController : public QObject
 public:
     using Role = VideoStreamResolver::Role;
 
-    /// How long a stream that nobody sees any more stays connected: the thermal stream out of use, and the streams
-    /// in tiles once their row is no longer shown (VideoManager::tileRoom). A view that is back within that time,
-    /// as when the video changes places with the map and back, finds its streams playing.
+    /// How long the streams in tiles stay connected once their row is no longer shown (VideoManager::tileRoom). A row
+    /// that is back within that time, as when the video changes places with the map and back, finds them playing.
     static constexpr std::chrono::seconds kIdleGrace{15};
     /// How long a picture may stay unchanged before it counts as frozen(): longer than any usable frame rate leaves
     /// between two frames, and much shorter than a stream that sends nothing takes to count as lost.
@@ -98,18 +94,25 @@ public:
 
     void setTile(bool tile);
 
+    /// A source in a tile whose stream is of the same camera as the main picture: recordings and photos of the main
+    /// picture take it along.
+    bool goesWithMainPicture() const { return _goesWithMainPicture; }
+
+    void setGoesWithMainPicture(bool goesWithMainPicture) { _goesWithMainPicture = goesWithMainPicture; }
+
     QString displayName() const { return _displayName; }
 
     void setDisplayName(const QString& displayName);
 
-    /// "videoContent", "thermalVideo", "uvcCamera" or the name given to a tile's stream: names the receiver, and tags
-    /// the thermal stream's files. The source keeps the name it started with when its role changes.
+    /// "videoContent", "uvcCamera" or the name given to a tile's stream: names the receiver. The source keeps the name
+    /// it started with when its role changes.
     QString name() const { return _name; }
 
     /// Names a source that has no receiver yet.
     void setName(const QString& name) { _name = name; }
 
-    /// @p file for this source: the thermal stream's name goes before the extension, "<base>.thermalVideo.<ext>".
+    /// @p file for this source: for one in a tile the stream's name and id go before the extension, as in
+    /// "<base>.Thermal-2.<ext>".
     QString taggedFile(const QString& file) const;
 
     VideoReceiver* receiver() const { return _receiver; }
@@ -117,8 +120,8 @@ public:
     /// Takes ownership of @p receiver, replacing (and deleting) the current one; nullptr just deletes it. Nothing for
     /// a source with a receiver of its own.
     void setReceiver(VideoReceiver* receiver);
-    /// Stops the source for good, before the application goes away: deletes its receiver, or shuts down
-    /// (VideoReceiver::shutDown()) one of its own.
+    /// Stops the source for good, before the application goes away: no longer follows its stream info, and deletes
+    /// its receiver, or shuts down (VideoReceiver::shutDown()) one of its own.
     void shutDown();
 
     QGCVideoStreamInfo* streamInfo() const;
@@ -133,10 +136,6 @@ public:
     void setEnabled(bool enabled);
 
     bool configured() const { return _resolvedConfig().has_value(); }
-
-    /// True while the source is to play its stream, which its receiver then connects to: it is enabled and
-    /// configured(), and the thermal stream is in use as well.
-    bool wantsStream() const { return _enabled && !_idle && configured(); }
 
     /// Pushes the current config and enabled state to the receiver on the next event loop pass. Calls before then
     /// coalesce into one update.
@@ -164,8 +163,7 @@ public:
 
     /// True when the source has video to record: it is enabled and has a stream, or a camera, to play.
     bool canRecord() const;
-    /// Records the source (VideoReceiver::startRecording()), which connects for it when it hasn't yet: the thermal
-    /// stream out of use does.
+    /// Records the source (VideoReceiver::startRecording()).
     void startRecording(const QString& file, VideoReceiver::FileFormat format, const VideoReceiver::RecordingEncoding& encoding = {});
     void stopRecording();
 
@@ -241,8 +239,6 @@ signals:
     void statsChanged();
     void streamInfoChanged();
     void uriChanged();
-    /// The thermal stream came into use, or has been out of use for kIdleGrace.
-    void idleChanged();
     void recordingStarted(const QString& file);
     void recordingFinished(const QString& file, const QString& error);
     void errorOccurred(const QString& message);
@@ -266,17 +262,12 @@ private:
     /// Watches the frames of the output the stream is decoded into, if any, from now on.
     void _watchFrames();
     void _setFrozen(bool frozen);
-    /// Shown in an output, or recorded.
-    bool _inUse() const;
-    /// The thermal stream, after what _inUse() tells changed: connects for a new use, and starts kIdleGrace once it has
-    /// none.
-    void _updateInUse();
-    void _onIdleTimeout();
 
     Role _role;
     QString _name;
     QString _displayName;
     bool _tile = false;
+    bool _goesWithMainPicture = false;
     VideoSettings* const _videoSettings;
     VideoReceiver* _receiver = nullptr;
     bool _hasOwnReceiver = false;
@@ -287,11 +278,6 @@ private:
     /// The URI the receiver was last configured with.
     QString _uri;
     bool _enabled = false;
-    /// The thermal stream, out of use for kIdleGrace or never used: not connected until it is in use.
-    bool _idle;
-    QTimer _idleTimer;
-    /// From startRecording() until stopRecording() or the end of the recording, which may have yet to begin.
-    bool _recordingRequested = false;
     bool _applyPending = false;
     bool _decoded = false;
     bool _reconnecting = false;

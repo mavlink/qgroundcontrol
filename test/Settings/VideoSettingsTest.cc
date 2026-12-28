@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 
+#include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -40,13 +41,33 @@ void VideoSettingsTest::_videoFitEnumMatchesMetaData()
 {
     VideoSettings videoSettings;
     const Fact* const videoFit = videoSettings.videoFit();
-    QCOMPARE(videoFit->enumStrings(), QStringList({QStringLiteral("Fit Width"), QStringLiteral("Fit Height"), QStringLiteral("Fill"), QStringLiteral("No Crop")}));
+    // Nothing of the picture is cut off unless the user asks for it.
+    QCOMPARE(videoFit->rawDefaultValue().toInt(), static_cast<int>(VideoSettings::VideoFitWholePicture));
+    QCOMPARE(videoFit->enumStrings(), QStringList({QStringLiteral("Whole Picture"), QStringLiteral("Fill Window")}));
     const QVariantList values = videoFit->enumValues();
-    QCOMPARE(values.size(), 4);
-    QCOMPARE(values.at(0).toInt(), static_cast<int>(VideoSettings::VideoFitWidth));
-    QCOMPARE(values.at(1).toInt(), static_cast<int>(VideoSettings::VideoFitHeight));
-    QCOMPARE(values.at(2).toInt(), static_cast<int>(VideoSettings::VideoFitFill));
-    QCOMPARE(values.at(3).toInt(), static_cast<int>(VideoSettings::VideoFitNoCrop));
+    QCOMPARE(values.size(), 2);
+    QCOMPARE(values.at(0).toInt(), static_cast<int>(VideoSettings::VideoFitWholePicture));
+    QCOMPARE(values.at(1).toInt(), static_cast<int>(VideoSettings::VideoFitFillWindow));
+}
+
+void VideoSettingsTest::_retiredVideoFitsShowWholePicture()
+{
+    // SettingsFacts ignore QSettings under unit tests, so assert against the stored values rather than the fact.
+    QSettings settings;
+    settings.beginGroup(VideoSettings::settingsGroup);
+    const auto storedAfterStart = [&settings](int stored) {
+        settings.setValue(VideoSettings::videoFitName, stored);
+        const VideoSettings videoSettings;
+        return settings.value(VideoSettings::videoFitName);
+    };
+
+    // Fit Width and Fit Height of older versions give way to the default. The choices still offered are kept.
+    QVERIFY(!storedAfterStart(0).isValid());
+    QVERIFY(!storedAfterStart(1).isValid());
+    for (const int offered : {VideoSettings::VideoFitFillWindow, VideoSettings::VideoFitWholePicture}) {
+        QCOMPARE(storedAfterStart(offered).toInt(), offered);
+    }
+    settings.remove(VideoSettings::videoFitName);
 }
 
 void VideoSettingsTest::_forcedAspectRatioLabelsAreTheirRatios()

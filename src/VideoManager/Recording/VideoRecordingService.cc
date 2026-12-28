@@ -58,12 +58,13 @@ void VideoRecordingService::addSource(VideoStreamController* source)
 {
     _sources.append(source);
     _connectRecordings(source);
-    // The telemetry goes with the video on display: the primary stream, or the camera in its place.
-    if (source->role() != VideoStreamController::Role::Thermal) {
-        _connectSubtitles(source);
-    }
+    _connectSubtitles(source);
     (void) connect(source, &QObject::destroyed, this, [this, source] {
         (void) _sources.removeOne(source);
+        if (source == _subtitleSource) {
+            _subtitleSource = nullptr;
+            _subtitleWriter->stopCapturingTelemetry();
+        }
         _updateRecording();
     });
 }
@@ -72,7 +73,7 @@ void VideoRecordingService::_connectSubtitles(VideoStreamController* source)
 {
     // Each file, including a stream's parts after a reconnect, gets its own subtitle file.
     (void) connect(source, &VideoStreamController::recordingStarted, this, [this, source](const QString& file) {
-        if (!SettingsManager::instance()->videoSettings()->saveTelemetrySubtitles()->rawValue().toBool()) {
+        if ((source != _subtitleSource) || !SettingsManager::instance()->videoSettings()->saveTelemetrySubtitles()->rawValue().toBool()) {
             return;
         }
         // The recording holds the video as it arrives, without the rotation its outputs add.
@@ -84,8 +85,8 @@ void VideoRecordingService::_connectSubtitles(VideoStreamController* source)
             _subtitleWriter->stopCapturingTelemetry();
         }
     });
-    (void) connect(source, &VideoStreamController::recordingChanged, this, [this](bool recording) {
-        if (!recording) {
+    (void) connect(source, &VideoStreamController::recordingChanged, this, [this, source](bool recording) {
+        if (!recording && (source == _subtitleSource)) {
             _subtitleWriter->stopCapturingTelemetry();
         }
     });
@@ -204,13 +205,20 @@ void VideoRecordingService::_startRecording(const QString& baseName, bool pruned
         return;
     }
 
+    VideoStreamController* mainPicture = nullptr;
     QList<VideoStreamController*> sources;
     for (VideoStreamController* source : std::as_const(_sources)) {
-        if (source->canRecord() && !source->tile()) {
+        if (!source->canRecord()) {
+            continue;
+        }
+        if (!source->tile()) {
+            mainPicture = source;
+        }
+        if (!source->tile() || source->goesWithMainPicture()) {
             sources.append(source);
         }
     }
-    if (sources.isEmpty()) {
+    if (!mainPicture) {
         QGC::showAppMessage(tr("Unable to record video: no video stream is active."));
         return;
     }
@@ -238,6 +246,7 @@ void VideoRecordingService::_startRecording(const QString& baseName, bool pruned
     }
 
     const QString name = baseName.isEmpty() ? uniqueBaseName(directory, QDateTime::currentDateTime()) : baseName;
+    _subtitleSource = mainPicture;
     for (VideoStreamController* source : std::as_const(sources)) {
         source->startRecording(recordingFile(directory, name, source, format), format, encoding);
     }
