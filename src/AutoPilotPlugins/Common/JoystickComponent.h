@@ -17,8 +17,8 @@ class JoystickComponent : public VehicleComponent
     // clang-format on
 
 public:
-    explicit JoystickComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
-    ~JoystickComponent() override;
+bool allowSetupWhileArmed() const final { return true; }
+bool allowSetupWhileFlying() const final { return true; }
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }
