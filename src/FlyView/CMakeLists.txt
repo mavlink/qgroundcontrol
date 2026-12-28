@@ -39,6 +39,7 @@ qt_add_qml_module(
         FlyViewOrbitVisuals.qml
         FlyViewProximityRadar.qml
         FlyViewROIMarker.qml
+        FlyViewTiles.qml
         FlyViewToolStrip.qml
         FlyViewToolStripActionList.qml
         FlyViewTopRightColumnLayout.qml

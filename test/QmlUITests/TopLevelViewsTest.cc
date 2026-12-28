@@ -279,10 +279,11 @@ void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 // a checked item.
 void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 {
-    // As in a custom build that hides them: their section would stay without a source.
+    // As in a custom build that hides them: their sections would stay without a source.
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     const auto setDisplaySettingsVisible = [videoSettings](bool visible) {
-        for (Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
+        for (Fact* const fact :
+             {videoSettings->showAllCameras(), videoSettings->showAllStreams(), videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
             qobject_cast<SettingsFact*>(fact)->setUserVisible(visible);
         }
     };

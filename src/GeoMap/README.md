@@ -139,7 +139,7 @@ and the 2D↔3D mode animation.
 `center`/`zoomLevel` and the `toCoordinate`/`fromCoordinate`/`setVisibleRegion` functions that
 the views and map controls are written against, the view shared across both views and restarts, and optionally the
 `GeoMapControls` (2D/3D toggle, compass) and a map scale. The Plan View embeds them; the Fly View
-places them itself, because it also positions the occluders and the picture-in-picture swap.
+places them itself, because it also positions the occluders and the map's tile.
 
 ## Overlays: putting things on the map
 

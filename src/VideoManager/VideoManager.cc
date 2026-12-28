@@ -39,9 +39,6 @@ QGC_LOGGING_CATEGORY(VideoManagerLog, "Video.VideoManager")
 
 namespace {
 
-// What VideoSettings::maxVideoTiles allows: as many tiles as fit beside the main picture.
-constexpr uint kMaxVideoTiles = 4;
-
 /// What only one stream at a time can be played at: the local port of a stream that is listened for, else its URI.
 QString streamAddress(const QString& uri)
 {
@@ -133,8 +130,8 @@ void VideoManager::_connectSource(VideoStreamController* source)
         }
     });
     (void) connect(source, &VideoStreamController::streamInfoChanged, this, &VideoManager::_updateState);
-    // A tile without room keeps its source for as long as that records. Queued: the receiver that tells of the end goes
-    // with it.
+    // A tile that isn't shown keeps its source for as long as that records. Queued: the receiver that tells of the end
+    // goes with it.
     (void) connect(source, &VideoStreamController::recordingChanged, this, &VideoManager::_updateState, Qt::QueuedConnection);
     for (const auto changed :
          {&VideoStreamController::statsChanged, &VideoStreamController::decodingChanged, &VideoStreamController::streamInfoChanged, &VideoStreamController::tileChanged}) {
@@ -156,15 +153,11 @@ void VideoManager::_connectSource(VideoStreamController* source)
 
 void VideoManager::_updateSourceSummary()
 {
-    int tileCount = 0;
     VideoStreamController* measured = nullptr;
     VideoStreamController* measuredInTile = nullptr;
     bool degraded = false;
     for (VideoStreamController* source : std::as_const(_sources)) {
         const VideoStreamStats stats = source->stats();
-        if (source->tile()) {
-            ++tileCount;
-        }
         if (stats.valid) {
             VideoStreamController*& first = source->tile() ? measuredInTile : measured;
             if (!first) {
@@ -180,10 +173,6 @@ void VideoManager::_updateSourceSummary()
         measured = measuredInTile ? measuredInTile : _primaryStream;
     }
 
-    if (tileCount != _tileCount) {
-        _tileCount = tileCount;
-        emit tileCountChanged();
-    }
     if (measured != _measuredSource) {
         _measuredSource = measured;
         emit measuredSourceChanged();
@@ -227,7 +216,7 @@ void VideoManager::_connectSettings()
           _videoSettings->lowLatencyMode(), _videoSettings->rtpJitterLatencyMs(), _videoSettings->audioEnabled(), _videoSettings->softwareDecoderThreads(),
           _videoSettings->rtspAutoReconnect(), _videoSettings->acceptSelfSignedCertificates(), _videoSettings->trustedCertificates(), _videoSettings->disableWhenDisarmed(),
           // Which sources there are, and what the camera source plays.
-          _videoSettings->maxVideoTiles(), _videoSettings->uvcTileCamera(), _videoSettings->uvcTileCameraAsMainPicture()}) {
+          _videoSettings->showAllCameras(), _videoSettings->showAllStreams(), _videoSettings->uvcTileCamera(), _videoSettings->uvcTileCameraAsMainPicture()}) {
         (void) connect(fact, &Fact::rawValueChanged, this, reconfigure);
     }
 
@@ -498,13 +487,13 @@ int VideoManager::idleSourceGraceMs() const
     return static_cast<int>(std::chrono::milliseconds(VideoStreamController::kIdleGrace).count());
 }
 
-void VideoManager::setTileRoom(int room)
+void VideoManager::setTilesShown(bool shown)
 {
-    if (room == _tileRoom) {
+    if (shown == _tilesShown) {
         return;
     }
-    _tileRoom = room;
-    emit tileRoomChanged();
+    _tilesShown = shown;
+    emit tilesShownChanged();
     (void) QMetaObject::invokeMethod(this, &VideoManager::_updateState, Qt::QueuedConnection);
 }
 
@@ -564,17 +553,14 @@ void VideoManager::_updateStateNow()
     // clang-format on
     const bool autoStreamConfigured = VideoStreamResolver::isAutoStream(_primaryStream->streamInfo());
     const bool isStreamSource = VideoStreamResolver::isNetworkSource(videoSource) || autoStreamConfigured;
-    const int tilesAllowed = static_cast<int>(std::min(_videoSettings->maxVideoTiles()->rawValue().toUInt(), kMaxVideoTiles));
-    // No room is known of until a row of tiles that is shown tells its own: nothing plays for a tile nobody sees.
-    const int maxTiles = std::min(tilesAllowed, std::max(_tileRoom, 0));
     const bool cameraAsMainPicture = _videoSettings->uvcTileCameraAsMainPicture()->rawValue().toBool();
     // A stream to play takes the place of the camera the video source names: the camera source then plays the camera
     // to show in a tile.
-    const QString cameraName = !isStreamSource ? videoSource : ((tilesAllowed > 0) ? _videoSettings->uvcTileCamera()->rawValue().toString() : QString());
+    const QString cameraName = !isStreamSource ? videoSource : _videoSettings->uvcTileCamera()->rawValue().toString();
     const bool cameraWanted = streamWanted && !cameraName.isEmpty();
     const bool hasUvcCamera = cameraWanted && _cameraAttached(cameraName);
-    // The tile's camera plays while there is room for its tile. Made the main picture, it needs none to stay it.
-    const bool cameraPlays = hasUvcCamera && (!isStreamSource || (maxTiles > 0) || cameraAsMainPicture);
+    // The tile's camera plays while tiles are shown. Made the main picture, it plays whether they are or not.
+    const bool cameraPlays = hasUvcCamera && (!isStreamSource || _tilesShown || cameraAsMainPicture);
     const QString camera = cameraPlays ? cameraName : QString();
     // A camera selected in its tile is the main picture whenever it plays beside the stream: the setting outlasts a
     // camera that is unplugged, and a restart.
@@ -591,9 +577,8 @@ void VideoManager::_updateStateNow()
     if (!autoStreamConfigured) {
         _primaryStream->setDisplayName(_videoSettings->videoSource()->enumStringValue());
     }
-    // Without video there is no view to show tiles in. The camera, or the stream it took the main picture from, has
-    // one of them.
-    _updateTileStreams(hasVideo ? (maxTiles - ((cameraTile || cameraOnMain) ? 1 : 0)) : 0, !cameraOnMain);
+    // Without video there is no view to show tiles in.
+    _updateTileStreams(hasVideo && _tilesShown, !cameraOnMain);
 
     for (VideoStreamController* source : std::as_const(_sources)) {
         source->setEnabled(streamWanted && !_videoStopped);
@@ -628,7 +613,7 @@ void VideoManager::_updateStateNow()
     if (hasVideo != hadVideo) {
         emit hasVideoChanged();
         if (!hasVideo) {
-            // The Fly View swaps the video out of its PiP when hasVideo drops; nothing in QML could leave full screen.
+            // The Fly View shows the map in the video's place when hasVideo drops; nothing in QML could leave full screen.
             setFullScreen(false);
         }
     }
@@ -646,7 +631,7 @@ VideoStreamController* VideoManager::_tileStream(const QGCVideoStreamInfo* strea
     return (streamInfo && (tile != _tileStreams.cend())) ? *tile : nullptr;
 }
 
-void VideoManager::_updateTileStreams(int count, bool streamOnMain)
+void VideoManager::_updateTileStreams(bool play, bool streamOnMain)
 {
     const VideoStreamResolver::Settings settings = VideoStreamResolver::snapshot(_videoSettings);
     QStringList shownAddresses;
@@ -654,10 +639,13 @@ void VideoManager::_updateTileStreams(int count, bool streamOnMain)
         shownAddresses.append(streamAddress(config->uri));
     }
 
+    const bool allCameras = _videoSettings->showAllCameras()->rawValue().toBool();
+    const bool allStreams = _videoSettings->showAllStreams()->rawValue().toBool();
     QList<VideoStreamController*> tiles;
     for (const AdvertisedStream& stream : std::as_const(_otherStreams)) {
         VideoStreamController* tile = _tileStream(stream.streamInfo);
-        if ((tiles.size() >= count) && !(tile && tile->recording())) {
+        const bool wanted = play && (allCameras || stream.ofCurrentCamera) && (allStreams || stream.currentOfCamera);
+        if (!wanted && !(tile && tile->recording())) {
             continue;
         }
         const auto config = VideoStreamResolver::resolve(settings, stream.streamInfo, VideoStreamController::Role::Tile);

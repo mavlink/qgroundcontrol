@@ -73,13 +73,11 @@ advertises), `src/AnalyzeView/VideoRecordings` (the page that plays recordings) 
 
 `VideoManager` is the QML facade of the video sources, each a `VideoStreamController` with a receiver of its own: the
 primary stream, the USB camera, and one for each other stream shown in a tile beside the main picture
-(`Qml/VideoTiles.qml`, `Qml/VideoTile.qml`). Its class comment says which streams take the tiles.
+(`Qml/VideoTile.qml`, in the strip of `src/FlyView/FlyViewTiles.qml`). Its class comment says which streams take the tiles.
 
-- There are no tiles, and so none of their sources, until a row of tiles that is shown tells its room
-  (`VideoManager::tileRoom`): the Fly View shows the row only while the video is its main view, not in the
-  picture-in-picture. A row that is no longer shown tells that it has no room once it has been out of view for 15 s
-  (`VideoStreamController::kIdleGrace`), so a video that changes places with the map and back within that time finds
-  the tiles' streams playing.
+- There are sources for the tiles only while a view shows them (`VideoManager::tilesShown`). The Fly View does while its
+  strip of tiles isn't hidden, or a tile is in a window of its own. It tells of a hidden strip after 15 s
+  (`VideoStreamController::kIdleGrace`), so tiles that are back within that time find their streams playing.
 - A stream at an address (its URI, or the UDP port it is listened for on) that a stream on display already has gets no
   source: a camera sends such streams one at a time.
 - When the vehicle's current stream becomes one that plays in a tile, as after `VideoManager::selectSource()`, that
@@ -89,7 +87,8 @@ primary stream, the USB camera, and one for each other stream shown in a tile be
 - A QML `VideoOutput` registers with the source it shows (`Qml/VideoStreamOutput.qml`). One that registers as another
   one leaves takes the source over, so a source moves between the main picture and a tile without its receiver being
   without an output, which would take the decoder out of its pipeline. A tile's source has an output only while the
-  tile is shown: hidden, its stream is received but not decoded, until its row tells that it has no room.
+  tile is in view: scrolled out of it, its stream is received but not decoded. The main picture's has one also while the
+  map has the main view, wherever its tile is: photos are taken of it.
 - A thermal stream is one like any other. mavlink-camera-manager makes a camera component of each stream, so its
   thermal one is another camera's than the visible-light one. The streams a camera offers
   (`MavlinkCameraControlInterface::selectableStreams()`) leave out those of a type QGC has no receiver for
@@ -109,7 +108,7 @@ primary stream, the USB camera, and one for each other stream shown in a tile be
   cross the vehicle's link with nobody receiving it. The camera is told to resume (`resumeStream()`) once the video
   plays again.
 - Recordings and photos are of the main picture and the streams of its camera that are in tiles
-  (`VideoStreamController::goesWithMainPicture()`). A tile's source stays while it records, whatever the room.
+  (`VideoStreamController::goesWithMainPicture()`). A tile's source stays while it records, shown or not.
 
 ## A frame, from the network to the screen
 

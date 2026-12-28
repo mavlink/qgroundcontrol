@@ -10,7 +10,7 @@ Rectangle {
     id: root
 
     property alias text: label.text
-    /// Small text, for a picture-in-picture view.
+    /// Small text, for a tile.
     property bool useSmallFont: true
 
     readonly property real _margin: ScreenTools.defaultFontPixelHeight / 2

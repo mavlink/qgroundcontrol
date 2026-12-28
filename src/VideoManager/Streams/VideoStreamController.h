@@ -40,7 +40,7 @@ class VideoStreamController : public QObject
 
     // clang-format off
     Q_PROPERTY(VideoStreamResolver::Role role              READ role              NOTIFY roleChanged              FINAL)
-    /// The source is shown in a tile of the video view, rather than as the main picture or with it.
+    /// The source is shown in a tile of the Fly View, rather than as the main picture or with it.
     Q_PROPERTY(bool                      tile              READ tile              NOTIFY tileChanged              FINAL)
     /// What the user knows the source by: the camera's and the stream's names, the video source, or the local camera.
     Q_PROPERTY(QString                   displayName       READ displayName       NOTIFY displayNameChanged       FINAL)
@@ -75,8 +75,8 @@ class VideoStreamController : public QObject
 public:
     using Role = VideoStreamResolver::Role;
 
-    /// How long the streams in tiles stay connected once their row is no longer shown (VideoManager::tileRoom). A row
-    /// that is back within that time, as when the video changes places with the map and back, finds them playing.
+    /// How long the streams in tiles stay connected once the tiles are no longer shown (VideoManager::tilesShown).
+    /// Tiles that are back within that time find them playing.
     static constexpr std::chrono::seconds kIdleGrace{15};
     /// How long a picture may stay unchanged before it counts as frozen(): longer than any usable frame rate leaves
     /// between two frames, and much shorter than a stream that sends nothing takes to count as lost.

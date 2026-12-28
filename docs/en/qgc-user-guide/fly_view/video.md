@@ -1,25 +1,17 @@
 # Video
 
-When video streaming is enabled (Application Settings - Video), _QGroundControl_ will display the video stream for the currently selected vehicle in the "video switcher window" at the bottom left of the map.
-You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
+When video streaming is enabled (Application Settings - Video), _QGroundControl_ shows the video of the currently selected vehicle in the Fly View, in the main view or in a [tile](#video-tiles) in its bottom left corner.
+Tap the tile of the video or the map to show it in the main view.
 
 ::: info
 Video streaming is configured/enabled in [Application Settings > Video](../settings_view/video.md).
 :::
 
-You can further configure video display using controls on the switcher:
-
-- Resize the switcher by dragging the icon in the top right corner.
-- Hide the switcher by pressing the toggle icon in the lower left.
-- Detach the video switcher window by pressing on the icon in its top left corner
-  (once detached, you can move and resize the window just like any other in your OS).
-  If you close the detached window the switcher will re-lock to the QGC Fly view.
-
 ## Full Screen
 
-Press the button at the right end of the camera strip above the instrument panel, or double-click the video, to hide the
+Press the button at the right end of the camera strip in the top right corner, or double-click the video, to hide the
 toolbar, the map and the tools around it. The button is there while the video is in the foreground, with or without a
-vehicle connected. In full screen it moves to the bottom right corner. Press it, or double-click, again to bring everything
+vehicle connected. In full screen it moves up to where the toolbar was. Press it, or double-click, again to bring everything
 back.
 
 The strip also shows the camera's free storage and battery, and its shutter speed, ISO, EV and aperture where they
@@ -36,8 +28,7 @@ The virtual joysticks are hidden as well: don't use full screen while you fly wi
 
 ## Camera Zoom
 
-When the vehicle's camera can zoom and the video is in the foreground, the camera strip above the instrument panel shows the
-camera's zoom level, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it
+When the vehicle's camera can zoom and the video is in the foreground, the camera strip shows the camera's zoom level, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it
 down to keep zooming until you let go. Pinching the video with two fingers also zooms one step. While the
 multi-vehicle panel is shown, the zoom level and buttons are hidden, but pinching still works.
 
@@ -71,56 +62,70 @@ later ask once whether _QGroundControl_ may show notifications; the stream and t
 without it too. Telemetry is not handled while the app is in the background: the vehicle's messages are handled when
 the app returns, and a recording's telemetry subtitles have a gap for that time.
 
-## Video Tiles
+## Tiles {#video-tiles}
 
-While the video is in the foreground, _QGroundControl_ shows the other video it can play in small tiles along the top
-of the video, from the top left corner in full screen, each under its name:
+The Fly View shows either the map or a video in its main view, and everything else in a strip of small tiles in the
+bottom left corner, also in full screen. Each tile has a name:
 
+1. The map.
+1. The main video, while the map has the main view.
 1. The USB camera chosen as **USB Camera Tile** in [Application Settings > Video](../settings_view/video.md#video-source),
    while the video source is a stream.
-1. The other video streams of the vehicle's current camera, such as its thermal stream.
-1. The video streams of the vehicle's other MAVLink cameras, in the order the camera tools list the cameras.
+1. The other video streams of the vehicle's current camera, such as its thermal stream, if **Show All Streams of Each
+   Camera** is on.
+1. The current video streams of the vehicle's other MAVLink cameras, in the order the camera tools list the cameras, if
+   **Show All Cameras** is on. If both settings are on, all of those cameras' streams.
 
-At most three tiles are shown. [Video Tiles](../settings_view/video.md#settings) sets how many, up to four, and 0 turns
-them off. The tiles are filled in that order: a source there is no tile left for isn't shown, connected to or
-decoded. A camera that advertises several streams at one address (the same URL or UDP port) sends one of them at a
-time, so only one of those streams gets a picture. A stream of a type _QGroundControl_ can't play, such as raw thermal
-data, isn't offered.
+Both settings are in [Application Settings > Video](../settings_view/video.md#video-tiles). By default
+**Show All Cameras** is on and **Show All Streams of Each Camera** is off.
 
-The tiles share the width of the video, and are never smaller than half their full size. Where the video is too narrow
-for all of them at that size, as on a phone held upright, it shows as many as fit, in the same order, and the sources
-left without a tile aren't connected to. A USB camera that was made the main picture stays the main picture where no
-tile fits.
+There is no limit to the number of tiles. A camera that advertises several streams at one address (the same URL or UDP
+port) sends one of them at a time, so only one of those streams gets a tile. A stream of a type _QGroundControl_ can't
+play, such as raw thermal data, isn't offered.
 
-Tap a tile to make it the main picture:
+Without any video the map has the main view and there are no tiles.
+
+The strip has these controls. On a computer, the icons appear when the mouse is over the tiles:
+
+- **Scroll**: where the tiles don't fit, drag the strip sideways, or turn the mouse wheel over a video tile. Over the
+  map's tile the mouse wheel zooms the map.
+- **Resize**: drag the icon in the top right corner of the strip up or down. All tiles have the same size, which is
+  saved.
+- **Hide**: press the arrows in the bottom left corner. The arrow button that is left shows the tiles again. This is
+  saved as well.
+- **Detach** (not on Android and iOS): press the icon in the top left corner of a tile to move it to a window of its
+  own, which you can move and resize like any other. Close the window to put the tile back in the strip. It also goes
+  back when what it shows takes the main view.
+
+Tap the map's tile to show the map in the main view, which also leaves full screen. Tap a video's tile to show that video
+there and make it the main video:
 
 - A camera's stream becomes that camera's current stream, and its camera the current camera, as when you select them in
   the [camera tools](camera_tools.md)' settings. The camera controls, recordings and photos are then
-  that camera's and that stream's. The stream that was the main picture takes the tile. Both streams keep playing: they
+  that camera's and that stream's. The stream that was the main video gets a tile. Both streams keep playing: they
   aren't connected to again.
-- The USB camera becomes the main picture, and the stream takes the camera's tile. Tap the stream's tile to change them
-  back. This choice is saved: the camera is the main picture again the next time _QGroundControl_ starts, and each time
+- The USB camera becomes the main video, and the stream takes the camera's tile. Tap the stream's tile to change them
+  back. This choice is saved: the camera is the main video again the next time _QGroundControl_ starts, and each time
   it is plugged back in, until you tap the stream's tile or choose another **USB Camera Tile**. Meanwhile, taps, drags
   and pinches on the video don't move the gimbal or control the vehicle's camera, whose picture it isn't.
 
 A tile says **WAITING FOR VIDEO** until its video arrives and **VIDEO FROZEN** or **VIDEO LOST - RECONNECTING** over a
-picture that isn't live, as the main picture does. The tiles are not shown in the video switcher window. While the video
-is there, their streams aren't decoded, and once it has been there for 15 seconds they are disconnected, so that tiles
-nobody sees take none of the link's bandwidth. Back in the foreground within that time, the video finds its tiles
-playing. After it, and when _QGroundControl_ starts with the video in the switcher window, the tiles connect once the
-video is in the foreground. A USB camera in a tile is turned off and on the same way.
+picture that isn't live, as the main view does.
 
-The vehicle is asked to send each stream that has a tile, and to stop it once it has none, so every tile takes some of
-the link's bandwidth, as well as a video decoder on the ground station.
+The vehicle is asked to send the stream of every tile, also while the map has the main view, so each takes some of the
+link's bandwidth. Only tiles that are scrolled into view take a video decoder on the ground station as well; one that
+comes into view shows its picture from the stream's next keyframe on. To save bandwidth, hide the tiles: after 15 seconds
+all streams but the main video's are disconnected, unless one of them is in a window of its own. They connect again once
+the tiles are shown. A USB camera in a tile is turned off and on the same way.
 
-Recordings and photos are of the main picture and of the tiles that show the same camera's other streams, each in a file
-of its own with the stream's name added (for example `2026-10-24_10.15.00.Thermal-2.mp4`). Other cameras' tiles aren't
-recorded. A stream that is being recorded goes on being recorded until you stop the recording, also when it changes
-places with a tile or the tiles are no longer shown.
+Recordings are of the main video and of the tiles that show the same camera's other streams, whether they are scrolled
+into view or not. Photos leave out the tiles that aren't in view. Each is in a file of its own with the stream's name added
+(for example `2026-10-24_10.15.00.Thermal-2.mp4`). Other cameras' tiles aren't recorded. A stream that is being recorded
+goes on being recorded until you stop the recording, also when it changes places with a tile or the tiles are hidden.
 
 ## Video Statistics
 
-While a video stream plays, the [camera strip](camera_tools.md#camera-strip) above the Fly View instrument panel shows its frame
+While a video stream plays, the [camera strip](camera_tools.md#camera-strip) in the top right corner of the Fly View shows its frame
 rate. It turns orange while a stream loses packets, drops frames, or shows less than three quarters of the frame rate its
 camera advertises. To check the health of the video link, click it: the **Video** tab of the
 [camera panel](camera_tools.md) shows, about once a second:

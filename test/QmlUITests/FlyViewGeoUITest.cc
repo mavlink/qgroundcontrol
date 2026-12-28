@@ -287,13 +287,13 @@ void FlyViewGeoUITest::_testCameraViewRestoredAtStartup()
     stopUI();
 }
 
-// Mode and tilt changes reach the settings once they settle, on entering PiP and when the UI closes, but not
-// while in PiP, which forces its own 2D top-down view. The heading is shared with the other views as it changes,
-// but not while in PiP either: the full view gets the shared heading back, as it does the shared zoom.
-void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
+// Mode and tilt changes reach the settings once they settle, on entering the tile and when the UI closes, but not
+// while in the tile, which forces its own 2D top-down view. The heading is shared with the other views as it changes,
+// but not while in the tile either: the full view gets the shared heading back, as it does the shared zoom.
+void FlyViewGeoUITest::_testCameraViewSavedOutsideTile()
 {
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
-    // A configured video stream is what makes the Fly View offer PiP
+    // A configured video stream is what makes the Fly View show tiles
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
     videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
@@ -309,15 +309,11 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     constexpr int kMode3D = static_cast<int>(GeoMapCamera::Mode::Mode3D);
     constexpr double kFullViewHeading = 90.0;
 
-    const QString pipName = QStringLiteral("flyViewPipView");
-    QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::longMs());
-    QVERIFY2(pipView, "PiP view not visible");
-
-    // Entering PiP saves the full view being left as it settles, not the mode transition under way
+    // Entering the tile saves the full view being left as it settles, not the mode transition under way
     cam->setMode(GeoMapCamera::Mode::Mode3D);
     cam->setHeading(kFullViewHeading);
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(showVideoInMainView());
+    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("compact").toBool(), TestTimeout::mediumMs());
     QCOMPARE(modeFact->rawValue().toInt(), kMode3D);
     QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
     QCOMPARE(tiltFact->rawValue().toDouble(), GeoMapCamera::kDefault3DTilt);
@@ -326,20 +322,20 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     QSignalSpy tiltSpy(tiltFact, &Fact::rawValueChanged);
     QCOMPARE(cam->mode(), GeoMapCamera::Mode::Mode2D);
     QTRY_COMPARE_WITH_TIMEOUT(cam->tilt(), 0.0, TestTimeout::mediumMs());
-    constexpr double kPipHeading = 45.0;
-    cam->setHeading(kPipHeading);
+    constexpr double kTileHeading = 45.0;
+    cam->setHeading(kTileHeading);
 
-    // A save wrongly scheduled in PiP would fire one save delay after the last camera change
+    // A save wrongly scheduled in the tile would fire one save delay after the last camera change
     const int saveDelayMs = adapter->property("cameraViewSaveDelayMs").toInt();
     QCOMPARE_GT(saveDelayMs, 0);
     QVERIFY_NO_SIGNAL_WAIT(modeSpy, saveDelayMs * 2);
     QCOMPARE(tiltSpy.count(), 0);
     QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
 
-    // Back in the full view, the shared heading applies again instead of the one PiP was turned to, with the
+    // Back in the full view, the shared heading applies again instead of the one the tile was turned to, with the
     // restored mode
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(showMapInMainView());
+    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("compact").toBool(), TestTimeout::mediumMs());
     QTRY_COMPARE_WITH_TIMEOUT(cam->heading(), kFullViewHeading, TestTimeout::mediumMs());
     QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
     QCOMPARE(modeFact->rawValue().toInt(), kMode3D);
@@ -353,12 +349,12 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     QCOMPARE(tiltFact->rawValue().toDouble(), kClosingTilt);
 }
 
-// Quitting with the map in PiP keeps the saved full view, although the video going away during the close swaps the
+// Quitting with the map in its tile keeps the saved full view, although the video going away during the close swaps the
 // map back to the full view on the way out
-void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
+void FlyViewGeoUITest::_testCloseInTileKeepsSavedCameraView()
 {
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
-    // A configured video stream is what makes the Fly View offer PiP
+    // A configured video stream is what makes the Fly View show tiles
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
     videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
@@ -368,14 +364,11 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     QVERIFY2(adapter, "GeoMap adapter not visible");
     const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();
-    const QString pipName = QStringLiteral("flyViewPipView");
-    QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::longMs());
-    QVERIFY2(pipView, "PiP view not visible");
 
     Fact* const modeFact = flyViewSettings->geoMapCameraMode();
     Fact* const tiltFact = flyViewSettings->geoMapCameraTilt();
     constexpr double kFullViewHeading = 90.0;
-    // Not the 3D default, which leaving PiP animates to
+    // Not the 3D default, which leaving the tile animates to
     constexpr double kFullViewTilt = 30.0;
 
     cam->setMode(GeoMapCamera::Mode::Mode3D);
@@ -384,15 +377,15 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     cam->setHeading(kFullViewHeading);
     QTRY_COMPARE_WITH_TIMEOUT(tiltFact->rawValue().toDouble(), kFullViewTilt, TestTimeout::mediumMs());
 
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(showVideoInMainView());
+    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("compact").toBool(), TestTimeout::mediumMs());
     cam->setHeading(45);
 
     QVERIFY(QMetaObject::invokeMethod(_window, "finishCloseProcess"));
     // Stands in for a vehicle's video going away as the close disconnects it. The UI tests cannot play that:
     // VideoManager follows the active vehicle only once QGCApplication has initialized it.
     videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoDisabled));
-    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("compact").toBool(), TestTimeout::mediumMs());
     stopUI();
 
     QCOMPARE(modeFact->rawValue().toInt(), static_cast<int>(GeoMapCamera::Mode::Mode3D));
@@ -1157,11 +1150,11 @@ void FlyViewGeoUITest::_testResizeKeepsSharedZoom()
     stopUI();
 }
 
-// The Fly map left in PiP picks up the zoom set in Plan view when it is expanded
-// again, and the PiP zoom is never shared
-void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
+// The Fly map left in its tile picks up the zoom set in Plan view when it is expanded
+// again, and the tile's zoom is never shared
+void FlyViewGeoUITest::_testTileExitAppliesSharedZoom()
 {
-    // A configured video stream is what makes the Fly View offer PiP
+    // A configured video stream is what makes the Fly View show tiles
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
     videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
@@ -1175,11 +1168,8 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
     constexpr double kFlyZoom = 15.0;
     cam->lookAt(kMapCenter, 0, 0, cam->distanceForZoomLevel(kFlyZoom));
 
-    const QString pipName = QStringLiteral("flyViewPipView");
-    QQuickItem* const pipView = findVisibleItem(_rootItem, pipName, TestTimeout::longMs());
-    QVERIFY2(pipView, "PiP view not visible");
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QVERIFY_NO_FAILURE(showVideoInMainView());
+    QTRY_VERIFY_WITH_TIMEOUT(adapter->property("compact").toBool(), TestTimeout::mediumMs());
     QCOMPARE_LT(qAbs(QGroundControlQmlGlobal::flightMapZoom() - kFlyZoom), 0.01);
 
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
@@ -1189,10 +1179,10 @@ void FlyViewGeoUITest::_testPipExitAppliesSharedZoom()
     planMap->setProperty("zoomLevel", kPlanZoom);
 
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewFly")), "Failed to navigate to Fly view");
-    QVERIFY2(findVisibleItem(_rootItem, pipName, TestTimeout::longMs()), "PiP view not visible after returning to Fly view");
-    QVERIFY(adapter->property("pipMode").toBool());
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("flyViewMapTile"), TestTimeout::longMs()), "Map tile not visible after returning to Fly view");
+    QVERIFY(adapter->property("compact").toBool());
+    QVERIFY_NO_FAILURE(showMapInMainView());
+    QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("compact").toBool(), TestTimeout::mediumMs());
 
     QTRY_COMPARE_LT_WITH_TIMEOUT(qAbs(cam->zoomLevelForDistance(cam->distance()) - kPlanZoom), 0.01, TestTimeout::mediumMs());
     QCOMPARE_LT(qAbs(QGroundControlQmlGlobal::flightMapZoom() - kPlanZoom), 0.01);
@@ -1264,14 +1254,11 @@ void FlyViewGeoUITest::_testFitRtkBase()
                         settings->showRtkBaseStation()->setRawValue(true);
                         QVERIFY(button->isVisible());
 
-                        const auto pipName = QStringLiteral("flyViewPipView");
-                        auto* pipView = findVisibleItem(_rootItem, pipName, TestTimeout::longMs());
-                        QVERIFY(pipView);
-                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-                        QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QTRY_VERIFY_WITH_TIMEOUT(adapter->property("compact").toBool(), TestTimeout::mediumMs());
                         QVERIFY(!button->isVisible() && coordinates().isEmpty());
-                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-                        QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool() && button->isVisible(), TestTimeout::mediumMs());
+                        QVERIFY_NO_FAILURE(showMapInMainView());
+                        QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("compact").toBool() && button->isVisible(), TestTimeout::mediumMs());
                         source.reset();
                         QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Inactive, TestTimeout::mediumMs());
                         QVERIFY(!button->isVisible() && coordinates().isEmpty());
@@ -1369,26 +1356,26 @@ void FlyViewGeoUITest::_testFitAirborneRtkVehicle()
 
 void FlyViewGeoUITest::_testZoomToMissionFromVehicle_data()
 {
-    QTest::addColumn<bool>("inPip");
+    QTest::addColumn<bool>("inTile");
 
     QTest::addRow("full view") << false;
     // The fit must survive the swap back to the full view
-    QTest::addRow("pip") << true;
+    QTest::addRow("tile") << true;
 }
 
 // A mission downloaded from the vehicle zooms the map to show it
 void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
 {
-    QFETCH(bool, inPip);
+    QFETCH(bool, inTile);
 
-    // A configured video stream is what makes the Fly View offer PiP
+    // A configured video stream is what makes the Fly View show tiles
     Fact* const videoSource = SettingsManager::instance()->videoSettings()->videoSource();
-    if (inPip) {
+    if (inTile) {
         videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
     }
 
     runWithMockLink([] { return MockLink::startPX4MockLinkWithMission(); },
-                    [this, inPip](QPointer<MockLink>, Vehicle* vehicle) {
+                    [this, inTile](QPointer<MockLink>, Vehicle* vehicle) {
                         QQuickItem* const adapter = findVisibleItem(_rootItem, QStringLiteral("flyViewMapAdapter"), TestTimeout::longMs());
                         QVERIFY2(adapter, "GeoMap adapter not visible");
                         auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
@@ -1406,18 +1393,15 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
                         constexpr double kFarZoom = 5.0;
                         cam->lookAt(vehicle->coordinate(), 0, 0, cam->distanceForZoomLevel(kFarZoom));
 
-                        const QString pipName = QStringLiteral("flyViewPipView");
-                        QQuickItem* const pipView = inPip ? findVisibleItem(_rootItem, pipName, TestTimeout::longMs()) : nullptr;
-                        if (inPip) {
-                            QVERIFY2(pipView, "PiP view not visible");
-                            QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-                            QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+                        if (inTile) {
+                            QVERIFY_NO_FAILURE(showVideoInMainView());
+                            QTRY_VERIFY_WITH_TIMEOUT(adapter->property("compact").toBool(), TestTimeout::mediumMs());
                         }
 
-                        // Widgets over the right half of the map: the mission is to be fit to the half they leave free. The PiP
+                        // Widgets over the right half of the map: the mission is to be fit to the half they leave free. The tile's
                         // map is fit as it is, and shows the same region once it is the full view again.
                         const QRectF leftHalf(0, 0, cam->viewportSize().width() / 2, cam->viewportSize().height());
-                        if (!inPip) {
+                        if (!inTile) {
                             QVERIFY(adapter->setProperty("viewportRect", leftHalf));
                         }
 
@@ -1456,24 +1440,24 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
                                 .arg(area.height());
                         };
 
-                        if (inPip) {
+                        if (inTile) {
                             // The small map shows the mission in its middle: it is fit to the map it is, not to the full view's
                             // free area
                             QTRY_COMPARE_GT_WITH_TIMEOUT(cam->zoomLevelForDistance(cam->distance()), kFarZoom + 5.0, TestTimeout::mediumMs());
                             QVERIFY(QMetaObject::invokeMethod(geoMap, "completeCameraAnimations"));
-                            const QRectF pipMap(QPointF(0, 0), cam->viewportSize());
-                            const QRectF missionInPip = missionOnScreen();
-                            QVERIFY2(pipMap.contains(missionInPip), qPrintable(describe(missionInPip, pipMap)));
-                            QVERIFY2(QLineF(missionInPip.center(), pipMap.center()).length() < 3.0, qPrintable(describe(missionInPip, pipMap)));
+                            const QRectF tileMap(QPointF(0, 0), cam->viewportSize());
+                            const QRectF missionInTile = missionOnScreen();
+                            QVERIFY2(tileMap.contains(missionInTile), qPrintable(describe(missionInTile, tileMap)));
+                            QVERIFY2(QLineF(missionInTile.center(), tileMap.center()).length() < 3.0, qPrintable(describe(missionInTile, tileMap)));
 
-                            QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-                            QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), TestTimeout::mediumMs());
+                            QVERIFY_NO_FAILURE(showMapInMainView());
+                            QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("compact").toBool(), TestTimeout::mediumMs());
                         }
 
                         // The mission fills the view: fitted well past the far zoom, every item in the part of the map that the
                         // Fly View widgets leave free
                         QTRY_COMPARE_GT_WITH_TIMEOUT(cam->zoomLevelForDistance(cam->distance()), kFarZoom + 5.0, TestTimeout::mediumMs());
-                        const QRectF freeArea = inPip ? QRectF(QPointF(0, 0), cam->viewportSize()) : leftHalf;
+                        const QRectF freeArea = inTile ? QRectF(QPointF(0, 0), cam->viewportSize()) : leftHalf;
                         const QRectF mission = missionOnScreen();
                         QVERIFY2(freeArea.adjusted(-2, -2, 2, 2).contains(mission), qPrintable(describe(mission, freeArea)));
                         QCOMPARE_GT(coordinateItems, 1);

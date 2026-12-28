@@ -241,6 +241,10 @@ protected:
     /// and returns false if the point never lands inside the window.
     bool _clickItemAt(QQuickItem* item, qreal fractionX, qreal fractionY, const QString& objectName);
 
+    /// Gives the Fly View's main view to the map or to the video, which must be configured, with a click on its tile.
+    void showMapInMainView();
+    void showVideoInMainView();
+
     /// Convenience wrapper: boots the UI, connects a MockLink, runs \a body
     /// with the active MockLink and Vehicle, then tears down in the correct
     /// order (disconnect → stopUI).

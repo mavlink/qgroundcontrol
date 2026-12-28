@@ -211,32 +211,24 @@ void VideoManagerTest::_testAutoStreamLeavesSettingsAlone()
 
 void VideoManagerTest::_testOtherStreamsPlayInTiles_data()
 {
-    QTest::addColumn<int>("maxTiles");
-    QTest::addColumn<int>("tileRoom");  ///< What the row of tiles tells; -1 when none has
+    QTest::addColumn<bool>("tilesShown");
     QTest::addColumn<QStringList>("tileUris");
 
-    const QString second = QStringLiteral("udp://0.0.0.0:5602");
-    const QString wide = QStringLiteral("rtsp://10.0.0.2/wide");
-    const QString fourth = QStringLiteral("udp://0.0.0.0:5604");
-    QTest::newRow("no tiles") << 0 << 4 << QStringList();
-    QTest::newRow("one tile") << 1 << 4 << QStringList({second});
-    QTest::newRow("three tiles") << 3 << 4 << QStringList({second, wide, fourth});
-    QTest::newRow("as many tiles as streams") << 4 << 4 << QStringList({second, wide, fourth});
-    QTest::newRow("room for two of three tiles") << 3 << 2 << QStringList({second, wide});
-    QTest::newRow("room for more tiles than allowed") << 1 << 4 << QStringList({second});
-    QTest::newRow("no room for a tile") << 3 << 0 << QStringList();
-    // No tile is on screen, as with the video in the picture-in-picture: nothing connects to the other streams.
-    QTest::newRow("no row has told its room") << 3 << -1 << QStringList();
+    // However many there are.
+    QTest::newRow("tiles shown") << true
+                                 << QStringList({QStringLiteral("udp://0.0.0.0:5602"), QStringLiteral("rtsp://10.0.0.2/wide"), QStringLiteral("udp://0.0.0.0:5604"),
+                                                 QStringLiteral("udp://0.0.0.0:5605"), QStringLiteral("udp://0.0.0.0:5606"), QStringLiteral("udp://0.0.0.0:5607")});
+    // Nothing connects to the streams of tiles nobody sees.
+    QTest::newRow("no tiles shown") << false << QStringList();
 }
 
 void VideoManagerTest::_testOtherStreamsPlayInTiles()
 {
-    QFETCH(int, maxTiles);
-    QFETCH(int, tileRoom);
+    QFETCH(bool, tilesShown);
     QFETCH(QStringList, tileUris);
 
-    _facts->set(_videoSettings->maxVideoTiles(), maxTiles);
-    _videoManager->setTileRoom(tileRoom);
+    _videoManager->setTilesShown(tilesShown);
+    _settle();
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     // A camera sends the streams it advertises at one address one at a time: the stream on display has that port,
@@ -244,13 +236,19 @@ void VideoManagerTest::_testOtherStreamsPlayInTiles()
     const auto sameAddress = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "udp://127.0.0.1:5601", VIDEO_STREAM_ENCODING_H265);
     const auto wide = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.2/wide");
     const auto fourth = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5604");
+    const auto fifth = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5605");
+    const auto sixth = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5606");
+    const auto seventh = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5607");
     QSignalSpy sourcesSpy(_videoManager.get(), &VideoManager::sourcesChanged);
     _videoManager->_setAdvertisedStreams(
         {current.get(), nullptr, QStringLiteral("Main")},
         {{second.get(), nullptr, QStringLiteral("Second")},
          {sameAddress.get(), nullptr, QStringLiteral("Same address")},
          {wide.get(), nullptr, QStringLiteral("Gimbal: Wide")},
-         {fourth.get(), nullptr, QStringLiteral("Fourth")}});
+         {fourth.get(), nullptr, QStringLiteral("Fourth")},
+         {fifth.get(), nullptr, QStringLiteral("Fifth")},
+         {sixth.get(), nullptr, QStringLiteral("Sixth")},
+         {seventh.get(), nullptr, QStringLiteral("Seventh")}});
     _settle();
 
     // The tiles' sources follow the two there always are, in the order the streams were given.
@@ -270,7 +268,6 @@ void VideoManagerTest::_testOtherStreamsPlayInTiles()
         receivers.append(tile->receiver());
     }
     QCOMPARE(uris, tileUris);
-    QCOMPARE(_videoManager->tileCount(), static_cast<int>(tileUris.size()));
     if (!tileUris.isEmpty()) {
         QCOMPARE(sources.at(2)->displayName(), QStringLiteral("Second"));
     }
@@ -293,6 +290,50 @@ void VideoManagerTest::_testOtherStreamsPlayInTiles()
     for (const QPointer<VideoReceiver>& receiver : std::as_const(receivers)) {
         QVERIFY(receiver.isNull());
     }
+}
+
+void VideoManagerTest::_testSettingsChooseStreamsInTiles_data()
+{
+    QTest::addColumn<bool>("allCameras");
+    QTest::addColumn<bool>("allStreams");
+    QTest::addColumn<QStringList>("tiles");
+
+    QTest::newRow("all cameras, all streams") << true << true << QStringList({QStringLiteral("Zoom"), QStringLiteral("Other"), QStringLiteral("Other zoom")});
+    QTest::newRow("all cameras, current streams") << true << false << QStringList({QStringLiteral("Other")});
+    QTest::newRow("current camera, all streams") << false << true << QStringList({QStringLiteral("Zoom")});
+    QTest::newRow("current camera, current stream") << false << false << QStringList();
+}
+
+void VideoManagerTest::_testSettingsChooseStreamsInTiles()
+{
+    QFETCH(bool, allCameras);
+    QFETCH(bool, allStreams);
+    QFETCH(QStringList, tiles);
+
+    const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
+    const auto zoom = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
+    const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
+    const auto otherZoom = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5604");
+    _videoManager->_setAdvertisedStreams(
+        {current.get(), nullptr, QStringLiteral("Main"), true, true},
+        {{zoom.get(), nullptr, QStringLiteral("Zoom"), true, false},
+         {other.get(), nullptr, QStringLiteral("Other"), false, true},
+         {otherZoom.get(), nullptr, QStringLiteral("Other zoom"), false, false}});
+    _settle();
+    QCOMPARE(_videoManager->_sources.size(), 5);
+    _resetCounters();
+
+    // The tiles follow the settings as they change, and the main picture plays on.
+    _facts->set(_videoSettings->showAllCameras(), allCameras);
+    _facts->set(_videoSettings->showAllStreams(), allStreams);
+    _settle();
+    QStringList names;
+    for (const VideoStreamController* tile : _videoManager->_sources.mid(2)) {
+        names.append(tile->displayName());
+    }
+    QCOMPARE(names, tiles);
+    QCOMPARE(_primary->configChanges, 0);
+    QCOMPARE(_primary->activeChanges, 0);
 }
 
 void VideoManagerTest::_testStateChangeWhileTileGoesIsTakenUp()
@@ -369,7 +410,7 @@ void VideoManagerTest::_testStreamInTileBecomesPrimaryAsItIs()
 
     // A stream that plays in no tile has no source to take over: the primary stream connects to it, as it does
     // without tiles.
-    _facts->set(_videoSettings->maxVideoTiles(), 0);
+    _videoManager->setTilesShown(false);
     _settle();
     _resetCounters();
     _videoManager->_setAdvertisedStreams(thirdStream, {firstStream, secondStream});
@@ -418,43 +459,37 @@ void VideoManagerTest::_testCameraSourcePlaysVideoSourceOrTileCamera_data()
 {
     QTest::addColumn<QString>("videoSource");
     QTest::addColumn<QString>("tileCamera");
-    QTest::addColumn<int>("maxTiles");
-    QTest::addColumn<int>("tileRoom");    ///< What the row of tiles tells; -1 when none has
+    QTest::addColumn<bool>("tilesShown");
     QTest::addColumn<QString>("camera");  ///< The camera that plays; empty for none
     QTest::addColumn<bool>("tile");
-    QTest::addColumn<bool>("hasCamera");  ///< A camera is there to play, with room for its tile or without
+    QTest::addColumn<bool>("hasCamera");  ///< A camera is there to play, its tile shown or not
 
     const QString udp = VideoSettings::videoSourceUDPH264;
     const QString attached = QStringLiteral("QGC Test Camera");
     const QString other = QStringLiteral("QGC Other Test Camera");
     const QString missing = QStringLiteral("QGC Test Missing Camera");
-    QTest::newRow("the video source") << attached << QString() << 3 << 4 << attached << false << true;
-    QTest::newRow("the video source, not the tile's camera") << attached << other << 3 << 4 << attached << false << true;
-    QTest::newRow("the video source without tiles") << attached << QString() << 0 << 4 << attached << false << true;
-    QTest::newRow("the video source without a row of tiles") << attached << QString() << 3 << -1 << attached << false << true;
-    QTest::newRow("in a tile beside a stream") << udp << attached << 3 << 4 << attached << true << true;
-    QTest::newRow("no tile's camera") << udp << QString() << 3 << 4 << QString() << false << false;
-    QTest::newRow("no tiles") << udp << attached << 0 << 4 << QString() << false << false;
-    // The camera's settings stay in view while its tile has no room, where it doesn't play.
-    QTest::newRow("no room for its tile") << udp << attached << 3 << 0 << QString() << false << true;
-    QTest::newRow("no row has told its room") << udp << attached << 3 << -1 << QString() << false << true;
-    QTest::newRow("no stream to play beside") << QString(VideoSettings::videoDisabled) << attached << 3 << 4 << QString() << false << false;
-    QTest::newRow("the tile's camera isn't attached") << udp << missing << 3 << 4 << QString() << false << false;
+    QTest::newRow("the video source") << attached << QString() << true << attached << false << true;
+    QTest::newRow("the video source, not the tile's camera") << attached << other << true << attached << false << true;
+    QTest::newRow("the video source without tiles") << attached << QString() << false << attached << false << true;
+    QTest::newRow("in a tile beside a stream") << udp << attached << true << attached << true << true;
+    QTest::newRow("no tile's camera") << udp << QString() << true << QString() << false << false;
+    // The camera's settings stay in view while its tile isn't shown, where it doesn't play.
+    QTest::newRow("no tiles shown") << udp << attached << false << QString() << false << true;
+    QTest::newRow("no stream to play beside") << QString(VideoSettings::videoDisabled) << attached << true << QString() << false << false;
+    QTest::newRow("the tile's camera isn't attached") << udp << missing << true << QString() << false << false;
 }
 
 void VideoManagerTest::_testCameraSourcePlaysVideoSourceOrTileCamera()
 {
     QFETCH(QString, videoSource);
     QFETCH(QString, tileCamera);
-    QFETCH(int, maxTiles);
-    QFETCH(int, tileRoom);
+    QFETCH(bool, tilesShown);
     QFETCH(QString, camera);
     QFETCH(bool, tile);
     QFETCH(bool, hasCamera);
 
     _videoManager->_cameraAttached = [](const QString& name) { return name.startsWith(QLatin1String("QGC ")) && !name.contains(QLatin1String("Missing")); };
-    _videoManager->setTileRoom(tileRoom);
-    _facts->set(_videoSettings->maxVideoTiles(), maxTiles);
+    _videoManager->setTilesShown(tilesShown);
     _facts->set(_videoSettings->uvcTileCamera(), tileCamera);
     _facts->set(_videoSettings->videoSource(), videoSource);
     if (!camera.isEmpty()) {
@@ -489,7 +524,6 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     const auto third = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
-    _facts->set(_videoSettings->maxVideoTiles(), 2);
     _facts->set(_videoSettings->uvcTileCamera(), camera);
     _videoManager->_setAdvertisedStreams(
         {current.get(), nullptr, QStringLiteral("Main"), true}, {{second.get(), nullptr, QStringLiteral("Second"), true}, {third.get(), nullptr, QStringLiteral("Third"), true}});
@@ -500,11 +534,10 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     VideoStreamController* const cameraSource = _videoManager->_cameraSource;
     VideoStreamController* const primaryStream = _videoManager->primaryStream();
 
-    // The camera has the first of the two tiles, a stream the other.
+    // The camera has the first tile, the other streams the rest.
     QVERIFY(cameraSource->tile());
-    QCOMPARE(_videoManager->tileCount(), 2);
     QVERIFY(!_videoManager->isUvc());
-    QCOMPARE(_videoManager->_sources.size(), 3);
+    QCOMPARE(_videoManager->_sources.size(), 4);
     const VideoStreamController* const tileStream = _videoManager->_sources.last();
     QVERIFY(tileStream->goesWithMainPicture());
     _resetCounters();
@@ -527,24 +560,24 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     QVERIFY(_primary->active());
     QCOMPARE(_primary->activeChanges, 0);
     QCOMPARE(_primary->configChanges, 0);
-    QCOMPARE(_videoManager->_sources.size(), 3);
+    QCOMPARE(_videoManager->_sources.size(), 4);
     QVERIFY(!primaryStream->goesWithMainPicture());
     QCOMPARE(_videoManager->_sources.last(), tileStream);
     QVERIFY(!tileStream->goesWithMainPicture());
     QVERIFY(_videoManager->uvcCamera()->active());
 
-    // The camera stays the main picture without a row of tiles on screen, as in the picture-in-picture, where the
-    // other tiles' sources go: the stream it took the main picture from plays on, for its return.
-    _videoManager->setTileRoom(0);
+    // The camera stays the main picture while no tiles are shown, where the other tiles' sources
+    // go: the stream it took the main picture from plays on, for its return.
+    _videoManager->setTilesShown(false);
     _settle();
     QVERIFY(_videoManager->isUvc());
     QVERIFY(_videoManager->uvcCamera()->active());
     QVERIFY(primaryStream->tile());
     QVERIFY(_primary->active());
     QCOMPARE(_videoManager->_sources.size(), 2);
-    _videoManager->setTileRoom(4);
+    _videoManager->setTilesShown(true);
     _settle();
-    QCOMPARE(_videoManager->_sources.size(), 3);
+    QCOMPARE(_videoManager->_sources.size(), 4);
     QCOMPARE(_primary->activeChanges, 0);
 
     // The stream is selected in its turn: it is the main picture again, and the camera is back in its tile.
@@ -579,7 +612,7 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     verifyExpectedLogMessage();
     QVERIFY(_videoManager->isUvc());
     QVERIFY(primaryStream->tile());
-    QCOMPARE(_videoManager->_sources.size(), 3);
+    QCOMPARE(_videoManager->_sources.size(), 4);
 
     // It was of that camera: another one chosen for the tile plays in the tile.
     _videoManager->_cameraAttached = [](const QString&) { return true; };
@@ -1416,8 +1449,8 @@ void VideoManagerTest::_testRecordingKeepsTileSource()
     receiver->setRecording(true);
     _resetCounters();
 
-    // The tiles leave the screen for good, as when the map takes the video's place: the recording goes on.
-    _videoManager->setTileRoom(0);
+    // The tiles are hidden for good: the recording goes on.
+    _videoManager->setTilesShown(false);
     _settle();
     QCOMPARE(_videoManager->_sources.size(), 3);
     QCOMPARE(_videoManager->_sources.last(), source);

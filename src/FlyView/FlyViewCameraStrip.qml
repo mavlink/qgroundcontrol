@@ -8,7 +8,7 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.VideoManager
 
-/// Camera strip above the instrument values, left of the instrument panel: the state of the video, camera and gimbal as
+/// Camera strip below the toolbar, at the right edge: the state of the video, camera and gimbal as
 /// values captioned in a small font, side by side, then the buttons. Hidden while it has nothing to show. Clicking it
 /// opens the camera panel, at the tab of the value clicked.
 Rectangle {
@@ -62,9 +62,6 @@ Rectangle {
     readonly property real _smallMargins: ScreenTools.defaultFontPixelWidth / 2
     // As VideoFullScreenButton's
     readonly property real _buttonSize: Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
-
-    /// The strip's height, but for a message that wraps
-    readonly property real singleLineHeight: Math.max(heightReference.implicitHeight, _buttonSize) + (_smallMargins * 2)
 
     signal fullScreenToggled()
 

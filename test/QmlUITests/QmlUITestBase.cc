@@ -479,6 +479,22 @@ bool QmlUITestBase::clickItemFraction(const QString& objectName, qreal fractionX
     return _clickItemAt(item, fractionX, fractionY, objectName);
 }
 
+void QmlUITestBase::showMapInMainView()
+{
+    QQuickItem* const tiles = findItem(_rootItem, QStringLiteral("flyViewTiles"));
+    QVERIFY(tiles);
+    QVERIFY(clickButton(QStringLiteral("flyViewMapTile")));
+    QTRY_VERIFY_WITH_TIMEOUT(tiles->property("mapIsMain").toBool(), TestTimeout::mediumMs());
+}
+
+void QmlUITestBase::showVideoInMainView()
+{
+    QQuickItem* const tiles = findItem(_rootItem, QStringLiteral("flyViewTiles"));
+    QVERIFY(tiles);
+    QVERIFY(clickButton(QStringLiteral("flyViewVideoTile")));
+    QTRY_VERIFY_WITH_TIMEOUT(!tiles->property("mapIsMain").toBool(), TestTimeout::mediumMs());
+}
+
 QmlUITestBase::FlyViewGeoMap QmlUITestBase::flyViewGeoMap()
 {
     FlyViewGeoMap geoMap;

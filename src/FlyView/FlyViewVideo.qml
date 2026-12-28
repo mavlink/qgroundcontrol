@@ -4,17 +4,16 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.VideoManager
 
+/// The video in the Fly View's main view. Out of that, its source plays in a tile (FlyViewTiles).
 Item {
     id: root
 
-    property Item pipView
-    /// Height the Fly View toolbar covers at the top of the full-size video.
+    /// Whether the video has the main view.
+    property alias shown: videoStreaming.shown
+    /// Height the Fly View toolbar covers at the top of the video.
     property real topInset: 0
-    /// Width the Fly View's widgets cover at the top left of the full-size video.
-    property real leftInset: 0
-    /// Width the Fly View's widgets cover at the top right of the full-size video.
+    /// Width the Fly View's widgets cover at the top right of the video.
     property real rightInset: 0
-    property Item pipState: videoPipState
     /// The manager whose video the view shows.
     property VideoManager videoManager: QGroundControl.videoManager
     /// VideoView's camera, which the user has track what they point at.
@@ -30,30 +29,18 @@ Item {
 
     signal fullScreenToggled()
 
-    PipState {
-        id:         videoPipState
-        pipView:    root.pipView
-        isDark:     true
-
-        onStateChanged: {
-            if (videoPipState.state !== videoPipState.fullState) {
-                root.videoManager.fullScreen = false
-            }
-        }
-    }
+    visible: root.shown
 
     //-- Video Streaming
     VideoView {
         id:                 videoStreaming
         anchors.fill:       parent
-        useSmallFont:       root.pipState.state !== root.pipState.fullState
-        topInset:           root.pipState.state === root.pipState.fullState ? root.topInset : 0
-        leftInset:          root.pipState.state === root.pipState.fullState ? root.leftInset : 0
-        showTiles:          root.pipState.state === root.pipState.fullState
-        tilesRightInset:    root.rightInset
+        useSmallFont:       false
+        topInset:           root.topInset
+        rightInset:         root.rightInset
         videoManager:       root.videoManager
         showVideo:          root.videoManager.isStreamSource || root.videoManager.isUvc
-        interactive:        root.pipState.state === root.pipState.fullState
+        interactive:        root.shown
         onFullScreenToggled: root.fullScreenToggled()
 
         reportsHolds:       videoStreaming.showsVehicleVideo && onScreenGimbalController.available
@@ -96,20 +83,13 @@ Item {
         pictureMirrored:         root.videoManager.mainSource.pictureMirrored
     }
 
-    // Too small to read over the picture-in-picture, whose video they would hide
-    Item {
-        objectName:     "flyViewVideoObstacles"
+    ProximityRadarVideoView {
         anchors.fill:   parent
-        visible:        root.pipState.state !== root.pipState.pipState
+        vehicle:        QGroundControl.multiVehicleManager.activeVehicle
+    }
 
-        ProximityRadarVideoView{
-            anchors.fill:   parent
-            vehicle:        QGroundControl.multiVehicleManager.activeVehicle
-        }
-
-        ObstacleDistanceOverlayVideo {
-            id: obstacleDistance
-            showText: root.pipState.state === root.pipState.fullState
-        }
+    ObstacleDistanceOverlayVideo {
+        id: obstacleDistance
+        showText: true
     }
 }

@@ -16,6 +16,7 @@ qt_add_qml_module(
         OnScreenCameraTrackingController.qml
         PressHoldRing.qml
         TelemetryOverlayText.qml
+        TileNameLabel.qml
         UVCControlSlider.qml
         VideoDisplaySettingsGroup.qml
         VideoFullScreenButton.qml
@@ -28,7 +29,6 @@ qt_add_qml_module(
         VideoStreamOutput.qml
         VideoStreamStatsGroup.qml
         VideoTile.qml
-        VideoTiles.qml
         VideoView.qml
     NO_PLUGIN
 )

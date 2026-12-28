@@ -134,8 +134,6 @@ qt_add_qml_module(
         ParameterEditor.qml
         ParameterEditorDialog.qml
         PIDTuning.qml
-        PipState.qml
-        PipView.qml
         PreFlightCheckButton.qml
         PreFlightCheckGroup.qml
         PreFlightCheckModel.qml

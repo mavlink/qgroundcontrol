@@ -197,6 +197,7 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     Fact* const backend = SettingsManager::instance()->videoSettings()->videoBackend();
     VideoTestHelpers::FactRestorer restorer;
     restorer.set(backend, VideoSettings::VideoBackendGStreamer);
+    restorer.set(SettingsManager::instance()->videoSettings()->showAllStreams(), true);
 
     VideoManager videoManager;
     int receiverCount = 0;
@@ -208,7 +209,7 @@ void VideoManagerInitTest::_testBackendSettingReplacesReceivers()
     const QPointer<VideoReceiver> primary = videoManager.primaryStream()->receiver();
 
     // A stream shown in a tile, once the others have their receivers, gets one as well.
-    videoManager.setTileRoom(1);
+    videoManager.setTilesShown(true);
     const auto current = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     videoManager._setAdvertisedStreams({current.get(), nullptr, QString()}, {{other.get(), nullptr, QString()}});

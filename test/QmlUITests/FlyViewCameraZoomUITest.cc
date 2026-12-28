@@ -3,7 +3,6 @@
 #include <QtCore/QScopeGuard>
 #include <QtGui/QColor>
 #include <QtGui/QPointingDevice>
-#include <QtQml/QQmlProperty>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtQuickTest/quicktest.h>
@@ -54,17 +53,6 @@ void FlyViewCameraZoomUITest::_selectZoomCamera(Vehicle* vehicle, MavlinkCameraC
     QCOMPARE(cameraManager->currentCameraInstance(), camera);
 }
 
-void FlyViewCameraZoomUITest::_showVideoFullSize()
-{
-    const QString pipName = QStringLiteral("flyViewPipView");
-    QQuickItem* const pipView = findVisibleItem(_rootItem, pipName);
-    QVERIFY2(pipView, "PiP view not visible");
-    QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
-    const QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));
-    QVERIFY(mouseArea);
-    QTRY_VERIFY(mouseArea->property("enabled").toBool());
-}
-
 void FlyViewCameraZoomUITest::_lastZoomCommand(const MockLink* mockLink, int& zoomType, float& value)
 {
     mavlink_message_t message{};
@@ -92,7 +80,7 @@ void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
                         QVERIFY(control);
                         QVERIFY2(!control->isVisible(), "Zoom control shown while the map has the full view");
 
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         QVERIFY2(findVisibleItem(_rootItem, controlName), "Zoom control never shown with the full-size video");
                         VideoManager::instance()->setFullScreen(true);
                         QVERIFY2(findVisibleItem(_rootItem, controlName), "Zoom control hidden in full screen");
@@ -112,10 +100,7 @@ void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
                         videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
                         QTRY_VERIFY(control->isVisible());
 
-                        const QString pipName = QStringLiteral("flyViewPipView");
-                        QQuickItem* const pipView = findVisibleItem(_rootItem, pipName);
-                        QVERIFY(pipView);
-                        QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
+                        QVERIFY_NO_FAILURE(showMapInMainView());
                         QTRY_VERIFY(!control->isVisible());
                     });
 }
@@ -138,7 +123,7 @@ void FlyViewCameraZoomUITest::_testZoomButtonTapStepsAndHoldZoomsContinuously()
                     [this, buttonName, direction](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         MavlinkCameraControlInterface* camera = nullptr;
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         const QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
                         QVERIFY(button);
 
@@ -189,7 +174,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
                         // The video's mouse area handles presses only while the video has the full view
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));
 
                         QObject* const clickTimer = mouseArea->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
@@ -291,7 +276,7 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         MavlinkCameraControlInterface* camera = nullptr;
         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
         QTRY_VERIFY(vehicle->gimbalController()->activeGimbal());
-        QVERIFY_NO_FAILURE(_showVideoFullSize());
+        QVERIFY_NO_FAILURE(showVideoInMainView());
         QObject* const holdTimer = findItem(_rootItem, QStringLiteral("videoViewMouseArea"))->findChild<QObject*>(QStringLiteral("videoViewHoldTimer"));
         QVERIFY(holdTimer);
 
@@ -412,38 +397,26 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("flyViewFullScreenButton"));
                         QVERIFY(button);
                         const auto buttonRect = [button] { return sceneRect(button); };
 
-                        // The button ends the camera strip, above the instrument values. The camera's controls stay in the
-                        // other corner, also in full screen.
+                        // The button ends the camera strip, below the toolbar. The camera's controls stay below it, also in
+                        // full screen.
                         const QQuickItem* const cameraControl = findVisibleItem(_rootItem, QStringLiteral("photoVideoControl_photoModeButton"));
                         QVERIFY(cameraControl);
                         QGCCameraManager* const cameraManager = vehicle->cameraManager();
                         QTRY_COMPARE_GE(cameraManager->cameras()->count(), 2);
                         QVERIFY(QQuickTest::qWaitForPolish(_window));
-                        QCOMPARE_GT(buttonRect().top(), sceneRect(cameraControl).bottom());
-                        const QQuickItem* const strip = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
-                        const QQuickItem* const valuesBar = findVisibleItem(_rootItem, QStringLiteral("flyViewValuesBar"));
-                        QVERIFY(strip && valuesBar);
-                        const qreal valuesTop = valuesBar->mapToScene(QPointF()).y();
-                        QCOMPARE_LT(buttonRect().bottom(), valuesTop);
+                        QCOMPARE_LT(buttonRect().bottom(), sceneRect(cameraControl).top());
 
-                        // In full screen the strip moves down into the instruments' corner, from under the second
-                        // click, and the video tiles up into the toolbar's.
+                        // In full screen the strip moves up into the toolbar's place, from under the second click
                         const QQuickItem* const toolbarItem = findVisibleItem(_rootItem, QStringLiteral("toolbar_gpsIndicator"));
                         QVERIFY(toolbarItem);
                         const qreal toolbarCenterY = toolbarItem->mapToScene(toolbarItem->boundingRect().center()).y();
                         const QQuickItem* const guard = findItem(_rootItem, QStringLiteral("flyViewDoubleClickGuard"));
                         QVERIFY(guard);
-                        const QQuickItem* const tiles = findItem(_rootItem, QStringLiteral("videoViewTiles"));
-                        QVERIFY(tiles);
-                        const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
-                        QVERIFY(toolStrip);
-                        const qreal toolStripRight = sceneRect(toolStrip).right();
-                        const qreal edgeMargin = toolStrip->mapToScene(QPointF()).x();
                         const QRectF rect = buttonRect();
                         QRectF fullScreenRect;
                         for (const bool fullScreen : {true, false}) {
@@ -452,15 +425,10 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                             QTRY_VERIFY(!guard->isVisible());
                             QVERIFY(QQuickTest::qWaitForPolish(_window));
                             QVERIFY(cameraControl->isVisible());
-                            QCOMPARE_GT(buttonRect().top(), sceneRect(cameraControl).bottom());
-                            QCOMPARE(tiles->y() < toolbarCenterY, fullScreen);
-                            QCOMPARE(tiles->x(), fullScreen ? edgeMargin : toolStripRight + edgeMargin);
+                            QCOMPARE_LT(buttonRect().bottom(), sceneRect(cameraControl).top());
+                            QCOMPARE(buttonRect().top() < toolbarCenterY, fullScreen);
                             if (fullScreen) {
                                 fullScreenRect = buttonRect();
-                                QCOMPARE_GT(fullScreenRect.top(), valuesTop);
-                                const QRectF fullScreenStripRect = sceneRect(strip);
-                                QCOMPARE(_window->width() - fullScreenStripRect.right(), edgeMargin);
-                                QCOMPARE(_window->height() - fullScreenStripRect.bottom(), edgeMargin);
                             } else {
                                 QCOMPARE(buttonRect(), rect);
                             }
@@ -482,36 +450,32 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
                     });
 }
 
-void FlyViewCameraZoomUITest::_testCameraStripStaysClearOfInstrumentsAndPip()
+void FlyViewCameraZoomUITest::_testCameraStripAndTilesHaveTheirCorners()
 {
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         const QQuickItem* const strip = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
+                        const QQuickItem* const tiles = findVisibleItem(_rootItem, QStringLiteral("flyViewTiles"));
+                        const QQuickItem* const widgetLayer = findVisibleItem(_rootItem, QStringLiteral("flyViewWidgetLayer"));
                         const QQuickItem* const valuesBar = findVisibleItem(_rootItem, QStringLiteral("flyViewValuesBar"));
                         const QQuickItem* const instrumentPanel = findVisibleItem(_rootItem, QStringLiteral("flyViewInstrumentPanel"));
-                        QVERIFY(strip && valuesBar && instrumentPanel);
-                        QTRY_COMPARE_LT(sceneRect(strip).bottom(), sceneRect(valuesBar).top());
-                        QTRY_COMPARE(sceneRect(instrumentPanel).left() - sceneRect(strip).right(), sceneRect(valuesBar).top() - sceneRect(strip).bottom());
+                        QVERIFY(strip && tiles && widgetLayer && valuesBar && instrumentPanel);
+                        QTRY_COMPARE(sceneRect(strip).topRight(), sceneRect(widgetLayer).topRight());
+                        QTRY_COMPARE(sceneRect(tiles).bottomLeft(), sceneRect(widgetLayer).bottomLeft());
+                        QTRY_COMPARE_LT(sceneRect(tiles).right(), qMin(sceneRect(valuesBar).left(), sceneRect(instrumentPanel).left()));
+                        const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
+                        QVERIFY(toolStrip);
+                        QTRY_COMPARE_LT(sceneRect(toolStrip).bottom(), sceneRect(tiles).top());
 
-                        // As the window gets narrower the strip leaves out the storage rather than reach the map's
-                        // picture-in-picture, which is made large enough to stay level with it
-                        QQuickItem* const pipView = findVisibleItem(_rootItem, QStringLiteral("flyViewPipView"));
-                        QVERIFY(pipView);
-                        // Not setProperty(), which would keep the binding to the window's width
-                        QVERIFY(QQmlProperty::write(pipView, QStringLiteral("_pipSize"), _window->width() * 0.3));
-                        const QString freeName = QStringLiteral("flyViewCameraStrip_free");
-                        QVERIFY(findVisibleItem(_rootItem, freeName));
-                        const int windowWidth = _window->width();
-                        while (findVisibleItem(_rootItem, freeName, 0)) {
-                            QCOMPARE_LT(sceneRect(pipView).top(), sceneRect(strip).bottom());
-                            QCOMPARE_GT(_window->width(), windowWidth / 3);
-                            QVERIFY(setWindowWidth(_window->width() - 20));
-                            QVERIFY(QQuickTest::qWaitForPolish(_window));
-                            QCOMPARE_GT(sceneRect(strip).left(), sceneRect(pipView).right());
-                        }
+                        // Full screen hides the toolbar, whose place the strip takes
+                        VideoManager::instance()->setFullScreen(true);
+                        const QRectF windowRect(QPointF(0, 0), _window->size());
+                        QTRY_COMPARE_LT(sceneRect(strip).top(), sceneRect(widgetLayer).top());
+                        QTRY_COMPARE(windowRect.right() - sceneRect(strip).right(), sceneRect(strip).top());
+                        QTRY_COMPARE(sceneRect(tiles).left(), windowRect.bottom() - sceneRect(tiles).bottom());
                     });
 }
 
@@ -524,11 +488,11 @@ void FlyViewCameraZoomUITest::_testMultiVehiclePanelLeavesFullScreenButtonOverVi
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
                         MavlinkCameraControlInterface* camera = nullptr;
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         QVERIFY(connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); }).first);
                         QVERIFY2(acceptDialog(), "The notice of the second vehicle never shown");
 
-                        // The panel has the camera's controls, and the strip stays above the values, with only the video
+                        // The panel has the camera's controls, and the strip stays in the corner above it, with only the video
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("videoViewFullScreenButton"));
                         QVERIFY2(button, "No full screen button on the video");
                         const QQuickItem* const strip = findItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
@@ -538,19 +502,10 @@ void FlyViewCameraZoomUITest::_testMultiVehiclePanelLeavesFullScreenButtonOverVi
                                                     QStringLiteral("flyViewCameraStrip_settingsIcon"), QStringLiteral("flyViewFullScreenButton")}) {
                             QVERIFY2(!findVisibleItem(_rootItem, name, 0), qPrintable(name));
                         }
-                        const QQuickItem* const valuesBar = findVisibleItem(_rootItem, QStringLiteral("flyViewValuesBar"));
-                        const QQuickItem* const instrumentPanel = findVisibleItem(_rootItem, QStringLiteral("flyViewInstrumentPanel"));
-                        QVERIFY(valuesBar && instrumentPanel);
-                        QTRY_COMPARE_LT(sceneRect(strip).bottom(), sceneRect(valuesBar).top());
-                        QTRY_COMPARE(sceneRect(instrumentPanel).left() - sceneRect(strip).right(), sceneRect(valuesBar).top() - sceneRect(strip).bottom());
-
-                        // The video tiles start right of the tool strip
-                        const QQuickItem* const toolStrip = findVisibleItem(_rootItem, QStringLiteral("flyViewToolStrip"));
-                        QVERIFY(toolStrip);
-                        const QQuickItem* const tiles = findItem(_rootItem, QStringLiteral("videoViewTiles"));
-                        QVERIFY(tiles);
-                        QVERIFY(QQuickTest::qWaitForPolish(_window));
-                        QCOMPARE_GE(tiles->mapToScene(QPointF()).x(), sceneRect(toolStrip).right());
+                        const QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("flyViewTopRightPanel"));
+                        QVERIFY(panel);
+                        QTRY_COMPARE_LT(sceneRect(strip).bottom(), sceneRect(panel).top());
+                        QTRY_COMPARE_LT(sceneRect(strip).bottom(), sceneRect(button).top());
 
                         const QQuickItem* const guard = findItem(_rootItem, QStringLiteral("flyViewDoubleClickGuard"));
                         QVERIFY(guard);
@@ -593,7 +548,7 @@ void FlyViewCameraZoomUITest::_testTrackingButtonTogglesTrackingAlsoInFullScreen
                         QVERIFY(!findVisibleItem(_rootItem, buttonName, 0));
                         QTRY_VERIFY(!vehicle->isMavCommandPending(camera->compID(), MAV_CMD_CAMERA_TRACK_POINT));
 
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         QVERIFY2(findVisibleItem(_rootItem, buttonName), "Tracking button not in the camera strip");
                         const QQuickItem* const controlButton = findItem(_rootItem, QStringLiteral("photoVideoControl_trackingButton"));
                         QVERIFY(controlButton);
@@ -649,7 +604,7 @@ void FlyViewCameraZoomUITest::_testFullScreenReleasesVirtualJoysticks()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QVERIFY_NO_FAILURE(_showVideoFullSize());
+                        QVERIFY_NO_FAILURE(showVideoInMainView());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("flyViewFullScreenButton"));
                         QVERIFY(button);
                         const QList<QQuickItem*> pads = virtualJoystickPads(_rootItem);

@@ -113,20 +113,14 @@ This is meant to prevent issues where stale missions are unknowingly left on a v
 
 ### Display Video {#video_switcher}
 
-When video streaming is enabled, _QGroundControl_ will display the video stream for the currently selected vehicle in the "video switcher window" at the bottom left of the map.
-You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
+When video streaming is enabled, _QGroundControl_ shows the map and each video in a strip of tiles in the bottom left corner of the view, except for the one that fills the main view.
+Tap a tile to show it in the main view.
 
 ::: info
 Video streaming is configured/enabled in [Application Settings > Video](../settings_view/video.md).
 :::
 
-You can further configure video display using controls on the switcher:
-
-- Resize the switcher by dragging the icon in the top right corner.
-- Hide the switcher by pressing the toggle icon in the lower left.
-- Detach the video switcher window by pressing on the icon in its top left corner
-  (once detached, you can move and resize the window just like any other in your OS).
-  If you close the detached window the switcher will re-lock to the QGC Fly view.
+See [Tiles](video.md#video-tiles) for how to scroll, hide, resize and detach them.
 
 ### Record Video
 

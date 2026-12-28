@@ -21,7 +21,7 @@ private slots:
     void _testPinchOnFullSizeVideoStepsZoom();
     void _testHoldAndDragOnVideoMoveGimbal();
     void _testDoubleClickOnFullScreenButtonTogglesOnce();
-    void _testCameraStripStaysClearOfInstrumentsAndPip();
+    void _testCameraStripAndTilesHaveTheirCorners();
     void _testMultiVehiclePanelLeavesFullScreenButtonOverVideo();
     void _testFullScreenReleasesVirtualJoysticks();
     void _testTrackingButtonTogglesTrackingAlsoInFullScreen();
@@ -31,9 +31,6 @@ private:
     /// Makes MockLink's zoom camera the current camera of @p vehicle, once it has announced itself, and returns it in
     /// @p camera. Fails the test otherwise.
     void _selectZoomCamera(Vehicle* vehicle, MavlinkCameraControlInterface*& camera);
-
-    /// Swaps the map and the small video, so that the video has the full view. Fails the test otherwise.
-    void _showVideoFullSize();
 
     /// Decodes the zoom type (param1) and its level or direction (param2) of the last MAV_CMD_SET_CAMERA_ZOOM that
     /// @p mockLink received. Fails the test if there was none.

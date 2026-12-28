@@ -10,7 +10,7 @@ Configure video streaming and recording settings.
   plugged back in. On Android the list holds the cameras Android offers to apps: the device's own, as **Rear Camera**
   and **Front Camera**, and a USB camera, as **External Camera**, only on devices whose Android supports external
   cameras.
-- **USB Camera Tile** (while the source is a stream, unless **Video Tiles** is 0) — **None**, or an attached USB camera
+- **USB Camera Tile** (while the source is a stream) — **None**, or an attached USB camera
   to show in a [tile](../fly_view/video.md#video-tiles) beside the stream. It lists the cameras as **Source** does, and
   a selected camera likewise stays selected while it is unplugged. A camera chosen here starts in the tile, also when
   the one before it was made the main picture with a tap on its tile.
@@ -34,7 +34,7 @@ main picture or in a tile.
 
 When a MAVLink camera advertises its video stream, QGC plays that stream instead of the configured source. Your source
 and connection settings are left unchanged and apply again once no camera advertises a stream. The camera's other
-streams, and those of the vehicle's other cameras, play in [tiles](../fly_view/video.md#video-tiles).
+streams, and those of the vehicle's other cameras, can play in tiles: see [Video Tiles](#video-tiles).
 
 A stream its camera reports as rotated (by 90, 180 or 270 degrees) is shown turned clockwise by that angle, and so are
 the photos taken of it; recordings keep the stream as it arrives. With GStreamer and FFmpeg, an H.264 or H.265 stream
@@ -84,10 +84,6 @@ Connection settings vary by source type:
   tile, and is hidden while a camera's stream plays: a vehicle's camera reports the rotation of the streams it
   announces itself. The turn is on top of any the stream already carries, and a chosen aspect ratio is that of the
   picture before it: 16:9 turned by 90° is shown as 9:16. Photos follow; recordings keep the stream as it arrives.
-- **Video Tiles** — how many other video sources are shown in [tiles](../fly_view/video.md#video-tiles) beside the main
-  video: 0 to 4 (default: 3). 0 shows none. A video too narrow for that many shows as many as fit. Each tile takes a
-  network connection and a video decoder, of which tablets have few, and its stream takes bandwidth on the vehicle's
-  link.
 - **Disable Video Stream When Disarmed** — keep the video stream off, and stop any recording, while the active vehicle
   is disarmed: also for a vehicle that connects disarmed, and when this setting is turned on while it is disarmed. The
   vehicle's camera is asked to stop sending its video meanwhile, so the stream takes none of the link's bandwidth.
@@ -132,6 +128,20 @@ Connection settings vary by source type:
   NXP i.MX, `nvvidconv` on NVIDIA Jetson) and GStreamer's software converter (`videoconvertscale`) elsewhere. Name
   another element, such as `videoconvertscale`, when the board's converter shows the video wrongly; a name that isn't
   installed is ignored. It applies to the GStreamer backend only, and changing it restarts the video stream.
+
+## Video Tiles
+
+Which streams of the vehicle's MAVLink cameras are shown in [tiles](../fly_view/video.md#video-tiles) of the Fly View.
+Cameras aren't asked to send the streams that are left out, which saves bandwidth on the vehicle's link. You can still
+select them in the [camera tools](../fly_view/camera_tools.md).
+
+- **Show All Cameras** (default: on) — show the video of the vehicle's other cameras too. When off, only the current
+  camera's video is shown.
+- **Show All Streams of Each Camera** (default: off) — show every stream a camera offers, such as its zoom and thermal
+  streams. When off, only each camera's current stream is shown. Recordings and photos then have only that stream as well.
+
+With both off, only the main video is shown, and the USB camera if you chose one as **USB Camera Tile**. A stream that is
+being recorded stays until the recording ends.
 
 ## Video Display
 

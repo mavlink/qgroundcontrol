@@ -6,7 +6,7 @@ import QGroundControl
 Image {
     id: root
 
-    /// Small text, for a picture-in-picture view.
+    /// Small text, for a tile.
     property bool useSmallFont: true
     /// The manager whose reason for having no video is shown.
     property VideoManager videoManager: QGroundControl.videoManager

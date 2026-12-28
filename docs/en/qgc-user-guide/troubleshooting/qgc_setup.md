@@ -38,7 +38,7 @@ If using _Windows Defender_:
 
 ## Video Does Not Show {#video_troubleshooting}
 
-The [camera strip](../fly_view/camera_tools.md#camera-strip) above the Fly View instrument panel tells whether a stream arrives:
+The [camera strip](../fly_view/camera_tools.md#camera-strip) in the top right corner of the Fly View tells whether a stream arrives:
 click its **FPS** or **Video** value for the **Video** tab, which shows the bitrate, decoder, display path and packet loss of each stream
 (see [Video Statistics](../fly_view/video.md#video-statistics)).
 

@@ -32,7 +32,7 @@ VideoOutput {
     property VideoStreamController _registeredStream: null
     // Qt defect, seen in Qt 6.12.1: QQuickVideoOutput::itemChange() never calls QQuickItem::itemChange()
     // (qtmultimedia/src/multimediaquick/qquickvideooutput.cpp), so a VideoOutput emits no windowChanged and its own
-    // Window.window goes stale. Hence the parent's window; moving to another window (PiP pop-out) needs a
+    // Window.window goes stale. Hence the parent's window; moving to another window (a detached tile) needs a
     // re-registration. Once the minimum Qt has the fix, QGCQVideoSinkController can connect to windowChanged, and
     // _window, _completed and on_WindowChanged can go.
     readonly property QtObject _window: parent ? parent.Window.window : null
