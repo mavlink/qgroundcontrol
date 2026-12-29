@@ -35,6 +35,7 @@ struct UnitTestBase::ExpectedLogMessages
         QString category;
 
         bool matches(const TestLogMessage& message) const { return (message.type == type) && (message.category == category) && pattern.match(message.message).hasMatch(); }
+        bool operator==(const Entry&) const = default;
     };
 
     struct PendingExpectation
@@ -43,7 +44,12 @@ struct UnitTestBase::ExpectedLogMessages
         qsizetype startIndex = 0;
     };
 
+    /// The line that a failure shows for @a message, or an empty string if @a ignored covers it
+    static QString describeUnlessIgnored(const TestLogMessage& message, const QList<Entry>& ignored);
+
     QList<Entry> ignored;
+    /// What any test function so far has ignored. Such a message can also arrive after that function's cleanup()
+    QList<Entry> ignoredInSuite;
     QList<PendingExpectation> pending;
     QSet<qsizetype> consumedMessageIndices;
 };
@@ -310,7 +316,11 @@ void UnitTestBase::ignoreLogMessage(const char* category, QtMsgType type, const 
     Q_ASSERT_X(category && *category != '\0', "ignoreLogMessage",
                "category must not be empty — use the exact Qt logging category string (e.g. "
                "\"Utilities.QGCFileHelper\")");
-    _expectedLogMessages->ignored.append({type, pattern, QString::fromLatin1(category)});
+    const ExpectedLogMessages::Entry entry{type, pattern, QString::fromLatin1(category)};
+    _expectedLogMessages->ignored.append(entry);
+    if (!_expectedLogMessages->ignoredInSuite.contains(entry)) {
+        _expectedLogMessages->ignoredInSuite.append(entry);
+    }
 }
 
 void UnitTestBase::init()
@@ -364,7 +374,7 @@ void UnitTestBase::cleanup()
     QString strictDetails;
     for (qsizetype i = 0; i < allMsgs.size(); ++i) {
         if (!_expectedLogMessages->consumedMessageIndices.contains(i)) {
-            strictDetails += describeUnlessIgnored(allMsgs[i]);
+            strictDetails += ExpectedLogMessages::describeUnlessIgnored(allMsgs[i], _expectedLogMessages->ignored);
         }
     }
 
@@ -395,7 +405,7 @@ void UnitTestBase::failOnSuiteMessages()
     {
         const QMutexLocker locker(&s_suiteMessagesMutex);
         for (const TestLogMessage& message : std::as_const(*s_suiteMessages)) {
-            unexpected += describeUnlessIgnored(message);
+            unexpected += ExpectedLogMessages::describeUnlessIgnored(message, _expectedLogMessages->ignoredInSuite);
         }
     }
     if (!unexpected.isEmpty()) {
@@ -403,9 +413,9 @@ void UnitTestBase::failOnSuiteMessages()
     }
 }
 
-QString UnitTestBase::describeUnlessIgnored(const TestLogMessage& message) const
+QString UnitTestBase::ExpectedLogMessages::describeUnlessIgnored(const TestLogMessage& message, const QList<Entry>& ignored)
 {
-    for (const auto& entry : std::as_const(_expectedLogMessages->ignored)) {
+    for (const Entry& entry : ignored) {
         if (entry.matches(message)) {
             return {};
         }

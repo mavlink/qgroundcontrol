@@ -256,14 +256,11 @@ protected:
     /// That pairing provides a stronger assertion and avoids masking regressions.
     void ignoreLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern);
 
-    /// The line that a failure shows for @a message, or an empty string if an ignoreLogMessage() call covers it
-    QString describeUnlessIgnored(const TestLogMessage& message) const;
-
     /// Forget what recordSuiteMessage() kept of an earlier suite
     static void clearSuiteMessages();
 
-    /// Fails cleanupTestCase() on the messages that recordSuiteMessage() kept, but for those that the last test function
-    /// ignored
+    /// Fails cleanupTestCase() on the messages that recordSuiteMessage() kept, but for those that a test function of the
+    /// suite ignored
     void failOnSuiteMessages();
 
     /// Clear the captured messages and start capturing

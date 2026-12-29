@@ -1,6 +1,27 @@
 #include "UnitTestLogExpectationTest.h"
 
+#include <utility>
+
 #include <QtCore/QRegularExpression>
+
+#include "QGCLoggingCategory.h"
+
+QGC_LOGGING_CATEGORY(UnitTestLogExpectationTestLog, "Test.UnitTestLogExpectationTest")
+
+void UnitTestLogExpectationTest::cleanup()
+{
+    UnitTest::cleanup();
+    if (std::exchange(_logAfterCleanup, false)) {
+        qCWarning(UnitTestLogExpectationTestLog) << "ignored after cleanup";
+    }
+}
+
+// cleanupTestCase() fails the suite if only what the last function ignores counts, so this can't be the last one
+void UnitTestLogExpectationTest::_testIgnoredMessageAfterCleanup()
+{
+    ignoreLogMessage("Test.UnitTestLogExpectationTest", QtWarningMsg, QRegularExpression(QStringLiteral("^ignored after cleanup$")));
+    _logAfterCleanup = true;
+}
 
 void UnitTestLogExpectationTest::_testExpectVerifySingleMessage()
 {
