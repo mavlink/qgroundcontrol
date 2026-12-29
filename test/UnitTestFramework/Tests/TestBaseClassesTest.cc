@@ -9,6 +9,7 @@
 #include "MissionController.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "RemoteIDManager.h"
 #include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
 #include "UnitTestLabels.h"
@@ -18,29 +19,27 @@
 
 void TestBaseClassesTest::_testVehicleTestDerived()
 {
-    // Create an instance of our simple derived class
     SimpleVehicleTest vehicleTest;
-    // Use public wrapper to initialize
-    vehicleTest.doInit();
-    // Verify the vehicle was connected
+    QVERIFY_NO_FAILURE(vehicleTest.doInit());
     QVERIFY2(vehicleTest.wasInitCalled(), "init() should have been called");
     QVERIFY2(vehicleTest.hadVehicle(), "Vehicle should have been connected during init");
-    QVERIFY(vehicleTest.vehicle() != nullptr);
-    QVERIFY(vehicleTest.mockLink() != nullptr);
-    // Verify vehicle properties
-    QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
-    // What the dump of a failed test says about the vehicle
     Vehicle* const connected = vehicleTest.vehicle();
+    QVERIFY(connected);
+    QVERIFY(vehicleTest.mockLink());
+    QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
+
+    // Exercise the fixture's headless GPS warning policy even when the test finishes before the first Remote ID tick.
+    QVERIFY(QMetaObject::invokeMethod(connected->remoteIDManager(), "_sendMessages", Qt::DirectConnection));
+
+    // What the dump of a failed test says about the vehicle
     connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
     const QString context = vehicleTest.doFailureContextSummary();
     for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
         QVERIFY2(context.contains(expected), qPrintable(context));
     }
-    // Cleanup using public wrapper
-    vehicleTest.doCleanup();
+    QVERIFY_NO_FAILURE(vehicleTest.doCleanup());
     QVERIFY(vehicleTest.wasCleanupCalled());
-    // Vehicle should be disconnected after cleanup
-    QVERIFY(vehicleTest.vehicle() == nullptr);
+    QVERIFY(!vehicleTest.vehicle());
 }
 
 void TestBaseClassesTest::_testOfflineMissionTestDerived()

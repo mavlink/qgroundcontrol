@@ -276,6 +276,11 @@ void UnitTest::init()
     _initCalled = true;
     UnitTestBase::init();
 
+    // A fixture driven directly by another test never gets its own initTestCase().
+    if (!_unitTestRun) {
+        _ignoreEnvironmentMessages();
+    }
+
     // Per-test settings isolation. QGCApplication clears settings once at process startup
     // when running unit tests, but every test function of a class shares that one process,
     // so persisted QSettings values written by one test function (or left over from a prior
