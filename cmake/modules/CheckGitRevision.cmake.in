@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+
+# Unlike a required Ninja input, a depfile entry may disappear. The configure-time glob then
+# switches the build to tracking the branch ref directly.
+string(REPLACE "$" "$$" _path "@_reflog@")
+string(REPLACE "#" "\\#" _path "${_path}")
+string(REPLACE " " "\\ " _path "${_path}")
+file(WRITE "@_depfile@" "qgc_version.cc: ${_path}\n")
+
+set(_script "@CMAKE_CURRENT_FUNCTION_LIST_DIR@/GitRevision.cmake")
+if(NOT EXISTS "@_reflog@"
+   OR NOT EXISTS "${_script}"
+   OR NOT EXISTS "@CMAKE_SOURCE_DIR@/src/qgc_version.cc.in"
+   OR NOT EXISTS "@CMAKE_CURRENT_FUNCTION_LIST_DIR@/../install/RevisionFile.cmake"
+)
+    return()
+endif()
+
+set(QGC_BINARY_DIR "@CMAKE_BINARY_DIR@")
+set(QGC_REVISION_FILES "@_files@")
+set(GIT_EXECUTABLE "@GIT_EXECUTABLE@")
+set(QGC_STABLE_BUILD "@QGC_STABLE_BUILD@")
+include("${_script}")

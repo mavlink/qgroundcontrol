@@ -180,3 +180,25 @@ _qgc_git(update-ref HEAD HEAD~1)
 _qgc_expect_versions("v9.8.7-dev-1-gHASH 9.8.7 1" "on a stable build after the marker")
 file(STRINGS "${_build}/qgc_version.cc" _stable_date REGEX "QGC_APP_DATE")
 qgc_test_assert_streq("Stable builds use the tag date" "${_date_line}" "${_stable_date}")
+
+if(_ninja)
+    file(RENAME "${_git_dir}/logs/HEAD" "${WORK_DIR}/saved-log")
+    _qgc_expect_versions("v9.8.7-dev-1-gHASH 9.8.7 1" "without a HEAD reflog")
+    file(RENAME "${WORK_DIR}/saved-log" "${_git_dir}/logs/HEAD")
+    _qgc_expect_versions("v9.8.7-dev-1-gHASH 9.8.7 1" "after restoring the reflog")
+
+    # Simulate switching to a branch that predates the generated version source.
+    file(
+        WRITE "${_repo}/CMakeLists.txt"
+        [=[
+cmake_minimum_required(VERSION 3.25)
+project(OlderBranch LANGUAGES NONE)
+file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "older branch")
+]=]
+    )
+    file(REMOVE "${_repo}/src/qgc_version.cc.in")
+    _qgc_commit(older)
+    execute_process(COMMAND "${CMAKE_COMMAND}" --build "${_build}" COMMAND_ERROR_IS_FATAL ANY)
+    file(READ "${_build}/version.txt" _version)
+    qgc_test_assert_streq("Reconfigured after switching branches" "older branch" "${_version}")
+endif()

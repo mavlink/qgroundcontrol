@@ -122,14 +122,15 @@ function(qgc_add_version_source target)
     )
 
     get_property(_files GLOBAL PROPERTY QGC_REVISION_FILES)
-    set(_templates "${_files}")
-    list(TRANSFORM _templates APPEND ".in")
-    set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/GitRevision.cmake")
+    # Ninja updates these outputs before reconfiguring, even on a checkout that removes GitRevision.cmake.
+    set(_check "${CMAKE_BINARY_DIR}/CheckGitRevision.cmake")
+    set(_depfile "${CMAKE_BINARY_DIR}/qgc_version.cc.d")
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/CheckGitRevision.cmake.in" "${_check}" @ONLY)
     add_custom_command(
         OUTPUT "${_source}" "${_version}" ${_files}
-        COMMAND "${CMAKE_COMMAND}" "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}" "-DQGC_BINARY_DIR=${CMAKE_BINARY_DIR}" "-DQGC_STABLE_BUILD=${QGC_STABLE_BUILD}"
-                "-DQGC_REVISION_FILES=${_files}" -P "${_script}"
-        DEPENDS ${_reflog} ${_templates} "${_script}" "${CMAKE_SOURCE_DIR}/src/qgc_version.cc.in"
+        COMMAND "${CMAKE_COMMAND}" -P "${_check}"
+        DEPENDS "${_check}"
+        DEPFILE "${_depfile}"
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         COMMENT "Updating Git revision"
         VERBATIM
