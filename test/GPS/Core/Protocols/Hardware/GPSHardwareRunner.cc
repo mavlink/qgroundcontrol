@@ -677,11 +677,11 @@ int run(const Options& options)
     if (scripted) {
         receiver = std::make_unique<UBXReceiverModel>(options.model == "f9p" ? UBXReceiverModel::Receiver::F9P : UBXReceiverModel::Receiver::M8PBase, scriptedClock);
         auto peer = std::make_unique<ScriptedReceiver>(stop, receiver.get());
+        // Advance protocol deadlines with the scripted receiver. The watchdog and observation window still use wall time.
+        peer->setClock(&scriptedClock);
+        driverClock = scriptedClock.source();
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(options.config.base.mode)) {
-            // Deliver delayed NAV-PVT on the same clock as the driver's restart and position deadlines.
             receiver->restartPositions = {{.position = {47.4, 8.5, 500}}};
-            peer->setClock(&scriptedClock);
-            driverClock = scriptedClock.source();
         }
         link = recorded(std::move(peer));
         if (options.fault == "survey-running" || options.fault == "survey-complete") {
@@ -929,14 +929,14 @@ int run(const Options& options)
                 cancellation.start();
                 int receiveCalls = 0;
                 GPSReceiveResult result;
+                // The watchdog can request a stop between calls. Let the driver report cancellation on the next receive.
                 do {
                     result = driver.receiveOutcome(2000ms);
                     ++receiveCalls;
                     if (recordReceive(result)) {
                         break;
                     }
-                } while (result.error != GPSProtocolError::Cancelled && !stop.isCancelled() && !evidence.fatalError() &&
-                         cancellation.elapsed() < options.cancelAfterMs + options.cancelSlackMs);
+                } while (result.error != GPSProtocolError::Cancelled && !evidence.fatalError() && cancellation.elapsed() < options.cancelAfterMs + options.cancelSlackMs);
                 const qint64 cancelMs = cancellation.elapsed();
                 operationDeadline.store(0);
                 const bool timely = !receiveFailed && stop.isCancelled() && !evidence.fatalError() && cancelMs < options.cancelAfterMs + options.cancelSlackMs;
