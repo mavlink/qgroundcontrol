@@ -370,6 +370,38 @@ function(qgc_apply_moccache)
     endif()
 endfunction()
 
+# Finds the program of the imported tool target, which may already be the launcher named launcher, and the
+# properties that hold its location.
+function(_qgc_get_imported_tool target launcher out_location out_properties)
+    set(_properties IMPORTED_LOCATION)
+    get_target_property(_configs ${target} IMPORTED_CONFIGURATIONS)
+    if(_configs)
+        foreach(_config IN LISTS _configs)
+            list(APPEND _properties IMPORTED_LOCATION_${_config})
+        endforeach()
+    endif()
+
+    set(_tool "")
+    foreach(_property IN LISTS _properties)
+        get_target_property(_location ${target} ${_property})
+        if(_location
+           AND NOT _location MATCHES "/${launcher}(\\.cmd)?$"
+           AND EXISTS "${_location}"
+        )
+            set(_tool "${_location}")
+            break()
+        endif()
+    endforeach()
+    set(${out_location}
+        "${_tool}"
+        PARENT_SCOPE
+    )
+    set(${out_properties}
+        "${_properties}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # ----------------------------------------------------------------------------
 # qgc_config_rcc_launcher
 # Routes Qt6::rcc through a launcher that:
@@ -385,25 +417,7 @@ function(qgc_config_rcc_launcher)
         return()
     endif()
 
-    set(_location_properties IMPORTED_LOCATION)
-    get_target_property(_configs Qt6::rcc IMPORTED_CONFIGURATIONS)
-    if(_configs)
-        foreach(_config IN LISTS _configs)
-            list(APPEND _location_properties IMPORTED_LOCATION_${_config})
-        endforeach()
-    endif()
-
-    set(_real_rcc "")
-    foreach(_property IN LISTS _location_properties)
-        get_target_property(_location Qt6::rcc ${_property})
-        if(_location
-           AND NOT _location MATCHES "/rcc-launcher(\\.cmd)?$"
-           AND EXISTS "${_location}"
-        )
-            set(_real_rcc "${_location}")
-            break()
-        endif()
-    endforeach()
+    _qgc_get_imported_tool(Qt6::rcc rcc-launcher _real_rcc _location_properties)
     if(NOT _real_rcc)
         message(STATUS "QGC: rcc not found - rcc launcher not used")
         return()
@@ -429,4 +443,97 @@ function(qgc_config_rcc_launcher)
         set_property(TARGET Qt6::rcc PROPERTY ${_property} "${_launcher}")
     endforeach()
     message(STATUS "QGC: Using rcc launcher (${_real_rcc})")
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_config_qmlcachegen_launcher
+# Makes qmlcachegen wait for the type descriptions and QML files of every module. Qt has it wait for its own
+# module's only, and it compiles less of a file to C++, without an error, when those of an import are missing.
+# Every qmlcachegen step depends on the program it runs, so Qt6::qmlcachegen becomes a launcher that the build
+# creates after them (qgc_order_qmlcachegen). Ninja only: it orders steps of different directories by file.
+# Must be called after find_package(Qt6) and before the first QML module.
+# ----------------------------------------------------------------------------
+function(qgc_config_qmlcachegen_launcher)
+    if(QT_QML_NO_CACHEGEN
+       OR NOT TARGET Qt6::qmlcachegen
+       OR NOT CMAKE_GENERATOR MATCHES "Ninja"
+    )
+        return()
+    endif()
+
+    _qgc_get_imported_tool(Qt6::qmlcachegen qmlcachegen-launcher _real_qmlcachegen _location_properties)
+    if(NOT _real_qmlcachegen)
+        message(STATUS "QGC: qmlcachegen not found - qmlcachegen launcher not used")
+        return()
+    endif()
+
+    set(_script "")
+    _qgc_script_run(_script "\"${_real_qmlcachegen}\"")
+    _qgc_write_script(_template qmlcachegen-launcher-template "${_script}")
+    string(REPLACE "qmlcachegen-launcher-template" "qmlcachegen-launcher" _launcher "${_template}")
+
+    foreach(_property IN LISTS _location_properties)
+        set_property(TARGET Qt6::qmlcachegen PROPERTY ${_property} "${_launcher}")
+    endforeach()
+    set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE "${_template}")
+    set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER "${_launcher}")
+endfunction()
+
+# Appends the files that qmlcachegen reads from the QML modules in directory and below.
+function(_qgc_get_qml_module_files directory out_var)
+    set(_files "")
+    get_property(
+        _targets
+        DIRECTORY "${directory}"
+        PROPERTY BUILDSYSTEM_TARGETS
+    )
+    foreach(_target IN LISTS _targets)
+        get_target_property(_types ${_target} QT_QML_MODULE_PLUGIN_TYPES_FILE)
+        if(_types)
+            list(APPEND _files "${_types}")
+        endif()
+        if(TARGET ${_target}_copy_qml)
+            # The stamp of the step that copies the module's QML files next to its qmldir
+            get_target_property(_binary_dir ${_target} BINARY_DIR)
+            list(APPEND _files "${_binary_dir}/.qt/${_target}_qml.txt")
+        endif()
+    endforeach()
+
+    get_property(
+        _subdirectories
+        DIRECTORY "${directory}"
+        PROPERTY SUBDIRECTORIES
+    )
+    foreach(_subdirectory IN LISTS _subdirectories)
+        _qgc_get_qml_module_files("${_subdirectory}" _files_below)
+        list(APPEND _files ${_files_below})
+    endforeach()
+    set(${out_var}
+        "${_files}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# Creates the qmlcachegen launcher after the files of all QML modules, which must exist by now. The copy leaves an
+# unchanged launcher alone, so a changed type doesn't compile every QML file again.
+function(qgc_order_qmlcachegen)
+    get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
+    get_property(_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
+    if(NOT _launcher)
+        return()
+    endif()
+
+    _qgc_get_qml_module_files("${CMAKE_SOURCE_DIR}" _module_files)
+    add_custom_command(
+        OUTPUT "${_launcher}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_template}" "${_launcher}"
+        DEPENDS "${_template}" ${_module_files}
+        COMMENT "Creating the qmlcachegen launcher"
+        VERBATIM
+    )
+    add_custom_target(
+        qgc_qmlcachegen_launcher
+        DEPENDS "${_launcher}"
+        COMMENT "Preparing qmlcachegen"
+    )
 endfunction()

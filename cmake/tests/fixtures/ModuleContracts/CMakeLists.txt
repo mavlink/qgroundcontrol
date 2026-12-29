@@ -520,6 +520,61 @@ if(TEST_CASE MATCHES "^helpers-")
                 message(FATAL_ERROR "rcc launcher arguments with zstd: ${_arguments}")
             endif()
         endif()
+    elseif(TEST_CASE STREQUAL "helpers-qmlcachegen-launcher")
+        # CMake stands in for qmlcachegen so the launcher can be executed.
+        add_executable(Qt6::qmlcachegen IMPORTED)
+        set_target_properties(
+            Qt6::qmlcachegen
+            PROPERTIES
+                IMPORTED_LOCATION "${CMAKE_COMMAND}"
+        )
+        # The files of a stand-in QML module, which the launcher must be created after
+        set(_module_files "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes" "${CMAKE_CURRENT_BINARY_DIR}/.qt/module_qml.txt")
+        foreach(_file IN LISTS _module_files)
+            add_custom_command(
+                OUTPUT "${_file}"
+                COMMAND "${CMAKE_COMMAND}" -E touch "${_file}"
+                COMMENT "Creating ${_file}"
+            )
+        endforeach()
+        add_custom_target(
+            module
+            DEPENDS ${_module_files}
+            COMMENT "Stand-in QML module"
+        )
+        set_target_properties(
+            module
+            PROPERTIES
+                QT_QML_MODULE_PLUGIN_TYPES_FILE "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes"
+        )
+        add_custom_target(module_copy_qml COMMENT "Stand-in QML file copy")
+
+        qgc_config_qmlcachegen_launcher()
+        qgc_order_qmlcachegen()
+
+        get_target_property(_launcher Qt6::qmlcachegen IMPORTED_LOCATION)
+        if(NOT CMAKE_GENERATOR MATCHES "Ninja")
+            if(NOT _launcher STREQUAL CMAKE_COMMAND)
+                message(FATAL_ERROR "The launcher needs Ninja, but replaced qmlcachegen: ${_launcher}")
+            endif()
+            return()
+        endif()
+        if(NOT _launcher MATCHES "/qmlcachegen-launcher(\\.cmd)?$" OR EXISTS "${_launcher}")
+            message(FATAL_ERROR "qmlcachegen is not a launcher that the build creates: ${_launcher}")
+        endif()
+        _qgc_get_qml_module_files("${CMAKE_CURRENT_SOURCE_DIR}" _found)
+        if(NOT _found STREQUAL _module_files)
+            message(FATAL_ERROR "The launcher waits for \"${_found}\" instead of \"${_module_files}\"")
+        endif()
+        get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
+        execute_process(
+            COMMAND "${_template}" -E echo "one argument" two
+            RESULT_VARIABLE _result
+            OUTPUT_VARIABLE _arguments
+        )
+        if(NOT _result EQUAL 0 OR NOT _arguments STREQUAL "one argument two\n")
+            message(FATAL_ERROR "qmlcachegen launcher arguments: ${_arguments}")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-big-resources")
         # Stand-in for Qt: two-pass resources create a pass-1 object library unless Qt falls back (Xcode for iOS).
         function(qt_add_resources target resource_name)

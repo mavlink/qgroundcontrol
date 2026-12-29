@@ -80,7 +80,8 @@ ColumnLayout {
             onActivated: index => {
                 root._customRequested = index === root._rates.length
                 if (index >= 0 && index < root._rates.length)
-                    root.baudFact.rawValue = root._rates[index]
+                    // Without Number(), qmlcachegen 6.12.1 generates C++ that doesn't compile
+                    root.baudFact.rawValue = root._rates[Number(index)]
             }
         }
     }

@@ -145,11 +145,9 @@ project(
 
 # Ninja otherwise makes each custom command (rcc, Qt metatypes and type registration) wait for every target its
 # target links, which runs the libraries, the tests and the application one after another. Commands must therefore
-# list the files they read in DEPENDS: a target name alone no longer orders them. Android keeps the default: Qt's
-# APK step orders itself after the binary copy only through a utility target, so it would package a partial copy.
-if(NOT ANDROID)
-    set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY ON)
-endif()
+# list the files they read in DEPENDS: a target name alone no longer orders them. The end of this file restores the
+# default for Qt's APK steps.
+set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY ON)
 
 # ============================================================================
 # CMake & Build System Configuration
@@ -313,6 +311,7 @@ if(QGC_USE_MOCCACHE)
 endif()
 
 qgc_config_rcc_launcher()
+qgc_config_qmlcachegen_launcher()
 
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
@@ -592,6 +591,7 @@ if(LINUX)
 endif()
 
 qgc_apply_moccache()
+qgc_order_qmlcachegen()
 
 get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
 if(_moccache_launcher
@@ -614,3 +614,9 @@ include(Install)
 # ============================================================================
 
 include(PrintSummary)
+
+# Qt adds the APK steps after this file. They order themselves after the binary copy only through a utility target, so
+# with explicit dependencies they would package a partial copy.
+if(ANDROID)
+    set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)
+endif()
