@@ -30,6 +30,13 @@
 #include "Transport/Support/PseudoTerminal.h"
 #endif
 
+namespace {
+
+// The empty label makes the lookup fail at once, without waiting for the machine's DNS server
+const QString kUnresolvableHost = QStringLiteral("drone..invalid");
+
+}  // namespace
+
 void LinkManagerTest::init()
 {
     CommsTest::init();
@@ -296,11 +303,11 @@ void LinkManagerTest::_testLinkActiveStableAcrossReconnect()
 void LinkManagerTest::_testUdpUnresolvedHostFailsConnect()
 {
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdp"));
-    udpConfig->addHost(QStringLiteral("drone.invalid"), 14550);
+    udpConfig->addHost(kUnresolvableHost, 14550);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
 
-    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
-    expectAppMessage(QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
+    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host: drone\\.\\.invalid")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Could not resolve host: drone\\.\\.invalid")));
     QVERIFY(linkManager()->createConnectedLink(config));
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -313,7 +320,7 @@ void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 {
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdpAllowed"));
     udpConfig->setRequireResolvedHosts(false);
-    udpConfig->addHost(QStringLiteral("drone.invalid"), 14550);
+    udpConfig->addHost(kUnresolvableHost, 14550);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
 
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host")));
@@ -417,13 +424,13 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
     mavlinkSettings->forwardMavlink()->setRawValue(true);
     expectAppMessage(QRegularExpression(QStringLiteral("Restart application")));
-    mavlinkSettings->forwardMavlinkHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkHostName()->setRawValue(kUnresolvableHost + QStringLiteral(":14445"));
     verifyExpectedLogMessage();
 
     const auto forwardingConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingLinkName); };
     QVERIFY(forwardingConfigs().isEmpty());
 
-    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone.invalid"));
+    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone\\.\\.invalid"));
     expectLogMessage("Comms.UDPLink", QtWarningMsg, unresolved);
     expectAppMessage(unresolved);
     linkManager()->_addMAVLinkForwardingLink();
@@ -461,12 +468,12 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
 void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 {
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(kUnresolvableHost + QStringLiteral(":14445"));
 
     const auto supportConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingSupportLinkName); };
     QVERIFY(supportConfigs().isEmpty());
 
-    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone.invalid"));
+    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone\\.\\.invalid"));
     for (int attempt = 0; attempt < 2; attempt++) {
         expectLogMessage("Comms.UDPLink", QtWarningMsg, unresolved);
         expectAppMessage(unresolved);
