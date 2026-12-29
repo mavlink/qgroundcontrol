@@ -15,6 +15,7 @@ protected:
 
 public:
     QString attribution() const final;
+    Fact* tokenSetting() const final;
     bool isConfigured() const override;
 
 private:

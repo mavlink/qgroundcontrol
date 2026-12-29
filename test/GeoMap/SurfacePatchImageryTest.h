@@ -16,4 +16,5 @@ private slots:
     void _tilesTheServerDoesNotHaveAreNotAskedForAgain();
     void _importedTilesShowAtOnce();
     void _changedSourceShowsItsTilesOnly();
+    void _enteredTokenLoadsTheTilesInView();
 };

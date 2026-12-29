@@ -58,6 +58,9 @@ public:
     /// of each source have hashes of their own (UrlFactory::sourceSuffix).
     virtual QList<Fact*> sourceSettings() const { return {}; }
 
+    /// The setting of the access token that the server asks for. Null if it asks for none.
+    virtual Fact* tokenSetting() const { return nullptr; }
+
     /// False while a setting that every tile address needs, as an access token, is empty
     virtual bool isConfigured() const { return true; }
 

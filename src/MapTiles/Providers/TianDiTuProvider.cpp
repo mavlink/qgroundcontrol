@@ -3,9 +3,14 @@
 #include "AppSettings.h"
 #include "SettingsManager.h"
 
+Fact* TianDiTuProvider::tokenSetting() const
+{
+    return SettingsManager::instance()->appSettings()->tiandituToken();
+}
+
 bool TianDiTuProvider::isConfigured() const
 {
-    return !SettingsManager::instance()->appSettings()->tiandituToken()->rawValue().toString().isEmpty();
+    return !tokenSetting()->rawValue().toString().isEmpty();
 }
 
 QString TianDiTuProvider::_getURL(int x, int y, int zoom) const
@@ -14,6 +19,6 @@ QString TianDiTuProvider::_getURL(int x, int y, int zoom) const
     if (!isConfigured()) {
         return QString();
     }
-    const QString tiandituToken = SettingsManager::instance()->appSettings()->tiandituToken()->rawValue().toString();
+    const QString tiandituToken = tokenSetting()->rawValue().toString();
     return _mapUrl.arg(_getServerNum(x, y, 8)).arg(tiandituToken).arg(_mapType).arg(x).arg(y).arg(zoom);
 }

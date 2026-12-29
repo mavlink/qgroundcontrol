@@ -341,4 +341,28 @@ void SurfacePatchImageryTest::_changedSourceShowsItsTilesOnly()
     QTRY_COMPARE_WITH_TIMEOUT(rowsOfColor(model, Qt::blue), model.rowCount(), TestTimeout::mediumMs());
 }
 
+void SurfacePatchImageryTest::_enteredTokenLoadsTheTilesInView()
+{
+    Fact* const token = SettingsManager::instance()->appSettings()->tiandituToken();
+    token->setRawValue(QString());
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.body = UnitTestTileGenerator::syntheticImageTileData();
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("access token is not set")));
+    attach(model, scene, camera);
+    model.setMapType(QStringLiteral("TianDiTu Road"));
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(rowsWithImage(model), 0);
+
+    token->setRawValue(QStringLiteral("token"));
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
+}
+
 UT_REGISTER_TEST(SurfacePatchImageryTest)

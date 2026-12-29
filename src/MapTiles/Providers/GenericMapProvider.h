@@ -117,6 +117,7 @@ public:
     {}
 
     QString attribution() const final { return QStringLiteral("© openAIP (CC BY-NC 4.0)"); }
+    Fact* tokenSetting() const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -266,6 +267,7 @@ protected:
 public:
     int maximumZoom() const final { return 19; }
     QString attribution() const final { return QStringLiteral("© VWorld"); }
+    Fact* tokenSetting() const final;
     bool isConfigured() const final;
 
 private:

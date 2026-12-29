@@ -33,9 +33,14 @@ QString LINZBasemapMapProvider::_getURL(int x, int y, int zoom) const
     return _mapUrl.arg(zoom).arg(x).arg(y).arg(_imageFormat);
 }
 
+Fact* OpenAIPMapProvider::tokenSetting() const
+{
+    return SettingsManager::instance()->appSettings()->openaipToken();
+}
+
 QString OpenAIPMapProvider::_getURL(int x, int y, int zoom) const
 {
-    const QString apiKey = SettingsManager::instance()->appSettings()->openaipToken()->rawValue().toString();
+    const QString apiKey = tokenSetting()->rawValue().toString();
 
     QString url = _mapUrl.arg(zoom).arg(x).arg(y);
 
@@ -83,9 +88,14 @@ QString SvalbardMapProvider::_getURL(int x, int y, int zoom) const
     return _mapUrl.arg(zoom).arg(y).arg(x);
 }
 
+Fact* VWorldMapProvider::tokenSetting() const
+{
+    return SettingsManager::instance()->appSettings()->vworldToken();
+}
+
 bool VWorldMapProvider::isConfigured() const
 {
-    return !SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString().isEmpty();
+    return !tokenSetting()->rawValue().toString().isEmpty();
 }
 
 QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
@@ -111,6 +121,6 @@ QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
     if (!isConfigured()) {
         return QString();
     }
-    const QString VWorldMapToken = SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString();
+    const QString VWorldMapToken = tokenSetting()->rawValue().toString();
     return _mapUrl.arg(VWorldMapToken, _mapTypeId).arg(zoom).arg(y).arg(x).arg(_imageFormat);
 }

@@ -106,8 +106,11 @@ void QGCMapEngine::init(const QString& databasePath)
     (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
     (void) connect(m_worker, &QGCCacheWorker::importedAttributionsRead, this, &QGCMapEngine::_importedAttributionsRead);
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
-        const QList<Fact*> settings = provider->sourceSettings();
-        for (const Fact* const setting : settings) {
+        QList<Fact*> settings = provider->sourceSettings();
+        if (Fact* const token = provider->tokenSetting()) {
+            settings.append(token);  // tiles refused without it are not asked for again
+        }
+        for (const Fact* const setting : std::as_const(settings)) {
             // The worker is the context, as shutdown() deletes it
             (void) connect(setting, &Fact::rawValueChanged, m_worker, [this, mapType = provider->getMapName()] { emit tilesChanged(mapType); });
         }

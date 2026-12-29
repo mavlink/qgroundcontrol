@@ -16,9 +16,14 @@ QString MapboxMapProvider::attribution() const
     return satellite ? QStringLiteral("© Mapbox © OpenStreetMap © Maxar") : QStringLiteral("© Mapbox © OpenStreetMap");
 }
 
+Fact* MapboxMapProvider::tokenSetting() const
+{
+    return SettingsManager::instance()->appSettings()->mapboxToken();
+}
+
 bool MapboxMapProvider::isConfigured() const
 {
-    return !SettingsManager::instance()->appSettings()->mapboxToken()->rawValue().toString().isEmpty();
+    return !tokenSetting()->rawValue().toString().isEmpty();
 }
 
 bool MapboxCustomMapProvider::isConfigured() const
@@ -33,7 +38,7 @@ QString MapboxMapProvider::_getURL(int x, int y, int zoom) const
         return QString();
     }
 
-    const QString mapBoxToken = SettingsManager::instance()->appSettings()->mapboxToken()->rawValue().toString();
+    const QString mapBoxToken = tokenSetting()->rawValue().toString();
     if (_mapTypeId == QStringLiteral("mapbox.custom")) {
         static const QString MapBoxUrlCustom = QStringLiteral("https://api.mapbox.com/styles/v1/%1/%2/tiles/256/%3/%4/%5?access_token=%6");
         const QString mapBoxAccount = SettingsManager::instance()->appSettings()->mapboxAccount()->rawValue().toString();

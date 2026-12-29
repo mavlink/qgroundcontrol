@@ -13,6 +13,7 @@ protected:
     {}
 
 public:
+    Fact* tokenSetting() const final;
     QByteArray getToken() const final;
     bool isNoTileImage(QByteArrayView image) const final;
     QString attribution() const final { return attributionOf({_suppliers}); }

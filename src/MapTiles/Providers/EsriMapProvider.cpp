@@ -3,9 +3,14 @@
 #include "AppSettings.h"
 #include "SettingsManager.h"
 
+Fact* EsriMapProvider::tokenSetting() const
+{
+    return SettingsManager::instance()->appSettings()->esriToken();
+}
+
 QByteArray EsriMapProvider::getToken() const
 {
-    return SettingsManager::instance()->appSettings()->esriToken()->rawValue().toString().toUtf8();
+    return tokenSetting()->rawValue().toString().toUtf8();
 }
 
 QUrl EsriMapProvider::supplierListUrl() const
