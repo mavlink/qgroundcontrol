@@ -51,6 +51,12 @@ Item {
     /// Where the widgets below the camera strip start
     readonly property real _cameraStripBottom: cameraStripRect.height > 0 ? cameraStripRect.y + cameraStripRect.height + _toolsMargin : 0
 
+    /// The tool strip in this layer's coordinates, also while this layer is hidden
+    readonly property rect toolStripRect: Qt.rect(toolStrip.x, toolStrip.y, toolStrip.width, toolStrip.height)
+
+    /// Where the space beside the tool strip starts: below the map controls, also while they or this layer are hidden
+    readonly property real mapControlsBottom: mapScaleRow.y + geoMapControls.buttonSize + _toolsMargin
+
     /// Width of the widgets in the top left corner that stay while the video has the full view.
     readonly property real topLeftWidth: toolStrip.visible ? toolStrip.x + toolStrip.width : 0
 

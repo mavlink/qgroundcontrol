@@ -31,7 +31,9 @@ private slots:
     void _testVideoViewFitsVideo_data();
     void _testVideoViewFitsVideo();
     void _testTelemetryOverlayFollowsTelemetry();
-    void _testCameraPinchZoomSteps();
+    void _testCameraPinchAndWheelZoomSteps();
+    void _testCompassStripMarksBearings_data();
+    void _testCompassStripMarksBearings();
     void _testCameraTracksWhatIsPointedAt_data();
     void _testCameraTracksWhatIsPointedAt();
     void _testTilesShowEveryOtherSource();

@@ -9,28 +9,46 @@ Video streaming is configured/enabled in [Application Settings > Video](../setti
 
 ## Full Screen
 
-Press the button at the right end of the camera strip in the top right corner, or double-click the video, to hide the
-toolbar, the map and the tools around it. The button is there while the video is in the foreground, with or without a
-vehicle connected. In full screen it moves up to where the toolbar was. Press it, or double-click, again to bring everything
-back.
+Press the arrow tab on the right edge of the tool strip to hide everything over the video or the map: the toolbar, the
+tool strip, the tiles and all other tools and controls. The tab moves to the left edge of the window. Press it again to
+bring everything back. While the video is in the foreground, double-clicking it does the same.
 
-The strip also shows the camera's free storage and battery, and its shutter speed, ISO, EV and aperture where they
-apply, all of which full screen hides. Under auto exposure these show the setting (such as _Auto_), not the values the
-camera picked. The camera's zoom level and buttons, its tracking button and its photo and video controls stay, so
-that you can zoom, capture and choose a target on the full screen video.
+In full screen, the tab at the right edge of the window shows the [camera strip](camera_tools.md#camera-strip) and the
+photo and video controls, for instance to take a photo or to track a target. They are hidden again each time you enter full
+screen. While you choose a target, and when it is lost, the strip says so even if it is hidden.
 
 Critical messages from the vehicle are still shown. _QGroundControl_ leaves full screen on its own when the connection
-to the vehicle is lost, or when there is no video to show any more.
+to the vehicle is lost, when the video in the foreground is no longer available, or when you choose an action that you have
+to confirm, such as on the map. Entering full screen cancels such an action. Prompts that _QGroundControl_ shows by itself,
+such as to start the mission or to abort a landing, wait until you leave full screen.
 
 ::: warning
 The virtual joysticks are hidden as well: don't use full screen while you fly with them.
 :::
 
+## Compass Strip
+
+While the video is in the foreground, also in full screen, the compass strip at the top of the picture shows where the
+vehicle is heading, with the heading in degrees in the middle. It marks:
+
+- **Home** (house) - with the distance to it.
+- **Next waypoint** (orange diamond) - during a mission.
+- **Direction of travel** (green arrow) - while the vehicle moves. Beside the middle, it shows how the vehicle drifts.
+- **Camera** (camera icon) - where the gimbal points the camera, unless that is about straight ahead.
+
+What is beyond an end of the strip is marked at that end, with an arrow for the way to turn, except for the direction of
+travel. To hide the strip, turn off **Compass Strip** under **Video Display** in the **Video** tab of the
+[camera panel](camera_tools.md).
+
 ## Camera Zoom
 
-When the vehicle's camera can zoom and the video is in the foreground, the camera strip shows the camera's zoom level, followed by buttons to zoom in (**+**) and out (**−**). Tap a button to zoom one step, or hold it
-down to keep zooming until you let go. Pinching the video with two fingers also zooms one step. While the
-multi-vehicle panel is shown, the zoom level and buttons are hidden, but pinching still works.
+When the vehicle's camera can zoom and the video is in the foreground, spread two fingers on the video to zoom in, or
+pinch them to zoom out. The further you move them, the more steps the camera zooms. The mouse wheel zooms too:
+turn it up over the video to zoom in one step per notch, or down to zoom out. A joystick button can be set to zoom as
+well.
+
+The camera strip shows the camera's zoom level. While the multi-vehicle panel is shown, the level is hidden, but
+pinching and the mouse wheel still work.
 
 ## When There Is No Picture
 
@@ -65,7 +83,7 @@ the app returns, and a recording's telemetry subtitles have a gap for that time.
 ## Tiles {#video-tiles}
 
 The Fly View shows either the map or a video in its main view, and everything else in a strip of small tiles in the
-bottom left corner, also in full screen. Each tile has a name:
+bottom left corner. Full screen hides the strip. Each tile has a name:
 
 1. The map.
 1. The main video, while the map has the main view.
@@ -97,7 +115,7 @@ The strip has these controls. On a computer, the icons appear when the mouse is 
   own, which you can move and resize like any other. Close the window to put the tile back in the strip. It also goes
   back when what it shows takes the main view.
 
-Tap the map's tile to show the map in the main view, which also leaves full screen. Tap a video's tile to show that video
+Tap the map's tile to show the map in the main view. Tap a video's tile to show that video
 there and make it the main video:
 
 - A camera's stream becomes that camera's current stream, and its camera the current camera, as when you select them in
@@ -183,8 +201,8 @@ under **USB Camera**:
 QGroundControl tells you when the USB camera reports an error, and tries it again a few times, two seconds apart. It
 also tells you when the camera is unplugged, and shows its video again once it is plugged back in.
 
-The same tab sets the **Grid Lines**, [Telemetry Overlay](video_overlay.md#live-overlay) and **Video Scaling** (under
-**Video Display**).
+The same tab sets the **Grid Lines**, [Telemetry Overlay](video_overlay.md#live-overlay), [Compass Strip](#compass-strip)
+and **Video Scaling** (under **Video Display**).
 **Restart Video** reconnects the streams, and **All Video Settings** opens
 [Application Settings > Video](../settings_view/video.md).
 

@@ -96,7 +96,7 @@
         },
         {
             "heading": "Video Display",
-            "keywords": ["grid lines", "telemetry overlay", "osd", "scaling", "whole picture", "fill window", "fit", "crop"],
+            "keywords": ["grid lines", "telemetry overlay", "compass", "fpv", "osd", "scaling", "whole picture", "fill window", "fit", "crop"],
             "controls": [
                 {
                     "setting": "videoSettings.videoFit",
@@ -107,6 +107,9 @@
                 },
                 {
                     "setting": "videoSettings.showTelemetryOverlay"
+                },
+                {
+                    "setting": "videoSettings.showCompassStrip"
                 }
             ]
         },

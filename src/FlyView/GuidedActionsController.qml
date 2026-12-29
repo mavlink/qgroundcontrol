@@ -368,6 +368,16 @@ Item {
     }
 
     Connections {
+        target: QGroundControl.videoManager
+
+        function onFullScreenChanged() {
+            if (QGroundControl.videoManager.fullScreen && !_isSuggested(confirmDialog.action)) {
+                confirmDialog.confirmCancelled()
+            }
+        }
+    }
+
+    Connections {
         target: _unitsConversion
 
         function onUnitsChanged() {
@@ -571,7 +581,16 @@ Item {
                 return
             }
         }
+        if (!_isSuggested(actionCode)) {
+            // Full screen hides the toolbar, which has the confirmation
+            QGroundControl.videoManager.fullScreen = false
+        }
         confirmDialog.show(showImmediate)
+    }
+
+    // Actions that are offered without the user asking for them. They wait while full screen hides them.
+    function _isSuggested(actionCode) {
+        return actionCode === actionStartMission || actionCode === actionContinueMission || actionCode === actionLandAbort
     }
 
     // Executes the specified action

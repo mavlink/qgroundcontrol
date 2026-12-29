@@ -197,7 +197,7 @@ void VideoManager::_connectSettings()
     });
 
     // How a change to a video setting reaches the sources. Not listed: forcedAspectRatio and videoRotation, which each
-    // VideoStreamController follows itself; videoFit and gridLines, read by QML; showTelemetryOverlay, read by
+    // VideoStreamController follows itself; videoFit, gridLines and showCompassStrip, read by QML; showTelemetryOverlay, read by
     // VideoTelemetryOverlay; recordingFormat, uvcRecordingCodec and uvcRecordingQuality, read when a recording starts;
     // saveTelemetrySubtitles, read when each of its files does; enableStorageLimit and maxVideoSize, read when one
     // starts and each minute while it runs; uvcCameraFormat, uvcCameraRotation, uvcCameraMirror, uvcWhiteBalance,
@@ -472,10 +472,6 @@ bool VideoManager::recording() const
 
 void VideoManager::setFullScreen(bool on)
 {
-    if (on && !_hasVideo) {
-        on = false;
-    }
-
     if (on != _fullScreen) {
         _fullScreen = on;
         emit fullScreenChanged();
@@ -612,10 +608,6 @@ void VideoManager::_updateStateNow()
     }
     if (hasVideo != hadVideo) {
         emit hasVideoChanged();
-        if (!hasVideo) {
-            // The Fly View shows the map in the video's place when hasVideo drops; nothing in QML could leave full screen.
-            setFullScreen(false);
-        }
     }
     if (hasUvcCamera != hadUvcCamera) {
         emit hasUvcCameraChanged();

@@ -132,6 +132,7 @@ qt_add_qml_module(
         OfflineMapButton.qml
         ParameterDiffDialog.qml
         ParameterEditor.qml
+        PanelToggleTab.qml
         ParameterEditorDialog.qml
         PIDTuning.qml
         PreFlightCheckButton.qml

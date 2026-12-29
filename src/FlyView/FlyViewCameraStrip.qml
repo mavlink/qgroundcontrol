@@ -14,18 +14,17 @@ import QGroundControl.VideoManager
 Rectangle {
     id: root
 
-    /// false: only the zoom, tracking and full screen buttons, as while the video is full screen
-    property bool showInfo: true
+    /// true: nothing but the tracking messages, with the button to end the tracking, as while the user hides the strip
+    property bool messagesOnly: false
     /// false: of the values only those of the video and the gimbal, as with the multi-vehicle panel, which has the
     /// camera's
     property bool showCameraInfo: true
     /// The width there is for the strip. Where it is too narrow for all values the exposure settings go first, then the
     /// storage and battery, then the gimbal: the camera panel has them always
     property real maximumWidth: Number.POSITIVE_INFINITY
-    property bool showFullScreenButton: false
-    /// The zoom level and buttons of a camera that can zoom; they stay in full screen
+    /// The zoom level of a camera that can zoom
     property bool showZoom: false
-    /// The camera tracking button; it stays in full screen
+    /// The camera tracking button
     property bool showTrackingButton: false
     /// While the user is to choose the camera's target, and once it is lost, have the strip say so and show nothing
     /// else than the tracking button. Not for when there is no video of the camera to choose the target on
@@ -48,11 +47,10 @@ Rectangle {
     readonly property var _apertureFact: _camera ? _camera.aperture : null
     readonly property bool _choosingTarget: !!_camera && _camera.trackingState === MavlinkCameraControlInterface.TRACKING_CHOOSING
     readonly property bool _trackingMessageShown: showTrackingMessages && (_choosingTarget || targetLostTimer.running)
-    readonly property bool _infoShown: showInfo && !_trackingMessageShown
-    readonly property bool _zoomShown: showZoom && !_trackingMessageShown && !!_camera && _camera.hasZoom
-    readonly property bool _trackingShown: (showTrackingButton || _trackingMessageShown) && !!_camera && _camera.hasTracking
+    readonly property bool _infoShown: !messagesOnly && !_trackingMessageShown
+    readonly property bool _zoomShown: showZoom && !messagesOnly && !_trackingMessageShown && !!_camera && _camera.hasZoom
+    readonly property bool _trackingShown: ((showTrackingButton && !messagesOnly) || _trackingMessageShown) && !!_camera && _camera.hasTracking
     readonly property bool _cameraInfoShown: _infoShown && showCameraInfo && !!_camera
-    // Not in full screen, where the strip is only for the video shown
     readonly property bool _panelAvailable: _cameraInfoShown || (_infoShown && (videoHealth.shown || !!_gimbal))
     // What the values need, each with the spacing after it, from the most to the least important
     readonly property real _widthWithGimbal: (_smallMargins * 2) + iconRow.implicitWidth + videoItem.neededWidth + gimbalItem.neededWidth
@@ -60,10 +58,7 @@ Rectangle {
     readonly property real _widthWithExposure: _widthWithStatus + shutterItem.neededWidth + isoItem.neededWidth + evItem.neededWidth + apertureItem.neededWidth
     readonly property real _margins: ScreenTools.defaultFontPixelHeight / 2
     readonly property real _smallMargins: ScreenTools.defaultFontPixelWidth / 2
-    // As VideoFullScreenButton's
     readonly property real _buttonSize: Math.max(ScreenTools.implicitButtonHeight, ScreenTools.minTouchPixels)
-
-    signal fullScreenToggled()
 
     function _openPanel(tab) {
         _panelTab = tab
@@ -76,7 +71,7 @@ Rectangle {
     implicitHeight: itemRow.height + (_smallMargins * 2)
     color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.5)
     radius: _margins
-    visible: _panelAvailable || showFullScreenButton || _zoomShown || _trackingShown
+    visible: _panelAvailable || _zoomShown || _trackingShown
 
     QGCPalette { id: qgcPal; colorGroupEnabled: root.enabled }
 
@@ -202,7 +197,7 @@ Rectangle {
         opacity: 0
     }
 
-    // Anchored top right, so that the full screen button stays under the finger as the items before it come and go
+    // Anchored top right, so that the buttons stay under the finger as the items before it come and go
     RowLayout {
         id: itemRow
         anchors.top: parent.top
@@ -290,11 +285,14 @@ Rectangle {
             // The buttons' own padding is enough for a mouse
             spacing: ScreenTools.isMobile ? root._margins : 0
 
-            FlyViewCameraZoomControl {
+            InfoItem {
                 objectName: "flyViewCameraStrip_zoom"
-                camera: root._camera
-                spacing: iconRow.spacing
-                buttonSize: root._buttonSize
+                Layout.alignment: Qt.AlignVCenter
+                // Keeps the strip from resizing with each digit while zooming
+                Layout.minimumWidth: ScreenTools.defaultFontPixelWidth * 5
+                caption: qsTr("Zoom")
+                value: root._zoomShown ? qsTr("%1%").arg(Math.round(root._camera.zoomLevel)) : ""
+                valueObjectName: "cameraZoomLevelLabel"
                 visible: root._zoomShown
             }
 
@@ -343,14 +341,6 @@ Rectangle {
                 objectName: "flyViewCameraStrip_settingsIcon"
                 source: "/res/gear-black.svg"
                 visible: root._panelAvailable && root.showCameraInfo
-            }
-
-            VideoFullScreenButton {
-                objectName: "flyViewFullScreenButton"
-                showBackground: false
-                iconColor: qgcPal.textPrimary
-                visible: root.showFullScreenButton && !root._trackingMessageShown
-                onToggled: root.fullScreenToggled()
             }
         }
     }

@@ -34,10 +34,21 @@ See [Flight Status](../fly_view/fly_view_toolbar.md#flight-status) for details.
 Camera, gimbal and video settings are now in one panel, with a tab for each.
 The camera strip, now in the top right corner below the toolbar, opens it, and now also shows the video's frame rate and the gimbal's status, in place of the **Video** and **Gimbal** toolbar indicators.
 Gimbal angles are no longer shown there, but can be added to the instrument panel.
-The camera's photo and video controls now stay visible in full screen video.
+The arrow tab on the photo and video controls hides them together with the camera strip.
+Zoom the camera by turning the mouse wheel or pinching with two fingers on the video.
 A camera's thermal stream is now a video stream like any other: it can be shown in a [tile](../fly_view/video.md#video-tiles), and a tap on the tile makes it the main picture. The thermal view modes are gone.
 On a vehicle with several gimbals, selecting a camera now also selects the gimbal it is on, when the camera reports it.
 See [Camera Tools](../fly_view/camera_tools.md) for details.
+
+### Full Screen
+
+The arrow tab on the tool strip hides everything over the video or the map, and brings it back. It replaces the full screen button on the video.
+See [Full Screen](../fly_view/video.md#full-screen) for details.
+
+### Compass Strip
+
+The video in the main view now has a compass strip at the top, which also shows the directions of home, the next waypoint, travel and the camera, and the distance to home.
+See [Compass Strip](../fly_view/video.md#compass-strip) for details.
 
 ### Map and Video Tiles
 

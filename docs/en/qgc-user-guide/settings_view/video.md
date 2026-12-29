@@ -66,6 +66,7 @@ same settings.
 - **Video Grid Lines** — draw a grid over the video
 - **Telemetry Overlay** — show the telemetry bar's values along the bottom of the video
   (see [Live Overlay](../fly_view/video_overlay.md#live-overlay))
+- **Compass Strip** (default: on) — show a [compass strip](../fly_view/video.md#compass-strip) at the top of the video in the main view
 
 ## Local Video Storage
 

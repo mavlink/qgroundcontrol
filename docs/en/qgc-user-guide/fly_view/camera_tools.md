@@ -11,7 +11,8 @@ The strip in the top right corner, below the toolbar, shows the state of the vid
 - **FPS** - the video's frame rate. It turns orange while a stream loses packets, drops frames or falls well below the
   camera's frame rate. While no video plays, **Video** shows why instead: **Waiting**, **Reconnecting**, **Stopped** or
   **Disabled while disarmed**.
-- **Shutter**, **ISO**, **EV** and **Aperture** - the exposure settings that apply.
+- **Shutter**, **ISO**, **EV** and **Aperture** - the exposure settings that apply. Under auto exposure these
+  show the setting (such as _Auto_), not the values the camera picked.
 - **Free** and **Camera Battery** - the camera's storage and battery.
 - **Gimbal** - [**Follow Vehicle** or **Hold Heading**](#hold_heading), or **Retracted**. Add the gimbal's angles to the
   [instrument panel](instrument_panel.md) to see them.
@@ -23,9 +24,12 @@ Click a value, or the gear, to open the camera panel.
 While the multi-vehicle panel is shown, the strip has only the video and gimbal; use the gear icon of the camera controls in that panel for the rest.
 The panel has a tab for each of:
 
-- **Camera** - the camera's own settings, in sections by what they are for, and its storage and battery. Mode and zoom are in the camera controls and the strip instead.
+- **Camera** - the camera's own settings, in sections by what they are for, and its storage and battery. The mode is in the camera controls instead, and you [zoom on the video](video.md#camera-zoom).
 - **Gimbal** - [gimbal commands and control settings](#gimbal), when the vehicle has a gimbal.
 - **Video** - how the video is displayed, and [video statistics](video.md#video-statistics).
+
+Press the arrow tab on the left edge of the photo and video controls to hide these controls and the strip, and again to
+show them. _QGroundControl_ remembers this for the next time.
 
 For a camera that can track a target, press the strip's tracking button, then [choose the target](#tracking) on the video.
 The configuration for a simple autopilot-connected camera are shown below.

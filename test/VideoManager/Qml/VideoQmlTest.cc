@@ -94,6 +94,34 @@ CameraPinchZoom {
 }
 )QML";
 
+// The compass strip, 10 pixels per degree, of a stand-in vehicle that has all it marks at one bearing.
+constexpr const char* kCompassStripQml = R"QML(
+import QtQuick
+import QGroundControl.FlyView
+
+FlyViewCompassStrip {
+    id: root
+
+    property real heading: 0
+    property real bearing: 0
+    property real speed: 5
+    property bool inMission: true
+
+    width: 1200
+    vehicle: QtObject {
+        property var heading: ({ rawValue: root.heading })
+        property var headingToHome: ({ rawValue: root.bearing })
+        property var headingToNextWP: ({ rawValue: root.bearing })
+        property var distanceToHome: ({ value: 340.4, units: "m" })
+        property var groundSpeed: ({ rawValue: root.speed })
+        property var gps: ({ courseOverGround: { rawValue: root.bearing } })
+        property var gimbalController: ({ activeGimbal: { bodyYaw: { rawValue: root.bearing - root.heading } } })
+        property string flightMode: root.inMission ? "Mission" : "Hold"
+        property string missionFlightMode: "Mission"
+    }
+}
+)QML";
+
 // The tracking of a stand-in camera, which records what it is told to track and then reports tracking it.
 constexpr const char* kCameraTrackingQml = R"QML(
 import QtQuick
@@ -687,7 +715,7 @@ void VideoQmlTest::_testTelemetryOverlayFollowsTelemetry()
     QVERIFY(!overlay->isVisible());
 }
 
-void VideoQmlTest::_testCameraPinchZoomSteps()
+void VideoQmlTest::_testCameraPinchAndWheelZoomSteps()
 {
     QmlFactory engine;
     const std::unique_ptr<QObject> zoom = engine.create(kCameraPinchZoomQml);
@@ -715,6 +743,99 @@ void VideoQmlTest::_testCameraPinchZoomSteps()
     QCOMPARE(pinch({1.0, 2.0, 2.0, 2.0}), QVariantList({1, 1, 1}));
     QCOMPARE(pinch({1.0, 0.75, 0.6}), QVariantList({-1, -1}));
     QCOMPARE(pinch({1.0, 1.3, 1.0}), QVariantList({1, -1}));
+
+    const auto turnWheel = [&zoom, camera](std::initializer_list<qreal> angles) {
+        (void) camera->setProperty("steps", QVariantList());
+        for (const qreal angle : angles) {
+            if (!QMetaObject::invokeMethod(zoom.get(), "_turnWheel", Q_ARG(QVariant, angle))) {
+                return QVariantList({QStringLiteral("invoke failed")});
+            }
+        }
+        return camera->property("steps").toList();
+    };
+
+    // Each notch of the wheel sends one step. Parts of a notch add up, until the wheel turns the other way.
+    QCOMPARE(turnWheel({120, 120, -120}), QVariantList({1, 1, -1}));
+    QCOMPARE(turnWheel({260, -240}), QVariantList({1, 1, -1, -1}));
+    QCOMPARE(turnWheel({40, 40}), QVariantList());
+    QCOMPARE(turnWheel({40}), QVariantList{1});
+    QCOMPARE(turnWheel({100, -100}), QVariantList());
+    QCOMPARE(turnWheel({-20}), QVariantList{-1});
+}
+
+void VideoQmlTest::_testCompassStripMarksBearings_data()
+{
+    QTest::addColumn<qreal>("heading");
+    QTest::addColumn<qreal>("bearing");
+    // From the middle of the strip, which shows 60 degrees to each side.
+    QTest::addColumn<int>("offset");
+
+    QTest::newRow("right") << 90.0 << 120.0 << 30;
+    QTest::newRow("left") << 90.0 << 60.0 << -30;
+    QTest::newRow("right, across north") << 350.0 << 20.0 << 30;
+    QTest::newRow("left, across north") << 10.0 << 340.0 << -30;
+    QTest::newRow("beyond the right end") << 300.0 << 40.0 << 100;
+    QTest::newRow("beyond the left end") << 40.0 << 300.0 << -100;
+}
+
+void VideoQmlTest::_testCompassStripMarksBearings()
+{
+    QFETCH(qreal, heading);
+    QFETCH(qreal, bearing);
+    QFETCH(int, offset);
+
+    QmlFactory engine;
+    const std::unique_ptr<QQuickItem> strip = engine.create<QQuickItem>(kCompassStripQml, {{QStringLiteral("heading"), heading}, {QStringLiteral("bearing"), bearing}});
+    QVERIFY2(strip, qPrintable(engine.lastError()));
+    QVERIFY(strip->property("available").toBool());
+    QVERIFY(showsText(strip.get(), QStringLiteral("%1°").arg(heading)));
+    QVERIFY(showsText(strip.get(), QStringLiteral("340 m")));
+
+    const bool beyond = qAbs(offset) > 60;
+    for (const QString& name : {QStringLiteral("compassStrip_home"), QStringLiteral("compassStrip_waypoint"), QStringLiteral("compassStrip_gimbal")}) {
+        auto* const marker = strip->findChild<QQuickItem*>(name);
+        QVERIFY2(marker && marker->isVisible(), qPrintable(name));
+        // Its position in the strip needs its width.
+        marker->ensurePolished();
+        QCOMPARE(marker->findChild<QQuickItem*>(QStringLiteral("beyondLeft"))->isVisible(), beyond && (offset < 0));
+        QCOMPARE(marker->findChild<QQuickItem*>(QStringLiteral("beyondRight"))->isVisible(), beyond && (offset > 0));
+        const qreal expected = !beyond ? (600 + (offset * 10)) : ((offset < 0) ? (marker->width() / 2) : (1200 - (marker->width() / 2)));
+        QCOMPARE_LT(qAbs(marker->x() + (marker->width() / 2) - expected), 0.01);
+    }
+    // Every 15 degrees has its label, fainter behind the heading, but for those that the camera would cover in part
+    const auto* const headingBox = strip->findChild<QQuickItem*>(QStringLiteral("compassStrip_headingBox"));
+    const auto* const camera = strip->findChild<QQuickItem*>(QStringLiteral("compassStrip_gimbal"));
+    QVERIFY(headingBox);
+    const auto rectOf = [](const QQuickItem* item) { return item->mapRectToScene(item->boundingRect()); };
+    const qreal numberMargin = (headingBox->width() - headingBox->property("numberWidth").toReal()) / 2;
+    const QRectF numberRect = rectOf(headingBox).adjusted(numberMargin, 0, -numberMargin, 0);
+    int labelsShown = 0;
+    for (const QQuickItem* const tick : headingBox->parentItem()->childItems()) {
+        for (const QQuickItem* const label : tick->childItems()) {
+            const QString prefix = QStringLiteral("compassStrip_label");
+            if (!tick->isVisible() || !label->objectName().startsWith(prefix) || (label->objectName().mid(prefix.size()).toInt() % 15 != 0)) {
+                continue;
+            }
+            QVERIFY2(label->isVisible() != rectOf(label).intersects(rectOf(camera)), qPrintable(label->objectName()));
+            QVERIFY2((label->opacity() < 1) == rectOf(label).intersects(numberRect), qPrintable(label->objectName()));
+            labelsShown += label->isVisible();
+        }
+    }
+    QCOMPARE_GE(labelsShown, 5);
+    // The direction of travel only shows drift: backwards it has no marker.
+    const auto* const course = strip->findChild<QQuickItem*>(QStringLiteral("compassStrip_course"));
+    QVERIFY(course);
+    QCOMPARE(course->isVisible(), !beyond);
+
+    // Neither standing still nor out of a mission is there anything to mark, and home may not be known.
+    (void) strip->setProperty("speed", 0.1);
+    QVERIFY(!course->isVisible());
+    (void) strip->setProperty("inMission", false);
+    QVERIFY(!strip->findChild<QQuickItem*>(QStringLiteral("compassStrip_waypoint"))->isVisible());
+    (void) strip->setProperty("bearing", qQNaN());
+    QVERIFY(!strip->findChild<QQuickItem*>(QStringLiteral("compassStrip_home"))->isVisible());
+    (void) strip->setProperty("vehicle", QVariant::fromValue(nullptr));
+    QVERIFY(!strip->property("available").toBool());
 }
 
 void VideoQmlTest::_testCameraTracksWhatIsPointedAt_data()
@@ -976,10 +1097,8 @@ void VideoQmlTest::_testTappedTileTakesMainView()
 
     // A tap on the map's tile gives the map the main view, and the camera a tile as well: the same streams play on.
     QVERIFY(QQuickTest::qWaitForPolish(&window));
-    _videoManager->setFullScreen(true);
     clickOn(&window, mapTile);
     QVERIFY(mapIsMain());
-    QVERIFY(!_videoManager->fullScreen());
     _settle();
     QVERIFY(!mapTile->isVisible());
     QCOMPARE(map->parentItem(), flyView.get());
@@ -1002,9 +1121,24 @@ void VideoQmlTest::_testTappedTileTakesMainView()
     QVERIFY(viewOutput);
     QCOMPARE(_primary->videoOutput(), viewOutput);
 
-    // Without video the map has the main view, and the video takes it back on its return.
+    // Full screen hides the tiles, whose sources stay but aren't decoded, except for the main picture's.
+    _videoManager->setFullScreen(true);
+    _settle();
+    QVERIFY(!tiles->isVisible());
+    QVERIFY(_videoManager->tilesShown());
+    QVERIFY(!uvcCamera->videoOutput());
+    QVERIFY(_primary->videoOutput());
+    _videoManager->setFullScreen(false);
+    _settle();
+    QVERIFY(tiles->isVisible());
+    QVERIFY(mapTile->isVisible());
+    QVERIFY(uvcCamera->videoOutput());
+
+    // Without video the map has the main view, which ends full screen, and the video takes it back on its return.
+    _videoManager->setFullScreen(true);
     _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoDisabled));
     QVERIFY(mapIsMain());
+    QVERIFY(!_videoManager->fullScreen());
     QVERIFY(!tiles->isVisible());
     _facts->set(_videoSettings->videoSource(), QString(VideoSettings::videoSourceUDPH264));
     QVERIFY(!mapIsMain());
@@ -1227,17 +1361,9 @@ void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
     QCOMPARE(dragEnded.first(), QVariantList({130.0, 200.0}));
     QVERIFY(!clickTimer->property("running").toBool());
 
-    // A double-click, and a click on the button, toggle full screen and leave no click to report.
-    const auto* const button = view->findChild<QQuickItem*>(QStringLiteral("videoViewFullScreenButton"));
-    QVERIFY(button);
+    // A double-click toggles full screen and leaves no click to report.
     for (const bool fullScreen : {true, false}) {
         QTest::mouseDClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 300));
-        QCOMPARE(_videoManager->fullScreen(), fullScreen);
-        QVERIFY(!clickTimer->property("running").toBool());
-    }
-    for (const bool fullScreen : {true, false}) {
-        QVERIFY(button->isVisible());
-        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(button->boundingRect().center()).toPoint());
         QCOMPARE(_videoManager->fullScreen(), fullScreen);
         QVERIFY(!clickTimer->property("running").toBool());
     }

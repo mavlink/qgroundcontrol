@@ -108,10 +108,9 @@ Item {
         spacing:            ScreenTools.defaultFontPixelWidth * 0.75
         orientation:        ListView.Vertical
         model:              QGroundControl.multiVehicleManager.vehicles
-        cacheBuffer:        _cacheBuffer < 0 ? 0 : _cacheBuffer
+        // Rows beyond the view are created in the background, and Qt warns when their vehicle disconnects meanwhile
+        cacheBuffer: 0
         clip:               true
-
-        property real _cacheBuffer:     height * 2
 
         delegate: Rectangle {
             width:          vehicleList.width

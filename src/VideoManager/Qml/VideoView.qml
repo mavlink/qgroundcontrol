@@ -6,19 +6,15 @@ import QGroundControl
 import QGroundControl.Controls
 
 // The video of the primary stream or the UVC camera, fitted to the view, with grid lines and the telemetry overlay.
-// Where it is asked to, it takes the presses on the video: it reports clicks, holds and drags, and a button or a
-// double-click toggles full screen. Two fingers zoom the camera.
+// Where it is asked to, it takes the presses on the video: it reports clicks, holds and drags, and a
+// double-click toggles full screen. Two fingers or the mouse wheel zoom the camera.
 Item {
     id: root
 
     property bool useSmallFont: true
     /// Whether the view is on display: the main source plays into it only then, and otherwise into its tile.
     property bool shown: true
-    /// Height covered at the top of the view, which the full screen button stays below.
-    property real topInset: 0
-    /// Width covered at the right of the view, which the full screen button stays clear of.
-    property real rightInset: 0
-    /// The camera whose zoom two fingers step: the active vehicle's current camera by default. Any object with the
+    /// The camera whose zoom two fingers or the mouse wheel step: the active vehicle's current camera by default. Any object with the
     /// camera properties the view reads will do, as the tests' stand-ins.
     property var camera: root._activeVehicle && root._activeVehicle.cameraManager
                          ? root._activeVehicle.cameraManager.currentCameraInstance : null
@@ -30,8 +26,6 @@ Item {
     property bool interactive: false
     /// Whether a press held in place is reported with held(). It is a click otherwise.
     property bool reportsHolds: false
-    /// false: the host shows its own full screen button, for instance beside widgets that cover the video.
-    property bool showFullScreenButton: true
 
     /// Whether the main picture may be the vehicle's, whose camera and gimbal the user then points and zooms on it. Not
     /// the USB camera that took a stream's place; one that is the video source can be how the vehicle's video arrives.
@@ -64,8 +58,6 @@ Item {
     signal dragMoved(real x, real y)
     /// The drag ended at @p x, @p y: where it was released, or where it began once a second finger made it a pinch.
     signal dragEnded(real x, real y)
-    /// The full screen button was clicked.
-    signal fullScreenToggled()
 
     // The grid lines span the fitted video, beyond the view where it crops.
     clip: true
@@ -274,17 +266,5 @@ Item {
         y: mouseArea._pressY - height / 2
         running: holdTimer.running
         duration: holdTimer.interval
-    }
-
-    // Over the mouse area, which would take its taps.
-    VideoFullScreenButton {
-        id: fullScreenButton
-
-        objectName:     "videoViewFullScreenButton"
-        x:              root.width - root.rightInset - ScreenTools.edgeMargin - fullScreenButton.width
-        y:              root.topInset + ScreenTools.edgeMargin
-        videoManager:   root.videoManager
-        visible:        root.interactive && root.videoManager.hasVideo && root.showFullScreenButton
-        onToggled:      root.fullScreenToggled()
     }
 }

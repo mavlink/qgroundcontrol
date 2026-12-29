@@ -78,6 +78,15 @@
             "keywords": "telemetry,overlay,subtitle,hud,osd"
         },
         {
+            "name": "showCompassStrip",
+            "shortDesc": "Shows a compass strip at the top of the video in the main view.",
+            "longDesc": "Shows the vehicle's heading at the top of the video in the main view, with the directions of home, the next waypoint, travel and the camera.",
+            "type": "bool",
+            "default": true,
+            "label": "Compass Strip",
+            "keywords": "compass,heading,home,fpv,hud,osd"
+        },
+        {
             "name": "videoFit",
             "shortDesc": "How the video fills its view when the two differ in shape.",
             "longDesc": "Whole Picture shows all of the video, with black bars where its shape differs from the view's. Fill Window leaves no bars, and cuts off what doesn't fit.",

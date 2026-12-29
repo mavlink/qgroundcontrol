@@ -7,6 +7,9 @@ import QGroundControl.FlyView
 import QGroundControl.FlightMap
 
 ColumnLayout {
+    /// Whether there are controls to show. From the camera, not visible: that reads false while the host hides them
+    readonly property bool available: photoVideoControlLoader.item?.available ?? false
+
     spacing: ScreenTools.defaultFontPixelHeight / 2
 
     // We use a Loader to load the photoVideoControlComponent only when we have an active vehicle and a camera manager.

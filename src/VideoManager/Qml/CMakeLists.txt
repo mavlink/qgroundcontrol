@@ -19,7 +19,6 @@ qt_add_qml_module(
         TileNameLabel.qml
         UVCControlSlider.qml
         VideoDisplaySettingsGroup.qml
-        VideoFullScreenButton.qml
         VideoGridLines.qml
         VideoHealth.qml
         VideoLossLabel.qml
