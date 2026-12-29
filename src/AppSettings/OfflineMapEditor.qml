@@ -741,7 +741,6 @@ GeoMapView {
         anchors.top: parent.top
         map: _map
         showMission: false
-        showAllItems: false
         visible: _addNewSetViewObject
     }
 

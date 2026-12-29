@@ -18,11 +18,8 @@ DropButton {
     property var    map
     property rect   mapFitViewport
     property bool   usePlannedHomePosition      ///< true: planned home position used for calculations, false: vehicle home position use for calculations
-    property var    geoFenceController
     property var    missionController
-    property var    rallyPointController
     property bool   showMission:          true
-    property bool   showAllItems:         true
     property bool   showFollowVehicle:    false
     property bool   followVehicle:        false
 
@@ -69,49 +66,6 @@ DropButton {
         fitMapViewportToAllCoordinates(coordList)
     }
 
-    function addFenceItemCoordsForFit(coordList) {
-        var i
-        var homePosition = fitHomePosition()
-        if (homePosition.isValid && geoFenceController.circleEnabled) {
-            var azimuthList = [ 0, 180, 90, 270 ]
-            for (i = 0; i < azimuthList.length; i++) {
-                var edgeCoordinate = homePosition.atDistanceAndAzimuth(geoFenceController.circleRadius, azimuthList[i])
-                coordList.push(edgeCoordinate)
-            }
-        }
-        if (geoFenceController.polygonEnabled && geoFenceController.polygon.count() > 2) {
-            for (i = 0; i < geoFenceController.polygon.count(); i++) {
-                coordList.push(geoFenceController.polygon.path[i])
-            }
-        }
-    }
-
-    function fitMapViewportToFenceItems() {
-        var coordList = [ ]
-        addFenceItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
-    function addRallyItemCoordsForFit(coordList) {
-        for (var i=0; i<rallyPointController.points.count; i++) {
-            coordList.push(rallyPointController.points.get(i).coordinate)
-        }
-    }
-
-    function fitMapViewportToRallyItems() {
-        var coordList = [ ]
-        addRallyItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
-    function fitMapViewportToAllItems() {
-        var coordList = [ ]
-        addMissionItemCoordsForFit(coordList)
-        addFenceItemCoordsForFit(coordList)
-        addRallyItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
     dropDownComponent: Component {
         ColumnLayout {
             spacing: ScreenTools.defaultFontPixelWidth * 0.5
@@ -127,18 +81,6 @@ DropButton {
                 onClicked: {
                     dropButton.hideDropDown()
                     fitMapViewportToMissionItems()
-                }
-            }
-
-            QGCButton {
-                text:               qsTr("All items")
-                Layout.fillWidth:   true
-                visible:            showAllItems
-                enabled:            !followVehicleCheckBox.checked
-
-                onClicked: {
-                    dropButton.hideDropDown()
-                    fitMapViewportToAllItems()
                 }
             }
 
