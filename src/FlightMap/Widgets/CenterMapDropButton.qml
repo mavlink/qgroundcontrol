@@ -24,8 +24,8 @@ DropButton {
     property bool   followVehicle:        false
 
     function fitHomePosition() {
-        var homePosition = QtPositioning.coordinate()
-        var activeVehicle = QGroundControl.multiVehicleManager.activeVehicle
+        let homePosition = QtPositioning.coordinate()
+        const activeVehicle = QGroundControl.multiVehicleManager.activeVehicle
         if (usePlannedHomePosition) {
             homePosition = missionController.visualItems.get(0).coordinate
         } else if (activeVehicle) {
@@ -42,18 +42,18 @@ DropButton {
             return
         }
 
-        var region = MapFit.fitRegion(coordList, map.width, map.height, mapFitViewport)
+        const region = MapFit.fitRegion(coordList, map.width, map.height, mapFitViewport)
         map.setVisibleRegion(QtPositioning.rectangle(QtPositioning.coordinate(region.north, region.west),
                                                      QtPositioning.coordinate(region.south, region.east)))
     }
 
     function addMissionItemCoordsForFit(coordList) {
-        var homePosition = fitHomePosition()
+        const homePosition = fitHomePosition()
         if (homePosition.isValid) {
             coordList.push(homePosition)
         }
-        for (var i=1; i<missionController.visualItems.count; i++) {
-            var missionItem = missionController.visualItems.get(i)
+        for (let i=1; i<missionController.visualItems.count; i++) {
+            const missionItem = missionController.visualItems.get(i)
             if (missionItem.specifiesCoordinate && !missionItem.isStandaloneCoordinate) {
                 coordList.push(missionItem.coordinate)
             }
@@ -61,7 +61,7 @@ DropButton {
     }
 
     function fitMapViewportToMissionItems() {
-        var coordList = [ ]
+        const coordList = [ ]
         addMissionItemCoordsForFit(coordList)
         fitMapViewportToAllCoordinates(coordList)
     }
