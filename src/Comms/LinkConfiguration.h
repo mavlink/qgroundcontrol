@@ -128,11 +128,11 @@ public:
         TypeUdp,        ///< UDP Link
         TypeTcp,        ///< TCP Link
         TypeBluetooth,  ///< Bluetooth Link
-#ifdef QGC_ENABLE_MOCKLINK
-        TypeMock,       ///< Mock Link for Unitesting
-#endif
         TypeLogReplay,
-        TypeLast  // Last type value (type >= TypeLast == invalid)
+#ifdef QGC_ENABLE_MOCKLINK
+        TypeMock,  ///< Keep this optional type last so enabling it preserves saved link IDs.
+#endif
+        TypeLast   // Last type value (type >= TypeLast == invalid)
     };
     Q_ENUM(LinkType)
 
