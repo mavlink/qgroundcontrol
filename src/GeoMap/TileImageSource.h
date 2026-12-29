@@ -108,7 +108,7 @@ private:
     void _startNetworkFetch(const TileMath::TileKey& key);
     void _downloadFinished(const TileMath::TileKey& key, QNetworkReply* reply);
     /// The provider has no imagery for key: each request waiting for it gets its part of a coarser tile, or fails
-    void _showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters);
+    void _showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters, bool remember = true);
     void _failAsync(int requestId, bool forGood);
     void _deliver(const TileMath::TileKey& key, const QByteArray& data);
     void _finishSucceeded(const QList<Waiter>& waiters, const TileMath::TileKey& key, const QImage& image);

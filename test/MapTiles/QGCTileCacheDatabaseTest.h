@@ -30,6 +30,7 @@ private slots:
     void _testMarkTileUsedWritesOnlyWhatAPruneNeeds_data();
     void _testMarkTileUsedWritesOnlyWhatAPruneNeeds();
     void _testUpdateTileDownloadState();
+    void _missingTilesBelongToTheirOfflineSet();
     void _testExportImportReplace();
     void _testGetTileDownloadList();
     void _testImportSetsMerge();

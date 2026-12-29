@@ -38,6 +38,7 @@ public:
 
     // Tiles
     bool saveTile(const QString& hash, const QString& format, const QByteArray& img, const QString& type, quint64 tileSet);
+    /// Returns the image, a missing marker for a confirmed gap in an offline set, or nullptr for a cache miss.
     std::unique_ptr<QGCCacheTile> getTile(const QString& hash);
     /// Records that a map used the tile, once a day at most: pruneCache() deletes the tiles unused for longest
     void markTileUsed(const QString& hash);
@@ -56,9 +57,10 @@ public:
 
     // Downloads
     QList<QGCTile> getTileDownloadList(quint64 setID, int count);
-    bool updateTileDownloadState(quint64 setID, int state, const QString& hash);
+    /// For a missing tile, @a cacheHash identifies the source that answered, which can change between downloads.
+    bool updateTileDownloadState(quint64 setID, int state, const QString& hash, const QString& cacheHash = {});
     bool updateAllTileDownloadStates(quint64 setID, int state);
-    /// Takes the tiles in QGCTile::StateMissing off the download list of a set and out of its number of tiles
+    /// Removes missing tiles from the download count and remembers where to show coarser imagery offline.
     bool dropMissingTiles(quint64 setID);
 
     // Cache

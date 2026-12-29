@@ -245,9 +245,12 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
     QGCFetchTileTask* task = static_cast<QGCFetchTileTask*>(mtask);
     auto tile = _database->getTile(task->hash());
     if (tile) {
+        const bool missing = tile->missing;
         task->setTileFetched(tile.release());
         // After the map has its tile, which need not wait for the write
-        _database->markTileUsed(task->hash());
+        if (!missing) {
+            _database->markTileUsed(task->hash());
+        }
         return;
     }
 
@@ -364,7 +367,7 @@ void QGCCacheWorker::_updateTileDownloadState(QGCMapTask* mtask)
     if (task->hash() == QStringLiteral("*")) {
         ok = _database->updateAllTileDownloadStates(task->setID(), static_cast<int>(task->state()));
     } else {
-        ok = _database->updateTileDownloadState(task->setID(), static_cast<int>(task->state()), task->hash());
+        ok = _database->updateTileDownloadState(task->setID(), static_cast<int>(task->state()), task->hash(), task->cacheHash());
     }
     if (!ok) {
         mtask->setError("Error updating tile download state");

@@ -140,22 +140,25 @@ class QGCUpdateTileDownloadStateTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    QGCUpdateTileDownloadStateTask(quint64 setID, QGCTile::TileState state, const QString& hash, QObject* parent = nullptr)
+    QGCUpdateTileDownloadStateTask(quint64 setID, QGCTile::TileState state, const QString& hash, const QString& cacheHash = {}, QObject* parent = nullptr)
         : QGCMapTask(TaskType::taskUpdateTileDownloadState, parent)
         , m_setID(setID)
         , m_state(state)
         , m_hash(hash)
+        , m_cacheHash(cacheHash)
     {}
     ~QGCUpdateTileDownloadStateTask() = default;
 
     QString hash() const { return m_hash; }
     quint64 setID() const { return m_setID; }
     QGCTile::TileState state() const { return m_state; }
+    const QString& cacheHash() const { return m_cacheHash; }
 
 private:
     const quint64 m_setID = 0;
     const QGCTile::TileState m_state = QGCTile::StatePending;
     const QString m_hash;
+    const QString m_cacheHash;
 };
 
 //-----------------------------------------------------------------------------

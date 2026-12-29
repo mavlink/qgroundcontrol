@@ -23,6 +23,7 @@
 #include "QGCTile.h"
 #include "ScriptedTerrainDataMonitor.h"
 #include "SettingsManager.h"
+#include "TileImageSource.h"
 #include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
 
@@ -616,13 +617,18 @@ void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain()
 
 void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave()
 {
+    const QString type = QStringLiteral("CustomURL Custom");
+    Fact* const url = SettingsManager::instance()->appSettings()->customURL();
+    const auto restore = qScopeGuard([url, original = url->rawValue()]() { url->setRawValue(original); });
+    url->setRawValue(QStringLiteral("https://original.example/{z}/{x}/{y}"));
     CannedNetworkAccessManager server;
-    server.answers = {CannedAnswer{.error = QNetworkReply::ContentNotFoundError, .httpStatus = 404}};
-    server.body = kSavedTileBody;
-    const PendingTileSet tileSet(QStringLiteral("Missing"), 2);
+    const QByteArray parent = UnitTestTileGenerator::syntheticImageTileData();
+    server.bodyForUrl = [parent](const QUrl& request) { return request.path().startsWith(QStringLiteral("/13/")) ? parent : QByteArray(); };
+    const PendingTileSet tileSet(QStringLiteral("Missing"), 2, type);
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
 
+    url->setRawValue(QStringLiteral("https://download.example/{z}/{x}/{y}"));
     tileSet->createDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
     QCOMPARE(server.requestCount, 2);
@@ -643,6 +649,23 @@ void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave
     QTRY_VERIFY_WITH_TIMEOUT(cachedSet, TestTimeout::mediumMs());
     QCOMPARE(cachedSet->totalTileCount(), 1U);
     QVERIFY(cachedSet->complete());
+
+    // A new map can show the child's part of the saved parent without asking the server again.
+    CannedNetworkAccessManager offline;
+    TileImageSource source(type, nullptr, &offline);
+    QSignalSpy ready(&source, &TileImageSource::tileImageReady);
+    const TileMath::TileKey child{UrlFactory::long2tileX(type, 10.02, 14), UrlFactory::lat2tileY(type, 10.02, 14), 14};
+    source.requestTileImage(child);
+    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(offline.requestCount, 0);
+    QCOMPARE(ready.first().at(1).value<QImage>(), TileImageSource::imageWithin(QImage::fromData(parent), TileMath::ancestorAtZoom(child, 13), child));
+
+    // A later download fills the gap while the same map is open.
+    QGCMapEngine::cacheTile(type, child.x, child.y, child.zoom, parent, QStringLiteral("png"), tileSet->id());
+    source.requestTileImage(child);
+    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 2, TestTimeout::mediumMs());
+    QCOMPARE(ready.last().at(1).value<QImage>(), QImage::fromData(parent));
+    QCOMPARE(offline.requestCount, 0);
 }
 
 void QGCCachedTileSetTest::_testDownloadEndsWithoutTileAddresses_data()

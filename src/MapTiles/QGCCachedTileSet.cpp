@@ -328,7 +328,7 @@ bool QGCCachedTileSet::_requestNextTile()
         const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(_type);
         if (request.url().isEmpty() && provider && provider->isConfigured()) {
             // Outside the area of the map
-            _tileMissing(tile->hash);
+            _tileMissing(tile->hash, UrlFactory::tileHashOfCurrentSource(tile->hash));
         } else {
             qCWarning(QGCCachedTileSetLog) << "Invalid URL for tile" << tile->hash << "- skipping";
             _tileUnusable(tile->hash);
@@ -433,15 +433,15 @@ void QGCCachedTileSet::_tileUnusable(const QString& hash)
     _updateTileState(hash, QGCTile::StateError);
 }
 
-void QGCCachedTileSet::_tileMissing(const QString& hash)
+void QGCCachedTileSet::_tileMissing(const QString& hash, const QString& cacheHash)
 {
     _missingTileCount++;
-    _updateTileState(hash, QGCTile::StateMissing);
+    _updateTileState(hash, QGCTile::StateMissing, cacheHash);
 }
 
-void QGCCachedTileSet::_updateTileState(const QString& hash, QGCTile::TileState state)
+void QGCCachedTileSet::_updateTileState(const QString& hash, QGCTile::TileState state, const QString& cacheHash)
 {
-    QGCUpdateTileDownloadStateTask* const task = new QGCUpdateTileDownloadStateTask(_id, state, hash);
+    QGCUpdateTileDownloadStateTask* const task = new QGCUpdateTileDownloadStateTask(_id, state, hash, cacheHash);
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }
@@ -541,7 +541,7 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
         return;
     }
     if (TileServerPauses::hasNoTile(reply)) {
-        _tileMissing(hash);
+        _tileMissing(hash, reply->request().attribute(kCacheHashAttribute).toString());
     } else {
         if (error != QNetworkReply::OperationCanceledError) {
             qCWarning(QGCCachedTileSetLog) << "Error:" << reply->errorString();

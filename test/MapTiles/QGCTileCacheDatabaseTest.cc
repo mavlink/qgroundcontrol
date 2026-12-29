@@ -422,6 +422,39 @@ void QGCTileCacheDatabaseTest::_testUpdateTileDownloadState()
     }
 }
 
+void QGCTileCacheDatabaseTest::_missingTilesBelongToTheirOfflineSet()
+{
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    const QString name = QStringLiteral("Partial coverage");
+    const QString missing = QStringLiteral("missing");
+    quint64 id = 0;
+    _insertTileSet(db.get(), name, id);
+    QVERIFY(db->saveTile(QStringLiteral("parent"), QStringLiteral("png"), QByteArray(10, 'P'), kFixedProviderType, id));
+    _insertDownloadRecord(db.get(), id, missing, QGCTile::StateMissing);
+    QVERIFY(db->dropMissingTiles(id));
+    QVERIFY(db->updateAllTileDownloadStates(id, QGCTile::StatePending));
+    QVERIFY(db->getTileDownloadList(id, 1).isEmpty());
+    QCOMPARE(db->computeTotals().totalCount, 1U);
+
+    const QString exported = tempFilePath(QStringLiteral("export.db"));
+    QVERIFY(db->exportSets(db->getTileSets(), exported, nullptr).success);
+    QVERIFY(db->deleteTileSet(id));
+    QVERIFY(!db->getTile(missing));
+    _insertTileSet(db.get(), QStringLiteral("Existing"), id);
+    QVERIFY(db->importSetsMerge(exported, nullptr).success);
+    const auto restored = db->findTileSetID(name);
+    QVERIFY(restored.has_value());
+    const auto marker = db->getTile(missing);
+    QVERIFY(marker && marker->missing);
+    QCOMPARE(marker->tileSet, restored.value());
+
+    QVERIFY(db->saveTile(missing, QStringLiteral("png"), QByteArray(10, 'C'), kFixedProviderType, id));
+    const auto found = db->getTile(missing);
+    QVERIFY(found && !found->missing);
+    QCOMPARE(found->img, QByteArray(10, 'C'));
+}
+
 void QGCTileCacheDatabaseTest::_testExportImportReplace()
 {
     auto db = _createInitializedDB();
@@ -1727,6 +1760,7 @@ void QGCTileCacheDatabaseTest::_testSchema()
           {"numTiles", "INTEGER", false, "0"},
           {"defaultSet", "INTEGER", false, "0"},
           {"date", "INTEGER", false, "0"}}},
+        {QStringLiteral("MissingTiles"), {{"setID", "INTEGER", true, "", true}, {"hash", "TEXT", true, "", true}}},
         {QStringLiteral("SetTiles"), {{"setID", "INTEGER", true}, {"tileID", "INTEGER", true}}},
         {QStringLiteral("TilesDownload"),
          {{"setID", "INTEGER", true}, {"hash", "TEXT", true}, {"type", "INTEGER"}, {"x", "INTEGER"}, {"y", "INTEGER"}, {"z", "INTEGER"}, {"state", "INTEGER", false, "0"}}},
@@ -1750,8 +1784,14 @@ void QGCTileCacheDatabaseTest::_testSchema()
     QCOMPARE(namesOf(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")), expectedTables);
 
     const QStringList expectedIndexes = {
-        QStringLiteral("idx_settiles_setid"), QStringLiteral("idx_settiles_tileid"),          QStringLiteral("idx_settiles_unique"),           QStringLiteral("idx_tiles_date"),
-        QStringLiteral("idx_tiles_type"),     QStringLiteral("idx_tilesdownload_setid_hash"), QStringLiteral("idx_tilesdownload_setid_state"),
+        QStringLiteral("idx_missingtiles_hash"),
+        QStringLiteral("idx_settiles_setid"),
+        QStringLiteral("idx_settiles_tileid"),
+        QStringLiteral("idx_settiles_unique"),
+        QStringLiteral("idx_tiles_date"),
+        QStringLiteral("idx_tiles_type"),
+        QStringLiteral("idx_tilesdownload_setid_hash"),
+        QStringLiteral("idx_tilesdownload_setid_state"),
     };
     QCOMPARE(namesOf(QStringLiteral("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL")), expectedIndexes);
 
@@ -1955,6 +1995,7 @@ void QGCTileCacheDatabaseTest::_testCreditOfAnImportedMapStaysWithItsTileSet()
     if (earlierVersion) {
         const QGCSqlHelper::ScopedConnection file(exportPath, /*readOnly=*/false, QStringLiteral("EarlierVersion"));
         QVERIFY(QSqlQuery(file.database()).exec(QStringLiteral("DROP TABLE TileSetAttributions")));
+        QVERIFY(QSqlQuery(file.database()).exec(QStringLiteral("DROP TABLE MissingTiles")));
     }
     const DatabaseResult result = replace ? db->importSetsReplace(exportPath, nullptr) : db->importSetsMerge(exportPath, nullptr);
     QVERIFY2(result.success, qPrintable(result.errorString));

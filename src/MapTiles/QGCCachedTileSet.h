@@ -252,8 +252,8 @@ private:
     /// A downloaded tile that cannot be saved: an error like one the network reports, so that the
     /// download goes on and ends as incomplete
     void _tileUnusable(const QString& hash);
-    void _tileMissing(const QString& hash);
-    void _updateTileState(const QString& hash, QGCTile::TileState state);
+    void _tileMissing(const QString& hash, const QString& cacheHash);
+    void _updateTileState(const QString& hash, QGCTile::TileState state, const QString& cacheHash = {});
     /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server had
     /// none at all they count as errors, as its address is probably wrong.
     void _settleMissingTiles();

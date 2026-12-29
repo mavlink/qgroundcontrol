@@ -94,6 +94,11 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
         if (!_stillWanted(key)) {
             return;                                       // cancelled while the lookup was in flight
         }
+        if (tile && tile->missing) {
+            // The set may be deleted or another download may fill this gap while the map stays open.
+            _showCoarserTile(key, _takeWaiters(key), /*remember=*/false);
+            return;
+        }
         if (!tile || tile->img.isEmpty()) {
             qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "cache returned empty tile, fetching from network";
             _fetchFromNetwork(key);
@@ -286,12 +291,14 @@ void TileImageSource::_downloadFinished(const TileMath::TileKey& key, QNetworkRe
     _finishSucceeded(waiters, key, image);
 }
 
-void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters)
+void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters, bool remember)
 {
-    if (_tilesWithoutImagery.size() >= _maxTilesWithoutImagery) {
-        _tilesWithoutImagery.clear();
+    if (remember) {
+        if (_tilesWithoutImagery.size() >= _maxTilesWithoutImagery) {
+            _tilesWithoutImagery.clear();
+        }
+        _tilesWithoutImagery.insert(key);
     }
-    _tilesWithoutImagery.insert(key);
     qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "has no imagery, trying the tile it is within";
     for (const Waiter& waiter : waiters) {
         if (!_pending.contains(waiter.requestId) || _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
