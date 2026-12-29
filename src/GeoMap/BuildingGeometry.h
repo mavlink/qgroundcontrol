@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QList>
+#include <QtCore/QRectF>
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtQuick3D/QQuick3DGeometry>
@@ -19,6 +20,8 @@ class BuildingGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
+
+    friend class BuildingGeometryTest;
 
     // clang-format off
     Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
@@ -45,10 +48,13 @@ private:
     void _rebuild();
     float _groundHeight(const BuildingTile::Building& building) const;
 
+    bool _isInRegion(const QRectF& worldRect) const;
+
     static constexpr int kTerrainDelayMs = 200;  ///< Terrain tiles arrive in bursts, each of which can move any building
 
     SurfacePatchModel* _surfaceModel = nullptr;
     BuildingTile _tile;
+    QRectF _groundBounds;         ///< World rect that the ground is sampled in
     QList<float> _groundHeights;  ///< Of each building in the vertex data
     QTimer _rebuildTimer;
 };

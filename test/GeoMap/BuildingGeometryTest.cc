@@ -9,6 +9,7 @@
 #include "BuildingGeometry.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
+#include "HeightField.h"
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 
@@ -158,6 +159,37 @@ void BuildingGeometryTest::_standsOnLowestGround()
         });
     };
     QTRY_VERIFY_WITH_TIMEOUT(buildingsAreOnTheGround(), TestTimeout::mediumMs());
+}
+
+void BuildingGeometryTest::_ignoresTerrainElsewhere()
+{
+    GeoMapCamera camera;
+    camera.setViewportSize(QSizeF(800, 600));
+    camera.lookAt(kCenter, 0, 45, 2000);
+    GeoScene scene;
+    scene.setCamera(&camera);
+    SurfacePatchModel surface;
+    surface.setScene(&scene);
+
+    BuildingGeometry geometry;
+    geometry.setTile(BuildingTile::fromFootprints({{.outline = square(kCenter, 100), .holes = {}, .height = kHeight}}).first());
+    geometry.setSurfaceModel(&surface);
+    geometry._rebuildTimer.stop();
+
+    constexpr int kZoom = 14;
+    const TileMath::TileKey ownTile = TileMath::tileForWorld(TileMath::geoToWorld(kCenter), kZoom);
+    const auto insertTile = [&surface](const TileMath::TileKey& key) {
+        return surface.heightField()->insertTile(key, {.width = 2, .height = 2, .heights = {100.f, 100.f, 100.f, 100.f}});
+    };
+    QVERIFY(insertTile({ownTile.x + 2, ownTile.y, kZoom}));
+    QVERIFY(!geometry._rebuildTimer.isActive());
+    QVERIFY(insertTile(ownTile));
+    QVERIFY(geometry._rebuildTimer.isActive());
+
+    // A new height field: everywhere
+    geometry._rebuildTimer.stop();
+    surface.setDebugHills(true);
+    QVERIFY(geometry._rebuildTimer.isActive());
 }
 
 UT_REGISTER_TEST(BuildingGeometryTest)

@@ -9,6 +9,7 @@
 #include <QtGui/QVector3D>
 
 #include "SurfacePatchModel.h"
+#include "TileMath.h"
 
 BuildingGeometry::BuildingGeometry(QQuick3DObject* parent)
     : QQuick3DGeometry(parent)
@@ -29,7 +30,11 @@ void BuildingGeometry::setSurfaceModel(SurfacePatchModel* surfaceModel)
     if (_surfaceModel) {
         // The terrain data rather than the drawn surface: it does not change as the camera moves, and vehicles are
         // placed by it too
-        connect(_surfaceModel, &SurfacePatchModel::terrainDataChanged, this, [this] { _scheduleRebuild(kTerrainDelayMs); });
+        connect(_surfaceModel, &SurfacePatchModel::terrainDataChanged, this, [this](const QRectF& worldRect) {
+            if (_isInRegion(worldRect)) {
+                _scheduleRebuild(kTerrainDelayMs);
+            }
+        });
         connect(_surfaceModel, &QObject::destroyed, this, [this] {
             _surfaceModel = nullptr;
             emit surfaceModelChanged();
@@ -43,6 +48,13 @@ void BuildingGeometry::setTile(const BuildingTile& tile)
 {
     _tile = tile;
     _groundHeights.clear();
+    _groundBounds = QRectF();
+    for (const BuildingTile::Building& building : tile.buildings()) {
+        for (const QGeoCoordinate& point : building.groundPoints) {
+            // Not empty, which united() would ignore. Also reaches the points on the edge of a changed region.
+            _groundBounds |= QRectF(TileMath::geoToWorld(point) - QPointF(1, 1), QSizeF(2, 2));
+        }
+    }
     emit tileChanged();
     _scheduleRebuild(0);
 }
@@ -52,6 +64,11 @@ void BuildingGeometry::_scheduleRebuild(int delayMs)
     if (!_rebuildTimer.isActive() || (_rebuildTimer.remainingTime() > delayMs)) {
         _rebuildTimer.start(delayMs);
     }
+}
+
+bool BuildingGeometry::_isInRegion(const QRectF& worldRect) const
+{
+    return worldRect.isNull() || worldRect.intersects(_groundBounds);
 }
 
 void BuildingGeometry::_rebuild()

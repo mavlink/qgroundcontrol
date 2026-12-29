@@ -209,8 +209,9 @@ signals:
     void capturingChanged();
     /// terrainHeightAt answers changed somewhere: consumers re-query
     void terrainHeightsChanged();
-    /// terrainDataHeightAt / segmentBelowTerrain answers changed somewhere (not on patch churn)
-    void terrainDataChanged();
+    /// terrainDataHeightAt / segmentBelowTerrain answers changed (not on patch churn)
+    /// @param worldRect Where, as in HeightField::regionChanged. Null: everywhere
+    void terrainDataChanged(const QRectF& worldRect = QRectF());
 
 private slots:
     void _patchAdded(const TileMath::TileKey& key);

@@ -12,4 +12,5 @@ private slots:
     void _leavesOutUnusableFootprints();
     void _groupsBuildingsByTile();
     void _standsOnLowestGround();
+    void _ignoresTerrainElsewhere();
 };
