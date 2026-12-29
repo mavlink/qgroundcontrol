@@ -43,6 +43,7 @@ ENV QT_ROOT_DIR=/opt/qt/current
 COPY cmake/CompilerWarnings.cmake $SRC/qgroundcontrol/cmake/CompilerWarnings.cmake
 COPY cmake/Helpers.cmake $SRC/qgroundcontrol/cmake/Helpers.cmake
 COPY cmake/modules/CPM.cmake $SRC/qgroundcontrol/cmake/modules/CPM.cmake
+COPY cmake/modules/CheckResultCache.cmake $SRC/qgroundcontrol/cmake/modules/CheckResultCache.cmake
 COPY src/Utilities/Logging/Category $SRC/qgroundcontrol/src/Utilities/Logging/Category
 COPY src/Utilities/Concurrency $SRC/qgroundcontrol/src/Utilities/Concurrency
 COPY src/Utilities/FileSystem $SRC/qgroundcontrol/src/Utilities/FileSystem

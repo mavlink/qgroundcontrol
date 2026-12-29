@@ -10,13 +10,27 @@ from ..._helpers import REPO_ROOT, load_script, load_workflow
 from .._workflows import path_filter_covers
 
 
-def test_every_file_the_fuzzing_image_copies_triggers_the_workflow() -> None:
+def _copied_sources() -> list[str]:
     dockerfile = (REPO_ROOT / ".clusterfuzzlite/Dockerfile").read_text(encoding="utf-8")
-    sources = [
+    return [
         source
         for line in re.findall(r"^COPY (?!--from=)(.+)$", dockerfile, re.MULTILINE)
         for source in line.split()[:-1]
     ]
+
+
+def test_the_fuzzing_image_copies_every_module_its_project_includes() -> None:
+    project = REPO_ROOT / "test/Utilities/Compression/Fuzz/Standalone/CMakeLists.txt"
+    modules = re.findall(r"^include\((\w+)\)$", project.read_text(encoding="utf-8"), re.MULTILINE)
+    assert modules
+    copied = _copied_sources()
+    for module in modules:
+        paths = {f"cmake/{module}.cmake", f"cmake/modules/{module}.cmake"}
+        assert paths.intersection(copied), module
+
+
+def test_every_file_the_fuzzing_image_copies_triggers_the_workflow() -> None:
+    sources = _copied_sources()
     assert sources
     paths = load_workflow("clusterfuzzlite.yml")["on"]["pull_request"]["paths"]
     for source in sources:
