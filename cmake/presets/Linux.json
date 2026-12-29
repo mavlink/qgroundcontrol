@@ -76,6 +76,16 @@
       }
     },
     {
+      "name": "Linux-release-tests",
+      "displayName": "Linux Release (with tests)",
+      "inherits": ["release", "linux-base"],
+      "binaryDir": "${sourceDir}/build/Linux-release-tests",
+      "cacheVariables": {
+        "QGC_BUILD_TESTING": "ON",
+        "QGC_UNITY_BUILD": "ON"
+      }
+    },
+    {
       "name": "Linux-custom",
       "displayName": "Linux Debug (example custom build, no video GPU paths)",
       "inherits": ["debug", "lean-debug", "linux-base"],
@@ -130,6 +140,7 @@
     { "name": "Linux-coverage", "configurePreset": "Linux-coverage", "inherits": ["build-defaults"] },
     { "name": "Linux-sanitizers", "configurePreset": "Linux-sanitizers", "inherits": ["build-defaults"] },
     { "name": "Linux-tsan", "configurePreset": "Linux-tsan", "inherits": ["build-defaults"] },
+    { "name": "Linux-release-tests", "configurePreset": "Linux-release-tests", "inherits": ["build-defaults"] },
     { "name": "Linux-custom", "configurePreset": "Linux-custom", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64", "configurePreset": "Linux-arm64", "inherits": ["build-defaults"] },
     { "name": "Linux-arm64-debug", "configurePreset": "Linux-arm64-debug", "inherits": ["build-defaults"] },
@@ -152,6 +163,7 @@
       "inherits": ["test-defaults"],
       "filter": { "exclude": { "label": "Flaky|Network|NoSanitizer|NoThreadSanitizer" } }
     },
+    { "name": "Linux-release-tests", "configurePreset": "Linux-release-tests", "inherits": ["test-defaults"] },
     {
       "name": "Linux-custom",
       "configurePreset": "Linux-custom",
@@ -200,6 +212,14 @@
         { "type": "configure", "name": "Linux-tsan" },
         { "type": "build", "name": "Linux-tsan" },
         { "type": "test", "name": "Linux-tsan" }
+      ]
+    },
+    {
+      "name": "Linux-release-tests",
+      "steps": [
+        { "type": "configure", "name": "Linux-release-tests" },
+        { "type": "build", "name": "Linux-release-tests" },
+        { "type": "test", "name": "Linux-release-tests" }
       ]
     },
     {

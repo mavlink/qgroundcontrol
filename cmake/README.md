@@ -189,6 +189,10 @@ need, and unity builds of QGC targets (`QGC_UNITY_BUILD=ON`). CI builds with the
 - `Linux-custom` — Debug build of `custom-example/` without the video GPU paths; its test preset runs the `Unit` tests without `StockUI`.
 - `iOS-simulator` — x86_64 simulator Debug build without tests.
 
+`Linux-release-tests` is a unity Release build with tests, in `build/Linux-release-tests`: CI runs the suite there as
+well, optimized and without assertions like the packages. Tests need MockLink (`QGC_ENABLE_MOCKLINK`), which is
+otherwise on only in Debug builds.
+
 `macOS-ci-debug` and `Windows-ci-debug` are the unity Debug builds whose tests CI runs on those platforms.
 
 The `just configure` and `just build` recipes use the matching `default*` configure and build

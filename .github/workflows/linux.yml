@@ -273,15 +273,24 @@ jobs:
           - mode: coverage
             name: Test + Coverage linux_gcc_64 Debug
             preset: Linux-coverage
+            build-type: Debug
             exclude-labels: Flaky|Network
           - mode: sanitizers
             name: Sanitizers linux_gcc_64 Debug (ASan+UBSan)
             preset: Linux-sanitizers
+            build-type: Debug
             exclude-labels: Flaky|Network|NoSanitizer
           - mode: tsan
             name: ThreadSanitizer linux_gcc_64 Debug
             preset: Linux-tsan
+            build-type: Debug
             exclude-labels: Flaky|Network|NoSanitizer|NoThreadSanitizer
+          # Optimized and without assertions, like the packages
+          - mode: release
+            name: Test linux_gcc_64 Release
+            preset: Linux-release-tests
+            build-type: Release
+            exclude-labels: Flaky|Network
 
     defaults:
       run:
@@ -318,26 +327,26 @@ jobs:
         with:
           qt-host: linux
           qt-arch: linux_gcc_64
-          build-type: Debug
+          build-type: ${{ matrix.build-type }}
           cache-variant: ${{ matrix.mode }}
           python-groups: ${{ matrix.mode == 'coverage' && 'scripts,coverage' || 'scripts' }}
 
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
 
-      # The sanitizers test the GStreamer that the AppImage ships, coverage Ubuntu 24.04's 1.24.2, the oldest QGC supports.
+      # The sanitizers and Release test the GStreamer that the AppImage ships, coverage Ubuntu 24.04's 1.24.2, the oldest QGC supports.
       - name: Build GStreamer
         id: gstreamer
-        if: matrix.mode == 'sanitizers'
+        if: matrix.mode == 'sanitizers' || matrix.mode == 'release'
         uses: ./.github/actions/build-gstreamer
 
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
-          # These presets use line tables (-g1) and unity builds of QGC targets: full -g costs ~17% compile CPU
-          # and ~3.5x object size, and unity halves compile CPU. Release jobs stay non-unity because they ship.
+          # The Debug presets use line tables (-g1): full -g costs ~17% compile CPU and ~3.5x object size. All use
+          # unity builds of QGC targets, which halve compile CPU. The jobs that package stay non-unity.
           preset: ${{ matrix.preset }}
-          extra-args: ${{ matrix.mode == 'sanitizers' && format('-DGStreamer_ROOT_DIR={0}', steps.gstreamer.outputs.root-dir) || '' }}
+          extra-args: ${{ steps.gstreamer.outputs.root-dir && format('-DGStreamer_ROOT_DIR={0}', steps.gstreamer.outputs.root-dir) || '' }}
 
       - name: Build
         id: build

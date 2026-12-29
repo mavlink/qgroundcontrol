@@ -96,8 +96,9 @@ just info               # print configured versions (Qt, CMake minimum, GStreame
   `build/Debug/QGroundControl --unittest:<name>` (Linux path); run `just test` on the final pass.
 - **Match CI** — Linux CI runs the `Unit` and then the `Integration` label as separate CTest runs, excluding
   `Flaky|Network`, in the `Linux-coverage` and `Linux-sanitizers` (ASan + UBSan; also excludes `NoSanitizer`)
-  presets. Reproduce a sanitizer failure with `cmake --workflow --preset Linux-sanitizers` (needs `QT_ROOT_DIR`)
-  and coverage with `just coverage`. CI lints only the files changed from the PR base, like
+  presets, and in Release (`Linux-release-tests`). Reproduce a sanitizer failure with
+  `cmake --workflow --preset Linux-sanitizers` (needs `QT_ROOT_DIR`) and coverage with `just coverage`. CI lints
+  only the files changed from the PR base, like
   `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed`.
   See [.github/ci-overview.md](.github/ci-overview.md#a-check-failed) for the rest.
 

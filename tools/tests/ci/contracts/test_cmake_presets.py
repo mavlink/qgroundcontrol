@@ -320,16 +320,22 @@ def test_developer_debug_presets_keep_full_debug_info_and_per_file_builds() -> N
             )
 
 
-def test_debug_legs_exclude_the_labels_their_test_presets_exclude() -> None:
+def test_linux_test_legs_match_their_presets() -> None:
     # `ctest --preset <preset>` locally and CI's leg must skip the same tests.
     job = load_workflow("linux.yml")["jobs"]["debug-validation"]
     (tests,) = (step for step in job["steps"] if local_action(step) == "test-phase")
     assert tests["with"]["exclude-labels"] == "${{ matrix.exclude-labels }}"
-    presets = _load_preset_graph()["test"]
-    legs = {leg["preset"]: leg["exclude-labels"] for leg in job["strategy"]["matrix"]["include"]}
+    presets = _load_preset_graph()
+    legs = {
+        leg["preset"]: (leg["build-type"], leg["exclude-labels"])
+        for leg in job["strategy"]["matrix"]["include"]
+    }
     assert legs == {
-        name: _effective_test_exclude(presets, name)
-        for name in ("Linux-coverage", "Linux-sanitizers", "Linux-tsan")
+        name: (
+            _effective_configure_cache_value(presets["configure"], name, "CMAKE_BUILD_TYPE"),
+            _effective_test_exclude(presets["test"], name),
+        )
+        for name in ("Linux-coverage", "Linux-sanitizers", "Linux-tsan", "Linux-release-tests")
     }
 
 
