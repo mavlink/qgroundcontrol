@@ -162,6 +162,26 @@ void GeoTest::_convertMGRSToGeo_test()
     QVERIFY(compareDoubles(coord.altitude(), m_origin.altitude()));
 }
 
+void GeoTest::_convertMGRSToGeoInvalid_test_data()
+{
+    QTest::addColumn<QString>("mgrs");
+
+    QTest::newRow("grid zone only") << QStringLiteral("32T");
+    QTest::newRow("100 km square only") << QStringLiteral("32T MT");
+    QTest::newRow("polar zone only") << QStringLiteral("A");
+    QTest::newRow("invalid keyword") << QStringLiteral("INVALID");
+}
+
+void GeoTest::_convertMGRSToGeoInvalid_test()
+{
+    QFETCH(QString, mgrs);
+
+    const QGeoCoordinate original(1.0, 2.0, 3.0);
+    QGeoCoordinate coord(original);
+    QVERIFY(!QGCGeo::convertMGRSToGeo(mgrs, coord));
+    QCOMPARE(coord, original);
+}
+
 void GeoTest::_convertDegreesToDMS_test()
 {
     QCOMPARE(QGCGeo::convertDegreesToDMS(m_origin.latitude(), true), QStringLiteral("47° 22' 35.04\" N"));

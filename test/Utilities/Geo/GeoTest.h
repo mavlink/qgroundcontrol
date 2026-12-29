@@ -22,6 +22,7 @@ private slots:
     void _convertUTMToGeo_test();
     void _convertGeoToMGRS_test();
     void _convertMGRSToGeo_test();
+    UT_PARAMETERIZED_TEST(_convertMGRSToGeoInvalid_test);
 
     void _convertDegreesToDMS_test();
     void _convertDMSToDegrees_test_data();

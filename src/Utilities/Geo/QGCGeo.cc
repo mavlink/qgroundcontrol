@@ -206,6 +206,13 @@ bool convertMGRSToGeo(const QString& mgrs, QGeoCoordinate& coord)
         double x, y;
         GeographicLib::MGRS::Reverse(mgrs.simplified().replace(" ", "").toStdString(), zone, northp, x, y, prec);
 
+        // Without easting and northing digits GeographicLib returns the center of the 100 km square or grid zone,
+        // and NaN for a string that starts with "INV"
+        if (prec < 1) {
+            qCDebug(QGCGeoLog) << "Incomplete MGRS position" << mgrs;
+            return false;
+        }
+
         double lat, lon;
         GeographicLib::UTMUPS::Reverse(zone, northp, x, y, lat, lon);
 

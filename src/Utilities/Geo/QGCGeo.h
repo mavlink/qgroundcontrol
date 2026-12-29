@@ -123,6 +123,7 @@ QString convertGeoToMGRS(const QGeoCoordinate& coord);
 
 /// Convert MGRS string to geodetic coordinate.
 /// @param mgrs MGRS string (spaces optional, e.g., "32TMT6588647092" or "32T MT 65886 47092").
+///             It needs easting and northing digits; a grid zone or 100 km square alone is a failure.
 /// @param[out] coord Resulting geodetic coordinate (altitude = 0).
 /// @return True on success, false on failure.
 bool convertMGRSToGeo(const QString& mgrs, QGeoCoordinate& coord);
