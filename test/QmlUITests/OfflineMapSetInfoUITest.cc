@@ -10,6 +10,7 @@
 #include "GeoMapCamera.h"
 #include "ManualScheduler.h"
 #include "QGCCachedTileSet.h"
+#include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
 #include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
@@ -253,12 +254,24 @@ void OfflineMapSetInfoUITest::_setOfAMapThatForbidsDownloadsCanOnlyBeDeleted()
 
 void OfflineMapSetInfoUITest::_defaultSetInfo()
 {
+    QVERIFY(seedTileSet({.name = uniqueSetName(QStringLiteral("Offline only"))}) != 0);
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(QStringLiteral("Default Tile Set")));
 
     QVERIFY(verifyText(QStringLiteral("offlineMapEditor_infoMapType"), QStringLiteral("System Wide Tile Cache"), QStringLiteral("default set")));
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoDefaultSize"), true, QStringLiteral("default set")));
+    QGCCachedTileSet* const cache = listedSetByName(QStringLiteral("Default Tile Set"));
+    QVERIFY(cache);
+    QVERIFY(cache->savedTileSize() > 0);
+    QCOMPARE(cache->uniqueTileCount(), 0U);
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), false, QStringLiteral("only offline tiles")));
+    QGCMapEngine::cacheTile(QStringLiteral("Bing Road"), 1, 1, 2, UnitTestTileGenerator::syntheticImageTileData(), QStringLiteral("png"));
+    QTRY_COMPARE_WITH_TIMEOUT(cache->uniqueTileCount(), 1U, TestTimeout::mediumMs());
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("a cached tile")));
+    QGCMapEngineManager::instance()->deleteTileSet(cache);
+    QTRY_COMPARE_WITH_TIMEOUT(cache->uniqueTileCount(), 0U, TestTimeout::mediumMs());
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), false, QStringLiteral("cache cleared")));
     // The default set cannot be renamed and its editor only closes
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoOkButton"), false, QStringLiteral("default set")));
     QVERIFY(verifyProperty(QStringLiteral("offlineMapEditor_infoCloseButton"), "text", QStringLiteral("Close"), QStringLiteral("default set")));

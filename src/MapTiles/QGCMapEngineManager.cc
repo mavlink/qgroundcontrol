@@ -497,6 +497,8 @@ void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, q
         if (set && set->defaultSet()) {
             set->setSavedTileSize(totalsize);
             set->setSavedTileCount(totaltiles);
+            set->setUniqueTileSize(defaultsize);
+            set->setUniqueTileCount(defaulttiles);
             set->setTotalTileCount(defaulttiles);
             set->setTotalTileSize(defaultsize);
             return;

@@ -112,6 +112,7 @@ void QGCCacheWorker::run()
         if (!_taskQueue.isEmpty()) {
             QGCMapTask* const task = _taskQueue.dequeue();
             lock.unlock();
+            const bool pruning = task->type() == QGCMapTask::TaskType::taskPruneCache;
             _runTask(task);
             lock.relock();
             task->deleteLater();
@@ -123,7 +124,8 @@ void QGCCacheWorker::run()
                 _updateTimeout = kShortTimeoutMs;
             }
 
-            if ((count == 0) || _updateTimer.hasExpired(_updateTimeout)) {
+            // Pruning reports its own totals on success. Reporting unchanged totals on failure queues another prune.
+            if (!pruning && ((count == 0) || _updateTimer.hasExpired(_updateTimeout))) {
                 if (_database && _database->isValid()) {
                     lock.unlock();
                     _emitTotals();
@@ -399,6 +401,7 @@ void QGCCacheWorker::_pruneCache(QGCMapTask* mtask)
     }
     _releasePending = true;
     task->setPruned();
+    _emitTotals();
 }
 
 void QGCCacheWorker::_deleteTileSet(QGCMapTask* mtask)

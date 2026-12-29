@@ -304,7 +304,7 @@ GeoMapView {
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
                         // A set that the user created may never get a tile, as with a wrong address of its map
-                        enabled: _map.tileSet && (!_map._defaultSet || _map.tileSet.savedTileSize > 0)
+                        enabled: _map.tileSet && (!_map._defaultSet || _map.tileSet.uniqueTileCount > 0)
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoOkButton"

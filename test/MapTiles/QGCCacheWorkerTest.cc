@@ -343,6 +343,28 @@ void QGCCacheWorkerTest::_testPruneCache()
     worker.wait(TestTimeout::mediumMs());
 }
 
+void QGCCacheWorkerTest::_failedPruneDoesNotTriggerAnotherPrune()
+{
+    const QString path = tempFilePath(QStringLiteral("failed-prune.db"));
+    {
+        QGCTileCacheDatabase db(path);
+        QVERIFY(db.init() && db.connectDB());
+        QVERIFY(db.saveTile(QStringLiteral("tile"), QStringLiteral("png"), QByteArray(100, 'P'), kTestProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+        QVERIFY(QSqlQuery(db.database()).exec(QStringLiteral("CREATE TRIGGER failPrune BEFORE DELETE ON Tiles BEGIN SELECT RAISE(ABORT, 'test failure'); END")));
+    }
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(path);
+    QVERIFY(_startWorker(worker));
+    QSignalSpy totals(&worker, &QGCCacheWorker::updateTotals);
+    auto* const prune = new QGCPruneCacheTask(50);
+    QSignalSpy failed(prune, &QGCMapTask::error);
+    QVERIFY(worker.enqueueTask(prune));
+    QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, TestTimeout::mediumMs());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::mediumMs()));
+    QVERIFY(totals.isEmpty());
+}
+
 void QGCCacheWorkerTest::_testUpdateDataVersion()
 {
     QGCCacheWorker worker;
