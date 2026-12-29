@@ -53,17 +53,6 @@ void FlyViewCameraZoomUITest::_selectZoomCamera(Vehicle* vehicle, MavlinkCameraC
     QCOMPARE(cameraManager->currentCameraInstance(), camera);
 }
 
-void FlyViewCameraZoomUITest::_lastZoomCommand(const MockLink* mockLink, int& zoomType, float& value)
-{
-    mavlink_message_t message{};
-    QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_SET_CAMERA_ZOOM, message));
-    QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_LONG));
-    mavlink_command_long_t command{};
-    mavlink_msg_command_long_decode(&message, &command);
-    zoomType = static_cast<int>(command.param1);
-    value = command.param2;
-}
-
 void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
 {
     // A configured video stream is what makes the Fly View offer the video
@@ -127,36 +116,32 @@ void FlyViewCameraZoomUITest::_testZoomButtonTapStepsAndHoldZoomsContinuously()
                         const QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
                         QVERIFY(button);
 
-                        auto zoomCommandCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_SET_CAMERA_ZOOM, MAV_COMP_ID_CAMERA); };
-                        // The queue refuses a SET_CAMERA_ZOOM while the previous one awaits its ack
-                        auto waitForAck = [vehicle] { QTRY_VERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_SET_CAMERA_ZOOM)); };
+                        const auto zoomCommandCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_SET_CAMERA_ZOOM, MAV_COMP_ID_CAMERA); };
                         const int baseline = zoomCommandCount();
-                        int zoomType = -1;
-                        float value = 0;
+                        const auto verifyZoomCommand = [&](int count, CAMERA_ZOOM_TYPE type, float value) {
+                            QTRY_COMPARE_GE_WITH_TIMEOUT(zoomCommandCount(), baseline + count, TestTimeout::mediumMs());
+                            // The ack sends any queued zoom command, including an unintended step on release.
+                            QTRY_VERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_SET_CAMERA_ZOOM));
+                            QCOMPARE(zoomCommandCount(), baseline + count);
+
+                            mavlink_message_t message{};
+                            QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_SET_CAMERA_ZOOM, message));
+                            QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_LONG));
+                            mavlink_command_long_t command{};
+                            mavlink_msg_command_long_decode(&message, &command);
+                            QCOMPARE(command.param1, static_cast<float>(type));
+                            QCOMPARE(command.param2, value);
+                        };
 
                         QVERIFY(clickItemFraction(buttonName, 0.5, 0.5));
-                        QVERIFY_TRUE_WAIT(zoomCommandCount() == baseline + 1, TestTimeout::mediumMs());
-                        QVERIFY_NO_FAILURE(_lastZoomCommand(mockLink, zoomType, value));
-                        QCOMPARE(zoomType, static_cast<int>(ZOOM_TYPE_STEP));
-                        QCOMPARE(value, direction);
-                        QVERIFY_NO_FAILURE(waitForAck());
+                        QVERIFY_NO_FAILURE(verifyZoomCommand(1, ZOOM_TYPE_STEP, direction));
 
                         const QPoint center = button->mapToScene(button->boundingRect().center()).toPoint();
                         QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, center);
-                        QVERIFY_TRUE_WAIT(zoomCommandCount() == baseline + 2, TestTimeout::mediumMs());
-                        QVERIFY_NO_FAILURE(_lastZoomCommand(mockLink, zoomType, value));
-                        QCOMPARE(zoomType, static_cast<int>(ZOOM_TYPE_CONTINUOUS));
-                        QCOMPARE(value, direction);
-                        QVERIFY_NO_FAILURE(waitForAck());
+                        QVERIFY_NO_FAILURE(verifyZoomCommand(2, ZOOM_TYPE_CONTINUOUS, direction));
 
                         QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, center);
-                        QVERIFY_TRUE_WAIT(zoomCommandCount() == baseline + 3, TestTimeout::mediumMs());
-                        QVERIFY_NO_FAILURE(_lastZoomCommand(mockLink, zoomType, value));
-                        QCOMPARE(zoomType, static_cast<int>(ZOOM_TYPE_CONTINUOUS));
-                        QCOMPARE(value, 0.0f);
-
-                        // Releasing a hold only stops the zoom: it is no tap as well
-                        QVERIFY2(!QTest::qWaitFor([&] { return zoomCommandCount() > baseline + 3; }, TestTimeout::shortMs()), "Releasing a hold also sent a zoom step");
+                        QVERIFY_NO_FAILURE(verifyZoomCommand(3, ZOOM_TYPE_CONTINUOUS, 0.0f));
                     });
 }
 

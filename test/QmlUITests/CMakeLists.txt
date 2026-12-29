@@ -70,9 +70,9 @@ if(NOT QGC_NO_SERIAL_LINK)
 endif()
 add_qgc_test_suites(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test_suites(AppCloseWarningUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 120 SHARDS 3)
+add_qgc_test_suites(FlyViewCameraZoomUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4)
 add_qgc_test_suites(
     FlyViewCameraCaptureUITest
-    FlyViewCameraZoomUITest
     NTRIPSettingsUITest
     RemoteIDSettingsUITest
     LABELS Integration NoSanitizer
