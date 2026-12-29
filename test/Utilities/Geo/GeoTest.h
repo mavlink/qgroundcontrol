@@ -13,6 +13,7 @@ private slots:
     void _geomagneticField();
     void _magneticDisturbance_data();
     void _magneticDisturbance();
+    UT_PARAMETERIZED_TEST(_geoidHeight_test);
     void _convertGeoToNed_test();
     void _convertGeoToNedAtOrigin_test();
     void _convertNedToGeo_test();

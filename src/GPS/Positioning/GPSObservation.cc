@@ -9,6 +9,7 @@
 
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverReports.h"
+#include "GeoidHeight.h"
 
 namespace {
 
@@ -117,10 +118,16 @@ std::optional<GPSObservation> GPSObservation::projected(PositionUse use) const
             accepted.position.removeAttribute(QGeoPositionInfo::VerticalAccuracy);
         }
         break;
-    case PositionUse::RemoteID:
-        if (altitudeEllipsoidMeters && qIsFinite(*altitudeEllipsoidMeters)) {
+    case PositionUse::RemoteID: {
+        std::optional<double> ellipsoidMeters = altitudeEllipsoidMeters;
+        if (const auto mslMeters = altitudeMslMeters(); mslMeters && !(ellipsoidMeters && qIsFinite(*ellipsoidMeters))) {
+            if (const auto geoidMeters = geoidHeight(position.coordinate())) {
+                ellipsoidMeters = *mslMeters + *geoidMeters;
+            }
+        }
+        if (ellipsoidMeters && qIsFinite(*ellipsoidMeters)) {
             auto ellipsoidCoordinate = accepted.position.coordinate();
-            ellipsoidCoordinate.setAltitude(*altitudeEllipsoidMeters);
+            ellipsoidCoordinate.setAltitude(*ellipsoidMeters);
             accepted.position.setCoordinate(ellipsoidCoordinate);
             accepted.altitudeDatum = GPSAltitudeDatum::Ellipsoid;
         } else if (!qIsFinite(accepted.position.coordinate().altitude())) {
@@ -132,6 +139,7 @@ std::optional<GPSObservation> GPSObservation::projected(PositionUse use) const
         }
         // Otherwise the altitude keeps its datum, which the consumer checks before calling it geodetic.
         break;
+    }
     }
     if (use == PositionUse::Motion) {
         const double course = heading();

@@ -5,6 +5,7 @@
 #include <QtTest/QTest>
 
 #include "Benchmarking.h"
+#include "GeoidHeight.h"
 #include "GeomagneticField.h"
 #include "PropertyTesting.h"
 #include "QGCGeo.h"
@@ -55,6 +56,29 @@ void GeoTest::_magneticDisturbance()
     QFETCH(MagneticFieldStrength, measured);
     const GeomagneticField earth{.strength = {.horizontal = 21800, .down = 44600}};
     QTEST(earth.matches(measured), "matches");
+}
+
+void GeoTest::_geoidHeight_test_data()
+{
+    QTest::addColumn<QGeoCoordinate>("coordinate");
+    QTest::addColumn<std::optional<double>>("expected");
+    // The example of GeographicLib's GeoidEval, then points around the world
+    QTest::newRow("timbuktu") << QGeoCoordinate(16.775833, -3.009444) << std::optional(28.71);
+    QTest::newRow("zurich") << QGeoCoordinate(47, 8) << std::optional(48.38);
+    QTest::newRow("seattle") << QGeoCoordinate(47, -122) << std::optional(-20.16);
+    QTest::newRow("antimeridian") << QGeoCoordinate(0, 180) << geoidHeight(QGeoCoordinate(0, -180));
+    QTest::newRow("no-position") << QGeoCoordinate() << std::optional<double>();
+}
+
+void GeoTest::_geoidHeight_test()
+{
+    QFETCH(QGeoCoordinate, coordinate);
+    QFETCH(std::optional<double>, expected);
+    const auto height = geoidHeight(coordinate);
+    QCOMPARE(height.has_value(), expected.has_value());
+    if (expected) {
+        QCOMPARE_FUZZY(*height, *expected, 0.1);
+    }
 }
 
 void GeoTest::_convertGeoToNed_test()

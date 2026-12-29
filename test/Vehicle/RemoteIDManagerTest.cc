@@ -6,6 +6,7 @@
 
 #include "Fact.h"
 #include "GPSManager.h"
+#include "GeoidHeight.h"
 #include "MAVLinkLib.h"
 #include "ManualScheduler.h"
 #include "MockLink.h"
@@ -280,8 +281,8 @@ void RemoteIDManagerTest::_gpsAltitudePolicy_data()
     QTest::addColumn<bool>("usable");
     QTest::addColumn<GPSAltitudeDatum>("datum");
     // How each datum becomes a Remote ID altitude is GPSSourceHealthTest's; these rows cover the region rules.
-    // Without an ellipsoid height, the altitude of another datum is sent, with a warning.
-    QTest::newRow("msl-without-geoid") << true << 500.0 << 1.0 << qQNaN() << true << GPSAltitudeDatum::MeanSeaLevel;
+    // An altitude of unknown datum is sent as it is, with a warning.
+    QTest::newRow("msl-without-ellipsoid") << true << 500.0 << 1.0 << qQNaN() << true << GPSAltitudeDatum::MeanSeaLevel;
     QTest::newRow("unknown-datum") << true << 500.0 << 1.0 << qQNaN() << true << GPSAltitudeDatum::Unknown;
     QTest::newRow("msl-with-ellipsoid") << true << 500.0 << 1.0 << 550.0 << true << GPSAltitudeDatum::MeanSeaLevel;
     QTest::newRow("declared-ellipsoid") << true << 500.0 << 1.0 << qQNaN() << true << GPSAltitudeDatum::Ellipsoid;
@@ -301,7 +302,7 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     QFETCH(double, ellipsoid);
     QFETCH(bool, usable);
     QFETCH(GPSAltitudeDatum, datum);
-    const bool notGeodetic = datum != GPSAltitudeDatum::Ellipsoid && qIsFinite(altitude) && !qIsFinite(ellipsoid);
+    const bool notGeodetic = datum == GPSAltitudeDatum::Unknown && qIsFinite(altitude) && !qIsFinite(ellipsoid);
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
@@ -343,7 +344,8 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     const auto messages = capturedLogMessages();
     QCOMPARE(std::ranges::count_if(messages, [](const TestLogMessage& message) { return message.message.contains(QStringLiteral("not a WGS84 ellipsoid height")); }),
              notGeodetic ? 1 : 0);
-    const double acceptedAltitude = qIsFinite(ellipsoid) ? ellipsoid : altitude;
+    const double geoid = datum == GPSAltitudeDatum::MeanSeaLevel ? geoidHeight(QGeoCoordinate(47, 8)).value_or(qQNaN()) : 0.;
+    const double acceptedAltitude = qIsFinite(ellipsoid) ? ellipsoid : altitude + geoid;
     const float expectedAltitude = usable && qIsFinite(acceptedAltitude) ? float(acceptedAltitude) : -1000.0f;
     QTRY_VERIFY_WITH_TIMEOUT(
         ([&]() {

@@ -12,6 +12,7 @@
 #include <QtCore/QtMath>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "GeographicLibData.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GeomagneticFieldLog, "Utilities.Geo.GeomagneticField")
@@ -29,17 +30,13 @@ constexpr double kMaximumDisturbance = 0.25;
 
 std::unique_ptr<const GeographicLib::MagneticModel> loadModel()
 {
-    // GeographicLib reads its models from the file system only.
-    const QTemporaryDir directory;
-    const QString metadata = kModelName + QStringLiteral(".wmm");
-    for (const QString& name : {metadata, metadata + QStringLiteral(".cof")}) {
-        if (!directory.isValid() || !QFile::copy(QStringLiteral(":/magnetic/") + name, directory.filePath(name))) {
-            qCWarning(GeomagneticFieldLog) << "Cannot unpack the magnetic model" << name;
-            return nullptr;
-        }
+    const QString metadata = QStringLiteral(":/magnetic/") + kModelName + QStringLiteral(".wmm");
+    const auto directory = unpackGeographicLibData({metadata, metadata + QStringLiteral(".cof")});
+    if (!directory) {
+        return nullptr;
     }
     try {
-        return std::make_unique<const GeographicLib::MagneticModel>(kModelName.data(), QFile::encodeName(directory.path()).toStdString());
+        return std::make_unique<const GeographicLib::MagneticModel>(kModelName.data(), QFile::encodeName(directory->path()).toStdString());
     } catch (const std::exception& error) {
         qCWarning(GeomagneticFieldLog) << "Cannot load the magnetic model:" << error.what();
         return nullptr;

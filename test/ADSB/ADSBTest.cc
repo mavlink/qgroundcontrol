@@ -10,6 +10,7 @@
 #include "ADSBVehicleManagerSettings.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
+#include "UnitTestMath.h"
 
 void ADSBTest::_adsbVehicleTest()
 {
@@ -76,6 +77,24 @@ void ADSBTest::_adsbTcpLinkTest()
     clientSocket->waitForBytesWritten(TestTimeout::shortMs());
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
     QVERIFY(spy.count() > 0);
+}
+
+void ADSBTest::_adsbTcpLinkAltitudeAboveSeaLevelTest()
+{
+    QTcpServer server;
+    ADSBTCPLink* adsbLink = nullptr;
+    QTcpSocket* clientSocket = nullptr;
+    QVERIFY_NO_FAILURE(_connectTcpLink(server, adsbLink, clientSocket));
+    QSignalSpy spy(adsbLink, &ADSBTCPLink::adsbVehicleUpdate);
+
+    // The same altitude, barometric and then as a height above the ellipsoid
+    clientSocket->write("MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,1000,,,47.0,8.0,,,,0,,0\n");
+    clientSocket->write("MSG,3,1,1,4840D6,1,2024/01/01,12:00:00.000,2024/01/01,12:00:00.000,,1000H,,,47.0,8.0,,,,0,,0\n");
+    QVERIFY_SIGNAL_COUNT_WAIT(spy, 2, TestTimeout::mediumMs());
+
+    const auto altitude = [&spy](int index) { return spy.at(index).at(0).value<ADSB::VehicleInfo_t>().location.altitude(); };
+    QCOMPARE_FUZZY(altitude(0), 304.8, 0.01);
+    QCOMPARE_FUZZY(altitude(1), 304.8 - 48.38, 0.1);
 }
 
 void ADSBTest::_adsbTcpLinkRejectsNullHostTest()

@@ -7,3 +7,4 @@ Configure a connection to an ADS-B SBS-format server to display nearby aircraft 
 - **Server port** — TCP port of the ADS-B server (default: `30003`)
 
 When enabled, QGC connects to the specified server and displays received ADS-B aircraft positions as traffic icons on the map.
+Altitudes that the server marks as heights above the WGS84 ellipsoid are converted to altitudes above sea level.

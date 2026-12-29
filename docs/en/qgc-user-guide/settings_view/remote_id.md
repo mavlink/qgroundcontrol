@@ -35,6 +35,7 @@ Configure drone Remote ID broadcast settings to comply with FAA or EU regulation
   The altitude is above the WGS84 ellipsoid, which can differ from the altitude above sea level by tens of meters.
 - With Live GNSS, the section shows the ground station position source in use, its status, and the current latitude, longitude and horizontal accuracy.
   The position source is selected in the [GNSS Receiver](gnss_receiver.md#gcs_position) settings, where an external NMEA GPS device is also connected as a passive receiver.
+  If that source gives only an altitude above sea level, _QGroundControl_ converts it to the height above the WGS84 ellipsoid that Remote ID uses.
 - If a connected vehicle has no operator location that meets the region's rules, the section says why.
 
 ## EU Vehicle Info (EU region only)
