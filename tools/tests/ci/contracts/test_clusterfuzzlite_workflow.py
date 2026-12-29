@@ -155,21 +155,37 @@ def test_python_fuzzer_build_preserves_flags_and_packages_seed(tmp_path, monkeyp
     assert "/engine path/libFuzzer.a" not in calls[2][0]
     assert calls[0][1]["env"]["PYTHONPATH"] == str(source / "mavlink")
     with zipfile.ZipFile(output / "mavlink_parser_fuzzer_seed_corpus.zip") as archive:
-        assert archive.namelist() == ["heartbeat"]
-        assert archive.read("heartbeat") == b"heartbeat packet"
+        assert archive.namelist() == ["mavlink-corpus-heartbeat"]
+        assert archive.read("mavlink-corpus-heartbeat") == b"heartbeat packet"
 
 
-def test_compression_fuzzers_ship_the_libraries_the_runner_lacks(tmp_path, monkeypatch):
+COMPRESSION_FUZZERS = ("qgc_compression_stream_fuzzer", "qgc_compression_extraction_fuzzer")
+GPS_FUZZERS = ("QGCGPSProtocolFuzz", "QGCRTCMMsmFuzz", "ntrip_http_decoder_fuzzer")
+
+
+@pytest.mark.parametrize(
+    ("part", "fuzzers", "seeded"),
+    [
+        ("compression", COMPRESSION_FUZZERS, COMPRESSION_FUZZERS),
+        ("gps", GPS_FUZZERS, GPS_FUZZERS[:1]),
+    ],
+)
+def test_fuzzers_ship_the_libraries_the_runner_lacks(tmp_path, monkeypatch, part, fuzzers, seeded):
     from pathlib import Path
 
     monkeypatch.syspath_prepend(str(REPO_ROOT / ".clusterfuzzlite"))
     module = load_script(".clusterfuzzlite/build.py")
     source, work, output, qt = (tmp_path / name for name in ("source", "work", "output", "qt"))
-    for path in (work / "compression/bin", output, qt / "lib"):
+    dictionaries = source / "qgroundcontrol/test/GPS/NTRIP/HTTP/Fuzz"
+    seeds = [work / "gps/ProtocolFuzz" / name for name in ("corpus", "fixture-seeds")]
+    for path in (work / part / "bin", output, qt / "lib", dictionaries, *seeds):
         path.mkdir(parents=True)
-    fuzzers = ("qgc_compression_stream_fuzzer", "qgc_compression_extraction_fuzzer")
+    (dictionaries / "NTRIPHttpDecoderFuzzer.dict").write_text('"ICY 200 OK"\n')
+    for path in seeds:
+        (path / "seed").write_bytes(b"seed")
+    build = getattr(module, f"build_{part}")
     for name in fuzzers:
-        (work / "compression/bin" / name).write_bytes(b"fuzzer")
+        (work / part / "bin" / name).write_bytes(b"fuzzer")
     qt_core = qt / "lib/libQt6Core.so.6"
     qt_core.write_bytes(b"Qt")
     monkeypatch.setenv("QT_ROOT_DIR", str(qt))
@@ -191,15 +207,16 @@ def test_compression_fuzzers_ship_the_libraries_the_runner_lacks(tmp_path, monke
         return subprocess.CompletedProcess(command, 0, stdout=loaded)
 
     monkeypatch.setattr(module.subprocess, "run", run)
-    module.build_compression(source, work, output)
+    build(source, work, output)
 
     # Qt is built with libstdc++
     assert configure_flags == ["-O1"]
     assert [path.name for path in (output / "lib").iterdir()] == ["libQt6Core.so.6"]
     for name in fuzzers:
-        for suffix in ("", "_seed_corpus.zip", ".options"):
+        for suffix in ("", ".options"):
             assert (output / f"{name}{suffix}").is_file()
+        assert (output / f"{name}_seed_corpus.zip").is_file() == (name in seeded)
 
     loaded += "\tlibglib-2.0.so.0 => not found\n"
     with pytest.raises(ValueError, match="libglib"):
-        module.build_compression(source, work, output)
+        build(source, work, output)

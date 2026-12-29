@@ -21,10 +21,11 @@ RUN set -eux; \
     git -C "$SRC/mavlink" checkout --detach FETCH_HEAD; \
     git -C "$SRC/mavlink" submodule update --init --depth=1 pymavlink
 
-# The compression fuzzers link Qt Core, which needs GLib, and build without the application
+# The compression and GPS fuzzers build without the application. They link Qt Core, which needs GLib, and the GPS ones
+# Qt Network, which needs Brotli and Kerberos
 # hadolint ignore=DL3008
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libglib2.0-0t64 ninja-build \
+    && apt-get install -y --no-install-recommends libbrotli1 libglib2.0-0t64 libgssapi-krb5-2 ninja-build \
     && rm -rf /var/lib/apt/lists/*
 COPY .github/build-config.json $SRC/qgroundcontrol/.github/build-config.json
 COPY tools/_bootstrap.py $SRC/qgroundcontrol/tools/_bootstrap.py
@@ -49,6 +50,17 @@ COPY src/Utilities/Concurrency $SRC/qgroundcontrol/src/Utilities/Concurrency
 COPY src/Utilities/FileSystem $SRC/qgroundcontrol/src/Utilities/FileSystem
 COPY src/Utilities/Compression $SRC/qgroundcontrol/src/Utilities/Compression
 COPY test/Utilities/Compression $SRC/qgroundcontrol/test/Utilities/Compression
+
+COPY src/Utilities/Geo/GeographicLib.cmake $SRC/qgroundcontrol/src/Utilities/Geo/GeographicLib.cmake
+COPY src/Utilities/Math $SRC/qgroundcontrol/src/Utilities/Math
+COPY src/Utilities/Network/Client $SRC/qgroundcontrol/src/Utilities/Network/Client
+COPY src/Utilities/Parsing/Wire $SRC/qgroundcontrol/src/Utilities/Parsing/Wire
+COPY src/Utilities/Timing $SRC/qgroundcontrol/src/Utilities/Timing
+COPY src/GPS/Core $SRC/qgroundcontrol/src/GPS/Core
+COPY src/GPS/NTRIP/HTTP $SRC/qgroundcontrol/src/GPS/NTRIP/HTTP
+COPY test/GPS/Core $SRC/qgroundcontrol/test/GPS/Core
+COPY test/GPS/NTRIP/HTTP $SRC/qgroundcontrol/test/GPS/NTRIP/HTTP
+COPY test/GPS/Standalone $SRC/qgroundcontrol/test/GPS/Standalone
 
 COPY .clusterfuzzlite/build.py $SRC/build.py
 COPY .clusterfuzzlite/build.sh $SRC/build.sh
