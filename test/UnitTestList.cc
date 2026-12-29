@@ -128,7 +128,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
         int failures = 0;
 
         for (const QString& test : testsToRun) {
-            const int testFailures = UnitTest::run(test, outputFile, labelFilter, shard);
+            const int testFailures = UnitTest::run(test, outputFile, shard);
             failures += testFailures;
             if ((testFailures != 0) && (testsToRun.size() > 1)) {
                 (void) std::fprintf(stdout, "Rerun \"%s\" --unittest:%s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(test));
@@ -225,16 +225,6 @@ QStringList selectedTestNames(const QStringList& unitTests, const QStringList& l
     QStringList names = registeredTestNames(labelFilter);
     (void) names.removeIf([&standalone](const QString& name) { return standalone.contains(name); });
     return names;
-}
-
-int registeredTestCount()
-{
-    return UnitTest::testCount();
-}
-
-bool isTestRegistered(const QString& testName)
-{
-    return UnitTest::registeredTests().contains(testName);
 }
 
 QStringList validateTestNames(const QStringList& testNames)

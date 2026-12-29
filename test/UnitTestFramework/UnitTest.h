@@ -93,13 +93,12 @@ public:
     // Test Execution
     // ========================================================================
 
-    /// Runs all registered unit tests matching the filter
-    /// @param singleTest If non-empty, only run the test with this name
+    /// Runs one registered test
+    /// @param testName Its registered name
     /// @param outputFile Optional output file path for JUnit XML results
-    /// @param labelFilter If set, only run tests with matching labels
-    /// @param shard If set, only run this shard of each test's functions
+    /// @param shard If set, only run this shard of the test's functions
     /// @return Number of test failures (0 = all passed)
-    static int run(QStringView singleTest, const QString& outputFile = QString(), const QStringList& labelFilter = {}, TestShard shard = {});
+    static int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {});
 
     /// Returns the functions QTest would run for @a test, in declaration order, limited to @a shard when set
     static QStringList testFunctionNames(const QObject* test, TestShard shard = {});
@@ -117,11 +116,8 @@ public:
     /// Returns the names of the registered tests, limited to those with any of the labels when there are some
     static QStringList registeredTests(const QStringList& labelFilter = {});
 
-    /// Returns total number of registered tests
-    static int testCount();
-
-    /// Registered lightweight tests, optionally filtered by label.
-    static QStringList registeredLightweightTests(const QStringList& labelFilter = {});
+    /// Registered lightweight tests
+    static QStringList registeredLightweightTests();
 
     /// Registered tests that only run when named
     static QStringList standaloneTests();

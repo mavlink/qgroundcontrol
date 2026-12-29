@@ -105,16 +105,11 @@ QStringList UnitTest::registeredTests(const QStringList& labelFilter)
     return names;
 }
 
-int UnitTest::testCount()
-{
-    return _testList().size();
-}
-
-QStringList UnitTest::registeredLightweightTests(const QStringList& labelFilter)
+QStringList UnitTest::registeredLightweightTests()
 {
     QStringList names;
     for (const Registration& test : _testList()) {
-        if (test.kind == UnitTestKind::Lightweight && test.matchesLabels(labelFilter)) {
+        if (test.kind == UnitTestKind::Lightweight) {
             names.append(test.name);
         }
     }
@@ -234,135 +229,81 @@ QString UnitTest::slowestFunctions(QList<FunctionTime> times)
     return slowest.join(QStringLiteral(", "));
 }
 
-int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
+int UnitTest::run(QStringView testName, const QString& outputFile, TestShard shard)
 {
-    int ret = 0;
-    int passed = 0;
-    int failed = 0;
-    int skipped = 0;
-    QElapsedTimer totalTimer;
-    totalTimer.start();
+    const QList<Registration>& registrations = _testList();
+    const auto registration = std::ranges::find(registrations, testName, &Registration::name);
+    if (registration == registrations.cend()) {
+        qCWarning(UnitTestLog) << "Unknown test" << testName;
+        return 1;
+    }
 
     // Set output file if provided
     if (!outputFile.isEmpty()) {
         setOutputFile(outputFile);
     }
 
-    // Print header
-    qCInfo(UnitTestLog) << "═══════════════════════════════════════════════════════════════";
-    qCInfo(UnitTestLog) << " QGroundControl Unit Tests";
-    qCInfo(UnitTestLog) << "═══════════════════════════════════════════════════════════════";
+    // Clear debug messages before each test class
+    TestDebug::clearMessages();
+    const auto test = registration->create();
+    test->setObjectName(registration->name);
 
-    if (isVerbose()) {
-        qCInfo(UnitTestLog) << "Verbose mode enabled (QGC_TEST_VERBOSE=1)";
+    bool maxWarningsOk = false;
+    const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
+    const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 1000;
+
+    QStringList args;
+    args << "*" << "-maxwarnings" << QString::number(maxWarnings);
+
+    // Add JUnit XML output if configured
+    if (!_outputFile().isEmpty()) {
+        args << "-o" << (testOutputFileName(_outputFile(), test->objectName(), shard) + QStringLiteral(",junitxml"));
     }
 
-    QStringList failedTests;
-
-    for (const Registration& registration : _testList()) {
-        const bool shouldRun = singleTest.isEmpty() ? registration.kind != UnitTestKind::Standalone && registration.matchesLabels(labelFilter) : singleTest == registration.name;
-        if (!shouldRun) {
-            skipped++;
-            continue;
+    if (shard.count > 0) {
+        const QStringList shardFunctions = testFunctionNames(test.get(), shard);
+        if (shardFunctions.isEmpty()) {
+            qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
+            return 1;
         }
+        args << shardFunctions;
+    }
 
-        // Clear debug messages before each test class
-        TestDebug::clearMessages();
-        const auto test = registration.create();
-        test->setObjectName(registration.name);
+    QElapsedTimer testTimer;
+    testTimer.start();
 
-        bool maxWarningsOk = false;
-        const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
-        const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 1000;
+    const int failures = QTest::qExec(test.get(), args);
+    // Not left to the end of the process, where the application it uses is gone
+    s_qmlEngine.reset();
 
-        QStringList args;
-        args << "*" << "-maxwarnings" << QString::number(maxWarnings);
+    const qint64 elapsed = testTimer.elapsed();
 
-        // Add JUnit XML output if configured
-        if (!_outputFile().isEmpty()) {
-            args << "-o" << (testOutputFileName(_outputFile(), test->objectName(), shard) + QStringLiteral(",junitxml"));
-        }
+    // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
+    const QString slowest = slowestFunctions(test->functionTimes());
+    if (!slowest.isEmpty()) {
+        (void) std::fprintf(stdout, "Slowest: %s\n", qPrintable(slowest));
+        (void) std::fflush(stdout);
+    }
 
-        if (shard.count > 0) {
-            const QStringList shardFunctions = testFunctionNames(test.get(), shard);
-            if (shardFunctions.isEmpty()) {
-                qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
-                failed++;
-                failedTests.append(test->objectName());
-                ret++;
-                continue;
-            }
-            args << shardFunctions;
-        }
+    if (failures != 0) {
+        // Print failure details
+        qCWarning(UnitTestLog) << "╭─────────────────────────────────────────────────────────────╮";
+        qCWarning(UnitTestLog) << "│ FAILED:" << test->objectName();
+        qCWarning(UnitTestLog) << "╰─────────────────────────────────────────────────────────────╯";
 
-        QElapsedTimer testTimer;
-        testTimer.start();
-
-        const int testResult = QTest::qExec(test.get(), args);
-        // Not left to the end of the process, where the application it uses is gone
-        s_qmlEngine.reset();
-
-        const qint64 elapsed = testTimer.elapsed();
-
-        // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
-        const QString slowest = slowestFunctions(test->functionTimes());
-        if (!slowest.isEmpty()) {
-            (void) std::fprintf(stdout, "Slowest: %s\n", qPrintable(slowest));
-            (void) std::fflush(stdout);
-        }
-
-        if (testResult != 0) {
-            failed++;
-            failedTests.append(test->objectName());
-
-            // Print failure details
-            qCWarning(UnitTestLog) << "╭─────────────────────────────────────────────────────────────╮";
-            qCWarning(UnitTestLog) << "│ FAILED:" << test->objectName();
-            qCWarning(UnitTestLog) << "╰─────────────────────────────────────────────────────────────╯";
-
-            // Print recent debug messages
-            const QStringList& debugMsgs = TestDebug::recentMessages();
-            if (!debugMsgs.isEmpty()) {
-                qCWarning(UnitTestLog) << "Recent debug output:";
-                for (const QString& msg : debugMsgs) {
-                    qCWarning(UnitTestLog) << "  " << msg;
-                }
-            }
-        } else {
-            passed++;
-            if (isVerbose()) {
-                qCInfo(UnitTestLog) << "✓" << test->objectName() << QString("(%1ms)").arg(elapsed);
+        // Print recent debug messages
+        const QStringList& debugMsgs = TestDebug::recentMessages();
+        if (!debugMsgs.isEmpty()) {
+            qCWarning(UnitTestLog) << "Recent debug output:";
+            for (const QString& msg : debugMsgs) {
+                qCWarning(UnitTestLog) << "  " << msg;
             }
         }
-
-        ret += testResult;
+    } else if (isVerbose()) {
+        qCInfo(UnitTestLog) << "✓" << test->objectName() << QString("(%1ms)").arg(elapsed);
     }
 
-    // Print summary
-    const qint64 totalElapsed = totalTimer.elapsed();
-    qCInfo(UnitTestLog) << "═══════════════════════════════════════════════════════════════";
-    qCInfo(UnitTestLog) << "Test Summary";
-    qCInfo(UnitTestLog) << "───────────────────────────────────────────────────────────────";
-    qCInfo(UnitTestLog) << "  Passed: " << passed;
-    if (failed > 0) {
-        qCWarning(UnitTestLog) << "  Failed: " << failed;
-    }
-    if (skipped > 0) {
-        qCInfo(UnitTestLog) << "  Skipped:" << skipped;
-    }
-    qCInfo(UnitTestLog) << "  Total:  " << (passed + failed);
-    qCInfo(UnitTestLog) << "  Time:   " << QString("%1s").arg(totalElapsed / 1000.0, 0, 'f', 2);
-
-    if (!failedTests.isEmpty()) {
-        qCWarning(UnitTestLog) << "Failed tests:";
-        for (const QString& name : failedTests) {
-            qCWarning(UnitTestLog) << "  •" << name;
-        }
-    }
-
-    qCInfo(UnitTestLog) << "═══════════════════════════════════════════════════════════════";
-
-    return ret;
+    return failures;
 }
 
 // ============================================================================

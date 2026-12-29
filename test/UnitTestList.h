@@ -29,14 +29,6 @@ QStringList registeredTestNames(const QStringList& labelFilter = {});
 /// Returns the tests that runTests() runs for these arguments
 QStringList selectedTestNames(const QStringList& unitTests, const QStringList& labelFilter);
 
-/// Returns total number of registered tests
-int registeredTestCount();
-
-/// Checks if a test with the given name is registered
-/// @param testName Test name to check (case-sensitive)
-/// @return true if test is registered
-bool isTestRegistered(const QString& testName);
-
 /// Validates that all test names in the list are registered
 /// @param testNames List of test names to validate
 /// @return List of invalid test names (empty if all valid)
