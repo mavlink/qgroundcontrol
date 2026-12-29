@@ -18,8 +18,8 @@ from common.coverage_summary import (
 from common.gh_actions import gh_error, gh_group, gh_warning
 
 DEFAULT_THRESHOLDS = {
-    "QGC_COVERAGE_LINE_THRESHOLD": 30.0,
-    "QGC_COVERAGE_BRANCH_THRESHOLD": 20.0,
+    "QGC_COVERAGE_LINE_THRESHOLD": 70.0,
+    "QGC_COVERAGE_BRANCH_THRESHOLD": 35.0,
 }
 
 

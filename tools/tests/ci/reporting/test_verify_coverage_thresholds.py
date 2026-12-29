@@ -104,8 +104,8 @@ def test_build_dir_reads_thresholds_from_cmake_cache(tmp_path: Path, capsys) -> 
 
 
 def test_build_dir_falls_back_to_default_thresholds(tmp_path: Path, capsys) -> None:
-    _write_build_dir(tmp_path, 31.0, 21.0, "CMAKE_BUILD_TYPE:STRING=Debug\n")
+    _write_build_dir(tmp_path, 71.0, 36.0, "CMAKE_BUILD_TYPE:STRING=Debug\n")
     assert _run("--build-dir", str(tmp_path)) == 0
     output = capsys.readouterr().out
-    assert "threshold: 30.0%" in output
-    assert "threshold: 20.0%" in output
+    assert "threshold: 70.0%" in output
+    assert "threshold: 35.0%" in output
