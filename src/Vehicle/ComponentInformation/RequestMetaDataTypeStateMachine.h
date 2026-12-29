@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QtCore/QElapsedTimer>
+#include <optional>
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
@@ -32,7 +32,8 @@ public:
     /// at the latest (about 6.7 s). The request timeout is a backstop above that.
     static constexpr Timeouts defaultTimeouts{8000, 30000, 15000, 5000};
 
-    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr, const Timeouts& timeouts = defaultTimeouts);
+    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr, const Timeouts& timeouts = defaultTimeouts,
+                                             RuntimeScheduler* scheduler = nullptr);
     ~RequestMetaDataTypeStateMachine() override;
 
     void request(CompInfo* compInfo);
@@ -106,7 +107,7 @@ private:
 
     const int _slowDownloadCheckMs;
     Transfer _transferInFlight = Transfer::None;
-    QElapsedTimer _downloadStartTime;
+    std::optional<qint64> _firstFtpProgressMs;
     MetadataSource _metadataSource = MetadataSource::None;
     QString _metadataUri;
     bool _metadataIsFallback = false;

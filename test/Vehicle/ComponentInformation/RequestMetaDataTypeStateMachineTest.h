@@ -25,11 +25,10 @@ private slots:
     void _slowFtpDownloadAbortsEarly();
     UT_PARAMETERIZED_TEST(_metadataUriFillsItsField);
     void _downloadEndsWithItsState();
-    void _httpDownloadEndsWithItsState();
+    UT_PARAMETERIZED_TEST(_httpDownloadEndsWithItsState);
     void _downloadThatCannotStartLeavesTheOneInProgress();
     UT_PARAMETERIZED_TEST(_metadataUriNamingALocalFileIsNotRead);
     UT_PARAMETERIZED_TEST(_metadataIsTranslatedForSystemLocale);
-    void _translationDownloadEndsWithItsState();
     void _answerAfterRequestTimeoutIsNotUsed();
 
 private:
