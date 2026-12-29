@@ -7,8 +7,8 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     LIGHTWEIGHT
-    QGCNetworkAvailabilityMonitorTest
-    QGCNetworkRedactionTest
+        QGCNetworkAvailabilityMonitorTest
+        QGCNetworkRedactionTest
     LABELS Unit Utilities
 )
 add_qgc_test_suites(QGCNetworkHelperTest LABELS Unit Utilities Network)

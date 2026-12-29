@@ -159,8 +159,8 @@ CommandLineParseResult parseCommandLine()
 
 #ifdef QGC_UNITTEST_BUILD
     // --- Test options (only in test builds) ---
-    const QCommandLineOption unittestOpt(
-        QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests: all, or one suite, suite::function or suite::function:row."), QCoreApplication::translate("main", "test"));
+    const QCommandLineOption unittestOpt(QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests: all, or one suite, suite::function or suite::function:row."),
+                                         QCoreApplication::translate("main", "test"));
     (void) parser.addOption(unittestOpt);
 
     const QCommandLineOption unittestStressOpt(

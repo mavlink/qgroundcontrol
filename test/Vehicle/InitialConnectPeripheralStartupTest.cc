@@ -17,8 +17,8 @@ void InitialConnectPeripheralStartupTest::init()
 
 void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitialConnectComplete()
 {
-    QVERIFY_NO_FAILURE(
-        QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); }, WaitFor::Vehicle)));
+    QVERIFY_NO_FAILURE(QVERIFY_NO_FAILURE(
+        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); }, WaitFor::Vehicle)));
 
     // Received-message counts are monotonic, so counts that are still zero when initialConnectComplete
     // fires prove no peripheral request was sent before completion. They are sampled inside the signal

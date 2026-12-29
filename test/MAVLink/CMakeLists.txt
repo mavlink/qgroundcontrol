@@ -11,10 +11,10 @@ add_qgc_test_suites(
     ImageProtocolManagerTest
     MAVLinkEnumsQmlTest
     LIGHTWEIGHT
-    EventHandlerTest
-    HealthAndArmingCheckReportTest
-    QGCMAVLinkTest
-    StatusTextHandlerTest
-    SysStatusSensorInfoTest
+        EventHandlerTest
+        HealthAndArmingCheckReportTest
+        QGCMAVLinkTest
+        StatusTextHandlerTest
+        SysStatusSensorInfoTest
     LABELS Unit MAVLink
 )

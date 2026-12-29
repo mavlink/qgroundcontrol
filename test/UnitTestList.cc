@@ -219,7 +219,8 @@ bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
     if (args.listTests) {
         return true;
     }
-    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() && std::ranges::all_of(args.unitTests, UnitTestRunner::isLightweightTest, suiteName);
+    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() &&
+        std::ranges::all_of(args.unitTests, UnitTestRunner::isLightweightTest, suiteName);
 }
 
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)

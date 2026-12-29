@@ -11,8 +11,8 @@ add_qgc_test_suites(
     QGCCachedTileSetTest
     QGCMapEngineManagerTest
     LIGHTWEIGHT
-    QGCTileCacheDatabaseTest
-    QGCTileSetTest
-    UrlFactoryTest
+        QGCTileCacheDatabaseTest
+        QGCTileSetTest
+        UrlFactoryTest
     LABELS Unit
 )

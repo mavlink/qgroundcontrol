@@ -2,10 +2,9 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     LIGHTWEIGHT
-    QGCSerialPortInfoTest
-    SerialAutoConnectTest
-    SEPARATE
-    SerialPortManagerTest
+        QGCSerialPortInfoTest
+        SerialAutoConnectTest
+    SEPARATE SerialPortManagerTest
     LABELS Unit Comms
 )
 

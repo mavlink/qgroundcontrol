@@ -19,10 +19,5 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT ANDROID AND NOT IOS)
     add_qgc_test(PlatformTest LABELS Unit Utilities)
-    add_qgc_test_suites(
-        SignalHandlerTest
-        LIGHTWEIGHT
-        RunGuardTest
-        LABELS Unit Utilities
-    )
+    add_qgc_test_suites(SignalHandlerTest LIGHTWEIGHT RunGuardTest LABELS Unit Utilities)
 endif()

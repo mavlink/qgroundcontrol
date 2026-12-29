@@ -23,8 +23,7 @@ add_qgc_test(AllocationTrackerTest LIGHTWEIGHT LABELS Unit)
 add_qgc_test_suites(
     TestBaseClassesTest
     TestFixturesTest
-    LIGHTWEIGHT
-    MultiSignalSpyTest
+    LIGHTWEIGHT MultiSignalSpyTest
     LABELS Unit
 )
 add_qgc_test_suites(LIGHTWEIGHT UnitTestLogExpectationTest LABELS Unit)
@@ -63,7 +62,5 @@ _qgc_add_runner_output_test(
 )
 # Two rows and a function without rows, beside initTestCase() and cleanupTestCase()
 set(_function QGCCommandLineParserTest::_testParseUnitTestShard)
-_qgc_add_runner_output_test(
-    UnitTestFunctionSelection "Totals: 5 passed, 0 failed" "${_function}:zero-index" QGCCommandLineParserTest::_testDefaultResult "${_function}:last"
-)
+_qgc_add_runner_output_test(UnitTestFunctionSelection "Totals: 5 passed, 0 failed" "${_function}:zero-index" QGCCommandLineParserTest::_testDefaultResult "${_function}:last")
 _qgc_add_runner_output_test(UnitTestUnknownRow "Unknown testdata for function _testParseUnitTestShard.*Totals: [0-9]+ passed, 1 failed" "${_function}:unknown")

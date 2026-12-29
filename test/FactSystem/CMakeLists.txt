@@ -23,8 +23,8 @@ add_qgc_test_suites(
     FactTest
     LabelledFactBrowseTest
     LIGHTWEIGHT
-    BetaflightParameterMetaDataTest
-    FactGroupTest
+        BetaflightParameterMetaDataTest
+        FactGroupTest
     LABELS Unit
 )
 add_qgc_test_suites(

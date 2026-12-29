@@ -1266,17 +1266,16 @@ if(TEST_CASE MATCHES "^qgc-test-")
         add_qgc_test_suites(
             Regular
             LIGHTWEIGHT
-            Nested/First
-            Second
-            Third
-            SEPARATE
-            Waiting
+                Nested/First
+                Second
+                Third
+            SEPARATE Waiting
             LABELS Unit Utilities
         )
         add_qgc_test_suites(
             LIGHTWEIGHT
-            Locked
-            Other
+                Locked
+                Other
             LABELS Unit
             RESOURCE_LOCK MockLink
         )

@@ -65,8 +65,8 @@ add_qgc_test_suites(
     TrajectoryPointsTest
     VehicleReadinessTest
     LIGHTWEIGHT
-    VehicleEFIFactGroupTest
-    VehicleEstimatorStatusFactGroupTest
+        VehicleEFIFactGroupTest
+        VehicleEstimatorStatusFactGroupTest
     LABELS Unit Vehicle
 )
 add_qgc_test_suites(RequestMessageTest LABELS Integration Vehicle TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})

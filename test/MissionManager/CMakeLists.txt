@@ -89,8 +89,7 @@ add_qgc_test_suites(
     StructureScanComplexItemTest
     SurveyComplexItemTest
     TransectStyleComplexItemTest
-    LIGHTWEIGHT
-    CameraSpecTest
+    LIGHTWEIGHT CameraSpecTest
     LABELS Unit MissionManager
 )
 add_qgc_test_suites(

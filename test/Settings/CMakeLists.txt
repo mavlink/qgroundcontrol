@@ -13,14 +13,13 @@ add_qgc_test_suites(
     UnitsSettingsTest
     VideoSettingsTest
     LIGHTWEIGHT
-    CameraSettingsTest
-    MavlinkSettingsTest
+        CameraSettingsTest
+        MavlinkSettingsTest
     LABELS Unit
 )
 add_qgc_test_suites(
     GPSCorrectionSettingsTest
     RTKSettingsTest
-    LIGHTWEIGHT
-    NTRIPSettingsTest
+    LIGHTWEIGHT NTRIPSettingsTest
     LABELS Unit GPS
 )

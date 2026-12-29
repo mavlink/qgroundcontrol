@@ -19,12 +19,12 @@ add_qgc_test_suites(
     RCToParamDialogControllerTest
     ScreenToolsControllerTest
     LIGHTWEIGHT
-    MapMarkerGroupingTest
-    MapPositionTrackerTest
-    ObjectItemModelBaseTest
-    ObjectListModelBaseTest
-    QGCGeoBoundingCubeTest
-    QmlObjectListModelTest
+        MapMarkerGroupingTest
+        MapPositionTrackerTest
+        ObjectItemModelBaseTest
+        ObjectListModelBaseTest
+        QGCGeoBoundingCubeTest
+        QmlObjectListModelTest
     LABELS Unit
 )
 add_qgc_test(RCToParamDialogControllerVehicleTest LABELS Integration Vehicle)

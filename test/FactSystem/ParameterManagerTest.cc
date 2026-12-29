@@ -71,8 +71,8 @@ int ParameterManagerTest::_readCountForComponent(const QList<QPair<int, int>>& r
 void ParameterManagerTest::_finishIndexRetries(ManualScheduler& clock)
 {
     // The worker sends the list in batches. Deliver the last batch before treating any index as missing.
-    QVERIFY(waitForCondition(
-        [this] { return !_mockLink->paramRequestListTargetLog().isEmpty() && !_mockLink->transferInProgress(MockLink::Transfer::ParameterList); }, TestTimeout::mediumMs(), u"parameter list sent"));
+    QVERIFY(waitForCondition([this] { return !_mockLink->paramRequestListTargetLog().isEmpty() && !_mockLink->transferInProgress(MockLink::Transfer::ParameterList); },
+                             TestTimeout::mediumMs(), u"parameter list sent"));
     TestFixtures::deliverPendingMessages(*_mockLink);
     QCOMPARE(clock.pendingCount(), 1);
 
@@ -284,8 +284,8 @@ void ParameterManagerTest::_requestListNonDefaultComponentDoesNotGateReady()
 // the stream path.
 void ParameterManagerTest::_refreshAllViaFtpKeepsProgressDownForBackgroundComponent()
 {
-    QVERIFY_NO_FAILURE(
-        QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle)));
+    QVERIFY_NO_FAILURE(QVERIFY_NO_FAILURE(
+        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle)));
     QVERIFY(waitForParametersReady());
     ParameterManager* const paramManager = _vehicle->parameterManager();
 

@@ -40,18 +40,18 @@ add_qgc_test_suites(
     SurfaceModelTest
     SurfacePatchModelTest
     LIGHTWEIGHT
-    ElevationTilePyramidTest
-    FenceWallGeometryTest
-    FlightPathGeometryTest
-    GeoSceneTest
-    GeoMapCameraTest
-    HeightFieldTest
-    HeightSourceTest
-    Osm/OsmParserThreadTest
-    PaperPlaneGeometryTest
-    PatchGeometryTest
-    SurfaceAnalysisTest
-    TileMathTest
+        ElevationTilePyramidTest
+        FenceWallGeometryTest
+        FlightPathGeometryTest
+        GeoSceneTest
+        GeoMapCameraTest
+        HeightFieldTest
+        HeightSourceTest
+        Osm/OsmParserThreadTest
+        PaperPlaneGeometryTest
+        PatchGeometryTest
+        SurfaceAnalysisTest
+        TileMathTest
     LABELS Unit
 )
 add_qgc_test_suites(

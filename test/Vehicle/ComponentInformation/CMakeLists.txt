@@ -24,8 +24,8 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(
     LIGHTWEIGHT
-    ComponentInformationCacheTest
-    ComponentInformationTranslationTest
-    JsonSchemaValidatorTest
+        ComponentInformationCacheTest
+        ComponentInformationTranslationTest
+        JsonSchemaValidatorTest
     LABELS Unit Vehicle
 )

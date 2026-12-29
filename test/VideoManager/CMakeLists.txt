@@ -25,14 +25,14 @@ add_qgc_test_suites(
     Recording/VideoRecordingServiceTest
     Receiver/VideoScreenshotTest
     LIGHTWEIGHT
-    Receiver/Stats/KeyframeIntervalMeterTest
-    Receiver/Recording/RecordingPlanTest
-    QtMultimedia/SharedVideoFrameTest
-    Receiver/Stream/DisplayOrientationTest
-    Receiver/Stream/H264FrameOrderHintTest
-    Receiver/Stream/H265FrameOrderTest
-    Receiver/StreamSupervisorTest
-    Receiver/StreamWatchdogTest
+        Receiver/Stats/KeyframeIntervalMeterTest
+        Receiver/Recording/RecordingPlanTest
+        QtMultimedia/SharedVideoFrameTest
+        Receiver/Stream/DisplayOrientationTest
+        Receiver/Stream/H264FrameOrderHintTest
+        Receiver/Stream/H265FrameOrderTest
+        Receiver/StreamSupervisorTest
+        Receiver/StreamWatchdogTest
     LABELS Unit
 )
 add_qgc_test_suites(
@@ -56,9 +56,9 @@ endif()
 add_qgc_test_suites(Qml/VideoStreamOutputRenderTest LABELS Integration NoSanitizer ${_video_render_env_mod})
 add_qgc_test_suites(
     LIGHTWEIGHT
-    Streams/VideoStreamResolverTest
-    Receiver/Stats/VideoStreamStatsMeterTest
-    Receiver/Stream/VideoStreamUriTest
+        Streams/VideoStreamResolverTest
+        Receiver/Stats/VideoStreamStatsMeterTest
+        Receiver/Stream/VideoStreamUriTest
     LABELS Unit
 )
 add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehicle)
@@ -85,8 +85,8 @@ if(_qgc_ffmpeg_video_built)
     add_qgc_test_suites(
         FFmpeg/FFmpegDecodeQueueTest
         LIGHTWEIGHT
-        FFmpeg/FFmpegHardwareDecoderCheckTest
-        FFmpeg/RtpFrameAssemblerTest
+            FFmpeg/FFmpegHardwareDecoderCheckTest
+            FFmpeg/RtpFrameAssemblerTest
         LABELS Unit
     )
 endif()

@@ -172,7 +172,7 @@ parse:
     add_qgc_test:
       pargs:
         nargs: '1+'
-        flags: [SERIAL]
+        flags: [LIGHTWEIGHT]
       max_subgroups_hwrap: 4
       kwargs:
         TIMEOUT: '?'
@@ -187,9 +187,10 @@ parse:
       pargs:
         nargs: '1+'
         max_pargs_hwrap: 1
-        flags: [SERIAL]
       max_subgroups_hwrap: 4
       kwargs:
+        LIGHTWEIGHT: {pargs: {nargs: +, max_pargs_hwrap: 1}}
+        SEPARATE: {pargs: {nargs: +, max_pargs_hwrap: 1}}
         TIMEOUT: '?'
         SHARDS: '?'
         PROCESSORS: '?'

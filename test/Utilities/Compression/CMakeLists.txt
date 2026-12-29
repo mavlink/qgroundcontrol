@@ -28,10 +28,9 @@ qgc_add_compression_test_resources(${CMAKE_PROJECT_NAME})
 
 add_qgc_test_suites(
     LIGHTWEIGHT
-    QGCArchiveExtractionTest
-    QGCCompressionTest
-    SEPARATE
-    QGCCompressionJobTest
+        QGCArchiveExtractionTest
+        QGCCompressionTest
+    SEPARATE QGCCompressionJobTest
     LABELS Unit Utilities
 )
 

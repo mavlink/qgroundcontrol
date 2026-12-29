@@ -18,12 +18,7 @@ qt_add_resources(
         TerrainTile_13_558_3635.png
 )
 
-add_qgc_test_suites(
-    TerrainDataMonitorTest
-    LIGHTWEIGHT
-    TerrainTileTest
-    LABELS Unit Terrain
-)
+add_qgc_test_suites(TerrainDataMonitorTest LIGHTWEIGHT TerrainTileTest LABELS Unit Terrain)
 add_qgc_test_suites(
     TerrainElevationTest
     TerrainTileLoaderTest

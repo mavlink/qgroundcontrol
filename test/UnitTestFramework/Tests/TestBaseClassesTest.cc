@@ -204,7 +204,10 @@ void TestBaseClassesTest::_testFunctionSelection()
     QCOMPARE(QGCUnitTest::selectedTestNames(valid, {QStringLiteral("Vehicle")}), QStringList({suite, QStringLiteral("GeoTest")}));
 
     const QStringList invalid = {
-        suite + QStringLiteral("::"), suite + QStringLiteral("::_unknown"), suite + QStringLiteral("::_unknown:row"), suite + QStringLiteral("::init"),
+        suite + QStringLiteral("::"),
+        suite + QStringLiteral("::_unknown"),
+        suite + QStringLiteral("::_unknown:row"),
+        suite + QStringLiteral("::init"),
         QStringLiteral("UnregisteredTest::_testFunctionSelection"),
     };
     QCOMPARE(QGCUnitTest::validateTestNames(invalid), invalid);
