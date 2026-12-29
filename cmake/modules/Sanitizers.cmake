@@ -263,6 +263,8 @@ leak:libgstlibav
 leak:libx265
 # libsrt, which gst-libav's FFmpeg loads: an allocation of its static initializers is reported now and then.
 leak:libsrt
+# GStreamer's glupload loses a caps feature each time it negotiates.
+leak:gst_gl_upload_transform_caps
 leak:AirframeComponentAirframes::insert
 leak:PX4AirframeLoader::loadAirframeMetaData
 "
