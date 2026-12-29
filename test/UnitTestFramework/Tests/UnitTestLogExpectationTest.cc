@@ -8,6 +8,12 @@
 
 QGC_LOGGING_CATEGORY(UnitTestLogExpectationTestLog, "Test.UnitTestLogExpectationTest")
 
+void UnitTestLogExpectationTest::initTestCase()
+{
+    UnitTest::initTestCase();
+    ignoreLogMessage("Test.UnitTestLogExpectationTest", QtWarningMsg, QRegularExpression(QStringLiteral("^ignored after cleanup$")));
+}
+
 void UnitTestLogExpectationTest::cleanup()
 {
     UnitTest::cleanup();
@@ -16,10 +22,8 @@ void UnitTestLogExpectationTest::cleanup()
     }
 }
 
-// cleanupTestCase() fails the suite if only what the last function ignores counts, so this can't be the last one
 void UnitTestLogExpectationTest::_testIgnoredMessageAfterCleanup()
 {
-    ignoreLogMessage("Test.UnitTestLogExpectationTest", QtWarningMsg, QRegularExpression(QStringLiteral("^ignored after cleanup$")));
     _logAfterCleanup = true;
 }
 

@@ -35,7 +35,6 @@ struct UnitTestBase::ExpectedLogMessages
         QString category;
 
         bool matches(const TestLogMessage& message) const { return (message.type == type) && (message.category == category) && pattern.match(message.message).hasMatch(); }
-        bool operator==(const Entry&) const = default;
     };
 
     struct PendingExpectation
@@ -48,7 +47,6 @@ struct UnitTestBase::ExpectedLogMessages
     static QString describeUnlessIgnored(const TestLogMessage& message, const QList<Entry>& ignored);
 
     QList<Entry> ignored;
-    /// What any test function so far has ignored. Such a message can also arrive after that function's cleanup()
     QList<Entry> ignoredInSuite;
     QList<PendingExpectation> pending;
     QSet<qsizetype> consumedMessageIndices;
@@ -315,18 +313,16 @@ void UnitTestBase::ignoreLogMessage(const char* category, QtMsgType type, const 
     Q_ASSERT_X(category && *category != '\0', "ignoreLogMessage",
                "category must not be empty — use the exact Qt logging category string (e.g. "
                "\"Utilities.QGCFileHelper\")");
-    const ExpectedLogMessages::Entry entry{type, pattern, QString::fromLatin1(category)};
-    _expectedLogMessages->ignored.append(entry);
-    if (!_expectedLogMessages->ignoredInSuite.contains(entry)) {
-        _expectedLogMessages->ignoredInSuite.append(entry);
-    }
+    const bool suiteSetup = qstrcmp(QTest::currentTestFunction(), "initTestCase") == 0;
+    auto& ignored = suiteSetup ? _expectedLogMessages->ignoredInSuite : _expectedLogMessages->ignored;
+    ignored.append({type, pattern, QString::fromLatin1(category)});
 }
 
 void UnitTestBase::init()
 {
     _failureContextDumped = false;
     _testTimer.start();
-    _expectedLogMessages->ignored.clear();
+    _expectedLogMessages->ignored = _expectedLogMessages->ignoredInSuite;
     _expectedLogMessages->pending.clear();
     _expectedLogMessages->consumedMessageIndices.clear();
 
@@ -394,6 +390,7 @@ void UnitTestBase::recordSuiteMessage(QtMsgType type, const QMessageLogContext& 
 
 void UnitTestBase::clearSuiteMessages()
 {
+    _expectedLogMessages->ignoredInSuite.clear();
     const QMutexLocker locker(&s_suiteMessagesMutex);
     s_suiteMessages->clear();
 }

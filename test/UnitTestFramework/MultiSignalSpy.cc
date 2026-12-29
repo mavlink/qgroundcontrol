@@ -332,8 +332,8 @@ QVariant MultiSignalSpy::_argument(const char* signalName, int emission, int arg
         return {};
     }
 
-    const QVariant argument = s->value(emission).value(argIndex);
-    if (!argument.canConvert(type)) {
+    QVariant argument = s->value(emission).value(argIndex);
+    if (!argument.convert(type)) {
         qCWarning(MultiSignalSpyLog).nospace() << "No " << type.name() << " argument " << argIndex << " in emission " << emission << " of " << signalName << ", emitted "
                                                << s->count() << " times";
         return {};

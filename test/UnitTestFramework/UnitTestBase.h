@@ -249,8 +249,8 @@ protected:
     /// Fails the test if no matching message was captured after expectLogMessage().
     void verifyExpectedLogMessage();
 
-    /// Permanently suppress all log messages matching @a pattern at level @a type
-    /// in the given @a category for the duration of the test.
+    /// Suppress matching messages for the current test row. Only calls in initTestCase()
+    /// cover the entire suite, including setup and teardown.
     ///
     /// @a category must be the exact Qt logging category string (e.g.
     /// "Utilities.QGCFileHelper"). An empty string is a precondition
@@ -265,10 +265,9 @@ protected:
     void ignoreLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern);
 
     /// Forget what recordSuiteMessage() kept of an earlier suite
-    static void clearSuiteMessages();
+    void clearSuiteMessages();
 
-    /// Fails cleanupTestCase() on the messages that recordSuiteMessage() kept, but for those that a test function of the
-    /// suite ignored
+    /// Fail on warnings and criticals outside test functions unless ignored in initTestCase().
     void failOnSuiteMessages();
 
     /// Clear the captured messages and start capturing

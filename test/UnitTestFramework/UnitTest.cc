@@ -166,6 +166,8 @@ void UnitTest::initTestCase()
     _resetTestState();
     clearSuiteMessages();
 
+    _ignoreEnvironmentMessages();
+
     // Install the capture wrapper on top of QTest's handler
     s_qtestHandler.store(qInstallMessageHandler(testCaptureHandler), std::memory_order_release);
 }
@@ -178,10 +180,7 @@ void UnitTest::cleanupTestCase()
         (void) qInstallMessageHandler(prev);
     }
 
-    // Without a test function, what the suite ignores is unknown
-    if (_initCalled) {
-        failOnSuiteMessages();
-    }
+    failOnSuiteMessages();
 }
 
 void UnitTest::expectAppMessage(const QRegularExpression& messagePattern)
@@ -219,11 +218,8 @@ bool UnitTest::betaflightFirmwareSupported()
     return FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassBetaflight);
 }
 
-void UnitTest::init()
+void UnitTest::_ignoreEnvironmentMessages()
 {
-    _initCalled = true;
-    UnitTestBase::init();
-
     // MockLink emulates an Open Drone ID device (sends OPEN_DRONE_ID_ARM_STATUS at
     // 1Hz), which makes RemoteIDManager start its periodic send timer. That timer
     // warns about the missing GCS GPS fix — but headless unit tests never have a
@@ -273,6 +269,12 @@ void UnitTest::init()
 
     // Most machines have no pressure sensor.
     ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend|Error Initializing Pressure Sensor")));
+}
+
+void UnitTest::init()
+{
+    _initCalled = true;
+    UnitTestBase::init();
 
     // Per-test settings isolation. QGCApplication clears settings once at process startup
     // when running unit tests, but every test function of a class shares that one process,

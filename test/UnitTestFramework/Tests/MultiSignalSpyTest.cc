@@ -402,16 +402,18 @@ void MultiSignalSpyTest::_testArgumentExtraction()
 {
     TestEmitter emitter;
     MultiSignalSpy spy;
-    spy.init(&emitter, {"valueChanged"});
+    QVERIFY(spy.init(&emitter, {"valueChanged", "boolChanged", "stringChanged"}));
     emitter.emitValueChanged(42);
-    int value = spy.argument<int>("valueChanged");
-    QCOMPARE(value, 42);
-
-    // Test bool extraction
-    MultiSignalSpy spy2;
-    spy2.init(&emitter, {"boolChanged"});
     emitter.emitBoolChanged(true);
-    QVERIFY(spy2.argument<bool>("boolChanged"));
+    emitter.emitStringChanged(QStringLiteral("123"));
+    QCOMPARE(spy.argument<int>("valueChanged"), 42);
+    QVERIFY(spy.argument<bool>("boolChanged"));
+    QCOMPARE(spy.argument<int>("stringChanged"), 123);
+
+    emitter.emitStringChanged(QStringLiteral("abc"));
+    expectLogMessage("Test.MultiSignalSpy", QtWarningMsg, QRegularExpression(QStringLiteral("^No int argument 0 in emission 1 of stringChanged")));
+    QCOMPARE(spy.argument<int>("stringChanged", 1), 0);
+    verifyExpectedLogMessage();
 }
 
 void MultiSignalSpyTest::_testMissingArgument_data()

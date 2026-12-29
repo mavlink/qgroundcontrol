@@ -216,8 +216,8 @@ somethingThatLogs();
 verifyExpectedLogMessage();  // Required; cleanup() fails the test without it
 ```
 
-Prefer this pair, which also asserts that the message was emitted. `ignoreLogMessage()` (same arguments) is a last resort
-for environment-dependent noise that can't be tied to a call site.
+Prefer this pair, which also asserts that the message was emitted. Use `ignoreLogMessage()` only for environment-dependent
+noise. It applies to the current row. Register it in `initTestCase()` to cover the whole suite, including setup and teardown.
 
 ### MultiSignalSpy
 

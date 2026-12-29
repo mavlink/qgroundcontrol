@@ -8,6 +8,7 @@ class UnitTestLogExpectationTest : public UnitTest
     Q_OBJECT
 
 protected slots:
+    void initTestCase() override;
     void cleanup() override;
 
 private slots:

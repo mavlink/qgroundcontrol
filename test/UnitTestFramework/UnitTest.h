@@ -100,9 +100,7 @@ protected slots:
     /// Called once before any test functions run (per test class)
     virtual void initTestCase();
 
-    /// Called once after all test functions complete (per test class). Fails on the warnings that initTestCase(),
-    /// cleanupTestCase() and the code between test functions logged, but for those the last test function ignored:
-    /// overrides call it last.
+    /// Checks for unexpected warnings outside test functions. Overrides call it last.
     virtual void cleanupTestCase();
 
     /// Called before each test function
@@ -155,6 +153,7 @@ protected:
 private:
     static QStringList _vehicleContext(Vehicle* vehicle, const Vehicle* activeVehicle);
     void _resetTestState();
+    void _ignoreEnvironmentMessages();
     void _saveSettings();
     void _restoreSettings();
     void _failOnLeftovers();
