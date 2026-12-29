@@ -41,19 +41,31 @@ inline bool loseSingleLink(VehicleLinkManager& links, MockLink& link)
     return clock.advanceBy(std::chrono::seconds(4)) && links.communicationLost();
 }
 
+/// The queue notices the timeout on the first response check after the deadline.
+inline bool expireAckWindow(ManualScheduler& clock)
+{
+    return clock.advanceBy(MavCommandQueue::kAckTimeout) && clock.advanceToNext(MavCommandQueue::kResponseCheckInterval);
+}
+
 /// Deliver the worker's reply (including IN_PROGRESS) before expiring each unanswered attempt.
-inline bool expireAckWindows(ManualScheduler& clock, MockLink& link, MAV_CMD command, int windows)
+template <typename CountAttempts>
+bool expireAckWindows(ManualScheduler& clock, MockLink& link, int windows, CountAttempts countAttempts)
 {
     for (int attempt = 1; attempt <= windows; ++attempt) {
-        if (!UnitTestBase::waitForCondition([&] { return link.receivedMavCommandCount(command, MAV_COMP_ID_AUTOPILOT1) == attempt; }, TestTimeout::shortMs(), u"command attempt")) {
+        if (!UnitTestBase::waitForCondition([&] { return countAttempts() == attempt; }, TestTimeout::shortMs(), u"command attempt")) {
             return false;
         }
         deliverPendingMessages(link);
-        if (!clock.advanceBy(MavCommandQueue::kAckTimeout) || !clock.advanceToNext(MavCommandQueue::kResponseCheckInterval)) {
+        if (!expireAckWindow(clock)) {
             return false;
         }
     }
     return true;
+}
+
+inline bool expireAckWindows(ManualScheduler& clock, MockLink& link, MAV_CMD command, int windows, int componentId = MAV_COMP_ID_AUTOPILOT1)
+{
+    return expireAckWindows(clock, link, windows, [&] { return link.receivedMavCommandCount(command, componentId); });
 }
 
 /// Timeout checks for the requested message start at the ACK and run on subsequent inbound traffic.

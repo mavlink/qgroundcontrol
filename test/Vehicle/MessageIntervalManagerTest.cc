@@ -1,10 +1,12 @@
 #include "MessageIntervalManagerTest.h"
 
+#include <chrono>
+
 #include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "APMFirmwarePlugin.h"
-#include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "LinkConfiguration.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
@@ -169,17 +171,19 @@ void MessageIntervalManagerTest::_rateChangedDuringQueryConfirmedAgain()
     _waitIdle(vehicle);
 
     // The query for the first rate is left unanswered, so it is still in flight when the second rate is accepted
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setReportMessageIntervals(true);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL);
     _setMessageRate(vehicle, MAVLINK_MSG_ID_VFR_HUD, 5);
+    QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL), 1, TestTimeout::mediumMs());
     _setMessageRate(vehicle, MAVLINK_MSG_ID_VFR_HUD, 10);
 
     // That query's reply could have been the first rate, so the second rate gets a query of its own:
     // MockLink receives the first query's retry, then the second query
-    _mockLink->clearReceivedRequestMessageCounts();
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
+    QVERIFY(TestFixtures::expireAckWindow(clock));
     QVERIFY_TRUE_WAIT(
-        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 2 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
+        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 3 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
         TestTimeout::longMs());
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), 10);
 }
@@ -193,16 +197,18 @@ void MessageIntervalManagerTest::_acceptedRatesConfirmedOneAtATime()
     // MESSAGE_INTERVAL requests are left unanswered, so the first rate's confirmation is still
     // outstanding when the second rate is accepted. The second confirmation is sent after the first
     // gives up, rather than failing as a duplicate.
-    TestFixtures::MavCommandAckTimeoutFixture ackTimeout;
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression("Giving up sending command after max retries: MAV_CMD_REQUEST_MESSAGE "
-                                        "message: MESSAGE_INTERVAL"));
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    const QRegularExpression unanswered(QStringLiteral("Giving up sending command after max retries: MAV_CMD_REQUEST_MESSAGE message: MESSAGE_INTERVAL"));
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, unanswered);
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, unanswered);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 1);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 2 * MavCommandQueue::kMaxRetryCount &&
-                          !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
-                      TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::mediumMs());
+    const auto intervalQueries = [&] { return _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL); };
+    QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, 2 * MavCommandQueue::kMaxRetryCount, intervalQueries));
+    QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE));
+    _verifyUnanswered(2);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
 
     // An unanswered query isn't a refusal, so the next accepted rate is confirmed
@@ -254,7 +260,7 @@ void MessageIntervalManagerTest::_refusalAfterLostAckNotRemembered()
     QVERIFY(vehicle);
     _waitIdle(vehicle);
 
-    TestFixtures::MavCommandAckTimeoutFixture ackTimeout;
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_VFR_HUD);
 
     // VFR_HUD's ack is lost, so the refusal of a SET_MESSAGE_INTERVAL sent directly afterwards is
@@ -262,7 +268,10 @@ void MessageIntervalManagerTest::_refusalAfterLostAckNotRemembered()
     _expectUnanswered(QStringLiteral("DEBUG"), 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL, false /* showError */, MAVLINK_MSG_ID_DEBUG, 1000000);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 2, TestTimeout::mediumMs());
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QVERIFY(TestFixtures::expireAckWindow(clock));
+    QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
     _verifyUnanswered(1);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 2);
 
@@ -297,7 +306,7 @@ void MessageIntervalManagerTest::_queueContinuesAfterLostAck()
     QVERIFY(vehicle);
     _waitIdle(vehicle);
 
-    TestFixtures::MavCommandAckTimeoutFixture ackTimeout;
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_VFR_HUD);
 
     // The unanswered request is given up after the last try, and the ones behind it are still sent. The second
@@ -307,7 +316,9 @@ void MessageIntervalManagerTest::_queueContinuesAfterLostAck()
     _expectUnanswered(QStringLiteral("VFR_HUD"), MavCommandQueue::kMaxRetryCount);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1);
-    _setMessageRate(vehicle, MAVLINK_MSG_ID_ATTITUDE_TARGET);
+    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 1);
+    QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, MAV_CMD_SET_MESSAGE_INTERVAL, MavCommandQueue::kMaxRetryCount));
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::mediumMs());
     _verifyUnanswered(MavCommandQueue::kMaxRetryCount);
     QCOMPARE_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), MavCommandQueue::kMaxRetryCount + 2, TestTimeout::mediumMs());
     _mockLink->setDuplicateResponses(false);
@@ -326,16 +337,20 @@ void MessageIntervalManagerTest::_notSentAgainOnHighLatencyLink()
     QVERIFY(vehicle());
     _waitIdle(vehicle());
 
-    const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
+    LinkConfiguration* const linkConfig = _mockLink->linkConfiguration().get();
+    linkConfig->setHighLatency(true);
+    const auto restoreLatency = qScopeGuard([linkConfig] { linkConfig->setHighLatency(false); });
+    auto& clock = TestFixtures::useManualClock(*vehicle()->_mavCmdQueue);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_VFR_HUD);
     _expectUnanswered(QStringLiteral("VFR_HUD"), 1);
     vehicle()->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
 
-    // The ack timeout is chosen when the request is sent, so switching the link now avoids its two minute one
-    LinkConfiguration* const linkConfig = _mockLink->linkConfiguration().get();
-    linkConfig->setHighLatency(true);
-    const auto restoreLatency = qScopeGuard([linkConfig] { linkConfig->setHighLatency(false); });
-    QVERIFY_TRUE_WAIT(!vehicle()->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 1, TestTimeout::mediumMs());
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QVERIFY(clock.advanceBy(std::chrono::minutes(2)));
+    QVERIFY(vehicle()->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
+    QVERIFY(clock.advanceToNext(MavCommandQueue::kResponseCheckInterval));
+    QVERIFY(!vehicle()->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
     _verifyUnanswered(1);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 1);
 }
@@ -349,7 +364,7 @@ void MessageIntervalManagerTest::_repeatedRequestsCoalesced()
     _setMessageRate(vehicle, MAVLINK_MSG_ID_DEBUG);
     _mockLink->clearReceivedMavCommandCounts();
 
-    TestFixtures::MavCommandAckTimeoutFixture ackTimeout;
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_VFR_HUD);
     _expectUnanswered(QStringLiteral("VFR_HUD"), 1);
 
@@ -358,6 +373,7 @@ void MessageIntervalManagerTest::_repeatedRequestsCoalesced()
     _mockLink->setReportMessageIntervals(true);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL) == 1, TestTimeout::mediumMs());
+    TestFixtures::deliverPendingMessages(*_mockLink);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_VFR_HUD, false);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1, true /* retryRefused */);
@@ -365,7 +381,9 @@ void MessageIntervalManagerTest::_repeatedRequestsCoalesced()
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 5);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 10);
     // A newer VFR_HUD request makes it pointless to send the unanswered one again
-    _setMessageRate(vehicle, MAVLINK_MSG_ID_VFR_HUD, -1);
+    vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, -1);
+    QVERIFY(TestFixtures::expireAckWindow(clock));
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::mediumMs());
     _verifyUnanswered(1);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 4);
     QCOMPARE_TRUE_WAIT(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET), 10, TestTimeout::mediumMs());
@@ -379,14 +397,16 @@ void MessageIntervalManagerTest::_componentsQueuedSeparately()
 
     // MockLink ignores commands to other components, so the first request stays in flight until it times out.
     // The request to the autopilot doesn't wait for it.
-    const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _expectUnanswered(QStringLiteral("VFR_HUD"), MavCommandQueue::kMaxRetryCount);
     vehicle->setMessageRate(MAV_COMP_ID_USER1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL, MAV_COMP_ID_AUTOPILOT1) == 1, TestTimeout::mediumMs());
     QVERIFY(vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL));
 
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::mediumMs());
+    QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, MAV_CMD_SET_MESSAGE_INTERVAL, MavCommandQueue::kMaxRetryCount, MAV_COMP_ID_USER1));
+    QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL));
     _verifyUnanswered(MavCommandQueue::kMaxRetryCount);
 }
 
@@ -450,7 +470,7 @@ void MessageIntervalManagerTest::_pidTuningRatesDespiteLostRequest()
     QVERIFY(vehicle());
     _waitIdle(vehicle());
 
-    const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
+    auto& clock = TestFixtures::useManualClock(*vehicle()->_mavCmdQueue);
     _mockLink->setReportMessageIntervals(true);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_ATTITUDE_QUATERNION);
     _expectUnanswered(QStringLiteral("ATTITUDE_QUATERNION"), 1);
@@ -459,7 +479,9 @@ void MessageIntervalManagerTest::_pidTuningRatesDespiteLostRequest()
     // Only the first request, for ATTITUDE_QUATERNION, is lost. It is sent again, so both rates are raised.
     vehicle()->setPIDTuningTelemetryMode(Vehicle::ModeRateAndAttitude);
     QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL) == 1, TestTimeout::mediumMs());
+    TestFixtures::deliverPendingMessages(*_mockLink);
     _mockLink->setSetMessageIntervalNoAck(MAVLINK_MSG_ID_ATTITUDE_QUATERNION, false);
+    QVERIFY(TestFixtures::expireAckWindow(clock));
     QVERIFY_SIGNAL_COUNT_WAIT(spy, 2, TestTimeout::mediumMs());
     _verifyUnanswered(1);
     for (const int messageId : {MAVLINK_MSG_ID_ATTITUDE_QUATERNION, MAVLINK_MSG_ID_ATTITUDE_TARGET}) {
