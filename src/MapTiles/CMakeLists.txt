@@ -5,6 +5,8 @@
 
 qt_add_library(
     QGCMapTiles STATIC
+    MapSuppliers.cc
+    MapSuppliers.h
     Providers/BingMapProvider.cpp
     Providers/BingMapProvider.h
     Providers/ElevationMapProvider.cpp

@@ -8,6 +8,16 @@ QByteArray EsriMapProvider::getToken() const
     return SettingsManager::instance()->appSettings()->esriToken()->rawValue().toString().toUtf8();
 }
 
+QUrl EsriMapProvider::supplierListUrl() const
+{
+    return QUrl(QStringLiteral("https://static.arcgis.com/attribution/%1").arg(_mapTypeId));
+}
+
+QString EsriMapProvider::attributionOf(const QStringList& suppliers) const
+{
+    return QStringLiteral("Powered by Esri | ") + suppliers.join(QStringLiteral(", "));
+}
+
 bool EsriMapProvider::isNoTileImage(QByteArrayView image) const
 {
     // "Map data not yet available"

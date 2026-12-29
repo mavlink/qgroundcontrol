@@ -2,11 +2,13 @@
 
 #include <memory>
 
+#include <QtCore/QSizeF>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "QGCMapTaskBase.h"
 #include "QGCTileSet.h"
 
+class MapSuppliers;
 class QGCCachedTileSet;
 class QGCImportTileTask;
 namespace Compression {
@@ -14,6 +16,7 @@ namespace Compression {
 struct Outcome;
 
 }
+class QGeoCoordinate;
 class QNetworkAccessManager;
 class QTemporaryDir;
 class QmlObjectListModel;
@@ -91,6 +94,9 @@ public:
     Q_INVOKABLE static int maximumZoom(const QString& mapType);
     /// The credit to show on a map, see MapProvider::attribution. That of importedMap is importedAttribution
     Q_INVOKABLE static QString mapAttribution(const QString& mapType);
+    /// The credit to show on a map around \a center. It names the suppliers of the data of that area where they are known:
+    /// ask again after mapSuppliersChanged.
+    Q_INVOKABLE QString mapAttributionAt(const QString& mapType, const QGeoCoordinate& center, double zoomLevel, const QSizeF& viewportSize);
     Q_INVOKABLE static void saveSetting(const QString& key, const QString& value);
 
     /// Drops from the list the tile sets that the tile cache deleted for their data version
@@ -101,6 +107,8 @@ public:
     /// UI tests download from canned replies instead of the real tile providers
     void setTileSetNetworkManagerForTest(QNetworkAccessManager* networkManager) { _tileSetNetworkManager = networkManager; }
 #endif
+
+    MapSuppliers* mapSuppliers() const { return _mapSuppliers; }
 
     ImportAction importAction() const { return _importAction; }
 
@@ -167,6 +175,7 @@ signals:
     void freeDiskSpaceChanged();
     void importActionChanged();
     void importedAttributionChanged();
+    void mapSuppliersChanged();
     void importReplaceChanged();
     void selectedCountChanged();
     void tileCountChanged();
@@ -213,6 +222,7 @@ private:
     void _endActionWithError(const QString& message);
 
     QmlObjectListModel* _tileSets = nullptr;
+    MapSuppliers* const _mapSuppliers;
     QGCTileSet _imageSet;
     QGCTileSet _elevationSet;
     ImportAction _importAction = ImportAction::ActionNone;

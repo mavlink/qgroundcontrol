@@ -4,6 +4,7 @@
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QUrl>
 
 #include "QGCTileSet.h"
@@ -62,6 +63,16 @@ public:
 
     /// The credit that the provider asks for where its tiles are shown. Empty where it is not known who to credit.
     virtual QString attribution() const { return QString(); }
+
+    /// Address of a list of who supplied the data of which area (MapSuppliers). Empty where there is none that can be
+    /// had without an account.
+    virtual QUrl supplierListUrl() const { return QUrl(); }
+    /// The credit that names @a suppliers, those of the area shown
+    virtual QString attributionOf(const QStringList& suppliers) const
+    {
+        Q_UNUSED(suppliers);
+        return attribution();
+    }
 
     virtual QByteArray getToken() const { return QByteArray(); }
 

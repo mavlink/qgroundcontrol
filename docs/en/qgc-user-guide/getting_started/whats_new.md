@@ -120,6 +120,7 @@ See [MBTiles Files](../settings_view/maps.md#mbtiles-files) for details.
 ### Map Credits
 
 Maps now show the credit of their provider in the bottom left corner, and in 3D that of the terrain as well.
+On **Esri** street and satellite maps, the credit also names who supplied the data of the area you are looking at.
 
 ### OpenStreetMap
 

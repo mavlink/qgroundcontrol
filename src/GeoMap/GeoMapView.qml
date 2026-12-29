@@ -56,6 +56,9 @@ GeoMap {
     /// GCS position for the map controls (CenterMapDropButton), the last known one while there is no current one
     readonly property var gcsPosition: QGroundControl.positionManager.gcsMarkerPosition
 
+    // Of the area shown, for the maps whose suppliers are known by area
+    property string _imageryCredit: ""
+
     // Breaks the center/zoomLevel <-> camera cycle: camera moves echo into them and must not be written back
     property bool _echoingCamera: false
 
@@ -110,6 +113,19 @@ GeoMap {
         _echoingCamera = false
     }
 
+    function _updateImageryCredit() {
+        if (root.showAttribution) {
+            _imageryCredit = QGroundControl.mapEngineManager.mapAttributionAt(root.mapType, root.camera.center, root.zoomLevel, root.camera.viewportSize)
+        }
+    }
+
+    // The camera can move with every frame
+    function _updateImageryCreditSoon() {
+        if (!imageryCreditTimer.running) {
+            imageryCreditTimer.start()
+        }
+    }
+
     function _restoreSharedView() {
         root.camera.center = QGroundControl.flightMapPosition
         if (sharedZoom) {
@@ -132,6 +148,9 @@ GeoMap {
             _applyZoomLevel()
         }
     }
+
+    onMapTypeChanged: _updateImageryCredit()
+    onShowAttributionChanged: _updateImageryCredit()
 
     onVisibleChanged: {
         if (visible && restoreSharedViewWhenShown) {
@@ -158,6 +177,7 @@ GeoMap {
 
         function onCenterChanged() {
             root._echoCameraCenter()
+            root._updateImageryCreditSoon()
             // Hidden: don't overwrite the position another view is sharing
             if (root.visible && root.saveSharedView) {
                 QGroundControl.flightMapPosition = root.camera.center
@@ -166,6 +186,7 @@ GeoMap {
 
         function onDistanceChanged() {
             root._echoCameraZoom()
+            root._updateImageryCreditSoon()
             if (root.visible && root.saveSharedView && root.sharedZoom && root._viewportValid()) {
                 QGroundControl.flightMapZoom = root.zoomLevel
             }
@@ -188,6 +209,20 @@ GeoMap {
                 root._echoCameraZoom()
             }
         }
+    }
+
+    Connections {
+        target: QGroundControl.mapEngineManager
+
+        function onMapSuppliersChanged() {
+            root._updateImageryCredit()
+        }
+    }
+
+    Timer {
+        id: imageryCreditTimer
+        interval: 250
+        onTriggered: root._updateImageryCredit()
     }
 
     Loader {
@@ -222,7 +257,7 @@ GeoMap {
         map: root
         text: {
             const manager = QGroundControl.mapEngineManager
-            const credits = [root.mapType === manager.importedMap ? manager.importedAttribution : manager.mapAttribution(root.mapType)]
+            const credits = [root.mapType === manager.importedMap ? manager.importedAttribution : root._imageryCredit]
             // The relief is drawn in 3D only
             if (root.terrain && root.camera.mode === GeoMapCamera.Mode3D) {
                 credits.push(manager.terrainAttribution)
@@ -251,5 +286,6 @@ GeoMap {
         _restoreSharedView()
         _echoCameraCenter()
         _echoCameraZoom()
+        _updateImageryCredit()
     }
 }

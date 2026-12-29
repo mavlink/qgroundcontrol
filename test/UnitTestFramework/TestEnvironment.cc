@@ -7,6 +7,7 @@
 #include "FTPManager.h"
 #include "FirmwarePlugin.h"
 #include "GimbalController.h"
+#include "MapSuppliers.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
@@ -47,6 +48,7 @@ void apply()
 #ifndef QGC_NO_SERIAL_LINK
     FirmwareUpgradeController::setCatalogDownloadsEnabled(false);
 #endif
+    MapSuppliers::setListDownloadsEnabled(false);
     VideoBackendInit::setBackendInitEnabled(false);
 }
 

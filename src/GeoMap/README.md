@@ -138,8 +138,8 @@ and the 2D↔3D mode animation.
 `GeoMapView.qml` extends it into the shared base of the Fly and Plan views: the writable
 `center`/`zoomLevel` and the `toCoordinate`/`fromCoordinate`/`setVisibleRegion` functions that
 the views and map controls are written against, the view shared across both views and restarts, and optionally the
-`GeoMapControls` (2D/3D toggle, compass) and a map scale. It credits the imagery, and in 3D the
-terrain, in its bottom left corner. `attributionLeftMargin` and `attributionBottomMargin` keep the
+`GeoMapControls` (2D/3D toggle, compass) and a map scale. It credits the imagery, for Esri maps
+by the area shown (`MapSuppliers`), and in 3D the terrain, in its bottom left corner. `attributionLeftMargin` and `attributionBottomMargin` keep the
 credit clear of what a view puts there. The Plan View embeds them. The Fly View
 places them itself, because it also positions the occluders and the map's tile.
 

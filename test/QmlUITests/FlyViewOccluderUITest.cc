@@ -8,11 +8,13 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "Fixtures/CannedNetwork.h"
 #include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
 #include "MBTilesTestFile.h"
 #include "MapPositionTracker.h"
+#include "MapSuppliers.h"
 #include "MockLink.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngineManager.h"
@@ -124,6 +126,16 @@ void FlyViewOccluderUITest::_testMapCreditIsClearOfTheWidgets()
     cam->setMode(GeoMapCamera::Mode::Mode3D);
     QTRY_COMPARE_WITH_TIMEOUT(creditText(), imageryCredit + QStringLiteral(" | ") + QGCMapEngineManager::terrainAttribution(), TestTimeout::mediumMs());
     cam->setMode(GeoMapCamera::Mode::Mode2D);
+
+    // Esri publishes who supplied the data of which area
+    CannedNetworkAccessManager server;
+    server.body = QByteArrayLiteral(R"({"contributors":[{"attribution":"A","coverageAreas":[{"zoomMax":23,"zoomMin":0,"score":1,"bbox":[-90,-180,90,180]}]}]})");
+    MapSuppliers* const suppliers = QGCMapEngineManager::instance()->mapSuppliers();
+    suppliers->setNetworkManager(&server);
+    const auto disconnectSuppliers = qScopeGuard([suppliers] { suppliers->setNetworkManager(nullptr); });
+    mapSettings->mapProvider()->setRawValue(QStringLiteral("Esri"));
+    mapSettings->mapType()->setRawValue(QStringLiteral("World Satellite"));
+    QTRY_COMPARE_WITH_TIMEOUT(creditText(), QStringLiteral("Powered by Esri | A"), TestTimeout::mediumMs());
 
     // No one is known to credit for the source that the user sets
     mapSettings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));

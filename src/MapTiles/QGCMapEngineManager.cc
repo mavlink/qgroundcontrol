@@ -10,6 +10,7 @@
 #include <QtCore/QStorageInfo>
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QTextDocumentFragment>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QQmlEngine>
 
 #include "AppMessages.h"
@@ -20,6 +21,7 @@
 #include "Fact.h"
 #include "FlightMapSettings.h"
 #include "GenericMapProvider.h"
+#include "MapSuppliers.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
 #include "QGCFormat.h"
@@ -60,6 +62,7 @@ QGCMapEngineManager* QGCMapEngineManager::instance()
 QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
     : QObject(parent)
     , _tileSets(new QmlObjectListModel(this))
+    , _mapSuppliers(new MapSuppliers(nullptr, this))
 {
     qCDebug(QGCMapEngineManagerLog) << this;
 
@@ -69,6 +72,8 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
 
     (void) connect(getQGCMapEngine(), &QGCMapEngine::importedAttributionsChanged, this, &QGCMapEngineManager::_updateImportedAttribution);
     _updateImportedAttribution();
+
+    (void) connect(_mapSuppliers, &MapSuppliers::listFetched, this, &QGCMapEngineManager::mapSuppliersChanged);
 
     _repairMapSettings();
     _updateChosenMap();
@@ -298,6 +303,17 @@ QString QGCMapEngineManager::mapAttribution(const QString& mapType)
 {
     const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
     return provider ? provider->attribution() : QString();
+}
+
+QString QGCMapEngineManager::mapAttributionAt(const QString& mapType, const QGeoCoordinate& center, double zoomLevel, const QSizeF& viewportSize)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    if (!provider) {
+        return QString();
+    }
+    const QUrl listUrl = provider->supplierListUrl();
+    const QStringList suppliers = listUrl.isEmpty() ? QStringList() : _mapSuppliers->suppliersAt(listUrl, center, zoomLevel, viewportSize);
+    return suppliers.isEmpty() ? provider->attribution() : provider->attributionOf(suppliers);
 }
 
 QString QGCMapEngineManager::terrainAttribution()
