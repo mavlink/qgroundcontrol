@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 0c9f896a..aecfde20 100644
+index 255d9359..3f03eaec 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -4,17 +4,6 @@ project(mavlink)
+@@ -4,17 +4,6 @@
  
  find_package(Python COMPONENTS Interpreter REQUIRED)
  
@@ -20,16 +20,16 @@ index 0c9f896a..aecfde20 100644
  if (NOT MAVLINK_DIALECT)
      set(MAVLINK_DIALECT common)
  endif()
-@@ -34,7 +23,7 @@ set(EXAMPLE_HEADER ${CMAKE_CURRENT_BINARY_DIR}/include/mavlink/${MAVLINK_DIALECT
+@@ -42,7 +31,7 @@
  
- if (MAVLINK_ENABLE_CXX)
+ if (GENERATE_CXX)
      set(GENERATE_CXX_COMMAND
 -        COMMAND ${CMAKE_COMMAND} -E env "PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}/pip-dependencies/" ${Python_EXECUTABLE}
 +        COMMAND "${CMAKE_COMMAND}" -E env "PYTHONHASHSEED=0" "${Python_EXECUTABLE}"
          -m pymavlink.tools.mavgen
          --lang=C++11
          --wire-protocol=${MAVLINK_VERSION}
-@@ -43,9 +32,7 @@ if (MAVLINK_ENABLE_CXX)
+@@ -51,9 +40,7 @@
  endif()
  
  add_custom_command(OUTPUT ${EXAMPLE_HEADER}
@@ -40,7 +40,7 @@ index 0c9f896a..aecfde20 100644
          -m pymavlink.tools.mavgen
          --lang=C
          --wire-protocol=${MAVLINK_VERSION}
-@@ -54,7 +41,8 @@ add_custom_command(OUTPUT ${EXAMPLE_HEADER}
+@@ -62,7 +49,8 @@
          ${GENERATE_CXX_COMMAND}
          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
      DEPENDS message_definitions/v1.0/${MAVLINK_DIALECT}.xml

@@ -12,4 +12,8 @@ private slots:
     void _attitudeQuaternionReprOffsetRates();
     void _altitudeTuningSetpoint_data();
     void _altitudeTuningSetpoint();
+    void _navControllerOutputLegacySender();
+    void _navControllerOutputSetpoints_data();
+    void _navControllerOutputSetpoints();
+    void _navControllerOutputFlagsThenNone();
 };

@@ -9,16 +9,31 @@
 #include "QGCMath.h"
 #include "Vehicle.h"
 
+namespace {
+
+/// NAV_CONTROLLER_OUTPUT carries compass angles in centidegrees, 0 to 35999: anything above is not a valid angle,
+/// and is hidden (NaN) rather than wrapped into a plausible one
+double compassDegreesOrNaN(uint16_t centidegrees)
+{
+    return (centidegrees <= 35999) ? (centidegrees / 100.0) : qQNaN();
+}
+
+}  // namespace
+
 VehicleFactGroup::VehicleFactGroup(QObject* parent)
     : FactGroup(100, QStringLiteral(":/json/Vehicle/VehicleFact.json"), parent)
 {
     _addFact(&_rollFact);
     _addFact(&_pitchFact);
     _addFact(&_headingFact);
+    _addFact(&_headingSetpointFact);
+    _addFact(&_courseSetpointFact);
     _addFact(&_rollRateFact);
     _addFact(&_pitchRateFact);
     _addFact(&_yawRateFact);
     _addFact(&_groundSpeedFact);
+    _addFact(&_groundSpeedSetpointFact);
+    _addFact(&_speedErrorFact);
     _addFact(&_airSpeedFact);
     _addFact(&_airSpeedSetpointFact);
     _addFact(&_climbRateFact);
@@ -44,6 +59,12 @@ VehicleFactGroup::VehicleFactGroup(QObject* parent)
     _addFact(&_throttlePctFact);
     _addFact(&_imuTempFact);
     _addFact(&_rcRSSIFact);
+
+    // Hidden until a sender which fills in the setpoint fields says they are controlled
+    _headingSetpointFact.setRawValue(qQNaN());
+    _courseSetpointFact.setRawValue(qQNaN());
+    _groundSpeedSetpointFact.setRawValue(qQNaN());
+    _speedErrorFact.setRawValue(qQNaN());
 
     _hobbsFact.setRawValue(QStringLiteral("––––:––:––"));
     // Match the legacy sentinel so QML `rcRSSI > 0 && rcRSSI <= 100` checks read "unavailable"
@@ -199,14 +220,57 @@ void VehicleFactGroup::_handleNavControllerOutput(const mavlink_message_t& messa
     mavlink_nav_controller_output_t navControllerOutput{};
     mavlink_msg_nav_controller_output_decode(&message, &navControllerOutput);
 
-    // alt_error is setpoint minus current altitude. ArduCopterFirmwarePlugin::adjustIncomingMavlinkMessage flips it
-    // for ArduCopter 4.7.0 through 4.7.3.
-    altitudeTuningSetpoint()->setRawValue(_altitudeTuningFact.rawValue().toDouble() + navControllerOutput.alt_error);
     xTrackError()->setRawValue(navControllerOutput.xtrack_error);
-    airSpeedSetpoint()->setRawValue(_airSpeedFact.rawValue().toDouble() - navControllerOutput.aspd_error);
     distanceToNextWP()->setRawValue(navControllerOutput.wp_dist);
 
+    const uint8_t flags = navControllerOutput.setpoint_flags;
+    if (flags != 0) {
+        _navControllerSetpointFlagsSeen = true;
+    }
+
+    if (_navControllerSetpointFlagsSeen) {
+        _updateNavControllerSetpoints(flags, navControllerOutput.speed_type, navControllerOutput.nav_heading, navControllerOutput.nav_course, navControllerOutput.nav_alt,
+                                      navControllerOutput.nav_speed, navControllerOutput.speed_error);
+    } else {
+        // A sender which predates the setpoint fields.
+        // alt_error is setpoint minus current altitude. ArduCopterFirmwarePlugin::adjustIncomingMavlinkMessage flips
+        // it for ArduCopter 4.7.0 through 4.7.3.
+        altitudeTuningSetpoint()->setRawValue(_altitudeTuningFact.rawValue().toDouble() + navControllerOutput.alt_error);
+        airSpeedSetpoint()->setRawValue(_airSpeedFact.rawValue().toDouble() - navControllerOutput.aspd_error);
+    }
+
     _setTelemetryAvailable(true);
+}
+
+void VehicleFactGroup::_updateNavControllerSetpoints(uint8_t flags, uint8_t speedType, uint16_t navHeading, uint16_t navCourse, float navAlt, float navSpeed, float navSpeedError)
+{
+    // A setpoint without its flag is not being controlled, and is hidden rather than taken from the legacy fields:
+    // nav_bearing is heading for some senders and course for others, alt_error may be stale, and aspd_error's units
+    // depend on the sender (ArduPlane sends cm/s).
+    const bool headingValid = (flags & NAV_CONTROLLER_SETPOINT_FLAGS_NAV_HEADING_VALID) != 0;
+    headingSetpoint()->setRawValue(headingValid ? compassDegreesOrNaN(navHeading) : qQNaN());
+
+    const bool courseValid = (flags & NAV_CONTROLLER_SETPOINT_FLAGS_NAV_COURSE_VALID) != 0;
+    courseSetpoint()->setRawValue(courseValid ? compassDegreesOrNaN(navCourse) : qQNaN());
+
+    // altitudeTuning is VFR_HUD.alt (AMSL) less the first VFR_HUD.alt, so the same offset puts the AMSL nav_alt in
+    // altitudeTuning's frame: altitudeTuning + (nav_alt - VFR_HUD.alt). An altitude above terrain has no place in it.
+    const bool altitudeValid =
+        ((flags & NAV_CONTROLLER_SETPOINT_FLAGS_NAV_ALT_VALID) != 0) && ((flags & NAV_CONTROLLER_SETPOINT_FLAGS_ALTITUDE_ABOVE_TERRAIN) == 0) && !qIsNaN(_altitudeTuningOffset);
+    altitudeTuningSetpoint()->setRawValue(altitudeValid ? static_cast<double>(navAlt) - _altitudeTuningOffset : qQNaN());
+
+    // nav_speed is negative when reversing. A speed through water has no fact, and is not shown as a ground speed.
+    // The setpoint is nav_speed itself, not the current speed plus speed_error.
+    const bool speedValid = (flags & NAV_CONTROLLER_SETPOINT_FLAGS_NAV_SPEED_VALID) != 0;
+    const bool airspeedValid = speedValid && ((speedType == NAV_CONTROLLER_SPEED_TYPE_EQUIVALENT_AIRSPEED) || (speedType == NAV_CONTROLLER_SPEED_TYPE_TRUE_AIRSPEED));
+    const bool groundspeedValid = speedValid && (speedType == NAV_CONTROLLER_SPEED_TYPE_GROUNDSPEED);
+    airSpeedSetpoint()->setRawValue(airspeedValid ? static_cast<double>(navSpeed) : qQNaN());
+    groundSpeedSetpoint()->setRawValue(groundspeedValid ? static_cast<double>(navSpeed) : qQNaN());
+
+    // nav_speed minus the current speed, of the setpoint's speed type (signed like nav_speed when reversing), which
+    // NAV_SPEED_VALID also covers. The sender sends NaN if it does not know its current speed. aspd_error, which older
+    // senders fill in their own units, is not used for it.
+    speedError()->setRawValue(speedValid ? static_cast<double>(navSpeedError) : qQNaN());
 }
 
 void VehicleFactGroup::_handleVfrHud(const mavlink_message_t& message)
