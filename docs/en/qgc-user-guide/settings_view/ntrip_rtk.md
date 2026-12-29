@@ -75,7 +75,7 @@ Select **Disconnect** to stop streaming and edit the server settings.
 | **Server port** | Caster port (default 2101) |
 | **Username** and **Password** | Your account details if the caster requires a login |
 | **Use TLS encryption** | Enable TLS when the caster supports it to protect your login and position reports. |
-| **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
+| **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate, even if the certificate names another host. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
 | **Connect only with a vehicle** | Wait for a live vehicle, or a GNSS receiver with [Send corrections to this receiver](gnss_receiver.md#send_corrections) turned on, before streaming. QGC keeps the stream open for 10 seconds after the last one disconnects so a brief interruption can recover. |
 
 Enter an IPv6 address with or without brackets, for example `2001:db8::1`.

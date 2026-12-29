@@ -27,5 +27,5 @@ private slots:
 private:
     void _expectSelfSignedWarning();
     void _expectTlsWarnings(bool allowSelfSigned, bool mismatched = false);
-    void _verifyTlsWarnings();
+    void _verifyTlsWarnings(bool mismatched = false);
 };
