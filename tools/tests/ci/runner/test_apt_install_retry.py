@@ -165,12 +165,14 @@ def test_failures_preserve_timeout_policy_and_cache_ownership(tmp_path, monkeypa
     assert len(installs) == (0 if failure == "update" else 3 if failure == "install" else 1)
     assert delays == ([15, 30] if failure in ("update", "install") else [])
     for command in attempts:
-        assert command[:6] == [
+        assert command[:8] == [
             "sudo",
             "timeout",
             "-k",
             "30",
             "300" if "update" in command else "42",
+            "env",
+            "NEEDRESTART_SUSPEND=1",
             "apt-get",
         ]
         assert "Acquire::Retries=3" in command

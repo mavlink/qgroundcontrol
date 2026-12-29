@@ -145,12 +145,16 @@ def _retry(
 ) -> bool:
     # timeout must run under sudo: an unprivileged Python timeout cannot kill
     # root-owned apt processes. Mirror timeouts also bound stalled connections.
+    # A libc upgrade makes needrestart restart systemd-networkd, which cuts the runner's connection
+    # to GitHub: its next action lookup then waits 100 s for a timeout. sudo drops the environment.
     command = [
         "sudo",
         "timeout",
         "-k",
         str(KILL_GRACE),
         str(timeout),
+        "env",
+        "NEEDRESTART_SUSPEND=1",
         "apt-get",
         *options,
         *operation,
