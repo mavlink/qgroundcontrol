@@ -19,6 +19,8 @@ private slots:
     void _listedTileSetsKeepTheirObjects();
     void _tileSetsDeletedForTheirDataVersionLeaveTheList();
     void _deletingATileSetStopsItsDownload();
+    void _importDuringADownload_data();
+    void _importDuringADownload();
     void _clearingTheCacheLeavesTileSetsAndTheirDownloads();
     void _providerAndTypeSelectEveryMap();
     void _chosenMapFollowsSettingsThatNameAMap();

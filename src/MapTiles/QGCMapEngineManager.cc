@@ -625,9 +625,19 @@ bool QGCMapEngineManager::exportSets(const QString& path)
 
 bool QGCMapEngineManager::_startImport(const QString& path, const std::shared_ptr<QTemporaryDir>& extractionDir)
 {
-    QGCImportTileTask* const task = new QGCImportTileTask(path, _importReplace);
+    const bool replace = _importReplace;
+    if (replace) {
+        // The sets go, and an imported one can get the id that a download would go on saving its tiles under
+        for (int i = 0; i < _tileSets->count(); i++) {
+            if (QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i))) {
+                set->cancelDownloadTask();
+            }
+        }
+    }
+
+    QGCImportTileTask* const task = new QGCImportTileTask(path, replace);
     (void) connect(task, &QGCImportTileTask::tilesLeftOut, this, &QGCMapEngineManager::_importLeftOutTiles);
-    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
+    (void) connect(task, &QGCImportTileTask::actionCompleted, this, [this, replace]() { _importCompleted(replace); });
     if (extractionDir) {
         // The extraction was the first half
         (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
@@ -678,14 +688,20 @@ void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& 
 
 void QGCMapEngineManager::_actionCompleted()
 {
-    const ImportAction oldState = _importAction;
+    setImportAction(ImportAction::ActionDone);
+}
+
+void QGCMapEngineManager::_importCompleted(bool replaced)
+{
     setImportAction(ImportAction::ActionDone);
 
-    if (oldState == ImportAction::ActionImporting) {
+    if (replaced) {
         _reloadTileSets();
-        QGCMapEngine* const mapEngine = getQGCMapEngine();
-        emit mapEngine->tilesChanged(importedMap());
+    } else {
+        loadTileSets();  // keeps the listed sets, of which one can be downloading
     }
+    QGCMapEngine* const mapEngine = getQGCMapEngine();
+    emit mapEngine->tilesChanged(importedMap());
 }
 
 void QGCMapEngineManager::_actionFailed(QGCMapTask::TaskType type, const QString& error)

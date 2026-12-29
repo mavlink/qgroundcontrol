@@ -1,8 +1,11 @@
 #include "QGCMapEngineManagerTest.h"
 
+#include <memory>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QStandardPaths>
@@ -472,6 +475,69 @@ void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
     QTRY_VERIFY_WITH_TIMEOUT(!listedTileSet(manager, setID), TestTimeout::mediumMs());
     deletedByManager = true;
     waitForTileCache();
+}
+
+void QGCMapEngineManagerTest::_importDuringADownload_data()
+{
+    QTest::addColumn<bool>("replace");
+
+    QTest::newRow("sets added: the download goes on") << false;
+    QTest::newRow("sets replaced: the download ends") << true;
+}
+
+void QGCMapEngineManagerTest::_importDuringADownload()
+{
+    QFETCH(bool, replace);
+
+    const QString path = tempFilePath(QStringLiteral("During Download.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    getQGCMapEngine()->ensureInitialized();
+    const std::unique_ptr<QGCCachedTileSet> created(createTerrainTileSet(36.04));
+    QVERIFY(created);
+    const quint64 setID = created->id();
+
+    QGCMapEngineManager manager;
+    const auto cleanup = qScopeGuard([&manager]() {
+        waitForTileCache();
+        for (int i = 0; i < manager.tileSets()->count(); i++) {
+            const QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+            if (tileSet && !tileSet->defaultSet()) {
+                (void) getQGCMapEngine()->addTask(new QGCDeleteTileSetTask(tileSet->id()));
+            }
+        }
+        deleteLoadedTileSets(manager);
+    });
+    manager.loadTileSets();
+    waitForTileCache();
+    const QPointer<QGCCachedTileSet> listed(listedTileSet(manager, setID));
+    QVERIFY(listed);
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    listed->setDataMonitor(&monitor);
+    listed->setNetworkManager(&server);
+    listed->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
+
+    QVERIFY(manager.setProperty("importReplace", replace));
+    QVERIFY(manager.importSets(path));
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+    QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("During Download")), TestTimeout::mediumMs());
+
+    QCOMPARE(listed->downloading(), !replace);
+    QCOMPARE(listedTileSet(manager, setID) == listed.data(), !replace);
+    if (replace) {
+        delete listed.data();  // no longer listed, so nothing else does
+        return;
+    }
+    for (CannedNetworkReply* const reply : std::as_const(server.replies)) {
+        reply->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
 }
 
 void QGCMapEngineManagerTest::_clearingTheCacheLeavesTileSetsAndTheirDownloads()

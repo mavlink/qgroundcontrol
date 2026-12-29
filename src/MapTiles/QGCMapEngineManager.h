@@ -226,6 +226,8 @@ private:
     /// Queues the task of an import or export. The action ends with an error if it cannot be queued, or fails
     bool _startAction(QGCMapTask* task);
     void _endActionWithError(const QString& message);
+    /// @param replaced true if the imported sets took the place of all others, false if they were added
+    void _importCompleted(bool replaced);
 
     QmlObjectListModel* _tileSets = nullptr;
     MapSuppliers* const _mapSuppliers;
