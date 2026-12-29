@@ -140,7 +140,7 @@ void MAVLinkSystemIdTest::_automaticIdsAvoidGcs()
 
 void MAVLinkSystemIdTest::_distinctSystems()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_mockLink);
     _mockLink->setCommLost(true);
     MAVLinkInspectorController inspector;
@@ -173,7 +173,7 @@ void MAVLinkSystemIdTest::_distinctSystems()
 
 void MAVLinkSystemIdTest::_sequenceCacheEviction()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_mockLink);
     _mockLink->setCommLost(true);
     MAVLinkProtocol* const protocol = MAVLinkProtocol::instance();

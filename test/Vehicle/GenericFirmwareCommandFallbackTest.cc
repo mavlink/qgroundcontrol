@@ -9,7 +9,7 @@ void GenericFirmwareCommandFallbackTest::_setCurrentMissionSequence_probesAndFal
 {
     // Generic firmware has no metadata source; this connect-time warning is unrelated to the behavior under test
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
-    _connectMockLink(MAV_AUTOPILOT_GENERIC);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_GENERIC));
     QVERIFY(_vehicle);
     QVERIFY(!_vehicle->firmwarePluginInstanceData());
 

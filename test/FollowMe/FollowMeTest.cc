@@ -31,7 +31,7 @@ void FollowMeTest::_testFollowMe()
     auto* positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource gcsSource;
     const GPSTest::ScopedPositionSource binding(*positioning, gcsSource, GPSAltitudeDatum::MeanSeaLevel);
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
     Vehicle* vehicle = vehicleMgr->activeVehicle();
     QVERIFY(vehicle);
@@ -52,7 +52,7 @@ void FollowMeTest::_reportsEachFixOnce()
     FollowMe::instance()->init();
     Fact* const followTarget = SettingsManager::instance()->appSettings()->followTarget();
     followTarget->setRawValue(0);
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(vehicle());
     QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
     followTarget->setRawValue(1);
@@ -134,9 +134,9 @@ void FollowMeTest::_motionPolicyReports()
     }
     SettingsManager::instance()->appSettings()->followTarget()->setRawValue(0);
     if (ardupilot) {
-        _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+        QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA));
     } else {
-        _connectMockLinkNoInitialConnectSequence();
+        QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     }
     QVERIFY(vehicle());
     QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
@@ -249,7 +249,7 @@ void FollowMeTest::_motionPolicyReports()
 void FollowMeTest::_fallbackAltitudePerVehicle()
 {
     SettingsManager::instance()->appSettings()->followTarget()->setRawValue(0);
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(vehicle());
     const auto [second, secondLink] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); });
     QVERIFY(second);
@@ -298,7 +298,7 @@ void FollowMeTest::_enabledWithVehicleConnected()
     Fact* const followTarget = SettingsManager::instance()->appSettings()->followTarget();
     FollowMe::instance()->init();
     followTarget->setRawValue(0);
-    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA));
     QVERIFY(vehicle());
     QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid(), TestTimeout::mediumMs());
     followTarget->setRawValue(2);

@@ -10,9 +10,7 @@ class SendMavCommandWithSignallingTest : public VehicleTestNoInitialConnect
 public:
     explicit SendMavCommandWithSignallingTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_INVALID);
-    }
+    {}
 
 private slots:
     void _performTestCases();

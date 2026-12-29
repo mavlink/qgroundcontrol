@@ -13,7 +13,7 @@ public:
     explicit PX4SummaryItemsTest(QObject* parent = nullptr)
         : VehicleTest(parent)
     {
-        setWaitForParameters(true);
+        setWaitFor(WaitFor::Parameters);
     }
 
 private slots:

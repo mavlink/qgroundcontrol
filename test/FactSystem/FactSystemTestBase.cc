@@ -13,7 +13,7 @@ void FactSystemTestBase::_init(MAV_AUTOPILOT autopilot)
     // UnitTest::init() is called by the derived test class before this
     MultiVehicleManager::instance()->init();
 
-    _connectMockLink(autopilot);
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
 
     _plugin = MultiVehicleManager::instance()->activeVehicle()->autopilotPlugin();
     QVERIFY(_plugin);

@@ -14,7 +14,7 @@ public:
     explicit APMSummaryItemsTest(QObject* parent = nullptr)
         : VehicleTestAPM(parent)
     {
-        setWaitForParameters(true);
+        setWaitFor(WaitFor::Parameters);
     }
 
 private slots:

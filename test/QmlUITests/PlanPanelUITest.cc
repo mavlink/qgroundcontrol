@@ -872,9 +872,8 @@ void PlanPanelUITest::_testVehicleConnectionKeepsPlanUntilDownload()
     QVERIFY(plan->dirtyForSave());
 
     Vehicle* vehicle = nullptr;
-    QPointer<MockLink> link = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLinkWithMission(); }, vehicle);
-    QVERIFY(link && vehicle);
-    const auto disconnect = qScopeGuard([this, &link] { disconnectMockLink(link); });
+    const auto disconnect = qScopeGuard([this] { disconnectMockLink(); });
+    QVERIFY(connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLinkWithMission(); }, vehicle));
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
     QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress(), TestTimeout::longMs());
     QVERIFY(!dialogVisible(QStringLiteral("Plan View")));
@@ -900,8 +899,7 @@ void PlanPanelUITest::_testVehicleConnectionKeepsPlanUntilDownload()
     QCOMPARE(downloadedWaypoint->command(), MAV_CMD_NAV_WAYPOINT);
     QVERIFY(downloadedWaypoint->coordinate().distanceTo(originalWaypoint) > 1.0);
 
-    disconnectMockLink(link);
-    link.clear();
+    disconnectMockLink();
     QVERIFY(!dialogVisible(QStringLiteral("Plan View")));
     QVERIFY(mission->containsItems());
 }

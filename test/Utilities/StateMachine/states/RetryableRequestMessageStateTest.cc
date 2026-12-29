@@ -27,7 +27,7 @@ constexpr auto kAttemptTimeout = 500ms;
 
 void RetryableRequestMessageStateTest::_testSuccessFirstAttempt()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
 
     Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(vehicle != nullptr);
@@ -58,7 +58,7 @@ void RetryableRequestMessageStateTest::_testSuccessFirstAttempt()
 
 void RetryableRequestMessageStateTest::_testRetryOnFailure()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -121,7 +121,7 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
     QFETCH(bool, timedOutRequestAnswered);
     QFETCH(bool, afterSecondTimeoutInterval);
 
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -179,7 +179,7 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
 
 void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -230,7 +230,7 @@ void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
 
 void RetryableRequestMessageStateTest::_testMaxRetriesExhausted()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -263,7 +263,7 @@ void RetryableRequestMessageStateTest::_testMaxRetriesExhausted()
 
 void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -312,7 +312,7 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
 
 void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFailure()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -344,7 +344,7 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFa
 
 void RetryableRequestMessageStateTest::_testStateDestroyedWhileRequestOutstanding()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     QVERIFY(_waitForNoAutopilotRequests());
 
@@ -380,7 +380,7 @@ void RetryableRequestMessageStateTest::_testVehicleDestroyedWhileMachineAlive()
 {
     QFETCH(bool, requestOutstanding);
 
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);

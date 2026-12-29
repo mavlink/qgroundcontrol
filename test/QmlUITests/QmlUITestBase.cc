@@ -866,67 +866,30 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
     return true;
 }
 
-void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
+void QmlUITestBase::runWithMockLink(const MockVehicleFixture::Start& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    Vehicle* vehicle = nullptr;
-    QPointer<MockLink> mockLink = connectMockLinkAndWaitReady(factory, vehicle);
-    if (!mockLink) {
-        return;
-    }
-
-    const auto cleanup = qScopeGuard([&] {
-        disconnectMockLink(mockLink);
+    const auto cleanup = qScopeGuard([this] {
+        disconnectMockLink();
         stopUI();
     });
 
-    body(mockLink, vehicle);
+    Vehicle* vehicle = nullptr;
+    const QPointer<MockLink> mockLink = connectMockLinkAndWaitReady(factory, vehicle);
+    if (mockLink) {
+        body(mockLink, vehicle);
+    }
 }
 
-void QmlUITestBase::disconnectMockLink(QPointer<MockLink> mockLink)
+void QmlUITestBase::disconnectMockLink()
 {
-    disconnectAdditionalVehicles();
-    if (!mockLink) {
-        return;
-    }
-
-    mockLink->disconnect();
-    // QSignalSpy::wait returns immediately once the test has failed, so poll
-    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY2(QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::mediumMs()), "Timeout waiting for vehicle disconnection");
+    mockVehicles().disconnect();
 }
 
-QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut)
+QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const MockVehicleFixture::Start& factory, Vehicle*& vehicleOut)
 {
-    vehicleOut = nullptr;
-
-    QPointer<MockLink> mockLink = factory();
-    if (!mockLink) {
-        QTest::qFail("Failed to start MockLink", __FILE__, __LINE__);
-        return {};
-    }
-
-    // Helper: disconnect the MockLink and return {} so callers never receive a
-    // live link they cannot clean up (the caller's qScopeGuard is not yet active).
-    const auto failAndDisconnect = [&](const char* msg) -> QPointer<MockLink> {
-        QTest::qFail(msg, __FILE__, __LINE__);
-        mockLink->disconnect();
-        return {};
-    };
-
-    const MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    if (!waitForCondition([vehicleMgr] { return vehicleMgr->activeVehicle() != nullptr; }, TestTimeout::longMs(), QStringLiteral("active vehicle"))) {
-        return failAndDisconnect("Timeout waiting for vehicle connection");
-    }
-    const QPointer<Vehicle> vehicle = vehicleMgr->activeVehicle();
-    if (!waitForCondition([&vehicle] { return vehicle && vehicle->isInitialConnectComplete(); }, TestTimeout::longMs(), QStringLiteral("initial connect"))) {
-        return failAndDisconnect("Timeout waiting for initial connect");
-    }
-    if (!waitForCondition([vehicleMgr] { return vehicleMgr->parameterReadyVehicleAvailable(); }, TestTimeout::longMs(), QStringLiteral("parameters ready"))) {
-        return failAndDisconnect("Timeout waiting for parameters to be ready");
-    }
-
-    vehicleOut = vehicle;
-    return mockLink;
+    const bool ready = mockVehicles().connect(factory, MockVehicleFixture::WaitFor::Parameters);
+    vehicleOut = ready ? mockVehicles().vehicle() : nullptr;
+    return ready ? mockVehicles().link() : nullptr;
 }

@@ -12,6 +12,7 @@
 #include <QtCore/QVariant>
 #include <QtTest/QTest>
 
+#include "Fixtures/MockVehicleFixture.h"
 #include "UnitTestBase.h"
 
 class MockLink;
@@ -201,10 +202,10 @@ protected:
     /// @a start calls one of the MockLink::start...() functions. The link is disconnected before the test's own link,
     /// or else by cleanup(), so a test only does it as part of what it checks.
     /// @return Null after failing the test
-    std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const std::function<MockLink*()>& start);
+    std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const MockVehicleFixture::Start& start);
 
-    /// Disconnect what connectAdditionalVehicle() connected, and wait for the vehicles to go
-    void disconnectAdditionalVehicles();
+    /// The vehicles that the test connected. cleanup() only disconnects the additional ones.
+    MockVehicleFixture& mockVehicles() { return _mockVehicles; }
 
     void startLogCapture() override;
     void stopLogCapture() override;
@@ -235,7 +236,7 @@ private:
     static QString& _outputFile();
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
-    QList<QPointer<MockLink>> _additionalLinks;
+    MockVehicleFixture _mockVehicles;
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;

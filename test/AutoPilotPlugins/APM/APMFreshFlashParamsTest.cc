@@ -16,7 +16,7 @@ UT_REGISTER_TEST(APMFreshFlashParamsTest)
 
 void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, MockConfiguration::Options options)
 {
-    _connectMockLink(
+    QVERIFY_NO_FAILURE(_connectMockLink(
         [&]() -> MockLink* {
             if (vehicleKey == QLatin1String("Copter")) {
                 return MockLink::startAPMArduCopterMockLink(options);
@@ -29,7 +29,7 @@ void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, Moc
             }
             return (vehicleKey == QLatin1String("Sub")) ? MockLink::startAPMArduSubMockLink(options) : nullptr;
         },
-        WaitFor::Parameters);
+        WaitFor::Parameters));
 }
 
 void APMFreshFlashParamsTest::_testFreshFlashParams_data()

@@ -14,7 +14,7 @@ void GimbalControllerTestBase::init()
 {
     VehicleTestManualConnect::init();
 
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableGimbal);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableGimbal));
     QVERIFY(_vehicle);
     QVERIFY(mockGimbal());
 

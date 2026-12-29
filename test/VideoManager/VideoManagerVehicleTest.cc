@@ -82,7 +82,7 @@ void VideoManagerVehicleTest::_testTilesFollowCameraStreams()
     facts.set(videoSettings->showAllCameras(), true);
     facts.set(videoSettings->showAllStreams(), true);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableCamera);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableCamera));
     QVERIFY(_vehicle);
     QGCCameraManager* const cameraManager = _vehicle->cameraManager();
     QVERIFY(cameraManager);
@@ -209,7 +209,7 @@ void VideoManagerVehicleTest::_testVideoOffStopsCameraStream()
     facts.set(videoSettings->uvcTileCamera(), QString());
     facts.set(videoSettings->disableWhenDisarmed(), true);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableCamera);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, MockConfiguration::FailNone, MockConfiguration::OptionEnableCamera));
     QVERIFY(_vehicle);
     QVERIFY(!_vehicle->armed());
 

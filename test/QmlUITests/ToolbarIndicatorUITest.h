@@ -67,7 +67,7 @@ private:
     bool _startChecklistUI(QPointer<MockLink>& mockLink, Vehicle*& vehicle);
 
     /// Tears down what _startChecklistUI set up.
-    void _stopChecklistUI(QPointer<MockLink>& mockLink);
+    void _stopChecklistUI();
 
     /// Opens the main status dropdown and selects its checklist tab. Returns nullptr if there is no checklist tab.
     QQuickItem* _openChecklistTab();

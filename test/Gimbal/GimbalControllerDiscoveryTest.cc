@@ -42,14 +42,14 @@ void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<voi
         configure(config);
     }
 
-    _connectMockLink([config, &prepareGimbal]() -> MockLink* {
+    QVERIFY_NO_FAILURE(_connectMockLink([config, &prepareGimbal]() -> MockLink* {
         MockLink* const link = MockLink::startMockLink(config);
         MockLinkGimbal* const gimbal = link ? link->mockLinkGimbal() : nullptr;
         if (gimbal && prepareGimbal) {
             prepareGimbal(gimbal);
         }
         return gimbal ? link : nullptr;
-    });
+    }));
 }
 
 GimbalController* GimbalControllerDiscoveryTest::gimbalController() const
@@ -105,14 +105,14 @@ void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
     config->setVehicleType(MAV_TYPE_QUADROTOR);
     config->setEnableGimbal(true);
     config->setEnableCamera(true);
-    _connectMockLink([config]() -> MockLink* {
+    QVERIFY_NO_FAILURE(_connectMockLink([config]() -> MockLink* {
         MockLink* const link = MockLink::startMockLink(config);
         if (link) {
             link->mockLinkCamera()->setGimbalDeviceId(MAV_COMP_ID_CAMERA, MAV_COMP_ID_GIMBAL);
             link->mockLinkCamera()->setGimbalDeviceId(MAV_COMP_ID_CAMERA2, MAV_COMP_ID_GIMBAL2);
         }
         return link;
-    });
+    }));
     QVERIFY(_vehicle);
     QGCCameraManager* const cameraManager = _vehicle->cameraManager();
     QVERIFY_TRUE_WAIT(activeGimbal() && (cameraManager->cameraLabels().size() == 2), TestTimeout::longMs());

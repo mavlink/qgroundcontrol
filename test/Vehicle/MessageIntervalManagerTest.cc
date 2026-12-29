@@ -417,7 +417,7 @@ void MessageIntervalManagerTest::_ardupilotRefusedRatesNotRequestedOnReinit()
     }
 
     _disconnectMockLink();
-    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA));
     Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(vehicle);
     auto* const firmwarePlugin = qobject_cast<APMFirmwarePlugin*>(vehicle->firmwarePlugin());

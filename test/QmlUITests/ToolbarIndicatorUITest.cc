@@ -573,24 +573,17 @@ void ToolbarIndicatorUITest::_testDisarmReachableWithoutParameters()
 
     QVERIFY_NO_FAILURE(startUI());
 
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-
     // Already armed on connect, so the parameter download is skipped and parameters never become ready
     auto* const mockConfig = new MockConfiguration(QStringLiteral("Disarm Without Parameters MockLink"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
     mockConfig->setVehicleType(MAV_TYPE_GROUND_ROVER);
     mockConfig->setStartArmed(true);
-    QPointer<MockLink> mockLink = MockLink::startMockLink(mockConfig);
     const auto cleanup = qScopeGuard([&] {
-        disconnectMockLink(mockLink);
+        disconnectMockLink();
         stopUI();
     });
-    QVERIFY(mockLink);
-
-    QVERIFY(waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")));
-    Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(vehicle);
-    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::longMs());
+    QVERIFY(mockVehicles().connect([mockConfig] { return MockLink::startMockLink(mockConfig); }, MockVehicleFixture::WaitFor::InitialConnect));
+    const Vehicle* const vehicle = mockVehicles().vehicle();
     QVERIFY(vehicle->armed());
     QVERIFY(!MultiVehicleManager::instance()->parameterReadyVehicleAvailable());
 
@@ -643,7 +636,7 @@ void ToolbarIndicatorUITest::_testRebootRequiredIndicator()
 void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [this](QPointer<MockLink> mockLink, Vehicle*) {
+                    [this](QPointer<MockLink> /*mockLink*/, Vehicle*) {
                         const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
                         const QString drawerName = QStringLiteral("indicatorDrawerLoader");
                         QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
@@ -651,7 +644,7 @@ void ToolbarIndicatorUITest::_testIndicatorDrawerClosesOnVehicleDisconnect()
                         QVERIFY(_clickItemAt(indicator, 0.5, 0.5, indicatorName));
                         QVERIFY2(findVisibleItem(_rootItem, drawerName), "Main status drawer did not open");
 
-                        disconnectMockLink(mockLink);
+                        disconnectMockLink();
                         QVERIFY2(!findVisibleItem(_rootItem, drawerName, 0), "Indicator drawer still open after the vehicle disconnected");
                     });
 }
@@ -841,7 +834,7 @@ void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
 
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
-        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+        [this](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
             vehicle->clearMessages();
             HealthAndArmingCheckReport* const report = vehicle->healthAndArmingCheckReport();
             QVERIFY(report);
@@ -871,7 +864,7 @@ void ToolbarIndicatorUITest::_testChecklistBadgeShownBesideOtherProblems()
             // Disconnected, the vehicle checklist no longer applies, so its badge is hidden
             report->setProblemsForTest({QStringLiteral("error")});
             QVERIFY2(findVisibleItem(_rootItem, checklistBadgeName), "Checklist badge not shown beside the error badge");
-            disconnectMockLink(mockLink);
+            disconnectMockLink();
             QVERIFY2(
                 waitForCondition([&] { return findVisibleItem(_rootItem, checklistBadgeName, 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("Checklist badge hidden")),
                 "Vehicle checklist badge still shown after the vehicle disconnected");
@@ -942,9 +935,9 @@ bool ToolbarIndicatorUITest::_startChecklistUI(QPointer<MockLink>& mockLink, Veh
     return !mockLink.isNull();
 }
 
-void ToolbarIndicatorUITest::_stopChecklistUI(QPointer<MockLink>& mockLink)
+void ToolbarIndicatorUITest::_stopChecklistUI()
 {
-    disconnectMockLink(mockLink);
+    disconnectMockLink();
     stopUI();
 }
 
@@ -959,7 +952,7 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
     if (!_startChecklistUI(mockLink, vehicle)) {
         return;
     }
-    auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
+    auto cleanup = qScopeGuard([&] { _stopChecklistUI(); });
 
     const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
     const QString drawerName = QStringLiteral("indicatorDrawerLoader");
@@ -989,7 +982,7 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
     if (!button) {
         // After QSKIP, signal waits return at once and cleanup would log strict-mode timeout warnings
         cleanup.dismiss();
-        _stopChecklistUI(mockLink);
+        _stopChecklistUI();
         QSKIP("Checklist has no manual check item to confirm");
     }
     QCOMPARE(checklistBadge->property("text").toString(), QStringLiteral("In Progress"));
@@ -1009,7 +1002,7 @@ void ToolbarIndicatorUITest::_testChecklistProgressPersistsAcrossDropdownCloseAn
     QVERIFY2(button->property("passed").toBool(), "Checklist progress lost when the dropdown was reopened");
 
     // A new vehicle gets a fresh vehicle checklist, but pre-vehicle checks keep their progress
-    disconnectMockLink(mockLink);
+    disconnectMockLink();
     mockLink = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLink(); }, vehicle);
     QVERIFY(mockLink);
     button = openDropdownAndFind(findButton);
@@ -1030,7 +1023,7 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
     if (!_startChecklistUI(mockLink, vehicle)) {
         return;
     }
-    auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
+    auto cleanup = qScopeGuard([&] { _stopChecklistUI(); });
 
     const QString indicatorName = QStringLiteral("toolbar_mainStatusIndicator");
     QQuickItem* const indicator = findVisibleItem(_rootItem, indicatorName);
@@ -1059,7 +1052,7 @@ void ToolbarIndicatorUITest::_testStockChecklistLocksLaterSections()
     if (!lockedButton || !lockedGroup || !soundButton) {
         // After QSKIP, signal waits return at once and cleanup would log strict-mode timeout warnings
         cleanup.dismiss();
-        _stopChecklistUI(mockLink);
+        _stopChecklistUI();
         QSKIP("Custom pre-flight checklist: stock sections not present");
     }
 
@@ -1142,9 +1135,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
     auto cleanup = qScopeGuard([&] {
-        if (mockLink) {
-            disconnectMockLink(mockLink);
-        }
+        disconnectMockLink();
         stopUI();
     });
 
@@ -1179,7 +1170,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistSurvivesConnectAndDisconnec
     QVERIFY2(vehicle->checkListState() != Vehicle::CheckListPassed, "Vehicle checks are still pending, but the vehicle reports a passed checklist");
 
     QVERIFY2(_closeIndicatorDrawer(), "Drawer did not close on Escape");
-    disconnectMockLink(mockLink);
+    disconnectMockLink();
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown after disconnecting");
     verifyNamesPassed(QStringLiteral("when the vehicle disconnected"));
 }
@@ -1196,7 +1187,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistLocksVehicleChecks()
     if (!_startChecklistUI(mockLink, vehicle)) {
         return;
     }
-    auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
+    auto cleanup = qScopeGuard([&] { _stopChecklistUI(); });
 
     QVERIFY2(_openChecklistTab(), "Checklist tab not shown");
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("preVehicleCheckList")), "Pre-vehicle checklist not shown");
@@ -1220,9 +1211,7 @@ void ToolbarIndicatorUITest::_testPreVehicleChecklistResetsAfterFlight()
     QPointer<MockLink> mockLink;
     Vehicle* vehicle = nullptr;
     auto cleanup = qScopeGuard([&] {
-        if (mockLink) {
-            disconnectMockLink(mockLink);
-        }
+        disconnectMockLink();
         stopUI();
     });
 
@@ -1273,7 +1262,7 @@ void ToolbarIndicatorUITest::_testEnforcedChecklistRequiresPreVehicleChecks()
     if (!_startChecklistUI(mockLink, vehicle)) {
         return;
     }
-    auto cleanup = qScopeGuard([&] { _stopChecklistUI(mockLink); });
+    auto cleanup = qScopeGuard([&] { _stopChecklistUI(); });
 
     // MockLink can't pass every stock vehicle check, so stand in for them having passed
     QQuickItem* const vehicleChecklist = findItem(_rootItem, QStringLiteral("preFlightCheckList"));

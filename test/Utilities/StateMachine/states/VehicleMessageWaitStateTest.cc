@@ -15,7 +15,7 @@
 
 void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
     const SharedLinkInterfacePtr link = _vehicle->vehicleLinkManager()->primaryLink().lock();
     QVERIFY(link);
@@ -50,7 +50,7 @@ void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
 void VehicleMessageWaitStateTest::_testRequestIsSentAgainAfterEachTimeout()
 {
     ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("^Timeout \"")));
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     int encoderCallCount = 0;
@@ -101,7 +101,7 @@ void VehicleMessageWaitStateTest::_testRequestIsSentAgainAfterEachTimeout()
 void VehicleMessageWaitStateTest::_testAnswerToResentRequestCompletes()
 {
     ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("^Timeout \"")));
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     int encoderCallCount = 0;

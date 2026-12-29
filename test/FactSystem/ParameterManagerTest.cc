@@ -285,7 +285,7 @@ void ParameterManagerTest::_requestListNonDefaultComponentDoesNotGateReady()
 void ParameterManagerTest::_refreshAllViaFtpKeepsProgressDownForBackgroundComponent()
 {
     QVERIFY_NO_FAILURE(
-        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle));
+        QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle)));
     QVERIFY(waitForParametersReady());
     ParameterManager* const paramManager = _vehicle->parameterManager();
 
@@ -392,7 +392,7 @@ void ParameterManagerTest::_paramReadFirstAttemptNoResponseRetry()
 
     _ignoreParamResponseTimeouts();
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -425,7 +425,7 @@ void ParameterManagerTest::_paramReadNoResponse()
 {
     _ignoreParamResponseTimeouts();
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -469,7 +469,7 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
         _ignoreParamResponseTimeouts();
     }
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -542,7 +542,7 @@ void ParameterManagerTest::_paramReadParamError()
     QFETCH(bool, notifyFailure);
 
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -575,7 +575,7 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
         ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     }
     // Bring up a clean mock vehicle for each run
-    _connectMockLink(autopilot);
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     _mockLink->setParamSetFailureMode(failureMode);
@@ -721,7 +721,7 @@ void ParameterManagerTest::_rebootRequiredNotice()
     QFETCH(int, unsuppressCalls);
     QFETCH(bool, expectNotice);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -950,7 +950,7 @@ UT_REGISTER_TEST(ParameterManagerTest)
 // Two exact param names — both should resolve and succeed on round 0.
 void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -980,7 +980,7 @@ void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 // A wildcard prefix "BAT1_*" should expand to all BAT1_ parameters and all should succeed.
 void ParameterManagerTest::_bulkRefreshPrefixExpansion()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -1010,7 +1010,7 @@ void ParameterManagerTest::_bulkRefreshPrefixExpansion()
 // Passing only non-existent names should resolve to an empty set — no requests are sent.
 void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -1035,7 +1035,7 @@ void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 {
     _ignoreParamResponseTimeouts();
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -1078,7 +1078,7 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
 {
     _ignoreParamResponseTimeouts();
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();

@@ -10,7 +10,7 @@ public:
     explicit FactPanelControllerTest(QObject* parent = nullptr)
         : VehicleTest(parent)
     {
-        setWaitForParameters(true);
+        setWaitFor(WaitFor::Parameters);
     }
 
 private slots:

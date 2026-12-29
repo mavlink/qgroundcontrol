@@ -11,9 +11,7 @@ class RequestMessageTest : public VehicleTestNoInitialConnect
 public:
     explicit RequestMessageTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_INVALID);
-    }
+    {}
 
 signals:
     void resultHandlerCalled();

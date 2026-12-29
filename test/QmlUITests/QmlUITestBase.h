@@ -255,13 +255,13 @@ protected:
     ///
     /// \a body may use QVERIFY2/QFAIL; on failure the lambda returns early and
     /// teardown still runs via the scope guard.
-    void runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
+    void runWithMockLink(const MockVehicleFixture::Start& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
 
-    /// Disconnect a MockLink and wait for the active vehicle to clear.
-    /// Safe to call with a null pointer. Always call before stopUI() so
+    /// Disconnect every MockLink and wait for the active vehicle to clear.
+    /// Safe to call without one. Always call before stopUI() so
     /// QML handles a null vehicle while the window is still open, exposing
     /// binding bugs.
-    void disconnectMockLink(QPointer<MockLink> mockLink);
+    void disconnectMockLink();
 
     /// Start a MockLink using \a factory, wait for the vehicle to connect and
     /// parameters to be fully loaded, then return the MockLink pointer and set
@@ -271,7 +271,7 @@ protected:
     /// value before proceeding. The caller owns teardown: call
     /// disconnectMockLink(), then stopUI() — disconnecting first forces QML to handle a null vehicle while
     /// the window is still open, exposing binding bugs.
-    QPointer<MockLink> connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut);
+    QPointer<MockLink> connectMockLinkAndWaitReady(const MockVehicleFixture::Start& factory, Vehicle*& vehicleOut);
 
     QQmlApplicationEngine* _engine = nullptr;
     QQuickWindow* _window = nullptr;

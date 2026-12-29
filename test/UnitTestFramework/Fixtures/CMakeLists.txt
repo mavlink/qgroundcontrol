@@ -9,6 +9,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/HealthReportFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/HealthReportFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/MavCommandFixtures.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/MockVehicleFixture.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/MockVehicleFixture.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessFixtures.h
         ${CMAKE_CURRENT_SOURCE_DIR}/RAIIFixtures.cc

@@ -104,7 +104,7 @@ void SetHomeTest::_setHomeHereSendsCommandInt()
 
 void SetHomeTest::_setHomeHereReplacesPendingTerrainQuery()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(vehicle());
     QVERIFY(!(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT));
 
@@ -196,7 +196,7 @@ void SetHomeTest::_manualHomeWaitsForCommand()
         _disconnectMockLink();
         QTRY_VERIFY_WITH_TIMEOUT(!previous, TestTimeout::mediumMs());
         enabled->setRawValue(false);
-        _connectMockLink();
+        QVERIFY_NO_FAILURE(_connectMockLink());
         QVERIFY(vehicle());
         QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_HOME), 0);
         return;
@@ -320,7 +320,7 @@ void SetHomeTest::_gcsPositionUpdate()
         _connectSharedMockLink();
     } else {
         // Skip capability negotiation so the vehicle does not advertise COMMAND_INT.
-        _connectMockLinkNoInitialConnectSequence();
+        QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     }
     QVERIFY(vehicle());
     QCOMPARE(bool(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT), commandInt);
@@ -387,7 +387,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
         expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
         expectAppMessage(QRegularExpression("Unable to determine the firmware version"));
     }
-    _connectMockLink(MAV_AUTOPILOT_PX4, versionLost ? MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost : MockConfiguration::FailNone);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, versionLost ? MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost : MockConfiguration::FailNone));
     QVERIFY(vehicle());
     if (versionLost) {
         verifyExpectedLogMessage();  // retries exhausted

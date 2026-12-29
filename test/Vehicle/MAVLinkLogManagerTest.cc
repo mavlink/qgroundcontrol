@@ -20,7 +20,7 @@ void MAVLinkLogManagerTest::_testInitMAVLinkLogManager()
 {
     QFETCH(quint32, systemId);
     QFETCH(QString, prefix);
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     Vehicle* const vehicle = vehicleMgr->activeVehicle();
     QVERIFY(vehicle);

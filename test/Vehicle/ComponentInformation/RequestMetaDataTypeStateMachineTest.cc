@@ -176,7 +176,7 @@ void RequestMetaDataTypeStateMachineTest::_missingMetadataDoesNotWarn()
     }
 
     _disconnectMockLink();
-    _connectMockLink(autopilot);
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
 
     auto* manager = vehicle()->compInfoManager();
     QVERIFY(manager);
@@ -202,29 +202,11 @@ void RequestMetaDataTypeStateMachineTest::_requestSkipsCompInfoOnHighLatencyLink
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     _disconnectMockLink();
 
-    LinkManager::instance()->setConnectionsAllowed();
-    auto* mvm = MultiVehicleManager::instance();
-    QVERIFY(!mvm->activeVehicle());
-
-    QSignalSpy activeVehicleSpy{mvm, &MultiVehicleManager::activeVehicleChanged};
     auto* mockConfig = new MockConfiguration(QStringLiteral("HighLatencyCompInfoMock"));
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setHighLatency(true);
-    mockConfig->setDynamic(true);
-
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
-
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
-
-    QVERIFY(activeVehicleSpy.wait(TestTimeout::longMs()));
-    _vehicle = mvm->activeVehicle();
-    QVERIFY(_vehicle);
-
-    QSignalSpy initialConnectCompleteSpy{_vehicle, &Vehicle::initialConnectComplete};
-    QVERIFY(_vehicle->isInitialConnectComplete() || initialConnectCompleteSpy.wait(TestTimeout::longMs()));
+    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
 
     auto* manager = vehicle()->compInfoManager();
     QVERIFY(manager);

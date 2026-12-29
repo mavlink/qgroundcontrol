@@ -172,7 +172,7 @@ void FlyViewCameraCaptureUITest::_testCameraStripOpensSettingsOfCameraWithNothin
 {
     // Without a MAVLink camera the vehicle has QGC's own, which reports no storage, battery, exposure or tracking
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                    [this](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         QGCCameraManager* const cameraManager = vehicle->cameraManager();
                         QVERIFY(cameraManager);
                         QTRY_VERIFY(cameraManager->currentCameraInstance());
@@ -184,7 +184,7 @@ void FlyViewCameraCaptureUITest::_testCameraStripOpensSettingsOfCameraWithNothin
                         QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("cameraPanel_gimbalTab"), 0), "Gimbal tab shown without a gimbal");
 
                         // The camera goes with the vehicle, and so must its settings
-                        disconnectMockLink(mockLink);
+                        disconnectMockLink();
                         QTRY_VERIFY2(!findVisibleItem(_rootItem, kCameraPageName, 0), "The camera settings stayed open after the vehicle was lost");
                     });
 }

@@ -13,7 +13,7 @@ void MissionControllerManagerTest::cleanup()
 
 void MissionControllerManagerTest::_initForFirmwareType(MAV_AUTOPILOT firmwareType)
 {
-    _connectMockLink(firmwareType);
+    QVERIFY_NO_FAILURE(_connectMockLink(firmwareType));
     // Wait for the Mission Manager to finish it's initial load
     _missionManager = MultiVehicleManager::instance()->activeVehicle()->missionManager();
     QVERIFY(_missionManager);

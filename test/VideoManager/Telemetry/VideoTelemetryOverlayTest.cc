@@ -39,7 +39,7 @@ void VideoTelemetryOverlayTest::_testFollowsSettingAndVehicle()
     QVERIFY(!MultiVehicleManager::instance()->activeVehicle());
     QTRY_VERIFY_WITH_TIMEOUT(overlay.text().isEmpty(), TestTimeout::mediumMs());
 
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QTRY_VERIFY_WITH_TIMEOUT(!overlay.text().isEmpty(), TestTimeout::mediumMs());
     textChanged.clear();
     restorer.set(enabled, false);

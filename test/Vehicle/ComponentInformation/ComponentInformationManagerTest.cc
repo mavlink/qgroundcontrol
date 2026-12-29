@@ -166,7 +166,7 @@ void ComponentInformationManagerTest::_replacementJsonReplacesResolvedMetaData()
 void ComponentInformationManagerTest::_requestCompletesForArduPilot()
 {
     _disconnectMockLink();
-    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA));
 
     auto* manager = vehicle()->compInfoManager();
     QVERIFY(manager);

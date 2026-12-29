@@ -78,7 +78,7 @@ Pick the narrowest one that provides the fixtures you need.
 | `VehicleTest`                     | A connected MockLink vehicle (PX4)                 |
 | `VehicleTestAPM`                  | ... ArduPilot                                      |
 | `VehicleTestBetaflight`           | ... Betaflight                                     |
-| `VehicleTestNoInitialConnect`     | ... without waiting for the initial connect        |
+| `VehicleTestNoInitialConnect`     | ... which never runs the initial connect           |
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
 | `MissionTest`                     | `VehicleTest` for MissionController on a vehicle   |

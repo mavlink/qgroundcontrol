@@ -504,49 +504,20 @@ void UnitTest::init()
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
-    disconnectAdditionalVehicles();
+    _mockVehicles.disconnectAdditional();
     _restoreSettings();
     UnitTestBase::cleanup();
     _failOnLeftovers();
 }
 
-std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const std::function<MockLink*()>& start)
+std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const MockVehicleFixture::Start& start)
 {
     expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const QPointer<MockLink> link = start();
-    if (!link) {
-        QTest::qFail("Failed to start the MockLink of an additional vehicle", __FILE__, __LINE__);
-        return {};
+    const std::pair<Vehicle*, MockLink*> connected = _mockVehicles.connectAdditional(start);
+    if (connected.first) {
+        verifyExpectedLogMessage();
     }
-    _additionalLinks.append(link);
-
-    MultiVehicleManager* const vehicles = MultiVehicleManager::instance();
-    const auto ready = [vehicles, id = link->vehicleId()] {
-        const Vehicle* const vehicle = vehicles->getVehicleById(id);
-        return vehicle && vehicle->isInitialConnectComplete();
-    };
-    if (!waitForCondition(ready, TestTimeout::longMs(), u"additional vehicle connected") || !link) {
-        QTest::qFail("Timeout waiting for an additional vehicle", __FILE__, __LINE__);
-        return {};
-    }
-    verifyExpectedLogMessage();
-    return {vehicles->getVehicleById(link->vehicleId()), link};
-}
-
-void UnitTest::disconnectAdditionalVehicles()
-{
-    const QList<QPointer<MockLink>> links = std::exchange(_additionalLinks, {});
-    for (const QPointer<MockLink>& link : links) {
-        if (!link) {
-            continue;
-        }
-        const quint32 id = link->vehicleId();
-        link->disconnect();
-        // QSignalSpy::wait returns immediately once the test has failed, so poll
-        if (!QTest::qWaitFor([id] { return !MultiVehicleManager::instance()->getVehicleById(id); }, TestTimeout::longMs())) {
-            QTest::qFail("Timeout waiting for an additional vehicle to go", __FILE__, __LINE__);
-        }
-    }
+    return connected;
 }
 
 void UnitTest::_saveSettings()
