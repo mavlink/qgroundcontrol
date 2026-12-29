@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 from moccache import core, stats
+
+from .._helpers import REPO_ROOT, TOOLS_DIR
 
 pytestmark = pytest.mark.windows
 
@@ -70,6 +73,10 @@ class Build:
     def index(self) -> Path:
         return self.dir / "qmlcachegen-index"
 
+    @property
+    def tool(self) -> Path:
+        return self.root / ("qmlcachegen.cmd" if sys.platform == "win32" else "qmlcachegen")
+
     def source(self, name: str) -> Path:
         return self.root / "repo" / "src" / name
 
@@ -93,14 +100,13 @@ class Build:
         """The arguments Qt's CMake commands pass."""
         return [
             *("--bare", "--resource-path", f"/qml/App/{name}"),
-            *("-I", f"{self.dir}/qml/", "-I", self.qt, "-i", self.module / "qmldir"),
+            *("-I", f"{self.dir.as_posix()}/qml/", "-I", self.qt, "-i", self.module / "qmldir"),
             *("--resource", self.dir / "files.qrc", "--dump-aot-stats", "--module-id=App(app)"),
             *(*self.extra, "-o", self.output(name), self.source(name)),
         ]
 
     def compile(self, name: str = "Main.qml", argv: list[str | Path] | None = None) -> int:
-        tool = self.root / ("qmlcachegen.cmd" if sys.platform == "win32" else "qmlcachegen")
-        return self.main("--qmlcachegen", tool, self.index, *(argv or self.command(name)))
+        return self.main("--qmlcachegen", self.tool, self.index, *(argv or self.command(name)))
 
     def runs(self) -> int:
         log = self.root / "runs.log"
@@ -192,6 +198,67 @@ def test_new_compiler_misses(build: Build) -> None:
     (build.root / "cache" / "moc-versions").unlink()
     build.compile()
     assert build.stats()[-1] == "miss-qml-compiler-changed"
+
+
+@pytest.mark.parametrize("cache", [False, True])
+def test_ninja_rebuilds_importers_when_module_changes(build: Build, cache: bool) -> None:
+    repo = build.dir.parent
+    shutil.copytree(
+        TOOLS_DIR / "moccache",
+        repo / "tools/moccache",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copy(TOOLS_DIR / "moccache_launcher.py", repo / "tools")
+    stamp = build.dir / ".qt/Imported_qml.txt"
+    stamp.parent.mkdir()
+    stamp.touch()
+    args = " ".join(f"[[{arg}]]" for arg in build.command())
+    (repo / "CMakeLists.txt").write_text(f"""
+cmake_minimum_required(VERSION 3.25)
+project(QmlLauncher NONE)
+include("{(REPO_ROOT / "cmake/Launchers.cmake").as_posix()}")
+set(QT_QML_OUTPUT_DIRECTORY "{build.module.parent.as_posix()}")
+set(QT6_INSTALL_PREFIX "{build.qt.parent.as_posix()}")
+set(QT6_INSTALL_QML qml)
+set(QGC_MOCCACHE_PYTHON "{Path(sys.executable).as_posix()}")
+set_property(GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE {cache})
+add_executable(Qt6::qmlcachegen IMPORTED)
+set_property(TARGET Qt6::qmlcachegen PROPERTY IMPORTED_LOCATION "{build.tool.as_posix()}")
+add_custom_target(Imported)
+add_custom_target(Imported_copy_qml)
+set_target_properties(Imported PROPERTIES
+    QT_QML_MODULE_OUTPUT_DIRECTORY "{build.module.as_posix()}"
+    QT_QML_MODULE_PLUGIN_TYPES_FILE "{build.module.as_posix()}/App.qmltypes")
+qgc_config_qmlcachegen_launcher()
+qgc_order_qmlcachegen()
+add_custom_command(OUTPUT Main.qml.cpp COMMAND Qt6::qmlcachegen {args} DEPENDS Qt6::qmlcachegen VERBATIM)
+add_custom_target(Consumer ALL DEPENDS Main.qml.cpp)
+""")
+    subprocess.run(["cmake", "-G", "Ninja", "-S", repo, "-B", build.dir], check=True)
+
+    def rebuild(expected_runs: int) -> None:
+        subprocess.run(["cmake", "--build", build.dir], check=True)
+        assert build.runs() == expected_runs
+
+    rebuild(1)
+    rebuild(1)
+    (build.module / "qmldir").write_text("module App\n")
+    rebuild(2)
+    (build.module / "App.qmltypes").write_text(TYPES.format(line=1, name="Fact"))
+    rebuild(3)
+    build.write("Icon.qml", "Text {}\n")
+    stamp.touch()
+    rebuild(4)
+    if cache:
+        (build.module / "App.qmltypes").write_text(TYPES.format(line=12, name="Fact"))
+        rebuild(4)
+        assert len(build.stats()) == 4
+        os.utime(build.output(), (1, 1))
+        build.write("Unrelated.qml", "Text {}\n")
+        stamp.touch()
+        rebuild(4)
+        assert build.stats()[-1] == "hit-qml"
+        assert build.output().stat().st_mtime == 1
 
 
 def test_sibling_build_restores_every_output_with_its_own_paths(build: Build) -> None:

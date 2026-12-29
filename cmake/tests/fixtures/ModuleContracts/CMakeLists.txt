@@ -565,7 +565,7 @@ if(TEST_CASE MATCHES "^helpers-")
                 IMPORTED_LOCATION "${CMAKE_COMMAND}"
         )
         # The files of a stand-in QML module, which the launcher must be created after
-        set(_module_files "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes" "${CMAKE_CURRENT_BINARY_DIR}/.qt/module_qml.txt")
+        set(_module_files "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes" "${CMAKE_CURRENT_BINARY_DIR}/qmldir" "${CMAKE_CURRENT_BINARY_DIR}/.qt/module_qml.txt")
         foreach(_file IN LISTS _module_files)
             add_custom_command(
                 OUTPUT "${_file}"
@@ -582,6 +582,7 @@ if(TEST_CASE MATCHES "^helpers-")
             module
             PROPERTIES
                 QT_QML_MODULE_PLUGIN_TYPES_FILE "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes"
+                QT_QML_MODULE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
         )
         add_custom_target(module_copy_qml COMMENT "Stand-in QML file copy")
 

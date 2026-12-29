@@ -35,7 +35,7 @@ or report / reset recorded stats (requires MOCCACHE_STATS during the build):
 or check that moc may search libc++ first in a configured build:
     moccache_launcher.py --check-include-order DIR
 or, as the build's qmlcachegen, index what it may read and then run it:
-    moccache_launcher.py --index-qml INDEX PROJECT_QML_DIR [QT_QML_DIR...]
+    moccache_launcher.py --index-qml [--launcher FILE] INDEX PROJECT_QML_DIR [QT_QML_DIR...]
     moccache_launcher.py --qmlcachegen /path/to/qmlcachegen INDEX [args...]
 
 Environment:

@@ -514,6 +514,19 @@ function(_qgc_get_qml_module_files directory out_var)
         if(_types)
             list(APPEND _files "${_types}")
         endif()
+        get_target_property(_output_dir ${_target} QT_QML_MODULE_OUTPUT_DIRECTORY)
+        if(_output_dir)
+            get_target_property(_no_qmldir ${_target} QT_QML_MODULE_NO_GENERATE_QMLDIR)
+            if(NOT _no_qmldir)
+                list(APPEND _files "${_output_dir}/qmldir")
+                get_property(
+                    _extra
+                    TARGET ${_target}
+                    PROPERTY _qt_internal_extra_qmldirs
+                )
+                list(APPEND _files ${_extra})
+            endif()
+        endif()
         if(TARGET ${_target}_copy_qml)
             # The stamp of the step that copies the module's QML files next to its qmldir
             get_target_property(_binary_dir ${_target} BINARY_DIR)
@@ -536,8 +549,7 @@ function(_qgc_get_qml_module_files directory out_var)
     )
 endfunction()
 
-# Creates the qmlcachegen launcher after the files of all QML modules, which must exist by now. The copy leaves an
-# unchanged launcher alone, so a changed type doesn't compile every QML file again.
+# Qt tracks a file's own module. Updating the launcher also makes Ninja revisit files in importing modules.
 function(qgc_order_qmlcachegen)
     get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
     get_property(_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
@@ -545,20 +557,21 @@ function(qgc_order_qmlcachegen)
         return()
     endif()
 
-    set(_index_command "")
     get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
     if(_moccache_launcher)
         set(_index "${CMAKE_BINARY_DIR}/qmlcachegen-index")
-        # The import directories in the order Qt passes them; a module with others isn't cached
-        set(_index_command COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --index-qml "${_index}" "${QT_QML_OUTPUT_DIRECTORY}"
-                           "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}" BYPRODUCTS "${_index}" DEPENDS "${CMAKE_SOURCE_DIR}/tools/moccache/qml.py"
+        # The indexer updates the launcher only when the indexed inputs change.
+        set(_index_command COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --index-qml --launcher "${_launcher}" "${_index}"
+                           "${QT_QML_OUTPUT_DIRECTORY}" "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}" BYPRODUCTS "${_index}" DEPENDS "${CMAKE_SOURCE_DIR}/tools/moccache/qml.py"
         )
+    else()
+        set(_index_command COMMAND "${CMAKE_COMMAND}" -E touch "${_launcher}")
     endif()
 
     _qgc_get_qml_module_files("${CMAKE_SOURCE_DIR}" _module_files)
     add_custom_command(
-        OUTPUT "${_launcher}" ${_index_command}
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_template}" "${_launcher}"
+        OUTPUT "${_launcher}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_template}" "${_launcher}" ${_index_command}
         DEPENDS "${_template}" ${_module_files}
         COMMENT "Creating the qmlcachegen launcher"
         VERBATIM

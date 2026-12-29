@@ -102,8 +102,8 @@ def _reachable(start: str, references: dict[str, set[str]]) -> set[str]:
     return reached
 
 
-def write_index(index: Path, project_dir: str, qt_dirs: list[str]) -> None:
-    """Digest what qmlcachegen may read from its import directories, of which the build fills the first."""
+def write_index(index: Path, project_dir: str, qt_dirs: list[str]) -> bool:
+    """Digest the import directories and report whether any compiler input changed."""
     types = hashlib.sha256()
     scripts: dict[str, bytes] = {}
     qmldirs: dict[str, bytes] = {}
@@ -124,7 +124,11 @@ def write_index(index: Path, project_dir: str, qt_dirs: list[str]) -> None:
     for name in scripts:
         imports = "".join(f"{n}\0{digests[n]}\n" for n in sorted(_reachable(name, references)))
         lines.append(f"{digests[name]}\t{hashlib.sha256(imports.encode()).hexdigest()}")
-    _atomic_write(index, "\n".join(lines) + "\n")
+    contents = ("\n".join(lines) + "\n").encode()
+    if index.is_file() and index.read_bytes() == contents:
+        return False
+    _atomic_write(index, contents)
+    return True
 
 
 @dataclass
@@ -208,7 +212,10 @@ def _restore(entry: Path, outputs: list[Path]) -> None:
     basedir = os.environ.get("MOCCACHE_BASEDIR", "").rstrip("/\\")
     contents = zlib.decompress((entry / _OUTPUTS).read_bytes()).split(b"\0")
     for path, data in zip(outputs, contents, strict=False):
-        path.write_bytes(data.replace(_BASEDIR_TOKEN.encode(), basedir.encode()))
+        restored = data.replace(_BASEDIR_TOKEN.encode(), basedir.encode())
+        # Ninja revisits all importers on an index change. Keep unchanged C++ out of the rebuild.
+        if not path.is_file() or path.read_bytes() != restored:
+            path.write_bytes(restored)
     with contextlib.suppress(OSError):
         os.utime(entry / _OUTPUTS)  # refresh LRU recency
 
@@ -296,14 +303,21 @@ def qmlcachegen_main(argv: list[str]) -> int:
 
 
 def index_main(argv: list[str]) -> int:
+    launcher = None
+    if argv[:1] == ["--launcher"] and len(argv) >= 2:
+        launcher = Path(argv[1])
+        argv = argv[2:]
     if len(argv) < 2:
         print("moccache: --index-qml requires a file and an import directory", file=sys.stderr)
         return 2
     index = Path(argv[0])
     try:
-        write_index(index, argv[1], argv[2:])
+        if not write_index(index, argv[1], argv[2:]):
+            return 0
     except OSError as error:
         # Without an index, the build runs qmlcachegen itself
         print(f"moccache: not caching qmlcachegen: {error}", file=sys.stderr)
         index.unlink(missing_ok=True)
+    if launcher:
+        launcher.touch()
     return 0
