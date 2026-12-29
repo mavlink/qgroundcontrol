@@ -1,5 +1,6 @@
 #include "ADSBTCPLink.h"
 // #include "QGCSensors.h"
+#include <QtCore/QtNumeric>
 #include <QtNetwork/QTcpSocket>
 
 #include "GeoidHeight.h"
@@ -180,7 +181,8 @@ void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t& adsbInfo, const QSt
 
     double altitude = modeCAltitude * 0.3048;
     if (aboveEllipsoid) {
-        altitude -= geoidHeight(QGeoCoordinate(lat, lon)).value_or(0.);
+        // NaN also clears an altitude shown earlier
+        altitude -= geoidHeight(QGeoCoordinate(lat, lon)).value_or(qQNaN());
     }
     const QGeoCoordinate location(lat, lon, altitude);
 
