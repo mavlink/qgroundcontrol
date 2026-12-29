@@ -94,7 +94,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("Google Terrain"), 3},       {QStringLiteral("Google Hybrid"), 4},
         {QStringLiteral("Google Labels"), 5},        {QStringLiteral("Bing Road"), 6},
         {QStringLiteral("Bing Satellite"), 7},       {QStringLiteral("Bing Hybrid"), 8},
-        {QStringLiteral("TianDiTu Road"), 9},        {QStringLiteral("TianDiTu Satellite"), 10},
+        {QStringLiteral("TianDiTu labels"), 9},      {QStringLiteral("TianDiTu Satellite"), 10},
         {QStringLiteral("Statkart Topo"), 11},       {QStringLiteral("Statkart Basemap"), 12},
         {QStringLiteral("Svalbard Topo"), 13},       {QStringLiteral("Eniro Topo"), 14},
         {QStringLiteral("Esri World Street"), 15},   {QStringLiteral("Esri World Satellite"), 16},
@@ -111,7 +111,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("OpenStreetMap"), 37},       {QStringLiteral("OpenAIP"), 38},
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
-        {QStringLiteral("MBTiles Imported"), 43},
+        {QStringLiteral("MBTiles Imported"), 43},    {QStringLiteral("TianDiTu Road"), 44},
     };
     // clang-format on
 

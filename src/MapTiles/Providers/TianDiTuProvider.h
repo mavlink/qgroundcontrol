@@ -16,7 +16,7 @@ protected:
     {}
 
 public:
-    /// img_w / cia_w stop at level 18; beyond it the server replies 200 with one and the
+    /// img_w / vec_w stop at level 18; beyond it the server replies 200 with one and the
     /// same placeholder image, which would drape as a blank tile
     int maximumZoom() const final { return 18; }
     QString attribution() const final { return QStringLiteral("© Tianditu"); }
@@ -37,7 +37,7 @@ class TianDiTuRoadProvider : public TianDiTuProvider
 {
 public:
     TianDiTuRoadProvider()
-        : TianDiTuProvider(QObject::tr("TianDiTu Road"), QStringLiteral("cia_w"), QStringLiteral("png"), AVERAGE_TIANDITU_STREET_MAP, MapProvider::StreetMap)
+        : TianDiTuProvider(QObject::tr("TianDiTu Road"), QStringLiteral("vec_w"), QStringLiteral("png"), AVERAGE_TIANDITU_STREET_MAP, MapProvider::StreetMap)
     {}
 };
 

@@ -1,6 +1,5 @@
 #include "MapProviderTest.h"
 
-#include <array>
 #include <memory>
 
 #include <QtCore/QLocale>
@@ -38,25 +37,27 @@ private:
 
 void MapProviderTest::_testProviderLayerUrls_data()
 {
-    QTest::addColumn<int>("provider");
-    QTest::addColumn<QString>("expectedPath");
-    QTest::newRow("japan-standard") << 0 << QStringLiteral("/xyz/std/6/53/23.png");
-    QTest::newRow("japan-photo") << 1 << QStringLiteral("/xyz/seamlessphoto/6/53/23.jpg");
-    QTest::newRow("statkart-topo") << 2 << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
-    QTest::newRow("statkart-basemap") << 3 << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
-    QTest::newRow("mapquest") << 4 << QStringLiteral("/tiles/1.0.0/map/6/53/23.jpg");
-    QTest::newRow("vworld") << 5 << QStringLiteral("/Base/6/23/53.png");
+    QTest::addColumn<QString>("providerType");
+    QTest::addColumn<QString>("expectedPart");
+    QTest::newRow("japan-standard") << QStringLiteral("Japan-GSI Contour") << QStringLiteral("/xyz/std/6/53/23.png");
+    QTest::newRow("japan-photo") << QStringLiteral("Japan-GSI Seamless") << QStringLiteral("/xyz/seamlessphoto/6/53/23.jpg");
+    QTest::newRow("statkart-topo") << QStringLiteral("Statkart Topo") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
+    QTest::newRow("statkart-basemap") << QStringLiteral("Statkart Basemap") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
+    QTest::newRow("mapquest") << QStringLiteral("MapQuest Map") << QStringLiteral("/tiles/1.0.0/map/6/53/23.jpg");
+    QTest::newRow("vworld") << QStringLiteral("VWorld Street Map") << QStringLiteral("/Base/6/23/53.png");
+    // Not cia_w, the labels for img_w
+    QTest::newRow("tianditu-road") << QStringLiteral("TianDiTu Road") << QStringLiteral("&T=vec_w&x=53&y=23&l=6");
 }
 
 void MapProviderTest::_testProviderLayerUrls()
 {
-    QFETCH(int, provider);
-    QFETCH(QString, expectedPath);
-    SettingsManager::instance()->appSettings()->vworldToken()->setRawValue(QStringLiteral("token"));
-    const std::array<std::shared_ptr<MapProvider>, 6> providers = {
-        std::make_shared<JapanStdMapProvider>(),     std::make_shared<JapanSeamlessMapProvider>(), std::make_shared<StatkartTopoMapProvider>(),
-        std::make_shared<StatkartBaseMapProvider>(), std::make_shared<MapQuestMapMapProvider>(),   std::make_shared<VWorldStreetMapProvider>()};
-    QVERIFY(providers[provider]->getTileURL(53, 23, 6).path().endsWith(expectedPath));
+    QFETCH(QString, providerType);
+    QFETCH(QString, expectedPart);
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    appSettings->vworldToken()->setRawValue(QStringLiteral("token"));
+    appSettings->tiandituToken()->setRawValue(QStringLiteral("token"));
+    const QString url = UrlFactory::getTileURL(providerType, 53, 23, 6).toString();
+    QVERIFY2(url.endsWith(expectedPart), qPrintable(url));
 }
 
 void MapProviderTest::_testLabelsAreInTheLanguageOfQGC_data()

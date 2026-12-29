@@ -273,12 +273,8 @@ void QGCMapEngine::_importedAttributionsRead(const QStringList& attributions)
 
 void QGCMapEngine::_retiredTileSetsDeleted(const QStringList& names)
 {
-    // The only provider that had offline tile sets and was removed is the earlier source of
-    // terrain elevation
-    QGC::showAppMessage(
-        tr("QGroundControl now takes terrain elevation from its own terrain tiles. These offline elevation "
-           "tile sets hold data of the earlier source, which is no longer used, and were removed: %1.\n\n"
-           "Create them again to have terrain elevation without an internet connection.")
-            .arg(names.join(QStringLiteral(", "))),
-        tr("Offline Elevation Removed"));
+    QGC::showAppMessage(tr("These offline tile sets hold tiles that QGroundControl no longer uses, and were removed: %1.\n\n"
+                           "To have a map or terrain elevation of their areas without an internet connection, create new ones.")
+                            .arg(names.join(QStringLiteral(", "))),
+                        tr("Offline Tile Sets Removed"));
 }
