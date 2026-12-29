@@ -54,6 +54,25 @@ TransectStyleComplexItemEditor {
                 visible:            !forPresets
             }
 
+            QGCLabel {
+                text:       qsTr("Rewind dist")
+                visible:    !forPresets && missionItem.resumeRepeatDistanceSupported
+            }
+            FactTextField {
+                Layout.fillWidth:   true
+                fact:               missionItem.resumeRepeatDistance
+                visible:            !forPresets && missionItem.resumeRepeatDistanceSupported
+            }
+
+            QGCLabel {
+                Layout.columnSpan:  2
+                Layout.fillWidth:   true
+                wrapMode:           Text.WordWrap
+                font.pointSize:     ScreenTools.smallFontPointSize
+                text:               qsTr("A positive distance applies from this Survey onward. Set to 0 to leave the current setting unchanged. ArduPilot MIS_RESTART must be 0.")
+                visible:            !forPresets && missionItem.resumeRepeatDistanceSupported
+            }
+
             QGCOptionsComboBox {
                 Layout.columnSpan:  2
                 Layout.fillWidth:   true

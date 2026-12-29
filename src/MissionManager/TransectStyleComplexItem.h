@@ -70,7 +70,7 @@ public:
     int _transectCount(void) const { return _transects.count(); }
 
     // Overrides from ComplexMissionItem
-    int lastSequenceNumber(void) const final;
+    int lastSequenceNumber(void) const override;
     bool load(const QJsonObject& complexObject, int sequenceNumber, QString& errorString) override = 0;
     void addKMLVisuals(KMLPlanDomDocument& domDocument) final;
     double complexDistance(void) const final { return _complexDistance; }
@@ -79,7 +79,7 @@ public:
     // Overrides from VisualMissionItem
     void save(QJsonArray& planItems) override = 0;
     bool specifiesCoordinate(void) const override = 0;
-    void appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent) final;
+    void appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent) override;
     void applyNewAltitude(double newAltitude) final;
     bool usesAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame) const final;
     bool dirty(void) const final { return _dirty; }
