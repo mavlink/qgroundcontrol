@@ -2,13 +2,13 @@
 
 #include <functional>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QLocale>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
@@ -251,18 +251,16 @@ QString VehicleConfigUITestBase::languageAnchorObjectName() const
     return QStringLiteral("sensorsSetup_calibrateCompass");
 }
 
-void VehicleConfigUITestBase::waitForParamRefreshQuiet(Vehicle* vehicle)
+void VehicleConfigUITestBase::waitForParameterUpdates(Vehicle* vehicle)
 {
-    ParameterManager* mgr = vehicle->parameterManager();
-    QElapsedTimer sinceLastResponse;
-    sinceLastResponse.start();
-
-    QObject context;
-    QObject::connect(mgr, &ParameterManager::_paramRequestReadSuccess, &context, [&] { sinceLastResponse.restart(); });
-    QObject::connect(mgr, &ParameterManager::_paramRequestReadFailure, &context, [&] { sinceLastResponse.restart(); });
-
-    QVERIFY2(
-        QTest::qWaitFor([&] { return sinceLastResponse.elapsed() > 500; }, TestTimeout::longMs()), "waitForParamRefreshQuiet: parameter refresh traffic still active after 10s");
+    QVERIFY(vehicle);
+    const QPointer<ParameterManager> manager = vehicle->parameterManager();
+    QVERIFY(manager);
+    if (manager->pendingUpdates()) {
+        QSignalSpy updatesFinished(manager, &ParameterManager::parameterUpdatesFinished);
+        QVERIFY_SIGNAL_WAIT(updatesFinished, TestTimeout::longMs());
+        QVERIFY(manager && !manager->pendingUpdates());
+    }
 }
 
 void VehicleConfigUITestBase::navigateToAPMSensorsPage()

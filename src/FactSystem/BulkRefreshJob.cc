@@ -61,17 +61,14 @@ void BulkRefreshJob::_checkRoundComplete()
 
     if (_failed.isEmpty()) {
         qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round << "\u2014 all params refreshed successfully";
-        deleteLater();
-        return;
-    }
-
-    if (_round < kMaxRetryRounds) {
+    } else if (_round < kMaxRetryRounds) {
         const int delayMs = kRetryBaseDelayMs << _round;
         qCDebug(ParameterManagerLog) << "BulkRefreshJob: round" << _round << "finished with" << _failed.count() << "failures \u2014 retrying in" << delayMs << "ms";
         _pending = std::move(_failed);
         _failed.clear();
         ++_round;
         _retryTask.schedule(std::chrono::milliseconds(delayMs), [this]() { _sendPendingRequests(); });
+        return;
     } else {
         qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round << "\u2014" << _failed.count() << "params still failed";
         if (_notifyFailure) {
@@ -79,6 +76,9 @@ void BulkRefreshJob::_checkRoundComplete()
             QGC::showAppMessage(
                 ParameterManager::tr("Parameter refresh failed for: %1").arg(failedList.join(QStringLiteral(", "))), ParameterManager::tr("Parameter Bulk Refresh"));
         }
-        deleteLater();
     }
+    // A later read of a failed name can finish before the deferred deletion.
+    disconnect(_mgr, nullptr, this, nullptr);
+    deleteLater();
+    emit finished();
 }

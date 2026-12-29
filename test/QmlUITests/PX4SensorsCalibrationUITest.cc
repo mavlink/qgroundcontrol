@@ -252,7 +252,7 @@ void PX4SensorsCalibrationUITest::_testMagCalibration()
             // Calibration no longer active: the cancel button hides
             QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after calibration completed");
 
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             // All sides must remain marked complete (green) after calibration ends and
             // the post-calibration parameter refresh settles
@@ -309,7 +309,7 @@ void PX4SensorsCalibrationUITest::_runCalibrationCancelTest(const QString& calib
                         QVERIFY2(findVisibleItem(_rootItem, calibrateButtonObjectName),
                                  qPrintable(QStringLiteral("Calibrate button not available after cancel: %1").arg(calibrateButtonObjectName)));
 
-                        QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+                        QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
                         // The cancelled calibration discarded its results: every sensor still
                         // needs calibration
@@ -429,7 +429,7 @@ void PX4SensorsCalibrationUITest::_testAccelCalibration()
             QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after calibration completed");
             QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_rebootVehicle"), 0), "Reboot button shown after an accelerometer calibration");
 
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             // All sides must remain marked complete (green) after calibration ends and
             // the post-calibration parameter refresh settles
@@ -594,7 +594,7 @@ void PX4SensorsCalibrationUITest::_testInlineCalibrationCancel()
                      qPrintable(QStringLiteral("Row status after Cancel is '%1'").arg(statusText())));
             QVERIFY2(QTest::qWaitFor([&] { return orientationRow->property("enabled").toBool(); }, TestTimeout::mediumMs()),
                      "Parameters stay locked after the calibration was cancelled");
-            waitForParamRefreshQuiet(vehicle);
+            waitForParameterUpdates(vehicle);
         });
 }
 
@@ -676,7 +676,7 @@ void PX4SensorsCalibrationUITest::_testOrientationCalibrationFailure()
             QVERIFY2(cancelButton && clickButton(QStringLiteral("sensorsSetup_cancelCalibration")), "Failed to click Cancel");
             QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after cancel");
 
-            waitForParamRefreshQuiet(vehicle);
+            waitForParameterUpdates(vehicle);
         });
 }
 

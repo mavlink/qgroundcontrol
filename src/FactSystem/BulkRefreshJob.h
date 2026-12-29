@@ -25,6 +25,9 @@ public:
     static constexpr int kMaxRetryRounds = 3;       ///< Number of batch-level retry rounds before giving up
     static constexpr int kRetryBaseDelayMs = 1000;  ///< Base retry interval; doubled each round
 
+signals:
+    void finished();
+
 private:
     void _sendPendingRequests();
     void _onParamSuccess(int componentId, const QString& paramName, int paramIndex);

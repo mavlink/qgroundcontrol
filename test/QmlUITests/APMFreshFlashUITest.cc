@@ -173,10 +173,10 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
             QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
             QVERIFY_NO_FAILURE(runAPMFullAccelCal());
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             QVERIFY_NO_FAILURE(runAPMCompassCal());
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             QVERIFY2(QTest::qWaitFor([&] { return sensorsComp->setupComplete(); }, TestTimeout::mediumMs()), "Sensors setupComplete still false after accel + compass calibration");
             QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/true));

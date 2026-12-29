@@ -541,6 +541,8 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
     Fact* const fact = paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_V_CHARGED"));
     QVERIFY(fact);
     QVERIFY(paramManager->findChildren<QGCStateMachine*>().isEmpty());
+    QVERIFY(!paramManager->pendingUpdates());
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
     _timeRequestsByHand(_vehicle);
     _mockLink->clearReceivedMavlinkMessageCounts();
 
@@ -556,6 +558,7 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
         paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, fact->name(), false /* notifyFailure */);
     }
     QVERIFY(!paramManager->findChildren<QGCStateMachine*>().isEmpty());
+    QVERIFY(paramManager->pendingUpdates());
     if (!vehicleResponds) {
         const uint32_t requestMessageId = write ? MAVLINK_MSG_ID_PARAM_SET : MAVLINK_MSG_ID_PARAM_REQUEST_READ;
         const int attempts = (write ? ParameterManager::kParamSetRetryCount : ParameterManager::kParamRequestReadRetryCount) + 1;
@@ -565,7 +568,9 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
     }
 
     // A failed write is followed by a refresh of the parameter, which runs a machine of its own
-    QVERIFY_TRUE_WAIT(paramManager->findChildren<QGCStateMachine*>().isEmpty(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(paramManager->findChildren<QGCStateMachine*>().isEmpty(), TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     if (write) {
         verifyExpectedLogMessage();
         if (!vehicleResponds) {
@@ -1016,11 +1021,14 @@ void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("BAT1_V_CHARGED"), QStringLiteral("BAT1_N_CELLS")});
-
-    const int maxWaitMs = ParameterManager::kWaitForParamValueAckMs * (ParameterManager::kParamRequestReadRetryCount + 1) + TestTimeout::shortMs();
-    QVERIFY_SIGNAL_COUNT_WAIT(successSpy, 2, maxWaitMs);
+    QVERIFY(paramManager->pendingUpdates());
+    QVERIFY_SIGNAL_COUNT_WAIT(updatesFinished, 1, TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
+    QCOMPARE(successSpy.count(), 2);
     QCOMPARE(failureSpy.count(), 0);
 
     QStringList succeededNames;
@@ -1080,6 +1088,7 @@ void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 
     // bulkRefresh starts its job synchronously, so no job means no request can follow
     QVERIFY(paramManager->findChildren<BulkRefreshJob*>(Qt::FindDirectChildrenOnly).isEmpty());
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 0);
     QCOMPARE(failureSpy.count(), 0);
 
@@ -1098,6 +1107,7 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
     // Round 0: MockLink drops all responses — per-param SM exhausts retries → _paramRequestReadFailure
     _timeRequestsByHand(_vehicle);
@@ -1109,11 +1119,19 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
     }
     QCOMPARE(failureSpy.count(), 1);
 
-    // Allow BulkRefreshJob's retry round, which it starts after its delay, to succeed
+    // An unrelated read can finish while the bulk job is waiting for its next round.
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNone);
+    paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_N_CELLS"));
+    QVERIFY_SIGNAL_COUNT_WAIT(successSpy, 1, TestTimeout::mediumMs());
+    QCOMPARE(successSpy.takeFirst().at(1).toString(), QStringLiteral("BAT1_N_CELLS"));
+    QVERIFY(updatesFinished.isEmpty());
+    QVERIFY(paramManager->pendingUpdates());
+
     QCOMPARE(_scheduler->pendingCount(), 1);
     QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs)));
-    QVERIFY_SIGNAL_COUNT_WAIT(successSpy, 1, TestTimeout::mediumMs());
+    QVERIFY_SIGNAL_COUNT_WAIT(updatesFinished, 1, TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 1);
     QCOMPARE(successSpy.at(0).at(1).toString(), QStringLiteral("BAT1_V_CHARGED"));
 
@@ -1132,6 +1150,7 @@ void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
     _timeRequestsByHand(_vehicle);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);
@@ -1148,10 +1167,14 @@ void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
         }
         QCOMPARE(failureSpy.count(), round + 1);
         if (round < BulkRefreshJob::kMaxRetryRounds) {
+            QVERIFY(updatesFinished.isEmpty());
+            QVERIFY(paramManager->pendingUpdates());
             QCOMPARE(_scheduler->pendingCount(), 1);
             QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs << round)));
         }
     }
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 0);
     verifyExpectedLogMessage();
 

@@ -443,11 +443,8 @@ void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramNam
     userNotifyState->addThisTransition(&QGCState::advance, paramRefreshState);
     paramRefreshState->addThisTransition(&QGCState::advance, finalState);
 
-    // Every path ends in finalState and nothing else owns the machine
-    connect(stateMachine, &QGCStateMachine::finished, stateMachine, &QGCStateMachine::deleteLater);
-
     qCDebug(ParameterManagerLog) << "Starting state machine for PARAM_SET on: " << paramName << _vehicleAndComponentString(componentId);
-    stateMachine->start();
+    _startParameterRequest(stateMachine);
 }
 
 bool ParameterManager::_fillMavlinkParamUnion(FactMetaData::ValueType_t valueType, const QVariant& rawValue, mavlink_param_union_t& paramUnion) const
@@ -834,9 +831,12 @@ void ParameterManager::bulkRefresh(int componentId, const QStringList& names, bo
     }
 
     qCDebug(ParameterManagerLog) << "bulkRefresh: resolved" << resolved.count() << "params";
-    new BulkRefreshJob(
+    // Keep the batch pending even when all its reads have finished and the next round is scheduled.
+    ++_pendingUpdateCount;
+    auto* const job = new BulkRefreshJob(
         this, componentId, resolved, notifyFailure, [this, componentId](const QString& name) { _mavlinkParamRequestRead(componentId, name, -1, false /* notifyFailure */); },
         _scheduler, this);
+    connect(job, &BulkRefreshJob::finished, this, &ParameterManager::_parameterUpdateFinished);
 }
 
 bool ParameterManager::parameterExists(int componentId, const QString& paramName) const
@@ -1133,11 +1133,24 @@ void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& 
     }
     userNotifyState->addThisTransition(&QGCState::advance, finalState);
 
-    // Every path ends in finalState and nothing else owns the machine
-    connect(stateMachine, &QGCStateMachine::finished, stateMachine, &QGCStateMachine::deleteLater);
-
     qCDebug(ParameterManagerLog) << "Starting state machine for PARAM_REQUEST_READ on: " << paramName << _vehicleAndComponentString(componentId);
-    stateMachine->start();
+    _startParameterRequest(stateMachine);
+}
+
+void ParameterManager::_startParameterRequest(QGCStateMachine* request)
+{
+    // start() queues entry into the first state. Count the entire request, including a failed write's follow-up read.
+    ++_pendingUpdateCount;
+    connect(request, &QGCStateMachine::finished, request, &QGCStateMachine::deleteLater);
+    connect(request, &QGCStateMachine::finished, this, &ParameterManager::_parameterUpdateFinished);
+    request->start();
+}
+
+void ParameterManager::_parameterUpdateFinished()
+{
+    if (--_pendingUpdateCount == 0) {
+        emit parameterUpdatesFinished();
+    }
 }
 
 void ParameterManager::_writeLocalParamCache(quint32 vehicleId, int componentId)

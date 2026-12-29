@@ -62,11 +62,8 @@ protected:
     /// the loader has an item. Catches blank-page regressions.
     void verifyPanelContentVisible(const QString& context);
 
-    /// Wait for _refreshParams() traffic to settle so link teardown doesn't cut
-    /// off in-flight PARAM_REQUEST_READs (which can log warnings that fail
-    /// strict mode). Fails the test if traffic is still active after 10s;
-    /// callers must use QVERIFY_NO_FAILURE().
-    void waitForParamRefreshQuiet(Vehicle* vehicle);
+    /// Wait for writes and refreshes already requested by the UI before checking results or disconnecting.
+    void waitForParameterUpdates(Vehicle* vehicle);
 
     /// Counts the items in the window whose objectName starts with \a prefix, leaving out the names in \a excluded.
     /// Returns {visible, total}, for checking a filtered page's row count.
