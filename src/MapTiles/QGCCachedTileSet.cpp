@@ -337,6 +337,8 @@ bool QGCCachedTileSet::_requestNextTile()
     }
     request.setOriginatingObject(this);
     request.setAttribute(kHashAttribute, tile->hash);
+    // The set can be older than the source that the tile is asked from
+    request.setAttribute(kCacheHashAttribute, UrlFactory::tileHashOfCurrentSource(tile->hash));
 
     QNetworkReply* const reply = _networkManager->get(request);
     reply->setParent(this);
@@ -415,7 +417,7 @@ void QGCCachedTileSet::_networkReplyFinished()
     (void) _failedAttempts.remove(hash);
     _connectionFailures = 0;
 
-    tileDownloaded(hash, reply->readAll());
+    tileDownloaded(hash, reply->readAll(), reply->request().attribute(kCacheHashAttribute).toString());
     _prepareDownload();
 }
 
@@ -445,7 +447,7 @@ void QGCCachedTileSet::_updateTileState(const QString& hash, QGCTile::TileState 
     }
 }
 
-void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
+void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image, const QString& cacheHash)
 {
     if (image.isEmpty()) {
         qCWarning(QGCCachedTileSetLog) << "Empty Image";
@@ -484,8 +486,7 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
         return;
     }
 
-    // The set can be older than the source that the tile was just downloaded from
-    QGCMapEngine::cacheTile(type, UrlFactory::tileHashOfCurrentSource(hash), image, format, _id);
+    QGCMapEngine::cacheTile(type, cacheHash, image, format, _id);
 
     _updateTileState(hash, QGCTile::StateComplete);
 

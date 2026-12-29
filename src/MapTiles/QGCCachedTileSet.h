@@ -64,7 +64,9 @@ public:
     static QNetworkRequest downloadRequest(const QGCTile& tile);
 
     /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
-    void tileDownloaded(const QString& hash, QByteArray image);
+    /// @param hash of the tile in the download list
+    /// @param cacheHash to save it under, that of the source it was asked from
+    void tileDownloaded(const QString& hash, QByteArray image, const QString& cacheHash);
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
@@ -305,4 +307,6 @@ private:
     static constexpr int kMaxConnectionFailures = 2 * kConcurrentDownloads;
     /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
+    /// The hash to save the tile under: the user can change the source of the map before the reply comes
+    static constexpr QNetworkRequest::Attribute kCacheHashAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 1);
 };

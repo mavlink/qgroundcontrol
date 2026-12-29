@@ -31,6 +31,7 @@ private slots:
     void _testCancelBeforeTheTileListArrivesEndsTheDownload();
     void _testCancelAbortsOutstandingReplies();
     void _testResumedDownloadAsksForEachTileOnce();
+    void _testTileIsSavedAsOneOfTheSourceItWasAskedFrom();
     void _testFailedTileIsAskedForAgain_data();
     void _testFailedTileIsAskedForAgain();
     void _testSetIsCompleteWithoutTheTilesTheServerDoesNotHave();

@@ -15,6 +15,7 @@
 #include "Fixtures/CannedNetwork.h"
 #include "ManualScheduler.h"
 #include "PropertyTestHelper.h"
+#include "QGCCacheTile.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
@@ -461,7 +462,8 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
     QGCCachedTileSet tileSet(QStringLiteral("Unusable"));
 
     expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
-    tileSet.tileDownloaded(UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom), body);
+    const QString hash = UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    tileSet.tileDownloaded(hash, body, hash);
     verifyExpectedLogMessage();
 
     QCOMPARE(tileSet.errorCount(), static_cast<quint32>(1));
@@ -527,6 +529,42 @@ void QGCCachedTileSetTest::_testCancelAbortsOutstandingReplies()
     QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(0));
     QCOMPARE(tileSet->errorCount(), static_cast<quint32>(0));
     QTRY_VERIFY_WITH_TIMEOUT(reply.isNull(), TestTimeout::shortMs());
+}
+
+void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
+{
+    const QString type = QStringLiteral("CustomURL Custom");
+    Fact* const customUrl = SettingsManager::instance()->appSettings()->customURL();
+    customUrl->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
+    const auto cachedTile = [&type](const QString& hash) {
+        QByteArray image;
+        QGCFetchTileTask* const task = new QGCFetchTileTask(hash);
+        (void) QObject::connect(task, &QGCFetchTileTask::tileFetched, task, [&image](QGCCacheTile* tile) {
+            image = tile->img;
+            delete tile;
+        });
+        return getQGCMapEngine()->addTask(task) && UnitTestTileGenerator::waitForTileCache() ? image : QByteArray();
+    };
+
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = kSavedTileBody;
+    const PendingTileSet tileSet(QStringLiteral("Changed Source"), 1, type);
+    QVERIFY(tileSet);
+    const int x = UrlFactory::long2tileX(type, 10.02, 13);
+    const int y = UrlFactory::lat2tileY(type, 10.02, 13);
+    const QString hashOfA = UrlFactory::getTileHash(type, x, y, 13);
+    tileSet->setNetworkManager(&server);
+    tileSet->createDownloadTask();
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 1, TestTimeout::mediumMs());
+
+    customUrl->setRawValue(QStringLiteral("https://b.example/{z}/{x}/{y}.png"));
+    server.replies.at(0)->finishNormally();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+
+    // The tile generator answers for a tile that the cache does not have
+    QCOMPARE(cachedTile(hashOfA), kSavedTileBody);
+    QCOMPARE_NE(cachedTile(UrlFactory::getTileHash(type, x, y, 13)), kSavedTileBody);
 }
 
 void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain_data()
