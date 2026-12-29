@@ -450,4 +450,4 @@ void NTRIPSourceTableTest::_coordinateValidity()
     QCOMPARE(mountpoint->distanceKm >= 0, known);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPSourceTableTest)
+UT_REGISTER_TEST(NTRIPSourceTableTest)

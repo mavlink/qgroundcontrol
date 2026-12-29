@@ -19,4 +19,4 @@ target_compile_definitions(
 )
 target_include_directories(QGCAndroidSerialTestBackend PRIVATE ${CMAKE_SOURCE_DIR}/src/GPS/Core/Transport)
 target_link_libraries(QGCAndroidSerialTestBackend PRIVATE QGCGPSCore)
-add_qgc_test(AndroidGPSCompatibilityTest LABELS Unit GPS)
+add_qgc_test(AndroidGPSCompatibilityTest LIGHTWEIGHT LABELS Unit GPS)

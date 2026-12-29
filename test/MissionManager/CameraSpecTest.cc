@@ -239,4 +239,4 @@ void CameraSpecTest::_testSetDirtyEmitsOnlyOnChange()
     QVERIFY(!spec.dirty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(CameraSpecTest)
+UT_REGISTER_TEST(CameraSpecTest)

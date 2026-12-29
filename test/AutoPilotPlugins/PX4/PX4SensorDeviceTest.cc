@@ -2,7 +2,7 @@
 
 #include "PX4SensorDevice.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4SensorDeviceTest)
+UT_REGISTER_TEST(PX4SensorDeviceTest)
 
 void PX4SensorDeviceTest::_description_data()
 {

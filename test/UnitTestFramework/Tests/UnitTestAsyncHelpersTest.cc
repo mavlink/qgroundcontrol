@@ -137,4 +137,4 @@ void UnitTestAsyncHelpersTest::_testWaitMacros()
 
 #include "UnitTestAsyncHelpersTest.moc"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnitTestAsyncHelpersTest)
+UT_REGISTER_TEST(UnitTestAsyncHelpersTest)

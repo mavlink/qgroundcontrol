@@ -483,4 +483,4 @@ void GPSStreamDemuxTest::_enableRestartsFramer()
     QVERIFY(out.frames.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSStreamDemuxTest)
+UT_REGISTER_TEST(GPSStreamDemuxTest)

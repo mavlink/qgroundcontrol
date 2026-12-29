@@ -145,4 +145,4 @@ void ULogParserTest::_benchmarkGetTagsFromLog()
     QVERIFY(!cameraFeedback.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ULogParserTest)
+UT_REGISTER_TEST(ULogParserTest)

@@ -74,4 +74,4 @@ void UnitTestLogExpectationTest::_testIgnoreLogMessagePersistentSuppression()
     qCWarning(UnitTestLog) << "ignore expected log 2";
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnitTestLogExpectationTest)
+UT_REGISTER_TEST(UnitTestLogExpectationTest)

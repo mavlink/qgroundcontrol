@@ -439,4 +439,4 @@ void MultiSignalSpyTest::_testMissingArgument()
 
 #include "MultiSignalSpyTest.moc"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MultiSignalSpyTest)
+UT_REGISTER_TEST(MultiSignalSpyTest)

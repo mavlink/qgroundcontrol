@@ -177,4 +177,4 @@ void MockLinkTest::_rtkFixNeedsUsableCorrections()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MockLinkTest)
+UT_REGISTER_TEST(MockLinkTest)

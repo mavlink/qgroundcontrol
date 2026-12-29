@@ -282,4 +282,4 @@ void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
     QVERIFY(!sampler.reset());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamStatsMeterTest)
+UT_REGISTER_TEST(VideoStreamStatsMeterTest)

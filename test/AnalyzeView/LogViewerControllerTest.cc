@@ -46,4 +46,4 @@ void LogViewerControllerTest::_fieldOrderNumericIndexTest()
     QCOMPARE(rowNames, expectedRows);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(LogViewerControllerTest)
+UT_REGISTER_TEST(LogViewerControllerTest)

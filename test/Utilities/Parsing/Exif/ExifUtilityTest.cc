@@ -392,4 +392,4 @@ void ExifUtilityTest::_testWriteDateTimeOriginalWritesBothTags()
     exif_data_unref(data);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ExifUtilityTest)
+UT_REGISTER_TEST(ExifUtilityTest)

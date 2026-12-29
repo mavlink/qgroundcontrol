@@ -75,7 +75,6 @@ qt_add_resources(
 add_qgc_test_suites(
     CameraCalcTest
     CameraSectionTest
-    CameraSpecTest
     CorridorScanComplexItemTest
     FWLandingPatternTest
     LandingComplexItemTest
@@ -90,6 +89,8 @@ add_qgc_test_suites(
     StructureScanComplexItemTest
     SurveyComplexItemTest
     TransectStyleComplexItemTest
+    LIGHTWEIGHT
+    CameraSpecTest
     LABELS Unit MissionManager
 )
 add_qgc_test_suites(

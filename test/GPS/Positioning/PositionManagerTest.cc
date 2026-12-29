@@ -1258,4 +1258,4 @@ void PositionManagerTest::_shutdownReleasesSources()
     QVERIFY(!manager.acceptedObservation());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PositionManagerTest)
+UT_REGISTER_TEST(PositionManagerTest)

@@ -118,4 +118,4 @@ void QGCSerialPortInfoTest::_testFallbackNamesABoardByItsClassUnlessGivenAName()
     QCOMPARE(nameOfRule(QStringLiteral("USB UART$")), QStringLiteral("USB serial adapter"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCSerialPortInfoTest)
+UT_REGISTER_TEST(QGCSerialPortInfoTest)

@@ -123,4 +123,4 @@ void VehicleEFIFactGroupTest::_healthPassesThrough()
     QCOMPARE(efi.health()->rawValue().toInt(), health);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(VehicleEFIFactGroupTest)
+UT_REGISTER_TEST(VehicleEFIFactGroupTest)

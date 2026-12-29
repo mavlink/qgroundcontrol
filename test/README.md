@@ -28,7 +28,9 @@ The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
 ```bash
 ./QGroundControl --list-tests --label=Unit,Utilities             # --label is optional
-./QGroundControl --unittest:MyTest                               # One suite; there is no single-function selector
+./QGroundControl --unittest:MyTest                               # One suite
+./QGroundControl --unittest:MyTest::_myBehavior                  # One test function; repeat the option for more
+./QGroundControl "--unittest:MyTest::_myBehavior:my row"         # One data row
 ./QGroundControl --unittest --label=Unit                         # All but standalone suites, optionally by label
 ./QGroundControl --unittest:MyTest --unittest-output:results.xml # JUnit XML in results-MyTest.xml
 ./QGroundControl --unittest:MyTest --unittest-stress:50          # 50 iterations
@@ -96,10 +98,10 @@ private slots:
 UT_REGISTER_TEST(MyTest)
 ```
 
-Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
-or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
-**every** named suite opts in and `--onscreen` isn't given. Only plain unit suites in the same `add_qgc_test_suites`
-call can share a process. A suite using `TestTimeout::` or registered in its own call runs separately.
+List a suite after `LIGHTWEIGHT` in `add_qgc_test_suites` if it needs only `QCoreApplication` (no QML, vehicles,
+`SettingsManager` or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map
+engine startup, if **every** named suite is lightweight and `--onscreen` isn't given. Lightweight unit suites of one call
+can share a process. List one that takes more than about half a second after `SEPARATE` instead, so it runs alone.
 
 Write files with `writeTempFile()` or to `tempFilePath()`: the folder is new for each test function and data row, and
 removed after it.

@@ -49,6 +49,29 @@ bool isExpectedStartupWarning(const QMessageLogContext& context, const QString& 
         std::ranges::any_of(kPrefixes, [&message](QLatin1StringView prefix) { return message.startsWith(prefix); });
 }
 
+constexpr QLatin1StringView kFunctionSeparator("::");
+
+/// The suite of a test given as suite, suite::function or suite::function:row
+QString suiteName(const QString& test)
+{
+    return test.section(kFunctionSeparator, 0, 0);
+}
+
+/// The functions and data rows selected in @a suite, none for the whole suite
+QStringList selectedFunctions(const QStringList& unitTests, const QString& suite)
+{
+    QStringList functions;
+    for (const QString& test : unitTests) {
+        if (test == suite) {
+            return {};
+        }
+        if (suiteName(test) == suite) {
+            functions.append(test.section(kFunctionSeparator, 1));
+        }
+    }
+    return functions;
+}
+
 /// Stays below the handlers installed later, so it only passes messages on once startup is over. Called on any thread
 void startupCaptureHandler(QtMsgType type, const QMessageLogContext& context, const QString& message)
 {
@@ -105,7 +128,13 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     const QStringList invalid = validateTestNames(unitTests);
     if (!invalid.isEmpty()) {
         qCWarning(UnitTestListLog) << "Unknown test(s):" << invalid.join(", ");
-        qCWarning(UnitTestListLog) << "Available tests:" << UnitTestRunner::registeredTests().join(", ");
+        const QString suite = suiteName(invalid.first());
+        const QStringList functions = UnitTestRunner::testFunctionNames(suite);
+        if (functions.isEmpty()) {
+            qCWarning(UnitTestListLog) << "Available tests:" << UnitTestRunner::registeredTests().join(", ");
+        } else {
+            qCWarning(UnitTestListLog) << "Functions of" << suite << ":" << functions.join(", ");
+        }
         return EXIT_FAILURE;
     }
 
@@ -128,7 +157,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
         int failures = 0;
 
         for (const QString& test : testsToRun) {
-            const int testFailures = UnitTestRunner::run(test, outputFile, shard);
+            const int testFailures = UnitTestRunner::run(test, outputFile, shard, selectedFunctions(unitTests, test));
             failures += testFailures;
             if ((testFailures != 0) && (testsToRun.size() > 1)) {
                 (void) std::fprintf(stdout, "Rerun \"%s\" --unittest:%s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(test));
@@ -190,7 +219,7 @@ bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
     if (args.listTests) {
         return true;
     }
-    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() && std::ranges::all_of(args.unitTests, UnitTestRunner::isLightweightTest);
+    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() && std::ranges::all_of(args.unitTests, UnitTestRunner::isLightweightTest, suiteName);
 }
 
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
@@ -219,7 +248,12 @@ QStringList registeredTestNames(const QStringList& labelFilter)
 QStringList selectedTestNames(const QStringList& unitTests, const QStringList& labelFilter)
 {
     if (!unitTests.isEmpty()) {
-        return unitTests;
+        QStringList suites;
+        for (const QString& test : unitTests) {
+            suites.append(suiteName(test));
+        }
+        (void) suites.removeDuplicates();
+        return suites;
     }
     const QStringList standalone = UnitTestRunner::standaloneTests();
     QStringList names = registeredTestNames(labelFilter);
@@ -238,7 +272,9 @@ QStringList validateTestNames(const QStringList& testNames)
     invalid.reserve(testNames.size());
 
     for (const QString& name : testNames) {
-        if (!registeredSet.contains(name)) {
+        const QString function = name.section(kFunctionSeparator, 1).section(QLatin1Char(':'), 0, 0);
+        const bool wholeSuite = !name.contains(kFunctionSeparator);
+        if (!registeredSet.contains(suiteName(name)) || (!wholeSuite && !UnitTestRunner::testFunctionNames(suiteName(name)).contains(function))) {
             invalid.append(name);
         }
     }

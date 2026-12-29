@@ -22,11 +22,16 @@ namespace UnitTestRunner {
 /// @param testName Its registered name
 /// @param outputFile Optional output file path for JUnit XML results
 /// @param shard If set, only run this shard of the test's functions
+/// @param functions If not empty, only run these functions, or data rows as function:row
 /// @return Number of test failures (0 = all passed)
-int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {});
+int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {}, const QStringList& functions = {});
 
-/// Returns the functions QTest would run for @a test, in declaration order, limited to @a shard when set
-QStringList testFunctionNames(const QObject* test, TestShard shard = {});
+/// Returns the functions QTest would run for the test class of @a metaObject, in declaration order, limited to
+/// @a shard when set
+QStringList testFunctionNames(const QMetaObject& metaObject, TestShard shard = {});
+
+/// Returns the functions of a registered test, none if it is not registered
+QStringList testFunctionNames(QStringView testName);
 
 /// Returns the JUnit XML path for one test class: @a outputFile with the class name, and the shard
 /// index when sharded, inserted before ".xml" so classes and parallel shards never share a file
@@ -38,13 +43,10 @@ QString slowestFunctions(QList<UnitTestBase::FunctionTime> times);
 /// Returns the names of the registered tests, limited to those with any of the labels when there are some
 QStringList registeredTests(const QStringList& labelFilter = {});
 
-/// Registered lightweight tests
-QStringList registeredLightweightTests();
-
 /// Registered tests that only run when named
 QStringList standaloneTests();
 
-/// True if @a testName was registered as lightweight.
+/// True if @a testName is registered, and needs only QCoreApplication
 bool isLightweightTest(QStringView testName);
 
 }  // namespace UnitTestRunner

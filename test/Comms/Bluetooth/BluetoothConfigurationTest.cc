@@ -417,4 +417,4 @@ void BluetoothConfigurationTest::_testSetDeviceInfoSelectsUnscannedDevice()
     QVERIFY(!config.scanning());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothConfigurationTest)
+UT_REGISTER_TEST(BluetoothConfigurationTest)

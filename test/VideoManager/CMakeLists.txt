@@ -16,22 +16,23 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    Receiver/Stats/KeyframeIntervalMeterTest
     Receiver/Recording/RecordingControllerTest
-    Receiver/Recording/RecordingPlanTest
-    QtMultimedia/SharedVideoFrameTest
-    Receiver/Stream/DisplayOrientationTest
-    Receiver/Stream/H264FrameOrderHintTest
-    Receiver/Stream/H265FrameOrderTest
     Receiver/Stream/StreamCertificateCheckTest
-    Receiver/StreamSupervisorTest
-    Receiver/StreamWatchdogTest
     UVC/UVCCameraControllerTest
     UVC/UVCDevicesTest
     VideoManagerInitTest
     VideoManagerTest
     Recording/VideoRecordingServiceTest
     Receiver/VideoScreenshotTest
+    LIGHTWEIGHT
+    Receiver/Stats/KeyframeIntervalMeterTest
+    Receiver/Recording/RecordingPlanTest
+    QtMultimedia/SharedVideoFrameTest
+    Receiver/Stream/DisplayOrientationTest
+    Receiver/Stream/H264FrameOrderHintTest
+    Receiver/Stream/H265FrameOrderTest
+    Receiver/StreamSupervisorTest
+    Receiver/StreamWatchdogTest
     LABELS Unit
 )
 add_qgc_test_suites(
@@ -54,6 +55,7 @@ if(LINUX)
 endif()
 add_qgc_test_suites(Qml/VideoStreamOutputRenderTest LABELS Integration NoSanitizer ${_video_render_env_mod})
 add_qgc_test_suites(
+    LIGHTWEIGHT
     Streams/VideoStreamResolverTest
     Receiver/Stats/VideoStreamStatsMeterTest
     Receiver/Stream/VideoStreamUriTest
@@ -82,6 +84,7 @@ if(_qgc_ffmpeg_video_built)
     )
     add_qgc_test_suites(
         FFmpeg/FFmpegDecodeQueueTest
+        LIGHTWEIGHT
         FFmpeg/FFmpegHardwareDecoderCheckTest
         FFmpeg/RtpFrameAssemblerTest
         LABELS Unit

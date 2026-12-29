@@ -809,4 +809,4 @@ void QGCFileHelperTest::_safeFileNameIsASingleSegment()
     QCOMPARE(QGCFileHelper::safeFileName(nameOrPath), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCFileHelperTest)
+UT_REGISTER_TEST(QGCFileHelperTest)

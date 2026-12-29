@@ -10,6 +10,7 @@ add_subdirectory(Bluetooth)
 add_qgc_test_suites(LinkConfigurationTest LABELS Unit Comms)
 add_qgc_test_suites(LinkManagerTest LABELS Integration Comms)
 add_qgc_test_suites(
+    LIGHTWEIGHT
     LogReplayLinkControllerTest
     LogReplayLinkTest
     MockLinkTest

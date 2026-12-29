@@ -701,4 +701,4 @@ void PatchGeometryTest::_skirtDepthScalesWithCoarsestNeighbor()
     QCOMPARE(skirtDepthOf(mixed), base * 4.0f);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PatchGeometryTest)
+UT_REGISTER_TEST(PatchGeometryTest)

@@ -93,14 +93,16 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
         QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testSlowestFunctions"),
         QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testNothingToRunFails"),         QStringLiteral("_testLabelsMatchCTest"),
+        QStringLiteral("_testFunctionSelection"),
     };
-    QCOMPARE(UnitTestRunner::testFunctionNames(this), all);
+    QCOMPARE(UnitTestRunner::testFunctionNames(objectName()), all);
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject()), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
-    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
-    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
-    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
-    QVERIFY(UnitTestRunner::testFunctionNames(this, TestShard{10, 10}).isEmpty());
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6), all.at(9)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
+    QVERIFY(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{11, 11}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
@@ -132,7 +134,7 @@ void TestBaseClassesTest::_testLightweightSelection()
     args.listTests = false;
     args.runningUnitTests = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
-    args.unitTests = UnitTestRunner::registeredLightweightTests();
+    args.unitTests = {QStringLiteral("MultiSignalSpyTest"), QStringLiteral("GeoTest::_anyFunction:row")};
     QVERIFY(QGCUnitTest::canRunLightweight(args));
     args.onscreen = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
@@ -190,6 +192,28 @@ void TestBaseClassesTest::_testLabelsMatchCTest()
     for (const QString& name : registered) {
         QVERIFY2(standalone.contains(name) || !QGCUnitTest::testLabels().value(name).isEmpty(), qPrintable(QStringLiteral("%1 has no add_qgc_test() with LABELS").arg(name)));
     }
+}
+
+void TestBaseClassesTest::_testFunctionSelection()
+{
+    const QString suite = objectName();
+    const QString function = suite + QStringLiteral("::_testFunctionSelection");
+    const QStringList valid = {suite, function, function + QStringLiteral(":any::row"), QStringLiteral("GeoTest")};
+    QCOMPARE(QGCUnitTest::validateTestNames(valid), QStringList());
+    // One run of the suite, and none of those the label filter would add
+    QCOMPARE(QGCUnitTest::selectedTestNames(valid, {QStringLiteral("Vehicle")}), QStringList({suite, QStringLiteral("GeoTest")}));
+
+    const QStringList invalid = {
+        suite + QStringLiteral("::"), suite + QStringLiteral("::_unknown"), suite + QStringLiteral("::_unknown:row"), suite + QStringLiteral("::init"),
+        QStringLiteral("UnregisteredTest::_testFunctionSelection"),
+    };
+    QCOMPARE(QGCUnitTest::validateTestNames(invalid), invalid);
+
+    expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(QStringLiteral("^Unknown test.*::_unknown")));
+    expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(QStringLiteral("^Functions of.*_testFunctionSelection")));
+    QCOMPARE(QGCUnitTest::runTests({invalid.at(1)}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
 }
 
 UT_REGISTER_TEST(TestBaseClassesTest)

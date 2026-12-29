@@ -386,4 +386,4 @@ void UrlFactoryTest::_testGetMapProviderInvalid()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UrlFactoryTest)
+UT_REGISTER_TEST(UrlFactoryTest)

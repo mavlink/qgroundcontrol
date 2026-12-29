@@ -693,8 +693,10 @@ QGCImageProvider* QGCApplication::qgcImageProvider()
     return dynamic_cast<QGCImageProvider*>(_qmlAppEngine->imageProvider(_qgcImageProviderId));
 }
 
-QString QGCApplication::testRunName(const QString& suite)
+QString QGCApplication::testRunName(const QString& test)
 {
+    // It names files, so without a function or data row, as in suite::function:row
+    const QString suite = test.section(QLatin1StringView("::"), 0, 0);
     // The process ID keeps apart copies of a suite that run at once, such as its shards or those of another checkout
     const QString name = QStringLiteral("%1_unittest_").arg(QGC_APP_NAME);
     return (suite.isEmpty() ? name : (name + suite + QLatin1Char('_'))) + QString::number(QCoreApplication::applicationPid());

@@ -30,5 +30,5 @@ protected:
 #include "UnitTest.h"
 
 using PortableTest = UnitTest;
-#define QGC_REGISTER_PORTABLE_TEST(className) UT_REGISTER_TEST_LIGHTWEIGHT(className)
+#define QGC_REGISTER_PORTABLE_TEST(className) UT_REGISTER_TEST(className)
 #endif

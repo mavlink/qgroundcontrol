@@ -33,4 +33,4 @@ void MapMarkerGroupingTest::_representatives()
     QCOMPARE(MapMarkerGrouping::representatives(points, distance), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MapMarkerGroupingTest)
+UT_REGISTER_TEST(MapMarkerGroupingTest)

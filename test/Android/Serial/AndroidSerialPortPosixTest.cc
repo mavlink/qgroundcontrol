@@ -360,4 +360,4 @@ void AndroidSerialPortPosixTest::_controlLineUnsupported()
     QVERIFY(port.isOpen());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortPosixTest)
+UT_REGISTER_TEST(AndroidSerialPortPosixTest)

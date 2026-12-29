@@ -95,4 +95,4 @@ void H264FrameOrderHintTest::_testDamagedUnits()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(H264FrameOrderHintTest)
+UT_REGISTER_TEST(H264FrameOrderHintTest)

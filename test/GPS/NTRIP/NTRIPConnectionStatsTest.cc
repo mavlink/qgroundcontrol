@@ -214,4 +214,4 @@ void NTRIPConnectionStatsTest::_statisticsExpireDuringSilence()
     QCOMPARE(stats.bytesReceived(), quint64(2048));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPConnectionStatsTest)
+UT_REGISTER_TEST(NTRIPConnectionStatsTest)

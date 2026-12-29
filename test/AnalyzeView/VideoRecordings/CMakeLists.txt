@@ -4,7 +4,8 @@
 # ============================================================================
 
 add_qgc_test_suites(
-    SubtitleTrackTest
     VideoRecordingListTest
+    LIGHTWEIGHT
+    SubtitleTrackTest
     LABELS Unit AnalyzeView
 )

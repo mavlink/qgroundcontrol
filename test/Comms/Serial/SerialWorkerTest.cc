@@ -59,7 +59,7 @@ void SerialWorkerTest::_occupiedPort()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SerialWorkerTest)
+UT_REGISTER_TEST(SerialWorkerTest)
 
 void SerialWorkerTest::_settingsSnapshotAndAvailability()
 {

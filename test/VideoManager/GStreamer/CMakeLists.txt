@@ -64,6 +64,7 @@ add_qgc_test_suites(
     Sink/gstqgc/GstQgcVideoFormatsTest
     Source/GstSourceFactoryTest
     Pipeline/GstVideoReceiverComponentsTest
+    LIGHTWEIGHT
     Source/RtpPacketCounterTest
     LABELS Unit
 )

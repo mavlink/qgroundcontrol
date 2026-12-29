@@ -25,6 +25,7 @@ private slots:
     void _testLightweightSelection();
     void _testNothingToRunFails();
     void _testLabelsMatchCTest();
+    void _testFunctionSelection();
 
 private:
     const QCoreApplication* const _appAtConstruction = QCoreApplication::instance();

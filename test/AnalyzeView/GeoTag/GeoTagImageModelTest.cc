@@ -210,4 +210,4 @@ void GeoTagImageModelTest::_dataInvalidIndexTest()
     QVERIFY(!model.data(model.index(0), Qt::UserRole + 100).isValid());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoTagImageModelTest)
+UT_REGISTER_TEST(GeoTagImageModelTest)

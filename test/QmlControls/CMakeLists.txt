@@ -11,19 +11,20 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    MapMarkerGroupingTest
-    MapPositionTrackerTest
-    ObjectItemModelBaseTest
-    ObjectListModelBaseTest
     PreFlightCheckModelTest
     QGCCheckBoxSliderTest
     QGCComboBoxTest
     QGCFileDialogControllerTest
-    QGCGeoBoundingCubeTest
-    QmlObjectListModelTest
     QmlUnitsConversionTest
     RCToParamDialogControllerTest
     ScreenToolsControllerTest
+    LIGHTWEIGHT
+    MapMarkerGroupingTest
+    MapPositionTrackerTest
+    ObjectItemModelBaseTest
+    ObjectListModelBaseTest
+    QGCGeoBoundingCubeTest
+    QmlObjectListModelTest
     LABELS Unit
 )
 add_qgc_test(RCToParamDialogControllerVehicleTest LABELS Integration Vehicle)

@@ -141,4 +141,4 @@ void QGCSqlHelperTest::_applySqlitePragmas()
     QCOMPARE(q.value(0).toInt(), 1);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCSqlHelperTest)
+UT_REGISTER_TEST(QGCSqlHelperTest)

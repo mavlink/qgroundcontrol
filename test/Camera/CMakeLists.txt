@@ -10,4 +10,4 @@ add_qgc_test_suites(
     VehicleCameraControlTest
     LABELS Integration Vehicle
 )
-add_qgc_test_suites(QGCVideoStreamInfoTest LABELS Unit Camera)
+add_qgc_test_suites(LIGHTWEIGHT QGCVideoStreamInfoTest LABELS Unit Camera)

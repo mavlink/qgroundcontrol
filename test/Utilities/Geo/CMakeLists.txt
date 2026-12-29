@@ -25,6 +25,7 @@ qt_add_resources(
 )
 
 add_qgc_test_suites(
+    LIGHTWEIGHT
     GeoTest
     KMLDomDocumentTest
     PlanarGeometryTest

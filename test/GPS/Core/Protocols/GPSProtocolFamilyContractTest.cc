@@ -285,4 +285,4 @@ void GPSProtocolFamilyContractTest::_linkFailure()
     QCOMPARE(log.warnings(), warnings);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSProtocolFamilyContractTest)
+UT_REGISTER_TEST(GPSProtocolFamilyContractTest)

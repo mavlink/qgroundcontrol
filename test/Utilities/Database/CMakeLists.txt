@@ -5,4 +5,4 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../src/Utilities/Database
 )
 
-add_qgc_test_suites(QGCSqlHelperTest LABELS Unit Utilities)
+add_qgc_test_suites(LIGHTWEIGHT QGCSqlHelperTest LABELS Unit Utilities)

@@ -1603,4 +1603,4 @@ void QGCTileCacheDatabaseTest::_testForeignKeyCascadeDelete()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCTileCacheDatabaseTest)
+UT_REGISTER_TEST(QGCTileCacheDatabaseTest)

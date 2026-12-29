@@ -218,4 +218,4 @@ void RTCMMAVLinkTest::_testLinkReportsBacklog()
     QVERIFY(!sender.congested(link.output(), now + 1s));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest)
+UT_REGISTER_TEST(RTCMMAVLinkTest)

@@ -33,23 +33,24 @@ add_qgc_test_suites(
     BuildingGeometryTest
     CheckerboardTextureDataTest
     DrapedPolygonTest
+    GeoMapItemTest
+    GeoMapProjectedPathTest
+    Osm/OsmBuildingsTest
+    PatchTextureDataTest
+    SurfaceModelTest
+    SurfacePatchModelTest
+    LIGHTWEIGHT
     ElevationTilePyramidTest
     FenceWallGeometryTest
     FlightPathGeometryTest
     GeoSceneTest
     GeoMapCameraTest
-    GeoMapItemTest
-    GeoMapProjectedPathTest
     HeightFieldTest
     HeightSourceTest
-    Osm/OsmBuildingsTest
     Osm/OsmParserThreadTest
     PaperPlaneGeometryTest
     PatchGeometryTest
-    PatchTextureDataTest
     SurfaceAnalysisTest
-    SurfaceModelTest
-    SurfacePatchModelTest
     TileMathTest
     LABELS Unit
 )

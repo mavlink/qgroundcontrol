@@ -27,9 +27,11 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/CompressionTestResources.cmake)
 qgc_add_compression_test_resources(${CMAKE_PROJECT_NAME})
 
 add_qgc_test_suites(
+    LIGHTWEIGHT
     QGCArchiveExtractionTest
-    QGCCompressionJobTest
     QGCCompressionTest
+    SEPARATE
+    QGCCompressionJobTest
     LABELS Unit Utilities
 )
 

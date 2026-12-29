@@ -619,4 +619,4 @@ void BluetoothWorkerTest::_testDestroyWorker()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(BluetoothWorkerTest)
+UT_REGISTER_TEST(BluetoothWorkerTest)

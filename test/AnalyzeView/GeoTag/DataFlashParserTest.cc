@@ -154,4 +154,4 @@ void DataFlashParserTest::_benchmarkGetTagsFromLog()
     QVERIFY(!cameraFeedback.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(DataFlashParserTest)
+UT_REGISTER_TEST(DataFlashParserTest)

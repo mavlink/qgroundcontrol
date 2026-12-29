@@ -20,6 +20,7 @@ qt_add_resources(
 
 add_qgc_test_suites(
     TerrainDataMonitorTest
+    LIGHTWEIGHT
     TerrainTileTest
     LABELS Unit Terrain
 )

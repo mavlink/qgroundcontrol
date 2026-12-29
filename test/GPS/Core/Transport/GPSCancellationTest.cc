@@ -87,4 +87,4 @@ void GPSCancellationTest::_destructionWaitsForRunningCallback()
     QVERIFY(returnedBeforeDestruction);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCancellationTest)
+UT_REGISTER_TEST(GPSCancellationTest)

@@ -54,4 +54,4 @@ void H265FrameOrderTest::_testDamagedRecords()
     QVERIFY2(inOrder < 2000, qPrintable(QString::number(inOrder)));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(H265FrameOrderTest)
+UT_REGISTER_TEST(H265FrameOrderTest)

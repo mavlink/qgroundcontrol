@@ -1,9 +1,0 @@
-cmake_minimum_required(VERSION 3.25)
-
-# A checkout may remove suites or the batching module before Ninja can reconfigure.
-if(EXISTS "@CMAKE_CURRENT_FUNCTION_LIST_FILE@")
-    include("@CMAKE_CURRENT_FUNCTION_LIST_FILE@")
-    set(_sources [==[@_sources@]==])
-    _qgc_batch_candidates(_members ${_sources})
-    _qgc_write_if_changed("@_file@" "${_members}")
-endif()

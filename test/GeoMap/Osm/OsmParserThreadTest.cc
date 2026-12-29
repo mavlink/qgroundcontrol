@@ -250,4 +250,4 @@ void OsmParserThreadTest::_benchmarkParseOsmFile()
     QFile::remove(absolutePath);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(OsmParserThreadTest)
+UT_REGISTER_TEST(OsmParserThreadTest)

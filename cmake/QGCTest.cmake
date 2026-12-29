@@ -14,8 +14,7 @@ if(NOT QGC_BUILD_TESTING)
     return()
 endif()
 
-include("${CMAKE_CURRENT_LIST_DIR}/modules/TestBatching.cmake")
-cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_track_test_batches)
+include("${CMAKE_CURRENT_LIST_DIR}/Helpers.cmake")
 
 # ----------------------------------------------------------------------------
 # Configuration
@@ -174,9 +173,11 @@ function(qgc_track_test_moc_sources target)
     )
 endfunction()
 
-# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given.
+# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given, and which suites
+# are lightweight.
 function(qgc_generate_test_labels target)
     get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+    get_property(_lightweight GLOBAL PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES)
     configure_file("${CMAKE_SOURCE_DIR}/test/UnitTestFramework/UnitTestLabels.cc.in" "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc" @ONLY)
     target_sources(
         ${target}
@@ -263,6 +264,8 @@ endfunction()
 #
 # Arguments:
 #   suites              - Class name given to UT_REGISTER_TEST, or a list of lightweight suites to run together
+#   LIGHTWEIGHT         - The suites need only QCoreApplication: no QML, vehicles, SettingsManager or tile cache, and
+#                         qgcApp() is null. The test runner then starts nothing else.
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
@@ -284,7 +287,7 @@ endfunction()
 #   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SHARDS 3)
 function(add_qgc_test suites)
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "LIGHTWEIGHT" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
     if(NOT suites)
         message(FATAL_ERROR "add_qgc_test: test name is required")
     endif()
@@ -327,6 +330,9 @@ function(add_qgc_test suites)
     set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}>)
     foreach(_suite IN LISTS suites)
         set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${_suite}\"), {${_label_literals}}},\n")
+        if(ARG_LIGHTWEIGHT)
+            set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES "        QStringLiteral(\"${_suite}\"),\n")
+        endif()
         list(APPEND _test_command --unittest:${_suite})
     endforeach()
     list(APPEND _test_command --allow-multiple)
@@ -456,10 +462,13 @@ endfunction()
 #
 # Arguments:
 #   path...             - Suites, relative to the calling directory
+#   LIGHTWEIGHT path... - LIGHTWEIGHT suites of add_qgc_test(). Up to QGC_TEST_BATCH_SIZE of a call share a process, if
+#                         they are plain Unit suites
+#   SEPARATE path...    - LIGHTWEIGHT suites which take more than about half a second, each in a process of its own
 #   LABELS label...     - As for add_qgc_test(), and followed by any other options of it; all apply to each suite
 #
 # Example:
-#   add_qgc_test_suites(FirmwarePluginTest Serial/SerialWorkerTest LABELS Unit Vehicle)
+#   add_qgc_test_suites(FirmwarePluginTest LIGHTWEIGHT Parsing/ParserTest Parsing/WriterTest LABELS Unit Vehicle)
 function(add_qgc_test_suites)
     list(FIND ARGN LABELS _options_start)
     if(_options_start LESS 1)
@@ -468,26 +477,21 @@ function(add_qgc_test_suites)
     list(SUBLIST ARGN 0 ${_options_start} _suites)
     list(SUBLIST ARGN ${_options_start} -1 _options)
 
-    # Only combine plain Unit suites with matching labels and isolation requirements.
-    list(LENGTH _suites _suite_count)
-    set(_candidates "")
-    if(_suite_count GREATER 1
-       AND QGC_TEST_BATCH_SIZE GREATER 1
-       AND NOT QGC_TEST_ONSCREEN
+    # Only combine plain Unit suites, whose labels match as they are of one call.
+    set(_batch_size 1)
+    if(NOT QGC_TEST_ONSCREEN
        AND "Unit" IN_LIST _options
        AND NOT "${_options}" MATCHES "(^|;)(Integration|Slow|Flaky|Network|TIMEOUT|SHARDS|PROCESSORS|RESOURCE_LOCK|SKIP_REGEX|ENV_MODIFICATION)(;|$)"
     )
-        set(_sources "")
-        foreach(_suite IN LISTS _suites)
-            get_filename_component(_source "${_suite}.cc" ABSOLUTE)
-            list(APPEND _sources "${_source}")
-        endforeach()
-        _qgc_batch_candidates(_candidates ${_sources})
-        set_property(GLOBAL APPEND PROPERTY QGC_BATCH_SOURCES ${_sources})
-        set_property(GLOBAL APPEND PROPERTY QGC_BATCH_MEMBERS ${_candidates})
+        set(_batch_size ${QGC_TEST_BATCH_SIZE})
     endif()
+    set(_kind "")
     set(_batch "")
     foreach(_suite IN LISTS _suites)
+        if(_suite MATCHES "^(LIGHTWEIGHT|SEPARATE)$")
+            set(_kind ${_suite})
+            continue()
+        endif()
         target_sources(
             QGCUnitTests
             PRIVATE
@@ -495,19 +499,21 @@ function(add_qgc_test_suites)
                 ${_suite}.h
         )
         get_filename_component(_suite_name "${_suite}" NAME)
-        if(_suite_name IN_LIST _candidates)
+        if(_kind STREQUAL "LIGHTWEIGHT")
             list(APPEND _batch "${_suite_name}")
             list(LENGTH _batch _size)
-            if(_size EQUAL QGC_TEST_BATCH_SIZE)
-                add_qgc_test("${_batch}" ${_options})
+            if(_size EQUAL _batch_size)
+                add_qgc_test("${_batch}" LIGHTWEIGHT ${_options})
                 set(_batch "")
             endif()
+        elseif(_kind STREQUAL "SEPARATE")
+            add_qgc_test("${_suite_name}" LIGHTWEIGHT ${_options})
         else()
             add_qgc_test("${_suite_name}" ${_options})
         endif()
     endforeach()
     if(_batch)
-        add_qgc_test("${_batch}" ${_options})
+        add_qgc_test("${_batch}" LIGHTWEIGHT ${_options})
     endif()
 endfunction()
 

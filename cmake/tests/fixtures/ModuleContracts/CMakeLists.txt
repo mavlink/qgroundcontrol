@@ -1263,23 +1263,20 @@ if(TEST_CASE MATCHES "^qgc-test-")
     elseif(TEST_CASE STREQUAL "qgc-test-batches")
         add_library(QGCUnitTests OBJECT)
         set(QGC_TEST_BATCH_SIZE 2)
-        set(_dir "${CMAKE_CURRENT_BINARY_DIR}")
-        foreach(_suite IN ITEMS First Waiting Second Third Locked Other)
-            file(WRITE "${_dir}/${_suite}.cc" "UT_REGISTER_TEST_LIGHTWEIGHT(${_suite})\n")
-        endforeach()
-        file(APPEND "${_dir}/Waiting.cc" "TestTimeout::longMs()\n")
-        file(WRITE "${_dir}/Regular.cc" "UT_REGISTER_TEST(Regular)\n")
         add_qgc_test_suites(
-            "${_dir}/First"
-            "${_dir}/Regular"
-            "${_dir}/Waiting"
-            "${_dir}/Second"
-            "${_dir}/Third"
+            Regular
+            LIGHTWEIGHT
+            Nested/First
+            Second
+            Third
+            SEPARATE
+            Waiting
             LABELS Unit Utilities
         )
         add_qgc_test_suites(
-            "${_dir}/Locked"
-            "${_dir}/Other"
+            LIGHTWEIGHT
+            Locked
+            Other
             LABELS Unit
             RESOURCE_LOCK MockLink
         )
@@ -1308,6 +1305,11 @@ if(TEST_CASE MATCHES "^qgc-test-")
                 message(FATAL_ERROR "Missing runtime labels for ${_suite}: ${_entries}")
             endif()
         endforeach()
+        get_property(_lightweight GLOBAL PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES)
+        string(REGEX MATCHALL "[A-Za-z]+\"" _lightweight "${_lightweight}")
+        if(NOT _lightweight STREQUAL "First\";Second\";Waiting\";Third\";Locked\";Other\"")
+            message(FATAL_ERROR "Unexpected lightweight suites: ${_lightweight}")
+        endif()
     elseif(TEST_CASE STREQUAL "qgc-test-suites-without-labels")
         add_qgc_test_suites(UnlabelledTest)
     else()

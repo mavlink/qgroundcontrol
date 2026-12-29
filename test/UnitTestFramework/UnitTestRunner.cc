@@ -20,7 +20,8 @@ namespace {
 struct Registration
 {
     QString name;
-    UnitTestKind kind;
+    bool standalone;
+    const QMetaObject* metaObject;
     std::unique_ptr<UnitTest> (*create)();
 };
 
@@ -29,6 +30,13 @@ QList<Registration>& testList()
 {
     static QList<Registration> tests;
     return tests;
+}
+
+const Registration* findTest(QStringView name)
+{
+    const QList<Registration>& tests = testList();
+    const auto test = std::ranges::find(tests, name, &Registration::name);
+    return (test == tests.cend()) ? nullptr : &*test;
 }
 
 bool matchesLabels(const Registration& test, const QStringList& labels)
@@ -42,9 +50,9 @@ bool matchesLabels(const Registration& test, const QStringList& labels)
 
 }  // namespace
 
-bool UnitTest::_registerTest(const QString& name, UnitTestKind kind, std::unique_ptr<UnitTest> (*create)())
+bool UnitTest::_registerTest(const QString& name, bool standalone, const QMetaObject& metaObject, std::unique_ptr<UnitTest> (*create)())
 {
-    testList().append({name, kind, create});
+    testList().append({name, standalone, &metaObject, create});
     return true;
 }
 
@@ -61,22 +69,11 @@ QStringList registeredTests(const QStringList& labelFilter)
     return names;
 }
 
-QStringList registeredLightweightTests()
-{
-    QStringList names;
-    for (const Registration& test : testList()) {
-        if (test.kind == UnitTestKind::Lightweight) {
-            names.append(test.name);
-        }
-    }
-    return names;
-}
-
 QStringList standaloneTests()
 {
     QStringList names;
     for (const Registration& test : testList()) {
-        if (test.kind == UnitTestKind::Standalone) {
+        if (test.standalone) {
             names.append(test.name);
         }
     }
@@ -85,21 +82,16 @@ QStringList standaloneTests()
 
 bool isLightweightTest(QStringView testName)
 {
-    for (const Registration& test : testList()) {
-        if (testName == test.name) {
-            return test.kind == UnitTestKind::Lightweight;
-        }
-    }
-    return false;
+    const Registration* const test = findTest(testName);
+    return test && QGCUnitTest::lightweightTests().contains(test->name);
 }
 
-QStringList testFunctionNames(const QObject* test, TestShard shard)
+QStringList testFunctionNames(const QMetaObject& metaObject, TestShard shard)
 {
     // Mirrors QTest's isValidSlot(): private, parameterless void slots other than _data and fixture slots
     QStringList names;
-    const QMetaObject* const metaObject = test->metaObject();
-    for (int i = 0; i < metaObject->methodCount(); ++i) {
-        const QMetaMethod method = metaObject->method(i);
+    for (int i = 0; i < metaObject.methodCount(); ++i) {
+        const QMetaMethod method = metaObject.method(i);
         if ((method.access() != QMetaMethod::Private) || (method.parameterCount() != 0) || (method.returnType() != QMetaType::Void) || (method.methodType() != QMetaMethod::Slot)) {
             continue;
         }
@@ -118,6 +110,12 @@ QStringList testFunctionNames(const QObject* test, TestShard shard)
         shardNames.append(names.at(i));
     }
     return shardNames;
+}
+
+QStringList testFunctionNames(QStringView testName)
+{
+    const Registration* const test = findTest(testName);
+    return test ? testFunctionNames(*test->metaObject) : QStringList();
 }
 
 QString testOutputFileName(const QString& outputFile, const QString& testName, TestShard shard)
@@ -149,11 +147,10 @@ QString slowestFunctions(QList<UnitTestBase::FunctionTime> times)
     return slowest.join(QStringLiteral(", "));
 }
 
-int run(QStringView testName, const QString& outputFile, TestShard shard)
+int run(QStringView testName, const QString& outputFile, TestShard shard, const QStringList& functions)
 {
-    const QList<Registration>& registrations = testList();
-    const auto registration = std::ranges::find(registrations, testName, &Registration::name);
-    if (registration == registrations.cend()) {
+    const Registration* const registration = findTest(testName);
+    if (!registration) {
         qCWarning(UnitTestLog) << "Unknown test" << testName;
         return 1;
     }
@@ -176,12 +173,14 @@ int run(QStringView testName, const QString& outputFile, TestShard shard)
     }
 
     if (shard.count > 0) {
-        const QStringList shardFunctions = testFunctionNames(test.get(), shard);
+        const QStringList shardFunctions = testFunctionNames(*registration->metaObject, shard);
         if (shardFunctions.isEmpty()) {
             qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
             return 1;
         }
         args << shardFunctions;
+    } else {
+        args << functions;
     }
 
     QElapsedTimer testTimer;

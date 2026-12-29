@@ -10,6 +10,7 @@ add_qgc_test_suites(
     QGCCacheWorkerTest
     QGCCachedTileSetTest
     QGCMapEngineManagerTest
+    LIGHTWEIGHT
     QGCTileCacheDatabaseTest
     QGCTileSetTest
     UrlFactoryTest

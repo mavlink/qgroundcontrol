@@ -356,4 +356,4 @@ void PlanarGeometryTest::_benchmarkIntersectLines()
     });
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PlanarGeometryTest)
+UT_REGISTER_TEST(PlanarGeometryTest)

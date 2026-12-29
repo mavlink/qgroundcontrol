@@ -95,4 +95,4 @@ void TCPLinkTest::_reportsUnsentBytes()
     QCOMPARE(connection.worker.bytesToWrite(), 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(TCPLinkTest)
+UT_REGISTER_TEST(TCPLinkTest)

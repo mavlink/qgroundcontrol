@@ -17,13 +17,14 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     APMParameterMetaDataTest
-    BetaflightParameterMetaDataTest
     FactControlsUnitsTest
-    FactGroupTest
     FactMetaDataTest
     PX4ParameterMetaDataTest
     FactTest
     LabelledFactBrowseTest
+    LIGHTWEIGHT
+    BetaflightParameterMetaDataTest
+    FactGroupTest
     LABELS Unit
 )
 add_qgc_test_suites(

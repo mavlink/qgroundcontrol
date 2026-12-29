@@ -34,12 +34,13 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stat
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/transitions)
 
 add_qgc_test_suites(
+    states/AdditionalStatesCoverageTest
+    LIGHTWEIGHT
     QGCStateMachineTest
     states/AsyncFunctionStateTest
     states/QGCStateTest
     states/WaitStateBaseTest
     transitions/MachineEventTransitionTest
-    states/AdditionalStatesCoverageTest
     transitions/AdditionalTransitionsCoverageTest
     LABELS Unit Utilities
 )

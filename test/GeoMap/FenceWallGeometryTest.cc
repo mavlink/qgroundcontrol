@@ -227,4 +227,4 @@ void FenceWallGeometryTest::_deferredCoalescedRebuild()
     QCOMPARE(geometry.anchorCoordinate(), QGeoCoordinate(settled.latitude(), settled.longitude(), 0.0));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FenceWallGeometryTest)
+UT_REGISTER_TEST(FenceWallGeometryTest)

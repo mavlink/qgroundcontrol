@@ -2463,4 +2463,4 @@ void UBXProtocolTest::_replyFaults()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UBXProtocolTest)
+UT_REGISTER_TEST(UBXProtocolTest)

@@ -257,4 +257,4 @@ void ComponentInformationTranslationTest::_downloadedTranslationIsReadAndRemoved
     QVERIFY(!QFile::exists(downloadPath));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationTranslationTest)
+UT_REGISTER_TEST(ComponentInformationTranslationTest)

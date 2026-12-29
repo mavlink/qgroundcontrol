@@ -7,4 +7,4 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Note: Test image DSCN0010.jpg is provided by test/AnalyzeView resources
 
-add_qgc_test_suites(ExifUtilityTest LABELS Unit Utilities)
+add_qgc_test_suites(LIGHTWEIGHT ExifUtilityTest LABELS Unit Utilities)

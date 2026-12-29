@@ -15,14 +15,16 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    MAVLinkChartControllerTest
     MAVLinkConsoleControllerTest
+    LIGHTWEIGHT
+    MAVLinkChartControllerTest
     MAVLinkInspectorControllerTest
     LABELS Unit AnalyzeView
 )
 add_qgc_test_suites(OnboardLogDownloadTest LABELS Integration AnalyzeView Vehicle)
 add_qgc_test(OnboardLogFtpDownloadTest LABELS Integration AnalyzeView Vehicle)
 add_qgc_test_suites(
+    LIGHTWEIGHT
     MAVLinkMessageFieldTest
     MAVLinkMessageTest
     MAVLinkSystemTest

@@ -654,4 +654,4 @@ void UnicoreProtocolTest::_commandFailures()
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnicoreProtocolTest)
+UT_REGISTER_TEST(UnicoreProtocolTest)

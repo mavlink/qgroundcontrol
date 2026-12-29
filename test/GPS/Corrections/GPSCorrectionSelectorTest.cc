@@ -204,4 +204,4 @@ void GPSCorrectionSelectorTest::_endingSelectedSessionInvalidatesOutput()
     QVERIFY(!submit(selector, GPSCorrectionSettings::Ntrip, now));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSCorrectionSelectorTest)
+UT_REGISTER_TEST(GPSCorrectionSelectorTest)

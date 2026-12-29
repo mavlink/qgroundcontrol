@@ -23,25 +23,12 @@ class QRegularExpression;
 // Test Registration Macros
 // ============================================================================
 
-enum class UnitTestKind
-{
-    Regular,
-    Standalone,
-    Lightweight,
-};
-
-#define UT_REGISTER_TEST_KIND(className, kind) \
-    [[maybe_unused]] static const bool s_##className##_registration = UnitTest::registerTest<className>(QStringLiteral(#className), UnitTestKind::kind);
-
-/// Register a test class. Its labels are the ones add_qgc_test() gives it in CMake.
-#define UT_REGISTER_TEST(className) UT_REGISTER_TEST_KIND(className, Regular)
+/// Register a test class. add_qgc_test() in CMake gives its labels, and tells whether it is lightweight.
+#define UT_REGISTER_TEST(className) [[maybe_unused]] static const bool s_##className##_registration = UnitTest::registerTest<className>(QStringLiteral(#className));
 
 /// Register a standalone test (only runs when explicitly requested)
-#define UT_REGISTER_TEST_STANDALONE(className) UT_REGISTER_TEST_KIND(className, Standalone)
-
-/// Register a test that needs only QCoreApplication, without QML, vehicles or the settings toolbox.
-/// Explicitly named suites use that harness when all opt in, unless --onscreen is requested.
-#define UT_REGISTER_TEST_LIGHTWEIGHT(className) UT_REGISTER_TEST_KIND(className, Lightweight)
+#define UT_REGISTER_TEST_STANDALONE(className) \
+    [[maybe_unused]] static const bool s_##className##_registration = UnitTest::registerTest<className>(QStringLiteral(#className), true);
 
 // ============================================================================
 // Test Assertion Macros
@@ -96,9 +83,9 @@ public:
 
     /// Fixtures can own Qt services that require an application. Register only a factory before main().
     template <class T>
-    static bool registerTest(const QString& name, UnitTestKind kind)
+    static bool registerTest(const QString& name, bool standalone = false)
     {
-        return _registerTest(name, kind, []() -> std::unique_ptr<UnitTest> { return std::make_unique<T>(); });
+        return _registerTest(name, standalone, T::staticMetaObject, []() -> std::unique_ptr<UnitTest> { return std::make_unique<T>(); });
     }
 
     // ========================================================================
@@ -173,7 +160,7 @@ private:
     void _failOnLeftovers();
 
     /// Defined in UnitTestRunner.cc, which owns the list
-    static bool _registerTest(const QString& name, UnitTestKind kind, std::unique_ptr<UnitTest> (*create)());
+    static bool _registerTest(const QString& name, bool standalone, const QMetaObject& metaObject, std::unique_ptr<UnitTest> (*create)());
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
     const std::unique_ptr<MockVehicleFixture> _mockVehicles;

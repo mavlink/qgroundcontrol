@@ -46,4 +46,4 @@ void QGCFileWriterTest::_testFlushEndsWhenTheFileCannotBeOpened()
     QVERIFY(writer.hasError());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCFileWriterTest)
+UT_REGISTER_TEST(QGCFileWriterTest)
