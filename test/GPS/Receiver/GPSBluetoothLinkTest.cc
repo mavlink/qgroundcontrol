@@ -14,6 +14,7 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSemaphore>
+#include <QtTest/QSignalSpy>
 
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
@@ -21,6 +22,7 @@
 #include "GPSCancellation.h"
 #include "GPSPipeTransport.h"
 #include "GPSReceiverBluetooth.h"
+#include "GPSReceiverWorker.h"
 #include "GPSTransport.h"
 #include "Protocols/Support/GPSTestClock.h"
 #include "Receiver/Support/ScriptedBluetooth.h"
@@ -101,6 +103,26 @@ void GPSBluetoothLinkTest::_linkCarriesBytesAndStopsItsWorker()
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
     QCOMPARE(bluetooth.asked().connects, 1);
     QCOMPARE(bluetooth.asked().disconnects, 1);
+}
+
+void GPSBluetoothLinkTest::_correctionsReachSilentReceiver()
+{
+    ScriptedBluetooth bluetooth;
+    bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    GPSReceiverWorker worker(side.transportFactory(kAddress, kName), GPSType::passive, {.baudRate = GPSTransport::BRIDGE_BAUDRATE});
+    worker.setEndsWhenIdle(false);
+    QSignalSpy ready(&worker, &GPSReceiverWorker::receiverReady);
+    QSignalSpy errors(&worker, &GPSReceiverWorker::connectionError);
+    worker.start();
+    QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, TestTimeout::mediumMs());
+
+    const QByteArray frame = QByteArrayLiteral("correction");
+    worker.sendCorrection(frame);
+    QTRY_COMPARE_WITH_TIMEOUT(bluetooth.asked().written, frame, TestTimeout::shortMs());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::shortDuration()));
+    QVERIFY(errors.isEmpty());
 }
 
 void GPSBluetoothLinkTest::_linkRefusesToOpen_data()

@@ -290,6 +290,19 @@ GPSWriteResult GPSPipe::_write(const Session& session, QByteArrayView bytes, QDe
     return result;
 }
 
+bool GPSPipe::_queue(QByteArrayView bytes)
+{
+    {
+        const std::lock_guard lock(_mutex);
+        if (!_sessionOpened || _unusableLocked() || _pendingOutputLocked() + bytes.size() > GPSTransport::CORRECTION_BUFFER_BYTES) {
+            return false;
+        }
+        _output.append(bytes);
+    }
+    _notifyLink();
+    return true;
+}
+
 void GPSPipe::_closeSession()
 {
     {

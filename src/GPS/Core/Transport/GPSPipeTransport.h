@@ -14,10 +14,11 @@
 #include "GPSPipe.h"
 #include "GPSTransport.h"
 
-/// GPSTransport over a GPSPipe: the blocking side of a link that another thread's event loop serves. Its waits end
-/// at once on input, on the link's end and on a stop, without dispatching events. Such a link has no baud rate to
-/// set, so drivers see the bridge rate, as over TCP: a serial adapter behind the link and its receiver must already
-/// run at BRIDGE_BAUDRATE. One transport serves a pipe; destroying it ends the session's side.
+/// GPSTransport over a GPSPipe: the blocking side of a link that another thread's event loop serves. Its waits end at
+/// once on input, on the link's end and on a stop. Reads run the calls other threads queued to this one, such as
+/// corrections, but no wait runs an event loop. Such a link has no baud rate to set, so drivers see the bridge rate,
+/// as over TCP: a serial adapter behind the link and its receiver must already run at BRIDGE_BAUDRATE. One transport
+/// serves a pipe; destroying it ends the session's side.
 class GPSPipeTransport : public GPSTransport
 {
 public:
@@ -49,6 +50,8 @@ public:
     unsigned fixedBaudrate() const override { return BRIDGE_BAUDRATE; }
 
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
+
+    bool queueCorrection(QByteArrayView bytes) override;
 
     std::chrono::milliseconds configurationWriteTimeout() const override { return _timeouts.write; }
 

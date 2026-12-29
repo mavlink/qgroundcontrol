@@ -19,7 +19,7 @@ struct GPSReceiverConfiguration
     RTKSettings::ReceiverRole receiverRole = RTKSettings::ConfiguredBase;
     /// A passive receiver's RTCM output becomes a correction source for vehicles.
     bool forwardReceiverRtcm = true;
-    /// A passive receiver is sent the corrections selected for vehicles, over serial or TCP.
+    /// A passive receiver is sent the corrections selected for vehicles, over serial, Bluetooth or TCP.
     bool sendCorrections = false;
     /// A GPSReceiverDescriptor manufacturer, or GPS_AUTOMATIC_MANUFACTURER to detect the family on every connect.
     int baseReceiverManufacturer = GPS_AUTOMATIC_MANUFACTURER;

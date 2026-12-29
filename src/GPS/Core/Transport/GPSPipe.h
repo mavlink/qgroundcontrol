@@ -21,7 +21,8 @@
 /// Each pipe serves one receiver session. The public API belongs to the link owner.
 ///
 /// Input exceeding READ_BUFFER_BYTES ends the session with an overflow to avoid gaps in the stream.
-/// Writes queue at most WRITE_BUFFER_BYTES and wait for confirmation from the link.
+/// Writes queue at most WRITE_BUFFER_BYTES and wait for confirmation from the link. Corrections queue at most
+/// CORRECTION_BUFFER_BYTES and wait for nothing.
 /// A disconnect is reported after the session has consumed any buffered input.
 class GPSPipe
 {
@@ -75,6 +76,8 @@ private:
     GPSOpenResult _open(const Session& session, std::chrono::milliseconds timeout);
     GPSReadResult _read(const Session& session, std::span<uint8_t> buffer, std::chrono::milliseconds timeout);
     GPSWriteResult _write(const Session& session, QByteArrayView bytes, QDeadlineTimer deadline);
+    /// Queues all of @a bytes for the link, or none when it is unusable or has not sent enough of the earlier ones.
+    [[nodiscard]] bool _queue(QByteArrayView bytes);
     /// The session reads and writes no more; the link is told.
     void _closeSession();
     /// Wakes a wait of the session, for it to see its cancellation.

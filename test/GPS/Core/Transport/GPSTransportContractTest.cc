@@ -62,6 +62,9 @@ public:
     virtual QByteArray peerRead(qsizetype bytes) = 0;
     virtual void closePeer() = 0;
 
+    /// Holds back output that would otherwise leave the transport before a read waits.
+    virtual void holdOutput(bool) {}
+
     GPSCancelSource stop;
     std::unique_ptr<GPSTransport> transport;
     bool bidirectional = true;
@@ -201,9 +204,9 @@ public:
             if (_pipe->openRequested()) {
                 _pipe->opened();
             }
-            const QByteArray output = _pipe->takeOutput();
-            _written += output;
-            _pipe->confirmWritten(output.size());
+            if (!_held) {
+                _send();
+            }
         });
         transport = std::make_unique<GPSPipeTransport>(_pipe, stop.token());
         if (transport->open().status != GPSOpenStatus::Opened) {
@@ -223,7 +226,23 @@ public:
 
     void closePeer() override { _pipe->close(QStringLiteral("The link's owner ended it")); }
 
+    void holdOutput(bool held) override
+    {
+        _held = held;
+        if (!held) {
+            _send();
+        }
+    }
+
 private:
+    void _send()
+    {
+        const QByteArray output = _pipe->takeOutput();
+        _written += output;
+        _pipe->confirmWritten(output.size());
+    }
+
+    bool _held = false;
     const std::shared_ptr<GPSPipe> _pipe = std::make_shared<GPSPipe>();
     QByteArray _written;
 };
@@ -368,7 +387,7 @@ void GPSTransportContractTest::_stopWakesBlockedRead()
         // Posted events run only once the read is waiting in its event loop.
         QTimer::singleShot(0, &context, startStopper);
     } else {
-        // A read that dispatches no events is stopped as it begins or while it waits, which the pipe's own checks
+        // A read that runs no event loop is stopped as it begins or while it waits, which the pipe's own checks
         // tell apart.
         startStopper();
     }
@@ -418,6 +437,7 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
         return;
     }
     // Nothing leaves the buffer before a read waits, so it fills up and refuses the next frame whole.
+    endpoint->holdOutput(true);
     qsizetype queued = 0;
     while (queued <= GPSTransport::CORRECTION_BUFFER_BYTES && transport.queueCorrection(frame)) {
         queued += frame.size();
@@ -426,6 +446,7 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
     QVERIFY(!transport.fatalError());
 
     // Reads send it, and still deliver input.
+    endpoint->holdOutput(false);
     std::array<uint8_t, 16> buffer{};
     QCOMPARE(transport.read(buffer, SHORT_READ).status, GPSReadStatus::TimedOut);
     QCOMPARE(endpoint->peerRead(queued), QByteArray(queued, 'c'));

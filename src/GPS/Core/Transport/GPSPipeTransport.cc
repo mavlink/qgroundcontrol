@@ -1,10 +1,21 @@
 #include "GPSPipeTransport.h"
 
+#include <algorithm>
 #include <utility>
+
+#include <QtCore/QCoreApplication>
+#include <QtCore/QEvent>
 
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GPSPipeTransportLog, "GPS.Transport.GPSPipeTransport")
+
+namespace {
+
+/// How long a queued call may wait for a read that has no input.
+constexpr std::chrono::milliseconds QUEUED_CALL_INTERVAL{50};
+
+}  // namespace
 
 GPSPipeTransport::GPSPipeTransport(std::shared_ptr<GPSPipe> pipe, GPSCancelToken cancelToken, Timeouts timeouts, GPSClock clock)
     : GPSTransport(std::move(cancelToken))
@@ -51,7 +62,21 @@ bool GPSPipeTransport::fatalError() const
 
 GPSReadResult GPSPipeTransport::read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout)
 {
-    return _pipe->_read({cancelToken(), _clock}, buffer, timeout);
+    const uint64_t startedUs = _clock.nowUs();
+    auto remaining = timeout;
+    while (true) {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+        GPSReadResult result = _pipe->_read({cancelToken(), _clock}, buffer, (std::min) (remaining, QUEUED_CALL_INTERVAL));
+        remaining = timeout - std::chrono::floor<std::chrono::milliseconds>(std::chrono::microseconds(_clock.nowUs() - startedUs));
+        if (result.status != GPSReadStatus::TimedOut || remaining <= std::chrono::milliseconds::zero()) {
+            return result;
+        }
+    }
+}
+
+bool GPSPipeTransport::queueCorrection(QByteArrayView bytes)
+{
+    return !isCancelled() && _pipe->_queue(bytes);
 }
 
 GPSWriteResult GPSPipeTransport::writeData(QByteArrayView bytes, QDeadlineTimer deadline)

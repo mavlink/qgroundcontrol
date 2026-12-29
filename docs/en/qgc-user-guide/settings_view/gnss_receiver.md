@@ -250,7 +250,7 @@ If RTK corrections are available, such as from an [NTRIP](ntrip_rtk.md) service,
 5. Select **Start base at this site**. _QGroundControl_ makes the site the fixed position, changes the receiver's role to _Configured base_ and reconnects.
    If the receiver cannot be set up as a base, select **Return to Passive** to read its position again.
    To start the base later or with another receiver, select the _Configured base_ role and **Fixed position**, choose the site, select **Use Site** and connect.
-   Do the same after averaging with the position receiver, or over UDP, which cannot configure a base: connect that receiver over serial or TCP.
+   Do the same after averaging with the position receiver, or over UDP, which cannot configure a base: connect that receiver over serial, Bluetooth or TCP.
 
 The receiver must report its accuracy in meters and its ellipsoid height. An NMEA receiver needs GST output for that.
 
@@ -329,7 +329,7 @@ A base whose RTCM is forwarded is expected to stay in place, so its position sti
 #### Set Up as Position Receiver {#set_up_position}
 
 **Set up as position receiver** appears in the receiver status when a connected passive receiver reports no position, or is still set up as a base.
-It works with u-blox receivers of generation 9 and later (protocol version 27 and later) over serial or TCP. QGroundControl:
+It works with u-blox receivers of generation 9 and later (protocol version 27 and later) over serial, Bluetooth or TCP. QGroundControl:
 
 - turns off base mode, which ends a survey, and the base's correction output
 - replaces the _stationary_ motion model of a base with the default one
