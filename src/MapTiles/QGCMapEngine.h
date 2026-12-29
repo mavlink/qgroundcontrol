@@ -40,10 +40,9 @@ public:
 
     static QGCMapEngine* instance();
 
-    /// Saves a tile to the application's tile cache, in tile set \a set when given. Nothing is saved while
+    /// Saves a tile to the application's tile cache, in no offline tile set. Nothing is saved while
     /// persistence is disabled, or for an unknown provider type.
-    static void cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format, qulonglong set = UINT64_MAX);
-    static void cacheTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format, qulonglong set = UINT64_MAX);
+    static void cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format);
 
     /// A task which fetches a tile from the cache. The caller connects to it and adds it with addTask. For an
     /// unknown provider type the task finds no tile.

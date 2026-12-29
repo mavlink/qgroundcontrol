@@ -134,19 +134,15 @@ void QGCMapEngine::ensureInitialized()
     init(_databaseFilePath);
 }
 
-void QGCMapEngine::cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format, qulonglong set)
+void QGCMapEngine::cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format)
 {
-    cacheTile(type, UrlFactory::getTileHash(type, x, y, z), image, format, set);
-}
-
-void QGCMapEngine::cacheTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format, qulonglong set)
-{
+    const QString hash = UrlFactory::getTileHash(type, x, y, z);
     // The tile of an unknown provider has no hash
     if (hash.isEmpty() || SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool()) {
         return;
     }
 
-    QGCSaveTileTask* task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type, set));
+    QGCSaveTileTask* task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type));
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }

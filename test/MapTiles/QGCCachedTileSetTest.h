@@ -40,6 +40,8 @@ private slots:
     void _testDownloadEndsWithoutTileAddresses_data();
     void _testDownloadEndsWithoutTileAddresses();
     void _testDownloadStopsWhenTheConnectionIsLost();
+    void _testDownloadStopsWhenTilesCannotBeSaved_data();
+    void _testDownloadStopsWhenTilesCannotBeSaved();
     void _testDownloadWaitsWhileTheServerWantsNoRequests_data();
     void _testDownloadWaitsWhileTheServerWantsNoRequests();
 };

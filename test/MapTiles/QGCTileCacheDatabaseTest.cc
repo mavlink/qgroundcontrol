@@ -399,16 +399,23 @@ void QGCTileCacheDatabaseTest::_testUpdateTileDownloadState()
         QCOMPARE(query.value(0).toInt(), static_cast<int>(QGCTile::StateDownloading));
     }
 
-    QVERIFY(db->updateTileDownloadState(defaultSetID.value(), QGCTile::StateComplete, QStringLiteral("dl_hash_1")));
+    // A tile is saved and leaves the list together, or neither: one lost in between would never be asked for again
+    const auto saveTile = [&db, &defaultSetID]() {
+        return db->saveTile(QStringLiteral("dl_hash_1"), QStringLiteral("png"), QByteArray(10, 'D'), kFixedProviderType, defaultSetID.value());
+    };
+    const QString listed = QStringLiteral("SELECT hash FROM TilesDownload ORDER BY hash");
+    QSqlQuery trigger(db->database());
+    QVERIFY(trigger.exec(QStringLiteral("CREATE TRIGGER refuse BEFORE DELETE ON TilesDownload BEGIN SELECT RAISE(ABORT, 'refused'); END")));
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("refused")));
+    QVERIFY(!saveTile());
+    verifyExpectedLogMessage();
+    QVERIFY(!db->findTile(QStringLiteral("dl_hash_1")));
+    QCOMPARE(tileCacheRows(*db, listed), (QStringList{QStringLiteral("dl_hash_1"), QStringLiteral("dl_hash_2")}));
 
-    {
-        QSqlQuery query(db->database());
-        QVERIFY(query.prepare(QStringLiteral("SELECT COUNT(*) FROM TilesDownload WHERE hash = ?")));
-        query.addBindValue(QStringLiteral("dl_hash_1"));
-        QVERIFY(query.exec());
-        QVERIFY(query.next());
-        QCOMPARE(query.value(0).toInt(), 0);
-    }
+    QVERIFY(trigger.exec(QStringLiteral("DROP TRIGGER refuse")));
+    QVERIFY(saveTile());
+    QVERIFY(db->findTile(QStringLiteral("dl_hash_1")));
+    QCOMPARE(tileCacheRows(*db, listed), QStringList{QStringLiteral("dl_hash_2")});
 
     QVERIFY(db->updateAllTileDownloadStates(defaultSetID.value(), QGCTile::StateError));
 
@@ -943,7 +950,6 @@ void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionTakeTheirOffl
         }
         for (const QGCTile& tile : toDownload) {
             QVERIFY(db->saveTile(tile.hash, QStringLiteral("png"), data, terrain, *setID));
-            QVERIFY(db->updateTileDownloadState(*setID, QGCTile::StateComplete, tile.hash));
             tilesSaved++;
         }
     }

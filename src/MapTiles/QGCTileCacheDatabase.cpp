@@ -336,6 +336,19 @@ bool QGCTileCacheDatabase::saveTile(const QString& hash, const QString& format, 
         return false;
     }
 
+    if (tileSet != kInvalidTileSet) {
+        if (!query.prepare(QStringLiteral("DELETE FROM TilesDownload WHERE setID = ? AND hash = ?"))) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (prepare TilesDownload delete):" << query.lastError().text();
+            return false;
+        }
+        query.addBindValue(setID);
+        query.addBindValue(hash);
+        if (!query.exec()) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (take tile off TilesDownload):" << query.lastError().text();
+            return false;
+        }
+    }
+
     if (!txn.commit()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit saveTile transaction";
         return false;
@@ -781,20 +794,12 @@ bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, con
     }
 
     QSqlQuery query(_database());
-    if (state == QGCTile::StateComplete) {
-        if (!query.prepare("DELETE FROM TilesDownload WHERE setID = ? AND hash = ?")) {
-            return false;
-        }
-        query.addBindValue(setID);
-        query.addBindValue(hash);
-    } else {
-        if (!query.prepare("UPDATE TilesDownload SET state = ? WHERE setID = ? AND hash = ?")) {
-            return false;
-        }
-        query.addBindValue(state);
-        query.addBindValue(setID);
-        query.addBindValue(hash);
+    if (!query.prepare("UPDATE TilesDownload SET state = ? WHERE setID = ? AND hash = ?")) {
+        return false;
     }
+    query.addBindValue(state);
+    query.addBindValue(setID);
+    query.addBindValue(hash);
 
     if (!query.exec()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Error:" << query.lastError().text();

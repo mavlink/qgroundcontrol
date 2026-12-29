@@ -63,14 +63,15 @@ public:
     /// provider's cache id, which is not the map id tile requests go by.
     static QNetworkRequest downloadRequest(const QGCTile& tile);
 
-    /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
+    /// Saves a tile of this set that was downloaded, which counts as saved once the tile cache has it. One that cannot
+    /// be used is counted as an error.
     /// @param hash of the tile in the download list
     void tileDownloaded(const QString& hash, QByteArray image);
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
     /// Stops the download at once: pending tiles are dropped and the outstanding replies aborted
-    /// unanswered, which are no errors of the set. Nothing is saved from then on.
+    /// unanswered, which are no errors of the set. Only tiles that the tile cache was given before are still saved.
     Q_INVOKABLE void cancelDownloadTask();
 
     const QString& name() const { return _name; }
@@ -253,6 +254,10 @@ private:
     void _tileUnusable(const QString& hash);
     void _tileMissing(const QString& hash);
     void _updateTileState(const QString& hash, QGCTile::TileState state);
+    void _saveTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format);
+    void _tileSaved(qsizetype size);
+    /// Ends the download if no data may be saved: its tiles would be lost
+    bool _stopIfPersistenceDisabled();
     /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server
     /// sends none at all they count as errors, as its address is probably wrong.
     void _settleMissingTiles();
@@ -288,6 +293,7 @@ private:
     bool _noMoreTiles = false;
     bool _batchRequested = false;
     bool _selected = false;
+    int _pendingSaves = 0;        ///< tiles of this download that the tile cache has yet to answer for
     int _cancelledDownloads = 0;  ///< tells an answer that a cancelled download asked for from one of this download
     bool _requestHeld = false;    ///< TileServerPauses calls back when the next request can go
     bool _waitingForServer = false;

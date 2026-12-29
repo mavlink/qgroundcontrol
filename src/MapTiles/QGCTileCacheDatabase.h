@@ -37,6 +37,7 @@ public:
     QStringList retiredTileSetsDeleted() const { return _retiredTileSetsDeleted; }
 
     // Tiles
+    /// Also takes the tile off the download list of the tile set, so that one that was not saved stays on it
     bool saveTile(const QString& hash, const QString& format, const QByteArray& img, const QString& type, quint64 tileSet);
     /// Returns the image, a missing marker for a confirmed gap in an offline set, or nullptr for a cache miss.
     std::unique_ptr<QGCCacheTile> getTile(const QString& hash);

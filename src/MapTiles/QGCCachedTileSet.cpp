@@ -3,7 +3,10 @@
 #include <memory>
 
 #include "AppMessages.h"
+#include "AppSettings.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
+#include "QGCCacheTile.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
@@ -11,6 +14,7 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCNetworkHelper.h"
+#include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
 #include "TileServerPauses.h"
 
@@ -65,6 +69,9 @@ void QGCCachedTileSet::createDownloadTask()
                          "Enter it in the Maps settings, then resume the download.")
                           .arg(_name, _type),
                       tr("Map Not Downloaded"));
+        return;
+    }
+    if (_stopIfPersistenceDisabled()) {
         return;
     }
 
@@ -151,6 +158,7 @@ void QGCCachedTileSet::cancelDownloadTask()
 {
     _cancelledDownloads++;
     _batchRequested = false;
+    _pendingSaves = 0;
 
     qDeleteAll(_tilesToDownload);
     _tilesToDownload.clear();
@@ -178,6 +186,16 @@ void QGCCachedTileSet::_stopDownload(const QString& reason, const QString& title
 {
     cancelDownloadTask();
     QGC::showAppMessage(reason, title);
+}
+
+bool QGCCachedTileSet::_stopIfPersistenceDisabled()
+{
+    if (!SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool()) {
+        return false;
+    }
+    _stopDownload(
+        tr("The tiles of \"%1\" cannot be saved, because QGroundControl is set to save no data. Resume the download once it may save data.").arg(_name), tr("Map Not Downloaded"));
+    return true;
 }
 
 void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*>& tiles)
@@ -312,14 +330,14 @@ void QGCCachedTileSet::_prepareDownload()
 
     if (_tilesToDownload.isEmpty()) {
         if (_noMoreTiles) {
-            // Not while replies are still to come: the set takes what it has saved for its total
-            // when it is done, and a reply that then fails would leave it looking complete
-            bool repliesPending = false;
+            // Not while replies or saves are still to come: the set takes what it has saved for its total
+            // when it is done, and one that then fails would leave it looking complete
+            bool tilesPending = (_pendingSaves > 0);
             {
                 QGCMutexLocker lock(_repliesMutex);
-                repliesPending = !_replies.isEmpty();
+                tilesPending = tilesPending || !_replies.isEmpty();
             }
-            if (!repliesPending) {
+            if (!tilesPending) {
                 if ((_missingTileCount > 0) && !_serverSendsTiles && (_savedTileCount > 0)) {
                     _checkServerWithSavedTile();
                 } else {
@@ -545,12 +563,44 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
         return;
     }
 
-    QGCMapEngine::cacheTile(type, hash, image, format, _id);
+    if (_stopIfPersistenceDisabled()) {
+        return;
+    }
     _serverSendsTiles = true;
+    _saveTile(type, hash, image, format);
+}
 
-    _updateTileState(hash, QGCTile::StateComplete);
+void QGCCachedTileSet::_saveTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format)
+{
+    QGCSaveTileTask* const task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type, _id));
+    (void) connect(task, &QGCSaveTileTask::tileSaved, this, [this, size = image.size(), cancelledBefore = _cancelledDownloads]() {
+        // Also after a cancelled download, whose resumption does not ask for the tile again
+        _tileSaved(size);
+        if (_cancelledDownloads != cancelledBefore) {
+            emit completeChanged();
+        } else if (--_pendingSaves == 0) {
+            _prepareDownload();
+        }
+    });
+    const auto saveFailed = [this, cancelledBefore = _cancelledDownloads]() {
+        // The next tiles would most likely fail as well. This one stays on the download list.
+        if (_cancelledDownloads == cancelledBefore) {
+            _stopDownload(tr("The download of \"%1\" stopped: a tile could not be saved. Check that there is free storage space, then resume the download.").arg(_name),
+                          tr("Map Download Stopped"));
+        }
+    };
+    (void) connect(task, &QGCMapTask::error, this, saveFailed);
 
-    setSavedTileSize(_savedTileSize + image.size());
+    _pendingSaves++;
+    if (!getQGCMapEngine()->addTask(task)) {
+        task->deleteLater();
+        saveFailed();  // does nothing if the task has already reported the error
+    }
+}
+
+void QGCCachedTileSet::_tileSaved(qsizetype size)
+{
+    setSavedTileSize(_savedTileSize + size);
     setSavedTileCount(_savedTileCount + 1);
 
     if (_savedTileCount % 10 == 0) {

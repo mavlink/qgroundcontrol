@@ -20,6 +20,7 @@
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
+#include "QGCSqlHelper.h"
 #include "QGCTile.h"
 #include "ScriptedTerrainDataMonitor.h"
 #include "SettingsManager.h"
@@ -565,7 +566,7 @@ void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY(!tileSet->complete());
-    QCOMPARE(tileSet->savedTileCount(), 1U);
+    QTRY_COMPARE_WITH_TIMEOUT(tileSet->savedTileCount(), 1U, TestTimeout::mediumMs());
 
     // The tile generator answers for a tile that the cache does not have
     QCOMPARE(cachedTile(hashOfA), kSavedTileBody);
@@ -819,6 +820,72 @@ void QGCCachedTileSetTest::_testDownloadStopsWhenTheConnectionIsLost()
     tileSet->resumeDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
     QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(kTilesPastTheFirstRequests));
+    QVERIFY(tileSet->complete());
+}
+
+void QGCCachedTileSetTest::_testDownloadStopsWhenTilesCannotBeSaved_data()
+{
+    QTest::addColumn<bool>("persistenceDisabled");
+    QTest::addColumn<bool>("beforeTheRequest");
+    QTest::newRow("the cache cannot be written") << false << false;
+    QTest::newRow("saving data is off") << true << true;
+    QTest::newRow("saving data is turned off meanwhile") << true << false;
+}
+
+void QGCCachedTileSetTest::_testDownloadStopsWhenTilesCannotBeSaved()
+{
+    QFETCH(bool, persistenceDisabled);
+    QFETCH(bool, beforeTheRequest);
+
+    // A tile cache of its own, which another connection can make refuse tiles
+    const QString cachePath = tempFilePath("cache.db");
+    UnitTestTileGenerator::shutdownMapEngine();
+    getQGCMapEngine()->init(cachePath);
+    const auto restoreEngine = qScopeGuard([]() {
+        UnitTestTileGenerator::shutdownMapEngine();
+        UnitTestTileGenerator::initMapEngine();
+    });
+    Fact* const disablePersistence = SettingsManager::instance()->appSettings()->disableAllPersistence();
+    const auto restorePersistence = qScopeGuard([disablePersistence]() { disablePersistence->setRawValue(false); });
+
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = kSavedTileBody;
+    const PendingTileSet tileSet(QStringLiteral("Unsaved"));
+    QVERIFY(tileSet);
+    tileSet->setNetworkManager(&server);
+    const QGCSqlHelper::ScopedConnection cache(cachePath);
+    QVERIFY(cache.isValid());
+    QSqlQuery trigger(cache.database());
+    if (!persistenceDisabled) {
+        QVERIFY(trigger.exec(QStringLiteral("CREATE TRIGGER refuse BEFORE INSERT ON Tiles BEGIN SELECT RAISE(ABORT, 'refused'); END")));
+        expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("refused")));
+    }
+    expectAppMessage(QRegularExpression(QStringLiteral("Unsaved.*could not be saved|Unsaved.*cannot be saved")));
+
+    disablePersistence->setRawValue(persistenceDisabled && beforeTheRequest);
+    tileSet->createDownloadTask();
+    if (!beforeTheRequest) {
+        QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 1, TestTimeout::mediumMs());
+        disablePersistence->setRawValue(persistenceDisabled);
+        server.replies.at(0)->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    if (!persistenceDisabled) {
+        verifyExpectedLogMessage();
+    }
+    verifyExpectedLogMessage();
+    QCOMPARE(server.requestCount, beforeTheRequest ? 0 : 1);
+    QCOMPARE(tileSet->savedTileCount(), 0U);
+    QVERIFY(!tileSet->complete());
+
+    // The tile is still to be downloaded
+    disablePersistence->setRawValue(false);
+    QVERIFY(trigger.exec(QStringLiteral("DROP TRIGGER IF EXISTS refuse")));
+    server.holdReplies = false;
+    tileSet->resumeDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    QCOMPARE(tileSet->savedTileCount(), 1U);
     QVERIFY(tileSet->complete());
 }
 

@@ -11,8 +11,7 @@ struct QGCTile
         StatePending = 0,
         StateDownloading,
         StateError,
-        StateComplete,
-        StateMissing  ///< the server has no such tile
+        StateMissing = 4  ///< the server has no such tile. Saved in the cache, so the value stays
     };
 
     int x = 0;

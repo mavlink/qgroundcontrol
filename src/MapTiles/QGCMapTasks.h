@@ -102,6 +102,11 @@ public:
     const QGCCacheTile* tile() const { return m_tile; }
     QGCCacheTile* tile() { return m_tile; }
 
+    void setTileSaved() { emit tileSaved(); }
+
+signals:
+    void tileSaved();
+
 private:
     QGCCacheTile* const m_tile = nullptr;
 };

@@ -238,7 +238,9 @@ void QGCCacheWorker::_saveTile(QGCMapTask* mtask)
     QGCSaveTileTask* task = static_cast<QGCSaveTileTask*>(mtask);
     if (!_database->saveTile(task->tile()->hash, task->tile()->format, task->tile()->img, task->tile()->type, task->tile()->tileSet)) {
         mtask->setError("Error saving tile to cache");
+        return;
     }
+    task->setTileSaved();
 }
 
 void QGCCacheWorker::_getTile(QGCMapTask* mtask)
