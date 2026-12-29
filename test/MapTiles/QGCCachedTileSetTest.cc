@@ -687,6 +687,38 @@ void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave
     QCOMPARE(offline.requestCount, 0);
 }
 
+void QGCCachedTileSetTest::_testViewedTilesDoNotMakeAFailingServerTrusted()
+{
+    const QString type = QStringLiteral("CustomURL Custom");
+    Fact* const url = SettingsManager::instance()->appSettings()->customURL();
+    const auto restore = qScopeGuard([url, original = url->rawValue()]() { url->setRawValue(original); });
+    url->setRawValue(QStringLiteral("https://viewed.example/{z}/{x}/{y}"));
+    getQGCMapEngine()->ensureInitialized();
+    const QByteArray image = UnitTestTileGenerator::syntheticImageTileData();
+    QGCMapEngine::cacheTile(type, UrlFactory::long2tileX(type, 10.02, 13), UrlFactory::lat2tileY(type, 10.02, 13), 13, image, QStringLiteral("png"));
+
+    const PendingTileSet tileSet(QStringLiteral("Viewed"), 2, type);
+    QVERIFY(tileSet);
+    QCOMPARE(tileSet->savedTileCount(), 1U);
+    CannedNetworkAccessManager server;
+    server.answers = {CannedAnswer{.error = QNetworkReply::ContentNotFoundError, .httpStatus = 404}};
+    server.body = image;
+    tileSet->setNetworkManager(&server);
+
+    expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("has none of the tiles")));
+    tileSet->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(tileSet->errorCount(), 1U);
+    QCOMPARE(tileSet->totalTileCount(), 2U);
+    QVERIFY(!tileSet->complete());
+
+    // Nothing was given up for good: the tile is asked for again
+    tileSet->resumeDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(tileSet->complete(), TestTimeout::mediumMs());
+    QCOMPARE(tileSet->savedTileCount(), 2U);
+}
+
 void QGCCachedTileSetTest::_testDownloadEndsWithoutTileAddresses_data()
 {
     QTest::addColumn<QString>("token");

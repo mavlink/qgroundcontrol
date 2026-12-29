@@ -207,8 +207,9 @@ void QGCCachedTileSet::_settleMissingTiles()
         return;
     }
 
-    if (_savedTileCount == 0) {
-        qCWarning(QGCCachedTileSetLog) << "The server has none of the tiles of" << _name;
+    // Not judged by the saved tiles, which can be from before the set was created
+    if (_downloadedTileCount == 0) {
+        qCWarning(QGCCachedTileSetLog) << "The server has none of the tiles it was asked for:" << _name;
         setErrorCount(_errorCount + _missingTileCount);
         return;
     }
@@ -491,6 +492,7 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
     }
 
     QGCMapEngine::cacheTile(type, hash, image, format, _id);
+    _downloadedTileCount++;
 
     _updateTileState(hash, QGCTile::StateComplete);
 
