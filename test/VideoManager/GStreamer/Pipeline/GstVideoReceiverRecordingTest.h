@@ -15,6 +15,7 @@ private slots:
     void init() override;
     void cleanup() override;
 
+    // Each shard takes every fifth test. Keep the hung recorder and the two reconnect waits on separate shards.
     void _testDecoderFailureKeepsRecording_data();
     void _testDecoderFailureKeepsRecording();
     void _testUndecodableStreamIsRecorded();
@@ -32,6 +33,7 @@ private slots:
     void _testStopRecordsFramesStillQueued();
     void _testRecordingPlayableWhileInProgress_data();
     void _testRecordingPlayableWhileInProgress();
+    void _testDestroyWithHungRecorderIsBounded();
     void _testSecondRecordingIsNotTruncated();
     void _testRecordingSwitchWithoutDisplay_data();
     void _testRecordingSwitchWithoutDisplay();
@@ -43,7 +45,6 @@ private slots:
     void _testFailedRecordingStartLeavesBranchUsable();
     void _testRecordingStartKeepsPipelinePlaying();
     void _testDestroyWhileRecordingFinalizesFile();
-    void _testDestroyWithHungRecorderIsBounded();
 
 private:
     std::unique_ptr<QTemporaryDir> _tempDir;

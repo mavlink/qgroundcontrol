@@ -79,12 +79,8 @@ add_qgc_test_suites(
     LABELS Integration
 )
 add_qgc_test_suites(HwBuffers/gl/GstHwBuffersGlTest LABELS Integration GPU)
-add_qgc_test_suites(
-    Pipeline/GstVideoReceiverPipelineTest
-    Pipeline/GstVideoReceiverRecordingTest
-    LABELS Integration
-    SHARDS 2
-)
+add_qgc_test_suites(Pipeline/GstVideoReceiverPipelineTest LABELS Integration SHARDS 2)
+add_qgc_test_suites(Pipeline/GstVideoReceiverRecordingTest LABELS Integration SHARDS 5)
 
 # A GPU path's tests are built only where the GStreamer layer compiled the path
 # (src/VideoManager/GStreamer/HwBuffers/CMakeLists.txt): a test that skips then tells of the host, not of the build.
