@@ -15,13 +15,13 @@ reused if none of those directories has a file that the input or its includes
 look up. Like any hit, this does not notice a file that newly appears in a
 directory both runs have and shadows an include further down the path.
 
-On macOS, moc gets libc++'s directories first, also with MOCCACHE_DISABLE. The
-CMake.MoccacheIncludeOrder test checks that this hides no other header.
+On macOS, moc gets libc++'s directories first when that hides no other header,
+also with MOCCACHE_DISABLE. The CMake.MoccacheIncludeOrder test checks whether
+all targets can use this optimization.
 
-``core`` holds everything a moc run needs; ``qml`` (qmlcachegen, see its
-docstring), ``trim`` (LRU eviction), ``stats`` (reports) and ``include_order``
-are imported only when their subcommands run or an auto-trim is due, so a moc
-hit loads none of them.
+``core`` handles moc runs, with ``include_order`` checking macOS search paths.
+``qml`` (qmlcachegen), ``trim`` (LRU eviction) and ``stats`` (reports) are imported
+only when their subcommands run or an auto-trim is due.
 
 Usage (as CMake AUTOMOC executable, via a shim that bakes the real moc path):
     moccache_launcher.py --real-moc /path/to/moc [moc args...]

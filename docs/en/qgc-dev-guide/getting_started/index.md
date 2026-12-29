@@ -342,8 +342,8 @@ qmlcachegen, which only builds without `QT_QML_NO_CACHEGEN` run (Release by defa
 keyed on the compiled file, the project's QML files it refers to, and all C++ type descriptions, so a changed
 `Q_PROPERTY` or `Q_INVOKABLE` of a QML type compiles every QML file again (`miss-qml-types-changed`).
 
-On macOS the launcher also moves the C++ standard library's folders to the front of moc's include path,
-which makes moc much faster there. This also applies with `MOCCACHE_DISABLE`.
+On macOS the launcher speeds up moc by searching the C++ standard library first when that would hide
+no other headers. This also applies with `MOCCACHE_DISABLE`.
 
 Environment variables (set by the launcher, overridable at build time):
 

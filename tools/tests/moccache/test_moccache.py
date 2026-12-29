@@ -582,6 +582,22 @@ class TestLibcxxFirst:
         # The fake moc's output depends on the order of its arguments
         assert (outputs[0] == outputs[1]) == macos
 
+    @pytest.mark.parametrize("disabled", [True, False])
+    def test_vendor_header_prevents_reordering(self, harness: Harness, disabled: bool) -> None:
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", True)
+        if disabled:
+            harness.monkeypatch.setenv("MOCCACHE_DISABLE", "1")
+        libcxx = harness.root / "c++" / "v1"
+        libcxx.mkdir(parents=True)
+        (libcxx / "math.h").touch()
+        tree = harness.make_tree("build")
+        args = (f"-I{libcxx.as_posix()}",)
+        assert harness.run(tree, extra_args=args) == 0
+        before = tree.out_path().read_bytes()
+        (harness.src / "math.h").touch()
+        assert harness.run(tree, extra_args=args) == 0
+        assert tree.out_path().read_bytes() != before
+
     def test_other_arguments_keep_their_order(self) -> None:
         argv = ["-DX", "-I/a", "-I/c++", "-I/sdk/c++/v1/ext", "Foo.h", "-o", "out"]
         assert core._libcxx_first(argv) == argv
@@ -610,10 +626,22 @@ class TestLibcxxFirst:
         after.mkdir()
         (after / "math.h").write_text("")
         build = tmp_path / "build"
-        self._write_autogen_info(build, build, [tmp_path / "project", libcxx, after])
+        includes = [tmp_path / "project", libcxx, after]
+        self._write_autogen_info(build, build, includes)
 
+        argv = [f"-I{path.as_posix()}" for path in includes]
+        assert (core._libcxx_first(argv) == argv) == hidden
         assert include_order.check_include_order_main([str(build)]) == int(hidden)
         assert (project_file.as_posix() in capsys.readouterr().err) == hidden
+
+    def test_framework_header_in_sibling_framework(self, tmp_path: Path) -> None:
+        libcxx = tmp_path / "c++" / "v1" / "ext"
+        headers = tmp_path / "ext.framework" / "Headers"
+        for path in (libcxx, headers):
+            path.mkdir(parents=True)
+            (path / "hash_map").touch()
+        argv = [f"-I{tmp_path.as_posix()}/QtCore.framework", f"-I{libcxx.parent.as_posix()}"]
+        assert core._libcxx_first(argv) == argv
 
     def test_check_fails_when_it_has_nothing_to_check(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

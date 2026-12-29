@@ -54,9 +54,15 @@ def _libcxx_first(argv: list[str]) -> list[str]:
 
     Most headers moc reads are libc++'s, and AUTOMOC lists its directories after about 200 others.
     macOS serializes the failed lookups in those, which made up most of a clean build (#15692).
-    moc finds the same files as long as --check-include-order passes.
+    Keep moc's original search order if a project or vendor header could be hidden.
     """
     first = [a for a in argv if a.startswith("-I") and is_libcxx_dir(a[2:])]
+    if not first or any(a == "-I" or a.startswith("@") for a in argv):
+        return argv
+    from .include_order import can_search_libcxx_first
+
+    if not can_search_libcxx_first([a[2:] for a in argv if a.startswith("-I")]):
+        return argv
     rest = [a for a in argv if a not in first]
     at = next((i for i, a in enumerate(rest) if a.startswith("-I")), 0)
     return [*rest[:at], *first, *rest[at:]]
