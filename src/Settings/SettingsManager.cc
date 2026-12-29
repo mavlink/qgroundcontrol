@@ -1,6 +1,7 @@
 #include "SettingsManager.h"
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QDir>
 #include <QtCore/QRegularExpression>
 
 #include "ADSBVehicleManagerSettings.h"

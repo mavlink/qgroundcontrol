@@ -1,5 +1,7 @@
 #include "KMLPlanDomDocument.h"
 
+#include <QtCore/QCoreApplication>
+
 #include "ComplexMissionItem.h"
 #include "FactMetaData.h"
 #include "MissionCommandTree.h"

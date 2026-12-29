@@ -4,6 +4,7 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QRegularExpressionMatch>
+#include <QtCore/QThread>
 #include <QtNetwork/QTcpSocket>
 
 #include "APMAutoPilotPlugin.h"

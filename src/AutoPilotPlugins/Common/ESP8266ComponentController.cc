@@ -1,5 +1,6 @@
 #include "ESP8266ComponentController.h"
 
+#include <QtCore/QtEndian>
 #include <QtNetwork/QHostAddress>
 
 #include "ParameterManager.h"

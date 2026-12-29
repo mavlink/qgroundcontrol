@@ -1,6 +1,7 @@
 #include "TransectStyleComplexItem.h"
 
 #include <QtCore/QJsonArray>
+#include <QtCore/QMetaMethod>
 
 #include "AppMessages.h"
 #include "FirmwarePlugin.h"

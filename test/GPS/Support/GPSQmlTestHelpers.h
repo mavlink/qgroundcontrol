@@ -10,6 +10,7 @@
 #include <QtCore/QVariantMap>
 #include <QtQml/QJSValue>
 #include <QtQml/QQmlComponent>
+#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtQuickTest/quicktest.h>

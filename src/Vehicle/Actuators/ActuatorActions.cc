@@ -1,5 +1,7 @@
 #include "ActuatorActions.h"
 
+#include <QtCore/QCoreApplication>
+
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"

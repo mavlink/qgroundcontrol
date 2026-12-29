@@ -1,5 +1,7 @@
 #include "LandingComplexItem.h"
 
+#include <QtCore/QMetaMethod>
+
 #include "AppMessages.h"
 #include "CameraSection.h"
 #include "Fact.h"

@@ -1,6 +1,7 @@
 #include "FWLandingPatternTest.h"
 
 #include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 
 #include "CameraSectionTest.h"
 #include "FixedWingLandingComplexItem.h"
