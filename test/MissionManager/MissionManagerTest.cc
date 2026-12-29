@@ -314,6 +314,24 @@ void MissionManagerTest::_testErrorAckFailureStrings()
     }
 }
 
+void MissionManagerTest::_testGuidedItemRejected()
+{
+    _initForFirmwareType(MAV_AUTOPILOT_PX4);
+    // MockLink acks with the plan type of the last transfer, so make that a mission
+    _writeItems(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ERROR, false /* shouldFail */);
+
+    // MockLink does not answer the guided MISSION_ITEM itself
+    _missionManager->writeArduPilotGuidedMissionItem(QGeoCoordinate(47.3769, 8.549444, 10), false /* altChangeOnly */);
+    QVERIFY(_missionManager->inProgress());
+    _mockLink->sendUnexpectedMissionAck(MAV_MISSION_DENIED);
+
+    QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "error", _missionManagerSignalWaitTime);
+    const QList<QVariant> signalArgs = _multiSpyMissionManager->spy("error")->takeFirst();
+    QCOMPARE(signalArgs[0].toInt(), static_cast<int>(PlanManager::VehicleAckError));
+    QCOMPARE(signalArgs[1].toString(), QStringLiteral("Vehicle did not accept guided item. Error: Not accepting any mission commands."));
+    QVERIFY(!_missionManager->inProgress());
+}
+
 void MissionManagerTest::_testDoSetActuatorParam5And6()
 {
     _initForFirmwareType(MAV_AUTOPILOT_PX4);
