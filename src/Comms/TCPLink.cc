@@ -3,9 +3,11 @@
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtNetwork/QHostInfo>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QTcpSocket>
 
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkClient.h"
 #include "QGCNetworkHelper.h"
 
 QGC_LOGGING_CATEGORY(TCPLinkLog, "Comms.TCPLink")
@@ -117,9 +119,8 @@ void TCPWorker::setupSocket()
         _socket = new QTcpSocket(this);
     }
 
-    _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
-    _socket->setSocketOption(QAbstractSocket::TypeOfServiceOption, TYPE_OF_SERVICE);
+    // Vehicles are reached directly, not through the system proxy that QGC uses for web requests
+    _socket->setProxy(QNetworkProxy::NoProxy);
 
     (void) connect(_socket, &QTcpSocket::connected, this, &TCPWorker::_onSocketConnected);
     (void) connect(_socket, &QTcpSocket::disconnected, this, &TCPWorker::_onSocketDisconnected);
@@ -213,6 +214,12 @@ void TCPWorker::writeData(const QByteArray& data)
 void TCPWorker::_onSocketConnected()
 {
     qCDebug(TCPLinkLog) << "Socket connected:" << _config->host() << _config->port();
+
+    // Qt ignores options set before the connection
+    _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    _socket->setSocketOption(QAbstractSocket::TypeOfServiceOption, TYPE_OF_SERVICE);
+    QGCNetworkHelper::enableTcpKeepAlive(*_socket);
+
     _isConnected = true;
     _errorEmitted = false;
     emit connected();
