@@ -1,7 +1,6 @@
 #include "GeoTest.h"
 
 #include <QtCore/QtNumeric>
-#include <QtGui/QVector3D>
 #include <QtTest/QTest>
 
 #include "Benchmarking.h"
@@ -324,16 +323,6 @@ void GeoTest::_dmsRoundTrip_test()
         QCOMPARE_FUZZY(result.latitude(), coord.latitude(), 3e-6);
         QCOMPARE_FUZZY(result.longitude(), coord.longitude(), 3e-6);
     }
-}
-
-void GeoTest::_convertGpsToEnu_test()
-{
-    const QGeoCoordinate coord(47.364869, 8.594398, 50.0);
-    const QVector3D enu = Geodesy::convertGpsToEnu(coord, m_origin);
-    // ENU: East, North, Up (WGS84 ellipsoidal)
-    QCOMPARE_FUZZY(enu.x(), 3497.22, 1.0);   // East
-    QCOMPARE_FUZZY(enu.y(), -1280.96, 1.0);  // North
-    QCOMPARE_FUZZY(enu.z(), 48.91, 0.1);     // Up (ellipsoidal height)
 }
 
 void GeoTest::_geodesicDistance_test()

@@ -74,18 +74,6 @@ void convertNedToGeo(double x, double y, double z, const QGeoCoordinate& origin,
 }
 
 // ============================================================================
-// ENU (East-North-Up) Local Tangent Plane
-// ============================================================================
-
-QVector3D convertGpsToEnu(const QGeoCoordinate& coord, const QGeoCoordinate& ref)
-{
-    double x, y, z;
-    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(), GeographicLib::Geocentric::WGS84());
-    ltp.Forward(coord.latitude(), coord.longitude(), coord.altitude(), x, y, z);
-    return QVector3D(x, y, z);
-}
-
-// ============================================================================
 // UTM (Universal Transverse Mercator)
 // ============================================================================
 
