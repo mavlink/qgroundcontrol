@@ -8,9 +8,10 @@
 
 QGC_LOGGING_CATEGORY(DeviceSatellitesLog, "GPS.Positioning.DeviceSatellites")
 
-DeviceSatellites::DeviceSatellites(GPSSourceHealth* health, QObject* parent)
+DeviceSatellites::DeviceSatellites(GPSSourceHealth* health, RuntimeScheduler* scheduler, QObject* parent)
     : QObject(parent)
     , _health(health)
+    , _expiryTask(scheduler, this)
 {}
 
 DeviceSatellites::~DeviceSatellites()
@@ -74,12 +75,15 @@ void DeviceSatellites::_satellitesInUseUpdated(const QList<QGeoSatelliteInfo>& s
     _summary.used = static_cast<int>(satellites.size());
     // Follows the satellites in view. A stopped source may still deliver a report it had queued.
     if (_active) {
+        // Device positions can continue as network estimates when satellite reports stop.
+        _expiryTask.schedule(REPORT_TIMEOUT, [this]() { _clear(); });
         _health->updateSatellites(_summary);
     }
 }
 
 void DeviceSatellites::_clear()
 {
+    _expiryTask.cancel();
     _summary = {};
     _health->updateSatellites(_summary);
 }

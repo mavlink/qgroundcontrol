@@ -58,7 +58,7 @@ PositionManager::PositionManager(QObject* parent, RuntimeScheduler* scheduler)
     , _recoveryTask(_scheduler, this)
     , _lastKnownExpiryTask(_scheduler, this)
     , _deviceHealth(new GPSSourceHealth(this, _scheduler))
-    , _deviceSatellites(new DeviceSatellites(_deviceHealth, this))
+    , _deviceSatellites(new DeviceSatellites(_deviceHealth, _scheduler, this))
 {
     qCDebug(PositionManagerLog) << this;
     connect(_deviceHealth, &GPSSourceHealth::positionChanged, this, [this]() { _update(SelectedSource::Internal); });
