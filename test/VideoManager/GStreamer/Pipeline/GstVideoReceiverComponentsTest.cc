@@ -335,6 +335,11 @@ void GstVideoReceiverComponentsTest::_testStatsProbeCountsRtpPackets()
     const GStreamer::GstElementPtr source = GStreamer::adoptFloating(gst_bin_new(nullptr));
     const GStreamer::GstPadPtr pad = GStreamer::adoptFloating(gst_pad_new("src", GST_PAD_SRC));
     QVERIFY(gst_pad_set_active(pad.get(), TRUE));
+    // Without a peer the pad only stores these. Data that arrives before them makes GStreamer warn.
+    GstSegment segment;
+    gst_segment_init(&segment, GST_FORMAT_TIME);
+    (void) gst_pad_push_event(pad.get(), gst_event_new_stream_start("qgc-rtp"));
+    (void) gst_pad_push_event(pad.get(), gst_event_new_segment(&segment));
     const auto push = [&pad](GstBuffer* packet) { return gst_pad_push(pad.get(), packet); };
 
     // The RTP packets received and lost that a sample hands the meter.

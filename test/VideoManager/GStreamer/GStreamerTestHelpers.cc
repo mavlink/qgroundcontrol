@@ -20,6 +20,7 @@
 #include "GStreamer.h"
 #include "GStreamerDecoderRanks.h"
 #include "GStreamerEnvironment.h"
+#include "GStreamerLogging.h"
 #include "GstSourceFactory.h"
 
 namespace {
@@ -110,6 +111,8 @@ QString initGStreamer()
     if (gst_is_initialized()) {
         return {};
     }
+    // Else GStreamer's own warnings go to stderr, where strict log checking doesn't see them
+    GStreamer::redirectGLibLogging();
     (void) GStreamer::Environment::prepareEnvironment();
 
     GError* error = nullptr;
