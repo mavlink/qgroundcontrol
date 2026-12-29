@@ -14,8 +14,9 @@
 
 class QNetworkReply;
 
-/// The map types whose server answered that it was asked too often (HTTP 429), or that it is unavailable for a time
-/// it named (HTTP 503 with Retry-After). Whatever fetches tiles tells of the replies it gets (replyFinished), and
+/// The map servers that answered that they were asked too often (HTTP 429), or that they are unavailable for a time
+/// they named (HTTP 503 with Retry-After). All map types of a provider share its server, and so a pause.
+/// Whatever fetches tiles tells of the replies it gets (replyFinished), and
 /// asks before each request (hold), so that no part of QGroundControl goes on asking a server that wants quiet.
 ///
 /// A pause is as long as the server's Retry-After, or kDefaultPause, within kMinPause and kMaxPause. One that follows
@@ -80,10 +81,12 @@ private:
         QList<Held> held;                   ///< in the order they were held
     };
 
-    void _schedule(const QString& mapType, std::chrono::microseconds delay);
-    void _releaseNext(const QString& mapType);
+    /// The provider in the name of \a mapType, which is "<provider> <type>"
+    static QString _serverOf(const QString& mapType);
+    void _schedule(const QString& server, std::chrono::microseconds delay);
+    void _releaseNext(const QString& server);
     static std::optional<std::chrono::seconds> _retryAfter(const QNetworkReply* reply);
 
     RuntimeScheduler* const _scheduler;
-    QHash<QString, Pause> _pauses;
+    QHash<QString, Pause> _pauses;  ///< by server (_serverOf)
 };

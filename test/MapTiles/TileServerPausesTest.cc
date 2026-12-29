@@ -13,6 +13,7 @@ namespace {
 using std::chrono::seconds;
 
 const QString kPausedMapType = QStringLiteral("Bing Road");
+const QString kMapTypeOfSameServer = QStringLiteral("Bing Hybrid");
 
 /// Tells \a pauses of an answer with \a httpStatus, which is an error from 400 on
 bool tellOfAnswer(TileServerPauses& pauses, int httpStatus, const QByteArray& retryAfter = QByteArray())
@@ -64,6 +65,7 @@ void TileServerPausesTest::_testPauseLength()
     }
 
     QCOMPARE(pauses.paused(kPausedMapType), pauseExpected);
+    QCOMPARE(pauses.paused(kMapTypeOfSameServer), pauseExpected);
     QVERIFY(!pauses.paused(QStringLiteral("Google Satellite")));
     if (pauseExpected) {
         QVERIFY(scheduler.advanceBy(seconds{pauseSeconds} - std::chrono::milliseconds{1}));
@@ -100,7 +102,7 @@ void TileServerPausesTest::_testHeldRequestsTakeTurns()
         QObject gone;
         QVERIFY(pauses.hold(kPausedMapType, &gone, ask(QStringLiteral("of an object that is gone"))));
     }
-    QVERIFY(pauses.hold(kPausedMapType, this, ask(QStringLiteral("second"))));
+    QVERIFY(pauses.hold(kMapTypeOfSameServer, this, ask(QStringLiteral("second"))));
     QVERIFY(asked.isEmpty());
 
     QVERIFY(scheduler.advanceBy(seconds{5}));
