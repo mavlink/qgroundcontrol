@@ -46,6 +46,7 @@ target_link_libraries(
     PRIVATE
         GeographicLib::GeographicLib
         QGCLoggingCategory
+        QGCNetworkClient
 )
 
 foreach(directory Common NMEA RTCM Transport Protocols)

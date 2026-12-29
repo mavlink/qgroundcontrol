@@ -587,6 +587,9 @@ void NTRIPManagerTest::_retryAfterCorrections_data()
     QTest::addColumn<NTRIPError>("code");
     QTest::newRow("missing-mountpoint") << NTRIPError::InvalidMountpoint;
     QTest::newRow("invalid-stream") << NTRIPError::InvalidStream;
+    QTest::newRow("login-refused") << NTRIPError::AuthFailed;
+    QTest::newRow("request-rejected") << NTRIPError::RequestRejected;
+    QTest::newRow("tls-failure") << NTRIPError::SslError;
 }
 
 void NTRIPManagerTest::_retryAfterCorrections()

@@ -290,7 +290,11 @@ void GPSGoldenTranscriptTest::_nmeaMatchesPassive()
         if (decodersFor(file.name) != QStringList{QStringLiteral("passive"), QStringLiteral("trimble")}) {
             continue;
         }
-        const QString expected = decode(*passive, file.bytes);
+        QString expected = decode(*passive, file.bytes);
+        if (decoder->type == GPSType::femto) {
+            // QGC has a Femto receiver report ellipsoid heights, which it marks with a zero separation.
+            expected.replace(QStringLiteral("msl=0.0000 ellipsoid=0.0000"), QStringLiteral("msl=nan ellipsoid=0.0000"));
+        }
         const QString actual = decode(*decoder, file.bytes);
         QVERIFY2(actual == expected, qPrintable(difference(family + u' ' + file.name, expected, actual)));
         ++compared;

@@ -250,6 +250,29 @@ void GPSReceiverConnectionPolicyTest::_expiredDetectionHistory()
     QCOMPARE(harness.worker()->capturedConfig().preferred.baud, 0u);
 }
 
+void GPSReceiverConnectionPolicyTest::_refusedConsentPausesRetries()
+{
+    auto configuration = receiverConfiguration(gpsReceiverManufacturerForType(GPSType::quectel));
+    useTcp(configuration);
+    PolicyHarness harness(configuration);
+    auto& receiver = harness.receiver;
+    harness.update();
+    QCOMPARE(harness.attempts(), 1);
+    // Only the user can allow the change, and automatic attempts never pass that on.
+    _failSession(harness.worker(), GPSConnectionError::ConsentRequired, QStringLiteral("did not accept configuration"), QStringLiteral("LG290P role mismatch"));
+    QVERIFY2(receiver.errorMessage().contains(QStringLiteral("connect manually and allow flash save and restart")), qPrintable(receiver.errorMessage()));
+    QVERIFY(!receiver.surveyDecisionRequired());
+    QVERIFY(!receiver.reconnecting());
+    QVERIFY(!_retryPending(receiver));
+    QVERIFY(harness.scheduler.advanceBy(std::chrono::minutes(1)));
+    harness.update();
+    QCOMPARE(harness.attempts(), 1);
+
+    receiver.setPersistentChangesAllowed(true);
+    QVERIFY(receiver.connectReceiver());
+    QVERIFY(harness.worker()->capturedConfig().allowPersistentChanges);
+}
+
 void GPSReceiverConnectionPolicyTest::_retainedSurveyPausesRetries()
 {
     auto configuration = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);

@@ -35,6 +35,10 @@ public:
 
     void setRTCMEnabled(bool enabled) { _rtcmEnabled = enabled; }
 
+    /// For a receiver told to use a geoid separation of zero, so that it reports heights above the ellipsoid as ones
+    /// above mean sea level. The latter are then unknown.
+    void setZeroSeparationIsEllipsoidal(bool ellipsoidal) { _zeroSeparationIsEllipsoidal = ellipsoidal; }
+
     /// The whole frame handling: publishes an RTCM3 frame, or decodes a line or sentence as standard NMEA, then with
     /// @a vendor, which takes the line and returns its updates, and publishes what the line completed.
     template <typename Vendor>
@@ -81,6 +85,7 @@ private:
     GPSReceiveUpdates _finishLine(GPSReceiveUpdates updates, GPSDecodeContext& context);
 
     void _publishSatellites(GPSDecodeContext& context);
+    void _applyNavigationEpoch(const NMEA::NavigationEpoch& epoch, GPSDecodeContext& context);
 
     GPSDecodedPosition _position;
     NMEA::SatelliteAssembler _satelliteAssembler;
@@ -89,4 +94,5 @@ private:
     NMEA::NavigationEpochAssembler _navigationAssembler;
     Navigation _navigation = Navigation::StandardNMEA;
     bool _rtcmEnabled = true;
+    bool _zeroSeparationIsEllipsoidal = false;
 };

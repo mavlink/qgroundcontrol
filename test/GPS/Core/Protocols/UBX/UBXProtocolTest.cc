@@ -1723,6 +1723,20 @@ void independentNavigation(GPSTestClock& clock)
     }
 }
 
+void invalidPosition(GPSTestClock& clock)
+{
+    for (const bool invalid : {false, true}) {
+        NavigationDecoder decoder(clock);
+        auto pvt = ubxFix3D();
+        pvt[78] = invalid ? 0x01 : 0;
+        decoder->consume(ubxFrame(Msg::NAV_PVT.value(), pvt));
+        decoder->consume(endEpoch(0));
+        QCOMPARE(decoder.count<GPSDecodedPosition>(), 1);
+        QCOMPARE(std::isnan(decoder.position.navigation.latitudeDegrees), invalid);
+        QCOMPARE(std::isnan(decoder.position.navigation.horizontalAccuracyMeters), invalid);
+    }
+}
+
 void independentSurvey(GPSTestClock& clock)
 {
     NavigationDecoder decoder(clock);
@@ -1999,6 +2013,8 @@ void silentIdleZed(GPSTestClock& clock)
         QVERIFY(!inspection.duration && !inspection.meanAccuracyMeters && !inspection.limits);
         QVERIFY(!f.driver.receiverReady());
         if (idle) {
+            // It stays silent once the time mode is off, before the survey starts.
+            model.surveyReplies = {SurveyReply::Silent};
             QVERIFY(f.configure());
             QCOMPARE(model.starts, 1);
         } else {
@@ -2171,6 +2187,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"fixture-sequences", independentSequences},
     {"fixture-integrity", independentIntegrity},
     {"fixture-navigation", independentNavigation},
+    {"invalid-position", invalidPosition},
     {"fixture-survey", independentSurvey},
     {"fixture-base-commands", independentBaseCommands},
     {"fixture-navigation-epochs", navigationEpochs},

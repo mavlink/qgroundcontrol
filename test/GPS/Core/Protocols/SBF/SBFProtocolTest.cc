@@ -129,6 +129,11 @@ void epochMetadata(GPSTestClock& clock)
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), UINT32_MAX)), GPSReceiveUpdates{});
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 4000, UINT16_MAX)), GPSReceiveUpdates{});
     QCOMPARE(sbf.reports<GPSDecodedPosition>().size(), 3);
+    // An earlier time is a late block at first, then a receiver that set its clock back.
+    const auto earlier = sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 500);
+    QVERIFY(!sbf->consume(earlier).testFlag(GPSReceiveUpdate::Position));
+    clock.advanceBy(5s);
+    QVERIFY(sbf->consume(earlier).testFlag(GPSReceiveUpdate::Position));
 }
 
 void invalidCoordinates(GPSTestClock& clock)

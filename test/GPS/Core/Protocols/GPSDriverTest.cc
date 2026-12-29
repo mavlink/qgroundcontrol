@@ -769,6 +769,8 @@ void GPSDriverTest::_setUpPosition()
     // It only prepares the receiver, for a passive session to listen to.
     QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::InvalidArgument);
     QCOMPARE(receiver.resetCommands, 0);
+    // Without a navigation restart, a former base can go on reporting its old site.
+    QCOMPARE(receiver.gnssRestartedAt.has_value(), timeMode && error.isEmpty());
     QVERIFY(receiver.wireValid);
     if (model == UBXReceiverModel::Receiver::M8PBase) {
         verifyExpectedLogMessage();

@@ -14,7 +14,7 @@ enum class GPSFrameKind : uint8_t
 {
     RTCM3 = 0x01,         ///< 0xD3 frames with a valid CRC-24Q.
     UBX = 0x02,           ///< u-blox 0xB5 0x62 frames with a valid Fletcher checksum.
-    SBF = 0x04,           ///< Septentrio "$@" block candidates, up to the first 110 bytes; the decoder checks the CRC.
+    SBF = 0x04,           ///< Septentrio "$@" block candidates, up to the first 256 bytes; the decoder checks the CRC.
     NMEASentence = 0x08,  ///< '$' to a valid "*hh" checksum, without a line ending.
     ASCIILine = 0x10,     ///< Printable lines up to CR/LF, without the terminator; the decoder checks checksums.
 };

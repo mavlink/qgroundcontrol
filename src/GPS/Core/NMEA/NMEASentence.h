@@ -103,6 +103,7 @@ constexpr unsigned MAX_VALUE = SIMULATION;
 namespace FixDimension {
 
 constexpr unsigned NO_FIX = 1;
+constexpr unsigned TWO_D = 2;
 constexpr unsigned THREE_D = 3;
 
 }  // namespace FixDimension

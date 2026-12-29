@@ -151,12 +151,8 @@ void NTRIPHttpSession::_establish()
     qCDebug(NTRIPHttpSessionLog) << "Socket connected"
                                  << "local" << _socket->localAddress().toString() << ":" << _socket->localPort() << "-> peer" << _socket->peerAddress().toString() << ":"
                                  << _socket->peerPort();
-    // Qt ignores socket options set before the native socket exists.
-    _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
     // No application traffic is expected while a VRS caster waits for the first position.
-    _socket->setSocketOption(QAbstractSocket::KeepAliveIdleOption, 30);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveIntervalOption, 10);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveCountOption, 3);
+    QGCNetworkHelper::enableTcpKeepAlive(*_socket);
     _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     if (const QString pin = std::exchange(_newPin, {}); !pin.isEmpty()) {
         // A repeated request finds the certificate pinned.

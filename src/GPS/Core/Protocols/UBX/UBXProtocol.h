@@ -148,6 +148,8 @@ private:
 
     [[nodiscard]] bool _baseStationUnsupported() const;
     bool _readSurvey(GPSCommandChannel& channel);
+    /// Whether a receiver that left the survey poll unanswered is known to have no survey.
+    bool _silentSurveyIsIdle(GPSCommandChannel& channel);
     bool _handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud);
     bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
     std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);

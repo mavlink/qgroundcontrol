@@ -3,6 +3,7 @@
 #include <QtCore/QString>
 #include <QtNetwork/QSslConfiguration>
 
+class QAbstractSocket;
 class QObject;
 class QNetworkAccessManager;
 class QNetworkRequest;
@@ -23,5 +24,9 @@ QSslConfiguration createSslConfig();
 
 QNetworkAccessManager* createNetworkManager(QObject* parent = nullptr);
 void configureProxy(QNetworkAccessManager* manager);
+
+/// Probes an idle connection, so that a peer that vanished is noticed after about a minute. Qt ignores socket options set
+/// before the connection.
+void enableTcpKeepAlive(QAbstractSocket& socket);
 
 }  // namespace QGCNetworkHelper

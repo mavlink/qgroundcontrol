@@ -177,13 +177,19 @@ ColumnLayout {
         HoverHandler {
             id: hover
 
+            // A touch would hover too, and clear the cursor when it ends.
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
             onPointChanged: if (hovered) root.cursorMoved(root._agoAt(point.position.x))
             onHoveredChanged: if (!hovered) root.cursorMoved(-1)
         }
 
         TapHandler {
             acceptedDevices: PointerDevice.TouchScreen
-            onTapped: eventPoint => root.cursorMoved(root._agoAt(eventPoint.position.x))
+            onTapped: eventPoint => {
+                const ago = root._agoAt(eventPoint.position.x)
+                const onCursor = root.cursorAgo >= 0 && Math.abs(ago - root.cursorAgo) * plot.width < root.seconds * ScreenTools.defaultFontPixelWidth * 2
+                root.cursorMoved(onCursor ? -1 : ago)
+            }
         }
     }
 

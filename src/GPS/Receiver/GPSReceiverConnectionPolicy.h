@@ -54,7 +54,7 @@ public:
 
     /// Connects the saved receiver at the user's request and resumes automatic connection.
     bool connectConfigured(GPSReceiverConnectionOptions options);
-    /// Stops automatic retries while the operator decides what to do with a retained survey.
+    /// Stops automatic connection until the user connects again, as when only they can decide how to go on.
     void pause();
     /// Disconnects at the user's request and pauses automatic connection.
     void disconnectConfigured();

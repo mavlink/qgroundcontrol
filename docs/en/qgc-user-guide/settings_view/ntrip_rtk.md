@@ -103,8 +103,8 @@ Each entry shows the details the caster provides, including carrier frequencies,
 QGC warns about incompatible formats and unsupported Digest authentication.
 You can still select a stream if the listing is out of date.
 
-QGC stops retrying if the caster redirects the request or cannot find the requested stream.
-If the stream previously delivered corrections, QGC retries it in case it is temporarily offline.
+QGC stops retrying if the caster rejects your login, refuses or redirects the request, or cannot find the requested stream, or if its certificate is not accepted.
+If the stream previously delivered corrections, QGC keeps retrying in these cases too, because the caster may only be unavailable for a while.
 QGC also stops after 100 failed retries in a row, unless it has received corrections since you started the connection.
 
 ## Saved casters
@@ -137,7 +137,7 @@ The panel also warns when no backup is available.
 QGC skips profiles that match the primary connection, incomplete profiles, and profiles that allow a self-signed certificate without a saved pin.
 For identical backup connections, QGC uses the first profile in the list. Different accounts and mountpoints remain separate choices.
 To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
-If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
+If the primary caster rejects your login before it has delivered corrections, QGC stops so you can correct it. QGC skips a backup that does so until you update that profile or reconnect.
 
 ## GGA position reporting
 

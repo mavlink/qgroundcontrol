@@ -195,7 +195,7 @@ public:
     GPSSolutionHistory* solutionHistory() const { return _solutionHistory; }
 
     bool hasReceiver() const override;
-    /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
+    /// Disconnect also cancels a pending restart, and pending retries for saved and automatically discovered receivers.
     bool canDisconnect() const;
 
     bool bluetoothSupported() const;
@@ -353,6 +353,8 @@ private:
     GPSReceiverMemory _memory(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action, bool setUpPosition = false);
     void _restart(bool setUpPosition);
+    /// Connects for a pending restart once every ended session has released its connection.
+    void _connectOnceReleased(bool setUpPosition);
     /// The session's configuration; empty when it is rejected, with the reason as the error.
     [[nodiscard]] std::optional<GPSReceiverConfig> _validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, GPSReceiverConnectionOptions options,
                                                                     const QString& endpoint, const QString& serialDevice = {});

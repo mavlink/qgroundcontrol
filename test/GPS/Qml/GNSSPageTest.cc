@@ -100,6 +100,20 @@ void GNSSPageTest::_chartsReceiverHistory()
     QVERIFY(QMetaObject::invokeMethod(chart, "cursorMoved", Q_ARG(double, 60.)));
     QCOMPARE(fixture.value("gnssSatellitesChart"), QStringLiteral("7"));
     QVERIFY(fixture.value("gnssFixChart").contains(QStringLiteral("3D Lock")));
+    QVERIFY(QMetaObject::invokeMethod(chart, "cursorMoved", Q_ARG(double, -1.)));
+
+    // A tap marks the time until it is tapped again.
+    QVERIFY(fixture.window.waitForPolish());
+    QPointingDevice* const touchScreen = QTest::createTouchDevice();
+    const auto tapStart = [&fixture, chart, touchScreen]() {
+        const QPoint point = chart->mapToScene(QPointF(1, chart->height() / 2)).toPoint();
+        QTest::touchEvent(fixture.window.window(), touchScreen).press(0, point);
+        QTest::touchEvent(fixture.window.window(), touchScreen).release(0, point);
+    };
+    tapStart();
+    QTRY_VERIFY_WITH_TIMEOUT(chart->property("cursorAgo").toReal() > 60, TestTimeout::shortMs());
+    tapStart();
+    QTRY_COMPARE_WITH_TIMEOUT(chart->property("cursorAgo").toReal(), -1., TestTimeout::shortMs());
 
     QVERIFY(QMetaObject::invokeMethod(visibleItems(fixture.root(), "gnssClearHistory").first(), "click"));
     QCOMPARE(visibleItems(fixture.root(), "gnssNoHistory").size(), 1);

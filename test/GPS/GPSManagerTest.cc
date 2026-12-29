@@ -747,6 +747,18 @@ void GPSManagerTest::_startBaseAtSite()
     QTRY_COMPARE(pair.baseWorkers.count(), 5);
     QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
     QCOMPARE(failures.size(), 2);
+
+    // A base that has started can lose its connection later, which does not mean that the receiver cannot be one.
+    pair.baseWorkers.current()->ready();
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 6);
+    pair.baseWorkers.current()->ready();
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    pair.baseWorkers.current()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QVERIFY(!pair.manager.receiver()->hasReceiver());
+    QCOMPARE(failures.size(), 2);
 }
 
 void GPSManagerTest::_vehicleGpsTracking()

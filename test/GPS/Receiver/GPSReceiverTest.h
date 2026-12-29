@@ -54,6 +54,7 @@ private slots:
     void _passiveInputStatus();
     void _canSetUpPosition_data();
     void _canSetUpPosition();
+    void _restartWaitsForEndedSessions();
     void _setsUpPositionOnce();
     void _openFailureNamesCause();
     void _outputOverflowWarning_data();

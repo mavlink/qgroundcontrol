@@ -18,6 +18,7 @@ class GPSReceiverConnectionPolicyTest : public UnitTest
 private slots:
     void _detectionHistory();
     void _expiredDetectionHistory();
+    void _refusedConsentPausesRetries();
     void _retainedSurveyPausesRetries();
     void _connectionDiagnostics();
     void _switchReceiverClearsDiagnostics();

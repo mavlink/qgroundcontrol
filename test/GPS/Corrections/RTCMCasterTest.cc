@@ -29,11 +29,11 @@ QByteArray casterRequest(const QByteArray& mountpoint, bool version2, const QStr
     return request + "User-Agent: NTRIP Rover/1.0\r\n\r\n";
 }
 
-std::unique_ptr<QTcpSocket> connectTo(const RTCMCaster& caster, const QByteArray& request = {})
+std::unique_ptr<QTcpSocket> connectTo(const RTCMCaster& caster, const QByteArray& request = {}, const QString& host = QStringLiteral("127.0.0.1"))
 {
     auto client = std::make_unique<QTcpSocket>();
     client->setProxy(QNetworkProxy::NoProxy);
-    client->connectToHost(QHostAddress::LocalHost, caster.port());
+    client->connectToHost(QHostAddress(host), caster.port());
     if (!client->waitForConnected(TestTimeout::mediumMs())) {
         return nullptr;
     }
@@ -54,8 +54,10 @@ void RTCMCasterTest::_answersRequests_data()
     QTest::addColumn<bool>("sourceTable");
     QTest::addColumn<bool>("streams");
     QTest::addColumn<NTRIPError>("error");
-    const auto stream = [](const char* name, const QByteArray& request, std::optional<NTRIPError> error = {}) {
-        QTest::newRow(name) << request << false << !error << error.value_or(NTRIPError::Unknown);
+    QTest::addColumn<QString>("host");
+    const QString localhost = QStringLiteral("127.0.0.1");
+    const auto stream = [&localhost](const char* name, const QByteArray& request, std::optional<NTRIPError> error = {}) {
+        QTest::newRow(name) << request << false << !error << error.value_or(NTRIPError::Unknown) << localhost;
     };
     NTRIPConnectionConfig ownConnection;
     ownConnection.host = QStringLiteral("localhost");
@@ -72,8 +74,12 @@ void RTCMCasterTest::_answersRequests_data()
     stream("not-a-request", "SOURCE pass /QGC\r\n\r\n", NTRIPError::RequestRejected);
     stream("too-long", QByteArray(RTCMCaster::MAX_REQUEST_BYTES, 'x'), NTRIPError::RequestRejected);
     stream("own-client", own, NTRIPError::RequestRejected);
-    QTest::newRow("source-table-1") << casterRequest({}, false, QString()) << true << false << NTRIPError::Unknown;
-    QTest::newRow("source-table-2") << casterRequest({}, true, QString()) << true << false << NTRIPError::Unknown;
+#ifdef Q_OS_LINUX
+    // Debian names the computer itself 127.0.1.1, and the client's end is still 127.0.0.1.
+    QTest::newRow("own-client-by-host-name") << own << false << false << NTRIPError::RequestRejected << QStringLiteral("127.0.1.1");
+#endif
+    QTest::newRow("source-table-1") << casterRequest({}, false, QString()) << true << false << NTRIPError::Unknown << localhost;
+    QTest::newRow("source-table-2") << casterRequest({}, true, QString()) << true << false << NTRIPError::Unknown << localhost;
 }
 
 void RTCMCasterTest::_answersRequests()
@@ -82,11 +88,12 @@ void RTCMCasterTest::_answersRequests()
     QFETCH(bool, sourceTable);
     QFETCH(bool, streams);
     QFETCH(NTRIPError, error);
+    QFETCH(QString, host);
     QVERIFY(!request.isEmpty());
 
     RTCMCaster caster;
     QVERIFY(caster.start(0, PASSWORD));
-    const auto client = connectTo(caster, request);
+    const auto client = connectTo(caster, request, host);
     QVERIFY(client);
     const QByteArray frame = GPSTest::rtcmMessage(1077, 30);
     if (streams) {

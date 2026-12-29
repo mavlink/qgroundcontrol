@@ -14,6 +14,8 @@ private slots:
     void _vdopEpoch_data();
     void _vdopEpoch();
     void _gsaHdopFallback();
+    void _fixDimension_data();
+    void _fixDimension();
     void _gnsEpoch_data();
     void _gnsEpoch();
     void _gnsTalkers_data();

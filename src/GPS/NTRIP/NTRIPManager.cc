@@ -25,13 +25,13 @@ bool isRetryable(NTRIPError error, bool streamServed)
     switch (error) {
     case NTRIPError::InvalidStream:
     case NTRIPError::InvalidMountpoint:
-        // A previously working mountpoint may only be offline. Repeated requests for a typo can get a client banned.
-        return streamServed;
     case NTRIPError::AuthFailed:
-    case NTRIPError::InvalidConfig:
     case NTRIPError::RequestRejected:
-    // TLS failures recur the same way until the user changes the TLS settings.
     case NTRIPError::SslError:
+        // A caster that served this stream may only be offline, still hold the dropped session of a single-session
+        // account, or be out of reach behind a proxy. Repeated requests with a wrong setting can get a client banned.
+        return streamServed;
+    case NTRIPError::InvalidConfig:
         return false;
     default:
         return true;

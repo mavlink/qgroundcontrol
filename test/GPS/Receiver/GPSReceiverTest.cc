@@ -1620,6 +1620,27 @@ void GPSReceiverTest::_canSetUpPosition()
     QCOMPARE(worker->stopped(), expected);
 }
 
+void GPSReceiverTest::_restartWaitsForEndedSessions()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto& workers = harness.workers;
+    QVERIFY(connectOverTcp(receiver));
+    // The user disconnects, and the restart comes while that session still holds the connection.
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.canDisconnect());
+    receiver.restart();
+    QCOMPARE(workers.count(), 1);
+    QVERIFY(receiver.canDisconnect());
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.canDisconnect());
+
+    receiver.restart();
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QVERIFY(receiver.hasReceiver());
+}
+
 void GPSReceiverTest::_setsUpPositionOnce()
 {
     ScriptedGPSReceiver harness;
@@ -1649,6 +1670,10 @@ void GPSReceiverTest::_setsUpPositionOnce()
     workers.current()->ready();
     workers.current()->input(GPSInputProblem::NoData);
     QVERIFY(receiver.errorMessage().startsWith(QStringLiteral("Could not set up the receiver to report its position: No u-blox receiver answered at 38400 baud.\n")));
+    GPSPositionReport fix;
+    fix.navigation.fixType = GPSFixQuality::Fix3D;
+    workers.current()->position(fix);
+    QVERIFY(!receiver.errorMessage().contains(QStringLiteral("Could not set up")));
     workers.current()->input(GPSInputProblem::None);
     QVERIFY(receiver.errorMessage().isEmpty());
 

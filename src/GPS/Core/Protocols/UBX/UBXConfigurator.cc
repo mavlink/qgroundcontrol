@@ -157,19 +157,25 @@ bool Protocol::_readSurvey(GPSCommandChannel& channel)
         return false;
     }
     const auto result = channel.awaitReply([this] { return _surveyStatus ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Pending; });
-    // ZED-F9P HPG 1.13 can leave NAV-SVIN unanswered in navigation mode. Require independent
-    // confirmation from RAM before treating it as idle. A survey, fixed mode or missing reply stays protected.
-    if (result.outcome == GPSCommandOutcome::TimedOut && _identity.model == "ZED-F9P" && _identity.firmware == "HPG 1.13" && _identity.protocol27) {
-        const auto mode = _readValues(channel, {"UBX-CFG-VALGET disabled time mode", Plan::CONFIG_TIMEOUT}, SURVEY_KEYS);
-        if (mode.succeeded() && _controller.readback().values[0].value == 0 && !_surveyStatus) {
-            return true;
-        }
+    if (result.outcome == GPSCommandOutcome::TimedOut && _silentSurveyIsIdle(channel)) {
+        return true;
     }
     if (!result.succeeded()) {
         channel.failControl(QStringLiteral("Could not verify u-blox survey status before configuration"));
         return false;
     }
     return true;
+}
+
+bool Protocol::_silentSurveyIsIdle(GPSCommandChannel& channel)
+{
+    // ZED-F9P HPG 1.13 can leave NAV-SVIN unanswered in navigation mode. Require independent
+    // confirmation from RAM before treating it as idle. A survey, fixed mode or missing reply stays protected.
+    if (_surveyStatus || !_identity.protocol27 || _identity.model != "ZED-F9P" || _identity.firmware != "HPG 1.13") {
+        return false;
+    }
+    const auto mode = _readValues(channel, {"UBX-CFG-VALGET disabled time mode", Plan::CONFIG_TIMEOUT}, SURVEY_KEYS);
+    return mode.succeeded() && _controller.readback().values[0].value == 0 && !_surveyStatus;
 }
 
 bool Protocol::_handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud)
@@ -405,7 +411,7 @@ bool Protocol::_configurePositionOutput(GPSCommandChannel& channel)
         return false;
     }
     if (_readSetting(channel, Cfg::TMODE_MODE.id, "time mode").value_or(0) != 0) {
-        if (!_disableTimeMode(channel)) {
+        if (!_disableTimeMode(channel) || !_restartNavigation(channel)) {
             return false;
         }
         (void) _transactValset(channel, Plan::disableRTCMOutput());
@@ -564,8 +570,11 @@ bool Protocol::_waitForSurveyStop(GPSCommandChannel& channel)
         }
     }
     if (!stopped()) {
-        qCWarning(UBXProtocolLog) << "Time mode did not stop";
         channel.finishCommand(GPSCommandOutcome::TimedOut);
+        if (_silentSurveyIsIdle(channel)) {
+            return true;
+        }
+        qCWarning(UBXProtocolLog) << "Time mode did not stop";
         return false;
     }
     channel.finishCommand(GPSCommandOutcome::ReadbackVerified);
