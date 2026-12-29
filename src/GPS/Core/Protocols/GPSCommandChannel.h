@@ -178,9 +178,6 @@ public:
     /// As above, also resolved by @a reply from each text reply a decoder offers.
     GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSTextMatcher reply) { return _transact(std::move(step), bytes, std::move(reply)); }
 
-    /// As above, also resolved by @a reply from each dispatched frame.
-    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSFrameMatcher reply) { return _transact(std::move(step), bytes, std::move(reply)); }
-
     /// As above, for one command of a sequence: its step, bytes and text reply, or its raw reply matched in the
     /// received bytes.
     GPSConfigurationEvidence transact(const GPSCommandSequence::Command& command);
@@ -231,7 +228,7 @@ private:
     friend class GPSDecodeContext;
     friend class GPSProtocolRuntime;
 
-    using ReplyMatcher = std::variant<std::monostate, GPSRawAckMatcher*, GPSTextMatcher, GPSFrameMatcher>;
+    using ReplyMatcher = std::variant<std::monostate, GPSRawAckMatcher*, GPSTextMatcher>;
 
     explicit GPSCommandChannel(GPSProtocolRuntime& runtime);
 
@@ -262,7 +259,6 @@ private:
     void _clearReply();
     void _resetError();
     void _offerText(std::string_view reply);
-    void _offerFrame(const GPSFrame& frame);
     void _offerRaw(std::span<const uint8_t> bytes);
 
     GPSProtocolRuntime& _runtime;

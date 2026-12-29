@@ -24,7 +24,7 @@ namespace {
 
 using Source = NTRIPGgaReporter::PositionSource;
 
-constexpr char kGgaProviderLog[] = "GPS.NTRIPGgaProvider";
+constexpr char kGgaProviderLog[] = "GPS.NTRIPGgaReporter";
 
 }  // namespace
 

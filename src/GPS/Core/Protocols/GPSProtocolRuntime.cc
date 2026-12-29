@@ -160,7 +160,6 @@ QString GPSProtocolRuntime::identity() const
 void GPSProtocolRuntime::frame(const GPSFrame& frame)
 {
     _context.markUpdates(_protocol->onFrame(frame, _context));
-    _channel._offerFrame(frame);
 }
 
 void GPSProtocolRuntime::_commandFinished(const GPSConfigurationEvidence& result)

@@ -76,8 +76,9 @@ QGCGroupBox {
         }
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "ntripDisconnectButton"
+        Layout.fillWidth: false
         text:       qsTr("Disconnect")
         visible:    root._isActive && root._status === NTRIPManager.Error
         onClicked:  root.enabledFact.rawValue = false

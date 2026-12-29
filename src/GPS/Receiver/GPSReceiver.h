@@ -82,12 +82,8 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(QString                     activeEndpoint           READ activeEndpoint                                             NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     receiverIdentity         READ receiverIdentity                                           NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(QString                     detectedReceiver         READ detectedReceiver                                           NOTIFY receiverChanged                 FINAL)
-    Q_PROPERTY(bool                        reconnecting             READ reconnecting                                               NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(GPSReceiverDiagnostics      diagnostics              READ diagnostics                                                NOTIFY diagnosticsChanged              FINAL)
     Q_PROPERTY(GPSReceiverPresentation     activePresentation       READ activePresentation                                         NOTIFY receiverChanged                 FINAL)
-    Q_PROPERTY(RTKSettings::ReceiverRole   activeRole               READ activeRole                                                 NOTIFY receiverChanged                 FINAL)
-    /// The active receiver's RTCM output is a correction source.
-    Q_PROPERTY(bool                        forwardingCorrections    READ forwardingCorrections                                      NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(bool                        surveyDecisionRequired  READ surveyDecisionRequired                                    NOTIFY receiverChanged                 FINAL)
     Q_PROPERTY(bool                        surveyIdentityUnverified READ surveyIdentityUnverified                                  NOTIFY receiverChanged                 FINAL)
     /// The one-use permission to write receiver flash, for the configuration currently selected.

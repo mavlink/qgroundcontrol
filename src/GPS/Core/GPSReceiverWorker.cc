@@ -11,7 +11,7 @@
 #include "MonotonicClock.h"
 #include "QGCLoggingCategory.h"
 
-QGC_LOGGING_CATEGORY(GPSReceiverWorkerLog, "GPS.Receiver.GPSProvider")
+QGC_LOGGING_CATEGORY(GPSReceiverWorkerLog, "GPS.Receiver.GPSReceiverWorker")
 
 GPSReceiverWorker::GPSReceiverWorker(TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent, GPSClock clock)
     : QObject(parent)

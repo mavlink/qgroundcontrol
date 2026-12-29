@@ -142,8 +142,9 @@ AnalyzePage {
                         onActivated: index => currentIndex = index
                     }
 
-                    QGCButton {
+                    GPSButton {
                         objectName: "gnssClearHistory"
+                        Layout.fillWidth: false
                         text: qsTr("Clear")
                         enabled: !page.history.empty
                         onClicked: page.history.clear()

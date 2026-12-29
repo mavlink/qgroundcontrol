@@ -353,14 +353,6 @@ void GPSCommandChannel::_offerText(std::string_view reply)
     }
 }
 
-void GPSCommandChannel::_offerFrame(const GPSFrame& frame)
-{
-    const auto* frameReply = std::get_if<GPSFrameMatcher>(&_replyMatcher);
-    if (frameReply && *frameReply && _replyPending()) {
-        _resolveReply((*frameReply)(frame));
-    }
-}
-
 void GPSCommandChannel::_offerRaw(std::span<const uint8_t> bytes)
 {
     if (auto* const* raw = std::get_if<GPSRawAckMatcher*>(&_replyMatcher)) {

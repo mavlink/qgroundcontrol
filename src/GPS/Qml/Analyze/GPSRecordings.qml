@@ -68,8 +68,9 @@ QGCGroupBox {
                 elide: Text.ElideMiddle
             }
 
-            QGCButton {
+            GPSButton {
                 objectName: "gpsDeleteRecording"
+                Layout.fillWidth: false
                 text: qsTr("Delete")
                 enabled: !root._recording(row.modelData)
                 onClicked: QGroundControl.showMessageDialog(root, qsTr("Delete Recording"), qsTr("Delete the recording “%1”?").arg(row.modelData), Dialog.Ok | Dialog.Cancel,

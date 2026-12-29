@@ -61,11 +61,8 @@ QGCGroupBox {
             text: qsTr("This USB receiver has no unique serial number. Check which receiver is connected before using or discarding its survey.")
         }
 
-        QGCButton {
+        GPSButton {
             objectName: "rtkLeaveSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
             text: qsTr("Leave receiver unchanged")
             onClicked: {
                 if (root.receiver.surveyDecisionRequired) {
@@ -74,11 +71,8 @@ QGCGroupBox {
             }
         }
 
-        QGCButton {
+        GPSButton {
             objectName: "rtkContinueSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
             text: qsTr("Use existing survey")
             visible: root.baseMode === BaseModeDefinition.BaseSurveyIn
             enabled: root.receiver.canConnect && !discardSurvey.checked
@@ -95,11 +89,8 @@ QGCGroupBox {
             onVisibleChanged: checked = false
         }
 
-        QGCButton {
+        GPSButton {
             objectName: "rtkReplaceSurvey"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
             text: root.baseMode === BaseModeDefinition.BaseSurveyIn ? qsTr("Start new survey") : qsTr("Use fixed position")
             enabled: discardSurvey.checked && !ecef.pending && root.receiver.canConnect
             onClicked: {

@@ -27,12 +27,6 @@ ColumnLayout {
         labelText: visible ? Duration.format(seconds) : ""
     }
 
-    component ActionButton: QGCButton {
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-    }
-
     QGCCheckBox {
         id: showDetails
         objectName: "gpsShowConnectionDetails"
@@ -140,7 +134,7 @@ ColumnLayout {
             text: root.diagnostics.guidance
         }
 
-        ActionButton {
+        GPSButton {
             objectName: "gpsCopyConnectionDetails"
             text: copied.running ? qsTr("Copied") : qsTr("Copy connection details")
             onClicked: {
@@ -150,7 +144,7 @@ ColumnLayout {
             Timer { id: copied; interval: 2000 }
         }
 
-        ActionButton {
+        GPSButton {
             objectName: "gpsClearConnectionHistory"
             text: qsTr("Clear history")
             onClicked: root.receiver.clearConnectionHistory()

@@ -379,25 +379,31 @@ void GPSCorrectionManager::_refresh(bool tick)
     } else if (!_shutdown && (_selector.hasSources() || _udpInputEnabled())) {
         state = State::Waiting;
     }
+    // Every value is recorded before the first signal, so that observers never see a mix of old and new.
+    QVarLengthArray<void (GPSCorrectionManager::*)(), 8> changed;
+    const auto record = [&changed](auto& shown, auto value, void (GPSCorrectionManager::*signal)()) {
+        if (shown != value) {
+            shown = std::move(value);
+            changed.append(signal);
+        }
+    };
+    record(_referenceRevision, _streamContent.referenceRevision(), &GPSCorrectionManager::referenceChanged);
+    const bool streamChanged = std::exchange(_selected, stream) != stream;
+    if (std::exchange(_state, state) != state || streamChanged) {
+        changed.append(&GPSCorrectionManager::stateChanged);
+    }
+    record(_selectedBytesPerSecond, static_cast<quint64>(qRound64(_selectedRate.bytesPerSec())), &GPSCorrectionManager::selectedBytesPerSecondChanged);
     QList<RTCMMessageCount> counts;
     counts.reserve(_messageHistory.size());
     for (auto [id, history] : std::as_const(_messageHistory).asKeyValueRange()) {
         counts.append({id, history.count, history.intervalSeconds(now)});
     }
-    const bool countsChanged = _messageCounts != counts;
-    if (countsChanged) {
-        _messageCounts = std::move(counts);
-    }
-    const quint64 rate = static_cast<quint64>(qRound64(_selectedRate.bytesPerSec()));
-    const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
+    record(_messageCounts, std::move(counts), &GPSCorrectionManager::messageCountsChanged);
     const bool monitor = tick && _lossAlert.armed();
     const auto outputs = state == State::Fresh || monitor ? _rtcmMavlink.outputs() : QList<RTCMMAVLink::Output>{};
-    const bool noOutput = state == State::Fresh && outputs.isEmpty();
-    const bool outputChanged = std::exchange(_noVehicleOutput, noOutput) != noOutput;
-    const QString capacityWarning = state == State::Fresh ? _describeLinkCapacity(outputs) : QString();
-    const bool capacityChanged = std::exchange(_linkCapacityWarning, capacityWarning) != capacityWarning;
-    const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
-    const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
+    record(_noVehicleOutput, state == State::Fresh && outputs.isEmpty(), &GPSCorrectionManager::noVehicleOutputChanged);
+    record(_linkCapacityWarning, state == State::Fresh ? _describeLinkCapacity(outputs) : QString(), &GPSCorrectionManager::linkCapacityWarningChanged);
+    record(_activeLinkShared, !_shutdown && _rtcmMavlink.activeLinkShared(), &GPSCorrectionManager::activeLinkSharedChanged);
     RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
     QGeoCoordinate base;
     if (const auto& station = _streamContent.station()) {
@@ -410,37 +416,10 @@ void GPSCorrectionManager::_refresh(bool tick)
             status.nonPhysical = station->nonPhysical;
         }
     }
-    const bool statusChanged = std::exchange(_stationStatus, status) != status;
-    const bool positionChanged = std::exchange(_basePosition, base) != base;
-    const bool streamChanged = std::exchange(_selected, stream) != stream;
-    const bool stateChangedNow = std::exchange(_state, state) != state;
-    const auto revision = _streamContent.referenceRevision();
-    if (std::exchange(_referenceRevision, revision) != revision) {
-        emit referenceChanged();
-    }
-    if (stateChangedNow || streamChanged) {
-        emit stateChanged();
-    }
-    if (rateChanged) {
-        emit selectedBytesPerSecondChanged();
-    }
-    if (countsChanged) {
-        emit messageCountsChanged();
-    }
-    if (outputChanged) {
-        emit noVehicleOutputChanged();
-    }
-    if (capacityChanged) {
-        emit linkCapacityWarningChanged();
-    }
-    if (sharedChanged) {
-        emit activeLinkSharedChanged();
-    }
-    if (statusChanged) {
-        emit stationStatusChanged();
-    }
-    if (positionChanged) {
-        emit basePositionChanged();
+    record(_stationStatus, status, &GPSCorrectionManager::stationStatusChanged);
+    record(_basePosition, base, &GPSCorrectionManager::basePositionChanged);
+    for (const auto signal : changed) {
+        emit(this->*signal)();
     }
     _refreshStreamContent(now);
     if (monitor && !_shutdown) {

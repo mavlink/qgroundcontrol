@@ -18,7 +18,7 @@
 #include "WindowsLocationAccess.h"
 #endif
 
-QGC_LOGGING_CATEGORY(PositionManagerLog, "GPS.PositionManager.QGCPositionManager")
+QGC_LOGGING_CATEGORY(PositionManagerLog, "GPS.Positioning.PositionManager")
 
 namespace {
 

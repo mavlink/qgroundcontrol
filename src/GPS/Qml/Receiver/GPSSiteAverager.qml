@@ -136,34 +136,25 @@ ColumnLayout {
         onSaveRequested: (name) => root.averaging.save(name)
     }
 
-    QGCButton {
+    GPSButton {
         id: startBase
         objectName: "gpsSiteStartBase"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root._saved && root.canStartBase && root.settings.baseSiteNames.includes(root.averaging.savedSite)
         text: qsTr("Start base at this site")
         onClicked: root.startBaseRequested(root.averaging.savedSite)
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "gpsSiteAveragingStart"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         // An unsaved position is discarded first, so that a slip cannot replace it.
         visible: root.averaging.available && !cancelAveraging.visible
         text: qsTr("Average position for a base site")
         onClicked: root.averaging.start()
     }
 
-    QGCButton {
+    GPSButton {
         id: cancelAveraging
         objectName: "gpsSiteAveragingCancel"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root._averaging || (root._complete && !root._saved)
         text: root._averaging ? qsTr("Cancel") : qsTr("Discard position")
         onClicked: root.averaging.cancel()

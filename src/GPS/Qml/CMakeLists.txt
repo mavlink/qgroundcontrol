@@ -20,6 +20,7 @@ qt_add_qml_module(
         Analyze/GPSFixTimeline.qml
         Analyze/GPSHistoryChart.qml
         Analyze/GPSRecordings.qml
+        Controls/GPSButton.qml
         Controls/GPSDescriptionLabel.qml
         Controls/GPSFactComboField.qml
         Controls/GPSFactField.qml

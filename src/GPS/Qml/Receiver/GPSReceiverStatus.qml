@@ -60,11 +60,8 @@ QGCGroupBox {
         text: root.receiver.errorMessage
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "gpsSetUpPosition"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root.receiver.canSetUpPosition
         text: qsTr("Set up as position receiver")
         onClicked: QGroundControl.showMessageDialog(root, text,
@@ -74,11 +71,8 @@ QGCGroupBox {
                                                     Dialog.Ok | Dialog.Cancel, () => root.receiver.setUpPosition())
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "gpsReturnToPassive"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root.receiver === QGroundControl.gpsManager.receiver && QGroundControl.gpsManager.baseStartFailed
         text: qsTr("Return to Passive")
         onClicked: QGroundControl.gpsManager.returnToPassive()
@@ -97,11 +91,8 @@ QGCGroupBox {
         text: qsTr("Waiting for receiver data...")
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "gpsRetryNow"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root.receiver.diagnostics.retrySeconds > 0
         text: qsTr("Retry now")
         onClicked: root.receiver.retryNow()
@@ -285,8 +276,9 @@ QGCGroupBox {
                 color: statusPalette.textSecondary
             }
 
-            QGCButton {
+            GPSButton {
                 objectName: "gpsShowSignals"
+                Layout.fillWidth: false
                 visible: root.facts.satellites.length > 0
                 text: qsTr("Signals")
                 onClicked: root._showSignals()

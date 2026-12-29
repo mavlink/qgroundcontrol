@@ -83,8 +83,9 @@ ColumnLayout {
             }
         }
 
-        QGCButton {
+        GPSButton {
             objectName: root.namePrefix + "BluetoothScan"
+            Layout.fillWidth: false
             text: root._scanning ? qsTr("Stop Scan") : qsTr("Scan for Devices")
             enabled: root.editable && root.discovery !== null
             onClicked: {
@@ -98,8 +99,9 @@ ColumnLayout {
             }
         }
 
-        QGCButton {
+        GPSButton {
             objectName: root.namePrefix + "BluetoothForget"
+            Layout.fillWidth: false
             visible: root.editable && root._address !== ""
             text: qsTr("Forget Bluetooth device")
             onClicked: {
