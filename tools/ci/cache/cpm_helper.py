@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-CPM helper for CI: the GStreamer SDK fingerprint, cache paths, and runner image seeds.
+Compute GStreamer cache keys and manage CPM cache paths and runner image seeds.
 
-cache_plan.py imports the fingerprint and the cache path setup.
+cache_plan.py imports the SDK fingerprint and the cache path setup.
 
 Subcommands:
+    gstreamer-build  Fingerprint the inputs of the Linux GStreamer source build
     create-seed     Populate a runner image seed through CMake configuration
     seed-cache      Copy a compatible seed into an empty job cache
 """
@@ -25,9 +26,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
-from common.gh_actions import github_cache_path
+from common.gh_actions import github_cache_path, write_github_output
 from common.io import read_json, write_json
+from common.tool_version import uv_lock_version
 from qgc_tools.configure_inputs import compute_cpm_fingerprint
+from setup.gstreamer.config import plugin_options
+from setup.install_dependencies._packages import get_debian_packages
 
 
 def compute_gstreamer_fingerprint(root: Path) -> str:
@@ -39,6 +43,21 @@ def compute_gstreamer_fingerprint(root: Path) -> str:
     sdk = {key: value for key, value in config.get("gstreamer", {}).items() if key != "plugins"}
     section = json.dumps(sdk, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(section.encode("utf-8")).hexdigest()
+
+
+def linux_gstreamer_fingerprint(root: Path) -> str:
+    """Unlike a prebuilt SDK, the Linux build compiles just the selected plugins."""
+    config = read_json(root / ".github/build-config.json")
+    gst = config["gstreamer"]
+    debug_plugins = config.get("gstreamer_plugin_policy", {}).get("mock_server_debug", [])
+    inputs = {
+        "version": gst["version"]["sdk"],
+        "options": plugin_options("linux", gst["plugins"], debug_plugins),
+        "packages": get_debian_packages("gstreamer_build"),
+        "meson": uv_lock_version("meson", lock_path=root / "tools/uv.lock"),
+        "ninja": uv_lock_version("ninja", lock_path=root / "tools/uv.lock"),
+    }
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
 def prepare_cpm_cache(path_value: str, workspace: Path) -> dict[str, str]:
@@ -140,10 +159,11 @@ def seed_cache(root: Path, destination: Path, seed: Path) -> bool:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="CPM helper for CI: runner image CPM source seeds",
+        description="CPM helper for CI: GStreamer builds and runner image CPM source seeds",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("gstreamer-build", help="Fingerprint the Linux GStreamer build inputs")
 
     create = sub.add_parser(
         "create-seed", help="Configure the image's source revision to preload CPM sources"
@@ -164,19 +184,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
-    if args.command in ("create-seed", "seed-cache"):
-        try:
-            if args.command == "create-seed":
-                create_seed(args.root.resolve(), args.qt_root.resolve(), args.seed.resolve())
-            else:
-                seed_cache(args.root.resolve(), args.path.resolve(), args.seed.resolve())
-            return 0
-        except (OSError, ValueError, subprocess.CalledProcessError) as error:
-            print(f"CPM seed operation failed: {error}", file=sys.stderr)
-            return 1
-
-    print("Error: a subcommand is required (create-seed, seed-cache)", file=sys.stderr)
-    return 1
+    try:
+        if args.command == "gstreamer-build":
+            write_github_output({"fingerprint": linux_gstreamer_fingerprint(Path.cwd())})
+        elif args.command == "create-seed":
+            create_seed(args.root.resolve(), args.qt_root.resolve(), args.seed.resolve())
+        else:
+            seed_cache(args.root.resolve(), args.path.resolve(), args.seed.resolve())
+        return 0
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"{args.command} failed: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

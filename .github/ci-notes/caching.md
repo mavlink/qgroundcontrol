@@ -26,6 +26,8 @@ indexed in [`actions/README.md`](../actions/README.md), their scripts in
 
 `save-build-cache` saves once per job, after a successful build or analysis autogen and before
 packaging, tests, or scanners can fail. Docker saves when its build report confirms compilation.
+Both keys include the Qt version. The compiler key also includes the ccache version and config
+and, on Android, the NDK version. The moc key also covers the launcher and moccache sources.
 
 Who saves (with the default `save-cache: auto`):
 
@@ -64,11 +66,12 @@ Who saves (with the default `save-cache: auto`):
   ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
   regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
-  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). They are salted with
-  the dependency declarations, patches, and Qt, GStreamer and NDK pins (`compute_check_fingerprint`),
-  runner image, installed system packages, and include paths, because probes of system headers can
-  change without a toolchain or flag change. Other pins and options don't discard them. In a Docker build, the packages are
-  the image's, including those unpacked into the aarch64 sysroot.
+  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). All groups check the toolchain,
+  flags, Qt, GStreamer and NDK pins, runner image, installed packages, and include paths. Docker
+  uses the image's packages, including those unpacked into the aarch64 sysroot.
+  - Fresh build trees cache libarchive and its decoders together and SDL3 separately. Pass each
+    group's declarations and any patches to `qgc_begin_check_group`. The remaining checks share
+    a fingerprint of all configured dependencies' declarations and patches.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
     compiler cache, so one that edits a dependency or such a pin reran every check on each push.
     Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.
@@ -91,10 +94,9 @@ as usual.
 
 ## CPM and GStreamer SDK Caches
 
-- **CPM** keys are immutable dependency fingerprints (`cpm_helper.py`): CMake files that declare a
-  dependency, option defaults, presets, `build-config.json`, the CPM modules,
-  `GitSparseCheckout.cmake`, and patches. Ordinary build-script edits reuse the default branch's
-  snapshot.
+- **CPM** keys cover dependency declarations, option defaults, presets, the CPM modules,
+  `GitSparseCheckout.cmake`, and patches. From `build-config.json` they include the Qt version
+  and modules, Android NDK and minimum SDK, and OpenSSL version and checksum.
   - Only Release jobs save. PR and branch Release jobs first try an exact restore of the shared
     snapshot and skip their own copy when it exists.
   - Debug legs restore their platform's Release snapshot. `cache-key-suffix` splits keys (Android
@@ -117,7 +119,7 @@ as usual.
 | --- | --- |
 | Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
-| GStreamer built from source (`gstreamer-ubuntu-24.04-…`) | `build-gstreamer`, for `linux.yml`'s Release and sanitizer legs, keyed on architecture, `build-config.json`, and `build_gstreamer.py`'s sources. Release tags build it without the cache. The other Linux jobs use the system's |
+| GStreamer built from source (`gstreamer-ubuntu-24.04-…`) | Linux Release and sanitizer jobs key on architecture, SDK version, Linux plugin options, apt build dependencies, Meson and Ninja pins, and build scripts. Release tags skip the cache. Other Linux jobs use the system's GStreamer |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
 | Grype vulnerability database | S3 backend only, because Anchore publishes a new 240 MB one each day. The digest is the key (`grype-db-v6-…`). A scan starts from the newest copy and uses it, up to 5 days old, when Anchore's server fails |
 | pre-commit (`prek-v1-*`) | prek hook environments keyed on `.pre-commit-config.yaml`, with fallback. A push that misses prepares every hook except TruffleHog and the Renovate validator, then saves; PRs only restore |

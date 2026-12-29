@@ -8,6 +8,7 @@
 # SDL3 Library Integration
 # ============================================================================
 
+qgc_begin_check_group(SDL3 "${CMAKE_CURRENT_LIST_FILE}")
 set(SDL_EXTRA_OPTIONS "")
 if(WIN32)
     set(SDL_EXTRA_OPTIONS ${SDL_EXTRA_OPTIONS} "SDL_DIRECTX OFF" "SDL_XINPUT ON")
@@ -67,6 +68,7 @@ CPMAddPackage(
 )
 
 qgc_require_cpm_added(SDL3)
+qgc_end_check_group(SDL3)
 
 if(ANDROID)
     set(_qgc_sdl3_target SDL3-shared)

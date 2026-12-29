@@ -13,6 +13,8 @@ include(CheckSymbolExists)
 include(CheckTypeSize)
 include("${QGC_MODULE_DIR}/modules/CheckResultCache.cmake")
 
+qgc_restore_check_results()
+
 # A multi-architecture size mismatch caches 0 and keeps its per-architecture map in the build tree.
 set(FIXTURE_SIZE_MAP
     0
@@ -27,8 +29,6 @@ set(FIXTURE_UNRELATED
     CACHE INTERNAL "Unrelated internal state"
 )
 
-qgc_restore_check_results()
-
 set(_seeded "")
 foreach(_var IN ITEMS FIXTURE_HAVE_STDIO_H FIXTURE_MISSING_HEADER FIXTURE_HAVE_PRINTF FIXTURE_SIZEOF_INT HAVE_FIXTURE_SIZEOF_INT FIXTURE_COMPILES)
     if(DEFINED CACHE{${_var}})
@@ -42,6 +42,19 @@ check_include_file(qgc_check_result_cache_missing.h FIXTURE_MISSING_HEADER)
 check_symbol_exists(printf stdio.h FIXTURE_HAVE_PRINTF)
 check_type_size(int FIXTURE_SIZEOF_INT)
 check_c_source_compiles("int main(void) { return 0; }" FIXTURE_COMPILES)
+
+set(_groups "")
+foreach(_group IN ITEMS first second)
+    set(_input "${CMAKE_BINARY_DIR}/${_group}.txt")
+    file(WRITE "${_input}" "${${_group}_VERSION}")
+    qgc_begin_check_group("${_group}" "${_input}")
+    if(DEFINED CACHE{FIXTURE_${_group}})
+        list(APPEND _groups "${_group}")
+    endif()
+    check_include_file(stdlib.h FIXTURE_${_group})
+    qgc_end_check_group("${_group}")
+endforeach()
+file(WRITE "${CMAKE_BINARY_DIR}/groups.txt" "${_groups}")
 
 file(WRITE "${CMAKE_BINARY_DIR}/results.txt" "${FIXTURE_HAVE_STDIO_H}|${FIXTURE_MISSING_HEADER}|${FIXTURE_HAVE_PRINTF}|${FIXTURE_SIZEOF_INT}|"
                                              "${HAVE_FIXTURE_SIZEOF_INT}|${FIXTURE_COMPILES}|${FIXTURE_SIZEOF_INT_CODE}"

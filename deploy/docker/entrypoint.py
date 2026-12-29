@@ -84,7 +84,7 @@ def check_result_args(source: Path) -> list[str]:
     sys.path.insert(0, str(source / "tools"))
     from qgc_tools.configure_inputs import planned_check_result_cache_args
 
-    return planned_check_result_cache_args()
+    return planned_check_result_cache_args(source)
 
 
 def evict_unused_objects() -> None:

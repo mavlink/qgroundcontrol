@@ -454,7 +454,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
     if lto_cache := os.environ.get("QGC_LTO_CACHE_DIR"):
         extra_args.append(f"-DQGC_LTO_CACHE_DIR:PATH={lto_cache}")
     # The cache action points this into the restored compiler cache (CheckResultCache.cmake).
-    extra_args += planned_check_result_cache_args()
+    extra_args += planned_check_result_cache_args(REPO_ROOT)
 
     config = CMakeConfig(
         source_dir=REPO_ROOT,
@@ -527,7 +527,8 @@ _CHECK_RESULTS = re.compile(
     r"^-- QGC: (?:Reused (?P<reused>\d+) configure-check results"
     r"|(?P<missing>No saved configure-check results)"
     r"|(?P<ignored>Ignoring configure-check results)"
-    r"|Saved (?P<saved>\d+) configure-check results)",
+    r"|Saved (?P<saved>\d+) configure-check results)"
+    r"(?: for (?P<group>\w+)(?= from | to |$))?",
     re.MULTILINE,
 )
 
@@ -544,6 +545,8 @@ def configure_checks(output: str) -> str:
             parts.append("saved results ignored (different fingerprint)")
         else:
             parts.append(f"saved {format_count(int(match['saved']))} results")
+        if match["group"]:
+            parts[-1] = f"{match['group']} {parts[-1]}"
     return ", ".join(parts)
 
 

@@ -6,7 +6,7 @@ import json
 import sys
 
 import pytest
-from ci.cache.cpm_helper import compute_gstreamer_fingerprint
+from ci.cache.cpm_helper import compute_gstreamer_fingerprint, linux_gstreamer_fingerprint
 from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
 from ..._helpers import commit_files, git
@@ -26,6 +26,36 @@ def test_gstreamer_fingerprint_follows_only_what_decides_an_sdk_tree(tmp_path):
     before = fingerprint("6.10", "1.28.4", "coreelements")
     assert fingerprint("6.11", "1.28.4", "playback") == before
     assert fingerprint("6.11", "1.28.5", "playback") != before
+
+
+def test_linux_gstreamer_fingerprint_tracks_the_meson_build(tmp_path):
+    path = tmp_path / ".github/build-config.json"
+    path.parent.mkdir()
+    (tmp_path / "tools").mkdir()
+    lock = tmp_path / "tools/uv.lock"
+
+    def fingerprint(
+        *, sdk="1.28", linux="alsa", debug="videotestsrc", apple="applemedia", tool="1"
+    ):
+        config = {
+            "gstreamer": {
+                "version": {"sdk": sdk},
+                "plugins": {"common": ["rtsp"], "linux": [linux], "apple": [apple]},
+            },
+            "gstreamer_plugin_policy": {"mock_server_debug": [debug]},
+            "tools": {"grype": {"version": tool}},
+        }
+        path.write_text(json.dumps(config))
+        return linux_gstreamer_fingerprint(tmp_path)
+
+    before = fingerprint()
+    assert fingerprint(apple="other", tool="2") == before
+    assert fingerprint(sdk="1.30") != before
+    assert fingerprint(linux="vpx") != before
+    assert fingerprint(debug="openh264") != before
+    for tool in ("meson", "ninja"):
+        lock.write_text(f'[[package]]\nname = "{tool}"\nversion = "2"\n')
+        assert fingerprint() != before
 
 
 def _seed(tmp_path):

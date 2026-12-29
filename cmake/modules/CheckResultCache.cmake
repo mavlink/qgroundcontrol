@@ -4,7 +4,7 @@
 # their try_compile runs: about 650, mostly libarchive and SDL3, which dominate a fresh configure.
 #
 # CI sets QGC_CHECK_RESULT_CACHE_DIR inside the restored compiler cache and salts the fingerprint
-# with the dependency declarations, runner image, and installed system packages. tools/configure.py
+# with platform pins, the runner image, and installed system packages. tools/configure.py
 # (`just configure`) keeps a developer's results in .cache/configure-checks, salted alike, for
 # `just rebuild` and further build directories; `just clean --cache` drops them.
 #
@@ -21,16 +21,19 @@ set(QGC_CHECK_RESULT_CACHE_SALT
     ""
     CACHE STRING "Extra fingerprint input for reused configure-check results, such as dependency versions"
 )
-mark_as_advanced(QGC_CHECK_RESULT_CACHE_DIR QGC_CHECK_RESULT_CACHE_SALT)
+set(QGC_CHECK_RESULT_CACHE_DEPENDENCIES
+    ""
+    CACHE STRING "Dependency fingerprint for checks outside individually cached groups"
+)
+mark_as_advanced(QGC_CHECK_RESULT_CACHE_DIR QGC_CHECK_RESULT_CACHE_SALT QGC_CHECK_RESULT_CACHE_DEPENDENCIES)
 
-set(_qgc_check_result_cache_schema 1)
+set(_qgc_check_result_cache_schema 2)
 # Saving prunes result files that no configure has used for this many days.
 set(_qgc_check_result_cache_max_age_days 30)
 # Help strings that CMake's Check* modules give the result variables they cache.
 string(CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|" "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)")
 
-# Hashes everything a check's outcome depends on besides the dependency's own CMake code, which
-# QGC_CHECK_RESULT_CACHE_SALT covers.
+# Common to every group. Each group adds its own dependency declarations.
 function(_qgc_check_result_cache_fingerprint out_var)
     set(_configs ${CMAKE_BUILD_TYPE} ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_TRY_COMPILE_CONFIGURATION})
     list(TRANSFORM _configs TOUPPER)
@@ -154,21 +157,51 @@ function(_qgc_check_result name value help)
     )
 endfunction()
 
-# Seeds the results saved for this fingerprint and saves this configure's results once it completes.
-# Call it after the global compiler and linker flags are final and before dependencies are added.
+# An existing build tree has already cached the checks without recording which dependency
+# measured them. Only fresh trees can safely attribute the results to individual groups.
 function(qgc_restore_check_results)
-    if(NOT QGC_CHECK_RESULT_CACHE_DIR)
+    if(NOT QGC_CHECK_RESULT_CACHE_DIR OR DEFINED CMAKE_CACHEFILE_DIR)
         return()
     endif()
 
-    _qgc_check_result_cache_fingerprint(_qgc_check_results_expected)
-    set(_file "${QGC_CHECK_RESULT_CACHE_DIR}/${_qgc_check_results_expected}.cmake")
-    set_property(GLOBAL PROPERTY _QGC_CHECK_RESULT_CACHE_FILE "${_file}")
-    set_property(GLOBAL PROPERTY _QGC_CHECK_RESULT_CACHE_FINGERPRINT "${_qgc_check_results_expected}")
+    _qgc_check_result_cache_fingerprint(_base)
+    set_property(GLOBAL PROPERTY _QGC_CHECK_BASE "${_base}")
+    _qgc_restore_check_group(project "${QGC_CHECK_RESULT_CACHE_DEPENDENCIES}")
     cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_save_check_results)
+endfunction()
+
+# Begin a group keyed by the CMake files and patches that control its checks.
+function(qgc_begin_check_group name)
+    get_property(_base GLOBAL PROPERTY _QGC_CHECK_BASE)
+    if(NOT _base)
+        return()
+    endif()
+    if(NOT name MATCHES "^[A-Za-z0-9_]+$"
+       OR NOT ARGN
+       OR name STREQUAL "project"
+    )
+        message(FATAL_ERROR "qgc_begin_check_group requires a name and dependency input files")
+    endif()
+    set(_inputs)
+    foreach(_path IN LISTS ARGN)
+        file(SHA256 "${_path}" _hash)
+        list(APPEND _inputs "${_hash}")
+    endforeach()
+    _qgc_restore_check_group("${name}" "${_inputs}")
+endfunction()
+
+# Snapshot cache names before seeding so pre-existing checks and explicit -D values stay
+# with their original owner. A check name used by several packages belongs to the first.
+function(_qgc_restore_check_group name inputs)
+    get_property(_base GLOBAL PROPERTY _QGC_CHECK_BASE)
+    string(SHA256 _qgc_check_results_expected "${_base}|${name}|${inputs}")
+    get_cmake_property(_before CACHE_VARIABLES)
+    set_property(GLOBAL PROPERTY _QGC_CHECK_BEFORE_${name} "${_before}")
+    set_property(GLOBAL PROPERTY _QGC_CHECK_KEY_${name} "${_qgc_check_results_expected}")
+    set(_file "${QGC_CHECK_RESULT_CACHE_DIR}/${_qgc_check_results_expected}.cmake")
 
     if(NOT EXISTS "${_file}")
-        message(STATUS "QGC: No saved configure-check results for this toolchain; running the checks")
+        message(STATUS "QGC: No saved configure-check results for ${name}")
         return()
     endif()
 
@@ -183,12 +216,29 @@ function(qgc_restore_check_results)
     endif()
     # Marks the file as used so pruning keeps it.
     file(TOUCH_NOCREATE "${_file}")
-    message(STATUS "QGC: Reused ${_qgc_check_results_seeded} configure-check results from ${_file}")
+    message(STATUS "QGC: Reused ${_qgc_check_results_seeded} configure-check results for ${name} from ${_file}")
+endfunction()
+
+# Record only entries introduced by this group, including those it restored.
+function(qgc_end_check_group name)
+    get_property(_base GLOBAL PROPERTY _QGC_CHECK_BASE)
+    if(NOT _base)
+        return()
+    endif()
+    get_property(_before GLOBAL PROPERTY _QGC_CHECK_BEFORE_${name})
+    if(NOT _before)
+        message(FATAL_ERROR "Missing qgc_begin_check_group for ${name}")
+    endif()
+    get_cmake_property(_added CACHE_VARIABLES)
+    list(REMOVE_ITEM _added ${_before})
+    set_property(GLOBAL PROPERTY _QGC_CHECK_BEFORE_${name})
+    set_property(GLOBAL APPEND PROPERTY _QGC_CHECK_GROUPS "${name}")
+    set_property(GLOBAL PROPERTY _QGC_CHECK_ADDED_${name} "${_added}")
 endfunction()
 
 # Returns the sorted names of the cached check results worth reusing.
 function(_qgc_collect_check_results out_var)
-    get_cmake_property(_vars CACHE_VARIABLES)
+    set(_vars ${ARGN})
     list(SORT _vars)
     set(_results)
     foreach(_var IN LISTS _vars)
@@ -220,7 +270,7 @@ function(_qgc_collect_check_results out_var)
                 CACHE "HAVE_${_var}"
                 PROPERTY HELPSTRING
             )
-            if(_have_help STREQUAL "Result of TRY_COMPILE")
+            if(_have_help STREQUAL "Result of TRY_COMPILE" AND "HAVE_${_var}" IN_LIST _vars)
                 list(APPEND _results "HAVE_${_var}")
             endif()
         endif()
@@ -286,10 +336,23 @@ endfunction()
 
 # Deferred to the end of a successful configure; a failed configure saves nothing.
 function(_qgc_save_check_results)
-    get_property(_file GLOBAL PROPERTY _QGC_CHECK_RESULT_CACHE_FILE)
-    get_property(_fingerprint GLOBAL PROPERTY _QGC_CHECK_RESULT_CACHE_FINGERPRINT)
+    get_property(_groups GLOBAL PROPERTY _QGC_CHECK_GROUPS)
+    get_property(_before GLOBAL PROPERTY _QGC_CHECK_BEFORE_project)
+    get_cmake_property(_remaining CACHE_VARIABLES)
+    list(REMOVE_ITEM _remaining ${_before})
+    foreach(_name IN LISTS _groups)
+        get_property(_added GLOBAL PROPERTY _QGC_CHECK_ADDED_${_name})
+        list(REMOVE_ITEM _remaining ${_added})
+        _qgc_write_check_results("${_name}" ${_added})
+    endforeach()
+    _qgc_write_check_results(project ${_remaining})
+endfunction()
 
-    _qgc_collect_check_results(_results)
+# Publish a complete result file atomically. Multiple build trees can share the same cache.
+function(_qgc_write_check_results name)
+    get_property(_fingerprint GLOBAL PROPERTY _QGC_CHECK_KEY_${name})
+    set(_file "${QGC_CHECK_RESULT_CACHE_DIR}/${_fingerprint}.cmake")
+    _qgc_collect_check_results(_results ${ARGN})
     _qgc_format_check_results(_content _count "${_fingerprint}" ${_results})
 
     set(_existing "")
@@ -297,9 +360,10 @@ function(_qgc_save_check_results)
         file(READ "${_file}" _existing)
     endif()
     if(NOT _existing STREQUAL _content)
-        file(WRITE "${_file}.tmp" "${_content}")
-        file(RENAME "${_file}.tmp" "${_file}")
-        message(STATUS "QGC: Saved ${_count} configure-check results to ${_file}")
+        string(RANDOM _suffix)
+        file(WRITE "${_file}.${_suffix}.tmp" "${_content}")
+        file(RENAME "${_file}.${_suffix}.tmp" "${_file}")
+        message(STATUS "QGC: Saved ${_count} configure-check results for ${name} to ${_file}")
     endif()
 
     get_filename_component(_dir "${_file}" DIRECTORY)

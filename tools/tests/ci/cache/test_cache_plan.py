@@ -10,6 +10,7 @@ import pytest
 from ci.cache.build_cache_artifact import artifact_name
 from ci.cache.cache_plan import (
     CacheInputs,
+    build_cache_fingerprints,
     determine_cache_scope,
     main,
     plan_caches,
@@ -70,35 +71,58 @@ def restore_keys(value: str) -> list[str]:
     return value.split("\n")
 
 
+@pytest.mark.parametrize(
+    ("change", "changed_keys"),
+    [
+        ({"tools": {"grype": {"version": "1"}, "syft": {"version": "2"}}}, set()),
+        ({"tools": {"ccache": {"version": "4.14"}}}, {"ccache"}),
+        ({"qt": {"version": "6.11"}}, {"ccache", "moccache", "cpm"}),
+        ({"android": {"ndk_full_version": "30"}}, {"ccache", "cpm"}),
+        ({"android": {"openssl_sha256": "new"}}, {"cpm"}),
+        ({"gstreamer": {"version": {"sdk": "1.30"}}}, {"gst"}),
+    ],
+)
+def test_build_config_changes_only_relevant_keys(workspace, change, changed_keys) -> None:
+    def keys() -> dict[str, str]:
+        outputs = plan(workspace, target="android").outputs
+        return {name: outputs[f"{name}_key"] for name in ("ccache", "moccache", "cpm", "gst")}
+
+    before = keys()
+    config = workspace / ".github/build-config.json"
+    config.write_text(json.dumps(json.loads(config.read_text()) | change))
+    assert {key for key, value in keys().items() if value != before[key]} == changed_keys
+
+
 def test_second_plan_of_a_job_keeps_the_start_of_cache_use(workspace) -> None:
     assert plan(workspace).env["QGC_CACHE_USE_START"] == "1000"
 
 
-def test_pull_request_keys_match_the_previous_action(workspace, monkeypatch) -> None:
+def test_pull_request_cache_keys_and_environment(workspace, monkeypatch) -> None:
     monkeypatch.delenv("QGC_CACHE_USE_START", raising=False)
     monkeypatch.setattr("ci.cache.cache_plan.time.time", lambda: 1234.5)
     result = plan(workspace, event="pull_request", ref_name="42/merge", pr_number="42")
     fingerprint = compute_cpm_fingerprint(workspace.resolve())
+    compiler_hash, moc_hash = build_cache_fingerprints(workspace, BASE)
     ccache = "ccache-linux-linux_gcc_64-Release"
     moc = "moccache-linux-linux_gcc_64"
     cpm = "cpm-sources-v4-linux-linux_gcc_64"
     checks = "configure-checks-v1-linux-linux_gcc_64-Release-pr-42-"
 
     assert result.outputs == {
-        "ccache_key": f"{ccache}-pr-42-{CCACHE_HASH}-7-1",
+        "ccache_key": f"{ccache}-pr-42-{compiler_hash}-7-1",
         "ccache_restore_keys": "\n".join(
             [
-                f"{ccache}-pr-42-{CCACHE_HASH}-",
+                f"{ccache}-pr-42-{compiler_hash}-",
                 f"{ccache}-pr-42-",
                 f"{ccache}-pr-42-",
                 f"{ccache}-shared-",
                 f"{ccache}-shared-",
             ]
         ),
-        "moccache_key": f"{moc}-pr-42-Release-{MOC_HASH}-7-1",
+        "moccache_key": f"{moc}-pr-42-Release-{moc_hash}-7-1",
         "moccache_restore_keys": "\n".join(
             [
-                f"{moc}-pr-42-Release-{MOC_HASH}-",
+                f"{moc}-pr-42-Release-{moc_hash}-",
                 f"{moc}-pr-42-Release-",
                 f"{moc}-shared-Release-",
                 f"{moc}-pr-42-",
@@ -145,23 +169,24 @@ def test_pull_request_keys_match_the_previous_action(workspace, monkeypatch) -> 
     assert cpm_cache.is_dir()
 
 
-def test_variant_and_suffix_keys_match_the_previous_action(workspace) -> None:
+def test_variant_and_suffix_cache_keys(workspace) -> None:
     result = plan(workspace, build_type="Debug", variant="custom", key_suffix="custom-debug")
     fingerprint = compute_cpm_fingerprint(workspace.resolve())
+    compiler_hash, moc_hash = build_cache_fingerprints(workspace, BASE)
     ccache = "ccache-linux-linux_gcc_64-Debug-custom"
     moc = "moccache-linux-linux_gcc_64-shared"
     cpm = "cpm-sources-v4-linux-linux_gcc_64"
 
-    assert result.outputs["ccache_key"] == f"{ccache}-custom-debug-shared-{CCACHE_HASH}-7-1"
+    assert result.outputs["ccache_key"] == f"{ccache}-custom-debug-shared-{compiler_hash}-7-1"
     assert restore_keys(result.outputs["ccache_restore_keys"]) == [
-        f"{ccache}-custom-debug-shared-{CCACHE_HASH}-",
+        f"{ccache}-custom-debug-shared-{compiler_hash}-",
         f"{ccache}-custom-debug-shared-",
         f"{ccache}-shared-",
         f"{ccache}-custom-debug-shared-",
         f"{ccache}-shared-",
         "ccache-linux-linux_gcc_64-Debug-shared-",
     ]
-    assert result.outputs["moccache_key"] == f"{moc}-Debug-custom-custom-debug-{MOC_HASH}-7-1"
+    assert result.outputs["moccache_key"] == f"{moc}-Debug-custom-custom-debug-{moc_hash}-7-1"
     assert result.outputs["cpm_key"] == f"{cpm}-custom-debug-shared-{fingerprint}"
     assert restore_keys(result.outputs["cpm_restore_keys"]) == [
         f"{cpm}-custom-debug-shared-",
@@ -543,8 +568,9 @@ def test_main_exports_outputs_and_environment(workspace, monkeypatch, gh_output,
     assert main([]) == 0
 
     outputs = read_github_file(gh_output)
+    compiler_hash, _ = build_cache_fingerprints(workspace, BASE)
     ccache = "ccache-mac-ios-Debug"
-    assert outputs["ccache_key"] == f"{ccache}-simulator-pr-9-{CCACHE_HASH}-11-3"
+    assert outputs["ccache_key"] == f"{ccache}-simulator-pr-9-{compiler_hash}-11-3"
     assert restore_keys(outputs["ccache_restore_keys"])[-2:] == [
         f"{ccache}-simulator-shared-",
         f"{ccache}-shared-",
@@ -552,7 +578,7 @@ def test_main_exports_outputs_and_environment(workspace, monkeypatch, gh_output,
     assert (outputs["gst_mode"], outputs["cpm_mode"]) == ("restore", "restore")
     exported = read_github_file(gh_env)
     assert exported["QGC_SAVE_BUILD_CACHE"] == "true"
-    assert exported["QGC_CCACHE_KEY"] == f"{ccache}-simulator-pr-9-{CCACHE_HASH}-11-3"
+    assert exported["QGC_CCACHE_KEY"] == f"{ccache}-simulator-pr-9-{compiler_hash}-11-3"
     assert exported["CPM_CACHE_PATH"] == ".cache/CPM"
     assert exported["MOCCACHE_STATS"] == "1"
 

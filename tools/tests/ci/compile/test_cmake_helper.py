@@ -904,6 +904,12 @@ def test_successful_configure_logs_plainly_and_reports_check_reuse(
             "saved results ignored (different fingerprint)",
         ),
         ("-- Configuring done", ""),
+        (
+            "-- QGC: Reused 300 configure-check results for LibArchive from /c/a.cmake\n"
+            "-- QGC: No saved configure-check results for SDL3\n"
+            "-- QGC: Saved 100 configure-check results for SDL3 to /c/b.cmake",
+            "LibArchive reused 300 saved results, SDL3 none saved for this toolchain, SDL3 saved 100 results",
+        ),
     ],
 )
 def test_configure_check_reuse(line: str, expected: str) -> None:
