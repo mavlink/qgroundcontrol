@@ -20,7 +20,6 @@ protected:
     void onDisconnectLink() override;
     void onWriteData(const QByteArray& data) override;
     void onServiceDiscoveryTimeout() override;
-    void onResetAfterConsecutiveFailures() override;
 
 private slots:
     void _onSocketConnected();

@@ -66,11 +66,6 @@ void BluetoothClassicWorker::onServiceDiscoveryTimeout()
     _finishConnectionAttempt();
 }
 
-void BluetoothClassicWorker::onResetAfterConsecutiveFailures()
-{
-    // Classic Bluetooth has no special reset — just let reconnect proceed
-}
-
 BluetoothClassicWorker::~BluetoothClassicWorker()
 {
     disconnectLink();
@@ -96,10 +91,9 @@ void BluetoothClassicWorker::_setupClassicSocket()
     (void) connect(_socket.data(), &QBluetoothSocket::disconnected, this, &BluetoothClassicWorker::_onSocketDisconnected);
     (void) connect(_socket.data(), &QBluetoothSocket::readyRead, this, &BluetoothClassicWorker::_onSocketReadyRead);
     (void) connect(_socket.data(), &QBluetoothSocket::errorOccurred, this, &BluetoothClassicWorker::_onSocketErrorOccurred);
+    (void) connect(_socket.data(), &QBluetoothSocket::bytesWritten, this, &BluetoothClassicWorker::_onSocketBytesWritten);
 
     if (BluetoothClassicWorkerLog().isDebugEnabled()) {
-        (void) connect(_socket.data(), &QBluetoothSocket::bytesWritten, this, &BluetoothClassicWorker::_onSocketBytesWritten);
-
         (void) connect(_socket.data(), &QBluetoothSocket::stateChanged, this,
                        [](QBluetoothSocket::SocketState state) { qCDebug(BluetoothClassicWorkerLog) << "Bluetooth Socket State Changed:" << state; });
     }
@@ -142,8 +136,6 @@ void BluetoothClassicWorker::_onSocketConnected()
 
     _connected = true;
     _connectionPending = false;
-    _reconnectAttempts = 0;
-    _consecutiveFailures = 0;
     emit connected();
 }
 
@@ -153,11 +145,6 @@ void BluetoothClassicWorker::_onSocketDisconnected()
     _connected = false;
     _connectionPending = false;
     emit disconnected();
-
-    if (!_intentionalDisconnect.load() && _socket && _reconnectTimer) {
-        qCDebug(BluetoothClassicWorkerLog) << "Starting reconnect timer";
-        _reconnectTimer->start();
-    }
 }
 
 void BluetoothClassicWorker::_onSocketReadyRead()
@@ -176,6 +163,7 @@ void BluetoothClassicWorker::_onSocketReadyRead()
 void BluetoothClassicWorker::_onSocketBytesWritten(qint64 bytes)
 {
     qCDebug(BluetoothClassicWorkerVerboseLog) << _device.name() << "Wrote" << bytes << "bytes";
+    emit bytesWritten(bytes);
 }
 
 void BluetoothClassicWorker::_onSocketErrorOccurred(QBluetoothSocket::SocketError socketError)
@@ -198,8 +186,6 @@ void BluetoothClassicWorker::_onSocketErrorOccurred(QBluetoothSocket::SocketErro
 
     qCWarning(BluetoothClassicWorkerLog) << "Socket error:" << socketError << errorString;
     emit errorOccurred(errorString);
-
-    _consecutiveFailures++;
 
     // Attempt service discovery for service-related errors only
     if (!_serviceDiscoveryAttempted &&

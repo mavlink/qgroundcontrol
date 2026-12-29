@@ -92,10 +92,10 @@ void GPSReceiverBluetoothTest::_passiveReceiverOverBluetooth()
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Receiver connection lost: %1. Check the device and reconnect.").arg(lost));
-    // The worker is stopped, so that it does not reconnect by itself, and goes with the session's end of the link.
+    // The worker is stopped and goes with the session's end of the link.
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-    QCOMPARE(bluetooth.asked().disconnects, 1);
-    QCOMPARE(bluetooth.asked().connects, 1);
+    QCOMPARE(bluetooth.asked().disconnects.load(), 1);
+    QCOMPARE(bluetooth.asked().connects.load(), 1);
 }
 
 void GPSReceiverBluetoothTest::_openIsRefused_data()
@@ -130,9 +130,9 @@ void GPSReceiverBluetoothTest::_openIsRefused()
     QCOMPARE(receiver.errorMessage(), message);
     QVERIFY(!receiver.facts()->telemetryAvailable());
     if (bluetooth.permitted) {
-        // The worker's search for another service on the device, and its reconnection, are stopped.
+        // The worker's search for another service on the device is stopped.
         QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-        QCOMPARE(bluetooth.asked().disconnects, 1);
+        QCOMPARE(bluetooth.asked().disconnects.load(), 1);
     } else {
         // Without the permission no connection is asked for.
         QVERIFY(bluetooth.workers.isEmpty());
@@ -242,7 +242,7 @@ void GPSReceiverBluetoothTest::_savedDeviceReconnects()
     QVERIFY(asked());
     QCOMPARE(attempts(), 3);
     for (const auto& record : std::as_const(bluetooth.records)) {
-        QCOMPARE(record->connects, 1);
+        QCOMPARE(record->connects.load(), 1);
     }
 
     // Disconnect pauses that.
@@ -281,7 +281,7 @@ void GPSReceiverBluetoothTest::_disconnectEndsLink()
     QVERIFY(receiver.errorMessage().isEmpty());
     // The stop ends the session's wait at once. With the session, the device is disconnected and its worker goes.
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-    QCOMPARE(bluetooth.asked().disconnects, 1);
+    QCOMPARE(bluetooth.asked().disconnects.load(), 1);
     QVERIFY(receiver.errorMessage().isEmpty());
 }
 
@@ -364,7 +364,7 @@ void GPSReceiverBluetoothTest::_baseAndPositionReceivers()
         QTRY_VERIFY_WITH_TIMEOUT(!baseWorker, TestTimeout::mediumMs());
     }
     for (const auto& record : std::as_const(bluetooth.records)) {
-        QCOMPARE(record->disconnects, 1);
+        QCOMPARE(record->disconnects.load(), 1);
     }
     QVERIFY(!BluetoothDeviceReservation::inUse(QBluetoothAddress(configuration.bluetoothAddress)));
     QVERIFY(!BluetoothDeviceReservation::inUse(QBluetoothAddress(passive.bluetoothAddress)));

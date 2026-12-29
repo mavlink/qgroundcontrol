@@ -88,8 +88,8 @@ void GPSBluetoothLink::_connect()
     }
     (void) connect(_worker, &BluetoothWorker::connected, this, [this]() { linkOpened(); });
     (void) connect(_worker, &BluetoothWorker::dataReceived, this, [this](const QByteArray& data) { linkReceived(data); });
-    // The worker reports what its socket took, and what it could not send as an error.
-    (void) connect(_worker, &BluetoothWorker::dataSent, this, [this](const QByteArray& data) { linkWrote(data.size()); });
+    // Not dataSent(), which only says that the socket has queued the bytes.
+    (void) connect(_worker, &BluetoothWorker::bytesWritten, this, [this](qint64 bytes) { linkWrote(bytes); });
     (void) connect(_worker, &BluetoothWorker::errorOccurred, this, &GPSBluetoothLink::_end);
     // A failure reports its error first, which is then the reason the user reads.
     (void) connect(_worker, &BluetoothWorker::disconnected, this, [this]() { _end(tr("the Bluetooth device disconnected")); });
@@ -104,8 +104,8 @@ void GPSBluetoothLink::_end(const QString& detail)
     qCDebug(GPSBluetoothLinkLog) << "Link ended:" << detail;
     linkClosed(detail);
     if (_worker) {
-        // Queued, as the worker reports from inside its own handlers: once they return it would reconnect by itself,
-        // or search the device for another service, which stopping it prevents.
+        // Queued, as the worker reports from inside its own handlers: after a service error it goes on to search the
+        // device for another service, which stopping it prevents.
         (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::disconnectLink, Qt::QueuedConnection);
     }
 }

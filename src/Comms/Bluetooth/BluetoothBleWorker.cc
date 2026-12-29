@@ -117,12 +117,6 @@ void BluetoothBleWorker::onServiceDiscoveryTimeout()
     }
 }
 
-void BluetoothBleWorker::onResetAfterConsecutiveFailures()
-{
-    qCDebug(BluetoothBleWorkerLog) << "Recreating BLE controller after" << _consecutiveFailures << "consecutive failures";
-    _recreateBleController();
-}
-
 void BluetoothBleWorker::_setupBleController()
 {
     if (_controller) {
@@ -191,7 +185,6 @@ void BluetoothBleWorker::_recreateBleController()
     _writeCharacteristic = QLowEnergyCharacteristic();
     _clearBleWriteQueue();
 
-    _consecutiveFailures = 0;
     _setupBleController();
 }
 
@@ -309,11 +302,6 @@ void BluetoothBleWorker::_onControllerDisconnected()
     _connected = false;
 
     emit disconnected();
-
-    if (!_intentionalDisconnect.load() && _controller && _reconnectTimer) {
-        qCDebug(BluetoothBleWorkerLog) << "Starting reconnect timer";
-        _reconnectTimer->start();
-    }
 }
 
 void BluetoothBleWorker::_onControllerErrorOccurred(QLowEnergyController::Error error)
@@ -385,7 +373,6 @@ void BluetoothBleWorker::_onServiceDiscoveryFinished()
             qCDebug(BluetoothBleWorkerLog) << "Using first available service";
             _setupBleService();
         } else {
-            _consecutiveFailures++;
             emit errorOccurred(tr("No services found on BLE device"));
         }
     }
@@ -542,8 +529,6 @@ void BluetoothBleWorker::_onServiceStateChanged(QLowEnergyService::ServiceState 
 #endif
 
         _connected = true;
-        _reconnectAttempts = 0;
-        _consecutiveFailures = 0;
 
         qCDebug(BluetoothBleWorkerLog) << "=== BLE Connection Established ===" << _device.name();
         qCDebug(BluetoothBleWorkerLog) << "  Service:" << _service->serviceUuid().toString();
@@ -635,8 +620,4 @@ void BluetoothBleWorker::_onServiceError(QLowEnergyService::ServiceError error)
         qCDebug(BluetoothBleWorkerLog) << "Connection attempt failed, emitting disconnected signal";
     }
     emit disconnected();
-
-    if (!_intentionalDisconnect.load() && _reconnectTimer) {
-        _reconnectTimer->start();
-    }
 }

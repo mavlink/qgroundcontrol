@@ -11,6 +11,7 @@ class GPSBluetoothLinkTest : public UnitTest
 
 private slots:
     void _linkCarriesBytesAndStopsItsWorker();
+    void _queuedBytesAreNotSent();
     void _correctionsReachSilentReceiver();
     void _linkRefusesToOpen_data();
     void _linkRefusesToOpen();

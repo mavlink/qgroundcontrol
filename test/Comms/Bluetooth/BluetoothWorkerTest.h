@@ -3,7 +3,12 @@
 #include "Bluetooth/Support/BluetoothTestBase.h"
 
 class BluetoothLink;
-class BluetoothLinkTestWorker;
+
+namespace BluetoothTest {
+
+class ScriptedBluetoothWorker;
+
+}  // namespace BluetoothTest
 
 class BluetoothWorkerTest : public BluetoothTestBase
 {
@@ -18,7 +23,9 @@ private slots:
     void _testWriteEmptyDataEmitsNothing();
     void _testWriteWhileDisconnectedEmitsError();
     void _testConnectWhileConnectedWarns();
-    void _testDisconnectResetsReconnectState();
+    void _testDisconnectStopsWorker();
+    void _testLostConnectionIsNotRetried();
+    void _testClassicReportsSentBytes();
     void _testClassicServiceSelection_data();
     void _testClassicServiceSelection();
     void _testClassicFailedAttemptDisconnectsOnce_data();
@@ -41,6 +48,6 @@ private slots:
 
 private:
     /// Replaces the link's worker with a fake.
-    BluetoothLinkTestWorker* _installTestWorker(BluetoothLink& link, bool threaded = false);
+    BluetoothTest::ScriptedBluetoothWorker* _installTestWorker(BluetoothLink& link, bool threaded = false);
     void _addWorkerThreadingRows();
 };
