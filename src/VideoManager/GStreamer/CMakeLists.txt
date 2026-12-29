@@ -56,6 +56,19 @@ target_link_libraries(
 
 target_compile_definitions(QGCGStreamer PUBLIC QGC_GST_STREAMING)
 
+# ccache reads the entire PCH for every object. Only Clang's is small enough for this target.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+    target_precompile_headers(
+        QGCGStreamer
+        PRIVATE
+            <gst/gst.h>
+            <gst/video/video-info.h>
+            <QtCore/QLoggingCategory>
+            <QtMultimedia/QVideoFrame>
+            <QtMultimedia/QVideoFrameFormat>
+    )
+endif()
+
 # gstreamer-rtsp-server-1.0 is only requested in Debug (MockLink test server) and may be absent
 # on minimal installs. Its GStreamer::RtspServer target is already aggregated into GStreamer::GStreamer
 # when found; just flag availability for MockLink's MockVideoStreamServer.
