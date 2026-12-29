@@ -185,6 +185,10 @@ endif()
 include(CPM)
 include(GitSparseCheckout)
 
+# CPM drops the empty value of GIT_SUBMODULES "". Exclude all submodules in the clone's
+# Git config for packages that only use them for tests, examples or benchmarks.
+set(QGC_GIT_NO_SUBMODULES "submodule.active=:(exclude)*")
+
 # ----------------------------------------------------------------------------
 # Toolchain Configuration (Compiler, Linker, Build Settings)
 # ----------------------------------------------------------------------------

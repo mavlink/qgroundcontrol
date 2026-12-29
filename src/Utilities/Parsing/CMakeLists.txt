@@ -147,9 +147,6 @@ qgc_cpm_patch_cache_key(
     GIT_TAG v1.1.0
     PATCHES "${_valijson_patch}"
 )
-# valijson's recursive submodules nest test files 151 characters deep; the full 64-character key
-# pushes those paths past Windows' 260-character limit in CI checkouts.
-string(SUBSTRING "${_valijson_cache_key}" 0 16 _valijson_cache_key)
 
 CPMAddPackage(
     NAME valijson
@@ -157,6 +154,7 @@ CPMAddPackage(
     # Pinned to 1.1.0: 1.1.1 calls std::from_chars(double) unguarded, which AppleClang's
     # libc++ (macos-15/ios CI, pre-LLVM 20) lacks — valijson#239, fixed in 1.1.2.
     GIT_TAG v1.1.0
+    GIT_CONFIG "${QGC_GIT_NO_SUBMODULES}"
     # CPM's default source-cache key hashes the patch's absolute path, not its contents, so every
     # checkout location cloned its own copy.
     CUSTOM_CACHE_KEY "${_valijson_cache_key}"

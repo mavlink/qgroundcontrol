@@ -85,6 +85,7 @@ CPMAddPackage(
     NAME libosmium
     GITHUB_REPOSITORY osmcode/libosmium
     GIT_TAG v2.23.0
+    GIT_CONFIG "${QGC_GIT_NO_SUBMODULES}"
     DOWNLOAD_ONLY YES
 )
 

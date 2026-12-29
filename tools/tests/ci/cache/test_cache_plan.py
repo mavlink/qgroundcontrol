@@ -81,7 +81,7 @@ def test_pull_request_keys_match_the_previous_action(workspace, monkeypatch) -> 
     fingerprint = compute_cpm_fingerprint(workspace.resolve())
     ccache = "ccache-linux-linux_gcc_64-Release"
     moc = "moccache-linux-linux_gcc_64"
-    cpm = "cpm-sources-v3-linux-linux_gcc_64"
+    cpm = "cpm-sources-v4-linux-linux_gcc_64"
     checks = "configure-checks-v1-linux-linux_gcc_64-Release-pr-42-"
 
     assert result.outputs == {
@@ -150,7 +150,7 @@ def test_variant_and_suffix_keys_match_the_previous_action(workspace) -> None:
     fingerprint = compute_cpm_fingerprint(workspace.resolve())
     ccache = "ccache-linux-linux_gcc_64-Debug-custom"
     moc = "moccache-linux-linux_gcc_64-shared"
-    cpm = "cpm-sources-v3-linux-linux_gcc_64"
+    cpm = "cpm-sources-v4-linux-linux_gcc_64"
 
     assert result.outputs["ccache_key"] == f"{ccache}-custom-debug-shared-{CCACHE_HASH}-7-1"
     assert restore_keys(result.outputs["ccache_restore_keys"]) == [

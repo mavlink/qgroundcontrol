@@ -427,13 +427,14 @@ def test_storage_pressure_spares_a_pull_requests_newest_check_results() -> None:
 def test_select_prune_victims_never_evicts_protected() -> None:
     caches = [
         _usage("ccache-linux", 6000),
+        _usage("cpm-sources-v4-shared", 1000),
         _usage("cpm-sources-v3-shared", 1000),
         _usage("avd-Linux", 3000),
     ]
     victims, _total, _projected = mod.select_prune_victims(
         caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
     )
-    assert [v.key for v in victims] == ["avd-Linux"]
+    assert [v.key for v in victims] == ["avd-Linux", "cpm-sources-v3-shared"]
 
 
 def test_list_caches_reads_last_access_for_pruning(monkeypatch) -> None:

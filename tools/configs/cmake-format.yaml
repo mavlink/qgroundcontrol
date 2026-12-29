@@ -403,6 +403,7 @@ parse:
         NO_CACHE: 1
         SYSTEM: 1
         GIT_SHALLOW: 1
+        GIT_CONFIG: '+'
         EXCLUDE_FROM_ALL: 1
         SOURCE_SUBDIR: 1
         CUSTOM_CACHE_KEY: 1

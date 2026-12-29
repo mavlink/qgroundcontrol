@@ -48,7 +48,7 @@ CPM_MODULES = ".cache/CPM"
 # Bump the version when a dependency's checkout shrinks or its directory layout changes. A new
 # fingerprint first restores the newest older archive through the restore keys and saves all it
 # finds, so content no build reads any more would stay in every later archive.
-CPM_KEY_PREFIX = "cpm-sources-v3"
+CPM_KEY_PREFIX = "cpm-sources-v4"
 # Configure-check results ride inside the ccache directory, which every leg already restores and
 # saves; ccache's cleanup only manages its own hashed subdirectories.
 CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"

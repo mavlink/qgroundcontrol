@@ -42,6 +42,7 @@ function(qgc_add_property_support target)
         NAME rapidcheck
         GITHUB_REPOSITORY emil-e/rapidcheck
         GIT_TAG b96a4e626ef4c7348dcd16c500353c2f997a9f3f
+        GIT_CONFIG "${QGC_GIT_NO_SUBMODULES}"
         SYSTEM YES
         OPTIONS
             "RC_ENABLE_GTEST OFF"
