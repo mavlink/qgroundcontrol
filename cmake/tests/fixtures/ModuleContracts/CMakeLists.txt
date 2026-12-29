@@ -139,14 +139,35 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
     include("${QGC_MODULE_DIR}/CompilerWarnings.cmake")
 
     set(_cache_dir "${CMAKE_CURRENT_BINARY_DIR}/.rcc/qmlcache")
+    set(_relocated_dir "${CMAKE_CURRENT_BINARY_DIR}/relocated/.rcc/qmlcache")
+    set(_expanded "${_relocated_dir}/New_qml.cpp")
+    file(WRITE "${_expanded}" "")
     set(_generated)
-    foreach(_name IN ITEMS A_qml B_qml C_js D_qml E_qml)
+    set(_names
+        A_qml
+        B_qml
+        C_js
+        D_qml
+        E_qml
+        F_mjs
+        G_qml
+    )
+    foreach(_name IN LISTS _names)
         file(WRITE "${_cache_dir}/${_name}.cpp" "")
+        file(WRITE "${_relocated_dir}/${_name}.cpp" "")
         list(APPEND _generated "${_cache_dir}/${_name}.cpp")
+        list(APPEND _expanded "${_relocated_dir}/${_name}.cpp")
     endforeach()
     set(_loader "${_cache_dir}/QmlLibrary_qmlcache_loader.cpp")
-    file(WRITE "${_loader}" "")
-    add_library(QmlLibrary STATIC main.cpp ${_generated} "${_loader}")
+    set(_registration "${CMAKE_CURRENT_BINARY_DIR}/qmllibrary_qmltyperegistrations.cpp")
+    set(_other_loader "${_cache_dir}/ExpandedLibrary_qmlcache_loader.cpp")
+    set(_other_registration "${CMAKE_CURRENT_BINARY_DIR}/expandedlibrary_qmltyperegistrations.cpp")
+    foreach(_file IN ITEMS "${_loader}" "${_registration}" "${_other_loader}" "${_other_registration}")
+        file(WRITE "${_file}" "")
+    endforeach()
+    add_library(QmlLibrary STATIC main.cpp ${_generated} "${_loader}" "${_registration}")
+    add_library(ExpandedLibrary STATIC ${_expanded} "${_other_loader}" "${_other_registration}")
+    set_property(SOURCE "${_other_registration}" PROPERTY COMPILE_OPTIONS "$<0:/bigobj>")
     add_library(OptedOutLibrary STATIC ${_generated})
     set_target_properties(
         OptedOutLibrary
@@ -154,7 +175,7 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
             UNITY_BUILD OFF
     )
     add_library(PlainLibrary STATIC main.cpp)
-    foreach(_target IN ITEMS QmlLibrary OptedOutLibrary PlainLibrary)
+    foreach(_target IN ITEMS QmlLibrary ExpandedLibrary OptedOutLibrary PlainLibrary)
         qgc_configure_target(${_target})
     endforeach()
 
@@ -162,18 +183,33 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
     if(NOT _mode STREQUAL "GROUP")
         message(FATAL_ERROR "Generated QML sources are not compiled in groups: ${_mode}")
     endif()
+    # These seven filenames split into groups of five and two. Prepending one file fits without another split.
     set(_groups)
-    foreach(_source IN LISTS _generated)
-        get_source_file_property(_group "${_source}" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+    foreach(_name IN LISTS _names)
+        get_source_file_property(_group "${_cache_dir}/${_name}.cpp" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+        get_source_file_property(_relocated_group "${_relocated_dir}/${_name}.cpp" TARGET_DIRECTORY ExpandedLibrary UNITY_GROUP)
+        if(NOT _group OR NOT _group STREQUAL _relocated_group)
+            message(FATAL_ERROR "Unstable QML group for ${_name} after insertion and relocation (${_group} to ${_relocated_group})")
+        endif()
         list(APPEND _groups "${_group}")
     endforeach()
-    if(NOT _groups STREQUAL "qmlcache_0;qmlcache_0;qmlcache_0;qmlcache_0;qmlcache_1")
-        message(FATAL_ERROR "Unexpected groups: ${_groups}")
+    list(REMOVE_DUPLICATES _groups)
+    list(LENGTH _groups _group_count)
+    if(NOT _group_count EQUAL 2)
+        message(FATAL_ERROR "Expected seven generated files to split into two groups, got ${_groups}")
     endif()
-    foreach(_source IN ITEMS main.cpp "${_loader}")
-        get_source_file_property(_group "${_source}" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+    get_source_file_property(_loader_group "${_loader}" UNITY_GROUP)
+    get_source_file_property(_registration_group "${_registration}" UNITY_GROUP)
+    if(NOT _loader_group
+       OR NOT _loader_group STREQUAL _registration_group
+       OR _loader_group IN_LIST _groups
+    )
+        message(FATAL_ERROR "The QML loader and type registration should share a separate group")
+    endif()
+    foreach(_source IN ITEMS main.cpp "${_other_loader}" "${_other_registration}")
+        get_source_file_property(_group "${_source}" UNITY_GROUP)
         if(_group)
-            message(FATAL_ERROR "Only generated QML sources should be grouped: ${_source}")
+            message(FATAL_ERROR "Unexpected unity group for ${_source}")
         endif()
     endforeach()
     foreach(_target IN ITEMS OptedOutLibrary PlainLibrary)
