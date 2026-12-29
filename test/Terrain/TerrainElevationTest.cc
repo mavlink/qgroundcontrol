@@ -8,7 +8,7 @@
 #include <QtCore/QtMath>
 
 #include "Fixtures/CannedNetwork.h"
-#include "QGCGeo.h"
+#include "Geodesy.h"
 #include "QGCMapEngine.h"
 #include "QGCMapUrlEngine.h"
 #include "ScriptedTerrainDataMonitor.h"
@@ -137,7 +137,7 @@ void TerrainElevationTest::_testPathHeights()
 
     for (qsizetype i = 0; i < answer->segments.count(); i++) {
         const TerrainPathHeights::Segment& segment = answer->segments[i];
-        const double length = QGCGeo::geodesicDistance(path[i], path[i + 1]);
+        const double length = Geodesy::geodesicDistance(path[i], path[i + 1]);
 
         // A height at each end, and as few in between as keep them within the spacing
         QCOMPARE(segment.heights.count(), qCeil(length / TerrainElevation::kPathSpacingMeters) + 1);

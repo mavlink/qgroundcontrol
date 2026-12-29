@@ -13,9 +13,9 @@
 #include "GPSProtocolMath.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverDiagnostics.h"
+#include "Geodesy.h"
 #include "MonotonicClock.h"
 #include "PositionManager.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 
@@ -29,7 +29,7 @@ std::optional<double> geoidSeparationAt(const GPSEllipsoidPosition& base, const 
     constexpr double MAXIMUM_DISTANCE_METERS = 1000;
     const QGeoCoordinate reported(navigation.latitudeDegrees, navigation.longitudeDegrees);
     const double separation = navigation.altitudeEllipsoidMeters - navigation.altitudeMslMeters;
-    if (!reported.isValid() || !std::isfinite(separation) || QGCGeo::geodesicDistance({base.latitudeDegrees, base.longitudeDegrees}, reported) > MAXIMUM_DISTANCE_METERS) {
+    if (!reported.isValid() || !std::isfinite(separation) || Geodesy::geodesicDistance({base.latitudeDegrees, base.longitudeDegrees}, reported) > MAXIMUM_DISTANCE_METERS) {
         return std::nullopt;
     }
     return separation;
@@ -436,7 +436,7 @@ void GPSReceiverSession::_forwardCorrection(const QByteArray& data, qint64 recei
         const auto& reported = station->position;
         _stationOffset = {
             .distanceMeters = GPSProtocolMath::distance(GPSProtocolMath::toEcef(configured), GPSProtocolMath::toEcef(reported)),
-            .horizontalMeters = QGCGeo::geodesicDistance({configured.latitudeDegrees, configured.longitudeDegrees}, {reported.latitudeDegrees, reported.longitudeDegrees}),
+            .horizontalMeters = Geodesy::geodesicDistance({configured.latitudeDegrees, configured.longitudeDegrees}, {reported.latitudeDegrees, reported.longitudeDegrees}),
             .verticalMeters = reported.altitudeMeters - configured.altitudeMeters,
         };
     }

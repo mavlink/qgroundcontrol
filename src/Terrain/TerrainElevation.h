@@ -62,7 +62,7 @@ public:
 
     /// The heights along the straight segments between the coordinates of @a path: one at each
     /// coordinate, and between them one every kPathSpacingMeters at most, or further apart on a
-    /// segment so long that it would have more than QGCGeo::kInterpolatePathMaxPoints.
+    /// segment so long that it would have more than Geodesy::kInterpolatePathMaxPoints.
     /// @param context and @param done as for requestHeights
     [[nodiscard]] TerrainRequest requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context, std::function<void(const TerrainPathHeights& result)> done);
 

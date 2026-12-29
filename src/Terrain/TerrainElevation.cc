@@ -7,7 +7,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QtMath>
 
-#include "QGCGeo.h"
+#include "Geodesy.h"
 #include "QGCLoggingCategory.h"
 #include "TerrainDataMonitor.h"
 #include "TerrainTileLoader.h"
@@ -105,10 +105,10 @@ TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>&
     QList<TerrainPathHeights::Segment> segments;  // their heights are filled in by the answer
     QList<qsizetype> segmentPoints;
     for (qsizetype i = 0; i < path.count() - 1; i++) {
-        const double distance = QGCGeo::geodesicDistance(path[i], path[i + 1]);
+        const double distance = Geodesy::geodesicDistance(path[i], path[i + 1]);
         // A very long segment has the most points interpolatePath returns, further apart
-        const int pointCount = qBound(2, qCeil(distance / kPathSpacingMeters) + 1, QGCGeo::kInterpolatePathMaxPoints);
-        const QList<QGeoCoordinate> points = QGCGeo::interpolatePath(path[i], path[i + 1], pointCount);
+        const int pointCount = qBound(2, qCeil(distance / kPathSpacingMeters) + 1, Geodesy::kInterpolatePathMaxPoints);
+        const QList<QGeoCoordinate> points = Geodesy::interpolatePath(path[i], path[i + 1], pointCount);
         coordinates += points;
         const double spaces = static_cast<double>(qMax<qsizetype>(1, points.count() - 1));
         segments.append(TerrainPathHeights::Segment{.distanceBetween = distance / spaces, .heights = {}});

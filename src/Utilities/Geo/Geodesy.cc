@@ -7,7 +7,7 @@
  *
  ****************************************************************************/
 
-#include "QGCGeo.h"
+#include "Geodesy.h"
 
 #include <cmath>
 
@@ -25,9 +25,9 @@
 
 #include "QGCLoggingCategory.h"
 
-QGC_LOGGING_CATEGORY(QGCGeoLog, "Utilities.QGCGeo")
+QGC_LOGGING_CATEGORY(GeodesyLog, "Utilities.Geo.Geodesy")
 
-namespace QGCGeo {
+namespace Geodesy {
 
 // ============================================================================
 // NED (North-East-Down) Local Tangent Plane
@@ -104,7 +104,7 @@ int convertGeoToUTM(const QGeoCoordinate& coord, double& easting, double& northi
         northing = y;
         return zone;
     } catch (const GeographicLib::GeographicErr& e) {
-        qCDebug(QGCGeoLog) << e.what();
+        qCDebug(GeodesyLog) << e.what();
         return 0;
     }
 }
@@ -117,7 +117,7 @@ bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, 
 
         // GeographicLib returns NaN instead of throwing for an easting or northing that is not a number
         if (!QGeoCoordinate(lat, lon).isValid()) {
-            qCDebug(QGCGeoLog) << "Invalid UTM position" << easting << northing;
+            qCDebug(GeodesyLog) << "Invalid UTM position" << easting << northing;
             return false;
         }
 
@@ -125,7 +125,7 @@ bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, 
         coord.setLongitude(lon);
         return true;
     } catch (const GeographicLib::GeographicErr& e) {
-        qCDebug(QGCGeoLog) << e.what();
+        qCDebug(GeodesyLog) << e.what();
         return false;
     }
 }
@@ -155,7 +155,7 @@ QString convertGeoToMGRS(const QGeoCoordinate& coord)
         }
         return qstr;
     } catch (const GeographicLib::GeographicErr& e) {
-        qCDebug(QGCGeoLog) << e.what();
+        qCDebug(GeodesyLog) << e.what();
         return QString();
     }
 }
@@ -177,13 +177,13 @@ bool convertMGRSToGeo(const QString& mgrs, QGeoCoordinate& coord)
         // Without easting and northing digits GeographicLib returns the center of the 100 km square or grid zone,
         // and NaN for a string that starts with "INV"
         if (prec < 1) {
-            qCDebug(QGCGeoLog) << "Incomplete MGRS position" << mgrs;
+            qCDebug(GeodesyLog) << "Incomplete MGRS position" << mgrs;
             return false;
         }
 
         return convertUTMToGeo(x, y, zone, !northp, coord);
     } catch (const GeographicLib::GeographicErr& e) {
-        qCDebug(QGCGeoLog) << e.what();
+        qCDebug(GeodesyLog) << e.what();
         return false;
     }
 }
@@ -334,7 +334,7 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate& from, const QGeoCoor
     if (numPoints < 2) {
         numPoints = 2;
     } else if (numPoints > kInterpolatePathMaxPoints) {
-        qCWarning(QGCGeoLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to" << kInterpolatePathMaxPoints;
+        qCWarning(GeodesyLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to" << kInterpolatePathMaxPoints;
         numPoints = kInterpolatePathMaxPoints;
     }
 
@@ -365,4 +365,4 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate& from, const QGeoCoor
     return result;
 }
 
-}  // namespace QGCGeo
+}  // namespace Geodesy

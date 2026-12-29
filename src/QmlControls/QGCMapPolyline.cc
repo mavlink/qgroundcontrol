@@ -3,11 +3,11 @@
 #include <QMetaMethod>
 
 #include "AppMessages.h"
+#include "Geodesy.h"
 #include "JsonParsing.h"
+#include "PlanarGeometry.h"
 #include "QGCApplication.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
-#include "QGCPlanarGeometry.h"
 #include "QGCQGeoCoordinate.h"
 #include "ShapeFileHelper.h"
 
@@ -112,7 +112,7 @@ QGeoCoordinate QGCMapPolyline::_coordFromPointF(const QPointF& point) const
 
     if (_polylinePath.count() > 0) {
         QGeoCoordinate tangentOrigin = _polylinePath[0].value<QGeoCoordinate>();
-        QGCGeo::convertNedToGeo(-point.y(), point.x(), 0, tangentOrigin, coord);
+        Geodesy::convertNedToGeo(-point.y(), point.x(), 0, tangentOrigin, coord);
     }
 
     return coord;
@@ -124,7 +124,7 @@ QPointF QGCMapPolyline::_pointFFromCoord(const QGeoCoordinate& coordinate) const
         double y, x, down;
         QGeoCoordinate tangentOrigin = _polylinePath[0].value<QGeoCoordinate>();
 
-        QGCGeo::convertGeoToNed(coordinate, tangentOrigin, y, x, down);
+        Geodesy::convertGeoToNed(coordinate, tangentOrigin, y, x, down);
         return QPointF(x, -y);
     }
 
@@ -306,7 +306,7 @@ QList<QPointF> QGCMapPolyline::nedPolyline(void)
                 // This avoids a nan calculation that comes out of convertGeoToNed
                 x = y = 0;
             } else {
-                QGCGeo::convertGeoToNed(vertex, tangentOrigin, y, x, down);
+                Geodesy::convertGeoToNed(vertex, tangentOrigin, y, x, down);
             }
             nedPolyline += QPointF(x, y);
         }
@@ -317,7 +317,7 @@ QList<QPointF> QGCMapPolyline::nedPolyline(void)
 
 QList<QGeoCoordinate> QGCMapPolyline::offsetPolyline(double distance)
 {
-    const QList<QPointF> offsetPoints = QGCPlanarGeometry::offsetPolyline(nedPolyline(), distance);
+    const QList<QPointF> offsetPoints = PlanarGeometry::offsetPolyline(nedPolyline(), distance);
     if (offsetPoints.isEmpty()) {
         return {};
     }
@@ -327,7 +327,7 @@ QList<QGeoCoordinate> QGCMapPolyline::offsetPolyline(double distance)
     result.reserve(offsetPoints.size());
     for (const QPointF& point : offsetPoints) {
         QGeoCoordinate coordinate;
-        QGCGeo::convertNedToGeo(point.y(), point.x(), 0.0, tangentOrigin, coordinate);
+        Geodesy::convertNedToGeo(point.y(), point.x(), 0.0, tangentOrigin, coordinate);
         result.append(coordinate);
     }
     return result;

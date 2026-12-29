@@ -24,7 +24,7 @@
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
 
-namespace QGCGeo {
+namespace Geodesy {
 
 // ============================================================================
 // NED (North-East-Down) Local Tangent Plane
@@ -154,4 +154,4 @@ inline constexpr int kInterpolatePathMaxPoints = 10000;
 /// @note Uses GeodesicLine internally for efficiency. Altitude is linearly interpolated.
 QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate& from, const QGeoCoordinate& to, int numPoints);
 
-}  // namespace QGCGeo
+}  // namespace Geodesy

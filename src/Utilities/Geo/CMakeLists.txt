@@ -1,15 +1,15 @@
 qt_add_library(
     QGCGeoMath STATIC
+    Geodesy.cc
+    Geodesy.h
     GeographicLibData.cc
     GeographicLibData.h
     GeoidHeight.cc
     GeoidHeight.h
     GeomagneticField.cc
     GeomagneticField.h
-    QGCGeo.cc
-    QGCGeo.h
-    QGCPlanarGeometry.cc
-    QGCPlanarGeometry.h
+    PlanarGeometry.cc
+    PlanarGeometry.h
 )
 
 include(GeographicLib.cmake)

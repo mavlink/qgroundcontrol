@@ -5,10 +5,10 @@
 #include <QtTest/QTest>
 
 #include "Benchmarking.h"
+#include "Geodesy.h"
 #include "GeoidHeight.h"
 #include "GeomagneticField.h"
 #include "PropertyTesting.h"
-#include "QGCGeo.h"
 #include "UnitTestCoords.h"
 #include "UnitTestMath.h"
 
@@ -89,7 +89,7 @@ void GeoTest::_convertGeoToNed_test()
     const double expectedY = 3497.196961;
     const double expectedZ = 1.085830;
     double x = 0., y = 0., z = 0.;
-    QGCGeo::convertGeoToNed(coord, m_origin, x, y, z);
+    Geodesy::convertGeoToNed(coord, m_origin, x, y, z);
     // Use 0.01m tolerance (instead of default epsilon) because the WGS84 ellipsoidal
     // model and reference implementation can differ at the centimeter level due to
     // numerical precision and model approximations.
@@ -106,7 +106,7 @@ void GeoTest::_convertGeoToNedAtOrigin_test()
     const double expectedY = 0.;
     const double expectedZ = -10.;
     double x = 0., y = 0., z = 0.;
-    QGCGeo::convertGeoToNed(coord, m_origin, x, y, z);
+    Geodesy::convertGeoToNed(coord, m_origin, x, y, z);
     QCOMPARE_FUZZY(x, expectedX, 0.00001);
     QCOMPARE_FUZZY(y, expectedY, 0.00001);
     QCOMPARE_FUZZY(z, expectedZ, 0.00001);
@@ -119,7 +119,7 @@ void GeoTest::_convertNedToGeo_test()
     const double y = 3497.196961;
     const double z = 1.085830;
     QGeoCoordinate coord(0, 0, 0);
-    QGCGeo::convertNedToGeo(x, y, z, m_origin, coord);
+    Geodesy::convertNedToGeo(x, y, z, m_origin, coord);
     QVERIFY(coord.isValid());
     QCOMPARE_FUZZY(coord.latitude(), 47.364869, 0.00001);
     QCOMPARE_FUZZY(coord.longitude(), 8.594398, 0.00001);
@@ -132,7 +132,7 @@ void GeoTest::_convertNedToGeoAtOrigin_test()
     const double y = 0.0;
     const double z = 0.0;
     QGeoCoordinate coord(0, 0, 0);
-    QGCGeo::convertNedToGeo(x, y, z, m_origin, coord);
+    Geodesy::convertNedToGeo(x, y, z, m_origin, coord);
     QVERIFY(coord.isValid());
     QCOMPARE_FUZZY(coord.latitude(), m_origin.latitude(), 0.00001);
     QCOMPARE_FUZZY(coord.longitude(), m_origin.longitude(), 0.00001);
@@ -144,7 +144,7 @@ void GeoTest::_convertGeoToUTM_test()
     const QGeoCoordinate coord(m_origin);
     double easting = 0.;
     double northing = 0.;
-    const int zone = QGCGeo::convertGeoToUTM(coord, easting, northing);
+    const int zone = Geodesy::convertGeoToUTM(coord, easting, northing);
     QCOMPARE(zone, 32);
     QCOMPARE_FUZZY(easting, 465886.092246, 0.00001);
     QCOMPARE_FUZZY(northing, 5247092.44892, 0.00001);
@@ -167,7 +167,7 @@ void GeoTest::_convertGeoToUTMOutsideUTM_test()
 
     double easting = -1.;
     double northing = -2.;
-    QCOMPARE(QGCGeo::convertGeoToUTM(QGeoCoordinate(latitude, longitude), easting, northing), 0);
+    QCOMPARE(Geodesy::convertGeoToUTM(QGeoCoordinate(latitude, longitude), easting, northing), 0);
     QCOMPARE(easting, -1.);
     QCOMPARE(northing, -2.);
 }
@@ -179,27 +179,27 @@ void GeoTest::_convertUTMToGeo_test()
     const int zone = 32;
     const bool southhemi = false;
     QGeoCoordinate coord(0, 0, 123.5);
-    const bool result = QGCGeo::convertUTMToGeo(easting, northing, zone, southhemi, coord);
+    const bool result = Geodesy::convertUTMToGeo(easting, northing, zone, southhemi, coord);
     QVERIFY(result);
     QVERIFY_COORDS_NEAR(coord, m_origin, 0.75);
     // The altitude is the caller's: the shapefile loader relies on a coordinate without one staying without one
     QCOMPARE(coord.altitude(), 123.5);
     QGeoCoordinate withoutAltitude;
-    QVERIFY(QGCGeo::convertUTMToGeo(easting, northing, zone, southhemi, withoutAltitude));
+    QVERIFY(Geodesy::convertUTMToGeo(easting, northing, zone, southhemi, withoutAltitude));
     QCOMPARE(withoutAltitude.type(), QGeoCoordinate::Coordinate2D);
 
     // GeographicLib gives NaN for these instead of throwing
     const QGeoCoordinate original(1.0, 2.0, 3.0);
     QGeoCoordinate unchanged(original);
-    QVERIFY(!QGCGeo::convertUTMToGeo(qQNaN(), northing, zone, southhemi, unchanged));
-    QVERIFY(!QGCGeo::convertUTMToGeo(easting, qQNaN(), zone, southhemi, unchanged));
+    QVERIFY(!Geodesy::convertUTMToGeo(qQNaN(), northing, zone, southhemi, unchanged));
+    QVERIFY(!Geodesy::convertUTMToGeo(easting, qQNaN(), zone, southhemi, unchanged));
     QCOMPARE(unchanged, original);
 }
 
 void GeoTest::_convertGeoToMGRS_test()
 {
     const QGeoCoordinate coord(m_origin);
-    const QString result = QGCGeo::convertGeoToMGRS(coord);
+    const QString result = Geodesy::convertGeoToMGRS(coord);
     QCOMPARE(result, "32TMT 65886 47092");
 }
 
@@ -207,12 +207,12 @@ void GeoTest::_convertMGRSToGeo_test()
 {
     const QString mgrs("32T MT 65886 47092");
     QGeoCoordinate coord(0, 0, 123.5);
-    const bool result = QGCGeo::convertMGRSToGeo(mgrs, coord);
+    const bool result = Geodesy::convertMGRSToGeo(mgrs, coord);
     QVERIFY(result);
     QVERIFY_COORDS_NEAR(coord, m_origin, 0.75);
     QCOMPARE(coord.altitude(), 123.5);
     QGeoCoordinate withoutAltitude;
-    QVERIFY(QGCGeo::convertMGRSToGeo(mgrs, withoutAltitude));
+    QVERIFY(Geodesy::convertMGRSToGeo(mgrs, withoutAltitude));
     QCOMPARE(withoutAltitude.type(), QGeoCoordinate::Coordinate2D);
 }
 
@@ -235,18 +235,18 @@ void GeoTest::_convertMGRSToGeoInvalid_test()
 
     const QGeoCoordinate original(1.0, 2.0, 3.0);
     QGeoCoordinate coord(original);
-    QVERIFY(!QGCGeo::convertMGRSToGeo(mgrs, coord));
+    QVERIFY(!Geodesy::convertMGRSToGeo(mgrs, coord));
     QCOMPARE(coord, original);
 }
 
 void GeoTest::_convertDegreesToDMS_test()
 {
-    QCOMPARE(QGCGeo::convertDegreesToDMS(m_origin.latitude(), true), QStringLiteral("47° 22' 35.04\" N"));
-    QCOMPARE(QGCGeo::convertDegreesToDMS(m_origin.longitude(), false), QStringLiteral("8° 32' 53.16\" E"));
-    QCOMPARE(QGCGeo::convertDegreesToDMS(-33.8568, true), QStringLiteral("33° 51' 24.48\" S"));
-    QCOMPARE(QGCGeo::convertDegreesToDMS(-151.2153, false), QStringLiteral("151° 12' 55.08\" W"));
+    QCOMPARE(Geodesy::convertDegreesToDMS(m_origin.latitude(), true), QStringLiteral("47° 22' 35.04\" N"));
+    QCOMPARE(Geodesy::convertDegreesToDMS(m_origin.longitude(), false), QStringLiteral("8° 32' 53.16\" E"));
+    QCOMPARE(Geodesy::convertDegreesToDMS(-33.8568, true), QStringLiteral("33° 51' 24.48\" S"));
+    QCOMPARE(Geodesy::convertDegreesToDMS(-151.2153, false), QStringLiteral("151° 12' 55.08\" W"));
     // Seconds that round up to 60 carry into minutes and degrees
-    QCOMPARE(QGCGeo::convertDegreesToDMS(9.9999999, true), QStringLiteral("10° 0' 0.00\" N"));
+    QCOMPARE(Geodesy::convertDegreesToDMS(9.9999999, true), QStringLiteral("10° 0' 0.00\" N"));
 }
 
 void GeoTest::_convertDMSToDegrees_test_data()
@@ -295,7 +295,7 @@ void GeoTest::_convertDMSToDegrees_test()
     QFETCH(double, expected);
 
     bool ok = !expectedOk;
-    const double result = QGCGeo::convertDMSToDegrees(text, isLatitude, &ok);
+    const double result = Geodesy::convertDMSToDegrees(text, isLatitude, &ok);
     QCOMPARE(ok, expectedOk);
     QVERIFY2(qAbs(result - expected) <= 1e-9, qPrintable(QString::number(result, 'f', 10)));
 }
@@ -303,14 +303,14 @@ void GeoTest::_convertDMSToDegrees_test()
 void GeoTest::_convertDMSToGeo_test()
 {
     QGeoCoordinate coord(0, 0, 123.0);
-    QVERIFY(QGCGeo::convertDMSToGeo(QStringLiteral("47 22 35.04 N"), QStringLiteral("8 32 53.16 E"), coord));
+    QVERIFY(Geodesy::convertDMSToGeo(QStringLiteral("47 22 35.04 N"), QStringLiteral("8 32 53.16 E"), coord));
     QCOMPARE_FUZZY(coord.latitude(), m_origin.latitude(), 0.00001);
     QCOMPARE_FUZZY(coord.longitude(), m_origin.longitude(), 0.00001);
     QCOMPARE_FUZZY(coord.altitude(), 123.0, 0.00001);
 
     // A failed parse leaves the coordinate untouched
     const QGeoCoordinate before = coord;
-    QVERIFY(!QGCGeo::convertDMSToGeo(QStringLiteral("47 22 35.04 N"), QStringLiteral("8 32 53.16 N"), coord));
+    QVERIFY(!Geodesy::convertDMSToGeo(QStringLiteral("47 22 35.04 N"), QStringLiteral("8 32 53.16 N"), coord));
     QCOMPARE(coord, before);
 }
 
@@ -320,7 +320,7 @@ void GeoTest::_dmsRoundTrip_test()
     const QList<QGeoCoordinate> coords = {m_origin, QGeoCoordinate(-33.8568, 151.2153), QGeoCoordinate(0.0, 0.0), QGeoCoordinate(-89.99999, -179.99999)};
     for (const QGeoCoordinate& coord : coords) {
         QGeoCoordinate result;
-        QVERIFY(QGCGeo::convertDMSToGeo(QGCGeo::convertDegreesToDMS(coord.latitude(), true), QGCGeo::convertDegreesToDMS(coord.longitude(), false), result));
+        QVERIFY(Geodesy::convertDMSToGeo(Geodesy::convertDegreesToDMS(coord.latitude(), true), Geodesy::convertDegreesToDMS(coord.longitude(), false), result));
         QCOMPARE_FUZZY(result.latitude(), coord.latitude(), 3e-6);
         QCOMPARE_FUZZY(result.longitude(), coord.longitude(), 3e-6);
     }
@@ -329,7 +329,7 @@ void GeoTest::_dmsRoundTrip_test()
 void GeoTest::_convertGpsToEnu_test()
 {
     const QGeoCoordinate coord(47.364869, 8.594398, 50.0);
-    const QVector3D enu = QGCGeo::convertGpsToEnu(coord, m_origin);
+    const QVector3D enu = Geodesy::convertGpsToEnu(coord, m_origin);
     // ENU: East, North, Up (WGS84 ellipsoidal)
     QCOMPARE_FUZZY(enu.x(), 3497.22, 1.0);   // East
     QCOMPARE_FUZZY(enu.y(), -1280.96, 1.0);  // North
@@ -341,7 +341,7 @@ void GeoTest::_geodesicDistance_test()
     // Test distance from ETH Zurich to Eiffel Tower (Paris)
     const QGeoCoordinate zurich(47.3764, 8.5481, 0.0);
     const QGeoCoordinate paris(48.8584, 2.2945, 0.0);
-    const double distance = QGCGeo::geodesicDistance(zurich, paris);
+    const double distance = Geodesy::geodesicDistance(zurich, paris);
     // Geodesic distance is approximately 493.7 km
     QCOMPARE_FUZZY(distance, 493739.0, 100.0);
     // Compare with Qt's spherical approximation to show difference
@@ -353,43 +353,43 @@ void GeoTest::_geodesicDistance_test()
 void GeoTest::_polygonArea_test()
 {
     // Fewer than 3 points
-    QCOMPARE(QGCGeo::polygonArea({}), 0.0);
-    QCOMPARE(QGCGeo::polygonArea({m_origin}), 0.0);
-    QCOMPARE(QGCGeo::polygonArea({m_origin, m_origin}), 0.0);
+    QCOMPARE(Geodesy::polygonArea({}), 0.0);
+    QCOMPARE(Geodesy::polygonArea({m_origin}), 0.0);
+    QCOMPARE(Geodesy::polygonArea({m_origin, m_origin}), 0.0);
     // A square of 1 km by 1 km, whose area does not depend on its winding
     const QList<QGeoCoordinate> clockwise = {m_origin, {47.3853946, 8.5481}, {47.3853938, 8.5613437}, {47.3763992, 8.5613415}};
     const QList<QGeoCoordinate> counterClockwise(clockwise.crbegin(), clockwise.crend());
-    QCOMPARE_FUZZY(QGCGeo::polygonArea(clockwise), 1000000.0, 1000.0);
-    QCOMPARE_FUZZY(QGCGeo::polygonArea(counterClockwise), 1000000.0, 1000.0);
+    QCOMPARE_FUZZY(Geodesy::polygonArea(clockwise), 1000000.0, 1000.0);
+    QCOMPARE_FUZZY(Geodesy::polygonArea(counterClockwise), 1000000.0, 1000.0);
 }
 
 void GeoTest::_interpolatePath_test()
 {
     // Test with same start and end
-    const auto samePoints = QGCGeo::interpolatePath(m_origin, m_origin, 5);
+    const auto samePoints = Geodesy::interpolatePath(m_origin, m_origin, 5);
     QCOMPARE(samePoints.size(), 5);
     for (const auto& coord : samePoints) {
         QCOMPARE(coord, m_origin);
     }
     // Test with 2 points (minimum)
     const QGeoCoordinate dest(47.44, 8.64);
-    const auto twoPoints = QGCGeo::interpolatePath(m_origin, dest, 2);
+    const auto twoPoints = Geodesy::interpolatePath(m_origin, dest, 2);
     QCOMPARE(twoPoints.size(), 2);
     QVERIFY_COORDS_NEAR(twoPoints.first(), m_origin, 0.75);
     QVERIFY_COORDS_NEAR(twoPoints.last(), dest, 0.75);
     // Test with 11 points (10 segments of 1000m each)
     const QGeoCoordinate end(47.466345, 8.5481);  // 10 km north
-    const auto elevenPoints = QGCGeo::interpolatePath(m_origin, end, 11);
+    const auto elevenPoints = Geodesy::interpolatePath(m_origin, end, 11);
     QCOMPARE(elevenPoints.size(), 11);
     // Each segment should be approximately 1000m
     for (int i = 1; i < elevenPoints.size(); ++i) {
-        const double segmentDist = QGCGeo::geodesicDistance(elevenPoints[i - 1], elevenPoints[i]);
+        const double segmentDist = Geodesy::geodesicDistance(elevenPoints[i - 1], elevenPoints[i]);
         QCOMPARE_FUZZY(segmentDist, 1000.0, 0.1);
     }
     // Test altitude interpolation
     const QGeoCoordinate startAlt(m_origin.latitude(), m_origin.longitude(), 100.0);
     const QGeoCoordinate endAlt(end.latitude(), end.longitude(), 200.0);
-    const auto altPoints = QGCGeo::interpolatePath(startAlt, endAlt, 11);
+    const auto altPoints = Geodesy::interpolatePath(startAlt, endAlt, 11);
     QCOMPARE_FUZZY(altPoints[0].altitude(), 100.0, 0.01);
     QCOMPARE_FUZZY(altPoints[5].altitude(), 150.0, 0.01);
     QCOMPARE_FUZZY(altPoints[10].altitude(), 200.0, 0.01);
@@ -406,7 +406,7 @@ void GeoTest::_distanceProperties_test()
         const QGeoCoordinate c1(lat1, lon1);
         const QGeoCoordinate c2(lat2, lon2);
 
-        const double distance = QGCGeo::geodesicDistance(c1, c2);
+        const double distance = Geodesy::geodesicDistance(c1, c2);
         RC_ASSERT(distance >= 0.0);
     });
 
@@ -419,8 +419,8 @@ void GeoTest::_distanceProperties_test()
         const QGeoCoordinate c1(lat1, lon1);
         const QGeoCoordinate c2(lat2, lon2);
 
-        const double d1 = QGCGeo::geodesicDistance(c1, c2);
-        const double d2 = QGCGeo::geodesicDistance(c2, c1);
+        const double d1 = Geodesy::geodesicDistance(c1, c2);
+        const double d2 = Geodesy::geodesicDistance(c2, c1);
 
         RC_ASSERT(qAbs(d1 - d2) < 0.001);
     });
@@ -430,7 +430,7 @@ void GeoTest::_distanceProperties_test()
         const auto lon = *rc::qgc::longitude();
 
         const QGeoCoordinate c(lat, lon);
-        const double distance = QGCGeo::geodesicDistance(c, c);
+        const double distance = Geodesy::geodesicDistance(c, c);
 
         RC_ASSERT(qAbs(distance) < 0.001);
     });
@@ -453,11 +453,11 @@ void GeoTest::_nedRoundtripProperty_test()
 
         // Convert to NED
         double n = 0, e = 0, d = 0;
-        QGCGeo::convertGeoToNed(original, origin, n, e, d);
+        Geodesy::convertGeoToNed(original, origin, n, e, d);
 
         // Convert back to Geo
         QGeoCoordinate result;
-        QGCGeo::convertNedToGeo(n, e, d, origin, result);
+        Geodesy::convertNedToGeo(n, e, d, origin, result);
 
         // Should match within reasonable tolerance
         RC_ASSERT(result.isValid());
@@ -477,17 +477,17 @@ void GeoTest::_benchmarkCoordinateConversions()
     bench.relative(true);
 
     bench.run("convertGeoToNed", [&] {
-        QGCGeo::convertGeoToNed(coord, m_origin, n, e, d);
+        Geodesy::convertGeoToNed(coord, m_origin, n, e, d);
         ankerl::nanobench::doNotOptimizeAway(n);
     });
 
     bench.run("convertNedToGeo", [&] {
-        QGCGeo::convertNedToGeo(n, e, d, m_origin, result);
+        Geodesy::convertNedToGeo(n, e, d, m_origin, result);
         ankerl::nanobench::doNotOptimizeAway(result);
     });
 
     bench.run("geodesicDistance", [&] {
-        const double dist = QGCGeo::geodesicDistance(m_origin, coord);
+        const double dist = Geodesy::geodesicDistance(m_origin, coord);
         ankerl::nanobench::doNotOptimizeAway(dist);
     });
 }
