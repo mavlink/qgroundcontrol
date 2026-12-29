@@ -823,12 +823,11 @@ def test_whitespace_hooks_leave_syrupy_snapshots_alone() -> None:
 @pytest.mark.parametrize(
     ("hook_id", "path", "excluded"),
     [
-        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch", True),
         ("trailing-whitespace", "src/Utilities/Parsing/valijson-qtjson-int64.patch", True),
         ("trailing-whitespace", "test/example.patch", True),
         ("trailing-whitespace", "src/Utilities/Geo/Formats/ogckml22.xsd", True),
         ("trailing-whitespace", "src/Utilities/Geo/Formats/other.xsd", False),
-        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch.txt", False),
+        ("trailing-whitespace", "src/Utilities/Parsing/valijson-qtjson-int64.patch.txt", False),
         ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json", True),
         ("end-of-file-fixer", "src/FirmwarePlugin/PX4/OtherMetaData.json", False),
         ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json.bak", False),
