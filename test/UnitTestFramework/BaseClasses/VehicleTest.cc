@@ -67,7 +67,8 @@ void VehicleTest::init()
 void VehicleTest::cleanup()
 {
     dumpFailureContextIfTestFailed(QStringLiteral("before VehicleTest teardown"));
-    const bool keep = !QTest::currentTestFailed() && _sharedVehicleUsable();
+    // Controllers bound to a manual clock must not carry its paused deadlines into another test.
+    const bool keep = !_manualClock && !QTest::currentTestFailed() && _sharedVehicleUsable();
     if (!keep) {
         _disconnectMockLink();
     }
@@ -82,6 +83,31 @@ void VehicleTest::cleanupTestCase()
 {
     _disconnectMockLink();
     UnitTest::cleanupTestCase();
+}
+
+ManualScheduler& VehicleTest::useManualClock(ClockTarget target)
+{
+    if (!_manualClock) {
+        _manualClock = new ManualScheduler(this);
+    }
+    const auto attach = [clock = _manualClock.data(), target](Vehicle* vehicle) {
+        QVERIFY(vehicle);
+        clock->setParent(vehicle);
+        switch (target) {
+        case ClockTarget::Parameters:
+            vehicle->parameterManager()->setScheduler(clock);
+            break;
+        case ClockTarget::Commands:
+            vehicle->_mavCmdQueue->setScheduler(*clock);
+            break;
+        }
+    };
+    if (_vehicle) {
+        attach(_vehicle);
+    } else {
+        connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, _manualClock, attach, Qt::SingleShotConnection);
+    }
+    return *_manualClock;
 }
 
 void VehicleTest::_connectSharedMockLink()
@@ -254,6 +280,11 @@ void VehicleTest::_connectMockLink(const std::function<MockLink*()>& start, Wait
 
 void VehicleTest::_disconnectMockLink()
 {
+    if (_manualClock && (_manualClock->parent() == this)) {
+        // No vehicle arrived. Cancel the pending vehicleAdded connection.
+        delete _manualClock;
+    }
+    _manualClock.clear();
     disconnectAdditionalVehicles();
     _sharedLink.clear();
     _sharedParameters.clear();

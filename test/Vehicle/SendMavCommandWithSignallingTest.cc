@@ -47,7 +47,7 @@ void SendMavCommandWithSignallingTest::_performTestCases()
     ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
     Vehicle* const vehicle = _vehicle;
     QVERIFY(vehicle);
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     for (const auto& testCase : TestFixtures::kMavCommandCases) {
         qCDebug(UnitTestLog) << "Testing command" << testCase.command;
         QSignalSpy spyResult(vehicle, &Vehicle::mavCommandResult);

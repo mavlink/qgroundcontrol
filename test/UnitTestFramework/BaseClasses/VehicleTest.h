@@ -15,6 +15,7 @@
 class Fact;
 class Vehicle;
 class LinkInterface;
+class ManualScheduler;
 class MissionItem;
 
 // ============================================================================
@@ -90,6 +91,16 @@ protected slots:
     void cleanupTestCase() override;
 
 protected:
+    enum class ClockTarget
+    {
+        Parameters,
+        Commands,
+    };
+
+    /// Share one clock among the selected controllers of this vehicle. Before connecting, this applies to the
+    /// next vehicle from creation, since parameter loading can start before the vehicle becomes active.
+    ManualScheduler& useManualClock(ClockTarget target);
+
     /// Call from the constructor to keep one connected vehicle for the suite's functions, instead of connecting one for
     /// each. After a function, the parameters, the home position, the flight mode and what MockLink simulates or recorded
     /// are put back. A new vehicle is connected when the function failed, or ended or replaced the connection. Not for
@@ -169,6 +180,8 @@ private slots:
     void _linkDeleted(const LinkInterface* link);
 
 private:
+    QPointer<ManualScheduler> _manualClock;
+
     bool _sharedVehicleUsable() const;
     /// Waits for the shared vehicle to be as it was after connecting
     bool _restoreSharedVehicle();

@@ -39,7 +39,7 @@ void SendMavCommandWithHandlerTest::_performTestCases()
     ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
     Vehicle* const vehicle = _vehicle;
     QVERIFY(vehicle);
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     for (auto testCase : TestFixtures::kMavCommandCases) {
         qCDebug(UnitTestLog) << "Testing command" << testCase.command;
         Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
@@ -125,7 +125,7 @@ void SendMavCommandWithHandlerTest::_everyAttemptWaitsTheAckTimeout()
     _resultHandlerCalled = false;
     _mockLink->clearReceivedMavCommandCounts();
 
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     vehicle->sendMavCommandWithHandler(&handlerInfo, MAV_COMP_ID_AUTOPILOT1, testCase.command);
     for (int attempt = 1; attempt <= MavCommandQueue::kMaxRetryCount; ++attempt) {
         QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(testCase.command) == attempt, TestTimeout::shortMs());

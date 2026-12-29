@@ -179,6 +179,10 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
 `QVERIFY_NO_FAILURE(_helper());` (or `QVERIFY_NO_FAILURE();` after the fact) rather than a hand-written
 `if (QTest::currentTestFailed()) { return; }`.
 
+In a `VehicleTest`, `auto& clock = useManualClock(ClockTarget::Parameters);` lets the test advance parameter deadlines.
+Call it before connecting to cover initial load. Additional targets share that vehicle's clock. Wait for MockLink to
+process each attempt before advancing time. A vehicle using manual time is disconnected after the test.
+
 - Never sleep with `QTest::qWait(N)` (the `check-no-fixed-qwait` hook rejects non-zero literals in `test/`) or poll in a
   `qWait` loop.
 - `QVERIFY_SIGNAL_WAIT` calls `QSignalSpy::wait()`, so a signal already in the spy doesn't count. Use

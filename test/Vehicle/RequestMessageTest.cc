@@ -37,7 +37,7 @@ void RequestMessageTest::_performTestCases()
     _vehicle->_deleteGimbalController();
     _vehicle->_deleteCameraManager();
     QVERIFY_TRUE_WAIT(!_vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1), TestTimeout::longMs());
-    auto& clock = TestFixtures::useManualClock(*_vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     for (TestCase_t& testCase : _rgTestCases) {
         _mockLink->setRequestMessageFailureMode(testCase.failureMode);
         // Repeating the same request must not trigger duplicate suppression.
@@ -75,7 +75,7 @@ void RequestMessageTest::_duplicateCommand()
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1) && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     _mockLink->setRequestMessageFailureMode(firstRequestCase.failureMode);
     QVERIFY(false == vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE));
     vehicle->requestMessage(_requestMessageResultHandler, &firstRequestCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
@@ -149,7 +149,7 @@ void RequestMessageTest::_duplicateWhileQueued()
     QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1), TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     _mockLink->setRequestMessageFailureMode(firstRequestCase.failureMode);
 
     vehicle->requestMessage(_requestMessageResultHandler, &firstRequestCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
@@ -196,7 +196,7 @@ void RequestMessageTest::_staleAvailableModesIgnored()
     // flight, slowly under sanitizers; an identical test request would be rejected as a duplicate.
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1) && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
-    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
+    auto& clock = useManualClock(ClockTarget::Commands);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_AVAILABLE_MODES);
 
     const auto respondWithAvailableMode = [this](uint8_t modeIndex) {
