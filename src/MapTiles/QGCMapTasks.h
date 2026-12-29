@@ -113,15 +113,17 @@ class QGCGetTileDownloadListTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    QGCGetTileDownloadListTask(quint64 setID, int count, QObject* parent = nullptr)
+    QGCGetTileDownloadListTask(quint64 setID, int count, const QString& initialSource = {}, QObject* parent = nullptr)
         : QGCMapTask(TaskType::taskGetTileDownloadList, parent)
         , m_setID(setID)
         , m_count(count)
+        , m_initialSource(initialSource)
     {}
     ~QGCGetTileDownloadListTask() = default;
 
     quint64 setID() const { return m_setID; }
     int count() const { return m_count; }
+    const QString& initialSource() const { return m_initialSource; }
 
     void setTileListFetched(const QQueue<QGCTile*>& tiles) { emit tileListFetched(tiles); }
 
@@ -131,6 +133,7 @@ signals:
 private:
     const quint64 m_setID = 0;
     const int m_count = 0;
+    const QString m_initialSource;
 };
 
 //-----------------------------------------------------------------------------
@@ -140,25 +143,22 @@ class QGCUpdateTileDownloadStateTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    QGCUpdateTileDownloadStateTask(quint64 setID, QGCTile::TileState state, const QString& hash, const QString& cacheHash = {}, QObject* parent = nullptr)
+    QGCUpdateTileDownloadStateTask(quint64 setID, QGCTile::TileState state, const QString& hash, QObject* parent = nullptr)
         : QGCMapTask(TaskType::taskUpdateTileDownloadState, parent)
         , m_setID(setID)
         , m_state(state)
         , m_hash(hash)
-        , m_cacheHash(cacheHash)
     {}
     ~QGCUpdateTileDownloadStateTask() = default;
 
     QString hash() const { return m_hash; }
     quint64 setID() const { return m_setID; }
     QGCTile::TileState state() const { return m_state; }
-    const QString& cacheHash() const { return m_cacheHash; }
 
 private:
     const quint64 m_setID = 0;
     const QGCTile::TileState m_state = QGCTile::StatePending;
     const QString m_hash;
-    const QString m_cacheHash;
 };
 
 //-----------------------------------------------------------------------------

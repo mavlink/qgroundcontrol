@@ -732,7 +732,7 @@ QStringList QGCMapEngineManager::mapList()
 {
     QStringList types;
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
-        if (provider->allowsOfflineDownload()) {
+        if (!provider->isElevationProvider() && provider->allowsOfflineDownload()) {
             types.append(provider->getMapName());
         }
     }

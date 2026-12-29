@@ -56,9 +56,9 @@ public:
     bool deleteCachedTiles();
 
     // Downloads
-    QList<QGCTile> getTileDownloadList(quint64 setID, int count);
-    /// For a missing tile, @a cacheHash identifies the source that answered, which can change between downloads.
-    bool updateTileDownloadState(quint64 setID, int state, const QString& hash, const QString& cacheHash = {});
+    /// An empty set may take its initial source from settings entered after the set was created.
+    QList<QGCTile> getTileDownloadList(quint64 setID, int count, const QString& initialSource = {});
+    bool updateTileDownloadState(quint64 setID, int state, const QString& hash);
     bool updateAllTileDownloadStates(quint64 setID, int state);
     /// Removes missing tiles from the download count and remembers where to show coarser imagery offline.
     bool dropMissingTiles(quint64 setID);

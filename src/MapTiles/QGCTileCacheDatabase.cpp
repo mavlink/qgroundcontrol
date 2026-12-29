@@ -702,7 +702,7 @@ bool QGCTileCacheDatabase::deleteCachedTiles()
     return true;
 }
 
-QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int count)
+QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int count, const QString& initialSource)
 {
     QList<QGCTile> tiles;
     if (!_ensureConnected()) {
@@ -716,6 +716,20 @@ QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int coun
     }
 
     QSqlQuery query(_database());
+    if (!initialSource.isEmpty()) {
+        // Bind the entire queue before the first request. A set with cached tiles already has a source.
+        if (query.prepare(QStringLiteral("UPDATE TilesDownload SET hash = substr(hash, 1, :length) || :source "
+                                         "WHERE setID = :id AND substr(hash, :length + 1) != :source "
+                                         "AND NOT EXISTS (SELECT 1 FROM SetTiles WHERE setID = :id)"))) {
+            query.bindValue(QStringLiteral(":length"), UrlFactory::kHashLengthWithoutSource);
+            query.bindValue(QStringLiteral(":source"), initialSource);
+            query.bindValue(QStringLiteral(":id"), setID);
+            (void) query.exec();
+        }
+        if (query.lastError().isValid()) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to set the download source:" << query.lastError().text();
+        }
+    }
     if (!query.prepare("SELECT hash, type, x, y, z FROM TilesDownload WHERE setID = ? AND state = ? LIMIT ?")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare tile download list query:" << query.lastError().text();
         return tiles;
@@ -760,7 +774,7 @@ QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int coun
     return tiles;
 }
 
-bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, const QString& hash, const QString& cacheHash)
+bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, const QString& hash)
 {
     if (!_ensureConnected()) {
         return false;
@@ -771,15 +785,6 @@ bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, con
         if (!query.prepare("DELETE FROM TilesDownload WHERE setID = ? AND hash = ?")) {
             return false;
         }
-        query.addBindValue(setID);
-        query.addBindValue(hash);
-    } else if ((state == QGCTile::StateMissing) && !cacheHash.isEmpty() && (cacheHash != hash)) {
-        // A resumed download can be asking a different source than the one that created this row.
-        if (!query.prepare(QStringLiteral("UPDATE TilesDownload SET state = ?, hash = ? WHERE setID = ? AND hash = ?"))) {
-            return false;
-        }
-        query.addBindValue(state);
-        query.addBindValue(cacheHash);
         query.addBindValue(setID);
         query.addBindValue(hash);
     } else {

@@ -464,7 +464,7 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
 
     expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
     const QString hash = UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom);
-    tileSet.tileDownloaded(hash, body, hash);
+    tileSet.tileDownloaded(hash, body);
     verifyExpectedLogMessage();
 
     QCOMPARE(tileSet.errorCount(), static_cast<quint32>(1));
@@ -537,7 +537,7 @@ void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
     const QString type = QStringLiteral("CustomURL Custom");
     Fact* const customUrl = SettingsManager::instance()->appSettings()->customURL();
     customUrl->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
-    const auto cachedTile = [&type](const QString& hash) {
+    const auto cachedTile = [](const QString& hash) {
         QByteArray image;
         QGCFetchTileTask* const task = new QGCFetchTileTask(hash);
         (void) QObject::connect(task, &QGCFetchTileTask::tileFetched, task, [&image](QGCCacheTile* tile) {
@@ -550,22 +550,41 @@ void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
     CannedNetworkAccessManager server;
     server.holdReplies = true;
     server.body = kSavedTileBody;
-    const PendingTileSet tileSet(QStringLiteral("Changed Source"), 1, type);
+    const PendingTileSet tileSet(QStringLiteral("Changed Source"), kTilesPastTheFirstRequests, type);
     QVERIFY(tileSet);
     const int x = UrlFactory::long2tileX(type, 10.02, 13);
     const int y = UrlFactory::lat2tileY(type, 10.02, 13);
     const QString hashOfA = UrlFactory::getTileHash(type, x, y, 13);
     tileSet->setNetworkManager(&server);
     tileSet->createDownloadTask();
-    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 1, TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, kTilesPastTheFirstRequests - 1, TestTimeout::mediumMs());
 
     customUrl->setRawValue(QStringLiteral("https://b.example/{z}/{x}/{y}.png"));
+    expectAppMessage(QRegularExpression(QStringLiteral("Map Download Paused.*Changed Source")));
     server.replies.at(0)->finishNormally();
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QVERIFY(!tileSet->complete());
+    QCOMPARE(tileSet->savedTileCount(), 1U);
 
     // The tile generator answers for a tile that the cache does not have
     QCOMPARE(cachedTile(hashOfA), kSavedTileBody);
     QCOMPARE_NE(cachedTile(UrlFactory::getTileHash(type, x, y, 13)), kSavedTileBody);
+
+    server.holdReplies = false;
+    expectAppMessage(QRegularExpression(QStringLiteral("Map Download Paused.*Changed Source")));
+    tileSet->resumeDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(server.requestCount, kTilesPastTheFirstRequests - 1);
+
+    customUrl->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
+    tileSet->resumeDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(tileSet->complete(), TestTimeout::mediumMs());
+    QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(kTilesPastTheFirstRequests));
+    for (const QUrl& request : std::as_const(server.requests)) {
+        QCOMPARE(request.host(), QStringLiteral("a.example"));
+    }
 }
 
 void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain_data()

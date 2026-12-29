@@ -372,6 +372,7 @@ void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
     }
     // Has no server
     QVERIFY(downloadable.removeOne(QStringLiteral("MBTiles Imported")));
+    QVERIFY(downloadable.removeOne(QStringLiteral("QGC Terrain")));
     QCOMPARE(QGCMapEngineManager::mapList(), downloadable);
 }
 

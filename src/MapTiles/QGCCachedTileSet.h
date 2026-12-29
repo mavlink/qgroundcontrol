@@ -65,8 +65,7 @@ public:
 
     /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
     /// @param hash of the tile in the download list
-    /// @param cacheHash to save it under, that of the source it was asked from
-    void tileDownloaded(const QString& hash, QByteArray image, const QString& cacheHash);
+    void tileDownloaded(const QString& hash, QByteArray image);
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
@@ -252,8 +251,8 @@ private:
     /// A downloaded tile that cannot be saved: an error like one the network reports, so that the
     /// download goes on and ends as incomplete
     void _tileUnusable(const QString& hash);
-    void _tileMissing(const QString& hash, const QString& cacheHash);
-    void _updateTileState(const QString& hash, QGCTile::TileState state, const QString& cacheHash = {});
+    void _tileMissing(const QString& hash);
+    void _updateTileState(const QString& hash, QGCTile::TileState state);
     /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server had
     /// none at all they count as errors, as its address is probably wrong.
     void _settleMissingTiles();
@@ -307,6 +306,4 @@ private:
     static constexpr int kMaxConnectionFailures = 2 * kConcurrentDownloads;
     /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
-    /// The hash to save the tile under: the user can change the source of the map before the reply comes
-    static constexpr QNetworkRequest::Attribute kCacheHashAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 1);
 };

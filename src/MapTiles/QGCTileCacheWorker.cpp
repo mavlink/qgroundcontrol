@@ -350,7 +350,7 @@ void QGCCacheWorker::_getTileDownloadList(QGCMapTask* mtask)
     }
 
     QGCGetTileDownloadListTask* task = static_cast<QGCGetTileDownloadListTask*>(mtask);
-    const QList<QGCTile> tileValues = _database->getTileDownloadList(task->setID(), task->count());
+    const QList<QGCTile> tileValues = _database->getTileDownloadList(task->setID(), task->count(), task->initialSource());
     QQueue<QGCTile*> tiles;
     for (const auto& t : tileValues) {
         tiles.enqueue(new QGCTile(t));
@@ -369,7 +369,7 @@ void QGCCacheWorker::_updateTileDownloadState(QGCMapTask* mtask)
     if (task->hash() == QStringLiteral("*")) {
         ok = _database->updateAllTileDownloadStates(task->setID(), static_cast<int>(task->state()));
     } else {
-        ok = _database->updateTileDownloadState(task->setID(), static_cast<int>(task->state()), task->hash(), task->cacheHash());
+        ok = _database->updateTileDownloadState(task->setID(), static_cast<int>(task->state()), task->hash());
     }
     if (!ok) {
         mtask->setError("Error updating tile download state");
