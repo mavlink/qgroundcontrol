@@ -1127,6 +1127,42 @@ void PositionManagerTest::_satellitesFollowDevice()
     QVERIFY(service.satellitesText().isEmpty());
 }
 
+void PositionManagerTest::_deviceFixQuality_data()
+{
+    QTest::addColumn<int>("satellitesUsed");
+    QTest::addColumn<bool>("altitude");
+    QTest::addColumn<bool>("satelliteFix");
+    QTest::newRow("satellites") << 4 << true << true;
+    QTest::newRow("network-estimate") << 0 << true << false;
+    QTest::newRow("too-few-satellites") << 3 << true << false;
+    QTest::newRow("no-altitude") << 4 << false << false;
+}
+
+void PositionManagerTest::_deviceFixQuality()
+{
+    using Quality = GPSObservation::FixQuality;
+    QFETCH(int, satellitesUsed);
+    QFETCH(bool, altitude);
+    QFETCH(bool, satelliteFix);
+    ManualScheduler scheduler;
+    PositionSource device;
+    SatelliteSource satellites;
+    PositionManager service(nullptr, &scheduler);
+    service._deviceSatellites->setSource(&satellites);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    satellites.publish(QList<int>(8, 30), satellitesUsed);
+    auto position = fix(scheduler).position;
+    if (!altitude) {
+        position.removeAttribute(QGeoPositionInfo::VerticalAccuracy);
+    }
+    device.publish(position);
+
+    const auto observation = service.acceptedObservation(GPSObservation::PositionUse::Gga);
+    QVERIFY(observation);
+    QCOMPARE(observation->fixQuality, (satelliteFix ? Quality::Fix3D : Quality::Unknown));
+    QCOMPARE(observation->satellitesUsed, satelliteFix ? std::optional(satellitesUsed) : std::nullopt);
+}
+
 void PositionManagerTest::_qmlPositionProperties()
 {
     GPSTest::QmlEngine engine;

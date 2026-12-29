@@ -145,6 +145,7 @@ Network RTK (VRS) casters need the rover position. Select the position QGC repor
 If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
 When both the ellipsoid height and the height above mean sea level are available, QGroundControl reports their difference as the signed geoid separation.
 Otherwise, it uses the EGM96 geoid model, which is accurate to about a meter.
+For the position of this device, the report has a satellite count and a normal fix only when the device lists the satellites it uses, as Android does. Otherwise the fix is marked as estimated, which some casters refuse.
 If a combined GNS report corrects the satellite count for the current position, subsequent GGA reports use that count.
 The correction does not extend the lifetime of the position.
 The connection can wait for a position without reconnecting. If a position is already known, QGC also sends it with the connection request to casters that use NTRIP version 2. After the first GGA, the caster has two minutes to start sending data.

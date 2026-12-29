@@ -373,6 +373,12 @@ void PositionManager::_devicePositionUpdated(const QGeoPositionInfo& position)
     // An altitude without a vertical accuracy may be a placeholder, such as Core Location's for a 2D fix.
     if (position.hasAttribute(QGeoPositionInfo::VerticalAccuracy) && qIsFinite(position.coordinate().altitude())) {
         observation.altitudeDatum = _deviceAltitudeDatum;
+        // The platform does not say how it found the position. Only satellites tell a fix from a network estimate.
+        const int used = _deviceHealth->satellites().used.value_or(0);
+        if (used >= GPSSatelliteSummary::SATELLITES_FOR_FIX) {
+            observation.fixQuality = GPSObservation::FixQuality::Fix3D;
+            observation.satellitesUsed = used;
+        }
     }
     _deviceHealth->updateObservation(observation);
 }
