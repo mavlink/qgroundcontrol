@@ -50,10 +50,15 @@ inline bool loseSingleLink(VehicleLinkManager& links, MockLink& link)
     return clock.advanceBy(std::chrono::seconds(4)) && links.communicationLost();
 }
 
+inline bool advanceToResponseCheck(ManualScheduler& clock)
+{
+    return clock.advanceToNext(MavCommandQueue::kResponseCheckInterval, MavCommandQueue::staticMetaObject);
+}
+
 /// The queue notices the timeout on the first response check after the deadline.
 inline bool expireAckWindow(ManualScheduler& clock)
 {
-    return clock.advanceBy(MavCommandQueue::kAckTimeout) && clock.advanceToNext(MavCommandQueue::kResponseCheckInterval);
+    return clock.advanceBy(MavCommandQueue::kAckTimeout) && advanceToResponseCheck(clock);
 }
 
 /// Deliver the worker's reply (including IN_PROGRESS) before expiring each unanswered attempt.

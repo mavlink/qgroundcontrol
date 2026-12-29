@@ -181,6 +181,8 @@ void MessageIntervalManagerTest::_rateChangedDuringQueryConfirmedAgain()
     // That query's reply could have been the first rate, so the second rate gets a query of its own:
     // MockLink receives the first query's retry, then the second query
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
+    // A different controller's deadline falls between the ACK timeout and the queue's next check.
+    QVERIFY(clock.schedule(this, MavCommandQueue::kAckTimeout + std::chrono::milliseconds(100), [] {}));
     QVERIFY(TestFixtures::expireAckWindow(clock));
     QVERIFY_TRUE_WAIT(
         _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 3 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
@@ -349,7 +351,7 @@ void MessageIntervalManagerTest::_notSentAgainOnHighLatencyLink()
     TestFixtures::deliverPendingMessages(*_mockLink);
     QVERIFY(clock.advanceBy(std::chrono::minutes(2)));
     QVERIFY(vehicle()->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
-    QVERIFY(clock.advanceToNext(MavCommandQueue::kResponseCheckInterval));
+    QVERIFY(TestFixtures::advanceToResponseCheck(clock));
     QVERIFY(!vehicle()->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
     _verifyUnanswered(1);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 1);

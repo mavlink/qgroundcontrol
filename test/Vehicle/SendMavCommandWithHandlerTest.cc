@@ -133,7 +133,7 @@ void SendMavCommandWithHandlerTest::_everyAttemptWaitsTheAckTimeout()
         TestFixtures::deliverPendingMessages(*_mockLink);
         QCOMPARE(_mockLink->receivedMavCommandCount(testCase.command), attempt);
         QVERIFY(!_resultHandlerCalled);
-        QVERIFY(clock.advanceToNext(MavCommandQueue::kResponseCheckInterval));
+        QVERIFY(TestFixtures::advanceToResponseCheck(clock));
     }
     QVERIFY(_resultHandlerCalled);
     QCOMPARE(_mockLink->receivedMavCommandCount(testCase.command), testCase.expectedSendCount);
