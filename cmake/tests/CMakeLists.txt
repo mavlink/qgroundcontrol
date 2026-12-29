@@ -43,6 +43,7 @@ qgc_add_cmake_contract_test(QmlCodegenConfigureListOutputs qml-codegen-configure
 qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
+qgc_add_cmake_contract_test(QGCTestCosts qgc-test-costs)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
 qgc_add_cmake_contract_test(QGCTestBatches qgc-test-batches)
 qgc_add_cmake_contract_test(LibArchiveDecodersPresent libarchive-decoders-present)
