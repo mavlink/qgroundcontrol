@@ -93,6 +93,7 @@ public:
     // Import/Export
     /// The cache is replaced as a whole or, if anything fails, stays as it was
     DatabaseResult importSetsReplace(const QString& path, ProgressCallback progressCb);
+    /// The tile sets of the file are added as a whole or, if anything fails, the cache stays as it was
     DatabaseResult importSetsMerge(const QString& path, ProgressCallback progressCb);
     /// Whether the file is an MBTiles file: the tiles of a map, as other programs save them
     static bool isMBTiles(const QString& path);
@@ -147,8 +148,10 @@ private:
     static void _copyAttribution(const QSqlDatabase& srcDB, quint64 srcSetID, const QSqlDatabase& dstDB, quint64 dstSetID);
     static bool _saveAttribution(const QSqlDatabase& db, quint64 setID, const QString& attribution);
     QString _deduplicateSetName(const QString& name);
-    quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
-                             quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction = true);
+    /// The caller provides the transaction.
+    /// @return how many tiles were added to the set, nullopt if any could not be copied
+    std::optional<quint64> _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress,
+                                            const ProgressCallback& progressCb, quint64& tilesIterated, const QSet<int>& skippedTypes);
 
     QString _databasePath;
     QString _connectionName;
@@ -167,6 +170,7 @@ private:
         "INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(hash) DO UPDATE SET format = excluded.format, tile = excluded.tile, "
         "size = excluded.size, type = excluded.type, date = excluded.date";
+    static constexpr const char* kLinkTileSql = "INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT tileID, ? FROM Tiles WHERE hash = ?";
     static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "
         "WHERE B.setID = ? GROUP BY A.tileID HAVING COUNT(A.tileID) = 1";

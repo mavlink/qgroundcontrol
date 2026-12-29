@@ -586,6 +586,56 @@ void QGCTileCacheDatabaseTest::_testImportSetsMerge()
     QVERIFY(dbTgt->findTile(QStringLiteral("exp_m2")).has_value());
 }
 
+void QGCTileCacheDatabaseTest::_testFailedMergeKeepsTheCache_data()
+{
+    // What this cache refuses to write for the second tile set of the file
+    QTest::addColumn<QString>("refused");
+    QTest::newRow("tile") << QStringLiteral("INSERT ON Tiles WHEN NEW.hash = 'second'");
+    QTest::newRow("tile of the set") << QStringLiteral("INSERT ON SetTiles WHEN (SELECT hash FROM Tiles WHERE tileID = NEW.tileID) = 'second'");
+    QTest::newRow("tile count") << QStringLiteral("UPDATE ON TileSets WHEN NEW.name = 'Second'");
+}
+
+void QGCTileCacheDatabaseTest::_testFailedMergeKeepsTheCache()
+{
+    QFETCH(QString, refused);
+
+    const QString importPath = tempFilePath("other.db");
+    const QByteArray data(40, 'M');
+    {
+        QGCTileCacheDatabase other(importPath);
+        QVERIFY(other.init() && other.connectDB());
+        for (const QString& name : {QStringLiteral("First"), QStringLiteral("Second")}) {
+            quint64 id = 0;
+            QVERIFY_NO_FAILURE(_insertTileSet(&other, name, id));
+            QVERIFY(other.saveTile(name.toLower(), QStringLiteral("png"), data, kFixedProviderType, id));
+            QVERIFY(other.saveTile(QStringLiteral("shared"), QStringLiteral("png"), data, kFixedProviderType, id));
+        }
+    }
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    QVERIFY(db->saveTile(QStringLiteral("shared"), QStringLiteral("png"), QByteArray(20, 'O'), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    const QString sets = QStringLiteral("SELECT name, numTiles FROM TileSets WHERE defaultSet = 0 ORDER BY name");
+    QSqlQuery trigger(db->database());
+    QVERIFY(trigger.exec(QStringLiteral("CREATE TRIGGER refuse BEFORE %1 BEGIN SELECT RAISE(ABORT, 'refused'); END").arg(refused)));
+
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("refused")));
+    const DatabaseResult failed = db->importSetsMerge(importPath, nullptr);
+    verifyExpectedLogMessage();
+    QVERIFY(!failed.success);
+    QVERIFY(!failed.errorString.isEmpty());
+    QCOMPARE(tileCacheRows(*db, sets), QStringList());
+    QCOMPARE(db->computeTotals().totalCount, 1U);
+
+    // Imported again, each set is there once. A tile that the cache has already is no error, and stays as it is.
+    QVERIFY(trigger.exec(QStringLiteral("DROP TRIGGER refuse")));
+    const DatabaseResult result = db->importSetsMerge(importPath, nullptr);
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QCOMPARE(tileCacheRows(*db, sets), (QStringList{QStringLiteral("First|2"), QStringLiteral("Second|2")}));
+    QCOMPARE(db->computeTotals().totalCount, 3U);
+    QCOMPARE(db->getTile(QStringLiteral("shared"))->img, QByteArray(20, 'O'));
+}
+
 void QGCTileCacheDatabaseTest::_testComputeSetTotalsNonDefault()
 {
     auto db = _createInitializedDB();

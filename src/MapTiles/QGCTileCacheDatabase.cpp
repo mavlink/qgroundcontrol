@@ -1409,18 +1409,22 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, Progre
         return result;
     }
 
-    QSqlQuery query(importDB.database());
+    const auto fail = [&result](const QSqlQuery& failed) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to merge a tile cache:" << failed.lastError().text();
+        result.errorString = "Error importing the map tiles of the file";
+        return result;
+    };
+
+    QSqlQuery source(importDB.database());
     quint64 tileCount = 0;
-    int lastProgress = -1;
-    bool tilesImported = false;
     const QSet<int> skippedTypes = _typesNotToImport(importDB.database(), _recordedDataVersions(_database()));
-    if (!query.exec(QStringLiteral("SELECT type, COUNT(*) FROM Tiles GROUP BY type"))) {
+    if (!source.exec(QStringLiteral("SELECT type, COUNT(*) FROM Tiles GROUP BY type"))) {
         result.errorString = "Failed to read the tiles in the imported database";
         return result;
     }
-    while (query.next()) {
-        const int type = query.value(0).toInt();
-        const quint64 count = query.value(1).toULongLong();
+    while (source.next()) {
+        const int type = source.value(0).toInt();
+        const quint64 count = source.value(1).toULongLong();
         if (skippedTypes.contains(type)) {
             result.tilesLeftOut += count;
         } else {
@@ -1428,122 +1432,109 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, Progre
             tileCount += count;
         }
     }
-
-    // Even a set with no tiles yet should be named.
-    if (query.exec(QStringLiteral("SELECT name, type FROM TileSets WHERE defaultSet = 0 ORDER BY name"))) {
-        while (query.next()) {
-            if (skippedTypes.contains(query.value(1).toInt())) {
-                result.setsLeftOut.append(query.value(0).toString());
-            }
-        }
-    } else {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to find the tile sets an import leaves out:" << query.lastError().text();
+    if (source.lastError().isValid()) {
+        return fail(source);
     }
 
+    // Even a set with no tiles yet should be named.
+    if (!source.exec(QStringLiteral("SELECT name, type FROM TileSets WHERE defaultSet = 0 ORDER BY name"))) {
+        return fail(source);
+    }
+    while (source.next()) {
+        if (skippedTypes.contains(source.value(1).toInt())) {
+            result.setsLeftOut.append(source.value(0).toString());
+        }
+    }
+
+    bool tilesImported = false;
     if (tileCount > 0) {
+        // One transaction, so that whatever fails leaves the cache as it was: importing the file again would add
+        // the sets that went in a second time
+        QGCSqlHelper::Transaction txn(_database());
+        if (!txn.ok()) {
+            result.errorString = "Failed to start transaction for import set";
+            return result;
+        }
         // Allocate new IDs in import order so overlapping maps keep their stacking order.
-        if (query.exec("SELECT * FROM TileSets ORDER BY defaultSet DESC, setID ASC")) {
-            quint64 currentCount = 0;
-            while (query.next()) {
-                QString name = query.value("name").toString();
-                const quint64 setID = query.value("setID").toULongLong();
-                const QString mapType = query.value("typeStr").toString();
-                const double topleftLat = query.value("topleftLat").toDouble();
-                const double topleftLon = query.value("topleftLon").toDouble();
-                const double bottomRightLat = query.value("bottomRightLat").toDouble();
-                const double bottomRightLon = query.value("bottomRightLon").toDouble();
-                const int minZoom = query.value("minZoom").toInt();
-                const int maxZoom = query.value("maxZoom").toInt();
-                const int type = query.value("type").toInt();
-                const quint32 numTiles = query.value("numTiles").toUInt();
-                const int defaultSet = query.value("defaultSet").toInt();
+        if (!source.exec(QStringLiteral("SELECT * FROM TileSets ORDER BY defaultSet DESC, setID ASC"))) {
+            return fail(source);
+        }
+        quint64 currentCount = 0;
+        int lastProgress = -1;
+        QSqlQuery query(_database());
+        while (source.next()) {
+            const quint64 setID = source.value("setID").toULongLong();
+            const int type = source.value("type").toInt();
+            const int defaultSet = source.value("defaultSet").toInt();
+            if ((defaultSet == 0) && skippedTypes.contains(type)) {
+                continue;
+            }
 
-                if ((defaultSet == 0) && skippedTypes.contains(type)) {
-                    continue;
+            quint64 insertSetID = _getDefaultTileSet();
+            if (defaultSet == 0) {
+                if (!query.prepare("INSERT INTO TileSets("
+                                   "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
+                                   ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    return fail(query);
                 }
-                quint64 insertSetID = _getDefaultTileSet();
-
-                // Wrap each set creation + tile copy in a single transaction
-                QGCSqlHelper::Transaction txn(_database());
-                if (!txn.ok()) {
-                    result.errorString = "Failed to start transaction for import set";
-                    break;
+                query.addBindValue(_deduplicateSetName(source.value("name").toString()));
+                query.addBindValue(source.value("typeStr").toString());
+                query.addBindValue(source.value("topleftLat").toDouble());
+                query.addBindValue(source.value("topleftLon").toDouble());
+                query.addBindValue(source.value("bottomRightLat").toDouble());
+                query.addBindValue(source.value("bottomRightLon").toDouble());
+                query.addBindValue(source.value("minZoom").toInt());
+                query.addBindValue(source.value("maxZoom").toInt());
+                query.addBindValue(type);
+                query.addBindValue(source.value("numTiles").toUInt());
+                query.addBindValue(defaultSet);
+                query.addBindValue(QDateTime::currentSecsSinceEpoch());
+                if (!query.exec()) {
+                    return fail(query);
                 }
-
-                if (defaultSet == 0) {
-                    name = _deduplicateSetName(name);
-                    QSqlQuery cQuery(_database());
-                    if (!cQuery.prepare("INSERT INTO TileSets("
-                                        "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
-                                        ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                        result.errorString = "Error preparing tile set insert";
-                        break;
-                    }
-                    cQuery.addBindValue(name);
-                    cQuery.addBindValue(mapType);
-                    cQuery.addBindValue(topleftLat);
-                    cQuery.addBindValue(topleftLon);
-                    cQuery.addBindValue(bottomRightLat);
-                    cQuery.addBindValue(bottomRightLon);
-                    cQuery.addBindValue(minZoom);
-                    cQuery.addBindValue(maxZoom);
-                    cQuery.addBindValue(type);
-                    cQuery.addBindValue(numTiles);
-                    cQuery.addBindValue(defaultSet);
-                    cQuery.addBindValue(QDateTime::currentSecsSinceEpoch());
-                    if (!cQuery.exec()) {
-                        result.errorString = "Error adding imported tile set to database";
-                        break;
-                    }
-                    insertSetID = cQuery.lastInsertId().toULongLong();
-                    _copyAttribution(importDB.database(), setID, _database(), insertSetID);
-                    if (!copyMissingTiles(importDB.database(), setID, _database(), insertSetID)) {
-                        result.errorString = "Error importing missing tile locations";
-                        break;
-                    }
-                }
-
-                quint64 tilesIterated = 0;
-                const quint64 tilesSaved =
-                    _copyTilesForSet(importDB.database(), setID, insertSetID, currentCount, tileCount, lastProgress, progressCb, &tilesIterated, skippedTypes, false);
-                if (tilesSaved > 0) {
-                    tilesImported = true;
-                    QSqlQuery cQuery(_database());
-                    if (cQuery.prepare("SELECT COUNT(size) FROM Tiles A INNER JOIN SetTiles B ON A.tileID = B.tileID WHERE B.setID = ?")) {
-                        cQuery.addBindValue(insertSetID);
-                        if (cQuery.exec() && cQuery.next()) {
-                            const quint64 count = cQuery.value(0).toULongLong();
-                            if (cQuery.prepare("UPDATE TileSets SET numTiles = ? WHERE setID = ?")) {
-                                cQuery.addBindValue(count);
-                                cQuery.addBindValue(insertSetID);
-                                (void) cQuery.exec();
-                            }
-                        }
-                    }
-                }
-
-                if (!txn.commit()) {
-                    qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit import transaction for set:" << name;
-                    continue;
-                }
-
-                if (tilesIterated > tilesSaved) {
-                    const quint64 alreadyExisting = tilesIterated - tilesSaved;
-                    tileCount = (alreadyExisting < tileCount) ? tileCount - alreadyExisting : 0;
-                }
-
-                if ((tilesSaved == 0) && (defaultSet == 0)) {
-                    qCDebug(QGCTileCacheDatabaseLog) << "No unique tiles in" << name << "Removing it.";
-                    deleteTileSet(insertSetID);
+                insertSetID = query.lastInsertId().toULongLong();
+                _copyAttribution(importDB.database(), setID, _database(), insertSetID);
+                if (!copyMissingTiles(importDB.database(), setID, _database(), insertSetID)) {
+                    result.errorString = "Error importing missing tile locations";
+                    return result;
                 }
             }
-        } else {
-            result.errorString = "No tile set in database";
+
+            quint64 tilesIterated = 0;
+            const std::optional<quint64> tilesSaved =
+                _copyTilesForSet(importDB.database(), setID, insertSetID, currentCount, tileCount, lastProgress, progressCb, tilesIterated, skippedTypes);
+            if (!tilesSaved) {
+                result.errorString = "Error importing the map tiles of the file";
+                return result;
+            }
+
+            tilesImported = tilesImported || (*tilesSaved > 0);
+            const bool setIsEmpty = (defaultSet == 0) && (*tilesSaved == 0);
+            if (!query.prepare(setIsEmpty ? QStringLiteral("DELETE FROM TileSets WHERE setID = ?")
+                                          : QStringLiteral("UPDATE TileSets SET numTiles = (SELECT COUNT(*) FROM SetTiles S WHERE S.setID = TileSets.setID) WHERE setID = ?"))) {
+                return fail(query);
+            }
+            query.addBindValue(insertSetID);
+            if (!query.exec()) {
+                return fail(query);
+            }
+
+            if (tilesIterated > *tilesSaved) {
+                const quint64 alreadyExisting = tilesIterated - *tilesSaved;
+                tileCount = (alreadyExisting < tileCount) ? tileCount - alreadyExisting : 0;
+            }
+        }
+        if (source.lastError().isValid()) {
+            return fail(source);
+        }
+        if (!txn.commit()) {
+            result.errorString = "Failed to save the imported map tiles";
+            return result;
         }
     }
 
     // When tiles or sets were left out, that is what the user is told
-    if (!tilesImported && (result.tilesLeftOut == 0) && result.setsLeftOut.isEmpty() && result.errorString.isEmpty()) {
+    if (!tilesImported && (result.tilesLeftOut == 0) && result.setsLeftOut.isEmpty()) {
         result.errorString = "No unique tiles in imported database";
     }
     result.success = result.errorString.isEmpty();
@@ -1640,7 +1631,7 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
     if (!insertTile.prepare(kSaveTileSql)) {
         return fail(insertTile);
     }
-    if (!linkTile.prepare(QStringLiteral("INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT tileID, ? FROM Tiles WHERE hash = ?"))) {
+    if (!linkTile.prepare(kLinkTileSql)) {
         return fail(linkTile);
     }
     // SQLite can store NULL, text and fractional values even in columns declared INTEGER. Whole numbers of another
@@ -2302,89 +2293,67 @@ QString QGCTileCacheDatabase::_deduplicateSetName(const QString& name)
     return QStringLiteral("%1 %2").arg(name, QUuid::createUuid().toString(QUuid::WithoutBraces).left(8));
 }
 
-quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress,
-                                               ProgressCallback progressCb, quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction)
+std::optional<quint64> QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress,
+                                                              const ProgressCallback& progressCb, quint64& tilesIterated, const QSet<int>& skippedTypes)
 {
-    QSqlQuery subQuery(srcDB);
-    subQuery.setForwardOnly(true);
-    if (!subQuery.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
-                          "INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
-        if (tilesIteratedOut) {
-            *tilesIteratedOut = 0;
-        }
-        return 0;
+    const auto fail = [](const QSqlQuery& failed) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to copy the tiles of a tile set:" << failed.lastError().text();
+        return std::nullopt;
+    };
+
+    QSqlQuery source(srcDB);
+    source.setForwardOnly(true);
+    if (!source.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
+                        "INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
+        return fail(source);
     }
-    subQuery.addBindValue(srcSetID);
-    if (!subQuery.exec()) {
-        if (tilesIteratedOut) {
-            *tilesIteratedOut = 0;
-        }
-        return 0;
+    source.addBindValue(srcSetID);
+    if (!source.exec()) {
+        return fail(source);
     }
 
-    quint64 tilesFound = 0;
+    // A tile that this cache has already stays as it is
+    QSqlQuery insertTile(_database());
+    QSqlQuery linkTile(_database());
+    if (!insertTile.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(hash) DO NOTHING")) {
+        return fail(insertTile);
+    }
+    if (!linkTile.prepare(kLinkTileSql)) {
+        return fail(linkTile);
+    }
+
     quint64 tilesLinked = 0;
-
-    std::unique_ptr<QGCSqlHelper::Transaction> txn;
-    if (useTransaction) {
-        txn = std::make_unique<QGCSqlHelper::Transaction>(_database());
-        if (!txn->ok()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for merge import";
-            if (tilesIteratedOut) {
-                *tilesIteratedOut = 0;
-            }
-            return 0;
-        }
-    }
-
     const QString suffix = importedMapSuffix(dstSetID);
-    QSqlQuery cQuery(_database());
-    while (subQuery.next()) {
-        const int tileType = subQuery.value(3).toInt();
+    tilesIterated = 0;
+    while (source.next()) {
+        const int tileType = source.value(3).toInt();
         if (skippedTypes.contains(tileType)) {
             continue;
         }
-        tilesFound++;
-        QString hash = subQuery.value(0).toString();
-        const QString format = subQuery.value(1).toString();
-        const QByteArray img = subQuery.value(2).toByteArray();
-        const quint64 tileDate = subQuery.value(4).toULongLong();
+        tilesIterated++;
+        QString hash = source.value(0).toString();
         if (tileType == importedMapCacheId()) {
             hash = hash.left(UrlFactory::kHashLengthWithoutSource) + suffix;
         }
 
-        quint64 importTileID = 0;
-        if (cQuery.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?)")) {
-            cQuery.addBindValue(hash);
-            cQuery.addBindValue(format);
-            cQuery.addBindValue(img);
-            cQuery.addBindValue(img.size());
-            cQuery.addBindValue(tileType);
-            cQuery.addBindValue(tileDate);
-            if (cQuery.exec()) {
-                importTileID = cQuery.lastInsertId().toULongLong();
-            } else {
-                if (cQuery.prepare("SELECT tileID FROM Tiles WHERE hash = ?")) {
-                    cQuery.addBindValue(hash);
-                    if (cQuery.exec() && cQuery.next()) {
-                        importTileID = cQuery.value(0).toULongLong();
-                    }
-                }
-            }
+        insertTile.bindValue(0, hash);
+        insertTile.bindValue(1, source.value(1));
+        insertTile.bindValue(2, source.value(2));
+        insertTile.bindValue(3, source.value(2).toByteArray().size());
+        insertTile.bindValue(4, tileType);
+        insertTile.bindValue(5, source.value(4).toULongLong());
+        if (!insertTile.exec()) {
+            return fail(insertTile);
         }
-
-        if (importTileID > 0) {
-            if (cQuery.prepare("INSERT OR IGNORE INTO SetTiles(tileID, setID) VALUES(?, ?)")) {
-                cQuery.addBindValue(importTileID);
-                cQuery.addBindValue(dstSetID);
-                if (cQuery.exec() && cQuery.numRowsAffected() > 0) {
-                    tilesLinked++;
-                }
-            }
+        linkTile.bindValue(0, dstSetID);
+        linkTile.bindValue(1, hash);
+        if (!linkTile.exec()) {
+            return fail(linkTile);
         }
+        tilesLinked += static_cast<quint64>(std::max(0, linkTile.numRowsAffected()));
 
         currentCount++;
-        if (tileCount > 0 && progressCb) {
+        if ((tileCount > 0) && progressCb) {
             const int progress = qMin(100, static_cast<int>((static_cast<double>(currentCount) / static_cast<double>(tileCount)) * 100.0));
             if (lastProgress != progress) {
                 lastProgress = progress;
@@ -2392,17 +2361,8 @@ quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSe
             }
         }
     }
-
-    if (txn && !txn->commit()) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit merge import transaction";
-        if (tilesIteratedOut) {
-            *tilesIteratedOut = tilesFound;
-        }
-        return 0;
-    }
-
-    if (tilesIteratedOut) {
-        *tilesIteratedOut = tilesFound;
+    if (source.lastError().isValid()) {
+        return fail(source);  // the tiles read so far are not all of the set
     }
     return tilesLinked;
 }

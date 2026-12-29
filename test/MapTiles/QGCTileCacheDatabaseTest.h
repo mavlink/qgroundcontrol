@@ -34,6 +34,8 @@ private slots:
     void _testExportImportReplace();
     void _testGetTileDownloadList();
     void _testImportSetsMerge();
+    void _testFailedMergeKeepsTheCache_data();
+    void _testFailedMergeKeepsTheCache();
     void _testComputeSetTotalsNonDefault();
     void _testSaveDuplicateTile();
     void _testOperationsAfterDisconnect();
