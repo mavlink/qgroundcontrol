@@ -536,8 +536,6 @@ int replayRecording(const Options& options, QJsonObject report)
     if (!runtime.armNavigationDecode({.corrections = true})) {
         surveyDecoded = options.passive || runtime.armDecodeOnly({.base = options.config.base});
     }
-    QElapsedTimer elapsed;
-    elapsed.start();
     std::array<uint8_t, ReplayGPSTransport::DEFAULT_CHUNK_BYTES> buffer{};
     QString readError;
     while (!replay.finished()) {
@@ -557,7 +555,7 @@ int replayRecording(const Options& options, QJsonObject report)
     (void) runtime.consume({});
     replayed.insert("bytes", replay.bytesDelivered());
     replayed.insert("complete", replay.finished());
-    replayed.insert("elapsed_ms", elapsed.elapsed());
+    replayed.insert("elapsed_ms", replay.elapsedMs());
     report.insert("replay", replayed);
     QJsonObject fixTypes;
     for (auto it = fixes.cbegin(); it != fixes.cend(); ++it) {
