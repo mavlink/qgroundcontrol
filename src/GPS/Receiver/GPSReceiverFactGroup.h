@@ -4,7 +4,7 @@
 #include <optional>
 
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactGroup.h"
 #include "GPSReceiverConfig.h"

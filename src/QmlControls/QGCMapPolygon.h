@@ -4,6 +4,7 @@
 #include <QtCore/QVariantList>
 #include <QtGui/QPolygonF>
 #include <QtPositioning/QGeoCoordinate>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include <QtXml/QDomElement>
 
 #include "QmlObjectListModel.h"

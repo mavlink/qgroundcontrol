@@ -12,7 +12,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 

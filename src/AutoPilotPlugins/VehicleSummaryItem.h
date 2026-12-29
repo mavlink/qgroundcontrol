@@ -2,7 +2,7 @@
 
 #include <QtCore/QMetaType>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 namespace VehicleSummaryState {
 

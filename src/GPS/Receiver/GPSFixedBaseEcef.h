@@ -4,7 +4,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "RTKSettings.h"

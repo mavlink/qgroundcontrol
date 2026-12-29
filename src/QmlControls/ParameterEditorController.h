@@ -2,7 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QSet>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactMetaData.h"
 #include "FactPanelController.h"

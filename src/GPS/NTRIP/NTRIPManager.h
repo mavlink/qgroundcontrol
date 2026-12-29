@@ -12,7 +12,7 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "ExponentialBackoff.h"
 #include "NTRIPCasterSelector.h"

@@ -2,7 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 /// QML singleton backing the Failure Injection page.
 ///  - Catalog: the MAVLink FAILURE_UNIT / FAILURE_TYPE enums, with display names derived by stripping

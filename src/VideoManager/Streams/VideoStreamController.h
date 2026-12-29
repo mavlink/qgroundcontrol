@@ -8,7 +8,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "VideoReceiver.h"
 #include "VideoStreamResolver.h"

@@ -10,7 +10,7 @@
 #include <QtCore/QString>
 #include <QtMultimedia/QMediaFormat>
 #include <QtMultimedia/QMediaRecorder>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "PictureOrientation.h"
 #include "StreamCertificateTrust.h"

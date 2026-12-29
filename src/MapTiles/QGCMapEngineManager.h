@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "QGCMapTaskBase.h"
 #include "QGCTileSet.h"

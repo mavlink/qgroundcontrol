@@ -2,13 +2,14 @@
 
 #include <optional>
 
+#include <QtCore/QDir>
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QPair>
 #include <QtCore/QSet>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "MAVLinkEnums.h"
