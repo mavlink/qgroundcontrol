@@ -62,6 +62,8 @@ public:
     bool updateAllTileDownloadStates(quint64 setID, int state);
     /// Removes missing tiles from the download count and remembers where to show coarser imagery offline.
     bool dropMissingTiles(quint64 setID);
+    /// Any one of the tiles that the set has saved
+    std::optional<QGCTile> getSavedTile(quint64 setID);
 
     // Cache
     /// Deletes @a amount bytes of the tiles in no offline tile set, those unused for longest first

@@ -182,6 +182,9 @@ void QGCCacheWorker::_runTask(QGCMapTask* task)
     case QGCMapTask::TaskType::taskDropMissingTiles:
         _dropMissingTiles(task);
         break;
+    case QGCMapTask::TaskType::taskGetSavedTile:
+        _getSavedTile(task);
+        break;
     case QGCMapTask::TaskType::taskDeleteTileSet:
         _deleteTileSet(task);
         break;
@@ -386,6 +389,21 @@ void QGCCacheWorker::_dropMissingTiles(QGCMapTask* mtask)
     if (!_database->dropMissingTiles(task->setID())) {
         mtask->setError("Error updating the number of tiles of a tile set");
     }
+}
+
+void QGCCacheWorker::_getSavedTile(QGCMapTask* mtask)
+{
+    if (!_testTask(mtask)) {
+        return;
+    }
+
+    QGCGetSavedTileTask* const task = static_cast<QGCGetSavedTileTask*>(mtask);
+    const std::optional<QGCTile> tile = _database->getSavedTile(task->setID());
+    if (!tile) {
+        mtask->setError("No saved tile in the tile set");
+        return;
+    }
+    task->setSavedTileFetched(*tile);
 }
 
 void QGCCacheWorker::_pruneCache(QGCMapTask* mtask)

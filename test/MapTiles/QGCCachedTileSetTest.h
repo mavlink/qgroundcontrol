@@ -35,7 +35,8 @@ private slots:
     void _testFailedTileIsAskedForAgain_data();
     void _testFailedTileIsAskedForAgain();
     void _testSetIsCompleteWithoutTheTilesTheServerDoesNotHave();
-    void _testViewedTilesDoNotMakeAFailingServerTrusted();
+    void _testOnlyMissingTilesLeftToDownload_data();
+    void _testOnlyMissingTilesLeftToDownload();
     void _testDownloadEndsWithoutTileAddresses_data();
     void _testDownloadEndsWithoutTileAddresses();
     void _testDownloadStopsWhenTheConnectionIsLost();

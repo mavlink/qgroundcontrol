@@ -24,7 +24,8 @@ public:
         taskExport,
         taskImport,
         taskUpdateDataVersion,
-        taskDropMissingTiles
+        taskDropMissingTiles,
+        taskGetSavedTile
     };
     Q_ENUM(TaskType);
 

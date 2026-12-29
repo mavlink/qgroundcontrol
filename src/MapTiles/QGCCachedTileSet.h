@@ -253,9 +253,13 @@ private:
     void _tileUnusable(const QString& hash);
     void _tileMissing(const QString& hash);
     void _updateTileState(const QString& hash, QGCTile::TileState state);
-    /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server has
-    /// sent none at all they count as errors, as its address is probably wrong.
+    /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server
+    /// sends none at all they count as errors, as its address is probably wrong.
     void _settleMissingTiles();
+    /// For a download that got nothing but missing tiles: asks for a tile that the set has already, which tells a server
+    /// that has no more tiles from one that sends none. The download is then done.
+    void _checkServerWithSavedTile();
+    void _requestSavedTile(const QGCTile& tile);
     void _doneWithDownload();
 
     QString _name;
@@ -273,9 +277,9 @@ private:
     quint32 _savedTileCount = 0;
     quint64 _savedTileSize = 0;
     quint32 _errorCount = 0;
-    int _connectionFailures = 0;       ///< in a row, requests that did not reach the server
-    quint32 _missingTileCount = 0;     ///< of this download, those that the server does not have
-    quint32 _downloadedTileCount = 0;  ///< by this object, also in downloads that were stopped and resumed
+    int _connectionFailures = 0;     ///< in a row, requests that did not reach the server
+    quint32 _missingTileCount = 0;   ///< of this download, those that the server does not have
+    bool _serverSendsTiles = false;  ///< it has sent one in this download
     int _minZoom = 3;
     int _maxZoom = 3;
     bool _defaultSet = false;

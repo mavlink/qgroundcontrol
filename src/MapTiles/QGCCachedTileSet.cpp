@@ -72,6 +72,7 @@ void QGCCachedTileSet::createDownloadTask()
     if (!_downloading) {
         setErrorCount(0);
         _missingTileCount = 0;
+        _serverSendsTiles = false;
         _connectionFailures = 0;
         setDownloading(true);
         _noMoreTiles = false;
@@ -208,7 +209,7 @@ void QGCCachedTileSet::_settleMissingTiles()
     }
 
     // Not judged by the saved tiles, which can be from before the set was created
-    if (_downloadedTileCount == 0) {
+    if (!_serverSendsTiles) {
         qCWarning(QGCCachedTileSetLog) << "The server has none of the tiles it was asked for:" << _name;
         setErrorCount(_errorCount + _missingTileCount);
         return;
@@ -222,6 +223,55 @@ void QGCCachedTileSet::_settleMissingTiles()
         task->deleteLater();
     }
     setTotalTileCount(_totalTileCount - qMin(_missingTileCount, _totalTileCount));
+}
+
+void QGCCachedTileSet::_checkServerWithSavedTile()
+{
+    QGCGetSavedTileTask* const task = new QGCGetSavedTileTask(_id);
+    (void) connect(task, &QGCGetSavedTileTask::savedTileFetched, this, [this, cancelledBefore = _cancelledDownloads](const QGCTile& tile) {
+        if (_cancelledDownloads == cancelledBefore) {
+            _requestSavedTile(tile);
+        }
+    });
+    (void) connect(task, &QGCMapTask::error, this, [this, cancelledBefore = _cancelledDownloads]() {
+        if (_cancelledDownloads == cancelledBefore) {
+            _doneWithDownload();
+        }
+    });
+    if (!getQGCMapEngine()->addTask(task)) {
+        task->deleteLater();
+        if (_downloading) {  // unless the task has already reported the error
+            _doneWithDownload();
+        }
+    }
+}
+
+void QGCCachedTileSet::_requestSavedTile(const QGCTile& tile)
+{
+    const QNetworkRequest request = downloadRequest(tile);
+    if (request.url().isEmpty() || !request.url().isValid()) {
+        _doneWithDownload();
+        return;
+    }
+
+    QNetworkReply* const reply = _networkManager->get(request);
+    reply->setParent(this);
+    QGCNetworkHelper::ignoreSslErrorsIfNeeded(reply);
+    {
+        // Listed for cancelDownloadTask()
+        QGCMutexLocker lock(_repliesMutex);
+        (void) _replies.insert(tile.hash, reply);
+    }
+    (void) connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        _forgetReply(reply);
+        (void) TileServerPauses::instance()->replyFinished(_type, reply);
+        const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(_type);
+        const QByteArray image = (reply->error() == QNetworkReply::NoError) ? reply->readAll() : QByteArray();
+        // Terrain has its format only once it is serialized
+        _serverSendsTiles = provider && !image.isEmpty() && !provider->isRefusalImage(image) && (provider->isElevationProvider() || !provider->getImageFormat(image).isEmpty());
+        _doneWithDownload();
+    });
 }
 
 void QGCCachedTileSet::_doneWithDownload()
@@ -270,7 +320,11 @@ void QGCCachedTileSet::_prepareDownload()
                 repliesPending = !_replies.isEmpty();
             }
             if (!repliesPending) {
-                _doneWithDownload();
+                if ((_missingTileCount > 0) && !_serverSendsTiles && (_savedTileCount > 0)) {
+                    _checkServerWithSavedTile();
+                } else {
+                    _doneWithDownload();
+                }
             }
         } else if (!_batchRequested) {
             createDownloadTask();
@@ -492,7 +546,7 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
     }
 
     QGCMapEngine::cacheTile(type, hash, image, format, _id);
-    _downloadedTileCount++;
+    _serverSendsTiles = true;
 
     _updateTileState(hash, QGCTile::StateComplete);
 

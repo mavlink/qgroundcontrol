@@ -669,10 +669,7 @@ void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave
     QCOMPARE(cachedSet->totalTileCount(), 1U);
     QVERIFY(cachedSet->complete());
 
-    // A new map can show the child's part of the saved parent without asking the server again.
-    CannedNetworkAccessManager offline;
-    TileImageSource source(type, nullptr, &offline);
-    QSignalSpy ready(&source, &TileImageSource::tileImageReady);
+    // Without a connection, a map shows the child's part of the saved parent.
     const TileMath::TileKey child{UrlFactory::long2tileX(type, 10.02, 14), UrlFactory::lat2tileY(type, 10.02, 14), 14};
     const QImage partOfParent = TileImageSource::imageWithin(QImage::fromData(parent), TileMath::ancestorAtZoom(child, 13), child);
     CannedNetworkAccessManager offline;
@@ -717,12 +714,14 @@ void QGCCachedTileSetTest::_testOnlyMissingTilesLeftToDownload_data()
     QTest::newRow("the server sends no tile at all") << false;
 }
 
-void QGCCachedTileSetTest::_testViewedTilesDoNotMakeAFailingServerTrusted()
+void QGCCachedTileSetTest::_testOnlyMissingTilesLeftToDownload()
 {
+    QFETCH(bool, sendsSavedTile);
+
     const QString type = QStringLiteral("CustomURL Custom");
     Fact* const url = SettingsManager::instance()->appSettings()->customURL();
     const auto restore = qScopeGuard([url, original = url->rawValue()]() { url->setRawValue(original); });
-    url->setRawValue(QStringLiteral("https://viewed.example/{z}/{x}/{y}"));
+    url->setRawValue(QStringLiteral("https://%1.example/{z}/{x}/{y}").arg(sendsSavedTile ? QStringLiteral("working") : QStringLiteral("failing")));
     getQGCMapEngine()->ensureInitialized();
     const QByteArray image = UnitTestTileGenerator::syntheticImageTileData();
     QGCMapEngine::cacheTile(type, UrlFactory::long2tileX(type, 10.02, 13), UrlFactory::lat2tileY(type, 10.02, 13), 13, image, QStringLiteral("png"));
@@ -731,14 +730,27 @@ void QGCCachedTileSetTest::_testViewedTilesDoNotMakeAFailingServerTrusted()
     QVERIFY(tileSet);
     QCOMPARE(tileSet->savedTileCount(), 1U);
     CannedNetworkAccessManager server;
-    server.answers = {CannedAnswer{.error = QNetworkReply::ContentNotFoundError, .httpStatus = 404}};
+    const CannedAnswer notFound{.error = QNetworkReply::ContentNotFoundError, .httpStatus = 404};
+    server.answers = QList<CannedAnswer>(sendsSavedTile ? 1 : 2, notFound);
     server.body = image;
     tileSet->setNetworkManager(&server);
+
+    if (sendsSavedTile) {
+        tileSet->createDownloadTask();
+        QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+        QCOMPARE(server.requestCount, 2);
+        QCOMPARE(server.requests.last().path().section(u'/', 1, 1), QStringLiteral("13"));
+        QCOMPARE(tileSet->errorCount(), 0U);
+        QCOMPARE(tileSet->totalTileCount(), 1U);
+        QVERIFY(tileSet->complete());
+        return;
+    }
 
     expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("has none of the tiles")));
     tileSet->createDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
+    QCOMPARE(server.requestCount, 2);
     QCOMPARE(tileSet->errorCount(), 1U);
     QCOMPARE(tileSet->totalTileCount(), 2U);
     QVERIFY(!tileSet->complete());

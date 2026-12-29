@@ -825,6 +825,35 @@ bool QGCTileCacheDatabase::updateAllTileDownloadStates(quint64 setID, int state)
     return true;
 }
 
+std::optional<QGCTile> QGCTileCacheDatabase::getSavedTile(quint64 setID)
+{
+    if (!_ensureConnected()) {
+        return std::nullopt;
+    }
+
+    QSqlQuery query(_database());
+    if (!query.prepare(QStringLiteral("SELECT hash, type FROM Tiles INNER JOIN SetTiles USING(tileID) WHERE setID = ? LIMIT 1"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare getSavedTile:" << query.lastError().text();
+        return std::nullopt;
+    }
+    query.addBindValue(setID);
+    if (!query.exec() || !query.next()) {
+        return std::nullopt;
+    }
+
+    QGCTile tile;
+    tile.hash = query.value(0).toString();
+    tile.type = query.value(1).toInt();
+    if (tile.hash.size() < UrlFactory::kHashLengthWithoutSource) {
+        return std::nullopt;
+    }
+    const QStringView coordinates = QStringView(tile.hash).sliced(UrlFactory::kHashCacheIdDigits);
+    tile.x = coordinates.first(UrlFactory::kHashXYDigits).toInt();
+    tile.y = coordinates.sliced(UrlFactory::kHashXYDigits, UrlFactory::kHashXYDigits).toInt();
+    tile.z = coordinates.sliced(2 * UrlFactory::kHashXYDigits, UrlFactory::kHashZoomDigits).toInt();
+    return tile;
+}
+
 bool QGCTileCacheDatabase::dropMissingTiles(quint64 setID)
 {
     if (!_ensureConnected()) {

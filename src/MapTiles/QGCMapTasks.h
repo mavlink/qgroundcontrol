@@ -163,6 +163,31 @@ private:
 
 //-----------------------------------------------------------------------------
 
+/// see QGCTileCacheDatabase::getSavedTile
+class QGCGetSavedTileTask : public QGCMapTask
+{
+    Q_OBJECT
+
+public:
+    explicit QGCGetSavedTileTask(quint64 setID, QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskGetSavedTile, parent)
+        , m_setID(setID)
+    {}
+    ~QGCGetSavedTileTask() = default;
+
+    quint64 setID() const { return m_setID; }
+
+    void setSavedTileFetched(const QGCTile& tile) { emit savedTileFetched(tile); }
+
+signals:
+    void savedTileFetched(const QGCTile& tile);
+
+private:
+    const quint64 m_setID = 0;
+};
+
+//-----------------------------------------------------------------------------
+
 /// see QGCTileCacheDatabase::dropMissingTiles
 class QGCDropMissingTilesTask : public QGCMapTask
 {
