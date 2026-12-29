@@ -54,7 +54,7 @@ struct GPSReceiverDependencies
 /// Public methods and report handlers update state first and emit each changed signal once at their end. The status
 /// Facts notify QML of survey changes with each report and other telemetry at most once a second.
 /// Observers may stop or replace the receiver from a signal, and delete it only with deleteLater().
-class GPSReceiver : public QObject, private GPSReceiverConnector
+class GPSReceiver final : public QObject, private GPSReceiverConnector
 {
     Q_OBJECT
     QML_ELEMENT
