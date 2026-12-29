@@ -8,6 +8,7 @@
 #include "VideoStreamController.h"
 #include "VideoTestHelpers.h"
 
+VideoManagerTestBase::VideoManagerTestBase() = default;
 VideoManagerTestBase::~VideoManagerTestBase() = default;
 
 void VideoManagerTestBase::init()

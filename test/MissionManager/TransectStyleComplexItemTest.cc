@@ -1,6 +1,5 @@
 #include "TransectStyleComplexItemTest.h"
 
-#include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "QGroundControlQmlGlobal.h"
 #include "TerrainElevation.h"

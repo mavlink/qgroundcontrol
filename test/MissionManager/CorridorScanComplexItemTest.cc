@@ -8,7 +8,6 @@
 #include "CoordFixtures.h"
 #include "CorridorScanComplexItem.h"
 #include "KMLPlanDomDocument.h"
-#include "MultiSignalSpy.h"
 #include "PlanViewSettings.h"
 #include "TransectStyleComplexItem.h"
 

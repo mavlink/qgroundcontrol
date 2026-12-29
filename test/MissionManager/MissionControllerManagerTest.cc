@@ -1,6 +1,5 @@
 #include "MissionControllerManagerTest.h"
 
-#include "MultiSignalSpy.h"
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 

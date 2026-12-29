@@ -12,6 +12,9 @@ endif()
 # Tests build in their own object library so only they carry QtTest in a precompiled header;
 # the application executable still links every test object and runs the suite.
 add_library(QGCUnitTests OBJECT UnitTestList.cc UnitTestList.h)
+if(NOT QGC_CUSTOM_BUILD)
+    qgc_optimize_autogen_sources(QGCUnitTests)
+endif()
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCUnitTests)
 
 # Tests compile against everything the application does, including what its libraries propagate.

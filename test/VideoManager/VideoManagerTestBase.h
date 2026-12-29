@@ -23,6 +23,7 @@ class VideoManagerTestBase : public UnitTest
 
 public:
     // Out of line, where the members' types are complete.
+    VideoManagerTestBase();
     ~VideoManagerTestBase() override;
 
 protected slots:

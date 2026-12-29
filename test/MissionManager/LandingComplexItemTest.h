@@ -4,9 +4,9 @@
 
 #include "Fact.h"
 #include "LandingComplexItem.h"
+#include "MultiSignalSpy.h"
 #include "VisualMissionItemTest.h"
 
-class MultiSignalSpy;
 class PlanMasterController;
 class SimpleMissionItem;
 

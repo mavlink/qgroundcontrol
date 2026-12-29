@@ -5,7 +5,6 @@
 #include "CameraSectionTest.h"
 #include "FixedWingLandingComplexItem.h"
 #include "Fixtures/TestFixtures.h"
-#include "MultiSignalSpy.h"
 
 using namespace TestFixtures;
 

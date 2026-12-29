@@ -50,15 +50,22 @@ function(qgc_optimize_autogen_sources target)
     set(_dir "${CMAKE_CURRENT_BINARY_DIR}/${target}_autogen")
     set(_aggregate "${_dir}/mocs_compilation.cpp")
     set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/modules/GroupMocSources.cmake")
-    # Group zero is reserved for the generated MAVLink enums.
-    set(_group_count 8)
+    if("${target}" STREQUAL "${CMAKE_PROJECT_NAME}")
+        # Reserve group zero for the generated MAVLink enums.
+        set(_first_group 0)
+        set(_group_count 8)
+    else()
+        # Test classes compile faster and need fewer groups to keep the compiler busy.
+        set(_first_group 1)
+        set(_group_count 4)
+    endif()
     set(_outputs)
-    foreach(_index RANGE 0 ${_group_count} 1)
+    foreach(_index RANGE ${_first_group} ${_group_count} 1)
         list(APPEND _outputs "${_dir}/mocs_compilation_${_index}.cpp")
     endforeach()
     add_custom_command(
         OUTPUT ${_outputs}
-        COMMAND "${CMAKE_COMMAND}" "-DAUTOGEN_DIR=${_dir}" "-DGROUP_COUNT=${_group_count}" -P "${_script}"
+        COMMAND "${CMAKE_COMMAND}" "-DAUTOGEN_DIR=${_dir}" "-DFIRST_GROUP=${_first_group}" "-DGROUP_COUNT=${_group_count}" -P "${_script}"
         DEPENDS "${_aggregate}" "${_script}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
         COMMENT "Grouping moc sources for ${target}"
         VERBATIM

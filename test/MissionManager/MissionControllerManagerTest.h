@@ -6,8 +6,7 @@
 
 #include "BaseClasses/VehicleTestManualConnect.h"
 #include "MissionManager.h"
-
-class MultiSignalSpy;
+#include "MultiSignalSpy.h"
 
 /// This is the base class for the MissionManager and MissionController unit tests.
 class MissionControllerManagerTest : public VehicleTestManualConnect

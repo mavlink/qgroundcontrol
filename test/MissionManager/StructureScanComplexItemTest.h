@@ -3,9 +3,9 @@
 #include <memory>
 
 #include "BaseClasses/MissionTest.h"
+#include "MultiSignalSpy.h"
 
 class StructureScanComplexItem;
-class MultiSignalSpy;
 
 class StructureScanComplexItemTest : public OfflineMissionTest
 {

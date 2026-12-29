@@ -6,9 +6,9 @@
 #include <QtCore/QMap>
 
 #include "Joystick.h"
+#include "MockJoystick.h"
 #include "UnitTest.h"
 
-class MockJoystick;
 class JoystickSDL;
 
 /// Integration tests for JoystickSDL using SDL virtual joystick

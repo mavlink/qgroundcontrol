@@ -13,7 +13,6 @@
 #include "Geodesy.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
-#include "MultiSignalSpy.h"
 #include "PlanViewSettings.h"
 #include "SurveyComplexItem.h"
 #include "TransectStyleComplexItem.h"
