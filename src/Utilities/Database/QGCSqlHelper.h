@@ -24,7 +24,7 @@ namespace QGCSqlHelper {
 /// What is left of the write-ahead log of a database once a large transaction is in the file. SQLite keeps the log
 /// at the size of the largest transaction otherwise, until the last connection closes: an import of some gigabytes
 /// would hold as much again on the disk for the rest of the run.
-inline constexpr qint64 kWriteAheadLogSizeLimit = 16 * 1024 * 1024;
+inline constexpr qint64 kWriteAheadLogSizeLimit = qint64{16} * 1024 * 1024;
 
 /// Applies standard QGC pragmas: WAL journal mode, NORMAL synchronous,
 /// foreign_keys = ON, and kWriteAheadLogSizeLimit.

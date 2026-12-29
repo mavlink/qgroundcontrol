@@ -393,7 +393,8 @@ QString UrlFactory::sourceSuffix(QStringView type)
             continue;
         }
         QStringList values;
-        for (const Fact* const setting : provider->sourceSettings()) {
+        const QList<Fact*> settings = provider->sourceSettings();
+        for (const Fact* const setting : settings) {
             values.append(setting->rawValue().toString());
         }
         if (values.join(QString()).isEmpty()) {

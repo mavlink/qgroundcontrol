@@ -190,7 +190,8 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
     }
     if (UrlFactory::getTileURL(_mapId, key.x, key.y, key.zoom).isEmpty()) {
         _warnFailure(key, QStringLiteral("outside the area of the map, or its access token is not set"));
-        for (const Waiter& waiter : _takeWaiters(key)) {
+        const QList<Waiter> waiters = _takeWaiters(key);
+        for (const Waiter& waiter : waiters) {
             if (_pending.contains(waiter.requestId)) {
                 _finishFailed(waiter.requestId, true);
             }
@@ -228,7 +229,7 @@ void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
         }
         // Finishing a request can cancel another one: each is checked as its turn comes
         const QList<Waiter> waiters = _takeWaiters(key);
-        const auto failAll = [this, &waiters](bool forGood) {
+        const auto failAll = [this, waiters](bool forGood) {
             for (const Waiter& waiter : waiters) {
                 if (_pending.contains(waiter.requestId)) {
                     _finishFailed(waiter.requestId, forGood);

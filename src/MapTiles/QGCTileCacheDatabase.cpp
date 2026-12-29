@@ -1395,7 +1395,7 @@ bool QGCTileCacheDatabase::isMBTiles(const QString& path)
     return query.exec(QStringLiteral("SELECT 1 FROM pragma_table_info('tiles') WHERE name = 'tile_data'")) && query.next();
 }
 
-DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QString& setName, bool replace, ProgressCallback progressCb)
+DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QString& setName, bool replace, const ProgressCallback& progressCb)
 {
     DatabaseResult result;
     if (!_ensureConnected()) {
@@ -1592,7 +1592,7 @@ QStringList QGCTileCacheDatabase::importedAttributions()
     return attributions;
 }
 
-void QGCTileCacheDatabase::_copyAttribution(QSqlDatabase srcDB, quint64 srcSetID, QSqlDatabase dstDB, quint64 dstSetID)
+void QGCTileCacheDatabase::_copyAttribution(const QSqlDatabase& srcDB, quint64 srcSetID, const QSqlDatabase& dstDB, quint64 dstSetID)
 {
     QSqlQuery query(srcDB);
     if (!query.prepare(QStringLiteral("SELECT attribution FROM TileSetAttributions WHERE setID = ?"))) {
@@ -1604,7 +1604,7 @@ void QGCTileCacheDatabase::_copyAttribution(QSqlDatabase srcDB, quint64 srcSetID
     }
 }
 
-bool QGCTileCacheDatabase::_saveAttribution(QSqlDatabase db, quint64 setID, const QString& attribution)
+bool QGCTileCacheDatabase::_saveAttribution(const QSqlDatabase& db, quint64 setID, const QString& attribution)
 {
     QSqlQuery query(db);
     if (query.prepare(QStringLiteral("INSERT INTO TileSetAttributions(setID, attribution) VALUES(?, ?)"))) {

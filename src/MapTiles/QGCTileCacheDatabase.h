@@ -92,7 +92,7 @@ public:
     /// Adds the images of an MBTiles file as tiles of the map ImportedMapProvider, in an offline tile set of their own.
     /// They take the place of the same tiles of a file imported before. If anything fails, the cache stays as it was.
     /// @param replace deletes every other tile and offline tile set
-    DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, ProgressCallback progressCb);
+    DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, const ProgressCallback& progressCb);
     /// The credits that the imported MBTiles files ask for, each once, as the files have them: they can be HTML
     QStringList importedAttributions();
     DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
@@ -141,8 +141,8 @@ private:
     /// have one. An import leaves out such tiles when it cannot tell their version.
     void _exportDataVersions(QSqlDatabase exportDB);
     /// Gives a tile set that was copied to another cache the credit of the original. A cache of an earlier version has none.
-    static void _copyAttribution(QSqlDatabase srcDB, quint64 srcSetID, QSqlDatabase dstDB, quint64 dstSetID);
-    static bool _saveAttribution(QSqlDatabase db, quint64 setID, const QString& attribution);
+    static void _copyAttribution(const QSqlDatabase& srcDB, quint64 srcSetID, const QSqlDatabase& dstDB, quint64 dstSetID);
+    static bool _saveAttribution(const QSqlDatabase& db, quint64 setID, const QString& attribution);
     QString _deduplicateSetName(const QString& name);
     quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
                              quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction = true);
@@ -155,7 +155,7 @@ private:
     bool _failed = false;
     QStringList _retiredTileSetsDeleted;
     static constexpr int kPruneBatchSize = 128;
-    static constexpr qint64 kUseDateGranularitySecs = 24 * 60 * 60;
+    static constexpr qint64 kUseDateGranularitySecs = qint64{24} * 60 * 60;
     static constexpr int kIncrementalAutoVacuum = 2;  ///< value of PRAGMA auto_vacuum
     /// An upsert: a tile fetched again replaces the stored body, so an entry whose body a consumer
     /// rejected (treating it as a cache miss) does not outlive the fetch that corrects it. The

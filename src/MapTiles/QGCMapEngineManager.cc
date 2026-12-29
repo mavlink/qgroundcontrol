@@ -278,8 +278,9 @@ QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
 {
     // A map is named "<provider> <type>"
     const QString prefix = provider + u' ';
+    const QStringList maps = _imageryMapList();
     QStringList types;
-    for (const QString& map : _imageryMapList()) {
+    for (const QString& map : maps) {
         if (map.startsWith(prefix)) {
             types.append(map.sliced(prefix.size()));
         }
