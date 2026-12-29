@@ -83,10 +83,10 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
     _requestLookup.insert(requestId, key);
     const auto lookup = _lookups.find(key);
     if (lookup != _lookups.end()) {
-        lookup->waiters.append(Waiter{requestId, requestedKey});
+        lookup->append(Waiter{requestId, requestedKey});
         return;
     }
-    _lookups.insert(key, Lookup{{Waiter{requestId, requestedKey}}, nullptr});
+    _lookups.insert(key, {Waiter{requestId, requestedKey}});
 
     QGCFetchTileTask* const task = QGCMapEngine::createFetchTileTask(_mapType, key.x, key.y, key.zoom);
     connect(task, &QGCFetchTileTask::tileFetched, this, [this, key](QGCCacheTile* tile) {
@@ -133,7 +133,7 @@ bool TileImageSource::_stillWanted(const TileMath::TileKey& key)
     if (lookup == _lookups.cend()) {
         return false;
     }
-    if (lookup->waiters.isEmpty()) {
+    if (lookup->isEmpty()) {
         _lookups.erase(lookup);
         return false;
     }
@@ -142,7 +142,7 @@ bool TileImageSource::_stillWanted(const TileMath::TileKey& key)
 
 QList<TileImageSource::Waiter> TileImageSource::_takeWaiters(const TileMath::TileKey& key)
 {
-    return _lookups.take(key).waiters;
+    return _lookups.take(key);
 }
 
 void TileImageSource::_failAsync(int requestId, bool forGood)
@@ -173,13 +173,8 @@ void TileImageSource::cancelRequest(int requestId)
     if (lookup == _lookups.end()) {
         return;
     }
-    lookup->waiters.removeIf([requestId](const Waiter& waiter) { return waiter.requestId == requestId; });
-    // A cache lookup in flight, or a fetch that waits for the server, cannot be stopped: it finds that nothing waits for it when it answers
-    if (lookup->waiters.isEmpty() && lookup->reply) {
-        QNetworkReply* const reply = lookup->reply;
-        _lookups.erase(lookup);
-        reply->abort();  // finished handler is a no-op once the lookup is gone
-    }
+    // The lookup goes on, and finds that nothing waits for it
+    lookup->removeIf([requestId](const Waiter& waiter) { return waiter.requestId == requestId; });
 }
 
 void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
@@ -212,68 +207,83 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
 
 void TileImageSource::_startNetworkFetch(const TileMath::TileKey& key)
 {
+    if (_downloadCount >= kMaxConcurrentDownloads) {
+        _downloadQueue.enqueue(key);
+        return;
+    }
+
     const QNetworkRequest request = UrlFactory::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
     QNetworkReply* const reply = _networkManager->get(request);
-    _lookups[key].reply = reply;
+    _downloadCount++;
 
     connect(reply, &QNetworkReply::finished, this, [this, key, reply] {
         reply->deleteLater();
-        const auto lookup = _lookups.find(key);
-        if ((lookup == _lookups.end()) || (lookup->reply != reply)) {
-            return;  // cancelled (abort also lands here)
-        }
-        if (TileServerPauses::instance()->replyFinished(_mapType, reply)) {
-            lookup->reply = nullptr;
-            _fetchFromNetwork(key);  // once the server takes requests again
-            return;
-        }
-        // Finishing a request can cancel another one: each is checked as its turn comes
-        const QList<Waiter> waiters = _takeWaiters(key);
-        const auto failAll = [this, waiters](bool forGood) {
-            for (const Waiter& waiter : waiters) {
-                if (_pending.contains(waiter.requestId)) {
-                    _finishFailed(waiter.requestId, forGood);
-                }
+        _downloadCount--;
+        _downloadFinished(key, reply);
+        while (!_downloadQueue.isEmpty() && (_downloadCount < kMaxConcurrentDownloads)) {
+            const TileMath::TileKey next = _downloadQueue.dequeue();
+            if (_stillWanted(next)) {
+                _fetchFromNetwork(next);
             }
-        };
-        const bool hasNoTile = TileServerPauses::hasNoTile(reply);
-        if ((reply->error() != QNetworkReply::NoError) && !hasNoTile) {
-            _warnFailure(key, QStringLiteral("network error: %1 (http %2)").arg(reply->errorString()).arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
-            failAll(TileServerPauses::failsForGood(reply));
-            return;
         }
-        const QByteArray data = reply->readAll();
-        if (hasNoTile || _provider->isNoTileImage(data)) {
-            _showCoarserTile(key, waiters);
-            return;
-        }
-        if (_provider->isRefusalImage(data)) {
-            _warnFailure(key, QStringLiteral("the server refused the request with a picture"));
-            failAll(true);
-            return;
-        }
-        if (data.isEmpty()) {
-            _warnFailure(key, QStringLiteral("network fetch returned empty body"));
-            failAll(false);
-            return;
-        }
-        QImage image;
-        if (!image.loadFromData(data)) {
-            _warnFailure(key, QStringLiteral("network body failed to decode, %1 bytes").arg(data.size()));
-            failAll(false);  // never cache undecodable bodies (e.g. HTTP-200 error pages)
-            return;
-        }
-        // Store back so the shared cache serves this tile from now on
-        const QString format = UrlFactory::getImageFormat(_mapType, data);
-        if (format.isEmpty()) {
-            // Decodable, but of no format the cache would be read back with
-            qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "of an unknown image format, not cached";
-        } else {
-            qCDebug(GeoMapTileImageSourceVerboseLog) << "tile" << key << "fetched from network, caching";
-            QGCMapEngine::cacheTile(_mapType, key.x, key.y, key.zoom, data, format);
-        }
-        _finishSucceeded(waiters, key, image);
     });
+}
+
+void TileImageSource::_downloadFinished(const TileMath::TileKey& key, QNetworkReply* reply)
+{
+    if (TileServerPauses::instance()->replyFinished(_mapType, reply)) {
+        if (_stillWanted(key)) {
+            _fetchFromNetwork(key);  // once the server takes requests again
+        }
+        return;
+    }
+    // Finishing a request can cancel another one: each is checked as its turn comes
+    const QList<Waiter> waiters = _takeWaiters(key);
+    const auto failAll = [this, key, waiters](const QString& reason, bool forGood) {
+        if (waiters.isEmpty()) {
+            return;
+        }
+        _warnFailure(key, reason);
+        for (const Waiter& waiter : waiters) {
+            if (_pending.contains(waiter.requestId)) {
+                _finishFailed(waiter.requestId, forGood);
+            }
+        }
+    };
+    const bool hasNoTile = TileServerPauses::hasNoTile(reply);
+    if ((reply->error() != QNetworkReply::NoError) && !hasNoTile) {
+        failAll(QStringLiteral("network error: %1 (http %2)").arg(reply->errorString()).arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()),
+                TileServerPauses::failsForGood(reply));
+        return;
+    }
+    const QByteArray data = reply->readAll();
+    if (hasNoTile || _provider->isNoTileImage(data)) {
+        _showCoarserTile(key, waiters);
+        return;
+    }
+    if (_provider->isRefusalImage(data)) {
+        failAll(QStringLiteral("the server refused the request with a picture"), true);
+        return;
+    }
+    if (data.isEmpty()) {
+        failAll(QStringLiteral("network fetch returned empty body"), false);
+        return;
+    }
+    QImage image;
+    if (!image.loadFromData(data)) {
+        failAll(QStringLiteral("network body failed to decode, %1 bytes").arg(data.size()), false);  // never cache undecodable bodies (e.g. HTTP-200 error pages)
+        return;
+    }
+    // Store back so the shared cache serves this tile from now on
+    const QString format = UrlFactory::getImageFormat(_mapType, data);
+    if (format.isEmpty()) {
+        // Decodable, but of no format the cache would be read back with
+        qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "of an unknown image format, not cached";
+    } else {
+        qCDebug(GeoMapTileImageSourceVerboseLog) << "tile" << key << "fetched from network, caching";
+        QGCMapEngine::cacheTile(_mapType, key.x, key.y, key.zoom, data, format);
+    }
+    _finishSucceeded(waiters, key, image);
 }
 
 void TileImageSource::_showCoarserTile(const TileMath::TileKey& key, const QList<Waiter>& waiters)

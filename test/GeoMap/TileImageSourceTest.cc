@@ -598,33 +598,71 @@ void TileImageSourceTest::_tileWithoutUrlFailsWithoutARequest()
     QCOMPARE(nam.requestCount, 0);
 }
 
-void TileImageSourceTest::_cancelAbortsNetworkFetch()
+void TileImageSourceTest::_cancelledDownloadIsKept()
 {
     const QString type = mapType();
     QVERIFY2(!type.isEmpty(), "no non-elevation map provider registered");
-    const TileMath::TileKey key{kKey.x + 16, kKey.y, kKey.zoom};
+    const TileMath::TileKey joinedKey{kKey.x + 16, kKey.y, kKey.zoom};
+    const TileMath::TileKey cachedKey{kKey.x + 16, kKey.y + 1, kKey.zoom};
 
     CannedNetworkAccessManager nam;
-    nam.body = pngBody();
+    nam.body = quarteredPngBody();  // not what the tile generator serves
     nam.holdReplies = true;
     TileImageSource source(type, nullptr, &nam);
     QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
     QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
 
-    UnitTestTileGenerator::setForcedMissCount(1);
+    UnitTestTileGenerator::setForcedMissCount(2);
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
-
-    const int requestId = source.requestTileImage(key);
-    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 1, TestTimeout::mediumMs());
-
-    source.cancelRequest(requestId);
+    const int joinedId = source.requestTileImage(joinedKey);
+    const int cachedId = source.requestTileImage(cachedKey);
+    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 2, TestTimeout::mediumMs());
+    source.cancelRequest(joinedId);
+    source.cancelRequest(cachedId);
+    source.cancelRequest(cachedId);  // double cancel is a no-op
     QCOMPARE(source.pendingCount(), 0);
-    source.cancelRequest(requestId);  // double cancel is a no-op
 
-    // The aborted reply's late finished emission must stay silent; the source handles it synchronously
+    // Wanted again while its download is under way
+    const int joinedAgain = source.requestTileImage(joinedKey);
     nam.replies.at(0)->finishNormally();
-    QVERIFY(readySpy.isEmpty());
+    nam.replies.at(1)->finishNormally();
+    QCOMPARE(readySpy.count(), 1);
+    QCOMPARE(readySpy.first().at(0).toInt(), joinedAgain);
+
+    // And after it
+    const int cachedAgain = source.requestTileImage(cachedKey);
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
+    QCOMPARE(readySpy.last().at(0).toInt(), cachedAgain);
+    QCOMPARE(readySpy.last().at(1).value<QImage>().size(), QSize(64, 64));
+    QCOMPARE(nam.requestCount, 2);
     QVERIFY(failedSpy.isEmpty());
+}
+
+void TileImageSourceTest::_downloadsWaitTheirTurn()
+{
+    const QString type = mapType();
+    QVERIFY2(!type.isEmpty(), "no non-elevation map provider registered");
+    constexpr int kLimit = TileImageSource::kMaxConcurrentDownloads;
+
+    CannedNetworkAccessManager nam;
+    nam.body = pngBody();
+    nam.holdReplies = true;
+    TileImageSource source(type, nullptr, &nam);
+
+    UnitTestTileGenerator::setForcedMissCount(kLimit + 2);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    QList<int> requestIds;
+    for (int i = 0; i < (kLimit + 2); i++) {
+        requestIds.append(source.requestTileImage(TileMath::TileKey{kKey.x + i, kKey.y + 2, kKey.zoom}));
+    }
+    QVERIFY(UnitTestTileGenerator::waitForTileCache());
+    QCOMPARE(nam.requestCount, kLimit);
+
+    // The first in the queue leaves the view, and the one behind it takes the turn
+    source.cancelRequest(requestIds.at(kLimit));
+    nam.replies.first()->finishNormally();
+    QCOMPARE(nam.requestCount, kLimit + 1);
+    QCOMPARE(nam.lastUrl, UrlFactory::getTileURL(type, kKey.x + kLimit + 1, kKey.y + 2, kKey.zoom));
 }
 
 UT_REGISTER_TEST(TileImageSourceTest)
