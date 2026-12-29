@@ -10,5 +10,7 @@ private slots:
     void _followsFileSetting();
     void _usesLevelHeight();
     void _keepsEveryCourtyard();
-    void _reportsUnreadableFile();
+    void _findsMovedFile();
+    void _reportsFileWithoutBuildings_data();
+    void _reportsFileWithoutBuildings();
 };

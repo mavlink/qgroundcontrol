@@ -2,8 +2,12 @@
 
 #include <algorithm>
 
+#include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 
+#include "AppSettings.h"
 #include "BuildingTile.h"
 #include "Fact.h"
 #include "FileFixtures.h"
@@ -116,10 +120,41 @@ void OsmBuildingsTest::_keepsEveryCourtyard()
     QCOMPARE(std::ranges::count_if(vertices, [](const BuildingTile::Vertex& vertex) { return vertex.normalZ == 0.f; }), 10 * 6);
 }
 
-void OsmBuildingsTest::_reportsUnreadableFile()
+void OsmBuildingsTest::_findsMovedFile()
 {
-    expectLogMessage("GeoMap.OsmBuildings", QtWarningMsg, QRegularExpression(QStringLiteral("Could not load buildings")));
-    settings()->osmFilePath()->setRawValue(tempFilePath(QStringLiteral("missing.osm")));
+    // As after an update of the app on iOS
+    const QString fileName = QStringLiteral("OsmBuildingsTest.osm");
+    const QString missionPath = QDir(SettingsManager::instance()->appSettings()->missionSavePath()).filePath(fileName);
+    QVERIFY(TestFixtures::writeFile(missionPath, TestFixtures::readFile(QStringLiteral(":/unittest/test_buildings.osm"))));
+    const auto removeFile = qScopeGuard([&missionPath] { QFile::remove(missionPath); });
+
+    settings()->osmFilePath()->setRawValue(tempFilePath(fileName));
+    OsmBuildings buildings;
+    QTRY_COMPARE_WITH_TIMEOUT(buildingCount(buildings), 4, TestTimeout::mediumMs());
+}
+
+void OsmBuildingsTest::_reportsFileWithoutBuildings_data()
+{
+    QTest::addColumn<QString>("fileName");
+    QTest::addColumn<QByteArray>("content");  // Null: no file
+    QTest::addColumn<QString>("message");
+
+    QTest::newRow("missing") << "missing.osm" << QByteArray() << "does not exist";
+    QTest::newRow("other type") << "buildings.txt" << QByteArray("text") << "not an .osm or .xml file";
+    QTest::newRow("not XML") << "broken.osm" << QByteArray("text") << "Could not load the 3D buildings from broken.osm";
+    QTest::newRow("no data") << "empty.osm" << QByteArray(R"(<osm version="0.6"></osm>)") << "no OpenStreetMap data";
+    QTest::newRow("no buildings") << "roads.osm" << QByteArray(R"(<osm version="0.6"><node id="1" lat="47" lon="8"/></osm>)") << "no buildings with a height";
+}
+
+void OsmBuildingsTest::_reportsFileWithoutBuildings()
+{
+    QFETCH(const QString, fileName);
+    QFETCH(const QByteArray, content);
+    QFETCH(const QString, message);
+
+    const QString filePath = content.isNull() ? tempFilePath(fileName) : writeTempFile(fileName, content);
+    expectAppMessage(QRegularExpression(QRegularExpression::escape(message)));
+    settings()->osmFilePath()->setRawValue(filePath);
     OsmBuildings buildings;
     QTRY_VERIFY_WITH_TIMEOUT(!capturedLogMessages().isEmpty(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();

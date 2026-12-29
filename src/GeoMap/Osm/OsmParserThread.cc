@@ -190,6 +190,7 @@ void OsmParserThread::start(const QString& filePath)
 void OsmParserThread::_parseOsmFile(const QString& filePath)
 {
     _mapBuildings.clear();
+    _errorString.clear();
 
     QString resolvedPath = filePath;
 #ifdef Q_OS_UNIX
@@ -200,13 +201,13 @@ void OsmParserThread::_parseOsmFile(const QString& filePath)
 
     QFileInfo fileInfo(resolvedPath);
     if (!fileInfo.exists() || !fileInfo.isFile()) {
-        qCDebug(OsmParserThreadLog) << "OSM file does not exist:" << resolvedPath;
+        _errorString = tr("The file does not exist.");
         emit fileParsed(false);
         return;
     }
     const QString suffix = fileInfo.suffix().toLower();
     if (suffix != QStringLiteral("osm") && suffix != QStringLiteral("xml")) {
-        qCDebug(OsmParserThreadLog) << "Invalid file extension:" << suffix;
+        _errorString = tr("It is not an .osm or .xml file.");
         emit fileParsed(false);
         return;
     }
@@ -220,13 +221,14 @@ void OsmParserThread::_parseOsmFile(const QString& filePath)
         reader.close();
 
         if (handler.nodes.isEmpty()) {
+            _errorString = tr("It holds no OpenStreetMap data.");
             emit fileParsed(false);
             return;
         }
         _mapBuildings = std::move(handler.buildings);
         emit fileParsed(true);
     } catch (const std::exception& e) {
-        qCDebug(OsmParserThreadLog) << "OSM parse error:" << e.what();
+        _errorString = QString::fromUtf8(e.what());
         emit fileParsed(false);
     }
 }

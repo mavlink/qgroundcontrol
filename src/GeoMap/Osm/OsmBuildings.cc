@@ -3,14 +3,18 @@
 #include <utility>
 #include <vector>
 
+#include <QtCore/QFileInfo>
 #include <QtCore/QPointF>
 #include <QtCore/QThread>
 #include <QtGui/QPolygonF>
 
+#include "AppMessages.h"
+#include "AppSettings.h"
 #include "BuildingTile.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
 #include "OsmParserThread.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 
@@ -46,6 +50,17 @@ bool ringContains(const CoordinateRing& ring, const QGeoCoordinate& coordinate)
         polygon.append(QPointF(point.longitude(), point.latitude()));
     }
     return polygon.containsPoint(QPointF(coordinate.longitude(), coordinate.latitude()), Qt::OddEvenFill);
+}
+
+/// An update of the app can move its folder on iOS, and with it the files imported to the missions folder
+QString currentPath(const QString& filePath)
+{
+    if (QFileInfo::exists(filePath)) {
+        return filePath;
+    }
+    const QString missionPath = SettingsManager::instance()->appSettings()->missionSavePath();
+    const QString movedPath = QGCFileHelper::joinPath(missionPath, QFileInfo(filePath).fileName());
+    return (!missionPath.isEmpty() && QFileInfo::exists(movedPath)) ? movedPath : filePath;
 }
 
 }  // namespace
@@ -86,7 +101,7 @@ void OsmBuildings::_load()
         connect(_parser, &OsmParserThread::fileParsed, this, &OsmBuildings::_fileParsed);
     }
     _parsing = true;
-    _parser->start(_filePath);
+    _parser->start(currentPath(_filePath));
 }
 
 void OsmBuildings::_fileParsed(bool isValid)
@@ -97,11 +112,14 @@ void OsmBuildings::_fileParsed(bool isValid)
         return;
     }
     if (!isValid) {
-        qCWarning(OsmBuildingsLog) << "Could not load buildings from" << _filePath;
+        QGC::showAppMessage(tr("Could not load the 3D buildings from %1. %2").arg(QFileInfo(_filePath).fileName(), _parser->errorString()));
         return;
     }
     _loaded = true;
     _updateTiles();
+    if (_tiles.isEmpty()) {
+        QGC::showAppMessage(tr("There are no buildings with a height or a number of levels in %1.").arg(QFileInfo(_filePath).fileName()));
+    }
 }
 
 void OsmBuildings::_updateTiles()
