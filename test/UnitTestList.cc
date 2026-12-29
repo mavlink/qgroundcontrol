@@ -128,7 +128,12 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
         int failures = 0;
 
         for (const QString& test : testsToRun) {
-            failures += UnitTest::run(test, outputFile, labelFilter, shard);
+            const int testFailures = UnitTest::run(test, outputFile, labelFilter, shard);
+            failures += testFailures;
+            if ((testFailures != 0) && (testsToRun.size() > 1)) {
+                (void) std::fprintf(stdout, "Rerun \"%s\" --unittest:%s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(test));
+                (void) std::fflush(stdout);
+            }
         }
 
         if (failures == 0) {

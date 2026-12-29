@@ -7,6 +7,9 @@
       "displayName": "Default (Debug)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "QGC_TEST_BATCH_SIZE": "6"
+      },
       "inherits": [
         "debug"
       ]

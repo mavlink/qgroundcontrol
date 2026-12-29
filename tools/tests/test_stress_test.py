@@ -31,6 +31,23 @@ def test_parse_tests_selects_a_suite_with_its_shards() -> None:
     assert [test.name for test in parse_tests(listing, "Plan.2")] == ["Plan.2"]
 
 
+def test_parse_tests_isolates_a_batched_suite() -> None:
+    batch = _entry("PlanView.Plan", TIMEOUT=120, ENVIRONMENT=["BACKEND=software"])
+    batch["command"] = [
+        "QGroundControl",
+        "--unittest:PlanView",
+        "--unittest:Plan",
+        "--allow-multiple",
+    ]
+    listing = {"tests": [batch, {**batch, "name": "ExpectedFailure"}]}
+    (test,) = parse_tests(listing, "Plan")
+    assert test.name == "Plan"
+    assert test.command == ("QGroundControl", "--unittest:Plan", "--allow-multiple")
+    assert test.timeout == 60
+    assert test.environment == {"BACKEND": "software"}
+    assert parse_tests(listing, "PlanView.Plan")[0].command == tuple(batch["command"])
+
+
 def test_parse_tests_applies_environment_changes() -> None:
     entry = _entry(
         "Suite",

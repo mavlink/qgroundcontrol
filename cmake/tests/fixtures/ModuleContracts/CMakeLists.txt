@@ -1166,6 +1166,8 @@ if(TEST_CASE MATCHES "^qgc-test-")
             0
             CACHE STRING "" FORCE
         )
+    elseif(TEST_CASE STREQUAL "qgc-test-invalid-batch-size")
+        set(QGC_TEST_BATCH_SIZE 0)
     endif()
     include(CTest)
     include("${QGC_MODULE_DIR}/QGCTest.cmake")
@@ -1242,6 +1244,54 @@ if(TEST_CASE MATCHES "^qgc-test-")
         endif()
         # The files do not exist, so the target must not reach the generate step.
         set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
+    elseif(TEST_CASE STREQUAL "qgc-test-batches")
+        add_library(QGCUnitTests OBJECT)
+        set(QGC_TEST_BATCH_SIZE 2)
+        set(_dir "${CMAKE_CURRENT_BINARY_DIR}")
+        foreach(_suite IN ITEMS First Waiting Second Third Locked Other)
+            file(WRITE "${_dir}/${_suite}.cc" "UT_REGISTER_TEST_LIGHTWEIGHT(${_suite})\n")
+        endforeach()
+        file(APPEND "${_dir}/Waiting.cc" "TestTimeout::longMs()\n")
+        file(WRITE "${_dir}/Regular.cc" "UT_REGISTER_TEST(Regular)\n")
+        add_qgc_test_suites(
+            "${_dir}/First"
+            "${_dir}/Regular"
+            "${_dir}/Waiting"
+            "${_dir}/Second"
+            "${_dir}/Third"
+            LABELS Unit Utilities
+        )
+        add_qgc_test_suites(
+            "${_dir}/Locked"
+            "${_dir}/Other"
+            LABELS Unit
+            RESOURCE_LOCK MockLink
+        )
+        set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
+        get_property(
+            _tests
+            DIRECTORY
+            PROPERTY TESTS
+        )
+        list(SORT _tests)
+        if(NOT _tests STREQUAL "First.Second;Locked;Other;Regular;Third;Waiting")
+            message(FATAL_ERROR "Unexpected test batches: ${_tests}")
+        endif()
+        get_test_property(First.Second LABELS _labels)
+        get_test_property(First.Second TIMEOUT _timeout)
+        get_test_property(First.Second ENVIRONMENT _environment)
+        if(NOT _labels STREQUAL "Unit;Utilities"
+           OR NOT _timeout STREQUAL "120"
+           OR NOT "QTEST_FUNCTION_TIMEOUT=35000" IN_LIST _environment
+        )
+            message(FATAL_ERROR "Unexpected batch properties: ${_labels}, ${_timeout}, ${_environment}")
+        endif()
+        get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+        foreach(_suite IN ITEMS First Second)
+            if(NOT _entries MATCHES "QStringLiteral\\(\"${_suite}\"\\)")
+                message(FATAL_ERROR "Missing runtime labels for ${_suite}: ${_entries}")
+            endif()
+        endforeach()
     elseif(TEST_CASE STREQUAL "qgc-test-suites-without-labels")
         add_qgc_test_suites(UnlabelledTest)
     else()

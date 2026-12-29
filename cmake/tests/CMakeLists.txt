@@ -44,6 +44,7 @@ qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
 qgc_add_cmake_contract_test(QGCTestSuites qgc-test-suites)
+qgc_add_cmake_contract_test(QGCTestBatches qgc-test-batches)
 qgc_add_cmake_contract_test(LibArchiveDecodersPresent libarchive-decoders-present)
 qgc_add_cmake_contract_test(LibArchiveDecodersUnbuildable libarchive-decoders-unbuildable)
 qgc_add_cmake_contract_test(LibArchiveDecodersMixed libarchive-decoders-mixed)
@@ -132,6 +133,7 @@ set(_qgc_expected_failure_cases
     "QGCTestInvalidShards|qgc-test-invalid-shards|SHARDS must be an integer greater than 1"
     "QGCTestSuitesWithoutLabels|qgc-test-suites-without-labels|expected suites followed by LABELS"
     "QGCTestInvalidParallelLevel|qgc-test-invalid-parallel-level|QGC_TEST_PARALLEL_LEVEL must be a positive integer"
+    "QGCTestInvalidBatchSize|qgc-test-invalid-batch-size|QGC_TEST_BATCH_SIZE must be a positive integer"
     "CoverageInvalidThreshold|coverage-invalid-threshold|must be an integer from 0 through 100"
     "DownloadTimeoutZero|download-timeout-zero|TIMEOUT must be a positive integer"
     "HelpersCpmMissing|helpers-cpm-missing|required dependency"

@@ -24,17 +24,18 @@ add_qgc_test_suites(
     MultiSignalSpyTest
     TestBaseClassesTest
     TestFixturesTest
-    UnitTestLogExpectationTest
     LABELS Unit
 )
+add_qgc_test_suites(UnitTestLogExpectationTest LABELS Unit)
 add_qgc_test_suites(UnitTestAsyncHelpersTest LABELS Unit Utilities)
 
-# Add test <name>, which passes when a run of <suite> fails with output that matches <regex>. The other properties are
+# Add test <name>, which passes when a run of the given suites fails with output matching <regex>. The other properties are
 # those of UnitTestLogExpectationTest.
-function(_qgc_add_expected_suite_failure name suite regex)
+function(_qgc_add_expected_suite_failure name regex)
+    list(TRANSFORM ARGN PREPEND "--unittest:" OUTPUT_VARIABLE _suites)
     add_test(
         NAME ${name}
-        COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:${suite} --allow-multiple
+        COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_suites} --allow-multiple
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
     foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
@@ -47,12 +48,15 @@ function(_qgc_add_expected_suite_failure name suite regex)
 endfunction()
 
 # QGC_LOG_LEVEL warns of a level it doesn't know, before the first test
-_qgc_add_expected_suite_failure(UnitTestStartupWarning UnitTestLogExpectationTest "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level")
+_qgc_add_expected_suite_failure(UnitTestStartupWarning "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level" UnitTestLogExpectationTest)
 set_property(
     TEST UnitTestStartupWarning
     APPEND
     PROPERTY ENVIRONMENT "QGC_LOG_LEVEL=unknown"
 )
 _qgc_add_expected_suite_failure(
-    UnitTestSuiteWarning SuiteWarningProbe "FAIL!  : SuiteWarningProbe::cleanupTestCase\\(\\) Unexpected log messages.*from initTestCase.*from cleanupTestCase"
+    UnitTestSuiteWarning "FAIL!  : SuiteWarningProbe::cleanupTestCase\\(\\) Unexpected log messages.*from initTestCase.*from cleanupTestCase" SuiteWarningProbe
+)
+_qgc_add_expected_suite_failure(
+    UnitTestBatchFailure "Rerun .*--unittest:SuiteWarningProbe --allow-multiple.*Start testing of UnitTestLogExpectationTest" SuiteWarningProbe UnitTestLogExpectationTest
 )

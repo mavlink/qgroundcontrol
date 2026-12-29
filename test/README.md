@@ -15,11 +15,14 @@ ctest --test-dir build -L Unit --output-on-failure  # By label (-LE excludes)
 ctest --test-dir build --rerun-failed
 ```
 
-`just test` uses the `default` test preset, which tests `build/` only; for a preset with its own build directory, run
-`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs. CI and `just test` give CTest two
-slots per CPU: most tests mostly wait and take one, UI tests take both (`PROCESSORS`). Settings, cache and temporary
-directories are isolated per test and local network fixtures use ephemeral ports; preserve this when adding integration
-tests.
+`just test` uses the `default` test preset in `build/`. For a preset with its own build directory, run
+`ctest --preset <name>`. The local `default` configure preset groups up to six lightweight unit suites per process.
+`ctest -R MyTest` and `--rerun-failed` run the whole matching batch. Run `--unittest:MyTest` to isolate one suite
+or configure with `-DQGC_TEST_BATCH_SIZE=1` to disable batching.
+
+CI registers suites individually and runs `Unit` and `Integration` separately. CI and `just test` give CTest two
+slots per CPU. Most tests take one slot and UI tests take both (`PROCESSORS`). Settings, cache and temporary
+directories are isolated per process and local network fixtures use ephemeral ports.
 
 The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
@@ -95,7 +98,8 @@ UT_REGISTER_TEST(MyTest)
 
 Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
 or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
-**every** named suite opts in and `--onscreen` isn't given.
+**every** named suite opts in and `--onscreen` isn't given. Only plain unit suites in the same `add_qgc_test_suites`
+call can share a process. A suite using `TestTimeout::` or registered in its own call runs separately.
 
 Write files with `writeTempFile()` or to `tempFilePath()`: the folder is new for each test function and data row, and
 removed after it.
