@@ -30,6 +30,7 @@ class FactValueGrid : public QQuickItem
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 public:
     FactValueGrid(QQuickItem* parent = nullptr);
     ~FactValueGrid();

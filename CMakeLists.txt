@@ -454,6 +454,11 @@ qt_add_qml_module(
         QGroundControl.GPS
 )
 
+if(NOT QGC_CUSTOM_BUILD)
+    # List the slow generated sources early so Ninja can overlap them with the application sources.
+    qgc_optimize_autogen_sources(${CMAKE_PROJECT_NAME})
+endif()
+
 # ----------------------------------------------------------------------------
 # Source & Test Subdirectories
 # ----------------------------------------------------------------------------

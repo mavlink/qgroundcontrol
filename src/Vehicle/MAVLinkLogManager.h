@@ -105,6 +105,7 @@ class MAVLinkLogManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 
     // clang-format off
     Q_PROPERTY(QString             emailAddress      READ emailAddress      WRITE setEmailAddress      NOTIFY emailAddressChanged)

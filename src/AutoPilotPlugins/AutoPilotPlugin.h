@@ -20,6 +20,7 @@ class AutoPilotPlugin : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+    Q_MOC_INCLUDE("VehicleComponent.h")
 
     // clang-format off
     Q_PROPERTY(QVariantList vehicleComponents READ vehicleComponents NOTIFY vehicleComponentsChanged)  ///< List of VehicleComponent objects

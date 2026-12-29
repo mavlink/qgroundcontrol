@@ -66,6 +66,7 @@ class VideoStreamController : public QObject
     // clang-format on
 
     Q_MOC_INCLUDE("QGCVideoStreamInfo.h")
+    Q_MOC_INCLUDE("QtQuick/QQuickItem")
 
     friend class VideoManagerTest;
     friend class VideoManagerVehicleTest;

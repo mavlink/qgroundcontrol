@@ -22,6 +22,17 @@ set_target_properties(
         UNITY_BUILD OFF
 )
 target_compile_features(QGCGPSCore PUBLIC cxx_std_20)
+target_precompile_headers(
+    QGCGPSCore
+    PRIVATE
+        <chrono>
+        <functional>
+        <QtCore/QByteArray>
+        <QtCore/QDateTime>
+        <QtCore/QDebug>
+        <QtCore/QObject>
+        <QtCore/QString>
+)
 target_include_directories(QGCGPSCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     QGCGPSCore

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-# Only the subdirectory's source list changes. Editing an existing C++ file would mask the missing dependency.
+# Add and remove a suite through the subdirectory's source list alone. Editing an existing C++ file would mask a missing dependency.
 foreach(_required IN ITEMS QGC_MODULE_DIR WORK_DIR Qt6_DIR NINJA COMPILER)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
         message(FATAL_ERROR "${_required} is required")
@@ -27,6 +27,7 @@ target_link_libraries(Suites PUBLIC Qt6::Core)
 target_link_libraries(TestMoc PRIVATE Suites)
 add_subdirectory(suites)
 qgc_track_test_moc_sources(Suites)
+qgc_optimize_autogen_sources(Suites)
 ]=]
         _project
     @ONLY
@@ -51,7 +52,19 @@ function(_check_suites extra)
                 COMMAND_ERROR_IS_FATAL ANY
     )
     execute_process(COMMAND "${CMAKE_COMMAND}" --build "${_build}" --parallel 2 COMMAND_ERROR_IS_FATAL ANY)
-    file(READ "${_build}/Suites_autogen/mocs_compilation.cpp" _sources)
+    file(GLOB _groups "${_build}/Suites_autogen/mocs_compilation_*.cpp")
+    set(_sources "")
+    foreach(_group IN LISTS _groups)
+        file(READ "${_group}" _content)
+        string(APPEND _sources "${_content}")
+        if(_content MATCHES "moc_First")
+            file(TIMESTAMP "${_group}" _stamp "%s.%f" UTC)
+            set(_first_group
+                "${_group}:${_stamp}"
+                PARENT_SCOPE
+            )
+        endif()
+    endforeach()
     if(NOT _sources MATCHES "moc_First"
        OR (extra AND NOT _sources MATCHES "moc_Second")
        OR (NOT extra AND _sources MATCHES "moc_Second")
@@ -61,6 +74,7 @@ function(_check_suites extra)
 endfunction()
 
 _check_suites(OFF)
+set(_original_group "${_first_group}")
 _check_suites(ON)
 file(TIMESTAMP "${_build}/SuitesMocSources.h" _before "%s.%f" UTC)
 _check_suites(ON)
@@ -69,3 +83,15 @@ if(NOT _before STREQUAL _after)
     message(FATAL_ERROR "Reconfiguring the same suites rewrote the AUTOMOC input")
 endif()
 _check_suites(OFF)
+if(NOT _first_group STREQUAL _original_group)
+    message(FATAL_ERROR "Adding and removing Second invalidated First's moc group")
+endif()
+
+# Changing metadata keeps the same include list, but must still invalidate the group.
+file(READ "${_source}/First.h" _header)
+string(REPLACE "Q_OBJECT" "Q_OBJECT\n    Q_CLASSINFO(\"revision\", \"2\")" _updated "${_header}")
+file(WRITE "${_source}/First.h" "${_updated}")
+_check_suites(OFF)
+if(_first_group STREQUAL _original_group)
+    message(FATAL_ERROR "Changing First's metadata did not invalidate its moc group")
+endif()

@@ -41,6 +41,7 @@ class MissionController : public PlanElementController
     Q_MOC_INCLUDE("FlightPathSegment.h")
     Q_MOC_INCLUDE("VisualMissionItem.h")
     Q_MOC_INCLUDE("TakeoffMissionItem.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 
 public:
     MissionController(PlanMasterController* masterController, QObject* parent = nullptr);

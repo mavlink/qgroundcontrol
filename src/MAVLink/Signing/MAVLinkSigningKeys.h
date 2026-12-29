@@ -52,6 +52,7 @@ class MAVLinkSigningKeys : public QObject
 {
     Q_OBJECT
     QML_ANONYMOUS
+    Q_MOC_INCLUDE("QmlObjectListModel.h")
 
     // clang-format off
     Q_PROPERTY(QmlObjectListModel* keys READ keys CONSTANT)
