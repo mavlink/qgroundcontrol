@@ -556,6 +556,9 @@ private:
     static MockLink* _startMockLinkWorker(const QString& configName, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, MockConfiguration::Options options,
                                           MockConfiguration::FailureMode_t failureMode, MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
     static MockLink* _startMockLink(MockConfiguration* mockConfig);
+    /// The next automatic vehicle ID, starting over at the end of the range and never QGC's own.
+    /// @param increment false to give the next vehicle the same ID
+    static quint32 _allocateSystemId(bool increment);
 
     void _startVideoStreamServer();
     void _stopVideoStreamServer();
@@ -785,7 +788,9 @@ private:
     static constexpr int _numberOfVehicles = 5;     ///< Number of ADS-B vehicles
     double _adsbAngles[_numberOfVehicles]{};        ///< Array for angles of each vehicle
 
-    static std::atomic<int> _nextVehicleSystemId;
+    static constexpr quint32 _firstVehicleSystemId = 128;
+    static constexpr quint32 _lastVehicleSystemId = 254;  ///< MAVLink v1 has one byte, and 255 is the usual GCS ID
+    static quint32 _nextVehicleSystemId;
 
     static constexpr const char* _failParam = "COM_FLTMODE6";
 

@@ -36,7 +36,7 @@
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
 
-std::atomic<int> MockLink::_nextVehicleSystemId{128};
+quint32 MockLink::_nextVehicleSystemId = MockLink::_firstVehicleSystemId;
 
 namespace {
 
@@ -294,11 +294,7 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     , _stayMavlinkV1(_mockConfig->stayMavlinkV1())
     , _ftpCapability(_mockConfig->ftpCapability())
     , _sendRadioStatusEnabled(_mockConfig->sendRadioStatus())
-    // clang-format off
-    , _vehicleSystemId(_mockConfig->systemId()
-                           ? _mockConfig->systemId()
-                           : (_mockConfig->incrementVehicleId() ? _nextVehicleSystemId++ : static_cast<int>(_nextVehicleSystemId)))
-    // clang-format on
+    , _vehicleSystemId(_mockConfig->systemId() ? _mockConfig->systemId() : _allocateSystemId(_mockConfig->incrementVehicleId()))
     , _vehicleLatitude(_defaultVehicleLatitude + ((static_cast<int>(_vehicleSystemId & 0xFF) - 128) * 0.0001))
     , _vehicleLongitude(_defaultVehicleLongitude + ((static_cast<int>(_vehicleSystemId & 0xFF) - 128) * 0.0001))
     , _boardVendorId(_mockConfig->boardVendorId())
@@ -361,6 +357,20 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     (void) connect(_workerThread, &QThread::started, _worker, &MockLinkWorker::startWork);
     (void) connect(_workerThread, &QThread::finished, _worker, &QObject::deleteLater);
     _workerThread->start();
+}
+
+quint32 MockLink::_allocateSystemId(bool increment)
+{
+    const auto following = [](quint32 systemId) { return (systemId < _lastVehicleSystemId) ? (systemId + 1) : _firstVehicleSystemId; };
+
+    if (_nextVehicleSystemId == MAVLinkProtocol::instance()->getSystemId()) {
+        _nextVehicleSystemId = following(_nextVehicleSystemId);
+    }
+    const quint32 systemId = _nextVehicleSystemId;
+    if (increment) {
+        _nextVehicleSystemId = following(systemId);
+    }
+    return systemId;
 }
 
 MockLink::~MockLink()
