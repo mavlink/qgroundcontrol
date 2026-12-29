@@ -1,0 +1,3 @@
+# CPack reads this after CPackConfig.cmake, including when invoked directly by a package preset.
+set(CPACK_DEBIAN_PACKAGE_RELEASE "@QGC_APP_VERSION_DEV@.g@QGC_GIT_HASH@")
+set(CPACK_RPM_PACKAGE_RELEASE "@QGC_APP_VERSION_DEV@.g@QGC_GIT_HASH@")
