@@ -42,6 +42,7 @@
 #include "QGCVersionCheck.h"
 #include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
+#include "TunePlayer.h"
 #include "Vehicle.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
@@ -333,6 +334,8 @@ void QGCApplication::_initForNormalAppBoot()
     (void) _initQmlRootWindow();
 
     AudioOutput::instance()->init(SettingsManager::instance()->appSettings()->audioVolume(), SettingsManager::instance()->appSettings()->audioMuted());
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    TunePlayer::instance()->init(appSettings->audioVolume(), appSettings->audioMuted(), appSettings->playTunes());
     FollowMe::instance()->init();
     LinkManager::instance()->init();
     GPSManager::instance()->init();

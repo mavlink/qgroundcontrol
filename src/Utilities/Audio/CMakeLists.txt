@@ -2,6 +2,12 @@ qt_add_library(
     QGCAudio STATIC
     AudioOutput.cc
     AudioOutput.h
+    MMLTune.cc
+    MMLTune.h
+    TunePlayer.cc
+    TunePlayer.h
+    TuneStream.cc
+    TuneStream.h
 )
 
 target_link_libraries(
@@ -9,7 +15,9 @@ target_link_libraries(
     PUBLIC
         Qt6::Core
         Qt6::TextToSpeech
-    PRIVATE QGCLogging
+    PRIVATE
+        Qt6::Multimedia
+        QGCLogging
 )
 
 target_include_directories(

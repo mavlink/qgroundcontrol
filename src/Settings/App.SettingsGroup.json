@@ -122,16 +122,25 @@
         {
             "name": "audioMuted",
             "shortDesc": "Mute voice notifications",
-            "longDesc": "Mutes voice notifications without changing the volume level.",
+            "longDesc": "Mutes voice notifications and tunes sent by vehicles without changing the volume level.",
             "type": "bool",
             "default": false,
             "label": "Mute Voice Notifications",
             "keywords": "audio,mute,sound,voice,notifications"
         },
         {
+            "name": "playTunes",
+            "shortDesc": "Plays tunes, such as alarms, which vehicles send to this ground station.",
+            "longDesc": "Plays tunes, such as alarms, which vehicles send to this ground station. Tunes use the voice notification volume, and are silent while voice notifications are muted.",
+            "type": "bool",
+            "default": true,
+            "label": "Play Tunes Sent By Vehicles",
+            "keywords": "audio,tune,buzzer,alarm,sound"
+        },
+        {
             "name": "audioVolume",
             "shortDesc": "Controls the volume level for voice notifications.",
-            "longDesc": "Sets the voice notification volume percentage.",
+            "longDesc": "Sets the volume percentage of voice notifications and tunes sent by vehicles.",
             "type": "double",
             "default": 100.0,
             "units": "%",

@@ -33,6 +33,9 @@
                     }
                 },
                 {
+                    "setting": "appSettings.playTunes"
+                },
+                {
                     "setting": "appSettings.androidDontSaveToSDCard",
                     "showWhen": "ScreenTools.isMobile"
                 },

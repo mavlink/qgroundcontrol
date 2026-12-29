@@ -12,6 +12,7 @@
 #include "QGCOptions.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
+#include "TunePlayer.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #ifdef Q_OS_IOS
@@ -110,6 +111,12 @@ void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 veh
     Vehicle* const vehicle = new Vehicle(link, vehicleId, componentId, (MAV_AUTOPILOT) vehicleFirmwareType, (MAV_TYPE) vehicleType, this);
     (void) connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::allLinksRemoved, this, &MultiVehicleManager::_deleteVehiclePhase1);
     (void) connect(vehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this, &MultiVehicleManager::_vehicleParametersReadyChanged);
+    (void) connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, vehicle, [vehicle](bool communicationLost) {
+        // A vehicle which can't be heard can't stop its tune
+        if (communicationLost) {
+            TunePlayer::instance()->stopSystem(vehicle->id());
+        }
+    });
 
     _vehicles->append(vehicle);
 
@@ -158,6 +165,7 @@ void MultiVehicleManager::_deleteVehiclePhase1(Vehicle* vehicle)
     }
 
     deselectVehicle(vehicle->id());
+    TunePlayer::instance()->stopSystem(vehicle->id());
 
     _setActiveVehicleAvailable(false);
     _setParameterReadyVehicleAvailable(false);
