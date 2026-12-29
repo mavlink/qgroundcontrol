@@ -19,6 +19,7 @@
 #include "MockConfiguration.h"
 #include "MockLinkMissionItemHandler.h"
 #include "MockLinkPX4Calibration.h"
+#include "MockLinkRTK.h"
 #include "PX4/px4_custom_mode.h"
 #include "QGCMAVLinkTypes.h"
 #include "QGCMutex.h"
@@ -590,6 +591,7 @@ private:
     MockLinkMissionItemHandler* const _missionItemHandler = nullptr;
     MockLinkCamera* const _mockLinkCamera = nullptr;
     MockLinkGimbal* const _mockLinkGimbal = nullptr;
+    MockLinkRTK _mockLinkRTK;
     MockLinkPX4Calibration* const _mockLinkPX4Calibration = nullptr;
     std::atomic<bool> _baroCalibrationFails = false;
     std::atomic<bool> _levelCalibrationFails = false;

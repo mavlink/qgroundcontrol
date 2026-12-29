@@ -4,6 +4,7 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QTimer>
 #include <QtCore/QtEndian>
 #include <QtGui/QColor>
 
@@ -468,6 +469,29 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     verifyRecipients(sharedRoutes.first().vehicles);
     QVERIFY(frameReaches(true, false));
     QVERIFY(!shared->isVisible());
+}
+
+/// From a correction source to the fix the vehicle reports back.
+void RTCMMAVLinkVehicleTest::_simulatedVehicleReachesRtk()
+{
+    const auto disconnectFirst = qScopeGuard([this] { disconnectAllLinks(); });
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
+    const auto* fix = vehicle->gpsFactGroup()->lock();
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_3D_FIX, TestTimeout::mediumMs());
+
+    GPSCorrectionManager corrections;
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    QTimer base;
+    uint32_t epoch = 0;
+    (void) connect(&base, &QTimer::timeout, &base, [&] {
+        source->submit(GPSTest::rtcmStation1005(), GPSTest::nowMs());
+        source->submit(GPSTest::rtcmMsmFrame(1077, 12, ++epoch), GPSTest::nowMs());
+    });
+    base.start(100ms);
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_RTK_FLOAT, TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_RTK_FIXED, TestTimeout::mediumMs());
 }
 
 void RTCMMAVLinkVehicleTest::_radioReportsBuffer()

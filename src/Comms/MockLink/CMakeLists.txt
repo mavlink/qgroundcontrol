@@ -21,6 +21,8 @@ target_sources(
         MockLinkMissionItemHandler.h
         MockLinkPX4Calibration.cc
         MockLinkPX4Calibration.h
+        MockLinkRTK.cc
+        MockLinkRTK.h
         MockVideoStreamServer.h
 )
 
