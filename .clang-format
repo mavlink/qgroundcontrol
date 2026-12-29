@@ -59,7 +59,7 @@ SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
 IncludeCategories:
   # Third-party libraries stay ahead of Qt: GLib headers use names that Qt's keyword macros redefine.
-  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|osmium|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
+  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
     CaseSensitive: true
     Priority: 2
   - Regex: '^<(Q|rhi/|private/).*>'  # Qt headers, including private and RHI
@@ -157,7 +157,7 @@ SpacesInSquareBrackets: false
 SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|osmium|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
+  - Regex: '^<(gst|gio|glib|libav[a-z]+|ulog_cpp|valijson|mapbox|libexif|clipper2|rapidcheck|archive|mavlink|nanobench|SDL3|GeographicLib)[/._-]'
     CaseSensitive: true
     Priority: 2
   - Regex: '^<(Q|rhi/|private/).*>'

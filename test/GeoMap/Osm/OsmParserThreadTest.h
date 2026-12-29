@@ -9,7 +9,8 @@ class OsmParserThreadTest : public UnitTest
 private slots:
     void _testParseValidOsmFile();
     void _testParseInvalidFile();
-    void _testParseEmptyFile();
+    void _testParseMalformedFile_data();
+    void _testParseMalformedFile();
     void _testBuildingTypeAppend();
     void _testParseMultipleBuildings();
     void _testParseMultipolygonRelation();

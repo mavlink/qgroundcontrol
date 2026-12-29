@@ -101,7 +101,7 @@
       "datasourceTemplate": "custom.curl-ca-bundle"
     },
     {
-      "description": "C++ libraries that CPMAddPackage fetches from GitHub at a version tag. The patterns cover each field order in use: VERSION before the repository, VERSION after it, a tag alone (v, vulkan-sdk- or expat's R_ form), and a version variable set just above the call. VERSION and GIT_TAG repeat the version, so both are rewritten. A package pinned to a commit, or to a tag that is not a version, does not match: tools/tests/ci/contracts/test_renovate_cpm_pins.py lists every package left untracked. ArduPilot's parameter repository commit has its own manager below, and no package tracks a branch head",
+      "description": "C++ libraries that CPMAddPackage fetches from GitHub at a version tag. The patterns cover each field order in use: VERSION before the repository, VERSION after it, a tag alone (v or vulkan-sdk- form), and a version variable set just above the call. VERSION and GIT_TAG repeat the version, so both are rewritten. A package pinned to a commit, or to a tag that is not a version, does not match: tools/tests/ci/contracts/test_renovate_cpm_pins.py lists every package left untracked. ArduPilot's parameter repository commit has its own manager below, and no package tracks a branch head",
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)CMakeLists\\.txt$/",
@@ -111,7 +111,6 @@
         "NAME\\s+\\S+\\s+VERSION\\s+(?<currentValue>\\d+(?:\\.\\d+)+)\\s+GITHUB_REPOSITORY\\s+(?<depName>\\S+)\\s+GIT_TAG\\s+\\S+",
         "NAME\\s+\\S+\\s+GITHUB_REPOSITORY\\s+(?<depName>\\S+)\\s+VERSION\\s+(?<currentValue>\\d+(?:\\.\\d+)+)(?:\\s+GIT_TAG\\s+\\S+)?",
         "NAME\\s+\\S+\\s+GITHUB_REPOSITORY\\s+(?<depName>\\S+)\\s+GIT_TAG\\s+(?:v|vulkan-sdk-)(?<currentValue>\\d+(?:\\.\\d+)+)\\s",
-        "NAME\\s+\\S+\\s+GITHUB_REPOSITORY\\s+(?<depName>\\S+)\\s+GIT_TAG\\s+(?<currentValue>R_\\d+_\\d+_\\d+)\\s",
         "set\\(\\w+_VERSION\\s+(?<currentValue>\\d+(?:\\.\\d+)+)\\)\\s+CPMAddPackage\\(\\s+NAME\\s+\\S+\\s+VERSION\\s+\\$\\{\\w+\\}\\s+GITHUB_REPOSITORY\\s+(?<depName>\\S+)"
       ],
       "datasourceTemplate": "github-tags",
@@ -358,14 +357,6 @@
       ],
       "extractVersion": "^vulkan-sdk-(?<version>\\d+(?:\\.\\d+)+)$",
       "versioning": "loose"
-    },
-    {
-      "description": "Expat tags its releases R_X_Y_Z, and the whole tag is the pinned value",
-      "matchPackageNames": [
-        "libexpat/libexpat"
-      ],
-      "extractVersion": "^(?<version>R_\\d+_\\d+_\\d+)$",
-      "versioning": "regex:^R_(?<major>\\d+)_(?<minor>\\d+)_(?<patch>\\d+)$"
     }
   ],
   "major": {

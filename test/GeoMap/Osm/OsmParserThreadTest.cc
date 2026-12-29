@@ -19,11 +19,15 @@ void OsmParserThreadTest::_testParseValidOsmFile()
         "  <node id='2' lat='47.3975' lon='8.5455'/>\n"
         "  <node id='3' lat='47.3978' lon='8.5455'/>\n"
         "  <node id='4' lat='47.3978' lon='8.5450'/>\n"
+        "  <node id='5' visible='false'/>\n"
+        "  <node id='6' lat='95' lon='8.5450'/>\n"
         "  <way id='100'>\n"
         "    <nd ref='1'/>\n"
         "    <nd ref='2'/>\n"
         "    <nd ref='3'/>\n"
         "    <nd ref='4'/>\n"
+        "    <nd ref='5'/>\n"
+        "    <nd ref='6'/>\n"
         "    <nd ref='1'/>\n"
         "    <tag k='building' v='yes'/>\n"
         "    <tag k='building:levels' v='3'/>\n"
@@ -35,7 +39,8 @@ void OsmParserThreadTest::_testParseValidOsmFile()
 
     QCOMPARE(spy.count(), 1);
     QVERIFY(spy.first().at(0).toBool());
-    QVERIFY(!thread.mapBuildings().isEmpty());
+    // Without the deleted node and the one with an impossible location
+    QCOMPARE(thread.mapBuildings().value(100).points_gps.size(), size_t{5});
 }
 
 void OsmParserThreadTest::_testParseInvalidFile()
@@ -50,14 +55,29 @@ void OsmParserThreadTest::_testParseInvalidFile()
     QVERIFY(!spy.first().at(0).toBool());
 }
 
-void OsmParserThreadTest::_testParseEmptyFile()
+void OsmParserThreadTest::_testParseMalformedFile_data()
 {
+    QTest::addColumn<QByteArray>("contents");
+
+    QTest::newRow("empty") << QByteArray();
+    // Breaks off after a complete node, which must not be kept
+    QTest::newRow("truncated") << QByteArray(
+        "<?xml version='1.0' encoding='UTF-8'?>\n"
+        "<osm version='0.6'>\n"
+        "  <node id='1' lat='47.3975' lon='8.5450'/>\n"
+        "  <way id='100'>\n"
+        "    <nd ref='1'");
+}
+
+void OsmParserThreadTest::_testParseMalformedFile()
+{
+    QFETCH(const QByteArray, contents);
+
     OsmParserThread thread;
     QSignalSpy spy(&thread, &OsmParserThread::fileParsed);
 
-    thread._parseOsmFile(writeTempFile(QStringLiteral("empty.osm"), {}));
+    thread._parseOsmFile(writeTempFile(QStringLiteral("malformed.osm"), contents));
 
-    // Empty file: should emit fileParsed(false) since decodeFile returns false
     QCOMPARE(spy.count(), 1);
     QVERIFY(!spy.first().at(0).toBool());
     QVERIFY(thread.mapBuildings().isEmpty());
