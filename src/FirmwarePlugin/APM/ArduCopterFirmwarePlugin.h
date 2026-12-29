@@ -76,6 +76,7 @@ public:
 
 protected:
     uint32_t _convertToCustomFlightModeEnum(uint32_t val) const override;
+    QList<int> _fenceBreachActions(const Vehicle* vehicle) const override;
 
 private:
     const QString _stabilizeFlightMode = tr("Stabilize");

@@ -21,6 +21,7 @@ qt_add_qml_module(
         CameraCalcGrid.qml
         CameraSection.qml
         CorridorScanEditor.qml
+        FenceBreachActionEditor.qml
         FenceTabPage.qml
         FenceInspector.qml
         FenceItemList.qml
