@@ -22,6 +22,20 @@ public:
 
     static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
+    /// Whether workers of @a mode only work on the application's thread. Others should have their own, as Qt's Android
+    /// sockets block while the device takes no data.
+    static constexpr bool needsApplicationThread(BluetoothConfiguration::BluetoothMode mode)
+    {
+#ifdef Q_OS_MACOS
+        // Qt's IOBluetooth (Classic) backend requires a CFRunLoop, which ordinary QThreads lack.
+        // CoreBluetooth (BLE) dispatches on its own queue.
+        return mode == BluetoothConfiguration::BluetoothMode::ModeClassic;
+#else
+        Q_UNUSED(mode)
+        return false;
+#endif
+    }
+
 signals:
     void connected();
     void disconnected();

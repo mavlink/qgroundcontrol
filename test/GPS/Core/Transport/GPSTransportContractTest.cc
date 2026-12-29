@@ -205,7 +205,9 @@ public:
 
     bool peerWrite(const QByteArray& bytes) override
     {
-        _relay->linkReceived(bytes);
+        if (_relay->input()->append(bytes)) {
+            _relay->linkReceived();
+        }
         return true;
     }
 

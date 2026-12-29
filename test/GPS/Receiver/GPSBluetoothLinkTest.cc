@@ -8,10 +8,12 @@
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSemaphore>
+#include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
@@ -35,11 +37,20 @@ const QString kName = QStringLiteral("Survey receiver");
 
 }  // namespace
 
+void GPSBluetoothLinkTest::_linkCarriesBytesAndStopsItsWorker_data()
+{
+    QTest::addColumn<bool>("workerThread");
+    QTest::newRow("application-thread") << false;
+    QTest::newRow("own-thread") << true;
+}
+
 void GPSBluetoothLinkTest::_linkCarriesBytesAndStopsItsWorker()
 {
+    QFETCH(bool, workerThread);
     // The Bluetooth end of a session on this thread, and the session's transport on a thread of its own, as a
     // receiver worker runs it.
     ScriptedBluetooth bluetooth;
+    bluetooth.workerThread = workerThread;
     bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
     GPSReceiverBluetooth side(nullptr, bluetooth.platform());
     QVERIFY(side.supported());
@@ -84,8 +95,12 @@ void GPSBluetoothLinkTest::_linkCarriesBytesAndStopsItsWorker()
     QCOMPARE(bluetooth.asked().device.name(), kName);
 
     // What the worker receives reaches the session, and so does the loss of the link, with the worker's reason.
-    bluetooth.worker()->receive("reply");
-    bluetooth.worker()->lose(QStringLiteral("Link lost"));
+    ScriptedBluetoothWorker* const worker = bluetooth.worker();
+    QCOMPARE(worker->thread() != QThread::currentThread(), workerThread);
+    QMetaObject::invokeMethod(worker, [worker] {
+        worker->receive("reply");
+        worker->lose(QStringLiteral("Link lost"));
+    });
     QVERIFY(QTest::qWaitFor([&] { return ended.tryAcquire(); }, TestTimeout::mediumMs()));
     QCOMPARE(reply, QByteArray("reply"));
     QCOMPARE(last.status, GPSReadStatus::Closed);
@@ -147,6 +162,124 @@ void GPSBluetoothLinkTest::_correctionsReachSilentReceiver()
     worker.stop();
     QVERIFY(worker.wait(TestTimeout::shortDuration()));
     QVERIFY(errors.isEmpty());
+}
+
+void GPSBluetoothLinkTest::_abandonedCommandIsNotSent_data()
+{
+    QTest::addColumn<GPSWriteStatus>("expected");
+    QTest::newRow("timed-out") << GPSWriteStatus::TimedOut;
+    QTest::newRow("cancelled") << GPSWriteStatus::Cancelled;
+}
+
+void GPSBluetoothLinkTest::_abandonedCommandIsNotSent()
+{
+    QFETCH(GPSWriteStatus, expected);
+    ScriptedBluetooth bluetooth;
+    bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    const auto factory = side.transportFactory(kAddress, kName);
+    GPSCancelSource stop;
+    QSemaphore opened;
+    QSemaphore stalled;
+    GPSWriteResult written;
+    SessionThread session(stop, [&] {
+        const auto transport = factory(stop.token());
+        const bool open = transport->open().status == GPSOpenStatus::Opened;
+        opened.release();
+        stalled.acquire();
+        if (open && expected == GPSWriteStatus::Cancelled) {
+            // Dispatched while the write waits.
+            QTimer::singleShot(0, [&] { stop.cancel(); });
+        }
+        written = transport->write("command", expected == GPSWriteStatus::TimedOut ? QDeadlineTimer(50) : QDeadlineTimer(QDeadlineTimer::Forever));
+    });
+    const auto unblock = qScopeGuard([&] { stalled.release(); });
+    QVERIFY(QTest::qWaitFor([&] { return opened.tryAcquire(); }, TestTimeout::mediumMs()));
+
+    // This thread dispatches nothing until the session has given up on its command and is gone.
+    stalled.release();
+    QVERIFY(session.wait(TestTimeout::mediumMs()));
+    QCOMPARE(written.status, expected);
+    QCOMPARE(written.acceptedBytes, 7);
+    QCOMPARE(written.writtenBytes, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(side.findChildren<GPSBluetoothLink*>().isEmpty(), TestTimeout::mediumMs());
+    QCOMPARE(bluetooth.asked().connects.load(), 1);
+    QCOMPARE(bluetooth.asked().written, QByteArray());
+}
+
+void GPSBluetoothLinkTest::_blockedWriteOnlyDelaysItsWorker()
+{
+    // Qt's Android sockets block while the device takes no data.
+    ScriptedBluetooth bluetooth;
+    bluetooth.workerThread = true;
+    QSemaphore blocked;
+    QSemaphore unblock;
+    bluetooth.onConnect = [&](ScriptedBluetoothWorker* worker) {
+        worker->onWrite = [&](const QByteArray&) {
+            blocked.release();
+            unblock.acquire();
+        };
+        worker->accept();
+    };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    const auto unblockAtExit = qScopeGuard([&] { unblock.release(2); });
+    GPSReceiverWorker session(side.transportFactory(kAddress, kName), GPSType::passive, {.baudRate = GPSTransport::BRIDGE_BAUDRATE});
+    session.setEndsWhenIdle(false);
+    QSignalSpy ready(&session, &GPSReceiverWorker::receiverReady);
+    session.start();
+    QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, TestTimeout::mediumMs());
+    session.sendCorrection("first");
+    session.sendCorrection("second");
+    QVERIFY(QTest::qWaitFor([&] { return blocked.tryAcquire(); }, TestTimeout::mediumMs()));
+
+    // This thread goes on, and can end the session. Only the device stays taken until its worker is done.
+    session.stop();
+    QVERIFY(session.wait(TestTimeout::shortDuration()));
+    bool released = false;
+    QObject context;
+    side.afterRelease(kAddress, &context, [&] { released = true; });
+    QCoreApplication::processEvents();
+    QVERIFY(!released);
+    QVERIFY(!side.transportFactory(kAddress, kName));
+
+    unblock.release();
+    QTRY_VERIFY_WITH_TIMEOUT(released, TestTimeout::mediumMs());
+    QCOMPARE(bluetooth.asked().written, QByteArray("first"));
+    QCOMPARE(bluetooth.asked().disconnects.load(), 1);
+    QVERIFY(side.transportFactory(kAddress, kName));
+}
+
+void GPSBluetoothLinkTest::_inputIsBoundedWhileSessionStalls()
+{
+    ScriptedBluetooth bluetooth;
+    bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    const auto factory = side.transportFactory(kAddress, kName);
+    GPSCancelSource stop;
+    QSemaphore opened;
+    QSemaphore stalled;
+    GPSReadResult read;
+    SessionThread session(stop, [&] {
+        const auto transport = factory(stop.token());
+        (void) transport->open();
+        opened.release();
+        stalled.acquire();
+        std::array<uint8_t, 16> buffer{};
+        read = transport->read(buffer, TestTimeout::longDuration());
+    });
+    const auto unblock = qScopeGuard([&] { stalled.release(); });
+    QVERIFY(QTest::qWaitFor([&] { return opened.tryAcquire(); }, TestTimeout::mediumMs()));
+
+    const QByteArray packet(1024, 'a');
+    for (qint64 sent = 0; sent <= 2 * GPSTransport::READ_BUFFER_BYTES; sent += packet.size()) {
+        bluetooth.worker()->receive(packet);
+    }
+    // An event on its way to the session would still share the packet.
+    QVERIFY(packet.isDetached());
+    stalled.release();
+    QTRY_VERIFY_WITH_TIMEOUT(session.wait(0), TestTimeout::mediumMs());
+    QCOMPARE(read.status, GPSReadStatus::Overflow);
+    QCOMPARE(read.bytesRead, 0);
 }
 
 void GPSBluetoothLinkTest::_linkRefusesToOpen_data()
@@ -235,8 +368,16 @@ void GPSBluetoothLinkTest::_delayedPermission()
     QCOMPARE(bluetooth.workers.size(), 1);
 }
 
+void GPSBluetoothLinkTest::_permissionAfterCancellation_data()
+{
+    QTest::addColumn<bool>("closeFirst");
+    QTest::newRow("behind-the-close") << true;
+    QTest::newRow("ahead-of-the-close") << false;
+}
+
 void GPSBluetoothLinkTest::_permissionAfterCancellation()
 {
+    QFETCH(bool, closeFirst);
     ScriptedBluetooth bluetooth;
     GPSBluetoothPlatform platform = bluetooth.platform();
     std::function<void(bool)> answer;
@@ -250,10 +391,10 @@ void GPSBluetoothLinkTest::_permissionAfterCancellation()
     stop.cancel();
     QVERIFY(session.wait(TestTimeout::mediumMs()));
     QCOMPARE(result.status, GPSOpenStatus::Cancelled);
-    // The answer arrives behind the session's end, before the link is deleted.
+    // No event was dispatched since the session asked to close the link.
     auto* const link = side.findChild<GPSBluetoothLink*>();
     QVERIFY(link);
-    (void) QMetaObject::invokeMethod(link, [answer] { answer(true); }, Qt::QueuedConnection);
+    (void) QMetaObject::invokeMethod(link, [answer] { answer(true); }, closeFirst ? Qt::QueuedConnection : Qt::DirectConnection);
     QTRY_VERIFY_WITH_TIMEOUT(side.findChildren<GPSBluetoothLink*>().isEmpty(), TestTimeout::mediumMs());
     QVERIFY(bluetooth.workers.isEmpty());
 }

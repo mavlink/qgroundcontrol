@@ -23,15 +23,7 @@ BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, std::unique_ptr
         return;
     }
 
-#if defined(Q_OS_MACOS)
-    // Qt's IOBluetooth (Classic) backend requires a CFRunLoop, which ordinary QThreads lack.
-    // CoreBluetooth (BLE) dispatches on its own queue, so it keeps a worker thread.
-    const bool workerOnMainThread = _bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeClassic;
-#else
-    const bool workerOnMainThread = false;
-#endif
-
-    if (!workerOnMainThread) {
+    if (!BluetoothWorker::needsApplicationThread(_bluetoothConfig->mode())) {
         _workerThread = new QThread(this);
     } else if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
         qCCritical(BluetoothLinkLog) << "macOS Classic Bluetooth link must be created on the main thread";

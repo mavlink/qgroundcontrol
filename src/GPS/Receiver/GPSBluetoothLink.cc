@@ -1,16 +1,23 @@
 #include "GPSBluetoothLink.h"
 
+#include <chrono>
 #include <utility>
+
+#include <QtCore/QThread>
 
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
 #include "BluetoothWorker.h"
 #include "GPSBluetoothDiscovery.h"
+#include "GPSRelayDevice.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GPSBluetoothLinkLog, "GPS.Receiver.GPSBluetoothLink")
 
 namespace {
+
+/// How long the application's exit waits for a worker whose write is blocked.
+constexpr std::chrono::seconds WORKER_SHUTDOWN_TIMEOUT{3};
 
 BluetoothWorker* createBluetoothWorker(const QBluetoothDeviceInfo& device, QObject* parent)
 {
@@ -32,14 +39,17 @@ GPSBluetoothPlatform GPSBluetoothPlatform::system()
 #endif
         .createDiscovery = GPSBluetoothDiscovery::createSystem,
         .createWorker = createBluetoothWorker,
-        .requestPermission = BluetoothConfiguration::requestSystemPermission};
+        .requestPermission = BluetoothConfiguration::requestSystemPermission,
+        .workerThread = !BluetoothWorker::needsApplicationThread(BluetoothConfiguration::BluetoothMode::ModeClassic)};
 }
 
-GPSBluetoothLink::GPSBluetoothLink(QBluetoothDeviceInfo device, GPSBluetoothPlatform platform, std::unique_ptr<BluetoothDeviceReservation> reservation, QObject* parent)
+GPSBluetoothLink::GPSBluetoothLink(QBluetoothDeviceInfo device, GPSBluetoothPlatform platform, std::unique_ptr<BluetoothDeviceReservation> reservation,
+                                   std::shared_ptr<GPSRelayInput> input, QObject* parent)
     : QObject(parent)
     , _device(std::move(device))
     , _platform(std::move(platform))
     , _reservation(std::move(reservation))
+    , _input(std::move(input))
 {
     qCDebug(GPSBluetoothLinkLog) << this;
 }
@@ -47,13 +57,26 @@ GPSBluetoothLink::GPSBluetoothLink(QBluetoothDeviceInfo device, GPSBluetoothPlat
 GPSBluetoothLink::~GPSBluetoothLink()
 {
     // Destroy the socket before releasing its address.
-    delete _worker.data();
+    if (_workerThread) {
+        _stopWorker();
+        if (!_workerThread->wait(WORKER_SHUTDOWN_TIMEOUT)) {
+            qCWarning(GPSBluetoothLinkLog) << "Leaking the thread of a Bluetooth worker that does not stop";
+            // Destroying a running thread would abort the application.
+            _workerThread->setParent(nullptr);
+        }
+    } else {
+        delete _worker.data();
+    }
     emit closed({}, GPSOpenStatus::Error);
     qCDebug(GPSBluetoothLinkLog) << this;
 }
 
-void GPSBluetoothLink::open()
+void GPSBluetoothLink::open(const GPSCancelToken& session)
 {
+    _session = session;
+    if (_session.isCancelled()) {
+        return;
+    }
     if (!_platform.requestPermission) {
         _connect();
         return;
@@ -69,23 +92,37 @@ void GPSBluetoothLink::open()
 
 void GPSBluetoothLink::_connect()
 {
-    if (_ended) {
+    // The session's request to close can still be on its way.
+    if (_ended || _session.isCancelled()) {
         return;
     }
-    _worker = _platform.createWorker ? _platform.createWorker(_device, this) : nullptr;
-    if (!_worker) {
+    auto* const worker = _platform.createWorker ? _platform.createWorker(_device, _platform.workerThread ? nullptr : this) : nullptr;
+    if (!worker) {
         _end(tr("Bluetooth is not available"));
         return;
     }
-    (void) connect(_worker, &BluetoothWorker::connected, this, &GPSBluetoothLink::opened);
-    (void) connect(_worker, &BluetoothWorker::dataReceived, this, &GPSBluetoothLink::received);
+    _worker = worker;
+    (void) connect(worker, &BluetoothWorker::connected, this, &GPSBluetoothLink::opened);
+    const auto store = [this](const QByteArray& bytes) {
+        if (_input->append(bytes)) {
+            emit received();
+        }
+    };
+    (void) connect(worker, &BluetoothWorker::dataReceived, this, store, Qt::DirectConnection);
     // Not dataSent(), which only says that the socket has queued the bytes.
-    (void) connect(_worker, &BluetoothWorker::bytesWritten, this, &GPSBluetoothLink::wrote);
-    (void) connect(_worker, &BluetoothWorker::errorOccurred, this, [this](const QString& error) { _end(error); });
+    (void) connect(worker, &BluetoothWorker::bytesWritten, this, &GPSBluetoothLink::wrote);
+    (void) connect(worker, &BluetoothWorker::errorOccurred, this, [this](const QString& error) { _end(error); });
     // A failure reports its error first, which is then the reason the user reads.
-    (void) connect(_worker, &BluetoothWorker::disconnected, this, [this]() { _end(tr("the Bluetooth device disconnected")); });
+    (void) connect(worker, &BluetoothWorker::disconnected, this, [this]() { _end(tr("the Bluetooth device disconnected")); });
+    if (_platform.workerThread) {
+        _workerThread = new QThread(this);
+        _workerThread->setObjectName(QStringLiteral("GPSBluetooth"));
+        (void) worker->moveToThread(_workerThread);
+        (void) connect(_workerThread, &QThread::finished, worker, &QObject::deleteLater);
+        _workerThread->start();
+    }
     emit connecting();
-    _worker->connectLink();
+    (void) QMetaObject::invokeMethod(worker, &BluetoothWorker::connectLink);
 }
 
 void GPSBluetoothLink::_end(const QString& reason, GPSOpenStatus openFailure)
@@ -102,17 +139,40 @@ void GPSBluetoothLink::_end(const QString& reason, GPSOpenStatus openFailure)
     }
 }
 
-void GPSBluetoothLink::write(const QByteArray& bytes)
+void GPSBluetoothLink::write(const QByteArray& bytes, const QDeadlineTimer& deadline)
 {
-    if (_worker && !_ended) {
-        _worker->writeData(bytes);
+    if (!_worker || _ended) {
+        return;
     }
+    // Checked on the worker's thread, which can be as late as this one.
+    (void) QMetaObject::invokeMethod(_worker.data(), [worker = _worker.data(), session = _session, bytes, deadline]() {
+        if (!session.isCancelled() && !deadline.hasExpired()) {
+            worker->writeData(bytes);
+        }
+    });
 }
 
 void GPSBluetoothLink::close()
 {
-    if (!std::exchange(_ended, true) && _worker) {
-        _worker->disconnectLink();
+    _ended = true;
+    if (_workerThread) {
+        // Before the worker is stopped, so that its end cannot be missed.
+        (void) connect(_workerThread, &QThread::finished, this, &QObject::deleteLater);
+    } else {
+        deleteLater();
     }
-    deleteLater();
+    _stopWorker();
+}
+
+void GPSBluetoothLink::_stopWorker()
+{
+    if (!_worker || std::exchange(_stopping, true)) {
+        return;
+    }
+    (void) QMetaObject::invokeMethod(_worker.data(), [worker = _worker.data(), thread = _workerThread]() {
+        worker->disconnectLink();
+        if (thread) {
+            thread->quit();
+        }
+    });
 }

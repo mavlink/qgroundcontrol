@@ -43,6 +43,13 @@ struct RelaySession
         return opened;
     }
 
+    void receive(QByteArrayView bytes)
+    {
+        if (relay->input()->append(bytes)) {
+            relay->linkReceived();
+        }
+    }
+
     GPSReadResult read(QByteArray& bytes, std::chrono::milliseconds timeout = 0ms)
     {
         std::array<uint8_t, 16> buffer{};
@@ -119,7 +126,7 @@ void GPSRelayTransportTest::_endFollowsInput()
     QVERIFY(session.open());
     // Both arrive in one wait of the read.
     QTimer::singleShot(0, session.relay.get(), [&] {
-        session.relay->linkReceived("last");
+        session.receive("last");
         session.relay->linkClosed(kLost, GPSOpenStatus::Error);
     });
     QByteArray bytes;
@@ -132,19 +139,34 @@ void GPSRelayTransportTest::_endFollowsInput()
     QCOMPARE(session.transport.read({}, 0ms).detail, kLost);
 }
 
+void GPSRelayTransportTest::_inputBeforeOpen()
+{
+    RelaySession session;
+    // The link stores its first input at once, ahead of its report that it is open.
+    connect(session.relay.get(), &GPSRelayDevice::openRequested, this, [&] {
+        session.relay->linkConnecting();
+        session.receive("first");
+        session.relay->linkOpened();
+    });
+    QCOMPARE(session.transport.open().status, GPSOpenStatus::Opened);
+    QByteArray bytes;
+    QCOMPARE(session.read(bytes).status, GPSReadStatus::Data);
+    QCOMPARE(bytes, QByteArray("first"));
+}
+
 void GPSRelayTransportTest::_overflowEndsSession()
 {
     RelaySession session;
     QVERIFY(session.open());
-    session.relay->linkReceived(QByteArray(GPSTransport::READ_BUFFER_BYTES, 'a'));
+    session.receive(QByteArray(GPSTransport::READ_BUFFER_BYTES, 'a'));
     QVERIFY(!session.transport.fatalError());
-    session.relay->linkReceived("b");
+    session.receive("b");
     // Nothing is read of a stream that has a gap.
     QByteArray bytes;
     const GPSReadResult overflow = session.read(bytes);
     QCOMPARE(overflow.status, GPSReadStatus::Overflow);
     QVERIFY(bytes.isEmpty() && !overflow.detail.isEmpty());
-    session.relay->linkReceived("late");
+    session.receive("late");
     QCOMPARE(session.read(bytes).status, GPSReadStatus::Overflow);
     QCOMPARE(session.transport.write("command", kNever).status, GPSWriteStatus::Error);
 }
@@ -225,9 +247,11 @@ void GPSRelayTransportTest::_bytesCrossThreadsInOrder()
         QMetaObject::invokeMethod(device, &GPSRelayDevice::linkConnecting);
         QMetaObject::invokeMethod(device, &GPSRelayDevice::linkOpened);
     });
-    connect(device, &GPSRelayDevice::writeRequested, &link, [device](const QByteArray& bytes) {
+    connect(device, &GPSRelayDevice::writeRequested, &link, [device, input = relay->input()](const QByteArray& bytes) {
         QMetaObject::invokeMethod(device, &GPSRelayDevice::linkWrote, bytes.size());
-        QMetaObject::invokeMethod(device, &GPSRelayDevice::linkReceived, bytes);
+        if (input->append(bytes)) {
+            QMetaObject::invokeMethod(device, &GPSRelayDevice::linkReceived);
+        }
     });
     const auto factory = GPSRelayTransport::factory(std::move(relay), TestTimeout::longDuration());
     // Longer than a link queues for writing at once.

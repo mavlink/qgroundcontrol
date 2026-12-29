@@ -7,8 +7,11 @@
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QSemaphore>
 
 #include "BluetoothDeviceReservation.h"
 #include "GPSObservation.h"
@@ -283,6 +286,37 @@ void GPSReceiverBluetoothTest::_disconnectEndsLink()
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
     QCOMPARE(bluetooth.asked().disconnects.load(), 1);
     QVERIFY(receiver.errorMessage().isEmpty());
+}
+
+void GPSReceiverBluetoothTest::_positionSetupWaitsForRelease()
+{
+    ScriptedBluetooth bluetooth;
+    bluetooth.workerThread = true;
+    bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    GPSReceiver receiver(nullptr, nullptr, {.bluetooth = &side});
+    receiver.setConfiguration(bluetoothConfiguration());
+    QVERIFY(receiver.connectReceiver());
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
+    receiver.facts()->fixType()->setRawValue(static_cast<int>(GPSFixQuality::Static));
+
+    // The old session ends while its Bluetooth worker is still busy, which keeps the device taken.
+    QSemaphore busy;
+    const auto finish = qScopeGuard([&] { busy.release(); });
+    QMetaObject::invokeMethod(bluetooth.worker(), [&] { busy.acquire(); });
+    const QPointer<GPSReceiverWorker> session = receiver.findChild<GPSReceiverWorker*>();
+    QVERIFY(session);
+    QVERIFY(receiver.setUpPosition());
+    QTRY_VERIFY_WITH_TIMEOUT(!session, TestTimeout::mediumMs());
+    QCoreApplication::processEvents();
+    QCOMPARE(bluetooth.records.size(), 1);
+    QCOMPARE(receiver.errorMessage(), QString());
+
+    // The new connection stays pending.
+    bluetooth.onConnect = {};
+    busy.release();
+    QTRY_COMPARE_WITH_TIMEOUT(bluetooth.records.size(), 2, TestTimeout::mediumMs());
+    QVERIFY(receiver.hasReceiver());
 }
 
 void GPSReceiverBluetoothTest::_baseAndPositionReceivers_data()

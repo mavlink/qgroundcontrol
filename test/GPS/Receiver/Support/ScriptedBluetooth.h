@@ -112,7 +112,8 @@ struct ScriptedBluetooth
                     records.append(created->record);
                     return created;
                 },
-                .requestPermission = [this](QObject*, std::function<void(bool)> answer) { answer(permitted); }};
+                .requestPermission = [this](QObject*, std::function<void(bool)> answer) { answer(permitted); },
+                .workerThread = workerThread};
     }
 
     /// The worker of the latest connection; null before one was asked for and once its session is over.
@@ -125,6 +126,8 @@ struct ScriptedBluetooth
     bool supported = true;
     /// The user's answer to the Bluetooth permission.
     bool permitted = true;
+    /// Workers get threads of their own, where a test must then script them.
+    bool workerThread = false;
     /// Called when a worker is asked to connect, for a connection that answers by itself.
     std::function<void(ScriptedBluetoothWorker*)> onConnect;
     /// The discovery the receiver created; null until the picker asks for it.

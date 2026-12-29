@@ -6,6 +6,50 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
+#include <QtCore/QMutexLocker>
+
+bool GPSRelayInput::append(QByteArrayView bytes)
+{
+    const QMutexLocker lock(&_mutex);
+    if (_closed || _overflowed || bytes.isEmpty()) {
+        return false;
+    }
+    if (_bytes.size() + bytes.size() > GPSTransport::READ_BUFFER_BYTES) {
+        _overflowed = true;
+        return true;
+    }
+    const bool first = _bytes.isEmpty();
+    _bytes.append(bytes);
+    return first;
+}
+
+qint64 GPSRelayInput::take(char* data, qint64 maxSize)
+{
+    const QMutexLocker lock(&_mutex);
+    const qint64 count = (std::min) (maxSize, qint64(_bytes.size()));
+    std::memcpy(data, _bytes.constData(), static_cast<size_t>(count));
+    _bytes.remove(0, count);
+    return count;
+}
+
+void GPSRelayInput::close()
+{
+    const QMutexLocker lock(&_mutex);
+    _closed = true;
+    _bytes.clear();
+}
+
+qint64 GPSRelayInput::size() const
+{
+    const QMutexLocker lock(&_mutex);
+    return _overflowed ? 0 : _bytes.size();
+}
+
+bool GPSRelayInput::overflowed() const
+{
+    const QMutexLocker lock(&_mutex);
+    return _overflowed;
+}
 
 GPSRelayDevice::~GPSRelayDevice()
 {
@@ -16,7 +60,7 @@ bool GPSRelayDevice::waitForReadyRead(int msecs)
 {
     Q_UNUSED(msecs)
     QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
-    return !_input.isEmpty();
+    return _input->size() > 0;
 }
 
 void GPSRelayDevice::close()
@@ -25,7 +69,7 @@ void GPSRelayDevice::close()
     if (std::exchange(_closeRequested, true)) {
         return;
     }
-    _input.clear();
+    _input->close();
     _unconfirmed = 0;
     _setState(State::Ended);
     emit closeRequested();
@@ -42,23 +86,21 @@ void GPSRelayDevice::linkOpened()
 {
     if (_state == State::Connecting && open(QIODevice::ReadWrite | QIODevice::Unbuffered)) {
         _setState(State::Open);
+        // Input is stored at once, so it can get here before the link's report that it is open.
+        linkReceived();
     }
 }
 
-void GPSRelayDevice::linkReceived(const QByteArray& bytes)
+void GPSRelayDevice::linkReceived()
 {
     if (_state != State::Open) {
         return;
     }
-    if (_input.size() + bytes.size() > GPSTransport::READ_BUFFER_BYTES) {
-        // End the link rather than decode a stream with a gap.
-        _input.clear();
-        _overflowed = true;
+    if (overflowed()) {
         linkClosed(QStringLiteral("GPS input buffer exhausted; reconnect required to restore stream continuity"), GPSOpenStatus::Error);
-        return;
+    } else if (_input->size() > 0) {
+        emit readyRead();
     }
-    _input += bytes;
-    emit readyRead();
 }
 
 void GPSRelayDevice::linkWrote(qint64 bytes)
@@ -81,10 +123,7 @@ void GPSRelayDevice::linkClosed(const QString& reason, GPSOpenStatus openFailure
 
 qint64 GPSRelayDevice::readData(char* data, qint64 maxSize)
 {
-    const qint64 count = (std::min) (maxSize, qint64(_input.size()));
-    std::memcpy(data, _input.constData(), static_cast<size_t>(count));
-    _input.remove(0, count);
-    return count;
+    return _input->take(data, maxSize);
 }
 
 qint64 GPSRelayDevice::writeData(const char* data, qint64 maxSize)
@@ -94,7 +133,7 @@ qint64 GPSRelayDevice::writeData(const char* data, qint64 maxSize)
     }
     // Counted first: a link on this thread can confirm the bytes at once.
     _unconfirmed += maxSize;
-    emit writeRequested(QByteArray(data, maxSize));
+    emit writeRequested(QByteArray(data, maxSize), _writeDeadline);
     return maxSize;
 }
 

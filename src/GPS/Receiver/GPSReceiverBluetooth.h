@@ -19,6 +19,8 @@ public:
     /// For a device's address in the form QBluetoothAddress writes it.
     [[nodiscard]] static bool validAddress(const QString& address);
     [[nodiscard]] GPSReceiverWorker::TransportFactory transportFactory(const QString& address, const QString& name);
+    /// Calls @a callback once the device at @a address is free of an ended session, unless @a context is gone by then.
+    void afterRelease(const QString& address, QObject* context, std::function<void()> callback);
 
 private:
     const GPSBluetoothPlatform _platform;

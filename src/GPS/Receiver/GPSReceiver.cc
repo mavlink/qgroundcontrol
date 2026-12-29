@@ -841,11 +841,18 @@ void GPSReceiver::_restart(bool setUpPosition)
         return;
     }
     _restartPending = true;
+    const auto reconnect = [this, setUpPosition]() {
+        if (_restartPending) {
+            (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
+        }
+    };
     connect(
         worker, &QObject::destroyed, this,
-        [this, setUpPosition]() {
-            if (_restartPending) {
-                (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
+        [this, reconnect]() {
+            if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+                _bluetooth->afterRelease(_configuration.bluetoothAddress, this, reconnect);
+            } else {
+                reconnect();
             }
         },
         Qt::QueuedConnection);

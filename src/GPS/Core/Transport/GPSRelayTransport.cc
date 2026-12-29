@@ -39,7 +39,7 @@ GPSOpenResult GPSRelayTransport::open()
         return {GPSOpenStatus::Cancelled};
     }
     if (_device->state() == State::Waiting) {
-        emit _device->openRequested();
+        emit _device->openRequested(cancelToken());
     }
     // The user may take any time to answer a permission request, so only the connection itself is timed.
     (void) waitUntil([this]() { return _device->state() != State::Waiting; }, QDeadlineTimer(QDeadlineTimer::Forever));
@@ -71,4 +71,13 @@ QIODevice* GPSRelayTransport::device() const
 GPSReadResult GPSRelayTransport::readFailure() const
 {
     return {_device->overflowed() ? GPSReadStatus::Overflow : GPSReadStatus::Closed, 0, _device->endReason()};
+}
+
+GPSWriteResult GPSRelayTransport::writeData(QByteArrayView bytes, QDeadlineTimer deadline)
+{
+    _device->setWriteDeadline(deadline);
+    const GPSWriteResult result = GPSDeviceTransport::writeData(bytes, deadline);
+    // Corrections have none.
+    _device->setWriteDeadline(QDeadlineTimer(QDeadlineTimer::Forever));
+    return result;
 }

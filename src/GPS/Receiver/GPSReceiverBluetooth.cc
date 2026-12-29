@@ -43,9 +43,9 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
     if (!reservation) {
         return {};
     }
-    // The link deletes itself once its session is over; as a child it also ends at shutdown.
-    auto* const link = new GPSBluetoothLink(QBluetoothDeviceInfo(device, name, 0), _platform, std::move(reservation), this);
     auto relay = std::make_shared<GPSRelayDevice>();
+    // The link deletes itself once its session is over; as a child it also ends at shutdown.
+    auto* const link = new GPSBluetoothLink(QBluetoothDeviceInfo(device, name, 0), _platform, std::move(reservation), relay->input(), this);
     (void) connect(relay.get(), &GPSRelayDevice::openRequested, link, &GPSBluetoothLink::open);
     (void) connect(relay.get(), &GPSRelayDevice::writeRequested, link, &GPSBluetoothLink::write);
     (void) connect(relay.get(), &GPSRelayDevice::closeRequested, link, &GPSBluetoothLink::close);
@@ -55,4 +55,16 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
     (void) connect(link, &GPSBluetoothLink::wrote, relay.get(), &GPSRelayDevice::linkWrote);
     (void) connect(link, &GPSBluetoothLink::closed, relay.get(), &GPSRelayDevice::linkClosed);
     return GPSRelayTransport::factory(std::move(relay), _platform.openTimeout);
+}
+
+void GPSReceiverBluetooth::afterRelease(const QString& address, QObject* context, std::function<void()> callback)
+{
+    const auto links = findChildren<GPSBluetoothLink*>(Qt::FindDirectChildrenOnly);
+    for (const GPSBluetoothLink* const link : links) {
+        if (link->device().address() == QBluetoothAddress(address)) {
+            (void) connect(link, &QObject::destroyed, context, std::move(callback), Qt::QueuedConnection);
+            return;
+        }
+    }
+    callback();
 }

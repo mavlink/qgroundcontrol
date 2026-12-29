@@ -32,6 +32,7 @@ public:
 protected:
     QIODevice* device() const override;
     GPSReadResult readFailure() const override;
+    GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
 
 private:
     const std::shared_ptr<GPSRelayDevice> _device;

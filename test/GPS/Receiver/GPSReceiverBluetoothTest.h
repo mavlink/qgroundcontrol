@@ -17,6 +17,7 @@ private slots:
     void _permissionDenialPausesRetry();
     void _disconnectEndsLink_data();
     void _disconnectEndsLink();
+    void _positionSetupWaitsForRelease();
     void _baseAndPositionReceivers_data();
     void _baseAndPositionReceivers();
     void _invalidSelection_data();
