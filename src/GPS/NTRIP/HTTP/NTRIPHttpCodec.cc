@@ -94,6 +94,7 @@ NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NT
         result.bytes += "Host: " + hostField(url) + "\r\nNtrip-Version: Ntrip/2.0\r\n";
         if (const QByteArray sentence = gga.trimmed(); purpose == NTRIPHttpPurpose::Corrections && !sentence.isEmpty()) {
             result.bytes += "Ntrip-GGA: " + sentence + "\r\n";
+            result.hasGga = true;
         }
     }
     result.bytes += "\r\n";

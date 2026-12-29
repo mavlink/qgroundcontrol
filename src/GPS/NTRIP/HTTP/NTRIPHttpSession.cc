@@ -48,7 +48,7 @@ QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_
     if (!request.error.isEmpty()) {
         return request.error;
     }
-    _request = std::move(request.bytes);
+    _request = std::move(request);
     _version = version;
     _config = config;
     _casterVersions = std::move(casterVersions);
@@ -163,7 +163,7 @@ void NTRIPHttpSession::_establish()
             return;
         }
     }
-    if (!write(_request)) {
+    if (!write(_request.bytes)) {
         _fail(NTRIPError::SocketError, tr("Socket did not accept the complete NTRIP write"));
         return;
     }
@@ -229,7 +229,7 @@ void NTRIPHttpSession::_repeatInVersion1()
                                       "repeating the request in NTRIP version 1 form";
     _version = NTRIPVersion::Version1;
     // The configuration built the first request, so it builds this one.
-    _request = NTRIPHttpRequest::build(_config, _purpose, _version).bytes;
+    _request = NTRIPHttpRequest::build(_config, _purpose, _version);
     _requestSent = false;
     if (QTcpSocket* const closed = std::exchange(_socket, nullptr)) {
         closed->disconnect(this);

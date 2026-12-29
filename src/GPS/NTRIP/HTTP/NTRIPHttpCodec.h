@@ -29,6 +29,7 @@ struct NTRIPHttpRequest
 {
     QByteArray bytes;
     QString error;
+    bool hasGga = false;
 
     /// A version 2 request for corrections carries @a gga, one complete sentence, for casters that choose the stream by
     /// the rover's position.

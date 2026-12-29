@@ -71,6 +71,7 @@ public:
     /// False unless the socket accepted every byte.
     bool write(const QByteArray& bytes);
     bool isConnected() const;
+    bool requestHasGga() const { return _request.hasGga; }
 
     /// An error status arrived and its body is still being read.
     bool awaitingErrorBody() const { return _decoder.awaitingErrorBody(); }
@@ -121,7 +122,7 @@ private:
     std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     /// The form of _request.
     NTRIPVersion _version = NTRIPVersion::Version2;
-    QByteArray _request;
+    NTRIPHttpRequest _request;
     QTcpSocket* _socket = nullptr;
     QString _endpoint;
     QString _newPin;

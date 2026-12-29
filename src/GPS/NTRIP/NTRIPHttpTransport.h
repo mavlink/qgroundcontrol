@@ -40,6 +40,7 @@ private:
     NTRIPHttpSession* _attachSession(NTRIPHttpSession* session);
     qint64 _nowMs() const;
     void _startConnectTimeout();
+    void _awaitFirstData();
     void _startDataWatchdog(std::chrono::milliseconds delay);
     void _fail(const NTRIPFailure& failure);
     void _retireSession();
