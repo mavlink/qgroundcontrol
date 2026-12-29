@@ -43,7 +43,9 @@ public:
 
     void run1HzTasks();
     void run10HzTasks();
-    void run500HzTasks();
+    /// Sends the next messages of each running transfer
+    /// @return False when no transfer is left
+    bool runTransferBatch();
     void sendStatusTextMessages();
     void sendBootStatusTextMessages();
 
@@ -323,11 +325,18 @@ public:
 
     /// Target component of each PARAM_REQUEST_LIST received, in arrival order
     QList<int> paramRequestListTargetLog() const { return _paramRequestListTargetLog; }
-    bool paramRequestListInProgress() const
+
+    /// What MockLink sends in batches after a request
+    enum class Transfer
     {
-        QGCMutexLocker locker(_paramRequestListMutex);
-        return _currentParamRequestListComponentIndex != -1;
-    }
+        ParameterList,
+        StandardModes,
+        LogData,
+    };
+    /// False once the last message is sent, or when the transfer is cancelled
+    bool transferInProgress(Transfer transfer) const;
+    /// Batches sent since the link was made, which stays the same while no transfer is running
+    int transferBatchCount() const { return _transferBatchCount; }
 
     /// Change a float parameter value directly on MockLink (for testing cache invalidation)
     void setMockParamValue(int componentId, const QString& paramName, float value);
@@ -503,6 +512,7 @@ private:
     void _handleLogRequestList(const mavlink_message_t& msg);
     void _handleLogErase(const mavlink_message_t& msg);
     void _handleLogRequestData(const mavlink_message_t& msg);
+    void _handleLogRequestEnd(const mavlink_message_t& msg);
     void _handleParamMapRC(const mavlink_message_t& msg);
     void _handleSetupSigning(const mavlink_message_t& msg);
     void _sendParamError(int componentId, const char* paramId, int16_t paramIndex, uint8_t errorCode);
@@ -543,6 +553,10 @@ private:
     void _sendLocalPositionNed();
     void _sendPositionTargetLocalNed();
 
+    /// Call after setting up the state of a transfer
+    void _startTransfers();
+    void _cancelTransfers();
+    void _endParamRequestList() QGC_REQUIRES(_paramRequestListMutex);
     void _paramRequestListWorker();
     void _logDownloadWorker();
     void _availableModesWorker();
@@ -679,17 +693,17 @@ private:
     QStringList _paramRequestListParamNames QGC_GUARDED_BY(_paramRequestListMutex);      ///< Cached param names for current component (avoids repeated keys() calls)
     /// Protects _paramRequestListComponentIds and _paramRequestListParamNames from race conditions between:
     ///   - Main thread: _handleParamRequestList() modifying cache on incoming MAV_CMD_PARAM_REQUEST_LIST
-    ///   - Worker thread: _paramRequestListWorker() reading cache every 2ms (500Hz)
+    ///   - Worker thread: _paramRequestListWorker() reading cache for each batch
     mutable QGCMutex _paramRequestListMutex;
 
     // Mavlink standard modes worker information
     int _availableModesWorkerNextModeIndex QGC_GUARDED_BY(_availableModesWorkerMutex) = 0;  ///< 0: inactive; otherwise the next one-based streaming index
     /// Protects _availableModesWorkerNextModeIndex from check-then-set and read-modify-write races:
     ///   - Main thread: _handleRequestMessageAvailableModes() checking/starting a stream
-    ///   - Worker thread: _availableModesWorker() incrementing index every 2ms (500Hz)
-    QGCMutex _availableModesWorkerMutex;
+    ///   - Worker thread: _availableModesWorker() incrementing index for each batch
+    mutable QGCMutex _availableModesWorkerMutex;
     /// Sequence number sent in AVAILABLE_MODES_MONITOR. Written from the test (main) thread via
-    /// bumpAvailableModesMonitorSequence, read from the worker thread at 1Hz/500Hz.
+    /// bumpAvailableModesMonitorSequence, read from the worker thread.
     std::atomic<uint8_t> _availableModesMonitorSeqNumber = 0;
     std::atomic<uint8_t> _availableModesSequenceBumpAtIndex = 0;
     std::atomic<bool> _availableModesSequenceBumpRepeatedly = false;
@@ -702,8 +716,9 @@ private:
     uint32_t _logDownloadBytesRemaining QGC_GUARDED_BY(_logDownloadMutex) = 0;  ///< Number of bytes still to send, 0 = send inactive
     /// Protects log download state from race conditions between:
     ///   - Main thread: _handleLogRequestData() writing offset/count when new request arrives
-    ///   - Worker thread: _logDownloadWorker() reading/modifying offset/remaining every 2ms (500Hz)
+    ///   - Worker thread: _logDownloadWorker() reading/modifying offset/remaining for each batch
     mutable QGCMutex _logDownloadMutex;
+    std::atomic<int> _transferBatchCount = 0;
 
     RequestMessageFailureMode_t _requestMessageFailureMode = FailRequestMessageNone;
     mutable QGCMutex _requestMessageNoResponseMutex;

@@ -23,19 +23,18 @@ void MockLinkWorker::startWork()
 
     _timer1Hz = new QTimer(this);
     _timer10Hz = new QTimer(this);
-    _timer500Hz = new QTimer(this);
+    _transferTimer = new QTimer(this);
     _timerStatusText = new QTimer(this);
     _timerBootStatusText = new QTimer(this);
 
     (void) connect(_timer1Hz, &QTimer::timeout, this, &MockLinkWorker::run1HzTasks);
     (void) connect(_timer10Hz, &QTimer::timeout, this, &MockLinkWorker::run10HzTasks);
-    (void) connect(_timer500Hz, &QTimer::timeout, this, &MockLinkWorker::run500HzTasks);
+    (void) connect(_transferTimer, &QTimer::timeout, this, &MockLinkWorker::runTransferBatch);
     (void) connect(_timerStatusText, &QTimer::timeout, this, &MockLinkWorker::sendStatusTextMessages);
     (void) connect(_timerBootStatusText, &QTimer::timeout, this, &MockLinkWorker::sendBootStatusTextMessages);
 
     _timer1Hz->start(kTimer1HzIntervalMs);
     _timer10Hz->start(kTimer10HzIntervalMs);
-    _timer500Hz->start(kTimer500HzIntervalMs);
 
     if (_mockLink && _mockLink->shouldSendStatusText()) {
         _timerBootStatusText->setSingleShot(true);
@@ -46,7 +45,6 @@ void MockLinkWorker::startWork()
 
     run1HzTasks();
     run10HzTasks();
-    run500HzTasks();
 }
 
 void MockLinkWorker::stopWork()
@@ -57,9 +55,9 @@ void MockLinkWorker::stopWork()
     if (_timer10Hz) {
         _timer10Hz->stop();
     }
-    if (_timer500Hz) {
-        _timer500Hz->stop();
-    }
+    // Gone rather than stopped, so that a later request can't start it again
+    delete _transferTimer;
+    _transferTimer = nullptr;
     if (_timerStatusText) {
         _timerStatusText->stop();
     }
@@ -82,10 +80,18 @@ void MockLinkWorker::run10HzTasks()
     }
 }
 
-void MockLinkWorker::run500HzTasks()
+void MockLinkWorker::startTransfers()
 {
-    if (_mockLink) {
-        _mockLink->run500HzTasks();
+    if (_transferTimer && !_transferTimer->isActive()) {
+        _transferTimer->start(kTransferIntervalMs);
+    }
+}
+
+void MockLinkWorker::runTransferBatch()
+{
+    // A request that arrives after this check has queued another startTransfers()
+    if (!_mockLink || !_mockLink->runTransferBatch()) {
+        _transferTimer->stop();
     }
 }
 

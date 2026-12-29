@@ -72,7 +72,7 @@ void ParameterManagerTest::_finishIndexRetries(ManualScheduler& clock)
 {
     // The worker sends the list in batches. Deliver the last batch before treating any index as missing.
     QVERIFY(waitForCondition(
-        [this] { return !_mockLink->paramRequestListTargetLog().isEmpty() && !_mockLink->paramRequestListInProgress(); }, TestTimeout::mediumMs(), u"parameter list sent"));
+        [this] { return !_mockLink->paramRequestListTargetLog().isEmpty() && !_mockLink->transferInProgress(MockLink::Transfer::ParameterList); }, TestTimeout::mediumMs(), u"parameter list sent"));
     TestFixtures::deliverPendingMessages(*_mockLink);
     QCOMPARE(clock.pendingCount(), 1);
 

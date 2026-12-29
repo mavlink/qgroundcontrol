@@ -19,6 +19,7 @@ add_qgc_test_suites(
 add_qgc_test_suites(
     MAVLinkSystemIdTest
     MAVLinkV1TrafficTest
+    MockLinkTransferTest
     LABELS Integration Comms
 )
 if(NOT QGC_NO_SERIAL_LINK)
