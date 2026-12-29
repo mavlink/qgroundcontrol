@@ -124,7 +124,6 @@ qt_add_qml_module(
         MapViewportTools.qml
         MissionCommandDialog.qml
         MvPanelPage.qml
-        OfflineMapButton.qml
         ParameterDiffDialog.qml
         ParameterEditor.qml
         ParameterEditorDialog.qml
