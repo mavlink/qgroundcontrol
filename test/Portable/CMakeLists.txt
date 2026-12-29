@@ -109,6 +109,7 @@ target_sources(
     QGCCommandLineParserTest
     PRIVATE
         ${PROJECT_SOURCE_DIR}/src/Utilities/QGCCommandLineParser.cc
+        ${PROJECT_BINARY_DIR}/qgc_version.cc
 )
 target_include_directories(QGCCommandLineParserTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities)
 target_link_libraries(QGCCommandLineParserTest PRIVATE QGCLoggingCategory)

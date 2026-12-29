@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtQmlIntegration/qqmlintegration.h>
+
 #include "ObjectListModelBase.h"
 
 class QmlObjectListModel : public ObjectListModelBase

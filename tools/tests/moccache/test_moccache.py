@@ -9,6 +9,7 @@ and derives its output from input + force-included content + args.
 from __future__ import annotations
 
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from moccache import core, stats, trim
+from moccache import core, include_order, stats, trim
 
 from .._helpers import REPO_ROOT, TOOLS_DIR
 
@@ -364,6 +365,20 @@ class TestBasicCaching:
         assert fields[3] == "/b dir"
         assert fields[4] == "-DX=a b -> -DX=c d"
 
+    def test_concurrent_processes_lose_no_log_lines(self, tmp_path: Path) -> None:
+        log = tmp_path / "stats.log"
+        script = (
+            "import sys; from pathlib import Path; from moccache import core\n"
+            "for i in range(300): core._append_line(Path(sys.argv[1]), f'{sys.argv[2]}-{i}')"
+        )
+        writers = [
+            subprocess.Popen([sys.executable, "-c", script, str(log), str(n)], cwd=TOOLS_DIR)
+            for n in range(4)
+        ]
+        assert [writer.wait(timeout=60) for writer in writers] == [0] * 4
+        lines = log.read_text(encoding="utf-8").splitlines()
+        assert sorted(lines) == sorted(f"{n}-{i}" for n in range(4) for i in range(300))
+
     def test_cmake_response_file_misses_then_hits(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         response_dir = harness.root / "response files"
@@ -506,6 +521,35 @@ class TestChangedIncludePath:
         harness.run(tree, extra_args=args)
         assert harness.stats()[-1] == "miss"
 
+    @pytest.mark.parametrize(
+        ("old", "new", "expected"),
+        [
+            pytest.param([], ["fw/Foo"], "miss", id="finds-the-header"),
+            pytest.param([], ["fw/Bar"], "miss", id="finds-it-in-a-sibling-framework"),
+            pytest.param([], ["other/Bar"], "hit-include-path", id="finds-nothing"),
+            pytest.param(
+                ["fw/Foo"], ["fw/Foo", "fw/Bar"], "hit-include-path", id="searched-already"
+            ),
+            pytest.param(
+                ["dir", "fw/Foo"], ["fw/Bar", "dir", "fw/Foo"], "miss", id="searched-earlier"
+            ),
+        ],
+    )
+    def test_macos_framework_directories(
+        self, harness: Harness, old: list[str], new: list[str], expected: str
+    ) -> None:
+        """-I<dir>/X.framework makes moc search every framework in <dir>."""
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", True)
+        harness.input.write_text("#include <Foo/Late.h>\n")
+        header = harness.root / "fw" / "Foo.framework" / "Headers" / "Late.h"
+        header.parent.mkdir(parents=True)
+        header.write_text("")
+
+        def args(names: list[str]) -> tuple[str, ...]:
+            return tuple(f"-I{harness.root}/{n}{'.framework' if '/' in n else ''}" for n in names)
+
+        assert self._run(harness, args(old), args(new)) == ["miss", expected]
+
     def test_report_counts_the_reuse_as_a_hit(
         self, harness: Harness, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -516,6 +560,106 @@ class TestChangedIncludePath:
         assert "misses   1" in out
         assert re.search(r"hit-include-path\s+1  \(hit: ", out)
         assert f"hit-include-path  {harness.input}" not in out
+
+
+class TestLibcxxFirst:
+    @pytest.mark.parametrize("macos", [True, False])
+    @pytest.mark.parametrize("disabled", [True, False])
+    def test_moc_searches_libcxx_first_on_macos_only(
+        self, harness: Harness, macos: bool, disabled: bool
+    ) -> None:
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", macos)
+        if disabled:
+            harness.monkeypatch.setenv("MOCCACHE_DISABLE", "1")
+        tree = harness.make_tree("build")
+        libcxx = ["-I/sdk/c++/v1", "-I/sdk/c++/17"]
+        outputs = []
+        for includes in (["-I/a", *libcxx, "-I/sdk"], [*libcxx, "-I/a", "-I/sdk"]):
+            out = tree.out_path()
+            argv = ["-DX", *includes, "-F", "/fw", str(harness.input), "-o", str(out)]
+            assert harness.run(tree, argv_override=argv) == 0
+            outputs.append(out.read_bytes())
+        # The fake moc's output depends on the order of its arguments
+        assert (outputs[0] == outputs[1]) == macos
+
+    @pytest.mark.parametrize("disabled", [True, False])
+    def test_vendor_header_prevents_reordering(self, harness: Harness, disabled: bool) -> None:
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", True)
+        if disabled:
+            harness.monkeypatch.setenv("MOCCACHE_DISABLE", "1")
+        libcxx = harness.root / "c++" / "v1"
+        libcxx.mkdir(parents=True)
+        (libcxx / "math.h").touch()
+        tree = harness.make_tree("build")
+        args = (f"-I{libcxx.as_posix()}",)
+        assert harness.run(tree, extra_args=args) == 0
+        before = tree.out_path().read_bytes()
+        (harness.src / "math.h").touch()
+        assert harness.run(tree, extra_args=args) == 0
+        assert tree.out_path().read_bytes() != before
+
+    def test_other_arguments_keep_their_order(self) -> None:
+        argv = ["-DX", "-I/a", "-I/c++", "-I/sdk/c++/v1/ext", "Foo.h", "-o", "out"]
+        assert core._libcxx_first(argv) == argv
+
+    @pytest.mark.parametrize(
+        ("file", "hidden"),
+        [
+            ("Math.h", True),
+            ("ext/hash_map", True),
+            ("vehicle.h", False),
+            ("memory/pool.h", False),  # moc skips a directory named like the header
+            ("module.modulemap", False),
+        ],
+    )
+    def test_check_reports_files_libcxx_hides(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], file: str, hidden: bool
+    ) -> None:
+        libcxx = tmp_path / "sdk" / "c++" / "v1"
+        for name in ("math.h", "memory", "ext/hash_map", "module.modulemap"):
+            (libcxx / name).parent.mkdir(parents=True, exist_ok=True)
+            (libcxx / name).write_text("")
+        project_file = tmp_path / "project" / file
+        project_file.parent.mkdir(parents=True)
+        project_file.write_text("")
+        after = tmp_path / "sdk" / "include"
+        after.mkdir()
+        (after / "math.h").write_text("")
+        build = tmp_path / "build"
+        includes = [tmp_path / "project", libcxx, after]
+        self._write_autogen_info(build, build, includes)
+
+        argv = [f"-I{path.as_posix()}" for path in includes]
+        assert (core._libcxx_first(argv) == argv) == hidden
+        assert include_order.check_include_order_main([str(build)]) == int(hidden)
+        assert (project_file.as_posix() in capsys.readouterr().err) == hidden
+
+    def test_framework_header_in_sibling_framework(self, tmp_path: Path) -> None:
+        libcxx = tmp_path / "c++" / "v1" / "ext"
+        headers = tmp_path / "ext.framework" / "Headers"
+        for path in (libcxx, headers):
+            path.mkdir(parents=True)
+            (path / "hash_map").touch()
+        argv = [f"-I{tmp_path.as_posix()}/QtCore.framework", f"-I{libcxx.parent.as_posix()}"]
+        assert core._libcxx_first(argv) == argv
+
+    def test_check_fails_when_it_has_nothing_to_check(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        build = tmp_path / "build"
+        nested = build / "nested"
+        self._write_autogen_info(build, build, [tmp_path / "project"])
+        self._write_autogen_info(nested, nested, [tmp_path, tmp_path / "c++" / "v1"])
+        assert include_order.check_include_order_main([str(build)]) == 1
+        assert "has libc++ in its include path" in capsys.readouterr().err
+
+    @staticmethod
+    def _write_autogen_info(directory: Path, launcher_dir: Path, includes: list[Path]) -> None:
+        info = directory / "CMakeFiles" / "App_autogen.dir" / "AutogenInfo.json"
+        info.parent.mkdir(parents=True)
+        moc = launcher_dir / "moccache-launcher"
+        paths = [i.as_posix() for i in includes]
+        info.write_text(json.dumps({"QT_MOC_EXECUTABLE": str(moc), "MOC_INCLUDES": paths}))
 
 
 # ---------------------------------------------------------------------------
@@ -1004,6 +1148,7 @@ class TestTrim:
         (["--trim"], "requires --max-size or MOCCACHE_MAX_SIZE"),
         (["--show-stats"], "--show-stats requires --build-dir"),
         (["--show-stats", "--build-dir"], "--build-dir requires a path"),
+        (["--check-include-order"], "--check-include-order requires a build directory"),
     ],
 )
 def test_cli_argument_errors(

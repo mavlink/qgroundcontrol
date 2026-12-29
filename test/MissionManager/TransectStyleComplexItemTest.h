@@ -4,11 +4,11 @@
 
 #include <QGeoCoordinate>
 
+#include "MultiSignalSpy.h"
 #include "TransectStyleComplexItem.h"
 #include "TransectStyleComplexItemTestBase.h"
 
 class TestTransectStyleItem;
-class MultiSignalSpy;
 class PlanMasterController;
 
 class TransectStyleComplexItemTest : public TransectStyleComplexItemTestBase

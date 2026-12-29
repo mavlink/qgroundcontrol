@@ -5,7 +5,6 @@
 #include "CameraSectionTest.h"
 #include "Fixtures/TestFixtures.h"
 #include "JsonParsing.h"
-#include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "QGCMAVLink.h"
 #include "QGCMath.h"

@@ -1,8 +1,9 @@
 #pragma once
 
+#include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class LogReplayLink;
 
@@ -25,7 +26,7 @@ public:
     explicit LogReplayLinkController(QObject* parent = nullptr);
     ~LogReplayLinkController();
 
-    LogReplayLink* link() const { return _link; }
+    LogReplayLink* link() const;
     void setLink(LogReplayLink* link);
 
     bool isPlaying() const { return _isPlaying; }

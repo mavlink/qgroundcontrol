@@ -36,6 +36,17 @@ runs:
         INPUT_EXTRA_ARGS: ${{ inputs.extra-args }}
         INPUT_USE_QT_CMAKE: ${{ inputs.use-qt-cmake }}
 
+    # After a dependency changes, the restored archive still holds its previous version, and the
+    # job's own archive would carry it into every later one. cache_plan.py sets the variable for
+    # the jobs that may save one.
+    - name: Drop superseded CPM sources
+      if: env.QGC_PRUNE_CPM_CACHE == 'true'
+      continue-on-error: true
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/cache/cpm_helper.py" prune-cache --build-dir "${BUILD_DIR}"
+      env:
+        BUILD_DIR: ${{ inputs.build-dir }}
+
     # Only a pull request plans a key; other events save the results with the compiler cache.
     - name: Save configure-check results
       if: steps.configure.outputs.check_results_saved == 'true' && env.QGC_CHECK_RESULTS_KEY != ''

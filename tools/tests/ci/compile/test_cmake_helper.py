@@ -624,8 +624,15 @@ def test_summary_writes_one_build_section(
             {
                 "hits": 812,
                 "misses": 8,
+                "qml_hits": 283,
+                "qml_misses": 325,
                 "scope": "this build",
-                "counts": {"miss-first-seen": 5, "miss-include-changed": 3},
+                "counts": {
+                    "hit-qml": 283,
+                    "miss-first-seen": 5,
+                    "miss-include-changed": 3,
+                    "miss-qml-import-changed": 325,
+                },
                 "size": lambda self: "212 MiB of 1.0 GiB",
             },
         )(),
@@ -897,6 +904,12 @@ def test_successful_configure_logs_plainly_and_reports_check_reuse(
             "saved results ignored (different fingerprint)",
         ),
         ("-- Configuring done", ""),
+        (
+            "-- QGC: Reused 300 configure-check results for LibArchive from /c/a.cmake\n"
+            "-- QGC: No saved configure-check results for SDL3\n"
+            "-- QGC: Saved 100 configure-check results for SDL3 to /c/b.cmake",
+            "LibArchive reused 300 saved results, SDL3 none saved for this toolchain, SDL3 saved 100 results",
+        ),
     ],
 )
 def test_configure_check_reuse(line: str, expected: str) -> None:

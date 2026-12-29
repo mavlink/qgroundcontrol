@@ -10,7 +10,6 @@
 #include "AppSettings.h"
 #include "CoordFixtures.h"
 #include "MissionItem.h"
-#include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "QGCMAVLink.h"
 #include "SettingsManager.h"

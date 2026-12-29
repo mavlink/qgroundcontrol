@@ -19,6 +19,10 @@ class VideoRecordingServiceTest : public UnitTest
 {
     Q_OBJECT
 
+public:
+    VideoRecordingServiceTest();
+    ~VideoRecordingServiceTest() override;
+
 private slots:
     void init() override;
     void cleanup() override;

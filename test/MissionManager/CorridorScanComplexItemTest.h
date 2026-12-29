@@ -4,9 +4,9 @@
 
 #include <QtPositioning/QGeoCoordinate>
 
+#include "MultiSignalSpy.h"
 #include "TransectStyleComplexItemTestBase.h"
 
-class MultiSignalSpy;
 class CorridorScanComplexItem;
 
 class CorridorScanComplexItemTest : public TransectStyleComplexItemTestBase

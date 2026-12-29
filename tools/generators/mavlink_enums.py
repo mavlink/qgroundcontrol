@@ -150,8 +150,9 @@ def build_qml_header(enum_bodies):
 ///
 /// AUTO-GENERATED. Do not edit manually.
 
+#include <QtCore/QObject>
 #include <QtCore/QtTypes>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkEnums.h"
 

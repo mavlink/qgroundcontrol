@@ -5,7 +5,7 @@
 #include <QtCore/QString>
 #include <QtCore/QUrl>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 /// A recording's telemetry subtitle file, read for display over the video: the events shown at the playback position,
 /// in the file's own coordinates (playResX × playResY).

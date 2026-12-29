@@ -77,7 +77,8 @@ def test_fingerprint_ignores_build_scripts_without_dependency_declarations(tmp_p
     assert compute_cpm_fingerprint(tmp_path) != before
 
 
-def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path):
+def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path, monkeypatch):
+    _FakeInventory(monkeypatch, "pacman", "libusb 1\n")
     (tmp_path / ".github").mkdir()
     (tmp_path / "cmake").mkdir()
     (tmp_path / "src").mkdir()
@@ -92,15 +93,16 @@ def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path):
         "tools": {"ccache": "1"},
     }
 
-    def fingerprint(changed_pins: dict | None = None) -> str:
+    def fingerprint(changed_pins: dict | None = None) -> list[str]:
         config.write_text(json.dumps(pins | (changed_pins or {})))
-        return compute_check_fingerprint(tmp_path)
+        return check_result_cache_args(tmp_path)
 
     archive.write_text("CPMAddPackage(NAME archive VERSION 1)\n")
     params.write_text("CPMAddPackage(NAME params VERSION 1 DOWNLOAD_ONLY YES)\n")
     options.write_text("option(QGC_FEATURE OFF)\n")
     (tmp_path / "CMakeLists.txt").write_text("project(QGC)\n")
     before = fingerprint()
+    shared = compute_check_fingerprint(tmp_path)
 
     params.write_text("CPMAddPackage(NAME params VERSION 2 DOWNLOAD_ONLY YES)\n")
     options.write_text("option(QGC_FEATURE ON)\n")
@@ -118,6 +120,7 @@ def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path):
     assert updated != before
     (tmp_path / "src/archive.patch").write_text("a patch\n")
     assert fingerprint() != updated
+    assert compute_check_fingerprint(tmp_path) == shared
 
 
 def test_root_build_script_declares_no_dependency() -> None:
@@ -198,8 +201,8 @@ def test_developer_check_results_follow_everything_that_can_change_them(
     monkeypatch.setattr("qgc_tools.configure_inputs.LOCAL_INSTALL_DIRS", (include,))
 
     seen = [check_result_cache_args(source)]
-    assert seen[0][0] == (
-        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={source.as_posix()}/.cache/configure-checks"
+    assert (
+        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={source.as_posix()}/.cache/configure-checks" in seen[0]
     )
     assert check_result_cache_args(source) == seen[0]
 
@@ -209,7 +212,8 @@ def test_developer_check_results_follow_everything_that_can_change_them(
     seen.append(check_result_cache_args(source))
     (source / "cmake/Library.cmake").write_text("CPMAddPackage(NAME library VERSION 2)\n")
     seen.append(check_result_cache_args(source))
-    assert len({args[1] for args in seen}) == len(seen)
+    assert len({tuple(args) for args in seen}) == len(seen)
+    assert seen[-1][-1] == seen[-2][-1]
 
 
 @pytest.mark.parametrize(("platform", "reuses"), [("linux", False), ("darwin", True)])

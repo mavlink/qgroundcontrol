@@ -4,11 +4,11 @@
 
 #include <QtPositioning/QGeoCoordinate>
 
+#include "MultiSignalSpy.h"
 #include "UnitTest.h"
 
 class QmlObjectListModel;
 class QGCMapPolygon;
-class MultiSignalSpy;
 
 class QGCMapPolygonTest : public UnitTest
 {

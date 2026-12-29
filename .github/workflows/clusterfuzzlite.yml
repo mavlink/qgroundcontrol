@@ -10,6 +10,7 @@ on:
       - 'cmake/CustomOptions.cmake'
       - 'cmake/Helpers.cmake'
       - 'cmake/modules/CPM.cmake'
+      - 'cmake/modules/CheckResultCache.cmake'
       - 'src/Utilities/Compression/**'
       - 'src/Utilities/Concurrency/**'
       - 'src/Utilities/FileSystem/**'

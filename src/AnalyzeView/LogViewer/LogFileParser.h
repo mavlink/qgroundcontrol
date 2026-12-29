@@ -12,7 +12,7 @@
 #include <QtCore/QVector>
 #include <QtCore/QtGlobal>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class BackgroundJob;
 

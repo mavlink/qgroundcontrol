@@ -12,7 +12,7 @@
 #include <QtMultimedia/QCamera>
 #include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/qtvideo.h>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "VideoReceiver.h"
 #include "VideoStreamStatsMeter.h"

@@ -3,7 +3,7 @@
 #include <atomic>
 
 #include <QtCore/QFile>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"

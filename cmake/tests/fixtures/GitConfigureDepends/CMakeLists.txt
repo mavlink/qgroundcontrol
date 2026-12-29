@@ -7,6 +7,14 @@ if(NOT QGC_MODULE_DIR)
 endif()
 
 include("${QGC_MODULE_DIR}/modules/Git.cmake")
+include("${QGC_MODULE_DIR}/install/RevisionFile.cmake")
+qgc_configure_revision_file("${QGC_MODULE_DIR}/install/CPack/PackageRelease.cmake.in" "${CMAKE_BINARY_DIR}/release.cmake" QGC_APP_VERSION_DEV QGC_GIT_HASH)
+add_custom_target(
+    version ALL
+    DEPENDS "${CMAKE_BINARY_DIR}/qgc_version.cc"
+    COMMENT "Checking the generated application version"
+)
+qgc_add_version_source(version)
 
 get_property(
     _depends
@@ -14,5 +22,5 @@ get_property(
     PROPERTY CMAKE_CONFIGURE_DEPENDS
 )
 file(WRITE "${CMAKE_BINARY_DIR}/configure-depends.txt" "${_depends}")
-# The version string, the project version and the Android versionCode's Dev field.
-file(WRITE "${CMAKE_BINARY_DIR}/versions.txt" "${QGC_APP_VERSION_STR} ${QGC_APP_VERSION} ${QGC_APP_VERSION_DEV}")
+file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "${QGC_APP_VERSION}")
+file(APPEND "${CMAKE_BINARY_DIR}/configure.log" "configured\n")

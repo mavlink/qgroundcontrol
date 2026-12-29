@@ -2,9 +2,9 @@
 
 #include <memory>
 
+#include "MultiSignalSpy.h"
 #include "VisualMissionItemTest.h"
 
-class MultiSignalSpy;
 class FixedWingLandingComplexItem;
 class SimpleMissionItem;
 

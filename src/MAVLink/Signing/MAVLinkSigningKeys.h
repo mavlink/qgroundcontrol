@@ -8,7 +8,7 @@
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkSigning.h"
 
@@ -52,6 +52,7 @@ class MAVLinkSigningKeys : public QObject
 {
     Q_OBJECT
     QML_ANONYMOUS
+    Q_MOC_INCLUDE("QmlObjectListModel.h")
 
     // clang-format off
     Q_PROPERTY(QmlObjectListModel* keys READ keys CONSTANT)

@@ -1,5 +1,7 @@
 #include "GimbalControllerSettings.h"
 
+#include <QtCore/QSettings>
+
 DECLARE_SETTINGGROUP(GimbalController, "GimbalController")
 {
     // Setting names were changed from PascalCase to camelCase

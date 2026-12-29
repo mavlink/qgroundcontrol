@@ -19,6 +19,9 @@ from pathlib import Path
 # where they are needed: a hit never needs them, and the imports are a
 # measurable share of a hit's runtime.
 
+# moc's framework lookup and the cost of its failed lookups are specific to macOS hosts.
+_HOST_IS_MACOS = sys.platform == "darwin"
+
 # Options whose value is a separate following argument.
 _VALUE_OPTS = {
     "-o",
@@ -37,6 +40,32 @@ _VALUE_OPTS = {
     "-A",
     "--json-output",
 }
+
+
+_LIBCXX_DIR = re.compile(r".*/c\+\+/[^/]+")
+
+
+def is_libcxx_dir(directory: str) -> bool:
+    return _LIBCXX_DIR.fullmatch(directory) is not None
+
+
+def _libcxx_first(argv: list[str]) -> list[str]:
+    """argv with libc++'s -I directories ahead of the others.
+
+    Most headers moc reads are libc++'s, and AUTOMOC lists its directories after about 200 others.
+    macOS serializes the failed lookups in those, which made up most of a clean build (#15692).
+    Keep moc's original search order if a project or vendor header could be hidden.
+    """
+    first = [a for a in argv if a.startswith("-I") and is_libcxx_dir(a[2:])]
+    if not first or any(a == "-I" or a.startswith("@") for a in argv):
+        return argv
+    from .include_order import can_search_libcxx_first
+
+    if not can_search_libcxx_first([a[2:] for a in argv if a.startswith("-I")]):
+        return argv
+    rest = [a for a in argv if a not in first]
+    at = next((i for i, a in enumerate(rest) if a.startswith("-I")), 0)
+    return [*rest[:at], *first, *rest[at:]]
 
 
 def _expand_response_files(argv: list[str]) -> list[str]:
@@ -247,16 +276,16 @@ def _atomic_copy(src: Path, dst: Path) -> None:
         raise
 
 
-def _atomic_write(dst: Path, data: str) -> None:
-    """Replace dst with data as UTF-8/LF, independent of the platform locale."""
+def _atomic_write(dst: Path, data: str | bytes) -> None:
+    """Replace dst with data, text as UTF-8/LF independent of the platform locale."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     # A pid-unique name instead of tempfile.mkstemp keeps tempfile off the hit path
     tmp = str(dst.parent / f".moccache-{os.getpid()}-{dst.name}")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     fd = os.open(tmp, flags, 0o600)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(data)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data.encode() if isinstance(data, str) else data)
         os.replace(tmp, dst)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -269,20 +298,44 @@ def _make_escape(path: str) -> str:
 
 
 def _append_line(path: Path, line: str) -> None:
-    """Append one line as a single write(2) on an O_APPEND descriptor.
+    """Append one line in a single write that the OS places at the end of the file.
 
-    The OS performs each such write atomically on local filesystems, so
-    concurrent processes cannot interleave or clobber each other's lines;
-    buffered text I/O gives no such guarantee. (Lines over PIPE_BUF, 4 KiB
-    on POSIX, lose it too.)
+    Such writes are atomic on local filesystems, so concurrent processes cannot
+    interleave or clobber each other's lines; buffered text I/O gives no such
+    guarantee. (Lines over PIPE_BUF, 4 KiB on POSIX, lose it too.)
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    fd = os.open(path, flags, 0o600)
+    data = (line + "\n").encode("utf-8")
+    if sys.platform == "win32":
+        _win32_append(path, data)
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     try:
-        os.write(fd, (line + "\n").encode("utf-8"))
+        os.write(fd, data)
     finally:
         os.close(fd)
+
+
+if sys.platform == "win32":
+    import _winapi
+
+    _FILE_APPEND_DATA = 0x4
+    _FILE_SHARE_ALL = 0x7
+    _OPEN_ALWAYS = 4
+
+    def _win32_append(path: Path, data: bytes) -> None:
+        """Append through a handle that can only append.
+
+        O_APPEND does not do: the C runtime seeks to the end and then writes, so
+        concurrent writers overwrite each other. _winapi is already loaded, unlike ctypes.
+        """
+        handle = _winapi.CreateFile(
+            str(path), _FILE_APPEND_DATA, _FILE_SHARE_ALL, 0, _OPEN_ALWAYS, 0, 0
+        )
+        try:
+            _winapi.WriteFile(handle, data)
+        finally:
+            _winapi.CloseHandle(handle)
 
 
 _BASEDIR_TOKEN = "<<MOCCACHE_BASEDIR>>"
@@ -558,11 +611,41 @@ def _validated_deps(manifest: Path) -> tuple[list[str] | None, tuple[str, str]]:
     return deps, ("", "")
 
 
+# Ends an include directory whose frameworks moc searches, instead of the directory itself.
+_FRAMEWORKS = "/*.framework"
+
+
+def _searched_dirs(args: list[str]) -> list[str]:
+    """args with -I<dir>/X.framework as what it means to moc on macOS: search all frameworks in <dir>.
+
+    Only the first of several such arguments for one <dir> is kept, because it finds all there is.
+    """
+    if not _HOST_IS_MACOS:
+        return args
+    searched: list[str] = []
+    for arg in args:
+        if arg.startswith("-I") and arg.endswith(".framework"):
+            arg = os.path.dirname(arg) + _FRAMEWORKS
+            if arg in searched:
+                continue
+        searched.append(arg)
+    return searched
+
+
+def _candidate(directory: str, name: str) -> str:
+    """The file moc looks for to find name in one of the _changed_include_dirs."""
+    if not directory.endswith(_FRAMEWORKS):
+        return f"{directory}/{name}"
+    framework, _, header = name.partition("/")
+    return f"{directory.removesuffix(_FRAMEWORKS)}/{framework}.framework/Headers/{header}"
+
+
 def _changed_include_dirs(old: list[str], new: list[str]) -> list[str] | None:
     """The -I directories in only one of two keys, or None when the keys differ otherwise.
 
     The order of the arguments both keys have must match too, frameworks (-F) included.
     """
+    old, new = _searched_dirs(old), _searched_dirs(new)
     changed = {a for a in {*old} ^ {*new} if a.startswith("-I") and len(a) > 2}
     if [a for a in old if a not in changed] != [a for a in new if a not in changed]:
         return None
@@ -609,7 +692,7 @@ def _find_equivalent(
             continue
         with contextlib.suppress(OSError, ValueError):
             names = _looked_up_names([*sources, *deps])
-            if not any(os.path.isfile(f"{d}/{name}") for d in dirs for name in names):
+            if not any(os.path.isfile(_candidate(d, name)) for d in dirs for name in names):
                 return entry, deps
     return None
 
@@ -650,6 +733,18 @@ def main() -> int:
         from .stats import zero_stats_main
 
         return zero_stats_main(argv[1:])
+    if argv and argv[0] == "--check-include-order":
+        from .include_order import check_include_order_main
+
+        return check_include_order_main(argv[1:])
+    if argv and argv[0] == "--qmlcachegen":
+        from .qml import qmlcachegen_main
+
+        return qmlcachegen_main(argv[1:])
+    if argv and argv[0] == "--index-qml":
+        from .qml import index_main
+
+        return index_main(argv[1:])
     real_moc = None
     if argv and argv[0] == "--real-moc":
         if len(argv) < 2:
@@ -662,6 +757,8 @@ def main() -> int:
     if real_moc is None or not real_moc.is_file():
         print("moccache: real moc not found (set MOCCACHE_MOC or use --real-moc)", file=sys.stderr)
         return 2
+    if _HOST_IS_MACOS:
+        argv = _libcxx_first(argv)
 
     def passthrough() -> int:
         import subprocess

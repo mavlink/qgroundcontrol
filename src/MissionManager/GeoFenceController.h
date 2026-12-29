@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "PlanElementController.h"
@@ -19,6 +19,7 @@ class GeoFenceController : public PlanElementController
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QGCFencePolygon.h")
     Q_MOC_INCLUDE("QGCFenceCircle.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 
 public:
     GeoFenceController(PlanMasterController* masterController, QObject* parent = nullptr);

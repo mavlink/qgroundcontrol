@@ -22,6 +22,18 @@ function(_qgc_script_env_default body_var name value)
     )
 endfunction()
 
+# Appends the environment of a moccache run.
+function(_qgc_script_moccache_env body_var)
+    set(_body "${${body_var}}")
+    _qgc_script_env_default(_body MOCCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/moccache")
+    _qgc_script_env_default(_body MOCCACHE_BASEDIR "${CMAKE_BINARY_DIR}")
+    _qgc_script_env_default(_body MOCCACHE_MAX_SIZE 1G)
+    set(${body_var}
+        "${_body}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # Appends the last line: command, run with the script's own arguments and exit code.
 function(_qgc_script_run body_var command)
     if(CMAKE_HOST_WIN32)
@@ -106,6 +118,10 @@ function(qgc_config_caching)
     )
         unset(QGC_CACHE_PROGRAM CACHE)
     endif()
+    set(_tools_env "$ENV{QGC_PYTHON_ENV}")
+    if(NOT _tools_env)
+        set(_tools_env "${CMAKE_SOURCE_DIR}/tools/.venv")
+    endif()
     # Allow presets to prefer a specific backend via QGC_CACHE_BACKEND
     foreach(_names IN ITEMS "${QGC_CACHE_BACKEND}" "ccache;sccache")
         if(_names)
@@ -113,7 +129,8 @@ function(qgc_config_caching)
             find_program(
                 QGC_CACHE_PROGRAM
                 NAMES ${_names}
-                PATHS "$ENV{QGC_PYTHON_ENV}/bin" "${CMAKE_SOURCE_DIR}/tools/.venv/bin" VALIDATOR _qgc_verify_cache_tool
+                PATHS "${_tools_env}"
+                PATH_SUFFIXES bin Scripts VALIDATOR _qgc_verify_cache_tool
                 NO_DEFAULT_PATH
             )
             find_program(QGC_CACHE_PROGRAM NAMES ${_names} VALIDATOR _qgc_verify_cache_tool)
@@ -298,9 +315,7 @@ function(qgc_config_moccache)
     # Importing moccache from a stub lets Python reuse its cached bytecode on every moc run
     set(_launcher_py "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py")
     set(_script "")
-    _qgc_script_env_default(_script MOCCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/moccache")
-    _qgc_script_env_default(_script MOCCACHE_BASEDIR "${CMAKE_BINARY_DIR}")
-    _qgc_script_env_default(_script MOCCACHE_MAX_SIZE 1G)
+    _qgc_script_moccache_env(_script)
     _qgc_script_run(_script "\"${QGC_MOCCACHE_PYTHON}\" \"${_launcher_py}\" --real-moc \"${_real_moc}\"")
     _qgc_write_script(_moccache_wrapper moccache-launcher "${_script}")
 
@@ -370,6 +385,38 @@ function(qgc_apply_moccache)
     endif()
 endfunction()
 
+# Finds the program of the imported tool target, which may already be the launcher named launcher, and the
+# properties that hold its location.
+function(_qgc_get_imported_tool target launcher out_location out_properties)
+    set(_properties IMPORTED_LOCATION)
+    get_target_property(_configs ${target} IMPORTED_CONFIGURATIONS)
+    if(_configs)
+        foreach(_config IN LISTS _configs)
+            list(APPEND _properties IMPORTED_LOCATION_${_config})
+        endforeach()
+    endif()
+
+    set(_tool "")
+    foreach(_property IN LISTS _properties)
+        get_target_property(_location ${target} ${_property})
+        if(_location
+           AND NOT _location MATCHES "/${launcher}(\\.cmd)?$"
+           AND EXISTS "${_location}"
+        )
+            set(_tool "${_location}")
+            break()
+        endif()
+    endforeach()
+    set(${out_location}
+        "${_tool}"
+        PARENT_SCOPE
+    )
+    set(${out_properties}
+        "${_properties}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # ----------------------------------------------------------------------------
 # qgc_config_rcc_launcher
 # Routes Qt6::rcc through a launcher that:
@@ -385,25 +432,7 @@ function(qgc_config_rcc_launcher)
         return()
     endif()
 
-    set(_location_properties IMPORTED_LOCATION)
-    get_target_property(_configs Qt6::rcc IMPORTED_CONFIGURATIONS)
-    if(_configs)
-        foreach(_config IN LISTS _configs)
-            list(APPEND _location_properties IMPORTED_LOCATION_${_config})
-        endforeach()
-    endif()
-
-    set(_real_rcc "")
-    foreach(_property IN LISTS _location_properties)
-        get_target_property(_location Qt6::rcc ${_property})
-        if(_location
-           AND NOT _location MATCHES "/rcc-launcher(\\.cmd)?$"
-           AND EXISTS "${_location}"
-        )
-            set(_real_rcc "${_location}")
-            break()
-        endif()
-    endforeach()
+    _qgc_get_imported_tool(Qt6::rcc rcc-launcher _real_rcc _location_properties)
     if(NOT _real_rcc)
         message(STATUS "QGC: rcc not found - rcc launcher not used")
         return()
@@ -429,4 +458,127 @@ function(qgc_config_rcc_launcher)
         set_property(TARGET Qt6::rcc PROPERTY ${_property} "${_launcher}")
     endforeach()
     message(STATUS "QGC: Using rcc launcher (${_real_rcc})")
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_config_qmlcachegen_launcher
+# Makes qmlcachegen wait for the type descriptions and QML files of every module. Qt has it wait for its own
+# module's only, and it compiles less of a file to C++, without an error, when those of an import are missing.
+# Every qmlcachegen step depends on the program it runs, so Qt6::qmlcachegen becomes a launcher that the build
+# creates after them (qgc_order_qmlcachegen). Ninja only: it orders steps of different directories by file.
+# With moccache, the launcher also caches the output.
+# Must be called after find_package(Qt6) and qgc_config_moccache, and before the first QML module.
+# ----------------------------------------------------------------------------
+function(qgc_config_qmlcachegen_launcher)
+    if(QT_QML_NO_CACHEGEN
+       OR NOT TARGET Qt6::qmlcachegen
+       OR NOT CMAKE_GENERATOR MATCHES "Ninja"
+    )
+        return()
+    endif()
+
+    _qgc_get_imported_tool(Qt6::qmlcachegen qmlcachegen-launcher _real_qmlcachegen _location_properties)
+    if(NOT _real_qmlcachegen)
+        message(STATUS "QGC: qmlcachegen not found - qmlcachegen launcher not used")
+        return()
+    endif()
+
+    set(_script "")
+    set(_command "\"${_real_qmlcachegen}\"")
+    get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
+    if(_moccache_launcher)
+        _qgc_script_moccache_env(_script)
+        set(_command "\"${QGC_MOCCACHE_PYTHON}\" \"${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py\" --qmlcachegen ${_command} \"${CMAKE_BINARY_DIR}/qmlcachegen-index\"")
+    endif()
+    _qgc_script_run(_script "${_command}")
+    _qgc_write_script(_template qmlcachegen-launcher-template "${_script}")
+    string(REPLACE "qmlcachegen-launcher-template" "qmlcachegen-launcher" _launcher "${_template}")
+
+    foreach(_property IN LISTS _location_properties)
+        set_property(TARGET Qt6::qmlcachegen PROPERTY ${_property} "${_launcher}")
+    endforeach()
+    set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE "${_template}")
+    set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER "${_launcher}")
+endfunction()
+
+# Appends the files that qmlcachegen reads from the QML modules in directory and below.
+function(_qgc_get_qml_module_files directory out_var)
+    set(_files "")
+    get_property(
+        _targets
+        DIRECTORY "${directory}"
+        PROPERTY BUILDSYSTEM_TARGETS
+    )
+    foreach(_target IN LISTS _targets)
+        get_target_property(_types ${_target} QT_QML_MODULE_PLUGIN_TYPES_FILE)
+        if(_types)
+            list(APPEND _files "${_types}")
+        endif()
+        get_target_property(_output_dir ${_target} QT_QML_MODULE_OUTPUT_DIRECTORY)
+        if(_output_dir)
+            get_target_property(_no_qmldir ${_target} QT_QML_MODULE_NO_GENERATE_QMLDIR)
+            if(NOT _no_qmldir)
+                list(APPEND _files "${_output_dir}/qmldir")
+                get_property(
+                    _extra
+                    TARGET ${_target}
+                    PROPERTY _qt_internal_extra_qmldirs
+                )
+                list(APPEND _files ${_extra})
+            endif()
+        endif()
+        if(TARGET ${_target}_copy_qml)
+            # The stamp of the step that copies the module's QML files next to its qmldir
+            get_target_property(_binary_dir ${_target} BINARY_DIR)
+            list(APPEND _files "${_binary_dir}/.qt/${_target}_qml.txt")
+        endif()
+    endforeach()
+
+    get_property(
+        _subdirectories
+        DIRECTORY "${directory}"
+        PROPERTY SUBDIRECTORIES
+    )
+    foreach(_subdirectory IN LISTS _subdirectories)
+        _qgc_get_qml_module_files("${_subdirectory}" _files_below)
+        list(APPEND _files ${_files_below})
+    endforeach()
+    set(${out_var}
+        "${_files}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# Qt tracks a file's own module. Updating the launcher also makes Ninja revisit files in importing modules.
+function(qgc_order_qmlcachegen)
+    get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
+    get_property(_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
+    if(NOT _launcher)
+        return()
+    endif()
+
+    get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
+    if(_moccache_launcher)
+        set(_index "${CMAKE_BINARY_DIR}/qmlcachegen-index")
+        # The indexer updates the launcher only when the indexed inputs change.
+        set(_index_command COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --index-qml --launcher "${_launcher}" "${_index}"
+                           "${QT_QML_OUTPUT_DIRECTORY}" "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}" BYPRODUCTS "${_index}" DEPENDS "${CMAKE_SOURCE_DIR}/tools/moccache/qml.py"
+        )
+    else()
+        set(_index_command COMMAND "${CMAKE_COMMAND}" -E touch "${_launcher}")
+    endif()
+
+    _qgc_get_qml_module_files("${CMAKE_SOURCE_DIR}" _module_files)
+    add_custom_command(
+        OUTPUT "${_launcher}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_template}" "${_launcher}" ${_index_command}
+        DEPENDS "${_template}" ${_module_files}
+        COMMENT "Creating the qmlcachegen launcher"
+        VERBATIM
+    )
+    add_custom_target(
+        qgc_qmlcachegen_launcher
+        DEPENDS "${_launcher}"
+        COMMENT "Preparing qmlcachegen"
+    )
 endfunction()

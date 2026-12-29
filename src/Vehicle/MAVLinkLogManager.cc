@@ -1,5 +1,6 @@
 #include "MAVLinkLogManager.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDirIterator>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>

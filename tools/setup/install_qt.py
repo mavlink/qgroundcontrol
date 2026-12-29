@@ -214,9 +214,14 @@ class QtPlan:
 
 
 def cache_key(plan: QtPlan) -> str:
-    """Return the Qt cache key; the host implies `runner.os`, so the key omits it."""
+    """Return the Qt cache key; the host implies `runner.os`, so the key omits it.
+
+    An archive subset is named before the digest, because gh_cache_cleanup.py takes keys that
+    differ only in their digest for generations of one cache and keeps the newest.
+    """
     digest = compute_cache_digest(plan.modules, plan.archives, plan.installer)
-    return f"qt-{plan.host}-{plan.target}-{plan.arch}-{plan.version}-{digest}"
+    subset = "".join(f"-{archive}" for archive in plan.archives.split())
+    return f"qt-{plan.host}-{plan.target}-{plan.arch}-{plan.version}{subset}-{digest}"
 
 
 def plan_install(

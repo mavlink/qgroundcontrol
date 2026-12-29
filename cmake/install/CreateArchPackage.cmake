@@ -5,9 +5,8 @@
 # an explicitly requested package target must fail if makepkg cannot build it.
 # ============================================================================
 
-# pkgver: strip the git-describe 'v' prefix and map '-' to '.' (makepkg forbids '-').
-string(REGEX REPLACE "^v" "" QGC_ARCH_PKGVER "${QGC_APP_VERSION_STR}")
-string(REPLACE "-" "." QGC_ARCH_PKGVER "${QGC_ARCH_PKGVER}")
+include("${CMAKE_CURRENT_LIST_DIR}/RevisionFile.cmake")
+qgc_arch_package_version(QGC_ARCH_PKGVER)
 
 # Single source of truth for the Arch runtime dep list (see PKGBUILD.in note):
 # the remaining system libraries QGC links against once Qt is bundled by the
@@ -52,7 +51,7 @@ endforeach()
 string(STRIP "${QGC_ARCH_DEPENDS}" QGC_ARCH_DEPENDS)
 
 set(_qgc_arch_dir "${CMAKE_BINARY_DIR}/arch-pkg")
-configure_file("${CMAKE_SOURCE_DIR}/deploy/linux/PKGBUILD.in" "${_qgc_arch_dir}/PKGBUILD" @ONLY)
+qgc_configure_revision_file("${CMAKE_SOURCE_DIR}/deploy/linux/PKGBUILD.in" "${_qgc_arch_dir}/PKGBUILD" QGC_ARCH_PKGVER)
 
 # PKGDEST drops the package in the build root (where find_artifact.py looks);
 # BUILDDIR keeps makepkg scratch out of the source tree.

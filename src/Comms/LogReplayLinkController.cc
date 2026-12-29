@@ -16,6 +16,11 @@ LogReplayLinkController::~LogReplayLinkController()
     qCDebug(LogReplayLinkControllerLog) << this;
 }
 
+LogReplayLink* LogReplayLinkController::link() const
+{
+    return _link;
+}
+
 void LogReplayLinkController::setLink(LogReplayLink* link)
 {
     if (_link) {

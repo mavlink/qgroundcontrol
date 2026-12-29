@@ -64,7 +64,7 @@ tools/
 │   └── yamllint.yml         # YAML lint rules
 ├── debuggers/               # Debugger formatters, profiling, Android memory capture, Valgrind suppressions
 ├── generators/              # Code generation (MAVLink enums, config/settings QML)
-├── moccache/                # Content-addressed cache for Qt moc (AUTOMOC wrapper)
+├── moccache/                # Content-addressed cache for Qt moc and qmlcachegen
 ├── qgc_tools/               # Shared policy: Python environment, configure presets, Docker variants
 ├── setup/                   # Environment setup scripts
 ├── simulation/              # Vehicle simulators
@@ -244,8 +244,8 @@ Clang 18 and older charge header times to the wrong header; use a newer one.
 
 ### moccache/
 
-Content-addressed cache for Qt's moc, used through `AUTOMOC_EXECUTABLE` while the `QGC_USE_MOCCACHE` CMake
-option is ON (default). Misses fall through to the real moc. Stats and trim commands run through
+Content-addressed cache for Qt's moc and qmlcachegen, used through generated launchers while the `QGC_USE_MOCCACHE`
+CMake option is ON (default). Misses fall through to the real tool. Stats and trim commands run through
 `python tools/moccache_launcher.py`. Cache key, environment variables, and commands:
 [Build Caching](../docs/en/qgc-dev-guide/getting_started/index.md#build-caching).
 
@@ -351,7 +351,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `install_dependencies --platform fedora`  | Linux (Fedora/RHEL)   | Build dependencies via dnf                                             |
 | `install_dependencies --platform arch`    | Linux (Arch)          | Build dependencies via pacman                                          |
 | `install_dependencies --platform macos`   | macOS                 | CMake, Ninja, `just` and ccache into `tools/.venv`                     |
-| `install_dependencies --platform windows` | Windows (as Admin)    | Installs on request: `--msvc`, `--msvc-arm64`, `--nsis`, `--vulkan`    |
+| `install_dependencies --platform windows` | Windows               | ccache into `tools/.venv`, or as Admin `--msvc`, `--nsis`, `--vulkan`  |
 | `install_uv.py`                           | Linux, macOS          | Install the required uv release when `uv` is not on `PATH`             |
 | `install_python.py`                       | All                   | Install locked [Python tool groups](#python-environment)               |
 | `install_qt.py`                           | All                   | Install [Qt](#qt-installer)                                            |
@@ -361,7 +361,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
-| `install_ccache.py`                       | Linux, macOS          | Install the ccache release pinned in `build-config.json`               |
+| `install_ccache.py`                       | All                   | Install the ccache release pinned in `build-config.json`               |
 
 For `install_dependencies` on Linux:
 

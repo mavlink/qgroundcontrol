@@ -3,7 +3,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class Joystick;
 class JoystickManagerSettings;
@@ -15,6 +15,7 @@ class JoystickManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Joystick.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 
     // clang-format off
     /// List of available joystick names

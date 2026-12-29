@@ -121,6 +121,9 @@ endif()
 
 include(HostEnvironment)
 qgc_warn_build_environment()
+if(QGC_USE_CACHE)
+    qgc_warn_old_ccache()
+endif()
 qgc_skip_ccache_links()
 
 # ----------------------------------------------------------------------------
@@ -145,11 +148,9 @@ project(
 
 # Ninja otherwise makes each custom command (rcc, Qt metatypes and type registration) wait for every target its
 # target links, which runs the libraries, the tests and the application one after another. Commands must therefore
-# list the files they read in DEPENDS: a target name alone no longer orders them. Android keeps the default: Qt's
-# APK step orders itself after the binary copy only through a utility target, so it would package a partial copy.
-if(NOT ANDROID)
-    set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY ON)
-endif()
+# list the files they read in DEPENDS: a target name alone no longer orders them. The end of this file restores the
+# default for Qt's APK steps.
+set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY ON)
 
 # ============================================================================
 # CMake & Build System Configuration
@@ -183,6 +184,10 @@ if(NOT CPM_SOURCE_CACHE)
 endif()
 include(CPM)
 include(GitSparseCheckout)
+
+# CPM drops the empty value of GIT_SUBMODULES "". Exclude all submodules in the clone's
+# Git config for packages that only use them for tests, examples or benchmarks.
+set(QGC_GIT_NO_SUBMODULES "submodule.active=:(exclude)*")
 
 # ----------------------------------------------------------------------------
 # Toolchain Configuration (Compiler, Linker, Build Settings)
@@ -313,6 +318,7 @@ if(QGC_USE_MOCCACHE)
 endif()
 
 qgc_config_rcc_launcher()
+qgc_config_qmlcachegen_launcher()
 
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
@@ -455,6 +461,11 @@ qt_add_qml_module(
         QGroundControl.GPS
 )
 
+if(NOT QGC_CUSTOM_BUILD)
+    # List the slow generated sources early so Ninja can overlap them with the application sources.
+    qgc_optimize_autogen_sources(${CMAKE_PROJECT_NAME})
+endif()
+
 # ----------------------------------------------------------------------------
 # Source & Test Subdirectories
 # ----------------------------------------------------------------------------
@@ -592,6 +603,17 @@ if(LINUX)
 endif()
 
 qgc_apply_moccache()
+qgc_order_qmlcachegen()
+
+get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
+if(_moccache_launcher
+   AND QGC_BUILD_TESTING
+   AND CMAKE_HOST_APPLE
+   AND CMAKE_GENERATOR STREQUAL "Ninja"
+)
+    add_test(NAME CMake.MoccacheIncludeOrder COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --check-include-order "${CMAKE_BINARY_DIR}")
+    set_tests_properties(CMake.MoccacheIncludeOrder PROPERTIES LABELS "CMake;Unit")
+endif()
 
 # ============================================================================
 # Installation & Packaging
@@ -599,8 +621,16 @@ qgc_apply_moccache()
 
 include(Install)
 
+qgc_add_version_source(${CMAKE_PROJECT_NAME})
+
 # ============================================================================
 # Build Summary
 # ============================================================================
 
 include(PrintSummary)
+
+# Qt adds the APK steps after this file. They order themselves after the binary copy only through a utility target, so
+# with explicit dependencies they would package a partial copy.
+if(ANDROID)
+    set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)
+endif()

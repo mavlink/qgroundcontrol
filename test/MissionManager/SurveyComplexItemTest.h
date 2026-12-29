@@ -5,11 +5,11 @@
 #include <QtGui/QPolygonF>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "MultiSignalSpy.h"
 #include "TransectStyleComplexItemTestBase.h"
 
 class SurveyComplexItem;
 class QGCMapPolygon;
-class MultiSignalSpy;
 
 /// Unit test for SurveyComplexItem
 class SurveyComplexItemTest : public TransectStyleComplexItemTestBase

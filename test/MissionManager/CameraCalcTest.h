@@ -3,8 +3,8 @@
 #include <memory>
 
 #include "BaseClasses/MissionTest.h"
+#include "MultiSignalSpy.h"
 
-class MultiSignalSpy;
 class CameraCalc;
 
 class CameraCalcTest : public OfflineMissionTest

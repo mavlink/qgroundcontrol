@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "PlanElementController.h"
 #include "QmlObjectListModel.h"
@@ -15,6 +15,7 @@ class RallyPointController : public PlanElementController
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+    Q_MOC_INCLUDE("Vehicle.h")
 public:
     explicit RallyPointController(PlanMasterController* masterController, QObject* parent = nullptr);
     ~RallyPointController();

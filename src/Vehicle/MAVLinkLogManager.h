@@ -3,7 +3,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QObject>
 #include <QtNetwork/QHttpPart>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class QmlObjectListModel;
 class QNetworkAccessManager;
@@ -105,6 +105,7 @@ class MAVLinkLogManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
+    Q_MOC_INCLUDE("Vehicle.h")
 
     // clang-format off
     Q_PROPERTY(QString             emailAddress      READ emailAddress      WRITE setEmailAddress      NOTIFY emailAddressChanged)

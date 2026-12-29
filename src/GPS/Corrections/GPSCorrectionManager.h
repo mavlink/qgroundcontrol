@@ -11,7 +11,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QVarLengthArray>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "DataRateTracker.h"
 #include "GPSCorrectionLossAlert.h"

@@ -4,6 +4,7 @@
 #include <utility>
 
 #include <QtCore/QSet>
+#include <QtCore/QTime>
 
 #include "MAVLinkLib.h"
 #include "MavlinkCameraControlInterface.h"

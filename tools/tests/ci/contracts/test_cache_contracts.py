@@ -53,6 +53,17 @@ def test_cache_action_reads_only_plan_outputs_the_planner_writes(plan) -> None:
     assert referenced <= plan().outputs.keys()
 
 
+def test_actions_leave_build_config_pins_to_the_cache_helpers() -> None:
+    env = get_step(get_steps(load_action("cache")), "plan")["env"]
+    gst_key = get_step(get_steps(load_action("build-gstreamer")), "cache")["with"]["key"]
+    assert "ccache.conf" in env["COMPILER_CACHE_HASH"]
+    assert "tools/moccache/" in env["MOC_CACHE_HASH"]
+    assert "steps.build-config.outputs.fingerprint" in gst_key
+    assert "build_gstreamer.py" in gst_key
+    for key in (env["COMPILER_CACHE_HASH"], env["MOC_CACHE_HASH"], gst_key):
+        assert "build-config.json" not in key
+
+
 def test_configure_check_results_are_saved_and_restored_where_cmake_keeps_them(plan) -> None:
     actions = ("cache", "cmake-configure", "docker")
     steps = [step for action in actions for step in get_steps(load_action(action))]

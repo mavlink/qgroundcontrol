@@ -3,7 +3,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactPanelController.h"
 
@@ -15,6 +15,7 @@ class PX4BatteryController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_MOC_INCLUDE("Fact.h")
 
     // clang-format off
     Q_PROPERTY(QStringList pendingParams   READ pendingParams   NOTIFY pendingParamsChanged)

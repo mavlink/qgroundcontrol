@@ -46,6 +46,18 @@ set(CMAKE_CXX_COMPILER "${_root}/mixed/c++")
 qgc_warn_ccache_compiler()
 _qgc_expect_warnings("a compiler that links to ccache" "CMAKE_CXX_COMPILER \\([^)]*/mixed/c\\+\\+\\)")
 
+# <printed version>|<warning pattern>, against a pin of 4.14.4
+# cmake-lint: disable=E1126
+set(QGC_BUILD_CONFIG_CONTENT [[{"tools": {"ccache": {"version": "4.14.4"}}}]])
+set(QGC_CACHE_PROGRAM "${_root}/versioned/ccache")
+foreach(_case IN ITEMS "ccache version 4.11.3|ccache 4\\.11\\.3 .* older than 4\\.14\\.4" "ccache version 4.14.4|" "ccache version 4.15|" "sccache 0.8.1|")
+    qgc_test_split("${_case}" _version _pattern)
+    file(WRITE "${QGC_CACHE_PROGRAM}" "#!/bin/sh\necho '${_version}'\n")
+    file(CHMOD "${QGC_CACHE_PROGRAM}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+    qgc_warn_old_ccache()
+    _qgc_expect_warnings("${_version}" ${_pattern})
+endforeach()
+
 foreach(
     _name IN
     ITEMS

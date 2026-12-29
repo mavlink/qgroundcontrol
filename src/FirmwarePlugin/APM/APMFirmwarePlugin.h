@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QMutex>
+#include <QtCore/QTime>
 #include <QtNetwork/QAbstractSocket>
 
 #include "FirmwarePlugin.h"

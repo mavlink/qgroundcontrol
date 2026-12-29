@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from ci.cache import gh_cache_cleanup as mod
 from ci.cache.build_cache_artifact import artifact_name
+from setup.install_qt import QtPlan, cache_key
 
 from ..._helpers import completed
 
@@ -427,13 +428,33 @@ def test_storage_pressure_spares_a_pull_requests_newest_check_results() -> None:
 def test_select_prune_victims_never_evicts_protected() -> None:
     caches = [
         _usage("ccache-linux", 6000),
+        _usage("cpm-sources-v4-shared", 1000),
         _usage("cpm-sources-v3-shared", 1000),
         _usage("avd-Linux", 3000),
     ]
     victims, _total, _projected = mod.select_prune_victims(
         caches, keep_mb=6500, high_water_mb=9000, protect=mod.DEFAULT_PROTECT
     )
-    assert [v.key for v in victims] == ["avd-Linux"]
+    assert [v.key for v in victims] == ["avd-Linux", "cpm-sources-v3-shared"]
+
+
+def test_a_qt_archive_subset_is_not_an_older_generation_of_the_full_sdk() -> None:
+    def usage(accessed: str, **changes: str) -> Any:
+        key = cache_key(QtPlan("linux", "desktop", "6.12.1", "linux_gcc_64", "Qt", **changes))
+        return _usage(key, 3000, accessed=accessed)
+
+    subset = usage("2026-01-01", archives="qtbase qtdeclarative icu")
+    replaced = usage("2026-01-02", modules="qtcharts")
+    full = usage("2026-01-03", modules="qtcharts qtlocation")
+    victims, _total, _projected = mod.select_prune_victims(
+        [subset, replaced, full, _usage("unprotected", 1)],
+        keep_mb=6500,
+        high_water_mb=9000,
+        protect=mod.DEFAULT_PROTECT,
+    )
+    assert replaced in victims
+    assert subset not in victims
+    assert full not in victims
 
 
 def test_list_caches_reads_last_access_for_pruning(monkeypatch) -> None:

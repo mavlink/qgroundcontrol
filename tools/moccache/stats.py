@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .core import _STAT_FIELD_BREAKERS, _atomic_write, _cache_dir
+from .qml import _SCRIPTS
 from .trim import parse_size, scan_entries
 
 # Shown next to each kind in --show-stats so the report is self-explanatory.
@@ -26,6 +27,14 @@ KIND_DESCRIPTIONS = {
     "miss-cache-unreadable": "entry exists but is incomplete or could not be copied out",
     "miss-history-evicted": "all previous entries trimmed, cannot diff: raise MOCCACHE_MAX_SIZE",
     "miss-uncacheable": "moc produced no dep file, result not cached",
+    "hit-qml": "hit: qmlcachegen output of a QML or JavaScript file",
+    "miss-qml-first-seen": "first time this QML file was compiled",
+    "miss-qml-file-changed": "the QML file itself changed",
+    "miss-qml-import-changed": "a QML file it refers to changed",
+    "miss-qml-types-changed": "a C++ type or module description changed: every QML file misses",
+    "miss-qml-compiler-changed": "qmlcachegen version changed",
+    "miss-qml-args-changed": "qmlcachegen arguments or the files of its module changed",
+    "miss-qml-uncacheable": "qmlcachegen printed something, or the file is not indexed",
     "cache-trimmed": "auto-trim ran, detail = entries evicted",
     "bad-max-size": "MOCCACHE_MAX_SIZE is not a valid size, detail = the value",
 }
@@ -123,13 +132,15 @@ def format_bytes(n: int) -> str:
 
 @dataclass(frozen=True)
 class BuildStats:
-    """One build's moc cache events; ``counts`` holds every kind except plain hits."""
+    """One build's moc and qmlcachegen cache events; ``counts`` holds every kind except plain hits."""
 
     scope: str
     note: str
     cache_dir: Path
     hits: int = 0
     misses: int = 0
+    qml_hits: int = 0
+    qml_misses: int = 0
     counts: dict[str, int] = field(default_factory=dict)
     details: list[tuple[str, str, str]] = field(default_factory=list)
 
@@ -159,6 +170,9 @@ def collect_stats(build_dir: Path) -> BuildStats:
     cache_dir = _cache_dir()
     log = cache_dir / "stats.log"
     counts: dict[str, int] = {}
+    # Some kinds of misses are common to moc and qmlcachegen, so tell them apart by input
+    totals = {"hit": 0, "miss": 0}
+    qml_totals = {"hit": 0, "miss": 0}
     details: list[tuple[str, str, str]] = []  # (kind, input, detail) for non-hit events
     keep: list[str] = []  # this build's lines from its start onward, plus every other build dir's
     try:
@@ -182,6 +196,10 @@ def collect_stats(build_dir: Path) -> BuildStats:
                     keep.append(line)
                 kind = fields[0]
                 counts[kind] = counts.get(kind, 0) + 1
+                is_qml = len(fields) > 1 and fields[1].endswith(_SCRIPTS)
+                result = kind.partition("-")[0]
+                if result in totals:
+                    (qml_totals if is_qml else totals)[result] += 1
                 if not kind.startswith("hit"):
                     details.append(
                         (
@@ -200,10 +218,20 @@ def collect_stats(build_dir: Path) -> BuildStats:
     if since is not None or len(keep) > _STATS_LOG_MAX_LINES:
         with contextlib.suppress(OSError):
             _atomic_write(log, "".join(line + "\n" for line in keep[-_STATS_LOG_MAX_LINES:]))
-    hits = counts.pop("hit", 0) + counts.get("hit-include-path", 0)
-    # Pre-reason logs used a bare "miss"; fold it in with the miss-* reasons.
-    misses = counts.pop("miss", 0) + sum(n for k, n in counts.items() if k.startswith("miss-"))
-    return BuildStats(scope, note, cache_dir, hits, misses, counts, details)
+    # Plain hits, and the bare "miss" of pre-reason logs, are only in the totals.
+    counts.pop("hit", None)
+    counts.pop("miss", None)
+    return BuildStats(
+        scope,
+        note,
+        cache_dir,
+        hits=totals["hit"],
+        misses=totals["miss"],
+        qml_hits=qml_totals["hit"],
+        qml_misses=qml_totals["miss"],
+        counts=counts,
+        details=details,
+    )
 
 
 def show_stats_main(argv: list[str]) -> int:
@@ -229,17 +257,20 @@ def show_stats_main(argv: list[str]) -> int:
 
     stats = collect_stats(build_dir)
     counts = stats.counts
-    total = stats.hits + stats.misses
     print(f"moccache stats ({stats.scope}, {stats.cache_dir}):")
     if stats.note:
         print(f"  ({stats.note})")
-    if total == 0 and not counts:
+    totals = [("", stats.hits, stats.misses), ("QML ", stats.qml_hits, stats.qml_misses)]
+    if not counts and not any(hits + misses for _, hits, misses in totals):
         print("  no stats recorded")
         return 0
-    print(f"  hits     {stats.hits}")
-    print(f"  misses   {stats.misses}")
-    if total:
-        print(f"  hit rate {100.0 * stats.hits / total:.1f}%")
+    for label, hits, misses in totals:
+        if label and not hits + misses:
+            continue
+        print(f"  {label}hits     {hits}")
+        print(f"  {label}misses   {misses}")
+        if hits + misses:
+            print(f"  {label}hit rate {100.0 * hits / (hits + misses):.1f}%")
     width = max((len(k) for k in counts), default=0)
     for what in sorted(counts):
         why = KIND_DESCRIPTIONS.get(what)

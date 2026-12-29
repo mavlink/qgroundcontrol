@@ -219,6 +219,7 @@ if(ANDROID)
     # Linux Installation & AppImage Creation
     # ----------------------------------------------------------------------------
 elseif(LINUX)
+    include("${CMAKE_CURRENT_LIST_DIR}/RevisionFile.cmake")
     configure_file("${QGC_APPIMAGE_DESKTOP_ENTRY_PATH}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.desktop" @ONLY)
     install(FILES "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.desktop" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install(
@@ -231,7 +232,7 @@ elseif(LINUX)
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps/"
         RENAME ${CMAKE_PROJECT_NAME}.svg
     )
-    configure_file("${QGC_APPIMAGE_METADATA_PATH}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" @ONLY)
+    qgc_configure_revision_file("${QGC_APPIMAGE_METADATA_PATH}" "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" QGC_APP_DATE)
     install(FILES "${CMAKE_BINARY_DIR}/${QGC_PACKAGE_NAME}.appdata.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo/")
     configure_file("${QGC_APPIMAGE_APPRUN_PATH}" "${CMAKE_BINARY_DIR}/AppRun" COPYONLY)
 
@@ -404,6 +405,10 @@ elseif(
 endif()
 
 if(_qgc_cpack_module)
+    if(QGC_CPACK_GENERATOR STREQUAL "DEB" OR QGC_CPACK_GENERATOR STREQUAL "RPM")
+        set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_BINARY_DIR}/qgc-package-release.cmake")
+        qgc_configure_revision_file("${CMAKE_CURRENT_LIST_DIR}/CPack/PackageRelease.cmake.in" "${CPACK_PROJECT_CONFIG_FILE}" QGC_APP_VERSION_DEV QGC_GIT_HASH)
+    endif()
     include("${CMAKE_SOURCE_DIR}/cmake/install/${_qgc_cpack_module}")
     add_custom_target(
         qgc-package

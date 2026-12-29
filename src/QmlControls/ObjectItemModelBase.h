@@ -10,7 +10,6 @@
 #pragma once
 
 #include <QtCore/QAbstractItemModel>
-#include <QtQmlIntegration/QtQmlIntegration>
 
 /// \brief Common base for QObject*-based item models (flat lists and trees).
 ///

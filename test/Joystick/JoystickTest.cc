@@ -11,7 +11,6 @@
 #include "Joystick.h"
 #include "JoystickSDL.h"
 #include "JoystickSettings.h"
-#include "MockJoystick.h"
 #include "SDLJoystick.h"
 
 namespace {

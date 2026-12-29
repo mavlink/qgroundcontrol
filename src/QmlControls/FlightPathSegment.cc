@@ -3,6 +3,7 @@
 #include <cmath>
 #include <utility>
 
+#include <QtCore/QVariant>
 #include <QtCore/QtMath>
 
 #include "QGCLoggingCategory.h"

@@ -1,7 +1,6 @@
 #include "CameraCalcTest.h"
 
 #include "CameraCalc.h"
-#include "MultiSignalSpy.h"
 
 void CameraCalcTest::init()
 {

@@ -30,8 +30,8 @@ def _list_notes(platform: str) -> list[str]:
     if platform == "macos":
         return [f"No packages: installs the pinned ccache into tools/.venv. {_BUILD_TOOLS_NOTE}"]
     return [
-        "No packages: installs Visual Studio Build Tools (--msvc), NSIS (--nsis) and the Vulkan SDK"
-        " (--vulkan) on request"
+        "No packages: installs the pinned ccache into tools/.venv, or on request Visual Studio Build"
+        " Tools (--msvc), NSIS (--nsis) and the Vulkan SDK (--vulkan) instead"
     ]
 
 

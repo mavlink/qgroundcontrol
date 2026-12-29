@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QtCore/QObject>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include <QtQuick/QQuickItem>
 
 #include "FactPanelController.h"
@@ -17,6 +17,7 @@ class APMSensorsComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_MOC_INCLUDE("LinkInterface.h")
 
     // clang-format off
     Q_PROPERTY(QQuickItem* statusLog                              MEMBER _statusLog)

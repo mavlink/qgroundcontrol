@@ -93,12 +93,7 @@ clean *ARGS:
 rebuild: clean configure build
 
 # Full setup: deps, Qt, configure, build
-[unix]
 setup: deps qt configure build
-
-# Full setup: Qt, configure, build (deps would install only optional tools, from an Administrator prompt)
-[windows]
-setup: qt configure build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Quality

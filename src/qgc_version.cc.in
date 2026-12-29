@@ -1,0 +1,4 @@
+#include "qgc_version.h"
+
+const char QGC_APP_VERSION_STR[] = "@QGC_APP_VERSION_STR@";
+const char QGC_APP_DATE[] = "@QGC_APP_DATE@";

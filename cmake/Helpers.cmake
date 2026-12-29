@@ -41,6 +41,73 @@ function(_qgc_write_if_changed path content)
     file(WRITE "${path}" "${content}")
 endfunction()
 
+# Keep AUTOMOC in charge of discovery and QML metadata, but compile its large include list in parallel.
+# Single-config Ninja exposes mocs_compilation.cpp as a build-time dependency at this path.
+function(qgc_optimize_autogen_sources target)
+    if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
+        return()
+    endif()
+    set(_dir "${CMAKE_CURRENT_BINARY_DIR}/${target}_autogen")
+    set(_aggregate "${_dir}/mocs_compilation.cpp")
+    set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/modules/GroupMocSources.cmake")
+    if("${target}" STREQUAL "${CMAKE_PROJECT_NAME}")
+        # Reserve group zero for the generated MAVLink enums.
+        set(_first_group 0)
+        set(_group_count 8)
+    else()
+        # Test classes compile faster and need fewer groups to keep the compiler busy.
+        set(_first_group 1)
+        set(_group_count 4)
+    endif()
+    set(_outputs)
+    foreach(_index RANGE ${_first_group} ${_group_count} 1)
+        list(APPEND _outputs "${_dir}/mocs_compilation_${_index}.cpp")
+    endforeach()
+    add_custom_command(
+        OUTPUT ${_outputs}
+        COMMAND "${CMAKE_COMMAND}" "-DAUTOGEN_DIR=${_dir}" "-DFIRST_GROUP=${_first_group}" "-DGROUP_COUNT=${_group_count}" -P "${_script}"
+        DEPENDS "${_aggregate}" "${_script}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
+        COMMENT "Grouping moc sources for ${target}"
+        VERBATIM
+    )
+    set_property(SOURCE "${_aggregate}" PROPERTY HEADER_FILE_ONLY ON)
+
+    # qmltyperegistrar rewrites its output even when a changed QObject isn't exported to QML.
+    # Compile a content-stable copy so Ninja can skip that compile. Keep Qt's Windows /bigobj flag.
+    string(TOLOWER "${target}_qmltyperegistrations.cpp" _name)
+    set(_registration "${CMAKE_CURRENT_BINARY_DIR}/${_name}")
+    get_target_property(_sources ${target} SOURCES)
+    if(_registration IN_LIST _sources)
+        set(_stable "${CMAKE_CURRENT_BINARY_DIR}/stable_${_name}")
+        add_custom_command(
+            OUTPUT "${_stable}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_registration}" "${_stable}"
+            DEPENDS "${_registration}"
+            COMMENT "Checking QML type registrations for ${target}"
+            VERBATIM
+        )
+        get_property(
+            _options
+            SOURCE "${_registration}"
+            PROPERTY COMPILE_OPTIONS
+        )
+        set_property(SOURCE "${_stable}" PROPERTY COMPILE_OPTIONS "${_options}")
+        set_property(SOURCE "${_registration}" PROPERTY HEADER_FILE_ONLY ON)
+        list(APPEND _outputs "${_stable}")
+    endif()
+    set_source_files_properties(
+        ${_outputs}
+        PROPERTIES
+            SKIP_AUTOGEN ON
+            SKIP_UNITY_BUILD_INCLUSION ON
+    )
+    target_sources(
+        ${target}
+        PRIVATE
+            ${_outputs}
+    )
+endfunction()
+
 # ----------------------------------------------------------------------------
 # qgc_add_big_resources
 # Embeds large files with rcc's two-pass mode: rcc writes the payload straight

@@ -8,7 +8,7 @@
 #include <QtCore/QSize>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "VideoReceiver.h"
 #include "VideoStreamResolver.h"
@@ -66,6 +66,7 @@ class VideoStreamController : public QObject
     // clang-format on
 
     Q_MOC_INCLUDE("QGCVideoStreamInfo.h")
+    Q_MOC_INCLUDE("QtQuick/QQuickItem")
 
     friend class VideoManagerTest;
     friend class VideoManagerVehicleTest;

@@ -15,6 +15,8 @@ directories left in the workspace are removed. The CPM and GStreamer SDK caches 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import shutil
 import sys
@@ -27,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.gh_actions import append_github_env, write_github_output
+from common.io import read_json
 from qgc_tools.configure_inputs import compute_check_fingerprint, compute_cpm_fingerprint
 from qgc_tools.release_tag_check import is_release_tag
 
@@ -48,7 +51,7 @@ CPM_MODULES = ".cache/CPM"
 # Bump the version when a dependency's checkout shrinks or its directory layout changes. A new
 # fingerprint first restores the newest older archive through the restore keys and saves all it
 # finds, so content no build reads any more would stay in every later archive.
-CPM_KEY_PREFIX = "cpm-sources-v3"
+CPM_KEY_PREFIX = "cpm-sources-v4"
 # Configure-check results ride inside the ccache directory, which every leg already restores and
 # saves; ccache's cleanup only manages its own hashed subdirectories.
 CHECK_RESULT_CACHE_SUBDIR = "qgc-configure-checks"
@@ -246,14 +249,27 @@ def check_result_cache_environment(
 ) -> dict[str, str]:
     """Return the settings that let a fresh configure reuse saved configure-check results.
 
-    CMake fingerprints the toolchain and flags itself. Dependency declarations and the runner
-    image's system headers can change a check's outcome without changing either, so they salt it;
-    cmake_helper.py adds the installed packages once they are in place.
+    CMake fingerprints the toolchain, flags and individual dependency groups. Platform pins
+    and the runner image salt all groups. The configure step adds the installed packages.
     """
     return {
         "QGC_CHECK_RESULT_CACHE_DIR": f"{ccache_dir}/{CHECK_RESULT_CACHE_SUBDIR}",
         "QGC_CHECK_RESULT_CACHE_SALT": f"checks={check_fingerprint},image={runner_image}",
     }
+
+
+def build_cache_fingerprints(root: Path, inputs: CacheInputs) -> tuple[str, str]:
+    """Prefer archives built with the same tools. Individual entries check their own inputs."""
+    config = read_json(root / ".github/build-config.json")
+    qt = config.get("qt", {}).get("version")
+    compiler = [inputs.ccache_hash, qt, config.get("tools", {}).get("ccache", {}).get("version")]
+    if "android" in inputs.target.lower():
+        compiler.append(config.get("android", {}).get("ndk_full_version"))
+    moc = [inputs.moccache_hash, qt]
+    return (
+        hashlib.sha256(json.dumps(compiler).encode()).hexdigest(),
+        hashlib.sha256(json.dumps(moc).encode()).hexdigest(),
+    )
 
 
 def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
@@ -270,15 +286,17 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
     release_scoped_save = _same(scoped_save, "true") and _same(build_type, "Release")
     dependency_mode = "save" if release_scoped_save else "restore"
     generation = f"{inputs.run_id}-{inputs.run_attempt}"
+    root = workspace.resolve()
+    compiler_hash, moc_hash = build_cache_fingerprints(root, inputs)
 
     variant_suffix = f"-{inputs.variant}" if inputs.variant else ""
     key_suffix = f"-{inputs.key_suffix}" if inputs.key_suffix else ""
     ccache_base = f"ccache-{host}-{target}-{build_type}{variant_suffix}"
     ccache_leg = f"{ccache_base}{key_suffix}"
-    ccache_key = f"{ccache_leg}-{scope}-{inputs.ccache_hash}"
+    ccache_key = f"{ccache_leg}-{scope}-{compiler_hash}"
     moccache_base = f"moccache-{host}-{target}"
     moccache_leg = f"{build_type}{variant_suffix}{key_suffix}"
-    moccache_key = f"{moccache_base}-{scope}-{moccache_leg}-{inputs.moccache_hash}"
+    moccache_key = f"{moccache_base}-{scope}-{moccache_leg}-{moc_hash}"
 
     outputs = {
         "ccache_key": f"{ccache_key}-{generation}",
@@ -320,8 +338,8 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
         # Both launchers stay configured and run the real compiler and moc.
         environment.update(CCACHE_DISABLE="1", MOCCACHE_DISABLE="1")
 
-    root = workspace.resolve()
     environment.update(prepare_cpm_cache(CPM_MODULES, workspace))
+    environment["QGC_PRUNE_CPM_CACHE"] = str(dependency_mode == "save").lower()
     fingerprint = compute_cpm_fingerprint(root)
     outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
     environment["QGC_CHECK_RESULTS_KEY"] = ""

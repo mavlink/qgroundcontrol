@@ -7,7 +7,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtQml/QQmlListProperty>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "VehicleVideoStreams.h"
 

@@ -139,14 +139,35 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
     include("${QGC_MODULE_DIR}/CompilerWarnings.cmake")
 
     set(_cache_dir "${CMAKE_CURRENT_BINARY_DIR}/.rcc/qmlcache")
+    set(_relocated_dir "${CMAKE_CURRENT_BINARY_DIR}/relocated/.rcc/qmlcache")
+    set(_expanded "${_relocated_dir}/New_qml.cpp")
+    file(WRITE "${_expanded}" "")
     set(_generated)
-    foreach(_name IN ITEMS A_qml B_qml C_js D_qml E_qml)
+    set(_names
+        A_qml
+        B_qml
+        C_js
+        D_qml
+        E_qml
+        F_mjs
+        G_qml
+    )
+    foreach(_name IN LISTS _names)
         file(WRITE "${_cache_dir}/${_name}.cpp" "")
+        file(WRITE "${_relocated_dir}/${_name}.cpp" "")
         list(APPEND _generated "${_cache_dir}/${_name}.cpp")
+        list(APPEND _expanded "${_relocated_dir}/${_name}.cpp")
     endforeach()
     set(_loader "${_cache_dir}/QmlLibrary_qmlcache_loader.cpp")
-    file(WRITE "${_loader}" "")
-    add_library(QmlLibrary STATIC main.cpp ${_generated} "${_loader}")
+    set(_registration "${CMAKE_CURRENT_BINARY_DIR}/qmllibrary_qmltyperegistrations.cpp")
+    set(_other_loader "${_cache_dir}/ExpandedLibrary_qmlcache_loader.cpp")
+    set(_other_registration "${CMAKE_CURRENT_BINARY_DIR}/expandedlibrary_qmltyperegistrations.cpp")
+    foreach(_file IN ITEMS "${_loader}" "${_registration}" "${_other_loader}" "${_other_registration}")
+        file(WRITE "${_file}" "")
+    endforeach()
+    add_library(QmlLibrary STATIC main.cpp ${_generated} "${_loader}" "${_registration}")
+    add_library(ExpandedLibrary STATIC ${_expanded} "${_other_loader}" "${_other_registration}")
+    set_property(SOURCE "${_other_registration}" PROPERTY COMPILE_OPTIONS "$<0:/bigobj>")
     add_library(OptedOutLibrary STATIC ${_generated})
     set_target_properties(
         OptedOutLibrary
@@ -154,7 +175,7 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
             UNITY_BUILD OFF
     )
     add_library(PlainLibrary STATIC main.cpp)
-    foreach(_target IN ITEMS QmlLibrary OptedOutLibrary PlainLibrary)
+    foreach(_target IN ITEMS QmlLibrary ExpandedLibrary OptedOutLibrary PlainLibrary)
         qgc_configure_target(${_target})
     endforeach()
 
@@ -162,18 +183,33 @@ if(TEST_CASE STREQUAL "qml-cache-groups")
     if(NOT _mode STREQUAL "GROUP")
         message(FATAL_ERROR "Generated QML sources are not compiled in groups: ${_mode}")
     endif()
+    # These seven filenames split into groups of five and two. Prepending one file fits without another split.
     set(_groups)
-    foreach(_source IN LISTS _generated)
-        get_source_file_property(_group "${_source}" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+    foreach(_name IN LISTS _names)
+        get_source_file_property(_group "${_cache_dir}/${_name}.cpp" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+        get_source_file_property(_relocated_group "${_relocated_dir}/${_name}.cpp" TARGET_DIRECTORY ExpandedLibrary UNITY_GROUP)
+        if(NOT _group OR NOT _group STREQUAL _relocated_group)
+            message(FATAL_ERROR "Unstable QML group for ${_name} after insertion and relocation (${_group} to ${_relocated_group})")
+        endif()
         list(APPEND _groups "${_group}")
     endforeach()
-    if(NOT _groups STREQUAL "qmlcache_0;qmlcache_0;qmlcache_0;qmlcache_0;qmlcache_1")
-        message(FATAL_ERROR "Unexpected groups: ${_groups}")
+    list(REMOVE_DUPLICATES _groups)
+    list(LENGTH _groups _group_count)
+    if(NOT _group_count EQUAL 2)
+        message(FATAL_ERROR "Expected seven generated files to split into two groups, got ${_groups}")
     endif()
-    foreach(_source IN ITEMS main.cpp "${_loader}")
-        get_source_file_property(_group "${_source}" TARGET_DIRECTORY QmlLibrary UNITY_GROUP)
+    get_source_file_property(_loader_group "${_loader}" UNITY_GROUP)
+    get_source_file_property(_registration_group "${_registration}" UNITY_GROUP)
+    if(NOT _loader_group
+       OR NOT _loader_group STREQUAL _registration_group
+       OR _loader_group IN_LIST _groups
+    )
+        message(FATAL_ERROR "The QML loader and type registration should share a separate group")
+    endif()
+    foreach(_source IN ITEMS main.cpp "${_other_loader}" "${_other_registration}")
+        get_source_file_property(_group "${_source}" UNITY_GROUP)
         if(_group)
-            message(FATAL_ERROR "Only generated QML sources should be grouped: ${_source}")
+            message(FATAL_ERROR "Unexpected unity group for ${_source}")
         endif()
     endforeach()
     foreach(_target IN ITEMS OptedOutLibrary PlainLibrary)
@@ -520,6 +556,77 @@ if(TEST_CASE MATCHES "^helpers-")
                 message(FATAL_ERROR "rcc launcher arguments with zstd: ${_arguments}")
             endif()
         endif()
+    elseif(TEST_CASE STREQUAL "helpers-qmlcachegen-launcher")
+        # CMake stands in for qmlcachegen so the launcher can be executed.
+        add_executable(Qt6::qmlcachegen IMPORTED)
+        set_target_properties(
+            Qt6::qmlcachegen
+            PROPERTIES
+                IMPORTED_LOCATION "${CMAKE_COMMAND}"
+        )
+        # The files of a stand-in QML module, which the launcher must be created after
+        set(_module_files "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes" "${CMAKE_CURRENT_BINARY_DIR}/qmldir" "${CMAKE_CURRENT_BINARY_DIR}/.qt/module_qml.txt")
+        foreach(_file IN LISTS _module_files)
+            add_custom_command(
+                OUTPUT "${_file}"
+                COMMAND "${CMAKE_COMMAND}" -E touch "${_file}"
+                COMMENT "Creating ${_file}"
+            )
+        endforeach()
+        add_custom_target(
+            module
+            DEPENDS ${_module_files}
+            COMMENT "Stand-in QML module"
+        )
+        set_target_properties(
+            module
+            PROPERTIES
+                QT_QML_MODULE_PLUGIN_TYPES_FILE "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes"
+                QT_QML_MODULE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        )
+        add_custom_target(module_copy_qml COMMENT "Stand-in QML file copy")
+
+        qgc_config_qmlcachegen_launcher()
+        qgc_order_qmlcachegen()
+
+        get_target_property(_launcher Qt6::qmlcachegen IMPORTED_LOCATION)
+        if(NOT CMAKE_GENERATOR MATCHES "Ninja")
+            if(NOT _launcher STREQUAL CMAKE_COMMAND)
+                message(FATAL_ERROR "The launcher needs Ninja, but replaced qmlcachegen: ${_launcher}")
+            endif()
+            return()
+        endif()
+        if(NOT _launcher MATCHES "/qmlcachegen-launcher(\\.cmd)?$" OR EXISTS "${_launcher}")
+            message(FATAL_ERROR "qmlcachegen is not a launcher that the build creates: ${_launcher}")
+        endif()
+        _qgc_get_qml_module_files("${CMAKE_CURRENT_SOURCE_DIR}" _found)
+        if(NOT _found STREQUAL _module_files)
+            message(FATAL_ERROR "The launcher waits for \"${_found}\" instead of \"${_module_files}\"")
+        endif()
+        get_property(_template GLOBAL PROPERTY QGC_QMLCACHEGEN_TEMPLATE)
+        execute_process(
+            COMMAND "${_template}" -E echo "one argument" two
+            RESULT_VARIABLE _result
+            OUTPUT_VARIABLE _arguments
+        )
+        if(NOT _result EQUAL 0 OR NOT _arguments STREQUAL "one argument two\n")
+            message(FATAL_ERROR "qmlcachegen launcher arguments: ${_arguments}")
+        endif()
+
+        # With moccache, the launcher hands the real program and the index to it
+        set_property(GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE "${CMAKE_CURRENT_BINARY_DIR}/moccache-launcher")
+        set(QGC_MOCCACHE_PYTHON "${CMAKE_COMMAND}")
+        set_target_properties(
+            Qt6::qmlcachegen
+            PROPERTIES
+                IMPORTED_LOCATION "${CMAKE_COMMAND}"
+        )
+        qgc_config_qmlcachegen_launcher()
+        file(READ "${_template}" _script)
+        string(FIND "${_script}" "--qmlcachegen \"${CMAKE_COMMAND}\" \"${CMAKE_BINARY_DIR}/qmlcachegen-index\"" _position)
+        if(_position EQUAL -1 OR NOT _script MATCHES "MOCCACHE_BASEDIR")
+            message(FATAL_ERROR "qmlcachegen launcher doesn't run moccache: ${_script}")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-big-resources")
         # Stand-in for Qt: two-pass resources create a pass-1 object library unless Qt falls back (Xcode for iOS).
         function(qt_add_resources target resource_name)
@@ -552,33 +659,40 @@ if(TEST_CASE MATCHES "^helpers-")
             endif()
         endforeach()
     elseif(TEST_CASE STREQUAL "helpers-cache-program-lookup")
-        if(CMAKE_HOST_WIN32)
-            return()
-        endif()
         # The cached program is gone. The tools environment's comes before the one on PATH.
-        set(_venv "${CMAKE_CURRENT_BINARY_DIR}/venv")
-        set(_host "${CMAKE_CURRENT_BINARY_DIR}/host")
+        set(_venv "${CMAKE_CURRENT_BINARY_DIR}/tools/.venv/bin/ccache")
+        set(_custom_venv "${CMAKE_CURRENT_BINARY_DIR}/venv/bin/ccache")
+        set(_host "${CMAKE_CURRENT_BINARY_DIR}/host/ccache")
+        set(_path_separator ":")
+        if(CMAKE_HOST_WIN32)
+            set(_venv "${CMAKE_CURRENT_BINARY_DIR}/tools/.venv/Scripts/ccache.exe")
+            set(_custom_venv "${CMAKE_CURRENT_BINARY_DIR}/venv/Scripts/ccache.exe")
+            string(APPEND _host ".exe")
+            set(_path_separator ";")
+        endif()
         # cmake-lint: disable=E1126
-        foreach(_prefix IN ITEMS "${_venv}" "${_host}")
-            file(WRITE "${_prefix}/bin/ccache" "#!/bin/sh\n")
-            file(CHMOD "${_prefix}/bin/ccache" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+        foreach(_program IN ITEMS "${_venv}" "${_custom_venv}" "${_host}")
+            # Any program that accepts --version.
+            configure_file("${CMAKE_COMMAND}" "${_program}" COPYONLY)
         endforeach()
-        set(ENV{QGC_PYTHON_ENV} "${_venv}")
-        set(ENV{PATH} "${_host}/bin:$ENV{PATH}")
+        # The tools environment is looked up in the source directory.
+        set(CMAKE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+        get_filename_component(_host_dir "${_host}" DIRECTORY)
+        set(ENV{PATH} "${_host_dir}${_path_separator}$ENV{PATH}")
         set(QGC_CACHE_BACKEND ccache)
         set(QGC_CACHE_PROGRAM
             "${CMAKE_CURRENT_BINARY_DIR}/removed/ccache"
             CACHE FILEPATH "" FORCE
         )
-        qgc_config_caching()
-        if(NOT QGC_CACHE_PROGRAM STREQUAL "${_venv}/bin/ccache")
-            message(FATAL_ERROR "Expected the tools environment's ccache, got '${QGC_CACHE_PROGRAM}'")
-        endif()
-        file(REMOVE "${_venv}/bin/ccache")
-        qgc_config_caching()
-        if(NOT QGC_CACHE_PROGRAM STREQUAL "${_host}/bin/ccache")
-            message(FATAL_ERROR "Expected the ccache on PATH, got '${QGC_CACHE_PROGRAM}'")
-        endif()
+        unset(ENV{QGC_PYTHON_ENV})
+        foreach(_expected IN ITEMS "${_venv}" "${_custom_venv}" "${_host}")
+            qgc_config_caching()
+            if(NOT QGC_CACHE_PROGRAM STREQUAL "${_expected}")
+                message(FATAL_ERROR "Expected ${_expected}, got '${QGC_CACHE_PROGRAM}'")
+            endif()
+            file(REMOVE "${_expected}")
+            set(ENV{QGC_PYTHON_ENV} "${CMAKE_CURRENT_BINARY_DIR}/venv")
+        endforeach()
     elseif(TEST_CASE STREQUAL "helpers-caching-off")
         # cmake-lint reads DEFINED CACHE{...} as a broken variable reference.
         # cmake-lint: disable=W0106

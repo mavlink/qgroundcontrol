@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QtGraphs/QXYSeries>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include <QtQuick/QQuickItem>
 
 class MissionController;

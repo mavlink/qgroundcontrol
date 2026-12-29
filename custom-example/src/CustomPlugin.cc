@@ -1,6 +1,7 @@
 #include "CustomPlugin.h"
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QFile>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlFile>
 

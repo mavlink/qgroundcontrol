@@ -17,6 +17,12 @@ runs:
       with:
         category: gstreamer_build
 
+    - name: Fingerprint Linux GStreamer inputs
+      id: build-config
+      if: github.ref_type != 'tag'
+      shell: bash
+      run: python3 "${GITHUB_WORKSPACE}/tools/ci/cache/cpm_helper.py" gstreamer-build
+
     # A release tag builds its own, as it compiles without a compiler cache.
     - name: Cache GStreamer
       id: cache
@@ -24,7 +30,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: .cache/gstreamer
-        key: gstreamer-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.github/build-config.json', 'tools/setup/build_gstreamer.py', 'tools/setup/gstreamer/*.py') }}
+        key: gstreamer-ubuntu-24.04-${{ runner.arch }}-${{ steps.build-config.outputs.fingerprint }}-${{ hashFiles('tools/setup/build_gstreamer.py', 'tools/setup/gstreamer/*.py') }}
 
     - name: Build GStreamer
       if: steps.cache.outputs.cache-hit != 'true'

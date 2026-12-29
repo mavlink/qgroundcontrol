@@ -48,8 +48,15 @@ _DEPENDENCY_DECLARATION = re.compile(
     re.MULTILINE,
 )
 _DOWNLOAD_ONLY = re.compile(rb"^[^#\n]*\bDOWNLOAD_ONLY\s+(?:YES|TRUE|ON)\b", re.MULTILINE)
-# The build-config.json pins that decide which headers configure checks find. The compiler, flags and
-# deployment targets are in the fingerprint CMake computes itself.
+# The Qt kit selects the FFmpeg sources. The Android cache also holds OpenSSL built with the NDK.
+_CPM_PINS = (
+    ("qt", "version"),
+    ("qt", "modules"),
+    ("android", "ndk_full_version"),
+    ("android", "min_sdk"),
+    ("android", "openssl_version"),
+    ("android", "openssl_sha256"),
+)
 _CHECKED_PINS = (("qt", "version"), ("gstreamer", "version"), ("android", "ndk_full_version"))
 
 
@@ -98,6 +105,13 @@ def _hash_files(root: Path, files: Iterable[Path]) -> hashlib._Hash:
     return digest
 
 
+def _config_pins(root: Path, keys: tuple[tuple[str, str], ...]) -> bytes:
+    path = root / ".github/build-config.json"
+    config = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    pins = [config.get(section, {}).get(key) for section, key in keys]
+    return json.dumps(pins, sort_keys=True, separators=(",", ":")).encode()
+
+
 def compute_cpm_fingerprint(root: Path) -> str:
     """Hash dependency declarations, option defaults, and source patches.
 
@@ -113,7 +127,6 @@ def compute_cpm_fingerprint(root: Path) -> str:
         root / "cmake/modules/CPMPatchCache.cmake",
         # Decides which files the checkouts it fetches hold, without declaring a CPM package.
         root / "cmake/modules/GitSparseCheckout.cmake",
-        root / ".github/build-config.json",
     ]:
         if exact.exists():
             candidates.append(exact)
@@ -123,22 +136,25 @@ def compute_cpm_fingerprint(root: Path) -> str:
         candidates.extend(presets.glob("*.json"))
 
     candidates.extend(_dependency_files(root, _declares_dependency))
-    return _hash_files(root, candidates).hexdigest()
+    digest = _hash_files(root, candidates)
+    digest.update(_config_pins(root, _CPM_PINS))
+    return digest.hexdigest()
 
 
 def compute_check_fingerprint(root: Path) -> str:
-    """Hash what decides how dependencies run their configure checks: declarations, patches, pins.
+    """Hash the platform pins shared by every group of configure checks."""
+    return hashlib.sha256(_config_pins(root, _CHECKED_PINS)).hexdigest()
 
-    Narrower than the CPM fingerprint, because rerunning the checks costs a job one to two minutes:
-    tool pins, presets, option defaults, and packages that are only downloaded take no part. CMake's
-    own fingerprint covers the QGC options and flags that the first three set.
-    """
-    digest = _hash_files(root, _dependency_files(root, _configures_dependency))
-    config_file = root / ".github/build-config.json"
-    config = json.loads(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
-    pins = [config.get(section, {}).get(key) for section, key in _CHECKED_PINS]
-    digest.update(json.dumps(pins, sort_keys=True).encode())
-    return digest.hexdigest()
+
+def _check_cache_args(root: Path, directory: str, salt: str) -> list[str]:
+    # Only the ungrouped checks depend on the full set of declarations. CMake hashes the
+    # inputs of each named group when it reaches that dependency.
+    dependencies = _hash_files(root, _dependency_files(root, _configures_dependency)).hexdigest()
+    return [
+        f"-DQGC_CHECK_RESULT_CACHE_DEPENDENCIES:STRING={dependencies}",
+        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={directory}",
+        f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt}",
+    ]
 
 
 def _package_inventory() -> list[str]:
@@ -174,16 +190,13 @@ def system_header_digest() -> str:
     return _digest(variables + _package_inventory())
 
 
-def planned_check_result_cache_args() -> list[str]:
+def planned_check_result_cache_args(source_dir: Path) -> list[str]:
     """Return the CMake arguments for the results cache that CI planned (``ci/cache/cache_plan.py``)."""
     directory = os.environ.get("QGC_CHECK_RESULT_CACHE_DIR")
     if not directory:
         return []
     salt = os.environ.get("QGC_CHECK_RESULT_CACHE_SALT", "")
-    return [
-        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={directory}",
-        f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt},system={system_header_digest()}",
-    ]
+    return _check_cache_args(source_dir, directory, f"{salt},system={system_header_digest()}")
 
 
 def check_result_cache_args(source_dir: Path) -> list[str]:
@@ -206,7 +219,4 @@ def check_result_cache_args(source_dir: Path) -> list[str]:
         f"checks={compute_check_fingerprint(source_dir)},system={system_header_digest()},"
         f"local={_digest(local)}"
     )
-    return [
-        f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={(source_dir / '.cache/configure-checks').as_posix()}",
-        f"-DQGC_CHECK_RESULT_CACHE_SALT:STRING={salt}",
-    ]
+    return _check_cache_args(source_dir, (source_dir / ".cache/configure-checks").as_posix(), salt)

@@ -3,7 +3,7 @@
 #include <QtCore/QMetaType>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 /// One video stream's health, as its VideoReceiver measured it last: about once a second while it streams.
 ///

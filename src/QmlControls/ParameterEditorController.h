@@ -2,7 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QSet>
-#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactMetaData.h"
 #include "FactPanelController.h"
@@ -144,6 +144,7 @@ class ParameterEditorController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_MOC_INCLUDE("Fact.h")
 
     // clang-format off
     Q_PROPERTY(QmlObjectListModel* categories READ categories CONSTANT)

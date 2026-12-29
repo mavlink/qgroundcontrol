@@ -34,9 +34,9 @@ DEFAULT_WORKFLOWS = ("linux.yml", "windows.yml", "macos.yml", "android.yml", "io
 # Concurrent gh processes; GitHub throttles a client that opens many requests at once.
 MAX_REQUESTS = 8
 # Rows that build-setup and cmake_helper.py print to the log with the job summary.
-_HIT_RATE = re.compile(r"\| (Compiler|moc) cache \| .*?\(([\d.]+)%\) hits")
+_HIT_RATE = re.compile(r"\| (Compiler|moc|QML) cache \| .*?\(([\d.]+)%\) hits")
 _RESTORED = re.compile(r"\| (CPM sources|GStreamer SDK) \| (restored|miss)\b")
-CACHES = ("Compiler", "moc", "CPM sources", "GStreamer SDK")
+CACHES = ("Compiler", "moc", "QML", "CPM sources", "GStreamer SDK")
 
 
 def list_runs(repo: str, workflow: str, *, branch: str, event: str, limit: int) -> list[int]:

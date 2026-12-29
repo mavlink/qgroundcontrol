@@ -4,7 +4,6 @@
 #include <QtCore/QRegularExpression>
 
 #include "CoordFixtures.h"
-#include "MultiSignalSpy.h"
 #include "QGCMapPolygon.h"
 #include "QGCQGeoCoordinate.h"
 #include "QmlObjectListModel.h"

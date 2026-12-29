@@ -1,5 +1,7 @@
 include_guard(GLOBAL)
 
+include("${CMAKE_CURRENT_LIST_DIR}/BuildConfigReader.cmake")
+
 # Checks of the shell QGC is configured from, which can change a build without a trace in its options.
 
 # cmakelang reads set(ENV{<name>}) as a variable name, and does not know file(REAL_PATH).
@@ -57,6 +59,26 @@ function(qgc_warn_ccache_compiler)
             )
         endif()
     endforeach()
+endfunction()
+
+# qgc_warn_old_ccache()
+# Reports a ccache older than the release QGC pins: 4.11.3 fails to compile precompiled headers with MSVC.
+function(qgc_warn_old_ccache)
+    if(NOT QGC_CACHE_PROGRAM)
+        return()
+    endif()
+    execute_process(
+        COMMAND "${QGC_CACHE_PROGRAM}" --version
+        OUTPUT_VARIABLE _output
+        ERROR_QUIET
+    )
+    qgc_config_read(_pinned tools ccache version)
+    if(_output MATCHES "^ccache version ([0-9.]+)" AND CMAKE_MATCH_1 VERSION_LESS _pinned)
+        message(
+            WARNING "QGC: ccache ${CMAKE_MATCH_1} (${QGC_CACHE_PROGRAM}) is older than ${_pinned}, which QGC is built with. "
+                    "Install that one into tools/.venv with 'just deps', then configure with --fresh to use it."
+        )
+    endif()
 endfunction()
 
 # qgc_warn_build_environment()

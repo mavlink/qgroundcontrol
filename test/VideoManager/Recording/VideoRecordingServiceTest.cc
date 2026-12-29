@@ -31,6 +31,9 @@ void writeFile(const QString& path, qsizetype size, const QDateTime& modified)
 
 }  // namespace
 
+VideoRecordingServiceTest::VideoRecordingServiceTest() = default;
+VideoRecordingServiceTest::~VideoRecordingServiceTest() = default;
+
 void VideoRecordingServiceTest::init()
 {
     UnitTest::init();
