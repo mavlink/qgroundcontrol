@@ -88,7 +88,7 @@ public:
     /// Line rate reported by TCP, UDP and Bluetooth transports. Drivers may program the receiver's serial port
     /// at this rate (UBX CFG-PRT sets UART1), so a configured base's serial bridge must already use it.
     static constexpr unsigned BRIDGE_BAUDRATE = 115200;
-    /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial or pipe) or drops the
+    /// Received bytes a link buffers before it stops taking more (TCP), retires the session (serial or relayed) or drops the
     /// oldest (UDP).
     static constexpr qint64 READ_BUFFER_BYTES = qint64{64} * 1024;
     /// Bytes a link queues for writing at once.

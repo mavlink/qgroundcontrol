@@ -26,8 +26,8 @@ set(_qgc_gps_core_suites
     RTCM/RTCMStreamContentTest
     RTCM/RTCMConformanceTest
     Transport/GPSCancellationTest
-    Transport/GPSPipeTransportTest
     Transport/GPSRecordingTransportTest
+    Transport/GPSRelayTransportTest
     Transport/GPSStreamTransportTest
     Transport/GPSTransportContractTest
     Transport/TCPGPSTransportTest

@@ -60,7 +60,6 @@ if(QGC_GPS_LIBFUZZER)
 endif()
 
 add_subdirectory(../Core/Transport/Support TestTransports)
-add_subdirectory(../Core/Transport/Checks PipeTransportChecks)
 add_subdirectory(../Core/Protocols/Support ProtocolTestSupport)
 add_subdirectory(../Core/Protocols/Hardware Hardware)
 add_subdirectory(../NTRIP/HTTP/Fuzz NTRIPHttpFuzz)

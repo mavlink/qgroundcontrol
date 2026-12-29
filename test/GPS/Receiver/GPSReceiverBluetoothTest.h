@@ -2,7 +2,7 @@
 
 #include "UnitTest.h"
 
-/// A receiver connected over Bluetooth, without a radio: real receiver workers on their threads, the session's pipe
+/// A receiver connected over Bluetooth, without a radio: real receiver workers on their threads, the session's relay
 /// and its Bluetooth end, over workers of the application's Bluetooth links that the tests script.
 class GPSReceiverBluetoothTest : public UnitTest
 {

@@ -7,8 +7,8 @@
 #include <QtBluetooth/QBluetoothDeviceInfo>
 
 #include "BluetoothDeviceReservation.h"
-#include "GPSPipe.h"
-#include "GPSPipeTransport.h"
+#include "GPSRelayDevice.h"
+#include "GPSRelayTransport.h"
 
 GPSReceiverBluetooth::GPSReceiverBluetooth(QObject* parent, GPSBluetoothPlatform platform)
     : QObject(parent)
@@ -42,8 +42,16 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
     if (!reservation) {
         return {};
     }
-    auto pipe = std::make_shared<GPSPipe>();
     // The link deletes itself once its session is over; as a child it also ends at shutdown.
-    (void) new GPSBluetoothLink(pipe, QBluetoothDeviceInfo(device, name, 0), _platform, std::move(reservation), this);
-    return GPSPipeTransport::factory(std::move(pipe), {.open = OPEN_TIMEOUT, .write = WRITE_TIMEOUT});
+    auto* const link = new GPSBluetoothLink(QBluetoothDeviceInfo(device, name, 0), _platform, std::move(reservation), this);
+    auto relay = std::make_shared<GPSRelayDevice>();
+    (void) connect(relay.get(), &GPSRelayDevice::openRequested, link, &GPSBluetoothLink::open);
+    (void) connect(relay.get(), &GPSRelayDevice::writeRequested, link, &GPSBluetoothLink::write);
+    (void) connect(relay.get(), &GPSRelayDevice::closeRequested, link, &GPSBluetoothLink::close);
+    (void) connect(link, &GPSBluetoothLink::connecting, relay.get(), &GPSRelayDevice::linkConnecting);
+    (void) connect(link, &GPSBluetoothLink::opened, relay.get(), &GPSRelayDevice::linkOpened);
+    (void) connect(link, &GPSBluetoothLink::received, relay.get(), &GPSRelayDevice::linkReceived);
+    (void) connect(link, &GPSBluetoothLink::wrote, relay.get(), &GPSRelayDevice::linkWrote);
+    (void) connect(link, &GPSBluetoothLink::closed, relay.get(), &GPSRelayDevice::linkClosed);
+    return GPSRelayTransport::factory(std::move(relay), _platform.openTimeout);
 }

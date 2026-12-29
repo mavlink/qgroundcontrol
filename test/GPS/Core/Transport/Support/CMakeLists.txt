@@ -8,8 +8,6 @@ qt_add_library(
     QGCGPSTestTransports STATIC
     GPSRecordingTransport.cc
     GPSRecordingTransport.h
-    PipeTransportChecks.cc
-    PipeTransportChecks.h
     PseudoTerminal.h
     SessionThread.h
     UnreachableProxy.h

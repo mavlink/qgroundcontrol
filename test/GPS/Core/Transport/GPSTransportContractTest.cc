@@ -22,8 +22,8 @@
 #include <QtNetwork/QUdpSocket>
 
 #include "GPSCancellation.h"
-#include "GPSPipe.h"
-#include "GPSPipeTransport.h"
+#include "GPSRelayDevice.h"
+#include "GPSRelayTransport.h"
 #include "TCPGPSTransport.h"
 #include "Transport/Support/UnusedUdpPort.h"
 #include "UDPGPSTransport.h"
@@ -48,7 +48,7 @@ enum class TransportKind
     Tcp,
     Udp,
     Serial,
-    Pipe,
+    Relay,
 };
 
 class ContractEndpoint
@@ -62,15 +62,10 @@ public:
     virtual QByteArray peerRead(qsizetype bytes) = 0;
     virtual void closePeer() = 0;
 
-    /// Holds back output that would otherwise leave the transport before a read waits.
-    virtual void holdOutput(bool) {}
-
     GPSCancelSource stop;
     std::unique_ptr<GPSTransport> transport;
     bool bidirectional = true;
     bool terminalPeer = true;
-    /// The transport's waits dispatch the thread's events.
-    bool waitsInEventLoop = true;
 };
 
 class TcpEndpoint final : public ContractEndpoint
@@ -187,63 +182,39 @@ private:
 };
 #endif
 
-/// The pipe to a link another thread serves, whose peer is the link's side: here it answers on the transport's own
-/// thread, as the transport asks, so the link is up at once and takes and confirms what is written.
-class PipeEndpoint final : public ContractEndpoint
+/// A link served as its owner's event loop does it: what the transport asks for is done once a wait dispatches events.
+class RelayEndpoint final : public ContractEndpoint
 {
 public:
-    ~PipeEndpoint() override
-    {
-        // The transport, which the base destroys last, tells the link's side of its end.
-        _pipe->setLinkNotifier({});
-    }
-
     QString start() override
     {
-        _pipe->setLinkNotifier([this] {
-            if (_pipe->openRequested()) {
-                _pipe->opened();
-            }
-            if (!_held) {
-                _send();
-            }
-        });
-        transport = std::make_unique<GPSPipeTransport>(_pipe, stop.token());
-        if (transport->open().status != GPSOpenStatus::Opened) {
-            return QStringLiteral("Cannot open the pipe transport");
-        }
-        waitsInEventLoop = false;
-        return {};
+        auto* const relay = _relay.get();
+        const auto connection = Qt::QueuedConnection;
+        (void) QObject::connect(relay, &GPSRelayDevice::openRequested, relay, &GPSRelayDevice::linkConnecting, connection);
+        (void) QObject::connect(relay, &GPSRelayDevice::openRequested, relay, &GPSRelayDevice::linkOpened, connection);
+        (void) QObject::connect(
+            relay, &GPSRelayDevice::writeRequested, relay,
+            [this](const QByteArray& bytes) {
+                _written += bytes;
+                _relay->linkWrote(bytes.size());
+            },
+            connection);
+        transport = std::make_unique<GPSRelayTransport>(_relay, stop.token(), TestTimeout::shortDuration());
+        return transport->open().status == GPSOpenStatus::Opened ? QString() : QStringLiteral("Cannot open the relay transport");
     }
 
     bool peerWrite(const QByteArray& bytes) override
     {
-        _pipe->feed(bytes);
+        _relay->linkReceived(bytes);
         return true;
     }
 
     QByteArray peerRead(qsizetype bytes) override { return _written.left(bytes); }
 
-    void closePeer() override { _pipe->close(QStringLiteral("The link's owner ended it")); }
-
-    void holdOutput(bool held) override
-    {
-        _held = held;
-        if (!held) {
-            _send();
-        }
-    }
+    void closePeer() override { _relay->linkClosed(QStringLiteral("The link's owner ended it"), GPSOpenStatus::Error); }
 
 private:
-    void _send()
-    {
-        const QByteArray output = _pipe->takeOutput();
-        _written += output;
-        _pipe->confirmWritten(output.size());
-    }
-
-    bool _held = false;
-    const std::shared_ptr<GPSPipe> _pipe = std::make_shared<GPSPipe>();
+    const std::shared_ptr<GPSRelayDevice> _relay = std::make_shared<GPSRelayDevice>();
     QByteArray _written;
 };
 
@@ -263,8 +234,8 @@ std::unique_ptr<ContractEndpoint> startEndpoint(TransportKind kind, QString& fai
         endpoint = std::make_unique<SerialEndpoint>();
 #endif
         break;
-    case TransportKind::Pipe:
-        endpoint = std::make_unique<PipeEndpoint>();
+    case TransportKind::Relay:
+        endpoint = std::make_unique<RelayEndpoint>();
         break;
     }
     if (endpoint) {
@@ -301,7 +272,7 @@ void addTransportRows()
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
     QTest::newRow("Serial") << static_cast<int>(TransportKind::Serial);
 #endif
-    QTest::newRow("Pipe") << static_cast<int>(TransportKind::Pipe);
+    QTest::newRow("Relay") << static_cast<int>(TransportKind::Relay);
 }
 
 /// The started endpoint of the row's transport, or null with the reason in @a failure.
@@ -383,14 +354,8 @@ void GPSTransportContractTest::_stopWakesBlockedRead()
             endpoint->stop.cancel();
         });
     };
-    if (endpoint->waitsInEventLoop) {
-        // Posted events run only once the read is waiting in its event loop.
-        QTimer::singleShot(0, &context, startStopper);
-    } else {
-        // A read that runs no event loop is stopped as it begins or while it waits, which the pipe's own checks
-        // tell apart.
-        startStopper();
-    }
+    // Posted events run only once the read is waiting in its event loop.
+    QTimer::singleShot(0, &context, startStopper);
     std::array<uint8_t, 8> buffer{};
     reading.release();
     const auto result = endpoint->transport->read(buffer, TestTimeout::longDuration());
@@ -437,7 +402,6 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
         return;
     }
     // Nothing leaves the buffer before a read waits, so it fills up and refuses the next frame whole.
-    endpoint->holdOutput(true);
     qsizetype queued = 0;
     while (queued <= GPSTransport::CORRECTION_BUFFER_BYTES && transport.queueCorrection(frame)) {
         queued += frame.size();
@@ -446,7 +410,6 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
     QVERIFY(!transport.fatalError());
 
     // Reads send it, and still deliver input.
-    endpoint->holdOutput(false);
     std::array<uint8_t, 16> buffer{};
     QCOMPARE(transport.read(buffer, SHORT_READ).status, GPSReadStatus::TimedOut);
     QCOMPARE(endpoint->peerRead(queued), QByteArray(queued, 'c'));

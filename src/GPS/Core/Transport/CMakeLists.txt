@@ -1,6 +1,6 @@
 # ============================================================================
 # GPS Core Transport
-# The transport interface the driver reads and writes, and the serial, TCP, UDP and pipe receiver transports.
+# The transport interface the driver reads and writes, and the serial, TCP, UDP and relayed receiver transports.
 # ============================================================================
 
 target_sources(
@@ -10,12 +10,10 @@ target_sources(
         GPSCancellation.h
         GPSDeviceTransport.cc
         GPSDeviceTransport.h
-        GPSPipe.cc
-        GPSPipe.h
-        GPSPipeLink.cc
-        GPSPipeLink.h
-        GPSPipeTransport.cc
-        GPSPipeTransport.h
+        GPSRelayDevice.cc
+        GPSRelayDevice.h
+        GPSRelayTransport.cc
+        GPSRelayTransport.h
         GPSTransport.cc
         GPSTransport.h
         TCPGPSTransport.cc

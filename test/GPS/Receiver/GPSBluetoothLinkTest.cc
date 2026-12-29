@@ -8,23 +8,20 @@
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
-#include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
-#include <QtCore/QEvent>
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSemaphore>
+#include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
 #include "GPSBluetoothLink.h"
 #include "GPSCancellation.h"
-#include "GPSPipeTransport.h"
 #include "GPSReceiverBluetooth.h"
 #include "GPSReceiverWorker.h"
 #include "GPSTransport.h"
-#include "Protocols/Support/GPSTestClock.h"
 #include "Receiver/Support/ScriptedBluetooth.h"
 #include "Transport/Support/SessionThread.h"
 
@@ -39,7 +36,7 @@ const QString kName = QStringLiteral("Survey receiver");
 
 void GPSBluetoothLinkTest::_linkCarriesBytesAndStopsItsWorker()
 {
-    // The Bluetooth end of a session's pipe on this thread, and the session's transport on a thread of its own, as a
+    // The Bluetooth end of a session on this thread, and the session's transport on a thread of its own, as a
     // receiver worker runs it.
     ScriptedBluetooth bluetooth;
     bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
@@ -221,40 +218,19 @@ void GPSBluetoothLinkTest::_delayedPermission()
 {
     QFETCH(GPSOpenStatus, expected);
     ScriptedBluetooth bluetooth;
+    if (expected == GPSOpenStatus::Opened) {
+        bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    }
     auto platform = bluetooth.platform();
-    std::function<void(bool)> reply;
-    platform.requestPermission = [&](QObject*, std::function<void(bool)> answer) { reply = std::move(answer); };
-    const auto pipe = std::make_shared<GPSPipe>();
-    GPSBluetoothLink link(pipe, QBluetoothDeviceInfo(QBluetoothAddress(kAddress), kName, 0), platform, nullptr);
+    // Shorter than the user takes to answer the permission request.
+    platform.openTimeout = std::chrono::milliseconds(1);
+    platform.requestPermission = [](QObject* context, std::function<void(bool)> answer) { QTimer::singleShot(50, context, [answer = std::move(answer)] { answer(true); }); };
+    GPSReceiverBluetooth side(nullptr, platform);
+    const auto factory = side.transportFactory(kAddress, kName);
     GPSCancelSource stop;
-    GPSTestClock clock;
-    auto source = clock.source();
-    std::chrono::microseconds socketBudget{};
-    source.wait = [&](std::chrono::microseconds remaining) {
-        if (!reply) {
-            QCoreApplication::sendPostedEvents(&link, QEvent::MetaCall);
-            clock.advanceBy(std::chrono::minutes(1));
-            if (!reply) {
-                stop.cancel();
-            } else {
-                reply(true);
-            }
-        } else if (socketBudget == std::chrono::microseconds::zero()) {
-            socketBudget = remaining;
-            if (expected == GPSOpenStatus::Opened && bluetooth.worker()) {
-                bluetooth.worker()->accept();
-            } else {
-                clock.advanceBy(remaining);
-            }
-        } else {
-            stop.cancel();
-        }
-        return true;
-    };
-    GPSPipeTransport transport(pipe, stop.token(), {.open = GPSReceiverBluetooth::OPEN_TIMEOUT}, source);
-    QCOMPARE(transport.open().status, expected);
-    QVERIFY(reply);
-    QCOMPARE(socketBudget, GPSReceiverBluetooth::OPEN_TIMEOUT);
+    // On the link's own thread, which answers a connection before the timeout can run out.
+    const auto transport = factory(stop.token());
+    QCOMPARE(transport->open().status, expected);
     QCOMPARE(bluetooth.workers.size(), 1);
 }
 
@@ -270,13 +246,15 @@ void GPSBluetoothLinkTest::_permissionAfterCancellation()
     GPSOpenResult result;
     SessionThread session(stop, [&] { result = factory(stop.token())->open(); });
     QTRY_VERIFY_WITH_TIMEOUT(answer, TestTimeout::mediumMs());
-    // Return from the worker before the event loop delivers the queued link teardown.
     stop.cancel();
     QVERIFY(session.wait(TestTimeout::mediumMs()));
     QCOMPARE(result.status, GPSOpenStatus::Cancelled);
-    answer(true);
-    QVERIFY(bluetooth.workers.isEmpty());
+    // The answer arrives behind the session's end, before the link is deleted.
+    auto* const link = side.findChild<GPSBluetoothLink*>();
+    QVERIFY(link);
+    (void) QMetaObject::invokeMethod(link, [answer] { answer(true); }, Qt::QueuedConnection);
     QTRY_VERIFY_WITH_TIMEOUT(side.findChildren<GPSBluetoothLink*>().isEmpty(), TestTimeout::mediumMs());
+    QVERIFY(bluetooth.workers.isEmpty());
 }
 
 void GPSBluetoothLinkTest::_discoveryIsTheLinkConfiguration()
