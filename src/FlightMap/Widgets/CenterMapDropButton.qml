@@ -1,5 +1,6 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import QtPositioning
 
@@ -23,13 +24,14 @@ DropButton {
     property bool   showFollowVehicle:    false
     property bool   followVehicle:        false
 
+    readonly property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
+
     function fitHomePosition() {
         let homePosition = QtPositioning.coordinate()
-        const activeVehicle = QGroundControl.multiVehicleManager.activeVehicle
         if (usePlannedHomePosition) {
             homePosition = missionController.visualItems.get(0).coordinate
-        } else if (activeVehicle) {
-            homePosition = activeVehicle.homePosition
+        } else if (_activeVehicle) {
+            homePosition = _activeVehicle.homePosition
         }
         return homePosition
     }
@@ -75,12 +77,12 @@ DropButton {
             QGCButton {
                 text:               qsTr("Mission")
                 Layout.fillWidth:   true
-                visible:            showMission
+                visible:            dropButton.showMission
                 enabled:            !followVehicleCheckBox.checked
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    fitMapViewportToMissionItems()
+                    dropButton.fitMapViewportToMissionItems()
                 }
             }
 
@@ -91,18 +93,18 @@ DropButton {
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = fitHomePosition()
+                    dropButton.map.center = dropButton.fitHomePosition()
                 }
             }
 
             QGCButton {
                 text:               qsTr("Current Location")
                 Layout.fillWidth:   true
-                enabled:            map.gcsPosition ? map.gcsPosition.isValid && !followVehicleCheckBox.checked : false
+                enabled:            dropButton.map.gcsPosition ? dropButton.map.gcsPosition.isValid && !followVehicleCheckBox.checked : false
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = map.gcsPosition
+                    dropButton.map.center = dropButton.map.gcsPosition
                 }
             }
 
@@ -113,26 +115,26 @@ DropButton {
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.centerToSpecifiedLocation()
+                    dropButton.map.centerToSpecifiedLocation()
                 }
             }
 
             QGCButton {
                 text:               qsTr("Vehicle")
                 Layout.fillWidth:   true
-                enabled:            globals.activeVehicle && globals.activeVehicle.latitude != 0 && globals.activeVehicle.longitude != 0 && !followVehicleCheckBox.checked
+                enabled:            dropButton._activeVehicle && dropButton._activeVehicle.latitude != 0 && dropButton._activeVehicle.longitude != 0 && !followVehicleCheckBox.checked
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = globals.activeVehicle.coordinate
+                    dropButton.map.center = dropButton._activeVehicle.coordinate
                 }
             }
 
             QGCCheckBox {
                 id:         followVehicleCheckBox
                 text:       qsTr("Follow Vehicle")
-                checked:    followVehicle
-                visible:    showFollowVehicle
+                checked:    dropButton.followVehicle
+                visible:    dropButton.showFollowVehicle
 
                 onClicked:  {
                     dropButton.hideDropDown()
