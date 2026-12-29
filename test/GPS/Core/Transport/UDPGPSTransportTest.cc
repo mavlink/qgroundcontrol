@@ -85,6 +85,44 @@ void UDPGPSTransportTest::_receivesSelectedSender()
     QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("next"), TestTimeout::mediumMs());
 }
 
+void UDPGPSTransportTest::_backlogKeepsSenderAndReceipt()
+{
+    GPSCancelSource stop;
+    quint16 port = 0;
+    constexpr auto idle = 50ms;
+    const auto transport = _openUnusedPort(port, stop.token(), idle);
+    QVERIFY(transport);
+    QUdpSocket first;
+    QUdpSocket second;
+    QCOMPARE(first.writeDatagram("a", QHostAddress::LocalHost, port), 1);
+    // The last competing packet and the selected sender's next packet fall beyond the drain budget.
+    for (int i = 0; i < UdpDrainBudget::MAX_DATAGRAMS; ++i) {
+        QCOMPARE(second.writeDatagram("b", QHostAddress::LocalHost, port), 1);
+    }
+    QCOMPARE(first.writeDatagram("c", QHostAddress::LocalHost, port), 1);
+
+    std::array<uint8_t, 1> buffer{};
+    const auto initial = transport->read(buffer, POLL);
+    QCOMPARE(initial.bytesRead, 1);
+    QVERIFY(initial.receivedAtUs.value_or(0) > 0);
+    QCOMPARE(buffer.front(), 'a');
+    const auto drainedAt = MonotonicClock::nowUs();
+    QTRY_VERIFY_WITH_TIMEOUT(!MonotonicClock::fresh(drainedAt, MonotonicClock::nowUs(), idle), TestTimeout::mediumMs());
+    const auto next = transport->read(buffer, POLL);
+    QCOMPARE(next.bytesRead, 1);
+    QCOMPARE(buffer.front(), 'c');
+    QVERIFY(!next.discontinuity);
+    QCOMPARE(next.receivedAtUs, initial.receivedAtUs);
+
+    // A new datagram after the backlog empties can take over.
+    QCOMPARE(second.writeDatagram("d", QHostAddress::LocalHost, port), 1);
+    const auto replacement = transport->read(buffer, POLL);
+    QCOMPARE(replacement.bytesRead, 1);
+    QCOMPARE(buffer.front(), 'd');
+    QVERIFY(replacement.discontinuity);
+    QVERIFY(replacement.receivedAtUs > drainedAt);
+}
+
 void UDPGPSTransportTest::_receivesIPv6Sender()
 {
     QUdpSocket sender;

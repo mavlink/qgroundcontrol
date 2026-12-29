@@ -92,6 +92,8 @@ signals:
     /// The family a GPSType::automatic session detected, before it configures the receiver, or the protocol a passive
     /// session's input carries (GPSDriverSinks::onReceiverDetected).
     void receiverDetected(GPSType type);
+    /// A passive stream lost continuity. Its protocol must be identified again.
+    void inputDiscontinuity();
     /// The position setup that GPSReceiverConfig::setUpPosition asked for ended, before the session starts listening.
     /// @a error says why it failed; the session goes on either way.
     void positionSetupFinished(const QString& error);

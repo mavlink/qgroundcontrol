@@ -155,10 +155,15 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection, bool positionOutput)
     io.read = [this](std::span<uint8_t> bytes, GPSDeadline deadline) {
         const auto result = _transport.read(bytes, deadline.remaining(_clock.nowUs()));
         const bool data = result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= bytes.size();
-        _state->cycle.activity |= data;
         if (data && result.discontinuity) {
+            _state->cycle = {};
+            _state->initialPassiveReports.clear();
             _clearInputState();
+            if (_sinks.onInputDiscontinuity) {
+                _sinks.onInputDiscontinuity();
+            }
         }
+        _state->cycle.activity |= data;
         if (data && _state->signatures && _state->configuring) {
             _state->signatures->push(bytes.first(static_cast<size_t>(result.bytesRead)));
         }

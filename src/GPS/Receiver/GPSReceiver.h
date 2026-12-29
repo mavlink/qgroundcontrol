@@ -278,7 +278,7 @@ private slots:
     void _onSatelliteInfoUpdated(const GPSSatelliteReport& msg);
     void _onPositionUpdated(const GPSPositionReport& report);
     void _onGPSConnect();
-    void _onReceiverDetected();
+    void _onDetectionChanged();
     void _onInputProblem(GPSInputProblem problem);
     void _onGPSSurveyReport(const GPSSurveyReport& status);
 

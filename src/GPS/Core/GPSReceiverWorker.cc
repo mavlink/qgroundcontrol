@@ -153,7 +153,13 @@ void GPSReceiverWorker::_runSession()
     sinks.onRTCM = [this](const GPSRTCMFrame& frame) { emit rtcmDataReceived(frame.bytes, static_cast<qint64>(frame.receivedAtUs / 1000)); };
     sinks.onSurveyIn = [this](const GPSSurveyReport& report) { emit surveyInStatusUpdated(report); };
     sinks.onBaudProbeStarted = [this](unsigned baud, unsigned index, unsigned count, GPSType family) { emit baudProbeStarted(baud, index, count, family); };
+    GPSInputMonitor inputMonitor(USEFUL_DATA_TIMEOUT);
     bool identified = false;
+    sinks.onInputDiscontinuity = [this, &identified, &inputMonitor] {
+        identified = false;
+        inputMonitor.reset(_clock.nowUs());
+        emit inputDiscontinuity();
+    };
     sinks.onReceiverDetected = [this, &identified](GPSType type) {
         identified = true;
         emit receiverDetected(type);
@@ -208,7 +214,7 @@ void GPSReceiverWorker::_runSession()
     reportReady(driver.receiverIdentity(), driver.configuredBaudRate());
 
     usefulDataReceived();
-    GPSInputMonitor inputMonitor(_clock.nowUs(), USEFUL_DATA_TIMEOUT);
+    inputMonitor.reset(_clock.nowUs());
     bool silent = false;
     bool cancelled = false;
     GPSReceiveResult failure{GPSProtocolError::Transport};

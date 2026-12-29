@@ -13,6 +13,7 @@ class UDPGPSTransportTest : public UnitTest
 
 private slots:
     void _receivesSelectedSender();
+    void _backlogKeepsSenderAndReceipt();
     void _receivesIPv6Sender();
     void _idleSenderIsReplaced();
     void _senderChangeResetsDecoder();

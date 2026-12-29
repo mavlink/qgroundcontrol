@@ -192,6 +192,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
     relay(&GPSReceiverWorker::receiverReady, &GPSReceiverSession::_onReady);
     relay(&GPSReceiverWorker::baudProbeStarted, &GPSReceiverSession::_onBaudProbe);
     relay(&GPSReceiverWorker::receiverDetected, &GPSReceiverSession::_onDetected);
+    relay(&GPSReceiverWorker::inputDiscontinuity, &GPSReceiverSession::_onInputDiscontinuity);
     relay(&GPSReceiverWorker::inputProblem, &GPSReceiverSession::inputProblem);
     relay(&GPSReceiverWorker::positionSetupFinished, &GPSReceiverSession::positionSetupFinished);
     worker->start();
@@ -338,8 +339,16 @@ void GPSReceiverSession::_onDetected(GPSType type)
         _baudProgress.clear();
     }
     qCDebug(GPSReceiverSessionLog) << "Detected receiver family:" << type;
-    emit receiverDetected(type);
+    emit detectionChanged();
     _confirmPassiveInput();
+}
+
+void GPSReceiverSession::_onInputDiscontinuity()
+{
+    if (_connection.type == GPSType::passive && _detectedType) {
+        _detectedType.reset();
+        emit detectionChanged();
+    }
 }
 
 void GPSReceiverSession::_confirmPassiveInput()

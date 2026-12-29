@@ -470,16 +470,21 @@ void GPSReceiver::_onGPSConnect()
     _usePersistentSerialDevice();
 }
 
-void GPSReceiver::_onReceiverDetected()
+void GPSReceiver::_onDetectionChanged()
 {
-    _history.detected(_session->detectedType().value_or(_session->family()));
+    const auto detected = _session->detectedType();
+    _history.detected(detected.value_or(_session->family()));
     _setPersistentChangesAllowed(false);
     if (activeRole() == RTKSettings::Passive) {
         // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
         _clearOutputOverflowWarning();
         _facts->_clearSolution();
         _updateCorrectionUse({});
-        _positionHealth->updateSatellites({});
+        if (detected) {
+            _positionHealth->updateSatellites({});
+        } else {
+            _positionHealth->reset();
+        }
     }
     _emitChanges();
 }
@@ -1121,7 +1126,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, const std::function<GPSReceiver
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::passiveInputConfirmed, this, &GPSReceiver::_usePersistentSerialDevice);
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
-    connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
+    connect(session, &GPSReceiverSession::detectionChanged, this, &GPSReceiver::_onDetectionChanged);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
     connect(session, &GPSReceiverSession::positionSetupFinished, this, [this](const QString& error) {
         if (!error.isEmpty()) {

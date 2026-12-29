@@ -11,10 +11,17 @@
 class GPSInputMonitor
 {
 public:
-    GPSInputMonitor(uint64_t startUs, std::chrono::milliseconds window)
+    explicit GPSInputMonitor(std::chrono::milliseconds window)
         : _window(window)
-        , _positionAtUs(startUs)
     {}
+
+    /// Give a new input a full window. Keep the last reported problem so the next update can clear it.
+    void reset(uint64_t startUs)
+    {
+        _positionAtUs = startUs;
+        _bytesAtUs = 0;
+        _dataAtUs = 0;
+    }
 
     /// Records one receive cycle at @a nowUs; @a identified is whether the input's protocol was identified.
     /// @return whether problem() changed.
@@ -49,7 +56,7 @@ public:
 
 private:
     std::chrono::milliseconds _window;
-    uint64_t _positionAtUs;
+    uint64_t _positionAtUs = 0;
     uint64_t _bytesAtUs = 0;
     uint64_t _dataAtUs = 0;
     GPSInputProblem _problem = GPSInputProblem::None;

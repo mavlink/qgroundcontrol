@@ -37,6 +37,8 @@ struct GPSDriverSinks
     /// the protocol its input carries once identified and whenever it changes: the family whose native protocol it
     /// decodes, or GPSType::passive for standard NMEA.
     std::function<void(GPSType)> onReceiverDetected;
+    /// A new stream starts before any of its bytes are decoded.
+    std::function<void()> onInputDiscontinuity;
     /// Listening at a candidate rate (passive or automatic) or checking a specific receiver family.
     std::function<void(unsigned baud, unsigned index, unsigned count, GPSType family)> onBaudProbeStarted;
 };

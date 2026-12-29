@@ -4,7 +4,6 @@
 #include <memory>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QElapsedTimer>
 #include <QtNetwork/QHostAddress>
 
 #include "GPSDeviceTransport.h"
@@ -38,6 +37,8 @@ protected:
     GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
 
 private:
+    bool _observeDatagrams();
+
     quint16 _port;
     std::chrono::milliseconds _peerIdleTimeout;
     std::unique_ptr<QUdpSocket> _socket;
@@ -45,5 +46,6 @@ private:
     bool _discontinuity = false;
     QHostAddress _peerAddress;
     quint16 _peerPort = 0;
-    QElapsedTimer _peerIdle;
+    quint64 _peerLastUs = 0;
+    quint64 _pendingSinceUs = 0;
 };

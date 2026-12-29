@@ -166,8 +166,8 @@ signals:
     void passiveInputConfirmed();
     void baudProgressChanged();
     void rtcmPositionUpdated();
-    /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
-    void receiverDetected(GPSType type);
+    /// The detected family or passive input protocol changed or was cleared.
+    void detectionChanged();
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);
     /// GPSReceiverWorker::positionSetupFinished().
@@ -181,6 +181,7 @@ private:
     void _onReady(const QString& identity, unsigned baud);
     void _onBaudProbe(unsigned baud, unsigned index, unsigned count, GPSType family);
     void _onDetected(GPSType type);
+    void _onInputDiscontinuity();
     void _confirmPassiveInput();
     void _forwardCorrection(const QByteArray& data, qint64 receivedAtMs);
 

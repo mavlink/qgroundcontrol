@@ -1558,6 +1558,13 @@ void GPSReceiverTest::_passiveInputStatus()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
+    if (problem == GPSInputProblem::CorrectionsOnly) {
+        worker->detected(GPSType::ublox);
+        QCOMPARE(receiver.detectedReceiver(), QStringLiteral("u-blox (UBX)"));
+        worker->inputDiscontinuity();
+        deliverQueuedCalls();
+        QVERIFY(receiver.connectionReport().contains(GPSReceiver::tr("Receiver type: %1").arg(GPSReceiver::tr("Passive"))));
+    }
     if (protocol >= 0) {
         worker->detected(static_cast<GPSType>(protocol));
     }
