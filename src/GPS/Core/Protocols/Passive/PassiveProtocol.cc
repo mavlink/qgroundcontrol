@@ -240,8 +240,11 @@ private:
         const bool held =
             std::ranges::any_of(_inputs, [now](const Input& input) { return input.holdsPosition && MonotonicClock::fresh(input.lastPositionUs, now, Passive::SOURCE_TIMEOUT); });
         for (GPSProtocolEvent event : batch.events) {
-            if (auto* const position = std::get_if<GPSDecodedPosition>(&event); held && position && position->navigation.fixType == GPSFixQuality::Fix3D) {
-                position->navigation.fixType = GPSFixQuality::Static;
+            if (auto* const position = std::get_if<GPSDecodedPosition>(&event); held && position) {
+                auto& fix = position->navigation.fixType;
+                if (fix == GPSFixQuality::Fix2D || fix == GPSFixQuality::Fix3D) {
+                    fix = GPSFixQuality::Static;
+                }
             }
             _context->publishAsReceived(std::move(event));
         }
