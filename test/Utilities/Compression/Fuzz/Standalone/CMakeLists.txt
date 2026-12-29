@@ -21,6 +21,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 include(CompilerWarnings)
+include(CheckResultCache)
 include(CPM)
 include(Helpers)
 
