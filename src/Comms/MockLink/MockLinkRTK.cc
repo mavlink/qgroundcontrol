@@ -63,7 +63,8 @@ bool MockLinkRTK::_usable(qint64 nowMs) const
     if (!_content.station() || nowMs - _content.positionAtMs() >= RTCMStreamContent::POSITION_TIMEOUT.count()) {
         return false;
     }
-    for (const auto& system : _content.observed(nowMs)) {
+    const auto systems = _content.observed(nowMs);
+    for (const auto& system : systems) {
         if (_content.repeatedObservations(system.constellation, nowMs, CORRECTION_TIMEOUT)) {
             return true;
         }
