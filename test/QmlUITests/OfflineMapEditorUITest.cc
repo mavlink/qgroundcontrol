@@ -130,6 +130,48 @@ void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
     stopUI();
 }
 
+void OfflineMapEditorUITest::_addNewSetOnlySavesZoomLevelsTheUserChose()
+{
+    const QString shallowMap = QStringLiteral("Japan-GSI Relief");
+    const int shallowMaxZoom = QGCMapEngineManager::maximumZoom(shallowMap);
+    OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
+    Fact* const minZoom = settings->minZoomLevelDownload();
+    Fact* const maxZoom = settings->maxZoomLevelDownload();
+    maxZoom->setRawValue(shallowMaxZoom + 3);
+    minZoom->setRawValue(shallowMaxZoom + 1);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QQuickItem* const editor = openAddNewSet();
+    QVERIFY(editor);
+    const QString deepMap = editor->property("mapType").toString();
+    QQuickItem* const minSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_minZoomSlider"));
+    QQuickItem* const maxSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_maxZoomSlider"));
+    QVERIFY(minSlider && maxSlider);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom + 3);
+
+    // A map that ends sooner limits the sliders, until another map is chosen
+    QVERIFY(editor->setProperty("mapType", shallowMap));
+    QCOMPARE(minSlider->property("value").toInt(), shallowMaxZoom);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom);
+    QVERIFY(editor->setProperty("mapType", deepMap));
+    QCOMPARE(minSlider->property("value").toInt(), shallowMaxZoom + 1);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom + 3);
+
+    // The user drags the minimum on the map that ends sooner: the maximum was not chosen
+    QVERIFY(editor->setProperty("mapType", shallowMap));
+    QVERIFY(scrollIntoView(minSlider, QStringLiteral("offlineMapEditor_flickable")));
+    const QQuickItem* const handle = minSlider->property("handle").value<QQuickItem*>();
+    QVERIFY(handle);
+    const QPoint from = sceneRect(handle).center().toPoint();
+    dragMouse(from, from - QPoint(qRound(minSlider->width() / 2), 0));
+    QCOMPARE_LT(minSlider->property("value").toInt(), shallowMaxZoom);
+    QCOMPARE(minZoom->rawValue().toInt(), minSlider->property("value").toInt());
+    QCOMPARE(maxZoom->rawValue().toInt(), shallowMaxZoom + 3);
+
+    stopUI();
+}
+
 void OfflineMapEditorUITest::_addNewSetIsOfAMapThatCanBeDownloaded()
 {
     // The user looks at the map of imported tiles, which has none to download

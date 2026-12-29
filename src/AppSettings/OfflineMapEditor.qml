@@ -594,18 +594,18 @@ GeoMapView {
                                     to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
-                                    property bool _updateSetting: false
-                                    Component.onCompleted: {
-                                        minZoomSlider.value = _map._settings.minZoomLevelDownload.rawValue
-                                        _updateSetting = true
+                                    // Also when a map ends at another zoom level, which limits the value but not the setting
+                                    onToChanged: value = _map._settings.minZoomLevelDownload.rawValue
+                                    Component.onCompleted: value = _map._settings.minZoomLevelDownload.rawValue
+                                    onMoved: {
+                                        _map._settings.minZoomLevelDownload.rawValue = value
+                                        if (_map._settings.maxZoomLevelDownload.rawValue < value) {
+                                            _map._settings.maxZoomLevelDownload.rawValue = value
+                                        }
                                     }
                                     onValueChanged: {
                                         if (minZoomSlider.value > maxZoomSlider.value) {
                                             maxZoomSlider.value = minZoomSlider.value
-                                        }
-                                        if (_updateSetting) {
-                                            // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _map._settings.minZoomLevelDownload.rawValue = value
                                         }
                                         _map.handleChanges()
                                     }
@@ -638,18 +638,18 @@ GeoMapView {
                                     to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
-                                    property bool _updateSetting: false
-                                    Component.onCompleted: {
-                                        maxZoomSlider.value = _map._settings.maxZoomLevelDownload.rawValue
-                                        _updateSetting = true
+                                    // Also when a map ends at another zoom level, which limits the value but not the setting
+                                    onToChanged: value = _map._settings.maxZoomLevelDownload.rawValue
+                                    Component.onCompleted: value = _map._settings.maxZoomLevelDownload.rawValue
+                                    onMoved: {
+                                        _map._settings.maxZoomLevelDownload.rawValue = value
+                                        if (_map._settings.minZoomLevelDownload.rawValue > value) {
+                                            _map._settings.minZoomLevelDownload.rawValue = value
+                                        }
                                     }
                                     onValueChanged: {
                                         if (maxZoomSlider.value < minZoomSlider.value) {
                                             minZoomSlider.value = maxZoomSlider.value
-                                        }
-                                        if (_updateSetting) {
-                                            // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _map._settings.maxZoomLevelDownload.rawValue = value
                                         }
                                         _map.handleChanges()
                                     }
