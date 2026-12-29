@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -157,19 +158,25 @@ bool Protocol::_readSurvey(GPSCommandChannel& channel)
         return false;
     }
     const auto result = channel.awaitReply([this] { return _surveyStatus ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Pending; });
-    // ZED-F9P HPG 1.13 can leave NAV-SVIN unanswered in navigation mode. Require independent
-    // confirmation from RAM before treating it as idle. A survey, fixed mode or missing reply stays protected.
-    if (result.outcome == GPSCommandOutcome::TimedOut && _identity.model == "ZED-F9P" && _identity.firmware == "HPG 1.13" && _identity.protocol27) {
-        const auto mode = _readValues(channel, {"UBX-CFG-VALGET disabled time mode", Plan::CONFIG_TIMEOUT}, SURVEY_KEYS);
-        if (mode.succeeded() && _controller.readback().values[0].value == 0 && !_surveyStatus) {
-            return true;
-        }
+    if (result.outcome == GPSCommandOutcome::TimedOut && _silentSurveyIsIdle(channel)) {
+        return true;
     }
     if (!result.succeeded()) {
         channel.failControl(QStringLiteral("Could not verify u-blox survey status before configuration"));
         return false;
     }
     return true;
+}
+
+bool Protocol::_silentSurveyIsIdle(GPSCommandChannel& channel)
+{
+    // ZED-F9P HPG 1.13 can leave NAV-SVIN unanswered in navigation mode. Require independent
+    // confirmation from RAM before treating it as idle. A survey, fixed mode or missing reply stays protected.
+    if (_surveyStatus || !_identity.protocol27 || _identity.model != "ZED-F9P" || _identity.firmware != "HPG 1.13") {
+        return false;
+    }
+    const auto mode = _readValues(channel, {"UBX-CFG-VALGET disabled time mode", Plan::REPLY_TIMEOUT}, SURVEY_KEYS);
+    return mode.succeeded() && _controller.readback().values[0].value == 0 && !_surveyStatus;
 }
 
 bool Protocol::_handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud)
@@ -219,7 +226,7 @@ std::optional<GPSBaseStationConfig::SurveyIn> Protocol::_readSurveyLimits(GPSCom
         return GPSBaseStationConfig::SurveyIn{.accuracyMeters = _timeModeReadback->svinAccLimit * 1e-4, .duration = std::chrono::seconds(_timeModeReadback->svinMinDur)};
     }
 
-    const auto result = _readValues(channel, {"UBX-CFG-VALGET survey limits", Plan::CONFIG_TIMEOUT}, SURVEY_KEYS);
+    const auto result = _readValues(channel, {"UBX-CFG-VALGET survey limits", Plan::REPLY_TIMEOUT}, SURVEY_KEYS);
     const auto& values = _controller.readback().values;
     if (!result.succeeded() || values[0].value != 1) {
         return std::nullopt;
@@ -307,7 +314,7 @@ bool Protocol::_setUpPort(GPSCommandChannel& channel, unsigned detectedBaud, uns
         return false;
     }
     if (modern && !acknowledged) {
-        return _verifyValset(channel, {"UBX-CFG-VALSET readback", Plan::CONFIG_TIMEOUT}).succeeded();
+        return _verifyValset(channel, {"UBX-CFG-VALSET readback", Plan::REPLY_TIMEOUT}).succeeded();
     }
     return true;
 }
@@ -388,7 +395,7 @@ bool Protocol::_configureBase(GPSCommandChannel& channel)
 
 std::optional<uint32_t> Protocol::_readSetting(GPSCommandChannel& channel, uint32_t key, const QByteArray& label)
 {
-    const auto result = _readValues(channel, {"UBX-CFG-VALGET " + label, Plan::CONFIG_TIMEOUT, false}, std::span(&key, 1));
+    const auto result = _readValues(channel, {"UBX-CFG-VALGET " + label, Plan::REPLY_TIMEOUT, false}, std::span(&key, 1));
     if (result.succeeded()) {
         return static_cast<uint32_t>(_controller.readback().values[0].value);
     }
@@ -405,7 +412,7 @@ bool Protocol::_configurePositionOutput(GPSCommandChannel& channel)
         return false;
     }
     if (_readSetting(channel, Cfg::TMODE_MODE.id, "time mode").value_or(0) != 0) {
-        if (!_disableTimeMode(channel)) {
+        if (!_disableTimeMode(channel) || !_restartNavigation(channel)) {
             return false;
         }
         (void) _transactValset(channel, Plan::disableRTCMOutput());
@@ -424,7 +431,9 @@ bool Protocol::_configurePositionOutput(GPSCommandChannel& channel)
         // The first batch is what a position needs.
         if (_transactValset(channel, output.front()).succeeded()) {
             enabled = true;
-            (void) _transactValset(channel, output.back());
+            for (const auto& batch : output | std::views::drop(1)) {
+                (void) _transactValset(channel, batch);
+            }
         }
     }
     if (!enabled) {
@@ -504,7 +513,7 @@ bool Protocol::_disableTimeMode(GPSCommandChannel& channel, NakPolicy policy)
         if (!_transactValset(channel, disable).succeeded()) {
             return false;
         }
-        return _verifyValset(channel, {"UBX-CFG-VALGET " + QByteArray::number(Cfg::TMODE_MODE.id), Plan::CONFIG_TIMEOUT, disable.required()}).succeeded();
+        return _verifyValset(channel, {"UBX-CFG-VALGET " + QByteArray::number(Cfg::TMODE_MODE.id), Plan::REPLY_TIMEOUT, disable.required()}).succeeded();
     }
     const auto disabled = Wire::encode(UBX::CfgTmode3{});
     return _sendAcknowledged(channel, Msg::CFG_TMODE3, disabled) && _verifyLegacyTimeMode(channel, 0);
@@ -515,7 +524,7 @@ bool Protocol::_verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expecte
     _timeModeReadbackPending = true;
     _timeModeReadback.reset();
     const auto label = expected == 1 ? "UBX-CFG-TMODE3 survey readback" : (expected == 0 ? "UBX-CFG-TMODE3 disabled readback" : "UBX-CFG-TMODE3 fixed readback");
-    if (!_send(channel, Msg::CFG_TMODE3, {}, {label, Plan::CONFIG_TIMEOUT})) {
+    if (!_send(channel, Msg::CFG_TMODE3, {}, {label, Plan::REPLY_TIMEOUT})) {
         _timeModeReadbackPending = false;
         return false;
     }
@@ -564,8 +573,11 @@ bool Protocol::_waitForSurveyStop(GPSCommandChannel& channel)
         }
     }
     if (!stopped()) {
-        qCWarning(UBXProtocolLog) << "Time mode did not stop";
         channel.finishCommand(GPSCommandOutcome::TimedOut);
+        if (_silentSurveyIsIdle(channel)) {
+            return true;
+        }
+        qCWarning(UBXProtocolLog) << "Time mode did not stop";
         return false;
     }
     channel.finishCommand(GPSCommandOutcome::ReadbackVerified);
@@ -594,7 +606,7 @@ Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& 
         return RTCMActivation::Failed;
     };
     const auto rate = Wire::encode(Plan::LEGACY_BASE_RATE);
-    if (!_send(channel, Msg::CFG_RATE, rate, {{}, Plan::LEGACY_REPLY_TIMEOUT})) {
+    if (!_send(channel, Msg::CFG_RATE, rate, {{}, Plan::REPLY_TIMEOUT})) {
         progress = {};
         return RTCMActivation::Failed;
     }
@@ -617,7 +629,7 @@ Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& 
     bool unanswered = false;
     for (; progress.next < status.size() + rtcm.size(); ++progress.next) {
         // Send a rate only with time for its poll; a late reply would be credited to the next command.
-        if (channel.operationDeadline().remaining(channel.nowUs()) < Plan::CONFIG_TIMEOUT + Plan::LEGACY_REPLY_TIMEOUT) {
+        if (channel.operationDeadline().remaining(channel.nowUs()) < Plan::CONFIG_TIMEOUT + Plan::REPLY_TIMEOUT) {
             qCDebug(UBXProtocolLog) << "Service budget spent; RTCM activation resumes in the next service";
             return resumeLater();
         }
@@ -709,7 +721,7 @@ bool Protocol::_send(GPSCommandChannel& channel, UBX::MessageId message, std::sp
 
 bool Protocol::_sendAcknowledged(GPSCommandChannel& channel, UBX::MessageId message, std::span<const uint8_t> payload)
 {
-    if (!_send(channel, message, payload, {{}, Plan::CONFIG_TIMEOUT})) {
+    if (!_send(channel, message, payload, {{}, Plan::REPLY_TIMEOUT})) {
         return false;
     }
     return _waitForAck(channel, message).succeeded();
@@ -735,20 +747,20 @@ GPSConfigurationEvidence Protocol::_waitForAck(GPSCommandChannel& channel, UBX::
     return result;
 }
 
-bool Protocol::_setMessageRate(GPSCommandChannel& channel, UBX::Plan::MessageRate rate)
+bool Protocol::_setMessageRate(GPSCommandChannel& channel, UBX::Plan::MessageRate rate, std::chrono::milliseconds timeout)
 {
     const auto payload = Wire::encode(UBX::CfgMsg{.msg = rate.message.value(), .rate = rate.rate});
-    return _send(channel, Msg::CFG_MSG, payload, {{}, Plan::CONFIG_TIMEOUT});
+    return _send(channel, Msg::CFG_MSG, payload, {{}, timeout});
 }
 
 bool Protocol::_setMessageRateAcknowledged(GPSCommandChannel& channel, UBX::Plan::MessageRate rate)
 {
-    return _setMessageRateReply(channel, rate) == GPSCommandOutcome::Acknowledged;
+    return _setMessageRateReply(channel, rate, Plan::REPLY_TIMEOUT) == GPSCommandOutcome::Acknowledged;
 }
 
-GPSCommandOutcome Protocol::_setMessageRateReply(GPSCommandChannel& channel, UBX::Plan::MessageRate rate)
+GPSCommandOutcome Protocol::_setMessageRateReply(GPSCommandChannel& channel, UBX::Plan::MessageRate rate, std::chrono::milliseconds timeout)
 {
-    if (!_setMessageRate(channel, rate)) {
+    if (!_setMessageRate(channel, rate, timeout)) {
         return GPSCommandOutcome::TransportError;
     }
     return _waitForAck(channel, Msg::CFG_MSG).outcome;
@@ -756,14 +768,15 @@ GPSCommandOutcome Protocol::_setMessageRateReply(GPSCommandChannel& channel, UBX
 
 Protocol::RateConfirmation Protocol::_confirmMessageRate(GPSCommandChannel& channel, UBX::Plan::MessageRate rate)
 {
-    const auto outcome = _setMessageRateReply(channel, rate);
+    // The poll below settles a reply that takes longer.
+    const auto outcome = _setMessageRateReply(channel, rate, Plan::CONFIG_TIMEOUT);
     if (outcome != GPSCommandOutcome::TimedOut) {
         return RateConfirmation{outcome, true};
     }
     auto& controller = _controller;
     const std::array<uint8_t, 2> poll{rate.message.cls, rate.message.id};
     controller.beginRatePoll(rate.message.value());
-    if (!_send(channel, Msg::CFG_MSG, poll, {"UBX-CFG-MSG " + UBX::messageName(rate.message) + " readback", Plan::LEGACY_REPLY_TIMEOUT})) {
+    if (!_send(channel, Msg::CFG_MSG, poll, {"UBX-CFG-MSG " + UBX::messageName(rate.message) + " readback", Plan::REPLY_TIMEOUT})) {
         controller.finishRatePoll();
         return RateConfirmation{GPSCommandOutcome::TransportError, false};
     }
@@ -854,7 +867,7 @@ GPSConfigurationEvidence Protocol::_awaitValsetAck(GPSCommandChannel& channel)
     // receiver answers in order: the readback reply follows any late reply to this batch, so a late ACK and matching
     // values accept it, a late NAK, other values or a NAK of the readback reject it, and either way nothing of it is
     // left to arrive. Required batches still fail on the timeout.
-    result = _verifyValset(channel, {"UBX-CFG-VALSET readback", Plan::CONFIG_TIMEOUT, false});
+    result = _verifyValset(channel, {"UBX-CFG-VALSET readback", Plan::REPLY_TIMEOUT, false});
     if (result.outcome == GPSCommandOutcome::ReadbackVerified || result.outcome == GPSCommandOutcome::Rejected) {
         _valsetAckAmbiguous = false;
     }

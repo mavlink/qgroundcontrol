@@ -11,6 +11,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
 #include "SettingsManager.h"
+#include "UdpPeer.h"
 
 QGC_LOGGING_CATEGORY(UDPLinkLog, "Comms.UDPLink")
 
@@ -430,6 +431,9 @@ void UDPWorker::_onSocketDisconnected()
 
 void UDPWorker::_onSocketReadyRead()
 {
+    if (_drainScheduled) {
+        return;
+    }
     if (!isConnected()) {
         emit errorOccurred(tr("Could Not Read Data - Link is Disconnected!"));
         return;
@@ -440,8 +444,10 @@ void UDPWorker::_onSocketReadyRead()
     QElapsedTimer timer;
     timer.start();
     // The socket stays silent until its first pending datagram is read, so read one that has no data as well
-    while (_socket->hasPendingDatagrams()) {
+    UdpDrainBudget budget;
+    while (budget.available() && _socket->hasPendingDatagrams()) {
         const QNetworkDatagram datagramIn = _socket->receiveDatagram();
+        budget.consume(datagramIn.data().size());
         if (datagramIn.isNull() || datagramIn.data().isEmpty()) {
             continue;
         }
@@ -467,6 +473,19 @@ void UDPWorker::_onSocketReadyRead()
 
     if (!buffer.isEmpty()) {
         emit dataReceived(buffer);
+    }
+    // A socket with unread datagrams need not emit readyRead again. Yield to pending writes and disconnects.
+    if (isConnected() && _socket->hasPendingDatagrams()) {
+        _drainScheduled = true;
+        (void) QMetaObject::invokeMethod(
+            this,
+            [this]() {
+                _drainScheduled = false;
+                if (isConnected()) {
+                    _onSocketReadyRead();
+                }
+            },
+            Qt::QueuedConnection);
     }
 }
 

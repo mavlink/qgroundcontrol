@@ -319,6 +319,17 @@ void NTRIPSavedCastersTest::_activeBackupFollowsConnection()
     QVERIFY(shown(group, "ntripActiveBackup"));
     QVERIFY(part(group, "ntripActiveBackup")->property("text").toString().contains(backup.name));
     QCOMPARE(part(group, "ntripSavedCasterPicker")->property("currentText").toString(), QStringLiteral("Primary"));
+
+    // The user can go back, and failover can bring the backup again.
+    QVERIFY(press(group, "ntripReturnToPrimary"));
+    QCOMPARE(attempts.hosts.last(), QStringLiteral("field.example.com"));
+    attempts.latest->simulateConnect();
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    QVERIFY(!shown(group, "ntripActiveBackup") && !shown(group, "ntripReturnToPrimary"));
+    QVERIFY(_failAttempts(manager, scheduler, attempts, 3));
+    attempts.latest->simulateConnect();
+    QVERIFY(shown(group, "ntripActiveBackup"));
+
     QVERIFY(settings->moveSavedCaster(backup.name, 0));
     QVERIFY(shown(group, "ntripActiveBackup"));
     QVERIFY(settings->removeSavedCaster(backup.name));

@@ -51,20 +51,32 @@ void RTCMLinkLimiter::beginFrame(QByteArrayView frame)
     }
 }
 
-bool RTCMLinkLimiter::admit(const void* link, qint32 baud, quint64 lineBytes, std::chrono::milliseconds now)
+bool RTCMLinkLimiter::admit(const void* link, const Load& load, quint64 lineBytes, std::chrono::milliseconds now)
 {
-    if (baud <= 0) {
-        return true;
-    }
     Link& state = _links[link];
-    const Duration queued = (std::max) (Duration::zero(), state.busyUntil - now);
+    const double lineRate = static_cast<double>(load.baud) / LINE_BITS_PER_BYTE;
+    const Duration unsent = std::chrono::duration<double>(static_cast<double>(load.bytesToWrite) / (load.baud > 0 ? lineRate : ASSUMED_BYTES_PER_SECOND));
+    const Duration estimated = (std::max) (Duration::zero(), state.busyUntil - now);
+    const Duration queued = (std::max) (estimated, unsent);
     if (_epochStarts) {
-        state.epochAdmitted = queued <= MAX_LEFTOVER;
+        const bool behind = unsent > MAX_LEFTOVER || load.radioFreeBuffer.value_or(100) < MIN_RADIO_FREE_BUFFER;
+        if (behind) {
+            state.congestedEpochs = now - state.congestedAt <= CONGESTION_WINDOW ? state.congestedEpochs + 1 : 1;
+            state.congestedAt = now;
+        }
+        state.epochAdmitted = !behind && queued <= MAX_LEFTOVER;
     }
     if ((!state.epochAdmitted && !_describesStation) || queued > MAX_QUEUED) {
         return false;
     }
-    const double bytesPerSecond = static_cast<double>(baud) / LINE_BITS_PER_BYTE * CAPACITY_PERCENT / 100;
-    state.busyUntil = now + queued + std::chrono::duration<double>(static_cast<double>(lineBytes) / bytesPerSecond);
+    if (load.baud > 0) {
+        state.busyUntil = now + estimated + std::chrono::duration<double>(static_cast<double>(lineBytes) / (lineRate * CAPACITY_PERCENT / 100));
+    }
     return true;
+}
+
+bool RTCMLinkLimiter::congested(const void* link, std::chrono::milliseconds now) const
+{
+    const auto state = _links.constFind(link);
+    return state != _links.cend() && state->congestedEpochs > 1 && now - state->congestedAt <= CONGESTION_WINDOW;
 }

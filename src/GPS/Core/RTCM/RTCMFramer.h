@@ -100,6 +100,25 @@ private:
     bool _valid = false;
 };
 
+/// The retained suffix always ends at the last byte fed, even after CRC recovery.
+template <typename Timestamp>
+class TimedRTCMFramer : public RTCMFramer
+{
+public:
+    bool addByte(uint8_t byte, Timestamp receivedAt)
+    {
+        _receipts[_next] = receivedAt;
+        _next = (_next + 1) % _receipts.size();
+        return RTCMFramer::addByte(byte);
+    }
+
+    Timestamp firstReceipt() const { return _receipts[(_next + _receipts.size() - bufferedSize()) % _receipts.size()]; }
+
+private:
+    std::array<Timestamp, MAX_FRAME_SIZE> _receipts{};
+    size_t _next = 0;
+};
+
 struct RTCMDecodedFrame
 {
     QByteArray data;
@@ -138,7 +157,5 @@ public:
 private:
     RTCMDecodedFrame _result() const;
 
-    RTCMFramer _framer;
-    std::array<qint64, RTCMFramer::MAX_FRAME_SIZE> _receiptTimes{};
-    size_t _nextReceiptIndex = 0;
+    TimedRTCMFramer<qint64> _framer;
 };

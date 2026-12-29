@@ -562,7 +562,7 @@ void heldPosition(GPSTestClock& clock)
     auto timeOnly = ubxFix3D();
     timeOnly[20] = 5;
     const auto fixAfter = [&](const char* quality) {
-        receiver.clock.advanceBy(1000000);
+        receiver.clock.advanceBy(1s);
         receiver.feed(nmeaSentence(std::string("GPGGA,,4807.038,N,01131.000,E,") + quality + ",08,0.9,545.4,M,46.9,M,,"));
         return receiver.position.navigation.fixType;
     };
@@ -573,6 +573,10 @@ void heldPosition(GPSTestClock& clock)
     QCOMPARE(receiver.inputs(), std::vector<GPSType>{GPSType::passive});
     // Losing the position is still reported.
     QCOMPARE(fixAfter("0"), GPSFixQuality::NoFix);
+    receiver.feed(nmeaSentence("GPRMC,123519,A,4807.038,N,01131.000,E,2.0,90.0,230394,,,A"));
+    receiver.feed(nmeaSentence("GPGSA,A,2,01,02,03,,,,,,,,,,1.0,0.8,0.6"));
+    receiver.feed(nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
+    QCOMPARE(receiver.position.navigation.fixType, GPSFixQuality::Static);
     // Set up as a rover again, or its UBX output turned off, the receiver measures its position.
     receiver.consume(ubxNavigationEpoch(ubxFix3D(), 4000));
     QCOMPARE(fixAfter("1"), GPSFixQuality::Fix3D);

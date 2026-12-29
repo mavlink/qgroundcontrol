@@ -6,6 +6,7 @@
 #include "GPSCommandChannel.h"
 #include "GPSFamilyProtocol.h"
 #include "GPSNMEAStream.h"
+#include "MonotonicClock.h"
 
 /// A family whose receivers speak NMEA-framed text with RTCM3: GPSNMEAStream decodes the standard sentences and
 /// corrections, and the family adds its own lines, its expiry and its configuration. RTCM3 is published only once the
@@ -42,6 +43,13 @@ protected:
     static constexpr std::chrono::seconds STATUS_MAX_AGE{5};
     /// The longest read of a family that expires its status, so expiry runs on a silent link too.
     static constexpr std::chrono::milliseconds STATUS_POLL{1000};
+
+    /// Whether a status received, or awaited since, @a sinceUs is overdue. Input that a link buffered before the wait
+    /// began is decoded after it with its earlier receipt, and says nothing about the wait.
+    static bool _statusOverdue(uint64_t sinceUs, const GPSDecodeContext& context)
+    {
+        return context.nowUs() >= sinceUs && !MonotonicClock::withinAge(sinceUs, context.nowUs(), STATUS_MAX_AGE);
+    }
 
     explicit GPSNMEAFamilyProtocol(GPSNMEAStream::Navigation navigation = GPSNMEAStream::Navigation::StandardNMEA)
         : _nmea(navigation)

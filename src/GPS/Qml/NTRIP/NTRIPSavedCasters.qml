@@ -35,13 +35,6 @@ QGCGroupBox {
         }
     }
 
-    component CasterButton: QGCButton {
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-        focusPolicy: Qt.StrongFocus
-    }
-
     Layout.fillWidth: true
     heading: qsTr("Saved Casters")
     visible: root._ntrip.userVisible
@@ -85,6 +78,13 @@ QGCGroupBox {
             text: qsTr("Using backup “%1”").arg(root.ntripManager.activeBackup)
         }
 
+        GPSButton {
+            objectName: "ntripReturnToPrimary"
+            visible: root.ntripManager.activeBackup !== ""
+            text: qsTr("Return to Primary Caster")
+            onClicked: root.ntripManager.returnToPrimary()
+        }
+
         GPSNoteLabel {
             objectName: "ntripSavedCasterUseFailed"
             visible: root._useFailed
@@ -102,14 +102,14 @@ QGCGroupBox {
         RowLayout {
             spacing: ScreenTools.defaultFontPixelWidth
 
-            CasterButton {
+            GPSButton {
                 objectName: "ntripSavedCasterUse"
                 text: qsTr("Use Caster")
                 enabled: !root._isActive && casterPicker.currentIndex >= 0
                 onClicked: root._useFailed = !root._ntrip.useSavedCaster(casterPicker.currentText)
             }
 
-            CasterButton {
+            GPSButton {
                 objectName: "ntripSavedCasterDelete"
                 text: qsTr("Delete Caster")
                 enabled: casterPicker.currentIndex >= 0
@@ -125,14 +125,14 @@ QGCGroupBox {
             spacing: ScreenTools.defaultFontPixelWidth
             visible: casterPicker.count > 1
 
-            CasterButton {
+            GPSButton {
                 objectName: "ntripSavedCasterUp"
                 text: qsTr("Move Up")
                 enabled: casterPicker.currentIndex > 0
                 onClicked: root._move(-1)
             }
 
-            CasterButton {
+            GPSButton {
                 objectName: "ntripSavedCasterDown"
                 text: qsTr("Move Down")
                 enabled: casterPicker.currentIndex >= 0 && casterPicker.currentIndex < casterPicker.count - 1
@@ -155,7 +155,7 @@ QGCGroupBox {
             onTextChanged: casterSave.failed = false
         }
 
-        CasterButton {
+        GPSButton {
             id: casterSave
             objectName: "ntripSavedCasterSave"
 

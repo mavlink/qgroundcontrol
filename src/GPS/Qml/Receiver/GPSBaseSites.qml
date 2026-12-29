@@ -88,12 +88,8 @@ ColumnLayout {
         RowLayout {
             spacing: ScreenTools.defaultFontPixelWidth
 
-            QGCButton {
+            GPSButton {
                 objectName: "rtkBaseSiteUse"
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                wrapMode: Text.Wrap
-                focusPolicy: Qt.StrongFocus
                 text: qsTr("Use Site")
                 enabled: root.editable && !root._matches
                 onClicked: {
@@ -103,12 +99,8 @@ ColumnLayout {
                 }
             }
 
-            QGCButton {
+            GPSButton {
                 objectName: "rtkBaseSiteDelete"
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                wrapMode: Text.Wrap
-                focusPolicy: Qt.StrongFocus
                 text: qsTr("Delete Site")
                 onClicked: {
                     const name = baseSitePicker.currentText

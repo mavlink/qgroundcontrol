@@ -119,9 +119,7 @@ bool RTCMFramer::_inspect(uint16_t validatedFrameSize)
 
 std::optional<RTCMDecodedFrame> RTCMFrameDecoder::addByte(uint8_t byte, qint64 receivedAtMs)
 {
-    _receiptTimes[_nextReceiptIndex] = receivedAtMs;
-    _nextReceiptIndex = (_nextReceiptIndex + 1) % _receiptTimes.size();
-    if (!_framer.addByte(byte)) {
+    if (!_framer.addByte(byte, receivedAtMs)) {
         return std::nullopt;
     }
     return _result();
@@ -138,12 +136,10 @@ std::optional<RTCMDecodedFrame> RTCMFrameDecoder::nextFrame()
 RTCMDecodedFrame RTCMFrameDecoder::_result() const
 {
     const auto frame = _framer.frame();
-    const size_t firstReceiptIndex = (_nextReceiptIndex + _receiptTimes.size() - _framer.bufferedSize()) % _receiptTimes.size();
-    return {QByteArrayView(frame).toByteArray(), _framer.messageId(), _receiptTimes[firstReceiptIndex], _framer.valid()};
+    return {QByteArrayView(frame).toByteArray(), _framer.messageId(), _framer.firstReceipt(), _framer.valid()};
 }
 
 void RTCMFrameDecoder::reset()
 {
     _framer.reset();
-    _nextReceiptIndex = 0;
 }

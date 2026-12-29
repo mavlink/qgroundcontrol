@@ -4,6 +4,7 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QTimer>
 #include <QtCore/QtEndian>
 #include <QtGui/QColor>
 
@@ -468,6 +469,54 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     verifyRecipients(sharedRoutes.first().vehicles);
     QVERIFY(frameReaches(true, false));
     QVERIFY(!shared->isVisible());
+}
+
+/// From a correction source to the fix the vehicle reports back.
+void RTCMMAVLinkVehicleTest::_simulatedVehicleReachesRtk()
+{
+    const auto disconnectFirst = qScopeGuard([this] { disconnectAllLinks(); });
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
+    const auto* fix = vehicle->gpsFactGroup()->lock();
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_3D_FIX, TestTimeout::mediumMs());
+
+    GPSCorrectionManager corrections;
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    QTimer base;
+    uint32_t epoch = 0;
+    (void) connect(&base, &QTimer::timeout, &base, [&] {
+        source->submit(GPSTest::rtcmStation1005(), GPSTest::nowMs());
+        source->submit(GPSTest::rtcmMsmFrame(1077, 12, ++epoch), GPSTest::nowMs());
+    });
+    base.start(100ms);
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_RTK_FLOAT, TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_RTK_FIXED, TestTimeout::mediumMs());
+}
+
+void RTCMMAVLinkVehicleTest::_radioReportsBuffer()
+{
+    const auto disconnectFirst = qScopeGuard([this] { disconnectAllLinks(); });
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
+    QVERIFY(link);
+    RTCMMAVLink sender;
+    const auto reported = [&] { return sender.outputs().value(0).load.radioFreeBuffer; };
+    link->reportRadioStatus(10);
+    QCOMPARE(reported(), std::optional(10));
+    link->reportRadioStatus(0);
+    QCOMPARE(reported(), std::optional(0));
+    QCOMPARE(link->radioFreeTransmitBuffer(0ms), std::nullopt);
+
+    // A bridge that never fills in the field does not look like a full radio.
+    auto config = std::make_shared<MockConfiguration>(QStringLiteral("Bridge"));
+    config->setDynamic(true);
+    config->setSendRadioStatus(false);
+    SharedLinkConfigurationPtr sharedConfig = config;
+    QVERIFY(linkManager()->createConnectedLink(sharedConfig));
+    config->link()->reportRadioStatus(0);
+    QCOMPARE(config->link()->radioFreeTransmitBuffer(), std::nullopt);
 }
 
 void RTCMMAVLinkVehicleTest::_slowSerialLink_data()

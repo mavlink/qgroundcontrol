@@ -25,6 +25,7 @@
 #include "MockLink.h"
 #include "SettingsManager.h"
 #include "UDPLink.h"
+#include "UdpPeer.h"
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 #include "Transport/Support/PseudoTerminal.h"
 #endif
@@ -341,7 +342,10 @@ void LinkManagerTest::_testUdpEmptyDatagramKeepsReceiving()
     QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
 
     QSignalSpy received(config->link(), &LinkInterface::bytesReceived);
-    QCOMPARE(peer.writeDatagram(QByteArray(), QHostAddress::LocalHost, port), 0);
+    // Even a whole drain budget of empty packets must yield and resume reading.
+    for (int i = 0; i < UdpDrainBudget::MAX_DATAGRAMS; ++i) {
+        QCOMPARE(peer.writeDatagram(QByteArray(), QHostAddress::LocalHost, port), 0);
+    }
     QCOMPARE(peer.writeDatagram(QByteArrayLiteral("data"), QHostAddress::LocalHost, port), 4);
     QTRY_COMPARE_WITH_TIMEOUT(received.size(), 1, TestTimeout::mediumMs());
     QCOMPARE(received.first().at(1).toByteArray(), QByteArrayLiteral("data"));

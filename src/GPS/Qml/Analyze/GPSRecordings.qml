@@ -14,6 +14,8 @@ QGCGroupBox {
 
     required property GPSReceiver receiver
     property string directory: QGroundControl.settingsManager.appSettings.logSavePath
+    /// Either receiver may be recording to the folder.
+    readonly property list<GPSReceiverRecorder> _recorders: [root.receiver.recorder, QGroundControl.gpsManager.receiver.recorder, QGroundControl.gpsManager.positionReceiver.recorder]
     /// Counts changes of the folder.
     property int _revision: 0
     readonly property list<string> _files: root._filesAt(root._revision)
@@ -23,10 +25,8 @@ QGCGroupBox {
         return QGCFileDialogController.getFiles(root.directory, ["GNSS-*.gnss"]).reverse()
     }
 
-    /// Either receiver may be recording to the file.
     function _recording(file: string): bool {
-        const manager = QGroundControl.gpsManager
-        return [root.receiver.recorder, manager.receiver.recorder, manager.positionReceiver.recorder].some(recorder => recorder.active && recorder.filePath.endsWith(file))
+        return root._recorders.some(recorder => recorder.active && recorder.filePath.endsWith(file))
     }
 
     function _remove(file: string) {
@@ -68,8 +68,9 @@ QGCGroupBox {
                 elide: Text.ElideMiddle
             }
 
-            QGCButton {
+            GPSButton {
                 objectName: "gpsDeleteRecording"
+                Layout.fillWidth: false
                 text: qsTr("Delete")
                 enabled: !root._recording(row.modelData)
                 onClicked: QGroundControl.showMessageDialog(root, qsTr("Delete Recording"), qsTr("Delete the recording “%1”?").arg(row.modelData), Dialog.Ok | Dialog.Cancel,
@@ -78,9 +79,21 @@ QGCGroupBox {
         }
     }
 
-    Connections {
-        target: root.receiver.recorder
+    Repeater {
+        model: root._recorders
 
-        function onChanged() { root._revision++ }
+        Item {
+            id: watcher
+
+            required property GPSReceiverRecorder modelData
+
+            visible: false
+
+            Connections {
+                target: watcher.modelData
+
+                function onChanged() { root._revision++ }
+            }
+        }
     }
 }

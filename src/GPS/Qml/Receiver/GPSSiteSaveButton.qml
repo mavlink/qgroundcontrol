@@ -2,13 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
+import QGroundControl.GPS
 
 /// A new name saves immediately. Replacing a site asks first, and again if what would be saved or replaced changes.
-QGCButton {
+GPSButton {
     id: root
 
     required property RTKSettings settings
@@ -41,10 +41,6 @@ QGCButton {
             })
     }
 
-    Layout.fillWidth: true
-    Layout.minimumWidth: 0
-    wrapMode: Text.Wrap
-    focusPolicy: Qt.StrongFocus
     text: replacing ? qsTr("Replace Site") : survey ? qsTr("Save Survey Position") : qsTr("Save Site")
     enabled: !full && (survey || siteName.trim().length > 0)
     onVisibleChanged: if (!visible) invalidateConfirmation()

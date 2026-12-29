@@ -8,9 +8,12 @@
 #include <QtNetwork/QUdpSocket>
 
 #include "GPSCancellation.h"
+#include "GPSDriver.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "Transport/Support/UnreachableProxy.h"
 #include "Transport/Support/UnusedUdpPort.h"
 #include "UDPGPSTransport.h"
+#include "UdpPeer.h"
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
@@ -71,6 +74,53 @@ void UDPGPSTransportTest::_receivesSelectedSender()
     QByteArray received;
     QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$GPGGA,1*00\r\n"), TestTimeout::mediumMs());
     QCOMPARE(readAll(transport, 0ms), QByteArray());
+
+    // A busy second sender cannot keep the caller inside a single read.
+    for (int i = 0; i < UdpDrainBudget::MAX_DATAGRAMS; ++i) {
+        QCOMPARE(second.writeDatagram("ignored", QHostAddress::LocalHost, port), 7);
+    }
+    QCOMPARE(first.writeDatagram("next", QHostAddress::LocalHost, port), 4);
+    QCOMPARE(readAll(transport, POLL), QByteArray());
+    received.clear();
+    QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("next"), TestTimeout::mediumMs());
+}
+
+void UDPGPSTransportTest::_backlogKeepsSenderAndReceipt()
+{
+    GPSCancelSource stop;
+    quint16 port = 0;
+    constexpr auto idle = 50ms;
+    const auto transport = _openUnusedPort(port, stop.token(), idle);
+    QVERIFY(transport);
+    QUdpSocket first;
+    QUdpSocket second;
+    QCOMPARE(first.writeDatagram("a", QHostAddress::LocalHost, port), 1);
+    // The last competing packet and the selected sender's next packet fall beyond the drain budget.
+    for (int i = 0; i < UdpDrainBudget::MAX_DATAGRAMS; ++i) {
+        QCOMPARE(second.writeDatagram("b", QHostAddress::LocalHost, port), 1);
+    }
+    QCOMPARE(first.writeDatagram("c", QHostAddress::LocalHost, port), 1);
+
+    std::array<uint8_t, 1> buffer{};
+    const auto initial = transport->read(buffer, POLL);
+    QCOMPARE(initial.bytesRead, 1);
+    QVERIFY(initial.receivedAtUs.value_or(0) > 0);
+    QCOMPARE(buffer.front(), 'a');
+    const auto drainedAt = MonotonicClock::nowUs();
+    QTRY_VERIFY_WITH_TIMEOUT(!MonotonicClock::fresh(drainedAt, MonotonicClock::nowUs(), idle), TestTimeout::mediumMs());
+    const auto next = transport->read(buffer, POLL);
+    QCOMPARE(next.bytesRead, 1);
+    QCOMPARE(buffer.front(), 'c');
+    QVERIFY(!next.discontinuity);
+    QCOMPARE(next.receivedAtUs, initial.receivedAtUs);
+
+    // A new datagram after the backlog empties can take over.
+    QCOMPARE(second.writeDatagram("d", QHostAddress::LocalHost, port), 1);
+    const auto replacement = transport->read(buffer, POLL);
+    QCOMPARE(replacement.bytesRead, 1);
+    QCOMPARE(buffer.front(), 'd');
+    QVERIFY(replacement.discontinuity);
+    QVERIFY(replacement.receivedAtUs > drainedAt);
 }
 
 void UDPGPSTransportTest::_receivesIPv6Sender()
@@ -106,6 +156,32 @@ void UDPGPSTransportTest::_idleSenderIsReplaced()
     QTRY_COMPARE_WITH_TIMEOUT((received += readAll(transport, POLL), received), QByteArray("$partial"), TestTimeout::mediumMs());
     // Once the selected sender is idle, another sender takes over without inheriting its bytes.
     QTRY_VERIFY_WITH_TIMEOUT(second.writeDatagram("$next", QHostAddress::LocalHost, port) == 5 && readAll(transport, POLL).endsWith("$next"), TestTimeout::mediumMs());
+}
+
+void UDPGPSTransportTest::_senderChangeResetsDecoder()
+{
+    GPSCancelSource stop;
+    quint16 port = 0;
+    const auto transport = _openUnusedPort(port, stop.token(), 0ms);
+    QVERIFY(transport);
+    QUdpSocket first;
+    QUdpSocket second;
+    QList<GPSPositionReport> positions;
+    GPSDriverSinks sinks;
+    sinks.onPosition = [&](const auto& report) { positions.append(report); };
+    GPSDriver driver(GPSType::passive, *transport, {}, sinks);
+    QVERIFY(driver.configure());
+    const auto feed = [&](QUdpSocket& sender, const QByteArray& bytes) {
+        QCOMPARE(sender.writeDatagram(bytes, QHostAddress::LocalHost, port), bytes.size());
+        QVERIFY(QTest::qWaitFor([&] { return driver.receiveOutcome(POLL).liveness != GPSReceiveLiveness::Idle; }, TestTimeout::mediumMs()));
+    };
+    const auto sentence = nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+    feed(first, nmeaBytes("GPHDT,42.0,T") + sentence.first(22));
+    feed(second, sentence.sliced(22));
+    QVERIFY(positions.isEmpty());
+    feed(second, sentence);
+    QCOMPARE(positions.size(), 1);
+    QVERIFY(qIsNaN(positions.first().navigation.headingDegrees));
 }
 
 void UDPGPSTransportTest::_receiveOnlyLink()

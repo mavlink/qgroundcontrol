@@ -64,6 +64,7 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     connect(_receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateBaseStart);
     connect(_receiver, &GPSReceiver::errorMessageChanged, this, &GPSManager::_updateBaseStart);
     connect(_receiver, &GPSReceiver::configurationChanged, this, &GPSManager::_updateBaseStart);
+    connect(_receiver->facts(), &FactGroup::telemetryAvailableChanged, this, &GPSManager::_updateBaseStart);
     for (GPSReceiver* const receiver : {_receiver, _positionReceiver}) {
         connect(receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateNtripReceiver);
     }

@@ -75,7 +75,7 @@ Select **Disconnect** to stop streaming and edit the server settings.
 | **Server port** | Caster port (default 2101) |
 | **Username** and **Password** | Your account details if the caster requires a login |
 | **Use TLS encryption** | Enable TLS when the caster supports it to protect your login and position reports. |
-| **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
+| **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate, even if the certificate names another host. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
 | **Connect only with a vehicle** | Wait for a live vehicle, or a GNSS receiver with [Send corrections to this receiver](gnss_receiver.md#send_corrections) turned on, before streaming. QGC keeps the stream open for 10 seconds after the last one disconnects so a brief interruption can recover. |
 
 Enter an IPv6 address with or without brackets, for example `2001:db8::1`.
@@ -103,8 +103,8 @@ Each entry shows the details the caster provides, including carrier frequencies,
 QGC warns about incompatible formats and unsupported Digest authentication.
 You can still select a stream if the listing is out of date.
 
-QGC stops retrying if the caster redirects the request or cannot find the requested stream.
-If the stream previously delivered corrections, QGC retries it in case it is temporarily offline.
+QGC stops retrying if the caster rejects your login, refuses or redirects the request, or cannot find the requested stream, or if its certificate is not accepted.
+If the stream previously delivered corrections, QGC keeps retrying in these cases too, because the caster may only be unavailable for a while.
 QGC also stops after 100 failed retries in a row, unless it has received corrections since you started the connection.
 
 ## Saved casters
@@ -125,7 +125,7 @@ Replacing or deleting the active backup returns QGC to the primary caster, even 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mountpoint.
 **Saved Casters** identifies the connected backup even when you select a different profile to preview.
-The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
+The primary fields stay unchanged. Select **Return to Primary Caster** to try the primary caster again.
 
 When a caster asks QGC to wait before retrying, QGC remembers that delay for up to five minutes.
 The delay applies to all profiles that share the same host, port, and TLS mode, including other mountpoints.
@@ -137,17 +137,18 @@ The panel also warns when no backup is available.
 QGC skips profiles that match the primary connection, incomplete profiles, and profiles that allow a self-signed certificate without a saved pin.
 For identical backup connections, QGC uses the first profile in the list. Different accounts and mountpoints remain separate choices.
 To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
-If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
+If the primary caster rejects your login before it has delivered corrections, QGC stops so you can correct it. QGC skips a backup that does so until you update that profile or reconnect.
 
 ## GGA position reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
 If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
 When both the ellipsoid height and the height above mean sea level are available, QGroundControl reports their difference as the signed geoid separation.
-Otherwise, it leaves the geoid separation field empty.
+Otherwise, it uses the EGM96 geoid model, which is accurate to about a meter.
+For the position of this device, the report has a satellite count and a normal fix only when the device lists the satellites it uses, as Android does. Otherwise the fix is marked as estimated, which some casters refuse.
 If a combined GNS report corrects the satellite count for the current position, subsequent GGA reports use that count.
 The correction does not extend the lifetime of the position.
-The connection can wait for a position without reconnecting. After the first GGA, the caster has two minutes to start sending data.
+The connection can wait for a position without reconnecting. If a position is already known, QGC also sends it with the connection request to casters that use NTRIP version 2. After the first GGA, the caster has two minutes to start sending data.
 Once data arrives, the normal 30-second timeout for valid corrections applies.
 
 ## NTRIP message filter
@@ -195,7 +196,10 @@ If corrections arrive with no eligible vehicle link, **Corrections Status** warn
 Corrections may use up to 80% of a serial link's baud rate, which leaves room for vehicle commands.
 If they need more, QGC skips some rounds of satellite observations on that link and always sends the base station's position. **Corrections Status** then names the slowest link and the toolbar GNSS indicator turns orange.
 Vehicles still get current corrections, but less often. For the full rate, use a faster link, or a correction stream with fewer messages or a lower rate.
-The warning uses the average rate over 10 seconds and the baud rate set for the link. QGC cannot tell when a radio's over-the-air rate is lower, or when a network link is too slow.
+The warning uses the average rate over 10 seconds and the baud rate set for the link.
+
+QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, slow TCP links, and slow Bluetooth connections. **Corrections Status** names the link if this keeps happening.
+QGC cannot tell when a UDP link is too slow, or when the serial side of a Bluetooth module is. Some modules discard what they cannot pass on, including vehicle commands. Set the module's baud rate well above the correction data rate, for example to 115200.
 
 QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
 Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.

@@ -6,6 +6,7 @@
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QThread>
+#include <QtCore/QtMath>
 
 #include "AppMessages.h"
 #include "AutoPilotPlugin.h"
@@ -499,6 +500,11 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMo
     follow_target.vel[0] = static_cast<float>(motionReport.vxMetersPerSec);
     follow_target.vel[1] = static_cast<float>(motionReport.vyMetersPerSec);
     follow_target.vel[2] = static_cast<float>(motionReport.vzMetersPerSec);
+    if (qIsFinite(motionReport.headingDegrees)) {
+        // Level target with yaw clockwise from north. Zero rates indicate unknown angular velocity.
+        mavlink_euler_to_quaternion(0, 0, qDegreesToRadians(static_cast<float>(motionReport.headingDegrees)), follow_target.attitude_q);
+        follow_target.est_capabilities |= FOLLOW_TARGET_CAP_FLAGS_ATT_RATES;
+    }
 
     mavlink_message_t message{};
     mavlink_msg_follow_target_encode_chan(

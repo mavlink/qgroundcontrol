@@ -1200,6 +1200,18 @@ void lateOptionalValsetReply(GPSTestClock& clock)
     }
 }
 
+/// Setup rides out replies that take much longer than usual, as while the receiver computes a navigation update.
+void slowReplies(GPSTestClock& clock)
+{
+    for (const auto preset : {UBXReceiverModel::Receiver::F9P, UBXReceiverModel::Receiver::M8PBase}) {
+        ProfileBench bench(clock, preset);
+        bench.receiver.model.replyDelay = 800ms;
+        QVERIFY2(bench.configure(), qPrintable(bench.runtime.errorDetail()));
+        QVERIFY(bench.runtime.receiverReady());
+        QVERIFY(bench.log.warnings().empty());
+    }
+}
+
 /// An ACK and a NAK of one command decoded from the same read reject it: the NAK stands, whichever came first.
 void acknowledgedAndRejectedInOneRead(GPSTestClock& clock)
 {
@@ -1723,6 +1735,20 @@ void independentNavigation(GPSTestClock& clock)
     }
 }
 
+void invalidPosition(GPSTestClock& clock)
+{
+    for (const bool invalid : {false, true}) {
+        NavigationDecoder decoder(clock);
+        auto pvt = ubxFix3D();
+        pvt[78] = invalid ? 0x01 : 0;
+        decoder->consume(ubxFrame(Msg::NAV_PVT.value(), pvt));
+        decoder->consume(endEpoch(0));
+        QCOMPARE(decoder.count<GPSDecodedPosition>(), 1);
+        QCOMPARE(std::isnan(decoder.position.navigation.latitudeDegrees), invalid);
+        QCOMPARE(std::isnan(decoder.position.navigation.horizontalAccuracyMeters), invalid);
+    }
+}
+
 void independentSurvey(GPSTestClock& clock)
 {
     NavigationDecoder decoder(clock);
@@ -1999,6 +2025,8 @@ void silentIdleZed(GPSTestClock& clock)
         QVERIFY(!inspection.duration && !inspection.meanAccuracyMeters && !inspection.limits);
         QVERIFY(!f.driver.receiverReady());
         if (idle) {
+            // It stays silent once the time mode is off, before the survey starts.
+            model.surveyReplies = {SurveyReply::Silent};
             QVERIFY(f.configure());
             QCOMPARE(model.starts, 1);
         } else {
@@ -2133,6 +2161,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"optional-command-write-evidence", optionalCommandWriteEvidence},
     {"legacy-rtcm-activation", legacyRTCMActivation},
     {"late-optional-valset-reply", lateOptionalValsetReply},
+    {"slow-replies", slowReplies},
     {"acknowledged-and-rejected-in-one-read", acknowledgedAndRejectedInOneRead},
     {"rejected-optional-batch", rejectedOptionalBatch},
     {"legacy-rtcm-rate-polls", legacyRTCMRatePolls},
@@ -2171,6 +2200,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"fixture-sequences", independentSequences},
     {"fixture-integrity", independentIntegrity},
     {"fixture-navigation", independentNavigation},
+    {"invalid-position", invalidPosition},
     {"fixture-survey", independentSurvey},
     {"fixture-base-commands", independentBaseCommands},
     {"fixture-navigation-epochs", navigationEpochs},
@@ -2314,7 +2344,7 @@ void UBXProtocolTest::_fixedBaseReadback()
     const uint64_t started = clock.nowUs();
     QCOMPARE(f.configure(), !transportFailure);
     QVERIFY(!model.gnssRestartedAt);
-    QVERIFY(std::chrono::microseconds(clock.nowUs() - started) < 1s);
+    QVERIFY(std::chrono::microseconds(clock.nowUs() - started) < UBX::Plan::REPLY_TIMEOUT + 1s);
     QVERIFY(std::ranges::find(f.evidence(), QByteArray("UBX-NAV-PVT own position"), &GPSConfigurationEvidence::command) == f.evidence().end());
     const auto status = f.receiver.log.latest<GPSSurveyReport>();
     QCOMPARE(status.isComplete(), !transportFailure);

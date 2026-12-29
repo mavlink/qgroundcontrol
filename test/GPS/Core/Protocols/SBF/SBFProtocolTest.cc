@@ -124,11 +124,18 @@ void epochMetadata(GPSTestClock& clock)
     QCOMPARE(fixes.back().navigation.satellitesUsed, 0);
     QCOMPARE(fixes.back().navigation.fixType, GPSPositionReport::FixType::Fix3D);
     fix.mode = 3;  // Fixed location, as a base with an entered position reports.
-    (void) sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 3500));
+    const auto held = sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 3500);
+    (void) sbf->consume(held);
     QCOMPARE(sbf.position.navigation.fixType, GPSPositionReport::FixType::Static);
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), UINT32_MAX)), GPSReceiveUpdates{});
     QCOMPARE(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 4000, UINT16_MAX)), GPSReceiveUpdates{});
     QCOMPARE(sbf.reports<GPSDecodedPosition>().size(), 3);
+    // An earlier time is a late block at first, then a receiver that set its clock back.
+    const auto earlier = sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes(fix), 500);
+    QVERIFY(!sbf->consume(earlier).testFlag(GPSReceiveUpdate::Position));
+    clock.advanceBy(5s);
+    QVERIFY(!sbf->consume(held).testFlag(GPSReceiveUpdate::Position));
+    QVERIFY(sbf->consume(earlier).testFlag(GPSReceiveUpdate::Position));
 }
 
 void invalidCoordinates(GPSTestClock& clock)

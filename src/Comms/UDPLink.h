@@ -149,6 +149,7 @@ private slots:
 private:
     const UDPConfiguration* _udpConfig = nullptr;
     QUdpSocket* _socket = nullptr;
+    bool _drainScheduled = false;
     QGCMutex _sessionTargetsMutex;
     QList<std::shared_ptr<UDPClient>> _sessionTargets QGC_GUARDED_BY(_sessionTargetsMutex);
     std::atomic<bool> _isConnected{false};

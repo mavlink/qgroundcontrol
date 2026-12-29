@@ -47,7 +47,12 @@ AnalyzePage {
             /// Keeps the satellites in view while the page takes its layout, until the user scrolls.
             property bool _followsSatellites: root.showSatellites
             readonly property gpsSolutionReading _reading: page._readingAt(page.tick, page.cursorAgo)
-            readonly property real _metersFactor: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(1)
+            readonly property real _metersFactor: page._metersFactorFor(QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString)
+
+            /// Passing the unit's name makes a binding follow a change of units.
+            function _metersFactorFor(unit: string): real {
+                return QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(1)
+            }
 
             function _scrollToSatellites(): void {
                 if (page._followsSatellites && satellites.visible) {
@@ -90,6 +95,8 @@ AnalyzePage {
             contentHeight: content.height
             clip: true
             onMovementStarted: page._followsSatellites = false
+            onSecondsChanged: page.cursorAgo = -1
+            onReceiverChanged: page.cursorAgo = -1
             onHeightChanged: page._scrollToSatellites()
             onContentHeightChanged: page._scrollToSatellites()
 
@@ -135,8 +142,9 @@ AnalyzePage {
                         onActivated: index => currentIndex = index
                     }
 
-                    QGCButton {
+                    GPSButton {
                         objectName: "gnssClearHistory"
+                        Layout.fillWidth: false
                         text: qsTr("Clear")
                         enabled: !page.history.empty
                         onClicked: page.history.clear()

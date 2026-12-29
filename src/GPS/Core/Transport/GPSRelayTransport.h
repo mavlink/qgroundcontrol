@@ -4,6 +4,8 @@
 #include <functional>
 #include <memory>
 
+#include <QtCore/QObject>
+
 #include "GPSDeviceTransport.h"
 
 class GPSRelayDevice;
@@ -23,6 +25,7 @@ public:
     [[nodiscard]] static std::function<std::unique_ptr<GPSTransport>(GPSCancelToken)> factory(std::shared_ptr<GPSRelayDevice> device, std::chrono::milliseconds openTimeout);
 
     GPSOpenResult open() override;
+    bool queueCorrection(QByteArrayView bytes, QDeadlineTimer deadline) override;
     bool fatalError() const override;
 
     unsigned fixedBaudrate() const override { return BRIDGE_BAUDRATE; }
@@ -37,6 +40,8 @@ protected:
 private:
     const std::shared_ptr<GPSRelayDevice> _device;
     const std::chrono::milliseconds _openTimeout;
+    /// Ends the connection to _device, which the link can keep longer.
+    QObject _context;
 
     static constexpr std::chrono::milliseconds WRITE_TIMEOUT{5000};
 };

@@ -119,6 +119,7 @@ void BluetoothClassicWorker::_writeClassicData(const QByteArray& data)
         totalBytesWritten += bytesWritten;
     }
 
+    _posted.setDeviceBytes(_socket->bytesToWrite());
     emit dataSent(data.first(totalBytesWritten));
 }
 
@@ -143,6 +144,7 @@ void BluetoothClassicWorker::_onSocketDisconnected()
 {
     qCDebug(BluetoothClassicWorkerLog) << "Socket disconnected from device:" << _device.name();
     _connected = false;
+    _posted.setDeviceBytes(0);
     _connectionPending = false;
     emit disconnected();
 }
@@ -163,6 +165,7 @@ void BluetoothClassicWorker::_onSocketReadyRead()
 void BluetoothClassicWorker::_onSocketBytesWritten(qint64 bytes)
 {
     qCDebug(BluetoothClassicWorkerVerboseLog) << _device.name() << "Wrote" << bytes << "bytes";
+    _posted.setDeviceBytes(_socket ? _socket->bytesToWrite() : 0);
     emit bytesWritten(bytes);
 }
 

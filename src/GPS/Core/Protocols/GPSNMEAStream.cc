@@ -11,30 +11,6 @@
 #include "GPSProtocolMath.h"
 #include "NMEASentence.h"
 
-namespace {
-
-void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoch& epoch, GPSDecodeContext& context)
-{
-    report.navigation.latitudeDegrees = epoch.latitude;
-    report.navigation.longitudeDegrees = epoch.longitude;
-    report.navigation.altitudeMslMeters = epoch.altitudeMslMeters.value_or(std::numeric_limits<double>::quiet_NaN());
-    report.navigation.altitudeEllipsoidMeters = epoch.altitudeEllipsoidMeters().value_or(std::numeric_limits<double>::quiet_NaN());
-    report.navigation.horizontalDop = static_cast<float>(epoch.horizontalDop.value_or(NAN));
-    report.navigation.verticalDop = static_cast<float>(epoch.verticalDop.value_or(NAN));
-    report.navigation.horizontalAccuracyMeters = static_cast<float>(epoch.horizontalAccuracyMeters.value_or(NAN));
-    report.navigation.verticalAccuracyMeters = static_cast<float>(epoch.verticalAccuracyMeters.value_or(NAN));
-    report.navigation.satellitesUsed = gpsSatellitesUsed(epoch.satellitesUsed);
-    report.navigation.correctionAge = epoch.correctionAgeSeconds ? std::optional(GPSCorrectionAge::exactly(*epoch.correctionAgeSeconds)) : std::nullopt;
-    report.navigation.fixType = epoch.fixQuality;
-    report.navigation.timestampUs = epoch.positionReceivedAtUs;
-    report.navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));
-    report.navigation.courseRadians = epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
-    report.velocityValid = epoch.speedMetersPerSecond || epoch.courseDegrees;
-    context.publishSatelliteUsage(report.navigation.satellitesUsed);
-}
-
-}  // namespace
-
 GPSNMEAStream::GPSNMEAStream(Navigation navigation)
     : _navigation(navigation)
 {}
@@ -51,7 +27,7 @@ void GPSNMEAStream::reset(GPSStreamDemux& stream)
 GPSReceiveUpdates GPSNMEAStream::_decodeRTCM(const GPSFrame& frame, GPSDecodeContext& context)
 {
     if (_rtcmEnabled) {
-        context.publishRTCM(frame.bytes);
+        context.publishRTCM(frame);
     }
     return {};
 }
@@ -101,10 +77,10 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed), update->epoch.positionReceivedAtUs);
     } else {
         if (update->preceding) {
-            applyNavigationEpoch(_position, *update->preceding, context);
+            _applyNavigationEpoch(*update->preceding, context);
             context.publishPosition(_position);
         }
-        applyNavigationEpoch(_position, update->epoch, context);
+        _applyNavigationEpoch(update->epoch, context);
         updates |= GPSReceiveUpdate::Position;
     }
     return updates;
@@ -146,4 +122,27 @@ void GPSNMEAStream::_publishSatellites(GPSDecodeContext& context)
     if (!_pendingSatellites.isEmpty()) {
         context.publishSatellites({.fullSnapshot = false, .constellations = std::move(_pendingSatellites)});
     }
+}
+
+void GPSNMEAStream::_applyNavigationEpoch(const NMEA::NavigationEpoch& epoch, GPSDecodeContext& context)
+{
+    constexpr double UNKNOWN = std::numeric_limits<double>::quiet_NaN();
+    GPSNavigationValues& navigation = _position.navigation;
+    navigation.latitudeDegrees = epoch.latitude;
+    navigation.longitudeDegrees = epoch.longitude;
+    const bool ellipsoidal = _zeroSeparationIsEllipsoidal && epoch.geoidSeparationMeters == 0.0;
+    navigation.altitudeMslMeters = ellipsoidal ? UNKNOWN : epoch.altitudeMslMeters.value_or(UNKNOWN);
+    navigation.altitudeEllipsoidMeters = epoch.altitudeEllipsoidMeters().value_or(UNKNOWN);
+    navigation.horizontalDop = static_cast<float>(epoch.horizontalDop.value_or(NAN));
+    navigation.verticalDop = static_cast<float>(epoch.verticalDop.value_or(NAN));
+    navigation.horizontalAccuracyMeters = static_cast<float>(epoch.horizontalAccuracyMeters.value_or(NAN));
+    navigation.verticalAccuracyMeters = static_cast<float>(epoch.verticalAccuracyMeters.value_or(NAN));
+    navigation.satellitesUsed = gpsSatellitesUsed(epoch.satellitesUsed);
+    navigation.correctionAge = epoch.correctionAgeSeconds ? std::optional(GPSCorrectionAge::exactly(*epoch.correctionAgeSeconds)) : std::nullopt;
+    navigation.fixType = epoch.fixQuality;
+    navigation.timestampUs = epoch.positionReceivedAtUs;
+    navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));
+    navigation.courseRadians = epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
+    _position.velocityValid = epoch.speedMetersPerSecond || epoch.courseDegrees;
+    context.publishSatelliteUsage(navigation.satellitesUsed);
 }

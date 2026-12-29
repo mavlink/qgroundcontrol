@@ -107,6 +107,8 @@ private:
         Additions additions;
         Additions followers;
         bool hasFix = false;
+        /// As the epoch's latest GSA reported.
+        bool twoDimensional = false;
         bool published = false;
         Loss loss = Loss::None;
 

@@ -11,7 +11,7 @@ struct ScriptedCorrectionLink
     int rejectAt = 0;
     QList<GPSRTCMPacket> attempts{};
     QString name{};
-    qint32 baud = 0;
+    RTCMLinkLimiter::Load load{};
 
     RTCMMAVLink::Output output()
     {
@@ -22,7 +22,7 @@ struct ScriptedCorrectionLink
                     },
                 .vehicles = vehicles,
                 .linkName = name,
-                .baud = baud,
+                .load = load,
                 .link = this};
     }
 };

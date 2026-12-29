@@ -6,7 +6,7 @@
 #include <QtCore/QDateTime>
 #include <QtPositioning/QGeoCoordinate>
 
-#include "GPSProtocolMath.h"
+#include "CoordinateUnits.h"
 #include "Geodesy.h"
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
@@ -132,7 +132,7 @@ void VehicleGPSFactGroup::_handleGpsRaw(const mavlink_message_t& message)
 {
     const auto update = [this](const auto& raw) {
         QGeoPositionInfo position;
-        position.setCoordinate(QGeoCoordinate(GPSProtocolMath::degreesFromE7(raw.lat), GPSProtocolMath::degreesFromE7(raw.lon), raw.alt / 1000.0));
+        position.setCoordinate(QGeoCoordinate(CoordinateUnits::degreesFromE7(raw.lat), CoordinateUnits::degreesFromE7(raw.lon), CoordinateUnits::metersFromMillimeters(raw.alt)));
         if (raw.h_acc != 0) {
             position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, raw.h_acc / 1000.0);
         }
@@ -165,7 +165,7 @@ void VehicleGPSFactGroup::_handleHighLatency(const mavlink_message_t& message)
     mavlink_msg_high_latency_decode(&message, &highLatency);
 
     QGeoPositionInfo position;
-    position.setCoordinate(QGeoCoordinate(GPSProtocolMath::degreesFromE7(highLatency.latitude), GPSProtocolMath::degreesFromE7(highLatency.longitude), highLatency.altitude_amsl));
+    position.setCoordinate(QGeoCoordinate(CoordinateUnits::degreesFromE7(highLatency.latitude), CoordinateUnits::degreesFromE7(highLatency.longitude), highLatency.altitude_amsl));
     _updateFix(highLatency.gps_fix_type, highLatency.gps_nsat, qQNaN(), qQNaN(), qQNaN(), qQNaN());
     _reportPosition(position, highLatency.gps_fix_type);
 }
@@ -176,7 +176,7 @@ void VehicleGPSFactGroup::_handleHighLatency2(const mavlink_message_t& message)
     mavlink_msg_high_latency2_decode(&message, &highLatency2);
 
     QGeoPositionInfo position;
-    position.setCoordinate(QGeoCoordinate(GPSProtocolMath::degreesFromE7(highLatency2.latitude), GPSProtocolMath::degreesFromE7(highLatency2.longitude), highLatency2.altitude));
+    position.setCoordinate(QGeoCoordinate(CoordinateUnits::degreesFromE7(highLatency2.latitude), CoordinateUnits::degreesFromE7(highLatency2.longitude), highLatency2.altitude));
     if (highLatency2.eph != UINT8_MAX) {
         position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, highLatency2.eph / 10.0);
     }

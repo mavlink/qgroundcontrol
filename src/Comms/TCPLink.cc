@@ -3,9 +3,11 @@
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtNetwork/QHostInfo>
+#include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QTcpSocket>
 
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkClient.h"
 #include "QGCNetworkHelper.h"
 
 QGC_LOGGING_CATEGORY(TCPLinkLog, "Comms.TCPLink")
@@ -14,6 +16,8 @@ namespace {
 
 constexpr int CONNECT_TIMEOUT_MS = 3000;
 constexpr int TYPE_OF_SERVICE = 32;  // Set ToS to priority for low delay
+/// Ample for MAVLink. A larger buffer would hide how far behind a slow connection is, and hold up commands.
+constexpr int SEND_BUFFER_BYTES = 8 * 1024;
 
 }  // namespace
 
@@ -117,18 +121,16 @@ void TCPWorker::setupSocket()
         _socket = new QTcpSocket(this);
     }
 
-    _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
-    _socket->setSocketOption(QAbstractSocket::TypeOfServiceOption, TYPE_OF_SERVICE);
+    // Vehicles are reached directly, not through the system proxy that QGC uses for web requests
+    _socket->setProxy(QNetworkProxy::NoProxy);
 
     (void) connect(_socket, &QTcpSocket::connected, this, &TCPWorker::_onSocketConnected);
     (void) connect(_socket, &QTcpSocket::disconnected, this, &TCPWorker::_onSocketDisconnected);
     (void) connect(_socket, &QTcpSocket::readyRead, this, &TCPWorker::_onSocketReadyRead);
+    (void) connect(_socket, &QTcpSocket::bytesWritten, this, &TCPWorker::_updateBytesToWrite);
     (void) connect(_socket, &QTcpSocket::errorOccurred, this, &TCPWorker::_onSocketErrorOccurred);
 
     if (TCPLinkLog().isDebugEnabled()) {
-        // (void) connect(_socket, &QTcpSocket::bytesWritten, this, &TCPWorker::_onSocketBytesWritten);
-
         (void) connect(_socket, &QTcpSocket::stateChanged, this, [](QTcpSocket::SocketState state) { qCDebug(TCPLinkLog) << "TCP State Changed:" << state; });
 
         (void) connect(
@@ -207,12 +209,20 @@ void TCPWorker::writeData(const QByteArray& data)
         totalBytesWritten += bytesWritten;
     }
 
+    _updateBytesToWrite();
     emit dataSent(data.first(totalBytesWritten));
 }
 
 void TCPWorker::_onSocketConnected()
 {
     qCDebug(TCPLinkLog) << "Socket connected:" << _config->host() << _config->port();
+
+    // Qt ignores options set before the connection
+    _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    _socket->setSocketOption(QAbstractSocket::TypeOfServiceOption, TYPE_OF_SERVICE);
+    _socket->setSocketOption(QAbstractSocket::SendBufferSizeSocketOption, SEND_BUFFER_BYTES);
+    QGCNetworkHelper::enableTcpKeepAlive(*_socket);
+
     _isConnected = true;
     _errorEmitted = false;
     emit connected();
@@ -222,6 +232,7 @@ void TCPWorker::_onSocketDisconnected()
 {
     qCDebug(TCPLinkLog) << "Socket disconnected:" << _config->host() << _config->port();
     _isConnected = false;
+    _posted.setDeviceBytes(0);
     _errorEmitted = false;
     emit disconnected();
 }
@@ -234,9 +245,9 @@ void TCPWorker::_onSocketReadyRead()
     }
 }
 
-void TCPWorker::_onSocketBytesWritten(qint64 bytes)
+void TCPWorker::_updateBytesToWrite()
 {
-    qCDebug(TCPLinkLog) << _config->host() << "Wrote" << bytes << "bytes";
+    _posted.setDeviceBytes(_socket->bytesToWrite());
 }
 
 void TCPWorker::_onSocketErrorOccurred(QAbstractSocket::SocketError socketError)
@@ -295,6 +306,11 @@ bool TCPLink::isConnected() const
     return _worker && _worker->isConnected();
 }
 
+qint64 TCPLink::bytesToWrite() const
+{
+    return _worker ? _worker->bytesToWrite() : 0;
+}
+
 bool TCPLink::_connect()
 {
     return QMetaObject::invokeMethod(_worker, "connectToHost", Qt::QueuedConnection);
@@ -338,7 +354,9 @@ void TCPLink::_onDataSent(const QByteArray& data)
 
 void TCPLink::_writeBytes(const QByteArray& bytes)
 {
-    (void) QMetaObject::invokeMethod(_worker, "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
+    if (_worker) {
+        _worker->postData(bytes);
+    }
 }
 
 bool TCPLink::isSecureConnection() const

@@ -1452,6 +1452,9 @@ void MockLink::_handleIncomingMavlinkMsg(const mavlink_message_t& msg)
     case MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE:
         _handleRCChannelsOverride(msg);
         break;
+    case MAVLINK_MSG_ID_GPS_RTCM_DATA:
+        _mockLinkRTK.handleMessage(msg, _runningTime.elapsed());
+        break;
     case MAVLINK_MSG_ID_LOG_REQUEST_LIST:
         _handleLogRequestList(msg);
         break;
@@ -2706,12 +2709,13 @@ void MockLink::_sendGpsRawInt()
     (void) mavlink_msg_gps_raw_int_pack_chan(
         _vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
         _gpsRawIntTimeTick++,  // time since boot
-        GPS_FIX_TYPE_3D_FIX, static_cast<int32_t>(_vehicleLatitude * 1E7), static_cast<int32_t>(_vehicleLongitude * 1E7), static_cast<int32_t>(_vehicleAltitudeAMSL * 1000),
-        3 * 100,               // hdop
-        3 * 100,               // vdop
-        UINT16_MAX,            // velocity not known
-        UINT16_MAX,            // course over ground not known
-        8,                     // satellites visible
+        _mockLinkRTK.fixType(_runningTime.elapsed()), static_cast<int32_t>(_vehicleLatitude * 1E7), static_cast<int32_t>(_vehicleLongitude * 1E7),
+        static_cast<int32_t>(_vehicleAltitudeAMSL * 1000),
+        3 * 100,     // hdop
+        3 * 100,     // vdop
+        UINT16_MAX,  // velocity not known
+        UINT16_MAX,  // course over ground not known
+        8,           // satellites visible
         //-- Extension
         0,     // Altitude (above WGS84, EGM96 ellipsoid), in meters * 1000 (positive for up).
         0,     // Position uncertainty in meters * 1000 (positive for up).
@@ -3582,7 +3586,7 @@ void MockLink::_sendRadioStatus()
         _vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg,
         100,  // rssi: local signal strength
         100,  // remrssi: remote signal strength
-        50,   // txbuf: transmit buffer fill (%)
+        50,   // txbuf: free transmit buffer (%)
         10,   // noise: local background noise
         10,   // remnoise: remote background noise
         0,    // rxerrors

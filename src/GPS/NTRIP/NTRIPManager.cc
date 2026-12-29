@@ -25,13 +25,13 @@ bool isRetryable(NTRIPError error, bool streamServed)
     switch (error) {
     case NTRIPError::InvalidStream:
     case NTRIPError::InvalidMountpoint:
-        // A previously working mountpoint may only be offline. Repeated requests for a typo can get a client banned.
-        return streamServed;
     case NTRIPError::AuthFailed:
-    case NTRIPError::InvalidConfig:
     case NTRIPError::RequestRejected:
-    // TLS failures recur the same way until the user changes the TLS settings.
     case NTRIPError::SslError:
+        // A caster that served this stream may only be offline, still hold the dropped session of a single-session
+        // account, or be out of reach behind a proxy. Repeated requests with a wrong setting can get a client banned.
+        return streamServed;
+    case NTRIPError::InvalidConfig:
         return false;
     default:
         return true;
@@ -249,6 +249,21 @@ void NTRIPManager::retryNTRIP()
     emit enableRequested();
 }
 
+void NTRIPManager::returnToPrimary()
+{
+    if (_shutdown || activeBackup().isEmpty()) {
+        return;
+    }
+    _useEnteredCaster();
+    _reconnectBackoff.reset();
+    if (_shouldWaitForVehicle() || _shouldWaitForNetwork()) {
+        _enterState(ConnectionStatus::Reconnecting);
+    } else {
+        _reconnect();
+    }
+    _publish();
+}
+
 void NTRIPManager::shutdown()
 {
     if (_shutdown) {
@@ -283,7 +298,7 @@ void NTRIPManager::_start()
     _cancelReconnect();
     _reconnectBackoff.reset();
     _correctionsDelivered = false;
-    _dispatch(_shouldWaitForVehicle() ? Event::NoVehicle : Event::StartRequested);
+    _enterState(_shouldWaitForVehicle() ? ConnectionStatus::Reconnecting : ConnectionStatus::Connecting);
     _publish();
 }
 
@@ -294,7 +309,9 @@ void NTRIPManager::_stop()
     _casters.clearRejections();
     _useEnteredCaster();
     _cancelReconnect();
-    _dispatch(Event::StopRequested);
+    if (_connectionStatus != ConnectionStatus::Disconnected) {
+        _enterState(ConnectionStatus::Disconnected);
+    }
     _publish();
 }
 
@@ -324,71 +341,6 @@ void NTRIPManager::_publishStatusMessage()
     }
 }
 
-bool NTRIPManager::_dispatch(Event ev, const QString& detail, std::chrono::milliseconds retryAfter)
-{
-    using CS = ConnectionStatus;
-
-    struct Transition
-    {
-        CS from;
-        Event event;
-        CS to;
-    };
-
-    // Every legal transition; events not listed for the current state are ignored. Entry actions are in
-    // _onEnterState().
-    static constexpr Transition kTransitions[] = {
-        // Disconnected: user or settings can kick us into Connecting.
-        {CS::Disconnected, Event::StartRequested, CS::Connecting},
-
-        // Connecting: transport handshake outcome.
-        {CS::Connecting, Event::TransportConnected, CS::Connected},
-        {CS::Connecting, Event::TransportError, CS::Reconnecting},
-        {CS::Connecting, Event::TransportFatalError, CS::Error},
-        {CS::Connecting, Event::ConfigInvalid, CS::Error},
-        {CS::Connecting, Event::StopRequested, CS::Disconnected},
-
-        // Connected: streaming; may lose link or be stopped.
-        {CS::Connected, Event::TransportError, CS::Reconnecting},
-        {CS::Connected, Event::TransportFatalError, CS::Error},
-        {CS::Connected, Event::StopRequested, CS::Disconnected},
-        {CS::Connected, Event::HotReconfigure, CS::Connecting},
-
-        // Self-transition: a transport-affecting setting changed mid-handshake. Re-runs the Connecting entry action
-        // (teardown + restart) without a state change so the in-flight attempt picks up the new config.
-        {CS::Connecting, Event::HotReconfigure, CS::Connecting},
-
-        // Reconnecting: backoff timer owns when we try again, but user/settings can short-circuit it.
-        {CS::Reconnecting, Event::ReconnectDue, CS::Connecting},
-        {CS::Reconnecting, Event::ReconnectGaveUp, CS::Error},
-        {CS::Reconnecting, Event::StopRequested, CS::Disconnected},
-        {CS::Reconnecting, Event::StartRequested, CS::Connecting},
-
-        {CS::Disconnected, Event::NoVehicle, CS::Reconnecting},
-        {CS::Error, Event::NoVehicle, CS::Reconnecting},
-        {CS::Connecting, Event::NoVehicle, CS::Reconnecting},
-        {CS::Connected, Event::NoVehicle, CS::Reconnecting},
-        {CS::Reconnecting, Event::NoVehicle, CS::Reconnecting},
-
-        // Error: user-visible fault. User retry or stop both resolve it.
-        {CS::Error, Event::StartRequested, CS::Connecting},
-        {CS::Error, Event::StopRequested, CS::Disconnected},
-    };
-
-    for (const auto& row : kTransitions) {
-        if (row.from == _connectionStatus && row.event == ev) {
-            // Automatic failover continues the same outage even when it changes the endpoint.
-            if (ev == Event::ReconnectDue && _correctionSource) {
-                _correctionSource->markInterrupted();
-            }
-            _enterState(row.to, detail, retryAfter);
-            return true;
-        }
-    }
-    qCDebug(NTRIPManagerLog) << "NTRIP event" << ev << "ignored in state" << _connectionStatus;
-    return false;
-}
-
 void NTRIPManager::_enterState(ConnectionStatus to, const QString& detail, std::chrono::milliseconds retryAfter)
 {
     const ConnectionStatus from = _connectionStatus;
@@ -397,14 +349,11 @@ void NTRIPManager::_enterState(ConnectionStatus to, const QString& detail, std::
         qCDebug(NTRIPManagerLog) << "NTRIP state" << from << "→" << to << msg;
     }
 
-    // Commit state + message before running entry actions so that a recursive
-    // _dispatch() from inside an entry action (e.g. _openSession → ConfigInvalid)
-    // observes the already-committed state, not the stale caller value.
+    // An entry action can enter another state itself, such as Error for an invalid configuration.
     _connectionStatus = to;
     _statusMessage = msg;
 
-    // Entry action runs on every dispatched transition, including self-transitions
-    // (e.g. Connecting→Connecting on HotReconfigure).
+    // Also when the state stays the same: entering Connecting again restarts the attempt with the current settings.
     _onEnterState(to, retryAfter);
 }
 
@@ -481,7 +430,7 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
         return;
     }
     if (_reconnectExhausted()) {
-        _dispatch(Event::ReconnectGaveUp, tr("Gave up after %1 reconnect attempts: %2").arg(MAX_RECONNECT_ATTEMPTS).arg(_lastFailureDetail));
+        _enterState(ConnectionStatus::Error, tr("Gave up after %1 reconnect attempts: %2").arg(MAX_RECONNECT_ATTEMPTS).arg(_lastFailureDetail));
         return;
     }
     const ExponentialBackoff beforeAttempt = _reconnectBackoff;
@@ -490,7 +439,7 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
     _reconnectTask.schedule(backoff, [this, beforeAttempt]() {
         _countdownTask.cancel();
         if (!_deferReconnect()) {
-            _dispatch(Event::ReconnectDue);
+            _reconnect();
         } else if (_reconnectWait == ReconnectWait::Network) {
             // The attempt never ran, so the next one keeps its delay.
             _reconnectBackoff = beforeAttempt;
@@ -513,8 +462,17 @@ void NTRIPManager::_cancelReconnect()
 void NTRIPManager::_resumeReconnect()
 {
     if (!_deferReconnect()) {
-        _dispatch(Event::ReconnectDue);
+        _reconnect();
     }
+}
+
+void NTRIPManager::_reconnect()
+{
+    // Automatic failover continues the same outage even when it changes the endpoint.
+    if (_correctionSource) {
+        _correctionSource->markInterrupted();
+    }
+    _enterState(ConnectionStatus::Connecting);
 }
 
 bool NTRIPManager::_deferReconnect()
@@ -567,7 +525,7 @@ void NTRIPManager::_setConnected(bool vehicle, bool receiver)
         // Keep a working stream through a short loss, without opening a new one for an absent vehicle.
         _vehicleHoldTask.schedule(VEHICLE_HOLD, [this]() {
             if (_shouldWaitForVehicle() && _reconnectWait != ReconnectWait::Vehicle) {
-                _dispatch(Event::NoVehicle);
+                _enterState(ConnectionStatus::Reconnecting);
                 _publish();
             }
         });
@@ -598,7 +556,7 @@ void NTRIPManager::_openSession()
 
     // A vehicle, network or settings change can resume the session before the retry timer fires.
     if (const auto delay = _casters.retryDelay(connection, _scheduler->nowMs()); delay.count() > 0) {
-        _dispatch(Event::TransportError, connection.endpoint(), delay);
+        _enterState(ConnectionStatus::Reconnecting, connection.endpoint(), delay);
         return;
     }
 
@@ -612,7 +570,7 @@ void NTRIPManager::_openSession()
 
     if (const QString err = connection.streamValidationError(); !err.isEmpty()) {
         qCWarning(NTRIPManagerLog) << "NTRIP config invalid:" << err << "host=" << connection.host << " port=" << connection.port;
-        _dispatch(Event::ConfigInvalid, err);
+        _enterState(ConnectionStatus::Error, err);
         return;
     }
 
@@ -669,6 +627,7 @@ void NTRIPManager::_openSession()
 
     connect(transport, &NTRIPTransport::certificatePinned, this, &NTRIPManager::_onCertificatePinned);
 
+    transport->setRequestGga(_ggaReporter.currentGga());
     transport->start();
     qCDebug(NTRIPManagerLog) << "NTRIP transport started";
 }
@@ -679,7 +638,10 @@ void NTRIPManager::_openSession()
 
 void NTRIPManager::_onTransportConnected()
 {
-    _dispatch(Event::TransportConnected);
+    if (_connectionStatus != ConnectionStatus::Connecting) {
+        return;
+    }
+    _enterState(ConnectionStatus::Connected);
     _publish();
 }
 
@@ -696,7 +658,7 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
     const bool retryable = isRetryable(code, _streamServed);
     // What is wrong with the entered caster is the user's to see; a saved caster that fails so is left out instead.
     if (!_isEnabled() || (!retryable && !_casters.savedCaster())) {
-        _dispatch(Event::TransportFatalError, detail);
+        _enterState(ConnectionStatus::Error, detail);
         _publish();
         return;
     }
@@ -710,7 +672,7 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
     const auto retryAfter = _casters.retryDelay(_casters.connection(), _scheduler->nowMs());
     const auto backoffMs = _reconnectBackoff.peek(retryAfter).count();
     qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt" << (_reconnectBackoff.attempts() + 1) << ")";
-    _dispatch(Event::TransportError, detail, retryAfter);
+    _enterState(ConnectionStatus::Reconnecting, detail, retryAfter);
     _publish();
 }
 
@@ -830,13 +792,13 @@ void NTRIPManager::_applyConfiguration()
     } else if (_reconnectWait == ReconnectWait::Vehicle) {
         _resumeReconnect();
     } else if (_shouldWaitForVehicle() && (isActive || _connectionStatus == ConnectionStatus::Reconnecting) && (reconfigure || !_vehicleHoldTask.active())) {
-        _dispatch(Event::NoVehicle);
+        _enterState(ConnectionStatus::Reconnecting);
     } else if (isActive && reconfigure && (_casters.savedCaster() || _configuration.connection != _runningConnection)) {
         _useEnteredCaster();
         _reconnectBackoff.reset();
         _correctionsDelivered = false;
         qCDebug(NTRIPManagerLog) << "NTRIP transport-affecting setting changed, reconnecting";
-        _dispatch(Event::HotReconfigure);
+        _enterState(ConnectionStatus::Connecting);
     }
     _publish();
 }

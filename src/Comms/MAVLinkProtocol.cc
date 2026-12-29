@@ -131,7 +131,7 @@ void MAVLinkProtocol::receiveBytes(LinkInterface* link, const QByteArray& data)
         }
 
         if (message.msgid == MAVLINK_MSG_ID_RADIO_STATUS) {
-            link->reportRadioStatusReceived();
+            link->reportRadioStatus(mavlink_msg_radio_status_get_txbuf(&message));
         }
 
         // v1/v2 share per-(sysid,compid) sequence counters; counting v1 makes every v2 appear lost. Skip v1 non-heartbeats.

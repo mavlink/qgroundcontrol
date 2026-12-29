@@ -81,16 +81,14 @@ ColumnLayout {
     }
 
     RowLayout {
-        QGCButton {
+        GPSButton {
             objectName: "rtkEcefCopy"
-            Layout.fillWidth: true
             text: qsTr("Copy XYZ")
             enabled: !root.pending || root._canApply
             onClicked: QGroundControl.copyToClipboard([ecef.x.valueString, ecef.y.valueString, ecef.z.valueString].join(", "))
         }
-        QGCButton {
+        GPSButton {
             objectName: "rtkEcefPaste"
-            Layout.fillWidth: true
             text: qsTr("Paste XYZ")
             onClicked: root._pasteFailed = !ecef.pasteCoordinates()
         }
@@ -115,20 +113,16 @@ ColumnLayout {
                                : qsTr("Apply all three coordinates together or reset to the saved position.")
     }
     RowLayout {
-        QGCButton {
+        GPSButton {
             objectName: "rtkEcefApply"
-            Layout.fillWidth: true
             text: qsTr("Apply")
             enabled: root._canApply
-            focusPolicy: Qt.StrongFocus
             onClicked: root._rejected = !ecef.apply()
         }
-        QGCButton {
+        GPSButton {
             objectName: "rtkEcefReset"
-            Layout.fillWidth: true
             text: qsTr("Reset")
             enabled: root.pending
-            focusPolicy: Qt.StrongFocus
             onClicked: ecef.reset()
         }
     }

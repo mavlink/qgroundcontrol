@@ -140,6 +140,42 @@ void SerialWorkerTest::_reservationLifetime()
     QVERIFY(ports.reservePort(name));
 }
 
+void SerialWorkerTest::_reportsUnsentBytes()
+{
+    GPSTest::PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    SerialConnectionSettings settings;
+    settings.portName = terminal.slavePath();
+    settings.baud = 115200;
+    SerialWorker worker(settings);
+    worker.connectToPort();
+    QVERIFY(worker.isConnected());
+
+    // More than the terminal holds, so most of it waits until the device takes it.
+    const QByteArray data(256 * 1024, 'x');
+    qsizetype remaining = data.size();
+    const auto handoff = connect(
+        &worker, &SerialWorker::dataSent, this,
+        [&](const QByteArray& sent) {
+            remaining -= sent.size();
+            QCOMPARE(worker.bytesToWrite(), worker.port()->bytesToWrite() + remaining);
+        },
+        Qt::DirectConnection);
+    worker.postData(data.first(1200));
+    worker.postData(data.sliced(1200));
+    QCOMPARE(worker.bytesToWrite(), data.size());
+    qsizetype taken = 0;
+    QTRY_VERIFY_WITH_TIMEOUT((taken += terminal.readAvailable().size()) == data.size(), TestTimeout::longMs());
+    QTRY_COMPARE_WITH_TIMEOUT(worker.bytesToWrite(), 0, TestTimeout::mediumMs());
+    QCOMPARE(remaining, 0);
+    disconnect(handoff);
+
+    worker.writeData(data);
+    QCOMPARE(worker.bytesToWrite(), data.size());
+    worker.disconnectFromPort();
+    QCOMPARE(worker.bytesToWrite(), 0);
+}
+
 void SerialWorkerTest::_linkRetargetedWhileOpen()
 {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)

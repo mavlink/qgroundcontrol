@@ -7,6 +7,7 @@
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "PostedWrites.h"
 #include "SerialPortManager.h"
 
 class QThread;
@@ -176,6 +177,9 @@ public:
     bool isConnected() const;
     const QSerialPort* port() const { return _port; }
 
+    void postData(const QByteArray& data) { _posted.post(this, data); }
+    qint64 bytesToWrite() const { return _posted.bytes(); }
+
 signals:
     void connected();
     void disconnected();
@@ -194,7 +198,7 @@ private slots:
     void _onPortConnected();
     void _onPortDisconnected();
     void _onPortReadyRead();
-    void _onPortBytesWritten(qint64 bytes) const;
+    void _updateBytesToWrite();
     void _onPortErrorOccurred(QSerialPort::SerialPortError portError);
 
 private:
@@ -206,6 +210,7 @@ private:
     QString _location;
     QSerialPort* _port = nullptr;
     std::atomic<bool> _isConnected{false};
+    PostedWrites _posted;
     bool _errorEmitted = false;
 };
 
@@ -222,6 +227,8 @@ public:
     bool isConnected() const override;
     bool isSecureConnection() const override { return _serialConfig->usbDirect(); }
     bool isRadioLink() const override { return _serialConfig->sikRadio() || LinkInterface::isRadioLink(); }
+
+    qint64 bytesToWrite() const override { return _worker->bytesToWrite(); }
 
     const QSerialPort* port() const { return _worker->port(); }
 

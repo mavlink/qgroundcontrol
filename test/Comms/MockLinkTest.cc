@@ -1,12 +1,17 @@
 #include "MockLinkTest.h"
 
+#include <algorithm>
+
 #include <QtCore/QFile>
 #include <QtCore/QTextStream>
 #include <QtCore/QVersionNumber>
 
 #include "MAVLinkLib.h"
 #include "MockLink.h"
+#include "MockLinkRTK.h"
 #include "QGCMAVLink.h"
+#include "RTCM/Support/RTCMTestFrames.h"
+#include "RTCMMAVLinkPacket.h"
 
 namespace {
 
@@ -29,6 +34,24 @@ QString paramFileHeader(const QString& fileName, const QString& key)
         }
     }
     return QString();
+}
+
+/// Sends an RTCM frame as QGC does, without the packet @a lost.
+void sendCorrections(MockLinkRTK& rtk, const QByteArray& frame, uint8_t& sequence, qint64 nowMs, int lost = -1)
+{
+    const auto packed = RTCMMAVLinkPacket::pack(frame, sequence);
+    sequence = packed.nextSequenceId;
+    for (qsizetype index = 0; index < packed.packets.size(); ++index) {
+        if (index == lost) {
+            continue;
+        }
+        const auto& packet = packed.packets[index];
+        mavlink_gps_rtcm_data_t payload{.flags = packet.flags, .len = static_cast<uint8_t>(packet.data.size()), .data = {}};
+        std::ranges::copy(packet.data, payload.data);
+        mavlink_message_t message{};
+        mavlink_msg_gps_rtcm_data_encode(255, MAV_COMP_ID_MISSIONPLANNER, &message, &payload);
+        rtk.handleMessage(message, nowMs);
+    }
 }
 
 }  // namespace
@@ -96,6 +119,61 @@ void MockLinkTest::_apmParamSetVersionsLoadTheirOwnSet()
         }
         newer = versionNumber;
         QCOMPARE(paramFileHeader(MockLink::apmParamFile(mavType, versionNumber), QStringLiteral("Version")), version);
+    }
+}
+
+void MockLinkTest::_rtkFixFollowsCorrections()
+{
+    MockLinkRTK rtk;
+    qint64 now = 1000;
+    uint8_t sequence = 0;
+    const auto sendEpoch = [&] {
+        now += 1000;
+        sendCorrections(rtk, GPSTest::rtcmStation1005(), sequence, now);
+        sendCorrections(rtk, GPSTest::rtcmMsmFrame(1077, 12, static_cast<uint32_t>(now)), sequence, now);
+        return rtk.fixType(now);
+    };
+    QCOMPARE(rtk.fixType(now), GPS_FIX_TYPE_3D_FIX);
+    QCOMPARE(sendEpoch(), GPS_FIX_TYPE_3D_FIX);
+    QCOMPARE(sendEpoch(), GPS_FIX_TYPE_RTK_FLOAT);
+    QCOMPARE(sendEpoch(), GPS_FIX_TYPE_RTK_FLOAT);
+    QCOMPARE(sendEpoch(), GPS_FIX_TYPE_RTK_FIXED);
+
+    const qint64 timeout = MockLinkRTK::CORRECTION_TIMEOUT.count();
+    QCOMPARE(rtk.fixType(now + timeout - 1), GPS_FIX_TYPE_RTK_FIXED);
+    now += timeout;
+    QCOMPARE(rtk.fixType(now), GPS_FIX_TYPE_3D_FIX);
+    // Corrections that return start over.
+    (void) sendEpoch();
+    QCOMPARE(sendEpoch(), GPS_FIX_TYPE_RTK_FLOAT);
+}
+
+void MockLinkTest::_rtkFixNeedsUsableCorrections_data()
+{
+    QTest::addColumn<bool>("stationPosition");
+    QTest::addColumn<bool>("observations");
+    QTest::addColumn<int>("lostFragment");
+    QTest::newRow("no-station-position") << false << true << -1;
+    QTest::newRow("no-observations") << true << false << -1;
+    QTest::newRow("first-fragment-lost") << true << true << 0;
+    QTest::newRow("last-fragment-lost") << true << true << 1;
+}
+
+void MockLinkTest::_rtkFixNeedsUsableCorrections()
+{
+    QFETCH(bool, stationPosition);
+    QFETCH(bool, observations);
+    QFETCH(int, lostFragment);
+    MockLinkRTK rtk;
+    uint8_t sequence = 0;
+    for (qint64 now = 1000; now <= 5000; now += 1000) {
+        if (stationPosition) {
+            sendCorrections(rtk, GPSTest::rtcmStation1005(), sequence, now);
+        }
+        if (observations) {
+            sendCorrections(rtk, GPSTest::rtcmMsmFrame(1077, 12, static_cast<uint32_t>(now)), sequence, now, lostFragment);
+        }
+        QCOMPARE(rtk.fixType(now), GPS_FIX_TYPE_3D_FIX);
     }
 }
 

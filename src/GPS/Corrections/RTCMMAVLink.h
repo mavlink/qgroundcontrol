@@ -24,8 +24,7 @@ public:
         std::function<bool(const GPSRTCMPacket&)> send;
         QList<VehicleFix> vehicles{};
         QString linkName{};
-        /// The serial line's rate; 0 for links without one, including direct USB, which ignores the setting.
-        qint32 baud = 0;
+        RTCMLinkLimiter::Load load{};
         /// Tells links apart between frames; never dereferenced.
         const void* link = nullptr;
     };
@@ -64,6 +63,9 @@ public:
     /// Packs @a data once and submits its packets to each output that keeps up at @a now, stopping at the first packet
     /// an output refuses.
     Submission submitToOutputs(QByteArrayView data, std::chrono::milliseconds now);
+
+    /// Whether the link of @a output keeps skipping corrections because it reports being behind.
+    bool congested(const Output& output, std::chrono::milliseconds now) const { return _limiter.congested(output.link, now); }
 
 private:
     GPSCorrectionSettings::CorrectionVehicles _vehicles = GPSCorrectionSettings::AllVehicles;

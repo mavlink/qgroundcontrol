@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <span>
 #include <string>
 #include <vector>
@@ -69,8 +70,25 @@ void configurationDecodesInterleavedTraffic(GPSTestClock& clock)
     }
 }
 
+void ellipsoidHeights(GPSTestClock& clock)
+{
+    Receiver peer(clock);
+    GPSProtocolRuntime driver = peer.runtime(Femto::FAMILY);
+    unsigned baud = 115200;
+    QVERIFY(driver.configure({.base = fixedBaseAt(47, 8, 500, 1)}, baud));
+    QVERIFY(peer.sent("UNDULATION USER 0"));
+    // Told to use no geoid separation, the receiver reports the base's ellipsoid height as the one above sea level.
+    (void) driver.consume(bytesOf(nmeaBytes("GPGGA,123519,4700.000,N,00800.000,E,7,08,0.9,500.0,M,0.0,M,,")));
+    QCOMPARE(peer.log.position.navigation.altitudeEllipsoidMeters, 500.);
+    QVERIFY(std::isnan(peer.log.position.navigation.altitudeMslMeters));
+    (void) driver.consume(bytesOf(nmeaBytes("GPGGA,123520,4700.000,N,00800.000,E,7,08,0.9,450.0,M,50.0,M,,")));
+    QCOMPARE(peer.log.position.navigation.altitudeEllipsoidMeters, 500.);
+    QCOMPARE(peer.log.position.navigation.altitudeMslMeters, 450.);
+}
+
 constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"raw-acknowledgements", rawAcknowledgements},
+    {"ellipsoid-heights", ellipsoidHeights},
     {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
 };
 

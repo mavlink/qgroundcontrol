@@ -736,7 +736,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
 
     auto* capacity = status->findChild<QObject*>(QStringLiteral("correctionsLinkCapacityWarning"));
     QVERIFY(capacity && !capacity->property("visible").toBool());
-    fixture.links.first().baud = 1200;
+    fixture.links.first().load.baud = 1200;
 
     // A stream that never tells where its base station is gets a warning.
     QVERIFY(fixture.streamFor(window, observations));

@@ -9,6 +9,7 @@
 
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSReceiverFamilies.h"
+#include "GeoidHeight.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -24,7 +25,12 @@ namespace {
 
 using Source = NTRIPGgaReporter::PositionSource;
 
-constexpr char kGgaProviderLog[] = "GPS.NTRIPGgaProvider";
+constexpr char kGgaProviderLog[] = "GPS.NTRIPGgaReporter";
+
+QByteArray modelSeparation(const QGeoCoordinate& coordinate)
+{
+    return QByteArray::number(geoidHeight(coordinate).value_or(qQNaN()), 'f', 1);
+}
 
 }  // namespace
 
@@ -90,7 +96,7 @@ void NTRIPGgaReporterTest::_gcsObservation()
         QCOMPARE(fields.size(), 15);
         QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), qIsFinite(coordinate.altitude()) ? QByteArray("450.0") : QByteArray());
         QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE_UNITS), QByteArray("M"));
-        QVERIFY(fields.at(NMEA::Field::GGA_GEOID_SEPARATION).isEmpty());
+        QCOMPARE(fields.at(NMEA::Field::GGA_GEOID_SEPARATION), qIsFinite(coordinate.altitude()) ? modelSeparation(coordinate) : QByteArray());
         QCOMPARE(fields.at(NMEA::Field::GGA_GEOID_UNITS), QByteArray("M"));
         QVERIFY(checksumValid(transport.sentNmea.first()));
     }
@@ -131,7 +137,7 @@ void NTRIPGgaReporterTest::_gnsReceiver_data()
     QTest::addColumn<QByteArray>("separation");
     QTest::newRow("fixed-negative") << QByteArray("NFR") << NMEA::GgaQuality::RTK_FIXED << QByteArray("-39.5");
     QTest::newRow("float-positive") << QByteArray("ANF") << NMEA::GgaQuality::RTK_FLOAT << QByteArray("10.5");
-    QTest::newRow("missing") << QByteArray("NDD") << NMEA::GgaQuality::DIFFERENTIAL << QByteArray();
+    QTest::newRow("missing") << QByteArray("NDD") << NMEA::GgaQuality::DIFFERENTIAL << modelSeparation(QGeoCoordinate(-48.5, -11.25));
 }
 
 void NTRIPGgaReporterTest::_gnsReceiver()

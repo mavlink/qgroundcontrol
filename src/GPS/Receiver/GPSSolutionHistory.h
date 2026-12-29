@@ -69,9 +69,7 @@ class GPSSolutionHistory : public QObject
     QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
-    Q_PROPERTY(int  spanSeconds READ spanSeconds CONSTANT            FINAL)
-
-    Q_PROPERTY(bool empty       READ empty       NOTIFY emptyChanged FINAL)
+    Q_PROPERTY(bool empty READ empty NOTIFY emptyChanged FINAL)
     // clang-format on
 
 public:

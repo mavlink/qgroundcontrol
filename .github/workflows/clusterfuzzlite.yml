@@ -11,11 +11,24 @@ on:
       - 'cmake/Helpers.cmake'
       - 'cmake/modules/CPM.cmake'
       - 'cmake/modules/CheckResultCache.cmake'
+      - 'src/GPS/Core/**'
+      - 'src/GPS/NTRIP/HTTP/**'
       - 'src/Utilities/Compression/**'
       - 'src/Utilities/Concurrency/**'
       - 'src/Utilities/FileSystem/**'
+      - 'src/Utilities/Geo/GeographicLib.cmake'
+      - 'src/Utilities/Geo/Units/**'
+      - 'src/Utilities/IO/**'
       - 'src/Utilities/Logging/Category/**'
+      - 'src/Utilities/Math/**'
+      - 'src/Utilities/Network/Client/**'
+      - 'src/Utilities/Network/IO/**'
+      - 'src/Utilities/Parsing/Wire/**'
+      - 'src/Utilities/Timing/**'
       - 'test/Fuzz/**'
+      - 'test/GPS/Core/**'
+      - 'test/GPS/NTRIP/HTTP/**'
+      - 'test/GPS/Standalone/**'
       - 'test/Utilities/Compression/**'
       - 'tools/.python-version'
       - 'tools/_bootstrap.py'
@@ -34,7 +47,7 @@ permissions:
 
 jobs:
   fuzz:
-    name: MAVLink Parser and Compression (AddressSanitizer)
+    name: MAVLink Parser, Compression and GPS (AddressSanitizer)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -61,7 +74,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           # Shared equally by the fuzzers, which run in turn, each on every core
-          fuzz-seconds: 300
+          fuzz-seconds: 600
           parallel-fuzzing: true
           mode: code-change
           sanitizer: address

@@ -245,7 +245,7 @@ If RTK corrections are available, such as from an [NTRIP](ntrip_rtk.md) service,
 1. Place the antenna where the base will be. It must not move afterwards.
 2. Connect the receiver with the [Passive](#passive) role and turn on **Send corrections to this receiver**. A [position receiver](#position_receiver) also works.
 3. Wait until **Receiver Fix** shows _3D RTK GPS Lock (fixed)_, then select **Average position for a base site**.
-   Averaging takes one minute. It stops if the RTK fix is lost or the position moves by more than 25 cm.
+   Choose an **Averaging time** from 1 to 60 minutes first. Averaging stops if the RTK fix is lost or the position moves by more than 25 cm.
 4. Enter a **Site name** and select **Save Site**. This does not change the current fixed position.
 5. Select **Start base at this site**. _QGroundControl_ makes the site the fixed position, changes the receiver's role to _Configured base_ and reconnects.
    If the receiver cannot be set up as a base, select **Return to Passive** to read its position again.
@@ -333,7 +333,7 @@ It works with u-blox receivers of generation 9 and later (protocol version 27 an
 
 - turns off base mode, which ends a survey, and the base's correction output
 - replaces the _stationary_ motion model of a base with the default one
-- turns on position and satellite output, and lets the receiver use [corrections](#send_corrections)
+- turns on UBX position and satellite output instead of NMEA, and lets the receiver use [corrections](#send_corrections)
 
 The changes are temporary. The receiver's saved settings and its baud rate stay the same, and return when you turn it off and on.
 If base mode is saved in the receiver, turn it off with the manufacturer's software instead.
@@ -405,18 +405,19 @@ Connect it as a [passive](#passive) or [position](#position_receiver) receiver. 
 If the receiver sends both NMEA and a binary protocol, send the heading in the protocol shown as _Detected_.
 
 The heading is the direction between the two antennas. If they are not mounted along the direction the ground station faces, set **Antenna heading offset** to the difference, for example 90 if the ground station faces 90° clockwise from the reported heading.
-_Follow Me_ still uses the direction of travel.
+_Follow Me_ also uses this heading, so a vehicle keeps its place beside you while you stand still. Without it, _Follow Me_ uses the direction of travel.
 
 ::: info
 Heading has been tested with simulated data only, not with a dual-antenna receiver.
 :::
 
-_Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
-If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
+_Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if its reference is known.
+_QGroundControl_ converts a height above the WGS84 ellipsoid, which Android devices report, to an altitude above mean sea level with the EGM96 geoid model. The result is accurate to about a meter.
+If the device reports an altitude of unknown reference or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
 If neither altitude is available, _Follow Me_ skips the update.
 _Follow Me_ sends each new position once, so a vehicle can lose its target if the ground station's position updates less than once every three seconds.
 For ArduPilot vehicles, _Follow Me_ always uses the vehicle's home altitude.
-While you stand still, it keeps sending them your last direction of travel.
+While you stand still, it keeps sending them your last direction of travel, unless a dual-antenna receiver reports your heading.
 Automatic home updates wait for the vehicle to report its home altitude, then use the current ground station position if it is still fresh.
 If the vehicle was not ready to accept an earlier home update, _QGroundControl_ tries once more when the vehicle reports home.
 If the ground station moves while an automatic update is pending, _QGroundControl_ sends the latest fresh position once the vehicle accepts the previous update.

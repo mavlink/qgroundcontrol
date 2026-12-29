@@ -1,7 +1,8 @@
 # ============================================================================
 # GPS Standalone
 # QGCGPSCore and QGCNTRIPHttp without the application, with the receiver qualification runner, the NTRIP decoder smoke
-# test and, with Clang and QGC_GPS_LIBFUZZER, the libFuzzer harnesses:
+# test and, with Clang and QGC_GPS_LIBFUZZER, the libFuzzer harnesses, which ClusterFuzzLite builds
+# (.clusterfuzzlite/build.py):
 #   cmake -S test/GPS/Standalone -B <build> [-DQGC_NO_SERIAL_LINK=ON] [-DQGC_GPS_LIBFUZZER=ON]
 # ============================================================================
 
@@ -14,7 +15,11 @@ file(READ "${QGC_SOURCE_ROOT}/.github/build-config.json" _qgc_build_config)
 string(JSON _qgc_qt_minimum_version GET "${_qgc_build_config}" qt minimum_version)
 
 option(QGC_NO_SERIAL_LINK "Build without serial receiver support" OFF)
-option(QGC_GPS_LIBFUZZER "Build the libFuzzer harnesses, with the GPS libraries and their consumers under ASan and UBSan" OFF)
+option(QGC_GPS_LIBFUZZER "Build the libFuzzer harnesses, with the GPS libraries and their consumers under sanitizers" OFF)
+set(QGC_GPS_FUZZ_SANITIZERS
+    "address,undefined"
+    CACHE STRING "Sanitizers of the libFuzzer build"
+)
 set(_qgc_qt_components Core Network)
 if(NOT QGC_NO_SERIAL_LINK)
     list(APPEND _qgc_qt_components SerialPort)
@@ -24,10 +29,13 @@ find_package(Qt6 ${_qgc_qt_minimum_version} REQUIRED COMPONENTS ${_qgc_qt_compon
 # The GPS CMakeLists name these utility targets and rely on the application build to define them.
 foreach(
     directory
+    Utilities/Geo/Units
     Utilities/Logging/Category
     Utilities/Math
     Utilities/Timing
+    Utilities/IO
     Utilities/Network/Client
+    Utilities/Network/IO
     Utilities/Parsing/Wire
     GPS/Core
     GPS/NTRIP/HTTP
@@ -52,10 +60,10 @@ if(QGC_GPS_LIBFUZZER)
     foreach(target QGCGPSCore QGCNTRIPHttp)
         target_compile_options(
             ${target} PUBLIC
-            -fsanitize=fuzzer-no-link,address,undefined
+            -fsanitize=fuzzer-no-link,${QGC_GPS_FUZZ_SANITIZERS}
             -fno-omit-frame-pointer
         )
-        target_link_options(${target} INTERFACE -fsanitize=address,undefined)
+        target_link_options(${target} INTERFACE -fsanitize=${QGC_GPS_FUZZ_SANITIZERS})
     endforeach()
 endif()
 

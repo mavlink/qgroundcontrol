@@ -7,6 +7,7 @@
 #include <QtNetwork/QTcpSocket>
 
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkClient.h"
 
 QGC_LOGGING_CATEGORY(TCPGPSTransportLog, "GPS.Transport.TCPGPSTransport")
 
@@ -42,16 +43,13 @@ GPSOpenResult TCPGPSTransport::open()
     const QDeadlineTimer connectDeadline(CONNECT_TIMEOUT);
     _socket = std::make_unique<QTcpSocket>();
     _socket->setReadBufferSize(READ_BUFFER_BYTES);
+    trackInput(_socket.get());
     // The receiver is a device on a local network, which the system proxy for internet traffic may not reach.
     _socket->setProxy(QNetworkProxy::NoProxy);
     _socket->connectToHost(_host, _port);
     if (waitForDevice([this]() { return _socket->state() == QAbstractSocket::ConnectedState; }, connectDeadline)) {
-        // A passive link sends nothing and may be silent, so only probes notice a receiver that vanished: after about
-        // a minute here. Qt ignores socket options set before the connection.
-        _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
-        _socket->setSocketOption(QAbstractSocket::KeepAliveIdleOption, 30);
-        _socket->setSocketOption(QAbstractSocket::KeepAliveIntervalOption, 10);
-        _socket->setSocketOption(QAbstractSocket::KeepAliveCountOption, 3);
+        // A passive link sends nothing and may be silent, so only probes notice a receiver that vanished.
+        QGCNetworkHelper::enableTcpKeepAlive(*_socket);
         return {GPSOpenStatus::Opened};
     }
     if (!isCancelled()) {

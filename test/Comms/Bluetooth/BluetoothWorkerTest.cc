@@ -64,6 +64,49 @@ void BluetoothWorkerTest::_testFactoryCreatesBleWorker()
     QVERIFY(qobject_cast<BluetoothBleWorker*>(worker.get()));
 }
 
+void BluetoothWorkerTest::_testBleWriteQueue()
+{
+    BluetoothConfiguration config("TestBT_bleWriteQueue");
+    config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
+    BluetoothBleWorker worker(&config);
+    QSignalSpy errors(&worker, &BluetoothWorker::errorOccurred);
+
+    // Messages much smaller than a packet do not use up the queue sooner.
+    constexpr int MESSAGE_BYTES = 21;
+    constexpr int MESSAGES = BluetoothBleWorker::MAX_BLE_QUEUE_BYTES / MESSAGE_BYTES;
+    for (int i = 0; i < MESSAGES; ++i) {
+        QVERIFY(worker._enqueueBleWrite(QByteArray(MESSAGE_BYTES, 'a')));
+    }
+    QCOMPARE(worker.bytesToWrite(), MESSAGES * MESSAGE_BYTES);
+    QVERIFY(errors.isEmpty());
+
+    expectLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg, QRegularExpression("BLE write queue full"));
+    QVERIFY(!worker._enqueueBleWrite(QByteArray(MESSAGE_BYTES, 'b')));
+    verifyExpectedLogMessage();
+    QCOMPARE(errors.size(), 1);
+    QCOMPARE(worker.bytesToWrite(), MESSAGES * MESSAGE_BYTES);
+
+    worker._clearBleWriteQueue();
+    QCOMPARE(worker.bytesToWrite(), 0);
+}
+
+void BluetoothWorkerTest::_testPostedDataCountsAtOnce()
+{
+    std::unique_ptr<ScriptedBluetoothWorker> worker(ScriptedBluetoothWorker::create({}, nullptr));
+    worker->accept();
+    worker->postData("one");
+    worker->postData("three");
+    QVERIFY(worker->record->written.isEmpty());
+    QCOMPARE(worker->bytesToWrite(), 8);
+    QTRY_COMPARE_WITH_TIMEOUT(worker->bytesToWrite(), 0, TestTimeout::shortMs());
+    QCOMPARE(worker->record->written, QByteArray("onethree"));
+
+    worker->disconnectLink();
+    worker->postData("rejected");
+    QTRY_COMPARE_WITH_TIMEOUT(worker->bytesToWrite(), 0, TestTimeout::shortMs());
+    QCOMPARE(worker->record->written, QByteArray("onethree"));
+}
+
 void BluetoothWorkerTest::_testLinkWorkerThreadAffinity_data()
 {
     QTest::addColumn<BluetoothConfiguration::BluetoothMode>("mode");

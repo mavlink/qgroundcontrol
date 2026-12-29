@@ -28,6 +28,9 @@ struct GPSReceiverDiagnostics
     Q_PROPERTY(qint64      configurationMs    MEMBER configurationMs    FINAL)
     Q_PROPERTY(qint64      uptimeSeconds      MEMBER uptimeSeconds      FINAL)
     Q_PROPERTY(qint64      messageAgeSeconds  MEMBER messageAgeSeconds  FINAL)
+    Q_PROPERTY(qint64      correctionsAccepted MEMBER correctionsAccepted FINAL)
+    Q_PROPERTY(qint64      correctionsDropped  MEMBER correctionsDropped  FINAL)
+    Q_PROPERTY(qint64      correctionsExpired  MEMBER correctionsExpired  FINAL)
     Q_PROPERTY(qint64      firstFixMs         MEMBER firstFixMs         FINAL)
     Q_PROPERTY(qint64      connectedSeconds   MEMBER connectedSeconds   FINAL)
     Q_PROPERTY(int         availabilityTenths MEMBER availabilityTenths FINAL)
@@ -47,6 +50,9 @@ public:
     qint64 configurationMs = -1;
     qint64 uptimeSeconds = -1;
     qint64 messageAgeSeconds = -1;
+    qint64 correctionsAccepted = -1;
+    qint64 correctionsDropped = -1;
+    qint64 correctionsExpired = -1;
     qint64 firstFixMs = -1;
     qint64 connectedSeconds = 0;
     int availabilityTenths = -1;

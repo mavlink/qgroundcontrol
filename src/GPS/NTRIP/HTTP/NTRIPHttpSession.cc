@@ -38,17 +38,17 @@ NTRIPHttpSession::NTRIPHttpSession(QObject* parent, RuntimeScheduler* scheduler,
     , _decoder(purpose)
 {}
 
-QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions)
+QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions, const QByteArray& gga)
 {
     if (_socket || _ended) {
         return {};
     }
     const NTRIPVersion version = casterVersions ? casterVersions->versionFor(config) : NTRIPVersion::Version2;
-    NTRIPHttpRequest request = NTRIPHttpRequest::build(config, _purpose, version);
+    NTRIPHttpRequest request = NTRIPHttpRequest::build(config, _purpose, version, gga);
     if (!request.error.isEmpty()) {
         return request.error;
     }
-    _request = std::move(request.bytes);
+    _request = std::move(request);
     _version = version;
     _config = config;
     _casterVersions = std::move(casterVersions);
@@ -151,12 +151,8 @@ void NTRIPHttpSession::_establish()
     qCDebug(NTRIPHttpSessionLog) << "Socket connected"
                                  << "local" << _socket->localAddress().toString() << ":" << _socket->localPort() << "-> peer" << _socket->peerAddress().toString() << ":"
                                  << _socket->peerPort();
-    // Qt ignores socket options set before the native socket exists.
-    _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
     // No application traffic is expected while a VRS caster waits for the first position.
-    _socket->setSocketOption(QAbstractSocket::KeepAliveIdleOption, 30);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveIntervalOption, 10);
-    _socket->setSocketOption(QAbstractSocket::KeepAliveCountOption, 3);
+    QGCNetworkHelper::enableTcpKeepAlive(*_socket);
     _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     if (const QString pin = std::exchange(_newPin, {}); !pin.isEmpty()) {
         // A repeated request finds the certificate pinned.
@@ -167,7 +163,7 @@ void NTRIPHttpSession::_establish()
             return;
         }
     }
-    if (!write(_request)) {
+    if (!write(_request.bytes)) {
         _fail(NTRIPError::SocketError, tr("Socket did not accept the complete NTRIP write"));
         return;
     }
@@ -233,7 +229,7 @@ void NTRIPHttpSession::_repeatInVersion1()
                                       "repeating the request in NTRIP version 1 form";
     _version = NTRIPVersion::Version1;
     // The configuration built the first request, so it builds this one.
-    _request = NTRIPHttpRequest::build(_config, _purpose, _version).bytes;
+    _request = NTRIPHttpRequest::build(_config, _purpose, _version);
     _requestSent = false;
     if (QTcpSocket* const closed = std::exchange(_socket, nullptr)) {
         closed->disconnect(this);

@@ -179,7 +179,13 @@ int GPSCommandChannel::read(std::span<uint8_t> buffer, std::chrono::milliseconds
     }
     const auto result = _runtime._io.read(buffer, {std::min(_operationDeadline.untilUs, GPSDeadline::after(nowUs(), timeout).untilUs)});
     _errorDetail = result.detail;
+    _receivedAtUs.reset();
     if (result.status == GPSReadStatus::Data && result.bytesRead >= 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+        if (result.discontinuity) {
+            stream().reset();
+            _runtime.protocol().inputDiscontinuity();
+        }
+        _receivedAtUs = result.receivedAtUs;
         return result.bytesRead;
     }
     if (result.status == GPSReadStatus::TimedOut && result.bytesRead == 0) {
@@ -199,7 +205,7 @@ GPSReceiveUpdates GPSCommandChannel::_readAndDecode(std::chrono::milliseconds ti
     if (count < 0) {
         return {};
     }
-    return _runtime.consume(std::span<const uint8_t>(buffer).first(static_cast<size_t>(count)));
+    return _runtime.consume(std::span<const uint8_t>(buffer).first(static_cast<size_t>(count)), _receivedAtUs);
 }
 
 bool GPSCommandChannel::write(QByteArrayView bytes)
@@ -353,14 +359,6 @@ void GPSCommandChannel::_offerText(std::string_view reply)
     }
 }
 
-void GPSCommandChannel::_offerFrame(const GPSFrame& frame)
-{
-    const auto* frameReply = std::get_if<GPSFrameMatcher>(&_replyMatcher);
-    if (frameReply && *frameReply && _replyPending()) {
-        _resolveReply((*frameReply)(frame));
-    }
-}
-
 void GPSCommandChannel::_offerRaw(std::span<const uint8_t> bytes)
 {
     if (auto* const* raw = std::get_if<GPSRawAckMatcher*>(&_replyMatcher)) {
@@ -458,17 +456,12 @@ GPSReceiveUpdates GPSCommandChannel::receiveCycle(std::chrono::milliseconds time
     }
     GPSFamilyProtocol& protocol = _runtime.protocol();
     GPSReceiveUpdates handled;
-    std::array<uint8_t, READ_CHUNK_SIZE> buffer{};
     for (;;) {
         if (protocol.completeReceiveCycle(handled)) {
             return handled;
         }
-        const int count = read(buffer, protocol.nextReadSlice(timeout));
-        if (count < 0) {
-            return handled;
-        }
-        handled |= _runtime.consume(std::span<const uint8_t>(buffer).first(static_cast<size_t>(count)));
-        if (nowUs() >= _operationDeadline.untilUs) {
+        handled |= _readAndDecode(protocol.nextReadSlice(timeout));
+        if (failed() || nowUs() >= _operationDeadline.untilUs) {
             return handled;
         }
     }

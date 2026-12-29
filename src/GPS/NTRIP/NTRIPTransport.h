@@ -17,6 +17,8 @@ public:
     virtual void start() = 0;
     virtual void stop() = 0;
     virtual void sendNMEA(const QByteArray& nmea) = 0;
+    /// The rover's position as a GGA sentence for the request itself; call before start(). Empty when it is unknown.
+    virtual void setRequestGga(const QByteArray& gga) = 0;
 
 signals:
     void connected();

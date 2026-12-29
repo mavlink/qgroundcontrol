@@ -14,7 +14,7 @@ enum class GPSFrameKind : uint8_t
 {
     RTCM3 = 0x01,         ///< 0xD3 frames with a valid CRC-24Q.
     UBX = 0x02,           ///< u-blox 0xB5 0x62 frames with a valid Fletcher checksum.
-    SBF = 0x04,           ///< Septentrio "$@" block candidates, up to the first 110 bytes; the decoder checks the CRC.
+    SBF = 0x04,           ///< Septentrio "$@" block candidates, up to the first 256 bytes; the decoder checks the CRC.
     NMEASentence = 0x08,  ///< '$' to a valid "*hh" checksum, without a line ending.
     ASCIILine = 0x10,     ///< Printable lines up to CR/LF, without the terminator; the decoder checks checksums.
 };
@@ -32,6 +32,8 @@ struct GPSFrame
     std::span<const uint8_t> payload{};
     /// UBX class | id << 8, RTCM3 message number, or SBF block number; zero for text.
     uint32_t messageId = 0;
+    /// Receipt of the RTCM3 preamble, including frames recovered from a malformed candidate.
+    uint64_t receivedAtUs = 0;
 
     [[nodiscard]] std::string_view text() const { return {reinterpret_cast<const char*>(bytes.data()), bytes.size()}; }
 };
@@ -76,7 +78,7 @@ public:
 
     Q_DISABLE_COPY(GPSStreamDemux)
 
-    void push(uint8_t byte, Handler& handler);
+    void push(uint8_t byte, Handler& handler, uint64_t receivedAtUs = 0);
 
     void reset();
     void reset(GPSFrameKind kind);

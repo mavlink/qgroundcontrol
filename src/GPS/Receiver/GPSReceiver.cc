@@ -275,7 +275,7 @@ GPSReceiver::~GPSReceiver()
 
 GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
 {
-    return {.hasReceiver = hasReceiver(),
+    return {.hasReceiver = _hasReceiverWorker(),
             .canDisconnect = canDisconnect(),
             .baseMode = activeBaseMode(),
             .endpoint = activeEndpoint(),
@@ -470,16 +470,21 @@ void GPSReceiver::_onGPSConnect()
     _usePersistentSerialDevice();
 }
 
-void GPSReceiver::_onReceiverDetected()
+void GPSReceiver::_onDetectionChanged()
 {
-    _history.detected(_session->detectedType().value_or(_session->family()));
+    const auto detected = _session->detectedType();
+    _history.detected(detected.value_or(_session->family()));
     _setPersistentChangesAllowed(false);
     if (activeRole() == RTKSettings::Passive) {
         // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
         _clearOutputOverflowWarning();
         _facts->_clearSolution();
         _updateCorrectionUse({});
-        _positionHealth->updateSatellites({});
+        if (detected) {
+            _positionHealth->updateSatellites({});
+        } else {
+            _positionHealth->reset();
+        }
     }
     _emitChanges();
 }
@@ -502,6 +507,8 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     const bool protectSurvey = error == GPSConnectionError::ConsentRequired && family && family->type == GPSType::ublox;
     const bool differentReceiver = error == GPSConnectionError::DifferentReceiver;
     const auto outcome = protectSurvey || differentReceiver ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(error, portRemoved);
+    const bool consentRefused = error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family &&
+        (outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying);
     const auto failure = GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved);
     if (error == GPSConnectionError::ConsentRequired || differentReceiver) {
         _history.pause(_scheduler->nowMs());
@@ -525,7 +532,11 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
             _surveyEndpoint = activeEndpoint();
             _setError(detail);
         }
-    } else if (outcome == GPSReceiverSessionOutcome::AutoRetrying && error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family) {
+    } else if (consentRefused) {
+        if (outcome == GPSReceiverSessionOutcome::Retrying) {
+            // The saved receiver needs what only the user can allow. Discovery goes on, as it can find another one.
+            _connection->pause();
+        }
         qCWarning(GPSReceiverLog) << "GPS receiver did not accept configuration";
         _setError(GPSReceiverMessages::consentRefused(detail, family->type));
     } else {
@@ -738,14 +749,14 @@ GPSReceiverPresentation GPSReceiver::capabilitiesFor(int role, int manufacturer)
     return gpsReceiverPresentation(role == RTKSettings::ConfiguredBase ? manufacturer : gpsReceiverManufacturerForType(GPSType::passive));
 }
 
-bool GPSReceiver::hasReceiver() const
+bool GPSReceiver::_hasReceiverWorker() const
 {
     return _session && _session->hasWorker();
 }
 
 bool GPSReceiver::canDisconnect() const
 {
-    return hasReceiver() || reconnecting() || (_connection && _connection->retrySeconds() >= 0);
+    return _hasReceiverWorker() || _restartPending || reconnecting() || (_connection && _connection->retrySeconds() >= 0);
 }
 
 int GPSReceiver::_activeManufacturer() const
@@ -805,7 +816,7 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
 bool GPSReceiver::canSetUpPosition() const
 {
     // A receiver whose RTCM is forwarded may be a base set up on purpose, which this would end.
-    if (!hasReceiver() || !_session->ready() || activeRole() != RTKSettings::Passive || forwardingCorrections() || effectiveConnectionType() == RTKSettings::Udp ||
+    if (!_hasReceiverWorker() || !_session->ready() || activeRole() != RTKSettings::Passive || forwardingCorrections() || effectiveConnectionType() == RTKSettings::Udp ||
         _session->detectedType() == GPSType::septentrio) {
         return false;
     }
@@ -834,28 +845,33 @@ bool GPSReceiver::setUpPosition()
 
 void GPSReceiver::_restart(bool setUpPosition)
 {
-    const QPointer<GPSReceiverWorker> worker = _session ? _session->worker() : QPointer<GPSReceiverWorker>();
     disconnectReceiver();
-    if (!worker) {
-        (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
+    _restartPending = true;
+    _connectOnceReleased(setUpPosition);
+    _emitChanges();
+}
+
+void GPSReceiver::_connectOnceReleased(bool setUpPosition)
+{
+    if (!_restartPending) {
         return;
     }
-    _restartPending = true;
+    // Any earlier session can still hold the connection, not only the one that the restart ended.
+    const auto releasing = std::ranges::find_if(_retiredWorkers, [](const QPointer<GPSReceiverWorker>& worker) { return !worker.isNull(); });
+    if (releasing != _retiredWorkers.cend()) {
+        connect(releasing->data(), &QObject::destroyed, this, [this, setUpPosition]() { _connectOnceReleased(setUpPosition); }, Qt::QueuedConnection);
+        return;
+    }
     const auto reconnect = [this, setUpPosition]() {
         if (_restartPending) {
             (void) _connectConfigured(GPSSurveyAction::Protect, setUpPosition);
         }
     };
-    connect(
-        worker, &QObject::destroyed, this,
-        [this, reconnect]() {
-            if (effectiveConnectionType() == RTKSettings::Bluetooth) {
-                _bluetooth->afterRelease(_configuration.bluetoothAddress, this, reconnect);
-            } else {
-                reconnect();
-            }
-        },
-        Qt::QueuedConnection);
+    if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+        _bluetooth->afterRelease(_configuration.bluetoothAddress, this, reconnect);
+    } else {
+        reconnect();
+    }
 }
 
 void GPSReceiver::clearConnectionHistory()
@@ -1110,7 +1126,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, const std::function<GPSReceiver
     connect(session, &GPSReceiverSession::baudProgressChanged, this, &GPSReceiver::_emitChanges);
     connect(session, &GPSReceiverSession::passiveInputConfirmed, this, &GPSReceiver::_usePersistentSerialDevice);
     connect(session, &GPSReceiverSession::rtcmPositionUpdated, this, &GPSReceiver::_emitChanges);
-    connect(session, &GPSReceiverSession::receiverDetected, this, &GPSReceiver::_onReceiverDetected);
+    connect(session, &GPSReceiverSession::detectionChanged, this, &GPSReceiver::_onDetectionChanged);
     connect(session, &GPSReceiverSession::inputProblem, this, &GPSReceiver::_onInputProblem);
     connect(session, &GPSReceiverSession::positionSetupFinished, this, [this](const QString& error) {
         if (!error.isEmpty()) {
@@ -1215,6 +1231,9 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
         qCDebug(GPSReceiverLog) << "Receiver fix changed:" << report.navigation.fixType;
     }
     GPSReceiverSession* const session = _session;
+    if (report.navigation.fixType != GPSFixQuality::Static && report.navigation.fixType > GPSFixQuality::NoFix) {
+        _positionSetupError.clear();
+    }
     _updateOutputOverflow(report.integrity.outputOverflowUs);
     _updateCorrectionUse(report.navigation);
     // A Fact observer can stop or replace the session while the report is being applied.

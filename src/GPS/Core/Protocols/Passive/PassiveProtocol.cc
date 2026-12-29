@@ -102,6 +102,8 @@ class PassiveProtocol final : public GPSFamilyProtocol
 public:
     PassiveProtocol() { _reset(); }
 
+    void inputDiscontinuity() override { _reset(); }
+
     bool configure(GPSCommandChannel& channel, GPSConfig, unsigned& baud) override
     {
         _ready = false;
@@ -126,7 +128,7 @@ public:
         _context = &context;
         if (frame.kind == GPSFrameKind::RTCM3) {
             _heard = true;
-            context.publishRTCM(frame.bytes);
+            context.publishRTCM(frame);
             return {};
         }
         const auto input = _inputOf(frame);
@@ -157,7 +159,8 @@ public:
     GPSReceiveUpdates receive(GPSCommandChannel& channel, std::chrono::milliseconds timeout) override
     {
         const auto& nmea = static_cast<const NMEAProtocol&>(_inputs.front().runtime->protocol()).stream();
-        return nmea.receive(channel, timeout);
+        // A sender change during the read can replace the NMEA decoder.
+        return GPSFamilyProtocol::receive(channel, nmea.limitReceiveTimeout(timeout, channel.nowUs()));
     }
 
 private:
@@ -240,8 +243,11 @@ private:
         const bool held =
             std::ranges::any_of(_inputs, [now](const Input& input) { return input.holdsPosition && MonotonicClock::fresh(input.lastPositionUs, now, Passive::SOURCE_TIMEOUT); });
         for (GPSProtocolEvent event : batch.events) {
-            if (auto* const position = std::get_if<GPSDecodedPosition>(&event); held && position && position->navigation.fixType == GPSFixQuality::Fix3D) {
-                position->navigation.fixType = GPSFixQuality::Static;
+            if (auto* const position = std::get_if<GPSDecodedPosition>(&event); held && position) {
+                auto& fix = position->navigation.fixType;
+                if (fix == GPSFixQuality::Fix2D || fix == GPSFixQuality::Fix3D) {
+                    fix = GPSFixQuality::Static;
+                }
             }
             _context->publishAsReceived(std::move(event));
         }

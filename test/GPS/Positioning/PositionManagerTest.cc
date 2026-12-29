@@ -1091,7 +1091,10 @@ void PositionManagerTest::_satellitesFollowDevice()
     const QString text = QStringLiteral("0 used, 2 in view; weak signal");
     QCOMPARE(service.satellitesText(), text);
     changes.clear();
+    QVERIFY(scheduler.advanceBy(DeviceSatellites::REPORT_TIMEOUT / 2));
     satellites.publish({30, 30}, 0);
+    QVERIFY(scheduler.advanceBy(DeviceSatellites::REPORT_TIMEOUT / 2));
+    QCOMPARE(service.satellitesText(), text);
     QCOMPARE(changes.size(), 0);
 
     // Location was switched off.
@@ -1125,6 +1128,47 @@ void PositionManagerTest::_satellitesFollowDevice()
     service.setConfiguration({.sourceMode = Mode::InternalOnly});
     QVERIFY(satellites.active);
     QVERIFY(service.satellitesText().isEmpty());
+}
+
+void PositionManagerTest::_deviceFixQuality_data()
+{
+    QTest::addColumn<int>("satellitesUsed");
+    QTest::addColumn<bool>("altitude");
+    QTest::addColumn<std::chrono::milliseconds>("age");
+    QTest::addColumn<bool>("satelliteFix");
+    QTest::newRow("satellites") << 4 << true << 0ms << true;
+    QTest::newRow("network-estimate") << 0 << true << 0ms << false;
+    QTest::newRow("too-few-satellites") << 3 << true << 0ms << false;
+    QTest::newRow("no-altitude") << 4 << false << 0ms << false;
+    QTest::newRow("satellite-reports-late") << 4 << true << DeviceSatellites::REPORT_TIMEOUT - 1ms << true;
+    QTest::newRow("satellite-reports-stopped") << 4 << true << DeviceSatellites::REPORT_TIMEOUT << false;
+}
+
+void PositionManagerTest::_deviceFixQuality()
+{
+    using Quality = GPSObservation::FixQuality;
+    QFETCH(int, satellitesUsed);
+    QFETCH(bool, altitude);
+    QFETCH(std::chrono::milliseconds, age);
+    QFETCH(bool, satelliteFix);
+    ManualScheduler scheduler;
+    PositionSource device;
+    SatelliteSource satellites;
+    PositionManager service(nullptr, &scheduler);
+    service._deviceSatellites->setSource(&satellites);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    satellites.publish(QList<int>(8, 30), satellitesUsed);
+    QVERIFY(scheduler.advanceBy(age));
+    auto position = fix(scheduler).position;
+    if (!altitude) {
+        position.removeAttribute(QGeoPositionInfo::VerticalAccuracy);
+    }
+    device.publish(position);
+
+    const auto observation = service.acceptedObservation(GPSObservation::PositionUse::Gga);
+    QVERIFY(observation);
+    QCOMPARE(observation->fixQuality, (satelliteFix ? Quality::Fix3D : Quality::Unknown));
+    QCOMPARE(observation->satellitesUsed, satelliteFix ? std::optional(satellitesUsed) : std::nullopt);
 }
 
 void PositionManagerTest::_qmlPositionProperties()

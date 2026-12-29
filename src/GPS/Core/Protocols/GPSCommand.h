@@ -65,8 +65,6 @@ struct GPSConfigurationStep
 
 /// Resolves the outstanding command from one text reply a decoder offers; Pending keeps waiting.
 using GPSTextMatcher = std::function<GPSCommandOutcome(std::string_view reply)>;
-/// Resolves the outstanding command from each dispatched frame, after the family decoded it; Pending keeps waiting.
-using GPSFrameMatcher = std::function<GPSCommandOutcome(const GPSFrame& frame)>;
 /// Polled after each decoded chunk, for replies a family tracks in its own decoder state; Pending keeps waiting.
 using GPSReplyPoll = std::function<GPSCommandOutcome()>;
 

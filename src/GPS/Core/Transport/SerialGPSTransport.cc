@@ -59,6 +59,7 @@ GPSOpenResult SerialGPSTransport::open()
     _serial = std::make_unique<QSerialPort>();
     _inputOverflow = false;
     _serial->setReadBufferSize(READ_BUFFER_BYTES);
+    trackInput(_serial.get());
     QObject::connect(
         _serial.get(), &QSerialPort::readyRead, _serial.get(),
         [this]() {
@@ -164,7 +165,11 @@ qint64 SerialGPSTransport::confirmedWritten(int accepted, qint64 drained)
 
 bool SerialGPSTransport::discardInput()
 {
-    return !isCancelled() && !fatalError() && _serial->clear(QSerialPort::Input);
+    if (isCancelled() || fatalError() || !_serial->clear(QSerialPort::Input)) {
+        return false;
+    }
+    _receipts.clear();
+    return true;
 }
 
 bool SerialGPSTransport::setBaudrate(unsigned baudrate)

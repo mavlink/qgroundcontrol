@@ -9,6 +9,9 @@ class GeoTest : public PortableTest
     Q_OBJECT
 
 private slots:
+    void _degreesE7_data();
+    void _degreesE7();
+    void _coordinateRounding();
     void _geomagneticField_data();
     void _geomagneticField();
     void _magneticDisturbance_data();

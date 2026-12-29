@@ -38,7 +38,7 @@ public:
     GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
     {
         if (frame.kind == GPSFrameKind::RTCM3) {
-            context.publishRTCM(frame.bytes);
+            context.publishRTCM(frame);
             return {};
         }
         GPSDecodedPosition position;
@@ -124,6 +124,39 @@ void GPSProtocolRuntimeTest::_publishAsReceivedKeepsReceipt()
     QCOMPARE(std::get<GPSSurveyReport>(batch.events[0]).timestampUs, uint64_t{42});
     QVERIFY(std::get<GPSSurveyReport>(batch.events[0]).active);
     QCOMPARE(std::get<GPSSurveyReport>(batch.events[1]).timestampUs, uint64_t{99});
+}
+
+void GPSProtocolRuntimeTest::_rtcmPreambleReceipt_data()
+{
+    QTest::addColumn<bool>("recover");
+    QTest::newRow("fragmented") << false;
+    QTest::newRow("recovered-after-bad-crc") << true;
+}
+
+void GPSProtocolRuntimeTest::_rtcmPreambleReceipt()
+{
+    QFETCH(bool, recover);
+    QList<quint64> receipts;
+    GPSRuntimeObserver observer;
+    observer.decoded = [&](const GPSEventBatch& batch) {
+        for (const auto& event : batch.events) {
+            receipts.append(std::get<GPSRTCMFrame>(event).receivedAtUs);
+        }
+    };
+    GPSProtocolRuntime runtime(UBX_STREAM_FAMILY, std::make_unique<PositionPublisher>(), {}, std::move(observer));
+    const auto frame = rtcmPacket("correction");
+    if (recover) {
+        // The invalid outer candidate contains the whole correction as its payload.
+        const std::array<uint8_t, 3> header{0xd3, 0, static_cast<uint8_t>(frame.size())};
+        runtime.consume(header, 100);
+    }
+    runtime.consume(std::span(frame).first(1), 200);
+    runtime.consume(std::span(frame).subspan(1), 7000200);
+    if (recover) {
+        runtime.consume(std::array<uint8_t, 3>{}, 7000300);
+    }
+    runtime.consume(frame, 7000400);
+    QCOMPARE(receipts, QList<quint64>({200, 7000400}));
 }
 
 void GPSProtocolRuntimeTest::_deadlineRemaining_data()

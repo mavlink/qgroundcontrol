@@ -111,6 +111,7 @@ void GPSBluetoothLink::_connect()
     (void) connect(worker, &BluetoothWorker::dataReceived, this, store, Qt::DirectConnection);
     // Not dataSent(), which only says that the socket has queued the bytes.
     (void) connect(worker, &BluetoothWorker::bytesWritten, this, &GPSBluetoothLink::wrote);
+    (void) connect(worker, &BluetoothWorker::writeExpired, this, &GPSBluetoothLink::writeExpired);
     (void) connect(worker, &BluetoothWorker::errorOccurred, this, [this](const QString& error) { _end(error); });
     // A failure reports its error first, which is then the reason the user reads.
     (void) connect(worker, &BluetoothWorker::disconnected, this, [this]() { _end(tr("the Bluetooth device disconnected")); });
@@ -146,8 +147,8 @@ void GPSBluetoothLink::write(const QByteArray& bytes, const QDeadlineTimer& dead
     }
     // Checked on the worker's thread, which can be as late as this one.
     (void) QMetaObject::invokeMethod(_worker.data(), [worker = _worker.data(), session = _session, bytes, deadline]() {
-        if (!session.isCancelled() && !deadline.hasExpired()) {
-            worker->writeData(bytes);
+        if (!session.isCancelled()) {
+            worker->writeData(bytes, deadline);
         }
     });
 }

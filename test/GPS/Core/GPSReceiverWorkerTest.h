@@ -25,7 +25,9 @@ private slots:
     void _missingTransportReportsOpenFailure_data();
     void _missingTransportReportsOpenFailure();
     void _workerLifecycle();
+    void _boundsPendingCorrections();
     void _exchangesDataWithPassiveReceiver();
+    void _lateCorrectionIsNotCountedAsSent();
     void _configuredReceiverReportsReadyThenLoss_data();
     void _configuredReceiverReportsReadyThenLoss();
     void _quectelConsentRefusal_data();

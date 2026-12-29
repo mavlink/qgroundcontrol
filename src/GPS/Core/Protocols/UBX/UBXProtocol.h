@@ -148,6 +148,8 @@ private:
 
     [[nodiscard]] bool _baseStationUnsupported() const;
     bool _readSurvey(GPSCommandChannel& channel);
+    /// Whether a receiver that left the survey poll unanswered is known to have no survey.
+    bool _silentSurveyIsIdle(GPSCommandChannel& channel);
     bool _handleRetainedSurvey(GPSCommandChannel& channel, const GPSConfig& config, unsigned baud);
     bool _hasSurvey() const { return _surveyStatus && (_surveyStatus->active || _surveyStatus->valid); }
     std::optional<GPSBaseStationConfig::SurveyIn> _readSurveyLimits(GPSCommandChannel& channel);
@@ -175,9 +177,9 @@ private:
     bool _send(GPSCommandChannel& channel, MessageId message, std::span<const uint8_t> payload, GPSConfigurationStep step);
     bool _sendAcknowledged(GPSCommandChannel& channel, MessageId message, std::span<const uint8_t> payload);
     GPSConfigurationEvidence _waitForAck(GPSCommandChannel& channel, MessageId message);
-    bool _setMessageRate(GPSCommandChannel& channel, Plan::MessageRate rate);
+    bool _setMessageRate(GPSCommandChannel& channel, Plan::MessageRate rate, std::chrono::milliseconds timeout = Plan::CONFIG_TIMEOUT);
     bool _setMessageRateAcknowledged(GPSCommandChannel& channel, Plan::MessageRate rate);
-    GPSCommandOutcome _setMessageRateReply(GPSCommandChannel& channel, Plan::MessageRate rate);
+    GPSCommandOutcome _setMessageRateReply(GPSCommandChannel& channel, Plan::MessageRate rate, std::chrono::milliseconds timeout);
     /// As above, but polls a rate left unanswered, as an M8 may acknowledge up to a second late: ReadbackVerified or
     /// Rejected from the polled rates or a NAK, TimedOut when the poll is unanswered too. A poll that expires with only
     /// some of its replies is unsettled.

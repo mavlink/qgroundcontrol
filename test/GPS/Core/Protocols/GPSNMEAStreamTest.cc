@@ -232,6 +232,32 @@ void GPSNMEAStreamTest::_gsaHdopFallback()
     QCOMPARE(receiver.position.navigation.horizontalDop, 0.9f);
 }
 
+void GPSNMEAStreamTest::_fixDimension_data()
+{
+    QTest::addColumn<QByteArrayList>("sentences");
+    QTest::addColumn<GPSFixQuality>("expected");
+    const QByteArray flat = QByteArray(GSA).replace(",A,3,", ",A,2,");
+    const QByteArray differential = gga("123519").replace(",E,1,", ",E,2,");
+    QTest::newRow("three-dimensional") << QByteArrayList{rmc("123519"), GSA, gga("123519")} << GPSFixQuality::Fix3D;
+    QTest::newRow("two-dimensional") << QByteArrayList{rmc("123519"), flat, gga("123519")} << GPSFixQuality::Fix2D;
+    // Only an autonomous fix takes the dimension.
+    QTest::newRow("differential") << QByteArrayList{rmc("123519"), flat, differential} << GPSFixQuality::Differential;
+    // Once two epochs had a GSA after their GGA, the next waits for its own.
+    QTest::newRow("after-position") << QByteArrayList{gga("123519"), flat, gga("123520"), flat, gga("123521"), flat} << GPSFixQuality::Fix2D;
+}
+
+void GPSNMEAStreamTest::_fixDimension()
+{
+    QFETCH(QByteArrayList, sentences);
+    QFETCH(GPSFixQuality, expected);
+    NMEAReceiver receiver;
+    for (const auto& sentence : sentences) {
+        receiver.feed(sentence);
+        receiver.clock.advanceBy(100ms);
+    }
+    QCOMPARE(receiver.position.navigation.fixType, expected);
+}
+
 void GPSNMEAStreamTest::_gnsEpoch_data()
 {
     QTest::addColumn<bool>("ggaFirst");

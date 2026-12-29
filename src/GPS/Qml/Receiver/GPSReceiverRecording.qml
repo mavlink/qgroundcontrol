@@ -21,13 +21,7 @@ ColumnLayout {
     spacing: ScreenTools.defaultFontPixelHeight / 4
     visible: root.offered || root.recorder.active || root.recorder.problem !== ""
 
-    component ActionButton: QGCButton {
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-    }
-
-    ActionButton {
+    GPSButton {
         objectName: "gpsStartRecording"
         visible: root.offered && !root.recorder.active
         text: qsTr("Record receiver data")
@@ -62,7 +56,7 @@ ColumnLayout {
         wrapMode: Text.WrapAnywhere
     }
 
-    ActionButton {
+    GPSButton {
         objectName: "gpsStopRecording"
         visible: root.recorder.active
         text: qsTr("Stop recording")

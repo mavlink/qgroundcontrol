@@ -28,6 +28,9 @@ namespace {
 class Protocol final : public GPSNMEAFamilyProtocol
 {
 public:
+    /// Plan::ELLIPSOID_HEIGHTS can also remain from an earlier fixed base.
+    Protocol() { _nmea.setZeroSeparationIsEllipsoidal(true); }
+
     bool configure(GPSCommandChannel& channel, GPSConfig config, unsigned& baud) override;
 
     bool probe(GPSCommandChannel& channel) override;

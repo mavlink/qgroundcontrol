@@ -128,7 +128,7 @@ void RTCMMAVLinkTest::_testSlowLinkSkipsEpochs()
         epochBytes += frame.size() + 14;
     }
     const auto neededBaud = static_cast<double>(epochBytes * RTCMLinkLimiter::LINE_BITS_PER_BYTE) / std::chrono::duration<double>(INTERVAL).count();
-    GPSTest::ScriptedCorrectionLink slow{.vehicles = {{1, true}}, .baud = qCeil(neededBaud * 100 / neededPercent * 100 / RTCMLinkLimiter::CAPACITY_PERCENT)};
+    GPSTest::ScriptedCorrectionLink slow{.vehicles = {{1, true}}, .load = {.baud = qCeil(neededBaud * 100 / neededPercent * 100 / RTCMLinkLimiter::CAPACITY_PERCENT)}};
     GPSTest::ScriptedCorrectionLink network{.vehicles = {{2, true}}};
     RTCMMAVLink sender;
     sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{slow.output(), network.output()}; });
@@ -154,7 +154,7 @@ void RTCMMAVLinkTest::_testSlowLinkSkipsEpochs()
 void RTCMMAVLinkTest::_testSlowLinkBoundsOversizedEpoch()
 {
     // Without a new epoch there is no point at which to skip, so only the queue limit holds the stream back.
-    GPSTest::ScriptedCorrectionLink link{.baud = 1200};
+    GPSTest::ScriptedCorrectionLink link{.load = {.baud = 1200}};
     RTCMMAVLink sender;
     sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{link.output()}; });
     const auto frame = GPSTest::rtcmMsmFrame(1077, 4, 0);
@@ -163,12 +163,59 @@ void RTCMMAVLinkTest::_testSlowLinkBoundsOversizedEpoch()
         (void) sender.submitToOutputs(frame, 0ms);
     }
     const auto sent = link.attempts.size();
-    const auto lineTime = std::chrono::duration<double>(static_cast<double>(sent * (frame.size() + 14) * RTCMLinkLimiter::LINE_BITS_PER_BYTE) / link.baud);
+    const auto lineTime = std::chrono::duration<double>(static_cast<double>(sent * (frame.size() + 14) * RTCMLinkLimiter::LINE_BITS_PER_BYTE) / link.load.baud);
     QVERIFY(sent > 1);
     QVERIFY2(lineTime < 3s, qPrintable(QString::number(lineTime.count())));
 
     (void) sender.submitToOutputs(frame, 10s);
     QCOMPARE(link.attempts.size(), sent + 1);
+}
+
+void RTCMMAVLinkTest::_testLinkReportsBacklog_data()
+{
+    using Load = RTCMLinkLimiter::Load;
+    QTest::addColumn<Load>("load");
+    QTest::addColumn<int>("framesSent");
+    QTest::newRow("keeps-up") << Load{.bytesToWrite = 1000, .radioFreeBuffer = 50} << 2;
+    QTest::newRow("behind") << Load{.bytesToWrite = 3000} << 1;
+    QTest::newRow("far-behind") << Load{.bytesToWrite = 9000} << 0;
+    // A known line rate tells how long the backlog takes.
+    QTest::newRow("fast-serial-keeps-up") << Load{.baud = 115200, .bytesToWrite = 3000} << 2;
+    QTest::newRow("slow-serial-behind") << Load{.baud = 38400, .bytesToWrite = 3000} << 1;
+    QTest::newRow("radio-buffer-nearly-full") << Load{.baud = 57600, .radioFreeBuffer = 10} << 1;
+}
+
+void RTCMMAVLinkTest::_testLinkReportsBacklog()
+{
+    QFETCH(RTCMLinkLimiter::Load, load);
+    QFETCH(int, framesSent);
+    GPSTest::ScriptedCorrectionLink link;
+    RTCMMAVLink sender;
+    sender.setOutputProvider([&] { return QList<RTCMMAVLink::Output>{link.output()}; });
+    std::chrono::seconds now = 0s;
+    const auto sendEpoch = [&] {
+        link.attempts.clear();
+        (void) sender.submitToOutputs(GPSTest::rtcmStation1005(), now);
+        (void) sender.submitToOutputs(GPSTest::rtcmMsmFrame(1077, 4, static_cast<uint32_t>(now.count())), now);
+        return link.attempts.size();
+    };
+    QCOMPARE(sendEpoch(), 2);
+
+    link.load = load;
+    const bool behind = framesSent < 2;
+    for (int epoch = 1; epoch <= 3; ++epoch) {
+        ++now;
+        const auto sent = sendEpoch();
+        QCOMPARE(sent, framesSent);
+        // One late epoch is no reason to warn.
+        QCOMPARE(sender.congested(link.output(), now), behind && epoch > 1);
+    }
+
+    link.load = {};
+    now += RTCMLinkLimiter::CONGESTION_WINDOW;
+    QCOMPARE(sendEpoch(), 2);
+    QCOMPARE(sender.congested(link.output(), now), behind);
+    QVERIFY(!sender.congested(link.output(), now + 1s));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(RTCMMAVLinkTest)

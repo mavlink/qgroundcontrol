@@ -13,6 +13,8 @@ private slots:
     void _openTimeoutStartsWithConnection();
     void _endFollowsInput();
     void _inputBeforeOpen();
+    void _bufferedReceipts();
+    void _correctionDeadline();
     void _overflowEndsSession();
     void _writeOutcome_data();
     void _writeOutcome();

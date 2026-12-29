@@ -2,6 +2,7 @@
 
 #include <QtCore/QTimer>
 
+#include "CoordinateUnits.h"
 #include "MAVLinkProtocol.h"
 #include "QGCLoggingCategory.h"
 #include "TerrainElevation.h"
@@ -69,7 +70,7 @@ void TerrainProtocolHandler::_handleTerrainReport(const mavlink_message_t& messa
     _terrainFactGroup->blocksLoaded()->setRawValue(terrainReport.loaded);
 
     if (TerrainProtocolHandlerLog().isDebugEnabled()) {
-        QGeoCoordinate coord(static_cast<double>(terrainReport.lat) / 1e7, static_cast<double>(terrainReport.lon) / 1e7);
+        QGeoCoordinate coord(CoordinateUnits::degreesFromE7(terrainReport.lat), CoordinateUnits::degreesFromE7(terrainReport.lon));
         const std::optional<TerrainHeights> terrain = TerrainElevation::instance()->heightsIfLoaded({coord});
         const QString vehicleAlt = terrainReport.spacing ? QStringLiteral("%1").arg(terrainReport.terrain_height) : QStringLiteral("n/a");
         QString qgcAlt;
@@ -90,7 +91,7 @@ void TerrainProtocolHandler::_sendNextTerrainData()
         return;
     }
 
-    QGeoCoordinate terrainRequestCoordSWCorner(static_cast<double>(_currentTerrainRequest.lat) / 1e7, static_cast<double>(_currentTerrainRequest.lon) / 1e7);
+    QGeoCoordinate terrainRequestCoordSWCorner(CoordinateUnits::degreesFromE7(_currentTerrainRequest.lat), CoordinateUnits::degreesFromE7(_currentTerrainRequest.lon));
     const int spacingBetweenGrids = _currentTerrainRequest.grid_spacing * 4;
 
     // Each TERRAIN_DATA sent to vehicle contains a 4x4 grid of heights

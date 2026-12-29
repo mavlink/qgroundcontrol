@@ -3,6 +3,7 @@
 #include <QtCore/QTimer>
 
 #include "AppMessages.h"
+#include "CoordinateUnits.h"
 #include "FirmwarePlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
@@ -128,7 +129,7 @@ int32_t commandIntXY(double param, MAV_FRAME frame)
     if (qIsNaN(param)) {
         return INT32_MAX;
     }
-    return static_cast<int32_t>(frame == MAV_FRAME_MISSION ? param : param * 1e7);
+    return frame == MAV_FRAME_MISSION ? static_cast<int32_t>(param) : CoordinateUnits::truncatedDegreesToE7(param);
 }
 
 }  // namespace

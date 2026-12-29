@@ -178,7 +178,7 @@ void RTCMCaster::_accept()
         socket->setReadBufferSize(MAX_REQUEST_BYTES);
         socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         // Notices a client that vanished while there are no corrections to send.
-        socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+        QGCNetworkHelper::enableTcpKeepAlive(*socket);
         _clients.insert(socket, {.request = {}, .acceptedAtMs = _scheduler->nowMs()});
         connect(socket, &QTcpSocket::readyRead, this, [this, socket]() { _read(socket); });
         connect(socket, &QTcpSocket::disconnected, this, [this, socket]() { _remove(socket); });
@@ -209,9 +209,10 @@ void RTCMCaster::_answer(QTcpSocket* socket, Client& client)
     const QByteArray received = std::exchange(client.request, {});
     const qsizetype end = received.indexOf(CASTER_HEADER_END);
     const CasterRequest request = end >= 0 ? parseCasterRequest(received.first(end)) : CasterRequest{};
-    // Only the QGC on this computer connects from the address it connects to. Taking its own stream would send the
-    // same corrections round in a loop.
-    const bool ownClient = request.userAgent.endsWith(QGCNetworkHelper::defaultUserAgent().toLatin1()) && socket->peerAddress() == socket->localAddress();
+    // Only the QGC on this computer connects over loopback, whose two ends can have different addresses, or from the
+    // address it connects to. Taking its own stream would send the same corrections round in a loop.
+    const bool sameHost = socket->peerAddress().isLoopback() || socket->peerAddress() == socket->localAddress();
+    const bool ownClient = sameHost && request.userAgent.endsWith(QGCNetworkHelper::defaultUserAgent().toLatin1());
 
     QByteArray response;
     if (!request.valid) {

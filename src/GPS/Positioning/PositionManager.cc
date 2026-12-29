@@ -18,7 +18,7 @@
 #include "WindowsLocationAccess.h"
 #endif
 
-QGC_LOGGING_CATEGORY(PositionManagerLog, "GPS.PositionManager.QGCPositionManager")
+QGC_LOGGING_CATEGORY(PositionManagerLog, "GPS.Positioning.PositionManager")
 
 namespace {
 
@@ -26,10 +26,8 @@ namespace {
 constexpr GPSAltitudeDatum platformAltitudeDatum()
 {
 #if defined(Q_OS_ANDROID)
-    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false. Remote ID needs that
-    // height, but Follow Me and home updates need one above mean sea level and use the vehicle's home altitude instead.
-    // From Android 14 a second source with useMslAltitude set could supply it. That source falls back to ellipsoid
-    // height without saying so when the conversion fails, which would have to be detected.
+    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false. With it set, the
+    // backend falls back to that height without saying so when its conversion fails.
     return GPSAltitudeDatum::Ellipsoid;
 #elif defined(Q_OS_DARWIN) || defined(Q_OS_WIN)
     // Core Location reports altitude above mean sea level, and the Windows backend omits any other altitude.
@@ -60,7 +58,7 @@ PositionManager::PositionManager(QObject* parent, RuntimeScheduler* scheduler)
     , _recoveryTask(_scheduler, this)
     , _lastKnownExpiryTask(_scheduler, this)
     , _deviceHealth(new GPSSourceHealth(this, _scheduler))
-    , _deviceSatellites(new DeviceSatellites(_deviceHealth, this))
+    , _deviceSatellites(new DeviceSatellites(_deviceHealth, _scheduler, this))
 {
     qCDebug(PositionManagerLog) << this;
     connect(_deviceHealth, &GPSSourceHealth::positionChanged, this, [this]() { _update(SelectedSource::Internal); });
@@ -375,6 +373,12 @@ void PositionManager::_devicePositionUpdated(const QGeoPositionInfo& position)
     // An altitude without a vertical accuracy may be a placeholder, such as Core Location's for a 2D fix.
     if (position.hasAttribute(QGeoPositionInfo::VerticalAccuracy) && qIsFinite(position.coordinate().altitude())) {
         observation.altitudeDatum = _deviceAltitudeDatum;
+        // The platform does not say how it found the position. Only satellites tell a fix from a network estimate.
+        const int used = _deviceHealth->satellites().used.value_or(0);
+        if (used >= GPSSatelliteSummary::SATELLITES_FOR_FIX) {
+            observation.fixQuality = GPSObservation::FixQuality::Fix3D;
+            observation.satellitesUsed = used;
+        }
     }
     _deviceHealth->updateObservation(observation);
 }

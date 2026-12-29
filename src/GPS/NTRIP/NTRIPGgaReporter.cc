@@ -6,12 +6,13 @@
 #include <QtCore/QMetaEnum>
 #include <QtCore/qnumeric.h>
 
+#include "GeoidHeight.h"
 #include "NMEASentence.h"
 #include "NTRIPTransport.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 
-QGC_LOGGING_CATEGORY(NTRIPGgaReporterLog, "GPS.NTRIPGgaProvider")
+QGC_LOGGING_CATEGORY(NTRIPGgaReporterLog, "GPS.NTRIPGgaReporter")
 
 namespace {
 
@@ -151,25 +152,34 @@ void NTRIPGgaReporter::_sendGGA()
 
     _awaitingFirstGga = false;
 
-    const GPSObservation& position = *selection.position;
-    const QGeoCoordinate coordinate = position.position.coordinate();
-    const double altitude = position.altitudeMslMeters().value_or(qQNaN());
-    const double ellipsoid = position.altitudeEllipsoidMeters.value_or(qQNaN());
-    const NMEA::GGA fix{
-        .latitude = coordinate.latitude(),
-        .longitude = coordinate.longitude(),
-        .altitude = altitude,
-        .geoidSeparation = qIsFinite(ellipsoid) ? ellipsoid - altitude : qQNaN(),
-        .hdop = position.horizontalDop && qIsFinite(*position.horizontalDop) && *position.horizontalDop >= 0 ? *position.horizontalDop : qQNaN(),
-        .quality = ggaQuality(position.fixQuality),
-        .satellitesUsed = position.satellitesUsed && *position.satellitesUsed >= 0 ? std::optional<unsigned>(static_cast<unsigned>(*position.satellitesUsed)) : std::nullopt,
-    };
-    const QByteArray gga = NMEAUtils::makeGGA(fix, QDateTime::currentDateTimeUtc().time());
-    _transport->sendNMEA(gga);
+    _transport->sendNMEA(_gga(*selection.position));
     if (const QString label = _sourceLabel(selection.source); label != _source) {
         _source = label;
         emit sourceChanged(_source);
     }
+}
+
+QByteArray NTRIPGgaReporter::currentGga() const
+{
+    const auto selection = _getBestPosition(_requestedSource);
+    return selection.position ? _gga(*selection.position) : QByteArray();
+}
+
+QByteArray NTRIPGgaReporter::_gga(const GPSObservation& position)
+{
+    const QGeoCoordinate coordinate = position.position.coordinate();
+    const double altitude = position.altitudeMslMeters().value_or(qQNaN());
+    const double separation = position.altitudeEllipsoidMeters ? *position.altitudeEllipsoidMeters - altitude : geoidHeight(coordinate).value_or(qQNaN());
+    const NMEA::GGA fix{
+        .latitude = coordinate.latitude(),
+        .longitude = coordinate.longitude(),
+        .altitude = altitude,
+        .geoidSeparation = qIsFinite(altitude) ? separation : qQNaN(),
+        .hdop = position.horizontalDop && qIsFinite(*position.horizontalDop) && *position.horizontalDop >= 0 ? *position.horizontalDop : qQNaN(),
+        .quality = ggaQuality(position.fixQuality),
+        .satellitesUsed = position.satellitesUsed && *position.satellitesUsed >= 0 ? std::optional<unsigned>(static_cast<unsigned>(*position.satellitesUsed)) : std::nullopt,
+    };
+    return NMEAUtils::makeGGA(fix, QDateTime::currentDateTimeUtc().time());
 }
 
 NTRIPGgaReporter::SelectedPosition NTRIPGgaReporter::_getBestPosition(PositionSource requested) const

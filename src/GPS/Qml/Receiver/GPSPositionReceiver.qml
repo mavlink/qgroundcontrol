@@ -54,9 +54,10 @@ QGCGroupBox {
         text: qsTr("Automatic RTK base discovery skips %1 even when the position receiver is off.").arg(root.settings.serialDevice.rawValue)
     }
 
-    QGCButton {
+    GPSButton {
         id: forgetDevice
         objectName: "positionReceiverForgetDevice"
+        Layout.fillWidth: false
         visible: root.receiver.serialSupported && root._editable && root.settings.serialDevice.rawValue !== ""
         text: qsTr("Forget device")
         onClicked: root.settings.serialDevice.rawValue = ""

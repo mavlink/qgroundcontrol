@@ -27,6 +27,7 @@
 #include "GPSSettingsBindings.h"
 #include "GPSSourceHealth.h"
 #include "GPSTransport.h"
+#include "GeoidHeight.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -971,10 +972,12 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     QVERIFY(worker);
     worker->ready();
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Waiting for a valid base position before forwarding corrections."));
+    // Until the receiver reports both heights, the geoid model gives the one above mean sea level.
+    const QGeoCoordinate modelled(47.5, 8.25, 480 - geoidHeight(QGeoCoordinate(47.5, 8.25)).value_or(qQNaN()));
     // Fixed-mode receivers report only a time fix.
     worker->position(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(positions.selectedSource(), PositionManager::SelectedSource::Receiver);
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    QCOMPARE(positions.gcsPosition(), modelled);
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 0.01);
     const auto remoteId = receiver.acceptedPositionObservation(GPSObservation::PositionUse::RemoteID);
     QVERIFY(remoteId);
@@ -982,7 +985,7 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     QCOMPARE(remoteId->position.coordinate().altitude(), 480.0);
     const auto gga = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(gga);
-    QVERIFY(gga->altitudeDatum != GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(gga->altitudeMslMeters(), std::optional(modelled.altitude()));
 
     // The receiver's own heights give the base's height above mean sea level, but not where it has no position yet.
     GPSPositionReport timeOnly = fixReport(GPSFixQuality::NoFix);
@@ -991,7 +994,7 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     timeOnly.navigation.altitudeEllipsoidMeters = 0;
     timeOnly.navigation.altitudeMslMeters = -17;
     worker->position(timeOnly);
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    QCOMPARE(positions.gcsPosition(), modelled);
     timeOnly.navigation.latitudeDegrees = 47.5001;
     timeOnly.navigation.longitudeDegrees = 8.25;
     timeOnly.navigation.altitudeEllipsoidMeters = 483;
@@ -1033,13 +1036,14 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     QCOMPARE(positions.gcsPosition().latitude(), 10.0);
 
     GPSSurveyReport survey;
+    const QGeoCoordinate surveyed(11, 21, 400 - geoidHeight(QGeoCoordinate(11, 21)).value_or(qQNaN()));
     survey.active = false;
     survey.valid = true;
     survey.position = {.latitudeDegrees = 11, .longitudeDegrees = 21, .altitudeMeters = 400};
     survey.meanAccuracyMeters = 1.5;
     worker->survey(survey);
     deliver(fixReport(GPSFixQuality::NoFix));
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
+    QCOMPARE(positions.gcsPosition(), surveyed);
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 1.5);
 
     survey.meanAccuracyMeters.reset();
@@ -1060,7 +1064,7 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     survey.active = false;
     worker->survey(survey);
     deliver(fixReport(GPSFixQuality::NoFix));
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
+    QCOMPARE(positions.gcsPosition(), surveyed);
 
     survey.valid = false;
     survey.active = true;
@@ -1487,12 +1491,15 @@ void GPSReceiverTest::_receivesSelectedCorrections()
     const auto frame = GPSTest::rtcmMessage(1005, 20);
     {
         const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
-        ntrip->submit(frame, GPSTest::nowMs());
+        ntrip->submit(frame, GPSTest::nowMs() - 1000);
     }
     const bool expected = passive && send && connection == RTKSettings::Tcp;
     QCOMPARE(sent.size(), expected ? 1 : 0);
     if (expected) {
         QCOMPARE(sent.first().first().toByteArray(), frame);
+        const auto deadline = sent.first().at(1).value<QDeadlineTimer>();
+        QVERIFY(!deadline.isForever());
+        QVERIFY(deadline.remainingTime() <= GPSCorrectionSelector::FRESHNESS_TIMEOUT.count() - 1000);
     }
 
     // Its own output goes to vehicles only.
@@ -1551,6 +1558,13 @@ void GPSReceiverTest::_passiveInputStatus()
     auto* worker = harness.workers.current();
     QVERIFY(worker);
     worker->ready();
+    if (problem == GPSInputProblem::CorrectionsOnly) {
+        worker->detected(GPSType::ublox);
+        QCOMPARE(receiver.detectedReceiver(), QStringLiteral("u-blox (UBX)"));
+        worker->inputDiscontinuity();
+        deliverQueuedCalls();
+        QVERIFY(receiver.connectionReport().contains(GPSReceiver::tr("Receiver type: %1").arg(GPSReceiver::tr("Passive"))));
+    }
     if (protocol >= 0) {
         worker->detected(static_cast<GPSType>(protocol));
     }
@@ -1620,6 +1634,27 @@ void GPSReceiverTest::_canSetUpPosition()
     QCOMPARE(worker->stopped(), expected);
 }
 
+void GPSReceiverTest::_restartWaitsForEndedSessions()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto& workers = harness.workers;
+    QVERIFY(connectOverTcp(receiver));
+    // The user disconnects, and the restart comes while that session still holds the connection.
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.canDisconnect());
+    receiver.restart();
+    QCOMPARE(workers.count(), 1);
+    QVERIFY(receiver.canDisconnect());
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.canDisconnect());
+
+    receiver.restart();
+    workers.finishRetired();
+    QTRY_COMPARE_WITH_TIMEOUT(workers.count(), 2, TestTimeout::shortMs());
+    QVERIFY(receiver.hasReceiver());
+}
+
 void GPSReceiverTest::_setsUpPositionOnce()
 {
     ScriptedGPSReceiver harness;
@@ -1649,6 +1684,10 @@ void GPSReceiverTest::_setsUpPositionOnce()
     workers.current()->ready();
     workers.current()->input(GPSInputProblem::NoData);
     QVERIFY(receiver.errorMessage().startsWith(QStringLiteral("Could not set up the receiver to report its position: No u-blox receiver answered at 38400 baud.\n")));
+    GPSPositionReport fix;
+    fix.navigation.fixType = GPSFixQuality::Fix3D;
+    workers.current()->position(fix);
+    QVERIFY(!receiver.errorMessage().contains(QStringLiteral("Could not set up")));
     workers.current()->input(GPSInputProblem::None);
     QVERIFY(receiver.errorMessage().isEmpty());
 

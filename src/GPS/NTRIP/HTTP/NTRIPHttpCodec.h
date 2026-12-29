@@ -29,9 +29,12 @@ struct NTRIPHttpRequest
 {
     QByteArray bytes;
     QString error;
+    bool hasGga = false;
 
+    /// A version 2 request for corrections carries @a gga, one complete sentence, for casters that choose the stream by
+    /// the rover's position.
     [[nodiscard]] static NTRIPHttpRequest build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections,
-                                                NTRIPVersion version = NTRIPVersion::Version2);
+                                                NTRIPVersion version = NTRIPVersion::Version2, const QByteArray& gga = {});
 };
 
 /// Private transport parser; buffers framing, never correction payloads.

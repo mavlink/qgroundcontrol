@@ -30,7 +30,7 @@ void NTRIPHttpTransport::start()
     _retireSession();
     _stopped = false;
     NTRIPHttpSession* const session = _attachSession(new NTRIPHttpSession(this, _scheduler));
-    if (const QString error = session->open(_config, _casterVersions); !error.isEmpty()) {
+    if (const QString error = session->open(_config, _casterVersions, _requestGga); !error.isEmpty()) {
         _retireSession();
         _fail({NTRIPError::InvalidConfig, error});
         return;
@@ -146,6 +146,9 @@ void NTRIPHttpTransport::_fail(const NTRIPFailure& failure)
 void NTRIPHttpTransport::_onResponseStarted()
 {
     _connectTimeoutTask.cancel();
+    if (_session->requestHasGga()) {
+        _awaitFirstData();
+    }
     emit connected();
 }
 
@@ -178,9 +181,14 @@ void NTRIPHttpTransport::sendNMEA(const QByteArray& nmea)
         _fail({NTRIPError::SocketError, tr("Socket did not accept the complete NTRIP write")});
         return;
     }
+    _awaitFirstData();
+    qCDebug(NTRIPHttpTransportLog) << "Queued NMEA bytes:" << nmea.size();
+}
+
+void NTRIPHttpTransport::_awaitFirstData()
+{
     // VRS casters can wait for the first GGA, then take longer to compute the first corrections than a stream may stall.
     if (!_dataReceived && !_dataWatchdogTask.active()) {
         _dataWatchdogTask.schedule(FIRST_DATA_TIMEOUT, [this]() { _fail({NTRIPError::DataWatchdog, tr("No data received after reporting a position")}); });
     }
-    qCDebug(NTRIPHttpTransportLog) << "Queued NMEA bytes:" << nmea.size();
 }

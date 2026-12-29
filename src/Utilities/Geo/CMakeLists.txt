@@ -1,3 +1,5 @@
+add_subdirectory(Units)
+
 qt_add_library(
     QGCGeoMath STATIC
     Geodesy.cc
@@ -43,6 +45,7 @@ target_link_libraries(
         Qt6::Core
         Qt6::Gui
         Qt6::Positioning
+        QGCCoordinateUnits
     PRIVATE
         ${_qgc_clipper2_target}
         GeographicLib::GeographicLib

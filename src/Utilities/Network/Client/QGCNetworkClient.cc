@@ -1,6 +1,7 @@
 #include "QGCNetworkClient.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtNetwork/QAbstractSocket>
 #include <QtNetwork/QHttpHeaders>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkProxy>
@@ -65,6 +66,14 @@ void configureProxy(QNetworkAccessManager* manager)
     proxy.setType(QNetworkProxy::DefaultProxy);
     manager->setProxy(proxy);
 #endif
+}
+
+void enableTcpKeepAlive(QAbstractSocket& socket)
+{
+    socket.setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+    socket.setSocketOption(QAbstractSocket::KeepAliveIdleOption, 30);
+    socket.setSocketOption(QAbstractSocket::KeepAliveIntervalOption, 10);
+    socket.setSocketOption(QAbstractSocket::KeepAliveCountOption, 3);
 }
 
 }  // namespace QGCNetworkHelper

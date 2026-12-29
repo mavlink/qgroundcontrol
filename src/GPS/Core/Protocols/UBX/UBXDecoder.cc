@@ -176,7 +176,7 @@ namespace UBX {
 GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& context)
 {
     if (frame.kind == GPSFrameKind::RTCM3) {
-        context.publishRTCM(frame.bytes);
+        context.publishRTCM(frame);
         return {};
     }
     return _decode(static_cast<uint16_t>(frame.messageId), frame.payload, context);
@@ -320,7 +320,7 @@ void Protocol::_decodeEpoch(uint16_t message, std::span<const uint8_t> payload, 
         epoch.position.velocityValid = velocityValid(navigation.fixType);
         navigation.satellitesUsed = gpsSatellitesUsed(pvt.numSV);
         // NAV-HPPOSLLH of the same epoch supersedes the position.
-        if (!epoch.highPrecision) {
+        if (!epoch.highPrecision && !(pvt.flags3 & PVT_INVALID_LLH)) {
             navigation.latitudeDegrees = UBX::latitudeDegrees(pvt.lat);
             navigation.longitudeDegrees = UBX::longitudeDegrees(pvt.lon);
             navigation.altitudeMslMeters = pvt.hMSL * 1e-3;

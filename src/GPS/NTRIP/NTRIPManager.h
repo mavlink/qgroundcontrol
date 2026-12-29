@@ -47,12 +47,9 @@ struct NTRIPManagerDependencies
     QGCNetworkAvailabilityMonitor* network = nullptr;
 };
 
-/// Manages the NTRIP caster connection lifecycle as an explicit event-driven
-/// state machine. All connection state changes flow through `_dispatch()` and
-/// the transition table in NTRIPManager.cc — there is no second, internal
-/// state enum. Entry actions own per-state side effects: each Connecting entry
-/// opens a new transport and registers it as the NTRIP correction source,
-/// teardown retires both, and the manager schedules reconnects.
+/// Manages the NTRIP caster connection. Every change of the connection state goes through _enterState(), whose entry
+/// actions own the side effects: each Connecting entry opens a new transport and registers it as the NTRIP correction
+/// source, teardown retires both, and Reconnecting schedules the next attempt.
 class NTRIPManager : public QObject
 {
     Q_OBJECT
@@ -89,23 +86,6 @@ public:
         Error = 4
     };
     Q_ENUM(ConnectionStatus)
-
-    /// Internal state-machine events, public only so the log names them. Each represents an external stimulus; the
-    /// transition table in _dispatch() maps (state, event) to the next state.
-    enum class Event
-    {
-        StartRequested,       ///< Settings enable went true, or the user retried an error.
-        StopRequested,        ///< Settings enable went false, or the manager shut down.
-        ConfigInvalid,        ///< Connection configuration failed validation.
-        TransportConnected,   ///< NTRIPTransport emitted connected().
-        TransportError,       ///< NTRIPTransport emitted a retryable error.
-        TransportFatalError,  ///< NTRIPTransport emitted a non-retryable error.
-        ReconnectDue,         ///< The reconnect delay elapsed or the network returned.
-        ReconnectGaveUp,      ///< The reconnect attempt ceiling was reached.
-        NoVehicle,            ///< Vehicle-only streaming has no connected vehicle or receiver that takes corrections.
-        HotReconfigure,       ///< Transport-affecting setting changed while connected; reconnect in place.
-    };
-    Q_ENUM(Event)
 
     using SavedCaster = NTRIPCasterSelector::SavedCaster;
 
@@ -175,6 +155,8 @@ public:
 
     /// Retry a user-visible error, preserving the enabled setting for subsequent automatic retries.
     Q_INVOKABLE void retryNTRIP();
+    /// Leaves the connected backup for the caster of the settings; failover can bring a backup back.
+    Q_INVOKABLE void returnToPrimary();
     /// Permanently retire this manager, including deferred settings work.
     void shutdown();
 
@@ -220,13 +202,8 @@ private:
     /// Stops, cancelling deferred settings work and reconnects, and publishes the result.
     void _stop();
 
-    /// Dispatch an event. Returns true if a transition was found and taken.
-    /// Events with no matching row for the current state are ignored (debug log).
-    bool _dispatch(Event ev, const QString& detail = {}, std::chrono::milliseconds retryAfter = {});
-
-    /// Commit a state change before invoking entry actions, so recursive dispatches from entry
-    /// actions observe the new state.
-    void _enterState(ConnectionStatus to, const QString& detail, std::chrono::milliseconds retryAfter = {});
+    /// Commits the state and its message, then runs the entry action. Entering the current state again reruns it.
+    void _enterState(ConnectionStatus to, const QString& detail = {}, std::chrono::milliseconds retryAfter = {});
 
     /// Per-state side effects (open or retire the transport, schedule reconnect, etc.).
     void _onEnterState(ConnectionStatus to, std::chrono::milliseconds retryAfter);
@@ -240,8 +217,8 @@ private:
     /// Ends the correction source, retires the transport, and stops GGA and statistics.
     void _stopStreaming();
 
-    // The single-shot reconnect timer fires ReconnectDue; a failure after the attempt ceiling fires ReconnectGaveUp,
-    // unless this connection has delivered corrections: a long outage must not end it.
+    // A failure after this many attempts ends in Error, unless this connection has delivered corrections: a long
+    // outage must not end it.
     static constexpr int MAX_RECONNECT_ATTEMPTS = 100;
 
     void _scheduleReconnect(std::chrono::milliseconds retryAfter = {});
@@ -260,6 +237,7 @@ private:
     void _setConnected(bool vehicle, bool receiver);
     bool _deferReconnect();
     void _resumeReconnect();
+    void _reconnect();
 
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;

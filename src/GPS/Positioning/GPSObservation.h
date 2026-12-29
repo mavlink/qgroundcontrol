@@ -49,7 +49,8 @@ struct GPSObservation
     /// Converts a native receiver solution that arrived at receivedAtUs on the monotonic clock.
     static GPSObservation fromNavigation(const GPSNavigationValues& navigation, quint64 receivedAtUs);
     /// A known antenna position, such as a fixed or surveyed RTK base, which receivers report as a time-only fix. Its
-    /// height above mean sea level is known only with @a geoidSeparationMeters, the geoid's height above the ellipsoid.
+    /// height above mean sea level uses @a geoidSeparationMeters, the geoid's height above the ellipsoid, or else the
+    /// geoid model's.
     static GPSObservation fromSurveyedPosition(const GPSEllipsoidPosition& position, double accuracyMeters, quint64 receivedAtUs,
                                                std::optional<double> geoidSeparationMeters = std::nullopt);
     /// Nominal accuracy in meters for receivers that report only DOP (DOP x 5.1 m UERE x 2).
@@ -61,6 +62,7 @@ struct GPSObservation
     /// Accurate enough to use, and measured: a static fix does not follow the receiver.
     [[nodiscard]] bool usable() const;
     [[nodiscard]] QGeoCoordinate coordinate() const;
+    /// Converted with the geoid model, to about a meter, when only the height above the ellipsoid is known.
     [[nodiscard]] std::optional<double> altitudeMslMeters() const;
     /// Course over ground, or NaN when it is unknown or the receiver hardly moves.
     [[nodiscard]] double heading() const;

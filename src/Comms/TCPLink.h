@@ -8,6 +8,7 @@
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "PostedWrites.h"
 
 class QTcpSocket;
 class QThread;
@@ -61,6 +62,9 @@ public:
 
     bool isConnected() const;
 
+    void postData(const QByteArray& data) { _posted.post(this, data); }
+    qint64 bytesToWrite() const { return _posted.bytes(); }
+
 signals:
     void connected();
     void disconnected();
@@ -78,13 +82,14 @@ private slots:
     void _onSocketConnected();
     void _onSocketDisconnected();
     void _onSocketReadyRead();
-    void _onSocketBytesWritten(qint64 bytes);
+    void _updateBytesToWrite();
     void _onSocketErrorOccurred(QAbstractSocket::SocketError socketError);
 
 private:
     const TCPConfiguration* _config = nullptr;
     QTcpSocket* _socket = nullptr;
     std::atomic<bool> _isConnected{false};
+    PostedWrites _posted;
     std::atomic<bool> _errorEmitted{false};
 };
 
@@ -101,6 +106,7 @@ public:
     bool isConnected() const override;
     void disconnect() override;
     bool isSecureConnection() const override;
+    qint64 bytesToWrite() const override;
 
 private slots:
     void _writeBytes(const QByteArray& bytes) override;

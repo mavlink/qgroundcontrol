@@ -17,6 +17,8 @@ class BluetoothWorkerTest : public BluetoothTestBase
 private slots:
     void _testFactoryCreatesClassicWorker();
     void _testFactoryCreatesBleWorker();
+    void _testBleWriteQueue();
+    void _testPostedDataCountsAtOnce();
     void _testLinkWorkerThreadAffinity_data();
     void _testLinkWorkerThreadAffinity();
     void _testInitialState();

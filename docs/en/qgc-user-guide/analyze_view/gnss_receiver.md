@@ -14,8 +14,8 @@ was lost:
 - **Corrections selected for vehicles** — the data rate of the [RTK corrections](../settings_view/ntrip_rtk.md), from any
   source. It drops to zero when they stop.
 
-Point at a chart, or tap it, to see the values of that time in all charts. A line breaks while the receiver is
-disconnected, silent or does not report the value.
+Point at a chart, or tap it, to see the values of that time in all charts. Tap the marked time again to return to the
+latest values. A line breaks while the receiver is disconnected, silent or does not report the value.
 
 If you use a separate position receiver, choose which of the two to show under **Receiver**. **Clear** starts the charts
 again. _QGroundControl_ keeps the history in memory, without positions, and clears it when you connect a different receiver

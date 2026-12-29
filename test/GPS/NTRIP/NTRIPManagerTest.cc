@@ -587,6 +587,9 @@ void NTRIPManagerTest::_retryAfterCorrections_data()
     QTest::addColumn<NTRIPError>("code");
     QTest::newRow("missing-mountpoint") << NTRIPError::InvalidMountpoint;
     QTest::newRow("invalid-stream") << NTRIPError::InvalidStream;
+    QTest::newRow("login-refused") << NTRIPError::AuthFailed;
+    QTest::newRow("request-rejected") << NTRIPError::RequestRejected;
+    QTest::newRow("tls-failure") << NTRIPError::SslError;
 }
 
 void NTRIPManagerTest::_retryAfterCorrections()
@@ -821,6 +824,9 @@ void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()
     manager.init();
     QCOMPARE(manager.ggaSource(), NTRIPGgaReporter::tr("Vehicle GPS"));
     QCOMPARE(transport->sentNmea.size(), 1);
+    // The request already carried the position.
+    QVERIFY(transport->requestGga.startsWith("$GPGGA,"));
+    QVERIFY(transport->requestGga.contains(",4700."));
     QSignalSpy transitions(&manager, &NTRIPManager::connectionStatusChanged);
 
     expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Inject GGA position providers before initializing NTRIP")));

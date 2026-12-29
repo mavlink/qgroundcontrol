@@ -38,6 +38,9 @@ public:
 
     [[nodiscard]] qint64 bytesDelivered() const { return _delivered; }
 
+    /// Time since open() started pacing the capture, including decoder setup.
+    [[nodiscard]] qint64 elapsedMs() const { return _clock.isValid() ? _clock.elapsed() : 0; }
+
 protected:
     GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
 

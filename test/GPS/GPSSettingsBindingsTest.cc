@@ -19,6 +19,7 @@
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSReceiverMemory.h"
+#include "GPSReceiverMessages.h"
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
@@ -170,7 +171,7 @@ void GPSSettingsBindingsTest::_configurationDiagnosticRetained_data()
         {"provisioning-mismatch", GPSConnectionError::ConfigFailed, QStringLiteral("Requested base settings differ from receiver readback.")},
         {"possibly-persisted", GPSConnectionError::ConfigFailed, QStringLiteral("Settings may have been saved, but reconnect failed.")},
         {"empty-fallback", GPSConnectionError::ConfigFailed, QString()},
-        // Flash-save advice is for auto-connect; a manual connection reports a refusal like any failure.
+        // A manual connection reports a refusal like any failure, but no retry can get past it.
         {"consent-refused", GPSConnectionError::ConsentRequired, QStringLiteral("LG290P role mismatch: save the requested base role externally")},
     };
 
@@ -179,9 +180,9 @@ void GPSSettingsBindingsTest::_configurationDiagnosticRetained_data()
             ? GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode.")
             : GPSReceiver::tr("Receiver configuration failed: %1").arg(detail);
         // Only a connection that reached the receiver is retried, as Connect automatically is on by default.
-        const QString retried = detail.isEmpty()
-            ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
-            : GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail);
+        const QString retried = error == GPSConnectionError::ConsentRequired ? GPSReceiverMessages::consentRefused(detail, GPSType::quectel)
+            : detail.isEmpty()                                               ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
+                                                                             : GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail);
         QTest::addRow("first-attempt-%s", name) << QStringLiteral("first-attempt") << error << detail << reported;
         QTest::addRow("reconnecting-%s", name) << QStringLiteral("reconnecting") << error << detail << retried;
     }
@@ -208,13 +209,14 @@ void GPSSettingsBindingsTest::_configurationDiagnosticRetained()
     }
     receiver.setConnectionError(QStringLiteral("An earlier configuration error"));
     QSignalSpy messages(&receiver, &GPSReceiver::errorMessageChanged);
+    const bool retrying = reconnecting && error != GPSConnectionError::ConsentRequired;
     expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                     QRegularExpression(reconnecting ? QStringLiteral("GPS receiver session ended") : QStringLiteral("GPS receiver did not accept configuration")));
+                     QRegularExpression(retrying ? QStringLiteral("GPS receiver session ended") : QStringLiteral("GPS receiver did not accept configuration")));
     worker->fail(error, detail);
     verifyExpectedLogMessage();
     QCOMPARE(messages.size(), 1);
     QVERIFY(!receiver.facts()->telemetryAvailable());
-    QCOMPARE(receiver.reconnecting(), reconnecting);
+    QCOMPARE(receiver.reconnecting(), retrying);
     QCOMPARE(receiver.errorMessage(), expected);
 }
 

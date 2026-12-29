@@ -142,7 +142,8 @@ QGCListView {
                 }
             }
 
-            QGCButton {
+            GPSButton {
+                Layout.fillWidth: false
                 text:       entry.selected ? qsTr("Selected") : qsTr("Select")
                 enabled:    !entry.selected
                 onClicked:  root.mountpointSelected(entry.mountpoint)

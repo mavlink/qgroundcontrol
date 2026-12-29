@@ -37,6 +37,8 @@ constexpr double DNU = 100000.0;
 constexpr qsizetype DESCRIPTOR_SIZE = 4;
 /// A receiver left streaming while nothing read its output reports the loss for a second or two after that resumes.
 constexpr std::chrono::seconds CONGESTION_GRACE{5};
+/// Allow an earlier epoch after a clock reset. Repeated epochs never refresh a fix.
+constexpr std::chrono::seconds TIMELINE_TIMEOUT{5};
 
 GPSPositionReport::FixType fixType(uint8_t modeType)
 {
@@ -164,6 +166,7 @@ private:
     bool _surveyActive = false;
     /// Receiver time of the last published epoch, in milliseconds since the GPS epoch.
     std::optional<uint64_t> _lastEpoch;
+    uint64_t _lastEpochReceiptUs = 0;
 
     struct Heading
     {
@@ -238,7 +241,7 @@ void Protocol::_startBase(const GPSBaseStationConfig& base, uint64_t nowUs)
 GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& context)
 {
     if (frame.kind == GPSFrameKind::RTCM3) {
-        context.publishRTCM(frame.bytes);
+        context.publishRTCM(frame);
         return {};
     }
     if (frame.kind == GPSFrameKind::NMEASentence) {
@@ -348,10 +351,11 @@ GPSReceiveUpdates Protocol::_decodePosition(const GPSFrame& frame, GPSDecodeCont
         return {};
     }
     const uint64_t epoch = GPSTime::epochMs(pvt.wnc, pvt.tow);
-    if (_lastEpoch && epoch <= *_lastEpoch) {
+    if (_lastEpoch == epoch || (_lastEpoch && epoch < *_lastEpoch && MonotonicClock::fresh(_lastEpochReceiptUs, context.nowUs(), TIMELINE_TIMEOUT))) {
         return GPSReceiveUpdate::Activity;
     }
     _lastEpoch = epoch;
+    _lastEpochReceiptUs = context.nowUs();
 
     GPSDecodedPosition position;
     // A base reports in the WGS84/ITRS datum (0) it was configured for. Other receivers report in theirs, such as a

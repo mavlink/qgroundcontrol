@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
@@ -255,7 +256,7 @@ public:
 
 signals:
     /// One frame of the selected stream, for receivers that take corrections.
-    void correctionRouted(GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame);
+    void correctionRouted(GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame, QDeadlineTimer deadline);
     void stateChanged();
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
@@ -312,7 +313,7 @@ private:
     void _updateActiveLink(const LinkConfiguration* config);
 
     void _refreshStreamContent(qint64 now);
-    QString _describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const;
+    QString _describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs, qint64 now) const;
     void _scheduleRefresh();
     void _alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now);
     void _refresh(bool tick = false);

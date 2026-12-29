@@ -181,12 +181,21 @@ void LinkInterface::_connectionRemoved()
     }
 }
 
-void LinkInterface::reportRadioStatusReceived()
+void LinkInterface::reportRadioStatus(uint8_t freeTransmitBuffer)
 {
     if (!_radioStatusSeen) {
         _radioStatusSeen = true;
         qCDebug(LinkInterfaceLog) << "RADIO_STATUS seen, treating link as radio link:" << _config->name();
     }
+    if (freeTransmitBuffer > 0 || _radioFreeTransmitBuffer) {
+        _radioFreeTransmitBuffer = freeTransmitBuffer;
+        _radioStatusTimer.start();
+    }
+}
+
+std::optional<int> LinkInterface::radioFreeTransmitBuffer(std::chrono::milliseconds maximumAge) const
+{
+    return _radioFreeTransmitBuffer && _radioStatusTimer.durationElapsed() < maximumAge ? _radioFreeTransmitBuffer : std::nullopt;
 }
 
 void LinkInterface::reportMavlinkV1Traffic()

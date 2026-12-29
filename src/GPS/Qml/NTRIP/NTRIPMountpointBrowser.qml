@@ -48,8 +48,9 @@ QGCGroupBox {
             enabled:                    !root._isActive
         }
 
-        QGCButton {
+        GPSButton {
             objectName: "ntripBrowseButton"
+            Layout.fillWidth: false
             text:       root._fetching ? qsTr("Cancel Browse") : qsTr("Browse")
             enabled:    root._fetching || (!root._isActive && root._ntrip.ntripServerHostAddress.rawValue.trim() !== "")
             onClicked: {

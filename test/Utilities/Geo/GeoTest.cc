@@ -4,12 +4,42 @@
 #include <QtTest/QTest>
 
 #include "Benchmarking.h"
+#include "CoordinateUnits.h"
 #include "Geodesy.h"
 #include "GeoidHeight.h"
 #include "GeomagneticField.h"
 #include "PropertyTesting.h"
 #include "UnitTestCoords.h"
 #include "UnitTestMath.h"
+
+void GeoTest::_degreesE7_data()
+{
+    QTest::addColumn<int32_t>("value");
+    QTest::newRow("zero") << int32_t{0};
+    QTest::newRow("largest") << int32_t{1800000000};
+    QTest::newRow("smallest") << int32_t{-1800000000};
+    // Multiplying its degrees by 1e7 gives slightly less, which truncation would turn into 458090959.
+    QTest::newRow("rounded") << int32_t{458090960};
+}
+
+void GeoTest::_degreesE7()
+{
+    QFETCH(int32_t, value);
+    QCOMPARE(CoordinateUnits::degreesToE7(CoordinateUnits::degreesFromE7(value)), value);
+}
+
+void GeoTest::_coordinateRounding()
+{
+    for (const int sign : {-1, 1}) {
+        const double degrees = sign * 1.5e-7;
+        QCOMPARE(CoordinateUnits::degreesToE7(degrees), sign * 2);
+        QCOMPARE(CoordinateUnits::truncatedDegreesToE7(degrees), sign);
+        // Only the double nearest to 89.9999999 truncates back to the same value.
+        QCOMPARE(CoordinateUnits::truncatedDegreesToE7(CoordinateUnits::degreesFromE7(sign * 899999999)), sign * 899999999);
+        QCOMPARE(CoordinateUnits::metersFromMillimeters(sign * 1234), sign * 1.234);
+        QCOMPARE(CoordinateUnits::roundedToMillimeters(sign * 1.2346), sign * 1.235);
+    }
+}
 
 void GeoTest::_geomagneticField_data()
 {

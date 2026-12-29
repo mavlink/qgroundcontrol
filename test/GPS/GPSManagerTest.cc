@@ -20,6 +20,7 @@
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSourceHealth.h"
+#include "GeoidHeight.h"
 #include "LinkManager.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
@@ -747,6 +748,18 @@ void GPSManagerTest::_startBaseAtSite()
     QTRY_COMPARE(pair.baseWorkers.count(), 5);
     QCOMPARE(pair.baseWorkers.current()->type(), GPSType::passive);
     QCOMPARE(failures.size(), 2);
+
+    // A base that has started can lose its connection later, which does not mean that the receiver cannot be one.
+    pair.baseWorkers.current()->ready();
+    QVERIFY(pair.manager.startBaseAtSite(site));
+    pair.baseWorkers.finishRetired();
+    QTRY_COMPARE(pair.baseWorkers.count(), 6);
+    pair.baseWorkers.current()->ready();
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    pair.baseWorkers.current()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QVERIFY(!pair.manager.receiver()->hasReceiver());
+    QCOMPARE(failures.size(), 2);
 }
 
 void GPSManagerTest::_vehicleGpsTracking()
@@ -849,15 +862,19 @@ void GPSManagerTest::_groundStationGgaAltitude_data()
 {
     QTest::addColumn<GPSAltitudeDatum>("datum");
     QTest::addColumn<QByteArray>("altitude");
-    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << QByteArray("450.0");
-    QTest::newRow("ellipsoid") << GPSAltitudeDatum::Ellipsoid << QByteArray();
-    QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << QByteArray();
+    QTest::addColumn<QByteArray>("separation");
+    const double geoid = geoidHeight(QGeoCoordinate(47, 8)).value_or(qQNaN());
+    const auto geoidText = QByteArray::number(geoid, 'f', 1);
+    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << QByteArray("450.0") << geoidText;
+    QTest::newRow("ellipsoid") << GPSAltitudeDatum::Ellipsoid << QByteArray::number(450 - geoid, 'f', 1) << geoidText;
+    QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << QByteArray() << QByteArray();
 }
 
 void GPSManagerTest::_groundStationGgaAltitude()
 {
     QFETCH(GPSAltitudeDatum, datum);
     QFETCH(QByteArray, altitude);
+    QFETCH(QByteArray, separation);
     GPSTest::PositionSource source;
     GPSManager manager;
     PositionManager* const groundStation = manager.positionManager();
@@ -879,7 +896,7 @@ void GPSManagerTest::_groundStationGgaAltitude()
     const auto fields = transport->sentNmea.first().split(',');
     QCOMPARE(fields.size(), 15);
     QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), altitude);
-    QVERIFY(fields.at(NMEA::Field::GGA_GEOID_SEPARATION).isEmpty());
+    QCOMPARE(fields.at(NMEA::Field::GGA_GEOID_SEPARATION), separation);
 }
 
 void GPSManagerTest::_qmlServicesAvailableBeforeInit()

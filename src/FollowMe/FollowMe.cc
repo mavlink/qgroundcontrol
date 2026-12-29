@@ -4,9 +4,10 @@
 #include <QtPositioning/QGeoPositionInfo>
 
 #include "AppSettings.h"
+#include "CoordinateUnits.h"
 #include "FirmwarePlugin.h"
 #include "GPSManager.h"
-#include "GPSProtocolMath.h"
+#include "MAVLinkEnums.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "PositionManager.h"
@@ -75,7 +76,7 @@ void FollowMe::_disableFollowSend()
 {
     _sending = false;
     _lastReportedUs = 0;
-    _lastCourse = qQNaN();
+    _lastHeading = qQNaN();
 }
 
 void FollowMe::_gcsPositionReported()
@@ -94,7 +95,8 @@ void FollowMe::_gcsPositionReported()
 
 void FollowMe::_sendGCSMotionReport()
 {
-    const auto observation = GPSManager::instance()->positionManager()->acceptedObservation(GPSObservation::PositionUse::Motion);
+    const PositionManager* const positionManager = GPSManager::instance()->positionManager();
+    const auto observation = positionManager->acceptedObservation(GPSObservation::PositionUse::Motion);
     if (!observation) {
         return;
     }
@@ -119,19 +121,20 @@ void FollowMe::_sendGCSMotionReport()
     }
 
     GCSMotionReport motionReport{};
-    uint8_t estimationCapabilities = 0;
+    uint8_t estimationCapabilities = FOLLOW_TARGET_CAP_FLAGS_POS;
 
-    motionReport.lat_int = GPSProtocolMath::degreesToE7(gcsCoordinate.latitude());
-    motionReport.lon_int = GPSProtocolMath::degreesToE7(gcsCoordinate.longitude());
+    motionReport.lat_int = CoordinateUnits::degreesToE7(gcsCoordinate.latitude());
+    motionReport.lon_int = CoordinateUnits::degreesToE7(gcsCoordinate.longitude());
     const auto altitudeMsl = observation->altitudeMslMeters();
-    estimationCapabilities |= (1 << POS);
 
-    if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction)) {
-        estimationCapabilities |= (1 << HEADING);
-        _lastCourse = geoPositionInfo.attribute(QGeoPositionInfo::Direction);
+    // Two antennas show where the ground station faces, also while it stands still or moves sideways.
+    if (positionManager->gcsHeadingSource() == PositionManager::HeadingSource::Antennas) {
+        _lastHeading = positionManager->gcsHeading();
+    } else if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction)) {
+        _lastHeading = geoPositionInfo.attribute(QGeoPositionInfo::Direction);
     }
     // A vehicle that keeps its place relative to this heading must not swing around when the ground station stops.
-    motionReport.headingDegrees = _lastCourse;
+    motionReport.headingDegrees = _lastHeading;
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::HorizontalAccuracy)) {
         motionReport.pos_std_dev[0] = motionReport.pos_std_dev[1] = geoPositionInfo.attribute(QGeoPositionInfo::HorizontalAccuracy);
@@ -142,7 +145,7 @@ void FollowMe::_sendGCSMotionReport()
     }
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction) && geoPositionInfo.hasAttribute(QGeoPositionInfo::GroundSpeed)) {
-        estimationCapabilities |= (1 << VEL);
+        estimationCapabilities |= FOLLOW_TARGET_CAP_FLAGS_VEL;
 
         const qreal direction = qDegreesToRadians(geoPositionInfo.attribute(QGeoPositionInfo::Direction));
         const qreal velocity = geoPositionInfo.attribute(QGeoPositionInfo::GroundSpeed);

@@ -159,10 +159,15 @@ void BluetoothLink::_onRssiUpdated(qint16 rssi)
     }
 }
 
+qint64 BluetoothLink::bytesToWrite() const
+{
+    return _worker ? _worker->bytesToWrite() : 0;
+}
+
 void BluetoothLink::_writeBytes(const QByteArray& bytes)
 {
     if (_worker && _workerReady) {
-        (void) QMetaObject::invokeMethod(_worker.data(), "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
+        _worker->postData(bytes);
     }
 }
 

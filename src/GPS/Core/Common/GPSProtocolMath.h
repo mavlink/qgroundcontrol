@@ -23,29 +23,6 @@ inline constexpr double RAD_TO_DEG = 180.0 / std::numbers::pi;
 /// Receiver dates before this instant (2009-02-13) are implausible and reported as unknown.
 inline constexpr time_t UTC_PLAUSIBILITY_FLOOR_SECS = static_cast<time_t>(1234567890ULL);
 
-/// Degrees of a coordinate in 1e-7 degree units, as u-blox and MAVLink send them.
-[[nodiscard]] constexpr double degreesFromE7(int32_t value)
-{
-    return value * 1e-7;
-}
-
-/// The nearest value in 1e-7 degree units; @a degrees must be a valid latitude or longitude.
-[[nodiscard]] inline int32_t degreesToE7(double degrees)
-{
-    return static_cast<int32_t>(std::llround(degrees * 1e7));
-}
-
-[[nodiscard]] constexpr double metersFromMillimeters(int32_t value)
-{
-    return value / 1000.0;
-}
-
-/// @a meters rounded to whole millimetres.
-[[nodiscard]] inline double roundedToMillimeters(double meters)
-{
-    return static_cast<double>(std::llround(meters * 1000.0)) / 1000.0;
-}
-
 /// @a meters in 0.1 mm, truncated toward zero. Empty when not finite, negative or beyond a 32-bit unsigned field.
 [[nodiscard]] inline std::optional<uint32_t> tenthMillimeters(double meters)
 {

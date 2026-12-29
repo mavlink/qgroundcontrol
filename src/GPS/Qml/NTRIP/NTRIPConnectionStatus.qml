@@ -76,8 +76,9 @@ QGCGroupBox {
         }
     }
 
-    QGCButton {
+    GPSButton {
         objectName: "ntripDisconnectButton"
+        Layout.fillWidth: false
         text:       qsTr("Disconnect")
         visible:    root._isActive && root._status === NTRIPManager.Error
         onClicked:  root.enabledFact.rawValue = false
@@ -96,15 +97,14 @@ QGCGroupBox {
         visible:        root._connected && root._stats.messagesReceived > 0 && root._stats.dataStale
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName:      "ntripMountpoint"
         label:           qsTr("Mountpoint")
         labelText:       root._mountpoint
-        labelTextFormat: Text.PlainText
         visible:         root._showStream && root._mountpoint !== ""
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName: "ntripCorrectionAge"
         label:     qsTr("Last correction")
         //: %1 is the time in seconds since the last correction was received
@@ -112,7 +112,7 @@ QGCGroupBox {
         visible:   root._connected && root._stats.correctionAgeSec >= 0
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         label:     qsTr("Messages")
         labelText: root._stats.messagesReceived
         visible:   root._showStream && root._stats.messagesReceived > 0
@@ -138,7 +138,7 @@ QGCGroupBox {
         }
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName: "ntripDataReceived"
         label:     qsTr("Data Received")
         labelText: {
@@ -156,10 +156,9 @@ QGCGroupBox {
         visible:        root._connected && root._stats.dataUsageHigh
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         label:           qsTr("GGA Source")
         labelText:       root._ggaSource
-        labelTextFormat: Text.PlainText
         visible:         root._connected && root._ggaSource !== ""
     }
 

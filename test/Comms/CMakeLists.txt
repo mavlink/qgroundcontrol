@@ -13,6 +13,7 @@ add_qgc_test_suites(
     LogReplayLinkControllerTest
     LogReplayLinkTest
     MockLinkTest
+    TCPLinkTest
     LABELS Unit Comms
 )
 add_qgc_test_suites(

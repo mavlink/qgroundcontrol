@@ -10,6 +10,7 @@
 #include <QtCore/QString>
 
 #include "GPSTransport.h"
+#include "ReadTimestamp.h"
 
 class QIODevice;
 
@@ -21,7 +22,7 @@ public:
     using GPSTransport::GPSTransport;
 
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
-    bool queueCorrection(QByteArrayView bytes) override;
+    bool queueCorrection(QByteArrayView bytes, QDeadlineTimer deadline) override;
 
 protected:
     /// The open device, or null before open().
@@ -31,8 +32,10 @@ protected:
     virtual bool readUnavailable() const;
     /// Waits until input is buffered. Input reported buffered is delivered even after the link fails.
     virtual bool waitReadable(QDeadlineTimer deadline);
-    /// Takes buffered input. @return the bytes taken, or -1 on failure.
-    virtual qint64 take(std::span<uint8_t> buffer);
+    /// Record arrivals before a command or another queued event can delay the read.
+    void trackInput(QIODevice* io);
+    virtual GPSReadResult take(std::span<uint8_t> buffer);
+    ReadTimestampQueue _receipts;
     /// Describes a failed link; by default, a closed connection with the device's error.
     virtual GPSReadResult readFailure() const;
 
