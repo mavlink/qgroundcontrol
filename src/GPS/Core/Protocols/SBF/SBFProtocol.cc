@@ -37,7 +37,7 @@ constexpr double DNU = 100000.0;
 constexpr qsizetype DESCRIPTOR_SIZE = 4;
 /// A receiver left streaming while nothing read its output reports the loss for a second or two after that resumes.
 constexpr std::chrono::seconds CONGESTION_GRACE{5};
-/// Without a newer epoch for this long, the receiver's clock was set back, and its new time counts.
+/// Allow an earlier epoch after a clock reset. Repeated epochs never refresh a fix.
 constexpr std::chrono::seconds TIMELINE_TIMEOUT{5};
 
 GPSPositionReport::FixType fixType(uint8_t modeType)
@@ -351,7 +351,7 @@ GPSReceiveUpdates Protocol::_decodePosition(const GPSFrame& frame, GPSDecodeCont
         return {};
     }
     const uint64_t epoch = GPSTime::epochMs(pvt.wnc, pvt.tow);
-    if (_lastEpoch && epoch <= *_lastEpoch && MonotonicClock::fresh(_lastEpochReceiptUs, context.nowUs(), TIMELINE_TIMEOUT)) {
+    if (_lastEpoch == epoch || (_lastEpoch && epoch < *_lastEpoch && MonotonicClock::fresh(_lastEpochReceiptUs, context.nowUs(), TIMELINE_TIMEOUT))) {
         return GPSReceiveUpdate::Activity;
     }
     _lastEpoch = epoch;
