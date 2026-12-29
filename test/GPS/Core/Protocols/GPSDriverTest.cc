@@ -760,6 +760,9 @@ void GPSDriverTest::_setUpPosition()
     receiver.unsupportedKeys.assign(unsupported.cbegin(), unsupported.cend());
     const uint32_t stationOutput = Cfg::MSGOUT_RTCM_3X_TYPE1005.port(MsgOutPort::USB).id;
     receiver.currentSettings[stationOutput] = 1;
+    for (const auto key : {Cfg::UART1OUTPROT_UBX.id, Cfg::UART1OUTPROT_NMEA.id, Cfg::USBOUTPROT_UBX.id, Cfg::USBOUTPROT_NMEA.id}) {
+        receiver.currentSettings[key] = 1;
+    }
     GPSDriver driver(GPSType::ublox, transport, {}, {}, clock.source());
     if (!error.isEmpty()) {
         expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression(error));
@@ -788,7 +791,12 @@ void GPSDriverTest::_setUpPosition()
     }
     for (const auto port : {MsgOutPort::UART1, MsgOutPort::USB}) {
         const auto output = Cfg::MSGOUT_UBX_NAV_PVT.port(port).id;
-        QCOMPARE(receiver.currentSettings[output], unsupported.contains(output) ? 0u : 1u);
+        const bool supported = !unsupported.contains(output);
+        QCOMPARE(receiver.currentSettings[output], supported ? 1u : 0u);
+        // NMEA stops only where UBX replaces it.
+        const bool usb = port == MsgOutPort::USB;
+        QCOMPARE(receiver.currentSettings[usb ? Cfg::USBOUTPROT_UBX.id : Cfg::UART1OUTPROT_UBX.id], 1u);
+        QCOMPARE(receiver.currentSettings[usb ? Cfg::USBOUTPROT_NMEA.id : Cfg::UART1OUTPROT_NMEA.id], supported ? 0u : 1u);
     }
     QCOMPARE(receiver.currentSettings[Cfg::USBINPROT_RTCM3X.id], unsupported.isEmpty() ? 1u : 0u);
     QVERIFY(!receiver.currentSettings.contains(Cfg::UART1_BAUDRATE.id));

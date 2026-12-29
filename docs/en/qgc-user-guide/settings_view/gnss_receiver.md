@@ -333,7 +333,7 @@ It works with u-blox receivers of generation 9 and later (protocol version 27 an
 
 - turns off base mode, which ends a survey, and the base's correction output
 - replaces the _stationary_ motion model of a base with the default one
-- turns on position and satellite output, and lets the receiver use [corrections](#send_corrections)
+- turns on UBX position and satellite output instead of NMEA, and lets the receiver use [corrections](#send_corrections)
 
 The changes are temporary. The receiver's saved settings and its baud rate stay the same, and return when you turn it off and on.
 If base mode is saved in the receiver, turn it off with the manufacturer's software instead.

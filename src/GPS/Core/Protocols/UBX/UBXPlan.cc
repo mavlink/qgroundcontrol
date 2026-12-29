@@ -173,11 +173,14 @@ ValsetBatch correctionInput()
 
 std::vector<ValsetBatch> positionOutput(MsgOutPort port)
 {
+    const bool usb = port == MsgOutPort::USB;
     return {
         {.policy = NakPolicy::Tolerate,
          .items = {{Cfg::MSGOUT_UBX_NAV_PVT.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_DOP.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_SAT.port(port), BASE_SATELLITE_INFO_RATE}}},
         // Not in all firmware.
         {.policy = NakPolicy::Tolerate, .items = {{Cfg::MSGOUT_UBX_NAV_HPPOSLLH.port(port), 1}, {Cfg::MSGOUT_UBX_NAV_EOE.port(port), 1}}},
+        // A passive session follows the protocol it recognizes first, and NMEA lacks the accuracy.
+        {.policy = NakPolicy::Tolerate, .items = {{usb ? Cfg::USBOUTPROT_UBX : Cfg::UART1OUTPROT_UBX, 1}, {usb ? Cfg::USBOUTPROT_NMEA : Cfg::UART1OUTPROT_NMEA, 0}}},
     };
 }
 

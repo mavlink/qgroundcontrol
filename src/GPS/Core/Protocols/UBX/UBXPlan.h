@@ -200,7 +200,7 @@ struct ValsetBatch
 [[nodiscard]] ValsetBatch portableNavigation();
 /// Accepts RTCM corrections. Receivers without RTK reject it.
 [[nodiscard]] ValsetBatch correctionInput();
-/// Position, satellite and accuracy output on one port. Receivers without that port reject it.
+/// Position, satellite and accuracy output on one port, in place of NMEA. Receivers without that port reject it.
 [[nodiscard]] std::vector<ValsetBatch> positionOutput(MsgOutPort port);
 [[nodiscard]] ValsetBatch surveyIn(const GPSBaseStationConfig::SurveyIn& survey);
 [[nodiscard]] ValsetBatch fixedBase(const GPSBaseStationConfig::Fixed& fixed);

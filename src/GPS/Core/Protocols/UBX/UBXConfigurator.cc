@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -430,7 +431,9 @@ bool Protocol::_configurePositionOutput(GPSCommandChannel& channel)
         // The first batch is what a position needs.
         if (_transactValset(channel, output.front()).succeeded()) {
             enabled = true;
-            (void) _transactValset(channel, output.back());
+            for (const auto& batch : output | std::views::drop(1)) {
+                (void) _transactValset(channel, batch);
+            }
         }
     }
     if (!enabled) {
