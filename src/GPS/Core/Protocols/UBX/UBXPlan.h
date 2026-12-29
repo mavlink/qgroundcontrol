@@ -92,10 +92,10 @@ inline constexpr std::array RECEIVER_PROFILES = {
 /// batch is one message on the wire, so its boundaries are part of the configuration.
 namespace UBX::Plan {
 
-/// Acknowledgement timeout of one configuration command.
+/// For writing one command, and for a reply that can be lost or has another way to be settled.
 inline constexpr std::chrono::milliseconds CONFIG_TIMEOUT{250};
-/// The u-blox 8 protocol has CFG commands acknowledged within one second.
-inline constexpr std::chrono::milliseconds LEGACY_REPLY_TIMEOUT{1000};
+/// The u-blox 8 protocol has CFG commands acknowledged within one second. Newer receivers normally take milliseconds.
+inline constexpr std::chrono::milliseconds REPLY_TIMEOUT{1000};
 /// Consecutive streaming services allowed to finish without settling another RTCM output.
 inline constexpr unsigned LEGACY_RTCM_STALL_LIMIT = 5;
 /// Slow factory NMEA output can delay a MON-VER response by over a second.
@@ -175,7 +175,7 @@ struct ValsetBatch
     /// Whether the receiver takes this batch at all.
     bool included = true;
     NakPolicy policy = NakPolicy::Fail;
-    std::chrono::milliseconds timeout = CONFIG_TIMEOUT;
+    std::chrono::milliseconds timeout = REPLY_TIMEOUT;
     const char* warning = nullptr;
     std::vector<ValsetItem> items{};
 

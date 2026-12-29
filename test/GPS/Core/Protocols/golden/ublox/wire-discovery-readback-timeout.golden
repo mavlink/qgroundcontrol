@@ -1,6 +1,6 @@
 about Baud readback after a lost ACK times out
 request type=ublox role=rtk-base mode=survey-in accuracy=1.0000m duration=60s compact=0 persistent=0 baud=0
-configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=4560ms
+configure configured=0 baud=0->0 failure=protocol ready=0 elapsed=5310ms
   identity "ZED-F9P HPG 1.32"
   error "u-blox receiver did not acknowledge 'UBX-CFG-VALSET readback'"
   baud 38400 configured

@@ -75,7 +75,7 @@ ValsetBatch uart1Protocols()
 
 ValsetBatch uart1Baudrate(uint32_t baudrate)
 {
-    return {.policy = NakPolicy::Tolerate, .items = {{Cfg::UART1_BAUDRATE, baudrate}}};
+    return {.policy = NakPolicy::Tolerate, .timeout = CONFIG_TIMEOUT, .items = {{Cfg::UART1_BAUDRATE, baudrate}}};
 }
 
 std::vector<ValsetBatch> portsAndNavigation(const ReceiverProfile& profile)
