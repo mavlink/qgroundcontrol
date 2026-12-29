@@ -1,5 +1,6 @@
 #include "RetryableRequestMessageStateTest.h"
 
+#include <chrono>
 #include <memory>
 
 #include <QtCore/QPointer>
@@ -7,12 +8,22 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "MAVLinkLib.h"
+#include "ManualScheduler.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCStateMachine.h"
 #include "RequestMessageCoordinator.h"
 #include "StateTestCommon.h"
+
+using namespace std::chrono_literals;
+
+namespace {
+
+constexpr auto kAttemptTimeout = 500ms;
+
+}  // namespace
 
 void RetryableRequestMessageStateTest::_testSuccessFirstAttempt()
 {
@@ -43,47 +54,37 @@ void RetryableRequestMessageStateTest::_testSuccessFirstAttempt()
     QVERIFY(messageReceived);
     QCOMPARE(requestState->retryCount(), 0);  // No retries needed
     QCOMPARE(requestState->lastFailureCode(), Vehicle::RequestMessageNoFailure);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testRetryOnFailure()
 {
-    // Every attempt ends either with the vehicle reporting the message as not received or with the state's timeout.
-    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
-    ignoreLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     _connectMockLinkNoInitialConnectSequence();
+    QVERIFY(_vehicle);
+    QVERIFY(_waitForNoAutopilotRequests());
 
-    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(vehicle != nullptr);
-
-    QGCStateMachine machine(QStringLiteral("TestMachine"), vehicle);
-    bool messageReceived = false;
-
-    // First attempt will fail (message not sent), then succeed on retry
-    // MockLink doesn't have a "fail once then succeed" mode, so we test the timeout retry path
+    auto& clock = TestFixtures::useManualClock(*_vehicle->_mavCmdQueue);
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
+    _mockLink->clearReceivedMavCommandCounts();
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageCommandAcceptedMsgNotSent);
 
+    constexpr int maxRetries = 2;
+    bool messageReceived = false;
     auto* requestState = new RetryableRequestMessageState(
-        QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, [&messageReceived](Vehicle*, const mavlink_message_t&) { messageReceived = true; },
-        2,    // max retries
-        MAV_COMP_ID_AUTOPILOT1,
-        1000  // 1 second timeout per attempt
-    );
+        QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, [&messageReceived](Vehicle*, const mavlink_message_t&) { messageReceived = true; }, maxRetries);
     finishOn(machine, requestState, &QGCState::advance);
-
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
+    expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     machine.start();
 
-    // Should finish after retries are exhausted (failure mode always fails)
-    QVERIFY(finishedSpy.wait(TestTimeout::longMs()));
-
-    // With FailRequestMessageCommandAcceptedMsgNotSent, the result handler is called each time
-    // but with failure code, so messageReceived stays false
+    for (int attempt = 1; attempt <= maxRetries + 1; ++attempt) {
+        QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == attempt, TestTimeout::shortMs());
+        QCOMPARE(requestState->retryCount(), attempt - 1);
+        QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle->_mavCmdQueue));
+    }
+    QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
     QVERIFY(!messageReceived);
     QCOMPARE(requestState->lastFailureCode(), Vehicle::RequestMessageFailureMessageNotReceived);
-
-    _disconnectMockLink();
 }
 
 bool RetryableRequestMessageStateTest::_waitForNoAutopilotRequests()
@@ -130,28 +131,34 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_DEBUG);
     _mockLink->clearReceivedMavCommandCounts();
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    ManualScheduler scheduler;
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int handlerCallCount = 0;
     // One retry, as the initial connect sequence uses
     const int maxRetries = 1;
-    const int attemptTimeoutMs = TestTimeout::shortMs() / 2;
     auto* requestState = new RetryableRequestMessageState(
         QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, [&handlerCallCount](Vehicle*, const mavlink_message_t&) { handlerCallCount++; }, maxRetries,
-        MAV_COMP_ID_AUTOPILOT1, attemptTimeoutMs);
+        MAV_COMP_ID_AUTOPILOT1, kAttemptTimeout.count());
     finishOn(machine, requestState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
     expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
     machine.start();
 
-    QVERIFY_TRUE_WAIT(requestState->retryCount() == 1, attemptTimeoutMs + TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == 1, TestTimeout::shortMs());
+    QVERIFY(scheduler.advanceBy(kAttemptTimeout - 1ms));
+    QCOMPARE(requestState->retryCount(), 0);
+    QVERIFY(scheduler.advanceBy(1ms));
+    QCOMPARE(requestState->retryCount(), 1);
     verifyExpectedLogMessage();
     QCOMPARE(finishedSpy.count(), 0);
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), 1);
 
     if (afterSecondTimeoutInterval) {
         // Vehicle still tracks the first request, so the retry cannot be sent yet and must not be given up
-        QVERIFY_NO_SIGNAL_WAIT(finishedSpy, attemptTimeoutMs * 5 / 4);
+        QVERIFY(scheduler.advanceBy(kAttemptTimeout));
+        QCOMPARE(scheduler.pendingCount(), 0);
+        QCOMPARE(finishedSpy.count(), 0);
         QCOMPARE(requestState->retryCount(), 1);
         QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), 1);
     }
@@ -168,8 +175,6 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
     QCOMPARE(requestState->lastFailureCode(), Vehicle::RequestMessageNoFailure);
     QCOMPARE(requestState->retryCount(), 1);
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), timedOutRequestAnswered ? 1 : 2);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
@@ -189,12 +194,13 @@ void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
         &otherRequestResults, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
     QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == 1, TestTimeout::shortMs());
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    ManualScheduler scheduler;
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int handlerCallCount = 0;
     const int maxRetries = 1;
     auto* requestState = new RetryableRequestMessageState(
         QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, [&handlerCallCount](Vehicle*, const mavlink_message_t&) { handlerCallCount++; }, maxRetries,
-        MAV_COMP_ID_AUTOPILOT1, TestTimeout::shortMs());
+        MAV_COMP_ID_AUTOPILOT1, kAttemptTimeout.count());
     finishOn(machine, requestState, &QGCState::advance);
 
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
@@ -212,6 +218,7 @@ void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
 
     // The retry is sent at the timeout, when the vehicle takes it
     expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
+    QVERIFY(scheduler.advanceBy(kAttemptTimeout));
     QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(handlerCallCount, 1);
@@ -219,47 +226,39 @@ void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
     QCOMPARE(requestState->lastFailureCode(), Vehicle::RequestMessageNoFailure);
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG), 2);
     QCOMPARE(otherRequestResults, 1);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testMaxRetriesExhausted()
 {
-    TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
-    // The state times out before the command queue gives up on the first request, then both attempts go unanswered.
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
-    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
-    ignoreLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     _connectMockLinkNoInitialConnectSequence();
+    QVERIFY(_vehicle);
+    QVERIFY(_waitForNoAutopilotRequests());
 
-    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(vehicle != nullptr);
+    auto& clock = TestFixtures::useManualClock(*_vehicle->_mavCmdQueue);
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
+    _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_DEBUG);
+    _mockLink->clearReceivedMavCommandCounts();
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), vehicle);
-    bool retriesExhaustedEmitted = false;
-
-    _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageCommandNoResponse);
-
-    auto* requestState = new RetryableRequestMessageState(
-        QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, nullptr,
-        1,   // max 1 retry (so 2 attempts total)
-        MAV_COMP_ID_AUTOPILOT1,
-        500  // Short timeout
-    );
-
-    connect(requestState, &RetryableRequestMessageState::retriesExhausted, this, [&retriesExhaustedEmitted]() { retriesExhaustedEmitted = true; });
-
-    // Default behavior: advance even after max retries (graceful degradation)
+    auto* requestState =
+        new RetryableRequestMessageState(QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, nullptr, 1, MAV_COMP_ID_AUTOPILOT1, kAttemptTimeout.count());
     finishOn(machine, requestState, &QGCState::advance);
-
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
+    QSignalSpy exhaustedSpy(requestState, &RetryableRequestMessageState::retriesExhausted);
+    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("^Timeout \"TestMachine:RequestDebug\""));
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
+    expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     machine.start();
 
-    QVERIFY(finishedSpy.wait(TestTimeout::longMs()));
-    QVERIFY(retriesExhaustedEmitted);
-    QCOMPARE(requestState->retryCount(), 1);  // One retry was performed
-
-    _disconnectMockLink();
+    // The state times out first. Its retry must wait until the command queue gives up the original request.
+    QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, MAV_CMD_REQUEST_MESSAGE, MavCommandQueue::kMaxRetryCount));
+    verifyExpectedLogMessage();
+    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == MavCommandQueue::kMaxRetryCount + 1, TestTimeout::shortMs());
+    QCOMPARE(requestState->retryCount(), 1);
+    QCOMPARE(exhaustedSpy.count(), 0);
+    QVERIFY(clock.advanceBy(kAttemptTimeout));
+    QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(exhaustedSpy.count(), 1);
 }
 
 void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
@@ -272,14 +271,16 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
     // can only come from the state's own timeout.
     TestFixtures::MavCommandAckTimeoutFixture ackTimeout(TestTimeout::longMs());
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_DEBUG);
+    _mockLink->clearReceivedMavCommandCounts();
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    ManualScheduler scheduler;
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int failureHandlerCallCount = 0;
 
     auto* requestState = new RetryableRequestMessageState(
         QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, nullptr,
         0,                                    // No retries
-        MAV_COMP_ID_AUTOPILOT1, 500);
+        MAV_COMP_ID_AUTOPILOT1, kAttemptTimeout.count());
     requestState->setFailOnMaxRetries(true);  // Emit error() instead of advance()
     requestState->setFailureHandler([&failureHandlerCallCount](auto, auto) { failureHandlerCallCount++; });
     // Without transitions the state stays active after it has reported the failure
@@ -293,7 +294,9 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
     expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     machine.start();
 
-    QVERIFY_SIGNAL_COUNT_WAIT(errorSpy, 1, TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == 1, TestTimeout::shortMs());
+    QVERIFY(scheduler.advanceBy(kAttemptTimeout));
+    QCOMPARE(errorSpy.count(), 1);
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QCOMPARE(advanceSpy.count(), 0);
@@ -305,8 +308,6 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
     QCOMPARE(failureHandlerCallCount, 1);
     QCOMPARE(retriesExhaustedSpy.count(), 1);
     QCOMPARE(errorSpy.count(), 1);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFailure()
@@ -319,7 +320,8 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFa
     // state's own timeout
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageCommandAcceptedMsgNotSent);
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    auto& clock = TestFixtures::useManualClock(*_vehicle->_mavCmdQueue);
+    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
     auto* requestState = new RetryableRequestMessageState(QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, nullptr, 0 /* maxRetries */);
     requestState->setFailOnMaxRetries(true);
     finishOn(machine, requestState, &QGCState::error);
@@ -329,7 +331,8 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFa
     QSignalSpy timedOutSpy(requestState, &WaitStateBase::timedOut);
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
     expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
-    machine.start();
+    QVERIFY(startAndWaitForEntered(&machine, requestState));
+    QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle->_mavCmdQueue));
 
     QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -337,8 +340,6 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFa
     QCOMPARE(timedOutSpy.count(), 0);
     QCOMPARE(errorSpy.count(), 1);
     QCOMPARE(advanceSpy.count(), 0);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testStateDestroyedWhileRequestOutstanding()
@@ -365,8 +366,6 @@ void RetryableRequestMessageStateTest::_testStateDestroyedWhileRequestOutstandin
     _sendWithheldDebugReply();
     QVERIFY(_waitForNoAutopilotRequests());
     QCOMPARE(handlerCallCount, 0);
-
-    _disconnectMockLink();
 }
 
 void RetryableRequestMessageStateTest::_testVehicleDestroyedWhileMachineAlive_data()

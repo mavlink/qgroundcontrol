@@ -1,14 +1,14 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <optional>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
-#include <QtCore/QTimer>
 
+#include "ScheduledTask.h"
 #include "VehicleTypes.h"
 
 class Vehicle;
@@ -68,10 +68,17 @@ public:
     /// Used during vehicle shutdown to prevent post-destruction callbacks.
     void stop();
 
+    /// Monotonic time shared by command acknowledgements and the messages requested by those commands.
+    qint64 nowMs() const { return _scheduler->nowMs() + _clockOffsetMs; }
+    /// The new scheduler must share this object's thread and outlive it. Pending requests keep their elapsed time.
+    void setScheduler(RuntimeScheduler& scheduler);
+
     static QString failureCodeToString(MavCmdResultFailureCode_t failureCode);
     static void showCommandAckError(const mavlink_command_ack_t& ack);
 
     static constexpr int kMaxRetryCount = 3;
+    static constexpr auto kAckTimeout = std::chrono::milliseconds(1200);
+    static constexpr auto kResponseCheckInterval = std::chrono::milliseconds(500);
 
     /// Test-only: shorten the ack timeout for tests whose outcome depends on at least one ack window
     /// expiring (no ack, or ack only after a retry). Tests where every command is acked on first send
@@ -83,10 +90,10 @@ signals:
     /// Emitted for every terminal ack that has no user-provided resultHandler.
     void commandResult(quint32 vehicleId, int targetComponent, int command, int ackResult, int failureCode);
 
-private slots:
+private:
+    void _startResponseChecks(std::chrono::milliseconds interval);
     void _responseTimeoutCheck();
 
-private:
     typedef struct MavCommandListEntry
     {
         int targetCompId = 0;
@@ -104,7 +111,7 @@ private:
         MavCmdAckHandlerInfo_t ackHandlerInfo;
         int maxTries = kMaxRetryCount;
         int tryCount = 0;
-        QElapsedTimer elapsedTimer;
+        qint64 lastActivityMs = 0;
         int ackTimeoutMSecs = 0;
     } MavCommandListEntry_t;
 
@@ -114,16 +121,16 @@ private:
     void _sendFromList(int index);
     static bool _shouldRetry(MAV_CMD command);
     static bool _canBeDuplicated(MAV_CMD command);
-    static int _responseCheckIntervalMSecs();
     static int _ackTimeoutMSecs();
     static QString _formatCommand(MAV_CMD command, float param1);
 
     Vehicle* _vehicle = nullptr;
     QList<MavCommandListEntry_t> _list;
-    QTimer _responseCheckTimer;
+    RuntimeScheduler* _scheduler = nullptr;
+    qint64 _clockOffsetMs = 0;
+    std::optional<ScheduledTask> _responseCheckTask;
     bool _stopped = false;  // set by stop(), gates all send paths
 
-    static constexpr int _ackTimeoutMSecsDefault = 1200;
     static constexpr int _ackTimeoutMSecsHighLatency = 120000;
     static std::optional<int> _testAckTimeoutOverride;
 };

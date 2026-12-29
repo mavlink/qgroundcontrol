@@ -1,6 +1,7 @@
 #include "VideoStreamStatsMeterTest.h"
 
 #include "FrameDelays.h"
+#include "ManualScheduler.h"
 #include "RecordingPlan.h"
 #include "StreamSupervisor.h"
 #include "VideoStreamStats.h"
@@ -246,11 +247,11 @@ void VideoStreamStatsMeterTest::_testFrameDelaysAverage()
 
 void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
 {
-    qint64 nowMs = 1000;
-    StreamSupervisor supervisor;
+    ManualScheduler scheduler;
+    StreamSupervisor supervisor(nullptr, StreamSupervisor::kDefaultBackoff, &scheduler);
     supervisor.sessionStarted();
     supervisor.sessionStreaming();
-    VideoStreamStatsSampler sampler(supervisor, [&nowMs] { return nowMs; });
+    VideoStreamStatsSampler sampler(supervisor, [&scheduler] { return scheduler.nowMs(); });
     RecordingPlan recording(tempFilePath(QStringLiteral("clip.mkv")), VideoReceiver::FileFormat::Mkv);
 
     VideoStreamStats stats = sampler.stats();
@@ -258,19 +259,20 @@ void VideoStreamStatsMeterTest::_testSamplerAddsSessionFields()
     QVERIFY(!sampler.sample(meterCounters(0, 0), stats, &recording));
     QVERIFY(!sampler.stats().valid);
 
-    nowMs += 1000;
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(sampler.sample(meterCounters(30, 125000), stats, &recording));
     QVERIFY(sampler.stats().valid);
     QCOMPARE(sampler.stats().decoder, QStringLiteral("avdec_h264"));
     QCOMPARE(sampler.stats().reconnects, 0);
-    QVERIFY(sampler.stats().uptimeMs >= 0);
+    QCOMPARE(sampler.stats().uptimeMs, 1000);
     // Not recording until the file got a frame.
     QCOMPARE(sampler.stats().recordingMs, qint64(-1));
     QCOMPARE(sampler.stats().recordingBytes, qint64(-1));
 
-    nowMs += 1000;
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(recording.onFileOpened(recording.currentFile()));
     QVERIFY(sampler.sample(meterCounters(60, 250000), sampler.stats(), &recording));
+    QCOMPARE(sampler.stats().uptimeMs, 2000);
     QVERIFY(sampler.stats().recordingMs >= 0);
     QCOMPARE(sampler.stats().recordingBytes, qint64(0));
 

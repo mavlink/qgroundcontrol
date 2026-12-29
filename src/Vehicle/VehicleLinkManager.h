@@ -1,16 +1,16 @@
 #pragma once
 
-#include <QtCore/QElapsedTimer>
+#include <optional>
+
 #include <QtCore/QObject>
-#include <QtCore/QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "MAVLinkMessageType.h"
+#include "ScheduledTask.h"
 
 class Vehicle;
-class VehicleLinkManagerTest;
 
 class VehicleLinkManager : public QObject
 {
@@ -31,9 +31,6 @@ class VehicleLinkManager : public QObject
     // clang-format on
 
     friend class Vehicle;
-#ifdef QGC_UNITTEST_BUILD
-    friend class VehicleLinkManagerTest;
-#endif
 
 public:
     VehicleLinkManager(Vehicle* vehicle);
@@ -52,6 +49,9 @@ public:
     void setCommunicationLostEnabled(bool communicationLostEnabled);
     void closeVehicle();
 
+    /// Start a fresh observation period on the new clock. The scheduler must share this object's thread and outlive it.
+    void setScheduler(RuntimeScheduler& scheduler);
+
 signals:
     void primaryLinkChanged();
     void allLinksRemoved(Vehicle* vehicle);
@@ -61,10 +61,9 @@ signals:
     void linkStatusesChanged();
     void autoDisconnectChanged(bool autoDisconnect);
 
-private slots:
-    void _commLostCheck();
-
 private:
+    void _startCommLostCheck();
+    void _commLostCheck();
     int _containsLinkIndex(const LinkInterface* link);
     void _addLink(LinkInterface* link);
     void _removeLink(LinkInterface* link);
@@ -77,29 +76,16 @@ private:
     {
         SharedLinkInterfacePtr link;
         bool commLost = false;
-        QElapsedTimer heartbeatElapsedTimer;
+        qint64 lastMessageMs = 0;
     };
 
     Vehicle* _vehicle = nullptr;
-    QTimer* _commLostCheckTimer = nullptr;
+    RuntimeScheduler* _scheduler = nullptr;
+    std::optional<ScheduledTask> _commLostCheckTask;
     QList<LinkInfo_t> _rgLinkInfo;
     WeakLinkInterfacePtr _primaryLink;
     bool _communicationLost = false;
     bool _communicationLostEnabled = true;
     bool _autoDisconnect = false;  ///< true: Automatically disconnect vehicle when last connection goes away or lost heartbeat
     bool _allLinksRemovedSignalledByCloseVehicle = false;
-
-    static constexpr int _commLostCheckTimeoutMSecs = 1000;  ///< Check for comm lost once a second
-    static constexpr int _heartbeatMaxElpasedMSecs = 3500;   ///< No heartbeat for longer than this indicates comm loss
-
-public:
-    /// Heartbeat timeout used in unit tests (shorter for faster tests). Margin kept wide so an
-    /// ASan-stalled event loop can't be mistaken for a missed heartbeat (false comm-loss).
-    static constexpr int kTestHeartbeatTimeoutMs = 1500;
-
-    static constexpr int kTestCommLostCheckTimeoutMs = 250;
-
-    /// Full comm loss detection timeout for tests: accounts for timer interval + heartbeat timeout + margin.
-    /// Use this in tests waiting for communicationLostChanged or linkStatusesChanged signals.
-    static constexpr int kTestCommLostDetectionTimeoutMs = kTestCommLostCheckTimeoutMs + kTestHeartbeatTimeoutMs + 300;
 };

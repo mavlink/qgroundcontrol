@@ -1,5 +1,6 @@
 #include "NTRIPConnectedVehiclesTest.h"
 
+#include "Fixtures/VehicleTime.h"
 #include "ManualScheduler.h"
 #include "MultiVehicleManager.h"
 #include "NTRIP/Support/NTRIPTestBase.h"
@@ -45,7 +46,6 @@ void NTRIPConnectedVehiclesTest::_lastLiveVehicleControlsStreaming()
     QVERIFY(firstLink);
     const auto [second, mock] = createAdditionalMockVehicle(QStringLiteral("Second"));
     QVERIFY(second && second != first && mock);
-    const auto* links = second->vehicleLinkManager();
 
     ManualScheduler scheduler;
     NTRIPManager manager(nullptr, &scheduler);
@@ -55,8 +55,7 @@ void NTRIPConnectedVehiclesTest::_lastLiveVehicleControlsStreaming()
     GPSTest::initialize(manager, GPSTest::vehicleGateConfiguration());
     QCOMPARE(manager.connectionStatus(), Status::Connected);
 
-    mock->setCommLost(true);
-    QTRY_VERIFY_WITH_TIMEOUT(links->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
+    QVERIFY(TestFixtures::loseSingleLink(*second->vehicleLinkManager(), *mock));
     QVERIFY(scheduler.advanceBy(GPSTest::VEHICLE_HOLD));
     QCOMPARE(manager.connectionStatus(), Status::Connected);
     QCOMPARE(attempts.hosts.size(), 1);

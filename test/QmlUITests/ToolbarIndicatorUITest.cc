@@ -15,6 +15,7 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "Fixtures/VehicleTime.h"
 #include "HealthAndArmingCheckReport.h"
 #include "MavlinkSettings.h"
 #include "MockConfiguration.h"
@@ -457,7 +458,7 @@ void ToolbarIndicatorUITest::_testVehicleIconOpensStatus()
                             QVERIFY(_closeIndicatorDrawer());
                         }
 
-                        mockLink->setCommLost(true);
+                        QVERIFY(TestFixtures::loseSingleLink(*vehicle->vehicleLinkManager(), *mockLink));
                         QQuickItem* const statusLabel = findVisibleItem(_rootItem, statusLabelName, TestTimeout::longMs());
                         QVERIFY2(statusLabel, "Status text not shown after losing the link");
                         QCOMPARE(statusLabel->property("text").toString(), QStringLiteral("Comms Lost"));

@@ -1,19 +1,19 @@
 #include "RequestMessageTest.h"
 
-#include <optional>
+#include <chrono>
 
 #include <QtCore/QRegularExpression>
 
-#include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "MavCommandQueue.h"
-#include "MultiVehicleManager.h"
 #include "RequestMessageCoordinator.h"
+
 RequestMessageTest::TestCase_t RequestMessageTest::_rgTestCases[] = {
     {MockLink::FailRequestMessageNone, MAV_RESULT_ACCEPTED, Vehicle::RequestMessageNoFailure, 1, MAVLINK_MSG_ID_DEBUG, false, 0},
     {MockLink::FailRequestMessageCommandAcceptedMsgNotSent, MAV_RESULT_FAILED, Vehicle::RequestMessageFailureMessageNotReceived, 1, MAVLINK_MSG_ID_DEBUG, false, 0},
     {MockLink::FailRequestMessageCommandUnsupported, MAV_RESULT_UNSUPPORTED, Vehicle::RequestMessageFailureCommandError, 1, MAVLINK_MSG_ID_DEBUG, false, 0},
     {MockLink::FailRequestMessageCommandNoResponse, MAV_RESULT_FAILED, Vehicle::RequestMessageFailureCommandNotAcked, MavCommandQueue::kMaxRetryCount, MAVLINK_MSG_ID_DEBUG, false,
-     0, true},
+     0},
 };
 
 void RequestMessageTest::_requestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
@@ -29,46 +29,33 @@ void RequestMessageTest::_requestMessageResultHandler(void* resultHandlerData, M
     }
 }
 
-void RequestMessageTest::_testCaseWorker(TestCase_t& testCase)
-{
-    std::optional<TestFixtures::MavCommandAckTimeoutFixture> shortAckTimeout;
-    if (testCase.expectAckTimeout) {
-        shortAckTimeout.emplace();
-    }
-
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    // Gimbal controller sends message requests when receiving heartbeats, trying to find a gimbal, and it messes with
-    // this test so we disable it
-    vehicle->_deleteGimbalController();
-    // Camera manager also messes with it.
-    vehicle->_deleteCameraManager();
-    _mockLink->clearReceivedMavCommandCounts();
-    _mockLink->setRequestMessageFailureMode(testCase.failureMode);
-    vehicle->requestMessage(_requestMessageResultHandler, &testCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
-    QVERIFY_TRUE_WAIT(testCase.resultHandlerCalled, TestTimeout::longMs());
-    QCOMPARE(testCase.callbackCount, 1);
-    QVERIFY_TRUE_WAIT(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE) == -1, TestTimeout::longMs());
-    QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, testCase.expectedMessageId), testCase.expectedSendCount);
-    // We should be able to do it twice in a row without any duplicate command problems
-    testCase.resultHandlerCalled = false;
-    testCase.callbackCount = 0;
-    _mockLink->clearReceivedMavCommandCounts();
-    vehicle->requestMessage(_requestMessageResultHandler, &testCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
-    QVERIFY_TRUE_WAIT(testCase.resultHandlerCalled, TestTimeout::longMs());
-    QCOMPARE(testCase.callbackCount, 1);
-    QVERIFY_TRUE_WAIT(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE) == -1, TestTimeout::longMs());
-    QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, testCase.expectedMessageId), testCase.expectedSendCount);
-}
-
 void RequestMessageTest::_performTestCases()
 {
-    // No-response test cases exhaust command retries, producing MavCommandQueue warnings.
     ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
-    int index = 0;
+    QVERIFY(_vehicle);
+    // Gimbal and camera discovery also send message requests.
+    _vehicle->_deleteGimbalController();
+    _vehicle->_deleteCameraManager();
+    QVERIFY_TRUE_WAIT(!_vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1), TestTimeout::longMs());
+    auto& clock = TestFixtures::useManualClock(*_vehicle->_mavCmdQueue);
     for (TestCase_t& testCase : _rgTestCases) {
-        qCDebug(UnitTestLog) << "Testing case" << index++;
-        _testCaseWorker(testCase);
+        _mockLink->setRequestMessageFailureMode(testCase.failureMode);
+        // Repeating the same request must not trigger duplicate suppression.
+        for (int run = 0; run < 2; ++run) {
+            testCase.resultHandlerCalled = false;
+            testCase.callbackCount = 0;
+            _mockLink->clearReceivedMavCommandCounts();
+            _vehicle->requestMessage(_requestMessageResultHandler, &testCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
+            if (testCase.failureMode == MockLink::FailRequestMessageCommandNoResponse) {
+                QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, MAV_CMD_REQUEST_MESSAGE, testCase.expectedSendCount));
+            } else if (testCase.failureMode == MockLink::FailRequestMessageCommandAcceptedMsgNotSent) {
+                QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle->_mavCmdQueue));
+            }
+            QVERIFY_TRUE_WAIT(testCase.resultHandlerCalled, TestTimeout::longMs());
+            QCOMPARE(testCase.callbackCount, 1);
+            QVERIFY_TRUE_WAIT(!_vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
+            QCOMPARE(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, testCase.expectedMessageId), testCase.expectedSendCount);
+        }
     }
 }
 
@@ -81,13 +68,14 @@ void RequestMessageTest::_duplicateCommand()
     RequestMessageTest::TestCase_t queuedRequestCase = {
         MockLink::FailRequestMessageNone, MAV_RESULT_ACCEPTED, Vehicle::RequestMessageNoFailure, 2, MAVLINK_MSG_ID_AUTOPILOT_VERSION, false, 0};
 
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _vehicle;
+    QVERIFY(vehicle);
     // Initial connect can leave the vehicle's own requests (e.g. the AVAILABLE_MODES download) in
     // flight, slowly under sanitizers; an identical test request would be rejected as a duplicate.
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1) && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setRequestMessageFailureMode(firstRequestCase.failureMode);
     QVERIFY(false == vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE));
     vehicle->requestMessage(_requestMessageResultHandler, &firstRequestCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
@@ -111,6 +99,7 @@ void RequestMessageTest::_duplicateCommand()
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageNone);
 
     // Wait for the first request to fail with MessageNotReceived.
+    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle->_mavCmdQueue));
     QVERIFY_TRUE_WAIT(firstRequestCase.resultHandlerCalled, TestTimeout::mediumMs());
     QCOMPARE(firstRequestCase.callbackCount, 1);
 
@@ -136,8 +125,8 @@ void RequestMessageTest::_compIdAllFailure()
 {
     RequestMessageTest::TestCase_t testCase = {
         MockLink::FailRequestMessageCommandNoResponse, MAV_RESULT_FAILED, Vehicle::RequestMessageFailureCommandError, 0, MAVLINK_MSG_ID_DEBUG, false, 0};
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _vehicle;
+    QVERIFY(vehicle);
     _mockLink->clearReceivedMavCommandCounts();
     _mockLink->setRequestMessageFailureMode(testCase.failureMode);
     vehicle->requestMessage(_requestMessageResultHandler, &testCase, MAV_COMP_ID_ALL, MAVLINK_MSG_ID_DEBUG);
@@ -156,10 +145,11 @@ void RequestMessageTest::_duplicateWhileQueued()
     RequestMessageTest::TestCase_t duplicateQueuedCase = {
         MockLink::FailRequestMessageCommandAcceptedMsgNotSent, MAV_RESULT_FAILED, Vehicle::RequestMessageFailureDuplicate, 1, MAVLINK_MSG_ID_AUTOPILOT_VERSION, false, 0};
 
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
+    Vehicle* const vehicle = _vehicle;
+    QVERIFY(vehicle);
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1), TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setRequestMessageFailureMode(firstRequestCase.failureMode);
 
     vehicle->requestMessage(_requestMessageResultHandler, &firstRequestCase, MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG);
@@ -179,6 +169,7 @@ void RequestMessageTest::_duplicateWhileQueued()
 
     // Allow queued request to succeed once first request has completed its message timeout path.
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageNone);
+    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle->_mavCmdQueue));
     QVERIFY_TRUE_WAIT(firstRequestCase.resultHandlerCalled, TestTimeout::mediumMs());
     QCOMPARE(firstRequestCase.callbackCount, 1);
 
@@ -197,13 +188,15 @@ void RequestMessageTest::_availableModesResultHandler(void* resultHandlerData, M
 
 void RequestMessageTest::_staleAvailableModesIgnored()
 {
-    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
+    Vehicle* const vehicle = _vehicle;
+    QVERIFY(vehicle);
     vehicle->_deleteGimbalController();
     vehicle->_deleteCameraManager();
     // Initial connect can leave the vehicle's own requests (e.g. the AVAILABLE_MODES download) in
     // flight, slowly under sanitizers; an identical test request would be rejected as a duplicate.
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1) && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
+    auto& clock = TestFixtures::useManualClock(*vehicle->_mavCmdQueue);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_AVAILABLE_MODES);
 
     const auto respondWithAvailableMode = [this](uint8_t modeIndex) {
@@ -229,6 +222,13 @@ void RequestMessageTest::_staleAvailableModesIgnored()
     QVERIFY_TRUE_WAIT(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE) == -1, TestTimeout::shortMs());
     QVERIFY(receivedModeIndexes.isEmpty());
 
+    // At the exact deadline unrelated traffic must still leave the request open.
+    QVERIFY(clock.advanceBy(std::chrono::seconds(1)));
+    mavlink_message_t heartbeat{};
+    heartbeat.msgid = MAVLINK_MSG_ID_HEARTBEAT;
+    heartbeat.compid = MAV_COMP_ID_AUTOPILOT1;
+    vehicle->_reqMsgCoord->handleReceivedMessage(heartbeat);
+    QVERIFY(vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1));
     respondWithAvailableMode(requestedModeIndex);
     QVERIFY_TRUE_WAIT(!receivedModeIndexes.isEmpty(), TestTimeout::shortMs());
     QCOMPARE(receivedModeIndexes, QList<int>{requestedModeIndex});

@@ -9,23 +9,27 @@
 #include "SerialLink.h"
 #endif
 #include <algorithm>
+#include <chrono>
 
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(VehicleLinkManagerLog, "Vehicle.VehicleLinkManager")
 
+namespace {
+
+constexpr auto kCommLostCheckInterval = std::chrono::seconds(1);
+constexpr auto kHeartbeatTimeout = std::chrono::milliseconds(3500);
+
+}  // namespace
+
 VehicleLinkManager::VehicleLinkManager(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
-    , _commLostCheckTimer(new QTimer(this))
+    , _scheduler(RuntimeScheduler::orDefault(nullptr, this))
 {
     // qCDebug(VehicleLinkManagerLog) << Q_FUNC_INFO << this;
 
     (void) connect(this, &VehicleLinkManager::linkNamesChanged, this, &VehicleLinkManager::linkStatusesChanged);
-    (void) connect(_commLostCheckTimer, &QTimer::timeout, this, &VehicleLinkManager::_commLostCheck);
-
-    _commLostCheckTimer->setSingleShot(false);
-    _commLostCheckTimer->setInterval(QGC::runningUnitTests() ? kTestCommLostCheckTimeoutMs : _commLostCheckTimeoutMSecs);
 }
 
 VehicleLinkManager::~VehicleLinkManager()
@@ -47,8 +51,8 @@ void VehicleLinkManager::mavlinkMessageReceived(LinkInterface* link, const mavli
     }
 
     LinkInfo_t& linkInfo = _rgLinkInfo[linkIndex];
-    linkInfo.heartbeatElapsedTimer.restart();
-    if (_rgLinkInfo[linkIndex].commLost) {
+    linkInfo.lastMessageMs = _scheduler->nowMs();
+    if (linkInfo.commLost) {
         _commRegainedOnLink(link);
     }
 }
@@ -95,18 +99,34 @@ void VehicleLinkManager::_commRegainedOnLink(LinkInterface* link)
     }
 }
 
+void VehicleLinkManager::setScheduler(RuntimeScheduler& scheduler)
+{
+    _scheduler = &scheduler;
+    if (_commLostCheckTask) {
+        const qint64 nowMs = _scheduler->nowMs();
+        for (LinkInfo_t& linkInfo : _rgLinkInfo) {
+            linkInfo.lastMessageMs = nowMs;
+        }
+        _startCommLostCheck();
+    }
+}
+
+void VehicleLinkManager::_startCommLostCheck()
+{
+    _commLostCheckTask.emplace(_scheduler, this);
+    _commLostCheckTask->scheduleRepeating(kCommLostCheckInterval, [this]() { _commLostCheck(); });
+}
+
 void VehicleLinkManager::_commLostCheck()
 {
     if (!_communicationLostEnabled) {
         return;
     }
 
-    // Use much shorter heartbeat timeout in unit tests since MockLink sends heartbeats instantly
-    const int heartbeatTimeout = QGC::runningUnitTests() ? kTestHeartbeatTimeoutMs : _heartbeatMaxElpasedMSecs;
-
+    const qint64 nowMs = _scheduler->nowMs();
     bool linkStatusChange = false;
     for (LinkInfo_t& linkInfo : _rgLinkInfo) {
-        if (!linkInfo.commLost && !linkInfo.link->linkConfiguration()->isHighLatency() && (linkInfo.heartbeatElapsedTimer.elapsed() > heartbeatTimeout)) {
+        if (!linkInfo.commLost && !linkInfo.link->linkConfiguration()->isHighLatency() && (nowMs - linkInfo.lastMessageMs > kHeartbeatTimeout.count())) {
             linkInfo.commLost = true;
             linkStatusChange = true;
 
@@ -185,9 +205,7 @@ void VehicleLinkManager::_addLink(LinkInterface* link)
 
     LinkInfo_t linkInfo;
     linkInfo.link = sharedLink;
-    if (!link->linkConfiguration()->isHighLatency()) {
-        linkInfo.heartbeatElapsedTimer.start();
-    }
+    linkInfo.lastMessageMs = _scheduler->nowMs();
     _rgLinkInfo.append(linkInfo);
 
     _updatePrimaryLink();
@@ -197,7 +215,7 @@ void VehicleLinkManager::_addLink(LinkInterface* link)
     emit linkNamesChanged();
 
     if (_rgLinkInfo.count() == 1) {
-        _commLostCheckTimer->start();
+        _startCommLostCheck();
     }
 }
 
@@ -222,7 +240,7 @@ void VehicleLinkManager::_removeLink(LinkInterface* link)
     _rgLinkInfo.removeAt(linkIndex);  // Remove the link last since it may cause the link itself to be deleted
 
     if (_rgLinkInfo.isEmpty()) {
-        _commLostCheckTimer->stop();
+        _commLostCheckTask.reset();
     }
 }
 

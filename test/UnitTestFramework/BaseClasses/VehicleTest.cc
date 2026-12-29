@@ -1,11 +1,11 @@
 #include "VehicleTest.h"
 
-#include <QtCore/QCoreApplication>
 #include <QtCore/QStringList>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "Fixtures/VehicleTime.h"
 #include "LinkManager.h"
 #include "MAVLinkProtocol.h"
 #include "MissionItem.h"
@@ -184,11 +184,10 @@ void VehicleTest::simulateCommLoss(bool lost)
     if (!_mockLink) {
         return;
     }
-    _mockLink->setCommLost(lost);
     if (lost) {
-        // Deliver what the worker sent before the flag took effect, so no heartbeat arrives after this returns
-        _mockLink->waitForWorkerIdle();
-        QCoreApplication::sendPostedEvents();
+        TestFixtures::silenceLink(*_mockLink);
+    } else {
+        _mockLink->setCommLost(false);
     }
 }
 

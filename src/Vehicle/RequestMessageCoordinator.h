@@ -1,6 +1,7 @@
 #pragma once
 
-#include <QtCore/QElapsedTimer>
+#include <optional>
+
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
@@ -62,9 +63,9 @@ private:
         float param5 = 0.0f;
         RequestMessageResultHandler resultHandler = nullptr;
         void* resultHandlerData = nullptr;
-        bool commandAckReceived = false;        // We keep track of the ack/message being received since the order in which this will come in is random
-        bool messageReceived = false;           // We only delete the allocated RequestMessageInfo when both the message is received and we get the ack
-        QElapsedTimer messageWaitElapsedTimer;  // Elapsed time since we started waiting message to show up
+        bool commandAckReceived = false;  // We keep track of the ack/message being received since the order in which this will come in is random
+        bool messageReceived = false;     // We only delete the allocated RequestMessageInfo when both the message is received and we get the ack
+        std::optional<qint64> messageWaitStartMs;
         mavlink_message_t message;
     } RequestMessageInfo_t;
 

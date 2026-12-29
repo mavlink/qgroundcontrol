@@ -2,13 +2,13 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtCore/QTimer>
 
 #include "ExponentialBackoff.h"
+#include "ScheduledTask.h"
 #include "VideoReceiver.h"
 
 /// \brief The reconnect policy both receivers share: the phase a stream is in, when a failed one connects again, and
@@ -59,7 +59,7 @@ public:
     /// s).
     static constexpr ExponentialBackoff kDefaultBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30)};
 
-    explicit StreamSupervisor(QObject* parent = nullptr, ExponentialBackoff backoff = kDefaultBackoff);
+    explicit StreamSupervisor(QObject* parent = nullptr, ExponentialBackoff backoff = kDefaultBackoff, RuntimeScheduler* scheduler = nullptr);
 
     Phase phase() const { return _phase; }
 
@@ -68,7 +68,7 @@ public:
     bool halted() const { return _phase == Phase::Halted; }
 
     /// A failure's backoff is running; reconnectDue() ends it.
-    bool reconnectPending() const { return _reconnectTimer.isActive(); }
+    bool reconnectPending() const { return _reconnectTask.active(); }
 
     /// The failure the stream halted or reconnects after.
     const QString& lastFailure() const { return _lastFailure; }
@@ -106,15 +106,13 @@ signals:
 
 private:
     void _setPhase(Phase phase);
-    void _endSession();
 
     ExponentialBackoff _backoff;
-    QTimer _reconnectTimer;
+    RuntimeScheduler* const _scheduler;
+    ScheduledTask _reconnectTask;
     Phase _phase = Phase::Idle;
     bool _haltedPermanently = false;
-    /// The current session counted as streamed.
-    bool _sessionStreamed = false;
+    std::optional<quint64> _streamingSinceUs;
     int _streamedSessions = 0;
-    QElapsedTimer _sinceStreaming;
     QString _lastFailure;
 };
