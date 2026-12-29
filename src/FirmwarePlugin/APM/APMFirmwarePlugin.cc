@@ -1166,7 +1166,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
         return;
     }
 
-    if (!(estimationCapabilities & (FollowMe::POS | FollowMe::VEL | FollowMe::HEADING))) {
+    if (!(estimationCapabilities & FOLLOW_TARGET_CAP_FLAGS_POS)) {
         static bool sentOnce = false;
         if (!sentOnce) {
             sentOnce = true;

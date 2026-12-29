@@ -25,21 +25,11 @@ public:
         int lat_int;            // Latitude in 1e-7 degrees
         int lon_int;            // Longitude in 1e-7 degrees
         double altMetersAMSL;   // Ground station or fallback home altitude above mean sea level, in meters
-        double headingDegrees;  // Course over ground in degrees, the last known one while standing still, or NaN
+        double headingDegrees;  // Antenna heading or course over ground, retained while stopped, or NaN
         double vxMetersPerSec;  // X velocity in NED frame in meter / s
         double vyMetersPerSec;  // Y velocity in NED frame in meter / s
         double vzMetersPerSec;  // Z velocity in NED frame in meter / s, zero unless altMetersAMSL is the ground station's
         double pos_std_dev[3];
-    };
-
-    /// Mavlink defined motion reporting capabilities
-    enum MotionCapability
-    {
-        POS = 0,
-        VEL = 1,
-        ACCEL = 2,
-        ATT_RATES = 3,
-        HEADING = 4
     };
 
 private slots:

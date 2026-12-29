@@ -7,6 +7,7 @@
 #include "FirmwarePlugin.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
+#include "MAVLinkEnums.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "PositionManager.h"
@@ -120,19 +121,16 @@ void FollowMe::_sendGCSMotionReport()
     }
 
     GCSMotionReport motionReport{};
-    uint8_t estimationCapabilities = 0;
+    uint8_t estimationCapabilities = FOLLOW_TARGET_CAP_FLAGS_POS;
 
     motionReport.lat_int = GPSProtocolMath::degreesToE7(gcsCoordinate.latitude());
     motionReport.lon_int = GPSProtocolMath::degreesToE7(gcsCoordinate.longitude());
     const auto altitudeMsl = observation->altitudeMslMeters();
-    estimationCapabilities |= (1 << POS);
 
     // Two antennas show where the ground station faces, also while it stands still or moves sideways.
     if (positionManager->gcsHeadingSource() == PositionManager::HeadingSource::Antennas) {
-        estimationCapabilities |= (1 << HEADING);
         _lastHeading = positionManager->gcsHeading();
     } else if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction)) {
-        estimationCapabilities |= (1 << HEADING);
         _lastHeading = geoPositionInfo.attribute(QGeoPositionInfo::Direction);
     }
     // A vehicle that keeps its place relative to this heading must not swing around when the ground station stops.
@@ -147,7 +145,7 @@ void FollowMe::_sendGCSMotionReport()
     }
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction) && geoPositionInfo.hasAttribute(QGeoPositionInfo::GroundSpeed)) {
-        estimationCapabilities |= (1 << VEL);
+        estimationCapabilities |= FOLLOW_TARGET_CAP_FLAGS_VEL;
 
         const qreal direction = qDegreesToRadians(geoPositionInfo.attribute(QGeoPositionInfo::Direction));
         const qreal velocity = geoPositionInfo.attribute(QGeoPositionInfo::GroundSpeed);

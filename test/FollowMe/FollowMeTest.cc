@@ -1,8 +1,11 @@
 #include "FollowMeTest.h"
 
+#include <cmath>
+
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QtMath>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
@@ -110,7 +113,8 @@ void FollowMeTest::_motionPolicyReports_data()
     QTest::newRow("ardupilot-stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << true << Datum::MeanSeaLevel << qQNaN();
     QTest::newRow("ardupilot-2d-after-report") << 2.0 << true << qQNaN() << qQNaN() << true << true << true << Datum::Unknown << qQNaN();
     QTest::newRow("antenna-heading") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << 45.0;
-    QTest::newRow("antenna-heading-stopped") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << 45.0;
+    QTest::newRow("antenna-heading-stopped") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << 315.0;
+    QTest::newRow("stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << false << Datum::MeanSeaLevel << qQNaN();
     QTest::newRow("ardupilot-antenna-heading-stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << true << Datum::MeanSeaLevel << 45.0;
 }
 
@@ -190,6 +194,7 @@ void FollowMeTest::_motionPolicyReports()
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(messageId, message));
     const bool reliableCourse = hasCourse && speed >= 0.5;
     const bool hasAntennaHeading = qIsFinite(antennaHeading);
+    const double expectedHeading = hasAntennaHeading ? antennaHeading : reliableCourse ? 90.0 : hasPreviousReport ? 270.0 : qQNaN();
     if (ardupilot) {
         mavlink_global_position_int_t report{};
         mavlink_msg_global_position_int_decode(&message, &report);
@@ -198,16 +203,28 @@ void FollowMeTest::_motionPolicyReports()
         QCOMPARE(report.alt, static_cast<int32_t>(vehicle()->homePosition().altitude() * 1000));
         // Its altitude is the home altitude, which does not climb with the ground station.
         QCOMPARE(report.vz, int16_t(0));
-        const uint16_t headingWithoutCourse = hasPreviousReport ? 27000 : UINT16_MAX;
-        QCOMPARE(report.hdg, hasAntennaHeading ? uint16_t(antennaHeading * 100) : reliableCourse ? uint16_t(9000) : headingWithoutCourse);
+        QCOMPARE(report.hdg, qIsFinite(expectedHeading) ? static_cast<uint16_t>(expectedHeading * 100) : UINT16_MAX);
     } else {
         mavlink_follow_target_t report{};
         mavlink_msg_follow_target_decode(&message, &report);
         QCOMPARE(report.lat, 470000000);
         QCOMPARE(report.lon, 80000000);
-        QVERIFY(report.est_capabilities & (1 << FollowMe::POS));
-        QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::HEADING)), reliableCourse || hasAntennaHeading);
-        QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::VEL)), reliableCourse);
+        uint8_t capabilities = FOLLOW_TARGET_CAP_FLAGS_POS;
+        if (reliableCourse) {
+            capabilities |= FOLLOW_TARGET_CAP_FLAGS_VEL;
+        }
+        if (qIsFinite(expectedHeading)) {
+            capabilities |= FOLLOW_TARGET_CAP_FLAGS_ATT_RATES;
+            const double halfYaw = qDegreesToRadians(expectedHeading) / 2;
+            QCOMPARE(report.attitude_q[0], static_cast<float>(std::cos(halfYaw)));
+            QCOMPARE(report.attitude_q[3], static_cast<float>(std::sin(halfYaw)));
+        } else {
+            QCOMPARE(report.attitude_q[0], 0.0f);
+            QCOMPARE(report.attitude_q[3], 0.0f);
+        }
+        QCOMPARE(report.est_capabilities, capabilities);
+        QCOMPARE(report.attitude_q[1], 0.0f);
+        QCOMPARE(report.attitude_q[2], 0.0f);
         QVERIFY(qAbs(report.vel[0]) < 0.0001);
         QCOMPARE(report.vel[1], reliableCourse ? float(speed) : 0.0f);
         const bool hasMsl = datum != GPSAltitudeDatum::Unknown && qIsFinite(altitude);
