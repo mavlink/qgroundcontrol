@@ -62,13 +62,17 @@ void TCPLinkTest::_reportsUnsentBytes()
 {
     ConnectedWorker connection;
     QVERIFY(connection.worker.isConnected() && connection.peer);
-    // The peer stops reading, so its receive buffer and the send buffer fill up.
+    // The peer stops reading, so its receive buffer and the send buffer fill up. That takes small writes, as MAVLink
+    // sends them: Windows accepts a single write of any size.
     connection.peer->setReadBufferSize(1);
-    const QByteArray data(2 * 1024 * 1024, 'x');
-    connection.worker.writeData(data);
-    QCOMPARE(connection.worker.bytesToWrite(), data.size());
-    QTRY_VERIFY_WITH_TIMEOUT(connection.worker.bytesToWrite() < data.size(), TestTimeout::mediumMs());
-    QVERIFY(connection.worker.bytesToWrite() > 0);
+    const QByteArray data(16 * 1024, 'x');
+    const auto passedOn = [&] { return connection.worker.bytesToWrite() == 0; };
+    int writes = 0;
+    do {
+        connection.worker.writeData(data);
+        QCOMPARE(connection.worker.bytesToWrite(), data.size());
+    } while (QTest::qWaitFor(passedOn, 200) && ++writes < 1000);
+    QVERIFY(!passedOn());
 
     (void) connect(connection.peer.get(), &QTcpSocket::readyRead, connection.peer.get(), [peer = connection.peer.get()] { (void) peer->readAll(); });
     connection.peer->setReadBufferSize(0);
