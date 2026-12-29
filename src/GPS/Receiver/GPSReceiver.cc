@@ -275,7 +275,7 @@ GPSReceiver::~GPSReceiver()
 
 GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
 {
-    return {.hasReceiver = hasReceiver(),
+    return {.hasReceiver = _hasReceiverWorker(),
             .canDisconnect = canDisconnect(),
             .baseMode = activeBaseMode(),
             .endpoint = activeEndpoint(),
@@ -749,14 +749,14 @@ GPSReceiverPresentation GPSReceiver::capabilitiesFor(int role, int manufacturer)
     return gpsReceiverPresentation(role == RTKSettings::ConfiguredBase ? manufacturer : gpsReceiverManufacturerForType(GPSType::passive));
 }
 
-bool GPSReceiver::hasReceiver() const
+bool GPSReceiver::_hasReceiverWorker() const
 {
     return _session && _session->hasWorker();
 }
 
 bool GPSReceiver::canDisconnect() const
 {
-    return hasReceiver() || _restartPending || reconnecting() || (_connection && _connection->retrySeconds() >= 0);
+    return _hasReceiverWorker() || _restartPending || reconnecting() || (_connection && _connection->retrySeconds() >= 0);
 }
 
 int GPSReceiver::_activeManufacturer() const
@@ -816,7 +816,7 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
 bool GPSReceiver::canSetUpPosition() const
 {
     // A receiver whose RTCM is forwarded may be a base set up on purpose, which this would end.
-    if (!hasReceiver() || !_session->ready() || activeRole() != RTKSettings::Passive || forwardingCorrections() || effectiveConnectionType() == RTKSettings::Udp ||
+    if (!_hasReceiverWorker() || !_session->ready() || activeRole() != RTKSettings::Passive || forwardingCorrections() || effectiveConnectionType() == RTKSettings::Udp ||
         _session->detectedType() == GPSType::septentrio) {
         return false;
     }

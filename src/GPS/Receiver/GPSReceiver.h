@@ -190,7 +190,7 @@ public:
 
     GPSSolutionHistory* solutionHistory() const { return _solutionHistory; }
 
-    bool hasReceiver() const override;
+    bool hasReceiver() const override { return _hasReceiverWorker(); }
     /// Disconnect also cancels a pending restart, and pending retries for saved and automatically discovered receivers.
     bool canDisconnect() const;
 
@@ -319,6 +319,7 @@ private:
         QString correctionUseWarning;
     };
 
+    bool _hasReceiverWorker() const;
     int _activeManufacturer() const;
     bool _otherReceiverUses(const QString& serialDevice, const QString& sourceInstance = {}) const;
 

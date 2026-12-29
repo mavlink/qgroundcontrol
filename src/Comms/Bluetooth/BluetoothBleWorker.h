@@ -61,7 +61,7 @@ private:
     bool _forceRandomAddressType = false;
 
     /// Twice what corrections may fill (RTCMLinkLimiter), which leaves room for commands.
-    static constexpr qint64 MAX_BLE_QUEUE_BYTES = 16 * 1024;
+    static constexpr qint64 MAX_BLE_QUEUE_BYTES = 16LL * 1024;
     static constexpr int RSSI_POLL_INTERVAL_MS = 10000;
     static constexpr int BLE_MIN_PACKET_SIZE = 20;
     static constexpr int BLE_MAX_PACKET_SIZE = 512;
