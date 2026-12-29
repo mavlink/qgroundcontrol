@@ -298,8 +298,8 @@ GeoMapView {
                         text: qsTr("Delete")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
-                        // A set that cannot be downloaded may never get a tile
-                        enabled: _map.tileSet && (_map.tileSet.savedTileSize > 0 || (!_map._defaultSet && !_map.tileSet.downloadable))
+                        // A set that the user created may never get a tile, as with a wrong address of its map
+                        enabled: _map.tileSet && (!_map._defaultSet || _map.tileSet.savedTileSize > 0)
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoOkButton"

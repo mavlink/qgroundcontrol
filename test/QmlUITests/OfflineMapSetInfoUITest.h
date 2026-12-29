@@ -13,6 +13,7 @@ private slots:
     void _setInfoShowsRegionZoomAndCounts();
     void _setInfoBoundaryWiderThan180();
     void _setInfoRenamePersists();
+    void _setInfoDeleteRemovesSet_data();
     void _setInfoDeleteRemovesSet();
     void _setInfoResumeDownloadCompletes();
     void _setShowsThatItsDownloadWaitsForTheServer();

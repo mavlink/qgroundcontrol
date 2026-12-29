@@ -130,10 +130,21 @@ void OfflineMapSetInfoUITest::_setInfoRenamePersists()
     stopUI();
 }
 
+void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet_data()
+{
+    QTest::addColumn<int>("savedTileCount");
+
+    QTest::newRow("with a tile") << 1;
+    QTest::newRow("never got a tile") << 0;
+}
+
 void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet()
 {
+    QFETCH(int, savedTileCount);
+
     SeededTileSet spec;
     spec.name = uniqueSetName(QStringLiteral("UITest Delete"));
+    spec.savedTileCount = savedTileCount;
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
@@ -141,8 +152,7 @@ void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet()
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(spec.name));
 
-    // Enabled once the set's saved size has been listed
-    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("set has tiles")));
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("set of the user")));
     QVERIFY(clickButton(QStringLiteral("offlineMapEditor_deleteButton")));
     QVERIFY(waitForDialog(QStringLiteral("Confirm Delete")));
     QVERIFY(acceptDialog());

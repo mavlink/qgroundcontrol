@@ -34,7 +34,7 @@ protected:
         int minZoom = 10;
         int maxZoom = 12;
         quint32 totalTileCount = 4;
-        int savedTileCount = 1;  ///< Tiles written into the set, so savedTileSize > 0 (Delete enabled)
+        int savedTileCount = 1;  ///< Tiles written into the set
     };
 
     /// Creates a tile set in the live tile cache; the Maps page lists it after loadTileSets().
