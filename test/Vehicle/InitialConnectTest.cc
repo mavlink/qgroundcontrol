@@ -9,7 +9,7 @@
 #include <QtTest/QTest>
 
 #include "ComponentInformationManager.h"
-#include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "GeoFenceManager.h"
 #include "LinkManager.h"
 #include "MAVLinkProtocol.h"
@@ -83,7 +83,19 @@ void InitialConnectTest::_performTestCases()
         ignoreLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
         expectAppMessage(QRegularExpression("Unable to determine the firmware version"));
     }
-    _connectMockLink(MAV_AUTOPILOT_PX4, static_cast<MockConfiguration::FailureMode_t>(failureMode));
+    const auto mode = static_cast<MockConfiguration::FailureMode_t>(failureMode);
+    if (mode == MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost) {
+        auto& clock = useManualClock(ClockTarget::Commands);
+        QVERIFY_NO_FAILURE(_connectMockLink([mode] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, mode); }, WaitFor::Vehicle));
+        // Each request is acknowledged, but the version message never arrives. Initial connect retries once.
+        for (int attempt = 1; attempt <= 2; ++attempt) {
+            QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_AUTOPILOT_VERSION) == attempt, TestTimeout::mediumMs());
+            QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle));
+        }
+        QVERIFY(waitForInitialConnect());
+    } else {
+        QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, mode));
+    }
     if (failureMode != static_cast<int>(MockConfiguration::FailNone)) {
         verifyExpectedLogMessage();
     }
@@ -332,10 +344,12 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
     QFETCH(bool, blockMissionProtocolAfterMissionLoad);
     QFETCH(bool, expectParametersReady);
 
-    // Blocked REQUEST_MESSAGE ids are never acked; don't wait the production timeout for them.
-    std::optional<TestFixtures::MavCommandAckTimeoutFixture> shortAckTimeout;
+    const bool blockParameters = configFailureMode == static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList);
+    ManualScheduler* clock = nullptr;
     if (!blockedMessageIds.isEmpty()) {
-        shortAckTimeout.emplace();
+        clock = &useManualClock(ClockTarget::Commands);
+    } else if (blockParameters) {
+        clock = &useManualClock(ClockTarget::Parameters);
     }
 
     // Per-row expected noise from the injected subsystem failure.
@@ -348,7 +362,7 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
     if (blockedMessageIds.contains(MAVLINK_MSG_ID_COMPONENT_METADATA)) {
         ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     }
-    if (configFailureMode == static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList)) {
+    if (blockParameters) {
         ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("did not respond to request for parameters"));
         ignoreLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("did not respond to request for parameters"));
     }
@@ -368,7 +382,7 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
         _mockLink->setRequestMessageNoResponse(messageId);
     }
 
-    if (configFailureMode == static_cast<int>(MockConfiguration::FailParamNoResponseToRequestList)) {
+    if (blockParameters) {
         _mockLink->mockLinkFTP()->setParamPckEnabled(false);
     }
 
@@ -377,6 +391,14 @@ void InitialConnectTest::_subsystemFailureFallsThrough()
     }
 
     QVERIFY(_waitForActiveVehicle());
+
+    for (const uint32_t messageId : blockedMessageIds) {
+        QVERIFY(TestFixtures::expireAckWindows(
+            *clock, *_mockLink, MavCommandQueue::kMaxRetryCount, [&] { return _mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, messageId); }));
+    }
+    if (blockParameters) {
+        QVERIFY(TestFixtures::expireParameterListRequests(*clock, *_mockLink));
+    }
 
     if (blockMissionProtocolAfterMissionLoad) {
         auto* missionManager = _vehicle->findChild<MissionManager*>();

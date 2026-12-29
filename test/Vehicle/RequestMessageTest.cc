@@ -49,7 +49,7 @@ void RequestMessageTest::_performTestCases()
             if (testCase.failureMode == MockLink::FailRequestMessageCommandNoResponse) {
                 QVERIFY(TestFixtures::expireAckWindows(clock, *_mockLink, MAV_CMD_REQUEST_MESSAGE, testCase.expectedSendCount));
             } else if (testCase.failureMode == MockLink::FailRequestMessageCommandAcceptedMsgNotSent) {
-                QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle->_mavCmdQueue));
+                QVERIFY(TestFixtures::expireMessageWait(clock, *_vehicle));
             }
             QVERIFY_TRUE_WAIT(testCase.resultHandlerCalled, TestTimeout::longMs());
             QCOMPARE(testCase.callbackCount, 1);
@@ -99,7 +99,7 @@ void RequestMessageTest::_duplicateCommand()
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageNone);
 
     // Wait for the first request to fail with MessageNotReceived.
-    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle->_mavCmdQueue));
+    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle));
     QVERIFY_TRUE_WAIT(firstRequestCase.resultHandlerCalled, TestTimeout::mediumMs());
     QCOMPARE(firstRequestCase.callbackCount, 1);
 
@@ -169,7 +169,7 @@ void RequestMessageTest::_duplicateWhileQueued()
 
     // Allow queued request to succeed once first request has completed its message timeout path.
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageNone);
-    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle->_mavCmdQueue));
+    QVERIFY(TestFixtures::expireMessageWait(clock, *vehicle));
     QVERIFY_TRUE_WAIT(firstRequestCase.resultHandlerCalled, TestTimeout::mediumMs());
     QCOMPARE(firstRequestCase.callbackCount, 1);
 

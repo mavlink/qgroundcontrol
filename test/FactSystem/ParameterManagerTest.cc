@@ -144,18 +144,9 @@ void ParameterManagerTest::_requestListNoResponse()
     QSignalSpy spyRequestFailed(vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
     expectAppMessage(QRegularExpression("did not respond to request for parameters"));
     expectLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("did not respond to request for parameters"));
-    // ParameterManager sends the request again each time it is left unanswered, and gives up after its retries
-    // without any progress bar updates or a parameter ready signal.
-    int requestsSent = 0;
-    while (spyRequestFailed.isEmpty()) {
-        requestsSent++;
-        QCOMPARE_LE(requestsSent, ParameterManager::kMaxInitialRequestListRetry + 1);
-        QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), requestsSent, TestTimeout::mediumMs());
-        QCOMPARE_GT(clock.pendingCount(), 0);
-        QVERIFY(clock.advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs)));
-    }
-    // The download of the parameter file, which this vehicle refuses at once, was the first attempt
-    QCOMPARE(requestsSent, ParameterManager::kMaxInitialRequestListRetry);
+    QVERIFY(TestFixtures::expireParameterListRequests(clock, *_mockLink));
+    QCOMPARE(spyRequestFailed.count(), 1);
+    QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), ParameterManager::kMaxInitialRequestListRetry);
     QCOMPARE(spyProgress.count(), 0);
     QCOMPARE(spyParamsReady.count(), 0);
     verifyExpectedLogMessage();

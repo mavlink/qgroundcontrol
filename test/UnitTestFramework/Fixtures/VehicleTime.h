@@ -7,7 +7,9 @@
 #include "ManualScheduler.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
+#include "ParameterManager.h"
 #include "UnitTestBase.h"
+#include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
 namespace TestFixtures {
@@ -69,10 +71,23 @@ inline bool expireAckWindows(ManualScheduler& clock, MockLink& link, MAV_CMD com
 }
 
 /// Timeout checks for the requested message start at the ACK and run on subsequent inbound traffic.
-inline bool expireMessageWait(ManualScheduler& clock, MavCommandQueue& queue)
+inline bool expireMessageWait(ManualScheduler& clock, Vehicle& vehicle)
 {
-    return UnitTestBase::waitForCondition([&] { return !queue.isPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE); }, TestTimeout::shortMs(), u"request ACK") &&
+    return UnitTestBase::waitForCondition([&] { return !vehicle.isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE); }, TestTimeout::shortMs(), u"request ACK") &&
         clock.advanceBy(std::chrono::milliseconds(1001));
+}
+
+/// A refused parameter file download consumes the first attempt, leaving the list retries.
+inline bool expireParameterListRequests(ManualScheduler& clock, MockLink& link)
+{
+    for (int attempt = 1; attempt <= ParameterManager::kMaxInitialRequestListRetry; ++attempt) {
+        if (!UnitTestBase::waitForCondition(
+                [&] { return link.receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST) == attempt; }, TestTimeout::mediumMs(), u"parameter list request") ||
+            (clock.pendingCount() == 0) || !clock.advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 }  // namespace TestFixtures
