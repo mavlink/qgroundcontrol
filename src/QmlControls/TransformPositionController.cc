@@ -2,8 +2,8 @@
 
 #include "Fact.h"
 #include "FactMetaData.h"
+#include "Geodesy.h"
 #include "MultiVehicleManager.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
@@ -84,11 +84,11 @@ void TransformPositionController::initValues()
 
     _latitudeFact->setRawValue(_coordinate.latitude());
     _longitudeFact->setRawValue(_coordinate.longitude());
-    _latitudeDMSFact->setRawValue(QGCGeo::convertDegreesToDMS(_coordinate.latitude(), true));
-    _longitudeDMSFact->setRawValue(QGCGeo::convertDegreesToDMS(_coordinate.longitude(), false));
+    _latitudeDMSFact->setRawValue(Geodesy::convertDegreesToDMS(_coordinate.latitude(), true));
+    _longitudeDMSFact->setRawValue(Geodesy::convertDegreesToDMS(_coordinate.longitude(), false));
 
     double easting, northing;
-    const int zone = QGCGeo::convertGeoToUTM(_coordinate, easting, northing);
+    const int zone = Geodesy::convertGeoToUTM(_coordinate, easting, northing);
     if ((zone >= 1) && (zone <= 60)) {
         _zoneFact->setRawValue(zone);
         _hemisphereFact->setRawValue(_coordinate.latitude() < 0);
@@ -96,7 +96,7 @@ void TransformPositionController::initValues()
         _northingFact->setRawValue(northing);
     }
 
-    const QString mgrs = QGCGeo::convertGeoToMGRS(_coordinate);
+    const QString mgrs = Geodesy::convertGeoToMGRS(_coordinate);
     if (!mgrs.isEmpty()) {
         _mgrsFact->setRawValue(mgrs);
     }
@@ -113,7 +113,7 @@ void TransformPositionController::setFromGeo()
 bool TransformPositionController::setFromDMS()
 {
     QGeoCoordinate newCoordinate = _coordinate;
-    if (QGCGeo::convertDMSToGeo(_latitudeDMSFact->rawValue().toString(), _longitudeDMSFact->rawValue().toString(), newCoordinate)) {
+    if (Geodesy::convertDMSToGeo(_latitudeDMSFact->rawValue().toString(), _longitudeDMSFact->rawValue().toString(), newCoordinate)) {
         setCoordinate(newCoordinate);
         return true;
     }
@@ -127,7 +127,7 @@ bool TransformPositionController::setFromUTM()
     qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt()
                                             << (_hemisphereFact->rawValue().toInt() == 1);
     QGeoCoordinate newCoordinate;
-    if (QGCGeo::convertUTMToGeo(
+    if (Geodesy::convertUTMToGeo(
             _eastingFact->rawValue().toDouble(), _northingFact->rawValue().toDouble(), _zoneFact->rawValue().toInt(), _hemisphereFact->rawValue().toInt() == 1, newCoordinate)) {
         qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt()
                                                 << (_hemisphereFact->rawValue().toInt() == 1) << newCoordinate;
@@ -142,7 +142,7 @@ bool TransformPositionController::setFromUTM()
 bool TransformPositionController::setFromMGRS()
 {
     QGeoCoordinate newCoordinate;
-    if (QGCGeo::convertMGRSToGeo(_mgrsFact->rawValue().toString(), newCoordinate)) {
+    if (Geodesy::convertMGRSToGeo(_mgrsFact->rawValue().toString(), newCoordinate)) {
         setCoordinate(newCoordinate);
         return true;
     }

@@ -1,4 +1,4 @@
-#include "QGCPlanarGeometry.h"
+#include "PlanarGeometry.h"
 
 #include <algorithm>
 #include <cmath>
@@ -357,13 +357,13 @@ QList<QLineF> clipLineToRing(const QLineF& line, const QList<QPointF>& ring)
 
 }  // namespace
 
-QList<QLineF> QGCPlanarGeometry::intersectLine(const QLineF& line, const QPolygonF& polygon)
+QList<QLineF> PlanarGeometry::intersectLine(const QLineF& line, const QPolygonF& polygon)
 {
     const QList<QList<QLineF>> results = intersectLines({line}, polygon);
     return results.isEmpty() ? QList<QLineF>{} : results.first();
 }
 
-QList<QList<QLineF>> QGCPlanarGeometry::intersectLines(const QList<QLineF>& lines, const QPolygonF& polygon)
+QList<QList<QLineF>> PlanarGeometry::intersectLines(const QList<QLineF>& lines, const QPolygonF& polygon)
 {
     QList<QList<QLineF>> results(lines.size());
 
@@ -378,7 +378,7 @@ QList<QList<QLineF>> QGCPlanarGeometry::intersectLines(const QList<QLineF>& line
     return results;
 }
 
-QList<QPolygonF> QGCPlanarGeometry::offsetPolygon(const QPolygonF& polygon, double distance)
+QList<QPolygonF> PlanarGeometry::offsetPolygon(const QPolygonF& polygon, double distance)
 {
     if (!std::isfinite(distance)) {
         return {};
@@ -409,7 +409,7 @@ QList<QPolygonF> QGCPlanarGeometry::offsetPolygon(const QPolygonF& polygon, doub
     return result;
 }
 
-QList<QPointF> QGCPlanarGeometry::offsetPolyline(const QList<QPointF>& polyline, double distance)
+QList<QPointF> PlanarGeometry::offsetPolyline(const QList<QPointF>& polyline, double distance)
 {
     if ((polyline.size() < 2) || !std::isfinite(distance)) {
         return {};
@@ -499,7 +499,7 @@ QList<QPointF> QGCPlanarGeometry::offsetPolyline(const QList<QPointF>& polyline,
     return result;
 }
 
-QList<QPolygonF> QGCPlanarGeometry::bufferPolyline(const QList<QPointF>& polyline, double distance)
+QList<QPolygonF> PlanarGeometry::bufferPolyline(const QList<QPointF>& polyline, double distance)
 {
     if ((polyline.size() < 2) || !std::isfinite(distance) || (distance <= 0.0)) {
         return {};
@@ -530,7 +530,7 @@ QList<QPolygonF> QGCPlanarGeometry::bufferPolyline(const QList<QPointF>& polylin
     return contours;
 }
 
-QPolygonF QGCPlanarGeometry::joinContours(const QList<QPolygonF>& contours)
+QPolygonF PlanarGeometry::joinContours(const QList<QPolygonF>& contours)
 {
     if (contours.isEmpty()) {
         return {};

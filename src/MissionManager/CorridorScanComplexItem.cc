@@ -4,12 +4,12 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Geodesy.h"
 #include "JsonParsing.h"
 #include "PlanMasterController.h"
+#include "PlanarGeometry.h"
 #include "QGCApplication.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
-#include "QGCPlanarGeometry.h"
 #include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(CorridorScanComplexItemLog, "Plan.CorridorScanComplexItem")
@@ -263,7 +263,7 @@ void CorridorScanComplexItem::_buildCorridorArea(void)
         return;
     }
 
-    const QList<QPolygonF> contours = QGCPlanarGeometry::bufferPolyline(_corridorPolyline.nedPolyline(), halfWidth);
+    const QList<QPolygonF> contours = PlanarGeometry::bufferPolyline(_corridorPolyline.nedPolyline(), halfWidth);
     if (contours.isEmpty()) {
         qCWarning(CorridorScanComplexItemLog) << "Unable to build corridor buffer";
         return;
@@ -275,7 +275,7 @@ void CorridorScanComplexItem::_buildCorridorArea(void)
         coordinates.reserve(planar.size());
         for (const QPointF& point : planar) {
             QGeoCoordinate coordinate;
-            QGCGeo::convertNedToGeo(point.y(), point.x(), 0.0, tangentOrigin, coordinate);
+            Geodesy::convertNedToGeo(point.y(), point.x(), 0.0, tangentOrigin, coordinate);
             coordinates.append(coordinate);
         }
         return coordinates;
@@ -294,7 +294,7 @@ void CorridorScanComplexItem::_buildCorridorArea(void)
     }
 
     // Holes are joined into the outer boundary with zero-width bridges so the area polygon fills correctly
-    _surveyAreaPolygon.appendVertices(toGeo(QGCPlanarGeometry::joinContours(contours)));
+    _surveyAreaPolygon.appendVertices(toGeo(PlanarGeometry::joinContours(contours)));
 }
 
 QList<QList<QGeoCoordinate>> CorridorScanComplexItem::_surveyAreaBoundaries(void) const

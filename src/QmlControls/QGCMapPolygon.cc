@@ -3,12 +3,12 @@
 #include <QMetaMethod>
 
 #include "AppMessages.h"
+#include "Geodesy.h"
 #include "JsonParsing.h"
 #include "KMLDomDocument.h"
+#include "PlanarGeometry.h"
 #include "QGCApplication.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
-#include "QGCPlanarGeometry.h"
 #include "QGCQGeoCoordinate.h"
 #include "ShapeFileHelper.h"
 
@@ -137,7 +137,7 @@ QGeoCoordinate QGCMapPolygon::_coordFromPointF(const QPointF& point) const
 
     if (_polygonPath.count() > 0) {
         QGeoCoordinate tangentOrigin = _polygonPath[0].value<QGeoCoordinate>();
-        QGCGeo::convertNedToGeo(-point.y(), point.x(), 0, tangentOrigin, coord);
+        Geodesy::convertNedToGeo(-point.y(), point.x(), 0, tangentOrigin, coord);
     }
 
     return coord;
@@ -149,7 +149,7 @@ QPointF QGCMapPolygon::_pointFFromCoord(const QGeoCoordinate& coordinate) const
         double y, x, down;
         QGeoCoordinate tangentOrigin = _polygonPath[0].value<QGeoCoordinate>();
 
-        QGCGeo::convertGeoToNed(coordinate, tangentOrigin, y, x, down);
+        Geodesy::convertGeoToNed(coordinate, tangentOrigin, y, x, down);
         return QPointF(x, -y);
     }
 
@@ -503,7 +503,7 @@ QList<QPointF> QGCMapPolygon::nedPolygon(void) const
                 // This avoids a nan calculation that comes out of convertGeoToNed
                 x = y = 0;
             } else {
-                QGCGeo::convertGeoToNed(vertex, tangentOrigin, y, x, down);
+                Geodesy::convertGeoToNed(vertex, tangentOrigin, y, x, down);
             }
             nedPolygon += QPointF(x, y);
         }
@@ -519,7 +519,7 @@ bool QGCMapPolygon::offset(double distance)
     }
 
     const QList<QPointF> nedVertices = nedPolygon();
-    const QList<QPolygonF> offsetPolygons = QGCPlanarGeometry::offsetPolygon(QPolygonF(nedVertices), distance);
+    const QList<QPolygonF> offsetPolygons = PlanarGeometry::offsetPolygon(QPolygonF(nedVertices), distance);
     if (offsetPolygons.size() != 1) {
         qCWarning(QGCMapPolygonLog) << "Polygon offset by" << distance << "produced" << offsetPolygons.size() << "polygons";
         return false;
@@ -530,7 +530,7 @@ bool QGCMapPolygon::offset(double distance)
     newPolygon.reserve(offsetPolygons.first().size());
     for (const QPointF& vertex : offsetPolygons.first()) {
         QGeoCoordinate coordinate;
-        QGCGeo::convertNedToGeo(vertex.y(), vertex.x(), 0, tangentOrigin, coordinate);
+        Geodesy::convertNedToGeo(vertex.y(), vertex.x(), 0, tangentOrigin, coordinate);
         newPolygon.append(coordinate);
     }
 
@@ -567,22 +567,7 @@ bool QGCMapPolygon::loadKMLOrSHPFile(const QString& file)
 
 double QGCMapPolygon::area(void) const
 {
-    // https://www.mathopenref.com/coordpolygonarea2.html
-
-    if (_polygonPath.count() < 3) {
-        return 0;
-    }
-
-    double coveredArea = 0.0;
-    QList<QPointF> nedVertices = nedPolygon();
-    for (int i = 0; i < nedVertices.count(); i++) {
-        if (i != 0) {
-            coveredArea += nedVertices[i - 1].x() * nedVertices[i].y() - nedVertices[i].x() * nedVertices[i - 1].y();
-        } else {
-            coveredArea += nedVertices.last().x() * nedVertices[i].y() - nedVertices[i].x() * nedVertices.last().y();
-        }
-    }
-    return 0.5 * fabs(coveredArea);
+    return Geodesy::polygonArea(coordinateList());
 }
 
 bool QGCMapPolygon::isClockwise() const

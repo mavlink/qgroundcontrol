@@ -1,11 +1,15 @@
 qt_add_library(
     QGCGeoMath STATIC
+    Geodesy.cc
+    Geodesy.h
+    GeographicLibData.cc
+    GeographicLibData.h
+    GeoidHeight.cc
+    GeoidHeight.h
     GeomagneticField.cc
     GeomagneticField.h
-    QGCGeo.cc
-    QGCGeo.h
-    QGCPlanarGeometry.cc
-    QGCPlanarGeometry.h
+    PlanarGeometry.cc
+    PlanarGeometry.h
 )
 
 include(GeographicLib.cmake)
@@ -56,6 +60,14 @@ qt_add_resources(
     FILES
         Magnetic/wmm2025.wmm
         Magnetic/wmm2025.wmm.cof
+)
+
+qt_add_resources(
+    QGCGeoMath geoid
+    PREFIX "/geoid"
+    BASE Geoid
+    FILES
+        Geoid/egm96-15.pgm
 )
 
 add_subdirectory(Formats)

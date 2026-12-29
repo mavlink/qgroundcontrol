@@ -250,7 +250,7 @@ void PositionManagerTest::_deviceAltitudeDatum_data()
     QTest::addColumn<bool>("verticalAccuracy");
     QTest::addColumn<GPSAltitudeDatum>("expected");
     QTest::newRow("ellipsoid") << GPSAltitudeDatum::Ellipsoid << true << GPSAltitudeDatum::Ellipsoid;
-    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << true << GPSAltitudeDatum::MeanSeaLevel;
+    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << true << GPSAltitudeDatum::Ellipsoid;
     QTest::newRow("unverified-altitude") << GPSAltitudeDatum::MeanSeaLevel << false << GPSAltitudeDatum::Unknown;
     QTest::newRow("undeclared") << GPSAltitudeDatum::Unknown << true << GPSAltitudeDatum::Unknown;
 }

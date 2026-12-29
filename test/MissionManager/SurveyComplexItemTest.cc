@@ -10,11 +10,11 @@
 #include "CoordFixtures.h"
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
+#include "Geodesy.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "MultiSignalSpy.h"
 #include "PlanViewSettings.h"
-#include "QGCGeo.h"
 #include "SurveyComplexItem.h"
 #include "TransectStyleComplexItem.h"
 
@@ -391,7 +391,7 @@ void SurveyComplexItemTest::_setLocalSurveyPolygon(const QPolygonF& localPolygon
     coordinates.reserve(localPolygon.size());
     for (const QPointF& point : localPolygon) {
         QGeoCoordinate coordinate;
-        QGCGeo::convertNedToGeo(point.y(), point.x(), 0.0, TestFixtures::Coord::missionTestOrigin(), coordinate);
+        Geodesy::convertNedToGeo(point.y(), point.x(), 0.0, TestFixtures::Coord::missionTestOrigin(), coordinate);
         coordinates.append(coordinate);
     }
 
@@ -406,7 +406,7 @@ QPointF SurveyComplexItemTest::_toLocalPoint(const QGeoCoordinate& coordinate)
     double north = 0.0;
     double east = 0.0;
     double down = 0.0;
-    QGCGeo::convertGeoToNed(coordinate, TestFixtures::Coord::missionTestOrigin(), north, east, down);
+    Geodesy::convertGeoToNed(coordinate, TestFixtures::Coord::missionTestOrigin(), north, east, down);
     return QPointF(east, north);
 }
 

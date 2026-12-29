@@ -1,7 +1,9 @@
 #include "ADSBTCPLink.h"
 // #include "QGCSensors.h"
+#include <QtCore/QtNumeric>
 #include <QtNetwork/QTcpSocket>
 
+#include "GeoidHeight.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(ADSBTCPLinkLog, "ADSB.ADSBTCPLink")
@@ -156,13 +158,10 @@ void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t& adsbInfo, const QSt
         return;
     }
 
-    // Altitude is either Barometric - based on pressure, in ft
-    // or HAE - as reported by GPS - based on WGS84 Ellipsoid, in ft
-    // If altitude ends with H, we have HAE
-    // There's a slight difference between Barometric alt and HAE, but it would require
-    // knowledge about Geoid shape in particular Lat, Lon. It's not worth complicating the code
+    // Barometric in ft, or with a trailing H the GNSS height above the WGS84 ellipsoid in ft
     QString altitudeStr = values.at(11);
-    if (altitudeStr.endsWith('H')) {
+    const bool aboveEllipsoid = altitudeStr.endsWith('H');
+    if (aboveEllipsoid) {
         (void) altitudeStr.chop(1);
     }
 
@@ -180,7 +179,11 @@ void ADSBTCPLink::_parseAndEmitLocation(ADSB::VehicleInfo_t& adsbInfo, const QSt
         return;
     }
 
-    const double altitude = modeCAltitude * 0.3048;
+    double altitude = modeCAltitude * 0.3048;
+    if (aboveEllipsoid) {
+        // NaN also clears an altitude shown earlier
+        altitude -= geoidHeight(QGeoCoordinate(lat, lon)).value_or(qQNaN());
+    }
     const QGeoCoordinate location(lat, lon, altitude);
 
     adsbInfo.location = location;

@@ -35,6 +35,9 @@ test/GPS/Core/Protocols/**/*.ubx  binary
 # Coefficients of the World Magnetic Model.
 src/Utilities/Geo/Magnetic/*.cof binary
 
+# Heights of the EGM96 geoid.
+src/Utilities/Geo/Geoid/*.pgm binary
+
 # MockLink serves these beside a compressed copy that a test compares with them.
 src/Comms/MockLink/*.json text eol=lf
 

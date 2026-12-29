@@ -7,8 +7,8 @@
 #include <QtPositioning/QGeoCoordinate>
 
 #include "GPSProtocolMath.h"
+#include "Geodesy.h"
 #include "MAVLinkLib.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
 #include "Vehicle.h"
@@ -121,7 +121,7 @@ void VehicleGPSFactGroup::_reportPosition(QGeoPositionInfo position, int fixType
     const auto coordinate = position.coordinate();
     lat()->setRawValue(coordinate.latitude());
     lon()->setRawValue(coordinate.longitude());
-    mgrs()->setRawValue(coordinate.isValid() ? QGCGeo::convertGeoToMGRS(coordinate) : QString());
+    mgrs()->setRawValue(coordinate.isValid() ? Geodesy::convertGeoToMGRS(coordinate) : QString());
     horizontalAccuracy()->setRawValue(position.attribute(QGeoPositionInfo::HorizontalAccuracy));
     verticalAccuracy()->setRawValue(position.attribute(QGeoPositionInfo::VerticalAccuracy));
     _setTelemetryAvailable(true);

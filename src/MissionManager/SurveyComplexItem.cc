@@ -8,13 +8,13 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Geodesy.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
+#include "PlanarGeometry.h"
 #include "QGCApplication.h"
-#include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
-#include "QGCPlanarGeometry.h"
 #include "QGCQGeoCoordinate.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
@@ -446,7 +446,7 @@ void SurveyComplexItem::_intersectLinesWithPolygon(const QList<QLineF>& lineList
     resultLineGroups.clear();
 
     const bool splitConcavePolygons = _splitConcavePolygonsFact.rawValue().toBool();
-    for (const QList<QLineF>& clippedLines : QGCPlanarGeometry::intersectLines(lineList, polygon)) {
+    for (const QList<QLineF>& clippedLines : PlanarGeometry::intersectLines(lineList, polygon)) {
         if (clippedLines.isEmpty()) {
             continue;
         }
@@ -512,7 +512,7 @@ void SurveyComplexItem::_rebuildTransectsPhase1WorkerSinglePolygon(bool refly)
             // This avoids a nan calculation that comes out of convertGeoToNed
             x = y = 0;
         } else {
-            QGCGeo::convertGeoToNed(vertex, tangentOrigin, y, x, down);
+            Geodesy::convertGeoToNed(vertex, tangentOrigin, y, x, down);
         }
         polygonPoints += QPointF(x, y);
         qCDebug(SurveyComplexItemLog) << "_rebuildTransectsPhase1 vertex:x:y" << vertex << polygonPoints.last().x() << polygonPoints.last().y();
@@ -639,9 +639,9 @@ void SurveyComplexItem::_rebuildTransectsPhase1WorkerSinglePolygon(bool refly)
             QGeoCoordinate coord;
             GeoTransect transect;
 
-            QGCGeo::convertNedToGeo(line.p1().y(), line.p1().x(), 0, tangentOrigin, coord);
+            Geodesy::convertNedToGeo(line.p1().y(), line.p1().x(), 0, tangentOrigin, coord);
             transect.append(coord);
-            QGCGeo::convertNedToGeo(line.p2().y(), line.p2().x(), 0, tangentOrigin, coord);
+            Geodesy::convertNedToGeo(line.p2().y(), line.p2().x(), 0, tangentOrigin, coord);
             transect.append(coord);
 
             transectGroup.append(transect);

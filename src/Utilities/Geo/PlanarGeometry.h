@@ -6,7 +6,7 @@
 #include <QtGui/QPolygonF>
 
 /// Geometry operations on planar (local tangent plane) coordinates.
-namespace QGCPlanarGeometry {
+namespace PlanarGeometry {
 
 /// Clips a directed line segment to a planar polygon using the odd-even fill rule.
 /// Polygon edges lying on the line are kept. Results are ordered from line.p1() to line.p2().
@@ -35,4 +35,4 @@ namespace QGCPlanarGeometry {
 /// Joins contours into a single ring using zero-width bridges, for use with odd-even polygon filling.
 [[nodiscard]] QPolygonF joinContours(const QList<QPolygonF>& contours);
 
-}  // namespace QGCPlanarGeometry
+}  // namespace PlanarGeometry

@@ -13,6 +13,7 @@
 #include "GPSObservation.h"
 #include "GPSReceiverReports.h"
 #include "GPSSourceHealth.h"
+#include "GeoidHeight.h"
 #include "ManualScheduler.h"
 #include "MonotonicClock.h"
 #include "Support/GPSTestHelpers.h"
@@ -362,9 +363,10 @@ void GPSSourceHealthTest::_remoteIdDatum_data()
     QTest::addColumn<double>("ellipsoid");
     QTest::addColumn<double>("expected");
     QTest::addColumn<GPSAltitudeDatum>("expectedDatum");
-    // Without an ellipsoid height the altitude keeps its datum, which Remote ID checks.
+    // An altitude of unknown datum keeps it, which Remote ID checks.
     QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << 500.0 << qQNaN() << 500.0 << GPSAltitudeDatum::Unknown;
-    QTest::newRow("msl-without-geoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << qQNaN() << 500.0 << GPSAltitudeDatum::MeanSeaLevel;
+    QTest::newRow("msl-without-ellipsoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << qQNaN() << 500.0 + geoidHeight(QGeoCoordinate(47, 8)).value_or(qQNaN())
+                                           << GPSAltitudeDatum::Ellipsoid;
     QTest::newRow("msl-with-ellipsoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << 550.0 << 550.0 << GPSAltitudeDatum::Ellipsoid;
     QTest::newRow("ellipsoid-coordinate") << GPSAltitudeDatum::Ellipsoid << 550.0 << qQNaN() << 550.0 << GPSAltitudeDatum::Ellipsoid;
     QTest::newRow("ellipsoid-only") << GPSAltitudeDatum::MeanSeaLevel << qQNaN() << 550.0 << 550.0 << GPSAltitudeDatum::Ellipsoid;

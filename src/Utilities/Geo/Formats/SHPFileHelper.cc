@@ -6,7 +6,7 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTextStream>
 
-#include "QGCGeo.h"
+#include "Geodesy.h"
 #include "QGCLoggingCategory.h"
 #include "shapefil.h"
 
@@ -357,7 +357,7 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString& shpFile, QList<QList<QGe
         for (int i = 0; i < firstPartEnd; i++) {
             QGeoCoordinate coord;
             if (utmZone) {
-                if (!QGCGeo::convertUTMToGeo(shpObject->padfX[i], shpObject->padfY[i], utmZone, utmSouthernHemisphere, coord)) {
+                if (!Geodesy::convertUTMToGeo(shpObject->padfX[i], shpObject->padfY[i], utmZone, utmSouthernHemisphere, coord)) {
                     qCWarning(SHPFileHelperLog) << "UTM conversion failed for entity" << entityIdx << "vertex" << i;
                     continue;
                 }
@@ -467,7 +467,7 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString& shpFile, QList<QList<QG
         for (int i = 0; i < firstPartEnd; i++) {
             QGeoCoordinate coord;
             if (utmZone) {
-                if (!QGCGeo::convertUTMToGeo(shpObject->padfX[i], shpObject->padfY[i], utmZone, utmSouthernHemisphere, coord)) {
+                if (!Geodesy::convertUTMToGeo(shpObject->padfX[i], shpObject->padfY[i], utmZone, utmSouthernHemisphere, coord)) {
                     qCWarning(SHPFileHelperLog) << "UTM conversion failed for entity" << entityIdx << "vertex" << i;
                     continue;
                 }
@@ -556,7 +556,7 @@ bool SHPFileHelper::loadPointsFromFile(const QString& shpFile, QList<QGeoCoordin
 
         QGeoCoordinate coord;
         if (utmZone) {
-            if (!QGCGeo::convertUTMToGeo(shpObject->padfX[0], shpObject->padfY[0], utmZone, utmSouthernHemisphere, coord)) {
+            if (!Geodesy::convertUTMToGeo(shpObject->padfX[0], shpObject->padfY[0], utmZone, utmSouthernHemisphere, coord)) {
                 qCWarning(SHPFileHelperLog) << "UTM conversion failed for point entity" << entityIdx;
                 continue;
             }
