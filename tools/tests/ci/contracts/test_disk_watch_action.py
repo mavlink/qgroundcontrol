@@ -18,10 +18,9 @@ from ..._helpers import REPO_ROOT, load_action, process_alive
 from .._workflows import local_action, step_groups
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 ACTION = REPO_ROOT / ".github/actions/disk-watch"
-MIB = 1024**2
 GIB = 1024**3
 PIB = 1024**5
 
@@ -84,10 +83,37 @@ def _saved_state(env: dict[str, str]) -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines if "=" in line)
 
 
+@pytest.fixture
+def use_volume(runner: dict[str, str], tmp_path: Path) -> Callable[[int], None]:
+    """Replaces the volume, which parallel tests also fill and empty, with a 100 GiB one; sets the GiB used."""
+    used = tmp_path / "used"
+    preload = tmp_path / "volume.cjs"
+    preload.write_text(
+        f"""const fs = require("node:fs");
+fs.statfsSync = () => {{
+  const free = 100 - Number(fs.readFileSync({json.dumps(str(used))}, "utf8"));
+  return {{ bsize: {GIB}, blocks: 100, bfree: free, bavail: free }};
+}};
+require("node:module").syncBuiltinESMExports();
+""",
+        encoding="utf-8",
+    )
+    runner["NODE_OPTIONS"] = f"--require={json.dumps(str(preload))}"
+
+    def use(gib: int) -> None:
+        # Renamed into place, so that the sampler never reads a partial file
+        pending = tmp_path / "used.tmp"
+        pending.write_text(str(gib), encoding="utf-8")
+        pending.replace(used)
+
+    return use
+
+
 def test_post_reports_a_peak_reached_between_steps_and_stops_the_sampler(
-    runner: dict[str, str], samplers: list[int]
+    runner: dict[str, str], samplers: list[int], use_volume: Callable[[int], None]
 ) -> None:
     node = _node()
+    use_volume(20)
     started = _run(node, "main.mjs", runner)
     assert started.startswith(f"Watching disk use of {runner['GITHUB_WORKSPACE']} every 0.05s:")
     saved = _saved_state(runner)
@@ -103,34 +129,27 @@ def test_post_reports_a_peak_reached_between_steps_and_stops_the_sampler(
             return 0
 
     # A later step fills the volume for a while, then cleans up before the job ends.
+    use_volume(60)
     first = samples()
-    blob = os.path.join(runner["GITHUB_WORKSPACE"], "blob")
-    with open(blob, "wb") as handle:
-        handle.write(b"\0" * 64 * MIB)
-        handle.flush()
-        os.fsync(handle.fileno())
-    wait_until(lambda: samples() >= first + 3, timeout=10, interval=0.05)
-    os.remove(blob)
+    wait_until(lambda: samples() >= first + 2, timeout=10, interval=0.05)
+    use_volume(30)
 
     reported = _run(node, "post.mjs", {**runner, "STATE_pid": str(pid), "STATE_state": state_path})
     wait_until(lambda: not process_alive(pid), timeout=10, interval=0.05)
 
-    state = json.loads(Path(state_path).read_text(encoding="utf-8"))
-    assert state["peak"]["used"] - state["start"]["used"] >= 32 * MIB
-    # The test machine's own volume may be nearly full, which adds a warning and a ⚠️.
+    workspace = re.escape(runner["GITHUB_WORKSPACE"])
     assert re.fullmatch(
-        rf"Disk use of {re.escape(runner['GITHUB_WORKSPACE'])} \([\d.]+ GiB volume, \d+ samples\): "
-        r"start [\d.]+ GiB, peak [\d.]+ GiB \(\d+%\) at \S+ with [\d.]+ GiB free, end [\d.]+ GiB\n"
-        r"(?:::warning title=Disk nearly full::.+\n)?",
+        rf"Disk use of {workspace} \(100\.0 GiB volume, \d+ samples\): start 20\.0 GiB, "
+        r"peak 60\.0 GiB \(60%\) at \S+ with 40\.0 GiB free, end 30\.0 GiB\n",
         reported,
     )
     # Laid out like every other job-summary section (common.markdown.summary_section).
     summary = Path(runner["GITHUB_STEP_SUMMARY"]).read_text(encoding="utf-8")
     assert re.fullmatch(
         r"### Disk\n\n\| Item \| Value \|\n\| --- \| --- \|\n"
-        r"\| Volume \| [\d.]+ GiB \(.+\) \|\n\| Start \| [\d.]+ GiB used \|\n"
-        r"\| Peak \| (?:⚠️ )?[\d.]+ GiB used \(\d+%\), [\d.]+ GiB free, at \S+ \|\n"
-        r"\| End \| [\d.]+ GiB used \|\n\n",
+        rf"\| Volume \| 100\.0 GiB \({workspace}\) \|\n\| Start \| 20\.0 GiB used \|\n"
+        r"\| Peak \| 60\.0 GiB used \(60%\), 40\.0 GiB free, at \S+ \|\n"
+        r"\| End \| 30\.0 GiB used \|\n\n",
         summary,
     )
 
