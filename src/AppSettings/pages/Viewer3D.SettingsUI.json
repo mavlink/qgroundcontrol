@@ -20,8 +20,8 @@
         },
         {
             "heading": "Data",
+            "headingDescription": "qsTr(\"The buildings of the OSM file are also shown on the Fly View map in 3D.\")",
             "keywords": ["osm", "openstreetmap", "3d data", "building height", "altitude bias"],
-            "enableWhen": "QGroundControl.settingsManager.viewer3DSettings.enabled.rawValue",
             "controls": [
                 {
                     "setting": "viewer3DSettings.osmFilePath",
@@ -41,7 +41,8 @@
                     "setting": "viewer3DSettings.buildingLevelHeight"
                 },
                 {
-                    "setting": "viewer3DSettings.altitudeBias"
+                    "setting": "viewer3DSettings.altitudeBias",
+                    "enableWhen": "QGroundControl.settingsManager.viewer3DSettings.enabled.rawValue"
                 }
             ]
         }

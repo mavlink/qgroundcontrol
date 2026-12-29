@@ -18,6 +18,7 @@ qt_add_resources(
 add_qgc_test_suites(
     Providers/Osm/CityMapGeometryTest
     Viewer3DCameraControllerTest
+    Providers/Osm/OsmBuildingsTest
     Providers/Osm/OsmParserTest
     Providers/Osm/OsmParserThreadTest
     Viewer3DTerrainGeometryTest

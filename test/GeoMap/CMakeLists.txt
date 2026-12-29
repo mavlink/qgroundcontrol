@@ -16,6 +16,7 @@ set_source_files_properties(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
+    BuildingGeometryTest
     CheckerboardTextureDataTest
     DrapedPolygonTest
     ElevationTilePyramidTest

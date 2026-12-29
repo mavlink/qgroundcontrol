@@ -1,6 +1,6 @@
 include_guard(GLOBAL)
 
-# earcut.hpp: header-only polygon triangulation, used by OsmParser.cc (Viewer3D) and DrapedPolygon.cc (GeoMap).
+# earcut.hpp: header-only polygon triangulation, used by OsmParser.cc (Viewer3D), DrapedPolygon.cc and BuildingTile.cc (GeoMap).
 # EXCLUDE_FROM_ALL prevents earcut's unconditional "fixtures" object library from compiling.
 CPMAddPackage(
     NAME earcut_hpp

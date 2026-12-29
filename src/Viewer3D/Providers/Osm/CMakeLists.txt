@@ -107,6 +107,8 @@ target_sources(
     PRIVATE
         CityMapGeometry.cc
         CityMapGeometry.h
+        OsmBuildings.cc
+        OsmBuildings.h
         OsmParser.cc
         OsmParser.h
 )
