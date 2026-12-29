@@ -44,6 +44,8 @@ void MapProviderTest::_testProviderLayerUrls_data()
     QTest::newRow("statkart-topo") << QStringLiteral("Statkart Topo") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
     QTest::newRow("statkart-basemap") << QStringLiteral("Statkart Basemap") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
     QTest::newRow("vworld") << QStringLiteral("VWorld Street Map") << QStringLiteral("/Base/6/23/53.png");
+    QTest::newRow("opentopomap") << QStringLiteral("OpenTopoMap") << QStringLiteral("/6/53/23.png");
+    QTest::newRow("nsw-topo") << QStringLiteral("NSW Topo") << QStringLiteral("/NSW_Topo_Map/MapServer/tile/6/23/53");
     // Not cia_w, the labels for img_w
     QTest::newRow("tianditu-road") << QStringLiteral("TianDiTu Road") << QStringLiteral("&T=vec_w&x=53&y=23&l=6");
 }
@@ -284,10 +286,12 @@ void MapProviderTest::_testMaximumZoom_data()
     QTest::addColumn<QString>("providerType");
     QTest::addColumn<int>("maximumZoom");
 
-    // The first two answer a request for a deeper tile with an error, TianDiTu with a placeholder image
+    // TianDiTu and OpenTopoMap answer a request for a deeper tile with a placeholder image, the others with an error
     QTest::newRow("OpenStreetMap") << QStringLiteral("OpenStreetMap") << 19;
     QTest::newRow("Japan-GSI Relief") << QStringLiteral("Japan-GSI Relief") << 15;
     QTest::newRow("TianDiTu") << QStringLiteral("TianDiTu Satellite") << 18;
+    QTest::newRow("OpenTopoMap") << QStringLiteral("OpenTopoMap") << 17;
+    QTest::newRow("NSW Topo") << QStringLiteral("NSW Topo") << 16;
     QTest::newRow("a map of unknown depth") << QStringLiteral("Bing Road") << QGC_MAX_MAP_ZOOM;
 }
 
@@ -362,8 +366,10 @@ void MapProviderTest::_testTileHashNamesTheSource()
 void MapProviderTest::_testOfflineTileSetsAreOfMapsThatAllowThem()
 {
     QStringList downloadable = UrlFactory::getProviderTypes();
-    // The policy of its servers forbids it
-    QVERIFY(downloadable.removeOne(QStringLiteral("OpenStreetMap")));
+    // The operators of their servers forbid it, or are not known to allow it
+    for (const QString& type : {QStringLiteral("OpenStreetMap"), QStringLiteral("OpenTopoMap"), QStringLiteral("NSW Topo")}) {
+        QVERIFY2(downloadable.removeOne(type), qPrintable(type));
+    }
     // Has no server
     QVERIFY(downloadable.removeOne(QStringLiteral("MBTiles Imported")));
     QCOMPARE(QGCMapEngineManager::mapList(), downloadable);
@@ -395,6 +401,7 @@ void MapProviderTest::_testRequestIdentity_data()
 
     // Refuses a request that poses as a browser, or as one of its own web site
     QTest::newRow("OpenStreetMap") << QStringLiteral("OpenStreetMap") << true << false;
+    QTest::newRow("OpenTopoMap") << QStringLiteral("OpenTopoMap") << true << false;
     // Answers 403 to a browser
     QTest::newRow("TianDiTu") << QStringLiteral("TianDiTu Satellite") << true << true;
     QTest::newRow("Bing") << QStringLiteral("Bing Road") << false << true;

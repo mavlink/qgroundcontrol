@@ -112,6 +112,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
         {QStringLiteral("MBTiles Imported"), 43},    {QStringLiteral("TianDiTu Road"), 44},
+        {QStringLiteral("OpenTopoMap"), 45},         {QStringLiteral("NSW Topo"), 46},
     };
     // clang-format on
 

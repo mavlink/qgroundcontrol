@@ -5,7 +5,7 @@ Centralized map configuration — provider selection, offline tile management, A
 ## Map Provider
 
 - **Provider** — select the map tile provider (e.g., Bing, Google, Stamen, Mapbox, Esri, Eniro, VWorld, OpenStreetMap)
-- **Type** — map type for the selected provider (e.g., Hybrid, Satellite, Street, Terrain). Not shown for a provider with a single map, such as OpenStreetMap and OpenAIP
+- **Type** — map type for the selected provider (e.g., Hybrid, Satellite, Street, Terrain). Not shown for a provider with a single map, such as OpenStreetMap, OpenTopoMap and OpenAIP
 
 The map shows the credit of its provider in the bottom left corner. The **MBTiles** map shows the credits stored in the files you imported. The **CustomURL** map shows none, as its source is your own.
 
@@ -17,7 +17,7 @@ Terrain elevation always comes from QGroundControl's own terrain tiles, so there
 
 Download map tiles for use without an internet connection. You can create multiple tile sets for different locations.
 
-- **Add New Set** — opens a full-screen map where you drag to the area of interest, set the name and zoom range, then click **Download** to cache the tiles. The [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) of OpenStreetMap does not allow this, so its map is not offered
+- **Add New Set** — opens a full-screen map where you drag to the area of interest, set the name and zoom range, then click **Download** to cache the tiles. The [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) of OpenStreetMap does not allow this, so its map is not offered. Neither are OpenTopoMap, which asks not to download its tiles in bulk, and NSW Topo
 - **Tile set list** — shows all downloaded tile sets with name, tile count, size, and status. **Waiting for the server** means that the server asked for a pause: the download goes on by itself
 - **Import** — load a previously exported tile set file, or a ZIP archive that contains one (append to or replace existing tiles)
 - **Export** — save selected tile sets to a file for transfer to another device

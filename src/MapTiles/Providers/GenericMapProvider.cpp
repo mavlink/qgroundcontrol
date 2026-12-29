@@ -58,6 +58,16 @@ QString OpenStreetMapProvider::_getURL(int x, int y, int zoom) const
     return _mapUrl.arg(zoom).arg(x).arg(y);
 }
 
+QString OpenTopoMapProvider::_getURL(int x, int y, int zoom) const
+{
+    return _mapUrl.arg(zoom).arg(x).arg(y);
+}
+
+QString NSWTopoMapProvider::_getURL(int x, int y, int zoom) const
+{
+    return _mapUrl.arg(zoom).arg(y).arg(x);
+}
+
 QString StatkartMapProvider::_getURL(int x, int y, int zoom) const
 {
     return _mapUrl.arg(_mapTypeId).arg(zoom).arg(y).arg(x);

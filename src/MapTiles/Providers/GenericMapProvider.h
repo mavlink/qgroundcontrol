@@ -146,6 +146,46 @@ private:
     const QString _mapUrl = QStringLiteral("https://tile.openstreetmap.org/%1/%2/%3.png");
 };
 
+/// https://opentopomap.org/about allows apps to use the tiles, with this credit, but asks not to download them in bulk
+class OpenTopoMapProvider : public MapProvider
+{
+public:
+    OpenTopoMapProvider()
+        : MapProvider(QStringLiteral("OpenTopoMap"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::TerrainMap)
+    {}
+
+    /// Deeper tiles are blank pictures
+    int maximumZoom() const final { return 17; }
+    const char* userAgent() const final { return "QGroundControl"; }
+    bool allowsOfflineDownload() const final { return false; }
+    QString attribution() const final { return QStringLiteral("© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)"); }
+
+private:
+    QString _getURL(int x, int y, int zoom) const final;
+
+    const QString _mapUrl = QStringLiteral("https://tile.opentopomap.org/%1/%2/%3.png");
+};
+
+/// Topographic map of New South Wales, Australia
+class NSWTopoMapProvider : public MapProvider
+{
+public:
+    NSWTopoMapProvider()
+        : MapProvider(QStringLiteral("NSW Topo"), QString(), QStringLiteral("png"), QGC_AVERAGE_TILE_SIZE, MapProvider::TerrainMap)
+    {}
+
+    int maximumZoom() const final { return 16; }
+    const char* userAgent() const final { return "QGroundControl"; }
+    /// The terms of the server do not say that its tiles may be downloaded in bulk
+    bool allowsOfflineDownload() const final { return false; }
+    QString attribution() const final { return QStringLiteral("© State of New South Wales (Spatial Services) CC BY 4.0"); }
+
+private:
+    QString _getURL(int x, int y, int zoom) const final;
+
+    const QString _mapUrl = QStringLiteral("https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Topo_Map/MapServer/tile/%1/%2/%3");
+};
+
 class StatkartMapProvider : public MapProvider
 {
 protected:

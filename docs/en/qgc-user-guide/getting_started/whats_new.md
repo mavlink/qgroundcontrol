@@ -126,6 +126,13 @@ Maps now show the credit of their provider in the bottom left corner, and in 3D 
 The **Street Map** provider is now named **OpenStreetMap**, and shows its map again in place of "Access blocked" pictures.
 It can no longer be downloaded for offline use, because the tile usage policy of OpenStreetMap does not allow it. A tile set you already downloaded still works, but an unfinished one can only be deleted.
 
+### New Topographic Maps
+
+- **OpenTopoMap** is a topographic map of the world with contour lines.
+- **NSW** > **Topo** is the topographic map of New South Wales, Australia.
+
+Neither needs a token, and neither can be downloaded for offline use.
+
 ### TianDiTu Road
 
 **TianDiTu Road** now shows the road map. Before, it requested only the labels that go on top of satellite images.

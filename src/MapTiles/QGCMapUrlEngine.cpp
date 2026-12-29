@@ -138,7 +138,10 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
 
     _provider<LINZBasemapMapProvider>(36),
 
+    _provider<NSWTopoMapProvider>(46),
+
     _provider<OpenStreetMapProvider>(37),
+    _provider<OpenTopoMapProvider>(45),
 
     _provider<OpenAIPMapProvider>(38),
 
