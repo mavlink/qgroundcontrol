@@ -1,6 +1,6 @@
 # GNSS Receiver
 
-The _GNSS Receiver_ settings (**SettingsView > GNSS Receiver**) connect an external GNSS receiver over serial, TCP or UDP.
+The _GNSS Receiver_ settings (**SettingsView > GNSS Receiver**) connect an external GNSS receiver over serial, Bluetooth, TCP, or UDP.
 _QGroundControl_ can configure a supported receiver as an RTK base station whose corrections reach vehicles, or use a receiver's existing output for the ground station position.
 If your RTK base stays on a tripod, you can carry a separate [position receiver](#position_receiver) for the ground station.
 Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip_rtk.md).
@@ -72,8 +72,17 @@ The settings are:
   Before detection, QGC shows settings for every supported receiver. When it identifies the receiver, QGC warns if the selected base mode is unsupported.
   Select a manufacturer to configure only that receiver family.
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
-- **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
+- **Receiver connection:** choose _Serial_ for a local port, _Bluetooth_ for the Bluetooth Classic Serial Port Profile (SPP), _TCP_ for a network port or serial-to-TCP bridge, or _UDP_ to listen for passive receiver output.
   Builds without serial port support connect a _Serial_ selection over TCP.
+  - For **Bluetooth**, pair the receiver in your operating system's Bluetooth settings and make it discoverable.
+    Select **Scan for Devices**, grant Bluetooth access if prompted, then choose the receiver by name and address.
+    The list stays in place while you choose a device. Close and reopen it to see devices found while the list was open.
+    QGroundControl keeps the saved address even if a later scan finds no devices. You can reconnect without scanning again.
+    If a vehicle link or another GNSS receiver is using the same Bluetooth address, disconnect it before connecting this receiver.
+    If you deny Bluetooth access, QGroundControl pauses automatic retries for the receiver. Allow Bluetooth access in system settings, then select **Connect**.
+    **Forget Bluetooth device** clears the saved selection and leaves the operating system pairing intact.
+    A Bluetooth serial adapter must already run at 115200 baud for a configured base or at the receiver's current rate for passive input.
+    Bluetooth Low Energy (BLE) devices and iOS do not support this connection.
   - Enter the **Receiver host** and **Receiver TCP port** for the receiver or bridge.
     Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
@@ -241,7 +250,7 @@ If RTK corrections are available, such as from an [NTRIP](ntrip_rtk.md) service,
 5. Select **Start base at this site**. _QGroundControl_ makes the site the fixed position, changes the receiver's role to _Configured base_ and reconnects.
    If the receiver cannot be set up as a base, select **Return to Passive** to read its position again.
    To start the base later or with another receiver, select the _Configured base_ role and **Fixed position**, choose the site, select **Use Site** and connect.
-   Do the same after averaging with the position receiver, or over UDP, which cannot configure a base: connect that receiver over serial or TCP.
+   Do the same after averaging with the position receiver, or over UDP, which cannot configure a base: connect that receiver over serial, Bluetooth or TCP.
 
 The receiver must report its accuracy in meters and its ellipsoid height. An NMEA receiver needs GST output for that.
 
@@ -279,7 +288,7 @@ The comparison clears when the base disconnects, after five seconds without corr
 
 ### Passive Receiver {#passive}
 
-An external GNSS receiver connected over serial, TCP or UDP can provide the ground station position.
+An external GNSS receiver connected over serial, Bluetooth, TCP or UDP can provide the ground station position.
 The _Passive_ role uses the receiver's existing output without configuring it. QGC sends it nothing unless you turn on **Send corrections to this receiver** or select [Set up as position receiver](#set_up_position):
 
 - The receiver may output standard NMEA, u-blox UBX or Septentrio SBF; QGC identifies the protocol from the data and shows it as _Detected_ in the receiver status.
@@ -295,11 +304,11 @@ The _Passive_ role uses the receiver's existing output without configuring it. Q
   QGroundControl ignores out-of-order fixes and loss reports while the receiver clock is current.
   After five seconds without a timed navigation message, QGroundControl accepts a change in receiver time, even if the clock moved backward.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
-- <a id="send_corrections"></a>Turn on **Send corrections to this receiver** (_Serial_ and _TCP_) to improve the ground station position with the [RTK corrections](ntrip_rtk.md) selected for vehicles.
+- <a id="send_corrections"></a>Turn on **Send corrections to this receiver** (_Serial_, _Bluetooth_ and _TCP_) to improve the ground station position with the [RTK corrections](ntrip_rtk.md) selected for vehicles.
   The receiver must support RTK and accept RTCM on this connection. The receiver status shows _RTK float_ or _RTK fixed_ once it uses them, and warns if it has not used any after 30 seconds.
   A connected receiver with this option on also starts NTRIP when **Connect only with a vehicle** is on.
   QGC never sends a receiver its own RTCM output. If the connection is too slow, QGC leaves out corrections and the position keeps updating.
-- Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
+- Select the connection (**Serial** with the receiver's baud rate, **Bluetooth**, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
   On reconnect, QGC listens at the last rate that worked for passive input on that port first.
   QGC sends nothing to the receiver while it listens.
@@ -320,7 +329,7 @@ A base whose RTCM is forwarded is expected to stay in place, so its position sti
 #### Set Up as Position Receiver {#set_up_position}
 
 **Set up as position receiver** appears in the receiver status when a connected passive receiver reports no position, or is still set up as a base.
-It works with u-blox receivers of generation 9 and later (protocol version 27 and later) over serial or TCP. QGroundControl:
+It works with u-blox receivers of generation 9 and later (protocol version 27 and later) over serial, Bluetooth or TCP. QGroundControl:
 
 - turns off base mode, which ends a survey, and the base's correction output
 - replaces the _stationary_ motion model of a base with the default one
@@ -340,7 +349,8 @@ Enable **Use a position receiver** to track the operator independently of the RT
 The second receiver also works when the main receiver is disconnected.
 
 1. Use the manufacturer's tool to enable NMEA, UBX, or SBF position output.
-2. Select **Serial**, **TCP** or **UDP** and choose a different device or network endpoint from the main receiver.
+2. Select **Serial**, **Bluetooth**, **TCP**, or **UDP** and choose a different device or network endpoint from the main receiver.
+   Both Bluetooth pickers show the same scan results. Choose a different address for each receiver, even if their names match.
    For serial input, **Auto** listens for the [passive receiver](#passive) without sending commands.
 3. Select **Connect** and check **GCS Position**.
    The **Using** field shows _Position receiver_ once QGC is using its fix.

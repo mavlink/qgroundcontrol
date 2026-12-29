@@ -229,6 +229,8 @@ void GPSSettingsBindingsTest::_receiverSettingsBinding()
     settings.tcpPort()->setRawValue(2101);
     settings.serialDevice()->setRawValue(QStringLiteral("/test/receiver"));
     settings.serialBaudRate()->setRawValue(230400);
+    settings.bluetoothName()->setRawValue(QStringLiteral("Survey receiver"));
+    settings.bluetoothAddress()->setRawValue(QStringLiteral(" 00:11:22:aa:bb:cc "));
     settings.useFixedBasePosition()->setRawValue(1);
     settings.fixedBasePositionLatitude()->setRawValue(47.5);
     settings.autoConnect()->setRawValue(true);
@@ -239,6 +241,8 @@ void GPSSettingsBindingsTest::_receiverSettingsBinding()
     QCOMPARE(configuration.tcpPort, 2101U);
     QCOMPARE(configuration.serialDevice, QStringLiteral("/test/receiver"));
     QCOMPARE(configuration.serialBaudRate, 230400U);
+    QCOMPARE(configuration.bluetoothName, QStringLiteral("Survey receiver"));
+    QCOMPARE(configuration.bluetoothAddress, QStringLiteral("00:11:22:AA:BB:CC"));
     const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&configuration.base.mode);
     QVERIFY(fixed);
     QCOMPARE(fixed->position.latitudeDegrees, 47.5);
@@ -641,9 +645,10 @@ void GPSSettingsBindingsTest::_persistentConsentScope_data()
     QTest::addColumn<QString>("setting");
     QTest::addColumn<bool>("keepsConsent");
     // The permission covers one receiver, connection and base selection.
-    for (const auto* setting : {"serial-device", "baud-rate", "base-mode", "manufacturer", "role", "connection-type", "tcp-host", "tcp-port", "udp-port"}) {
+    for (const auto* setting : {"serial-device", "baud-rate", "base-mode", "manufacturer", "role", "connection-type", "tcp-host", "tcp-port", "udp-port", "bluetooth-address"}) {
         QTest::newRow(setting) << QString::fromLatin1(setting) << false;
     }
+    QTest::newRow("bluetooth-name") << QStringLiteral("bluetooth-name") << true;
     QTest::newRow("survey-accuracy") << QStringLiteral("survey-accuracy") << true;
     QTest::newRow("auto-connect") << QStringLiteral("auto-connect") << true;
 }
@@ -679,6 +684,10 @@ void GPSSettingsBindingsTest::_persistentConsentScope()
         configuration.tcpPort = 2102;
     } else if (setting == QStringLiteral("udp-port")) {
         configuration.udpPort = 14402;
+    } else if (setting == QStringLiteral("bluetooth-address")) {
+        configuration.bluetoothAddress = QStringLiteral("00:11:22:AA:BB:CC");
+    } else if (setting == QStringLiteral("bluetooth-name")) {
+        configuration.bluetoothName = QStringLiteral("Renamed receiver");
     } else if (setting == QStringLiteral("survey-accuracy")) {
         std::get<GPSBaseStationConfig::SurveyIn>(configuration.base.mode).accuracyMeters = 5.;
     } else {

@@ -11,6 +11,8 @@
 #include <QtSerialPort/QSerialPort>
 #endif
 
+#include "GPSRelayDevice.h"
+
 GPSReadResult GPSDeviceTransport::read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout)
 {
     if (isCancelled()) {
@@ -53,7 +55,9 @@ bool GPSDeviceTransport::waitReadable(QDeadlineTimer deadline)
     if (deadline.hasExpired() && io->bytesAvailable() == 0 && !fatalError()) {
         io->waitForReadyRead(0);
     }
-    return io->bytesAvailable() > 0 || waitForDevice([io]() { return io->bytesAvailable() > 0; }, deadline);
+    const auto buffered = [io]() { return io->bytesAvailable() > 0; };
+    // One wait can bring both the last input and the link's end.
+    return buffered() || waitForDevice(buffered, deadline) || (!isCancelled() && buffered());
 }
 
 qint64 GPSDeviceTransport::take(std::span<uint8_t> buffer)
@@ -145,6 +149,9 @@ bool GPSDeviceTransport::waitUntil(const std::function<bool()>& done, QDeadlineT
             if (auto* const socket = qobject_cast<QAbstractSocket*>(io)) {
                 (void) QObject::connect(socket, &QAbstractSocket::errorOccurred, &loop, check);
                 (void) QObject::connect(socket, &QAbstractSocket::stateChanged, &loop, check);
+            }
+            if (auto* const relay = qobject_cast<GPSRelayDevice*>(io)) {
+                (void) QObject::connect(relay, &GPSRelayDevice::stateChanged, &loop, check);
             }
 #ifndef QGC_NO_SERIAL_LINK
             if (auto* const port = qobject_cast<QSerialPort*>(io)) {

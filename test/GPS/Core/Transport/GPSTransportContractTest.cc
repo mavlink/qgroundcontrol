@@ -15,12 +15,15 @@
 #include <QtCore/QEventLoop>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QSemaphore>
 #include <QtCore/QTimer>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
 #include <QtNetwork/QUdpSocket>
 
 #include "GPSCancellation.h"
+#include "GPSRelayDevice.h"
+#include "GPSRelayTransport.h"
 #include "TCPGPSTransport.h"
 #include "Transport/Support/UnusedUdpPort.h"
 #include "UDPGPSTransport.h"
@@ -45,6 +48,7 @@ enum class TransportKind
     Tcp,
     Udp,
     Serial,
+    Relay,
 };
 
 class ContractEndpoint
@@ -178,6 +182,44 @@ private:
 };
 #endif
 
+/// A link served as its owner's event loop does it: what the transport asks for is done once a wait dispatches events.
+class RelayEndpoint final : public ContractEndpoint
+{
+public:
+    QString start() override
+    {
+        auto* const relay = _relay.get();
+        const auto connection = Qt::QueuedConnection;
+        (void) QObject::connect(relay, &GPSRelayDevice::openRequested, relay, &GPSRelayDevice::linkConnecting, connection);
+        (void) QObject::connect(relay, &GPSRelayDevice::openRequested, relay, &GPSRelayDevice::linkOpened, connection);
+        (void) QObject::connect(
+            relay, &GPSRelayDevice::writeRequested, relay,
+            [this](const QByteArray& bytes) {
+                _written += bytes;
+                _relay->linkWrote(bytes.size());
+            },
+            connection);
+        transport = std::make_unique<GPSRelayTransport>(_relay, stop.token(), TestTimeout::shortDuration());
+        return transport->open().status == GPSOpenStatus::Opened ? QString() : QStringLiteral("Cannot open the relay transport");
+    }
+
+    bool peerWrite(const QByteArray& bytes) override
+    {
+        if (_relay->input()->append(bytes)) {
+            _relay->linkReceived();
+        }
+        return true;
+    }
+
+    QByteArray peerRead(qsizetype bytes) override { return _written.left(bytes); }
+
+    void closePeer() override { _relay->linkClosed(QStringLiteral("The link's owner ended it"), GPSOpenStatus::Error); }
+
+private:
+    const std::shared_ptr<GPSRelayDevice> _relay = std::make_shared<GPSRelayDevice>();
+    QByteArray _written;
+};
+
 /// The started endpoint of @a kind; nullptr with an empty @a failure when this platform has no such transport.
 std::unique_ptr<ContractEndpoint> startEndpoint(TransportKind kind, QString& failure)
 {
@@ -193,6 +235,9 @@ std::unique_ptr<ContractEndpoint> startEndpoint(TransportKind kind, QString& fai
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
         endpoint = std::make_unique<SerialEndpoint>();
 #endif
+        break;
+    case TransportKind::Relay:
+        endpoint = std::make_unique<RelayEndpoint>();
         break;
     }
     if (endpoint) {
@@ -229,6 +274,7 @@ void addTransportRows()
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
     QTest::newRow("Serial") << static_cast<int>(TransportKind::Serial);
 #endif
+    QTest::newRow("Relay") << static_cast<int>(TransportKind::Relay);
 }
 
 /// The started endpoint of the row's transport, or null with the reason in @a failure.
@@ -302,14 +348,18 @@ void GPSTransportContractTest::_stopWakesBlockedRead()
         }
     });
     QObject context;
-    // Posted events run only once the read is waiting in its event loop.
-    QTimer::singleShot(0, &context, [&] {
+    QSemaphore reading;
+    const auto startStopper = [&] {
         stopper = std::thread([&] {
+            reading.acquire();
             stoppedAtNs = clock.nsecsElapsed();
             endpoint->stop.cancel();
         });
-    });
+    };
+    // Posted events run only once the read is waiting in its event loop.
+    QTimer::singleShot(0, &context, startStopper);
     std::array<uint8_t, 8> buffer{};
+    reading.release();
     const auto result = endpoint->transport->read(buffer, TestTimeout::longDuration());
     const qint64 returnedAtNs = clock.nsecsElapsed();
     QCOMPARE(result.status, GPSReadStatus::Cancelled);

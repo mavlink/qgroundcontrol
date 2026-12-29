@@ -9,6 +9,7 @@
 
 #include "BluetoothConfiguration.h"
 
+/// Runs one connection. Its owner decides whether to connect again after disconnected().
 class BluetoothWorker : public QObject
 {
     Q_OBJECT
@@ -21,48 +22,54 @@ public:
 
     static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
+    /// Whether workers of @a mode only work on the application's thread. Others should have their own, as Qt's Android
+    /// sockets block while the device takes no data.
+    static constexpr bool needsApplicationThread(BluetoothConfiguration::BluetoothMode mode)
+    {
+#ifdef Q_OS_MACOS
+        // Qt's IOBluetooth (Classic) backend requires a CFRunLoop, which ordinary QThreads lack.
+        // CoreBluetooth (BLE) dispatches on its own queue.
+        return mode == BluetoothConfiguration::BluetoothMode::ModeClassic;
+#else
+        Q_UNUSED(mode)
+        return false;
+#endif
+    }
+
 signals:
     void connected();
     void disconnected();
     void errorOccurred(const QString& errorString);
     void dataReceived(const QByteArray& data);
+    /// The socket accepted @a data.
     void dataSent(const QByteArray& data);
+    /// The Classic socket passed on @a bytes of what it accepted earlier.
+    void bytesWritten(qint64 bytes);
     void rssiUpdated(qint16 rssi);
 
 public slots:
-    void setupConnection();
     void connectLink();
     void disconnectLink();
     void writeData(const QByteArray& data);
 
 protected slots:
-    void _reconnectTimeout();
     void _serviceDiscoveryTimeout();
 
 protected:
-    virtual void onSetupConnection() = 0;
     virtual void onConnectLink() = 0;
     virtual void onDisconnectLink() = 0;
     virtual void onWriteData(const QByteArray& data) = 0;
     virtual void onServiceDiscoveryTimeout() = 0;
-    virtual void onResetAfterConsecutiveFailures() = 0;
 
     const QBluetoothDeviceInfo _device;
     const QBluetoothUuid _serviceUuid;
     const QBluetoothUuid _readCharacteristicUuid;
     const QBluetoothUuid _writeCharacteristicUuid;
 
-    QPointer<QTimer> _reconnectTimer;
     QPointer<QTimer> _serviceDiscoveryTimer;
 
     std::atomic<bool> _intentionalDisconnect{false};
     std::atomic<bool> _connected{false};
-    std::atomic<int> _reconnectAttempts{0};
-    int _consecutiveFailures = 0;
 
-    static constexpr int MAX_RECONNECT_ATTEMPTS = 10;
-    static constexpr int RECONNECT_BASE_INTERVAL_MS = 5000;
-    static constexpr int MAX_RECONNECT_INTERVAL_MS = 60000;
     static constexpr int SERVICE_DISCOVERY_TIMEOUT_MS = 30000;
-    static constexpr int MAX_CONSECUTIVE_FAILURES = 3;
 };

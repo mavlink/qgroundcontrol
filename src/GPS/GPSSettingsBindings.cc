@@ -117,6 +117,8 @@ void readConnection(ReceiverConfig& configuration, Settings* settings, FactReade
     configuration.tcpHost = read(settings->tcpHost()).toString();
     configuration.tcpPort = read(settings->tcpPort()).toUInt();
     configuration.udpPort = read(settings->udpPort()).toUInt();
+    configuration.bluetoothAddress = read(settings->bluetoothAddress()).toString().trimmed().toUpper();
+    configuration.bluetoothName = read(settings->bluetoothName()).toString();
     configuration.serialDevice = read(settings->serialDevice()).toString();
     configuration.serialBaudRate = read(settings->serialBaudRate()).toUInt();
     configuration.sendCorrections = read(settings->sendCorrections()).toBool();

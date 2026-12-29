@@ -9,6 +9,7 @@ qt_add_library(
     GPSRecordingTransport.cc
     GPSRecordingTransport.h
     PseudoTerminal.h
+    SessionThread.h
     UnreachableProxy.h
     UnusedUdpPort.h
 )

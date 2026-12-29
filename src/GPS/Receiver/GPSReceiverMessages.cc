@@ -50,6 +50,9 @@ Failure sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
     const bool retrying = outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying;
     const auto message = [&detail](const QString& summary, const QString& withDetail) { return detail.isEmpty() ? summary : withDetail.arg(detail); };
     switch (error) {
+    case GPSConnectionError::PermissionDenied:
+        return {GPSReceiver::tr("Access denied"), GPSReceiver::tr("Allow access in system settings, then connect again."),
+                GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail.isEmpty() ? GPSReceiver::tr("Receiver access denied") : detail)};
     case GPSConnectionError::OpenFailed:
         return {GPSReceiver::tr("Open failed"), GPSReceiver::tr("Check the address or serial port, access permissions and whether another program is using it."),
                 retrying ? message(GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically."),

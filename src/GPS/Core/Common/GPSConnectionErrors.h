@@ -21,6 +21,8 @@ enum class GPSConnectionError
     DetectionFailed = 6,
     /// An automatic connection found another receiver than the saved base, and left it unchanged.
     DifferentReceiver = 7,
+    /// The system denied access. A retry requires user action.
+    PermissionDenied = 8,
 };
 Q_ENUM_NS(GPSConnectionError)
 

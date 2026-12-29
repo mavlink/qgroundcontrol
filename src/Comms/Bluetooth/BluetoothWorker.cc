@@ -12,14 +12,9 @@ BluetoothWorker::BluetoothWorker(const BluetoothConfiguration* config, QObject* 
     , _serviceUuid(QBluetoothUuid(config->serviceUuid()))
     , _readCharacteristicUuid(config->readCharacteristicUuid())
     , _writeCharacteristicUuid(config->writeCharacteristicUuid())
-    , _reconnectTimer(new QTimer(this))
     , _serviceDiscoveryTimer(new QTimer(this))
 {
     qCDebug(BluetoothWorkerLog) << this;
-
-    _reconnectTimer->setInterval(RECONNECT_BASE_INTERVAL_MS);
-    _reconnectTimer->setSingleShot(true);
-    (void) connect(_reconnectTimer.data(), &QTimer::timeout, this, &BluetoothWorker::_reconnectTimeout);
 
     _serviceDiscoveryTimer->setInterval(SERVICE_DISCOVERY_TIMEOUT_MS);
     _serviceDiscoveryTimer->setSingleShot(true);
@@ -35,9 +30,6 @@ BluetoothWorker::~BluetoothWorker()
 
     QObject::disconnect();
 
-    if (_reconnectTimer) {
-        _reconnectTimer->stop();
-    }
     if (_serviceDiscoveryTimer) {
         _serviceDiscoveryTimer->stop();
     }
@@ -58,11 +50,6 @@ BluetoothWorker* BluetoothWorker::create(const BluetoothConfiguration* config, Q
     return new BluetoothClassicWorker(config, parent);
 }
 
-void BluetoothWorker::setupConnection()
-{
-    onSetupConnection();
-}
-
 void BluetoothWorker::connectLink()
 {
     _intentionalDisconnect = false;
@@ -77,16 +64,13 @@ void BluetoothWorker::connectLink()
 
 void BluetoothWorker::disconnectLink()
 {
-    _intentionalDisconnect = true;
-
-    if (_reconnectTimer) {
-        _reconnectTimer->stop();
-        _reconnectTimer->setInterval(RECONNECT_BASE_INTERVAL_MS);
+    if (_intentionalDisconnect.exchange(true)) {
+        return;
     }
+
     if (_serviceDiscoveryTimer) {
         _serviceDiscoveryTimer->stop();
     }
-    _reconnectAttempts = 0;
 
     onDisconnectLink();
 }
@@ -106,38 +90,9 @@ void BluetoothWorker::writeData(const QByteArray& data)
     onWriteData(data);
 }
 
-void BluetoothWorker::_reconnectTimeout()
-{
-    if (_intentionalDisconnect.load()) {
-        return;
-    }
-
-    if (_reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-        qCWarning(BluetoothWorkerLog) << "Max reconnection attempts (" << MAX_RECONNECT_ATTEMPTS << ") reached. Giving up.";
-        emit errorOccurred(tr("Max reconnection attempts reached"));
-        return;
-    }
-
-    _reconnectAttempts++;
-    qCDebug(BluetoothWorkerLog) << "Attempting to reconnect (attempt" << _reconnectAttempts << "of" << MAX_RECONNECT_ATTEMPTS << ")";
-
-    const int nextInterval = qMin(RECONNECT_BASE_INTERVAL_MS * (1 << (_reconnectAttempts - 1)), MAX_RECONNECT_INTERVAL_MS);
-    if (_reconnectTimer) {
-        _reconnectTimer->setInterval(nextInterval);
-    }
-
-    if (_consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-        onResetAfterConsecutiveFailures();
-        _consecutiveFailures = 0;
-    }
-
-    connectLink();
-}
-
 void BluetoothWorker::_serviceDiscoveryTimeout()
 {
     qCWarning(BluetoothWorkerLog) << "Service discovery timed out after" << SERVICE_DISCOVERY_TIMEOUT_MS << "ms";
-    _consecutiveFailures++;
 
     emit errorOccurred(tr("Service discovery timed out"));
 

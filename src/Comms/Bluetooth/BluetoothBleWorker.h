@@ -17,12 +17,10 @@ public:
     ~BluetoothBleWorker() override;
 
 protected:
-    void onSetupConnection() override;
     void onConnectLink() override;
     void onDisconnectLink() override;
     void onWriteData(const QByteArray& data) override;
     void onServiceDiscoveryTimeout() override;
-    void onResetAfterConsecutiveFailures() override;
 
 private slots:
     void _onControllerConnected();
