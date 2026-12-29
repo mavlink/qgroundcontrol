@@ -42,9 +42,10 @@ public:
 
     /// Cache ids of providers that were removed, or whose tiles were of the wrong map. The tile cache deletes their tiles.
     /// 9: TianDiTu Road, when it was the labels for satellite images
+    /// 27, 28: MapQuest Map and MapQuest Sat, whose servers are gone
     /// 40: Auterion Copernicus elevation
     /// 41: Tilezen terrarium elevation
-    static constexpr std::array<int, 3> kRetiredCacheIds = {9, 40, 41};
+    static constexpr std::array<int, 5> kRetiredCacheIds = {9, 27, 28, 40, 41};
 
     static QStringList getElevationProviderTypes();
     static QStringList getProviderTypes();

@@ -73,11 +73,6 @@ QString SvalbardMapProvider::_getURL(int x, int y, int zoom) const
     return _mapUrl.arg(zoom).arg(y).arg(x);
 }
 
-QString MapQuestMapProvider::_getURL(int x, int y, int zoom) const
-{
-    return _mapUrl.arg(_getServerNum(x, y, 4)).arg(_mapTypeId).arg(zoom).arg(x).arg(y).arg(_imageFormat);
-}
-
 bool VWorldMapProvider::isConfigured() const
 {
     return !SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString().isEmpty();

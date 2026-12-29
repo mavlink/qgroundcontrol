@@ -127,9 +127,6 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     _provider<MapboxBrightMapProvider>(25),
     _provider<MapboxCustomMapProvider>(26),
 
-    _provider<MapQuestMapMapProvider>(27),
-    _provider<MapQuestSatMapProvider>(28),
-
     _provider<VWorldStreetMapProvider>(29),
     _provider<VWorldSatMapProvider>(30),
 

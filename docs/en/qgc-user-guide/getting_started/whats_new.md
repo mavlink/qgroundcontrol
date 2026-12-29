@@ -131,6 +131,10 @@ It can no longer be downloaded for offline use, because the tile usage policy of
 **TianDiTu Road** now shows the road map. Before, it requested only the labels that go on top of satellite images.
 Offline tile sets of it hold those labels. They are removed the first time this version starts, and a message names them: create them again.
 
+### MapQuest Removed
+
+The **MapQuest** maps are gone, because MapQuest no longer runs the servers they came from. If you had one selected, QGroundControl switches to its default map. MapQuest tiles that are still cached are deleted, along with offline tile sets of them.
+
 ### Offline Tile Sets
 
 - Deleting the **Default Tile Set** now only clears the tiles saved while you looked at maps. Before, it also deleted the tile sets you created.

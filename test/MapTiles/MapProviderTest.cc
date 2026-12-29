@@ -43,7 +43,6 @@ void MapProviderTest::_testProviderLayerUrls_data()
     QTest::newRow("japan-photo") << QStringLiteral("Japan-GSI Seamless") << QStringLiteral("/xyz/seamlessphoto/6/53/23.jpg");
     QTest::newRow("statkart-topo") << QStringLiteral("Statkart Topo") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
     QTest::newRow("statkart-basemap") << QStringLiteral("Statkart Basemap") << QStringLiteral("/v1/wmts/1.0.0/topo/default/webmercator/6/23/53.png");
-    QTest::newRow("mapquest") << QStringLiteral("MapQuest Map") << QStringLiteral("/tiles/1.0.0/map/6/53/23.jpg");
     QTest::newRow("vworld") << QStringLiteral("VWorld Street Map") << QStringLiteral("/Base/6/23/53.png");
     // Not cia_w, the labels for img_w
     QTest::newRow("tianditu-road") << QStringLiteral("TianDiTu Road") << QStringLiteral("&T=vec_w&x=53&y=23&l=6");
@@ -419,9 +418,6 @@ void MapProviderTest::_testTileUrlScheme_data()
 
     // A request tells where the user looks and often holds a token, so it goes over HTTPS. The exceptions:
     const QStringList plainHttp = {
-        // The names of its servers no longer resolve
-        QStringLiteral("MapQuest Map"),
-        QStringLiteral("MapQuest Sat"),
         // Not known to serve tiles over HTTPS, which takes a key to find out
         QStringLiteral("VWorld Street Map"),
         QStringLiteral("VWorld Satellite Map"),

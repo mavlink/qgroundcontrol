@@ -215,40 +215,6 @@ private:
     const QString _mapUrl = QStringLiteral("https://map.eniro.com/geowebcache/service/tms1.0.0/map/%1/%2/%3.%4");
 };
 
-class MapQuestMapProvider : public MapProvider
-{
-protected:
-    MapQuestMapProvider(const QString& mapName, const QString& mapTypeId, MapProvider::MapStyle mapType)
-        : MapProvider(mapName, QStringLiteral("https://mapquest.com"), QStringLiteral("jpg"), QGC_AVERAGE_TILE_SIZE, mapType)
-        , _mapTypeId(mapTypeId)
-    {}
-
-public:
-    QString attribution() const final { return QStringLiteral("© MapQuest"); }
-
-private:
-    QString _getURL(int x, int y, int zoom) const final;
-
-    const QString _mapTypeId;
-    const QString _mapUrl = QStringLiteral("http://otile%1.mqcdn.com/tiles/1.0.0/%2/%3/%4/%5.%6");
-};
-
-class MapQuestMapMapProvider : public MapQuestMapProvider
-{
-public:
-    MapQuestMapMapProvider()
-        : MapQuestMapProvider(QStringLiteral("MapQuest Map"), QStringLiteral("map"), MapProvider::StreetMap)
-    {}
-};
-
-class MapQuestSatMapProvider : public MapQuestMapProvider
-{
-public:
-    MapQuestSatMapProvider()
-        : MapQuestMapProvider(QStringLiteral("MapQuest Sat"), QStringLiteral("sat"), MapProvider::SatelliteMapDay)
-    {}
-};
-
 class VWorldMapProvider : public MapProvider
 {
 protected:
