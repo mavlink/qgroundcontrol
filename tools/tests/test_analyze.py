@@ -84,15 +84,38 @@ class TestGetAnalyzer:
             assert f"  {name:<24} {tool.help}\n" in out
 
 
-def test_missing_qmllint_is_execution_failure(tmp_path):
-    from unittest.mock import patch
+def test_missing_qmllint_is_execution_failure(tmp_path, monkeypatch):
+    from analyzers.qmllint import QmlLintAnalyzer
+
+    monkeypatch.setattr("analyzers.base.find_qt_tool", lambda *_, **__: None)
+    monkeypatch.setattr("common.proc.shutil.which", lambda _: None)
+    result = QmlLintAnalyzer(tmp_path, tmp_path).run([tmp_path / "file.qml"])
+    assert not result.passed
+    assert result.execution_error
+
+
+@pytest.mark.parametrize(
+    ("qt_kit", "expected"),
+    [("/qt/bin/qmllint", "/qt/bin/qmllint"), (None, "/path/qmllint")],
+    ids=["qt-kit", "path-fallback"],
+)
+def test_qmllint_comes_from_the_qt_kit_before_path(tmp_path, monkeypatch, qt_kit, expected):
+    from subprocess import CompletedProcess
 
     from analyzers.qmllint import QmlLintAnalyzer
 
-    with patch("common.proc.shutil.which", return_value=None):
-        result = QmlLintAnalyzer(tmp_path, tmp_path).run([tmp_path / "file.qml"])
-    assert not result.passed
-    assert result.execution_error
+    commands = []
+
+    def run(command):
+        commands.append(command)
+        return CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("analyzers.base.find_qt_tool", lambda *_, **__: qt_kit)
+    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/path/qmllint")
+    monkeypatch.setattr("analyzers.qmllint.run_captured", run)
+    file = tmp_path / "file.qml"
+    assert QmlLintAnalyzer(tmp_path, tmp_path).run([file]).passed
+    assert commands == [[expected, "--bare", str(file)]]
 
 
 def test_step_summary_reports_each_tool(tmp_path, monkeypatch, gh_summary, snapshot):

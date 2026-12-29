@@ -7,7 +7,7 @@ import re
 from typing import TYPE_CHECKING, ClassVar
 
 from common.logging import log_info, log_warn
-from common.proc import MissingToolError, require_tools, run_captured
+from common.proc import MissingToolError, run_captured
 
 from analyzers.base import AnalysisResult
 
@@ -28,7 +28,7 @@ class QmlLintAnalyzer(ReportingAnalyzer):
 
     def run(self, files: list[Path], fix: bool = False) -> AnalysisResult:
         try:
-            require_tools("qmllint", hint=self.install_hint)
+            executable = self.require_qt_tool()
         except MissingToolError as error:
             log_warn(str(error))
             return AnalysisResult(
@@ -40,7 +40,7 @@ class QmlLintAnalyzer(ReportingAnalyzer):
             return AnalysisResult(tool=self.name, passed=True)
 
         if self.build_aware:
-            return self._run_with_types(files)
+            return self._run_with_types(executable, files)
 
         log_info(f"Running qmllint on {len(files)} files...")
 
@@ -50,7 +50,7 @@ class QmlLintAnalyzer(ReportingAnalyzer):
         all_output: list[str] = []
 
         for file in files:
-            result = run_captured(["qmllint", "--bare", str(file)])
+            result = run_captured([executable, "--bare", str(file)])
 
             output = result.stdout + result.stderr
             error_findings |= bool(re.search(r"^Error:", output, re.MULTILINE))
@@ -75,7 +75,7 @@ class QmlLintAnalyzer(ReportingAnalyzer):
             files_with_issues=files_with_issues,
         )
 
-    def _run_with_types(self, files: list[Path]) -> AnalysisResult:
+    def _run_with_types(self, executable: str, files: list[Path]) -> AnalysisResult:
         """Check *files* against the build's type information and write the pull request reports."""
         imports = self.build_dir / "qml"
         if not any(imports.rglob("*.qmltypes")):
@@ -89,7 +89,7 @@ class QmlLintAnalyzer(ReportingAnalyzer):
         # Unqualified access is how most of the existing QML is written.
         result = run_captured(
             [
-                "qmllint",
+                executable,
                 "-I",
                 str(imports),
                 *("--import", "warning"),
