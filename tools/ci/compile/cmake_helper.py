@@ -319,13 +319,18 @@ def counter_delta(after: dict[str, Any], before: dict[str, Any] | None) -> dict[
 
 def _moc_cache(build_dir: Path) -> tuple[list[tuple[str, object]], str]:
     stats = collect_stats(build_dir)
-    total = stats.hits + stats.misses
-    if not total and not stats.counts:
+    moc_runs = stats.hits + stats.misses
+    qml_runs = stats.qml_hits + stats.qml_misses
+    if not moc_runs and not qml_runs and not stats.counts:
         return [], ""
     facts: list[tuple[str, object]] = [
-        ("moc cache", f"{format_ratio(stats.hits, total)} hits ({stats.scope})"),
-        ("moc cache size", stats.size()),
+        ("moc cache", f"{format_ratio(stats.hits, moc_runs)} hits ({stats.scope})")
     ]
+    if qml_runs:
+        facts.append(
+            ("QML cache", f"{format_ratio(stats.qml_hits, qml_runs)} hits ({stats.scope})")
+        )
+    facts.append(("moc and QML cache size" if qml_runs else "moc cache size", stats.size()))
     events = md_table(
         ["Event", "Count", "Meaning"],
         [
@@ -414,7 +419,7 @@ def write_build_summary(build_dir: Path, target: str, result: str, run: BuildRun
                     else "",
                 ),
                 *timings,
-                ("moc cache events", moc_events),
+                ("moc and QML cache events", moc_events),
             ],
         )
     except Exception as error:

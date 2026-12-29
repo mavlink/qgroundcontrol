@@ -64,7 +64,7 @@ tools/
 │   └── yamllint.yml         # YAML lint rules
 ├── debuggers/               # Debugger formatters, profiling, Android memory capture, Valgrind suppressions
 ├── generators/              # Code generation (MAVLink enums, config/settings QML)
-├── moccache/                # Content-addressed cache for Qt moc (AUTOMOC wrapper)
+├── moccache/                # Content-addressed cache for Qt moc and qmlcachegen
 ├── qgc_tools/               # Shared policy: Python environment, configure presets, Docker variants
 ├── setup/                   # Environment setup scripts
 ├── simulation/              # Vehicle simulators
@@ -244,8 +244,8 @@ Clang 18 and older charge header times to the wrong header; use a newer one.
 
 ### moccache/
 
-Content-addressed cache for Qt's moc, used through `AUTOMOC_EXECUTABLE` while the `QGC_USE_MOCCACHE` CMake
-option is ON (default). Misses fall through to the real moc. Stats and trim commands run through
+Content-addressed cache for Qt's moc and qmlcachegen, used through generated launchers while the `QGC_USE_MOCCACHE`
+CMake option is ON (default). Misses fall through to the real tool. Stats and trim commands run through
 `python tools/moccache_launcher.py`. Cache key, environment variables, and commands:
 [Build Caching](../docs/en/qgc-dev-guide/getting_started/index.md#build-caching).
 

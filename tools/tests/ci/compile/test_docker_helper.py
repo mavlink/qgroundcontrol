@@ -136,7 +136,8 @@ def test_performance_summary_reads_container_hit_rates_and_timings(tmp_path, mon
                 "seconds": {"configure": 62.4, "build": 730.2, "install": 45},
                 "cpm_bytes": 512 * 1048576,
                 "ccache": "Cacheable calls: 1934 / 2000 (96.70%)\n  Hits: 1900 / 1934 (98.24%)\n",
-                "moccache": "moccache stats (this build, /c):\n  hits     812\n  misses   8\n",
+                "moccache": "moccache stats (this build, /c):\n  hits     812\n  misses   8\n"
+                "  QML hits     283\n  QML misses   325\n",
             }
         )
     )
@@ -149,6 +150,7 @@ def test_performance_summary_reads_container_hit_rates_and_timings(tmp_path, mon
     assert "| Build | 12m 10s |" in section
     assert "| Compiler cache | ccache: 1,900 of 1,934 (98.2%) hits |" in section
     assert "| moc cache | 812 of 820 (99.0%) hits |" in section
+    assert "| QML cache | 283 of 608 (46.5%) hits |" in section
     assert "| Build steps run | 3 |" in section
     assert "<details><summary>Slowest build steps (top 10)</summary>" in section
 

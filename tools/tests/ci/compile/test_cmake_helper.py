@@ -624,8 +624,15 @@ def test_summary_writes_one_build_section(
             {
                 "hits": 812,
                 "misses": 8,
+                "qml_hits": 283,
+                "qml_misses": 325,
                 "scope": "this build",
-                "counts": {"miss-first-seen": 5, "miss-include-changed": 3},
+                "counts": {
+                    "hit-qml": 283,
+                    "miss-first-seen": 5,
+                    "miss-include-changed": 3,
+                    "miss-qml-import-changed": 325,
+                },
                 "size": lambda self: "212 MiB of 1.0 GiB",
             },
         )(),

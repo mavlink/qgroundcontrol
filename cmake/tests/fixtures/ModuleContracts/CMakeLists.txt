@@ -575,6 +575,21 @@ if(TEST_CASE MATCHES "^helpers-")
         if(NOT _result EQUAL 0 OR NOT _arguments STREQUAL "one argument two\n")
             message(FATAL_ERROR "qmlcachegen launcher arguments: ${_arguments}")
         endif()
+
+        # With moccache, the launcher hands the real program and the index to it
+        set_property(GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE "${CMAKE_CURRENT_BINARY_DIR}/moccache-launcher")
+        set(QGC_MOCCACHE_PYTHON "${CMAKE_COMMAND}")
+        set_target_properties(
+            Qt6::qmlcachegen
+            PROPERTIES
+                IMPORTED_LOCATION "${CMAKE_COMMAND}"
+        )
+        qgc_config_qmlcachegen_launcher()
+        file(READ "${_template}" _script)
+        string(FIND "${_script}" "--qmlcachegen \"${CMAKE_COMMAND}\" \"${CMAKE_BINARY_DIR}/qmlcachegen-index\"" _position)
+        if(_position EQUAL -1 OR NOT _script MATCHES "MOCCACHE_BASEDIR")
+            message(FATAL_ERROR "qmlcachegen launcher doesn't run moccache: ${_script}")
+        endif()
     elseif(TEST_CASE STREQUAL "helpers-big-resources")
         # Stand-in for Qt: two-pass resources create a pass-1 object library unless Qt falls back (Xcode for iOS).
         function(qt_add_resources target resource_name)

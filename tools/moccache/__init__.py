@@ -1,4 +1,4 @@
-"""moccache — a content-addressed cache for Qt's moc.
+"""moccache — a content-addressed cache for Qt's moc and qmlcachegen.
 
 Speeds up clean builds / CI / branch switches by caching moc output keyed on
 moc identity + arguments + input content + all transitive include contents
@@ -18,9 +18,10 @@ directory both runs have and shadows an include further down the path.
 On macOS, moc gets libc++'s directories first, also with MOCCACHE_DISABLE. The
 CMake.MoccacheIncludeOrder test checks that this hides no other header.
 
-``core`` holds everything a moc run needs; ``trim`` (LRU eviction), ``stats``
-(reports) and ``include_order`` are imported only when their subcommands run or
-an auto-trim is due, so a hit loads none of them.
+``core`` holds everything a moc run needs; ``qml`` (qmlcachegen, see its
+docstring), ``trim`` (LRU eviction), ``stats`` (reports) and ``include_order``
+are imported only when their subcommands run or an auto-trim is due, so a moc
+hit loads none of them.
 
 Usage (as CMake AUTOMOC executable, via a shim that bakes the real moc path):
     moccache_launcher.py --real-moc /path/to/moc [moc args...]
@@ -33,6 +34,9 @@ or report / reset recorded stats (requires MOCCACHE_STATS during the build):
     moccache_launcher.py --zero-stats
 or check that moc may search libc++ first in a configured build:
     moccache_launcher.py --check-include-order DIR
+or, as the build's qmlcachegen, index what it may read and then run it:
+    moccache_launcher.py --index-qml INDEX PROJECT_QML_DIR [QT_QML_DIR...]
+    moccache_launcher.py --qmlcachegen /path/to/qmlcachegen INDEX [args...]
 
 Environment:
     MOCCACHE_MOC      Path to the real moc (if --real-moc not given).
@@ -44,7 +48,7 @@ Environment:
     MOCCACHE_MAX_SIZE Size limit (e.g. 256M, 1G). If set, the cache is
                       LRU-trimmed opportunistically after misses (at most once
                       per hour). Unset = unlimited.
-    MOCCACHE_DISABLE  If set, always pass through to real moc.
+    MOCCACHE_DISABLE  If set, always pass through to the real tool.
     MOCCACHE_STATS    If set, append "<kind>\t<input>\t<epoch>\t<basedir>\t<detail>"
                       lines to $MOCCACHE_DIR/stats.log. --show-stats reports
                       only the ninja build in DIR (entries newer than the
@@ -71,4 +75,5 @@ kind's count with the explanation from stats._KIND_DESCRIPTIONS; in short:
     other         miss-uncacheable (moc gave no dep file), miss-cache-unreadable
                   (entry incomplete or could not be copied out), cache-trimmed
                   (detail = entries evicted)
+    qmlcachegen   hit-qml, miss-qml-*
 """

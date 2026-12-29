@@ -314,7 +314,7 @@ tree so they survive build directory deletion:
 - **ccache** caches compiler output (`.cache/ccache/`). The one `just deps` puts into `tools/.venv` is used first,
   then the one on your `PATH`; `sccache` is used instead if only it is found,
   with precompiled headers turned off because sccache can reuse a stale GCC precompiled header.
-- **moccache** caches Qt moc output (`.cache/moccache/`). QGC has a large number of moc-processed
+- **moccache** caches the output of Qt's moc and of its QML compiler, qmlcachegen (`.cache/moccache/`). QGC has a large number of moc-processed
   headers, so on clean builds, branch switches, and rebuilds after deleting the build directory a
   warm moccache skips the entire moc phase. Controlled by the `QGC_USE_MOCCACHE` CMake option
   (ON by default).
@@ -337,6 +337,10 @@ Cache misses fall through to the real moc and never fail the build; corrupt or s
 caught on every use, when each recorded include is re-validated by content hash unless its mtime,
 ctime and size still match the values recorded with that hash.
 
+qmlcachegen, which only builds without `QT_QML_NO_CACHEGEN` run (Release by default), is cached with Ninja. Its entries are
+keyed on the compiled file, the project's QML files it refers to, and all C++ type descriptions, so a changed
+`Q_PROPERTY` or `Q_INVOKABLE` of a QML type compiles every QML file again (`miss-qml-types-changed`).
+
 On macOS the launcher also moves the C++ standard library's folders to the front of moc's include path,
 which makes moc much faster there. This also applies with `MOCCACHE_DISABLE`.
 
@@ -346,7 +350,7 @@ Environment variables (set by the launcher, overridable at build time):
 | ------------------- | ------------------------ | ------------------------------------------------------- |
 | `MOCCACHE_DIR`      | `<repo>/.cache/moccache` | Cache location (persisted by CI, like ccache)           |
 | `MOCCACHE_MAX_SIZE` | `1G`                     | LRU auto-trim threshold (trims after misses)            |
-| `MOCCACHE_DISABLE`  | unset                    | Pass through to real moc (no caching)                   |
+| `MOCCACHE_DISABLE`  | unset                    | Run the real tools (no caching)                         |
 | `MOCCACHE_STATS`    | unset                    | Log hits/misses; print this build's stats after linking |
 
 ```sh

@@ -136,22 +136,22 @@ def cmd_cache_key(args: argparse.Namespace) -> int:
 
 # First "Hits: N / M" line of `ccache --show-stats` (4.5+): hits of cacheable calls.
 _CCACHE_HITS = re.compile(r"^\s*Hits:\s+(\d+)\s*/\s*(\d+)", re.MULTILINE)
-_MOCCACHE_COUNT = re.compile(r"^\s*(hits|misses)\s+(\d+)\s*$", re.MULTILINE)
+_MOCCACHE_COUNT = re.compile(r"^\s*(QML )?(hits|misses)\s+(\d+)\s*$", re.MULTILINE)
 
 
 def cache_hit_rates(report: dict) -> list[tuple[str, object]]:
-    """Return compiler and moc cache hit rates from the container's statistics text."""
+    """Return compiler, moc and QML cache hit rates from the container's statistics text."""
     facts: list[tuple[str, object]] = []
     if match := _CCACHE_HITS.search(str(report.get("ccache", ""))):
         facts.append(
             ("Compiler cache", f"ccache: {format_ratio(int(match[1]), int(match[2]))} hits")
         )
-    counts = {
-        kind: int(value) for kind, value in _MOCCACHE_COUNT.findall(str(report.get("moccache", "")))
-    }
-    if counts:
-        hits = counts.get("hits", 0)
-        facts.append(("moc cache", f"{format_ratio(hits, hits + counts.get('misses', 0))} hits"))
+    counts: dict[str, dict[str, int]] = {}
+    for qml, kind, value in _MOCCACHE_COUNT.findall(str(report.get("moccache", ""))):
+        counts.setdefault("QML cache" if qml else "moc cache", {})[kind] = int(value)
+    for cache, count in counts.items():
+        hits = count.get("hits", 0)
+        facts.append((cache, f"{format_ratio(hits, hits + count.get('misses', 0))} hits"))
     return facts
 
 

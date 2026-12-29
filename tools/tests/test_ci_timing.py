@@ -11,6 +11,7 @@ build\tBuild\t2026-12-22T21:04:04Z | GStreamer SDK | miss: built from scratch |
 build\tBuild\t2026-12-22T21:04:04Z | CPM sources | restored (exact key) |
 build\tBuild\t2026-12-22T21:04:04Z | Compiler cache | ccache: 1,124 of 1,189 (94.5%) hits (1,124 direct) |
 build\tBuild\t2026-12-22T21:04:04Z | moc cache | 878 of 938 (93.6%) hits (this build) |
+build\tBuild\t2026-12-22T21:04:04Z | QML cache | 283 of 608 (46.5%) hits (this build) |
 """
 
 
@@ -32,6 +33,7 @@ def test_cache_results_read_the_job_summary_rows() -> None:
     assert ci_timing.cache_results(LOG) == {
         "Compiler": 94.5,
         "moc": 93.6,
+        "QML": 46.5,
         "CPM sources": 100.0,
         "GStreamer SDK": 0.0,
     }
@@ -67,7 +69,7 @@ def test_report_aggregates_finished_jobs(monkeypatch, capsys, caches) -> None:
     ]
     lines = capsys.readouterr().out.splitlines()
     row = "| linux.yml | Build | 2 | 15m 00s | 20m 00s | 30s |"
-    assert lines[2] == (f"{row} 94.5% | 83.6% | 100% | 50% |" if caches else row)
+    assert lines[2] == (f"{row} 94.5% | 83.6% | 46.5% | 100% | 50% |" if caches else row)
     assert lines[-1] == "| linux.yml | Build | Compile | 15m 00s |"
 
 

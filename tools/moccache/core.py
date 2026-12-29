@@ -270,16 +270,16 @@ def _atomic_copy(src: Path, dst: Path) -> None:
         raise
 
 
-def _atomic_write(dst: Path, data: str) -> None:
-    """Replace dst with data as UTF-8/LF, independent of the platform locale."""
+def _atomic_write(dst: Path, data: str | bytes) -> None:
+    """Replace dst with data, text as UTF-8/LF independent of the platform locale."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     # A pid-unique name instead of tempfile.mkstemp keeps tempfile off the hit path
     tmp = str(dst.parent / f".moccache-{os.getpid()}-{dst.name}")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     fd = os.open(tmp, flags, 0o600)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(data)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data.encode() if isinstance(data, str) else data)
         os.replace(tmp, dst)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -707,6 +707,14 @@ def main() -> int:
         from .include_order import check_include_order_main
 
         return check_include_order_main(argv[1:])
+    if argv and argv[0] == "--qmlcachegen":
+        from .qml import qmlcachegen_main
+
+        return qmlcachegen_main(argv[1:])
+    if argv and argv[0] == "--index-qml":
+        from .qml import index_main
+
+        return index_main(argv[1:])
     real_moc = None
     if argv and argv[0] == "--real-moc":
         if len(argv) < 2:
