@@ -1,8 +1,5 @@
 #include "OsmBuildings.h"
 
-#include <utility>
-#include <vector>
-
 #include <QtCore/QFileInfo>
 #include <QtCore/QPointF>
 #include <QtCore/QThread>
@@ -22,28 +19,7 @@ QGC_LOGGING_CATEGORY(OsmBuildingsLog, "GeoMap.OsmBuildings")
 
 namespace {
 
-using CoordinateRing = QList<QGeoCoordinate>;
-
-/// The parser puts the rings of a multipolygon one after another. Each one ends where it began.
-QList<CoordinateRing> splitRings(const std::vector<QGeoCoordinate>& points)
-{
-    QList<CoordinateRing> rings;
-    CoordinateRing ring;
-    for (const QGeoCoordinate& point : points) {
-        if (!ring.isEmpty() && (point == ring.first())) {
-            rings.append(std::exchange(ring, {}));
-        } else {
-            ring.append(point);
-        }
-    }
-    if (!ring.isEmpty()) {
-        rings.append(ring);
-    }
-    rings.removeIf([](const CoordinateRing& candidate) { return candidate.size() < 3; });
-    return rings;
-}
-
-bool ringContains(const CoordinateRing& ring, const QGeoCoordinate& coordinate)
+bool ringContains(const OsmParserThread::Ring& ring, const QGeoCoordinate& coordinate)
 {
     QPolygonF polygon;
     for (const QGeoCoordinate& point : ring) {
@@ -118,7 +94,7 @@ void OsmBuildings::_fileParsed(bool isValid)
     _loaded = true;
     _updateTiles();
     if (_tiles.isEmpty()) {
-        QGC::showAppMessage(tr("There are no buildings with a height or a number of levels in %1.").arg(QFileInfo(_filePath).fileName()));
+        QGC::showAppMessage(tr("There are no buildings in %1.").arg(QFileInfo(_filePath).fileName()));
     }
 }
 
@@ -131,16 +107,12 @@ void OsmBuildings::_updateTiles()
     const double levelHeight = SettingsManager::instance()->flyViewSettings()->buildingLevelHeight()->rawValue().toDouble();
     QList<BuildingFootprint> footprints;
     for (const OsmParserThread::BuildingType_t& building : _parser->mapBuildings()) {
-        // Ways that are not buildings have neither
         const double height = (building.height > 0) ? building.height : (building.levels * levelHeight);
-        if (height <= 0) {
-            continue;
-        }
         const qsizetype first = footprints.size();
-        for (const CoordinateRing& outline : splitRings(building.points_gps)) {
+        for (const OsmParserThread::Ring& outline : building.outlines) {
             footprints.append({.outline = outline, .holes = {}, .height = height});
         }
-        for (const CoordinateRing& hole : splitRings(building.points_gps_inner)) {
+        for (const OsmParserThread::Ring& hole : building.holes) {
             for (qsizetype i = first; i < footprints.size(); i++) {
                 if (ringContains(footprints[i].outline, hole.first())) {
                     footprints[i].holes.append(hole);

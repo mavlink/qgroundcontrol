@@ -11,7 +11,8 @@ private slots:
     void _testParseInvalidFile();
     void _testParseMalformedFile_data();
     void _testParseMalformedFile();
-    void _testBuildingTypeAppend();
+    void _testBuildings_data();
+    void _testBuildings();
     void _testParseMultipleBuildings();
     void _testParseMultipolygonRelation();
     void _benchmarkParseOsmFile();

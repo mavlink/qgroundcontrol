@@ -143,7 +143,7 @@ void OsmBuildingsTest::_reportsFileWithoutBuildings_data()
     QTest::newRow("other type") << "buildings.txt" << QByteArray("text") << "not an .osm or .xml file";
     QTest::newRow("not XML") << "broken.osm" << QByteArray("text") << "Could not load the 3D buildings from broken.osm";
     QTest::newRow("no data") << "empty.osm" << QByteArray(R"(<osm version="0.6"></osm>)") << "no OpenStreetMap data";
-    QTest::newRow("no buildings") << "roads.osm" << QByteArray(R"(<osm version="0.6"><node id="1" lat="47" lon="8"/></osm>)") << "no buildings with a height";
+    QTest::newRow("no buildings") << "roads.osm" << QByteArray(R"(<osm version="0.6"><node id="1" lat="47" lon="8"/></osm>)") << "There are no buildings in roads.osm";
 }
 
 void OsmBuildingsTest::_reportsFileWithoutBuildings()

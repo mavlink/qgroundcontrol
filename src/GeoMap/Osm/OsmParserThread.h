@@ -1,7 +1,6 @@
 #pragma once
 
-#include <vector>
-
+#include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
@@ -16,14 +15,15 @@ class OsmParserThread : public QObject
     friend class OsmParserThreadTest;
 
 public:
+    using Ring = QList<QGeoCoordinate>;  ///< Its last point is not the first one again
+
+    /// Has a height or a number of levels
     struct BuildingType_t
     {
-        std::vector<QGeoCoordinate> points_gps;
-        std::vector<QGeoCoordinate> points_gps_inner;
+        QList<Ring> outlines;
+        QList<Ring> holes;
         float height = 0;
         float levels = 0;
-
-        void append(const std::vector<QGeoCoordinate>& newPoints, bool isInner);
     };
 
     explicit OsmParserThread(QObject* parent = nullptr);
@@ -31,7 +31,8 @@ public:
 
     void start(const QString& filePath);
 
-    const QMap<uint64_t, BuildingType_t>& mapBuildings() const { return _mapBuildings; }
+    /// By the id of the way, or the negative id of the relation
+    const QMap<qint64, BuildingType_t>& mapBuildings() const { return _mapBuildings; }
 
     /// Why the last file was not valid. Read it once fileParsed was received.
     QString errorString() const { return _errorString; }
@@ -43,7 +44,7 @@ signals:
 private:
     void _parseOsmFile(const QString& filePath);
 
-    QMap<uint64_t, BuildingType_t> _mapBuildings;
+    QMap<qint64, BuildingType_t> _mapBuildings;
     QString _errorString;
 
     QThread* _workerThread = nullptr;
