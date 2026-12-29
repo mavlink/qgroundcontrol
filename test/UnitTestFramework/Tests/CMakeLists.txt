@@ -26,3 +26,23 @@ add_qgc_test_suites(
     LABELS Unit
 )
 add_qgc_test_suites(UnitTestAsyncHelpersTest LABELS Unit Utilities)
+
+# A warning before the first test fails the run, though the suite itself passes: QGC_LOG_LEVEL warns of a level it
+# doesn't know. The other properties are those of the suite.
+add_test(
+    NAME UnitTestStartupWarning
+    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:UnitTestLogExpectationTest --allow-multiple
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
+    get_test_property(UnitTestLogExpectationTest ${_property} _value)
+    if(NOT _value STREQUAL "NOTFOUND")
+        set_tests_properties(UnitTestStartupWarning PROPERTIES ${_property} "${_value}")
+    endif()
+endforeach()
+set_property(
+    TEST UnitTestStartupWarning
+    APPEND
+    PROPERTY ENVIRONMENT "QGC_LOG_LEVEL=unknown"
+)
+set_tests_properties(UnitTestStartupWarning PROPERTIES PASS_REGULAR_EXPRESSION "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level")

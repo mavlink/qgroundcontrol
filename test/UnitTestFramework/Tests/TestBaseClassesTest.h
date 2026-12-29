@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
+
 #include "BaseClasses/TestBaseClasses.h"
 
 /// Tests for the specialized test base classes
@@ -21,7 +23,11 @@ private slots:
     void _testTestOutputFileName();
     void _testSlowestFunctions();
     void _testLightweightSelection();
+    void _testNothingToRunFails();
     void _testLabelsMatchCTest();
+
+private:
+    const QCoreApplication* const _appAtConstruction = QCoreApplication::instance();
 };
 
 /// Simple derived class to test VehicleTest base

@@ -34,15 +34,25 @@ struct TestShard
 // Test Registration Macros
 // ============================================================================
 
+enum class UnitTestKind
+{
+    Regular,
+    Standalone,
+    Lightweight,
+};
+
+#define UT_REGISTER_TEST_KIND(className, kind) \
+    [[maybe_unused]] static const bool s_##className##_registration = UnitTest::registerTest<className>(QStringLiteral(#className), UnitTestKind::kind);
+
 /// Register a test class. Its labels are the ones add_qgc_test() gives it in CMake.
-#define UT_REGISTER_TEST(className) static UnitTestWrapper<className> s_##className##_registration(#className);
+#define UT_REGISTER_TEST(className) UT_REGISTER_TEST_KIND(className, Regular)
 
 /// Register a standalone test (only runs when explicitly requested)
-#define UT_REGISTER_TEST_STANDALONE(className) static UnitTestWrapper<className> s_##className##_registration(#className, UnitTestKind::Standalone);
+#define UT_REGISTER_TEST_STANDALONE(className) UT_REGISTER_TEST_KIND(className, Standalone)
 
 /// Register a test that needs only QCoreApplication, without QML, vehicles or the settings toolbox.
 /// Explicitly named suites use that harness when all opt in, unless --onscreen is requested.
-#define UT_REGISTER_TEST_LIGHTWEIGHT(className) static UnitTestWrapper<className> s_##className##_registration(#className, UnitTestKind::Lightweight);
+#define UT_REGISTER_TEST_LIGHTWEIGHT(className) UT_REGISTER_TEST_KIND(className, Lightweight)
 
 // ============================================================================
 // Test Assertion Macros
@@ -138,25 +148,13 @@ public:
     // Test Properties
     // ========================================================================
 
-    bool standalone() const { return _standalone; }
-
-    void setStandalone(bool standalone) { _standalone = standalone; }
-
-    /// True if this test opted in to the lightweight (bare QCoreApplication) harness.
-    /// Pure-logic tests set this via UT_REGISTER_TEST_LIGHTWEIGHT; it has no effect on
-    /// the default full-QGCApplication run, where lightweight tests run like any other.
-    bool lightweight() const { return _lightweight; }
-
-    void setLightweight(bool lightweight) { _lightweight = lightweight; }
-
-    /// Labels from CMake; empty for a suite that CTest does not run
-    QStringList labels() const;
-
-    /// True if this test has any of the labels, whose case doesn't matter
-    bool hasAnyLabel(const QStringList& labels) const;
-
-    /// Adds a unit test to the list. Should only be called by UnitTestWrapper.
-    static void _addTest(UnitTest* test);
+    /// Fixtures can own Qt services that require an application. Register only a factory before main().
+    template <class T>
+    static bool registerTest(const QString& name, UnitTestKind kind)
+    {
+        _testList().append({name, kind, []() -> std::unique_ptr<UnitTest> { return std::make_unique<T>(); }});
+        return true;
+    }
 
     // ========================================================================
     // File Comparison Utilities
@@ -227,7 +225,15 @@ private:
     void _restoreSettings();
     void _failOnLeftovers();
 
-    static QList<UnitTest*>& _testList();
+    struct Registration
+    {
+        QString name;
+        UnitTestKind kind;
+        std::unique_ptr<UnitTest> (*create)();
+
+        bool matchesLabels(const QStringList& labels) const;
+    };
+    static QList<Registration>& _testList();
     static QString& _outputFile();
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
@@ -235,37 +241,4 @@ private:
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;
-    bool _standalone = false;
-    bool _lightweight = false;
-};
-
-// ============================================================================
-// UnitTestWrapper - Handles static registration
-// ============================================================================
-
-enum class UnitTestKind
-{
-    Regular,
-    Standalone,   ///< See UT_REGISTER_TEST_STANDALONE
-    Lightweight,  ///< See UT_REGISTER_TEST_LIGHTWEIGHT
-};
-
-/// Template class for automatic test registration at static initialization time.
-/// Test instances are owned by the wrapper via unique_ptr and destroyed at static
-/// destruction time, avoiding leak-sanitizer reports.
-template <class T>
-class UnitTestWrapper
-{
-public:
-    explicit UnitTestWrapper(const QString& name, UnitTestKind kind = UnitTestKind::Regular)
-        : _unitTest(std::make_unique<T>())
-    {
-        _unitTest->setObjectName(name);
-        _unitTest->setStandalone(kind == UnitTestKind::Standalone);
-        _unitTest->setLightweight(kind == UnitTestKind::Lightweight);
-        UnitTest::_addTest(_unitTest.get());
-    }
-
-private:
-    std::unique_ptr<T> _unitTest;
 };

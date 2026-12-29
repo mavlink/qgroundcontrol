@@ -1,5 +1,8 @@
 #include "TestBaseClassesTest.h"
 
+#include <cstdlib>
+
+#include <QtCore/QRegularExpression>
 #include <QtTest/QTest>
 
 #include "LinkManager.h"
@@ -8,6 +11,7 @@
 #include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
 #include "UnitTestLabels.h"
+#include "UnitTestList.h"
 #include "Vehicle.h"
 
 void TestBaseClassesTest::_testVehicleTestDerived()
@@ -86,15 +90,15 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     const QStringList all = {
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
         QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testSlowestFunctions"),
-        QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testLabelsMatchCTest"),
+        QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testNothingToRunFails"),         QStringLiteral("_testLabelsMatchCTest"),
     };
     QCOMPARE(UnitTest::testFunctionNames(this), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{9, 9}).isEmpty());
+    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
+    QVERIFY(UnitTest::testFunctionNames(this, TestShard{10, 10}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
@@ -119,7 +123,11 @@ void TestBaseClassesTest::_testSlowestFunctions()
 
 void TestBaseClassesTest::_testLightweightSelection()
 {
+    QCOMPARE(_appAtConstruction, QCoreApplication::instance());
     QGCCommandLineParser::CommandLineParseResult args;
+    args.listTests = true;
+    QVERIFY(QGCUnitTest::canRunLightweight(args));
+    args.listTests = false;
     args.runningUnitTests = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
     args.unitTests = UnitTest::registeredLightweightTests();
@@ -131,13 +139,41 @@ void TestBaseClassesTest::_testLightweightSelection()
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
     args.unitTests.last() = QStringLiteral("UnregisteredTest");
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
+    args.listTests = true;
+    QVERIFY(QGCUnitTest::canRunLightweight(args));
+}
+
+void TestBaseClassesTest::_testNothingToRunFails()
+{
+    const auto expectWarnings = [this](const QStringList& patterns) {
+        for (const QString& pattern : patterns) {
+            expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(pattern));
+        }
+    };
+
+    expectWarnings({QStringLiteral("^Unknown test.*UnregisteredTest"), QStringLiteral("^Available tests")});
+    QCOMPARE(QGCUnitTest::runTests({QStringLiteral("UnregisteredTest")}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    expectWarnings({QStringLiteral("^No tests match the labels.*UnusedLabel")});
+    QCOMPARE(QGCUnitTest::runTests({}, 1, {}, {QStringLiteral("UnusedLabel")}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+
+    QGCCommandLineParser::CommandLineParseResult args;
+    args.runningUnitTests = true;
+    args.labelFilter = QStringLiteral("UnusedLabel");
+    expectWarnings({QStringLiteral("^Invalid label.*UnusedLabel"), QStringLiteral("^Available labels")});
+    QCOMPARE(QGCUnitTest::handleTestOptions(args), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
 }
 
 void TestBaseClassesTest::_testLabelsMatchCTest()
 {
-    QCOMPARE(labels(), QStringList{QStringLiteral("Unit")});
-    QVERIFY(hasAnyLabel({QStringLiteral("Vehicle"), QStringLiteral("unit")}));
-    QVERIFY(!hasAnyLabel({QStringLiteral("Vehicle")}));
+    QCOMPARE(QGCUnitTest::testLabels().value(objectName()), QStringList{QStringLiteral("Unit")});
+    QVERIFY(UnitTest::registeredTests({QStringLiteral("Vehicle"), QStringLiteral("unit")}).contains(objectName()));
+    QVERIFY(!UnitTest::registeredTests({QStringLiteral("Vehicle")}).contains(objectName()));
 
     // CI runs what CTest knows. A suite that only UT_REGISTER_TEST knows would never run there.
     const QStringList registered = UnitTest::registeredTests();

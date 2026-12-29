@@ -8,7 +8,6 @@
 #include <iterator>
 #include <utility>
 
-#include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
@@ -69,16 +68,18 @@ UnitTest::~UnitTest()
     }
 }
 
-void UnitTest::_addTest(UnitTest* test)
+bool UnitTest::Registration::matchesLabels(const QStringList& labels) const
 {
-    QList<UnitTest*>& tests = _testList();
-    Q_ASSERT(!tests.contains(test));
-    tests.append(test);
+    if (labels.isEmpty()) {
+        return true;
+    }
+    const QStringList own = QGCUnitTest::testLabels().value(name);
+    return std::ranges::any_of(labels, [&own](const QString& label) { return own.contains(label, Qt::CaseInsensitive); });
 }
 
-QList<UnitTest*>& UnitTest::_testList()
+QList<UnitTest::Registration>& UnitTest::_testList()
 {
-    static QList<UnitTest*> tests;
+    static QList<Registration> tests;
     return tests;
 }
 
@@ -96,23 +97,12 @@ void UnitTest::setOutputFile(const QString& outputFile)
 QStringList UnitTest::registeredTests(const QStringList& labelFilter)
 {
     QStringList names;
-    for (const UnitTest* test : _testList()) {
-        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
-            names.append(test->objectName());
+    for (const Registration& test : _testList()) {
+        if (test.matchesLabels(labelFilter)) {
+            names.append(test.name);
         }
     }
     return names;
-}
-
-QStringList UnitTest::labels() const
-{
-    return QGCUnitTest::testLabels().value(objectName());
-}
-
-bool UnitTest::hasAnyLabel(const QStringList& labels) const
-{
-    const QStringList own = this->labels();
-    return std::ranges::any_of(labels, [&own](const QString& label) { return own.contains(label, Qt::CaseInsensitive); });
 }
 
 int UnitTest::testCount()
@@ -123,12 +113,9 @@ int UnitTest::testCount()
 QStringList UnitTest::registeredLightweightTests(const QStringList& labelFilter)
 {
     QStringList names;
-    for (const UnitTest* test : _testList()) {
-        if (!test->lightweight() || test->standalone()) {
-            continue;
-        }
-        if (labelFilter.isEmpty() || test->hasAnyLabel(labelFilter)) {
-            names.append(test->objectName());
+    for (const Registration& test : _testList()) {
+        if (test.kind == UnitTestKind::Lightweight && test.matchesLabels(labelFilter)) {
+            names.append(test.name);
         }
     }
     return names;
@@ -137,9 +124,9 @@ QStringList UnitTest::registeredLightweightTests(const QStringList& labelFilter)
 QStringList UnitTest::standaloneTests()
 {
     QStringList names;
-    for (const UnitTest* test : _testList()) {
-        if (test->standalone()) {
-            names.append(test->objectName());
+    for (const Registration& test : _testList()) {
+        if (test.kind == UnitTestKind::Standalone) {
+            names.append(test.name);
         }
     }
     return names;
@@ -147,9 +134,9 @@ QStringList UnitTest::standaloneTests()
 
 bool UnitTest::isLightweightTest(QStringView testName)
 {
-    for (const UnitTest* test : _testList()) {
-        if (testName == test->objectName()) {
-            return test->lightweight();
+    for (const Registration& test : _testList()) {
+        if (testName == test.name) {
+            return test.kind == UnitTestKind::Lightweight;
         }
     }
     return false;
@@ -272,28 +259,8 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
 
     QStringList failedTests;
 
-    for (UnitTest* test : _testList()) {
-        // Check if this test should run
-        bool shouldRun = false;
-
-        if (!singleTest.isEmpty()) {
-            // Specific test requested - check name match
-            shouldRun = (singleTest == test->objectName());
-        } else {
-            // No specific test - check labels and standalone
-            if (test->standalone()) {
-                skipped++;
-                continue;  // Skip standalone tests unless explicitly requested
-            }
-
-            // If label filter specified, check if test has matching labels
-            if (!labelFilter.isEmpty()) {
-                shouldRun = test->hasAnyLabel(labelFilter);
-            } else {
-                shouldRun = true;  // No filter, run all non-standalone tests
-            }
-        }
-
+    for (const Registration& registration : _testList()) {
+        const bool shouldRun = singleTest.isEmpty() ? registration.kind != UnitTestKind::Standalone && registration.matchesLabels(labelFilter) : singleTest == registration.name;
         if (!shouldRun) {
             skipped++;
             continue;
@@ -301,6 +268,8 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
 
         // Clear debug messages before each test class
         TestDebug::clearMessages();
+        const auto test = registration.create();
+        test->setObjectName(registration.name);
 
         bool maxWarningsOk = false;
         const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
@@ -315,7 +284,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
         }
 
         if (shard.count > 0) {
-            const QStringList shardFunctions = testFunctionNames(test, shard);
+            const QStringList shardFunctions = testFunctionNames(test.get(), shard);
             if (shardFunctions.isEmpty()) {
                 qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
                 failed++;
@@ -329,7 +298,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, const QStri
         QElapsedTimer testTimer;
         testTimer.start();
 
-        const int testResult = QTest::qExec(test, args);
+        const int testResult = QTest::qExec(test.get(), args);
         // Not left to the end of the process, where the application it uses is gone
         s_qmlEngine.reset();
 
@@ -514,13 +483,6 @@ void UnitTest::init()
     _initCalled = true;
     UnitTestBase::init();
 
-    // showRebootAppMessage() debounces repeats (2 min) across tests — reset so each
-    // test deterministically sees its own reboot message. Lightweight harness runs a
-    // bare QCoreApplication, hence the cast check.
-    if (auto* app = qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
-        app->resetRebootMessageDebounce();
-    }
-
     // MockLink emulates an Open Drone ID device (sends OPEN_DRONE_ID_ARM_STATUS at
     // 1Hz), which makes RemoteIDManager start its periodic send timer. That timer
     // warns about the missing GCS GPS fix — but headless unit tests never have a
@@ -582,8 +544,11 @@ void UnitTest::init()
         settings.sync();
     }
 
-    // The facts keep their values in memory: cleanup() restores those
-    _saveSettings();
+    if (auto* const app = qgcApp()) {
+        app->resetRebootMessageDebounce();
+        // Settings facts also keep their values in memory across test functions.
+        _saveSettings();
+    }
 }
 
 void UnitTest::cleanup()
@@ -636,7 +601,6 @@ void UnitTest::disconnectAdditionalVehicles()
 
 void UnitTest::_saveSettings()
 {
-    // A lightweight test has no settings groups, so nothing is found
     _settingsBeforeTest.clear();
     const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
     for (const SettingsFact* const fact : facts) {
@@ -675,7 +639,7 @@ void UnitTest::_restoreSettings()
 
 QString UnitTest::leftovers(const MockLink* kept)
 {
-    if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
+    if (!qgcApp()) {
         return {};
     }
     QStringList found;
@@ -789,7 +753,7 @@ QString UnitTest::failureContextSummary() const
 {
     QStringList lines;
 
-    if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
+    if (!qgcApp()) {
         lines.append(QStringLiteral("QGC application instance is not available"));
         return lines.join('\n');
     }

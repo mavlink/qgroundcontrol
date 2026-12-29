@@ -193,8 +193,8 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
 
 ### Log messages
 
-Every test runs with strict log checking: an unexpected log message fails it. `QTest::ignoreMessage` is banned
-(`check-no-qtest-ignore-message`).
+Every test runs with strict log checking: an unexpected log message fails it, and a warning while the application starts
+fails the run. `QTest::ignoreMessage` is banned (`check-no-qtest-ignore-message`).
 
 ```cpp
 expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg,

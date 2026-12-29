@@ -19,7 +19,8 @@ constexpr int kStressIterations = 20;
 /// @param outputFile Optional output file for JUnit XML results (empty = console only)
 /// @param labelFilter Optional label filter (empty = run all matching tests)
 /// @param shard Optional shard of each test's functions to run (default = all functions)
-/// @return 0 on success, negative number indicating failure count
+/// @return EXIT_SUCCESS, or EXIT_FAILURE if a test failed, none was selected, or the application logged a warning while
+/// starting
 int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), const QStringList& labelFilter = {}, TestShard shard = {});
 
 /// Returns the names of the registered tests, limited to those with any of the labels when there are some
