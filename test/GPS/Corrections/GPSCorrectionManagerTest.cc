@@ -259,13 +259,13 @@ void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
     const auto frame = rtcmMessage(1077, 352);
     constexpr qint32 NEEDED_BAUD = 5025;
     const auto stream = [&](std::chrono::seconds duration) { return fixture.streamFor(duration, {}, {frame}); };
-    fixture.links = {{.name = QStringLiteral("Fast"), .baud = NEEDED_BAUD}, {.name = QStringLiteral("Network")}};
+    fixture.links = {{.name = QStringLiteral("Fast"), .load = {.baud = NEEDED_BAUD}}, {.name = QStringLiteral("Network")}};
     QSignalSpy changed(&corrections, &GPSCorrectionManager::linkCapacityWarningChanged);
 
     QVERIFY(stream(21s));
     QCOMPARE(corrections.linkCapacityWarning(), QString());
-    fixture.links.append({.name = QStringLiteral("Slow"), .baud = 2500});
-    fixture.links.append({.name = QStringLiteral("Slower than needed"), .baud = NEEDED_BAUD - 1});
+    fixture.links.append({.name = QStringLiteral("Slow"), .load = {.baud = 2500}});
+    fixture.links.append({.name = QStringLiteral("Slower than needed"), .load = {.baud = NEEDED_BAUD - 1}});
     QVERIFY(stream(1s));
     QVERIFY2(corrections.linkCapacityWarning().contains(QStringLiteral("201% of the capacity they have on link Slow at 2500 baud")), qPrintable(corrections.linkCapacityWarning()));
     fixture.links.remove(2);
@@ -277,7 +277,7 @@ void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
     QCOMPARE(corrections.linkCapacityWarning(), QString());
 
     // A stale stream needs nothing, and a resumed one is judged only after a full window.
-    fixture.links.first().baud = NEEDED_BAUD - 1;
+    fixture.links.first().load.baud = NEEDED_BAUD - 1;
     QVERIFY(stream(1s));
     QVERIFY(!corrections.linkCapacityWarning().isEmpty());
     QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT));
@@ -287,6 +287,13 @@ void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
     QVERIFY(stream(2s));
     QVERIFY(!corrections.linkCapacityWarning().isEmpty());
     QCOMPARE(changed.size(), 6);
+
+    // A link without a baud rate is named once it keeps reporting a backlog.
+    fixture.links = {{.name = QStringLiteral("Idle")}, {.name = QStringLiteral("Network"), .load = {.bytesToWrite = 4000}}};
+    QVERIFY(fixture.streamFor(1s, {{1077, 9}}));
+    QCOMPARE(corrections.linkCapacityWarning(), QString());
+    QVERIFY(fixture.streamFor(2s, {{1077, 9}}));
+    QVERIFY2(corrections.linkCapacityWarning().startsWith(QStringLiteral("Link Network cannot keep up")), qPrintable(corrections.linkCapacityWarning()));
 }
 
 void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()

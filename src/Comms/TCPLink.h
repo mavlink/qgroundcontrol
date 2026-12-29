@@ -61,6 +61,8 @@ public:
 
     bool isConnected() const;
 
+    qint64 bytesToWrite() const { return _bytesToWrite; }
+
 signals:
     void connected();
     void disconnected();
@@ -78,13 +80,14 @@ private slots:
     void _onSocketConnected();
     void _onSocketDisconnected();
     void _onSocketReadyRead();
-    void _onSocketBytesWritten(qint64 bytes);
+    void _updateBytesToWrite();
     void _onSocketErrorOccurred(QAbstractSocket::SocketError socketError);
 
 private:
     const TCPConfiguration* _config = nullptr;
     QTcpSocket* _socket = nullptr;
     std::atomic<bool> _isConnected{false};
+    std::atomic<qint64> _bytesToWrite{0};
     std::atomic<bool> _errorEmitted{false};
 };
 
@@ -101,6 +104,7 @@ public:
     bool isConnected() const override;
     void disconnect() override;
     bool isSecureConnection() const override;
+    qint64 bytesToWrite() const override;
 
 private slots:
     void _writeBytes(const QByteArray& bytes) override;

@@ -176,6 +176,8 @@ public:
     bool isConnected() const;
     const QSerialPort* port() const { return _port; }
 
+    qint64 bytesToWrite() const { return _bytesToWrite; }
+
 signals:
     void connected();
     void disconnected();
@@ -194,7 +196,7 @@ private slots:
     void _onPortConnected();
     void _onPortDisconnected();
     void _onPortReadyRead();
-    void _onPortBytesWritten(qint64 bytes) const;
+    void _updateBytesToWrite();
     void _onPortErrorOccurred(QSerialPort::SerialPortError portError);
 
 private:
@@ -206,6 +208,7 @@ private:
     QString _location;
     QSerialPort* _port = nullptr;
     std::atomic<bool> _isConnected{false};
+    std::atomic<qint64> _bytesToWrite{0};
     bool _errorEmitted = false;
 };
 
@@ -222,6 +225,8 @@ public:
     bool isConnected() const override;
     bool isSecureConnection() const override { return _serialConfig->usbDirect(); }
     bool isRadioLink() const override { return _serialConfig->sikRadio() || LinkInterface::isRadioLink(); }
+
+    qint64 bytesToWrite() const override { return _worker->bytesToWrite(); }
 
     const QSerialPort* port() const { return _worker->port(); }
 

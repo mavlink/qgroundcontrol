@@ -58,4 +58,28 @@ void TCPLinkTest::_socketOptions()
     QCOMPARE(socket->proxy().type(), QNetworkProxy::NoProxy);
 }
 
+void TCPLinkTest::_reportsUnsentBytes()
+{
+    ConnectedWorker connection;
+    QVERIFY(connection.worker.isConnected() && connection.peer);
+    // The peer stops reading, so its receive buffer and the send buffer fill up.
+    connection.peer->setReadBufferSize(1);
+    const QByteArray data(2 * 1024 * 1024, 'x');
+    connection.worker.writeData(data);
+    QCOMPARE(connection.worker.bytesToWrite(), data.size());
+    QTRY_VERIFY_WITH_TIMEOUT(connection.worker.bytesToWrite() < data.size(), TestTimeout::mediumMs());
+    QVERIFY(connection.worker.bytesToWrite() > 0);
+
+    (void) connect(connection.peer.get(), &QTcpSocket::readyRead, connection.peer.get(), [peer = connection.peer.get()] { (void) peer->readAll(); });
+    connection.peer->setReadBufferSize(0);
+    (void) connection.peer->readAll();
+    QTRY_COMPARE_WITH_TIMEOUT(connection.worker.bytesToWrite(), 0, TestTimeout::longMs());
+
+    connection.worker.writeData(data);
+    QVERIFY(connection.worker.bytesToWrite() > 0);
+    connection.socket()->abort();
+    QVERIFY(!connection.worker.isConnected());
+    QCOMPARE(connection.worker.bytesToWrite(), 0);
+}
+
 UT_REGISTER_TEST_LIGHTWEIGHT(TCPLinkTest)

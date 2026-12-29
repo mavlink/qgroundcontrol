@@ -8,4 +8,5 @@ class TCPLinkTest : public UnitTest
 
 private slots:
     void _socketOptions();
+    void _reportsUnsentBytes();
 };

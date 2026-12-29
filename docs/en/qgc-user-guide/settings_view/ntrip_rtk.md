@@ -195,7 +195,10 @@ If corrections arrive with no eligible vehicle link, **Corrections Status** warn
 Corrections may use up to 80% of a serial link's baud rate, which leaves room for vehicle commands.
 If they need more, QGC skips some rounds of satellite observations on that link and always sends the base station's position. **Corrections Status** then names the slowest link and the toolbar GNSS indicator turns orange.
 Vehicles still get current corrections, but less often. For the full rate, use a faster link, or a correction stream with fewer messages or a lower rate.
-The warning uses the average rate over 10 seconds and the baud rate set for the link. QGC cannot tell when a radio's over-the-air rate is lower, or when a network link is too slow.
+The warning uses the average rate over 10 seconds and the baud rate set for the link.
+
+QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, and slow TCP and Bluetooth links. **Corrections Status** names the link if this keeps happening.
+QGC cannot tell when a UDP link is too slow.
 
 QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
 Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.

@@ -470,6 +470,31 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     QVERIFY(!shared->isVisible());
 }
 
+void RTCMMAVLinkVehicleTest::_radioReportsBuffer()
+{
+    const auto disconnectFirst = qScopeGuard([this] { disconnectAllLinks(); });
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
+    QVERIFY(link);
+    RTCMMAVLink sender;
+    const auto reported = [&] { return sender.outputs().value(0).load.radioFreeBuffer; };
+    link->reportRadioStatus(10);
+    QCOMPARE(reported(), std::optional(10));
+    link->reportRadioStatus(0);
+    QCOMPARE(reported(), std::optional(0));
+    QCOMPARE(link->radioFreeTransmitBuffer(0ms), std::nullopt);
+
+    // A bridge that never fills in the field does not look like a full radio.
+    auto config = std::make_shared<MockConfiguration>(QStringLiteral("Bridge"));
+    config->setDynamic(true);
+    config->setSendRadioStatus(false);
+    SharedLinkConfigurationPtr sharedConfig = config;
+    QVERIFY(linkManager()->createConnectedLink(sharedConfig));
+    config->link()->reportRadioStatus(0);
+    QCOMPARE(config->link()->radioFreeTransmitBuffer(), std::nullopt);
+}
+
 void RTCMMAVLinkVehicleTest::_slowSerialLink_data()
 {
     QTest::addColumn<int>("epochsPerSecond");

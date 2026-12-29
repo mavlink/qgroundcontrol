@@ -222,6 +222,7 @@ void BluetoothBleWorker::_writeBleData(const QByteArray& data)
     for (int i = 0; i < data.size(); i += packetSize) {
         _bleWriteQueue.enqueue(data.mid(i, packetSize));
     }
+    _bytesToWrite += data.size();
 
     if (!_bleWriteInProgress) {
         _processNextBleWrite();
@@ -246,6 +247,7 @@ void BluetoothBleWorker::_processNextBleWrite()
 
     _bleWriteInProgress = true;
     const QByteArray chunk = _bleWriteQueue.dequeue();
+    _bytesToWrite -= chunk.size();
     const bool useWriteWithoutResponse = (_writeCharacteristic.properties() & QLowEnergyCharacteristic::WriteNoResponse);
 
     if (useWriteWithoutResponse) {
@@ -261,6 +263,7 @@ void BluetoothBleWorker::_processNextBleWrite()
 void BluetoothBleWorker::_clearBleWriteQueue()
 {
     _bleWriteQueue.clear();
+    _bytesToWrite = 0;
     _currentBleWrite.clear();
     _bleWriteInProgress = false;
 }

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
+#include <optional>
 
 #include <QtCore/QElapsedTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -33,7 +35,15 @@ public:
     /// True for SiK/RFD telemetry radio links (~252 byte air frame). Detected from RADIO_STATUS traffic, which only
     /// the radios inject, so it also works through UDP/TCP bridges. Subclasses may add transport-specific knowledge.
     virtual bool isRadioLink() const { return _radioStatusSeen; }
-    void reportRadioStatusReceived();
+    /// @a freeTransmitBuffer is the percentage of the radio's transmit buffer that is free (RADIO_STATUS.txbuf).
+    void reportRadioStatus(uint8_t freeTransmitBuffer);
+
+    static constexpr std::chrono::seconds RADIO_STATUS_LIFETIME{5};
+    /// The percentage of the radio's transmit buffer that is free, from a report younger than @a maximumAge.
+    std::optional<int> radioFreeTransmitBuffer(std::chrono::milliseconds maximumAge = RADIO_STATUS_LIFETIME) const;
+
+    /// Data the link accepted but could not send yet; 0 for links without a queue. Thread safe.
+    virtual qint64 bytesToWrite() const { return 0; }
 
     SharedLinkConfigurationPtr linkConfiguration() { return _config; }
     const SharedLinkConfigurationPtr linkConfiguration() const { return _config; }
@@ -109,6 +119,9 @@ private:
     bool _mavlinkV1TrafficReported = false;
     bool _mavlinkV2TrafficSeen = false;
     bool _radioStatusSeen = false;
+    /// Empty until a radio reports free space: some bridges leave the field at 0.
+    std::optional<int> _radioFreeTransmitBuffer;
+    QElapsedTimer _radioStatusTimer;
     QElapsedTimer _mavlinkV1FirstSeenTimer;
     static inline int _mavlinkV1TrafficGraceMsecs = kMavlinkV1TrafficGraceMsecsDefault;
     /// Must `reset()` in `_freeMavlinkChannel` before LinkManager frees the channel so the

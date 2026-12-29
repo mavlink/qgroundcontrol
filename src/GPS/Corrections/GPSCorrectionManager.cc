@@ -402,7 +402,7 @@ void GPSCorrectionManager::_refresh(bool tick)
     const bool monitor = tick && _lossAlert.armed();
     const auto outputs = state == State::Fresh || monitor ? _rtcmMavlink.outputs() : QList<RTCMMAVLink::Output>{};
     record(_noVehicleOutput, state == State::Fresh && outputs.isEmpty(), &GPSCorrectionManager::noVehicleOutputChanged);
-    record(_linkCapacityWarning, state == State::Fresh ? _describeLinkCapacity(outputs) : QString(), &GPSCorrectionManager::linkCapacityWarningChanged);
+    record(_linkCapacityWarning, state == State::Fresh ? _describeLinkCapacity(outputs, now) : QString(), &GPSCorrectionManager::linkCapacityWarningChanged);
     record(_activeLinkShared, !_shutdown && _rtcmMavlink.activeLinkShared(), &GPSCorrectionManager::activeLinkSharedChanged);
     RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
     QGeoCoordinate base;
@@ -456,27 +456,31 @@ void GPSCorrectionManager::_updateActiveLink(const LinkConfiguration* config)
     }
 }
 
-QString GPSCorrectionManager::_describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs) const
+QString GPSCorrectionManager::_describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs, qint64 now) const
 {
     const RTCMMAVLink::Output* slowest = nullptr;
     for (const auto& output : outputs) {
-        if (output.baud > 0 && (!slowest || output.baud < slowest->baud)) {
+        if (output.load.baud > 0 && (!slowest || output.load.baud < slowest->load.baud)) {
             slowest = &output;
         }
     }
-    if (!slowest) {
-        return {};
-    }
     const double neededBaud = _lineRate.bytesPerSec() * RTCMLinkLimiter::LINE_BITS_PER_BYTE;
-    const double usableBaud = slowest->baud * RTCMLinkLimiter::CAPACITY_PERCENT / 100.0;
-    if (neededBaud <= usableBaud) {
-        return {};
+    const double usableBaud = slowest ? slowest->load.baud * RTCMLinkLimiter::CAPACITY_PERCENT / 100.0 : 0;
+    if (!slowest || neededBaud <= usableBaud) {
+        const auto congested = std::ranges::find_if(outputs, [this, now](const auto& output) { return _rtcmMavlink.congested(output, std::chrono::milliseconds(now)); });
+        if (congested == outputs.end()) {
+            return {};
+        }
+        //: %1 is the name of a communication link.
+        return tr("Link %1 cannot keep up with the data sent to it. Some corrections are left out to keep vehicle commands on time. Use a faster link or a correction stream "
+                  "with less data.")
+            .arg(congested->linkName);
     }
     const int percent = qCeil(100.0 * neededBaud / usableBaud);
     //: %1 is a percentage above 100, %2 the name of a communication link, %3 its baud rate.
     return tr("Corrections need %1% of the capacity they have on link %2 at %3 baud. Some are left out to keep vehicle commands on time. Use a faster link or a correction "
               "stream with less data.")
-        .arg(QString::number(percent), slowest->linkName, QString::number(slowest->baud));
+        .arg(QString::number(percent), slowest->linkName, QString::number(slowest->load.baud));
 }
 
 void GPSCorrectionManager::_refreshStreamContent(qint64 now)

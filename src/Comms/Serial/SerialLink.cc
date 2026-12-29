@@ -163,10 +163,7 @@ void SerialWorker::setupPort()
     (void) connect(_port, &QSerialPort::aboutToClose, this, &SerialWorker::_onPortDisconnected);
     (void) connect(_port, &QSerialPort::readyRead, this, &SerialWorker::_onPortReadyRead);
     (void) connect(_port, &QSerialPort::errorOccurred, this, &SerialWorker::_onPortErrorOccurred);
-
-    /* if (SerialLinkLog().isDebugEnabled()) {
-        (void) connect(_port, &QSerialPort::bytesWritten, this, &SerialWorker::_onPortBytesWritten);
-    } */
+    (void) connect(_port, &QSerialPort::bytesWritten, this, &SerialWorker::_updateBytesToWrite);
 }
 
 void SerialWorker::connectToPort()
@@ -262,6 +259,7 @@ void SerialWorker::writeData(const QByteArray& data)
         totalBytesWritten += bytesWritten;
     }
 
+    _updateBytesToWrite();
     const QByteArray sent = data.first(totalBytesWritten);
     emit dataSent(sent);
 }
@@ -280,6 +278,7 @@ void SerialWorker::_onPortDisconnected()
     qCDebug(SerialLinkLog) << "Port disconnected:" << _port->portName();
 
     _isConnected = false;
+    _bytesToWrite = 0;
     _errorEmitted = false;
     emit disconnected();
 }
@@ -293,9 +292,9 @@ void SerialWorker::_onPortReadyRead()
     }
 }
 
-void SerialWorker::_onPortBytesWritten(qint64 bytes) const
+void SerialWorker::_updateBytesToWrite()
 {
-    qCDebug(SerialLinkLog) << _port->portName() << "Wrote" << bytes << "bytes";
+    _bytesToWrite = _port->bytesToWrite();
 }
 
 void SerialWorker::_onPortErrorOccurred(QSerialPort::SerialPortError portError)

@@ -89,7 +89,10 @@ QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVe
         const auto [entry, inserted] = links.tryEmplace(link.get(), outputs.size());
         if (inserted) {
             const auto config = link->linkConfiguration();
-            outputs.append({.send = makeOutput(link), .linkName = config->name(), .baud = serialBaud(config.get()), .link = link.get()});
+            outputs.append({.send = makeOutput(link),
+                            .linkName = config->name(),
+                            .load = {.baud = serialBaud(config.get()), .bytesToWrite = link->bytesToWrite(), .radioFreeBuffer = link->radioFreeTransmitBuffer()},
+                            .link = link.get()});
         }
         auto* gps = vehicle->gpsFactGroup();
         const int fix = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
@@ -161,7 +164,7 @@ RTCMMAVLink::Submission RTCMMAVLink::submitToOutputs(QByteArrayView data, std::c
     }
     _limiter.beginFrame(data);
     for (const auto& output : destinations) {
-        if (!_limiter.admit(output.link, output.baud, submitted.lineBytes, now)) {
+        if (!_limiter.admit(output.link, output.load, submitted.lineBytes, now)) {
             continue;
         }
         bool complete = true;

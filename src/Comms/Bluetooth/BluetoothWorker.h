@@ -20,6 +20,9 @@ public:
 
     bool isConnected() const;
 
+    /// Data accepted but not yet passed on to the device. Thread safe.
+    qint64 bytesToWrite() const { return _bytesToWrite; }
+
     static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
     /// Whether workers of @a mode only work on the application's thread. Others should have their own, as Qt's Android
@@ -70,6 +73,7 @@ protected:
 
     std::atomic<bool> _intentionalDisconnect{false};
     std::atomic<bool> _connected{false};
+    std::atomic<qint64> _bytesToWrite{0};
 
     static constexpr int SERVICE_DISCOVERY_TIMEOUT_MS = 30000;
 };

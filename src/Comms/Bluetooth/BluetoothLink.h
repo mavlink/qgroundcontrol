@@ -23,6 +23,7 @@ public:
 
     bool isConnected() const override;
     void disconnect() override;
+    qint64 bytesToWrite() const override;
 
 private slots:
     void _writeBytes(const QByteArray& bytes) override;
