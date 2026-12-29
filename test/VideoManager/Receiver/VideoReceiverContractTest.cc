@@ -713,27 +713,35 @@ void VideoReceiverContractTest::_testSilentServerCountsAsLostOnce()
     QCOMPARE(lateFrames, 0);
 }
 
-void VideoReceiverContractTest::_testLostPacketsDontFreezePicture_data()
+void VideoReceiverContractTest::_testLostH264PacketsDontFreezePicture_data()
 {
-    QTest::addColumn<int>("backend");
-    QTest::addColumn<QString>("scheme");
-    QTest::addColumn<QString>("resource");
-
-    for (const auto& [name, backend] : contractBackends()) {
-        QTest::addRow("%s, H.264", name) << int(backend) << QStringLiteral("udp") << QString::fromLatin1(GstTest::kH264Stream);
-        QTest::addRow("%s, H.265", name) << int(backend) << QStringLiteral("udp265") << QString::fromLatin1(GstTest::kH265Stream);
-    }
+    addBackendRows();
 }
 
-void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
+void VideoReceiverContractTest::_testLostH264PacketsDontFreezePicture()
+{
+    _testLostPacketsDontFreezePicture(/*h265=*/false);
+}
+
+void VideoReceiverContractTest::_testLostH265PacketsDontFreezePicture_data()
+{
+    addBackendRows();
+}
+
+void VideoReceiverContractTest::_testLostH265PacketsDontFreezePicture()
+{
+    _testLostPacketsDontFreezePicture(/*h265=*/true);
+}
+
+void VideoReceiverContractTest::_testLostPacketsDontFreezePicture(bool h265)
 {
     QFETCH(int, backend);
-    QFETCH(QString, scheme);
-    QFETCH(QString, resource);
     _ignoreBackendLogs();
     // On a busy host the display queue drops frames, and the keyframe this asks for is held here.
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within")));
 
+    const QString resource = QString::fromLatin1(h265 ? GstTest::kH265Stream : GstTest::kH264Stream);
+    const QString scheme = h265 ? QStringLiteral("udp265") : QStringLiteral("udp");
     ContractStream stream(static_cast<ContractBackend>(backend), /*autoReconnect=*/false, resource);
     QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
     VideoReceiver::Config config = stream.receiver->config();
@@ -758,7 +766,6 @@ void VideoReceiverContractTest::_testLostPacketsDontFreezePicture()
 
     // The picture goes on without a keyframe to mend it.
     QSignalSpy shown(stream.output->videoSink(), &QVideoSink::videoFrameChanged);
-    const bool h265 = (resource == QLatin1StringView(GstTest::kH265Stream));
     if (h265 && (static_cast<ContractBackend>(backend) == ContractBackend::QtMultimedia)) {
         QEXPECT_FAIL("", "Qt defect, seen in Qt 6.12.1: no H.265 picture that refers to a lost one is shown", Continue);
     }

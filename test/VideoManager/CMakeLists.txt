@@ -68,7 +68,7 @@ if(QGC_ENABLE_GST_VIDEOSTREAMING)
     # NoThreadSanitizer, here and below: FFmpeg cancels its udp-rx thread, which TSan reports as "finished with ignores
     # enabled" and offers no suppression for.
     add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration NoThreadSanitizer)
-    add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
+    add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 5)
 endif()
 
 get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
