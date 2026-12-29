@@ -11,7 +11,8 @@ struct QGCTile
         StatePending = 0,
         StateDownloading,
         StateError,
-        StateComplete
+        StateComplete,
+        StateMissing  ///< the server has no such tile
     };
 
     int x = 0;

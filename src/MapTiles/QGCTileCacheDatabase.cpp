@@ -756,6 +756,42 @@ bool QGCTileCacheDatabase::updateAllTileDownloadStates(quint64 setID, int state)
     return true;
 }
 
+bool QGCTileCacheDatabase::dropMissingTiles(quint64 setID)
+{
+    if (!_ensureConnected()) {
+        return false;
+    }
+
+    QGCSqlHelper::Transaction txn(_database());
+    if (!txn.ok()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for dropMissingTiles";
+        return false;
+    }
+
+    QSqlQuery query(_database());
+    // Counted before they are deleted
+    for (const char* const sql : {"UPDATE TileSets SET numTiles = MAX(0, numTiles - (SELECT COUNT(*) FROM TilesDownload D WHERE D.setID = TileSets.setID AND D.state = ?)) "
+                                  "WHERE setID = ?",
+                                  "DELETE FROM TilesDownload WHERE state = ? AND setID = ?"}) {
+        if (!query.prepare(QLatin1String(sql))) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare dropMissingTiles:" << query.lastError().text();
+            return false;
+        }
+        query.addBindValue(static_cast<int>(QGCTile::StateMissing));
+        query.addBindValue(setID);
+        if (!query.exec()) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to drop missing tiles:" << query.lastError().text();
+            return false;
+        }
+    }
+
+    if (!txn.commit()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit dropMissingTiles transaction";
+        return false;
+    }
+    return true;
+}
+
 bool QGCTileCacheDatabase::pruneCache(quint64 amount)
 {
     if (!_ensureConnected()) {

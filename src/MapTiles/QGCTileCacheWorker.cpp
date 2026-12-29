@@ -177,6 +177,9 @@ void QGCCacheWorker::_runTask(QGCMapTask* task)
     case QGCMapTask::TaskType::taskUpdateTileDownloadState:
         _updateTileDownloadState(task);
         break;
+    case QGCMapTask::TaskType::taskDropMissingTiles:
+        _dropMissingTiles(task);
+        break;
     case QGCMapTask::TaskType::taskDeleteTileSet:
         _deleteTileSet(task);
         break;
@@ -365,6 +368,18 @@ void QGCCacheWorker::_updateTileDownloadState(QGCMapTask* mtask)
     }
     if (!ok) {
         mtask->setError("Error updating tile download state");
+    }
+}
+
+void QGCCacheWorker::_dropMissingTiles(QGCMapTask* mtask)
+{
+    if (!_testTask(mtask)) {
+        return;
+    }
+
+    const QGCDropMissingTilesTask* const task = static_cast<QGCDropMissingTilesTask*>(mtask);
+    if (!_database->dropMissingTiles(task->setID())) {
+        mtask->setError("Error updating the number of tiles of a tile set");
     }
 }
 

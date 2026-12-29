@@ -58,6 +58,8 @@ public:
     QList<QGCTile> getTileDownloadList(quint64 setID, int count);
     bool updateTileDownloadState(quint64 setID, int state, const QString& hash);
     bool updateAllTileDownloadStates(quint64 setID, int state);
+    /// Takes the tiles in QGCTile::StateMissing off the download list of a set and out of its number of tiles
+    bool dropMissingTiles(quint64 setID);
 
     // Cache
     /// Deletes @a amount bytes of the tiles in no offline tile set, those unused for longest first

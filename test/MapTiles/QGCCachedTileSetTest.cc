@@ -24,30 +24,31 @@
 
 namespace {
 
-const QString kOneTileSetType = QStringLiteral("Bing Road");
+const QString kPendingTileSetType = QStringLiteral("Bing Road");
 
 /// The first bytes of a PNG: a body the set would save
 const QByteArray kSavedTileBody = QByteArrayLiteral(
     "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"
     "tile");
 
-/// An imagery tile set (no data version to wait for) in the tile cache, whose download list holds one tile
-class OneTileSet
+/// An imagery tile set (no data version to wait for) in the tile cache, whose download list holds one tile of each
+/// zoom level from 13
+class PendingTileSet
 {
 public:
-    explicit OneTileSet(const QString& name)
+    explicit PendingTileSet(const QString& name, int tileCount = 1)
         : _tileSet(new QGCCachedTileSet(name))
     {
         getQGCMapEngine()->ensureInitialized();
-        _tileSet->setMapTypeStr(kOneTileSetType);
-        _tileSet->setType(kOneTileSetType);
+        _tileSet->setMapTypeStr(kPendingTileSetType);
+        _tileSet->setType(kPendingTileSetType);
         _tileSet->setTopleftLat(10.021);
         _tileSet->setTopleftLon(10.02);
         _tileSet->setBottomRightLat(10.02);
         _tileSet->setBottomRightLon(10.021);
         _tileSet->setMinZoom(13);
-        _tileSet->setMaxZoom(13);
-        _tileSet->setTotalTileCount(1);
+        _tileSet->setMaxZoom(12 + tileCount);
+        _tileSet->setTotalTileCount(static_cast<quint32>(tileCount));
 
         bool saved = false;
         QObject receiver;
@@ -64,7 +65,7 @@ public:
         }
     }
 
-    ~OneTileSet()
+    ~PendingTileSet()
     {
         if (!_tileSet) {
             return;
@@ -80,7 +81,7 @@ public:
         delete _tileSet;
     }
 
-    Q_DISABLE_COPY_MOVE(OneTileSet)
+    Q_DISABLE_COPY_MOVE(PendingTileSet)
 
     explicit operator bool() const { return _tileSet != nullptr; }
 
@@ -482,7 +483,7 @@ void QGCCachedTileSetTest::_testResumedDownloadAsksForEachTileOnce()
 {
     CannedNetworkAccessManager server;
     server.body = kSavedTileBody;
-    const OneTileSet tileSet(QStringLiteral("Resumed"));
+    const PendingTileSet tileSet(QStringLiteral("Resumed"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
 
@@ -502,7 +503,7 @@ void QGCCachedTileSetTest::_testCancelAbortsOutstandingReplies()
     CannedNetworkAccessManager server;
     server.holdReplies = true;
     server.body = kSavedTileBody;
-    const OneTileSet tileSet(QStringLiteral("Aborted"));
+    const PendingTileSet tileSet(QStringLiteral("Aborted"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
     tileSet->createDownloadTask();
@@ -551,12 +552,13 @@ void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain()
         }
         server.answers.append(answer);
     }
-    const OneTileSet tileSet(QStringLiteral("Failing"));
+    const PendingTileSet tileSet(QStringLiteral("Failing"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
 
     if (savedTiles == 0) {
-        expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("Error:")));
+        const bool missing = (httpStatuses.constLast() == 404);
+        expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(missing ? QStringLiteral("has none of the tiles") : QStringLiteral("Error:")));
     }
     tileSet->createDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
@@ -566,6 +568,37 @@ void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain()
     QCOMPARE(server.requestCount, httpStatuses.count());
     QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(savedTiles));
     QCOMPARE(tileSet->errorCount(), static_cast<quint32>(1 - savedTiles));
+}
+
+void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave()
+{
+    CannedNetworkAccessManager server;
+    server.answers = {CannedAnswer{.error = QNetworkReply::ContentNotFoundError, .httpStatus = 404}};
+    server.body = kSavedTileBody;
+    const PendingTileSet tileSet(QStringLiteral("Missing"), 2);
+    QVERIFY(tileSet);
+    tileSet->setNetworkManager(&server);
+
+    tileSet->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    QCOMPARE(server.requestCount, 2);
+    QCOMPARE(tileSet->errorCount(), 0U);
+    QCOMPARE(tileSet->savedTileCount(), 1U);
+    QVERIFY(tileSet->complete());
+
+    // Also the next time that the sets are read from the cache
+    std::unique_ptr<QGCCachedTileSet> cachedSet;
+    QGCFetchTileSetTask* const fetchTask = new QGCFetchTileSetTask();
+    (void) connect(fetchTask, &QGCFetchTileSetTask::tileSetFetched, this, [&cachedSet, id = tileSet->id()](QGCCachedTileSet* fetched) {
+        std::unique_ptr<QGCCachedTileSet> owned(fetched);
+        if (owned->id() == id) {
+            cachedSet = std::move(owned);
+        }
+    });
+    QVERIFY(getQGCMapEngine()->addTask(fetchTask));
+    QTRY_VERIFY_WITH_TIMEOUT(cachedSet, TestTimeout::mediumMs());
+    QCOMPARE(cachedSet->totalTileCount(), 1U);
+    QVERIFY(cachedSet->complete());
 }
 
 void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests_data()
@@ -587,13 +620,13 @@ void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests()
     CannedNetworkAccessManager server;
     server.answers = {CannedAnswer{.error = QNetworkReply::UnknownContentError, .httpStatus = 429, .retryAfter = QByteArrayLiteral("60")}};
     server.body = kSavedTileBody;
-    const OneTileSet tileSet(QStringLiteral("Paused"));
+    const PendingTileSet tileSet(QStringLiteral("Paused"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
 
     expectLogMessage("MapTiles.TileServerPauses", QtWarningMsg, QRegularExpression(QStringLiteral("asked to wait")));
     tileSet->createDownloadTask();
-    QTRY_VERIFY_WITH_TIMEOUT(pauses.paused(kOneTileSetType), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(pauses.paused(kPendingTileSetType), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY(tileSet->downloading());
 

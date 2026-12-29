@@ -61,6 +61,7 @@ void QGCCachedTileSet::createDownloadTask()
 
     if (!_downloading) {
         setErrorCount(0);
+        _missingTileCount = 0;
         setDownloading(true);
         _noMoreTiles = false;
     }
@@ -182,8 +183,32 @@ void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*>& tiles)
     _prepareDownload();
 }
 
+void QGCCachedTileSet::_settleMissingTiles()
+{
+    if (_missingTileCount == 0) {
+        return;
+    }
+
+    if (_savedTileCount == 0) {
+        qCWarning(QGCCachedTileSetLog) << "The server has none of the tiles of" << _name;
+        setErrorCount(_errorCount + _missingTileCount);
+        return;
+    }
+
+    QGCDropMissingTilesTask* const task = new QGCDropMissingTilesTask(_id);
+    if (_manager) {
+        (void) connect(task, &QGCMapTask::error, _manager, &QGCMapEngineManager::taskError);
+    }
+    if (!getQGCMapEngine()->addTask(task)) {
+        task->deleteLater();
+    }
+    setTotalTileCount(_totalTileCount - qMin(_missingTileCount, _totalTileCount));
+}
+
 void QGCCachedTileSet::_doneWithDownload()
 {
+    _settleMissingTiles();
+
     if (_errorCount == 0) {
         setTotalTileCount(_savedTileCount);
         setTotalTileSize(_savedTileSize);
@@ -458,13 +483,17 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
         _prepareDownload();
         return;
     }
-    setErrorCount(_errorCount + 1);
-
-    if (error != QNetworkReply::OperationCanceledError) {
-        qCWarning(QGCCachedTileSetLog) << "Error:" << reply->errorString();
+    const bool missing = TileServerPauses::hasNoTile(reply);
+    if (missing) {
+        _missingTileCount++;
+    } else {
+        setErrorCount(_errorCount + 1);
+        if (error != QNetworkReply::OperationCanceledError) {
+            qCWarning(QGCCachedTileSetLog) << "Error:" << reply->errorString();
+        }
     }
 
-    QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateError, hash);
+    QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, missing ? QGCTile::StateMissing : QGCTile::StateError, hash);
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }

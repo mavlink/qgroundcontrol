@@ -242,6 +242,9 @@ private:
     /// A downloaded tile that cannot be saved: an error like one the network reports, so that the
     /// download goes on and ends as incomplete
     void _tileUnusable(const QString& hash);
+    /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server had
+    /// none at all they count as errors, as its address is probably wrong.
+    void _settleMissingTiles();
     void _doneWithDownload();
 
     QString _name;
@@ -259,6 +262,7 @@ private:
     quint32 _savedTileCount = 0;
     quint64 _savedTileSize = 0;
     quint32 _errorCount = 0;
+    quint32 _missingTileCount = 0;  ///< of this download, those that the server does not have
     int _minZoom = 3;
     int _maxZoom = 3;
     bool _defaultSet = false;

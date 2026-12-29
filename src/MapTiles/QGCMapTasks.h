@@ -160,6 +160,26 @@ private:
 
 //-----------------------------------------------------------------------------
 
+/// see QGCTileCacheDatabase::dropMissingTiles
+class QGCDropMissingTilesTask : public QGCMapTask
+{
+    Q_OBJECT
+
+public:
+    explicit QGCDropMissingTilesTask(quint64 setID, QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskDropMissingTiles, parent)
+        , m_setID(setID)
+    {}
+    ~QGCDropMissingTilesTask() = default;
+
+    quint64 setID() const { return m_setID; }
+
+private:
+    const quint64 m_setID = 0;
+};
+
+//-----------------------------------------------------------------------------
+
 class QGCDeleteTileSetTask : public QGCMapTask
 {
     Q_OBJECT

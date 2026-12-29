@@ -83,6 +83,7 @@ private:
     void _createTileSet(QGCMapTask* task);
     void _getTileDownloadList(QGCMapTask* task);
     void _updateTileDownloadState(QGCMapTask* task);
+    void _dropMissingTiles(QGCMapTask* task);
     void _pruneCache(QGCMapTask* task);
     void _deleteTileSet(QGCMapTask* task);
     void _renameTileSet(QGCMapTask* task);

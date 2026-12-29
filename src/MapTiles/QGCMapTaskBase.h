@@ -23,7 +23,8 @@ public:
         taskClearCache,
         taskExport,
         taskImport,
-        taskUpdateDataVersion
+        taskUpdateDataVersion,
+        taskDropMissingTiles
     };
     Q_ENUM(TaskType);
 
