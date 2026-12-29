@@ -708,6 +708,10 @@ void FlyViewGeoUITest::_testVirtualJoystickKeepsThumb()
                     [this, fingerOnMap](QPointer<MockLink>, Vehicle*) {
                         const auto [viewport, geoMap, cam] = flyViewGeoMap();
                         QVERIFY_NO_FAILURE();
+                        // The first vehicle fix also changes zoom. Let it arrive before measuring the gesture.
+                        auto* const tracker = geoMap->findChild<MapPositionTracker*>();
+                        QVERIFY(tracker);
+                        QTRY_VERIFY_WITH_TIMEOUT(tracker->firstVehiclePositionReceived(), TestTimeout::longMs());
                         QList<QQuickItem*> pads;
                         QVERIFY_TRUE_WAIT((pads = virtualJoystickPads(_rootItem)).size() == 2, TestTimeout::mediumMs());
                         const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
