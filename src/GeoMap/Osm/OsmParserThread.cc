@@ -262,7 +262,8 @@ private:
                     std::ranges::reverse(nodeIds);
                 }
                 wayStarts.append(path.size() - 1);
-                path.append(nodeIds.sliced(1));
+                nodeIds.removeFirst();
+                path.append(nodeIds);
             }
         }
         return rings;
