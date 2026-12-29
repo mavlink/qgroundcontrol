@@ -288,6 +288,9 @@ find_package(
         QmlIntegration
         Quick
         QuickControls2
+        QuickDialogs2Private
+        QuickDialogs2UtilsPrivate
+        QuickTemplates2Private
         QuickVectorImage
         QuickWidgets
         Sensors

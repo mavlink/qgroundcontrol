@@ -122,6 +122,9 @@ target_link_libraries(
         Qt6::Quick
         Qt6::Quick3D
         Qt6::QuickControls2
+        Qt6::QuickDialogs2Private
+        Qt6::QuickDialogs2UtilsPrivate
+        Qt6::QuickTemplates2Private
         Qt6::QuickVectorImage
         # Qt6 Positioning
         Qt6::Positioning

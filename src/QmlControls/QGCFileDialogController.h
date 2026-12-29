@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QUrl>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -29,7 +30,7 @@ public:
     /// Check for file existence of specified fully qualified file name
     Q_INVOKABLE static bool fileExists(const QString& filename);
 
-    /// Deletes the file specified by the fully qualified file name
+    /// Deletes the file specified by the fully qualified file name, and with a .shp file the ones it needs
     Q_INVOKABLE static void deleteFile(const QString& filename);
 
     Q_INVOKABLE static QString urlToLocalFile(QUrl url);
@@ -42,11 +43,15 @@ public:
     /// Example: "/Users/Don/Document/QGroundControl/Missions" returns "QGroundControl/Missions"
     Q_INVOKABLE static QString fullFolderPathToShortMobilePath(const QString& fullFolderPath);
 
+    /// The files picked in a FileDialog, for use in its onAccepted. On Android its own selectedFile keeps the
+    /// previous file, or none, when the new one is from another app than Android's own file providers.
+    Q_INVOKABLE static QList<QUrl> pickedFiles(QObject* fileDialog);
+
     /// Copies a file to a folder, under a new name if its own is taken. fileImported or importFailed follows.
-    /// @param url File that a FileDialog returned, also a content:// url of Android
+    /// @param urls The file, which can be a content:// url of Android. A .shp file needs its .shx and .prj files too.
     /// @param directoryPath Existing folder to copy to
     /// @param nameFilters Files to accept, such as "*.plan". Empty accepts any file.
-    Q_INVOKABLE void importFile(const QUrl& url, const QString& directoryPath, const QStringList& nameFilters);
+    Q_INVOKABLE void importFiles(const QList<QUrl>& urls, const QString& directoryPath, const QStringList& nameFilters);
 
     /// @name Unit test file dialog shim
     /// Native file dialogs cannot be driven from automated tests. Tests arm the

@@ -10,4 +10,7 @@ private slots:
     void _importFile_test_data();
     void _importFile_test();
     void _importFileFailure_test();
+    void _importShapefile_test_data();
+    void _importShapefile_test();
+    void _importKeepsFileSavedMeanwhile_test();
 };

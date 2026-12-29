@@ -73,6 +73,7 @@ Item {
     property var    _rgExtensions
     property string _mobileShortPath
     property bool   _importPending: false
+    property bool   _importsShapefiles: false
 
     Component.onCompleted: {
         _setupFileExtensions()
@@ -104,6 +105,7 @@ Item {
                 }
             }
         }
+        _importsShapefiles = _rgExtensions.includes("*.shp")
     }
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
@@ -131,7 +133,12 @@ Item {
         defaultSuffix:  _root.defaultSuffix
 
         onAccepted: {
-            var fullPath = QGCFileDialogController.urlToLocalFile(selectedFile)
+            const pickedFile = ScreenTools.isMobile ? QGCFileDialogController.pickedFiles(fullFileDialog)[0] : selectedFile
+            if (!pickedFile) {
+                _root.rejected()
+                return
+            }
+            var fullPath = QGCFileDialogController.urlToLocalFile(pickedFile)
             if (fileMode == FileDialog.OpenFile) {
                 _root.acceptedForLoad(fullPath)
             } else {
@@ -143,12 +150,13 @@ Item {
 
     // Has no name filters: the pickers of Android and iOS can disable files that match them
     FileDialog {
-        id:     importDialog
-        title:  _root.title
+        id:         importDialog
+        title:      _root.title
+        fileMode:   _root._importsShapefiles ? FileDialog.OpenFiles : FileDialog.OpenFile
 
         onAccepted: {
             _root._importPending = true
-            QGCFileDialogController.importFile(selectedFile, _root.folder, _rgExtensions)
+            QGCFileDialogController.importFiles(QGCFileDialogController.pickedFiles(importDialog), _root.folder, _rgExtensions)
         }
     }
 
@@ -231,6 +239,14 @@ Item {
                 QGCLabel {
                     text:       qsTr("No files")
                     visible:    fileRepeater.model.length === 0
+                }
+
+                QGCLabel {
+                    anchors.left:   parent.left
+                    anchors.right:  parent.right
+                    wrapMode:       Text.WordWrap
+                    text:           qsTr("To import a shapefile, select its .shp, .shx and .prj files together.")
+                    visible:        _root._importsShapefiles
                 }
 
                 QGCButton {
