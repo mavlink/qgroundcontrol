@@ -15,6 +15,7 @@ private slots:
     void _setInfoRenamePersists();
     void _setInfoDeleteRemovesSet();
     void _setInfoResumeDownloadCompletes();
+    void _setShowsThatItsDownloadWaitsForTheServer();
     void _setOfAMapThatForbidsDownloadsCanOnlyBeDeleted();
     void _defaultSetInfo();
     void _errorOpensOneDialogOverTheEditor();

@@ -252,6 +252,15 @@ GeoMapView {
                     QGCLabel { text: qsTr("Error Count:"); width: infoView._labelWidth }
                     QGCLabel { text: _map.tileSet ? _map.tileSet.errorCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
+                QGCLabel {
+                    objectName: "offlineMapEditor_infoWaiting"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    wrapMode: Text.WordWrap
+                    text: qsTr("The server asked to wait. The download goes on by itself.")
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: _map.tileSet && _map.tileSet.waitingForServer
+                }
                 //-- Default Tile Set
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth

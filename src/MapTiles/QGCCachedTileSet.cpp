@@ -158,6 +158,7 @@ void QGCCachedTileSet::cancelDownloadTask()
         reply->deleteLater();
     }
 
+    _setWaitingForServer(false);
     setDownloading(false);
 }
 
@@ -274,9 +275,11 @@ void QGCCachedTileSet::_prepareDownload()
 
 bool QGCCachedTileSet::_waitForServer()
 {
-    if (!_waitingForServer) {
-        _waitingForServer = TileServerPauses::instance()->hold(_type, this, [this]() {
-            _waitingForServer = false;
+    TileServerPauses* const pauses = TileServerPauses::instance();
+    if (!_requestHeld) {
+        _requestHeld = pauses->hold(_type, this, [this]() {
+            _requestHeld = false;
+            _setWaitingForServer(false);
             if (_tilesToDownload.isEmpty()) {
                 return false;
             }
@@ -285,7 +288,17 @@ bool QGCCachedTileSet::_waitForServer()
             return true;
         });
     }
-    return _waitingForServer;
+    // Requests that take their turns after a pause are held as well, but the download goes on
+    _setWaitingForServer(_requestHeld && pauses->paused(_type));
+    return _requestHeld;
+}
+
+void QGCCachedTileSet::_setWaitingForServer(bool waiting)
+{
+    if (waiting != _waitingForServer) {
+        _waitingForServer = waiting;
+        emit waitingForServerChanged();
+    }
 }
 
 void QGCCachedTileSet::_requestNextTile()

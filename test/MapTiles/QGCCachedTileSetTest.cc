@@ -629,13 +629,16 @@ void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests()
     QTRY_VERIFY_WITH_TIMEOUT(pauses.paused(kPendingTileSetType), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY(tileSet->downloading());
+    QVERIFY(tileSet->waitingForServer());
 
     if (cancelled) {
         // At once: the pause can be minutes long
         tileSet->cancelDownloadTask();
         QVERIFY(!tileSet->downloading());
+        QVERIFY(!tileSet->waitingForServer());
     }
     QVERIFY(scheduler.advanceBy(std::chrono::seconds{60}));
+    QVERIFY(!tileSet->waitingForServer());
     QCOMPARE(server.requestCount, cancelled ? 1 : 2);
     QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
     QCOMPARE(tileSet->savedTileCount(), cancelled ? 0U : 1U);

@@ -49,6 +49,7 @@ class QGCCachedTileSet : public QObject
     Q_PROPERTY(bool    complete           READ complete                             NOTIFY completeChanged)
     Q_PROPERTY(bool    deleting           READ deleting                             NOTIFY deletingChanged)
     Q_PROPERTY(bool    downloading        READ downloading                          NOTIFY downloadingChanged)
+    Q_PROPERTY(bool    waitingForServer   READ waitingForServer                     NOTIFY waitingForServerChanged)
     Q_PROPERTY(quint32 errorCount         READ errorCount                           NOTIFY errorCountChanged)
     Q_PROPERTY(QString errorCountStr      READ errorCountStr                        NOTIFY errorCountChanged)
     Q_PROPERTY(bool    selected           READ selected           WRITE setSelected NOTIFY selectedChanged)
@@ -107,6 +108,8 @@ public:
     bool downloadable() const;
     bool deleting() const { return _deleting; }
     bool downloading() const { return _downloading; }
+    /// True while the download makes no requests because the server asked for a pause (TileServerPauses)
+    bool waitingForServer() const { return _waitingForServer; }
     quint32 errorCount() const { return _errorCount; }
     QString errorCountStr() const;
     bool selected() const { return _selected; }
@@ -209,6 +212,7 @@ public:
 signals:
     void deletingChanged();
     void downloadingChanged();
+    void waitingForServerChanged();
     void totalTileCountChanged();
     void uniqueTileCountChanged();
     void uniqueTileSizeChanged();
@@ -234,6 +238,7 @@ private:
     void _requestNextTile();
     /// True if the next request has to wait for its turn, as the server asked for a pause. The download then goes on.
     bool _waitForServer();
+    void _setWaitingForServer(bool waiting);
     /// Puts a tile that was not downloaded back in the queue, unless it has failed for good or too often
     bool _requestAgain(const QString& hash, bool serverAskedToWait, bool failsForGood);
     /// For a reply that ends with no hash to take it off the list by: the download is done only
@@ -272,6 +277,7 @@ private:
     bool _batchRequested = false;
     bool _selected = false;
     int _cancelledDownloads = 0;  ///< tells an answer that a cancelled download asked for from one of this download
+    bool _requestHeld = false;    ///< TileServerPauses calls back when the next request can go
     bool _waitingForServer = false;
     QDateTime _creationDate;
 

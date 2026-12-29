@@ -1,13 +1,17 @@
 #include "OfflineMapSetInfoUITest.h"
 
+#include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
 #include "Fact.h"
 #include "GeoMapCamera.h"
+#include "ManualScheduler.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngineManager.h"
+#include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
 
 UT_REGISTER_TEST(OfflineMapSetInfoUITest)
@@ -172,6 +176,49 @@ void OfflineMapSetInfoUITest::_setInfoResumeDownloadCompletes()
     QVERIFY(clickButton(QStringLiteral("offlineMapEditor_resumeButton")));
     QTRY_VERIFY2_WITH_TIMEOUT(listed->complete(), qPrintable(QStringLiteral("resume never completed: %1 of %2 tiles").arg(listed->savedTileCount()).arg(listed->totalTileCount())),
                               TestTimeout::longMs());
+
+    stopUI();
+}
+
+void OfflineMapSetInfoUITest::_setShowsThatItsDownloadWaitsForTheServer()
+{
+    ManualScheduler scheduler;
+    TileServerPauses pauses(&scheduler);
+    TileServerPauses::setInstanceForTest(&pauses);
+    const auto restorePauses = qScopeGuard([]() { TileServerPauses::setInstanceForTest(nullptr); });
+
+    SeededTileSet spec;
+    spec.name = uniqueSetName(QStringLiteral("UITest Waiting"));
+    QVERIFY(seedTileSet(spec) != 0);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(spec.name));
+    QGCCachedTileSet* const listed = listedSetByName(spec.name);
+    QVERIFY(listed);
+    _cannedTileServer.answers = {CannedAnswer{.error = QNetworkReply::UnknownContentError, .httpStatus = 429, .retryAfter = QByteArrayLiteral("60")}};
+    _cannedTileServer.body = UnitTestTileGenerator::syntheticImageTileData();
+    listed->setNetworkManager(&_cannedTileServer);
+
+    // The page with the list of sets stays under the editor
+    QQuickItem* const row = findItem(_rootItem, QStringLiteral("offlineMaps_setRow_") + spec.name);
+    QVERIFY(row);
+    const QQuickItem* const status = findItem(row, QStringLiteral("offlineMapInfo_status"));
+    QVERIFY(status);
+    const QString waiting = QStringLiteral("Waiting for the server");
+    QCOMPARE_NE(status->property("text").toString(), waiting);
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), false, QStringLiteral("not downloading")));
+
+    expectLogMessage("MapTiles.TileServerPauses", QtWarningMsg, QRegularExpression(QStringLiteral("asked to wait")));
+    QVERIFY(clickButton(QStringLiteral("offlineMapEditor_resumeButton")));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), true, QStringLiteral("paused")));
+    verifyExpectedLogMessage();
+    QCOMPARE(status->property("text").toString(), waiting);
+
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds{60} + (TileServerPauses::kReleaseInterval * TileServerPauses::kReleaseTurns)));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), false, QStringLiteral("pause over")));
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
+    QCOMPARE_NE(status->property("text").toString(), waiting);
 
     stopUI();
 }
