@@ -167,7 +167,7 @@ qint64 BluetoothLink::bytesToWrite() const
 void BluetoothLink::_writeBytes(const QByteArray& bytes)
 {
     if (_worker && _workerReady) {
-        (void) QMetaObject::invokeMethod(_worker.data(), "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
+        _worker->postData(bytes);
     }
 }
 

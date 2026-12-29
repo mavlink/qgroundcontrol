@@ -105,11 +105,6 @@ void BluetoothBleWorker::onDisconnectLink()
     }
 }
 
-void BluetoothBleWorker::onWriteData(const QByteArray& data)
-{
-    _writeBleData(data);
-}
-
 void BluetoothBleWorker::onServiceDiscoveryTimeout()
 {
     if (_controller) {
@@ -188,7 +183,7 @@ void BluetoothBleWorker::_recreateBleController()
     _setupBleController();
 }
 
-void BluetoothBleWorker::_writeBleData(const QByteArray& data)
+void BluetoothBleWorker::onWriteData(const QByteArray& data)
 {
     if (!_writeCharacteristic.isValid()) {
         emit errorOccurred(tr("Write characteristic is not valid"));
@@ -200,6 +195,13 @@ void BluetoothBleWorker::_writeBleData(const QByteArray& data)
         return;
     }
 
+    if (_enqueueBleWrite(data) && !_bleWriteInProgress) {
+        _processNextBleWrite();
+    }
+}
+
+bool BluetoothBleWorker::_enqueueBleWrite(const QByteArray& data)
+{
     // ATT MTU payload is (MTU - 3)
     const int effectiveMtu = (_mtu > 3) ? (_mtu - 3) : BLE_MIN_PACKET_SIZE;
     const int packetSize = qBound(BLE_MIN_PACKET_SIZE, effectiveMtu, BLE_MAX_PACKET_SIZE);
@@ -211,11 +213,10 @@ void BluetoothBleWorker::_writeBleData(const QByteArray& data)
                                    << (useWriteWithoutResponse ? "WriteNoResponse" : "WriteWithResponse");
 
     // Queue all chunks and pace writes through _processNextBleWrite
-    const int chunksNeeded = (data.size() + packetSize - 1) / packetSize;
-    if (_bleWriteQueue.size() + chunksNeeded > MAX_BLE_QUEUE_SIZE) {
-        qCWarning(BluetoothBleWorkerLog) << "BLE write queue full:" << _bleWriteQueue.size() << "chunks queued";
+    if (_bytesToWrite + data.size() > MAX_BLE_QUEUE_BYTES) {
+        qCWarning(BluetoothBleWorkerLog) << "BLE write queue full:" << _bytesToWrite.load() << "bytes queued";
         emit errorOccurred(tr("Write queue full, dropping data"));
-        return;
+        return false;
     }
 
     _currentBleWrite = data;
@@ -223,10 +224,7 @@ void BluetoothBleWorker::_writeBleData(const QByteArray& data)
         _bleWriteQueue.enqueue(data.mid(i, packetSize));
     }
     _bytesToWrite += data.size();
-
-    if (!_bleWriteInProgress) {
-        _processNextBleWrite();
-    }
+    return true;
 }
 
 void BluetoothBleWorker::_processNextBleWrite()

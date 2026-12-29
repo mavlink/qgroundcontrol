@@ -20,8 +20,11 @@ public:
 
     bool isConnected() const;
 
-    /// Data accepted but not yet passed on to the device. Thread safe.
-    qint64 bytesToWrite() const { return _bytesToWrite; }
+    /// Runs writeData() on the worker's thread. Thread safe.
+    void postData(const QByteArray& data);
+
+    /// Data posted or accepted but not yet passed on to the device. Thread safe.
+    qint64 bytesToWrite() const { return _postedBytes + _bytesToWrite; }
 
     static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
@@ -74,6 +77,8 @@ protected:
     std::atomic<bool> _intentionalDisconnect{false};
     std::atomic<bool> _connected{false};
     std::atomic<qint64> _bytesToWrite{0};
+    /// Counted from the call to postData(), so that the sender of a burst sees what it sent before.
+    std::atomic<qint64> _postedBytes{0};
 
     static constexpr int SERVICE_DISCOVERY_TIMEOUT_MS = 30000;
 };
