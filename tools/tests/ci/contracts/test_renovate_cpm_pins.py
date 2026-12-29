@@ -12,7 +12,6 @@ UNTRACKED = {
     "emil-e/rapidcheck": "commit",
     "FalsinSoft/QtAndroidTools": "commit",
     "mdqinc/SDL_GameControllerDB": "commit",
-    "mapbox/earcut.hpp": "commit",
     "2gis/qtandroidextensions": "tag without a version",
     "tristanpenman/valijson": "held at 1.1.0 for the reason given at its CPMAddPackage call",
 }
