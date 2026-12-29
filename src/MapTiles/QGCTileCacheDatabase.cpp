@@ -1045,20 +1045,29 @@ void QGCTileCacheDatabase::adoptTilesWithoutSource(const QHash<int, QString>& so
         return;
     }
 
+    // The range lets the queries use the index of the hashes
+    const QString withoutSource = QStringLiteral("%1.hash >= :first AND %1.hash < :end AND LENGTH(%1.hash) = :length");
+    const QStringList statements = {
+        // Where the cache has a tile of this source already, that one stays, and is of the sets of the other as well
+        QStringLiteral("INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT kept.tileID, SetTiles.setID FROM Tiles "
+                       "INNER JOIN Tiles AS kept ON kept.hash = Tiles.hash || :suffix INNER JOIN SetTiles ON SetTiles.tileID = Tiles.tileID WHERE ") +
+            withoutSource.arg(QStringLiteral("Tiles")),
+        QStringLiteral("DELETE FROM Tiles WHERE EXISTS (SELECT 1 FROM Tiles AS kept WHERE kept.hash = Tiles.hash || :suffix) AND ") + withoutSource.arg(QStringLiteral("Tiles")),
+        QStringLiteral("UPDATE Tiles SET hash = hash || :suffix WHERE ") + withoutSource.arg(QStringLiteral("Tiles")),
+        QStringLiteral("UPDATE OR IGNORE TilesDownload SET hash = hash || :suffix WHERE ") + withoutSource.arg(QStringLiteral("TilesDownload")),
+    };
+    const auto firstHash = [](int cacheId) { return QStringLiteral("%1").arg(cacheId, UrlFactory::kHashCacheIdDigits, 10, QLatin1Char('0')); };
     QSqlQuery query(_database());
     for (auto it = sourceSuffixes.cbegin(); it != sourceSuffixes.cend(); ++it) {
-        // The range lets the query use the index of the hashes
-        const auto firstHash = [](int cacheId) { return QStringLiteral("%1").arg(cacheId, UrlFactory::kHashCacheIdDigits, 10, QLatin1Char('0')); };
-        for (const QString& table : {QStringLiteral("Tiles"), QStringLiteral("TilesDownload")}) {
-            // A tile that the cache has of this source already stays as it is
-            if (!query.prepare(QStringLiteral("UPDATE OR IGNORE %1 SET hash = hash || ? WHERE hash >= ? AND hash < ? AND LENGTH(hash) = ?").arg(table))) {
+        for (const QString& statement : statements) {
+            if (!query.prepare(statement)) {
                 qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare adoptTilesWithoutSource:" << query.lastError().text();
                 return;
             }
-            query.addBindValue(it.value());
-            query.addBindValue(firstHash(it.key()));
-            query.addBindValue(firstHash(it.key() + 1));
-            query.addBindValue(UrlFactory::kHashLengthWithoutSource);
+            query.bindValue(QStringLiteral(":suffix"), it.value());
+            query.bindValue(QStringLiteral(":first"), firstHash(it.key()));
+            query.bindValue(QStringLiteral(":end"), firstHash(it.key() + 1));
+            query.bindValue(QStringLiteral(":length"), UrlFactory::kHashLengthWithoutSource);
             if (!query.exec()) {
                 qCWarning(QGCTileCacheDatabaseLog) << "Failed to give tiles a source:" << query.lastError().text();
                 return;

@@ -1404,6 +1404,11 @@ void QGCTileCacheDatabaseTest::_testTilesWithoutSourceGetOne()
     const auto setID = db->createTileSet(QStringLiteral("Custom Set"), custom, 37.0, -122.0, 36.0, -121.0, 5, 5, custom, 1);
     QVERIFY(setID.has_value());
 
+    // And one imported from an earlier version, of a tile that this one has as well
+    const auto importedID = db->createTileSet(QStringLiteral("Imported Set"), custom, 37.0, -122.0, 36.0, -121.0, 5, 5, custom, 1);
+    QVERIFY(importedID.has_value());
+    QVERIFY(db->saveTile(hash(2, QString()), QStringLiteral("png"), "old 2", custom, *importedID));
+
     // At every start
     const QHash<int, QString> suffixes = {{UrlFactory::cacheIdFromProviderType(custom), suffix}};
     db->adoptTilesWithoutSource(suffixes);
@@ -1415,10 +1420,21 @@ void QGCTileCacheDatabaseTest::_testTilesWithoutSourceGetOne()
     };
     QCOMPARE(image(hash(1, suffix)), QByteArray("old 1"));
     QCOMPARE(image(hash(2, suffix)), QByteArray("new 2"));
+    QVERIFY(image(hash(2, QString())).isEmpty());
+    QCOMPARE(db->computeSetTotals(*importedID, false, 1, custom).savedTileCount, 1U);
     QCOMPARE(image(bingHash), QByteArray("bing"));
     const QList<QGCTile> queued = db->getTileDownloadList(*setID, 10);
     QCOMPARE(queued.size(), 1);
     QVERIFY(queued.constFirst().hash.endsWith(suffix));
+
+    // The tile that both have is the imported set's too: it stays when the tiles of the default set go
+    for (const TileSetRecord& set : db->getTileSets()) {
+        if (set.defaultSet) {
+            QVERIFY(db->deleteTileSet(set.setID));
+        }
+    }
+    QVERIFY(image(hash(1, suffix)).isEmpty());
+    QCOMPARE(image(hash(2, suffix)), QByteArray("new 2"));
 }
 
 void QGCTileCacheDatabaseTest::_testDeleteBingNoTileTiles()
