@@ -506,6 +506,35 @@ class TestChangedIncludePath:
         harness.run(tree, extra_args=args)
         assert harness.stats()[-1] == "miss"
 
+    @pytest.mark.parametrize(
+        ("old", "new", "expected"),
+        [
+            pytest.param([], ["fw/Foo"], "miss", id="finds-the-header"),
+            pytest.param([], ["fw/Bar"], "miss", id="finds-it-in-a-sibling-framework"),
+            pytest.param([], ["other/Bar"], "hit-include-path", id="finds-nothing"),
+            pytest.param(
+                ["fw/Foo"], ["fw/Foo", "fw/Bar"], "hit-include-path", id="searched-already"
+            ),
+            pytest.param(
+                ["dir", "fw/Foo"], ["fw/Bar", "dir", "fw/Foo"], "miss", id="searched-earlier"
+            ),
+        ],
+    )
+    def test_macos_framework_directories(
+        self, harness: Harness, old: list[str], new: list[str], expected: str
+    ) -> None:
+        """-I<dir>/X.framework makes moc search every framework in <dir>."""
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", True)
+        harness.input.write_text("#include <Foo/Late.h>\n")
+        header = harness.root / "fw" / "Foo.framework" / "Headers" / "Late.h"
+        header.parent.mkdir(parents=True)
+        header.write_text("")
+
+        def args(names: list[str]) -> tuple[str, ...]:
+            return tuple(f"-I{harness.root}/{n}{'.framework' if '/' in n else ''}" for n in names)
+
+        assert self._run(harness, args(old), args(new)) == ["miss", expected]
+
     def test_report_counts_the_reuse_as_a_hit(
         self, harness: Harness, capsys: pytest.CaptureFixture[str]
     ) -> None:

@@ -19,6 +19,9 @@ from pathlib import Path
 # where they are needed: a hit never needs them, and the imports are a
 # measurable share of a hit's runtime.
 
+# moc looks up frameworks only on macOS hosts.
+_HOST_IS_MACOS = sys.platform == "darwin"
+
 # Options whose value is a separate following argument.
 _VALUE_OPTS = {
     "-o",
@@ -558,11 +561,41 @@ def _validated_deps(manifest: Path) -> tuple[list[str] | None, tuple[str, str]]:
     return deps, ("", "")
 
 
+# Ends an include directory whose frameworks moc searches, instead of the directory itself.
+_FRAMEWORKS = "/*.framework"
+
+
+def _searched_dirs(args: list[str]) -> list[str]:
+    """args with -I<dir>/X.framework as what it means to moc on macOS: search all frameworks in <dir>.
+
+    Only the first of several such arguments for one <dir> is kept, because it finds all there is.
+    """
+    if not _HOST_IS_MACOS:
+        return args
+    searched: list[str] = []
+    for arg in args:
+        if arg.startswith("-I") and arg.endswith(".framework"):
+            arg = os.path.dirname(arg) + _FRAMEWORKS
+            if arg in searched:
+                continue
+        searched.append(arg)
+    return searched
+
+
+def _candidate(directory: str, name: str) -> str:
+    """The file moc looks for to find name in one of the _changed_include_dirs."""
+    if not directory.endswith(_FRAMEWORKS):
+        return f"{directory}/{name}"
+    framework, _, header = name.partition("/")
+    return f"{directory.removesuffix(_FRAMEWORKS)}/{framework}.framework/Headers/{header}"
+
+
 def _changed_include_dirs(old: list[str], new: list[str]) -> list[str] | None:
     """The -I directories in only one of two keys, or None when the keys differ otherwise.
 
     The order of the arguments both keys have must match too, frameworks (-F) included.
     """
+    old, new = _searched_dirs(old), _searched_dirs(new)
     changed = {a for a in {*old} ^ {*new} if a.startswith("-I") and len(a) > 2}
     if [a for a in old if a not in changed] != [a for a in new if a not in changed]:
         return None
@@ -609,7 +642,7 @@ def _find_equivalent(
             continue
         with contextlib.suppress(OSError, ValueError):
             names = _looked_up_names([*sources, *deps])
-            if not any(os.path.isfile(f"{d}/{name}") for d in dirs for name in names):
+            if not any(os.path.isfile(_candidate(d, name)) for d in dirs for name in names):
                 return entry, deps
     return None
 
