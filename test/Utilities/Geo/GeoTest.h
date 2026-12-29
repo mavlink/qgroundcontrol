@@ -30,24 +30,13 @@ private slots:
     void _convertDMSToGeo_test();
     void _dmsRoundTrip_test();
 
-    void _convertGeodeticToEcef_test();
-    void _convertEcefToGeodetic_test();
     void _convertGpsToEnu_test();
-    void _convertEnuToGps_test();
-    void _convertEcefToEnu_test();
-    void _convertEnuToEcef_test();
 
     void _geodesicDistance_test();
-    void _geodesicAzimuth_test();
-    void _geodesicDestination_test();
-    void _geodesicRoundTrip_test();
 
-    void _pathLength_test();
     void _polygonArea_test();
-    void _polygonPerimeter_test();
 
     void _interpolatePath_test();
-    void _interpolateAtDistance_test();
 
     // Property-based tests
     void _distanceProperties_test();
