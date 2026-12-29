@@ -61,10 +61,10 @@ GeoMapView {
 
     function handleChanges() {
         if (isMapInteractive && _addNewSetViewObject) {
-            var xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
-            var yr = Math.round(_map.height) - 1 // Must be within boundaries of visible map
-            var c0 = _map.toCoordinate(Qt.point(0, 0), false /* clipToViewPort */)
-            var c1 = _map.toCoordinate(Qt.point(xr, yr), false /* clipToViewPort */)
+            const xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
+            const yr = Math.round(_map.height) - 1 // Must be within boundaries of visible map
+            const c0 = _map.toCoordinate(Qt.point(0, 0), false /* clipToViewPort */)
+            const c1 = _map.toCoordinate(Qt.point(xr, yr), false /* clipToViewPort */)
             // Zoomed all the way out, a corner can miss the mercator world entirely (sky pick)
             if (!c0.isValid || !c1.isValid) {
                 return
@@ -89,21 +89,21 @@ GeoMapView {
                 mapType = tileSet.mapTypeStr
             }
             //-- Delineate Set Region
-            var x0 = tileSet.topleftLon
-            var x1 = tileSet.bottomRightLon
-            var y0 = tileSet.topleftLat
-            var y1 = tileSet.bottomRightLat
+            const x0 = tileSet.topleftLon
+            const x1 = tileSet.bottomRightLon
+            const y0 = tileSet.topleftLat
+            const y1 = tileSet.bottomRightLat
             // The outline is drawn with each edge unwrapped the short way around the world (see
             // DrapedPolygonGeometry.worldRing): midpoints keep the north and south edges of a set
             // 180 degrees or wider on its own region instead of the complementary strip
-            var spanEast = ((x1 - x0) % 360 + 360) % 360
+            let spanEast = ((x1 - x0) % 360 + 360) % 360
             if (spanEast === 0 && x1 !== x0) {
                 spanEast = 360  // a full-world set, not an empty one
             }
-            var segments = Math.floor(spanEast / 180) + 1
-            var ring = [QtPositioning.coordinate(y0, x0)]
-            for (var i = 1; i < segments; i++) {
-                var xNorth = x0 + (spanEast * i) / segments
+            const segments = Math.floor(spanEast / 180) + 1
+            const ring = [QtPositioning.coordinate(y0, x0)]
+            for (let i = 1; i < segments; i++) {
+                let xNorth = x0 + (spanEast * i) / segments
                 if (xNorth > 180) {
                     xNorth -= 360
                 }
@@ -111,8 +111,8 @@ GeoMapView {
             }
             ring.push(QtPositioning.coordinate(y0, x1))
             ring.push(QtPositioning.coordinate(y1, x1))
-            for (i = segments - 1; i >= 1; i--) {
-                var xSouth = x0 + (spanEast * i) / segments
+            for (let i = segments - 1; i >= 1; i--) {
+                let xSouth = x0 + (spanEast * i) / segments
                 if (xSouth > 180) {
                     xSouth -= 360
                 }
@@ -528,7 +528,7 @@ GeoMapView {
                                     mapType = textAt(index)
                                 }
                                 Component.onCompleted: {
-                                    var index = mapCombo.find(mapType)
+                                    const index = mapCombo.find(mapType)
                                     if (index === -1) {
                                         console.warn("Active map name not in combo", mapType)
                                     } else {
