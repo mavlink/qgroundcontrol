@@ -27,6 +27,7 @@
 #include "FlightPathSegment.h"
 #include "GeoMapCamera.h"
 #include "LandingComplexItem.h"
+#include "MapPositionTracker.h"
 #include "MissionController.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
@@ -66,6 +67,15 @@ constexpr qreal kHomeMarkerHeadFractionY = 0.25;
 PlanViewSettings* planViewSettings()
 {
     return SettingsManager::instance()->planViewSettings();
+}
+
+void addMarkerDragColumns()
+{
+    QTest::addColumn<QString>("marker");
+    QTest::addColumn<bool>("dragCurrentItem");
+    QTest::addColumn<QString>("tab");
+    QTest::addColumn<int>("modifier");
+    QTest::addColumn<bool>("vehicleHome");
 }
 
 QList<QQuickItem*> findGeoMapWaypointMarkers(QQuickItem* parent)
@@ -212,24 +222,32 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
 
 void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
 {
-    QTest::addColumn<QString>("marker");
-    QTest::addColumn<bool>("dragCurrentItem");
-    QTest::addColumn<QString>("tab");
-    QTest::addColumn<int>("modifier");
-    QTest::addColumn<bool>("vehicleHome");
+    addMarkerDragColumns();
 
     QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     QTest::newRow("other item pans the map") << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     QTest::newRow("current item off the mission layer pans the map") << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier) << false;
     QTest::newRow("shift drag of the current item orbits the map") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier) << false;
     QTest::newRow("control drag of the current item looks around") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier) << false;
+    // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
+    QTest::newRow("selected takeoff without a coordinate moves the launch position")
+        << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
+    QTest::newRow("vehicle-linked takeoff pans the map") << QStringLiteral("linkedTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << true;
+}
+
+void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
+{
+    _dragMarker(/*homeMarker=*/false);
+}
+
+void PlanGeoMapUITest::_testGeoMapHomeMarkerDrag_data()
+{
+    addMarkerDragColumns();
+
     QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     QTest::newRow("unselected home pans the map") << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     // Home is placed on the Plan tab, where no item is selected on the map
     QTest::newRow("home on the plan layer moves") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier) << false;
-    // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
-    QTest::newRow("selected takeoff without a coordinate moves the launch position")
-        << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     // A fixed wing takeoff is its climb out point, away from the launch position that the home marker shows
     QTest::newRow("home moves while a takeoff away from it is selected")
         << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
@@ -237,10 +255,14 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
     QTest::newRow("home under the selected takeoff pans the map") << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     QTest::newRow("vehicle home on plan layer pans the map") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier) << true;
     QTest::newRow("vehicle home selected on mission layer pans the map") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier) << true;
-    QTest::newRow("vehicle-linked takeoff pans the map") << QStringLiteral("linkedTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << true;
 }
 
-void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
+void PlanGeoMapUITest::_testGeoMapHomeMarkerDrag()
+{
+    _dragMarker(/*homeMarker=*/true);
+}
+
+void PlanGeoMapUITest::_dragMarker(bool homeMarker)
 {
     QFETCH(QString, marker);
     QFETCH(bool, dragCurrentItem);
@@ -252,7 +274,6 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     const bool homeUnderTakeoff = marker == QStringLiteral("homeUnderTakeoff");
     // The home marker is dragged while the takeoff is the selected item
     const bool takeoffSelected = homeAwayFromTakeoff || homeUnderTakeoff;
-    const bool homeMarker = (marker == QStringLiteral("home")) || takeoffSelected;
     const bool launchTakeoff = marker == QStringLiteral("launchTakeoff");
     const bool linkedTakeoff = marker == QStringLiteral("linkedTakeoff");
     const bool homeOnPlanLayer = homeMarker && (tab == QStringLiteral("plan"));
@@ -310,17 +331,13 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
-        QVariant screenPoint;
-        const bool projected =
-            QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
-        return projected ? map->mapToScene(screenPoint.toPointF()).toPoint() : QPoint(-1, -1);
-    };
+    const auto windowPoint = [map](const QGeoCoordinate& coordinate) { return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint(); };
 
-    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it. The answer for
-    // the home position just set comes first: it would replace this altitude, which the other altitudes build on.
+    // Request terrain before the debounce timer fires. Its answer would overwrite the altitude used to detect a reset during the drag.
     constexpr double homeAltitudeBefore = 123.0;
     auto* const homeItem = controller->visualItems()->value<VisualMissionItem*>(0);
+    QVERIFY(homeItem);
+    QVERIFY(QMetaObject::invokeMethod(homeItem, "_reallyUpdateTerrainAltitude"));
     QVERIFY(waitForCondition([&] { return !qIsNaN(homeItem->terrainAltitude()); }, TestTimeout::mediumMs(), QStringLiteral("terrain altitude of home")));
     auto* const homeAltitudeFact = homeItem->property("plannedHomePositionAltitude").value<Fact*>();
     QVERIFY(homeAltitudeFact);
@@ -328,6 +345,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
 
     Vehicle* const vehicle = _planMasterController()->managerVehicle();
+    QVERIFY(vehicle);
     const auto underwayGuard = qScopeGuard([vehicle, vehicleHome] {
         if (vehicleHome) {
             vehicle->_setUnderway(false);
@@ -340,6 +358,9 @@ void PlanGeoMapUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         QVERIFY(controller->homePositionFromVehicle());
     }
 
+    if (!homeMarker) {
+        QVERIFY_TRUE_WAIT(!geoMapMarkerLabelText(map, target).isEmpty(), TestTimeout::mediumMs());
+    }
     const QGeoCoordinate before = markerCoordinate();
     const double altitudeBefore = target->property("amslEntryAlt").toDouble();
     const QPoint start = windowPoint(before);
@@ -755,9 +776,7 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
 
         auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
         QVERIFY2(camera, "GeoMapCamera not found");
-        camera->setMode(GeoMapCamera::Mode::Mode3D);
-        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D tilt")),
-                 "The camera did not tilt into 3D");
+        QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
         QVERIFY2(waitForCondition(indicatorVisible, TestTimeout::mediumMs(), QStringLiteral("split indicator shown in 3D")),
                  "The split indicator is not shown on a climb that is long on screen in 3D");
 
@@ -866,9 +885,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
     QVERIFY(surfaceModel->setProperty("debugHills", true));
     QVERIFY(map->setProperty("zoomLevel", 17.0));
     QVERIFY(map->setProperty("center", QVariant::fromValue(targetCoordinate())));
-    camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-             "The camera did not finish the transition to 3D");
+    QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
 
     const auto markerPoint = [&]() {
         QQuickItem* const marker = findMarker();
@@ -1153,9 +1170,7 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
         QObject* const node = item->property("node3D").value<QObject*>();
         return node ? node->property("opacity").toReal() : qQNaN();
     };
-    camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-             "The camera did not finish the transition to 3D");
+    QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
     // The crossfade settles on 1 asymptotically
     const auto allMarkersAt = [&](double opacity) {
         const auto markers = findGeoMapWaypointMarkers(map);
@@ -1218,21 +1233,18 @@ void PlanGeoMapUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
 void PlanGeoMapUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [this](QPointer<MockLink>, Vehicle* vehicle) {
+                    [this](QPointer<MockLink>, Vehicle*) {
                         QVERIFY_NO_FAILURE(_openPlanView());
 
                         const auto [map, camera] = planViewGeoMap();
                         QVERIFY_NO_FAILURE();
-                        QObject* const tracker = map->property("positionTracker").value<QObject*>();
+                        auto* const tracker = waitForMapVehiclePosition(map);
                         QVERIFY(tracker);
-                        QVERIFY2(waitForCondition(
-                                     [&] { return tracker->property("firstVehiclePositionReceived").toBool(); }, TestTimeout::mediumMs(), QStringLiteral("first vehicle position")),
-                                 "The map never took the vehicle position");
 
                         // Editing the plan away from the vehicle: the map stays where the user put it
-                        QSignalSpy recenterSpy(tracker, SIGNAL(recenterVehicleTo(QPointF)));
+                        QSignalSpy recenterSpy(tracker, &MapPositionTracker::recenterVehicleTo);
                         QVERIFY(recenterSpy.isValid());
-                        QGeoCoordinate away = vehicle->coordinate();
+                        QGeoCoordinate away = tracker->vehicleCoordinate();
                         away.setLatitude(away.latitude() + 0.5);
                         camera->setCenter(away);
                         QVERIFY2(!recenterSpy.wait(2000), "The Plan map was recentered on the vehicle that left the viewport");
@@ -1285,9 +1297,7 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
 
     const auto [map, camera] = planViewGeoMap();
     QVERIFY_NO_FAILURE();
-    camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-             "The camera did not finish the transition to 3D");
+    QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
 
     // The landing pattern's markers show the sequence numbers of its items; the fence and rally labels show none
     const auto labelsAt = [&](double opacity) {

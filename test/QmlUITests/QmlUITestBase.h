@@ -14,6 +14,7 @@
 #include "UnitTest.h"
 
 class GeoMapCamera;
+class MapPositionTracker;
 class MockLink;
 class QQmlApplicationEngine;
 class QQuickItem;
@@ -112,6 +113,9 @@ protected:
     /// The GeoMap of the Fly or Plan view once it shows. Fails the test if it doesn't: call QVERIFY_NO_FAILURE().
     FlyViewGeoMap flyViewGeoMap();
     PlanViewGeoMap planViewGeoMap();
+
+    /// Waits for the GeoMap's initial vehicle centering and zoom before a test positions the camera or starts a gesture.
+    static MapPositionTracker* waitForMapVehiclePosition(QQuickItem* map);
 
     /// Finds a visible QQuickItem by objectName in the visual tree, polling with
     /// 50ms intervals up to timeoutMs. Returns nullptr if not found within the timeout.

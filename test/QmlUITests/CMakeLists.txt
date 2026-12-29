@@ -117,10 +117,10 @@ add_qgc_test_suites(LogViewerMapUITest LABELS Integration NoSanitizer TIMEOUT 12
 # Runs rows on the GeoMap Plan map, so it needs the same RHI environment
 add_qgc_test_suites(PlanViewUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 180 ${_quick3d_env_mod})
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit
+add_qgc_test_suites(PlanGeoMapUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 SHARDS 4 ${_viewer3d_env_mod})
 add_qgc_test_suites(
     PlanComplexItemUITest
     PlanFenceUITest
-    PlanGeoMapUITest
     PlanPanelUITest
     LABELS Integration MissionManager NoSanitizer StockUI
     TIMEOUT 180

@@ -30,6 +30,7 @@
 #include "FlyViewSettings.h"
 #include "GeoMapCamera.h"
 #include "MAVLinkProtocol.h"
+#include "MapPositionTracker.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "PlanViewSettings.h"
@@ -40,11 +41,6 @@
 #include "QGroundControlQmlGlobal.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
-
-// Bounded real-time window for render/GC/deferred-delete settle drains during UI teardown.
-// These have no observable completion condition in offscreen mode (the render loop never
-// self-pumps), so we drain events for a fixed, minimal interval instead.
-static constexpr int kSettleDrainMs = 100;
 
 namespace {
 
@@ -263,14 +259,8 @@ void QmlUITestBase::stopUI()
             _window->hide();
         }
         (void) QTest::qWaitFor([this] { return !_window->isVisible(); }, TestTimeout::shortMs());
-        // No observable post-close condition: this is a bounded render/deferred-delete settle
-        // drain (offscreen render loop never self-pumps). Drain real-time so queued
-        // deleteLater()/timer events fire before the window is deleted.
-        QElapsedTimer settle;
-        settle.start();
-        while (settle.elapsed() < kSettleDrainMs) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        }
+        // Deliver close handlers and their deferred deletes while the window and engine are still alive.
+        settleEventLoopForCleanup();
 
         // Async incubation rides QQuickWindow's render-loop controller, which never
         // pumps in offscreen mode, so pending incubators stall mid-creation and the
@@ -308,16 +298,9 @@ void QmlUITestBase::_destroyUIEngine()
         return;
     }
 
-    // Force GC and event processing so QML releases references to C++ singletons
-    // (e.g. SettingsFacts) before the engine is destroyed.  Without this,
-    // QQmlData attached to those objects fires stale binding updates during
-    // Q_APPLICATION_STATIC teardown and crashes. No observable condition: bounded settle drain.
-    QElapsedTimer gcSettle;
-    gcSettle.start();
-    while (gcSettle.elapsed() < kSettleDrainMs) {
-        _engine->collectGarbage();
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-    }
+    // Release bindings to C++ singletons before engine destruction so they cannot fire during application teardown.
+    _engine->collectGarbage();
+    settleEventLoopForCleanup();
     _engine->clearComponentCache();
     QCoreApplication::processEvents();
 
@@ -520,6 +503,17 @@ QmlUITestBase::PlanViewGeoMap QmlUITestBase::planViewGeoMap()
         QTest::qFail(geoMap.map ? "Plan view has no GeoMapCamera" : "planView_map not visible", __FILE__, __LINE__);
     }
     return geoMap;
+}
+
+MapPositionTracker* QmlUITestBase::waitForMapVehiclePosition(QQuickItem* map)
+{
+    auto* const tracker = map->findChild<MapPositionTracker*>();
+    // A mission download can set the first-position flag before the vehicle reports a coordinate.
+    const auto hasPosition = [tracker] { return tracker->firstVehiclePositionReceived() && tracker->vehicleCoordinate().isValid(); };
+    if (!tracker || !waitForCondition(hasPosition, TestTimeout::longMs(), QStringLiteral("first vehicle position on the map"))) {
+        return nullptr;
+    }
+    return tracker;
 }
 
 QQuickItem* QmlUITestBase::findVisibleItemScrolled(const QString& objectName, const QString& flickableObjectName)

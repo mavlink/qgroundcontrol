@@ -927,9 +927,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     QVERIFY_NO_FAILURE(_setSquareStructurePolygon(structureScan));
     const double terrainHeight = surface->terrainHeightAt(structureScan->coordinate());
     homeAltitudeFact->setRawValue(terrainHeight);
-    camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-             "The camera did not finish the transition to 3D");
+    QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
     QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, TestTimeout::mediumMs(), QStringLiteral("direction arrows")),
              qPrintable(QStringLiteral("%1 direction arrows on a scan above the terrain").arg(shownChevrons())));
 
