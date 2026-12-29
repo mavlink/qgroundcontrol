@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include <QtCore/QByteArrayView>
@@ -50,6 +51,10 @@ struct [[nodiscard]] GPSReadResult
     GPSReadStatus status = GPSReadStatus::TimedOut;
     int bytesRead = 0;
     QString detail = {};
+    /// Monotonic receipt in the driver's clock domain. Absent for transports with no buffering clock.
+    std::optional<uint64_t> receivedAtUs{};
+    /// The bytes start a new stream after a sender change or loss of buffered input.
+    bool discontinuity = false;
 };
 
 struct [[nodiscard]] GPSWriteResult

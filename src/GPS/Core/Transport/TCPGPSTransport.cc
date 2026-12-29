@@ -43,6 +43,7 @@ GPSOpenResult TCPGPSTransport::open()
     const QDeadlineTimer connectDeadline(CONNECT_TIMEOUT);
     _socket = std::make_unique<QTcpSocket>();
     _socket->setReadBufferSize(READ_BUFFER_BYTES);
+    trackInput(_socket.get());
     // The receiver is a device on a local network, which the system proxy for internet traffic may not reach.
     _socket->setProxy(QNetworkProxy::NoProxy);
     _socket->connectToHost(_host, _port);

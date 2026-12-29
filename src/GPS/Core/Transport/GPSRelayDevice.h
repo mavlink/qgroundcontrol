@@ -10,6 +10,7 @@
 #include <QtCore/QString>
 
 #include "GPSTransport.h"
+#include "ReadTimestamp.h"
 
 /// What a link received and its session has yet to read, at most GPSTransport::READ_BUFFER_BYTES. The link stores it
 /// here at once instead of sending it with an event, as events pile up without limit while the session's thread stalls.
@@ -19,9 +20,9 @@ class GPSRelayInput
 public:
     /// Input that does not fit ends the stream, as a decoder must not read on past a gap.
     /// @return whether to call GPSRelayDevice::linkReceived(), which one call does for all input until the next read.
-    [[nodiscard]] bool append(QByteArrayView bytes);
+    [[nodiscard]] bool append(QByteArrayView bytes, quint64 receivedAtUs = ReadTimestamp::nowUs());
     /// Takes up to @a maxSize bytes. @return how many.
-    qint64 take(char* data, qint64 maxSize);
+    qint64 take(char* data, qint64 maxSize, quint64& receivedAtUs);
     /// Drops the input, and all that is still to come.
     void close();
 
@@ -32,6 +33,7 @@ public:
 private:
     mutable QMutex _mutex;
     QByteArray _bytes;
+    ReadTimestampQueue _receipts;
     bool _overflowed = false;
     bool _closed = false;
 };
@@ -39,7 +41,7 @@ private:
 /// A receiver link that an object on another thread serves, as the session's own device. The two sides exchange signals
 /// and the input(): the link's object connects to the ones here and to the link*() slots, both before the session
 /// starts. Closed or destroyed, the device ends the session's side.
-class GPSRelayDevice final : public QIODevice
+class GPSRelayDevice final : public QIODevice, public ReadTimestamp
 {
     Q_OBJECT
 
@@ -74,6 +76,7 @@ public:
     void setWriteDeadline(QDeadlineTimer deadline) { _writeDeadline = deadline; }
 
     bool isSequential() const override { return true; }
+    quint64 lastReadTimestampUs() const override { return _lastReadUs; }
 
     qint64 bytesAvailable() const override { return _input->size() + QIODevice::bytesAvailable(); }
 
@@ -114,6 +117,7 @@ private:
     const std::shared_ptr<GPSRelayInput> _input = std::make_shared<GPSRelayInput>();
     QDeadlineTimer _writeDeadline{QDeadlineTimer::Forever};
     qint64 _unconfirmed = 0;
+    quint64 _lastReadUs = 0;
     QString _endReason;
     GPSOpenStatus _openFailure = GPSOpenStatus::Error;
     bool _closeRequested = false;

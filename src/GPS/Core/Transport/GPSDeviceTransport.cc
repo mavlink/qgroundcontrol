@@ -30,11 +30,7 @@ GPSReadResult GPSDeviceTransport::read(std::span<uint8_t> buffer, std::chrono::m
         }
         return fatalError() ? readFailure() : GPSReadResult{GPSReadStatus::TimedOut};
     }
-    const qint64 count = take(buffer);
-    if (count < 0) {
-        return {GPSReadStatus::Error, 0, readFailure().detail};
-    }
-    return {GPSReadStatus::Data, static_cast<int>(count)};
+    return take(buffer);
 }
 
 bool GPSDeviceTransport::queueCorrection(QByteArrayView bytes)
@@ -60,9 +56,20 @@ bool GPSDeviceTransport::waitReadable(QDeadlineTimer deadline)
     return buffered() || waitForDevice(buffered, deadline) || (!isCancelled() && buffered());
 }
 
-qint64 GPSDeviceTransport::take(std::span<uint8_t> buffer)
+void GPSDeviceTransport::trackInput(QIODevice* io)
 {
-    return device()->read(reinterpret_cast<char*>(buffer.data()), static_cast<qint64>(buffer.size()));
+    _receipts.clear();
+    QObject::connect(io, &QIODevice::readyRead, io, [this, io]() { _receipts.record(io->bytesAvailable()); });
+}
+
+GPSReadResult GPSDeviceTransport::take(std::span<uint8_t> buffer)
+{
+    QIODevice* const io = device();
+    const qint64 count = io->read(reinterpret_cast<char*>(buffer.data()), _receipts.readSize(static_cast<qint64>(buffer.size())));
+    if (count < 0) {
+        return {GPSReadStatus::Error, 0, readFailure().detail};
+    }
+    return {.status = GPSReadStatus::Data, .bytesRead = static_cast<int>(count), .receivedAtUs = ReadTimestamp::from(io, _receipts.consume(count))};
 }
 
 GPSReadResult GPSDeviceTransport::readFailure() const

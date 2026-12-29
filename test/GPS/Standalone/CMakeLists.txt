@@ -33,7 +33,9 @@ foreach(
     Utilities/Logging/Category
     Utilities/Math
     Utilities/Timing
+    Utilities/IO
     Utilities/Network/Client
+    Utilities/Network/IO
     Utilities/Parsing/Wire
     GPS/Core
     GPS/NTRIP/HTTP

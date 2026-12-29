@@ -9,6 +9,7 @@
 #include <QtNetwork/QUdpSocket>
 
 #include "QGCLoggingCategory.h"
+#include "UdpPeer.h"
 
 QGC_LOGGING_CATEGORY(UDPGPSTransportLog, "GPS.Transport.UDPGPSTransport")
 
@@ -40,12 +41,31 @@ bool UDPGPSTransport::fatalError() const
     return !_socket || _socket->state() != QAbstractSocket::BoundState;
 }
 
-void UDPGPSTransport::_receivePending()
+QIODevice* UDPGPSTransport::device() const
 {
-    while (_socket && _socket->hasPendingDatagrams()) {
+    return _socket.get();
+}
+
+bool UDPGPSTransport::waitReadable(QDeadlineTimer deadline)
+{
+    if (!_pending.isEmpty()) {
+        return !isCancelled();
+    }
+    // Empty and unselected datagrams count against the same budget, even across socket wakeups.
+    UdpDrainBudget budget;
+    const auto available = [this]() { return _socket->hasPendingDatagrams(); };
+    while (budget.available() && !isCancelled()) {
+        if (!available() && (!_pending.isEmpty() || !waitForDevice(available, deadline))) {
+            break;
+        }
         const QNetworkDatagram datagram = _socket->receiveDatagram();
         if (!datagram.isValid()) {
             break;
+        }
+        const QByteArray data = datagram.data();
+        budget.consume(data.size());
+        if (data.isEmpty()) {
+            continue;
         }
         // The dual-stack socket may report an IPv4 sender as an IPv4-mapped IPv6 address.
         const bool selected = _peerPort != 0 && datagram.senderPort() == _peerPort && datagram.senderAddress().isEqual(_peerAddress, QHostAddress::TolerantConversion);
@@ -54,40 +74,32 @@ void UDPGPSTransport::_receivePending()
                 continue;
             }
             qCDebug(UDPGPSTransportLog) << "Receiving from UDP sender" << datagram.senderAddress() << datagram.senderPort();
+            _discontinuity = _peerPort != 0;
             _peerAddress = datagram.senderAddress();
             _peerPort = static_cast<quint16>(datagram.senderPort());
             // A replaced sender's partial sentence must not join the new stream.
             _pending.clear();
+            _receipts.clear();
         }
         _peerIdle.start();
-        _pending.append(datagram.data());
+        _pending.append(data);
+        _receipts.record(_pending.size());
         if (const qsizetype excess = _pending.size() - READ_BUFFER_BYTES; excess > 0) {
             _pending.remove(0, excess);
+            _receipts.consume(excess);
+            _discontinuity = true;
             qCWarning(UDPGPSTransportLog) << "Receiver input outran the decoder; dropped the oldest" << excess << "bytes";
         }
     }
+    return !isCancelled() && !_pending.isEmpty();
 }
 
-QIODevice* UDPGPSTransport::device() const
+GPSReadResult UDPGPSTransport::take(std::span<uint8_t> buffer)
 {
-    return _socket.get();
-}
-
-bool UDPGPSTransport::waitReadable(QDeadlineTimer deadline)
-{
-    const auto buffered = [this]() {
-        _receivePending();
-        return !_pending.isEmpty();
-    };
-    return buffered() || waitForDevice(buffered, deadline);
-}
-
-qint64 UDPGPSTransport::take(std::span<uint8_t> buffer)
-{
-    const qsizetype taken = (std::min) (static_cast<qsizetype>(buffer.size()), _pending.size());
+    const auto taken = _receipts.readSize(static_cast<qint64>(buffer.size()));
     std::memcpy(buffer.data(), _pending.constData(), static_cast<size_t>(taken));
     _pending.remove(0, taken);
-    return qint64(taken);
+    return {.status = GPSReadStatus::Data, .bytesRead = static_cast<int>(taken), .receivedAtUs = _receipts.consume(taken), .discontinuity = std::exchange(_discontinuity, false)};
 }
 
 GPSWriteResult UDPGPSTransport::writeData(QByteArrayView, QDeadlineTimer)

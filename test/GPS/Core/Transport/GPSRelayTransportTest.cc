@@ -10,8 +10,10 @@
 #include <QtTest/QSignalSpy>
 
 #include "GPSCancellation.h"
+#include "GPSDriver.h"
 #include "GPSRelayDevice.h"
 #include "GPSRelayTransport.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "Transport/Support/SessionThread.h"
 
 using namespace std::chrono_literals;
@@ -152,6 +154,30 @@ void GPSRelayTransportTest::_inputBeforeOpen()
     QByteArray bytes;
     QCOMPARE(session.read(bytes).status, GPSReadStatus::Data);
     QCOMPARE(bytes, QByteArray("first"));
+}
+
+void GPSRelayTransportTest::_bufferedReceipts()
+{
+    RelaySession session;
+    QVERIFY(session.open());
+    GPSDriverSinks sinks;
+    GPSPositionReport fix;
+    GPSRTCMFrame correction;
+    sinks.onPosition = [&](const auto& report) { fix = report; };
+    sinks.onRTCM = [&](const auto& report) { correction = report; };
+    GPSDriver driver(GPSType::passive, session.transport, {}, sinks);
+    QVERIFY(driver.configure());
+    const auto received = MonotonicClock::nowUs() - 7000000;
+    const auto sentence = nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+    QVERIFY(session.relay->input()->append(nmeaBytes("GPHDT,42.0,T") + sentence, received));
+    const auto frame = rtcmMessage(1005, 20);
+    QVERIFY(!session.relay->input()->append(frame, received + 1000));
+    QCOMPARE(driver.receiveOutcome(100ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(fix.navigation.timestampUs, received);
+    QVERIFY(qIsNaN(fix.navigation.headingDegrees));
+    QCOMPARE(driver.receiveOutcome(100ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(correction.bytes, frame);
+    QCOMPARE(correction.receivedAtUs, received + 1000);
 }
 
 void GPSRelayTransportTest::_overflowEndsSession()

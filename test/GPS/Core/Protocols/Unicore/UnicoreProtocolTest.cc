@@ -384,6 +384,20 @@ void averagingStatusStops(GPSTestClock& clock)
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
 }
 
+void bufferedOutputAfterSetup(GPSTestClock& clock)
+{
+    clock.reset(GPSTestClock::START_US);
+    Receiver receiver(clock);
+    const auto fix = nmeaBytes("GPGGA,123519.00,4700.00000,N,00800.00000,E,1,12,0.9,450.000,M,50.000,M,,");
+    GPSProtocolRuntime driver(Unicore::FAMILY, withBufferedOutput(receiver.io(), clock, fix), receiver.observer());
+    unsigned baud = 115200;
+    QVERIFY(driver.configure(baseConfig(false), baud));
+    receiver.log.clear<GPSDecodedPosition>();
+    driver.receive(1ms);
+    QCOMPARE(receiver.log.count<GPSDecodedPosition>(), 1);
+    QVERIFY2(driver.receiverReady(), qPrintable(driver.errorDetail()));
+}
+
 void unusableAveragingStatus(GPSTestClock& clock)
 {
     for (const auto& status : {native("BESTNAVXYZA", "SOL_COMPUTED,SINGLE,1,2,3"), position("SINGLE", {NAN, 2, 3}), position("SINGLE", {6378137, 0, 0})}) {
@@ -527,6 +541,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"readback-failures", readbackFailures},
     {"corrupt-status-and-expiry", corruptStatusAndExpiry},
     {"averaging-status-stops", averagingStatusStops},
+    {"buffered-output-after-setup", bufferedOutputAfterSetup},
     {"unusable-averaging-status", unusableAveragingStatus},
     {"restart-and-read-errors", restartAndReadErrors},
     {"measurement-freshness-and-rollover", measurementFreshnessAndRollover},

@@ -8,7 +8,7 @@
 #include <QtCore/QEvent>
 #include <QtCore/QMutexLocker>
 
-bool GPSRelayInput::append(QByteArrayView bytes)
+bool GPSRelayInput::append(QByteArrayView bytes, quint64 receivedAtUs)
 {
     const QMutexLocker lock(&_mutex);
     if (_closed || _overflowed || bytes.isEmpty()) {
@@ -20,13 +20,15 @@ bool GPSRelayInput::append(QByteArrayView bytes)
     }
     const bool first = _bytes.isEmpty();
     _bytes.append(bytes);
+    _receipts.record(_bytes.size(), receivedAtUs);
     return first;
 }
 
-qint64 GPSRelayInput::take(char* data, qint64 maxSize)
+qint64 GPSRelayInput::take(char* data, qint64 maxSize, quint64& receivedAtUs)
 {
     const QMutexLocker lock(&_mutex);
-    const qint64 count = (std::min) (maxSize, qint64(_bytes.size()));
+    const qint64 count = _receipts.readSize((std::min) (maxSize, qint64(_bytes.size())));
+    receivedAtUs = _receipts.consume(count);
     std::memcpy(data, _bytes.constData(), static_cast<size_t>(count));
     _bytes.remove(0, count);
     return count;
@@ -37,6 +39,7 @@ void GPSRelayInput::close()
     const QMutexLocker lock(&_mutex);
     _closed = true;
     _bytes.clear();
+    _receipts.clear();
 }
 
 qint64 GPSRelayInput::size() const
@@ -123,7 +126,7 @@ void GPSRelayDevice::linkClosed(const QString& reason, GPSOpenStatus openFailure
 
 qint64 GPSRelayDevice::readData(char* data, qint64 maxSize)
 {
-    return _input->take(data, maxSize);
+    return _input->take(data, maxSize, _lastReadUs);
 }
 
 qint64 GPSRelayDevice::writeData(const char* data, qint64 maxSize)

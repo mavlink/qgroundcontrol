@@ -21,7 +21,6 @@
 #include "GPSReceiverFamilies.h"
 #include "GPSStreamDemux.h"
 #include "GPSTime.h"
-#include "MonotonicClock.h"
 #include "NMEASentence.h"
 #include "QGCLoggingCategory.h"
 #include "Unicore/UnicorePlan.h"
@@ -493,7 +492,7 @@ void Protocol::_invalidateBase(GPSDecodeContext& context, const QString& reason)
 
 void Protocol::_expire(GPSDecodeContext& context)
 {
-    if (_ready && (context.failed() || ((_averaging || _baseValid) && !MonotonicClock::withinAge(_lastBaseStatus, context.nowUs(), STATUS_MAX_AGE)))) {
+    if (_ready && (context.failed() || ((_averaging || _baseValid) && _statusOverdue(_lastBaseStatus, context)))) {
         _invalidateBase(context, QStringLiteral("Unicore base status stopped arriving"));
     }
 }

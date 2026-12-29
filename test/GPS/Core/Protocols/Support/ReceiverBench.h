@@ -38,6 +38,29 @@ inline GPSRuntimeIO makeGPSRuntimeTestIO(GPSTestClock& clock)
     return io;
 }
 
+/// @a io whose receiver sends @a output right behind every line it answers. The link takes in both at once, but the
+/// runtime reads the output later, with the receipt of the answer.
+inline GPSRuntimeIO withBufferedOutput(GPSRuntimeIO io, GPSTestClock& clock, const QByteArray& output)
+{
+    io.read = [read = std::move(io.read), &clock, output, receipt = std::optional<uint64_t>()](std::span<uint8_t> buffer, GPSDeadline deadline) mutable {
+        if (receipt) {
+            const auto count = (std::min) (buffer.size(), static_cast<size_t>(output.size()));
+            std::copy_n(output.cbegin(), count, buffer.begin());
+            return GPSReadResult{.status = GPSReadStatus::Data, .bytesRead = static_cast<int>(count), .receivedAtUs = std::exchange(receipt, std::nullopt)};
+        }
+        auto result = read(buffer, deadline);
+        if (result.status == GPSReadStatus::Data && result.bytesRead > 0) {
+            result.receivedAtUs = clock.nowUs();
+            if (buffer[static_cast<size_t>(result.bytesRead) - 1] == '\n') {
+                receipt = result.receivedAtUs;
+            }
+            clock.advanceBy(std::chrono::milliseconds(1));
+        }
+        return result;
+    };
+    return io;
+}
+
 /// Runtime services on @p clock for decoding without a receiver: touching the link records a violation and fails.
 inline GPSRuntimeIO makeDecoderOnlyIO(GPSTestClock& clock)
 {

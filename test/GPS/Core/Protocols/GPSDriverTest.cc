@@ -319,7 +319,7 @@ void GPSDriverTest::_correctionsFollowBaseValidity()
     QList<QByteArray> forwarded;
     GPSDriverSinks sinks;
     sinks.onSurveyIn = [&](const auto& report) { status = report; };
-    sinks.onRTCM = [&](const auto& frame) { forwarded.append(frame); };
+    sinks.onRTCM = [&](const auto& frame) { forwarded.append(frame.bytes); };
     GPSDriver driver(type, *bench, config, sinks, source);
     QVERIFY2(driver.configure(), qPrintable(driver.configurationError()));
     const auto receive = [&](const Golden::StreamStep& step) {
@@ -368,7 +368,7 @@ void GPSDriverTest::_passiveCorrectionsWithoutBase()
     ModelReceiver<ScriptedReceiver::Model> link(clock);
     QByteArray forwarded;
     GPSDriverSinks sinks;
-    sinks.onRTCM = [&](const auto& frame) { forwarded = frame; };
+    sinks.onRTCM = [&](const auto& frame) { forwarded = frame.bytes; };
     GPSDriver driver(GPSType::passive, link, GoldenScenario::passiveInput(115200), sinks, clock.source());
     QVERIFY(driver.configure());
     send(link, GoldenScenario::rtcm1005());
@@ -390,7 +390,7 @@ void GPSDriverTest::_passiveFirstReports()
     GPSDriverSinks sinks;
     sinks.onPosition = [&](const auto& fix) { fixes.append(fix); };
     sinks.onSatelliteInfo = [&](const auto& report) { counts.append(report); };
-    sinks.onRTCM = [&](const auto& frame) { frames.append(frame); };
+    sinks.onRTCM = [&](const auto& frame) { frames.append(frame.bytes); };
     int decoded = 0;
     GPSDriverObserver observer;
     observer.decoded = [&](const auto&) { ++decoded; };
@@ -520,7 +520,7 @@ void GPSDriverTest::_fixedTrimbleCorrectionsDuringActivation()
     sinks.onSurveyIn = [&](const auto& report) { valid = report.valid; };
     sinks.onRTCM = [&](const auto& frame) {
         QVERIFY(valid);
-        forwarded = frame;
+        forwarded = frame.bytes;
     };
     GPSDriver driver(GPSType::trimble, link, GoldenScenario::fixedBase(47, 8, 500, 1), sinks, clock.source());
     QVERIFY(driver.configure());
@@ -1049,7 +1049,7 @@ void GPSDriverTest::_automaticFemtoFixedBase()
     QByteArray forwarded;
     GPSDriverSinks sinks;
     sinks.onReceiverDetected = [&](GPSType type) { detected = type; };
-    sinks.onRTCM = [&](const auto& frame) { forwarded = frame; };
+    sinks.onRTCM = [&](const auto& frame) { forwarded = frame.bytes; };
     GPSDriver driver(GPSType::automatic, link, GoldenScenario::fixedBase(47, 8, 500, 1, 115200), sinks, clock.source());
     QVERIFY2(driver.configure(), qPrintable(driver.configurationError()));
     QCOMPARE(detected, GPSType::femto);

@@ -90,9 +90,7 @@ void GPSReceiverWorker::_runSession()
     GPSDriverSinks sinks;
     sinks.onPosition = [this](const GPSPositionReport& message) { emit positionUpdated(message); };
     sinks.onSatelliteInfo = [this](const GPSSatelliteReport& message) { emit satelliteInfoUpdated(message); };
-    // Stamped on receipt with the production scheduler's clock (QtRuntimeScheduler), so consumers can compare it with
-    // their scheduler time; the session's injected clock may differ.
-    sinks.onRTCM = [this](const QByteArray& message) { emit rtcmDataReceived(message, static_cast<qint64>(MonotonicClock::nowUs() / 1000)); };
+    sinks.onRTCM = [this](const GPSRTCMFrame& frame) { emit rtcmDataReceived(frame.bytes, static_cast<qint64>(frame.receivedAtUs / 1000)); };
     sinks.onSurveyIn = [this](const GPSSurveyReport& report) { emit surveyInStatusUpdated(report); };
     sinks.onBaudProbeStarted = [this](unsigned baud, unsigned index, unsigned count, GPSType family) { emit baudProbeStarted(baud, index, count, family); };
     bool identified = false;

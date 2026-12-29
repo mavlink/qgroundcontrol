@@ -804,11 +804,11 @@ int run(const Options& options)
                             {"horizontal_accuracy_m", navigation.horizontalAccuracyMeters}};
         };
         sinks.onSatelliteInfo = [&](const GPSSatelliteReport&) { ++satellites; };
-        sinks.onRTCM = [&](const QByteArray& frame) {
+        sinks.onRTCM = [&](const GPSRTCMFrame& frame) {
             ++correctionFrames;
-            const int messageId = RTCMFramer::frameMessageId(frame);
+            const int messageId = RTCMFramer::frameMessageId(frame.bytes);
             ++correctionMessages[messageId];
-            correctionBytes[messageId] += static_cast<qint64>(frame.size());
+            correctionBytes[messageId] += static_cast<qint64>(frame.bytes.size());
         };
         sinks.onSurveyIn = [&](const GPSSurveyReport& survey) {
             if (survey.fixedCheck) {

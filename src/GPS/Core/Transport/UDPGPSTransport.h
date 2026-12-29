@@ -14,8 +14,7 @@ class QUdpSocket;
 /// Receive-only GNSS stream from UDP datagrams, for receivers that QGroundControl does not configure.
 /// The first sender is selected; another sender replaces it only after the selected one stays silent for
 /// PEER_IDLE_TIMEOUT. Datagrams cannot be held back, so input beyond READ_BUFFER_BYTES drops the oldest buffered
-/// bytes, with a warning; the decoders' checksums reject the frames a drop cuts. Owns its socket on the receiver
-/// worker.
+/// bytes and signals a discontinuity so the decoder can discard partial frames. Owns its socket on the receiver worker.
 class UDPGPSTransport : public GPSDeviceTransport
 {
 public:
@@ -35,16 +34,15 @@ public:
 protected:
     QIODevice* device() const override;
     bool waitReadable(QDeadlineTimer deadline) override;
-    qint64 take(std::span<uint8_t> buffer) override;
+    GPSReadResult take(std::span<uint8_t> buffer) override;
     GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
 
 private:
-    void _receivePending();
-
     quint16 _port;
     std::chrono::milliseconds _peerIdleTimeout;
     std::unique_ptr<QUdpSocket> _socket;
     QByteArray _pending;
+    bool _discontinuity = false;
     QHostAddress _peerAddress;
     quint16 _peerPort = 0;
     QElapsedTimer _peerIdle;

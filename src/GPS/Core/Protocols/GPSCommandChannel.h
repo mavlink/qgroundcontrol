@@ -265,6 +265,7 @@ private:
     GPSProtocolError _error = GPSProtocolError::None;
     QString _errorDetail;
     GPSDeadline _operationDeadline;
+    std::optional<uint64_t> _receivedAtUs;
     bool _commandCompleted = true;
     GPSConfigurationEvidence _command;
     GPSDeadline _commandDeadline;

@@ -41,6 +41,7 @@ target_link_libraries(
         Qt6::Network
         QGCChecksums
         QGCClock
+        QGCIO
         QGCTiming
         QGCWire
     PRIVATE
@@ -48,6 +49,7 @@ target_link_libraries(
         QGCCoordinateUnits
         QGCLoggingCategory
         QGCNetworkClient
+        QGCNetworkIO
 )
 
 foreach(directory Common NMEA RTCM Transport Protocols)

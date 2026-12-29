@@ -102,6 +102,8 @@ class PassiveProtocol final : public GPSFamilyProtocol
 public:
     PassiveProtocol() { _reset(); }
 
+    void inputDiscontinuity() override { _reset(); }
+
     bool configure(GPSCommandChannel& channel, GPSConfig, unsigned& baud) override
     {
         _ready = false;
@@ -157,7 +159,8 @@ public:
     GPSReceiveUpdates receive(GPSCommandChannel& channel, std::chrono::milliseconds timeout) override
     {
         const auto& nmea = static_cast<const NMEAProtocol&>(_inputs.front().runtime->protocol()).stream();
-        return nmea.receive(channel, timeout);
+        // A sender change during the read can replace the NMEA decoder.
+        return GPSFamilyProtocol::receive(channel, nmea.limitReceiveTimeout(timeout, channel.nowUs()));
     }
 
 private:

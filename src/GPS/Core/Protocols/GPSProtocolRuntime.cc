@@ -4,6 +4,8 @@
 #include <thread>
 #include <utility>
 
+#include <QtCore/QScopedValueRollback>
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GPSProtocolRuntimeLog, "GPS.Protocols.Runtime")
@@ -123,8 +125,9 @@ GPSEventBatch GPSProtocolRuntime::decode(std::span<const uint8_t> bytes)
     return _context._takeBatch();
 }
 
-GPSReceiveUpdates GPSProtocolRuntime::consume(std::span<const uint8_t> bytes)
+GPSReceiveUpdates GPSProtocolRuntime::consume(std::span<const uint8_t> bytes, std::optional<uint64_t> receivedAtUs)
 {
+    const QScopedValueRollback receipt(_context._receivedAtUs, receivedAtUs);
     return _deliver(decode(bytes));
 }
 
@@ -171,7 +174,7 @@ void GPSProtocolRuntime::_commandFinished(const GPSConfigurationEvidence& result
 
 uint64_t GPSDecodeContext::nowUs() const
 {
-    return _channel.nowUs();
+    return _receivedAtUs ? *_receivedAtUs : _channel.nowUs();
 }
 
 GPSStreamDemux& GPSDecodeContext::stream()

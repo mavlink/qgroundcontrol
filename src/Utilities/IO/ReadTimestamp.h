@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <deque>
+
 #include <QtCore/QIODevice>
 
 #include "MonotonicClock.h"
@@ -20,4 +23,51 @@ public:
         const auto* timestamped = dynamic_cast<const ReadTimestamp*>(device);
         return timestamped ? timestamped->lastReadTimestampUs() : fallbackTimestampUs;
     }
+};
+
+/// Tracks the receipt of each run of bytes in a FIFO. Split reads keep the original receipt.
+class ReadTimestampQueue
+{
+public:
+    void record(qint64 available, quint64 receivedAtUs = ReadTimestamp::nowUs())
+    {
+        if (available > _pending) {
+            _runs.push_back({available - _pending, receivedAtUs});
+            _pending = available;
+        }
+    }
+
+    /// Limit a read to a single receipt when several arrivals are waiting.
+    qint64 readSize(qint64 maximum) const { return _runs.empty() ? maximum : (std::min) (maximum, _runs.front().size); }
+
+    quint64 consume(qint64 count)
+    {
+        const quint64 receipt = _runs.empty() ? ReadTimestamp::nowUs() : _runs.front().receivedAtUs;
+        while (count > 0 && !_runs.empty()) {
+            auto& run = _runs.front();
+            const auto taken = (std::min) (count, run.size);
+            count -= taken;
+            _pending -= taken;
+            run.size -= taken;
+            if (!run.size) {
+                _runs.pop_front();
+            }
+        }
+        return receipt;
+    }
+
+    void clear()
+    {
+        _runs.clear();
+        _pending = 0;
+    }
+
+private:
+    struct Run
+    {
+        qint64 size;
+        quint64 receivedAtUs;
+    };
+    std::deque<Run> _runs;
+    qint64 _pending = 0;
 };

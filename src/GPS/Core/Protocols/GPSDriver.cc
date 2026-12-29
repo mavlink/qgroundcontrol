@@ -156,6 +156,9 @@ bool GPSDriver::_configure(GPSSurveyInspection* inspection, bool positionOutput)
         const auto result = _transport.read(bytes, deadline.remaining(_clock.nowUs()));
         const bool data = result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= bytes.size();
         _state->cycle.activity |= data;
+        if (data && result.discontinuity) {
+            _clearInputState();
+        }
         if (data && _state->signatures && _state->configuring) {
             _state->signatures->push(bytes.first(static_cast<size_t>(result.bytesRead)));
         }
@@ -450,11 +453,19 @@ void GPSDriver::_handle(const GPSRTCMFrame& report)
     }
     _state->cycle.usefulData = true;
     if (_sinks.onRTCM) {
-        _sinks.onRTCM(report.bytes);
+        _sinks.onRTCM(report);
     }
 }
 
 void GPSDriver::_handle(const GPSInputProtocol& report)
+{
+    _clearInputState();
+    if (_sinks.onReceiverDetected) {
+        _sinks.onReceiverDetected(report.family);
+    }
+}
+
+void GPSDriver::_clearInputState()
 {
     // The next fix belongs to this protocol even if the previous input's diagnostics are still fresh.
     _state->integrity = {};
@@ -463,9 +474,6 @@ void GPSDriver::_handle(const GPSInputProtocol& report)
     _state->lastUsageUs = 0;
     if (_state->lastSatellites) {
         _publishSatellites({});
-    }
-    if (_sinks.onReceiverDetected) {
-        _sinks.onReceiverDetected(report.family);
     }
 }
 

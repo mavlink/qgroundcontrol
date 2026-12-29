@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 
 #include <QtCore/QString>
@@ -86,7 +87,7 @@ public:
     [[nodiscard]] GPSEventBatch decode(std::span<const uint8_t> bytes);
 
     /// Decodes @a bytes and delivers their batch to the observer. An empty span flushes.
-    GPSReceiveUpdates consume(std::span<const uint8_t> bytes);
+    GPSReceiveUpdates consume(std::span<const uint8_t> bytes, std::optional<uint64_t> receivedAtUs = std::nullopt);
 
     /// Decodes one frame another stream framed and delivers its batch to the observer, without flushing.
     GPSReceiveUpdates consumeFrame(const GPSFrame& frame);

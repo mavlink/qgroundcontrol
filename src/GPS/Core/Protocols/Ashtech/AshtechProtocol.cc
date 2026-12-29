@@ -639,10 +639,9 @@ void Protocol::_failBase(GPSDecodeContext& context, const QString& reason)
 
 void Protocol::_expire(GPSDecodeContext& context)
 {
-    const auto now = context.nowUs();
-    _expireMetadata(now);
+    _expireMetadata(context.nowUs());
     // Other NMEA traffic can keep a link alive indefinitely without the POS output that starts base setup.
-    if (_ready && !_baseSetupDone && !context.failed() && !MonotonicClock::withinAge(_positionOutputAtUs, now, STATUS_MAX_AGE)) {
+    if (_ready && !_baseSetupDone && !context.failed() && _statusOverdue(_positionOutputAtUs, context)) {
         _failBase(context, QStringLiteral("Trimble receiver sent no $PASHR,POS position output required for base setup"));
     }
 }

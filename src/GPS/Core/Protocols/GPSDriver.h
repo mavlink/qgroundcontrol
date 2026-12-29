@@ -31,7 +31,7 @@ struct GPSDriverSinks
     std::function<void(const GPSPositionReport&)> onPosition;
     std::function<void(const GPSSatelliteReport&)> onSatelliteInfo;
     /// One complete frame after configuration. Except for passive and Septentrio input, the base must be valid.
-    std::function<void(const QByteArray&)> onRTCM;
+    std::function<void(const GPSRTCMFrame&)> onRTCM;
     std::function<void(const GPSSurveyReport&)> onSurveyIn;
     /// The family a GPSType::automatic driver detected, before it configures the receiver. A passive driver reports
     /// the protocol its input carries once identified and whenever it changes: the family whose native protocol it
@@ -133,6 +133,7 @@ private:
     void _handle(const GPSSurveyReport& report);
     void _handle(const GPSRTCMFrame& report);
     void _handle(const GPSInputProtocol& report);
+    void _clearInputState();
     void _handleSatellites(const GPSSatelliteReport& report);
     void _publishExpiredSatellites();
     void _publishSatellites(const GPSSatelliteReport& report);
