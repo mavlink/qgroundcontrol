@@ -567,22 +567,7 @@ bool QGCMapPolygon::loadKMLOrSHPFile(const QString& file)
 
 double QGCMapPolygon::area(void) const
 {
-    // https://www.mathopenref.com/coordpolygonarea2.html
-
-    if (_polygonPath.count() < 3) {
-        return 0;
-    }
-
-    double coveredArea = 0.0;
-    QList<QPointF> nedVertices = nedPolygon();
-    for (int i = 0; i < nedVertices.count(); i++) {
-        if (i != 0) {
-            coveredArea += nedVertices[i - 1].x() * nedVertices[i].y() - nedVertices[i].x() * nedVertices[i - 1].y();
-        } else {
-            coveredArea += nedVertices.last().x() * nedVertices[i].y() - nedVertices[i].x() * nedVertices.last().y();
-        }
-    }
-    return 0.5 * fabs(coveredArea);
+    return QGCGeo::polygonArea(coordinateList());
 }
 
 bool QGCMapPolygon::isClockwise() const
