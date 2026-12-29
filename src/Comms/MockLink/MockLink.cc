@@ -568,7 +568,10 @@ void MockLink::run1HzTasks()
     if (_vehicleType != MAV_TYPE_SUBMARINE) {
         _sendRemoteIDArmStatus();
     }
-    _sendAvailableModesMonitor();
+    // A vehicle without the connect sequence hasn't downloaded the modes, so this would start that in the middle of a test
+    if (_vehicleType != MAV_TYPE_GENERIC) {
+        _sendAvailableModesMonitor();
+    }
 
     if (_enableGimbal) {
         _mockLinkGimbal->run1HzTasks();

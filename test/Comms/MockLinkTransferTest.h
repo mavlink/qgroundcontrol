@@ -15,6 +15,7 @@ private slots:
     void _cancelledTransferStops();
     void _highLatencyLinkServesOnlyModes();
     void _disconnectEndsTransfer();
+    void _modesNotAnnouncedWithoutConnectSequence();
 
 private:
     /// Hands the messages to MockLink in one write, so it handles them all before it sends the first batch

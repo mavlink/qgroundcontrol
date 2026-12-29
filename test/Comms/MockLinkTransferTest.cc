@@ -153,8 +153,8 @@ void MockLinkTransferTest::_verifyNoMoreBatches()
     const int batches = _mockLink->transferBatchCount();
     QSignalSpy telemetrySpy(_mockLink, &MockLink::bytesReceived);
     // A tick of the 10 Hz telemetry lasts as long as 50 batches
-    QVERIFY(waitForCondition(
-        [&telemetrySpy, firstTick = QDeadlineTimer(100)] { return firstTick.hasExpired() && !telemetrySpy.isEmpty(); }, TestTimeout::mediumMs(), u"telemetry"));
+    QVERIFY(
+        waitForCondition([&telemetrySpy, firstTick = QDeadlineTimer(100)] { return firstTick.hasExpired() && !telemetrySpy.isEmpty(); }, TestTimeout::mediumMs(), u"telemetry"));
     _mockLink->waitForWorkerIdle();
     QCOMPARE(_mockLink->transferBatchCount(), batches);
 }
@@ -258,6 +258,20 @@ void MockLinkTransferTest::_disconnectEndsTransfer()
     const MockLink* const mockLink = _mockLink;
     QVERIFY_NO_FAILURE(_disconnectMockLink());
     QVERIFY(!mockLink->transferInProgress(Transfer::LogData));
+}
+
+void MockLinkTransferTest::_modesNotAnnouncedWithoutConnectSequence()
+{
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
+
+    // Sent after the announcement in the 1 Hz telemetry
+    bool telemetryReceived = false;
+    QObject context;
+    (void) connect(_vehicle, &Vehicle::mavlinkMessageReceived, &context,
+                   [&telemetryReceived](const mavlink_message_t& message) { telemetryReceived |= (message.msgid == MAVLINK_MSG_ID_ESC_STATUS); });
+    QVERIFY(waitForCondition([&telemetryReceived] { return telemetryReceived; }, TestTimeout::mediumMs(), u"1 Hz telemetry"));
+    _mockLink->waitForWorkerIdle();
+    QCOMPARE(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_AVAILABLE_MODES), 0);
 }
 
 UT_REGISTER_TEST(MockLinkTransferTest)
