@@ -8,6 +8,11 @@ QList<Fact*> CustomURLMapProvider::sourceSettings() const
     return {SettingsManager::instance()->appSettings()->customURL()};
 }
 
+bool CustomURLMapProvider::isConfigured() const
+{
+    return !SettingsManager::instance()->appSettings()->customURL()->rawValue().toString().isEmpty();
+}
+
 QString CustomURLMapProvider::_getURL(int x, int y, int zoom) const
 {
     QString url = SettingsManager::instance()->appSettings()->customURL()->rawValue().toString();
@@ -73,6 +78,11 @@ QString MapQuestMapProvider::_getURL(int x, int y, int zoom) const
     return _mapUrl.arg(_getServerNum(x, y, 4)).arg(_mapTypeId).arg(zoom).arg(x).arg(y).arg(_imageFormat);
 }
 
+bool VWorldMapProvider::isConfigured() const
+{
+    return !SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString().isEmpty();
+}
+
 QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
 {
     if ((zoom < 5) || (zoom > maximumZoom())) {
@@ -93,9 +103,9 @@ QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
         return QString();
     }
 
-    const QString VWorldMapToken = SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString();
-    if (VWorldMapToken.isEmpty()) {
+    if (!isConfigured()) {
         return QString();
     }
+    const QString VWorldMapToken = SettingsManager::instance()->appSettings()->vworldToken()->rawValue().toString();
     return _mapUrl.arg(VWorldMapToken, _mapTypeId).arg(zoom).arg(y).arg(x).arg(_imageFormat);
 }

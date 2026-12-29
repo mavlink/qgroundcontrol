@@ -235,7 +235,10 @@ private:
     /// if the check fails.
     bool _awaitDataVersionCheck();
     void _prepareDownload();
-    void _requestNextTile();
+    /// False if there is no address to ask for the next tile: it is then done with
+    bool _requestNextTile();
+    /// Ends the download before its tiles are done with, and tells the user why. It can be resumed.
+    void _stopDownload(const QString& reason, const QString& title);
     /// True if the next request has to wait for its turn, as the server asked for a pause. The download then goes on.
     bool _waitForServer();
     void _setWaitingForServer(bool waiting);
@@ -247,6 +250,8 @@ private:
     /// A downloaded tile that cannot be saved: an error like one the network reports, so that the
     /// download goes on and ends as incomplete
     void _tileUnusable(const QString& hash);
+    void _tileMissing(const QString& hash);
+    void _updateTileState(const QString& hash, QGCTile::TileState state);
     /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server had
     /// none at all they count as errors, as its address is probably wrong.
     void _settleMissingTiles();

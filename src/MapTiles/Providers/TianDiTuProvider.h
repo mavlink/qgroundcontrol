@@ -20,6 +20,7 @@ public:
     /// same placeholder image, which would drape as a blank tile
     int maximumZoom() const final { return 18; }
     QString attribution() const final { return QStringLiteral("© Tianditu"); }
+    bool isConfigured() const final;
 
     /// The server answers 403 to requests carrying a browser User-Agent, which is what
     /// QGC sends to every other provider, so identify as the application here.

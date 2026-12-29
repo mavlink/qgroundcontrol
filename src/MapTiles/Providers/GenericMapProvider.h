@@ -10,6 +10,7 @@ public:
     {}
 
     QList<Fact*> sourceSettings() const final;
+    bool isConfigured() const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -259,6 +260,7 @@ protected:
 public:
     int maximumZoom() const final { return 19; }
     QString attribution() const final { return QStringLiteral("© VWorld"); }
+    bool isConfigured() const final;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

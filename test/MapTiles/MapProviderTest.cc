@@ -320,8 +320,11 @@ void MapProviderTest::_testNoUrlWithoutTheUsersAccess()
 
     QVERIFY(UrlFactory::getTileURL(QStringLiteral("VWorld Street Map"), 873, 396, 10).isEmpty());
     QVERIFY(UrlFactory::getTileURL(QStringLiteral("Mapbox Custom"), 873, 396, 10).isEmpty());
+    const SharedMapProvider mapboxCustom = UrlFactory::getMapProviderFromProviderType(QStringLiteral("Mapbox Custom"));
+    QVERIFY(!mapboxCustom->isConfigured());
 
     appSettings->mapboxStyle()->setRawValue(QStringLiteral("style"));
+    QVERIFY(mapboxCustom->isConfigured());
     QVERIFY(!UrlFactory::getTileURL(QStringLiteral("Mapbox Custom"), 873, 396, 10).isEmpty());
 }
 

@@ -15,6 +15,7 @@ protected:
 
 public:
     QString attribution() const final;
+    bool isConfigured() const override;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;
@@ -94,4 +95,5 @@ public:
     {}
 
     QList<Fact*> sourceSettings() const final;
+    bool isConfigured() const final;
 };

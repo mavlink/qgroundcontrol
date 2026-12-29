@@ -9,7 +9,9 @@
 #include <QtGui/QImage>
 #include <QtTest/QSignalSpy>
 
+#include "AppSettings.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
 #include "Fixtures/CannedNetwork.h"
 #include "ManualScheduler.h"
 #include "PropertyTestHelper.h"
@@ -19,6 +21,7 @@
 #include "QGCMapUrlEngine.h"
 #include "QGCTile.h"
 #include "ScriptedTerrainDataMonitor.h"
+#include "SettingsManager.h"
 #include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
 
@@ -31,21 +34,24 @@ const QByteArray kSavedTileBody = QByteArrayLiteral(
     "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"
     "tile");
 
+/// More than a download asks for at once
+constexpr int kTilesPastTheFirstRequests = 7;
+
 /// An imagery tile set (no data version to wait for) in the tile cache, whose download list holds one tile of each
 /// zoom level from 13
 class PendingTileSet
 {
 public:
-    explicit PendingTileSet(const QString& name, int tileCount = 1)
+    explicit PendingTileSet(const QString& name, int tileCount = 1, const QString& type = kPendingTileSetType)
         : _tileSet(new QGCCachedTileSet(name))
     {
         getQGCMapEngine()->ensureInitialized();
-        _tileSet->setMapTypeStr(kPendingTileSetType);
-        _tileSet->setType(kPendingTileSetType);
-        _tileSet->setTopleftLat(10.021);
+        _tileSet->setMapTypeStr(type);
+        _tileSet->setType(type);
+        _tileSet->setTopleftLat(10.02);
         _tileSet->setTopleftLon(10.02);
         _tileSet->setBottomRightLat(10.02);
-        _tileSet->setBottomRightLon(10.021);
+        _tileSet->setBottomRightLon(10.02);
         _tileSet->setMinZoom(13);
         _tileSet->setMaxZoom(12 + tileCount);
         _tileSet->setTotalTileCount(static_cast<quint32>(tileCount));
@@ -599,6 +605,42 @@ void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave
     QTRY_VERIFY_WITH_TIMEOUT(cachedSet, TestTimeout::mediumMs());
     QCOMPARE(cachedSet->totalTileCount(), 1U);
     QVERIFY(cachedSet->complete());
+}
+
+void QGCCachedTileSetTest::_testDownloadEndsWithoutTileAddresses_data()
+{
+    QTest::addColumn<QString>("token");
+    QTest::addColumn<int>("errorCount");
+
+    QTest::newRow("no access token") << QString() << 0;
+    QTest::newRow("outside the area of the map") << QStringLiteral("token") << kTilesPastTheFirstRequests;
+}
+
+void QGCCachedTileSetTest::_testDownloadEndsWithoutTileAddresses()
+{
+    QFETCH(QString, token);
+    QFETCH(int, errorCount);
+
+    Fact* const tokenSetting = SettingsManager::instance()->appSettings()->vworldToken();
+    const auto restoreToken = qScopeGuard([tokenSetting, before = tokenSetting->rawValue()]() { tokenSetting->setRawValue(before); });
+    tokenSetting->setRawValue(token);
+
+    CannedNetworkAccessManager server;
+    const PendingTileSet tileSet(QStringLiteral("No Address"), kTilesPastTheFirstRequests, QStringLiteral("VWorld Street Map"));
+    QVERIFY(tileSet);
+    tileSet->setNetworkManager(&server);
+
+    if (token.isEmpty()) {
+        expectAppMessage(QRegularExpression(QStringLiteral("Map Not Downloaded.*No Address.*VWorld Street Map")));
+    } else {
+        expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("has none of the tiles")));
+    }
+    tileSet->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(server.requestCount, 0);
+    QCOMPARE(tileSet->errorCount(), static_cast<quint32>(errorCount));
+    QVERIFY(!tileSet->complete());
 }
 
 void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests_data()

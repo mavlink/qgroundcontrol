@@ -131,6 +131,7 @@ It can no longer be downloaded for offline use, because the tile usage policy of
 - Deleting the **Default Tile Set** now only clears the tiles saved while you looked at maps. Before, it also deleted the tile sets you created.
 - A download waits when the map's server asks for it, says so, and goes on by itself.
 - A tile set is now complete when the only tiles left are ones the server does not have.
+- A download of a map whose access token, account or address is not set now ends with a message, in place of never finishing.
 
 See [Maps](../settings_view/maps.md#offline-maps) for details.
 

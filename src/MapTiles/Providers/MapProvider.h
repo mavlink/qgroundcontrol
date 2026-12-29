@@ -57,6 +57,9 @@ public:
     /// of each source have hashes of their own (UrlFactory::sourceSuffix).
     virtual QList<Fact*> sourceSettings() const { return {}; }
 
+    /// False while a setting that every tile address needs, as an access token, is empty
+    virtual bool isConfigured() const { return true; }
+
     /// The credit that the provider asks for where its tiles are shown. Empty where it is not known who to credit.
     virtual QString attribution() const { return QString(); }
 

@@ -34,6 +34,8 @@ private slots:
     void _testFailedTileIsAskedForAgain_data();
     void _testFailedTileIsAskedForAgain();
     void _testSetIsCompleteWithoutTheTilesTheServerDoesNotHave();
+    void _testDownloadEndsWithoutTileAddresses_data();
+    void _testDownloadEndsWithoutTileAddresses();
     void _testDownloadWaitsWhileTheServerWantsNoRequests_data();
     void _testDownloadWaitsWhileTheServerWantsNoRequests();
 };
