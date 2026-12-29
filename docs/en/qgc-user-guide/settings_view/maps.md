@@ -18,7 +18,7 @@ Terrain elevation always comes from QGroundControl's own terrain tiles, so there
 Download map tiles for use without an internet connection. You can create multiple tile sets for different locations.
 
 - **Add New Set** — opens a full-screen map where you drag to the area of interest, set the name and zoom range, then click **Download** to cache the tiles. The [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) of OpenStreetMap does not allow this, so its map is not offered
-- **Tile set list** — shows all downloaded tile sets with name, tile count, size, and status
+- **Tile set list** — shows all downloaded tile sets with name, tile count, size, and status. **Waiting for the server** means that the server asked for a pause: the download goes on by itself
 - **Import** — load a previously exported tile set file, or a ZIP archive that contains one (append to or replace existing tiles)
 - **Export** — save selected tile sets to a file for transfer to another device
 - **Default Tile Set** — the tiles saved while you looked at maps. Its **Delete** button clears them, and leaves the tile sets you created as they are

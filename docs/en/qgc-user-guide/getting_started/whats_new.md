@@ -111,6 +111,29 @@ See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms a
 **Import** under **Offline Maps** now also takes a ZIP archive that contains an exported tile set file, so you no longer have to unpack it first.
 See [Maps](../settings_view/maps.md#offline-maps) for details.
 
+### Import MBTiles Files
+
+**Import** also takes MBTiles files (`.mbtiles`), which QGIS, MapTiler, MOBAC and other programs save. This lets you fly over your own orthophoto, or a map that no provider has, without an internet connection.
+Select the provider **MBTiles** and the type **Imported** to see it.
+See [MBTiles Files](../settings_view/maps.md#mbtiles-files) for details.
+
+### Map Credits
+
+Maps now show the credit of their provider in the bottom left corner, and in 3D that of the terrain as well.
+
+### OpenStreetMap
+
+The **Street Map** provider is now named **OpenStreetMap**, and shows its map again in place of "Access blocked" pictures.
+It can no longer be downloaded for offline use, because the tile usage policy of OpenStreetMap does not allow it. A tile set you already downloaded still works, but an unfinished one can only be deleted.
+
+### Offline Tile Sets
+
+- Deleting the **Default Tile Set** now only clears the tiles saved while you looked at maps. Before, it also deleted the tile sets you created.
+- A download waits when the map's server asks for it, says so, and goes on by itself.
+- A tile set is now complete when the only tiles left are ones the server does not have.
+
+See [Maps](../settings_view/maps.md#offline-maps) for details.
+
 ### Max Memory Cache Setting Removed
 
 The **Max memory cache** setting is removed from the Maps settings. It applied to the earlier map only.
