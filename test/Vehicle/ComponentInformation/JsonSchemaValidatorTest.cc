@@ -21,6 +21,29 @@ void JsonSchemaValidatorTest::_validActuatorsExampleValidates_test()
     QVERIFY(errorString.isEmpty());
 }
 
+void JsonSchemaValidatorTest::_integerRange_test_data()
+{
+    QTest::addColumn<QByteArray>("fileCrc");
+    QTest::addColumn<bool>("valid");
+
+    QTest::newRow("largest 32-bit CRC") << QByteArrayLiteral("4294967295") << true;
+    QTest::newRow("fraction") << QByteArrayLiteral("4294967295.5") << false;
+}
+
+void JsonSchemaValidatorTest::_integerRange_test()
+{
+    QFETCH(const QByteArray, fileCrc);
+    QFETCH(const bool, valid);
+
+    const QByteArray json = R"({"version": 1, "metadataTypes": [{"type": 1, "uri": "mftp://parameter.json", "fileCrc": )" + fileCrc + "}]}";
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    QVERIFY(doc.isObject());
+
+    QString errorString;
+    const bool ok = JsonSchemaValidator::validate(doc, QStringLiteral(":/json/component_metadata/general.schema.json"), errorString);
+    QVERIFY2(ok == valid, qPrintable(errorString));
+}
+
 void JsonSchemaValidatorTest::_malformedObjectFailsValidation_test()
 {
     QJsonObject malformed;

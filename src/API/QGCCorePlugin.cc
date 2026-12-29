@@ -2,7 +2,6 @@
 
 #include "AppSettings.h"
 #ifdef Q_OS_ANDROID
-#include "Viewer3DSettings.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "AndroidSerialAccess.h"
 #endif
@@ -118,16 +117,6 @@ const QmlObjectListModel* QGCCorePlugin::customGeoMapItems()
 
 void QGCCorePlugin::adjustSettingMetaData(const QString& settingsGroup, FactMetaData& metaData, bool& userVisible)
 {
-#ifdef Q_OS_ANDROID
-    // 3D view rendering is too flaky on Android GPUs/drivers; force the
-    // feature off. Hiding the setting also forces it to its default value
-    // (false) regardless of any previously saved user setting.
-    if ((settingsGroup == Viewer3DSettings::settingsGroup) && (metaData.name() == Viewer3DSettings::enabledName)) {
-        userVisible = false;
-        return;
-    }
-#endif
-
     if (settingsGroup == AppSettings::settingsGroup) {
         if (metaData.name() == AppSettings::indoorPaletteName) {
             QVariant outdoorPalette;

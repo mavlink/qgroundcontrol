@@ -73,6 +73,7 @@ Item {
     property var    _rgExtensions
     property string _mobileShortPath
     property bool   _importPending: false
+    property bool   _importsShapefiles: false
 
     Component.onCompleted: {
         _setupFileExtensions()
@@ -104,13 +105,14 @@ Item {
                 }
             }
         }
+        _importsShapefiles = _rgExtensions.includes("*.shp")
     }
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
     Connections {
         target: QGCFileDialogController
-        enabled: Qt.platform.os === "android" && _root._importPending
+        enabled: _root._importPending
 
         function onFileImported() {
             _root._importPending = false
@@ -131,7 +133,12 @@ Item {
         defaultSuffix:  _root.defaultSuffix
 
         onAccepted: {
-            var fullPath = QGCFileDialogController.urlToLocalFile(selectedFile)
+            const pickedFile = ScreenTools.isMobile ? QGCFileDialogController.pickedFiles(fullFileDialog)[0] : selectedFile
+            if (!pickedFile) {
+                _root.rejected()
+                return
+            }
+            var fullPath = QGCFileDialogController.urlToLocalFile(pickedFile)
             if (fileMode == FileDialog.OpenFile) {
                 _root.acceptedForLoad(fullPath)
             } else {
@@ -139,6 +146,18 @@ Item {
             }
         }
         onRejected: _root.rejected()
+    }
+
+    // Has no name filters: the pickers of Android and iOS can disable files that match them
+    FileDialog {
+        id:         importDialog
+        title:      _root.title
+        fileMode:   _root._importsShapefiles ? FileDialog.OpenFiles : FileDialog.OpenFile
+
+        onAccepted: {
+            _root._importPending = true
+            QGCFileDialogController.importFiles(QGCFileDialogController.pickedFiles(importDialog), _root.folder, _rgExtensions)
+        }
     }
 
     FolderDialog {
@@ -222,16 +241,20 @@ Item {
                     visible:    fileRepeater.model.length === 0
                 }
 
+                QGCLabel {
+                    anchors.left:   parent.left
+                    anchors.right:  parent.right
+                    wrapMode:       Text.WordWrap
+                    text:           qsTr("To import a shapefile, select its .shp, .shx and .prj files together.")
+                    visible:        _root._importsShapefiles
+                }
+
                 QGCButton {
                     anchors.left:   parent.left
                     anchors.right:  parent.right
-                    text:           qsTr("Import")
-                    visible:        Qt.platform.os === "android"
-
-                    onClicked: {
-                        _root._importPending = true
-                        QGCFileDialogController.importFromNativePicker()
-                    }
+                    text:           QGCFileDialogController.importing ? qsTr("Importing...") : qsTr("Import")
+                    enabled:        !QGCFileDialogController.importing
+                    onClicked:      importDialog.open()
                 }
             }
         }
@@ -303,10 +326,11 @@ Item {
 
                 Repeater {
                     id:     saveFileRepeater
-                    model:  QGCFileDialogController.getFiles(folder, [ _rgExtensions ])
+                    model:  QGCFileDialogController.getFiles(folder, _rgExtensions)
 
                     FileButton {
                         id:             saveFileButton
+                        objectName:     "fileDialog_saveFile_" + modelData
                         anchors.left:   parent.left
                         anchors.right:  parent.right
                         text:           modelData
@@ -333,7 +357,7 @@ Item {
                                 text:           qsTr("Delete")
                                 onTriggered: {
                                     QGCFileDialogController.deleteFile(saveHamburgerMenu.fileToDelete)
-                                    saveFileRepeater.model = QGCFileDialogController.getFiles(folder, [ _rgExtensions ])
+                                    saveFileRepeater.model = QGCFileDialogController.getFiles(folder, _rgExtensions)
                                 }
                             }
                         }

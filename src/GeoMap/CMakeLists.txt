@@ -32,7 +32,7 @@ target_sources(
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-# Triangulates the polygon in DrapedPolygon.cc
+# Triangulates the polygons in DrapedPolygon.cc and BuildingTile.cc
 include(Earcut)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE earcut_hpp::earcut_hpp)
 
@@ -49,6 +49,10 @@ qt_add_qml_module(
         QtQuick3D.Helpers
         QtQuick.Shapes
     SOURCES
+        BuildingGeometry.cc
+        BuildingGeometry.h
+        BuildingTile.cc
+        BuildingTile.h
         CheckerboardTextureData.cc
         CheckerboardTextureData.h
         DrapedPolygonGeometry.cc
@@ -79,6 +83,7 @@ qt_add_qml_module(
         GeoMap.qml
         GeoMapADSBVehicleItem.qml
         GeoMapAltitude.js
+        GeoMapBuildings.qml
         GeoMapCircle.qml
         GeoMapCircleVisuals.qml
         GeoMapControls.qml
@@ -132,7 +137,11 @@ target_link_libraries(
         Qt6::Qml
         Qt6::Quick
         Qt6::Quick3D
-    PRIVATE QGCLogging
+    PRIVATE
+        QGCLogging
+        earcut_hpp::earcut_hpp
 )
 
 target_include_directories(GeoMapModule PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_subdirectory(Osm)

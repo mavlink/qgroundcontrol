@@ -21,8 +21,6 @@ QGC_LOGGING_CATEGORY(AndroidSerialJavaLog, "Android.AndroidSerial.Java")
 
 namespace AndroidInterface {
 
-static std::function<void(const QString&)> s_importCallback;
-
 /// The category of a message from Java, which starts with the tag that Java logged it under. The classes of the
 /// USB serial ports have tags that start alike.
 static const QLoggingCategory& javaLogCategory(const QString& message)
@@ -73,19 +71,6 @@ static void jniStoragePermissionsResult(JNIEnv*, jobject, jboolean granted)
         Qt::QueuedConnection);
 }
 
-static void jniOnImportResult(JNIEnv* env, jobject, jstring filePathA)
-{
-    const char* const filePathCStr = env->GetStringUTFChars(filePathA, nullptr);
-    const QString filePath = QString::fromUtf8(filePathCStr);
-    env->ReleaseStringUTFChars(filePathA, filePathCStr);
-    (void) QJniEnvironment::checkAndClearExceptions(env);
-    auto callback = std::move(s_importCallback);
-    if (!callback) {
-        return;
-    }
-    callback(filePath);
-}
-
 void setNativeMethods()
 {
     qCDebug(AndroidInterfaceLog) << "Registering Native Functions";
@@ -93,8 +78,7 @@ void setNativeMethods()
     const JNINativeMethod javaMethods[]{
         {"qgcLogDebug", "(Ljava/lang/String;)V", reinterpret_cast<void*>(jniLogDebug)},
         {"qgcLogWarning", "(Ljava/lang/String;)V", reinterpret_cast<void*>(jniLogWarning)},
-        {"nativeStoragePermissionsResult", "(Z)V", reinterpret_cast<void*>(jniStoragePermissionsResult)},
-        {"onImportResult", "(Ljava/lang/String;)V", reinterpret_cast<void*>(jniOnImportResult)}};
+        {"nativeStoragePermissionsResult", "(Z)V", reinterpret_cast<void*>(jniStoragePermissionsResult)}};
 
     QJniEnvironment env;
     if (!env.registerNativeMethods(kJniQGCActivityClassName, javaMethods, std::size(javaMethods))) {
@@ -160,23 +144,6 @@ void scanMediaFile(const QString& file)
     QJniEnvironment env;
     if (env.checkAndClearExceptions()) {
         qCWarning(AndroidInterfaceLog) << "Exception in scanMediaFile";
-    }
-}
-
-void openFileImportDialog(const QString& destPath, std::function<void(const QString&)> callback)
-{
-    s_importCallback = std::move(callback);
-
-    const QJniObject jDestPath = QJniObject::fromString(destPath);
-    QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "openFileImportDialog", "(Ljava/lang/String;)V", jDestPath.object<jstring>());
-
-    QJniEnvironment env;
-    if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception in openFileImportDialog";
-        if (s_importCallback) {
-            auto cb = std::move(s_importCallback);
-            cb(QString());
-        }
     }
 }
 

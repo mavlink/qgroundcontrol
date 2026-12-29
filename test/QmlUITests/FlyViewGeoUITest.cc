@@ -33,7 +33,9 @@
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
+#include "BuildingGeometry.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
 #include "GPSProtocolMath.h"
@@ -51,6 +53,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "PlanMasterController.h"
+#include "PlanPanelUITestBase.h"
 #include "PositionManager.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCMapCircle.h"
@@ -830,6 +833,35 @@ void FlyViewGeoUITest::_testDebugHillsToggle()
     QVERIFY(!patchModel->debugHills());
     QTRY_COMPARE_WITH_TIMEOUT(patchModel->pendingCount(), 0, TestTimeout::mediumMs());
     QVERIFY(!anyNonZeroHeight());
+
+    stopUI();
+}
+
+void FlyViewGeoUITest::_testBuildingsShownIn3D()
+{
+    const QString filePath = writeTempFile(QStringLiteral("buildings.osm"), TestFixtures::readFile(QStringLiteral(":/unittest/test_buildings.osm")));
+    SettingsManager::instance()->flyViewSettings()->osmFilePath()->setRawValue(filePath);
+    QVERIFY_NO_FAILURE(startUI());
+    const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
+    QVERIFY_NO_FAILURE();
+
+    const auto buildingTiles = [map = sceneRoot] { return PlanPanelUI::findGeoMapItems(map, QStringLiteral("geoMapBuildingTile")); };
+    QVERIFY(buildingTiles().isEmpty());
+
+    cam->setMode(GeoMapCamera::Mode::Mode3D);
+    QTRY_VERIFY_WITH_TIMEOUT(!buildingTiles().isEmpty(), TestTimeout::mediumMs());
+    for (const QQuickItem* const item : buildingTiles()) {
+        const auto* const tile = qobject_cast<const GeoMapItem*>(item);
+        QVERIFY(tile);
+        QVERIFY(tile->node3D());
+        QVERIFY(tile->coordinate().distanceTo(QGeoCoordinate(47.398, 8.546)) < 1000);
+        const auto* const geometry = tile->node3D()->findChild<BuildingGeometry*>();
+        QVERIFY(geometry);
+        QTRY_VERIFY_WITH_TIMEOUT(!geometry->vertexData().isEmpty(), TestTimeout::mediumMs());
+    }
+
+    cam->setMode(GeoMapCamera::Mode::Mode2D);
+    QTRY_VERIFY_WITH_TIMEOUT(buildingTiles().isEmpty(), TestTimeout::mediumMs());
 
     stopUI();
 }

@@ -67,7 +67,6 @@ add_subdirectory(FirstRunPromptDialogs)
 add_subdirectory(Toolbar)
 add_subdirectory(Vehicle)
 add_subdirectory(VideoManager)
-add_subdirectory(Viewer3D)
 
 # Platform-specific
 add_subdirectory(Android)
@@ -123,6 +122,9 @@ target_link_libraries(
         Qt6::Quick
         Qt6::Quick3D
         Qt6::QuickControls2
+        Qt6::QuickDialogs2Private
+        Qt6::QuickDialogs2UtilsPrivate
+        Qt6::QuickTemplates2Private
         Qt6::QuickVectorImage
         # Qt6 Positioning
         Qt6::Positioning
@@ -152,8 +154,6 @@ target_link_libraries(
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsAPMModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsBetaflightModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsPX4Module)
-
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Viewer3DModule)
 
 # ============================================================================
 # Compile Definitions

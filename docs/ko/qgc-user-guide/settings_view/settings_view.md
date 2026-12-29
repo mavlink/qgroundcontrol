@@ -14,8 +14,6 @@ Use the **search bar** at the top of the settings sidebar to find any setting by
 
 **[Fly View](fly_view.md)** <br>Configure Fly View behavior: preflight checklist, guided mode, virtual joystick, and instrument panel options.
 
-**[3D View](3d_view.md)** <br>Enable and configure the 3D map view.
-
 **[Plan View](plan_view.md)** <br>Configure Plan View defaults: mission altitude, VTOL transition distance, and landing pattern options.
 
 **[ADSB Server](adsb_server.md)** <br>Configure the ADS-B traffic tracking server connection for nearby aircraft display.

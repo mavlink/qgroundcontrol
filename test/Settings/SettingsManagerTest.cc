@@ -3,15 +3,15 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 
+#include "PlanViewSettings.h"
 #include "SettingsManager.h"
-#include "Viewer3DSettings.h"
 
 UT_REGISTER_TEST(SettingsManagerTest)
 
 void SettingsManagerTest::_registerCustomGroup()
 {
     SettingsManager settingsManager;
-    auto* group = new Viewer3DSettings(nullptr);
+    auto* group = new PlanViewSettings(nullptr);
 
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), group);
 
@@ -23,7 +23,7 @@ void SettingsManagerTest::_registerCustomGroup()
 void SettingsManagerTest::_registerRejectsBuiltInAccessorCollision()
 {
     SettingsManager settingsManager;
-    QPointer<Viewer3DSettings> group = new Viewer3DSettings(nullptr);
+    QPointer<PlanViewSettings> group = new PlanViewSettings(nullptr);
 
     expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("collides with a built-in settings group")));
     settingsManager.registerCustomSettingsGroup(QStringLiteral("appSettings"), group);
@@ -36,8 +36,8 @@ void SettingsManagerTest::_registerRejectsBuiltInAccessorCollision()
 void SettingsManagerTest::_registerRejectsDuplicateAccessor()
 {
     SettingsManager settingsManager;
-    auto* firstGroup = new Viewer3DSettings(nullptr);
-    QPointer<Viewer3DSettings> secondGroup = new Viewer3DSettings(nullptr);
+    auto* firstGroup = new PlanViewSettings(nullptr);
+    QPointer<PlanViewSettings> secondGroup = new PlanViewSettings(nullptr);
 
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), firstGroup);
 
@@ -52,7 +52,7 @@ void SettingsManagerTest::_registerRejectsDuplicateAccessor()
 void SettingsManagerTest::_registerSamePointerTwiceKeepsGroupAlive()
 {
     SettingsManager settingsManager;
-    QPointer<Viewer3DSettings> group = new Viewer3DSettings(nullptr);
+    QPointer<PlanViewSettings> group = new PlanViewSettings(nullptr);
 
     settingsManager.registerCustomSettingsGroup(QStringLiteral("myCustomSettings"), group);
 
@@ -67,7 +67,7 @@ void SettingsManagerTest::_registerSamePointerTwiceKeepsGroupAlive()
 void SettingsManagerTest::_registerRejectsInvalidArguments()
 {
     SettingsManager settingsManager;
-    QPointer<Viewer3DSettings> group = new Viewer3DSettings(nullptr);
+    QPointer<PlanViewSettings> group = new PlanViewSettings(nullptr);
 
     expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid accessor name or null group")));
     settingsManager.registerCustomSettingsGroup(QString(), group);
@@ -92,7 +92,7 @@ void SettingsManagerTest::_registerRejectsInvalidQmlIdentifier()
         QStringLiteral("my settings"),
     };
     for (const QString& accessor : badAccessors) {
-        QPointer<Viewer3DSettings> group = new Viewer3DSettings(nullptr);
+        QPointer<PlanViewSettings> group = new PlanViewSettings(nullptr);
         expectLogMessage("Utilities.SettingsManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid accessor name or null group")));
         settingsManager.registerCustomSettingsGroup(accessor, group);
         verifyExpectedLogMessage();

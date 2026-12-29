@@ -223,22 +223,11 @@ protected:
     /// TestTimeout::mediumMs(). Fails the test on mismatch.
     bool verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context);
 
-    /// Qt Quick 3D requires an RHI-based scene graph backend. Where the test
-    /// harness forces the software backend (e.g. macOS offscreen), View3D cannot
-    /// render — scene objects still instantiate — and Qt emits two known warnings
-    /// when a frame renders a View3D. When the live window's backend is not
-    /// RHI-based, registers log expectations for those warnings so strict-mode
-    /// log checking passes. With \a strict true the warnings MUST occur (caller
-    /// must call verifyExpectedLogMessage() twice after showing the 3D view —
-    /// catches Qt behavior changes); with \a strict false 0..N occurrences are
-    /// tolerated. startUI() makes the non-strict call for every test, because the
-    /// Fly View map is a View3D. Its warnings also satisfy a strict call, which
-    /// therefore no longer proves that a later View3D emitted them.
-    /// On RHI backends nothing is registered, so the warnings would fail the
-    /// test — as they should. Returns whether the backend is RHI-based, or
-    /// std::nullopt when it cannot be determined (caller must fail the test).
-    /// Call after startUI().
-    std::optional<bool> expectSoftwareBackendWarnings(bool strict = true);
+    /// Qt Quick 3D requires an RHI-based scene graph backend. Where the test harness forces the software backend (e.g.
+    /// macOS offscreen), a View3D such as the Fly View map cannot render, and Qt emits two known warnings for it. This
+    /// ignores them there. On RHI backends they fail the test, as they should.
+    /// @return false when the backend cannot be determined
+    bool ignoreSoftwareBackendWarnings();
 
     /// Scroll the QQuickFlickable identified by \a flickableObjectName so that
     /// \a item's centre is fully visible inside the flickable. Fails the test

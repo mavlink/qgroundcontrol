@@ -15,13 +15,11 @@
 /// Provides coordinate transformations between various reference frames:
 /// - Geodetic (lat/lon/alt) - WGS84 ellipsoid
 /// - NED (North/East/Down) - Local tangent plane
-/// - ENU (East/North/Up) - Local tangent plane
 /// - UTM (Universal Transverse Mercator)
 /// - MGRS (Military Grid Reference System)
 ///
 /// All conversions use the WGS84 ellipsoid model for accuracy.
 
-#include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
 
 namespace Geodesy {
@@ -46,17 +44,6 @@ void convertGeoToNed(const QGeoCoordinate& coord, const QGeoCoordinate& origin, 
 /// @param origin Reference point for local tangent plane.
 /// @param[out] coord Resulting geodetic coordinate.
 void convertNedToGeo(double x, double y, double z, const QGeoCoordinate& origin, QGeoCoordinate& coord);
-
-// ============================================================================
-// ENU (East-North-Up) Local Tangent Plane
-// ============================================================================
-
-/// Convert geodetic coordinate to ENU (East-North-Up) relative to reference.
-/// @param coord Geodetic coordinate to convert.
-/// @param ref Reference point for local tangent plane.
-/// @return ENU vector in meters (x=East, y=North, z=Up).
-/// @note Uses float precision (QVector3D). For high precision, use NED functions.
-QVector3D convertGpsToEnu(const QGeoCoordinate& coord, const QGeoCoordinate& ref);
 
 // ============================================================================
 // UTM (Universal Transverse Mercator)

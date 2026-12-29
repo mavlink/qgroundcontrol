@@ -8,4 +8,5 @@ class LabelledFactBrowseTest : public UnitTest
 
 private slots:
     void _longPathStaysWithinContainer_test();
+    void _chosenFileCanBeCleared_test();
 };

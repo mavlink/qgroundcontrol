@@ -12,7 +12,7 @@
 /// restoring the map position and zoom at startup and sharing them with Plan view,
 /// including across window resizes and PiP swaps, zooming to a mission
 /// downloaded from the vehicle, picking among overlapping waypoint markers, and the
-/// gimbal azimuth arrow and vehicle label of the vehicle markers.
+/// gimbal azimuth arrow and vehicle label of the vehicle markers, and the buildings of an OSM file.
 class FlyViewGeoUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -33,6 +33,7 @@ private slots:
     void _testVirtualJoystickKeepsThumb();
     void _testModeToggleAndCompass();
     void _testDebugHillsToggle();
+    void _testBuildingsShownIn3D();
     void _testCircleEditHandles_data();
     void _testCircleEditHandles();
     void _testLoiterRadiusEdit();

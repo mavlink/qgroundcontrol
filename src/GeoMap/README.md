@@ -163,6 +163,8 @@ with the 2D content during mode transitions. Built on it:
   (`SurfaceModel::renderedTriangles`, `DrapedPolygon`), so both follow the ground and hills hide them.
   With `closed: false` it draws an open path the same way (corridor centerlines and boundaries,
   see `GeoMapPolyline.qml`).
+- **`GeoMapBuildings.qml`** — extruded buildings, shown in 3D only. `BuildingTile` triangulates the footprints once per
+  map tile, and `BuildingGeometry` sets each building on the terrain data, again whenever that changes.
 
 Vehicle-related items apply a **home terrain bias** — the difference between the
 elevation dataset's height at the home position and the vehicle's reported home

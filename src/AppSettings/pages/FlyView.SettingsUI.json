@@ -70,6 +70,25 @@
             ]
         },
         {
+            "heading": "3D Buildings",
+            "headingDescription": "qsTr(\"The buildings of the OSM file are shown on the map in 3D.\")",
+            "keywords": ["osm", "openstreetmap", "3d buildings", "building height"],
+            "controls": [
+                {
+                    "setting": "flyViewSettings.osmFilePath",
+                    "control": "browse",
+                    "properties": {
+                        "selectFolder": false,
+                        "folder": "QGroundControl.settingsManager.appSettings.missionSavePath",
+                        "nameFilters": "[ qsTr(\"OpenStreetMap files (*.osm)\"), qsTr(\"All Files (*)\") ]"
+                    }
+                },
+                {
+                    "setting": "flyViewSettings.buildingLevelHeight"
+                }
+            ]
+        },
+        {
             "component": "MavlinkActionSettings",
             "sectionName": "MAVLink Actions",
             "keywords": [

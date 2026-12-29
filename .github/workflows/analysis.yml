@@ -11,7 +11,6 @@ on:
       - '!src/**/*.md'
       - '!src/**/*.png'
       - '!src/**/*.svg'
-      - '!src/**/*.mesh'
       - '!src/**/*.params'
       - '!src/**/*.xml'
       - '!src/**/*.xsd'

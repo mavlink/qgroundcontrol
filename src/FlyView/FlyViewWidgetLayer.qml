@@ -6,7 +6,6 @@ import QGroundControl.Controls
 import QGroundControl.FlyView
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
-import QGroundControl.Viewer3D
 
 // This is the ui overlay layer for the widgets/tools for Fly View
 Item {
@@ -15,7 +14,6 @@ Item {
     property rect   pipViewRect:            Qt.rect(0, height, 0, 0)
     property var    occluders:              _occluders
     property var    mapControl
-    property var    viewer3DCameraController
     /// The Fly View's camera strip, which lies above the instrument values, in this layer's coordinates.
     property rect   cameraStripRect:        Qt.rect(width, height, 0, 0)
     /// The strip's height while it has no message that wraps, which would depend on the width the strip gets
@@ -214,7 +212,7 @@ Item {
         GeoMapControls {
             id:      geoMapControls
             geoMap:  mapControl && mapControl.geoMap ? mapControl.geoMap : null
-            visible: !!geoMap && !ScreenTools.isTinyScreen && QGCViewer3DManager.displayMode !== QGCViewer3DManager.View3D && mapControl.pipState.state === mapControl.pipState.fullState
+            visible: !!geoMap && !ScreenTools.isTinyScreen && mapControl.pipState.state === mapControl.pipState.fullState
         }
 
         QGCButton {
@@ -233,18 +231,8 @@ Item {
             autoHide:               true
             // geoMap check: scale is ill-defined under the GeoMap engine's 3D
             // tilt; isTopDown keeps it hidden until the 3D->2D tilt animation lands
-            visible:                !ScreenTools.isTinyScreen && QGroundControl.corePlugin.options.flyView.showMapScale && QGCViewer3DManager.displayMode !== QGCViewer3DManager.View3D && mapControl && mapControl.pipState.state === mapControl.pipState.fullState &&
+            visible:                !ScreenTools.isTinyScreen && QGroundControl.corePlugin.options.flyView.showMapScale && mapControl && mapControl.pipState.state === mapControl.pipState.fullState &&
                                     (!mapControl.geoMap || (mapControl.geoMap.camera.mode === GeoMapCamera.Mode2D && mapControl.geoMap.camera.isTopDown))
         }
-    }
-
-    Viewer3DScaleBar {
-        objectName:         "viewer3DScaleBar"
-        anchors.left:       toolStrip.right
-        anchors.leftMargin: _toolsMargin
-        anchors.top:        parent.top
-        controller:         _root.viewer3DCameraController
-        autoHide:           true
-        visible:            !ScreenTools.isTinyScreen && QGroundControl.corePlugin.options.flyView.showMapScale && QGCViewer3DManager.displayMode === QGCViewer3DManager.View3D && !!_root.viewer3DCameraController
     }
 }

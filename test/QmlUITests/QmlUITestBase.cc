@@ -221,7 +221,7 @@ void QmlUITestBase::startUI()
     QVERIFY(_window);
 
     QVERIFY(QTest::qWaitForWindowExposed(_window));
-    QVERIFY2(expectSoftwareBackendWarnings(/*strict*/ false).has_value(), "No renderer interface on the main window");
+    QVERIFY2(ignoreSoftwareBackendWarnings(), "No renderer interface on the main window");
 
     _viewDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 700 : 0;
     _pageDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 400 : 0;
@@ -764,40 +764,19 @@ bool QmlUITestBase::verifyPrimary(const QString& objectName, bool expectedPrimar
     return _verifyItemProperty(objectName, "primary", expectedPrimary, context);
 }
 
-// On Linux CI (xvfb + llvmpipe) CMake gives View3D tests a real RHI OpenGL
-// backend so View3D genuinely renders. Where the harness still forces the
-// software backend (e.g. macOS offscreen), View3D cannot render — the scene
-// graph objects still instantiate — and Qt emits two known warnings when a
-// frame renders a View3D. In strict mode, assert those warnings actually
-// occur (rather than silently ignoring them) so a Qt behavior change is
-// caught; ignore absorbs nondeterministic repeats from subsequent render
-// passes. Detection must use the live window's renderer interface:
-// QQuickWindow::graphicsApi() does not reflect the QT_QUICK_BACKEND=software
-// adaptation.
-std::optional<bool> QmlUITestBase::expectSoftwareBackendWarnings(bool strict)
+bool QmlUITestBase::ignoreSoftwareBackendWarnings()
 {
-    if (!_window) {
-        return std::nullopt;  // called outside the startUI()/stopUI() window
-    }
-    const QSGRendererInterface* const rif = _window->rendererInterface();
+    // The live window's renderer interface, because QQuickWindow::graphicsApi() does not reflect the
+    // QT_QUICK_BACKEND=software adaptation
+    const QSGRendererInterface* const rif = _window ? _window->rendererInterface() : nullptr;
     if (!rif) {
-        return std::nullopt;
+        return false;
     }
-    const bool rhiBased = QSGRendererInterface::isApiRhiBased(rif->graphicsApi());
-    if (!rhiBased) {
-        if (strict) {
-            // expect asserts each warning occurs at least once (verified at the
-            // end of the test); each verify consumes only ONE captured message,
-            // and Qt repeats the pair a nondeterministic number of times (once
-            // per View3D init/render pass), so ignore absorbs the surplus repeats
-            // that would otherwise fail strict mode.
-            expectLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("isApiRhiBased")));
-            expectLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Qt Quick 3D is not functional")));
-        }
+    if (!QSGRendererInterface::isApiRhiBased(rif->graphicsApi())) {
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("isApiRhiBased")));
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Qt Quick 3D is not functional")));
     }
-    return rhiBased;
+    return true;
 }
 
 bool QmlUITestBase::verifyChecked(const QString& objectName, bool expectedChecked, const QString& context)

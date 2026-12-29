@@ -77,6 +77,12 @@ GeoMapView {
         }
     }
 
+    GeoMapBuildings {
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        tiles: OsmBuildings.tiles
+    }
+
     FlyViewBaseStation {
         id: baseStation
 

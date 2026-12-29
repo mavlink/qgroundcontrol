@@ -179,6 +179,25 @@
             "default": false,
             "label": "Allow Force Arm",
             "keywords": "force arm,arming,pre-arm"
+        },
+        {
+            "name": "osmFilePath",
+            "shortDesc": "Path to an OpenStreetMap file with the buildings to show on the map in 3D.",
+            "type": "string",
+            "default": "",
+            "label": "Path to the OSM file",
+            "keywords": "osm,openstreetmap,3d buildings"
+        },
+        {
+            "name": "buildingLevelHeight",
+            "shortDesc": "Average floor-to-floor height, used for buildings that give a number of levels and no height.",
+            "type": "double",
+            "units": "vertical m",
+            "min": 0.5,
+            "max": 20,
+            "default": 3,
+            "label": "Average Height for each level of the buildings",
+            "keywords": "building height,3d buildings"
         }
     ]
 }

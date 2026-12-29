@@ -7,14 +7,12 @@ import re
 
 from ..._helpers import REPO_ROOT
 
-# Pins Renovate cannot follow as versions, and one held back on purpose.
+# Pins Renovate cannot follow as versions.
 UNTRACKED = {
     "emil-e/rapidcheck": "commit",
     "FalsinSoft/QtAndroidTools": "commit",
     "mdqinc/SDL_GameControllerDB": "commit",
-    "mapbox/earcut.hpp": "commit",
     "2gis/qtandroidextensions": "tag without a version",
-    "tristanpenman/valijson": "held at 1.1.0 for the reason given at its CPMAddPackage call",
 }
 
 GITHUB_PACKAGE = re.compile(r"^[ \t]*GITHUB_REPOSITORY[ \t]+([\w.-]+/[\w.-]+)[ \t]*$", re.MULTILINE)

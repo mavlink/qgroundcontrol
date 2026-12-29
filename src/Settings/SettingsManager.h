@@ -27,7 +27,6 @@ class UnitsSettings;
 class NTRIPSettings;
 class GPSCorrectionSettings;
 class VideoSettings;
-class Viewer3DSettings;
 class MavlinkSettings;
 class FactMetaData;
 class JoystickManagerSettings;
@@ -68,7 +67,6 @@ class SettingsManager : public QQmlPropertyMap
     Q_MOC_INCLUDE("JoystickManagerSettings.h")
     Q_MOC_INCLUDE("LogManagerSettings.h")
     Q_MOC_INCLUDE("LogViewerSettings.h")
-    Q_MOC_INCLUDE("Viewer3DSettings.h")
 
     // clang-format off
     Q_PROPERTY(QObject* adsbVehicleManagerSettings   READ adsbVehicleManagerSettings   CONSTANT)
@@ -97,7 +95,6 @@ class SettingsManager : public QQmlPropertyMap
     Q_PROPERTY(QObject* joystickManagerSettings      READ joystickManagerSettings      CONSTANT)
     Q_PROPERTY(QObject* logManagerSettings           READ logManagerSettings           CONSTANT)
     Q_PROPERTY(QObject* logViewerSettings            READ logViewerSettings            CONSTANT)
-    Q_PROPERTY(QObject* viewer3DSettings             READ viewer3DSettings             CONSTANT)
     // clang-format on
 
 public:
@@ -148,7 +145,6 @@ public:
     JoystickManagerSettings* joystickManagerSettings() const;
     LogManagerSettings* logManagerSettings() const;
     LogViewerSettings* logViewerSettings() const;
-    Viewer3DSettings* viewer3DSettings() const;
 
 private:
     void _loadSettingsFiles();
@@ -179,7 +175,6 @@ private:
     JoystickManagerSettings* _joystickManagerSettings = nullptr;
     LogManagerSettings* _logManagerSettings = nullptr;
     LogViewerSettings* _logViewerSettings = nullptr;
-    Viewer3DSettings* _viewer3DSettings = nullptr;
 
     QMap<QString, QMap<QString, QJsonObject>> _settingsFileOverrides;  // groupName:settingName:metaDataObject
 

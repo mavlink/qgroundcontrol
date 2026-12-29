@@ -6,13 +6,9 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FlyView
 import QGroundControl.Toolbar
-import QGroundControl.Viewer3D
 
 Item {
     id: _root
-
-    readonly property bool _is3DMode:       QGCViewer3DManager.displayMode === QGCViewer3DManager.View3D
-    readonly property bool _keepSceneAlive: QGroundControl.settingsManager.viewer3DSettings.keepSceneAlive.rawValue
 
     // These should only be used by MainRootWindow
     property var planController:    _planController
@@ -81,8 +77,6 @@ Item {
                 chromeTopMargin:        widgetLayer.y + _layerOccluders.topRight.y + _layerOccluders.topRight.height + _widgetMargin
                 chromeBottomMargin:     mapHolder.height - widgetLayer.y - Math.min(_layerOccluders.pipView.y, _layerOccluders.virtualJoystickLeft.y) + ScreenTools.defaultFontPixelWidth / 2
                 mapName:                "FlightDisplayView"
-                enabled:                !_is3DMode
-                visible:                !_is3DMode
             }
         }
 
@@ -136,7 +130,6 @@ Item {
             z:                      _fullItemZorder + 2
             pipViewRect:            _pipView.visible ? Qt.rect(_pipView.x + _pipView.occupiedRect.x - x, _pipView.y + _pipView.occupiedRect.y - y, _pipView.occupiedRect.width, _pipView.occupiedRect.height) : Qt.rect(0, height, 0, 0)
             mapControl:             _mapControl
-            viewer3DCameraController: viewer3DLoader.item ? viewer3DLoader.item.cameraController : null
             cameraStripRect:        cameraStrip.visible ? Qt.rect(cameraStrip.x - x, cameraStrip.y - y, cameraStrip.width, cameraStrip.height) : Qt.rect(width, height, 0, 0)
             cameraStripHeight:      cameraStrip.singleLineHeight
             cameraControlsRect:     cameraControls.visible ? Qt.rect(cameraControls.x - x, cameraControls.y - y, cameraControls.width, cameraControls.childrenRect.height) : Qt.rect(width, 0, 0, 0)
@@ -147,7 +140,7 @@ Item {
         // In full screen it takes the corner that the instruments leave.
         // The multi-vehicle panel has the camera controls, and the video keeps its own button: with that panel the
         // strip has only the state of the video and the gimbal.
-        // Over the video and the 3D view, but under the widget layer, whose tool strip a wide strip must not cover.
+        // Over the video, but under the widget layer, whose tool strip a wide strip must not cover.
         FlyViewCameraStrip {
             id:                     cameraStrip
             objectName:             "flyViewCameraStrip"
@@ -214,26 +207,6 @@ Item {
             anchors.topMargin:  toolbar.height
             z:                  QGroundControl.zOrderTopMost
             visible:            false
-        }
-
-        Loader {
-            id:           viewer3DLoader
-            z:            1
-            anchors.fill: parent
-            visible:      _is3DMode
-        }
-
-        Connections {
-            target: QGCViewer3DManager
-            function onDisplayModeChanged() {
-                if (QGCViewer3DManager.displayMode === QGCViewer3DManager.View3D) {
-                    if (!viewer3DLoader.item) {
-                        viewer3DLoader.setSource("qrc:/qml/QGroundControl/Viewer3D/Models3D/Viewer3DModel.qml")
-                    }
-                } else if (!_keepSceneAlive) {
-                    viewer3DLoader.source = ""
-                }
-            }
         }
     }
 

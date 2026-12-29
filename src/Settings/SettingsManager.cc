@@ -35,7 +35,6 @@
 #include "SettingsGroup.h"
 #include "UnitsSettings.h"
 #include "VideoSettings.h"
-#include "Viewer3DSettings.h"
 
 QGC_LOGGING_CATEGORY(SettingsManagerLog, "Utilities.SettingsManager")
 
@@ -86,7 +85,6 @@ void SettingsManager::init()
     _joystickManagerSettings = new JoystickManagerSettings(this);
     _logManagerSettings = new LogManagerSettings(this);
     _logViewerSettings = new LogViewerSettings(this);
-    _viewer3DSettings = new Viewer3DSettings(this);
     _adsbVehicleManagerSettings = new ADSBVehicleManagerSettings(this);
     _apmMavlinkStreamRateSettings = new APMMavlinkStreamRateSettings(this);
 
@@ -228,10 +226,6 @@ LogManagerSettings* SettingsManager::logManagerSettings() const
 LogViewerSettings* SettingsManager::logViewerSettings() const
 {
     return _logViewerSettings;
-}
-Viewer3DSettings* SettingsManager::viewer3DSettings() const
-{
-    return _viewer3DSettings;
 }
 
 void SettingsManager::_loadSettingsFiles()

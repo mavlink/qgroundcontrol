@@ -13,9 +13,24 @@ set_source_files_properties(
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(
+    QGCUnitTests
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/Osm
+)
+
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} "OsmTest_res"
+    PREFIX "/unittest"
+    BASE Osm
+    FILES
+        Osm/map_sim_small.osm
+        Osm/test_buildings.osm
+)
 
 add_qgc_test_suites(
+    BuildingGeometryTest
     CheckerboardTextureDataTest
     DrapedPolygonTest
     ElevationTilePyramidTest
@@ -27,6 +42,8 @@ add_qgc_test_suites(
     GeoMapProjectedPathTest
     HeightFieldTest
     HeightSourceTest
+    Osm/OsmBuildingsTest
+    Osm/OsmParserThreadTest
     PaperPlaneGeometryTest
     PatchGeometryTest
     PatchTextureDataTest

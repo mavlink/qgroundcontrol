@@ -31,8 +31,6 @@ private slots:
     void _convertDMSToGeo_test();
     void _dmsRoundTrip_test();
 
-    void _convertGpsToEnu_test();
-
     void _geodesicDistance_test();
 
     void _polygonArea_test();

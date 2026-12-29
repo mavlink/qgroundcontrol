@@ -66,6 +66,7 @@ Item {
             }
         }
         QGCMenuItem {
+            objectName:     "parameterEditor_toolSaveToFile"
             text:           qsTr("Save to file...")
             onTriggered: {
                 fileDialog.title =          qsTr("Save Parameters")
@@ -96,6 +97,7 @@ Item {
 
     QGCFileDialog {
         id:             fileDialog
+        objectName:     "parameterEditor_fileDialog"
         folder:         _appSettings.parameterSavePath
         nameFilters:    [ qsTr("Parameter Files") + " (*.%1)".arg(_appSettings.parameterFileExtension), qsTr("Mission Planner Files") + " (*.param)", fileDialog.allFilesFilter ]
 

@@ -23,6 +23,11 @@ Settings that control the behavior and appearance of the [Fly View](../fly_view/
 - **Loiter Radius in Forward Flight Guided Mode** — loiter radius for fixed-wing guided mode (default: 80 m)
 - **Require Confirmation for Go To Location in Guided Mode** — require confirmation before executing Go To
 
+## 3D Buildings
+
+- **Path to the OSM file** — local `.osm` file with the [buildings](../fly_view/geoview.md#buildings) to show on the map in 3D
+- **Average Height for each level of the buildings** — used for buildings that give a number of levels and no height (default: 3 m, range: 0.5–20 m)
+
 ## MAVLink Actions
 
 - **Fly View Actions file** — JSON file defining custom MAVLink actions available in the Fly View
