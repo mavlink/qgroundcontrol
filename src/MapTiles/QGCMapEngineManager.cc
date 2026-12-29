@@ -440,9 +440,14 @@ void QGCMapEngineManager::_tileSetDeleted(quint64 setID)
     for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set && (set->id() == setID)) {
+            const bool imported = set->mapTypeStr() == importedMap();
             (void) _tileSets->removeAt(i);
             delete set;
             emit tileSetsChanged();
+            if (imported) {
+                QGCMapEngine* const mapEngine = getQGCMapEngine();
+                emit mapEngine->tilesChanged(importedMap());
+            }
             break;
         }
     }

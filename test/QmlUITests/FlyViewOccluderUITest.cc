@@ -147,7 +147,7 @@ void FlyViewOccluderUITest::_testMapCreditIsClearOfTheWidgets()
     mapSettings->mapType()->setRawValue(QStringLiteral("Imported"));
     const QString setName = QStringLiteral("UITest Credit");
     const QString path = tempFilePath(setName + QStringLiteral(".mbtiles"));
-    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '&copy; A')"), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '&copy; A')"), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
     QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
     QVERIFY(manager->importSets(path));
     QTRY_VERIFY_WITH_TIMEOUT(credit->isVisible(), TestTimeout::mediumMs());

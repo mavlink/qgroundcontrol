@@ -57,7 +57,8 @@ private slots:
     void _testSaveTileLinksToDifferentSet();
     void _testExportImportNoLingeringConnections();
     void _testImportMBTiles();
-    void _testImportMBTilesReplacesTilesImportedBefore();
+    void _overlappingImportedMapsKeepTheirImages_data();
+    void _overlappingImportedMapsKeepTheirImages();
     void _testCreditOfAnImportedMapStaysWithItsTileSet_data();
     void _testCreditOfAnImportedMapStaysWithItsTileSet();
     void _testImportMBTilesWithoutBoundsHasTheAreaOfItsTiles_data();

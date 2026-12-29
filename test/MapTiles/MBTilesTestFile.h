@@ -2,17 +2,26 @@
 
 #include <utility>
 
+#include <QtCore/QBuffer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
+#include <QtGui/QImage>
 #include <QtSql/QSqlQuery>
 
 #include "QGCSqlHelper.h"
 
 namespace MBTilesTestFile {
 
-/// The first bytes of a PNG and of a JPEG image in hex, which tell the format of a tile
-inline const QString kPngHex = QStringLiteral("89504E470D0A1A0A");
-inline const QString kJpegHex = QStringLiteral("FFD8FF");
+inline QString imageHex(const char* format = "PNG", Qt::GlobalColor color = Qt::red)
+{
+    QImage image(16, 16, QImage::Format_RGB32);
+    image.fill(color);
+    QBuffer buffer;
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, format)) {
+        return {};
+    }
+    return QString::fromLatin1(buffer.data().toHex().toUpper());
+}
 
 /// Makes an MBTiles file as other programs write them, then runs \a moreSql on it.
 /// \a metadata has rows "('name', 'value'), ...", or is empty.

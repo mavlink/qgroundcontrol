@@ -1826,11 +1826,12 @@ void QGCTileCacheDatabaseTest::_testImportMBTiles()
     auto db = _createInitializedDB();
     QVERIFY(db);
     const QString path = tempFilePath(QStringLiteral("airfield.mbtiles"));
+    const QString png = MBTilesTestFile::imageHex();
+    const QString jpeg = MBTilesTestFile::imageHex("JPEG");
     // The third tile is no image, and the last ones are outside the map
     QVERIFY(MBTilesTestFile::create(
         path, QStringLiteral("('format', 'png'), ('bounds', '8.5, 47.3,8.6,47.4')"),
-        QStringLiteral("(1, 0, 0, x'%1AA'), (2, 1, 3, x'%2BBBB'), (2, 2, 1, x'CCCC'), (2, 4, 1, x'%1'), (2, 1, -9223372036854775807, x'%1'), (99, 1, 1, x'%1')")
-            .arg(MBTilesTestFile::kPngHex, MBTilesTestFile::kJpegHex)));
+        QStringLiteral("(1, 0, 0, x'%1'), (2, 1, 3, x'%2'), (2, 2, 1, x'CCCC'), (2, 4, 1, x'%1'), (2, 1, -9223372036854775807, x'%1'), (99, 1, 1, x'%1')").arg(png, jpeg)));
     QVERIFY(QGCTileCacheDatabase::isMBTiles(path));
     // A tile cache has a table of tiles as well
     QVERIFY(!QGCTileCacheDatabase::isMBTiles(tempFilePath(QStringLiteral("tiles.db"))));
@@ -1841,11 +1842,14 @@ void QGCTileCacheDatabaseTest::_testImportMBTiles()
     QCOMPARE(progress.constLast(), 100);
 
     // Rows count from the north in the cache, and each tile has the format of its image
-    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT hash, format, hex(tile), size, type FROM Tiles ORDER BY hash")),
-             (QStringList{
-                 QStringLiteral("%1|png|%2AA|9|43").arg(UrlFactory::getTileHash(kImportedMapType, 0, 1, 1), MBTilesTestFile::kPngHex),
-                 QStringLiteral("%1|jpg|%2BBBB|5|43").arg(UrlFactory::getTileHash(kImportedMapType, 1, 0, 2), MBTilesTestFile::kJpegHex),
-             }));
+    const auto first = db->getTile(UrlFactory::getTileHash(kImportedMapType, 0, 1, 1));
+    const auto second = db->getTile(UrlFactory::getTileHash(kImportedMapType, 1, 0, 2));
+    QVERIFY(first && second);
+    QCOMPARE(first->format, QStringLiteral("png"));
+    QCOMPARE(first->img, QByteArray::fromHex(png.toLatin1()));
+    QCOMPARE(second->format, QStringLiteral("jpg"));
+    QCOMPARE(second->img, QByteArray::fromHex(jpeg.toLatin1()));
+    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT COUNT(*) FROM Tiles WHERE type = 43 AND size = length(tile)")), QStringList{QStringLiteral("2")});
     QCOMPARE(tileCacheRows(*db,
                            QStringLiteral("SELECT name, typeStr, type, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, numTiles "
                                           "FROM TileSets WHERE defaultSet = 0")),
@@ -1853,31 +1857,61 @@ void QGCTileCacheDatabaseTest::_testImportMBTiles()
     QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT COUNT(*) FROM SetTiles")), QStringList{QStringLiteral("2")});
 }
 
-void QGCTileCacheDatabaseTest::_testImportMBTilesReplacesTilesImportedBefore()
+void QGCTileCacheDatabaseTest::_overlappingImportedMapsKeepTheirImages_data()
 {
+    QTest::addColumn<bool>("replace");
+    QTest::newRow("merge") << false;
+    QTest::newRow("replace") << true;
+}
+
+void QGCTileCacheDatabaseTest::_overlappingImportedMapsKeepTheirImages()
+{
+    QFETCH(bool, replace);
     auto db = _createInitializedDB();
     QVERIFY(db);
     const QString olderPath = tempFilePath(QStringLiteral("older.mbtiles"));
     const QString newerPath = tempFilePath(QStringLiteral("newer.mbtiles"));
-    QVERIFY(MBTilesTestFile::create(olderPath, QString(), QStringLiteral("(3, 4, 5, x'%1AA'), (3, 5, 5, x'%1BB')").arg(MBTilesTestFile::kPngHex)));
+    const QString red = MBTilesTestFile::imageHex("PNG", Qt::red);
+    const QString blue = MBTilesTestFile::imageHex("PNG", Qt::blue);
+    QVERIFY(MBTilesTestFile::create(olderPath, QString(), QStringLiteral("(3, 4, 5, x'%1'), (3, 5, 5, x'%1')").arg(red)));
     // With a view for its tiles, as files that store equal images once have
-    QVERIFY(MBTilesTestFile::create(newerPath, QString(), QStringLiteral("(3, 4, 5, x'%1CC'), (2, 0, 0, x'%1DD')").arg(MBTilesTestFile::kPngHex),
+    QVERIFY(MBTilesTestFile::create(newerPath, QString(), QStringLiteral("(3, 4, 5, x'%1'), (2, 0, 0, x'%1')").arg(blue),
                                     {QStringLiteral("ALTER TABLE tiles RENAME TO images"), QStringLiteral("CREATE VIEW tiles AS SELECT * FROM images")}));
-    for (const QString& path : {olderPath, newerPath}) {
-        const DatabaseResult result = db->importMBTiles(path, QStringLiteral("field"), false, nullptr);
-        QVERIFY2(result.success, qPrintable(result.errorString));
-    }
-
-    QCOMPARE(tileCacheRows(*db, QStringLiteral("SELECT hash, substr(hex(tile), 17) FROM Tiles ORDER BY hash")),
-             (QStringList{
-                 UrlFactory::getTileHash(kImportedMapType, 0, 3, 2) + QStringLiteral("|DD"),
-                 UrlFactory::getTileHash(kImportedMapType, 4, 2, 3) + QStringLiteral("|CC"),
-                 UrlFactory::getTileHash(kImportedMapType, 5, 2, 3) + QStringLiteral("|BB"),
-             }));
-    // Each file is a set of its own, with all the tiles of the file
+    // The newest map comes first by name, as it will in the list of sets to export.
+    const QString older = QStringLiteral("West");
+    const QString newer = QStringLiteral("East");
+    QVERIFY(db->importMBTiles(olderPath, older, false, nullptr).success);
+    QVERIFY(db->importMBTiles(newerPath, newer, false, nullptr).success);
+    const QString shared = UrlFactory::getTileHash(kImportedMapType, 4, 2, 3);
+    const auto removeSet = [&db](const QString& name) {
+        const auto id = db->findTileSetID(name);
+        return id && db->deleteTileSet(*id);
+    };
+    const auto imageAt = [&db](const QString& hash) {
+        const auto tile = db->getTile(hash);
+        return tile ? QString::fromLatin1(tile->img.toHex().toUpper()) : QString();
+    };
+    QCOMPARE(imageAt(shared), blue);
+    QCOMPARE(imageAt(UrlFactory::getTileHash(kImportedMapType, 5, 2, 3)), red);
+    QCOMPARE(imageAt(UrlFactory::getTileHash(kImportedMapType, 0, 3, 2)), blue);
     QCOMPARE(
         tileCacheRows(*db, QStringLiteral("SELECT name, numTiles, (SELECT COUNT(*) FROM SetTiles S WHERE S.setID = T.setID) FROM TileSets T WHERE defaultSet = 0 ORDER BY setID")),
-        (QStringList{QStringLiteral("field|2|2"), QStringLiteral("field 0001|2|2")}));
+        (QStringList{QStringLiteral("West|2|2"), QStringLiteral("East|2|2")}));
+
+    const QString exported = tempFilePath(QStringLiteral("export.db"));
+    QVERIFY(db->exportSets(db->getTileSets(), exported, nullptr).success);
+    QVERIFY(removeSet(newer));
+    QCOMPARE(imageAt(shared), red);
+    QVERIFY(removeSet(older));
+    // Occupy an original ID before merging into this cache.
+    QVERIFY(db->importMBTiles(newerPath, QStringLiteral("Existing"), false, nullptr).success);
+    const auto result = replace ? db->importSetsReplace(exported, nullptr) : db->importSetsMerge(exported, nullptr);
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QCOMPARE(imageAt(shared), blue);
+    QVERIFY(removeSet(newer));
+    QCOMPARE(imageAt(shared), red);
+    QVERIFY(removeSet(older));
+    QCOMPARE(imageAt(shared), replace ? QString() : blue);
 }
 
 void QGCTileCacheDatabaseTest::_testCreditOfAnImportedMapStaysWithItsTileSet_data()
@@ -1901,10 +1935,11 @@ void QGCTileCacheDatabaseTest::_testCreditOfAnImportedMapStaysWithItsTileSet()
     QVERIFY(db->importedAttributions().isEmpty());
     const QString credit = QStringLiteral("<a href=\"https://a.example\">&copy; A</a>");
     const QString path = tempFilePath(QStringLiteral("field.mbtiles"));
-    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', ' %1 ')").arg(credit), QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', ' %1 ')").arg(credit), QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex())));
     // The credit of both sets is named once
     QVERIFY(db->importMBTiles(path, QStringLiteral("field"), false, nullptr).success);
     QVERIFY(db->importMBTiles(path, QStringLiteral("field"), false, nullptr).success);
+    QVERIFY(db->findTileSetID(QStringLiteral("field 0001")).has_value());
     QCOMPARE(db->importedAttributions(), QStringList{credit});
 
     const QString exportPath = tempFilePath(QStringLiteral("export.db"));
@@ -1946,7 +1981,7 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesWithoutBoundsHasTheAreaOfItsTil
     const QString path = tempFilePath(QStringLiteral("bounds.mbtiles"));
     // The whole world at a coarse zoom, as many files have, does not count
     QVERIFY(MBTilesTestFile::create(path, bounds.isEmpty() ? QString() : QStringLiteral("('bounds', '%1')").arg(bounds),
-                                    QStringLiteral("(0, 0, 0, x'%1'), (3, 5, 4, x'%1'), (3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+                                    QStringLiteral("(0, 0, 0, x'%1'), (3, 5, 4, x'%1'), (3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
     const DatabaseResult result = db->importMBTiles(path, QStringLiteral("bounds"), false, nullptr);
     QVERIFY2(result.success, qPrintable(result.errorString));
 
@@ -1966,9 +2001,10 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache_data()
     QTest::addColumn<QStringList>("moreSql");
     QTest::addColumn<QString>("error");  // none if the file is imported
 
-    const QString png = QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::kPngHex);
+    const QString png = QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex());
     QTest::newRow("images") << QString() << png << QStringList() << QString();
     QTest::newRow("vector tiles") << QStringLiteral("('format', 'pbf')") << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("vector tiles");
+    QTest::newRow("truncated PNG") << QString() << QStringLiteral("(1, 0, 0, x'89504E470D0A1A0A')") << QStringList() << QStringLiteral("no map tiles");
     QTest::newRow("no image") << QString() << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("no map tiles");
     // The image of its last row cannot be computed: the argument of abs() is the lowest integer there
     QTest::newRow("a file that cannot be read to its end")
@@ -1995,8 +2031,9 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache()
     _insertDownloadRecord(db.get(), earlierSetID, QStringLiteral("earlier_download"), QGCTile::StatePending);
     const auto cacheContent = [&db]() {
         return tileCacheRows(*db,
-                             QStringLiteral("SELECT name FROM TileSets UNION ALL SELECT hash FROM Tiles UNION ALL SELECT hash FROM TilesDownload "
-                                            "UNION ALL SELECT 'links ' || COUNT(*) FROM SetTiles"));
+                             QStringLiteral("SELECT name FROM TileSets UNION ALL SELECT substr(hash, 1, %1) FROM Tiles UNION ALL SELECT hash FROM TilesDownload "
+                                            "UNION ALL SELECT 'links ' || COUNT(*) FROM SetTiles")
+                                 .arg(UrlFactory::kHashLengthWithoutSource));
     };
     const QStringList contentBefore = cacheContent();
 

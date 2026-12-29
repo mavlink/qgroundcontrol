@@ -12,6 +12,7 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSettings>
 #include <QtCore/QUuid>
+#include <QtGui/QImage>
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlError>
 #include <QtSql/QSqlQuery>
@@ -30,6 +31,36 @@ QGC_LOGGING_CATEGORY(QGCTileCacheDatabaseLog, "MapTiles.QGCTileCacheDatabase")
 static std::atomic<quint64> s_connectionCounter{0};
 
 namespace {
+
+int importedMapCacheId()
+{
+    static const int id = UrlFactory::cacheIdFromProviderType(QString::fromLatin1(ImportedMapProvider::kProviderKey));
+    return id;
+}
+
+// Each file owns its images. A fixed-width suffix lets the hash index select the newest
+// set at a coordinate, falling back to older sets and finally to legacy, unsuffixed tiles.
+QString importedMapSuffix(quint64 setID)
+{
+    return QStringLiteral("-%1").arg(setID, 20, 10, QLatin1Char('0'));
+}
+
+bool selectTile(QSqlQuery& query, const QString& hash)
+{
+    if ((hash.size() == UrlFactory::kHashLengthWithoutSource) && (QStringView(hash).left(UrlFactory::kHashCacheIdDigits).toInt() == importedMapCacheId())) {
+        if (!query.prepare(QStringLiteral("SELECT tile, format, type, tileID FROM Tiles WHERE hash BETWEEN ? AND ? ORDER BY hash DESC LIMIT 1"))) {
+            return false;
+        }
+        query.addBindValue(hash);
+        query.addBindValue(hash + importedMapSuffix(UINT64_MAX));
+    } else {
+        if (!query.prepare(QStringLiteral("SELECT tile, format, type, tileID FROM Tiles WHERE hash = ?"))) {
+            return false;
+        }
+        query.addBindValue(hash);
+    }
+    return query.exec() && query.next();
+}
 
 struct TileArea
 {
@@ -297,11 +328,7 @@ std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString& hash)
     }
 
     QSqlQuery query(_database());
-    if (!query.prepare("SELECT tile, format, type FROM Tiles WHERE hash = ?")) {
-        return nullptr;
-    }
-    query.addBindValue(hash);
-    if (query.exec() && query.next()) {
+    if (selectTile(query, hash)) {
         const QByteArray tileData = query.value(0).toByteArray();
         const QString format = query.value(1).toString();
         const QString type = UrlFactory::providerTypeFromCacheId(query.value(2).toInt());
@@ -344,12 +371,8 @@ std::optional<quint64> QGCTileCacheDatabase::findTile(const QString& hash)
     }
 
     QSqlQuery query(_database());
-    if (!query.prepare("SELECT tileID FROM Tiles WHERE hash = ?")) {
-        return std::nullopt;
-    }
-    query.addBindValue(hash);
-    if (query.exec() && query.next()) {
-        return query.value(0).toULongLong();
+    if (selectTile(query, hash)) {
+        return query.value(3).toULongLong();
     }
 
     return std::nullopt;
@@ -1328,7 +1351,8 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, Progre
     }
 
     if (tileCount > 0) {
-        if (query.exec("SELECT * FROM TileSets ORDER BY defaultSet DESC, name ASC")) {
+        // Allocate new IDs in import order so overlapping maps keep their stacking order.
+        if (query.exec("SELECT * FROM TileSets ORDER BY defaultSet DESC, setID ASC")) {
             quint64 currentCount = 0;
             while (query.next()) {
                 QString name = query.value("name").toString();
@@ -1526,6 +1550,7 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
         return fail(source);
     }
 
+    const QString suffix = importedMapSuffix(setID);
     int minZoom = QGC_MAX_MAP_ZOOM;
     int maxZoom = -1;
     QGCTileSet deepest;  // the columns and rows of the tiles of maxZoom
@@ -1552,11 +1577,11 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
         const int y = static_cast<int>(tilesAcross - 1 - fileRow);  // MBTiles counts the rows from the south
         const QByteArray image = source.value(3).toByteArray();
         const QString format = provider->getImageFormat(image);
-        if (format.isEmpty()) {
+        if (format.isEmpty() || QImage::fromData(image).isNull()) {
             continue;
         }
 
-        const QString hash = UrlFactory::getTileHash(mapType, x, y, zoom);
+        const QString hash = UrlFactory::getTileHash(mapType, x, y, zoom, suffix);
         insertTile.bindValue(0, hash);
         insertTile.bindValue(1, format);
         insertTile.bindValue(2, image);
@@ -1729,12 +1754,14 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets
         }
 
         QSqlQuery exportQuery(exportDB.database());
+        // Preserve the set IDs embedded in imported tile hashes, even for a subset of the maps.
         if (!exportQuery.prepare("INSERT INTO TileSets("
-                                 "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
-                                 ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                                 "setID, name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
+                                 ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             result.errorString = "Error preparing tile set insert for export";
             break;
         }
+        exportQuery.addBindValue(set.setID);
         exportQuery.addBindValue(set.name);
         exportQuery.addBindValue(set.mapTypeStr);
         exportQuery.addBindValue(set.topleftLat);
@@ -2203,14 +2230,18 @@ quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSe
         }
     }
 
+    const QString suffix = importedMapSuffix(dstSetID);
     QSqlQuery cQuery(_database());
     while (subQuery.next()) {
         tilesFound++;
-        const QString hash = subQuery.value(0).toString();
+        QString hash = subQuery.value(0).toString();
         const QString format = subQuery.value(1).toString();
         const QByteArray img = subQuery.value(2).toByteArray();
         const int tileType = subQuery.value(3).toInt();
         const quint64 tileDate = subQuery.value(4).toULongLong();
+        if (tileType == importedMapCacheId()) {
+            hash = hash.left(UrlFactory::kHashLengthWithoutSource) + suffix;
+        }
 
         quint64 importTileID = 0;
         if (skippedTypes.contains(tileType)) {

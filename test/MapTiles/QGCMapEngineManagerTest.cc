@@ -319,7 +319,7 @@ void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
 {
     const QString path = tempFilePath(QStringLiteral("Imported Field.mbtiles"));
     QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '<img src=\"logo.png\"><a href=\"https://a.example\">&copy; A &amp; B</a>\n<b>2026</b>')"),
-                                    QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+                                    QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
 
     getQGCMapEngine()->ensureInitialized();
     QGCMapEngineManager manager;
@@ -347,9 +347,11 @@ void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
             QCOMPARE(tileSet->mapTypeStr(), importedMap);
             QCOMPARE(tileSet->savedTileCount(), 1U);
             QVERIFY(tileSet->complete());
-            QVERIFY(getQGCMapEngine()->addTask(new QGCDeleteTileSetTask(tileSet->id())));
+            manager.deleteTileSet(tileSet);
         }
     }
+    QTRY_COMPARE_WITH_TIMEOUT(importedSpy.count(), 2, TestTimeout::mediumMs());
+    QCOMPARE(importedSpy.last().first().toString(), importedMap);
     QTRY_VERIFY_WITH_TIMEOUT(manager.importedAttribution().isEmpty(), TestTimeout::mediumMs());
 }
 
@@ -490,7 +492,7 @@ void QGCMapEngineManagerTest::_importDuringADownload()
     QFETCH(bool, replace);
 
     const QString path = tempFilePath(QStringLiteral("During Download.mbtiles"));
-    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::kPngHex)));
+    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
     getQGCMapEngine()->ensureInitialized();
     const std::unique_ptr<QGCCachedTileSet> created(createTerrainTileSet(36.04));
     QVERIFY(created);

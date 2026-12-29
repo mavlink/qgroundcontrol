@@ -92,7 +92,8 @@ public:
     /// Whether the file is an MBTiles file: the tiles of a map, as other programs save them
     static bool isMBTiles(const QString& path);
     /// Adds the images of an MBTiles file as tiles of the map ImportedMapProvider, in an offline tile set of their own.
-    /// They take the place of the same tiles of a file imported before. If anything fails, the cache stays as it was.
+    /// Where sets overlap, the most recently imported image is shown until its set is deleted.
+    /// Unreadable images are skipped. If no usable tiles remain or the import fails, the cache stays as it was.
     /// @param replace deletes every other tile and offline tile set
     DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, const ProgressCallback& progressCb);
     /// The credits that the imported MBTiles files ask for, each once, as the files have them: they can be HTML
