@@ -7,11 +7,13 @@
 
 #include "LinkManager.h"
 #include "MissionController.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
 #include "UnitTestLabels.h"
 #include "UnitTestList.h"
+#include "UnitTestRunner.h"
 #include "Vehicle.h"
 
 void TestBaseClassesTest::_testVehicleTestDerived()
@@ -92,31 +94,31 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
         QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testSlowestFunctions"),
         QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testNothingToRunFails"),         QStringLiteral("_testLabelsMatchCTest"),
     };
-    QCOMPARE(UnitTest::testFunctionNames(this), all);
+    QCOMPARE(UnitTestRunner::testFunctionNames(this), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{10, 10}).isEmpty());
+    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
+    QVERIFY(UnitTestRunner::testFunctionNames(this, TestShard{10, 10}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
 {
     const QString test = QStringLiteral("MyTest");
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test), QStringLiteral("out/results-MyTest.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test), QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results.xml"), test), QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results"), test), QStringLiteral("out/results-MyTest.xml"));
     // Parallel shards given the same output path must not overwrite each other's reports
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
 }
 
 void TestBaseClassesTest::_testSlowestFunctions()
 {
     using namespace std::chrono_literals;
-    QCOMPARE(UnitTest::slowestFunctions({}), QString());
-    QCOMPARE(UnitTest::slowestFunctions({{QStringLiteral("_quick"), 999ms}}), QString());
-    QCOMPARE(UnitTest::slowestFunctions(
+    QCOMPARE(UnitTestRunner::slowestFunctions({}), QString());
+    QCOMPARE(UnitTestRunner::slowestFunctions({{QStringLiteral("_quick"), 999ms}}), QString());
+    QCOMPARE(UnitTestRunner::slowestFunctions(
                  {{QStringLiteral("_c"), 1s}, {QStringLiteral("_quick"), 10ms}, {QStringLiteral("_a [row]"), 21440ms}, {QStringLiteral("_d"), 1s}, {QStringLiteral("_b"), 3s}}),
              QStringLiteral("21.4 s _a [row], 3.0 s _b, 1.0 s _c"));
 }
@@ -130,7 +132,7 @@ void TestBaseClassesTest::_testLightweightSelection()
     args.listTests = false;
     args.runningUnitTests = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
-    args.unitTests = UnitTest::registeredLightweightTests();
+    args.unitTests = UnitTestRunner::registeredLightweightTests();
     QVERIFY(QGCUnitTest::canRunLightweight(args));
     args.onscreen = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
@@ -172,12 +174,12 @@ void TestBaseClassesTest::_testNothingToRunFails()
 void TestBaseClassesTest::_testLabelsMatchCTest()
 {
     QCOMPARE(QGCUnitTest::testLabels().value(objectName()), QStringList{QStringLiteral("Unit")});
-    QVERIFY(UnitTest::registeredTests({QStringLiteral("Vehicle"), QStringLiteral("unit")}).contains(objectName()));
-    QVERIFY(!UnitTest::registeredTests({QStringLiteral("Vehicle")}).contains(objectName()));
+    QVERIFY(UnitTestRunner::registeredTests({QStringLiteral("Vehicle"), QStringLiteral("unit")}).contains(objectName()));
+    QVERIFY(!UnitTestRunner::registeredTests({QStringLiteral("Vehicle")}).contains(objectName()));
 
     // CI runs what CTest knows. A suite that only UT_REGISTER_TEST knows would never run there.
-    const QStringList registered = UnitTest::registeredTests();
-    const QStringList standalone = UnitTest::standaloneTests();
+    const QStringList registered = UnitTestRunner::registeredTests();
+    const QStringList standalone = UnitTestRunner::standaloneTests();
     // Those run only when named
     const QStringList selected = QGCUnitTest::selectedTestNames({}, {});
     QCOMPARE(selected.size(), registered.size() - standalone.size());

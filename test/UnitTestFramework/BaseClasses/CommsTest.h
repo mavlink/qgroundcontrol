@@ -2,11 +2,12 @@
 
 #include <utility>
 
-#include "MAVLinkMessageType.h"
-#include "MockLink.h"
+#include "LinkInterface.h"
+#include "MAVLinkEnums.h"
 #include "UnitTest.h"
 
 class LinkManager;
+class MockLink;
 class Vehicle;
 
 /// @file

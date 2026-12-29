@@ -3,16 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <utility>
 
 #include <QtCore/QDateTime>
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QHash>
-#include <QtCore/QMetaMethod>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
 #include <QtQml/QQmlEngine>
@@ -24,6 +21,7 @@
 #include "Fact.h"
 #include "FatalStack.h"
 #include "FirmwarePluginManager.h"
+#include "Fixtures/MockVehicleFixture.h"
 #include "InitialConnectStateMachine.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
@@ -37,7 +35,6 @@
 #include "QmlObjectListModel.h"
 #include "SettingsFact.h"
 #include "SettingsManager.h"
-#include "UnitTestLabels.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 #include "VehicleLinkManager.h"
@@ -56,6 +53,7 @@ std::unique_ptr<QQmlEngine> s_qmlEngine;
 
 UnitTest::UnitTest(QObject* parent)
     : UnitTestBase(parent)
+    , _mockVehicles(std::make_unique<MockVehicleFixture>())
 {}
 
 UnitTest::~UnitTest()
@@ -68,85 +66,6 @@ UnitTest::~UnitTest()
     }
 }
 
-bool UnitTest::Registration::matchesLabels(const QStringList& labels) const
-{
-    if (labels.isEmpty()) {
-        return true;
-    }
-    const QStringList own = QGCUnitTest::testLabels().value(name);
-    return std::ranges::any_of(labels, [&own](const QString& label) { return own.contains(label, Qt::CaseInsensitive); });
-}
-
-QList<UnitTest::Registration>& UnitTest::_testList()
-{
-    static QList<Registration> tests;
-    return tests;
-}
-
-QString& UnitTest::_outputFile()
-{
-    static QString outputFile;
-    return outputFile;
-}
-
-void UnitTest::setOutputFile(const QString& outputFile)
-{
-    _outputFile() = outputFile;
-}
-
-QStringList UnitTest::registeredTests(const QStringList& labelFilter)
-{
-    QStringList names;
-    for (const Registration& test : _testList()) {
-        if (test.matchesLabels(labelFilter)) {
-            names.append(test.name);
-        }
-    }
-    return names;
-}
-
-QStringList UnitTest::registeredLightweightTests()
-{
-    QStringList names;
-    for (const Registration& test : _testList()) {
-        if (test.kind == UnitTestKind::Lightweight) {
-            names.append(test.name);
-        }
-    }
-    return names;
-}
-
-QStringList UnitTest::standaloneTests()
-{
-    QStringList names;
-    for (const Registration& test : _testList()) {
-        if (test.kind == UnitTestKind::Standalone) {
-            names.append(test.name);
-        }
-    }
-    return names;
-}
-
-bool UnitTest::isLightweightTest(QStringView testName)
-{
-    for (const Registration& test : _testList()) {
-        if (testName == test.name) {
-            return test.kind == UnitTestKind::Lightweight;
-        }
-    }
-    return false;
-}
-
-void UnitTest::setVerbose(bool verbose)
-{
-    TestDebug::setVerbose(verbose);
-}
-
-bool UnitTest::isVerbose()
-{
-    return TestDebug::isVerbose();
-}
-
 QQmlEngine* UnitTest::sharedQmlEngine()
 {
     if (!s_qmlEngine) {
@@ -155,6 +74,11 @@ QQmlEngine* UnitTest::sharedQmlEngine()
         s_qmlEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
     }
     return s_qmlEngine.get();
+}
+
+void UnitTest::deleteSharedQmlEngine()
+{
+    s_qmlEngine.reset();
 }
 
 VehicleComponent* UnitTest::findVehicleComponent(Vehicle* vehicle, const QString& name)
@@ -171,139 +95,6 @@ VehicleComponent* UnitTest::findVehicleComponent(Vehicle* vehicle, const QString
         }
     }
     return nullptr;
-}
-
-QStringList UnitTest::testFunctionNames(const QObject* test, TestShard shard)
-{
-    // Mirrors QTest's isValidSlot(): private, parameterless void slots other than _data and fixture slots
-    QStringList names;
-    const QMetaObject* const metaObject = test->metaObject();
-    for (int i = 0; i < metaObject->methodCount(); ++i) {
-        const QMetaMethod method = metaObject->method(i);
-        if ((method.access() != QMetaMethod::Private) || (method.parameterCount() != 0) || (method.returnType() != QMetaType::Void) || (method.methodType() != QMetaMethod::Slot)) {
-            continue;
-        }
-        const QByteArray name = method.name();
-        if (name.isEmpty() || name.endsWith("_data") || (name == "initTestCase") || (name == "cleanupTestCase") || (name == "init") || (name == "cleanup")) {
-            continue;
-        }
-        names.append(QString::fromLatin1(name));
-    }
-
-    if (shard.count == 0) {
-        return names;
-    }
-    QStringList shardNames;
-    for (qsizetype i = shard.index - 1; i < names.size(); i += shard.count) {
-        shardNames.append(names.at(i));
-    }
-    return shardNames;
-}
-
-QString UnitTest::testOutputFileName(const QString& outputFile, const QString& testName, TestShard shard)
-{
-    QString suffix = QStringLiteral("-") + testName;
-    if (shard.count > 0) {
-        suffix += QStringLiteral(".%1").arg(shard.index);
-    }
-
-    QString fileName = outputFile;
-    if (fileName.endsWith(QStringLiteral(".xml"))) {
-        fileName.insert(fileName.length() - 4, suffix);
-    } else {
-        fileName += suffix + QStringLiteral(".xml");
-    }
-    return fileName;
-}
-
-QString UnitTest::slowestFunctions(QList<FunctionTime> times)
-{
-    constexpr qsizetype kMaxFunctions = 3;
-    (void) times.removeIf([](const FunctionTime& function) { return function.time < std::chrono::seconds(1); });
-    std::ranges::stable_sort(times, std::ranges::greater{}, &FunctionTime::time);
-
-    QStringList slowest;
-    for (const FunctionTime& function : std::as_const(times).first(std::min(times.size(), kMaxFunctions))) {
-        slowest.append(QStringLiteral("%1 s %2").arg(function.time.count() / 1000.0, 0, 'f', 1).arg(function.name));
-    }
-    return slowest.join(QStringLiteral(", "));
-}
-
-int UnitTest::run(QStringView testName, const QString& outputFile, TestShard shard)
-{
-    const QList<Registration>& registrations = _testList();
-    const auto registration = std::ranges::find(registrations, testName, &Registration::name);
-    if (registration == registrations.cend()) {
-        qCWarning(UnitTestLog) << "Unknown test" << testName;
-        return 1;
-    }
-
-    // Set output file if provided
-    if (!outputFile.isEmpty()) {
-        setOutputFile(outputFile);
-    }
-
-    // Clear debug messages before each test class
-    TestDebug::clearMessages();
-    const auto test = registration->create();
-    test->setObjectName(registration->name);
-
-    bool maxWarningsOk = false;
-    const int configuredMaxWarnings = qEnvironmentVariableIntValue("QGC_TEST_MAXWARNINGS", &maxWarningsOk);
-    const int maxWarnings = (maxWarningsOk && configuredMaxWarnings >= 0) ? configuredMaxWarnings : 1000;
-
-    QStringList args;
-    args << "*" << "-maxwarnings" << QString::number(maxWarnings);
-
-    // Add JUnit XML output if configured
-    if (!_outputFile().isEmpty()) {
-        args << "-o" << (testOutputFileName(_outputFile(), test->objectName(), shard) + QStringLiteral(",junitxml"));
-    }
-
-    if (shard.count > 0) {
-        const QStringList shardFunctions = testFunctionNames(test.get(), shard);
-        if (shardFunctions.isEmpty()) {
-            qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
-            return 1;
-        }
-        args << shardFunctions;
-    }
-
-    QElapsedTimer testTimer;
-    testTimer.start();
-
-    const int failures = QTest::qExec(test.get(), args);
-    // Not left to the end of the process, where the application it uses is gone
-    s_qmlEngine.reset();
-
-    const qint64 elapsed = testTimer.elapsed();
-
-    // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
-    const QString slowest = slowestFunctions(test->functionTimes());
-    if (!slowest.isEmpty()) {
-        (void) std::fprintf(stdout, "Slowest: %s\n", qPrintable(slowest));
-        (void) std::fflush(stdout);
-    }
-
-    if (failures != 0) {
-        // Print failure details
-        qCWarning(UnitTestLog) << "╭─────────────────────────────────────────────────────────────╮";
-        qCWarning(UnitTestLog) << "│ FAILED:" << test->objectName();
-        qCWarning(UnitTestLog) << "╰─────────────────────────────────────────────────────────────╯";
-
-        // Print recent debug messages
-        const QStringList& debugMsgs = TestDebug::recentMessages();
-        if (!debugMsgs.isEmpty()) {
-            qCWarning(UnitTestLog) << "Recent debug output:";
-            for (const QString& msg : debugMsgs) {
-                qCWarning(UnitTestLog) << "  " << msg;
-            }
-        }
-    } else if (isVerbose()) {
-        qCInfo(UnitTestLog) << "✓" << test->objectName() << QString("(%1ms)").arg(elapsed);
-    }
-
-    return failures;
 }
 
 // ============================================================================
@@ -504,16 +295,16 @@ void UnitTest::init()
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
-    _mockVehicles.disconnectAdditional();
+    _mockVehicles->disconnectAdditional();
     _restoreSettings();
     UnitTestBase::cleanup();
     _failOnLeftovers();
 }
 
-std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const MockVehicleFixture::Start& start)
+std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const std::function<MockLink*()>& start)
 {
     expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const std::pair<Vehicle*, MockLink*> connected = _mockVehicles.connectAdditional(start);
+    const std::pair<Vehicle*, MockLink*> connected = _mockVehicles->connectAdditional(start);
     if (connected.first) {
         verifyExpectedLogMessage();
     }

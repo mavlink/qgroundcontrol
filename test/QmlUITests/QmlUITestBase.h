@@ -10,6 +10,7 @@
 #include <QtCore/QUrl>
 #include <QtQml/QQmlAbstractUrlInterceptor>
 
+#include "Fixtures/MockVehicleFixture.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "UnitTest.h"
 

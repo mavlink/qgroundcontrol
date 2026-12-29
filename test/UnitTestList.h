@@ -3,8 +3,8 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStringList>
 
-#include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
+#include "UnitTestRunner.h"
 
 Q_DECLARE_LOGGING_CATEGORY(UnitTestListLog)
 

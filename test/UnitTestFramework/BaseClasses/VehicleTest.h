@@ -1,19 +1,19 @@
 #pragma once
 
-#include <QtCore/QHash>
-#include <QtCore/QPointer>
-#include <QtCore/QVariant>
-#include <QtPositioning/QGeoCoordinate>
+#include <memory>
 
-#include "MAVLinkMessageType.h"
+#include <QtCore/QPointer>
+
+#include "Fixtures/MockVehicleFixture.h"
+#include "MAVLinkEnums.h"
 #include "MockConfiguration.h"
-#include "MockLink.h"
 #include "UnitTest.h"
 
 class Fact;
 class Vehicle;
 class ManualScheduler;
 class MissionItem;
+class MockLink;
 
 // ============================================================================
 // Parameterized Test Data Providers (Vehicle-related)
@@ -71,7 +71,7 @@ class VehicleTest : public UnitTest
 
 public:
     explicit VehicleTest(QObject* parent = nullptr);
-    ~VehicleTest() override = default;
+    ~VehicleTest() override;
 
     /// Returns the connected vehicle (only valid during test execution)
     Vehicle* vehicle() const { return _vehicle; }
@@ -110,7 +110,7 @@ protected:
     /// VehicleTestManualConnect suite calls it.
     void _connectSharedMockLink();
 
-    const MockLink* keptMockLink() const override { return _sharedLink; }
+    const MockLink* keptMockLink() const override;
 
     using WaitFor = MockVehicleFixture::WaitFor;
 
@@ -167,13 +167,8 @@ private:
     QList<Fact*> _parameterFacts() const;
 
     bool _shareVehicle = false;
-    QPointer<MockLink> _sharedLink;
-    QPointer<Vehicle> _sharedVehicle;
-    MockLink::TestState _sharedLinkState;
-    QHash<Fact*, QVariant> _sharedParameters;
-    QGeoCoordinate _sharedHome;
-    QString _sharedFlightMode;
-    bool _sharedRebootRequired = false;
+    struct SharedVehicle;
+    std::unique_ptr<SharedVehicle> _shared;  ///< Null unless the shared vehicle is connected
 
     MAV_AUTOPILOT _autopilotType = MAV_AUTOPILOT_PX4;
     WaitFor _waitFor = WaitFor::InitialConnect;

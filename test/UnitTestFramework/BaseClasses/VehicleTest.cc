@@ -1,6 +1,9 @@
 #include "VehicleTest.h"
 
+#include <QtCore/QHash>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QTest>
 
 #include "Fact.h"
@@ -36,9 +39,28 @@ MockLink* startMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::FailureMode_
 
 }  // namespace
 
+/// The vehicle of setShareVehicle(), and its state after connecting
+struct VehicleTest::SharedVehicle
+{
+    QPointer<MockLink> link;
+    QPointer<Vehicle> vehicle;
+    MockLink::TestState linkState;
+    QHash<Fact*, QVariant> parameters;
+    QGeoCoordinate home;
+    QString flightMode;
+    bool rebootRequired = false;
+};
+
 VehicleTest::VehicleTest(QObject* parent)
     : UnitTest(parent)
 {}
+
+VehicleTest::~VehicleTest() = default;
+
+const MockLink* VehicleTest::keptMockLink() const
+{
+    return _shared ? _shared->link.data() : nullptr;
+}
 
 void VehicleTest::init()
 {
@@ -124,16 +146,18 @@ void VehicleTest::_connectSharedMockLink()
     QVERIFY2(
         waitForCondition([this] { return _vehicle && _vehicle->homePosition().isValid(); }, TestTimeout::mediumMs(), u"home position"), "Timeout waiting for the home position");
 
-    _sharedLink = _mockLink;
-    _sharedVehicle = _vehicle;
-    _sharedLinkState = _mockLink->testState();
-    _sharedHome = _vehicle->homePosition();
-    _sharedFlightMode = _vehicle->flightMode();
-    _sharedRebootRequired = _vehicle->rebootRequired();
-    _sharedParameters.clear();
+    _shared = std::make_unique<SharedVehicle>(SharedVehicle{
+        .link = _mockLink,
+        .vehicle = _vehicle,
+        .linkState = _mockLink->testState(),
+        .parameters = {},
+        .home = _vehicle->homePosition(),
+        .flightMode = _vehicle->flightMode(),
+        .rebootRequired = _vehicle->rebootRequired(),
+    });
     const QList<Fact*> facts = _parameterFacts();
     for (Fact* const fact : facts) {
-        _sharedParameters.insert(fact, fact->rawValue());
+        _shared->parameters.insert(fact, fact->rawValue());
     }
 }
 
@@ -153,7 +177,7 @@ QList<Fact*> VehicleTest::_parameterFacts() const
 
 bool VehicleTest::_sharedVehicleUsable() const
 {
-    return _sharedLink && (_sharedLink == _mockLink) && _mockLink->isConnected() && _sharedVehicle && (_sharedVehicle == _vehicle) &&
+    return _shared && _shared->link && (_shared->link == _mockLink) && _mockLink->isConnected() && _shared->vehicle && (_shared->vehicle == _vehicle) &&
         (MultiVehicleManager::instance()->activeVehicle() == _vehicle) && (MultiVehicleManager::instance()->vehicles()->count() == 1) &&
         !_vehicle->vehicleLinkManager()->communicationLost();
 }
@@ -161,28 +185,28 @@ bool VehicleTest::_sharedVehicleUsable() const
 bool VehicleTest::_restoreSharedVehicle()
 {
     // Only a new connection forgets a parameter read since connecting, or that a reboot is required
-    if ((_parameterFacts().size() != _sharedParameters.size()) || (_vehicle->rebootRequired() != _sharedRebootRequired)) {
+    if ((_parameterFacts().size() != _shared->parameters.size()) || (_vehicle->rebootRequired() != _shared->rebootRequired)) {
         return false;
     }
 
-    _mockLink->restoreTestState(_sharedLinkState);
+    _mockLink->restoreTestState(_shared->linkState);
 
     // Nothing of the last function is still under way, and the heartbeat shows the restored mode
     const auto settled = [this] {
         return _sharedVehicleUsable() && _vehicle->pendingMavCommands().isEmpty() && !_vehicle->parameterManager()->pendingWrites() && (_vehicle->armed() == _mockLink->armed()) &&
-            (_vehicle->flightMode() == _sharedFlightMode);
+            (_vehicle->flightMode() == _shared->flightMode);
     };
     if (!waitForCondition(settled, TestTimeout::mediumMs(), u"shared vehicle restored")) {
         return false;
     }
 
     // MockLink has the old values again, so the facts take them without writing to it
-    for (auto parameter = _sharedParameters.cbegin(); parameter != _sharedParameters.cend(); ++parameter) {
+    for (auto parameter = _shared->parameters.cbegin(); parameter != _shared->parameters.cend(); ++parameter) {
         if (parameter.key()->rawValue() != parameter.value()) {
             parameter.key()->containerSetRawValue(parameter.value());
         }
     }
-    _vehicle->_setHomePosition(_sharedHome);
+    _vehicle->_setHomePosition(_shared->home);
     settleEventLoopForCleanup(1, 0);
     return _sharedVehicleUsable();
 }
@@ -218,7 +242,7 @@ void VehicleTest::_connectMockLinkNoInitialConnectSequence(MockConfiguration::Op
 
 void VehicleTest::_connectMockLink(const MockVehicleFixture::Start& start, WaitFor waitFor)
 {
-    if (_sharedLink && (_mockLink == _sharedLink)) {
+    if (_shared && _shared->link && (_mockLink == _shared->link)) {
         // The test asks for a link of its own
         QVERIFY_NO_FAILURE(_disconnectMockLink());
     }
@@ -253,8 +277,7 @@ void VehicleTest::_disconnectMockLink()
         delete _manualClock;
     }
     _manualClock.clear();
-    _sharedLink.clear();
-    _sharedParameters.clear();
+    _shared.reset();
     mockVehicles().disconnect();
     _mockLink = nullptr;
     _vehicle = nullptr;

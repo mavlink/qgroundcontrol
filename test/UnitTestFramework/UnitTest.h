@@ -12,24 +12,12 @@
 #include <QtCore/QVariant>
 #include <QtTest/QTest>
 
-#include "Fixtures/MockVehicleFixture.h"
 #include "UnitTestBase.h"
 
 class MockLink;
+class MockVehicleFixture;
 class QQmlEngine;
 class QRegularExpression;
-
-// ============================================================================
-// Test Selection
-// ============================================================================
-
-/// Selects every count-th test function of a test class, starting at the 1-based index, so one
-/// class can be split across processes. A count of 0 selects all test functions.
-struct TestShard
-{
-    uint index = 0;
-    uint count = 0;
-};
 
 // ============================================================================
 // Test Registration Macros
@@ -90,52 +78,13 @@ public:
     explicit UnitTest(QObject* parent = nullptr);
     ~UnitTest() override;
 
-    // ========================================================================
-    // Test Execution
-    // ========================================================================
-
-    /// Runs one registered test
-    /// @param testName Its registered name
-    /// @param outputFile Optional output file path for JUnit XML results
-    /// @param shard If set, only run this shard of the test's functions
-    /// @return Number of test failures (0 = all passed)
-    static int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {});
-
-    /// Returns the functions QTest would run for @a test, in declaration order, limited to @a shard when set
-    static QStringList testFunctionNames(const QObject* test, TestShard shard = {});
-
-    /// Returns the JUnit XML path for one test class: @a outputFile with the class name, and the shard
-    /// index when sharded, inserted before ".xml" so classes and parallel shards never share a file
-    static QString testOutputFileName(const QString& outputFile, const QString& testName, TestShard shard = {});
-
-    /// Returns the three slowest of @a times that took a second or more with their times, slowest first
-    static QString slowestFunctions(QList<FunctionTime> times);
-
-    /// Sets the output file for JUnit XML test results
-    static void setOutputFile(const QString& outputFile);
-
-    /// Returns the names of the registered tests, limited to those with any of the labels when there are some
-    static QStringList registeredTests(const QStringList& labelFilter = {});
-
-    /// Registered lightweight tests
-    static QStringList registeredLightweightTests();
-
-    /// Registered tests that only run when named
-    static QStringList standaloneTests();
-
-    /// True if @a testName was registered as lightweight.
-    static bool isLightweightTest(QStringView testName);
-
-    /// Enable verbose output for debugging
-    static void setVerbose(bool verbose);
-
-    /// Check if verbose mode is enabled
-    static bool isVerbose();
-
     /// The QML engine that a suite's functions share, made when first asked for and deleted once the suite is done:
     /// loading the application's QML modules anew for each function takes seconds in a Windows Debug build. It has those
     /// modules and the colored SVG images QGC controls use. A function sets context properties in a context of its own.
     static QQmlEngine* sharedQmlEngine();
+
+    /// For the test runner, once a suite is done
+    static void deleteSharedQmlEngine();
 
     /// Find a vehicle setup component (e.g. "Frame", "Sensors", "Radio") by display name.
     /// Returns nullptr if not found.
@@ -149,8 +98,7 @@ public:
     template <class T>
     static bool registerTest(const QString& name, UnitTestKind kind)
     {
-        _testList().append({name, kind, []() -> std::unique_ptr<UnitTest> { return std::make_unique<T>(); }});
-        return true;
+        return _registerTest(name, kind, []() -> std::unique_ptr<UnitTest> { return std::make_unique<T>(); });
     }
 
     // ========================================================================
@@ -202,10 +150,10 @@ protected:
     /// @a start calls one of the MockLink::start...() functions. The link is disconnected before the test's own link,
     /// or else by cleanup(), so a test only does it as part of what it checks.
     /// @return Null after failing the test
-    std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const MockVehicleFixture::Start& start);
+    std::pair<Vehicle*, MockLink*> connectAdditionalVehicle(const std::function<MockLink*()>& start);
 
     /// The vehicles that the test connected. cleanup() only disconnects the additional ones.
-    MockVehicleFixture& mockVehicles() { return _mockVehicles; }
+    MockVehicleFixture& mockVehicles() { return *_mockVehicles; }
 
     void startLogCapture() override;
     void stopLogCapture() override;
@@ -224,19 +172,11 @@ private:
     void _restoreSettings();
     void _failOnLeftovers();
 
-    struct Registration
-    {
-        QString name;
-        UnitTestKind kind;
-        std::unique_ptr<UnitTest> (*create)();
-
-        bool matchesLabels(const QStringList& labels) const;
-    };
-    static QList<Registration>& _testList();
-    static QString& _outputFile();
+    /// Defined in UnitTestRunner.cc, which owns the list
+    static bool _registerTest(const QString& name, UnitTestKind kind, std::unique_ptr<UnitTest> (*create)());
 
     QHash<const Fact*, QVariant> _settingsBeforeTest;
-    MockVehicleFixture _mockVehicles;
+    const std::unique_ptr<MockVehicleFixture> _mockVehicles;
     bool _unitTestRun = false;
     bool _initCalled = false;
     bool _cleanupCalled = false;

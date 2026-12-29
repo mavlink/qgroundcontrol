@@ -14,6 +14,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestBase.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestBase.h
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestLabels.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestRunner.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestRunner.h
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestTileGenerator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTestTileGenerator.h
 )

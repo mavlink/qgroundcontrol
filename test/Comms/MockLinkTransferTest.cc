@@ -8,6 +8,7 @@
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MockLink.h"
 #include "MockLinkFTP.h"
 #include "Vehicle.h"
 

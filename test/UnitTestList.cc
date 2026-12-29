@@ -105,7 +105,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     const QStringList invalid = validateTestNames(unitTests);
     if (!invalid.isEmpty()) {
         qCWarning(UnitTestListLog) << "Unknown test(s):" << invalid.join(", ");
-        qCWarning(UnitTestListLog) << "Available tests:" << UnitTest::registeredTests().join(", ");
+        qCWarning(UnitTestListLog) << "Available tests:" << UnitTestRunner::registeredTests().join(", ");
         return EXIT_FAILURE;
     }
 
@@ -128,7 +128,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
         int failures = 0;
 
         for (const QString& test : testsToRun) {
-            const int testFailures = UnitTest::run(test, outputFile, shard);
+            const int testFailures = UnitTestRunner::run(test, outputFile, shard);
             failures += testFailures;
             if ((testFailures != 0) && (testsToRun.size() > 1)) {
                 (void) std::fprintf(stdout, "Rerun \"%s\" --unittest:%s --allow-multiple\n", qPrintable(QCoreApplication::applicationFilePath()), qPrintable(test));
@@ -190,7 +190,7 @@ bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
     if (args.listTests) {
         return true;
     }
-    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() && std::ranges::all_of(args.unitTests, UnitTest::isLightweightTest);
+    return args.runningUnitTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() && std::ranges::all_of(args.unitTests, UnitTestRunner::isLightweightTest);
 }
 
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
@@ -213,7 +213,7 @@ int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::Com
 
 QStringList registeredTestNames(const QStringList& labelFilter)
 {
-    return UnitTest::registeredTests(labelFilter);
+    return UnitTestRunner::registeredTests(labelFilter);
 }
 
 QStringList selectedTestNames(const QStringList& unitTests, const QStringList& labelFilter)
@@ -221,7 +221,7 @@ QStringList selectedTestNames(const QStringList& unitTests, const QStringList& l
     if (!unitTests.isEmpty()) {
         return unitTests;
     }
-    const QStringList standalone = UnitTest::standaloneTests();
+    const QStringList standalone = UnitTestRunner::standaloneTests();
     QStringList names = registeredTestNames(labelFilter);
     (void) names.removeIf([&standalone](const QString& name) { return standalone.contains(name); });
     return names;
@@ -229,7 +229,7 @@ QStringList selectedTestNames(const QStringList& unitTests, const QStringList& l
 
 QStringList validateTestNames(const QStringList& testNames)
 {
-    const QStringList registered = UnitTest::registeredTests();
+    const QStringList registered = UnitTestRunner::registeredTests();
 
     // Use QSet for O(1) lookup instead of O(n) QStringList::contains()
     const QSet<QString> registeredSet(registered.cbegin(), registered.cend());
