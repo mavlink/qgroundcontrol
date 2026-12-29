@@ -32,6 +32,8 @@ struct GPSFrame
     std::span<const uint8_t> payload{};
     /// UBX class | id << 8, RTCM3 message number, or SBF block number; zero for text.
     uint32_t messageId = 0;
+    /// Receipt of the RTCM3 preamble, including frames recovered from a malformed candidate.
+    uint64_t receivedAtUs = 0;
 
     [[nodiscard]] std::string_view text() const { return {reinterpret_cast<const char*>(bytes.data()), bytes.size()}; }
 };
@@ -76,7 +78,7 @@ public:
 
     Q_DISABLE_COPY(GPSStreamDemux)
 
-    void push(uint8_t byte, Handler& handler);
+    void push(uint8_t byte, Handler& handler, uint64_t receivedAtUs = 0);
 
     void reset();
     void reset(GPSFrameKind kind);

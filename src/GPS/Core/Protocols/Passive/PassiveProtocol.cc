@@ -128,7 +128,7 @@ public:
         _context = &context;
         if (frame.kind == GPSFrameKind::RTCM3) {
             _heard = true;
-            context.publishRTCM(frame.bytes);
+            context.publishRTCM(frame);
             return {};
         }
         const auto input = _inputOf(frame);

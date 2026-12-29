@@ -264,7 +264,7 @@ public:
     GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
     {
         if (frame.kind == GPSFrameKind::RTCM3) {
-            context.publishRTCM(frame.bytes);
+            context.publishRTCM(frame);
             return {};
         }
         GPSDecodedPosition position;

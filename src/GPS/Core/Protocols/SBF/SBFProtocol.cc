@@ -241,7 +241,7 @@ void Protocol::_startBase(const GPSBaseStationConfig& base, uint64_t nowUs)
 GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& context)
 {
     if (frame.kind == GPSFrameKind::RTCM3) {
-        context.publishRTCM(frame.bytes);
+        context.publishRTCM(frame);
         return {};
     }
     if (frame.kind == GPSFrameKind::NMEASentence) {

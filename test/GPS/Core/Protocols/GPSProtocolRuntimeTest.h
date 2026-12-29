@@ -12,6 +12,8 @@ private slots:
     void _steadyStateDecodeDoesNotAllocate();
     void _readinessSeesSessionFailure();
     void _publishAsReceivedKeepsReceipt();
+    void _rtcmPreambleReceipt_data();
+    void _rtcmPreambleReceipt();
     void _deadlineRemaining_data();
     void _deadlineRemaining();
     void _deadlineAfter();

@@ -118,8 +118,9 @@ GPSEventBatch GPSProtocolRuntime::decode(std::span<const uint8_t> bytes)
         return {};
     }
     _protocol->flush(_context);
+    const uint64_t receivedAtUs = bytes.empty() ? 0 : _context.nowUs();
     for (const uint8_t byte : bytes) {
-        _demux.push(byte, *this);
+        _demux.push(byte, *this, receivedAtUs);
     }
     _channel._offerRaw(bytes);
     return _context._takeBatch();

@@ -176,7 +176,7 @@ namespace UBX {
 GPSReceiveUpdates Protocol::onFrame(const GPSFrame& frame, GPSDecodeContext& context)
 {
     if (frame.kind == GPSFrameKind::RTCM3) {
-        context.publishRTCM(frame.bytes);
+        context.publishRTCM(frame);
         return {};
     }
     return _decode(static_cast<uint16_t>(frame.messageId), frame.payload, context);

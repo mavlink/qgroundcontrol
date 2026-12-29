@@ -141,9 +141,9 @@ public:
         publishSurvey(status);
     }
 
-    void publishRTCM(std::span<const uint8_t> frame)
+    void publishRTCM(const GPSFrame& frame)
     {
-        _batch.events.emplace_back(GPSRTCMFrame{QByteArrayView(frame).toByteArray(), nowUs()});
+        _batch.events.emplace_back(GPSRTCMFrame{QByteArrayView(frame.bytes).toByteArray(), frame.receivedAtUs});
         _batch.updates |= GPSReceiveUpdate::Activity;
     }
 
