@@ -1320,11 +1320,14 @@ void GPSReceiverSettingsTest::_siteAveraging()
     QVERIFY(problem->isVisible() && !cancel->isVisible() && !start->isVisible());
 
     report(GPSFixQuality::RTKFixed);
+    // The longer time the user picks applies.
+    constexpr int FIVE_MINUTES = 300;
+    QVERIFY(find("gpsSiteAveragingTime")->setProperty("currentIndex", 1));
     QVERIFY(QMetaObject::invokeMethod(start, "click"));
     QVERIFY(!problem->isVisible());
-    for (int second = 0; second <= GPSSiteAveraging::durationSeconds(); ++second) {
+    for (int second = 0; second <= FIVE_MINUTES; ++second) {
         report(GPSFixQuality::RTKFixed);
-        QCOMPARE(progress->isVisible(), second < GPSSiteAveraging::durationSeconds());
+        QCOMPARE(progress->isVisible(), second < FIVE_MINUTES);
         QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     }
     QVERIFY(latitude->isVisible() && name->isVisible() && save->isVisible());

@@ -33,6 +33,8 @@ public:
     void stop() override;
     void sendNMEA(const QByteArray& nmea) override;
 
+    void setRequestGga(const QByteArray& gga) override { _requestGga = gga; }
+
 private:
     /// Makes @a session the live attempt and follows its response; also the test seam for socketless sessions.
     NTRIPHttpSession* _attachSession(NTRIPHttpSession* session);
@@ -48,6 +50,7 @@ private:
     void _parseRtcm(const QByteArray& buffer, qint64 receivedAtMs);
 
     NTRIPConnectionConfig _config;
+    QByteArray _requestGga;
 
     QPointer<NTRIPHttpSession> _session;
     RuntimeScheduler* const _scheduler;

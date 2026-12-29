@@ -155,6 +155,8 @@ public:
 
     /// Retry a user-visible error, preserving the enabled setting for subsequent automatic retries.
     Q_INVOKABLE void retryNTRIP();
+    /// Leaves the connected backup for the caster of the settings; failover can bring a backup back.
+    Q_INVOKABLE void returnToPrimary();
     /// Permanently retire this manager, including deferred settings work.
     void shutdown();
 

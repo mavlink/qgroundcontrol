@@ -41,7 +41,7 @@ void complete(GPSSiteAveraging& averaging, const GPSNavigationValues& fix, quint
 {
     averaging.addReport(fix, startUs);
     averaging.start();
-    for (int second = 1; second <= GPSSiteAveraging::durationSeconds() + 1; ++second) {
+    for (int second = 1; second <= GPSSiteAveraging::DEFAULT_DURATION_SECONDS + 1; ++second) {
         averaging.addReport(fix, startUs + second * SECOND_US);
     }
 }
@@ -79,13 +79,16 @@ void GPSSiteAveragingTest::_needsMeasuredFix()
 void GPSSiteAveragingTest::_averages_data()
 {
     QTest::addColumn<double>("longitude");
-    QTest::newRow("east") << 8.0;
-    QTest::newRow("antimeridian") << 180.0;
+    QTest::addColumn<int>("seconds");
+    QTest::newRow("east") << 8.0 << GPSSiteAveraging::DEFAULT_DURATION_SECONDS;
+    QTest::newRow("antimeridian") << 180.0 << GPSSiteAveraging::DEFAULT_DURATION_SECONDS;
+    QTest::newRow("longer") << 8.0 << 300;
 }
 
 void GPSSiteAveragingTest::_averages()
 {
     QFETCH(double, longitude);
+    QFETCH(int, seconds);
     constexpr double OFFSET = 5e-7;
     const auto sample = [longitude](int second) {
         const double side = second % 2 ? 1 : -1;
@@ -93,9 +96,9 @@ void GPSSiteAveragingTest::_averages()
     };
     GPSSiteAveraging averaging;
     averaging.addReport(sample(0), SECOND_US);
-    averaging.start();
+    averaging.start(seconds);
+    QCOMPARE(averaging.durationSeconds(), seconds);
     // Pairs of opposite samples cancel out, and a repeated report counts once.
-    const int seconds = GPSSiteAveraging::durationSeconds();
     for (int second = 1; second <= seconds; ++second) {
         averaging.addReport(sample(second), second * SECOND_US);
         averaging.addReport(sample(second), second * SECOND_US);
@@ -209,7 +212,7 @@ void GPSSiteAveragingTest::_followsReceiver()
 
     report();
     averaging.start();
-    for (int second = 0; second <= GPSSiteAveraging::durationSeconds(); ++second) {
+    for (int second = 0; second <= GPSSiteAveraging::DEFAULT_DURATION_SECONDS; ++second) {
         report();
         QVERIFY(scheduler.advanceBy(1s));
     }

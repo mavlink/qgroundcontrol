@@ -144,12 +144,29 @@ ColumnLayout {
         onClicked: root.startBaseRequested(root.averaging.savedSite)
     }
 
+    GPSField {
+        label: qsTr("Averaging time")
+        visible: startAveraging.visible
+
+        QGCComboBox {
+            id: averagingTime
+            objectName: "gpsSiteAveragingTime"
+
+            readonly property list<int> minutes: [1, 5, 15, 60]
+
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            model: minutes.map(minute => qsTr("%n min", "", minute))
+        }
+    }
+
     GPSButton {
+        id: startAveraging
         objectName: "gpsSiteAveragingStart"
         // An unsaved position is discarded first, so that a slip cannot replace it.
         visible: root.averaging.available && !cancelAveraging.visible
         text: qsTr("Average position for a base site")
-        onClicked: root.averaging.start()
+        onClicked: root.averaging.start(60 * averagingTime.minutes[averagingTime.currentIndex])
     }
 
     GPSButton {

@@ -181,9 +181,12 @@ void NTRIPHttpTransportTest::_connectionWaitsForHttpResponse()
     NTRIPHttpTransport& transport = session.transport;
     const QSignalSpy& connected = session.signal("connected");
     const QSignalSpy& frames = session.signal("correctionFrameReceived");
+    transport.setRequestGga("$GPGGA,test*00\r\n");
     auto* connection = session.start();
     QVERIFY(connection);
-    QVERIFY(connection->waitForRequest().startsWith("GET /TEST HTTP/1.1\r\n"));
+    const QByteArray request = connection->waitForRequest();
+    QVERIFY(request.startsWith("GET /TEST HTTP/1.1\r\n"));
+    QVERIFY(request.contains("\r\nNtrip-GGA: $GPGGA,test*00\r\n"));
     QVERIFY(connected.isEmpty());
     const QByteArray frame = GPSTest::rtcmMessage(1005, 4);
     const QByteArray response = "HTTP/1.1 200 OK\r\nContent-Type: gnss/data\r\n\r\n" + frame;

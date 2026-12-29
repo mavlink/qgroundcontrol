@@ -8,6 +8,7 @@
 #include "AppSettings.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
+#include "GeoidHeight.h"
 #include "MAVLinkLib.h"
 #include "ManualScheduler.h"
 #include "MockLink.h"
@@ -88,25 +89,29 @@ void FollowMeTest::_motionPolicyReports_data()
     QTest::addColumn<bool>("hasPreviousReport");
     QTest::addColumn<bool>("ardupilot");
     QTest::addColumn<Datum>("datum");
-    QTest::newRow("moving") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("below-sea-level") << 2.0 << true << 1.0 << -17.5 << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("moving-after-previous-report") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::MeanSeaLevel;
-    QTest::newRow("slow") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("no-course") << 2.0 << false << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("no-motion-or-vertical-attributes") << qQNaN() << false << qQNaN() << 500.0 << true << false << false << Datum::Unknown;
-    QTest::newRow("uncertain-altitude") << 2.0 << true << 11.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("uncertain-altitude-after-report") << 2.0 << true << 11.0 << 500.0 << true << true << false << Datum::MeanSeaLevel;
-    QTest::newRow("missing-vertical-accuracy-after-report") << 2.0 << true << qQNaN() << 500.0 << true << true << false << Datum::Unknown;
-    QTest::newRow("missing-altitude") << 2.0 << true << 1.0 << qQNaN() << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("missing-altitude-after-report") << 2.0 << true << 1.0 << qQNaN() << true << true << false << Datum::MeanSeaLevel;
-    QTest::newRow("infinite-altitude") << 2.0 << true << 1.0 << qInf() << true << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("ellipsoid-after-msl") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::Ellipsoid;
-    QTest::newRow("unknown-datum") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::Unknown;
-    QTest::newRow("no-horizontal-accuracy") << 2.0 << true << 1.0 << 500.0 << false << false << false << Datum::MeanSeaLevel;
-    QTest::newRow("ardupilot-home-altitude") << 2.0 << true << 1.0 << 500.0 << true << false << true << Datum::MeanSeaLevel;
-    QTest::newRow("ardupilot-stopped") << 0.1 << true << 1.0 << 500.0 << true << false << true << Datum::MeanSeaLevel;
-    QTest::newRow("ardupilot-stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << true << Datum::MeanSeaLevel;
-    QTest::newRow("ardupilot-2d-after-report") << 2.0 << true << qQNaN() << qQNaN() << true << true << true << Datum::Unknown;
+    QTest::addColumn<double>("antennaHeading");
+    QTest::newRow("moving") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("below-sea-level") << 2.0 << true << 1.0 << -17.5 << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("moving-after-previous-report") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("slow") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("no-course") << 2.0 << false << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("no-motion-or-vertical-attributes") << qQNaN() << false << qQNaN() << 500.0 << true << false << false << Datum::Unknown << qQNaN();
+    QTest::newRow("uncertain-altitude") << 2.0 << true << 11.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("uncertain-altitude-after-report") << 2.0 << true << 11.0 << 500.0 << true << true << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("missing-vertical-accuracy-after-report") << 2.0 << true << qQNaN() << 500.0 << true << true << false << Datum::Unknown << qQNaN();
+    QTest::newRow("missing-altitude") << 2.0 << true << 1.0 << qQNaN() << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("missing-altitude-after-report") << 2.0 << true << 1.0 << qQNaN() << true << true << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("infinite-altitude") << 2.0 << true << 1.0 << qInf() << true << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("ellipsoid-after-msl") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::Ellipsoid << qQNaN();
+    QTest::newRow("unknown-datum") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::Unknown << qQNaN();
+    QTest::newRow("no-horizontal-accuracy") << 2.0 << true << 1.0 << 500.0 << false << false << false << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("ardupilot-home-altitude") << 2.0 << true << 1.0 << 500.0 << true << false << true << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("ardupilot-stopped") << 0.1 << true << 1.0 << 500.0 << true << false << true << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("ardupilot-stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << true << Datum::MeanSeaLevel << qQNaN();
+    QTest::newRow("ardupilot-2d-after-report") << 2.0 << true << qQNaN() << qQNaN() << true << true << true << Datum::Unknown << qQNaN();
+    QTest::newRow("antenna-heading") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << 45.0;
+    QTest::newRow("antenna-heading-stopped") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel << 45.0;
+    QTest::newRow("ardupilot-antenna-heading-stopped-after-report") << 0.1 << true << 1.0 << 500.0 << true << true << true << Datum::MeanSeaLevel << 45.0;
 }
 
 void FollowMeTest::_motionPolicyReports()
@@ -119,6 +124,7 @@ void FollowMeTest::_motionPolicyReports()
     QFETCH(bool, hasPreviousReport);
     QFETCH(bool, ardupilot);
     QFETCH(GPSAltitudeDatum, datum);
+    QFETCH(double, antennaHeading);
     if (ardupilot && !apmFirmwareSupported()) {
         QSKIP("ArduPilot support not registered in this build");
     }
@@ -153,6 +159,9 @@ void FollowMeTest::_motionPolicyReports()
         observation.position.setAttribute(QGeoPositionInfo::GroundSpeed, speed);
     }
     observation.velocityDownMetersPerSecond = -0.5;
+    if (qIsFinite(antennaHeading)) {
+        observation.antennaHeadingDegrees = antennaHeading;
+    }
     FollowMe follow;
     QVERIFY(QMetaObject::invokeMethod(&follow, "_settingsChanged", Qt::DirectConnection, Q_ARG(QVariant, QVariant(1))));
     if (hasPreviousReport) {
@@ -180,6 +189,7 @@ void FollowMeTest::_motionPolicyReports()
     mavlink_message_t message{};
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(messageId, message));
     const bool reliableCourse = hasCourse && speed >= 0.5;
+    const bool hasAntennaHeading = qIsFinite(antennaHeading);
     if (ardupilot) {
         mavlink_global_position_int_t report{};
         mavlink_msg_global_position_int_decode(&message, &report);
@@ -189,21 +199,22 @@ void FollowMeTest::_motionPolicyReports()
         // Its altitude is the home altitude, which does not climb with the ground station.
         QCOMPARE(report.vz, int16_t(0));
         const uint16_t headingWithoutCourse = hasPreviousReport ? 27000 : UINT16_MAX;
-        QCOMPARE(report.hdg, reliableCourse ? uint16_t(9000) : headingWithoutCourse);
+        QCOMPARE(report.hdg, hasAntennaHeading ? uint16_t(antennaHeading * 100) : reliableCourse ? uint16_t(9000) : headingWithoutCourse);
     } else {
         mavlink_follow_target_t report{};
         mavlink_msg_follow_target_decode(&message, &report);
         QCOMPARE(report.lat, 470000000);
         QCOMPARE(report.lon, 80000000);
         QVERIFY(report.est_capabilities & (1 << FollowMe::POS));
-        QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::HEADING)), reliableCourse);
+        QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::HEADING)), reliableCourse || hasAntennaHeading);
         QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::VEL)), reliableCourse);
         QVERIFY(qAbs(report.vel[0]) < 0.0001);
         QCOMPARE(report.vel[1], reliableCourse ? float(speed) : 0.0f);
-        const bool hasMsl = datum == GPSAltitudeDatum::MeanSeaLevel && qIsFinite(altitude);
+        const bool hasMsl = datum != GPSAltitudeDatum::Unknown && qIsFinite(altitude);
+        const double altitudeMsl = datum == GPSAltitudeDatum::Ellipsoid ? altitude - geoidHeight(QGeoCoordinate(47, 8)).value_or(qQNaN()) : altitude;
         QCOMPARE(report.vel[2], hasMsl && reliableCourse ? -0.5f : 0.0f);
         QCOMPARE(report.position_cov[2], hasMsl && qIsFinite(verticalAccuracy) ? float(verticalAccuracy) : 0.0f);
-        QCOMPARE(report.alt, float(hasMsl ? altitude : vehicle()->homePosition().altitude()));
+        QCOMPARE(report.alt, float(hasMsl ? altitudeMsl : vehicle()->homePosition().altitude()));
         if (!hasMsl) {
             QGeoCoordinate noHome;
             vehicle()->_setHomePosition(noHome);
@@ -228,7 +239,7 @@ void FollowMeTest::_fallbackAltitudePerVehicle()
 
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
-    const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::Ellipsoid);
+    const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::Unknown);
     QGeoPositionInfo fix(QGeoCoordinate(47, 8, 450), QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
     fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 2);

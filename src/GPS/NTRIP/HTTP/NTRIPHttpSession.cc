@@ -38,13 +38,13 @@ NTRIPHttpSession::NTRIPHttpSession(QObject* parent, RuntimeScheduler* scheduler,
     , _decoder(purpose)
 {}
 
-QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions)
+QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions, const QByteArray& gga)
 {
     if (_socket || _ended) {
         return {};
     }
     const NTRIPVersion version = casterVersions ? casterVersions->versionFor(config) : NTRIPVersion::Version2;
-    NTRIPHttpRequest request = NTRIPHttpRequest::build(config, _purpose, version);
+    NTRIPHttpRequest request = NTRIPHttpRequest::build(config, _purpose, version, gga);
     if (!request.error.isEmpty()) {
         return request.error;
     }

@@ -249,6 +249,21 @@ void NTRIPManager::retryNTRIP()
     emit enableRequested();
 }
 
+void NTRIPManager::returnToPrimary()
+{
+    if (_shutdown || activeBackup().isEmpty()) {
+        return;
+    }
+    _useEnteredCaster();
+    _reconnectBackoff.reset();
+    if (_shouldWaitForVehicle() || _shouldWaitForNetwork()) {
+        _enterState(ConnectionStatus::Reconnecting);
+    } else {
+        _reconnect();
+    }
+    _publish();
+}
+
 void NTRIPManager::shutdown()
 {
     if (_shutdown) {
@@ -612,6 +627,7 @@ void NTRIPManager::_openSession()
 
     connect(transport, &NTRIPTransport::certificatePinned, this, &NTRIPManager::_onCertificatePinned);
 
+    transport->setRequestGga(_ggaReporter.currentGga());
     transport->start();
     qCDebug(NTRIPManagerLog) << "NTRIP transport started";
 }

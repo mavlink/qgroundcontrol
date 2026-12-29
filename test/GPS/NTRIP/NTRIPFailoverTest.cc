@@ -300,6 +300,8 @@ void NTRIPFailoverTest::_failoverStartsAgainFromTheEnteredCaster_data()
     QTest::newRow("active-backup-edited") << 4;
     QTest::newRow("failover-turned-off") << 2;
     QTest::newRow("mountpoint-change") << 3;
+    QTest::newRow("return-to-primary") << 5;
+    QTest::newRow("return-to-primary-without-network") << 6;
 }
 
 void NTRIPFailoverTest::_failoverStartsAgainFromTheEnteredCaster()
@@ -308,7 +310,8 @@ void NTRIPFailoverTest::_failoverStartsAgainFromTheEnteredCaster()
     QFETCH(int, action);
     const QString entered = mockCasterConfiguration().connection.host;
     ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
+    FakeNetworkMonitor network(true);
+    NTRIPManager manager(nullptr, &scheduler, {.network = &network});
     NTRIPAttempts attempts(manager, true);
     auto configuration = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
     initialize(manager, configuration);
@@ -347,6 +350,16 @@ void NTRIPFailoverTest::_failoverStartsAgainFromTheEnteredCaster()
         break;
     case 4:
         configuration.savedCasters.first().connection.password = QStringLiteral("new");
+        break;
+    case 5:
+        manager.returnToPrimary();
+        break;
+    case 6:
+        network.setHasNetwork(false);
+        manager.returnToPrimary();
+        QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
+        QCOMPARE(attempts.hosts.size(), before);
+        network.setHasNetwork(true);
         break;
     default:
         configuration.connection.mountpoint = QStringLiteral("OTHER");

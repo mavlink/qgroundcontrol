@@ -65,7 +65,7 @@ private:
     FollowMode _currentMode = MODE_NEVER;
     bool _sending = false;
     quint64 _lastReportedUs = 0;
-    double _lastCourse = qQNaN();
+    double _lastHeading = qQNaN();
 
     /// Spares slow links the positions of a fast receiver.
     static constexpr std::chrono::milliseconds MINIMUM_REPORT_INTERVAL{150};

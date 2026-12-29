@@ -26,10 +26,8 @@ namespace {
 constexpr GPSAltitudeDatum platformAltitudeDatum()
 {
 #if defined(Q_OS_ANDROID)
-    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false. Remote ID needs that
-    // height, but Follow Me and home updates need one above mean sea level and use the vehicle's home altitude instead.
-    // From Android 14 a second source with useMslAltitude set could supply it. That source falls back to ellipsoid
-    // height without saying so when the conversion fails, which would have to be detected.
+    // The Android backend reports WGS84 ellipsoid height while its useMslAltitude parameter is false. With it set, the
+    // backend falls back to that height without saying so when its conversion fails.
     return GPSAltitudeDatum::Ellipsoid;
 #elif defined(Q_OS_DARWIN) || defined(Q_OS_WIN)
     // Core Location reports altitude above mean sea level, and the Windows backend omits any other altitude.

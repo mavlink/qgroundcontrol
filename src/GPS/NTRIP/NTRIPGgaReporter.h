@@ -54,6 +54,9 @@ public:
     void start(NTRIPTransport* transport);
     void stop();
 
+    /// The GGA start() would send now; empty without a position.
+    QByteArray currentGga() const;
+
     QString currentSource() const { return _source; }
 
     void setPositionProvider(PositionSource source, PositionProvider provider);
@@ -76,6 +79,7 @@ private:
     std::chrono::milliseconds _currentInterval() const;
     void _clearSource();
 
+    static QByteArray _gga(const GPSObservation& position);
     SelectedPosition _getBestPosition(PositionSource requested) const;
     void _logSelection(PositionSource requested, const SelectedPosition& selection);
 

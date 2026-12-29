@@ -125,7 +125,7 @@ Replacing or deleting the active backup returns QGC to the primary caster, even 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mountpoint.
 **Saved Casters** identifies the connected backup even when you select a different profile to preview.
-The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
+The primary fields stay unchanged. Select **Return to Primary Caster** to try the primary caster again.
 
 When a caster asks QGC to wait before retrying, QGC remembers that delay for up to five minutes.
 The delay applies to all profiles that share the same host, port, and TLS mode, including other mountpoints.
@@ -144,10 +144,10 @@ If the primary caster rejects your login before it has delivered corrections, QG
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
 If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
 When both the ellipsoid height and the height above mean sea level are available, QGroundControl reports their difference as the signed geoid separation.
-Otherwise, it leaves the geoid separation field empty.
+Otherwise, it uses the EGM96 geoid model, which is accurate to about a meter.
 If a combined GNS report corrects the satellite count for the current position, subsequent GGA reports use that count.
 The correction does not extend the lifetime of the position.
-The connection can wait for a position without reconnecting. After the first GGA, the caster has two minutes to start sending data.
+The connection can wait for a position without reconnecting. If a position is already known, QGC also sends it with the connection request to casters that use NTRIP version 2. After the first GGA, the caster has two minutes to start sending data.
 Once data arrives, the normal 30-second timeout for valid corrections applies.
 
 ## NTRIP message filter

@@ -27,6 +27,7 @@
 #include "GPSSettingsBindings.h"
 #include "GPSSourceHealth.h"
 #include "GPSTransport.h"
+#include "GeoidHeight.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -971,10 +972,12 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     QVERIFY(worker);
     worker->ready();
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Waiting for a valid base position before forwarding corrections."));
+    // Until the receiver reports both heights, the geoid model gives the one above mean sea level.
+    const QGeoCoordinate modelled(47.5, 8.25, 480 - geoidHeight(QGeoCoordinate(47.5, 8.25)).value_or(qQNaN()));
     // Fixed-mode receivers report only a time fix.
     worker->position(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(positions.selectedSource(), PositionManager::SelectedSource::Receiver);
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    QCOMPARE(positions.gcsPosition(), modelled);
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 0.01);
     const auto remoteId = receiver.acceptedPositionObservation(GPSObservation::PositionUse::RemoteID);
     QVERIFY(remoteId);
@@ -982,7 +985,7 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     QCOMPARE(remoteId->position.coordinate().altitude(), 480.0);
     const auto gga = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(gga);
-    QVERIFY(gga->altitudeDatum != GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(gga->altitudeMslMeters(), std::optional(modelled.altitude()));
 
     // The receiver's own heights give the base's height above mean sea level, but not where it has no position yet.
     GPSPositionReport timeOnly = fixReport(GPSFixQuality::NoFix);
@@ -991,7 +994,7 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     timeOnly.navigation.altitudeEllipsoidMeters = 0;
     timeOnly.navigation.altitudeMslMeters = -17;
     worker->position(timeOnly);
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(47.5, 8.25));
+    QCOMPARE(positions.gcsPosition(), modelled);
     timeOnly.navigation.latitudeDegrees = 47.5001;
     timeOnly.navigation.longitudeDegrees = 8.25;
     timeOnly.navigation.altitudeEllipsoidMeters = 483;
@@ -1033,13 +1036,14 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     QCOMPARE(positions.gcsPosition().latitude(), 10.0);
 
     GPSSurveyReport survey;
+    const QGeoCoordinate surveyed(11, 21, 400 - geoidHeight(QGeoCoordinate(11, 21)).value_or(qQNaN()));
     survey.active = false;
     survey.valid = true;
     survey.position = {.latitudeDegrees = 11, .longitudeDegrees = 21, .altitudeMeters = 400};
     survey.meanAccuracyMeters = 1.5;
     worker->survey(survey);
     deliver(fixReport(GPSFixQuality::NoFix));
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
+    QCOMPARE(positions.gcsPosition(), surveyed);
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 1.5);
 
     survey.meanAccuracyMeters.reset();
@@ -1060,7 +1064,7 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     survey.active = false;
     worker->survey(survey);
     deliver(fixReport(GPSFixQuality::NoFix));
-    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
+    QCOMPARE(positions.gcsPosition(), surveyed);
 
     survey.valid = false;
     survey.active = true;

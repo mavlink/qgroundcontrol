@@ -15,6 +15,12 @@ namespace {
 
 constexpr double MAX_DIRECTION_ACCURACY_DEGREES = 30;
 
+std::optional<double> mslFromEllipsoid(const QGeoCoordinate& coordinate, double ellipsoidMeters)
+{
+    const auto geoidMeters = qIsFinite(ellipsoidMeters) ? geoidHeight(coordinate) : std::nullopt;
+    return geoidMeters ? std::optional(ellipsoidMeters - *geoidMeters) : std::nullopt;
+}
+
 }  // namespace
 
 GPSObservation GPSObservation::fromNavigation(const GPSNavigationValues& navigation, quint64 receivedAtUs)
@@ -25,8 +31,10 @@ GPSObservation GPSObservation::fromNavigation(const GPSNavigationValues& navigat
     observation.receiverFixValid = navigation.fixType != FixQuality::Unknown && navigation.fixType != FixQuality::NoFix;
     if (qIsFinite(navigation.latitudeDegrees) && qIsFinite(navigation.longitudeDegrees)) {
         QGeoCoordinate coordinate(navigation.latitudeDegrees, navigation.longitudeDegrees);
-        if (qIsFinite(navigation.altitudeMslMeters)) {
-            coordinate.setAltitude(navigation.altitudeMslMeters);
+        const auto altitudeMsl =
+            qIsFinite(navigation.altitudeMslMeters) ? std::optional(navigation.altitudeMslMeters) : mslFromEllipsoid(coordinate, navigation.altitudeEllipsoidMeters);
+        if (altitudeMsl) {
+            coordinate.setAltitude(*altitudeMsl);
             observation.altitudeDatum = GPSAltitudeDatum::MeanSeaLevel;
         }
         const QDateTime timestamp =
@@ -78,9 +86,10 @@ GPSObservation GPSObservation::fromSurveyedPosition(const GPSEllipsoidPosition& 
     if (qIsFinite(position.latitudeDegrees) && qIsFinite(position.longitudeDegrees) && qIsFinite(accuracyMeters)) {
         const double accuracy = (std::max) (accuracyMeters, MINIMUM_ACCURACY_METERS);
         QGeoCoordinate coordinate(position.latitudeDegrees, position.longitudeDegrees);
-        const bool heightKnown = geoidSeparationMeters && qIsFinite(position.altitudeMeters);
+        const auto separation = geoidSeparationMeters ? geoidSeparationMeters : geoidHeight(coordinate);
+        const bool heightKnown = separation && qIsFinite(position.altitudeMeters);
         if (heightKnown) {
-            coordinate.setAltitude(position.altitudeMeters - *geoidSeparationMeters);
+            coordinate.setAltitude(position.altitudeMeters - *separation);
             observation.altitudeDatum = GPSAltitudeDatum::MeanSeaLevel;
         }
         observation.position = QGeoPositionInfo(coordinate, QDateTime::currentDateTimeUtc());
@@ -120,9 +129,9 @@ std::optional<GPSObservation> GPSObservation::projected(PositionUse use) const
         break;
     case PositionUse::RemoteID: {
         std::optional<double> ellipsoidMeters = altitudeEllipsoidMeters;
-        if (const auto mslMeters = altitudeMslMeters(); mslMeters && !(ellipsoidMeters && qIsFinite(*ellipsoidMeters))) {
+        if (altitudeDatum == GPSAltitudeDatum::MeanSeaLevel && !(ellipsoidMeters && qIsFinite(*ellipsoidMeters))) {
             if (const auto geoidMeters = geoidHeight(position.coordinate())) {
-                ellipsoidMeters = *mslMeters + *geoidMeters;
+                ellipsoidMeters = position.coordinate().altitude() + *geoidMeters;
             }
         }
         if (ellipsoidMeters && qIsFinite(*ellipsoidMeters)) {
@@ -181,10 +190,15 @@ QGeoCoordinate GPSObservation::coordinate() const
 std::optional<double> GPSObservation::altitudeMslMeters() const
 {
     const double altitude = position.coordinate().altitude();
-    if (altitudeDatum != GPSAltitudeDatum::MeanSeaLevel || !qIsFinite(altitude)) {
-        return std::nullopt;
+    switch (altitudeDatum) {
+    case GPSAltitudeDatum::MeanSeaLevel:
+        return qIsFinite(altitude) ? std::optional(altitude) : std::nullopt;
+    case GPSAltitudeDatum::Ellipsoid:
+        return mslFromEllipsoid(position.coordinate(), altitude);
+    case GPSAltitudeDatum::Unknown:
+        break;
     }
-    return altitude;
+    return std::nullopt;
 }
 
 double GPSObservation::heading() const

@@ -66,8 +66,8 @@ public:
     /// Connects once and sends the request of the session's purpose when connected; later calls are ignored. Returns
     /// why @a config cannot build a request, without connecting, or empty.
     /// With @a casterVersions, a caster that accepted a version 1 request is asked in that form first, until it does
-    /// not accept such a request.
-    QString open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions = {});
+    /// not accept such a request. See NTRIPHttpRequest::build() for @a gga.
+    QString open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions = {}, const QByteArray& gga = {});
     /// False unless the socket accepted every byte.
     bool write(const QByteArray& bytes);
     bool isConnected() const;

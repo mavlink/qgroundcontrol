@@ -78,6 +78,13 @@ QGCGroupBox {
             text: qsTr("Using backup “%1”").arg(root.ntripManager.activeBackup)
         }
 
+        GPSButton {
+            objectName: "ntripReturnToPrimary"
+            visible: root.ntripManager.activeBackup !== ""
+            text: qsTr("Return to Primary Caster")
+            onClicked: root.ntripManager.returnToPrimary()
+        }
+
         GPSNoteLabel {
             objectName: "ntripSavedCasterUseFailed"
             visible: root._useFailed

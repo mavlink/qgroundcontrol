@@ -66,7 +66,7 @@ QByteArray hostField(QUrl url)
 
 }  // namespace
 
-NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose, NTRIPVersion version)
+NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose, NTRIPVersion version, const QByteArray& gga)
 {
     NTRIPHttpRequest result;
     result.error = purpose == NTRIPHttpPurpose::Corrections ? config.streamValidationError() : config.validationError();
@@ -92,6 +92,9 @@ NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NT
     }
     if (version == NTRIPVersion::Version2) {
         result.bytes += "Host: " + hostField(url) + "\r\nNtrip-Version: Ntrip/2.0\r\n";
+        if (const QByteArray sentence = gga.trimmed(); purpose == NTRIPHttpPurpose::Corrections && !sentence.isEmpty()) {
+            result.bytes += "Ntrip-GGA: " + sentence + "\r\n";
+        }
     }
     result.bytes += "\r\n";
     return result;

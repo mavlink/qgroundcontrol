@@ -30,7 +30,7 @@ void NTRIPHttpTransport::start()
     _retireSession();
     _stopped = false;
     NTRIPHttpSession* const session = _attachSession(new NTRIPHttpSession(this, _scheduler));
-    if (const QString error = session->open(_config, _casterVersions); !error.isEmpty()) {
+    if (const QString error = session->open(_config, _casterVersions, _requestGga); !error.isEmpty()) {
         _retireSession();
         _fail({NTRIPError::InvalidConfig, error});
         return;

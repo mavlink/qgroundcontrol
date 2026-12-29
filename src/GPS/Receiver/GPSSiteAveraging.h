@@ -19,10 +19,9 @@ class GPSSiteAveraging : public QObject
     QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
-    Q_PROPERTY(int durationSeconds READ durationSeconds CONSTANT FINAL)
-
     Q_PROPERTY(State          state          READ state          NOTIFY changed FINAL)
     Q_PROPERTY(bool           available      READ available      NOTIFY changed FINAL)
+    Q_PROPERTY(int            durationSeconds READ durationSeconds NOTIFY changed FINAL)
     Q_PROPERTY(int            elapsedSeconds READ elapsedSeconds NOTIFY changed FINAL)
     Q_PROPERTY(QGeoCoordinate position       READ position       NOTIFY changed FINAL)
     Q_PROPERTY(double         accuracy       READ accuracy       NOTIFY changed FINAL)
@@ -40,14 +39,14 @@ public:
     };
     Q_ENUM(State)
 
-    static constexpr std::chrono::seconds DURATION{60};
+    static constexpr int DEFAULT_DURATION_SECONDS = 60;
     /// RTK fixed positions of an antenna that stands still agree within a few centimeters.
     static constexpr double MAXIMUM_DISTANCE_METERS = 0.25;
 
     explicit GPSSiteAveraging(QObject* parent = nullptr);
 
-    /// Starts over with the next report. Ignored unless available.
-    Q_INVOKABLE void start();
+    /// Averages for @a durationSeconds from the next report on, starting over. Ignored unless available.
+    Q_INVOKABLE void start(int durationSeconds = DEFAULT_DURATION_SECONDS);
     Q_INVOKABLE void cancel();
     /// Adds the averaged position to the saved base sites, replacing one of the same name. The fixed position stays.
     Q_INVOKABLE bool save(const QString& siteName);
@@ -58,12 +57,13 @@ public:
     /// The connection ended.
     void reset();
 
-    static constexpr int durationSeconds() { return static_cast<int>(DURATION.count()); }
-
     State state() const { return _status.state; }
 
     /// The latest report is an RTK fixed position with the ellipsoid height and accuracy a base site needs.
     bool available() const { return _status.available; }
+
+    /// How long the current average takes, or took.
+    int durationSeconds() const { return _status.durationSeconds; }
 
     int elapsedSeconds() const { return _status.elapsedSeconds; }
 
@@ -87,6 +87,7 @@ private:
     {
         State state = State::Idle;
         bool available = false;
+        int durationSeconds = DEFAULT_DURATION_SECONDS;
         int elapsedSeconds = 0;
         QGeoCoordinate position{};
         double accuracy = 0.;

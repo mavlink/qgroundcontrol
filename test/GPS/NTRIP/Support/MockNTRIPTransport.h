@@ -50,6 +50,8 @@ public:
 
     void sendNMEA(const QByteArray& nmea) override { sentNmea.append(nmea); }
 
+    void setRequestGga(const QByteArray& gga) override { requestGga = gga; }
+
     // --- Test control ---
 
     void simulateConnect()
@@ -90,6 +92,7 @@ public:
     int stopCount = 0;
     std::function<void()> onStop;
     QVector<QByteArray> sentNmea;
+    QByteArray requestGga;
 
 private:
     bool _connected = false;

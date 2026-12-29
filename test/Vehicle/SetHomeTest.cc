@@ -17,6 +17,7 @@
 #include "Fixtures/RAIIFixtures.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
+#include "GeoidHeight.h"
 #include "ManualScheduler.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -293,15 +294,16 @@ void SetHomeTest::_gcsPositionUpdate_data()
     QTest::addColumn<bool>("hasHome");
     QTest::addColumn<double>("expectedAltitude");
     using Datum = GPSAltitudeDatum;
+    const double fromEllipsoid = 525.0 - geoidHeight(QGeoCoordinate(47.3977419, 8.5455938)).value_or(qQNaN());
     for (const bool commandInt : {true, false}) {
         const char* format = commandInt ? "int" : "long";
         QTest::addRow("%s-msl", format) << commandInt << Datum::MeanSeaLevel << 525.0 << 1.0 << true << 525.0;
         QTest::addRow("%s-below-sea-level-without-home", format) << commandInt << Datum::MeanSeaLevel << -17.5 << 1.0 << false << -17.5;
-        QTest::addRow("%s-ellipsoid", format) << commandInt << Datum::Ellipsoid << 525.0 << 1.0 << true << 500.0;
+        QTest::addRow("%s-ellipsoid", format) << commandInt << Datum::Ellipsoid << 525.0 << 1.0 << true << fromEllipsoid;
         QTest::addRow("%s-unknown-datum", format) << commandInt << Datum::Unknown << 525.0 << 1.0 << true << 500.0;
         QTest::addRow("%s-inaccurate", format) << commandInt << Datum::MeanSeaLevel << 525.0 << 11.0 << true << 500.0;
         QTest::addRow("%s-horizontal-only", format) << commandInt << Datum::MeanSeaLevel << qQNaN() << qQNaN() << true << 500.0;
-        QTest::addRow("%s-ellipsoid-without-home", format) << commandInt << Datum::Ellipsoid << 525.0 << 1.0 << false << qQNaN();
+        QTest::addRow("%s-unknown-datum-without-home", format) << commandInt << Datum::Unknown << 525.0 << 1.0 << false << qQNaN();
         QTest::addRow("%s-no-altitude-or-home", format) << commandInt << Datum::MeanSeaLevel << qQNaN() << qQNaN() << false << qQNaN();
     }
 }

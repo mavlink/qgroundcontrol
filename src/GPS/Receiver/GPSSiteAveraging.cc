@@ -36,13 +36,13 @@ GPSSiteAveraging::GPSSiteAveraging(QObject* parent)
     : QObject(parent)
 {}
 
-void GPSSiteAveraging::start()
+void GPSSiteAveraging::start(int durationSeconds)
 {
-    if (!_status.available) {
+    if (!_status.available || durationSeconds <= 0) {
         return;
     }
     _samples.reset();
-    _setStatus({.state = State::Averaging, .available = true});
+    _setStatus({.state = State::Averaging, .available = true, .durationSeconds = durationSeconds});
 }
 
 void GPSSiteAveraging::cancel()
@@ -117,11 +117,11 @@ void GPSSiteAveraging::_addSample(Status& status, const GPSNavigationValues& nav
 
     const std::chrono::microseconds elapsed(receivedAtUs - samples.startedAtUs);
     status.elapsedSeconds = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(elapsed).count());
-    if (elapsed < DURATION) {
+    if (elapsed < std::chrono::seconds(status.durationSeconds)) {
         return;
     }
     status.state = State::Complete;
-    status.elapsedSeconds = durationSeconds();
+    status.elapsedSeconds = status.durationSeconds;
     status.position =
         QGeoCoordinate(first.latitudeDegrees + samples.latitudeOffsets / samples.count, wrappedLongitude(first.longitudeDegrees + samples.longitudeOffsets / samples.count),
                        first.altitudeMeters + samples.altitudeOffsets / samples.count);

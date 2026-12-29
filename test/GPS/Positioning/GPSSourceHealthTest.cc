@@ -572,8 +572,15 @@ void GPSSourceHealthTest::_navigationObservation()
     QVERIFY(dopOnly.usable());
     QCOMPARE(dopOnly.position.attribute(QGeoPositionInfo::HorizontalAccuracy), GPSObservation::accuracyFromDop(0.5f));
 
-    navigation.fixType = GPSFixQuality::NoFix;
+    // A receiver that reports only the ellipsoid height still gives one above mean sea level.
     navigation.altitudeMslMeters = std::numeric_limits<double>::quiet_NaN();
+    const auto ellipsoidOnly = GPSObservation::fromNavigation(navigation, 1236);
+    QCOMPARE(ellipsoidOnly.altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(ellipsoidOnly.position.coordinate().altitude(), 497.5 - geoidHeight(QGeoCoordinate(47.5, 8.25)).value_or(qQNaN()));
+    QCOMPARE(ellipsoidOnly.altitudeEllipsoidMeters, std::optional<double>(497.5));
+
+    navigation.fixType = GPSFixQuality::NoFix;
+    navigation.altitudeEllipsoidMeters = std::numeric_limits<double>::quiet_NaN();
     navigation.utcTimeUs = 0;
     const auto lost = GPSObservation::fromNavigation(navigation, 1235);
     QVERIFY(!lost.hasNavigationSolution());

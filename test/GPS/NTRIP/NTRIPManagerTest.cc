@@ -824,6 +824,9 @@ void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()
     manager.init();
     QCOMPARE(manager.ggaSource(), NTRIPGgaReporter::tr("Vehicle GPS"));
     QCOMPARE(transport->sentNmea.size(), 1);
+    // The request already carried the position.
+    QVERIFY(transport->requestGga.startsWith("$GPGGA,"));
+    QVERIFY(transport->requestGga.contains(",4700."));
     QSignalSpy transitions(&manager, &NTRIPManager::connectionStatusChanged);
 
     expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Inject GGA position providers before initializing NTRIP")));
