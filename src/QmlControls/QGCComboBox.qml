@@ -89,6 +89,7 @@ T.ComboBox {
             color: qgcPal.textPrimary
             verticalAlignment: Text.AlignVCenter
             elide: control.popupElide
+            textFormat: Text.PlainText
         }
 
         background: Rectangle {
@@ -117,6 +118,7 @@ T.ComboBox {
         font: control.font
         color: qgcPal.textPrimary
         elide: Text.ElideRight
+        textFormat: Text.PlainText
     }
 
     background: Rectangle {

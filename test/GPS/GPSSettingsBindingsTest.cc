@@ -230,7 +230,7 @@ void GPSSettingsBindingsTest::_receiverSettingsBinding()
     settings.serialDevice()->setRawValue(QStringLiteral("/test/receiver"));
     settings.serialBaudRate()->setRawValue(230400);
     settings.bluetoothName()->setRawValue(QStringLiteral("Survey receiver"));
-    settings.bluetoothAddress()->setRawValue(QStringLiteral("00:11:22:AA:BB:CC"));
+    settings.bluetoothAddress()->setRawValue(QStringLiteral(" 00:11:22:aa:bb:cc "));
     settings.useFixedBasePosition()->setRawValue(1);
     settings.fixedBasePositionLatitude()->setRawValue(47.5);
     settings.autoConnect()->setRawValue(true);

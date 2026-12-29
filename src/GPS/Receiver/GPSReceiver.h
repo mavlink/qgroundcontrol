@@ -351,10 +351,12 @@ private:
     GPSReceiverMemory _memory(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action, bool setUpPosition = false);
     void _restart(bool setUpPosition);
-    /// The session's configuration; empty when it is rejected, with the reason as the error. Reserves no device.
+    /// The session's configuration; empty when it is rejected, with the reason as the error.
     [[nodiscard]] std::optional<GPSReceiverConfig> _validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, GPSReceiverConnectionOptions options,
                                                                     const QString& endpoint, const QString& serialDevice = {});
-    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
+    /// Calls @a createFactory, which may reserve a device, only for a configuration it accepts. An empty factory ends
+    /// the attempt, with the error its creator set.
+    bool _connectReceiver(GPSType type, const std::function<GPSReceiverWorker::TransportFactory()>& createFactory, const QString& sourceInstance, uint32_t baudRate,
                           GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.

@@ -48,11 +48,9 @@ ColumnLayout {
     function _label(device) {
         if (device.address === "")
             return qsTr("Select a device")
-        // Device names come from the radio. Keep the combo box from interpreting them as rich text.
-        const name = device.name.replace(/</g, "‹")
         // Substitute the radio name last so percent placeholders in it remain literal.
         //: %1 is the Bluetooth address and %2 the device name
-        return name !== "" ? qsTr("%2 – %1").arg(device.address).arg(name) : device.address
+        return device.name !== "" ? qsTr("%2 – %1").arg(device.address).arg(device.name) : device.address
     }
 
     function _stopScan() {

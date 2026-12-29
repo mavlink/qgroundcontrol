@@ -474,7 +474,6 @@ void GPSReceiverBluetoothTest::_sharedDevice()
     base.receiverRole = RTKSettings::ConfiguredBase;
     base.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
     base.bluetoothName = QStringLiteral("Renamed");
-    base.bluetoothAddress = QStringLiteral(" 00:11:22:aa:bb:cc ");
     main.receiver.setConfiguration(base);
     // The enabled position receiver reserves its device even while it is waiting to reconnect.
     QVERIFY(!main.receiver.connectReceiver());
@@ -488,7 +487,7 @@ void GPSReceiverBluetoothTest::_sharedDevice()
     // The session has retired but its worker still owns the device.
     QVERIFY(!main.receiver.connectReceiver());
     position.workers.finishRetired();
-    QTRY_VERIFY_WITH_TIMEOUT(!BluetoothDeviceReservation::inUse(QBluetoothAddress(base.bluetoothAddress.trimmed())), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!BluetoothDeviceReservation::inUse(QBluetoothAddress(base.bluetoothAddress)), TestTimeout::mediumMs());
     QVERIFY(main.receiver.connectReceiver());
     QCOMPARE(main.workers.current()->capturedConfig().baudRate, GPSTransport::BRIDGE_BAUDRATE);
     QVERIFY(position.receiver.connectReceiver());

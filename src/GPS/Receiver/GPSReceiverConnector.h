@@ -27,6 +27,7 @@ struct GPSReceiverConfiguration
     QString tcpHost;
     uint32_t tcpPort = 0;
     uint32_t udpPort = 0;
+    /// In upper case, as QBluetoothAddress writes it.
     QString bluetoothAddress;
     QString bluetoothName;
     QString serialDevice;
@@ -55,7 +56,7 @@ struct GPSReceiverConfiguration
     {
         return receiverRole == other.receiverRole && baseReceiverManufacturer == other.baseReceiverManufacturer && base.mode.index() == other.base.mode.index() &&
             connectionType == other.connectionType && serialDevice == other.serialDevice && serialBaudRate == other.serialBaudRate && tcpHost == other.tcpHost &&
-            tcpPort == other.tcpPort && udpPort == other.udpPort && bluetoothAddress.trimmed().compare(other.bluetoothAddress.trimmed(), Qt::CaseInsensitive) == 0;
+            tcpPort == other.tcpPort && udpPort == other.udpPort && bluetoothAddress == other.bluetoothAddress;
     }
 };
 

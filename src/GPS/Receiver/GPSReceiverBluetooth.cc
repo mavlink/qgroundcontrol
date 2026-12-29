@@ -28,9 +28,8 @@ QObject* GPSReceiverBluetooth::discovery()
 
 bool GPSReceiverBluetooth::validAddress(const QString& address)
 {
-    const auto trimmed = address.trimmed();
-    const QBluetoothAddress device(trimmed);
-    return !device.isNull() && trimmed.compare(device.toString(), Qt::CaseInsensitive) == 0;
+    const QBluetoothAddress device(address);
+    return !device.isNull() && address == device.toString();
 }
 
 GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const QString& address, const QString& name)
@@ -38,7 +37,7 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
     if (!supported() || !validAddress(address)) {
         return {};
     }
-    const QBluetoothAddress device(address.trimmed());
+    const QBluetoothAddress device(address);
     auto reservation = BluetoothDeviceReservation::acquire(device);
     if (!reservation) {
         return {};

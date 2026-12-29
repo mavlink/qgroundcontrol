@@ -39,7 +39,7 @@ namespace {
 
 QString bluetoothReceiverSource(const QString& address)
 {
-    return QStringLiteral("bluetooth:%1").arg(address.trimmed().toUpper());
+    return QStringLiteral("bluetooth:%1").arg(address);
 }
 
 QString tcpReceiverSource(const QString& host, uint32_t port)
@@ -685,46 +685,42 @@ bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t ba
         return false;
     }
     _surveyDeviceId = identity;
-    return _connectReceiver(type, _serial->transportFactory(endpoint, std::move(claim)), QStringLiteral("serial:%1").arg(endpoint), baudRate, options, endpoint, device);
+    const auto openPort = [&] { return _serial->transportFactory(endpoint, std::move(claim)); };
+    return _connectReceiver(type, openPort, QStringLiteral("serial:%1").arg(endpoint), baudRate, options, endpoint, device);
 }
 
 bool GPSReceiver::connectBluetooth(GPSType type, GPSReceiverConnectionOptions options)
 {
-    const QString address = _configuration.bluetoothAddress.trimmed().toUpper();
+    const QString address = _configuration.bluetoothAddress;
     const QString name = _configuration.bluetoothName.trimmed();
     if (!bluetoothReady()) {
         _setError(bluetoothSupported() ? tr("Select a Bluetooth receiver.") : tr("Bluetooth serial receivers are not supported on this platform."));
         return false;
     }
-    const QString source = bluetoothReceiverSource(address);
+    const auto reserveDevice = [&] {
+        auto factory = _bluetooth->transportFactory(address, name);
+        if (!factory) {
+            _setError(tr("The Bluetooth device is in use. Disconnect the other link or GNSS receiver first."));
+        }
+        return factory;
+    };
     const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
-    // A rejected configuration must never reserve the device, even until the next event loop turn.
-    if (!_validatedConfig(type, source, GPSTransport::BRIDGE_BAUDRATE, options, endpoint)) {
-        return false;
-    }
-    auto factory = _bluetooth->transportFactory(address, name);
-    if (!factory) {
-        _setError(tr("The Bluetooth device is in use. Disconnect the other link or GNSS receiver first."));
-        return false;
-    }
-    return _connectReceiver(type, std::move(factory), source, GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
+    return _connectReceiver(type, reserveDevice, bluetoothReceiverSource(address), GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
 }
 
 bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options)
 {
     const QString endpoint = QStringLiteral("%1:%2").arg(host, QString::number(port));
-    return _connectReceiver(
-        type, [host, port](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(host, port, std::move(cancelToken)); }, tcpReceiverSource(host, port),
-        GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
+    const auto transport = [host, port](GPSCancelToken cancelToken) { return std::make_unique<TCPGPSTransport>(host, port, std::move(cancelToken)); };
+    return _connectReceiver(type, [&] { return transport; }, tcpReceiverSource(host, port), GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
 }
 
 bool GPSReceiver::connectUdp(quint16 port, GPSType type)
 {
     //: %1 is the local UDP port the receiver's data arrives on
     const QString endpoint = tr("UDP port %1").arg(port);
-    return _connectReceiver(
-        type, [port](GPSCancelToken cancelToken) { return std::make_unique<UDPGPSTransport>(port, std::move(cancelToken)); }, QStringLiteral("udp:%1").arg(port),
-        GPSTransport::BRIDGE_BAUDRATE, {}, endpoint);
+    const auto transport = [port](GPSCancelToken cancelToken) { return std::make_unique<UDPGPSTransport>(port, std::move(cancelToken)); };
+    return _connectReceiver(type, [&] { return transport; }, QStringLiteral("udp:%1").arg(port), GPSTransport::BRIDGE_BAUDRATE, {}, endpoint);
 }
 
 QList<int> GPSReceiver::serialBaudRates()
@@ -1046,11 +1042,15 @@ std::optional<GPSReceiverConfig> GPSReceiver::_validatedConfig(GPSType type, con
     return config;
 }
 
-bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
+bool GPSReceiver::_connectReceiver(GPSType type, const std::function<GPSReceiverWorker::TransportFactory()>& createFactory, const QString& sourceInstance, uint32_t baudRate,
                                    GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
 {
     auto config = _validatedConfig(type, sourceInstance, baudRate, options, endpoint, serialAlias.isEmpty() ? QString() : endpoint);
     if (!config) {
+        return false;
+    }
+    auto transportFactory = createFactory();
+    if (!transportFactory) {
         return false;
     }
     _surveyEndpoint.clear();
