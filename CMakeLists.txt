@@ -238,6 +238,12 @@ if(POLICY CMP0194)
     set(CMAKE_POLICY_DEFAULT_CMP0194 OLD)
 endif()
 
+# CMP0207: Match runtime dependency filters against forward-slash paths
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+    set(CMAKE_POLICY_DEFAULT_CMP0207 NEW)
+endif()
+
 # ============================================================================
 # Vulkan Headers (needed by Qt on Windows when Vulkan SDK is not installed)
 # ============================================================================

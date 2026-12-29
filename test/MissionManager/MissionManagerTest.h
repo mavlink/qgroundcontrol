@@ -14,6 +14,7 @@ private slots:
     void _testReadFailureHandlingPX4();
     void _testReadFailureHandlingAPM();
     void _testErrorAckFailureStrings();
+    void _testGuidedItemRejected();
     void _testDoSetActuatorParam5And6();
 
 private:

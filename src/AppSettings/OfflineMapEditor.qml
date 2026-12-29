@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -61,10 +63,10 @@ GeoMapView {
 
     function handleChanges() {
         if (isMapInteractive && _addNewSetViewObject) {
-            var xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
-            var yr = Math.round(_map.height) - 1 // Must be within boundaries of visible map
-            var c0 = _map.toCoordinate(Qt.point(0, 0), false /* clipToViewPort */)
-            var c1 = _map.toCoordinate(Qt.point(xr, yr), false /* clipToViewPort */)
+            const xr = Math.round(_map.width) - 1  // Must be within boundaries of visible map
+            const yr = Math.round(_map.height) - 1 // Must be within boundaries of visible map
+            const c0 = _map.toCoordinate(Qt.point(0, 0), false /* clipToViewPort */)
+            const c1 = _map.toCoordinate(Qt.point(xr, yr), false /* clipToViewPort */)
             // Zoomed all the way out, a corner can miss the mercator world entirely (sky pick)
             if (!c0.isValid || !c1.isValid) {
                 return
@@ -89,21 +91,21 @@ GeoMapView {
                 mapType = tileSet.mapTypeStr
             }
             //-- Delineate Set Region
-            var x0 = tileSet.topleftLon
-            var x1 = tileSet.bottomRightLon
-            var y0 = tileSet.topleftLat
-            var y1 = tileSet.bottomRightLat
+            const x0 = tileSet.topleftLon
+            const x1 = tileSet.bottomRightLon
+            const y0 = tileSet.topleftLat
+            const y1 = tileSet.bottomRightLat
             // The outline is drawn with each edge unwrapped the short way around the world (see
             // DrapedPolygonGeometry.worldRing): midpoints keep the north and south edges of a set
             // 180 degrees or wider on its own region instead of the complementary strip
-            var spanEast = ((x1 - x0) % 360 + 360) % 360
+            let spanEast = ((x1 - x0) % 360 + 360) % 360
             if (spanEast === 0 && x1 !== x0) {
                 spanEast = 360  // a full-world set, not an empty one
             }
-            var segments = Math.floor(spanEast / 180) + 1
-            var ring = [QtPositioning.coordinate(y0, x0)]
-            for (var i = 1; i < segments; i++) {
-                var xNorth = x0 + (spanEast * i) / segments
+            const segments = Math.floor(spanEast / 180) + 1
+            const ring = [QtPositioning.coordinate(y0, x0)]
+            for (let i = 1; i < segments; i++) {
+                let xNorth = x0 + (spanEast * i) / segments
                 if (xNorth > 180) {
                     xNorth -= 360
                 }
@@ -111,8 +113,8 @@ GeoMapView {
             }
             ring.push(QtPositioning.coordinate(y0, x1))
             ring.push(QtPositioning.coordinate(y1, x1))
-            for (i = segments - 1; i >= 1; i--) {
-                var xSouth = x0 + (spanEast * i) / segments
+            for (let i = segments - 1; i >= 1; i--) {
+                let xSouth = x0 + (spanEast * i) / segments
                 if (xSouth > 180) {
                     xSouth -= 360
                 }
@@ -146,11 +148,11 @@ GeoMapView {
     // override GeoMapView's own handler for the same signal, which is what moves the camera
     Connections {
         target: _map
-        function onMapTypeChanged() { handleChanges() }
-        function onCenterChanged() { handleChanges() }
-        function onZoomLevelChanged() { handleChanges() }
-        function onWidthChanged() { handleChanges() }
-        function onHeightChanged() { handleChanges() }
+        function onMapTypeChanged() { _map.handleChanges() }
+        function onCenterChanged() { _map.handleChanges() }
+        function onZoomLevelChanged() { _map.handleChanges() }
+        function onWidthChanged() { _map.handleChanges() }
+        function onHeightChanged() { _map.handleChanges() }
     }
 
     MapScale {
@@ -177,7 +179,7 @@ GeoMapView {
             color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.85)
             radius: ScreenTools.defaultFontPixelWidth * 0.5
 
-            property bool _extraButton: !_defaultSet && tileSet && !tileSet.complete
+            property bool _extraButton: !_map._defaultSet && _map.tileSet && !_map.tileSet.complete
 
             property real _labelWidth: ScreenTools.defaultFontPixelWidth * 10
             property real _valueWidth: ScreenTools.defaultFontPixelWidth * 14
@@ -189,18 +191,18 @@ GeoMapView {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     wrapMode: Text.WordWrap
-                    text: tileSet ? tileSet.name : ""
-                    font.pointSize: _saveRealEstate ? ScreenTools.defaultFontPointSize : ScreenTools.mediumFontPointSize
+                    text: _map.tileSet ? _map.tileSet.name : ""
+                    font.pointSize: _map._saveRealEstate ? ScreenTools.defaultFontPointSize : ScreenTools.mediumFontPointSize
                     horizontalAlignment: Text.AlignHCenter
-                    visible: _defaultSet
+                    visible: _map._defaultSet
                 }
                 QGCTextField {
                     id: editSetName
                     objectName: "offlineMapEditor_infoSetName"
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    visible: !_defaultSet
-                    text: tileSet ? tileSet.name : ""
+                    visible: !_map._defaultSet
+                    text: _map.tileSet ? _map.tileSet.name : ""
                 }
                 QGCLabel {
                     objectName: "offlineMapEditor_infoMapType"
@@ -208,11 +210,11 @@ GeoMapView {
                     anchors.right: parent.right
                     wrapMode: Text.WordWrap
                     text: {
-                        if (tileSet) {
-                            if (tileSet.defaultSet)
+                        if (_map.tileSet) {
+                            if (_map.tileSet.defaultSet)
                                 return qsTr("System Wide Tile Cache")
                             else
-                                return "(" + tileSet.mapTypeStr + ")"
+                                return "(" + _map.tileSet.mapTypeStr + ")"
                         } else
                             return ""
                     }
@@ -222,53 +224,53 @@ GeoMapView {
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: tileSet && !_defaultSet
+                    visible: _map.tileSet && !_map._defaultSet
                     QGCLabel { text: qsTr("Zoom Levels:"); width: infoView._labelWidth }
-                    QGCLabel { objectName: "offlineMapEditor_infoZoomLevels"; text: tileSet ? (tileSet.minZoom + " - " + tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoZoomLevels"; text: _map.tileSet ? (_map.tileSet.minZoom + " - " + _map.tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: !_defaultSet
+                    visible: !_map._defaultSet
                     QGCLabel { text: qsTr("Total:"); width: infoView._labelWidth }
-                    QGCLabel { objectName: "offlineMapEditor_infoTotal"; text: (tileSet ? tileSet.totalTileCountStr : "") + " (" + (tileSet ? tileSet.totalTilesSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoTotal"; text: (_map.tileSet ? _map.tileSet.totalTileCountStr : "") + " (" + (_map.tileSet ? _map.tileSet.totalTilesSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: tileSet && !_defaultSet && tileSet.uniqueTileCount > 0
+                    visible: _map.tileSet && !_map._defaultSet && _map.tileSet.uniqueTileCount > 0
                     QGCLabel { text: qsTr("Unique:"); width: infoView._labelWidth }
-                    QGCLabel { text: (tileSet ? tileSet.uniqueTileCountStr : "") + " (" + (tileSet ? tileSet.uniqueTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { text: (_map.tileSet ? _map.tileSet.uniqueTileCountStr : "") + " (" + (_map.tileSet ? _map.tileSet.uniqueTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
 
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: tileSet && !_defaultSet && !tileSet.complete
+                    visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete
                     QGCLabel { text: qsTr("Downloaded:"); width: infoView._labelWidth }
-                    QGCLabel { objectName: "offlineMapEditor_infoDownloaded"; text: (tileSet ? tileSet.savedTileCountStr : "") + " (" + (tileSet ? tileSet.savedTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoDownloaded"; text: (_map.tileSet ? _map.tileSet.savedTileCountStr : "") + " (" + (_map.tileSet ? _map.tileSet.savedTileSizeStr : "") + ")"; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: tileSet && !_defaultSet && !tileSet.complete && tileSet.errorCount > 0
+                    visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && _map.tileSet.errorCount > 0
                     QGCLabel { text: qsTr("Error Count:"); width: infoView._labelWidth }
-                    QGCLabel { text: tileSet ? tileSet.errorCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { text: _map.tileSet ? _map.tileSet.errorCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 //-- Default Tile Set
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: _defaultSet
+                    visible: _map._defaultSet
                     QGCLabel { text: qsTr("Size:"); width: infoView._labelWidth }
-                    QGCLabel { objectName: "offlineMapEditor_infoDefaultSize"; text: tileSet ? tileSet.savedTileSizeStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { objectName: "offlineMapEditor_infoDefaultSize"; text: _map.tileSet ? _map.tileSet.savedTileSizeStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: _defaultSet
+                    visible: _map._defaultSet
                     QGCLabel { text: qsTr("Tile Count:"); width: infoView._labelWidth }
-                    QGCLabel { text: tileSet ? tileSet.savedTileCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
+                    QGCLabel { text: _map.tileSet ? _map.tileSet.savedTileCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
@@ -276,41 +278,41 @@ GeoMapView {
                     QGCButton {
                         objectName: "offlineMapEditor_resumeButton"
                         text: qsTr("Resume Download")
-                        visible: tileSet && !_defaultSet && !tileSet.complete && !tileSet.downloading
+                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && !_map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
-                        onClicked: tileSet.resumeDownloadTask()
+                        onClicked: _map.tileSet.resumeDownloadTask()
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_cancelDownloadButton"
                         text: qsTr("Cancel Download")
-                        visible: tileSet && !_defaultSet && !tileSet.complete && tileSet.downloading
+                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && _map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
-                        onClicked: tileSet.cancelDownloadTask()
+                        onClicked: _map.tileSet.cancelDownloadTask()
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_deleteButton"
                         text: qsTr("Delete")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
-                        enabled: tileSet && tileSet.savedTileSize > 0
+                        enabled: _map.tileSet && _map.tileSet.savedTileSize > 0
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoOkButton"
                         text: qsTr("Ok")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
-                        visible: !_defaultSet
+                        visible: !_map._defaultSet
                         enabled: editSetName.text !== ""
                         onClicked: {
                             // The set is gone if a terrain data version change deleted it meanwhile
-                            if (tileSet && editSetName.text !== tileSet.name) {
-                                QGroundControl.mapEngineManager.renameTileSet(tileSet, editSetName.text)
+                            if (_map.tileSet && editSetName.text !== _map.tileSet.name) {
+                                QGroundControl.mapEngineManager.renameTileSet(_map.tileSet, editSetName.text)
                             }
                             _map.destroy()
                         }
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoCloseButton"
-                        text: _defaultSet ? qsTr("Close") : qsTr("Cancel")
+                        text: _map._defaultSet ? qsTr("Close") : qsTr("Cancel")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: _map.destroy()
                     }
@@ -348,7 +350,7 @@ GeoMapView {
         rotationGesturesEnabled: false
         showGCSLocation: false
         followOffscreenVehicle: false
-        visible: _showPreview
+        visible: _map._showPreview
 
         onZoomLevelChanged: _syncCamera()
 
@@ -369,7 +371,7 @@ GeoMapView {
 
         Rectangle {
             anchors.fill: parent
-            border.color: _mapAdjustedColor
+            border.color: _map._mapAdjustedColor
             color: "transparent"
 
             QGCMapLabel {
@@ -386,7 +388,7 @@ GeoMapView {
                 onWheel: (wheel) => {
                     wheel.accepted = true
                 }
-                onClicked: _showPreview = false
+                onClicked: _map._showPreview = false
             }
         }
 
@@ -410,20 +412,20 @@ GeoMapView {
             id: addNewSetView
             anchors.fill: parent
 
-            property var sliderMinZoom: sliderMinZoom
-            property var sliderMaxZoom: sliderMaxZoom
+            property var sliderMinZoom: minZoomSlider
+            property var sliderMaxZoom: maxZoomSlider
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: _margins
+                anchors.leftMargin: _map._margins
                 anchors.left: parent.left
-                spacing: _margins
+                spacing: _map._margins
 
                 QGCButton {
                     objectName: "offlineMapEditor_showPreviewsButton"
                     text: qsTr("Show zoom previews")
-                    visible: !_showPreview
-                    onClicked: _showPreview = !_showPreview
+                    visible: !_map._showPreview
+                    onClicked: _map._showPreview = !_map._showPreview
                 }
 
                 ZoomPreviewMap {
@@ -431,8 +433,8 @@ GeoMapView {
                     objectName: "offlineMapEditor_minZoomPreview"
                     width: addNewSetView.width / 4
                     height: addNewSetView.height / 4
-                    zoomLevel: sliderMinZoom.value
-                    label: qsTr("Min Zoom: %1").arg(sliderMinZoom.value)
+                    zoomLevel: minZoomSlider.value
+                    label: qsTr("Min Zoom: %1").arg(minZoomSlider.value)
                 }
 
                 ZoomPreviewMap {
@@ -440,8 +442,8 @@ GeoMapView {
                     objectName: "offlineMapEditor_maxZoomPreview"
                     width: minZoomPreview.width
                     height: minZoomPreview.height
-                    zoomLevel: sliderMaxZoom.value
-                    label: qsTr("Max Zoom: %1").arg(sliderMaxZoom.value)
+                    zoomLevel: maxZoomSlider.value
+                    label: qsTr("Max Zoom: %1").arg(maxZoomSlider.value)
                 }
             }
 
@@ -467,7 +469,7 @@ GeoMapView {
                     anchors.right: parent.right
                     wrapMode: Text.WordWrap
                     text: qsTr("Add New Set")
-                    font.pointSize: _saveRealEstate ? ScreenTools.defaultFontPointSize : ScreenTools.mediumFontPointSize
+                    font.pointSize: _map._saveRealEstate ? ScreenTools.defaultFontPointSize : ScreenTools.mediumFontPointSize
                     horizontalAlignment: Text.AlignHCenter
                 }
 
@@ -516,7 +518,7 @@ GeoMapView {
                             anchors.right: parent.right
                             QGCLabel {
                                 text: qsTr("Map type:")
-                                visible: !_saveRealEstate
+                                visible: !_map._saveRealEstate
                             }
                             QGCComboBox {
                                 id: mapCombo
@@ -525,12 +527,12 @@ GeoMapView {
                                 anchors.right: parent.right
                                 model: QGroundControl.mapEngineManager.mapList
                                 onActivated: (index) => {
-                                    mapType = textAt(index)
+                                    _map.mapType = textAt(index)
                                 }
                                 Component.onCompleted: {
-                                    var index = mapCombo.find(mapType)
+                                    const index = mapCombo.find(_map.mapType)
                                     if (index === -1) {
-                                        console.warn("Active map name not in combo", mapType)
+                                        console.warn("Active map name not in combo", _map.mapType)
                                     } else {
                                         mapCombo.currentIndex = index
                                     }
@@ -544,7 +546,7 @@ GeoMapView {
                                 checked: QGroundControl.mapEngineManager.fetchElevation
                                 onClicked: {
                                     QGroundControl.mapEngineManager.fetchElevation = checked
-                                    handleChanges()
+                                    _map.handleChanges()
                                 }
                             }
                         }
@@ -567,46 +569,46 @@ GeoMapView {
 
                                 QGCLabel {
                                     text: qsTr("Min/Max Zoom Levels")
-                                    font.pointSize: _adjustableFontPointSize
+                                    font.pointSize: _map._adjustableFontPointSize
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
 
                                 Slider {
-                                    id: sliderMinZoom
+                                    id: minZoomSlider
                                     objectName: "offlineMapEditor_minZoomSlider"
                                     anchors.left: parent.left
                                     anchors.right: parent.right
-                                    height: sliderTouchArea * 1.25
-                                    from: _minDownloadZoom
-                                    to: _maxDownloadZoom
+                                    height: _map.sliderTouchArea * 1.25
+                                    from: _map._minDownloadZoom
+                                    to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
                                     property bool _updateSetting: false
                                     Component.onCompleted: {
-                                        sliderMinZoom.value = _settings.minZoomLevelDownload.rawValue
+                                        minZoomSlider.value = _map._settings.minZoomLevelDownload.rawValue
                                         _updateSetting = true
                                     }
                                     onValueChanged: {
-                                        if (sliderMinZoom.value > sliderMaxZoom.value) {
-                                            sliderMaxZoom.value = sliderMinZoom.value
+                                        if (minZoomSlider.value > maxZoomSlider.value) {
+                                            maxZoomSlider.value = minZoomSlider.value
                                         }
                                         if (_updateSetting) {
                                             // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _settings.minZoomLevelDownload.rawValue = value
+                                            _map._settings.minZoomLevelDownload.rawValue = value
                                         }
-                                        handleChanges()
+                                        _map.handleChanges()
                                     }
                                     handle: Rectangle {
-                                        x: sliderMinZoom.leftPadding + sliderMinZoom.visualPosition * (sliderMinZoom.availableWidth - width)
-                                        y: sliderMinZoom.topPadding + sliderMinZoom.availableHeight * 0.5 - height * 0.5
-                                        implicitWidth: sliderTouchArea
-                                        implicitHeight: sliderTouchArea
-                                        radius: sliderTouchArea * 0.5
+                                        x: minZoomSlider.leftPadding + minZoomSlider.visualPosition * (minZoomSlider.availableWidth - width)
+                                        y: minZoomSlider.topPadding + minZoomSlider.availableHeight * 0.5 - height * 0.5
+                                        implicitWidth: _map.sliderTouchArea
+                                        implicitHeight: _map.sliderTouchArea
+                                        radius: _map.sliderTouchArea * 0.5
                                         color: qgcPal.windowCard
                                         border.width: 1
                                         border.color: qgcPal.textPrimary
                                         Label {
-                                            text: sliderMinZoom.value
+                                            text: minZoomSlider.value
                                             anchors.centerIn: parent
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
@@ -616,41 +618,41 @@ GeoMapView {
                                 } // Slider - min zoom
 
                                 Slider {
-                                    id: sliderMaxZoom
+                                    id: maxZoomSlider
                                     objectName: "offlineMapEditor_maxZoomSlider"
                                     anchors.left: parent.left
                                     anchors.right: parent.right
-                                    height: sliderTouchArea * 1.25
-                                    from: _minDownloadZoom
-                                    to: _maxDownloadZoom
+                                    height: _map.sliderTouchArea * 1.25
+                                    from: _map._minDownloadZoom
+                                    to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
                                     property bool _updateSetting: false
                                     Component.onCompleted: {
-                                        sliderMaxZoom.value = _settings.maxZoomLevelDownload.rawValue
+                                        maxZoomSlider.value = _map._settings.maxZoomLevelDownload.rawValue
                                         _updateSetting = true
                                     }
                                     onValueChanged: {
-                                        if (sliderMaxZoom.value < sliderMinZoom.value) {
-                                            sliderMinZoom.value = sliderMaxZoom.value
+                                        if (maxZoomSlider.value < minZoomSlider.value) {
+                                            minZoomSlider.value = maxZoomSlider.value
                                         }
                                         if (_updateSetting) {
                                             // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _settings.maxZoomLevelDownload.rawValue = value
+                                            _map._settings.maxZoomLevelDownload.rawValue = value
                                         }
-                                        handleChanges()
+                                        _map.handleChanges()
                                     }
                                     handle: Rectangle {
-                                        x: sliderMaxZoom.leftPadding + sliderMaxZoom.visualPosition * (sliderMaxZoom.availableWidth - width)
-                                        y: sliderMaxZoom.topPadding + sliderMaxZoom.availableHeight * 0.5 - height * 0.5
-                                        implicitWidth: sliderTouchArea
-                                        implicitHeight: sliderTouchArea
-                                        radius: sliderTouchArea * 0.5
+                                        x: maxZoomSlider.leftPadding + maxZoomSlider.visualPosition * (maxZoomSlider.availableWidth - width)
+                                        y: maxZoomSlider.topPadding + maxZoomSlider.availableHeight * 0.5 - height * 0.5
+                                        implicitWidth: _map.sliderTouchArea
+                                        implicitHeight: _map.sliderTouchArea
+                                        radius: _map.sliderTouchArea * 0.5
                                         color: qgcPal.windowCard
                                         border.width: 1
                                         border.color: qgcPal.textPrimary
                                         Label {
-                                            text: sliderMaxZoom.value
+                                            text: maxZoomSlider.value
                                             anchors.centerIn: parent
                                             font.family: ScreenTools.normalFontFamily
                                             font.pointSize: ScreenTools.smallFontPointSize
@@ -664,22 +666,22 @@ GeoMapView {
                                     rowSpacing: ScreenTools.isTinyScreen ? 0 : ScreenTools.defaultFontPixelHeight * 0.5
                                     QGCLabel {
                                         text: qsTr("Tile Count:")
-                                        font.pointSize: _adjustableFontPointSize
+                                        font.pointSize: _map._adjustableFontPointSize
                                     }
                                     QGCLabel {
                                         objectName: "offlineMapEditor_tileCount"
                                         text: QGroundControl.mapEngineManager.tileCountStr
-                                        font.pointSize: _adjustableFontPointSize
+                                        font.pointSize: _map._adjustableFontPointSize
                                     }
 
                                     QGCLabel {
                                         text: qsTr("Est Size:")
-                                        font.pointSize: _adjustableFontPointSize
+                                        font.pointSize: _map._adjustableFontPointSize
                                     }
                                     QGCLabel {
                                         objectName: "offlineMapEditor_tileSize"
                                         text: QGroundControl.mapEngineManager.tileSizeStr
-                                        font.pointSize: _adjustableFontPointSize
+                                        font.pointSize: _map._adjustableFontPointSize
                                     }
                                 }
                             } // Column - Zoom info
@@ -688,7 +690,7 @@ GeoMapView {
                         QGCLabel {
                             objectName: "offlineMapEditor_tooManyTiles"
                             text: qsTr("Too many tiles")
-                            visible: _tooManyTiles
+                            visible: _map._tooManyTiles
                             color: qgcPal.errorText
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
@@ -710,12 +712,12 @@ GeoMapView {
                                 objectName: "offlineMapEditor_downloadButton"
                                 text: qsTr("Download")
                                 width: (addNewSetColumn.width * 0.5) - (addButtonRow.spacing * 0.5)
-                                enabled: !_tooManyTiles && setName.text.length > 0
+                                enabled: !_map._tooManyTiles && setName.text.length > 0
                                 onClicked: {
                                     if (QGroundControl.mapEngineManager.findName(setName.text)) {
                                         duplicateName.visible = true
                                     } else {
-                                        QGroundControl.mapEngineManager.startDownload(setName.text, mapType)
+                                        QGroundControl.mapEngineManager.startDownload(setName.text, _map.mapType)
                                         _map.destroy()
                                     }
                                 }
@@ -736,13 +738,12 @@ GeoMapView {
     CenterMapDropButton {
         id: centerMapButton
         topMargin: 0
-        anchors.margins: _margins
+        anchors.margins: _map._margins
         anchors.left: parent.left
         anchors.top: parent.top
         map: _map
         showMission: false
-        showAllItems: false
-        visible: _addNewSetViewObject
+        visible: _map._addNewSetViewObject
     }
 
     QGCPopupDialogFactory {
@@ -774,19 +775,19 @@ GeoMapView {
             title: qsTr("Confirm Delete")
             // The set is gone if a terrain data version change deleted it while this was open
             text: {
-                if (!tileSet) {
+                if (!_map.tileSet) {
                     return ""
                 }
-                if (tileSet.defaultSet) {
+                if (_map.tileSet.defaultSet) {
                     return qsTr("This will delete all tiles INCLUDING the tile sets you have created yourself.\n\nIs this really what you want?")
                 }
-                return qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(tileSet.name)
+                return qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(_map.tileSet.name)
             }
             buttons: Dialog.Yes | Dialog.No
 
             onAccepted: {
-                if (tileSet) {
-                    QGroundControl.mapEngineManager.deleteTileSet(tileSet)
+                if (_map.tileSet) {
+                    QGroundControl.mapEngineManager.deleteTileSet(_map.tileSet)
                 }
                 _map.destroy()
             }

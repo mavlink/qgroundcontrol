@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import _bootstrap as _bootstrap
 from common.logging import log_error, log_info, log_ok, log_warn
-from common.proc import run_captured
+from common.proc import MissingToolError, run_captured
 
 from analyzers.base import AnalysisResult, AnalyzerBase
 
@@ -29,13 +29,16 @@ class QmlFormatAnalyzer(AnalyzerBase):
     """Reports QML files whose qmlformat output differs from their contents."""
 
     name: ClassVar[str] = "qmlformat"
-    install_hint: ClassVar[str] = "Install the Qt SDK and put its bin directory on PATH"
+    install_hint: ClassVar[str] = "Install the Qt SDK"
     show_diff: bool = False
 
     def run(self, files: list[Path], fix: bool = False) -> AnalysisResult:
-        if not self.require_tool("qmlformat"):
+        try:
+            executable = self.require_qt_tool()
+        except MissingToolError as error:
+            log_error(str(error))
             return AnalysisResult(
-                tool=self.name, passed=False, execution_error=True, output="qmlformat not found"
+                tool=self.name, passed=False, execution_error=True, output=str(error)
             )
         if fix:
             log_warn("qmlformat only checks; apply its formatting with: qmlformat -i FILE")
@@ -45,7 +48,7 @@ class QmlFormatAnalyzer(AnalyzerBase):
 
         log_info(f"Checking {len(files)} QML files with qmlformat...")
         with ThreadPoolExecutor() as pool:
-            checks = list(pool.map(self._check, files))
+            checks = list(pool.map(lambda file: self._check(executable, file), files))
 
         needs_format: list[str] = []
         failed: list[str] = []
@@ -79,9 +82,9 @@ class QmlFormatAnalyzer(AnalyzerBase):
             files_with_issues=sorted(needs_format + failed),
         )
 
-    def _check(self, file: Path) -> tuple[bool, str]:
+    def _check(self, executable: str, file: Path) -> tuple[bool, str]:
         """Return (True, diff), or (False, error) when qmlformat fails."""
-        result = run_captured(["qmlformat", str(file)])
+        result = run_captured([executable, str(file)])
         if result.returncode != 0:
             return False, result.stderr or result.stdout or f"exit code {result.returncode}"
         # Bytes keep CRLF line endings, which .qmlformat.ini's NewlineType=unix rewrites.

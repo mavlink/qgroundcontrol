@@ -10,9 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
 
+from common.build_config import get_build_config_value
 from common.file_traversal import find_cpp_files
 from common.logging import log_error, log_info
 from common.proc import MissingToolError, require_tools
+from common.qt import find_qt_tool
 
 __all__ = ["AnalysisResult", "AnalyzerBase", "run_line_check_cli"]
 
@@ -64,6 +66,14 @@ class AnalyzerBase(ABC):
             log_error(str(error))
             return False
         return True
+
+    def require_qt_tool(self) -> str:
+        """Return this analyzer's Qt tool from $QT_ROOT_DIR, the pinned Qt's standard install, or PATH.
+
+        Raises :class:`MissingToolError` when none has it.
+        """
+        found = find_qt_tool(self.name, version=get_build_config_value("qt.version") or "*")
+        return str(found or require_tools(self.name, hint=self.install_hint)[self.name])
 
     def require_compile_commands(self) -> bool:
         if not self.compile_commands.exists():

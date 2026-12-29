@@ -1,5 +1,6 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import QtPositioning
 
@@ -18,21 +19,19 @@ DropButton {
     property var    map
     property rect   mapFitViewport
     property bool   usePlannedHomePosition      ///< true: planned home position used for calculations, false: vehicle home position use for calculations
-    property var    geoFenceController
     property var    missionController
-    property var    rallyPointController
     property bool   showMission:          true
-    property bool   showAllItems:         true
     property bool   showFollowVehicle:    false
     property bool   followVehicle:        false
 
+    readonly property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
+
     function fitHomePosition() {
-        var homePosition = QtPositioning.coordinate()
-        var activeVehicle = QGroundControl.multiVehicleManager.activeVehicle
+        let homePosition = QtPositioning.coordinate()
         if (usePlannedHomePosition) {
             homePosition = missionController.visualItems.get(0).coordinate
-        } else if (activeVehicle) {
-            homePosition = activeVehicle.homePosition
+        } else if (_activeVehicle) {
+            homePosition = _activeVehicle.homePosition
         }
         return homePosition
     }
@@ -45,18 +44,18 @@ DropButton {
             return
         }
 
-        var region = MapFit.fitRegion(coordList, map.width, map.height, mapFitViewport)
+        const region = MapFit.fitRegion(coordList, map.width, map.height, mapFitViewport)
         map.setVisibleRegion(QtPositioning.rectangle(QtPositioning.coordinate(region.north, region.west),
                                                      QtPositioning.coordinate(region.south, region.east)))
     }
 
     function addMissionItemCoordsForFit(coordList) {
-        var homePosition = fitHomePosition()
+        const homePosition = fitHomePosition()
         if (homePosition.isValid) {
             coordList.push(homePosition)
         }
-        for (var i=1; i<missionController.visualItems.count; i++) {
-            var missionItem = missionController.visualItems.get(i)
+        for (let i=1; i<missionController.visualItems.count; i++) {
+            const missionItem = missionController.visualItems.get(i)
             if (missionItem.specifiesCoordinate && !missionItem.isStandaloneCoordinate) {
                 coordList.push(missionItem.coordinate)
             }
@@ -64,51 +63,8 @@ DropButton {
     }
 
     function fitMapViewportToMissionItems() {
-        var coordList = [ ]
+        const coordList = [ ]
         addMissionItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
-    function addFenceItemCoordsForFit(coordList) {
-        var i
-        var homePosition = fitHomePosition()
-        if (homePosition.isValid && geoFenceController.circleEnabled) {
-            var azimuthList = [ 0, 180, 90, 270 ]
-            for (i = 0; i < azimuthList.length; i++) {
-                var edgeCoordinate = homePosition.atDistanceAndAzimuth(geoFenceController.circleRadius, azimuthList[i])
-                coordList.push(edgeCoordinate)
-            }
-        }
-        if (geoFenceController.polygonEnabled && geoFenceController.polygon.count() > 2) {
-            for (i = 0; i < geoFenceController.polygon.count(); i++) {
-                coordList.push(geoFenceController.polygon.path[i])
-            }
-        }
-    }
-
-    function fitMapViewportToFenceItems() {
-        var coordList = [ ]
-        addFenceItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
-    function addRallyItemCoordsForFit(coordList) {
-        for (var i=0; i<rallyPointController.points.count; i++) {
-            coordList.push(rallyPointController.points.get(i).coordinate)
-        }
-    }
-
-    function fitMapViewportToRallyItems() {
-        var coordList = [ ]
-        addRallyItemCoordsForFit(coordList)
-        fitMapViewportToAllCoordinates(coordList)
-    }
-
-    function fitMapViewportToAllItems() {
-        var coordList = [ ]
-        addMissionItemCoordsForFit(coordList)
-        addFenceItemCoordsForFit(coordList)
-        addRallyItemCoordsForFit(coordList)
         fitMapViewportToAllCoordinates(coordList)
     }
 
@@ -121,24 +77,12 @@ DropButton {
             QGCButton {
                 text:               qsTr("Mission")
                 Layout.fillWidth:   true
-                visible:            showMission
+                visible:            dropButton.showMission
                 enabled:            !followVehicleCheckBox.checked
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    fitMapViewportToMissionItems()
-                }
-            }
-
-            QGCButton {
-                text:               qsTr("All items")
-                Layout.fillWidth:   true
-                visible:            showAllItems
-                enabled:            !followVehicleCheckBox.checked
-
-                onClicked: {
-                    dropButton.hideDropDown()
-                    fitMapViewportToAllItems()
+                    dropButton.fitMapViewportToMissionItems()
                 }
             }
 
@@ -149,18 +93,18 @@ DropButton {
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = fitHomePosition()
+                    dropButton.map.center = dropButton.fitHomePosition()
                 }
             }
 
             QGCButton {
                 text:               qsTr("Current Location")
                 Layout.fillWidth:   true
-                enabled:            map.gcsPosition ? map.gcsPosition.isValid && !followVehicleCheckBox.checked : false
+                enabled:            dropButton.map.gcsPosition ? dropButton.map.gcsPosition.isValid && !followVehicleCheckBox.checked : false
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = map.gcsPosition
+                    dropButton.map.center = dropButton.map.gcsPosition
                 }
             }
 
@@ -171,26 +115,26 @@ DropButton {
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.centerToSpecifiedLocation()
+                    dropButton.map.centerToSpecifiedLocation()
                 }
             }
 
             QGCButton {
                 text:               qsTr("Vehicle")
                 Layout.fillWidth:   true
-                enabled:            globals.activeVehicle && globals.activeVehicle.latitude != 0 && globals.activeVehicle.longitude != 0 && !followVehicleCheckBox.checked
+                enabled:            dropButton._activeVehicle && dropButton._activeVehicle.latitude != 0 && dropButton._activeVehicle.longitude != 0 && !followVehicleCheckBox.checked
 
                 onClicked: {
                     dropButton.hideDropDown()
-                    map.center = globals.activeVehicle.coordinate
+                    dropButton.map.center = dropButton._activeVehicle.coordinate
                 }
             }
 
             QGCCheckBox {
                 id:         followVehicleCheckBox
                 text:       qsTr("Follow Vehicle")
-                checked:    followVehicle
-                visible:    showFollowVehicle
+                checked:    dropButton.followVehicle
+                visible:    dropButton.showFollowVehicle
 
                 onClicked:  {
                     dropButton.hideDropDown()

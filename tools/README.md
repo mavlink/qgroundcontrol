@@ -212,7 +212,7 @@ python tools/pre_commit.py --install                       # Install the pre-com
 - Manual-stage hooks need `--hook-stage manual`, for example `just lint gersemi --hook-stage manual`. They
   include Vale, the Renovate and Packer validators, and the report-only formatter trials `gersemi`,
   `yamlfmt`, and `qmlformat`. TruffleHog is manual-only until its verification behavior is reviewed.
-- The `qmllint` hook uses `qmllint` from `PATH`.
+- The `qmllint` and `qmlformat` hooks use `QT_ROOT_DIR`, then the pinned Qt in its standard install location, then `PATH`.
 - `pre-commit` accepts the same configuration and is kept as a fallback runner for one release.
 - CI's prek cache and `--prepare-cache` are described in the
   [workflow notes](../.github/ci-notes/platforms.md#lint-docs-and-security-workflows).

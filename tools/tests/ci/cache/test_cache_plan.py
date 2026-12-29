@@ -57,6 +57,8 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (root / "CMakeLists.txt").write_text("CPMAddPackage(NAME dependency)\n")
     monkeypatch.setenv("GITHUB_WORKSPACE", str(root))
     monkeypatch.setenv("RUNNER_ARCH", "X64")
+    # Otherwise two plans differ when the clock reaches the next second between them
+    monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
     return root
 
 
@@ -68,8 +70,7 @@ def restore_keys(value: str) -> list[str]:
     return value.split("\n")
 
 
-def test_second_plan_of_a_job_keeps_the_start_of_cache_use(workspace, monkeypatch) -> None:
-    monkeypatch.setenv("QGC_CACHE_USE_START", "1000")
+def test_second_plan_of_a_job_keeps_the_start_of_cache_use(workspace) -> None:
     assert plan(workspace).env["QGC_CACHE_USE_START"] == "1000"
 
 

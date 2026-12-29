@@ -11,6 +11,8 @@
 #include "MockLink.h"
 #include "MultiSignalSpy.h"
 #include "UnitTestCoords.h"
+#include "Vehicle.h"
+
 const MissionManagerTest::TestCase_t MissionManagerTest::_rgTestCases[] = {
     {"0\t0\t3\t16\t10\t20\t30\t40\t-10\t-20\t-30\t1\r\n",
      {0, QGeoCoordinate(-10.0, -20.0, -30.0), MAV_CMD_NAV_WAYPOINT, 10.0, 20.0, 30.0, 40.0, true, false, MAV_FRAME_GLOBAL_RELATIVE_ALT}},
@@ -32,7 +34,9 @@ void MissionManagerTest::init()
     MissionControllerManagerTest::init();
     // All failure-handling tests deliberately trigger mission transfer failures which
     // cause showAppMessage() debug logs and a warning. Ignore them for the whole fixture.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Mission transfer failed"));
+    const QString appMessagePattern =
+        QRegularExpression::escape(Vehicle::tr("Mission transfer failed. Error: %1")).replace(QRegularExpression::escape(QStringLiteral("%1")), QStringLiteral(".*"));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(appMessagePattern));
     ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("Mission transfer failed"));
     // ArduPilot metadata includes an invalid enum value for RTL_CONE_SLOPE; skip warning is expected.
     ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg, QRegularExpression("Skipping invalid enum value"));
@@ -312,6 +316,24 @@ void MissionManagerTest::_testErrorAckFailureStrings()
         _writeItems(MockLinkMissionItemHandler::FailWriteRequest1ErrorAck, pCase->ackResult, true /* shouldFail */);
         _mockLink->resetMissionItemHandler();
     }
+}
+
+void MissionManagerTest::_testGuidedItemRejected()
+{
+    _initForFirmwareType(MAV_AUTOPILOT_PX4);
+    // MockLink acks with the plan type of the last transfer, so make that a mission
+    _writeItems(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ERROR, false /* shouldFail */);
+
+    // MockLink does not answer the guided MISSION_ITEM itself
+    _missionManager->writeArduPilotGuidedMissionItem(QGeoCoordinate(47.3769, 8.549444, 10), false /* altChangeOnly */);
+    QVERIFY(_missionManager->inProgress());
+    _mockLink->sendUnexpectedMissionAck(MAV_MISSION_DENIED);
+
+    QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "error", _missionManagerSignalWaitTime);
+    const QList<QVariant> signalArgs = _multiSpyMissionManager->spy("error")->takeFirst();
+    QCOMPARE(signalArgs[0].toInt(), static_cast<int>(PlanManager::VehicleAckError));
+    QCOMPARE(signalArgs[1].toString(), PlanManager::tr("Vehicle did not accept guided item. Error: %1").arg(PlanManager::tr("Not accepting any mission commands.")));
+    QVERIFY(!_missionManager->inProgress());
 }
 
 void MissionManagerTest::_testDoSetActuatorParam5And6()

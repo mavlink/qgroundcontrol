@@ -26,12 +26,13 @@ def fake_qmlformat(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
             return CompletedProcess(command, 1, "", "Error: Expected token `}'\n")
         return CompletedProcess(command, 0, FORMATTED, "")
 
-    monkeypatch.setattr("common.proc.shutil.which", lambda _: "/qt/bin/qmlformat")
+    monkeypatch.setattr("analyzers.base.find_qt_tool", lambda *_, **__: "/qt/bin/qmlformat")
     monkeypatch.setattr(qmlformat, "run_captured", run)
     return commands
 
 
 def test_missing_qmlformat_is_execution_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("analyzers.base.find_qt_tool", lambda *_, **__: None)
     monkeypatch.setattr("common.proc.shutil.which", lambda _: None)
     result = QmlFormatAnalyzer(tmp_path, tmp_path).run([tmp_path / "file.qml"])
     assert result.execution_error
@@ -44,7 +45,7 @@ def test_formatted_files_pass(tmp_path: Path, fake_qmlformat: list[list[str]]):
     result = QmlFormatAnalyzer(tmp_path, tmp_path).run([file])
 
     assert result.passed
-    assert fake_qmlformat == [["qmlformat", str(file)]]
+    assert fake_qmlformat == [["/qt/bin/qmlformat", str(file)]]
 
 
 def test_differences_are_reported_without_rewriting(
