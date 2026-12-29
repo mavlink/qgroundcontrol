@@ -1,9 +1,13 @@
 #include "APMSensorsCalibrationUITest.h"
 
+#include <algorithm>
+
 #include <QtQuick/QQuickItem>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "GPSManager.h"
+#include "MAVLinkProtocol.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
 #include "PositionManager.h"
@@ -26,7 +30,7 @@ void APMSensorsCalibrationUITest::init()
 void APMSensorsCalibrationUITest::_testCompassCalibration()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
-                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
                         QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
@@ -37,7 +41,7 @@ void APMSensorsCalibrationUITest::_testCompassCalibration()
                         // -------------------------------------------------------------------
                         // 1. Accel calibration (required before compass on APM)
                         // -------------------------------------------------------------------
-                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
 
                         QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
@@ -47,7 +51,8 @@ void APMSensorsCalibrationUITest::_testCompassCalibration()
                         // -------------------------------------------------------------------
                         // 2. Compass calibration
                         // -------------------------------------------------------------------
-                        QVERIFY_NO_FAILURE(runAPMCompassCal());
+                        QVERIFY_NO_FAILURE(startAPMCompassCal(*mockLink));
+                        QVERIFY_NO_FAILURE(finishAPMCompassCal(*mockLink));
 
                         QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
@@ -63,24 +68,16 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationCancel()
 {
     runWithMockLink(
         [] { return MockLink::startAPMArduCopterMockLink(); },
-        [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
             QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
             // Must do accel first
-            QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+            QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
             QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
-            // Start compass cal
-            QVERIFY2(clickButton(QStringLiteral("sensorsSetup_calibrateCompass")), "Failed to click Compass button");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "Pre-compass-cal dialog not found");
-            QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to accept pre-compass-cal dialog");
-
-            // Wait for some progress
-            QQuickItem* progressBar = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_progressBar"));
-            QVERIFY2(progressBar, "Progress bar not found");
-            QVERIFY2(QTest::qWaitFor([&] { return progressBar->property("value").toDouble() > 0.0; }, TestTimeout::mediumMs()), "Compass cal progress never started");
+            QVERIFY_NO_FAILURE(startAPMCompassCal(*mockLink));
 
             // Cancel
             QVERIFY2(clickButton(QStringLiteral("sensorsSetup_cancelButton")), "Failed to click Cancel button");
@@ -114,48 +111,35 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationCancel()
 // ---------------------------------------------------------------------------
 void APMSensorsCalibrationUITest::_testCompassCalibrationIgnoresStaleFailedReports()
 {
-    runWithMockLink(
-        [] { return MockLink::startAPMArduCopterMockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
+    runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
-            QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
+                        QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
-            // Must do accel first
-            QVERIFY_NO_FAILURE(runAPMFullAccelCal());
-            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
+                        // Must do accel first
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
+                        QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
-            // Simulate leftover MAG_CAL_REPORT(FAILED) stream from a previously failed cal
-            mockLink->startAPMStaleFailedMagCalReportStreaming();
+                        QSignalSpy messages(MAVLinkProtocol::instance(), &MAVLinkProtocol::messageReceived);
+                        mockLink->startAPMStaleFailedMagCalReportStreaming();
+                        QVERIFY_NO_FAILURE(startAPMCompassCal(*mockLink));
+                        QVERIFY(std::ranges::any_of(messages, [](const QList<QVariant>& args) {
+                            const auto message = args.at(1).value<mavlink_message_t>();
+                            return (message.msgid == MAVLINK_MSG_ID_MAG_CAL_REPORT) && (mavlink_msg_mag_cal_report_get_cal_status(&message) == MAG_CAL_FAILED);
+                        }));
+                        QVERIFY(!mockLink->apmStaleFailedMagCalReportStreamingActive());
 
-            // Start compass cal while the stale stream is active
-            QVERIFY2(clickButton(QStringLiteral("sensorsSetup_calibrateCompass")), "Failed to click Compass button");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "Pre-compass-cal dialog not found");
-            QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to accept pre-compass-cal dialog");
+                        // The stale failure must not have ended the new calibration.
+                        QQuickItem* cancelBtn = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelButton"));
+                        QVERIFY(cancelBtn && cancelBtn->property("enabled").toBool());
+                        QVERIFY_NO_FAILURE(finishAPMCompassCal(*mockLink));
 
-            // The stale failed reports must not terminate the new calibration: the cancel
-            // button stays enabled while a compass cal is active, so it must remain enabled.
-            QQuickItem* cancelBtn = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelButton"));
-            QVERIFY2(cancelBtn, "Cancel button not found");
-            QVERIFY2(QTest::qWaitFor([&] { return cancelBtn->property("enabled").toBool(); }, TestTimeout::mediumMs()), "Compass cal never became active");
+                        QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
-            // Starting the new cal must have cancelled the stale stream on the vehicle
-            QVERIFY2(QTest::qWaitFor([&] { return !mockLink->apmStaleFailedMagCalReportStreamingActive(); }, TestTimeout::mediumMs()),
-                     "Stale failed MAG_CAL_REPORT stream was never cancelled");
-
-            // Calibration must still be running (not instantly completed/failed by a stale report). With the
-            // stream cancelled, any report still in flight is processed within a few event-loop turns.
-            QVERIFY2(!QTest::qWaitFor([&] { return !cancelBtn->property("enabled").toBool(); }, 500), "Compass cal terminated prematurely - stale MAG_CAL_REPORT was processed");
-
-            // Now let the normal MockLink progress simulation complete the calibration
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), TestTimeout::longMs()), "Post-compass-cal dialog not shown");
-            QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to dismiss post-compass-cal dialog");
-
-            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
-
-            // Both indicators must be green - the cal completed successfully
-            verifyAPMCalIndicators(/*compassGreen=*/true, /*accelGreen=*/true, "after compass cal with stale reports");
-        });
+                        // Both indicators must be green - the cal completed successfully
+                        verifyAPMCalIndicators(/*compassGreen=*/true, /*accelGreen=*/true, "after compass cal with stale reports");
+                    });
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +159,7 @@ void APMSensorsCalibrationUITest::_testCompassCalibrationStartRejected()
             QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
             // Must do accel first
-            QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+            QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
             QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             // Vehicle rejects MAV_CMD_DO_START_MAG_CAL
@@ -264,14 +248,14 @@ void APMSensorsCalibrationUITest::_testFastCompassCalibrationPosition()
 void APMSensorsCalibrationUITest::_testAccelCalibration()
 {
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
-                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(resetAPMParamsToUncalibrated(vehicle));
 
                         QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
                         QVERIFY_NO_FAILURE(verifyAPMCalIndicators(/*compassGreen=*/false, /*accelGreen=*/false, "after param reset"));
 
-                        QVERIFY_NO_FAILURE(runAPMFullAccelCal());
+                        QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
 
                         QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 

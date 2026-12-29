@@ -2,6 +2,7 @@
 
 #include "QmlUITestBase.h"
 
+class MockLink;
 class QQuickItem;
 class Vehicle;
 
@@ -80,10 +81,9 @@ protected:
     /// Run a complete full accelerometer calibration from the APM Sensors page
     /// by clicking Next for each of the six poses as MockLink drives the
     /// ACCELCAL_VEHICLE_POS handshake, then dismiss the post-cal dialog.
-    void runAPMFullAccelCal();
+    void runAPMFullAccelCal(MockLink& link);
 
-    /// Run a complete onboard compass calibration from the APM Sensors page as
-    /// MockLink drives the MAG_CAL_PROGRESS/MAG_CAL_REPORT protocol, then
-    /// dismiss the compass results dialog. Accel cal must already be complete.
-    void runAPMCompassCal();
+    /// Start onboard compass calibration and stop at the first nonzero progress report.
+    void startAPMCompassCal(MockLink& link);
+    void finishAPMCompassCal(MockLink& link);
 };

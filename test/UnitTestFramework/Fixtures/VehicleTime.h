@@ -29,6 +29,13 @@ inline void deliverPendingMessages(MockLink& link)
     QCoreApplication::sendPostedEvents();
 }
 
+/// Process the UI's queued start command or pose acknowledgement before ticking the worker.
+inline void advanceCalibration(MockLink& link, int ticks = 1)
+{
+    deliverPendingMessages(link);
+    link.advanceCalibration(ticks);
+}
+
 inline void silenceLink(MockLink& link)
 {
     link.setCommLost(true);

@@ -76,12 +76,6 @@ void MockLinkPX4Calibration::startGyroCalibration(bool fails)
     _startCalibration(CalType::Gyro);
 }
 
-void MockLinkPX4Calibration::setInlineCalibrationStalls(bool stalls)
-{
-    QGCMutexLocker locker(_mutex);
-    _inlineStalls = stalls;
-}
-
 QString MockLinkPX4Calibration::_calTypeName(CalType calType)
 {
     switch (calType) {
@@ -175,9 +169,6 @@ void MockLinkPX4Calibration::run10HzTasks()
         // Finishing phase: simulates the firmware calculating the final calibration
         // values before reporting completion. Gives the UI time to display the last
         // side as completed while the calibration is still active.
-        if (_inlineStalls && (_calType == CalType::Baro || _calType == CalType::Level || _calType == CalType::Gyro)) {
-            return;
-        }
         _finishTickCount++;
         if (_finishTickCount >= kTicksToFinish) {
             const CalType calType = _calType;

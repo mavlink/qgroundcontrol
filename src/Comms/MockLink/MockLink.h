@@ -78,6 +78,10 @@ public:
     ///     @param severity MAV_SEVERITY value
     void sendStatusTextMessage(uint8_t severity, const QString& text);
 
+    /// Replace the periodic calibration tick with explicit steps on the link worker.
+    void enableManualCalibration() { _manualCalibration = true; }
+    void advanceCalibration(int ticks = 1);
+
     /// Test API: places the simulated vehicle into the given pose during calibration
     void setCalibrationPose(MockLinkPX4Calibration::Pose pose) const { _mockLinkPX4Calibration->setPose(pose); }
 
@@ -92,9 +96,6 @@ public:
 
     /// Test API: makes the simulated PX4 gyroscope calibration report that the vehicle moved
     void setGyroCalibrationFails(bool fails) { _gyroCalibrationFails = fails; }
-
-    /// Test API: makes the simulated PX4 baro, level horizon and gyroscope calibrations run until cancelled
-    void setInlineCalibrationStalls(bool stalls) { _mockLinkPX4Calibration->setInlineCalibrationStalls(stalls); }
 
     /// Test API: makes the simulated PX4 refuse the large vehicle compass calibration command, as it does when armed
     void setLargeVehicleCalibrationRejected(bool rejected) { _largeVehicleCalibrationRejected = rejected; }
@@ -545,6 +546,7 @@ private:
     void _paramRequestListWorker();
     void _logDownloadWorker();
     void _availableModesWorker();
+    void _calibrationTick();
     void _apmCompassCalWorker();
     void _apmAccelCalWorker();
     void _sendAvailableMode(uint8_t modeIndexOneBased);
@@ -598,6 +600,7 @@ private:
     MockLinkGimbal* const _mockLinkGimbal = nullptr;
     MockLinkRTK _mockLinkRTK;
     MockLinkPX4Calibration* const _mockLinkPX4Calibration = nullptr;
+    std::atomic<bool> _manualCalibration = false;
     std::atomic<bool> _baroCalibrationFails = false;
     std::atomic<bool> _levelCalibrationFails = false;
     std::atomic<bool> _gyroCalibrationFails = false;
@@ -730,7 +733,6 @@ private:
     // worker thread reads/increments each 100ms tick.
     mutable QGCMutex _apmCompassCalMutex;
     int _apmCompassCalProgress QGC_GUARDED_BY(_apmCompassCalMutex) = -1;  ///< -1 = inactive, 0-100 = progress pct
-    int _apmCompassCalTickCount QGC_GUARDED_BY(_apmCompassCalMutex) = 0;  ///< 500 Hz tick counter for ~10 Hz throttle
     bool _apmStaleFailedMagCalReportStreaming = false;                    ///< Streaming MAG_CAL_REPORT(FAILED) from a previous failed cal
     bool _apmMagCalStartFailureMode = false;                              ///< Reject MAV_CMD_DO_START_MAG_CAL with MAV_RESULT_FAILED
 
@@ -744,7 +746,6 @@ private:
     };
     int _apmAccelCalPosIndex QGC_GUARDED_BY(_apmAccelCalMutex) = -1;    ///< -1 = inactive, 0..5 = current pos, 6 = done
     bool _apmAccelCalGotAck QGC_GUARDED_BY(_apmAccelCalMutex) = false;  ///< GCS clicked Next
-    int _apmAccelCalTickCount QGC_GUARDED_BY(_apmAccelCalMutex) = 0;    ///< 500 Hz tick counter for ~10 Hz throttle
 
     struct RCChannelOverride
     {

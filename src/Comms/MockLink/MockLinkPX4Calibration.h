@@ -52,6 +52,8 @@ public:
         RightSideUp,   ///< "down"  accel [  0,  0, -g ]
     };
     static constexpr int kSideCount = 6;
+    static constexpr int kTicksPerSide = 5;   ///< 10Hz ticks to complete one side
+    static constexpr int kTicksToFinish = 3;  ///< 10Hz ticks simulating the final calibration calculation
 
     explicit MockLinkPX4Calibration(MockLink* mockLink);
 
@@ -74,9 +76,6 @@ public:
     /// Starts simulated gyroscope calibration: sends "[cal] calibration started: 2 gyro", then after a short
     /// delay either stores the calibration and reports done, or reports that the vehicle moved.
     void startGyroCalibration(bool fails);
-
-    /// Makes the simulated barometer, level horizon and gyroscope calibrations run until they are cancelled
-    void setInlineCalibrationStalls(bool stalls);
 
     /// Handles an all-zero MAV_CMD_PREFLIGHT_CALIBRATION (cancel request).
     ///     @return true if a calibration was active and has been cancelled
@@ -120,16 +119,12 @@ private:
 
     mutable QGCMutex _mutex;
     CalType _calType QGC_GUARDED_BY(_mutex) = CalType::None;
-    int _requestedPose QGC_GUARDED_BY(_mutex) = -1;     ///< Pose set by test, -1 when consumed/none
-    int _activeSide QGC_GUARDED_BY(_mutex) = -1;        ///< Side currently calibrating, -1 when waiting for pose
-    int _sideTickCount QGC_GUARDED_BY(_mutex) = 0;      ///< Ticks elapsed in the active side
-    int _finishTickCount QGC_GUARDED_BY(_mutex) = -1;   ///< Ticks elapsed in the finishing phase, -1 when not finishing
-    bool _baroFails QGC_GUARDED_BY(_mutex) = false;     ///< The simulated barometer calibration reports no GPS
-    bool _levelFails QGC_GUARDED_BY(_mutex) = false;    ///< The simulated level calibration reports motion
-    bool _gyroFails QGC_GUARDED_BY(_mutex) = false;     ///< The simulated gyroscope calibration reports motion
-    bool _inlineStalls QGC_GUARDED_BY(_mutex) = false;  ///< The simulated barometer, level and gyroscope calibrations never finish
+    int _requestedPose QGC_GUARDED_BY(_mutex) = -1;    ///< Pose set by test, -1 when consumed/none
+    int _activeSide QGC_GUARDED_BY(_mutex) = -1;       ///< Side currently calibrating, -1 when waiting for pose
+    int _sideTickCount QGC_GUARDED_BY(_mutex) = 0;     ///< Ticks elapsed in the active side
+    int _finishTickCount QGC_GUARDED_BY(_mutex) = -1;  ///< Ticks elapsed in the finishing phase, -1 when not finishing
+    bool _baroFails QGC_GUARDED_BY(_mutex) = false;    ///< The simulated barometer calibration reports no GPS
+    bool _levelFails QGC_GUARDED_BY(_mutex) = false;   ///< The simulated level calibration reports motion
+    bool _gyroFails QGC_GUARDED_BY(_mutex) = false;    ///< The simulated gyroscope calibration reports motion
     bool _sideDone[kSideCount] QGC_GUARDED_BY(_mutex) = {};
-
-    static constexpr int kTicksPerSide = 5;   ///< 10Hz ticks to complete one side
-    static constexpr int kTicksToFinish = 3;  ///< 10Hz ticks simulating the final calibration calculation
 };

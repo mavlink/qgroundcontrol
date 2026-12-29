@@ -615,7 +615,9 @@ void MockLink::run10HzTasks()
         _sendLocalPositionNed();
         _sendPositionTargetLocalNed();
 
-        _mockLinkPX4Calibration->run10HzTasks();
+        if (!_manualCalibration) {
+            _calibrationTick();
+        }
 
         if (_enableCamera) {
             // Same rate as the autopilot heartbeat, so camera discovery starts right after initial connect
@@ -623,6 +625,25 @@ void MockLink::run10HzTasks()
             _mockLinkCamera->run10HzTasks();
         }
     }
+}
+
+void MockLink::_calibrationTick()
+{
+    _mockLinkPX4Calibration->run10HzTasks();
+    _apmCompassCalWorker();
+    _apmAccelCalWorker();
+}
+
+void MockLink::advanceCalibration(int ticks)
+{
+    if (!_manualCalibration) {
+        return;
+    }
+    _runOnWorkerWhenConnected([this, ticks] {
+        for (int i = 0; i < ticks; ++i) {
+            _calibrationTick();
+        }
+    });
 }
 
 void MockLink::run500HzTasks()
@@ -642,8 +663,6 @@ void MockLink::run500HzTasks()
             _paramRequestListWorker();
         }
         _logDownloadWorker();
-        _apmCompassCalWorker();
-        _apmAccelCalWorker();
     }
 }
 
@@ -1243,12 +1262,12 @@ void MockLink::restoreTestState(const TestState& state)
     _mavCustomMode = state.customMode;
 
     _commLost = false;
+    _manualCalibration = false;
     _baroCalibrationFails = false;
     _levelCalibrationFails = false;
     _gyroCalibrationFails = false;
     _largeVehicleCalibrationRejected = false;
     _motorTestRejected = false;
-    _mockLinkPX4Calibration->setInlineCalibrationStalls(false);
     clearVehicleAttitudeOverride();
 
     _missionItemHandler->setFailureMode(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED);
@@ -2411,14 +2430,17 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
             } else {
                 QGCMutexLocker locker(_apmCompassCalMutex);
                 _apmCompassCalProgress = 0;
-                _apmCompassCalTickCount = 0;
                 commandResult = MAV_RESULT_ACCEPTED;
             }
         }
         break;
     case MAV_CMD_DO_CANCEL_MAG_CAL:
-        // Stop APM compass calibration worker
         if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
+            // Put a final stale report in flight while the new calibration waits for the CANCEL acknowledgement.
+            if (_manualCalibration && apmStaleFailedMagCalReportStreamingActive()) {
+                advanceCalibration();
+                waitForWorkerIdle();
+            }
             QGCMutexLocker locker(_apmCompassCalMutex);
             _apmStaleFailedMagCalReportStreaming = false;
             _apmCompassCalProgress = -1;
@@ -3091,7 +3113,6 @@ void MockLink::_handlePreFlightCalibration(const mavlink_command_long_t& request
             QGCMutexLocker locker(_apmAccelCalMutex);
             _apmAccelCalPosIndex = 0;
             _apmAccelCalGotAck = false;
-            _apmAccelCalTickCount = 0;
         } else {
             // Accelerometer calibration runs the full pose-driven simulation
             _mockLinkPX4Calibration->startAccelCalibration();
@@ -3714,14 +3735,13 @@ const QList<MockLink::FlightMode_t>& MockLink::_flightModeList() const
 //
 // Driven by _apmCompassCalProgress: -1 = inactive, 0..100 = current pct.
 // Main thread sets it to 0 to start and -1 to stop.
-// Worker sends MAG_CAL_PROGRESS at ~10Hz (every 50 calls of 500Hz worker),
+// Worker sends MAG_CAL_PROGRESS at 10 Hz,
 // then sends MAG_CAL_REPORT when pct reaches 100.
 // ---------------------------------------------------------------------------
 void MockLink::startAPMStaleFailedMagCalReportStreaming()
 {
     QGCMutexLocker locker(_apmCompassCalMutex);
     _apmStaleFailedMagCalReportStreaming = true;
-    _apmCompassCalTickCount = 0;
 }
 
 bool MockLink::apmStaleFailedMagCalReportStreamingActive() const
@@ -3740,12 +3760,6 @@ void MockLink::_apmCompassCalWorker()
     if ((_apmCompassCalProgress < 0) && !_apmStaleFailedMagCalReportStreaming) {
         return;
     }
-
-    // Tick ~10 Hz: advance every 50 calls of the 500 Hz worker
-    if (++_apmCompassCalTickCount < 50) {
-        return;
-    }
-    _apmCompassCalTickCount = 0;
 
     if (_apmStaleFailedMagCalReportStreaming) {
         // Simulate ArduPilot streaming the report from a previously failed cal until cancelled
@@ -3829,6 +3843,11 @@ void MockLink::_apmAccelCalWorker()
         return;
     }
 
+    if (_apmAccelCalGotAck) {
+        _apmAccelCalGotAck = false;
+        ++_apmAccelCalPosIndex;
+    }
+
     if (_apmAccelCalPosIndex == 6) {
         // All poses done: send SUCCESS
         mavlink_message_t msg{};
@@ -3857,25 +3876,13 @@ void MockLink::_apmAccelCalWorker()
         return;
     }
 
-    // Send the current position request once; wait for Next ack before advancing
-    if (!_apmAccelCalGotAck) {
-        // Throttle re-sends to ~10 Hz
-        if (++_apmAccelCalTickCount < 50) {
-            return;
-        }
-        _apmAccelCalTickCount = 0;
-
-        mavlink_message_t msg{};
-        mavlink_command_long_t cmd{};
-        cmd.target_system = 255;
-        cmd.target_component = MAV_COMP_ID_MISSIONPLANNER;
-        cmd.command = MAV_CMD_ACCELCAL_VEHICLE_POS;
-        cmd.param1 = static_cast<float>(kAPMAccelCalPosSequence[_apmAccelCalPosIndex]);
-        (void) mavlink_msg_command_long_encode_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg, &cmd);
-        respondWithMavlinkMessage(msg);
-    } else {
-        // Ack received — advance to next pose
-        _apmAccelCalGotAck = false;
-        _apmAccelCalPosIndex++;
-    }
+    // Repeat the current pose until the GCS acknowledges it.
+    mavlink_message_t msg{};
+    mavlink_command_long_t cmd{};
+    cmd.target_system = 255;
+    cmd.target_component = MAV_COMP_ID_MISSIONPLANNER;
+    cmd.command = MAV_CMD_ACCELCAL_VEHICLE_POS;
+    cmd.param1 = static_cast<float>(kAPMAccelCalPosSequence[_apmAccelCalPosIndex]);
+    (void) mavlink_msg_command_long_encode_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg, &cmd);
+    respondWithMavlinkMessage(msg);
 }

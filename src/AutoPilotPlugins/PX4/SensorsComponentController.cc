@@ -1,5 +1,9 @@
 #include "SensorsComponentController.h"
 
+#include <chrono>
+
+#include <QtCore/QTimer>
+
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "PX4SensorDevice.h"
@@ -54,10 +58,6 @@ SensorsComponentController::SensorsComponentController(void)
     , _waitingForCancel(false)
 {
     connect(_vehicle, &Vehicle::sensorsParametersResetAck, this, &SensorsComponentController::_handleParametersReset);
-
-    _largeVehicleCalibrationTimer.setSingleShot(true);
-    _largeVehicleCalibrationTimer.setInterval(_largeVehicleCalibrationTimeoutMs);
-    connect(&_largeVehicleCalibrationTimer, &QTimer::timeout, this, &SensorsComponentController::_largeVehicleCalibrationTimedOut);
 }
 
 bool SensorsComponentController::usingUDPLink(void)
@@ -261,22 +261,21 @@ void SensorsComponentController::_watchLargeVehicleCalibration(void)
 {
     connect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleLargeVehicleCalibrationMessage, Qt::UniqueConnection);
     connect(_vehicle, &Vehicle::mavCommandResult, this, &SensorsComponentController::_handleLargeVehicleCommandResult, Qt::UniqueConnection);
-    _largeVehicleCalibrationTimer.start();
-    _setLargeVehicleCalibrationPending(true);
+    const bool wasPending = largeVehicleCalibrationPending();
+    _scheduler = RuntimeScheduler::orDefault(_scheduler, this);
+    _largeVehicleCalibrationTimeout.emplace(_scheduler, this);
+    _largeVehicleCalibrationTimeout->schedule(std::chrono::seconds(5), [this] { _largeVehicleCalibrationTimedOut(); });
+    if (!wasPending) {
+        emit largeVehicleCalibrationPendingChanged();
+    }
 }
 
 void SensorsComponentController::_stopWatchingLargeVehicleCalibration(void)
 {
-    _largeVehicleCalibrationTimer.stop();
     disconnect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleLargeVehicleCalibrationMessage);
     disconnect(_vehicle, &Vehicle::mavCommandResult, this, &SensorsComponentController::_handleLargeVehicleCommandResult);
-    _setLargeVehicleCalibrationPending(false);
-}
-
-void SensorsComponentController::_setLargeVehicleCalibrationPending(bool pending)
-{
-    if (_largeVehicleCalibrationPending != pending) {
-        _largeVehicleCalibrationPending = pending;
+    if (largeVehicleCalibrationPending()) {
+        _largeVehicleCalibrationTimeout.reset();
         emit largeVehicleCalibrationPendingChanged();
     }
 }
