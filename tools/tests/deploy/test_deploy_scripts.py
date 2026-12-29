@@ -73,9 +73,12 @@ def test_container_entrypoint_builds_the_selected_target(module, monkeypatch, ta
         monkeypatch.setattr(Path, "is_file", lambda self: True)
     monkeypatch.setenv("JOBS", "3")
     calls = []
-    monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr(
+        script.subprocess, "run", lambda command, **kwargs: calls.append(command) or completed()
+    )
     script.build(build_type)
-    configure, build = calls[:2]
+    configure, build, stats = calls[:3]
+    assert "--show-stats" in stats  # packaging would replace the build that moccache reports
     assert "-DPython3_EXECUTABLE=/opt/qgc-venv/bin/python" in configure
     assert build[-2:] == ["--parallel", "3"]
     assert build[build.index("--config") + 1] == build_type
@@ -332,7 +335,7 @@ def test_container_evicts_unused_objects_only_when_ci_sets_the_start(module, mon
     monkeypatch.setattr(script.time, "time", lambda: 1300.5)
     monkeypatch.setattr(script.shutil, "which", lambda _: "/usr/bin/ccache")
     monkeypatch.setattr(script, "initialize_caches", lambda source: None)
-    monkeypatch.setattr(script, "build", lambda build_type, timings: None)
+    monkeypatch.setattr(script, "build", lambda *args: None)
     monkeypatch.setattr(script, "write_performance_report", lambda *args: None)
     calls = []
     monkeypatch.setattr(script.subprocess, "run", lambda command, **kwargs: calls.append(command))
@@ -347,6 +350,7 @@ def test_failed_build_keeps_failed_phase_time_and_diagnostics(module, monkeypatc
     ticks = iter([0.0, 1.0, 1.0, 4.0])
     monkeypatch.setattr(script.time, "monotonic", lambda: next(ticks))
     timings = {}
+    cache_stats = {}
 
     def fail(command, **kwargs):
         if "--build" in command:
@@ -355,12 +359,12 @@ def test_failed_build_keeps_failed_phase_time_and_diagnostics(module, monkeypatc
 
     monkeypatch.setattr(script.subprocess, "run", fail)
     with pytest.raises(subprocess.CalledProcessError):
-        script.build("Release", timings)
-    script.write_performance_report(tmp_path, tmp_path / "build", timings, False)
+        script.build("Release", timings, cache_stats)
+    script.write_performance_report(tmp_path, tmp_path / "build", timings, cache_stats, False)
     report = json.loads((tmp_path / "build/docker-build-report.json").read_text())
     assert report["seconds"] == {"configure": 1.0, "build": 3.0}
     assert report["success"] is False
-    assert report["ccache"] == "cache stats\n"
+    assert report["ccache"] == report["moccache"] == "cache stats\n"
 
 
 def test_docker_forwards_budgets_but_not_host_paths(module, monkeypatch, tmp_path):
@@ -399,7 +403,9 @@ def test_container_configure_reuses_caches_kept_in_the_checkout(module, monkeypa
     ):
         monkeypatch.setenv(name, f"/opt/{name}")
     calls = []
-    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr(
+        host.subprocess, "run", lambda command, **kwargs: calls.append(command) or completed()
+    )
     monkeypatch.setattr("qgc_tools.configure_inputs.system_header_digest", lambda: "0123abcd")
     host.run_image("builder", "Release")
     run = calls.pop()
@@ -425,7 +431,9 @@ def test_container_skips_the_appimage_only_when_asked(module, monkeypatch, tmp_p
     if value:
         monkeypatch.setenv("QGC_CREATE_APPIMAGE", value)
     calls = []
-    monkeypatch.setattr(host.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    monkeypatch.setattr(
+        host.subprocess, "run", lambda command, **kwargs: calls.append(command) or completed()
+    )
     host.run_image("builder", "Release")
     assert [arg for arg in calls.pop() if "APPIMAGE" in arg] == (
         [f"QGC_CREATE_APPIMAGE={value}"] if value else []
@@ -473,7 +481,7 @@ def test_docker_report_preserves_compilation_status(
         "run",
         lambda command, **kwargs: subprocess.CompletedProcess(command, 0, "", ""),
     )
-    script.write_performance_report(tmp_path, tmp_path / "build", timings, success)
+    script.write_performance_report(tmp_path, tmp_path / "build", timings, {}, success)
     report = json.loads((tmp_path / "build/docker-build-report.json").read_text())
     assert report["build_success"] is compiled
 
