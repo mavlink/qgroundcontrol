@@ -292,20 +292,44 @@ def _make_escape(path: str) -> str:
 
 
 def _append_line(path: Path, line: str) -> None:
-    """Append one line as a single write(2) on an O_APPEND descriptor.
+    """Append one line in a single write that the OS places at the end of the file.
 
-    The OS performs each such write atomically on local filesystems, so
-    concurrent processes cannot interleave or clobber each other's lines;
-    buffered text I/O gives no such guarantee. (Lines over PIPE_BUF, 4 KiB
-    on POSIX, lose it too.)
+    Such writes are atomic on local filesystems, so concurrent processes cannot
+    interleave or clobber each other's lines; buffered text I/O gives no such
+    guarantee. (Lines over PIPE_BUF, 4 KiB on POSIX, lose it too.)
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    fd = os.open(path, flags, 0o600)
+    data = (line + "\n").encode("utf-8")
+    if sys.platform == "win32":
+        _win32_append(path, data)
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     try:
-        os.write(fd, (line + "\n").encode("utf-8"))
+        os.write(fd, data)
     finally:
         os.close(fd)
+
+
+if sys.platform == "win32":
+    import _winapi
+
+    _FILE_APPEND_DATA = 0x4
+    _FILE_SHARE_ALL = 0x7
+    _OPEN_ALWAYS = 4
+
+    def _win32_append(path: Path, data: bytes) -> None:
+        """Append through a handle that can only append.
+
+        O_APPEND does not do: the C runtime seeks to the end and then writes, so
+        concurrent writers overwrite each other. _winapi is already loaded, unlike ctypes.
+        """
+        handle = _winapi.CreateFile(
+            str(path), _FILE_APPEND_DATA, _FILE_SHARE_ALL, 0, _OPEN_ALWAYS, 0, 0
+        )
+        try:
+            _winapi.WriteFile(handle, data)
+        finally:
+            _winapi.CloseHandle(handle)
 
 
 _BASEDIR_TOKEN = "<<MOCCACHE_BASEDIR>>"

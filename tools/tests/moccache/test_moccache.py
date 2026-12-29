@@ -365,6 +365,20 @@ class TestBasicCaching:
         assert fields[3] == "/b dir"
         assert fields[4] == "-DX=a b -> -DX=c d"
 
+    def test_concurrent_processes_lose_no_log_lines(self, tmp_path: Path) -> None:
+        log = tmp_path / "stats.log"
+        script = (
+            "import sys; from pathlib import Path; from moccache import core\n"
+            "for i in range(300): core._append_line(Path(sys.argv[1]), f'{sys.argv[2]}-{i}')"
+        )
+        writers = [
+            subprocess.Popen([sys.executable, "-c", script, str(log), str(n)], cwd=TOOLS_DIR)
+            for n in range(4)
+        ]
+        assert [writer.wait(timeout=60) for writer in writers] == [0] * 4
+        lines = log.read_text(encoding="utf-8").splitlines()
+        assert sorted(lines) == sorted(f"{n}-{i}" for n in range(4) for i in range(300))
+
     def test_cmake_response_file_misses_then_hits(self, harness: Harness) -> None:
         tree = harness.make_tree("build")
         response_dir = harness.root / "response files"
