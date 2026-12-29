@@ -213,7 +213,7 @@ def test_triggers_and_planner_share_one_full_scan_list() -> None:
         ("src/Vehicle/Vehicle.h", True),
         ("src/Vehicle/CMakeLists.txt", True),
         ("src/qgc_version.h.in", True),
-        ("src/Utilities/geographiclib.patch", True),
+        ("src/Utilities/Parsing/valijson-qtjson-int64.patch", True),
         ("src/FlyView/FlyView.qml", False),
         ("src/Settings/App.SettingsGroup.json", False),
         ("src/ui/toolbar/Images/Plan.svg", False),
