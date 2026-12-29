@@ -354,7 +354,7 @@ public:
     QHash<int, QString> sourceSuffixes() const { return m_sourceSuffixes; }
     int progress() const { return m_progress; }
 
-    void setImportCompleted() { emit actionCompleted(); }
+    void setImportCompleted(const QSet<int>& importedTypes) { emit actionCompleted(m_replace, importedTypes); }
 
     void setTilesLeftOut(quint64 count, const QStringList& setNames) { emit tilesLeftOut(count, setNames); }
 
@@ -365,10 +365,9 @@ public:
     }
 
 signals:
-    void actionCompleted();
+    void actionCompleted(bool replaced, const QSet<int>& importedTypes);
     void actionProgress(int percentage);
-    /// The import left out tiles whose data version the file does not record as this cache's,
-    /// and the tile sets that held them, named even when they held no tiles yet
+    /// Includes incompatible tile sets even if they held no tiles yet.
     void tilesLeftOut(quint64 count, const QStringList& setNames);
 
 private:

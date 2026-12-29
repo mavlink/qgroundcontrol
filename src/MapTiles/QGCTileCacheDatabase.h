@@ -25,7 +25,7 @@ public:
     explicit QGCTileCacheDatabase(const QString& databasePath);
     ~QGCTileCacheDatabase();
 
-    bool init();
+    bool init() { return _init(true); }
     bool connectDB();
     void disconnectDB();
 
@@ -109,6 +109,7 @@ public:
 
 private:
     bool _ensureConnected() const;
+    bool _init(bool removeRetiredProviders);
     QSqlDatabase _database() const;
     bool _checkSchemaVersion();
     /// Whether the file is a tile cache of the current schema version
@@ -127,16 +128,10 @@ private:
     void _checkpoint();
     /// The data version recorded in a tile cache for each provider, by cache id
     static QHash<int, QString> _recordedDataVersions(QSqlDatabase db);
-    /// Providers whose tiles a merge must leave out: their tiles are replaced in place on the
-    /// server, and the import does not record the same data version for them as this cache does.
-    /// A tile of an unknown or another version could carry an error that has since been fixed.
-    QSet<int> _typesNotToMerge(QSqlDatabase importDB);
-    /// After another cache replaced this one: deletes the incoming tiles of versioned providers,
-    /// and those providers' tile sets, unless it records the data version for them that this
-    /// cache had recorded, @a ownVersions. What this cache had recorded stays as it was.
-    /// @param setsLeftOut if set, receives the names of the deleted tile sets
-    /// @return how many tiles were deleted, nullopt if deleting failed
-    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions, QStringList* setsLeftOut = nullptr);
+    /// Retired providers and providers whose tiles may be out of date.
+    static QSet<int> _typesNotToImport(QSqlDatabase importDB, const QHash<int, QString>& ownVersions);
+    /// Filter the replacement cache and restore the data versions known before the import.
+    bool _filterReplacement(const QHash<int, QString>& ownVersions, DatabaseResult& result);
     /// Deletes the cached tiles of a provider and the provider's offline tile sets: nothing
     /// downloads the tiles again, and a set left without them would look complete.
     /// The caller provides the transaction.

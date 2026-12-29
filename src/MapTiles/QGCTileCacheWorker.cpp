@@ -516,7 +516,7 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
         task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
     }
-    task->setImportCompleted();
+    task->setImportCompleted(result.importedTypes);
 }
 
 void QGCCacheWorker::_exportSets(QGCMapTask* mtask)

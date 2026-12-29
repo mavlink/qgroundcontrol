@@ -644,7 +644,7 @@ bool QGCMapEngineManager::_startImport(const QString& path, const std::shared_pt
 
     QGCImportTileTask* const task = new QGCImportTileTask(path, replace);
     (void) connect(task, &QGCImportTileTask::tilesLeftOut, this, &QGCMapEngineManager::_importLeftOutTiles);
-    (void) connect(task, &QGCImportTileTask::actionCompleted, this, [this, replace]() { _importCompleted(replace); });
+    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_importCompleted);
     if (extractionDir) {
         // The extraction was the first half
         (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
@@ -678,19 +678,15 @@ void QGCMapEngineManager::_endActionWithError(const QString& message)
 
 void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& setNames)
 {
-    // The count is of every provider with a data version (MapProvider::hasDataVersion). The wording
-    // holds while QGC Terrain is the only one.
     QStringList parts;
     if (count > 0) {
-        parts.append(tr("Terrain elevation tiles left out of the import: %1.").arg(count));
+        parts.append((count == 1) ? tr("Skipped one incompatible tile.") : tr("Skipped %1 incompatible tiles.").arg(count));
     }
     if (!setNames.isEmpty()) {
-        parts.append(tr("Elevation tile sets left out: %1.").arg(setNames.join(QStringLiteral(", "))));
+        parts.append(tr("The following tile sets were skipped: %1.").arg(setNames.join(QStringLiteral(", "))));
     }
-    parts.append(
-        tr("QGroundControl could not confirm that their terrain is of the current data version, so it "
-           "could hold errors that have since been corrected. Download the terrain of those areas again."));
-    QGC::showAppMessage(parts.join(QStringLiteral(" ")), tr("Terrain Not Imported"));
+    parts.append(tr("Some map providers are no longer available or the terrain data version could not be verified. Download any missing terrain again."));
+    QGC::showAppMessage(parts.join(QStringLiteral(" ")), tr("Tiles Not Imported"));
 }
 
 void QGCMapEngineManager::_actionCompleted()
@@ -698,7 +694,7 @@ void QGCMapEngineManager::_actionCompleted()
     setImportAction(ImportAction::ActionDone);
 }
 
-void QGCMapEngineManager::_importCompleted(bool replaced)
+void QGCMapEngineManager::_importCompleted(bool replaced, const QSet<int>& importedTypes)
 {
     setImportAction(ImportAction::ActionDone);
 
@@ -708,7 +704,12 @@ void QGCMapEngineManager::_importCompleted(bool replaced)
         loadTileSets();  // keeps the listed sets, of which one can be downloading
     }
     QGCMapEngine* const mapEngine = getQGCMapEngine();
-    emit mapEngine->tilesChanged(importedMap());
+    // Replacement also removes tiles from maps absent from the file.
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (replaced || importedTypes.contains(provider->cacheId())) {
+            emit mapEngine->tilesChanged(provider->getMapName());
+        }
+    }
 }
 
 void QGCMapEngineManager::_actionFailed(QGCMapTask::TaskType type, const QString& error)

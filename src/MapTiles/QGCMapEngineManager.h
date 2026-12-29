@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QtCore/QSet>
 #include <QtCore/QSizeF>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -227,7 +228,7 @@ private:
     bool _startAction(QGCMapTask* task);
     void _endActionWithError(const QString& message);
     /// @param replaced true if the imported sets took the place of all others, false if they were added
-    void _importCompleted(bool replaced);
+    void _importCompleted(bool replaced, const QSet<int>& importedTypes);
 
     QmlObjectListModel* _tileSets = nullptr;
     MapSuppliers* const _mapSuppliers;

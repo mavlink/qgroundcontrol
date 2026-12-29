@@ -308,11 +308,14 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
     // A finished import loads the tile sets
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
 
-    expectAppMessage(QRegularExpression(QStringLiteral("Terrain Not Imported.*left out of the import: 1\\. Elevation tile sets left out: Empty Elevation\\.")));
+    const QSignalSpy changed(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
+    expectAppMessage(QRegularExpression(QStringLiteral("Tiles Not Imported.*Skipped one incompatible tile\\..*Empty Elevation\\.")));
     QVERIFY(manager.importSets(importPath));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().toString(), QStringLiteral("Bing Road"));
 }
 
 void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
@@ -524,12 +527,15 @@ void QGCMapEngineManagerTest::_importDuringADownload()
     listed->createDownloadTask();
     QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
 
+    const QSignalSpy changed(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
     QVERIFY(manager.setProperty("importReplace", replace));
     QVERIFY(manager.importSets(path));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
     QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("During Download")), TestTimeout::mediumMs());
 
+    // A replacement removes the previous maps, even those absent from this MBTiles file.
+    QCOMPARE(changed.contains({QStringLiteral("Mapbox Streets")}), replace);
     QCOMPARE(listed->downloading(), !replace);
     QCOMPARE(listedTileSet(manager, setID) == listed.data(), !replace);
     if (replace) {

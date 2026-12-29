@@ -2,6 +2,7 @@
 
 #include <functional>
 
+#include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
@@ -49,8 +50,9 @@ struct DatabaseResult
 {
     bool success = false;
     QString errorString;
-    /// Import only: tiles left out because the file does not record this cache's data version
-    /// for them
+    /// Cache IDs whose maps may have changed in a merge.
+    QSet<int> importedTypes;
+    /// Tiles from retired providers or incompatible data versions.
     quint64 tilesLeftOut = 0;
     /// Import only: names of the tile sets left out with those tiles, among them sets that held
     /// no tiles yet and would otherwise go unmentioned

@@ -51,6 +51,8 @@ private slots:
     void _testImportLeavesOutTerrainOfUnknownVersion();
     void _testMergeThatOnlyLeavesOutTerrainIsNotAnError();
     void _testMergeOfAFileWithNoTilesNamesTheElevationSetItLeavesOut();
+    void _importSkipsRetiredProviders_data();
+    void _importSkipsRetiredProviders();
     void _testFailedReplaceImportKeepsTheCache_data();
     void _testFailedReplaceImportKeepsTheCache();
     void _testImportSetsMergeDeduplicatesName();

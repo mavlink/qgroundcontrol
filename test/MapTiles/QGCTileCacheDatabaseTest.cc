@@ -1145,6 +1145,51 @@ void QGCTileCacheDatabaseTest::_testMergeOfAFileWithNoTilesNamesTheElevationSetI
     QVERIFY(!db->findTileSetID(QStringLiteral("Empty Elevation")).has_value());
 }
 
+void QGCTileCacheDatabaseTest::_importSkipsRetiredProviders_data()
+{
+    QTest::addColumn<bool>("replace");
+    QTest::addColumn<bool>("hasImagery");
+    QTest::newRow("merge") << false << true;
+    QTest::newRow("replace") << true << true;
+    QTest::newRow("merge retired only") << false << false;
+    QTest::newRow("replace retired only") << true << false;
+}
+
+void QGCTileCacheDatabaseTest::_importSkipsRetiredProviders()
+{
+    QFETCH(bool, replace);
+    QFETCH(bool, hasImagery);
+
+    const QString path = tempFilePath("other.db");
+    const QString name = QStringLiteral("Old MapQuest");
+    const QByteArray data("tile");
+    {
+        QGCTileCacheDatabase other(path);
+        QVERIFY(other.init() && other.connectDB());
+        quint64 id = 0;
+        QVERIFY_NO_FAILURE(_insertTileSet(&other, name, id));
+        QVERIFY(other.saveTile(QStringLiteral("retired"), QStringLiteral("png"), data, kFixedProviderType, id));
+        QSqlQuery query(other.database());
+        QVERIFY(query.exec("UPDATE TileSets SET type = 27, typeStr = 'MapQuest Map' WHERE defaultSet = 0"));
+        QVERIFY(query.exec("UPDATE Tiles SET type = 27"));
+        if (hasImagery) {
+            QVERIFY(other.saveTile(QStringLiteral("imagery"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+        }
+    }
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    QVERIFY(db->saveTile(QStringLiteral("existing"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    const DatabaseResult result = replace ? db->importSetsReplace(path, nullptr) : db->importSetsMerge(path, nullptr);
+    QCOMPARE(result.success, !replace || hasImagery);
+    QCOMPARE(result.tilesLeftOut, 1ULL);
+    QCOMPARE(result.setsLeftOut, QStringList{name});
+    QVERIFY(!db->findTileSetID(name));
+    QVERIFY(!db->findTile(QStringLiteral("retired")));
+    QCOMPARE(db->findTile(QStringLiteral("imagery")).has_value(), hasImagery);
+    QCOMPARE(db->findTile(QStringLiteral("existing")).has_value(), !replace || !hasImagery);
+}
+
 void QGCTileCacheDatabaseTest::_testFailedReplaceImportKeepsTheCache_data()
 {
     // What is wrong with the imported file, as SQL run on a tile cache. None: the file is no database at all.
@@ -1155,6 +1200,12 @@ void QGCTileCacheDatabaseTest::_testFailedReplaceImportKeepsTheCache_data()
     QTest::newRow("a cache from before schema versions") << QStringLiteral("PRAGMA user_version = 0") << QString();
     QTest::newRow("a cache of a later schema version") << QStringLiteral("PRAGMA user_version = %1").arg(QGCTileCacheDatabase::kSchemaVersion + 1) << QString();
     QTest::newRow("a database of something else") << QStringLiteral("DROP TABLE SetTiles") << QString();
+    QTest::newRow("no tile data column") << QStringLiteral("ALTER TABLE Tiles RENAME COLUMN tile TO unused") << QString();
+    QTest::newRow("no map type column") << QStringLiteral("ALTER TABLE TileSets RENAME COLUMN typeStr TO unused") << QString();
+    QTest::newRow("no tile link column") << QStringLiteral("ALTER TABLE SetTiles RENAME COLUMN tileID TO unused") << QString();
+    QTest::newRow("no download state") << QStringLiteral("ALTER TABLE TilesDownload RENAME COLUMN state TO unused") << QString();
+    QTest::newRow("no tiles") << QStringLiteral("DELETE FROM Tiles") << QString();
+    QTest::newRow("unlinked tiles") << QStringLiteral("DELETE FROM SetTiles") << QString();
     // Found only once the file has taken the place of the cache. Terrain of unknown version that stayed would pass
     // for current at the next version check.
     QTest::newRow("terrain of unknown version cannot be deleted")
@@ -1179,6 +1230,7 @@ void QGCTileCacheDatabaseTest::_testFailedReplaceImportKeepsTheCache()
         QVERIFY(other.init());
         QVERIFY(other.connectDB());
         QVERIFY(other.saveTile(QStringLiteral("other_terrain"), QStringLiteral("png"), data, terrain, QGCTileCacheDatabase::kInvalidTileSet));
+        QVERIFY(other.saveTile(QStringLiteral("other_imagery"), QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
         QSqlQuery query(other.database());
         QVERIFY(query.exec(fileSql));
     }
@@ -1483,6 +1535,9 @@ void QGCTileCacheDatabaseTest::_testDeleteBingNoTileTiles()
     QVERIFY(!noTileBytes.isEmpty());
 
     QVERIFY(db->saveTile(QStringLiteral("bing_notile_1"), QStringLiteral("png"), noTileBytes, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    quint64 offlineID = 0;
+    QVERIFY_NO_FAILURE(_insertTileSet(db.get(), QStringLiteral("Bing offline"), offlineID));
+    QVERIFY(db->saveTile(QStringLiteral("offline_gap"), QStringLiteral("png"), noTileBytes, kFixedProviderType, offlineID));
     QVERIFY(db->saveTile(QStringLiteral("normal_tile"), QStringLiteral("png"), QByteArray(50, 'N'), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
 
     QVERIFY(db->findTile(QStringLiteral("bing_notile_1")).has_value());
@@ -1494,6 +1549,7 @@ void QGCTileCacheDatabaseTest::_testDeleteBingNoTileTiles()
     db->deleteBingNoTileTiles();
 
     QVERIFY(!db->findTile(QStringLiteral("bing_notile_1")).has_value());
+    QVERIFY(db->findTile(QStringLiteral("offline_gap")).has_value());
     QVERIFY(db->findTile(QStringLiteral("normal_tile")).has_value());
 }
 
@@ -2044,6 +2100,9 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache_data()
 
     const QString png = QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex());
     QTest::newRow("images") << QString() << png << QStringList() << QString();
+    QTest::newRow("null zoom") << QString() << QStringLiteral("(NULL, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
+    QTest::newRow("text column") << QString() << QStringLiteral("(1, 'x', 0, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
+    QTest::newRow("fractional row") << QString() << QStringLiteral("(1, 0, 0.5, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
     QTest::newRow("vector tiles") << QStringLiteral("('format', 'pbf')") << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("vector tiles");
     QTest::newRow("truncated PNG") << QString() << QStringLiteral("(1, 0, 0, x'89504E470D0A1A0A')") << QStringList() << QStringLiteral("no map tiles");
     QTest::newRow("no image") << QString() << QStringLiteral("(1, 0, 0, x'1F8B0800')") << QStringList() << QStringLiteral("no map tiles");
