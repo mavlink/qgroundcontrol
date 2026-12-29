@@ -674,17 +674,47 @@ void QGCCachedTileSetTest::_testSetIsCompleteWithoutTheTilesTheServerDoesNotHave
     TileImageSource source(type, nullptr, &offline);
     QSignalSpy ready(&source, &TileImageSource::tileImageReady);
     const TileMath::TileKey child{UrlFactory::long2tileX(type, 10.02, 14), UrlFactory::lat2tileY(type, 10.02, 14), 14};
-    source.requestTileImage(child);
-    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, TestTimeout::mediumMs());
-    QCOMPARE(offline.requestCount, 0);
-    QCOMPARE(ready.first().at(1).value<QImage>(), TileImageSource::imageWithin(QImage::fromData(parent), TileMath::ancestorAtZoom(child, 13), child));
+    const QImage partOfParent = TileImageSource::imageWithin(QImage::fromData(parent), TileMath::ancestorAtZoom(child, 13), child);
+    CannedNetworkAccessManager offline;
+    offline.answers = {CannedAnswer{.error = QNetworkReply::HostNotFoundError}};
+    TileImageSource offlineSource(type, nullptr, &offline);
+    QSignalSpy offlineReady(&offlineSource, &TileImageSource::tileImageReady);
+    offlineSource.requestTileImage(child);
+    QTRY_COMPARE_WITH_TIMEOUT(offlineReady.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(offlineReady.first().at(1).value<QImage>(), partOfParent);
 
-    // A later download fills the gap while the same map is open.
-    QGCMapEngine::cacheTile(type, child.x, child.y, child.zoom, parent, QStringLiteral("png"), tileSet->id());
-    source.requestTileImage(child);
-    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 2, TestTimeout::mediumMs());
-    QCOMPARE(ready.last().at(1).value<QImage>(), QImage::fromData(parent));
-    QCOMPARE(offline.requestCount, 0);
+    // So does one whose server still does not have it, which is asked only once.
+    CannedNetworkAccessManager unchanged;
+    TileImageSource unchangedSource(type, nullptr, &unchanged);
+    QSignalSpy unchangedReady(&unchangedSource, &TileImageSource::tileImageReady);
+    for (int request = 1; request <= 2; request++) {
+        unchangedSource.requestTileImage(child);
+        QTRY_COMPARE_WITH_TIMEOUT(unchangedReady.count(), request, TestTimeout::mediumMs());
+        QCOMPARE(unchangedReady.last().at(1).value<QImage>(), partOfParent);
+        QCOMPARE(unchanged.requestCount, 1);
+    }
+
+    // The server has it by now.
+    CannedNetworkAccessManager recovered;
+    recovered.body = parent;
+    TileImageSource recoveredSource(type, nullptr, &recovered);
+    QSignalSpy recoveredReady(&recoveredSource, &TileImageSource::tileImageReady);
+    recoveredSource.requestTileImage(child);
+    QTRY_COMPARE_WITH_TIMEOUT(recoveredReady.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(recoveredReady.first().at(1).value<QImage>(), QImage::fromData(parent));
+
+    // That filled the gap in the cache, also for the map that was open before.
+    unchangedSource.requestTileImage(child);
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedReady.count(), 3, TestTimeout::mediumMs());
+    QCOMPARE(unchangedReady.last().at(1).value<QImage>(), QImage::fromData(parent));
+    QCOMPARE(unchanged.requestCount, 1);
+}
+
+void QGCCachedTileSetTest::_testOnlyMissingTilesLeftToDownload_data()
+{
+    QTest::addColumn<bool>("sendsSavedTile");
+    QTest::newRow("the server sends the tile the set has") << true;
+    QTest::newRow("the server sends no tile at all") << false;
 }
 
 void QGCCachedTileSetTest::_testViewedTilesDoNotMakeAFailingServerTrusted()

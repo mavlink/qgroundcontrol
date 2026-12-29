@@ -95,8 +95,16 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
             return;                                       // cancelled while the lookup was in flight
         }
         if (tile && tile->missing) {
-            // The set may be deleted or another download may fill this gap while the map stays open.
-            _showCoarserTile(key, _takeWaiters(key), /*remember=*/false);
+            // The server may have the tile by now, so it is asked once more
+            if (_offlineGaps.value(key, false)) {
+                _showCoarserTile(key, _takeWaiters(key), /*remember=*/false);
+                return;
+            }
+            if (_offlineGaps.size() >= _maxTilesWithoutImagery) {
+                _offlineGaps.clear();
+            }
+            _offlineGaps.insert(key, false);
+            _fetchFromNetwork(key);
             return;
         }
         if (!tile || tile->img.isEmpty()) {
@@ -191,6 +199,10 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
         return;
     }
     if (UrlFactory::getTileURL(_mapId, key.x, key.y, key.zoom).isEmpty()) {
+        if (_offlineGaps.contains(key)) {
+            _showCoarserTile(key, _takeWaiters(key), /*remember=*/false);
+            return;
+        }
         _warnFailure(key, QStringLiteral("outside the area of the map, or its access token is not set"));
         const QList<Waiter> waiters = _takeWaiters(key);
         for (const Waiter& waiter : waiters) {
@@ -250,6 +262,10 @@ void TileImageSource::_downloadFinished(const TileMath::TileKey& key, QNetworkRe
         if (waiters.isEmpty()) {
             return;
         }
+        if (_offlineGaps.contains(key)) {
+            _showCoarserTile(key, waiters, /*remember=*/false);
+            return;
+        }
         _warnFailure(key, reason);
         for (const Waiter& waiter : waiters) {
             if (_pending.contains(waiter.requestId)) {
@@ -265,7 +281,13 @@ void TileImageSource::_downloadFinished(const TileMath::TileKey& key, QNetworkRe
     }
     const QByteArray data = reply->readAll();
     if (hasNoTile || _provider->isNoTileImage(data)) {
-        _showCoarserTile(key, waiters);
+        const auto gap = _offlineGaps.find(key);
+        const bool offlineGap = gap != _offlineGaps.end();
+        if (offlineGap) {
+            *gap = true;
+        }
+        // The cache is still looked at for an offline gap, as a later download can fill it while the map stays open
+        _showCoarserTile(key, waiters, /*remember=*/!offlineGap);
         return;
     }
     if (_provider->isRefusalImage(data)) {

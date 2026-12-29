@@ -131,5 +131,7 @@ private:
     QHash<int, TileMath::TileKey> _requestLookup;  ///< the lookup each pending request waits for
     QElapsedTimer _failureWarnTimer;               ///< restarted on each emitted failure warning
     QSet<TileMath::TileKey> _tilesWithoutImagery;  ///< the provider answered that it has none this fine
+    /// Tiles that the server did not have when an offline set was downloaded, and whether it has said so again since
+    QHash<TileMath::TileKey, bool> _offlineGaps;
     int _maxTilesWithoutImagery = kMaxTilesWithoutImagery;
 };
