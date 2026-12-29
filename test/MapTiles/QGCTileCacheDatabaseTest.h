@@ -32,6 +32,8 @@ private slots:
     void _testUpdateTileDownloadState();
     void _missingTilesBelongToTheirOfflineSet();
     void _testExportImportReplace();
+    void _testFailedExportKeepsTheEarlierFile_data();
+    void _testFailedExportKeepsTheEarlierFile();
     void _testGetTileDownloadList();
     void _testImportSetsMerge();
     void _testFailedMergeKeepsTheCache_data();

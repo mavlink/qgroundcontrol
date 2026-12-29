@@ -105,6 +105,7 @@ public:
     DatabaseResult importMBTiles(const QString& path, const QString& setName, bool replace, const ProgressCallback& progressCb);
     /// The credits that the imported MBTiles files ask for, each once, as the files have them: they can be HTML
     QStringList importedAttributions();
+    /// If anything fails, no file is written, and one that is there already stays as it was
     DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
 
     // Exposed for unit tests only
@@ -151,7 +152,9 @@ private:
     std::optional<quint64> _deleteTilesAndTheirTileSets(int cacheId, QList<DeletedTileSet>* deletedSets = nullptr);
     /// Records in an exported file the data version of the tiles it holds, for providers that
     /// have one. An import leaves out such tiles when it cannot tell their version.
-    void _exportDataVersions(QSqlDatabase exportDB);
+    /// @return false if a version could not be recorded
+    bool _exportDataVersions(QSqlDatabase exportDB);
+    DatabaseResult _writeExport(const QList<TileSetRecord>& sets, const QString& path, const ProgressCallback& progressCb);
     /// Gives a tile set that was copied to another cache the credit of the original. A cache of an earlier version has none.
     static void _copyAttribution(const QSqlDatabase& srcDB, quint64 srcSetID, const QSqlDatabase& dstDB, quint64 dstSetID);
     static bool _saveAttribution(const QSqlDatabase& db, quint64 setID, const QString& attribution);
@@ -180,6 +183,8 @@ private:
         "INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(hash) DO UPDATE SET format = excluded.format, tile = excluded.tile, "
         "size = excluded.size, type = excluded.type, date = excluded.date";
+    /// Leaves a tile that is there already as it is
+    static constexpr const char* kAddTileSql = "INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(hash) DO NOTHING";
     static constexpr const char* kLinkTileSql = "INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT tileID, ? FROM Tiles WHERE hash = ?";
     static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "

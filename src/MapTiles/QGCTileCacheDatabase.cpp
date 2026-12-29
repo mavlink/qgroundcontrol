@@ -1832,7 +1832,27 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets
         return result;
     }
 
-    (void) QFile::remove(path);
+    // Written next to the file first: an export that fails leaves neither half a file nor an earlier export lost
+    const QString partPath = path + QStringLiteral(".part");
+    _removeDatabaseFiles(partPath);
+    const auto removePart = qScopeGuard([&partPath] { _removeDatabaseFiles(partPath); });
+    result = _writeExport(sets, partPath, progressCb);
+    if (result.success && (!_isWrittenOut(partPath) || (QFile::exists(path) && !QFile::remove(path)) || !QFile::rename(partPath, path))) {
+        result.success = false;
+        result.errorString = "Failed to save the exported file";
+    }
+    return result;
+}
+
+DatabaseResult QGCTileCacheDatabase::_writeExport(const QList<TileSetRecord>& sets, const QString& path, const ProgressCallback& progressCb)
+{
+    DatabaseResult result;
+    const auto fail = [&result](const QSqlQuery& failed) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to export tile sets:" << failed.lastError().text();
+        result.errorString = "Error exporting the map tiles";
+        return result;
+    };
+
     QGCSqlHelper::ScopedConnection exportDB(path, /*readOnly=*/false, QStringLiteral("QGeoTileExportSession"));
     if (!exportDB.isValid()) {
         qCCritical(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create export database):" << exportDB.database().lastError();
@@ -1865,102 +1885,79 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets
     }
 
     for (const auto& set : sets) {
-        QSqlQuery query(_database());
-        query.setForwardOnly(true);
-        if (!query.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
-                           "INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare tile query for export set" << set.name;
-            continue;
+        QSqlQuery source(_database());
+        source.setForwardOnly(true);
+        if (!source.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
+                            "INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
+            return fail(source);
         }
-        query.addBindValue(set.setID);
-        if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to query tiles for export set" << set.name;
-            continue;
+        source.addBindValue(set.setID);
+        if (!source.exec()) {
+            return fail(source);
         }
 
         QGCSqlHelper::Transaction txn(exportDB.database());
         if (!txn.ok()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for export set" << set.name;
             result.errorString = "Failed to start export transaction";
-            break;
+            return result;
         }
 
-        QSqlQuery exportQuery(exportDB.database());
+        QSqlQuery insertSet(exportDB.database());
         // Preserve the set IDs embedded in imported tile hashes, even for a subset of the maps.
-        if (!exportQuery.prepare("INSERT INTO TileSets("
-                                 "setID, name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
-                                 ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-            result.errorString = "Error preparing tile set insert for export";
-            break;
+        if (!insertSet.prepare("INSERT INTO TileSets("
+                               "setID, name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
+                               ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            return fail(insertSet);
         }
-        exportQuery.addBindValue(set.setID);
-        exportQuery.addBindValue(set.name);
-        exportQuery.addBindValue(set.mapTypeStr);
-        exportQuery.addBindValue(set.topleftLat);
-        exportQuery.addBindValue(set.topleftLon);
-        exportQuery.addBindValue(set.bottomRightLat);
-        exportQuery.addBindValue(set.bottomRightLon);
-        exportQuery.addBindValue(set.minZoom);
-        exportQuery.addBindValue(set.maxZoom);
-        exportQuery.addBindValue(set.type);
-        exportQuery.addBindValue(set.numTiles);
-        exportQuery.addBindValue(set.defaultSet);
-        exportQuery.addBindValue(set.date);
-        if (!exportQuery.exec()) {
-            result.errorString = "Error adding tile set to exported database";
-            break;
+        insertSet.addBindValue(set.setID);
+        insertSet.addBindValue(set.name);
+        insertSet.addBindValue(set.mapTypeStr);
+        insertSet.addBindValue(set.topleftLat);
+        insertSet.addBindValue(set.topleftLon);
+        insertSet.addBindValue(set.bottomRightLat);
+        insertSet.addBindValue(set.bottomRightLon);
+        insertSet.addBindValue(set.minZoom);
+        insertSet.addBindValue(set.maxZoom);
+        insertSet.addBindValue(set.type);
+        insertSet.addBindValue(set.numTiles);
+        insertSet.addBindValue(set.defaultSet);
+        insertSet.addBindValue(set.date);
+        if (!insertSet.exec()) {
+            return fail(insertSet);
         }
 
-        const quint64 exportSetID = exportQuery.lastInsertId().toULongLong();
+        const quint64 exportSetID = insertSet.lastInsertId().toULongLong();
         _copyAttribution(_database(), set.setID, exportDB.database(), exportSetID);
         if (!copyMissingTiles(_database(), set.setID, exportDB.database(), exportSetID)) {
             result.errorString = "Error exporting missing tile locations";
-            break;
+            return result;
         }
 
-        quint64 skippedTiles = 0;
-        while (query.next()) {
-            const QString hash = query.value(0).toString();
-            const QString format = query.value(1).toString();
-            const QByteArray img = query.value(2).toByteArray();
-            const int tileType = query.value(3).toInt();
-            const quint64 tileDate = query.value(4).toULongLong();
-
-            quint64 exportTileID = 0;
-            if (!exportQuery.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?)")) {
-                qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare tile INSERT for export:" << exportQuery.lastError().text();
-                skippedTiles++;
-                continue;
+        // A tile can be in several of the sets
+        QSqlQuery insertTile(exportDB.database());
+        QSqlQuery linkTile(exportDB.database());
+        if (!insertTile.prepare(kAddTileSql)) {
+            return fail(insertTile);
+        }
+        if (!linkTile.prepare(kLinkTileSql)) {
+            return fail(linkTile);
+        }
+        while (source.next()) {
+            insertTile.bindValue(0, source.value(0));
+            insertTile.bindValue(1, source.value(1));
+            insertTile.bindValue(2, source.value(2));
+            insertTile.bindValue(3, source.value(2).toByteArray().size());
+            insertTile.bindValue(4, source.value(3));
+            insertTile.bindValue(5, source.value(4));
+            if (!insertTile.exec()) {
+                return fail(insertTile);
             }
-            exportQuery.addBindValue(hash);
-            exportQuery.addBindValue(format);
-            exportQuery.addBindValue(img);
-            exportQuery.addBindValue(img.size());
-            exportQuery.addBindValue(tileType);
-            exportQuery.addBindValue(tileDate);
-            if (exportQuery.exec()) {
-                exportTileID = exportQuery.lastInsertId().toULongLong();
-            } else {
-                QSqlQuery lookup(exportDB.database());
-                if (lookup.prepare("SELECT tileID FROM Tiles WHERE hash = ?")) {
-                    lookup.addBindValue(hash);
-                    if (lookup.exec() && lookup.next()) {
-                        exportTileID = lookup.value(0).toULongLong();
-                    }
-                }
+            linkTile.bindValue(0, exportSetID);
+            linkTile.bindValue(1, source.value(0));
+            if (!linkTile.exec()) {
+                return fail(linkTile);
             }
 
-            if (exportTileID > 0) {
-                if (exportQuery.prepare("INSERT OR IGNORE INTO SetTiles(tileID, setID) VALUES(?, ?)")) {
-                    exportQuery.addBindValue(exportTileID);
-                    exportQuery.addBindValue(exportSetID);
-                    if (!exportQuery.exec()) {
-                        qCWarning(QGCTileCacheDatabaseLog) << "Failed to link tile to set in export:" << exportQuery.lastError().text();
-                    }
-                }
-            } else {
-                skippedTiles++;
-            }
             currentCount++;
             if (progressCb) {
                 const int progress = qMin(100, static_cast<int>((static_cast<double>(currentCount) / static_cast<double>(tileCount)) * 100.0));
@@ -1970,17 +1967,21 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets
                 }
             }
         }
-        if (skippedTiles > 0) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Skipped" << skippedTiles << "tiles during export of" << set.name;
+        if (source.lastError().isValid()) {
+            return fail(source);  // the tiles read so far are not all of the set
         }
         if (!txn.commit()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit export transaction for" << set.name;
+            result.errorString = "Failed to save the exported map tiles";
+            return result;
         }
     }
 
-    _exportDataVersions(exportDB.database());
+    if (!_exportDataVersions(exportDB.database())) {
+        result.errorString = "Error exporting the version of the terrain data";
+        return result;
+    }
 
-    result.success = result.errorString.isEmpty();
+    result.success = true;
     return result;
 }
 
@@ -2252,36 +2253,41 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int ca
     return static_cast<quint64>(qMax(0, query.numRowsAffected()));
 }
 
-void QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
+bool QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
 {
     const QHash<int, QString> ownVersions = _recordedDataVersions(_database());
 
     QSqlQuery query(exportDB);
+    const auto fail = [&query]() {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to export a data version:" << query.lastError().text();
+        return false;
+    };
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
         const int cacheId = provider->cacheId();
         if (!provider->hasDataVersion() || !ownVersions.contains(cacheId)) {
             continue;
         }
-        // A file that holds no such tiles has no version to record
         if (!query.prepare(QStringLiteral("SELECT 1 FROM Tiles WHERE type = ? LIMIT 1"))) {
-            continue;
+            return fail();
         }
         query.addBindValue(cacheId);
-        if (!query.exec() || !query.next()) {
-            continue;
+        if (!query.exec()) {
+            return fail();
+        }
+        if (!query.next()) {
+            continue;  // a file that holds no such tiles has no version to record
         }
 
-        // Without the version, an import leaves these tiles out
         if (!query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare export of a data version:" << query.lastError().text();
-            continue;
+            return fail();
         }
         query.addBindValue(provider->getMapName());
         query.addBindValue(ownVersions.value(cacheId));
         if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to export a data version:" << query.lastError().text();
+            return fail();
         }
     }
+    return true;
 }
 
 bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64>& ids)
@@ -2354,7 +2360,7 @@ std::optional<quint64> QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB
     // A tile that this cache has already stays as it is
     QSqlQuery insertTile(_database());
     QSqlQuery linkTile(_database());
-    if (!insertTile.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(hash) DO NOTHING")) {
+    if (!insertTile.prepare(kAddTileSql)) {
         return fail(insertTile);
     }
     if (!linkTile.prepare(kLinkTileSql)) {

@@ -12,6 +12,7 @@
 #include <QtSql/QSqlQuery>
 #include <QtSql/QSqlRecord>
 
+#include "Fixtures/FileFixtures.h"
 #include "MBTilesTestFile.h"
 #include "MapProvider.h"
 #include "QGCCacheTile.h"
@@ -498,6 +499,51 @@ void QGCTileCacheDatabaseTest::_testExportImportReplace()
 
     QVERIFY(db2->findTile(QStringLiteral("exp1")).has_value());
     QVERIFY(db2->findTile(QStringLiteral("exp2")).has_value());
+}
+
+void QGCTileCacheDatabaseTest::_testFailedExportKeepsTheEarlierFile_data()
+{
+    // The columns of the cache's tiles, in a view that takes the place of their table
+    QTest::addColumn<QString>("columns");
+    QTest::newRow("tiles cannot be read") << QStringLiteral("tileID, hash, tile, size, type, date");
+    QTest::newRow("reading fails part of the way") << QStringLiteral(
+        "tileID, hash, format, tile, size, type, CASE hash WHEN 'second' THEN abs(-9223372036854775807 - (hash = 'second')) ELSE date END AS date");
+    QTest::newRow("a tile cannot be written") << QStringLiteral("tileID, hash, CASE hash WHEN 'second' THEN NULL ELSE format END AS format, tile, size, type, date");
+}
+
+void QGCTileCacheDatabaseTest::_testFailedExportKeepsTheEarlierFile()
+{
+    QFETCH(QString, columns);
+
+    auto db = _createInitializedDB();
+    QVERIFY(db);
+    for (const QString& hash : {QStringLiteral("first"), QStringLiteral("second")}) {
+        QVERIFY(db->saveTile(hash, QStringLiteral("png"), QByteArray(40, 'E'), kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+    }
+    const QString exportPath = writeTempFile(QStringLiteral("export.db"), QByteArrayLiteral("earlier export"));
+    QSqlQuery query(db->database());
+    QVERIFY(query.exec(QStringLiteral("ALTER TABLE Tiles RENAME TO StoredTiles")));
+    QVERIFY(query.exec(QStringLiteral("CREATE VIEW Tiles AS SELECT %1 FROM StoredTiles").arg(columns)));
+    const QDir dir(tempDirPath());
+    const QStringList files = dir.entryList(QDir::Files);
+
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to export")));
+    const DatabaseResult failed = db->exportSets(db->getTileSets(), exportPath, nullptr);
+    verifyExpectedLogMessage();
+    QVERIFY(!failed.success);
+    QVERIFY(!failed.errorString.isEmpty());
+    QCOMPARE(TestFixtures::readFile(exportPath), QByteArrayLiteral("earlier export"));
+    QCOMPARE(dir.entryList(QDir::Files), files);
+
+    // One that succeeds takes its place
+    QVERIFY(query.exec(QStringLiteral("DROP VIEW Tiles")));
+    QVERIFY(query.exec(QStringLiteral("ALTER TABLE StoredTiles RENAME TO Tiles")));
+    const DatabaseResult result = db->exportSets(db->getTileSets(), exportPath, nullptr);
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QCOMPARE(dir.entryList(QDir::Files), files);
+    QGCTileCacheDatabase exported(exportPath);
+    QVERIFY(exported.init() && exported.connectDB());
+    QCOMPARE(exported.computeTotals().totalCount, 2U);
 }
 
 void QGCTileCacheDatabaseTest::_linkTileToSet(QGCTileCacheDatabase* db, quint64 tileID, quint64 setID)
