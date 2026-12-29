@@ -113,11 +113,13 @@ Item {
 
     width:      root._expanded ? Math.max(0, Math.min(root._tilesWidth, root.maximumWidth)) : showButton.width
     height:     root._expanded ? root.tileHeight : showButton.height
-    visible:    root.videoManager.hasVideo && root._tileCount > 0
+    // Full screen shows the main view alone
+    visible:    root.videoManager.hasVideo && root._tileCount > 0 && !root.videoManager.fullScreen
 
     onMapIsMainChanged: {
         if (root.mapIsMain) {
             mapWindow.detached = false
+            // The user had the video in full screen, not the map which takes its place
             root.videoManager.fullScreen = false
         }
     }
@@ -149,7 +151,8 @@ Item {
         visible:    !ScreenTools.isMobile && hovered
     }
 
-    // The tiles' streams play while the strip shows them, or a window of one does.
+    // The tiles' streams play while the strip shows them, or a window of one does. In full screen they stay connected, for
+    // recordings and to be back at once, but aren't decoded.
     Binding {
         id:             shownBinding
         target:         root.videoManager
@@ -246,7 +249,7 @@ Item {
                         videoManager:   root.videoManager
                         // The main picture plays on out of view: photos are taken of it, and a tap on the tile shows it
                         // at once.
-                        shown:          (root._expanded && tileLoader._inView) || tileLoader.modelData === root.videoManager.mainSource
+                        shown:          (root._expanded && !root.videoManager.fullScreen && tileLoader._inView) || tileLoader.modelData === root.videoManager.mainSource
                         width:          root.tileWidth
                         height:         root.tileHeight
                         onClicked:      root.showVideo(tileLoader.modelData)

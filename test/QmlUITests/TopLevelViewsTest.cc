@@ -515,7 +515,7 @@ void TopLevelViewsTest::_testVideoDisplaySettingsShown()
     QQuickItem* const displayGroup = findVisibleItem(_rootItem, QStringLiteral("cameraPanel_videoDisplay"));
     QVERIFY(displayGroup);
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
-    for (const Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
+    for (const Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay(), videoSettings->showCompassStrip()}) {
         QVERIFY2(findVisibleFactControl(displayGroup, fact), qPrintable(fact->name()));
     }
 

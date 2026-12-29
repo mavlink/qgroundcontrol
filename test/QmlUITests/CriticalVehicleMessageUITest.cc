@@ -307,7 +307,7 @@ void CriticalVehicleMessageUITest::_testPopupShownOverFullScreenVideo()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
                         QVERIFY_NO_FAILURE(flyView().showVideo());
-                        const QString buttonName = QStringLiteral("flyViewFullScreenButton");
+                        const QString buttonName = QStringLiteral("flyViewToolStripToggle");
                         const QString toolbarItemName = QStringLiteral("toolbar_gpsIndicator");
                         QVERIFY(findVisibleItem(_rootItem, toolbarItemName, TestTimeout::mediumMs()));
                         QVERIFY(clickButton(buttonName));

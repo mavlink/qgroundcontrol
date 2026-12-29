@@ -31,6 +31,7 @@ public:
     DEFINE_SETTINGFACT(videoFit)
     DEFINE_SETTINGFACT(gridLines)
     DEFINE_SETTINGFACT(showTelemetryOverlay)
+    DEFINE_SETTINGFACT(showCompassStrip)
     DEFINE_SETTINGFACT(recordingFormat)
     DEFINE_SETTINGFACT(saveTelemetrySubtitles)
     DEFINE_SETTINGFACT(maxVideoSize)

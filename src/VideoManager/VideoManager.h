@@ -165,6 +165,7 @@ public:
 
     QString telemetryOverlayText() const;
 
+    /// Full screen has the Fly View hide everything over its main view, the map as well as the video.
     void setFullScreen(bool on);
     /// The sources follow on the next pass of the event loop: a view tells from its bindings, which the change of the
     /// sources would set off again.

@@ -1,6 +1,7 @@
 import QtQuick
 
 // Steps the camera's zoom as two fingers spread or pinch: one step per zoomStepScale of pinch, the same in and out.
+// The mouse wheel steps it as well, once per notch.
 //
 // It takes the touches that reach it, and so none that another item has. Under a mouse area, which has the first
 // finger as its press, that is the second finger alone: the mouse area tells where its finger is (heldFinger). A
@@ -28,6 +29,9 @@ Item {
     property bool _startHeld: false
     // Zoom steps sent during the current pinch.
     property int _sent: 0
+    // Wheel rotation not yet sent as a step, in eighths of a degree. Trackpads and smooth wheels turn by parts of a notch.
+    property real _wheelAngle: 0
+    readonly property real _wheelNotchAngle: 120
 
     /// Sends the camera one zoom step toward the step count @p scale stands for, given the @p sent steps of this pinch
     /// so far; returns the count sent after it. A step a pinch update skips goes with the next one.
@@ -59,8 +63,28 @@ Item {
         }
     }
 
+    /// Sends the camera a zoom step for each notch the wheel has turned, given that it turned by @p angle: up zooms in.
+    function _turnWheel(angle) {
+        if (root._wheelAngle * angle < 0) {
+            root._wheelAngle = 0
+        }
+        root._wheelAngle += angle
+        while (Math.abs(root._wheelAngle) >= root._wheelNotchAngle) {
+            const direction = Math.sign(root._wheelAngle)
+            root.camera.stepZoom(direction)
+            root._wheelAngle -= direction * root._wheelNotchAngle
+        }
+    }
+
     onPinchingChanged: root._followFingers()
     onHeldFingerChanged: root._followFingers()
+
+    WheelHandler {
+        // Not the mouse alone: some platforms report its wheel as a trackpad's
+        acceptedDevices:    PointerDevice.Mouse | PointerDevice.TouchPad
+        enabled:            root._hasZoom
+        onWheel: (event) => { root._turnWheel(event.angleDelta.y) }
+    }
 
     // The platform's own pinch gesture, as a trackpad's. Touches stop at the touch area over it.
     PinchArea {

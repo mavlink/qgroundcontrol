@@ -22,10 +22,12 @@ Row {
 
     required property var geoMap
 
+    /// Diameter of the round buttons
+    readonly property real buttonSize: ScreenTools.defaultFontPixelHeight * 2.25
+
     spacing: ScreenTools.defaultFontPixelWidth / 2
 
     readonly property var _camera: root.geoMap ? root.geoMap.camera : null
-    readonly property real _diameter: ScreenTools.defaultFontPixelHeight * 2.25
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
@@ -35,9 +37,9 @@ Row {
         // Shows the mode a click switches to (UI tests read this too)
         property string text: root._camera && root._camera.mode === GeoMapCamera.Mode2D ? qsTr("3D") : qsTr("2D")
 
-        width: root._diameter
-        height: root._diameter
-        radius: root._diameter / 2
+        width: root.buttonSize
+        height: root.buttonSize
+        radius: root.buttonSize / 2
         color: modeMouseArea.pressed ? qgcPal.accent : qgcPal.windowCard
         border.width: 1
         border.color: qgcPal.textSecondary
@@ -63,9 +65,9 @@ Row {
 
     Rectangle {
         objectName: "geoMapCompassButton"
-        width: root._diameter
-        height: root._diameter
-        radius: root._diameter / 2
+        width: root.buttonSize
+        height: root.buttonSize
+        radius: root.buttonSize / 2
         color: compassMouseArea.pressed ? qgcPal.accent : qgcPal.windowCard
         border.width: 1
         border.color: qgcPal.textSecondary

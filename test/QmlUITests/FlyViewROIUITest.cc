@@ -7,6 +7,7 @@
 #include "FactMetaData.h"
 #include "MockLink.h"
 #include "Vehicle.h"
+#include "VideoManager.h"
 
 UT_REGISTER_TEST(FlyViewROIUITest)
 UT_REGISTER_TEST(FlyViewROIAPMUITest)
@@ -55,6 +56,21 @@ void FlyViewROIUITestBase::_runROIFromMapClick(bool apmFirmware)
 
             // The relative altitude slider must appear
             QVERIFY(verifyVisibility(QStringLiteral("guidedValueSlider"), true, QStringLiteral("after choosing ROI")));
+
+            // Full screen hides the confirmation: it cancels a pending action, and ends for one the user asks for, but
+            // not for one that is only suggested
+            VideoManager* const videoManager = VideoManager::instance();
+            videoManager->setFullScreen(true);
+            QVERIFY(verifyVisibility(QStringLiteral("guidedValueSlider"), false, QStringLiteral("in full screen")));
+            QQuickItem* const guidedController = findItem(_rootItem, QStringLiteral("guidedActionsController"));
+            QVERIFY(guidedController);
+            QVERIFY(QMetaObject::invokeMethod(
+                guidedController, "confirmAction", Q_ARG(QVariant, guidedController->property("actionLandAbort")), Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
+            QVERIFY(videoManager->fullScreen());
+            QVERIFY(clickItemFraction(QStringLiteral("flyViewMapAdapter"), 0.35, 0.65));
+            QVERIFY(clickButton(QStringLiteral("mapClickROI")));
+            QVERIFY(!videoManager->fullScreen());
+            QVERIFY(verifyVisibility(QStringLiteral("guidedValueSlider"), true, QStringLiteral("after choosing ROI in full screen")));
 
             QQuickItem* const slider = findVisibleItem(_rootItem, QStringLiteral("guidedValueSlider"));
             QVERIFY(slider);

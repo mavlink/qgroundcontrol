@@ -5,7 +5,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
-// How the video is drawn: the grid lines and telemetry over it, and how it fits the view.
+// How the video is drawn: the grid lines, telemetry and compass over it, and how it fits the view.
 QGCGroupBox {
     id: root
 
@@ -23,6 +23,13 @@ QGCGroupBox {
     FactCheckBoxSlider {
         text:               qsTr("Telemetry Overlay")
         fact:               root._videoSettings.showTelemetryOverlay
+        visible:            fact.userVisible
+        Layout.fillWidth:   true
+    }
+
+    FactCheckBoxSlider {
+        text:               qsTr("Compass Strip")
+        fact:               root._videoSettings.showCompassStrip
         visible:            fact.userVisible
         Layout.fillWidth:   true
     }

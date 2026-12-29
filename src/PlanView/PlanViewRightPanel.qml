@@ -28,51 +28,20 @@ Item {
         root.anchors.left = root.parent.right
     }
 
-    QGCPalette { id: qgcPal }
-
-    // Open/Close panel
-    Item {
+    PanelToggleTab {
         id:                     panelOpenCloseButton
         objectName:             "planView_rightPanelToggle"
         anchors.right:          parent.left
         anchors.verticalCenter: parent.verticalCenter
         // The panel has its tab pills at the top of this edge so the button sits at the bottom
         anchors.verticalCenterOffset: parent.height / 2 - height / 2 - _toolsMargin
-        width:                  toggleButtonRect.width - toggleButtonRect.radius * 2
-        height:                 toggleButtonRect.height
-        clip:                   true
+        expanded:               root.anchors.right == root.parent.right
 
-        property bool _expanded: root.anchors.right == root.parent.right
-
-        Rectangle {
-            id:             toggleButtonRect
-            // Styled like the panel's tab pills, with the inner side tucked under the panel
-            width:          ScreenTools.defaultFontPixelHeight * 2.2
-            height:         width
-            radius:         ScreenTools.defaultBorderRadius
-            color:          qgcPal.windowPanel
-            border.width:   1
-            border.color:   qgcPal.borderSubtle
-
-            QGCLabel {
-                id:                 toggleButtonLabel
-                anchors.centerIn:   parent
-                anchors.horizontalCenterOffset: -toggleButtonRect.radius
-                text:               panelOpenCloseButton._expanded ? ">" : "<"
-                color:              qgcPal.textPrimary
-            }
-
-        }
-
-        QGCMouseArea {
-            anchors.fill: parent
-
-            onClicked: {
-                if (panelOpenCloseButton._expanded) {
-                    root._closePanel()
-                } else {
-                    root._openPanel()
-                }
+        onClicked: {
+            if (expanded) {
+                root._closePanel()
+            } else {
+                root._openPanel()
             }
         }
     }

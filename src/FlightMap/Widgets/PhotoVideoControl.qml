@@ -13,7 +13,8 @@ Rectangle {
     color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.5)
     radius: _margins
     // With the strip, a camera that can only stream has nothing left here: the strip opens its stream settings
-    visible: _camera.canRecordVideo || _camera.canTakePhoto || (!cameraStripShown && (_camera.hasTracking || _camera.hasVideoStream))
+    readonly property bool available: _camera.canRecordVideo || _camera.canTakePhoto || (!cameraStripShown && (_camera.hasTracking || _camera.hasVideoStream))
+    visible: available
 
     /// true: the Fly View's camera strip shows the camera's free storage and battery, opens its settings and has
     /// its tracking button, so these controls leave them out

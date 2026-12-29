@@ -22,7 +22,7 @@ qt_add_qml_module(
         FlyViewBaseStation.qml
         FlyViewBottomRightRowLayout.qml
         FlyViewCameraStrip.qml
-        FlyViewCameraZoomControl.qml
+        FlyViewCompassStrip.qml
         FlyViewCustomLayer.qml
         FlyViewInstrumentPanel.qml
         FlyViewGotoMarker.qml
