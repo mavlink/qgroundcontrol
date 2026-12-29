@@ -71,6 +71,7 @@ void QGCCachedTileSet::createDownloadTask()
     if (!_downloading) {
         setErrorCount(0);
         _missingTileCount = 0;
+        _connectionFailures = 0;
         setDownloading(true);
         _noMoreTiles = false;
     }
@@ -412,6 +413,7 @@ void QGCCachedTileSet::_networkReplyFinished()
     (void) TileServerPauses::instance()->replyFinished(_type, reply);
     (void) _requestedTiles.remove(hash);
     (void) _failedAttempts.remove(hash);
+    _connectionFailures = 0;
 
     tileDownloaded(hash, reply->readAll());
     _prepareDownload();
@@ -521,6 +523,15 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
         } else {
             qCWarning(QGCCachedTileSetLog) << "Reply not in list:" << hash;
         }
+    }
+
+    // Network and proxy errors come before those of an answer (QNetworkReply::NetworkError)
+    _connectionFailures = (error < QNetworkReply::ContentAccessDenied) ? (_connectionFailures + 1) : 0;
+    if (_connectionFailures >= kMaxConnectionFailures) {
+        qCDebug(QGCCachedTileSetLog) << "Connection lost:" << reply->errorString();
+        _stopDownload(
+            tr("The download of \"%1\" stopped: QGroundControl cannot reach the server of its map. Resume the download once connected.").arg(_name), tr("Map Download Stopped"));
+        return;
     }
 
     const bool serverAskedToWait = TileServerPauses::instance()->replyFinished(_type, reply);

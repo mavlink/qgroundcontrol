@@ -643,6 +643,31 @@ void QGCCachedTileSetTest::_testDownloadEndsWithoutTileAddresses()
     QVERIFY(!tileSet->complete());
 }
 
+void QGCCachedTileSetTest::_testDownloadStopsWhenTheConnectionIsLost()
+{
+    CannedNetworkAccessManager server;
+    // As many as all attempts for all tiles would take
+    server.answers = QList<CannedAnswer>(kTilesPastTheFirstRequests * 3, CannedAnswer{.error = QNetworkReply::HostNotFoundError});
+    server.body = kSavedTileBody;
+    const PendingTileSet tileSet(QStringLiteral("Offline"), kTilesPastTheFirstRequests);
+    QVERIFY(tileSet);
+    tileSet->setNetworkManager(&server);
+
+    expectAppMessage(QRegularExpression(QStringLiteral("Map Download Stopped.*Offline.*cannot reach")));
+    tileSet->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QVERIFY(!server.answers.isEmpty());
+    QCOMPARE(tileSet->errorCount(), 0U);
+    QVERIFY(!tileSet->complete());
+
+    server.answers.clear();
+    tileSet->resumeDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet->downloading(), TestTimeout::mediumMs());
+    QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(kTilesPastTheFirstRequests));
+    QVERIFY(tileSet->complete());
+}
+
 void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests_data()
 {
     QTest::addColumn<bool>("cancelled");

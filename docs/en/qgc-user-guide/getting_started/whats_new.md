@@ -132,6 +132,7 @@ It can no longer be downloaded for offline use, because the tile usage policy of
 - A download waits when the map's server asks for it, says so, and goes on by itself.
 - A tile set is now complete when the only tiles left are ones the server does not have.
 - A download of a map whose access token, account or address is not set now ends with a message, in place of never finishing.
+- A download now stops with a message when the connection is lost. Select **Resume Download** once you are connected again.
 
 See [Maps](../settings_view/maps.md#offline-maps) for details.
 

@@ -272,6 +272,7 @@ private:
     quint32 _savedTileCount = 0;
     quint64 _savedTileSize = 0;
     quint32 _errorCount = 0;
+    int _connectionFailures = 0;    ///< in a row, requests that did not reach the server
     quint32 _missingTileCount = 0;  ///< of this download, those that the server does not have
     int _minZoom = 3;
     int _maxZoom = 3;
@@ -300,6 +301,8 @@ private:
     /// QNetworkAccessManager queues the requests it receives, and for HTTP on desktop platforms executes 6 in
     /// parallel for one host/port combination
     static constexpr int kConcurrentDownloads = 6;
+    /// The connection is taken for lost once all requests of two rounds failed to reach the server
+    static constexpr int kMaxConnectionFailures = 2 * kConcurrentDownloads;
     /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
 };
