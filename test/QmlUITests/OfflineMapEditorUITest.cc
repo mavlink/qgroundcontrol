@@ -152,8 +152,6 @@ void OfflineMapEditorUITest::_addNewSetIsOfAMapThatCanBeDownloaded()
 
 void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
 {
-    SettingsManager::instance()->offlineMapsSettings()->maxTilesForDownload()->setRawValue(1);
-
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const tooManyEditor = openAddNewSet();
@@ -163,10 +161,32 @@ void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
     QQuickItem* const maxSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_maxZoomSlider"));
     QVERIFY(maxSlider);
     QVERIFY(maxSlider->setProperty("value", 16.0));
-    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 1, "tile count never exceeded the limit", TestTimeout::longMs());
+    const QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
+    QTRY_VERIFY2_WITH_TIMEOUT((manager->imageTileCount() > 1) && (manager->elevationTileCount() > 1), "the viewport never produced a tile count", TestTimeout::longMs());
 
-    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_tooManyTiles"), true, QStringLiteral("over the limit")));
-    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), false, QStringLiteral("over the limit")));
+    // Both at their limit, which their sum exceeds
+    OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
+    const uint imageTiles = static_cast<uint>(manager->imageTileCount());
+    const uint elevationTiles = static_cast<uint>(manager->elevationTileCount());
+    settings->maxTilesForDownload()->setRawValue(imageTiles);
+    settings->maxElevationTilesForDownload()->setRawValue(elevationTiles);
+    const auto verifyLimits = [this](bool tooManyImage, bool tooManyElevation, const QString& context) {
+        return verifyVisibility(QStringLiteral("offlineMapEditor_tooManyTiles"), tooManyImage, context) &&
+            verifyVisibility(QStringLiteral("offlineMapEditor_tooManyElevationTiles"), tooManyElevation, context) &&
+            verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), !tooManyImage && !tooManyElevation, context);
+    };
+    QVERIFY(verifyLimits(false, false, QStringLiteral("at both limits")));
+
+    settings->maxTilesForDownload()->setRawValue(imageTiles - 1);
+    QVERIFY(verifyLimits(true, false, QStringLiteral("over the limit of map tiles")));
+
+    settings->maxTilesForDownload()->setRawValue(imageTiles);
+    settings->maxElevationTilesForDownload()->setRawValue(elevationTiles - 1);
+    QVERIFY(verifyLimits(false, true, QStringLiteral("over the limit of elevation tiles")));
+
+    // Without elevation its limit does not matter
+    QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_fetchElevation"), QStringLiteral("offlineMapEditor_flickable")));
+    QVERIFY(verifyLimits(false, false, QStringLiteral("without elevation")));
 
     stopUI();
 }

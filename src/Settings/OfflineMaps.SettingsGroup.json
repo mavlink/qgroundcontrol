@@ -22,10 +22,18 @@
         },
         {
             "name": "maxTilesForDownload",
-            "shortDesc": "Maximum number of tiles for download.",
+            "shortDesc": "Maximum number of map tiles for download.",
+            "longDesc": "The terms of the map servers limit how much can be downloaded. Elevation tiles have a limit of their own.",
             "type": "Uint32",
             "default": 100000,
-            "label": "Maximum number of tiles for download."
+            "label": "Maximum number of map tiles for download."
+        },
+        {
+            "name": "maxElevationTilesForDownload",
+            "shortDesc": "Maximum number of elevation tiles for download.",
+            "type": "Uint32",
+            "default": 100000,
+            "label": "Maximum number of elevation tiles for download."
         }
     ]
 }

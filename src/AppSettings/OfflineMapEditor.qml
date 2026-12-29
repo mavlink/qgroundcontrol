@@ -38,14 +38,17 @@ GeoMapView {
     property real _adjustableFontPointSize: _saveRealEstate ? ScreenTools.smallFontPointSize : ScreenTools.defaultFontPointSize
 
     property string _mapAdjustedColor: _map.isSatelliteMap ? "white" : "black"
-    property bool _tooManyTiles: QGroundControl.mapEngineManager.tileCount > _maxTilesForDownload
+    // Apart, as they come from different servers
+    property bool _tooManyImageTiles: QGroundControl.mapEngineManager.imageTileCount > _maxTilesForDownload
+    property bool _tooManyElevationTiles: QGroundControl.mapEngineManager.elevationTileCount > _maxElevationTilesForDownload
     property var _addNewSetViewObject: null
 
     readonly property real _minDownloadZoom: 1
     readonly property real _maxDownloadZoom: Math.min(20, QGroundControl.mapEngineManager.maximumZoom(mapType))
     readonly property real sliderTouchArea: ScreenTools.defaultFontPixelWidth * (ScreenTools.isTinyScreen ? 5 : (ScreenTools.isMobile ? 6 : 3))
 
-    readonly property int _maxTilesForDownload: _settings.maxTilesForDownload.rawValue
+    readonly property real _maxTilesForDownload: _settings.maxTilesForDownload.rawValue
+    readonly property real _maxElevationTilesForDownload: _settings.maxElevationTilesForDownload.rawValue
 
     QGCPalette { id: qgcPal }
 
@@ -54,6 +57,8 @@ GeoMapView {
         resetMapToDefaults()
         handleChanges()
     }
+
+    function _countText(count: real): string { return Number(count).toLocaleString(Qt.locale(), "f", 0) }
 
     function handleChanges() {
         if (isMapInteractive && _addNewSetViewObject) {
@@ -695,10 +700,24 @@ GeoMapView {
 
                         QGCLabel {
                             objectName: "offlineMapEditor_tooManyTiles"
-                            text: qsTr("Too many tiles")
-                            visible: _map._tooManyTiles
+                            text: qsTr("Too many map tiles: %1, the limit is %2").arg(_map._countText(QGroundControl.mapEngineManager.imageTileCount)).arg(_map._countText(_map._maxTilesForDownload))
+                            visible: _map._tooManyImageTiles
                             color: qgcPal.errorText
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                        }
+
+                        QGCLabel {
+                            objectName: "offlineMapEditor_tooManyElevationTiles"
+                            text: qsTr("Too many elevation tiles: %1, the limit is %2").arg(_map._countText(QGroundControl.mapEngineManager.elevationTileCount)).arg(_map._countText(_map._maxElevationTilesForDownload))
+                            visible: _map._tooManyElevationTiles
+                            color: qgcPal.errorText
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                         }
 
                         QGCLabel {
@@ -718,7 +737,7 @@ GeoMapView {
                                 objectName: "offlineMapEditor_downloadButton"
                                 text: qsTr("Download")
                                 width: (addNewSetColumn.width * 0.5) - (addButtonRow.spacing * 0.5)
-                                enabled: !_map._tooManyTiles && setName.text.length > 0
+                                enabled: !_map._tooManyImageTiles && !_map._tooManyElevationTiles && setName.text.length > 0
                                 onClicked: {
                                     if (QGroundControl.mapEngineManager.findName(setName.text)) {
                                         duplicateName.visible = true

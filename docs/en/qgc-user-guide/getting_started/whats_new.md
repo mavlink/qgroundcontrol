@@ -147,6 +147,7 @@ The **MapQuest** maps are gone, because MapQuest no longer runs the servers they
 
 - Deleting the **Default Tile Set** now only clears the tiles saved while you looked at maps. Before, it also deleted the tile sets you created.
 - A download waits when the map's server asks for it, says so, and goes on by itself.
+- Map tiles and elevation tiles now each have a limit of 100,000 for a download. Before, they shared one. A message says which limit an area exceeds.
 - A tile set is now complete when the only tiles left are ones the server does not have.
 - A download of a map whose access token, account or address is not set now ends with a message, in place of never finishing.
 - A download now stops with a message when the connection is lost. Select **Resume Download** once you are connected again.

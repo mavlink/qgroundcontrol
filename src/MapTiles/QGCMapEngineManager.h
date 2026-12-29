@@ -47,6 +47,8 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
     Q_PROPERTY(QString             tileSizeStr    READ   tileSizeStr                           NOTIFY tileSizeChanged)
     Q_PROPERTY(quint64             tileCount      READ   tileCount                             NOTIFY tileCountChanged)
+    Q_PROPERTY(quint64             imageTileCount     READ imageTileCount                    NOTIFY tileCountChanged)
+    Q_PROPERTY(quint64             elevationTileCount READ elevationTileCount                NOTIFY tileCountChanged)
     Q_PROPERTY(quint64             tileSize       READ   tileSize                              NOTIFY tileSizeChanged)
     // clang-format on
 
@@ -134,6 +136,10 @@ public:
 
     QString tileCountStr() const;
     QString tileSizeStr() const;
+
+    quint64 imageTileCount() const { return _imageSet.tileCount; }
+
+    quint64 elevationTileCount() const { return _elevationSet.tileCount; }
 
     quint64 tileCount() const { return (_imageSet.tileCount + _elevationSet.tileCount); }
 

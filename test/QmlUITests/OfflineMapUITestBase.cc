@@ -42,7 +42,7 @@ void OfflineMapUITestBase::cleanup()
     (void) manager->setProperty("fetchElevation", true);
 
     OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
-    for (Fact* const fact : {settings->minZoomLevelDownload(), settings->maxZoomLevelDownload(), settings->maxTilesForDownload()}) {
+    for (Fact* const fact : {settings->minZoomLevelDownload(), settings->maxZoomLevelDownload(), settings->maxTilesForDownload(), settings->maxElevationTilesForDownload()}) {
         fact->setRawValue(fact->rawDefaultValue());
     }
 

@@ -35,6 +35,7 @@ Download map tiles for use without an internet connection. You can create multip
 
 With **Fetch elevation data** checked, **Add New Set** creates a second tile set, named after the first with "Elevation" appended. It holds QGroundControl's own terrain tiles for the area at every zoom level (0 to 13). Tiles over land average about 48 KB, so a 50 × 50 km area is roughly 7 to 20 MB, depending on latitude and terrain.
 
+- A download is limited to 100,000 elevation tiles, apart from the 100,000 map tiles it may have. If only the elevation is over its limit, choose a smaller area, or uncheck **Fetch elevation data** to download the map alone.
 - The [GeoMap engine](../fly_view/geoview.md) renders its terrain from these tiles when there is no internet connection.
 - Mission planning reads its terrain heights from the tiles of the highest zoom level, as does the terrain QGroundControl sends to a vehicle. An elevation tile set therefore gives both their terrain for its area when there is no internet connection.
 - Elevation tile sets created by V5.1 and earlier hold data of the terrain source used before, which is no longer read. They are removed the first time this version starts, and a message names them: create them again.
