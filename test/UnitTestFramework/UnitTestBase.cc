@@ -170,18 +170,17 @@ bool UnitTestBase::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds time
     return false;
 }
 
-bool UnitTestBase::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
+bool UnitTestBase::signalCountStays(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
 {
-    const int initialCount = spy.count();
     QElapsedTimer waitTimer;
     waitTimer.start();
 
-    const bool signalReceived = QTest::qWaitFor([&spy, initialCount]() { return spy.count() > initialCount; }, timeout);
-    if (!signalReceived) {
+    const bool countDiffers = QTest::qWaitFor([&spy, expectedCount]() { return spy.count() != expectedCount; }, timeout);
+    if (!countDiffers) {
         return true;
     }
 
-    logWaitFailure("Unexpected signal", signalName, location, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
+    logWaitFailure("Unexpected signal count", signalName, location, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
     return false;
 }
 

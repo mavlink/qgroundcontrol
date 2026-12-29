@@ -169,7 +169,8 @@ chrono forms, instead of literal milliseconds. If a literal is necessary, commen
 ```cpp
 QVERIFY_SIGNAL_WAIT(spy, TestTimeout::shortMs());          // A new emission
 QVERIFY_SIGNAL_COUNT_WAIT(spy, 3, TestTimeout::shortMs()); // spy.count() >= 3
-QVERIFY_NO_SIGNAL_WAIT(spy, 250);
+QVERIFY_NO_SIGNAL_WAIT(spy, 250);                          // None since the spy was created or cleared
+QVERIFY_SIGNAL_COUNT_STAYS(spy, 2, 250);                   // Those two, and no more
 QVERIFY_TRUE_WAIT(condition, TestTimeout::shortMs());
 QCOMPARE_TRUE_WAIT(actual, expected, TestTimeout::shortMs());
 QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout::shortMs(), QStringLiteral("thing.ready()")));
@@ -187,10 +188,12 @@ process each attempt before advancing time. A vehicle using manual time is disco
   `qWait` loop.
 - `QVERIFY_SIGNAL_WAIT` calls `QSignalSpy::wait()`, so a signal already in the spy doesn't count. Use
   `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired, e.g. emitted from another thread.
-- `QVERIFY_NO_SIGNAL_WAIT` always burns the full timeout: keep it to a few hundred ms and after a wait that proves state
-  has settled. Better, use a positive barrier: send a trailing valid input and expect exactly one signal, or wait for the
-  terminal signal and check the spy is empty. If the reply is handled synchronously, check right after the call. In UI
-  tests, use `findVisibleItem(root, name, 0)` for negative checks after a positive barrier and inside `QTRY_*`.
+- `QVERIFY_NO_SIGNAL_WAIT` and `QVERIFY_SIGNAL_COUNT_STAYS` count from when the spy was created or cleared: do that
+  before the operation, or they miss what it emits synchronously. They always burn the full timeout: keep it to a few
+  hundred ms and after a wait that proves state has settled. Better, use a positive barrier: send a trailing valid input
+  and expect exactly one signal, or wait for the terminal signal and check the spy is empty. If the reply is handled
+  synchronously, check right after the call. In UI tests, use `findVisibleItem(root, name, 0)` for negative checks after a
+  positive barrier and inside `QTRY_*`.
 - An item in an asynchronous `Loader` is visible before it takes input. `clickButton()` waits for that; call
   `waitForItemReady()` before a `dragMouse()` that starts on an item.
 - Once the test function has failed, `QSignalSpy::wait()` and the two signal wait macros return immediately. Teardown

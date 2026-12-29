@@ -44,21 +44,28 @@ Q_DECLARE_LOGGING_CATEGORY(UnitTestLog)
         }                                 \
     } while (false)
 
-/// Wait for a signal with timeout, with better error message
+/// Wait for a new emission: one that the spy already holds doesn't count
 /// @param spy QSignalSpy to wait on
 /// @param timeoutMs Timeout in milliseconds
 #define QVERIFY_SIGNAL_WAIT(spy, timeoutMs)                                         \
     QVERIFY2(UnitTestBase::waitForSignal((spy), (timeoutMs), QStringLiteral(#spy)), \
              qPrintable(QString("Timeout waiting for signal after %1ms: %2").arg(timeoutMs).arg(QStringLiteral(#spy))))
 
-/// Verify that no signal is emitted within timeout, with better error message
+/// Verify that the spy is empty and stays so until the timeout. Create or clear it before the operation, so that an
+/// emission during the operation fails too.
 /// @param spy QSignalSpy to monitor
 /// @param timeoutMs Timeout in milliseconds
-#define QVERIFY_NO_SIGNAL_WAIT(spy, timeoutMs)                                        \
-    QVERIFY2(UnitTestBase::waitForNoSignal((spy), (timeoutMs), QStringLiteral(#spy)), \
-             qPrintable(QString("Unexpected signal within %1ms: %2").arg(timeoutMs).arg(QStringLiteral(#spy))))
+#define QVERIFY_NO_SIGNAL_WAIT(spy, timeoutMs) QVERIFY_SIGNAL_COUNT_STAYS(spy, 0, timeoutMs)
 
-/// Wait for a signal count with timeout, with better error message
+/// Verify that the spy holds exactly expectedCount emissions, and gets no more until the timeout
+/// @param spy QSignalSpy to monitor
+/// @param expectedCount Emissions since the spy was created or cleared
+/// @param timeoutMs Timeout in milliseconds
+#define QVERIFY_SIGNAL_COUNT_STAYS(spy, expectedCount, timeoutMs)                                       \
+    QVERIFY2(UnitTestBase::signalCountStays((spy), (expectedCount), (timeoutMs), QStringLiteral(#spy)), \
+             qPrintable(QString("Expected %1 emissions for %2ms, got %3: %4").arg(expectedCount).arg(timeoutMs).arg((spy).count()).arg(QStringLiteral(#spy))))
+
+/// Wait until the spy holds at least expectedCount emissions, counting those it already holds
 /// @param spy QSignalSpy to check
 /// @param expectedCount Minimum signal count expected
 /// @param timeoutMs Timeout in milliseconds
@@ -135,8 +142,9 @@ public:
     /// @{
     static bool waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {}, std::source_location location = std::source_location::current());
 
-    /// Wait to ensure no additional signal emissions occur during timeout.
-    static bool waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName = {}, std::source_location location = std::source_location::current());
+    /// Whether the spy holds exactly expectedCount emissions now and until the timeout
+    static bool signalCountStays(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName = {},
+                                 std::source_location location = std::source_location::current());
 
     /// Wait until a signal spy reaches at least expectedCount emissions.
     static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName = {},
@@ -158,9 +166,9 @@ public:
         return waitForSignal(spy, std::chrono::milliseconds(timeoutMs), signalName, location);
     }
 
-    static bool waitForNoSignal(QSignalSpy& spy, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
+    static bool signalCountStays(QSignalSpy& spy, int expectedCount, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
     {
-        return waitForNoSignal(spy, std::chrono::milliseconds(timeoutMs), signalName, location);
+        return signalCountStays(spy, expectedCount, std::chrono::milliseconds(timeoutMs), signalName, location);
     }
 
     static bool waitForSignalCount(QSignalSpy& spy, int expectedCount, int timeoutMs, QStringView signalName = {}, std::source_location location = std::source_location::current())
