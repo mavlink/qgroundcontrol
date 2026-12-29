@@ -178,6 +178,13 @@ void TestBaseClassesTest::_testLabelsMatchCTest()
     // CI runs what CTest knows. A suite that only UT_REGISTER_TEST knows would never run there.
     const QStringList registered = UnitTest::registeredTests();
     const QStringList standalone = UnitTest::standaloneTests();
+    // Those run only when named
+    const QStringList selected = QGCUnitTest::selectedTestNames({}, {});
+    QCOMPARE(selected.size(), registered.size() - standalone.size());
+    for (const QString& name : standalone) {
+        QVERIFY2(!selected.contains(name), qPrintable(name));
+        QCOMPARE(QGCUnitTest::selectedTestNames({name}, {}), QStringList{name});
+    }
     for (const QString& name : registered) {
         QVERIFY2(standalone.contains(name) || !QGCUnitTest::testLabels().value(name).isEmpty(), qPrintable(QStringLiteral("%1 has no add_qgc_test() with LABELS").arg(name)));
     }

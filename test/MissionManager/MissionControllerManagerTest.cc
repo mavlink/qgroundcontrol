@@ -36,7 +36,3 @@ void MissionControllerManagerTest::_checkInProgressValues(bool inProgress)
     QCOMPARE(_missionManager->inProgress(), inProgress);
     QCOMPARE(_multiSpyMissionManager->argument<bool>("inProgressChanged"), inProgress);
 }
-
-#include "UnitTest.h"
-
-UT_REGISTER_TEST_STANDALONE(MissionControllerManagerTest)

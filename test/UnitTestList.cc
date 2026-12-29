@@ -102,22 +102,14 @@ namespace QGCUnitTest {
 
 int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, const QStringList& labelFilter, TestShard shard)
 {
-    // Determine which tests to run
-    QStringList testsToRun;
-    if (unitTests.isEmpty()) {
-        // No specific tests - run all matching the label filter
-        testsToRun = registeredTestNames(labelFilter);
-    } else {
-        // Validate requested test names
-        const QStringList invalid = validateTestNames(unitTests);
-        if (!invalid.isEmpty()) {
-            qCWarning(UnitTestListLog) << "Unknown test(s):" << invalid.join(", ");
-            qCWarning(UnitTestListLog) << "Available tests:" << UnitTest::registeredTests().join(", ");
-            return EXIT_FAILURE;
-        }
-        testsToRun = unitTests;
+    const QStringList invalid = validateTestNames(unitTests);
+    if (!invalid.isEmpty()) {
+        qCWarning(UnitTestListLog) << "Unknown test(s):" << invalid.join(", ");
+        qCWarning(UnitTestListLog) << "Available tests:" << UnitTest::registeredTests().join(", ");
+        return EXIT_FAILURE;
     }
 
+    const QStringList testsToRun = selectedTestNames(unitTests, labelFilter);
     if (testsToRun.isEmpty()) {
         qCWarning(UnitTestListLog) << "No tests match the labels" << labelFilter.join(", ");
         return EXIT_FAILURE;
@@ -219,6 +211,17 @@ QStringList registeredTestNames(const QStringList& labelFilter)
     return UnitTest::registeredTests(labelFilter);
 }
 
+QStringList selectedTestNames(const QStringList& unitTests, const QStringList& labelFilter)
+{
+    if (!unitTests.isEmpty()) {
+        return unitTests;
+    }
+    const QStringList standalone = UnitTest::standaloneTests();
+    QStringList names = registeredTestNames(labelFilter);
+    (void) names.removeIf([&standalone](const QString& name) { return standalone.contains(name); });
+    return names;
+}
+
 int registeredTestCount()
 {
     return UnitTest::testCount();
@@ -286,8 +289,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
     // Handle --unittest
     if (args.runningUnitTests) {
         // Count tests that will run
-        const QStringList testsToRun = args.unitTests.isEmpty() ? registeredTestNames(labelFilter) : args.unitTests;
-        const int testCount = testsToRun.count();
+        const int testCount = selectedTestNames(args.unitTests, labelFilter).count();
 
         const QString filterDesc = !labelFilter.isEmpty() ? QString(" [%1]").arg(labelFilter.join(", ")) : QString();
 

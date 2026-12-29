@@ -26,7 +26,7 @@ The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 ```bash
 ./QGroundControl --list-tests --label=Unit,Utilities             # --label is optional
 ./QGroundControl --unittest:MyTest                               # One suite; there is no single-function selector
-./QGroundControl --unittest --label=Unit                         # All suites, optionally by label
+./QGroundControl --unittest --label=Unit                         # All but standalone suites, optionally by label
 ./QGroundControl --unittest:MyTest --unittest-output:results.xml # JUnit XML in results-MyTest.xml
 ./QGroundControl --unittest:MyTest --unittest-stress:50          # 50 iterations
 ./QGroundControl --unittest:MyTest --unittest-shard:2/3          # Every 3rd test function, starting at the 2nd

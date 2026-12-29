@@ -14,7 +14,7 @@ namespace QGCUnitTest {
 constexpr int kStressIterations = 20;
 
 /// Runs registered unit tests
-/// @param unitTests List of test names to run (empty = run all matching labelFilter)
+/// @param unitTests List of test names to run (empty = run all matching labelFilter, but for the standalone ones)
 /// @param iterations Number of times to run tests (1 = normal, >1 = stress testing)
 /// @param outputFile Optional output file for JUnit XML results (empty = console only)
 /// @param labelFilter Optional label filter (empty = run all matching tests)
@@ -25,6 +25,9 @@ int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, c
 
 /// Returns the names of the registered tests, limited to those with any of the labels when there are some
 QStringList registeredTestNames(const QStringList& labelFilter = {});
+
+/// Returns the tests that runTests() runs for these arguments
+QStringList selectedTestNames(const QStringList& unitTests, const QStringList& labelFilter);
 
 /// Returns total number of registered tests
 int registeredTestCount();
