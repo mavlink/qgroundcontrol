@@ -69,7 +69,7 @@ void TCPLinkTest::_reportsUnsentBytes()
     const auto passedOn = [&] { return connection.worker.bytesToWrite() == 0; };
     int writes = 0;
     do {
-        connection.worker.writeData(data);
+        connection.worker.postData(data);
         QCOMPARE(connection.worker.bytesToWrite(), data.size());
     } while (QTest::qWaitFor(passedOn, 200) && ++writes < 1000);
     QVERIFY(!passedOn());

@@ -8,6 +8,7 @@
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "PostedWrites.h"
 
 class QTcpSocket;
 class QThread;
@@ -61,7 +62,8 @@ public:
 
     bool isConnected() const;
 
-    qint64 bytesToWrite() const { return _bytesToWrite; }
+    void postData(const QByteArray& data) { _posted.post(this, data); }
+    qint64 bytesToWrite() const { return _posted.bytes() + _bytesToWrite; }
 
 signals:
     void connected();
@@ -88,6 +90,7 @@ private:
     QTcpSocket* _socket = nullptr;
     std::atomic<bool> _isConnected{false};
     std::atomic<qint64> _bytesToWrite{0};
+    PostedWrites _posted;
     std::atomic<bool> _errorEmitted{false};
 };
 

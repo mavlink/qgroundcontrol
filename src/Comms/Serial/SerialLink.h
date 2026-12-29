@@ -7,6 +7,7 @@
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "PostedWrites.h"
 #include "SerialPortManager.h"
 
 class QThread;
@@ -176,7 +177,8 @@ public:
     bool isConnected() const;
     const QSerialPort* port() const { return _port; }
 
-    qint64 bytesToWrite() const { return _bytesToWrite; }
+    void postData(const QByteArray& data) { _posted.post(this, data); }
+    qint64 bytesToWrite() const { return _posted.bytes() + _bytesToWrite; }
 
 signals:
     void connected();
@@ -209,6 +211,7 @@ private:
     QSerialPort* _port = nullptr;
     std::atomic<bool> _isConnected{false};
     std::atomic<qint64> _bytesToWrite{0};
+    PostedWrites _posted;
     bool _errorEmitted = false;
 };
 

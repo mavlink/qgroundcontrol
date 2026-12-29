@@ -17,5 +17,6 @@ target_sources(
         FILE_SET HEADERS
         FILES
             DataRateTracker.h
+            PostedWrites.h
             ReadTimestamp.h
 )

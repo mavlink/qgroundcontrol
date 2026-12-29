@@ -354,7 +354,9 @@ void TCPLink::_onDataSent(const QByteArray& data)
 
 void TCPLink::_writeBytes(const QByteArray& bytes)
 {
-    (void) QMetaObject::invokeMethod(_worker, "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
+    if (_worker) {
+        _worker->postData(bytes);
+    }
 }
 
 bool TCPLink::isSecureConnection() const

@@ -75,18 +75,6 @@ void BluetoothWorker::disconnectLink()
     onDisconnectLink();
 }
 
-void BluetoothWorker::postData(const QByteArray& data)
-{
-    _postedBytes += data.size();
-    (void) QMetaObject::invokeMethod(
-        this,
-        [this, data] {
-            writeData(data);
-            _postedBytes -= data.size();
-        },
-        Qt::QueuedConnection);
-}
-
 void BluetoothWorker::writeData(const QByteArray& data)
 {
     if (data.isEmpty()) {

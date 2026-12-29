@@ -153,13 +153,14 @@ void SerialWorkerTest::_reportsUnsentBytes()
 
     // More than the terminal holds, so most of it waits until the device takes it.
     const QByteArray data(256 * 1024, 'x');
-    worker.writeData(data);
+    worker.postData(data);
     QCOMPARE(worker.bytesToWrite(), data.size());
     qsizetype taken = 0;
     QTRY_VERIFY_WITH_TIMEOUT((taken += terminal.readAvailable().size()) == data.size(), TestTimeout::longMs());
     QTRY_COMPARE_WITH_TIMEOUT(worker.bytesToWrite(), 0, TestTimeout::mediumMs());
 
     worker.writeData(data);
+    QCOMPARE(worker.bytesToWrite(), data.size());
     worker.disconnectFromPort();
     QCOMPARE(worker.bytesToWrite(), 0);
 }

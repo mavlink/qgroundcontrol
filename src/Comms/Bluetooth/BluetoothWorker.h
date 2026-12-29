@@ -8,6 +8,7 @@
 #include <QtCore/QTimer>
 
 #include "BluetoothConfiguration.h"
+#include "PostedWrites.h"
 
 /// Runs one connection. Its owner decides whether to connect again after disconnected().
 class BluetoothWorker : public QObject
@@ -21,10 +22,10 @@ public:
     bool isConnected() const;
 
     /// Runs writeData() on the worker's thread. Thread safe.
-    void postData(const QByteArray& data);
+    void postData(const QByteArray& data) { _posted.post(this, data); }
 
     /// Data posted or accepted but not yet passed on to the device. Thread safe.
-    qint64 bytesToWrite() const { return _postedBytes + _bytesToWrite; }
+    qint64 bytesToWrite() const { return _posted.bytes() + _bytesToWrite; }
 
     static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
@@ -77,8 +78,7 @@ protected:
     std::atomic<bool> _intentionalDisconnect{false};
     std::atomic<bool> _connected{false};
     std::atomic<qint64> _bytesToWrite{0};
-    /// Counted from the call to postData(), so that the sender of a burst sees what it sent before.
-    std::atomic<qint64> _postedBytes{0};
+    PostedWrites _posted;
 
     static constexpr int SERVICE_DISCOVERY_TIMEOUT_MS = 30000;
 };
