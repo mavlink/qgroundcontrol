@@ -2,19 +2,25 @@
 
 #include <algorithm>
 
+#include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "AppSettings.h"
 #include "Fact.h"
+#include "FileFixtures.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "LogManager.h"
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
 #include "QGCFileDialogController.h"
+#include "SettingsManager.h"
 #include "Vehicle.h"
 
 UT_REGISTER_TEST(ParameterDiffDialogUITest)
@@ -93,6 +99,34 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                         QVERIFY_NO_FAILURE(clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton")));
 
                         QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("parameterEditor_toolsButton")), "Parameter editor Tools button never appeared");
+
+                        // -------------------------------------------------------------------------
+                        // Case: the save dialog of mobile builds lists the files of each type
+                        // -------------------------------------------------------------------------
+                        {
+                            const QDir folder(SettingsManager::instance()->appSettings()->parameterSavePath());
+                            const QStringList fileNames{QStringLiteral("ParameterDiffDialogUITest.params"), QStringLiteral("ParameterDiffDialogUITest.param")};
+                            const auto removeFiles = qScopeGuard([&] {
+                                for (const QString& fileName : fileNames) {
+                                    QFile::remove(folder.filePath(fileName));
+                                }
+                            });
+                            for (const QString& fileName : fileNames) {
+                                QVERIFY(TestFixtures::writeFile(folder.filePath(fileName), QByteArrayLiteral("#")));
+                            }
+
+                            QQuickItem* const fileDialog = findItem(_rootItem, QStringLiteral("parameterEditor_fileDialog"));
+                            QVERIFY(fileDialog);
+                            QVERIFY(fileDialog->setProperty("_mobileDlg", true));
+                            QVERIFY2(clickButton(QStringLiteral("parameterEditor_toolsButton")), "Failed to click Tools button");
+                            QVERIFY2(clickButton(QStringLiteral("parameterEditor_toolSaveToFile")), "Failed to click Save to file menu item");
+                            QVERIFY2(waitForDialog(QStringLiteral("Save Parameters")), "Save Parameters dialog never appeared");
+                            for (const QString& fileName : fileNames) {
+                                QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("fileDialog_saveFile_") + fileName), qPrintable(fileName));
+                            }
+                            QVERIFY(rejectDialog());
+                            QVERIFY(fileDialog->setProperty("_mobileDlg", false));
+                        }
 
                         // -------------------------------------------------------------------------
                         // Case: all parameters already match the vehicle (MP format)

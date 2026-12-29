@@ -310,10 +310,11 @@ Item {
 
                 Repeater {
                     id:     saveFileRepeater
-                    model:  QGCFileDialogController.getFiles(folder, [ _rgExtensions ])
+                    model:  QGCFileDialogController.getFiles(folder, _rgExtensions)
 
                     FileButton {
                         id:             saveFileButton
+                        objectName:     "fileDialog_saveFile_" + modelData
                         anchors.left:   parent.left
                         anchors.right:  parent.right
                         text:           modelData
@@ -340,7 +341,7 @@ Item {
                                 text:           qsTr("Delete")
                                 onTriggered: {
                                     QGCFileDialogController.deleteFile(saveHamburgerMenu.fileToDelete)
-                                    saveFileRepeater.model = QGCFileDialogController.getFiles(folder, [ _rgExtensions ])
+                                    saveFileRepeater.model = QGCFileDialogController.getFiles(folder, _rgExtensions)
                                 }
                             }
                         }
