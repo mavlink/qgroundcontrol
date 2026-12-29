@@ -1,12 +1,14 @@
 #include "QGCCameraManagerTest.h"
 
+#include <chrono>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "CameraMetaData.h"
-#include "Fixtures/RAIIFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "QGCCameraManager.h"
@@ -37,8 +39,7 @@ void QGCCameraManagerTest::_testCameraList()
 /// (CI ASan job). Without ASan the test exercises the path but may pass silently.
 void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
 {
-    TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
+    auto& clock = useManualClock(ClockTarget::Commands);
 
     // Enable camera manager debug logging: the failure handlers log CameraStruct
     // fields, widening the use-after-free reads for ASan to catch. Scoped so the
@@ -65,7 +66,16 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
     QVERIFY(cameraManager);
 
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->findCameraStruct(MAV_COMP_ID_CAMERA) != nullptr, TestTimeout::longMs());
-    QTRY_VERIFY_WITH_TIMEOUT(vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
+    // The same heartbeat can queue a gimbal probe ahead of CAMERA_INFORMATION.
+    QTRY_COMPARE_WITH_TIMEOUT(mockLink()->receivedMavCommandCount(MAV_CMD_REQUEST_MESSAGE, MAV_COMP_ID_CAMERA), 1, TestTimeout::mediumMs());
+    const auto cameraRequests = [this] { return mockLink()->receivedRequestMessageCount(MAV_COMP_ID_CAMERA, MAVLINK_MSG_ID_CAMERA_INFORMATION); };
+    if (!cameraRequests()) {
+        expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries: .*GIMBAL_MANAGER_INFORMATION"));
+        QVERIFY(TestFixtures::expireAckWindows(clock, *mockLink(), MAV_CMD_REQUEST_MESSAGE, MavCommandQueue::kMaxRetryCount, MAV_COMP_ID_CAMERA));
+        verifyExpectedLogMessage();
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(cameraRequests(), 1, TestTimeout::mediumMs());
+    QVERIFY(vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE));
 
     // Mimic the lost-camera cleanup in _checkForLostCameras() while the camera info
     // request is still pending in the MavCommandQueue.
@@ -77,7 +87,10 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
     // handler dereferenced the freed CameraStruct (issue #13251 crash 1) — detected
     // by the CI ASan job. With the fix, the handler resolves the compId via the
     // manager-owned request context, finds the camera gone, and bails out.
-    QTRY_VERIFY_WITH_TIMEOUT(!vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries: .*CAMERA_INFORMATION"));
+    QVERIFY(TestFixtures::expireAckWindows(clock, *mockLink(), MavCommandQueue::kMaxRetryCount, cameraRequests));
+    verifyExpectedLogMessage();
+    QVERIFY(!vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE));
 }
 
 void QGCCameraManagerTest::_addCamera(uint8_t compId, const char* model)
@@ -149,9 +162,9 @@ void QGCCameraManagerTest::_testStepStreamWithoutCamera()
     MavlinkCameraControlInterface* const camera = cameraManager->currentCameraInstance();
     QVERIFY(qobject_cast<SimulatedCameraControl*>(camera));
 
+    auto& clock = useManualClock(ClockTarget::CameraSteps);
     for (const int direction : {1, -1}) {
-        // Steps that follow each other sooner are ignored
-        QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->_lastCameraChange.elapsed(), 1000, TestTimeout::mediumMs());
+        QVERIFY(clock.advanceBy(std::chrono::milliseconds(1001)));
         cameraManager->_stepStream(direction);
         QCOMPARE(camera->currentStream(), 0);
     }
@@ -159,8 +172,8 @@ void QGCCameraManagerTest::_testStepStreamWithoutCamera()
 
 void QGCCameraManagerTest::_testStepStreamCyclesSelectableStreams()
 {
-    // Nothing answers what the vehicle asks of the camera.
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
+    // The simulated camera leaves commands unanswered. Keep them on the same clock as the joystick steps.
+    auto& clock = useManualClock(ClockTarget::Commands);
 
     QGCCameraManager* const cameraManager = vehicle()->cameraManager();
     QVERIFY(cameraManager);
@@ -177,15 +190,22 @@ void QGCCameraManagerTest::_testStepStreamCyclesSelectableStreams()
         info.stream_id = i + 1;
         info.count = std::size(types);
         info.type = types[i];
+        if (i == 0) {
+            info.flags = VIDEO_STREAM_STATUS_FLAGS_RUNNING;
+        }
         (void) qstrncpy(info.uri, "rtsp://127.0.0.1/stream", sizeof(info.uri));
         camera->handleVideoStreamInformation(info);
     }
     QCOMPARE(camera->streams()->count(), 3);
     QCOMPARE(camera->selectableStreams().size(), 2);
 
+    useManualClock(ClockTarget::CameraSteps);
     for (const auto& [direction, stream] : {std::pair{-1, 1}, std::pair{1, 0}}) {
-        // Steps that follow each other sooner are ignored
-        QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->_lastCameraChange.elapsed(), 1000, TestTimeout::mediumMs());
+        const int previous = camera->currentStream();
+        QVERIFY(clock.advanceBy(std::chrono::seconds(1)));
+        cameraManager->_stepStream(direction);
+        QCOMPARE(camera->currentStream(), previous);
+        QVERIFY(clock.advanceBy(std::chrono::milliseconds(1)));
         cameraManager->_stepStream(direction);
         QCOMPARE(camera->currentStream(), stream);
     }

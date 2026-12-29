@@ -95,6 +95,7 @@ protected:
     {
         Parameters,
         Commands,
+        CameraSteps,
     };
 
     /// Share one clock among the selected controllers of this vehicle. Before connecting, this applies to the

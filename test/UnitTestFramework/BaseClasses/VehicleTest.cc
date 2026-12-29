@@ -12,6 +12,7 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
+#include "QGCCameraManager.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
 #include "QmlObjectListModel.h"
@@ -99,6 +100,10 @@ ManualScheduler& VehicleTest::useManualClock(ClockTarget target)
             break;
         case ClockTarget::Commands:
             vehicle->_mavCmdQueue->setScheduler(*clock);
+            break;
+        case ClockTarget::CameraSteps:
+            QVERIFY(vehicle->cameraManager());
+            vehicle->cameraManager()->setStepScheduler(*clock);
             break;
         }
     };
