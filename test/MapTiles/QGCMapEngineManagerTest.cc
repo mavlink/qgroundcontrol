@@ -485,17 +485,21 @@ void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
 void QGCMapEngineManagerTest::_importDuringADownload_data()
 {
     QTest::addColumn<bool>("replace");
+    QTest::addColumn<bool>("usable");
 
-    QTest::newRow("sets added: the download goes on") << false;
-    QTest::newRow("sets replaced: the download ends") << true;
+    QTest::newRow("sets added: the download goes on") << false << true;
+    QTest::newRow("sets replaced: the download ends") << true << true;
+    QTest::newRow("replacement refused: the download is resumed") << true << false;
 }
 
 void QGCMapEngineManagerTest::_importDuringADownload()
 {
     QFETCH(bool, replace);
+    QFETCH(bool, usable);
+    const bool replaced = replace && usable;
 
     const QString path = tempFilePath(QStringLiteral("During Download.mbtiles"));
-    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
+    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(usable ? MBTilesTestFile::imageHex() : QStringLiteral("00"))));
     getQGCMapEngine()->ensureInitialized();
     const std::unique_ptr<QGCCachedTileSet> created(createTerrainTileSet(36.04));
     QVERIFY(created);
@@ -528,21 +532,32 @@ void QGCMapEngineManagerTest::_importDuringADownload()
     QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
 
     const QSignalSpy changed(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
+    // The import aborts the replies so far, unless it only adds sets
+    const qsizetype abortedReplies = replace ? server.replies.size() : 0;
+    if (!usable) {
+        expectLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg, QRegularExpression(QStringLiteral("error:")));
+    }
     QVERIFY(manager.setProperty("importReplace", replace));
     QVERIFY(manager.importSets(path));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
-    QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
-    QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("During Download")), TestTimeout::mediumMs());
+    if (usable) {
+        QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+        QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("During Download")), TestTimeout::mediumMs());
+    } else {
+        verifyExpectedLogMessage();
+    }
 
     // A replacement removes the previous maps, even those absent from this MBTiles file.
-    QCOMPARE(changed.contains({QStringLiteral("Mapbox Streets")}), replace);
-    QCOMPARE(listed->downloading(), !replace);
-    QCOMPARE(listedTileSet(manager, setID) == listed.data(), !replace);
-    if (replace) {
+    QCOMPARE(changed.contains({QStringLiteral("Mapbox Streets")}), replaced);
+    QCOMPARE(listed->downloading(), !replaced);
+    QCOMPARE(listedTileSet(manager, setID) == listed.data(), !replaced);
+    if (replaced) {
         delete listed.data();  // no longer listed, so nothing else does
         return;
     }
-    for (CannedNetworkReply* const reply : std::as_const(server.replies)) {
+    QTRY_VERIFY_WITH_TIMEOUT(server.replies.size() > abortedReplies, TestTimeout::mediumMs());
+    const QList<CannedNetworkReply*> replies = server.replies.sliced(abortedReplies);
+    for (CannedNetworkReply* const reply : replies) {
         reply->finishNormally();
     }
     QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());

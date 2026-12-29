@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtCore/QSet>
 #include <QtCore/QSizeF>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -227,6 +229,8 @@ private:
     /// Queues the task of an import or export. The action ends with an error if it cannot be queued, or fails
     bool _startAction(QGCMapTask* task);
     void _endActionWithError(const QString& message);
+    /// For an import that failed, and so left the tile sets in place
+    void _resumeDownloadsStoppedForImport();
     /// @param replaced true if the imported sets took the place of all others, false if they were added
     void _importCompleted(bool replaced, const QSet<int>& importedTypes);
 
@@ -248,6 +252,7 @@ private:
     QString _errorMessage;
     bool _fetchElevation = true;
     bool _importReplace = false;
+    QList<QPointer<QGCCachedTileSet>> _downloadsStoppedForImport;
     QNetworkAccessManager* _tileSetNetworkManager = nullptr;  ///< Test seam, see setTileSetNetworkManagerForTest
 
     static constexpr const char* kQmlOfflineMapKeyName = "QGCOfflineMap";

@@ -1,5 +1,7 @@
 #include "QGCMapEngineManager.h"
 
+#include <utility>
+
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
@@ -636,7 +638,9 @@ bool QGCMapEngineManager::_startImport(const QString& path, const std::shared_pt
     if (replace) {
         // The sets go, and an imported one can get the id that a download would go on saving its tiles under
         for (int i = 0; i < _tileSets->count(); i++) {
-            if (QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i))) {
+            QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
+            if (set && set->downloading()) {
+                _downloadsStoppedForImport.append(set);
                 set->cancelDownloadTask();
             }
         }
@@ -674,6 +678,17 @@ void QGCMapEngineManager::_endActionWithError(const QString& message)
 {
     setErrorMessage(message);
     setImportAction(ImportAction::ActionDone);
+    _resumeDownloadsStoppedForImport();
+}
+
+void QGCMapEngineManager::_resumeDownloadsStoppedForImport()
+{
+    const QList<QPointer<QGCCachedTileSet>> stopped = std::exchange(_downloadsStoppedForImport, {});
+    for (const QPointer<QGCCachedTileSet>& set : stopped) {
+        if (set && !set->deleting()) {
+            set->resumeDownloadTask();
+        }
+    }
 }
 
 void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& setNames)
@@ -697,6 +712,7 @@ void QGCMapEngineManager::_actionCompleted()
 void QGCMapEngineManager::_importCompleted(bool replaced, const QSet<int>& importedTypes)
 {
     setImportAction(ImportAction::ActionDone);
+    _downloadsStoppedForImport.clear();
 
     if (replaced) {
         _reloadTileSets();
@@ -716,6 +732,7 @@ void QGCMapEngineManager::_actionFailed(QGCMapTask::TaskType type, const QString
 {
     taskError(type, error);
     setImportAction(ImportAction::ActionDone);
+    _resumeDownloadsStoppedForImport();
 }
 
 QString QGCMapEngineManager::getUniqueName() const
