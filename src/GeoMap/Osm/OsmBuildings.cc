@@ -122,8 +122,9 @@ void OsmBuildings::_updateTiles()
         }
     }
 
+    const QList<BuildingTile> buildingTiles = BuildingTile::fromFootprints(footprints);
     QVariantList tiles;
-    for (const BuildingTile& tile : BuildingTile::fromFootprints(footprints)) {
+    for (const BuildingTile& tile : buildingTiles) {
         tiles.append(QVariant::fromValue(tile));
     }
     qCDebug(OsmBuildingsLog) << footprints.size() << "buildings in" << tiles.size() << "tiles";

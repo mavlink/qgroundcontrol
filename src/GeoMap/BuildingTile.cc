@@ -43,8 +43,8 @@ QList<BuildingTile> BuildingTile::fromFootprints(const QList<BuildingFootprint>&
             continue;
         }
         const TileMath::TileKey key = TileMath::tileForWorld(TileMath::geoToWorld(footprint.outline.first()), kZoom);
-        auto index = tileIndexes.constFind(key);
-        if (index == tileIndexes.constEnd()) {
+        auto index = tileIndexes.find(key);
+        if (index == tileIndexes.end()) {
             const double halfSpan = TileMath::tileSpanAtZoom(kZoom) / 2.0;
             BuildingTile tile;
             tile._anchor = TileMath::worldToGeo(TileMath::tileMinCorner(key) + QPointF(halfSpan, halfSpan));
@@ -89,7 +89,7 @@ void BuildingTile::_add(const BuildingFootprint& footprint)
     }
 
     QList<Vertex> vertices;
-    vertices.reserve(static_cast<qsizetype>(roofIndices.size() + (points.size() * 6)));
+    vertices.reserve(static_cast<qsizetype>(roofIndices.size()) + (static_cast<qsizetype>(points.size()) * 6));
     const float roofZ = static_cast<float>(footprint.height);
 
     for (size_t i = 0; i + 2 < roofIndices.size(); i += 3) {
