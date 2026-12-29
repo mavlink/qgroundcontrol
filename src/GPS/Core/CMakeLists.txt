@@ -45,6 +45,7 @@ target_link_libraries(
         QGCWire
     PRIVATE
         GeographicLib::GeographicLib
+        QGCCoordinateUnits
         QGCLoggingCategory
         QGCNetworkClient
 )

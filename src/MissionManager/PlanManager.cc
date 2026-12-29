@@ -4,6 +4,7 @@
 #include <limits>
 
 #include "AppMessages.h"
+#include "CoordinateUnits.h"
 #include "FirmwarePlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
@@ -27,7 +28,7 @@ int32_t missionItemIntXYFromParam(MAV_CMD command, MAV_FRAME frame, double param
         }
         return static_cast<int32_t>(std::lround(param * ACTUATOR_SET_INT_SCALE));
     }
-    return static_cast<int32_t>(frame == MAV_FRAME_MISSION ? param : param * 1e7);
+    return frame == MAV_FRAME_MISSION ? static_cast<int32_t>(param) : CoordinateUnits::truncatedDegreesToE7(param);
 }
 
 double missionItemIntXYToParam(MAV_CMD command, MAV_FRAME frame, int32_t value)
@@ -39,7 +40,7 @@ double missionItemIntXYToParam(MAV_CMD command, MAV_FRAME frame, int32_t value)
         }
         return value / ACTUATOR_SET_INT_SCALE;
     }
-    return frame == MAV_FRAME_MISSION ? static_cast<double>(value) : static_cast<double>(value) * 1e-7;
+    return frame == MAV_FRAME_MISSION ? static_cast<double>(value) : CoordinateUnits::degreesFromE7(value);
 }
 
 }  // namespace

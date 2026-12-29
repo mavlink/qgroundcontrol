@@ -11,6 +11,7 @@
 #include "AutoPilotPlugin.h"
 #include "BatteryFactGroupListModel.h"
 #include "ComponentInformationManager.h"
+#include "CoordinateUnits.h"
 #include "EscStatusFactGroupListModel.h"
 #include "FTPManager.h"
 #include "FirmwarePlugin.h"
@@ -880,13 +881,14 @@ void Vehicle::_handleGpsRawInt(mavlink_message_t& message)
 
     if (gpsRawInt.fix_type >= GPS_FIX_TYPE_3D_FIX) {
         if (!_globalPositionIntMessageAvailable) {
-            QGeoCoordinate newPosition(gpsRawInt.lat / (double) 1E7, gpsRawInt.lon / (double) 1E7, gpsRawInt.alt / 1000.0);
+            QGeoCoordinate newPosition(
+                CoordinateUnits::degreesFromE7(gpsRawInt.lat), CoordinateUnits::degreesFromE7(gpsRawInt.lon), CoordinateUnits::metersFromMillimeters(gpsRawInt.alt));
             if (newPosition != _coordinate) {
                 _coordinate = newPosition;
                 emit coordinateChanged(_coordinate);
             }
             if (!_altitudeMessageAvailable) {
-                _altitudeAMSLFact.setRawValue(gpsRawInt.alt / 1000.0);
+                _altitudeAMSLFact.setRawValue(CoordinateUnits::metersFromMillimeters(gpsRawInt.alt));
             }
         }
     }
@@ -903,8 +905,8 @@ void Vehicle::_handleGlobalPositionInt(mavlink_message_t& message)
     mavlink_msg_global_position_int_decode(&message, &globalPositionInt);
 
     if (!_altitudeMessageAvailable) {
-        _altitudeRelativeFact.setRawValue(globalPositionInt.relative_alt / 1000.0);
-        _altitudeAMSLFact.setRawValue(globalPositionInt.alt / 1000.0);
+        _altitudeRelativeFact.setRawValue(CoordinateUnits::metersFromMillimeters(globalPositionInt.relative_alt));
+        _altitudeAMSLFact.setRawValue(CoordinateUnits::metersFromMillimeters(globalPositionInt.alt));
     }
 
     // ArduPilot sends bogus GLOBAL_POSITION_INT messages with lat/lat 0/0 even when it has no gps signal
@@ -914,7 +916,8 @@ void Vehicle::_handleGlobalPositionInt(mavlink_message_t& message)
     }
 
     _globalPositionIntMessageAvailable = true;
-    QGeoCoordinate newPosition(globalPositionInt.lat / (double) 1E7, globalPositionInt.lon / (double) 1E7, globalPositionInt.alt / 1000.0);
+    QGeoCoordinate newPosition(CoordinateUnits::degreesFromE7(globalPositionInt.lat), CoordinateUnits::degreesFromE7(globalPositionInt.lon),
+                               CoordinateUnits::metersFromMillimeters(globalPositionInt.alt));
     if (newPosition != _coordinate) {
         _coordinate = newPosition;
         emit coordinateChanged(_coordinate);
@@ -954,7 +957,7 @@ void Vehicle::_handleHighLatency(mavlink_message_t& message)
         const double latitude;
         const double longitude;
         const double altitude;
-    } coordinate{highLatency.latitude / (double) 1E7, highLatency.longitude / (double) 1E7, static_cast<double>(highLatency.altitude_amsl)};
+    } coordinate{CoordinateUnits::degreesFromE7(highLatency.latitude), CoordinateUnits::degreesFromE7(highLatency.longitude), static_cast<double>(highLatency.altitude_amsl)};
 
     _coordinate.setLatitude(coordinate.latitude);
     _coordinate.setLongitude(coordinate.longitude);
@@ -1012,8 +1015,8 @@ void Vehicle::_handleHighLatency2(mavlink_message_t& message)
         }
     }
 
-    _coordinate.setLatitude(highLatency2.latitude / (double) 1E7);
-    _coordinate.setLongitude(highLatency2.longitude / (double) 1E7);
+    _coordinate.setLatitude(CoordinateUnits::degreesFromE7(highLatency2.latitude));
+    _coordinate.setLongitude(CoordinateUnits::degreesFromE7(highLatency2.longitude));
     _coordinate.setAltitude(highLatency2.altitude);
     emit coordinateChanged(_coordinate);
 
@@ -1250,7 +1253,8 @@ void Vehicle::_handleHomePosition(mavlink_message_t& message)
 
     mavlink_msg_home_position_decode(&message, &homePos);
 
-    QGeoCoordinate newHomePosition(homePos.latitude / 10000000.0, homePos.longitude / 10000000.0, homePos.altitude / 1000.0);
+    QGeoCoordinate newHomePosition(
+        CoordinateUnits::degreesFromE7(homePos.latitude), CoordinateUnits::degreesFromE7(homePos.longitude), CoordinateUnits::metersFromMillimeters(homePos.altitude));
     _setHomePosition(newHomePosition);
 }
 

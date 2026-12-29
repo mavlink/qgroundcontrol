@@ -29,6 +29,7 @@ find_package(Qt6 ${_qgc_qt_minimum_version} REQUIRED COMPONENTS ${_qgc_qt_compon
 # The GPS CMakeLists name these utility targets and rely on the application build to define them.
 foreach(
     directory
+    Utilities/Geo/Units
     Utilities/Logging/Category
     Utilities/Math
     Utilities/Timing

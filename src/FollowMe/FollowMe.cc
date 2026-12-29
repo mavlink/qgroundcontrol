@@ -4,9 +4,9 @@
 #include <QtPositioning/QGeoPositionInfo>
 
 #include "AppSettings.h"
+#include "CoordinateUnits.h"
 #include "FirmwarePlugin.h"
 #include "GPSManager.h"
-#include "GPSProtocolMath.h"
 #include "MAVLinkEnums.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
@@ -123,8 +123,8 @@ void FollowMe::_sendGCSMotionReport()
     GCSMotionReport motionReport{};
     uint8_t estimationCapabilities = FOLLOW_TARGET_CAP_FLAGS_POS;
 
-    motionReport.lat_int = GPSProtocolMath::degreesToE7(gcsCoordinate.latitude());
-    motionReport.lon_int = GPSProtocolMath::degreesToE7(gcsCoordinate.longitude());
+    motionReport.lat_int = CoordinateUnits::degreesToE7(gcsCoordinate.latitude());
+    motionReport.lon_int = CoordinateUnits::degreesToE7(gcsCoordinate.longitude());
     const auto altitudeMsl = observation->altitudeMslMeters();
 
     // Two antennas show where the ground station faces, also while it stands still or moves sideways.

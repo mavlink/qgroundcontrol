@@ -7,7 +7,7 @@
 #include <span>
 #include <tuple>
 
-#include "GPSProtocolMath.h"
+#include "CoordinateUnits.h"
 #include "UBX/UBXFrame.h"
 #include "WireFields.h"
 
@@ -439,7 +439,7 @@ inline constexpr float DOP_PER_UNIT = 0.01f;
 /// uninitialised solution and are reported as unavailable (NaN).
 [[nodiscard]] inline double coordinateDegrees(int32_t value, int64_t limitDegrees)
 {
-    return std::llabs(value) <= limitDegrees * 10'000'000 ? GPSProtocolMath::degreesFromE7(value) : std::numeric_limits<double>::quiet_NaN();
+    return std::llabs(value) <= limitDegrees * 10'000'000 ? CoordinateUnits::degreesFromE7(value) : std::numeric_limits<double>::quiet_NaN();
 }
 
 [[nodiscard]] inline double latitudeDegrees(int32_t value)

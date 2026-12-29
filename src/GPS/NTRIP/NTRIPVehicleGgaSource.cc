@@ -3,7 +3,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QPointer>
 
-#include "GPSProtocolMath.h"
+#include "CoordinateUnits.h"
 #include "GPSSourceHealth.h"
 #include "LinkInterface.h"
 #include "MAVLinkLib.h"
@@ -155,7 +155,7 @@ void NTRIPVehicleGgaSource::setVehicle(Vehicle* vehicle)
         }
         _estimate = EstimateReport{
             .coordinate =
-                QGeoCoordinate(GPSProtocolMath::degreesFromE7(position.lat), GPSProtocolMath::degreesFromE7(position.lon), GPSProtocolMath::metersFromMillimeters(position.alt)),
+                QGeoCoordinate(CoordinateUnits::degreesFromE7(position.lat), CoordinateUnits::degreesFromE7(position.lon), CoordinateUnits::metersFromMillimeters(position.alt)),
             .receivedAtUs = _scheduler->nowUs()};
     });
 }
