@@ -3,6 +3,8 @@ target_sources(
     PRIVATE
         AllocationTrackerTest.cc
         SignalEmitter.h
+        SuiteWarningProbe.cc
+        SuiteWarningProbe.h
 )
 
 # File-scope `using namespace TestFixtures;` would leak into later sources of a unity unit.
@@ -27,22 +29,30 @@ add_qgc_test_suites(
 )
 add_qgc_test_suites(UnitTestAsyncHelpersTest LABELS Unit Utilities)
 
-# A warning before the first test fails the run, though the suite itself passes: QGC_LOG_LEVEL warns of a level it
-# doesn't know. The other properties are those of the suite.
-add_test(
-    NAME UnitTestStartupWarning
-    COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:UnitTestLogExpectationTest --allow-multiple
-    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-)
-foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
-    get_test_property(UnitTestLogExpectationTest ${_property} _value)
-    if(NOT _value STREQUAL "NOTFOUND")
-        set_tests_properties(UnitTestStartupWarning PROPERTIES ${_property} "${_value}")
-    endif()
-endforeach()
+# Add test <name>, which passes when a run of <suite> fails with output that matches <regex>. The other properties are
+# those of UnitTestLogExpectationTest.
+function(_qgc_add_expected_suite_failure name suite regex)
+    add_test(
+        NAME ${name}
+        COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:${suite} --allow-multiple
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
+        get_test_property(UnitTestLogExpectationTest ${_property} _value)
+        if(NOT _value STREQUAL "NOTFOUND")
+            set_tests_properties(${name} PROPERTIES ${_property} "${_value}")
+        endif()
+    endforeach()
+    set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
+endfunction()
+
+# QGC_LOG_LEVEL warns of a level it doesn't know, before the first test
+_qgc_add_expected_suite_failure(UnitTestStartupWarning UnitTestLogExpectationTest "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level")
 set_property(
     TEST UnitTestStartupWarning
     APPEND
     PROPERTY ENVIRONMENT "QGC_LOG_LEVEL=unknown"
 )
-set_tests_properties(UnitTestStartupWarning PROPERTIES PASS_REGULAR_EXPRESSION "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level")
+_qgc_add_expected_suite_failure(
+    UnitTestSuiteWarning SuiteWarningProbe "FAIL!  : SuiteWarningProbe::cleanupTestCase\\(\\) Unexpected log messages.*from initTestCase.*from cleanupTestCase"
+)

@@ -347,34 +347,33 @@ void UnitTestBase::cleanup()
         QFAIL(qPrintable(detail));
     }
 
-    const auto isIgnored = [this](const TestLogMessage& message) {
-        for (const auto& entry : std::as_const(_expectedLogMessages->ignored)) {
-            if (entry.matches(message)) {
-                return true;
-            }
-        }
-        return false;
-    };
-
     const QList<TestLogMessage> allMsgs = capturedLogMessages();
     QString strictDetails;
     for (qsizetype i = 0; i < allMsgs.size(); ++i) {
-        const TestLogMessage& m = allMsgs[i];
-        if (_expectedLogMessages->consumedMessageIndices.contains(i) || isIgnored(m)) {
-            continue;
+        if (!_expectedLogMessages->consumedMessageIndices.contains(i)) {
+            strictDetails += describeUnlessIgnored(allMsgs[i]);
         }
-        const char* lvl = (m.type == QtDebugMsg) ? "debug"
-            : (m.type == QtWarningMsg)           ? "warning"
-            : (m.type == QtInfoMsg)              ? "info"
-            : (m.type == QtCriticalMsg)
-            ? "critical"
-            : "other";
-        strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message) + m.stack;
     }
 
     if (!strictDetails.isEmpty()) {
         QFAIL(qPrintable(QStringLiteral("Unexpected log messages (strict mode):\n%1").arg(strictDetails)));
     }
+}
+
+QString UnitTestBase::describeUnlessIgnored(const TestLogMessage& message) const
+{
+    for (const auto& entry : std::as_const(_expectedLogMessages->ignored)) {
+        if (entry.matches(message)) {
+            return {};
+        }
+    }
+    const char* lvl = (message.type == QtDebugMsg) ? "debug"
+        : (message.type == QtWarningMsg)           ? "warning"
+        : (message.type == QtInfoMsg)              ? "info"
+        : (message.type == QtCriticalMsg)
+        ? "critical"
+        : "other";
+    return QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), message.category, message.message) + message.stack;
 }
 
 QString UnitTestBase::tempDirPath()

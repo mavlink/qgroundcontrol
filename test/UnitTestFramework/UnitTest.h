@@ -168,7 +168,9 @@ protected slots:
     /// Called once before any test functions run (per test class)
     virtual void initTestCase();
 
-    /// Called once after all test functions complete (per test class)
+    /// Called once after all test functions complete (per test class). Fails on the warnings that initTestCase(),
+    /// cleanupTestCase() and the code between test functions logged, but for those the last test function ignored:
+    /// overrides call it last.
     virtual void cleanupTestCase();
 
     /// Called before each test function
