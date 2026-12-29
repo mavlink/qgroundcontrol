@@ -396,21 +396,47 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
     worker.wait(TestTimeout::mediumMs());
 }
 
+void QGCCacheWorkerTest::_createCacheWithRetiredTileSet(const QString& path, const QString& setName)
+{
+    QGCTileCacheDatabase db(path);
+    QVERIFY(db.init());
+    QVERIFY(db.connectDB());
+    QSqlQuery query(db.database());
+    QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
+    query.addBindValue(setName);
+    query.addBindValue(UrlFactory::kRetiredCacheIds.front());
+    QVERIFY(query.exec());
+}
+
+void QGCCacheWorkerTest::_testRefusedImportNamesTheSetsLeftOut()
+{
+    const QString importPath = tempFilePath("import.db");
+    const QString setName = QStringLiteral("Field Elevation");
+    QVERIFY_NO_FAILURE(_createCacheWithRetiredTileSet(importPath, setName));
+
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(tempFilePath("cache.db"));
+    QVERIFY(_startWorker(worker));
+
+    QStringList setsLeftOut;
+    QString error;
+    QGCImportTileTask* const task = new QGCImportTileTask(importPath, true /* replace */);
+    connect(task, &QGCImportTileTask::tilesLeftOut, this, [&setsLeftOut](quint64, const QStringList& names) { setsLeftOut = names; }, Qt::QueuedConnection);
+    connect(task, &QGCMapTask::error, this, [&error](QGCMapTask::TaskType, const QString& message) { error = message; }, Qt::QueuedConnection);
+    QVERIFY(worker.enqueueTask(task));
+    QTRY_VERIFY_WITH_TIMEOUT(!error.isEmpty(), TestTimeout::mediumMs());
+    QVERIFY2(error.contains(QStringLiteral("no compatible map tiles")), qPrintable(error));
+    QCOMPARE(setsLeftOut, QStringList{setName});
+
+    worker.stop();
+    worker.wait(TestTimeout::mediumMs());
+}
+
 void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
 {
     const QString path = tempFilePath("retired.db");
     const QString setName = QStringLiteral("Field Elevation");
-    {
-        // A cache from a build that still had the provider
-        QGCTileCacheDatabase db(path);
-        QVERIFY(db.init());
-        QVERIFY(db.connectDB());
-        QSqlQuery query(db.database());
-        QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
-        query.addBindValue(setName);
-        query.addBindValue(UrlFactory::kRetiredCacheIds.front());
-        QVERIFY(query.exec());
-    }
+    QVERIFY_NO_FAILURE(_createCacheWithRetiredTileSet(path, setName));
 
     QGCCacheWorker worker;
     worker.setDatabaseFile(path);

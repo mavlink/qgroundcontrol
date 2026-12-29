@@ -497,6 +497,11 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     _dbValid = _database->isValid();
     _releasePending = true;
 
+    // Also for a refused file, which can hold nothing else
+    if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
+        task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
+    }
+
     if (!result.success) {
         task->setError(result.errorString);
         return;
@@ -513,9 +518,6 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
         _database->deleteBingNoTileTiles();
     }
 
-    if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
-        task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
-    }
     task->setImportCompleted(result.importedTypes);
 }
 
