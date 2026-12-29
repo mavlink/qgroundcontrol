@@ -33,10 +33,11 @@ GPSReadResult GPSDeviceTransport::read(std::span<uint8_t> buffer, std::chrono::m
     return take(buffer);
 }
 
-bool GPSDeviceTransport::queueCorrection(QByteArrayView bytes)
+bool GPSDeviceTransport::queueCorrection(QByteArrayView bytes, QDeadlineTimer deadline)
 {
     QIODevice* const io = device();
-    return io && !isCancelled() && !fatalError() && io->bytesToWrite() + bytes.size() <= CORRECTION_BUFFER_BYTES && io->write(bytes.data(), bytes.size()) == bytes.size();
+    return io && !isCancelled() && !fatalError() && !deadline.hasExpired() && io->bytesToWrite() + bytes.size() <= CORRECTION_BUFFER_BYTES &&
+        io->write(bytes.data(), bytes.size()) == bytes.size();
 }
 
 bool GPSDeviceTransport::readUnavailable() const

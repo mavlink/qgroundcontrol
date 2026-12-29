@@ -180,6 +180,23 @@ void GPSRelayTransportTest::_bufferedReceipts()
     QCOMPARE(correction.receivedAtUs, received + 1000);
 }
 
+void GPSRelayTransportTest::_correctionDeadline()
+{
+    RelaySession session;
+    QVERIFY(session.open());
+    QSignalSpy confirmed(session.relay.get(), &QIODevice::bytesWritten);
+    const QDeadlineTimer deadline(5s, Qt::PreciseTimer);
+    QDeadlineTimer forwarded;
+    connect(session.relay.get(), &GPSRelayDevice::writeRequested, this, [&](const QByteArray&, QDeadlineTimer value) { forwarded = value; });
+    const QByteArray frame(GPSTransport::CORRECTION_BUFFER_BYTES, 'c');
+    QVERIFY(session.transport.queueCorrection(frame, deadline));
+    QCOMPARE(forwarded, deadline);
+    QVERIFY(!session.transport.queueCorrection(frame, deadline));
+    session.relay->linkWriteExpired(frame.size());
+    QVERIFY(confirmed.isEmpty());
+    QVERIFY(session.transport.queueCorrection(frame, deadline));
+}
+
 void GPSRelayTransportTest::_overflowEndsSession()
 {
     RelaySession session;

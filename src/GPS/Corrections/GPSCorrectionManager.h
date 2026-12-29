@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
@@ -255,7 +256,7 @@ public:
 
 signals:
     /// One frame of the selected stream, for receivers that take corrections.
-    void correctionRouted(GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame);
+    void correctionRouted(GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame, QDeadlineTimer deadline);
     void stateChanged();
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();

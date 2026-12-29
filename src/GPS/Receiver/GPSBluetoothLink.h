@@ -63,6 +63,7 @@ signals:
     /// The input has new bytes. Emitted on the worker's thread.
     void received();
     void wrote(qint64 bytes);
+    void writeExpired(qint64 bytes);
     void closed(const QString& reason, GPSOpenStatus openFailure);
 
 private:

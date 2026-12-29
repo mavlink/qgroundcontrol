@@ -257,6 +257,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
         _trackStream({});
     }
     if (_selector.submit(source, instance, receivedAtMs, now)) {
+        const QDeadlineTimer deadline(GPSCorrectionSelector::FRESHNESS_TIMEOUT - std::chrono::milliseconds(now - receivedAtMs), Qt::PreciseTimer);
         _trackStream({.source = static_cast<int>(source), .instanceId = instance});
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
         _streamContent.record(data, receivedAtMs);
@@ -277,7 +278,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
         }
         _forwardToUdpOutput(data);
         _caster.send(data);
-        emit correctionRouted(source, data);
+        emit correctionRouted(source, data, deadline);
     }
     _scheduleRefresh();
 }

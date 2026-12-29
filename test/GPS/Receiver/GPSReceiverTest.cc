@@ -1491,12 +1491,15 @@ void GPSReceiverTest::_receivesSelectedCorrections()
     const auto frame = GPSTest::rtcmMessage(1005, 20);
     {
         const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
-        ntrip->submit(frame, GPSTest::nowMs());
+        ntrip->submit(frame, GPSTest::nowMs() - 1000);
     }
     const bool expected = passive && send && connection == RTKSettings::Tcp;
     QCOMPARE(sent.size(), expected ? 1 : 0);
     if (expected) {
         QCOMPARE(sent.first().first().toByteArray(), frame);
+        const auto deadline = sent.first().at(1).value<QDeadlineTimer>();
+        QVERIFY(!deadline.isForever());
+        QVERIFY(deadline.remainingTime() <= GPSCorrectionSelector::FRESHNESS_TIMEOUT.count() - 1000);
     }
 
     // Its own output goes to vehicles only.

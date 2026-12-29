@@ -115,6 +115,15 @@ void GPSRelayDevice::linkWrote(qint64 bytes)
     }
 }
 
+void GPSRelayDevice::linkWriteExpired(qint64 bytes)
+{
+    const qint64 expired = std::clamp(bytes, qint64(0), _unconfirmed);
+    if (expired > 0) {
+        _unconfirmed -= expired;
+        emit writeExpired();
+    }
+}
+
 void GPSRelayDevice::linkClosed(const QString& reason, GPSOpenStatus openFailure)
 {
     if (_state != State::Ended) {

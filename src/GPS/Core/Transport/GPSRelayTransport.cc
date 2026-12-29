@@ -17,6 +17,7 @@ GPSRelayTransport::GPSRelayTransport(std::shared_ptr<GPSRelayDevice> device, GPS
     , _openTimeout(openTimeout)
 {
     (void) _device->moveToThread(QThread::currentThread());
+    (void) QObject::connect(_device.get(), &GPSRelayDevice::writeExpired, &_context, [this]() { correctionExpired(); });
 }
 
 GPSRelayTransport::~GPSRelayTransport()
@@ -73,11 +74,14 @@ GPSReadResult GPSRelayTransport::readFailure() const
     return {_device->overflowed() ? GPSReadStatus::Overflow : GPSReadStatus::Closed, 0, _device->endReason()};
 }
 
+bool GPSRelayTransport::queueCorrection(QByteArrayView bytes, QDeadlineTimer deadline)
+{
+    _device->setWriteDeadline(deadline);
+    return GPSDeviceTransport::queueCorrection(bytes, deadline);
+}
+
 GPSWriteResult GPSRelayTransport::writeData(QByteArrayView bytes, QDeadlineTimer deadline)
 {
     _device->setWriteDeadline(deadline);
-    const GPSWriteResult result = GPSDeviceTransport::writeData(bytes, deadline);
-    // Corrections have none.
-    _device->setWriteDeadline(QDeadlineTimer(QDeadlineTimer::Forever));
-    return result;
+    return GPSDeviceTransport::writeData(bytes, deadline);
 }

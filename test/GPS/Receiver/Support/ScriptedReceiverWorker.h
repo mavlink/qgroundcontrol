@@ -40,6 +40,8 @@ public:
     /// Advance the last decoded receipt without publishing a position or restarting the worker.
     using GPSReceiverWorker::recordDecodedMessage;
 
+    void finishCorrection(qsizetype bytes, bool accepted, qint64 nowMs) { recordCorrectionResult(bytes, accepted ? CorrectionResult::Accepted : CorrectionResult::Dropped, nowMs); }
+
     void opened()
     {
         emit transportOpened();
@@ -54,7 +56,7 @@ public:
 
     void ready(const QString& identity = {}, unsigned baud = 0)
     {
-        emit receiverReady(identity, baud);
+        reportReady(identity, baud);
         deliverQueuedCalls();
     }
 

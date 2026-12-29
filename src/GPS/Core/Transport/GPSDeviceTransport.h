@@ -22,7 +22,7 @@ public:
     using GPSTransport::GPSTransport;
 
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
-    bool queueCorrection(QByteArrayView bytes) override;
+    bool queueCorrection(QByteArrayView bytes, QDeadlineTimer deadline) override;
 
 protected:
     /// The open device, or null before open().

@@ -127,27 +127,19 @@ void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
         _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
     }
     if (_connection.receivesCorrections) {
-        (void) connect(manager, &GPSCorrectionManager::correctionRouted, this, [this](GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame) {
-            const bool ownOutput = source == GPSCorrectionSettings::LocalReceiver && _connection.forwardsCorrections;
-            if (!_retired && _worker && !ownOutput) {
-                if (correctionsSentFor() == std::chrono::milliseconds::zero()) {
-                    _sendingSinceMs = _scheduler->nowMs();
+        (void) connect(
+            manager, &GPSCorrectionManager::correctionRouted, this, [this](GPSCorrectionSettings::CorrectionSource source, const QByteArray& frame, QDeadlineTimer deadline) {
+                const bool ownOutput = source == GPSCorrectionSettings::LocalReceiver && _connection.forwardsCorrections;
+                if (!_retired && _worker && !ownOutput) {
+                    _worker->sendCorrection(frame, deadline);
                 }
-                _lastSentMs = _scheduler->nowMs();
-                _worker->sendCorrection(frame);
-            }
-        });
+            });
     }
 }
 
 std::chrono::milliseconds GPSReceiverSession::correctionsSentFor() const
 {
-    constexpr std::chrono::milliseconds MAX_PAUSE{10000};
-    const qint64 now = _scheduler->nowMs();
-    if (!_lastSentMs || std::chrono::milliseconds(now - *_lastSentMs) > MAX_PAUSE) {
-        return std::chrono::milliseconds::zero();
-    }
-    return std::chrono::milliseconds(now - _sendingSinceMs);
+    return _worker ? _worker->correctionsSentFor(_scheduler->nowMs()) : std::chrono::milliseconds::zero();
 }
 
 void GPSReceiverSession::setReportsData(bool reportsData)
@@ -302,6 +294,11 @@ void GPSReceiverSession::_onTransportOpened()
 
 void GPSReceiverSession::updateTimings(GPSReceiverDiagnostics& diagnostics) const
 {
+    if (_worker && receivesCorrections()) {
+        diagnostics.correctionsAccepted = _worker->correctionsAccepted();
+        diagnostics.correctionsDropped = _worker->correctionsDropped();
+        diagnostics.correctionsExpired = _worker->correctionsExpired();
+    }
     const qint64 now = _scheduler->nowMs();
     const qint64 end = ready() ? _readyMs : now;
     if (_detectionStartMs >= 0) {

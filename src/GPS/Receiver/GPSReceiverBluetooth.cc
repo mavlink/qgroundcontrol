@@ -53,6 +53,7 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
     (void) connect(link, &GPSBluetoothLink::opened, relay.get(), &GPSRelayDevice::linkOpened);
     (void) connect(link, &GPSBluetoothLink::received, relay.get(), &GPSRelayDevice::linkReceived);
     (void) connect(link, &GPSBluetoothLink::wrote, relay.get(), &GPSRelayDevice::linkWrote);
+    (void) connect(link, &GPSBluetoothLink::writeExpired, relay.get(), &GPSRelayDevice::linkWriteExpired);
     (void) connect(link, &GPSBluetoothLink::closed, relay.get(), &GPSRelayDevice::linkClosed);
     return GPSRelayTransport::factory(std::move(relay), _platform.openTimeout);
 }

@@ -53,8 +53,14 @@ public:
     /// once the session started, as its worker reads the setting.
     void setEndsWhenIdle(bool endsWhenIdle);
 
-    /// Sends one RTCM frame to a ready passive receiver; dropped for any other. Never waits.
-    void sendCorrection(const QByteArray& frame) { emit correctionQueued(frame); }
+    /// Posts one RTCM frame to a ready passive receiver. The deadline includes time waiting for the worker.
+    void sendCorrection(const QByteArray& frame, QDeadlineTimer deadline);
+
+    /// Transport admission, not confirmation that a receiver used the corrections.
+    qint64 correctionsAccepted() const { return _correctionsAccepted.load(); }
+    qint64 correctionsDropped() const { return _correctionsDropped.load(); }
+    qint64 correctionsExpired() const { return _correctionsExpired.load(); }
+    std::chrono::milliseconds correctionsSentFor(qint64 nowMs) const;
 
     /// Whether received bytes are reported with dataReceived(). May change during the session.
     void setReportsData(bool reportsData) { _reportsData.store(reportsData, std::memory_order_relaxed); }
@@ -73,7 +79,7 @@ public:
 signals:
     void transportOpened();
     /// Carries sendCorrection() to the session thread.
-    void correctionQueued(const QByteArray& frame);
+    void correctionQueued(const QByteArray& frame, QDeadlineTimer deadline);
     /// Bytes as the receiver sent them, when setReportsData() asks for them.
     void dataReceived(const QByteArray& data);
     void satelliteInfoUpdated(const GPSSatelliteReport& message);
@@ -98,10 +104,20 @@ signals:
     void finished();
 
 protected:
+    enum class CorrectionResult
+    {
+        Accepted,
+        Dropped,
+        Expired
+    };
+    void recordCorrectionResult(qsizetype bytes, CorrectionResult result, qint64 nowMs);
     void recordDecodedMessage(qint64 receivedAtMs) { _lastMessageMs.store(receivedAtMs, std::memory_order_relaxed); }
+    void reportReady(const QString& identity, unsigned baud);
 
 private:
     void _runSession();
+    /// Takes back an accepted correction, which its link could not send in time.
+    void _acceptedCorrectionExpired();
 
     std::unique_ptr<QThread> _thread;
     TransportFactory _transportFactory;
@@ -110,6 +126,13 @@ private:
     bool _endsWhenIdle = true;
     GPSReceiverConfig _config{};
     GPSClock _clock;
+    std::atomic<bool> _acceptsCorrections{false};
+    std::atomic<qint64> _postedCorrectionBytes{0};
+    std::atomic<qint64> _correctionsAccepted{0};
+    std::atomic<qint64> _correctionsDropped{0};
+    std::atomic<qint64> _correctionsExpired{0};
+    std::atomic<qint64> _sendingSinceMs{0};
+    std::atomic<qint64> _lastSentMs{-1};
     std::atomic<qint64> _lastMessageMs{-1};
     std::atomic<bool> _reportsData{false};
 };

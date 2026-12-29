@@ -18,6 +18,8 @@
 #include "GPSInputMonitor.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverWorker.h"
+#include "GPSRelayDevice.h"
+#include "GPSRelayTransport.h"
 #include "NMEASentence.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
 #include "Protocols/Support/GPSBaseStationConfigs.h"
@@ -194,6 +196,56 @@ void GPSReceiverWorkerTest::_workerLifecycle()
     worker.reset();
 }
 
+void GPSReceiverWorkerTest::_boundsPendingCorrections()
+{
+    // Leave the session thread stopped so none of the posted frames can drain.
+    GPSReceiverWorker worker({}, GPSType::passive, {});
+    QSignalSpy queued(&worker, &GPSReceiverWorker::correctionQueued);
+    worker.reportReady({}, GPSTransport::BRIDGE_BAUDRATE);
+    const QByteArray frame(512, 'x');
+    const auto capacity = GPSTransport::CORRECTION_BUFFER_BYTES / frame.size();
+    for (int i = 0; i <= capacity; ++i) {
+        worker.sendCorrection(frame, QDeadlineTimer(5s));
+    }
+    QCOMPARE(queued.size(), capacity);
+    QCOMPARE(worker.correctionsAccepted(), 0);
+    QCOMPARE(worker.correctionsDropped(), 1);
+    QCOMPARE(worker.correctionsSentFor(MonotonicClock::nowMs() + 1000), 0ms);
+}
+
+void GPSReceiverWorkerTest::_lateCorrectionIsNotCountedAsSent()
+{
+    const auto relay = std::make_shared<GPSRelayDevice>();
+    std::atomic<bool> expires{false};
+    connect(relay.get(), &GPSRelayDevice::openRequested, relay.get(), [device = relay.get()] {
+        device->linkConnecting();
+        device->linkOpened();
+    });
+    // Queued, as the report of a link on another thread.
+    connect(
+        relay.get(), &GPSRelayDevice::writeRequested, relay.get(),
+        [device = relay.get(), &expires](const QByteArray& bytes) { expires ? device->linkWriteExpired(bytes.size()) : device->linkWrote(bytes.size()); }, Qt::QueuedConnection);
+    GPSReceiverWorker worker(GPSRelayTransport::factory(relay, TestTimeout::mediumDuration()), GPSType::passive, {.baudRate = GPSTransport::BRIDGE_BAUDRATE});
+    worker.setEndsWhenIdle(false);
+    QSignalSpy ready(&worker, &GPSReceiverWorker::receiverReady);
+    worker.start();
+    QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, TestTimeout::mediumMs());
+
+    const QDeadlineTimer deadline(QDeadlineTimer::Forever);
+    worker.sendCorrection("sent", deadline);
+    QTRY_COMPARE_WITH_TIMEOUT(worker.correctionsAccepted(), 1, TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(worker.correctionsSentFor(MonotonicClock::nowMs() + 1000) >= 1s, TestTimeout::shortMs());
+
+    // The link had accepted this one too. Corrections it never sends cannot show whether the receiver uses them.
+    expires = true;
+    worker.sendCorrection("late", deadline);
+    QTRY_COMPARE_WITH_TIMEOUT(worker.correctionsExpired(), 1, TestTimeout::shortMs());
+    QCOMPARE(worker.correctionsAccepted(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(worker.correctionsSentFor(MonotonicClock::nowMs() + 1000), 0ms, TestTimeout::shortMs());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::shortDuration()));
+}
+
 void GPSReceiverWorkerTest::_exchangesDataWithPassiveReceiver()
 {
     QTcpServer server;
@@ -212,9 +264,14 @@ void GPSReceiverWorkerTest::_exchangesDataWithPassiveReceiver()
 
     // The receiver is silent, so the frame must not wait for its next output.
     const QByteArray frame = rtcmMessage(1005, 20);
-    worker.sendCorrection(frame);
+    worker.sendCorrection(frame, QDeadlineTimer(0));
+    QTRY_COMPARE_WITH_TIMEOUT(worker.correctionsExpired(), 1, TestTimeout::shortMs());
+    QCOMPARE(worker.correctionsSentFor(MonotonicClock::nowMs() + 1000), 0ms);
+    worker.sendCorrection(frame, QDeadlineTimer(5s));
     QTRY_COMPARE_WITH_TIMEOUT(receiver->bytesAvailable(), frame.size(), TestTimeout::shortMs());
     QCOMPARE(receiver->readAll(), frame);
+    QCOMPARE(worker.correctionsAccepted(), 1);
+    QVERIFY(worker.correctionsSentFor(MonotonicClock::nowMs() + 1000) >= 1s);
 
     // Received bytes are reported once asked for, unchanged.
     QSignalSpy data(&worker, &GPSReceiverWorker::dataReceived);
@@ -234,7 +291,8 @@ void GPSReceiverWorkerTest::_exchangesDataWithPassiveReceiver()
     QTRY_COMPARE_WITH_TIMEOUT(received(), sentence, TestTimeout::mediumMs());
     worker.stop();
     QVERIFY(worker.wait(TestTimeout::shortDuration()));
-    worker.sendCorrection(frame);
+    worker.sendCorrection(frame, QDeadlineTimer(5s));
+    QCOMPARE(worker.correctionsDropped(), 1);
     QVERIFY(errors.isEmpty());
 }
 

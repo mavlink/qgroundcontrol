@@ -93,6 +93,8 @@ public slots:
     /// The link stored input.
     void linkReceived();
     void linkWrote(qint64 bytes);
+    /// Release the backlog without confirming a write that never reached the socket.
+    void linkWriteExpired(qint64 bytes);
     /// The link was lost or could not be opened. Input it reported before can still be read.
     void linkClosed(const QString& reason, GPSOpenStatus openFailure);
 
@@ -105,6 +107,8 @@ signals:
     void closeRequested();
     /// For the session.
     void stateChanged();
+    /// The link gave up on a write whose deadline had passed.
+    void writeExpired();
 
 protected:
     qint64 readData(char* data, qint64 maxSize) override;

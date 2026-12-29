@@ -156,8 +156,14 @@ void GPSBluetoothLinkTest::_correctionsReachSilentReceiver()
     worker.start();
     QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, TestTimeout::mediumMs());
 
+    // This thread runs the link. While it dispatches nothing, a correction expires on its way to the socket.
+    worker.sendCorrection("late", QDeadlineTimer(50));
+    QThread::sleep(std::chrono::milliseconds(100));
+    QTRY_COMPARE_WITH_TIMEOUT(worker.correctionsExpired(), 1, TestTimeout::shortMs());
+    QCOMPARE(worker.correctionsAccepted(), 0);
+
     const QByteArray frame = QByteArrayLiteral("correction");
-    worker.sendCorrection(frame);
+    worker.sendCorrection(frame, QDeadlineTimer(5000));
     QTRY_COMPARE_WITH_TIMEOUT(bluetooth.asked().written, frame, TestTimeout::shortMs());
     worker.stop();
     QVERIFY(worker.wait(TestTimeout::shortDuration()));
@@ -228,8 +234,8 @@ void GPSBluetoothLinkTest::_blockedWriteOnlyDelaysItsWorker()
     QSignalSpy ready(&session, &GPSReceiverWorker::receiverReady);
     session.start();
     QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, TestTimeout::mediumMs());
-    session.sendCorrection("first");
-    session.sendCorrection("second");
+    session.sendCorrection("first", QDeadlineTimer(5000));
+    session.sendCorrection("second", QDeadlineTimer(5000));
     QVERIFY(QTest::qWaitFor([&] { return blocked.tryAcquire(); }, TestTimeout::mediumMs()));
 
     // This thread goes on, and can end the session. Only the device stays taken until its worker is done.

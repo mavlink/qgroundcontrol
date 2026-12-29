@@ -75,8 +75,12 @@ void BluetoothWorker::disconnectLink()
     onDisconnectLink();
 }
 
-void BluetoothWorker::writeData(const QByteArray& data)
+void BluetoothWorker::writeData(const QByteArray& data, QDeadlineTimer deadline)
 {
+    if (deadline.hasExpired()) {
+        emit writeExpired(data.size());
+        return;
+    }
     if (data.isEmpty()) {
         qCWarning(BluetoothWorkerLog) << "Write called with empty data";
         return;

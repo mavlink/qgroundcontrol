@@ -4,6 +4,7 @@
 
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtBluetooth/QBluetoothUuid>
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
 
@@ -52,12 +53,14 @@ signals:
     void dataSent(const QByteArray& data);
     /// The Classic socket passed on @a bytes of what it accepted earlier.
     void bytesWritten(qint64 bytes);
+    /// The write expired before the socket could accept it.
+    void writeExpired(qint64 bytes);
     void rssiUpdated(qint16 rssi);
 
 public slots:
     void connectLink();
     void disconnectLink();
-    void writeData(const QByteArray& data);
+    void writeData(const QByteArray& data, QDeadlineTimer deadline = QDeadlineTimer(QDeadlineTimer::Forever));
 
 protected slots:
     void _serviceDiscoveryTimeout();

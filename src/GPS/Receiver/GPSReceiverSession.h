@@ -195,9 +195,6 @@ private:
     /// The receiver's registration as the local correction source.
     std::unique_ptr<GPSCorrectionSourceHandle> _correction;
     std::unique_ptr<GPSPositionSourceHandle> _position;
-    /// When the current run of corrections to the receiver started, and its latest one.
-    qint64 _sendingSinceMs = 0;
-    std::optional<qint64> _lastSentMs;
     QString _serialAlias;
     QString _identity;
     QString _baudProgress;

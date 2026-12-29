@@ -1863,6 +1863,8 @@ void GPSReceiverSettingsTest::_correctionUse()
     auto* warning = status->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionUseWarning"));
     QVERIFY(age && warning);
     const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster"));
+    bool accepting = false;
+    connect(worker, &GPSReceiverWorker::correctionQueued, worker, [&](const QByteArray& frame) { worker->finishCorrection(frame.size(), accepting, scheduler.nowMs()); });
     // Reports a fix every second, while corrections arrive if @a sending.
     const auto run = [&](std::chrono::seconds duration, GPSFixQuality fix, std::optional<GPSCorrectionAge> correctionAge = std::nullopt, bool sending = true) {
         for (auto elapsed = 0s; elapsed < duration; elapsed += 1s) {
@@ -1877,10 +1879,14 @@ void GPSReceiverSettingsTest::_correctionUse()
         }
     };
 
-    // Not using corrections only matters once it had time to, and only while it is sent some.
-    run(60s, GPSFixQuality::Fix3D, std::nullopt, false);
+    // A link rejecting every frame cannot tell us whether the receiver uses corrections.
+    run(60s, GPSFixQuality::Fix3D);
+    QVERIFY(harness.receiver.diagnostics().correctionsDropped > 0);
+    QCOMPARE(harness.receiver.diagnostics().correctionsAccepted, 0);
     QVERIFY(!warning->isVisible());
+    accepting = true;
     run(25s, GPSFixQuality::Fix3D);
+    QVERIFY(harness.receiver.diagnostics().correctionsAccepted > 0);
     QVERIFY(!warning->isVisible());
     run(10s, GPSFixQuality::Fix3D);
     QVERIFY(warning->isVisible());

@@ -399,13 +399,15 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
     QVERIFY2(endpoint, qPrintable(failure));
     auto& transport = *endpoint->transport;
     const QByteArray frame(1024, 'c');
+    const QDeadlineTimer deadline(QDeadlineTimer::Forever);
+    QVERIFY(!transport.queueCorrection(frame, QDeadlineTimer(0)));
     if (!endpoint->bidirectional) {
-        QVERIFY(!transport.queueCorrection(frame));
+        QVERIFY(!transport.queueCorrection(frame, deadline));
         return;
     }
     // Nothing leaves the buffer before a read waits, so it fills up and refuses the next frame whole.
     qsizetype queued = 0;
-    while (queued <= GPSTransport::CORRECTION_BUFFER_BYTES && transport.queueCorrection(frame)) {
+    while (queued <= GPSTransport::CORRECTION_BUFFER_BYTES && transport.queueCorrection(frame, deadline)) {
         queued += frame.size();
     }
     QCOMPARE(queued, GPSTransport::CORRECTION_BUFFER_BYTES);
@@ -415,11 +417,11 @@ void GPSTransportContractTest::_correctionsNeverBlockLink()
     std::array<uint8_t, 16> buffer{};
     QCOMPARE(transport.read(buffer, SHORT_READ).status, GPSReadStatus::TimedOut);
     QCOMPARE(endpoint->peerRead(queued), QByteArray(queued, 'c'));
-    QVERIFY(transport.queueCorrection(frame));
+    QVERIFY(transport.queueCorrection(frame, deadline));
     QVERIFY(endpoint->peerWrite("abc"));
     QCOMPARE(readTransport(transport, 3, TestTimeout::shortDuration()), QByteArray("abc"));
     endpoint->stop.cancel();
-    QVERIFY(!transport.queueCorrection(frame));
+    QVERIFY(!transport.queueCorrection(frame, deadline));
 }
 
 void GPSTransportContractTest::_closedPeerIsTerminal_data()

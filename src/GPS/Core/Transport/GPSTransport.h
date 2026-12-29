@@ -2,8 +2,10 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QDeadlineTimer>
@@ -112,10 +114,13 @@ public:
     /// A failed operation that accepted bytes retires the connection; open a new session before writing again.
     GPSWriteResult write(QByteArrayView bytes, QDeadlineTimer deadline);
 
-    /// Queues @a bytes behind earlier ones without waiting; later reads send them. Refuses all of them when the link cannot
-    /// send or would hold more than CORRECTION_BUFFER_BYTES, so a slow link loses corrections and never its input. Unlike
+    /// Queues @a bytes without waiting. The link checks @a deadline before handing the frame to its socket or port.
+    /// Refuses the whole frame if the link cannot send or would hold more than CORRECTION_BUFFER_BYTES. Unlike
     /// the other operations, an event dispatched by a wait may call it. Not for a link that also gets configuration writes.
-    [[nodiscard]] virtual bool queueCorrection(QByteArrayView) { return false; }
+    [[nodiscard]] virtual bool queueCorrection(QByteArrayView, QDeadlineTimer) { return false; }
+
+    /// @a handler runs on the owner thread for each queued correction that expired before its link could send it.
+    void setCorrectionExpiredHandler(std::function<void()> handler) { _correctionExpired = std::move(handler); }
 
     /// Sets the link baud rate. Returns true on success. By default only a healthy link's fixed rate succeeds, as a
     /// network bridge cannot change it. A refused rate leaves the link usable unless fatalError() reports otherwise.
@@ -132,6 +137,14 @@ protected:
     /// Receives non-empty bytes and an unexpired, capped deadline that implementations must honor.
     virtual GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) = 0;
 
+    void correctionExpired() const
+    {
+        if (_correctionExpired) {
+            _correctionExpired();
+        }
+    }
+
 private:
+    std::function<void()> _correctionExpired;
     GPSCancelToken _cancelToken;
 };

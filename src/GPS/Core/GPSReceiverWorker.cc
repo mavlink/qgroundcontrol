@@ -43,7 +43,67 @@ void GPSReceiverWorker::start()
 
 void GPSReceiverWorker::stop()
 {
+    _acceptsCorrections = false;
     _cancelSource.cancel();
+}
+
+void GPSReceiverWorker::reportReady(const QString& identity, unsigned baud)
+{
+    _acceptsCorrections = _type == GPSType::passive;
+    emit receiverReady(identity, baud);
+}
+
+void GPSReceiverWorker::sendCorrection(const QByteArray& frame, QDeadlineTimer deadline)
+{
+    // Bound the queued calls separately from the link's device buffer.
+    if (!_acceptsCorrections || frame.isEmpty()) {
+        ++_correctionsDropped;
+        return;
+    }
+    if (_postedCorrectionBytes.fetch_add(frame.size()) > GPSTransport::CORRECTION_BUFFER_BYTES - frame.size()) {
+        _postedCorrectionBytes -= frame.size();
+        ++_correctionsDropped;
+        return;
+    }
+    emit correctionQueued(frame, deadline);
+}
+
+void GPSReceiverWorker::recordCorrectionResult(qsizetype bytes, CorrectionResult result, qint64 nowMs)
+{
+    _postedCorrectionBytes -= bytes;
+    switch (result) {
+    case CorrectionResult::Accepted:
+        if (correctionsSentFor(nowMs) == std::chrono::milliseconds::zero()) {
+            _sendingSinceMs = nowMs;
+        }
+        _lastSentMs = nowMs;
+        ++_correctionsAccepted;
+        break;
+    case CorrectionResult::Dropped:
+        ++_correctionsDropped;
+        break;
+    case CorrectionResult::Expired:
+        ++_correctionsExpired;
+        break;
+    }
+}
+
+void GPSReceiverWorker::_acceptedCorrectionExpired()
+{
+    --_correctionsAccepted;
+    ++_correctionsExpired;
+    // A receiver that misses corrections cannot be expected to use them, so the run starts over.
+    _lastSentMs = -1;
+}
+
+std::chrono::milliseconds GPSReceiverWorker::correctionsSentFor(qint64 nowMs) const
+{
+    constexpr std::chrono::milliseconds MAX_PAUSE{10000};
+    const qint64 last = _lastSentMs;
+    if (last < 0 || std::chrono::milliseconds(nowMs - last) > MAX_PAUSE) {
+        return std::chrono::milliseconds::zero();
+    }
+    return std::chrono::milliseconds(std::max<qint64>(0, nowMs - _sendingSinceMs));
 }
 
 void GPSReceiverWorker::setEndsWhenIdle(bool endsWhenIdle)
@@ -132,16 +192,20 @@ void GPSReceiverWorker::_runSession()
     // Runs on this thread while a read waits, and never after the transport is gone.
     QObject correctionContext;
     if (_type == GPSType::passive) {
+        transport->setCorrectionExpiredHandler([this] { _acceptedCorrectionExpired(); });
         (void) connect(
             this, &GPSReceiverWorker::correctionQueued, &correctionContext,
-            [link = transport.get(), dropped = false](const QByteArray& frame) mutable {
-                if (!link->queueCorrection(frame) && !std::exchange(dropped, true)) {
+            [this, link = transport.get(), dropped = false](const QByteArray& frame, QDeadlineTimer deadline) mutable {
+                const bool accepted = link->queueCorrection(frame, deadline);
+                const auto result = accepted ? CorrectionResult::Accepted : deadline.hasExpired() ? CorrectionResult::Expired : CorrectionResult::Dropped;
+                recordCorrectionResult(frame.size(), result, static_cast<qint64>(_clock.nowUs() / 1000));
+                if (result == CorrectionResult::Dropped && !std::exchange(dropped, true)) {
                     qCWarning(GPSReceiverWorkerLog) << "The link to the receiver is too slow for all corrections; leaving some out";
                 }
             },
             Qt::QueuedConnection);
     }
-    emit receiverReady(driver.receiverIdentity(), driver.configuredBaudRate());
+    reportReady(driver.receiverIdentity(), driver.configuredBaudRate());
 
     usefulDataReceived();
     GPSInputMonitor inputMonitor(_clock.nowUs(), USEFUL_DATA_TIMEOUT);
@@ -171,6 +235,7 @@ void GPSReceiverWorker::_runSession()
             emit inputProblem(inputMonitor.problem());
         }
     }
+    _acceptsCorrections = false;
     if (!cancelToken.isCancelled() && !cancelled) {
         emit connectionError(
             failure.error == GPSProtocolError::Protocol || failure.error == GPSProtocolError::ConsentRequired ? GPSConnectionError::ProtocolError : GPSConnectionError::DeviceError,

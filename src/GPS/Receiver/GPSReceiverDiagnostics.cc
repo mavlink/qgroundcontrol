@@ -106,6 +106,9 @@ QString GPSReceiverHistory::report(const GPSReceiverDiagnostics& diagnostics, bo
     add(GPSReceiver::tr("First fix: %1 ms"), diagnostics.firstFixMs);
     add(GPSReceiver::tr("Uptime: %1 s"), diagnostics.uptimeSeconds);
     add(GPSReceiver::tr("Last GNSS data: %1 s ago"), diagnostics.messageAgeSeconds);
+    add(GPSReceiver::tr("Correction frames accepted by link: %1"), diagnostics.correctionsAccepted);
+    add(GPSReceiver::tr("Correction frames dropped: %1"), diagnostics.correctionsDropped);
+    add(GPSReceiver::tr("Correction frames expired: %1"), diagnostics.correctionsExpired);
     add(GPSReceiver::tr("Connected time: %1 s"), diagnostics.connectedSeconds);
     add(GPSReceiver::tr("Outage: %1 s"), diagnostics.outageSeconds);
     add(GPSReceiver::tr("Recovery: %1 ms"), diagnostics.recoveryMs);
