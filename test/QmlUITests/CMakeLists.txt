@@ -91,32 +91,31 @@ add_qgc_test_suites(
 # cannot provide. On Linux the offscreen platform exposes GLX (CI runs ctest
 # under xvfb-run with Mesa llvmpipe), so drop the forced software backend and
 # request RHI OpenGL — View3D then genuinely renders. On other hosts (e.g.
-# macOS offscreen) the software backend stays and the tests assert the
-# documented View3D fallback warnings instead.
-set(_viewer3d_env_mod "")
+# macOS offscreen) the software backend stays, and QmlUITestBase ignores the
+# warnings that View3D then gives.
+set(_quick3d_env_mod "")
 if(LINUX)
-    set(_viewer3d_env_mod ENV_MODIFICATION "QT_QUICK_BACKEND=unset:" "QSG_RHI_BACKEND=set:opengl")
+    set(_quick3d_env_mod ENV_MODIFICATION "QT_QUICK_BACKEND=unset:" "QSG_RHI_BACKEND=set:opengl")
 endif()
-add_qgc_test_suites(Viewer3DUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120 ${_viewer3d_env_mod})
-add_qgc_test_suites(FlyViewGeoUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4 ${_viewer3d_env_mod})
-add_qgc_test_suites(FlyViewOccluderUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
+add_qgc_test_suites(FlyViewGeoUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4 ${_quick3d_env_mod})
+add_qgc_test_suites(FlyViewOccluderUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_quick3d_env_mod})
 # These click or check items on the Fly View map, which is the GeoMap
 add_qgc_test_suites(
     FlyViewGuidedUnitsUITest
     FlyViewProximityRadarUITest
     FlyViewROIUITest
     LABELS Integration NoSanitizer
-    TIMEOUT 120 ${_viewer3d_env_mod}
+    TIMEOUT 120 ${_quick3d_env_mod}
 )
-add_qgc_test(FlyViewROIAPMUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
+add_qgc_test(FlyViewROIAPMUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_quick3d_env_mod})
 # These open the offline maps tile set editor, which is a GeoMap
-add_qgc_test_suites(OfflineMapEditorUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 3 ${_viewer3d_env_mod})
-add_qgc_test_suites(OfflineMapSetInfoUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 2 ${_viewer3d_env_mod})
-add_qgc_test_suites(OfflineMapImportExportUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
+add_qgc_test_suites(OfflineMapEditorUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 3 ${_quick3d_env_mod})
+add_qgc_test_suites(OfflineMapSetInfoUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 2 ${_quick3d_env_mod})
+add_qgc_test_suites(OfflineMapImportExportUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_quick3d_env_mod})
 # Opens the Log Viewer map, which is a GeoMap
-add_qgc_test_suites(LogViewerMapUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
+add_qgc_test_suites(LogViewerMapUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_quick3d_env_mod})
 # Runs rows on the GeoMap Plan map, so it needs the same RHI environment
-add_qgc_test_suites(PlanViewUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
+add_qgc_test_suites(PlanViewUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 180 ${_quick3d_env_mod})
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit
 add_qgc_test_suites(
     PlanComplexItemUITest
@@ -125,6 +124,6 @@ add_qgc_test_suites(
     PlanPanelUITest
     LABELS Integration MissionManager NoSanitizer StockUI
     TIMEOUT 180
-    SHARDS 2 ${_viewer3d_env_mod}
+    SHARDS 2 ${_quick3d_env_mod}
 )
-add_qgc_test_suites(PlanRallyUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 ${_viewer3d_env_mod})
+add_qgc_test_suites(PlanRallyUITest LABELS Integration MissionManager NoSanitizer StockUI TIMEOUT 180 ${_quick3d_env_mod})

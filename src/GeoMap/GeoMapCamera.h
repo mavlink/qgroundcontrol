@@ -30,7 +30,7 @@
 /// the cursor for the duration of the gesture.
 ///
 /// Scene space is Web Mercator meters (TileMath), z up, ground plane z=0.
-/// Camera position convention (matches the Viewer3D orbit camera):
+/// Camera position convention:
 ///   cameraPosition = center + distance * (sin(tilt)sin(heading), -sin(tilt)cos(heading), cos(tilt))
 /// tilt 0 = top-down, tilt kMaxTilt = most oblique 3D view. Angles in degrees.
 class GeoMapCamera : public QObject

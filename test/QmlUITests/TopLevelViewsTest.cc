@@ -382,7 +382,7 @@ void TopLevelViewsTest::_testSettingsDividerVisibility()
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settings_buttonList")));
 
-    // SettingsPages.json: dividers after Plan View, after 3D View, after Help
+    // SettingsPages.json: dividers after Plan View, after Video, after Help
     const QList<QQuickItem*> dividers = findSettingsDividers(_rootItem);
     QCOMPARE(dividers.size(), 3);
     QTRY_VERIFY(dividers[0]->isVisible());

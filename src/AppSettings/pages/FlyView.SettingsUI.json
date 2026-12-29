@@ -70,6 +70,30 @@
             ]
         },
         {
+            "heading": "3D Buildings",
+            "headingDescription": "qsTr(\"The buildings of the OSM file are shown on the map in 3D.\")",
+            "keywords": ["osm", "openstreetmap", "3d buildings", "building height"],
+            "controls": [
+                {
+                    "setting": "flyViewSettings.osmFilePath",
+                    "control": "browse",
+                    "showWhen": "!ScreenTools.isMobile",
+                    "properties": {
+                        "selectFolder": false,
+                        "nameFilters": "[ qsTr(\"OpenStreetMap files (*.osm)\"), qsTr(\"All Files (*)\") ]"
+                    }
+                },
+                {
+                    "setting": "flyViewSettings.osmFilePath",
+                    "control": "textfield",
+                    "showWhen": "ScreenTools.isMobile"
+                },
+                {
+                    "setting": "flyViewSettings.buildingLevelHeight"
+                }
+            ]
+        },
+        {
             "component": "MavlinkActionSettings",
             "sectionName": "MAVLink Actions",
             "keywords": [

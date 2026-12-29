@@ -67,7 +67,6 @@
 #include "TileMath.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
-#include "Viewer3DSettings.h"
 #include "VisualMissionItem.h"
 
 UT_REGISTER_TEST(FlyViewGeoUITest)
@@ -841,7 +840,7 @@ void FlyViewGeoUITest::_testDebugHillsToggle()
 void FlyViewGeoUITest::_testBuildingsShownIn3D()
 {
     const QString filePath = writeTempFile(QStringLiteral("buildings.osm"), TestFixtures::readFile(QStringLiteral(":/unittest/test_buildings.osm")));
-    SettingsManager::instance()->viewer3DSettings()->osmFilePath()->setRawValue(filePath);
+    SettingsManager::instance()->flyViewSettings()->osmFilePath()->setRawValue(filePath);
     QVERIFY_NO_FAILURE(startUI());
     const auto [viewport, sceneRoot, cam] = flyViewGeoMap();
     QVERIFY_NO_FAILURE();

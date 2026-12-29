@@ -6,7 +6,6 @@
 
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
-#include "Viewer3DCameraController.h"
 
 namespace {
 
@@ -24,43 +23,16 @@ MapScale {
 }
 )";
 
-constexpr const char* kViewer3DScaleBarQml = R"(
-import QtQuick
-import QGroundControl.Viewer3D
-
-Viewer3DScaleBar {}
-)";
-
 }  // namespace
-
-void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange_data()
-{
-    QTest::addColumn<QByteArray>("qml");
-    QTest::addColumn<bool>("viewer3D");
-
-    QTest::newRow("MapScale") << QByteArray(kMapScaleQml) << false;
-    QTest::newRow("Viewer3DScaleBar") << QByteArray(kViewer3DScaleBarQml) << true;
-}
 
 void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
 {
-    QFETCH(QByteArray, qml);
-    QFETCH(bool, viewer3D);
-
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
-    Viewer3DCameraController controller;
-    controller.setViewportSize(QSizeF(800.0, 600.0));
-    controller.lookAt(QVector3D(0, 0, 0), 0.0, 60.0, 1000.0);
-
     QQmlComponent component(sharedQmlEngine());
-    component.setData(qml, QUrl());
-    QVariantMap properties;
-    if (viewer3D) {
-        properties.insert(QStringLiteral("controller"), QVariant::fromValue(&controller));
-    }
-    const std::unique_ptr<QObject> item(component.createWithInitialProperties(properties));
+    component.setData(kMapScaleQml, QUrl());
+    const std::unique_ptr<QObject> item(component.create());
     QVERIFY2(item, qPrintable(component.errorString()));
 
     const QObject* const scaleText = item->findChild<QObject*>(QStringLiteral("scaleText"));

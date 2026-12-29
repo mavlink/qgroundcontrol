@@ -67,7 +67,6 @@ add_subdirectory(FirstRunPromptDialogs)
 add_subdirectory(Toolbar)
 add_subdirectory(Vehicle)
 add_subdirectory(VideoManager)
-add_subdirectory(Viewer3D)
 
 # Platform-specific
 add_subdirectory(Android)
@@ -152,8 +151,6 @@ target_link_libraries(
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsAPMModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsBetaflightModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsPX4Module)
-
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Viewer3DModule)
 
 # ============================================================================
 # Compile Definitions

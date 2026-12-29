@@ -165,7 +165,7 @@ expressions. Controls cannot set `id`, `objectName`, `label`, `fact` or `enabled
 
 ```json
 {
-    "setting": "viewer3DSettings.osmFilePath",
+    "setting": "flyViewSettings.osmFilePath",
     "control": "browse",
     "showWhen": "!ScreenTools.isMobile",
     "properties": {

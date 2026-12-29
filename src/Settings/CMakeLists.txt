@@ -63,8 +63,6 @@ target_sources(
         VideoSettings.h
         MapsSettings.cc
         MapsSettings.h
-        Viewer3DSettings.cc
-        Viewer3DSettings.h
 )
 
 # ----------------------------------------------------------------------------
