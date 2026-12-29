@@ -52,8 +52,11 @@ COPY src/Utilities/Compression $SRC/qgroundcontrol/src/Utilities/Compression
 COPY test/Utilities/Compression $SRC/qgroundcontrol/test/Utilities/Compression
 
 COPY src/Utilities/Geo/GeographicLib.cmake $SRC/qgroundcontrol/src/Utilities/Geo/GeographicLib.cmake
+COPY src/Utilities/Geo/Units $SRC/qgroundcontrol/src/Utilities/Geo/Units
+COPY src/Utilities/IO $SRC/qgroundcontrol/src/Utilities/IO
 COPY src/Utilities/Math $SRC/qgroundcontrol/src/Utilities/Math
 COPY src/Utilities/Network/Client $SRC/qgroundcontrol/src/Utilities/Network/Client
+COPY src/Utilities/Network/IO $SRC/qgroundcontrol/src/Utilities/Network/IO
 COPY src/Utilities/Parsing/Wire $SRC/qgroundcontrol/src/Utilities/Parsing/Wire
 COPY src/Utilities/Timing $SRC/qgroundcontrol/src/Utilities/Timing
 COPY src/GPS/Core $SRC/qgroundcontrol/src/GPS/Core

@@ -29,6 +29,23 @@ def test_the_fuzzing_image_copies_every_module_its_project_includes() -> None:
         assert paths.intersection(copied), module
 
 
+@pytest.mark.parametrize(
+    "project", ["test/GPS/Standalone", "test/Utilities/Compression/Fuzz/Standalone"]
+)
+def test_the_fuzzing_image_copies_every_library_its_projects_build(project) -> None:
+    text = (REPO_ROOT / project / "CMakeLists.txt").read_text(encoding="utf-8")
+    loop = re.search(
+        r"foreach\(\s*directory\s([^)]+)\).+?"
+        r'add_subdirectory\("\$\{QGC_SOURCE_ROOT\}/([^"]+)\$\{directory\}"',
+        text,
+        re.DOTALL,
+    )
+    assert loop
+    copied = _copied_sources()
+    for directory in loop[1].split():
+        assert f"{loop[2]}{directory}" in copied, directory
+
+
 def test_every_file_the_fuzzing_image_copies_triggers_the_workflow() -> None:
     sources = _copied_sources()
     assert sources
