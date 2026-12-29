@@ -14,6 +14,7 @@
 
 class BluetoothDeviceReservation;
 class BluetoothWorker;
+class GPSBluetoothDiscovery;
 
 /// Bluetooth services used by both receivers. Tests can supply a scripted radio.
 struct GPSBluetoothPlatform
@@ -21,7 +22,7 @@ struct GPSBluetoothPlatform
     [[nodiscard]] static GPSBluetoothPlatform system();
 
     bool supported = false;
-    std::function<QObject*(QObject* parent)> createDiscovery;
+    std::function<GPSBluetoothDiscovery*(QObject* parent)> createDiscovery;
     std::function<BluetoothWorker*(const QBluetoothDeviceInfo& device, QObject* parent)> createWorker;
     /// The callback must not run after the context is destroyed.
     std::function<void(QObject* context, std::function<void(bool granted)> answer)> requestPermission;

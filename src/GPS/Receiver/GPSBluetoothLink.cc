@@ -5,16 +5,12 @@
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
 #include "BluetoothWorker.h"
+#include "GPSBluetoothDiscovery.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GPSBluetoothLinkLog, "GPS.Receiver.GPSBluetoothLink")
 
 namespace {
-
-QObject* createBluetoothDiscovery(QObject* parent)
-{
-    return new BluetoothConfiguration(QStringLiteral("GNSS receiver"), parent);
-}
 
 BluetoothWorker* createBluetoothWorker(const QBluetoothDeviceInfo& device, QObject* parent)
 {
@@ -34,7 +30,7 @@ GPSBluetoothPlatform GPSBluetoothPlatform::system()
 #else
         .supported = true,
 #endif
-        .createDiscovery = createBluetoothDiscovery,
+        .createDiscovery = GPSBluetoothDiscovery::createSystem,
         .createWorker = createBluetoothWorker,
         .requestPermission = BluetoothConfiguration::requestSystemPermission};
 }

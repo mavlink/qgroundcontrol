@@ -16,28 +16,18 @@ ColumnLayout {
     required property Fact addressFact
     required property Fact nameFact
     // Keep discovery available while hiding the picker so it can cancel its own scan.
-    property var discovery: null
+    property GPSBluetoothDiscovery discovery: null
     property bool editable: true
     property bool configured: true
 
-    readonly property string _address: String(addressFact.rawValue).trim()
+    readonly property string _address: String(addressFact.rawValue)
     readonly property string _name: String(nameFact.rawValue)
     readonly property bool _scanning: discovery ? discovery.scanning : false
-    readonly property var _found: {
-        const found = []
-        const listed = root.discovery ? root.discovery.devicesModel : []
-        for (let i = 0; i < listed.length; ++i) {
-            const address = String(listed[i].address || "").trim()
-            if (root.receiver.validBluetoothAddress(address))
-                found.push({ address: address, name: String(listed[i].name || "") })
-        }
-        found.sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
-        return found
-    }
+    readonly property list<gpsBluetoothDevice> _found: discovery ? discovery.devices : []
     /// The saved device comes first, whether or not a scan lists it: it may be off or out of range now. Without one,
     /// an entry that selects nothing takes its place.
     readonly property var _choices: [{ address: root._address, name: root._name },
-                                     ...root._found.filter(device => device.address.toUpperCase() !== root._address.toUpperCase())]
+                                     ...root._found.filter(device => device.address !== root._address)]
     property var _devices: []
     property string _scanError
     /// This picker started the scan that runs, or asked for one that has not started yet.
@@ -80,9 +70,9 @@ ColumnLayout {
             onActivated: index => {
                 if (index <= 0 || index >= root._devices.length)
                     return
-                const address = root._devices[index].address.toUpperCase()
+                const address = root._devices[index].address
                 // A later report may have ruled out Classic support for this address.
-                const device = root._found.find(entry => entry.address.toUpperCase() === address)
+                const device = root._found.find(entry => entry.address === address)
                 currentIndex = 0
                 if (!device)
                     return

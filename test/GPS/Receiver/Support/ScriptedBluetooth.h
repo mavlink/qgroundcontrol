@@ -6,13 +6,13 @@
 
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtCore/QList>
-#include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
 
 #include "Bluetooth/Support/ScriptedBluetoothWorker.h"
+#include "GPSBluetoothDiscovery.h"
 #include "GPSBluetoothLink.h"
 #include "GPSReceiverBluetooth.h"
 
@@ -23,34 +23,29 @@ namespace GPSTest {
 using BluetoothTest::BluetoothWorkerRecord;
 using BluetoothTest::ScriptedBluetoothWorker;
 
-/// The device discovery the receiver's Bluetooth device picker scans with, as the test fills it: the properties,
-/// methods and signal of BluetoothConfiguration that the picker uses.
-class ScriptedBluetoothDiscovery : public QObject
+/// The device discovery of the receiver's Bluetooth device picker, as the test fills it.
+class ScriptedBluetoothDiscovery final : public GPSBluetoothDiscovery
 {
-    Q_OBJECT
-    Q_PROPERTY(QVariantList devicesModel READ devicesModel NOTIFY devicesModelChanged)
-    Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
-    Q_PROPERTY(bool scanCompleted READ scanCompleted NOTIFY scanningChanged)
-
 public:
-    using QObject::QObject;
+    explicit ScriptedBluetoothDiscovery(QObject* parent)
+        : GPSBluetoothDiscovery(parent)
+    {}
 
-    QVariantList devicesModel() const { return _devices; }
+    bool scanning() const override { return _scanning; }
 
-    bool scanning() const { return _scanning; }
-    bool scanCompleted() const { return _completed; }
+    bool scanCompleted() const override { return _completed; }
 
-    Q_INVOKABLE void startScan()
+    void startScan() override
     {
         ++scans;
         _completed = false;
-        _devices.clear();
-        emit devicesModelChanged();
+        _found.clear();
+        setFound(_found);
         _scanning = true;
         emit scanningChanged();
     }
 
-    Q_INVOKABLE void stopScan()
+    void stopScan() override
     {
         if (std::exchange(_scanning, false)) {
             emit scanningChanged();
@@ -60,8 +55,8 @@ public:
     /// The scan finds the device @a name at @a address.
     void find(const QString& name, const QString& address)
     {
-        _devices.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("address"), address}});
-        emit devicesModelChanged();
+        _found.append(QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("address"), address}});
+        setFound(_found);
     }
 
     void finish()
@@ -72,8 +67,8 @@ public:
 
     void remove(const QString& address)
     {
-        _devices.removeIf([&](const QVariant& device) { return device.toMap().value(QStringLiteral("address")).toString() == address; });
-        emit devicesModelChanged();
+        _found.removeIf([&](const QVariant& device) { return device.toMap().value(QStringLiteral("address")).toString() == address; });
+        setFound(_found);
     }
 
     /// The scan ends with @a error.
@@ -86,13 +81,8 @@ public:
     /// How many scans the picker started.
     int scans = 0;
 
-signals:
-    void devicesModelChanged();
-    void scanningChanged();
-    void errorOccurred(const QString& errorString);
-
 private:
-    QVariantList _devices;
+    QVariantList _found;
     bool _scanning = false;
     bool _completed = false;
 };
@@ -107,7 +97,7 @@ struct ScriptedBluetooth
     GPSBluetoothPlatform platform()
     {
         return {.supported = supported,
-                .createDiscovery = [this](QObject* parent) -> QObject* {
+                .createDiscovery = [this](QObject* parent) -> GPSBluetoothDiscovery* {
                     discovery = new ScriptedBluetoothDiscovery(parent);
                     return discovery;
                 },

@@ -205,19 +205,14 @@ bool GPSReceiver::bluetoothSupported() const
     return _bluetooth->supported();
 }
 
-QObject* GPSReceiver::bluetoothDiscovery()
+GPSBluetoothDiscovery* GPSReceiver::bluetoothDiscovery()
 {
     return _bluetooth->discovery();
 }
 
-bool GPSReceiver::validBluetoothAddress(const QString& address) const
-{
-    return GPSReceiverBluetooth::validAddress(address);
-}
-
 bool GPSReceiver::bluetoothReady() const
 {
-    return bluetoothSupported() && validBluetoothAddress(_configuration.bluetoothAddress);
+    return bluetoothSupported() && GPSReceiverBluetooth::validAddress(_configuration.bluetoothAddress);
 }
 
 bool GPSReceiver::connectionSupported() const

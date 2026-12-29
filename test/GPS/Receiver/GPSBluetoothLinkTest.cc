@@ -17,6 +17,7 @@
 
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
+#include "GPSBluetoothDiscovery.h"
 #include "GPSBluetoothLink.h"
 #include "GPSCancellation.h"
 #include "GPSReceiverBluetooth.h"
@@ -264,33 +265,24 @@ void GPSBluetoothLinkTest::_discoveryIsTheLinkConfiguration()
     if (!side.supported()) {
         QSKIP("Receivers do not connect over Bluetooth in this build");
     }
-    QObject* const discovery = side.discovery();
+    GPSBluetoothDiscovery* const discovery = side.discovery();
     QVERIFY(discovery);
     // Created once, and the side's.
     QCOMPARE(side.discovery(), discovery);
     QCOMPARE(discovery->parent(), &side);
 
-    // It is the configuration of a Bluetooth link in its classic mode, the mode of the serial port profile.
-    auto* const configuration = qobject_cast<BluetoothConfiguration*>(discovery);
+    // It scans with the configuration of a Bluetooth link in its classic mode, the mode of the serial port profile.
+    auto* const configuration = discovery->findChild<BluetoothConfiguration*>();
     QVERIFY(configuration);
     QCOMPARE(configuration->mode(), BluetoothConfiguration::BluetoothMode::ModeClassic);
-    QVERIFY(!configuration->scanning());
-
-    // What the device picker uses of it: the model and its entries, the scan and its error.
-    const QMetaObject* const meta = discovery->metaObject();
-    QVERIFY(meta->indexOfProperty("devicesModel") >= 0);
-    QVERIFY(meta->indexOfProperty("scanning") >= 0);
-    QVERIFY(meta->indexOfProperty("scanCompleted") >= 0);
-    QVERIFY(meta->indexOfMethod("startScan()") >= 0);
-    QVERIFY(meta->indexOfMethod("stopScan()") >= 0);
-    QVERIFY(meta->indexOfSignal("errorOccurred(QString)") >= 0);
+    QVERIFY(!discovery->scanning() && !discovery->scanCompleted());
+    QSignalSpy errors(discovery, &GPSBluetoothDiscovery::errorOccurred);
+    emit configuration->errorOccurred(QStringLiteral("Radio off"));
+    QCOMPARE(errors.count(), 1);
     QBluetoothDeviceInfo found(QBluetoothAddress(kAddress), kName, 0);
     found.setCoreConfigurations(QBluetoothDeviceInfo::BaseRateCoreConfiguration);
-    QVERIFY(QMetaObject::invokeMethod(discovery, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, found)));
-    const QVariantList devices = discovery->property("devicesModel").toList();
-    QCOMPARE(devices.size(), 1);
-    QCOMPARE(devices.first().toMap().value(QStringLiteral("name")).toString(), kName);
-    QCOMPARE(devices.first().toMap().value(QStringLiteral("address")).toString(), kAddress);
+    QVERIFY(QMetaObject::invokeMethod(configuration, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, found)));
+    QCOMPARE(discovery->devices(), (QList<GPSBluetoothDevice>{{.address = kAddress, .name = kName}}));
 }
 
 UT_REGISTER_TEST(GPSBluetoothLinkTest)

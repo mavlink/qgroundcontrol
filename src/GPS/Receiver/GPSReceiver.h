@@ -19,6 +19,7 @@
 #include "GPSReceiverSerialPorts.h"
 #include "ScheduledTask.h"
 
+class GPSBluetoothDiscovery;
 class GPSCorrectionManager;
 class GPSReceiverBluetooth;
 class GPSReceiverConnectionPolicy;
@@ -58,6 +59,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Managed by GPSManager")
+    Q_MOC_INCLUDE("GPSBluetoothDiscovery.h")
     Q_MOC_INCLUDE("GPSReceiverFactGroup.h")
     Q_MOC_INCLUDE("GPSReceiverRecorder.h")
     Q_MOC_INCLUDE("GPSSiteAveraging.h")
@@ -197,8 +199,8 @@ public:
     bool canDisconnect() const;
 
     bool bluetoothSupported() const;
-    Q_INVOKABLE QObject* bluetoothDiscovery();
-    Q_INVOKABLE bool validBluetoothAddress(const QString& address) const;
+    /// The device discovery that both receivers share; null where Bluetooth is not supported.
+    Q_INVOKABLE GPSBluetoothDiscovery* bluetoothDiscovery();
 
     bool serialSupported() const;
 

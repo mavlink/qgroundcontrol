@@ -2,6 +2,8 @@
 target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
+        GPSBluetoothDiscovery.cc
+        GPSBluetoothDiscovery.h
         GPSBluetoothLink.cc
         GPSBluetoothLink.h
         GPSReceiver.cc

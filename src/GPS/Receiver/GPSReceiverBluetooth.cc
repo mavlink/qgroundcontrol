@@ -7,6 +7,7 @@
 #include <QtBluetooth/QBluetoothDeviceInfo>
 
 #include "BluetoothDeviceReservation.h"
+#include "GPSBluetoothDiscovery.h"
 #include "GPSRelayDevice.h"
 #include "GPSRelayTransport.h"
 
@@ -15,7 +16,7 @@ GPSReceiverBluetooth::GPSReceiverBluetooth(QObject* parent, GPSBluetoothPlatform
     , _platform(std::move(platform))
 {}
 
-QObject* GPSReceiverBluetooth::discovery()
+GPSBluetoothDiscovery* GPSReceiverBluetooth::discovery()
 {
     if (!supported()) {
         return nullptr;
