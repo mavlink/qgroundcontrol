@@ -265,14 +265,13 @@ private:
     bool _refreshAllProgressActive = false;  ///< true: a user refresh-all is in progress, show stream progress even after initial load
 
     static constexpr int _maxInitialRequestListRetry = kMaxInitialRequestListRetry;
-    int _initialRequestRetryCount = 0;        ///< Current retry count for request list
+    int _initialRequestRetryCount = 0;                    ///< Current retry count for request list
     static constexpr int _maxInitialLoadRetrySingleParam = kMaxInitialLoadRetrySingleParam;
-    bool _disableAllRetries = false;          ///< true: Don't retry any requests (used for testing and logReplay)
+    bool _disableAllRetries = false;                      ///< true: Don't retry any requests (used for testing and logReplay)
 
-    bool _indexBatchQueueActive = false;      ///< true: we are actively batching re-requests for missing index base params, false: index based re-request has not yet started
-    QList<QPair<int, int>> _indexBatchQueue;  ///< In-flight index re-requests: (component id, parameter index)
+    QList<QPair<int, int>> _indexBatchQueue;              ///< In-flight index re-requests: (component id, parameter index)
 
-    QMap<int, int> _paramCountMap;            ///< Key: Component id, Value: count of parameters in this component
+    QMap<int, int> _paramCountMap;                        ///< Key: Component id, Value: count of parameters in this component
     QMap<int, QMap<int, int>> _waitingReadParamIndexMap;  ///< Key: Component id, Value: Map { Key: parameter index still waiting for, Value: retry count }
     QMap<int, QList<int>> _failedReadParamIndexMap;       ///< Key: Component id, Value: failed parameter index
     QMap<int, int> _paramValuesReceivedThisCycle;         ///< Key: Component id, Value: PARAM_VALUEs received since the last _waitingParamTimeout

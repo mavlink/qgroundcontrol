@@ -225,8 +225,10 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
     // Remove this parameter from the waiting lists
     if (_waitingReadParamIndexMap[componentId].contains(parameterIndex)) {
         _waitingReadParamIndexMap[componentId].remove(parameterIndex);
-        (void) _indexBatchQueue.removeOne(qMakePair(componentId, parameterIndex));
-        _fillIndexBatchQueue(false /* waitingParamTimeout */);
+        // Only a reply to an outstanding read frees a batch slot. A new list can still be streaming.
+        if (_indexBatchQueue.removeOne(qMakePair(componentId, parameterIndex))) {
+            _fillIndexBatchQueue(false /* waitingParamTimeout */);
+        }
     }
 
     // Track how many parameters we are still waiting for
@@ -879,10 +881,6 @@ QStringList ParameterManager::parameterNames(int componentId) const
 
 bool ParameterManager::_fillIndexBatchQueue(bool waitingParamTimeout)
 {
-    if (!_indexBatchQueueActive) {
-        return false;
-    }
-
     if (waitingParamTimeout) {
         // We timed out, clear the queue and try again
         qCDebug(ParameterManagerLog) << "Refilling index based batch queue due to timeout";
@@ -934,9 +932,6 @@ void ParameterManager::_waitingParamTimeout()
     }
 
     qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "_waitingParamTimeout after" << _waitingParamTimeoutMs() << "ms";
-
-    // Now that we have timed out for possibly the first time we can activate the index batch queue
-    _indexBatchQueueActive = true;
 
     _giveUpOnUnresponsiveComponents();
 

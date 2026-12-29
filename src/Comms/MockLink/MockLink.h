@@ -322,6 +322,11 @@ public:
 
     /// Target component of each PARAM_REQUEST_LIST received, in arrival order
     QList<int> paramRequestListTargetLog() const { return _paramRequestListTargetLog; }
+    bool paramRequestListInProgress() const
+    {
+        QGCMutexLocker locker(_paramRequestListMutex);
+        return _currentParamRequestListComponentIndex != -1;
+    }
 
     /// Change a float parameter value directly on MockLink (for testing cache invalidation)
     void setMockParamValue(int componentId, const QString& paramName, float value);
@@ -669,7 +674,7 @@ private:
     /// Protects _paramRequestListComponentIds and _paramRequestListParamNames from race conditions between:
     ///   - Main thread: _handleParamRequestList() modifying cache on incoming MAV_CMD_PARAM_REQUEST_LIST
     ///   - Worker thread: _paramRequestListWorker() reading cache every 2ms (500Hz)
-    QGCMutex _paramRequestListMutex;
+    mutable QGCMutex _paramRequestListMutex;
 
     // Mavlink standard modes worker information
     int _availableModesWorkerNextModeIndex QGC_GUARDED_BY(_availableModesWorkerMutex) = 0;  ///< 0: inactive; otherwise the next one-based streaming index
