@@ -213,8 +213,8 @@ bool BluetoothBleWorker::_enqueueBleWrite(const QByteArray& data)
                                    << (useWriteWithoutResponse ? "WriteNoResponse" : "WriteWithResponse");
 
     // Queue all chunks and pace writes through _processNextBleWrite
-    if (_bytesToWrite + data.size() > MAX_BLE_QUEUE_BYTES) {
-        qCWarning(BluetoothBleWorkerLog) << "BLE write queue full:" << _bytesToWrite.load() << "bytes queued";
+    if (_posted.deviceBytes() + data.size() > MAX_BLE_QUEUE_BYTES) {
+        qCWarning(BluetoothBleWorkerLog) << "BLE write queue full:" << _posted.deviceBytes() << "bytes queued";
         emit errorOccurred(tr("Write queue full, dropping data"));
         return false;
     }
@@ -223,7 +223,7 @@ bool BluetoothBleWorker::_enqueueBleWrite(const QByteArray& data)
     for (int i = 0; i < data.size(); i += packetSize) {
         _bleWriteQueue.enqueue(data.mid(i, packetSize));
     }
-    _bytesToWrite += data.size();
+    _posted.setDeviceBytes(_posted.deviceBytes() + data.size());
     return true;
 }
 
@@ -245,7 +245,7 @@ void BluetoothBleWorker::_processNextBleWrite()
 
     _bleWriteInProgress = true;
     const QByteArray chunk = _bleWriteQueue.dequeue();
-    _bytesToWrite -= chunk.size();
+    _posted.setDeviceBytes(_posted.deviceBytes() - chunk.size());
     const bool useWriteWithoutResponse = (_writeCharacteristic.properties() & QLowEnergyCharacteristic::WriteNoResponse);
 
     if (useWriteWithoutResponse) {
@@ -261,7 +261,7 @@ void BluetoothBleWorker::_processNextBleWrite()
 void BluetoothBleWorker::_clearBleWriteQueue()
 {
     _bleWriteQueue.clear();
-    _bytesToWrite = 0;
+    _posted.setDeviceBytes(0);
     _currentBleWrite.clear();
     _bleWriteInProgress = false;
 }

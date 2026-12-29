@@ -100,6 +100,11 @@ void BluetoothWorkerTest::_testPostedDataCountsAtOnce()
     QCOMPARE(worker->bytesToWrite(), 8);
     QTRY_COMPARE_WITH_TIMEOUT(worker->bytesToWrite(), 0, TestTimeout::shortMs());
     QCOMPARE(worker->record->written, QByteArray("onethree"));
+
+    worker->disconnectLink();
+    worker->postData("rejected");
+    QTRY_COMPARE_WITH_TIMEOUT(worker->bytesToWrite(), 0, TestTimeout::shortMs());
+    QCOMPARE(worker->record->written, QByteArray("onethree"));
 }
 
 void BluetoothWorkerTest::_testLinkWorkerThreadAffinity_data()

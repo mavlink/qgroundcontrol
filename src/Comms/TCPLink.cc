@@ -232,7 +232,7 @@ void TCPWorker::_onSocketDisconnected()
 {
     qCDebug(TCPLinkLog) << "Socket disconnected:" << _config->host() << _config->port();
     _isConnected = false;
-    _bytesToWrite = 0;
+    _posted.setDeviceBytes(0);
     _errorEmitted = false;
     emit disconnected();
 }
@@ -247,7 +247,7 @@ void TCPWorker::_onSocketReadyRead()
 
 void TCPWorker::_updateBytesToWrite()
 {
-    _bytesToWrite = _socket->bytesToWrite();
+    _posted.setDeviceBytes(_socket->bytesToWrite());
 }
 
 void TCPWorker::_onSocketErrorOccurred(QAbstractSocket::SocketError socketError)

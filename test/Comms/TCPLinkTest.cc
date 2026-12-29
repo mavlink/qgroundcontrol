@@ -66,6 +66,14 @@ void TCPLinkTest::_reportsUnsentBytes()
     // sends them: Windows accepts a single write of any size.
     connection.peer->setReadBufferSize(1);
     const QByteArray data(16 * 1024, 'x');
+    int accepted = 0;
+    connect(
+        &connection.worker, &TCPWorker::dataSent, this,
+        [&] {
+            ++accepted;
+            QCOMPARE(connection.worker.bytesToWrite(), connection.socket()->bytesToWrite());
+        },
+        Qt::DirectConnection);
     const auto passedOn = [&] { return connection.worker.bytesToWrite() == 0; };
     int writes = 0;
     do {
@@ -73,6 +81,7 @@ void TCPLinkTest::_reportsUnsentBytes()
         QCOMPARE(connection.worker.bytesToWrite(), data.size());
     } while (QTest::qWaitFor(passedOn, 200) && ++writes < 1000);
     QVERIFY(!passedOn());
+    QVERIFY(accepted > 0);
 
     (void) connect(connection.peer.get(), &QTcpSocket::readyRead, connection.peer.get(), [peer = connection.peer.get()] { (void) peer->readAll(); });
     connection.peer->setReadBufferSize(0);

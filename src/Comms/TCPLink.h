@@ -63,7 +63,7 @@ public:
     bool isConnected() const;
 
     void postData(const QByteArray& data) { _posted.post(this, data); }
-    qint64 bytesToWrite() const { return _posted.bytes() + _bytesToWrite; }
+    qint64 bytesToWrite() const { return _posted.bytes(); }
 
 signals:
     void connected();
@@ -89,7 +89,6 @@ private:
     const TCPConfiguration* _config = nullptr;
     QTcpSocket* _socket = nullptr;
     std::atomic<bool> _isConnected{false};
-    std::atomic<qint64> _bytesToWrite{0};
     PostedWrites _posted;
     std::atomic<bool> _errorEmitted{false};
 };

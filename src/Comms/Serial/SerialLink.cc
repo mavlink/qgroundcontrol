@@ -278,7 +278,7 @@ void SerialWorker::_onPortDisconnected()
     qCDebug(SerialLinkLog) << "Port disconnected:" << _port->portName();
 
     _isConnected = false;
-    _bytesToWrite = 0;
+    _posted.setDeviceBytes(0);
     _errorEmitted = false;
     emit disconnected();
 }
@@ -294,7 +294,7 @@ void SerialWorker::_onPortReadyRead()
 
 void SerialWorker::_updateBytesToWrite()
 {
-    _bytesToWrite = _port->bytesToWrite();
+    _posted.setDeviceBytes(_port->bytesToWrite());
 }
 
 void SerialWorker::_onPortErrorOccurred(QSerialPort::SerialPortError portError)
