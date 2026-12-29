@@ -25,7 +25,8 @@ public:
     explicit QGCTileCacheDatabase(const QString& databasePath);
     ~QGCTileCacheDatabase();
 
-    bool init() { return _init(true); }
+    /// Opens or creates the cache file. If the app stopped while an import was replacing it, the earlier cache is restored.
+    bool init();
     bool connectDB();
     void disconnectDB();
 
@@ -118,6 +119,13 @@ private:
     bool _checkSchemaVersion();
     /// Whether the file is a tile cache of the current schema version
     static bool _canReplaceCache(const QString& path);
+    /// Makes the copy of an imported file at \a path ready to take the place of this cache, which it leaves alone
+    bool _prepareReplacement(const QString& path, DatabaseResult& result);
+    /// Completes or undoes an importSetsReplace() that was interrupted. False if the earlier cache could not be restored.
+    bool _recoverInterruptedReplacement();
+    /// Whether the file of a closed database has all of its data: closing leaves the write-ahead log when that could
+    /// not be written into the file, or when another program has it open
+    static bool _isWrittenOut(const QString& path);
     /// Deletes a database along with its write-ahead log, which SQLite would apply to the next file of that name
     static void _removeDatabaseFiles(const QString& path);
     bool _createDB(QSqlDatabase db, bool createDefault = true);
@@ -160,6 +168,8 @@ private:
     bool _valid = false;
     bool _failed = false;
     QStringList _retiredTileSetsDeleted;
+    static constexpr const char* kBackupSuffix = ".bak";     ///< of the cache while an imported file replaces it
+    static constexpr const char* kImportSuffix = ".import";  ///< of the copy of the imported file
     static constexpr int kPruneBatchSize = 128;
     static constexpr qint64 kUseDateGranularitySecs = qint64{24} * 60 * 60;
     static constexpr int kIncrementalAutoVacuum = 2;  ///< value of PRAGMA auto_vacuum

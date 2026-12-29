@@ -1262,7 +1262,7 @@ void QGCTileCacheDatabaseTest::_testFailedReplaceImportKeepsTheCache_data()
     QTest::newRow("no download state") << QStringLiteral("ALTER TABLE TilesDownload RENAME COLUMN state TO unused") << QString();
     QTest::newRow("no tiles") << QStringLiteral("DELETE FROM Tiles") << QString();
     QTest::newRow("unlinked tiles") << QStringLiteral("DELETE FROM SetTiles") << QString();
-    // Found only once the file has taken the place of the cache. Terrain of unknown version that stayed would pass
+    // Found only while the tiles of the file are filtered. Terrain of unknown version that stayed would pass
     // for current at the next version check.
     QTest::newRow("terrain of unknown version cannot be deleted")
         << QStringLiteral("CREATE TRIGGER refuse_delete BEFORE DELETE ON Tiles BEGIN SELECT RAISE(ABORT, 'refused'); END") << QStringLiteral("Failed to delete outdated tiles");
@@ -1319,6 +1319,61 @@ void QGCTileCacheDatabaseTest::_testFailedReplaceImportKeepsTheCache()
 
     db.reset();
     QCOMPARE(QDir(tempDirPath()).entryList(QDir::Files), (QStringList{QStringLiteral("other.db"), QStringLiteral("tiles.db")}));
+}
+
+void QGCTileCacheDatabaseTest::_testInterruptedReplaceImportKeepsTheCache()
+{
+    const QString importPath = tempFilePath("other.db");
+    const QByteArray data(40, 'M');
+    const auto save = [&data](QGCTileCacheDatabase& db, const QString& hash) {
+        return db.saveTile(hash, QStringLiteral("png"), data, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet);
+    };
+    {
+        QGCTileCacheDatabase other(importPath);
+        QVERIFY(other.init() && other.connectDB() && save(other, QStringLiteral("imported")));
+    }
+    const QString hashes = QStringLiteral("SELECT hash FROM Tiles");
+    const QStringList own{QStringLiteral("own")};
+    const QDir dir(tempDirPath());
+    const auto cacheFiles = [](const QDir& in) { return in.entryList({QStringLiteral("tiles.db*")}, QDir::Files); };
+
+    auto db = _createInitializedDB();
+    QVERIFY(db && save(*db, own.constFirst()));
+
+    // The files as the app would leave them if it was stopped at each step
+    QList<int> steps;
+    bool copied = true;
+    const auto stepDir = [&dir](int step) { return QDir(dir.filePath(QStringLiteral("step%1").arg(step))); };
+    const DatabaseResult result = db->importSetsReplace(importPath, [&](int step) {
+        steps.append(step);
+        copied = copied && dir.mkpath(stepDir(step).path());
+        for (const QString& name : cacheFiles(dir)) {
+            copied = copied && QFile::copy(dir.filePath(name), stepDir(step).filePath(name));
+        }
+    });
+    QVERIFY2(result.success, qPrintable(result.errorString));
+    QVERIFY(copied);
+    QVERIFY(steps.size() > 1);
+    QCOMPARE(tileCacheRows(*db, hashes), QStringList{QStringLiteral("imported")});
+    db.reset();
+    for (const int step : std::as_const(steps)) {
+        QGCTileCacheDatabase reopened(stepDir(step).filePath(QStringLiteral("tiles.db")));
+        QVERIFY(reopened.init() && reopened.connectDB());
+        QCOMPARE(tileCacheRows(reopened, hashes), (step == 100) ? QStringList{QStringLiteral("imported")} : own);
+        reopened.disconnectDB();
+        // The copy of the imported file can be large
+        QCOMPARE(cacheFiles(stepDir(step)), QStringList{QStringLiteral("tiles.db")});
+    }
+
+    // Stopped after the cache was moved away and before the imported one was moved in
+    const QDir moved = stepDir(steps.constFirst());
+    QVERIFY(QFile::rename(moved.filePath(QStringLiteral("tiles.db")), moved.filePath(QStringLiteral("tiles.db.bak"))));
+    QVERIFY(QFile::copy(importPath, moved.filePath(QStringLiteral("tiles.db.import"))));
+    QGCTileCacheDatabase restored(moved.filePath(QStringLiteral("tiles.db")));
+    QVERIFY(restored.init() && restored.connectDB());
+    QCOMPARE(tileCacheRows(restored, hashes), own);
+    restored.disconnectDB();
+    QCOMPARE(cacheFiles(moved), QStringList{QStringLiteral("tiles.db")});
 }
 
 void QGCTileCacheDatabaseTest::_testImportSetsMergeDeduplicatesName()

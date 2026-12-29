@@ -192,6 +192,16 @@ bool QGCTileCacheDatabase::_checkSchemaVersion()
     return true;
 }
 
+bool QGCTileCacheDatabase::init()
+{
+    if (!_databasePath.isEmpty() && !_recoverInterruptedReplacement()) {
+        _failed = true;
+        _valid = false;
+        return false;
+    }
+    return _init(true);
+}
+
 bool QGCTileCacheDatabase::_init(bool removeRetiredProviders)
 {
     _failed = false;
@@ -1314,8 +1324,8 @@ bool QGCTileCacheDatabase::_canReplaceCache(const QString& path)
 DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
-    const QString backupPath = _databasePath + QStringLiteral(".bak");
-    const QString copyPath = _databasePath + QStringLiteral(".import");
+    const QString backupPath = _databasePath + QLatin1String(kBackupSuffix);
+    const QString copyPath = _databasePath + QLatin1String(kImportSuffix);
     const QString importPath = QFileInfo(path).canonicalFilePath();
     for (const QString& ownPath : {_databasePath, backupPath, copyPath}) {
         if (!importPath.isEmpty() && (importPath == QFileInfo(ownPath).canonicalFilePath())) {
@@ -1342,53 +1352,82 @@ DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString& path, Prog
         progressCb(25);
     }
 
-    const QHash<int, QString> ownDataVersions = _recordedDataVersions(_database());
+    // Made ready before it takes the place of the cache: if the app is stopped meanwhile, the cache is still there
+    if (!_prepareReplacement(copyPath, result)) {
+        return result;
+    }
+    if (progressCb) {
+        progressCb(50);
+    }
+
     _defaultSet = kInvalidTileSet;
     disconnectDB();
     _removeDatabaseFiles(backupPath);
-    const bool hasBackup = QFile::rename(_databasePath, backupPath);
-    const bool cacheMovedAway = hasBackup || !QFile::exists(_databasePath);
-    if (!cacheMovedAway) {
+    if (!_isWrittenOut(_databasePath) || !QFile::rename(_databasePath, backupPath)) {
         result.errorString = "Failed to back up the tile cache database";
-    } else if (!QFile::rename(copyPath, _databasePath)) {
-        result.errorString = "Failed to copy import database";
-    } else if (!_init(/*removeRetiredProviders=*/false)) {
-        result.errorString = "Failed to initialize tile cache database after import";
-    } else if (!connectDB()) {
-        result.errorString = "Failed to connect to tile cache database after import";
-    } else {
-        if (progressCb) {
-            progressCb(50);
-        }
-        QSqlQuery remaining(_database());
-        if (!_filterReplacement(ownDataVersions, result)) {
-            result.errorString = "Failed to remove incompatible map tiles";
-        } else if (!remaining.exec(QStringLiteral("SELECT 1 FROM Tiles JOIN SetTiles USING(tileID) JOIN TileSets USING(setID) WHERE length(tile) > 0 LIMIT 1")) ||
-                   !remaining.next()) {
-            result.errorString = "The file contains no compatible map tiles";
-        }
+    } else if (!QFile::rename(copyPath, _databasePath) || !connectDB()) {
+        result.errorString = "Failed to replace the tile cache database";
+        disconnectDB();
+        _removeDatabaseFiles(_databasePath);
     }
 
     result.success = result.errorString.isEmpty();
     if (result.success) {
         _removeDatabaseFiles(backupPath);
-    } else {
-        _defaultSet = kInvalidTileSet;
-        disconnectDB();
-        if (cacheMovedAway) {
-            _removeDatabaseFiles(_databasePath);
-        }
-        if (hasBackup && !QFile::rename(backupPath, _databasePath)) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the tile cache from" << backupPath;
-        }
-        if (init()) {
-            (void) connectDB();
-        }
+    } else if (init()) {  // moves the backup back
+        (void) connectDB();
     }
     if (progressCb) {
         progressCb(100);
     }
     return result;
+}
+
+bool QGCTileCacheDatabase::_prepareReplacement(const QString& path, DatabaseResult& result)
+{
+    const QHash<int, QString> ownDataVersions = _recordedDataVersions(_database());
+    {
+        QGCTileCacheDatabase replacement(path);
+        if (!replacement._init(/*removeRetiredProviders=*/false) || !replacement.connectDB()) {
+            result.errorString = "Failed to initialize the imported tile cache database";
+            return false;
+        }
+        if (!replacement._filterReplacement(ownDataVersions, result)) {
+            result.errorString = "Failed to remove incompatible map tiles";
+            return false;
+        }
+        QSqlQuery remaining(replacement._database());
+        if (!remaining.exec(QStringLiteral("SELECT 1 FROM Tiles JOIN SetTiles USING(tileID) JOIN TileSets USING(setID) WHERE length(tile) > 0 LIMIT 1")) || !remaining.next()) {
+            result.errorString = "The file contains no compatible map tiles";
+            return false;
+        }
+    }
+    if (!_isWrittenOut(path)) {
+        result.errorString = "Failed to save the imported map tiles";
+        return false;
+    }
+    return true;
+}
+
+bool QGCTileCacheDatabase::_isWrittenOut(const QString& path)
+{
+    return !QFile::exists(path + QStringLiteral("-wal"));
+}
+
+bool QGCTileCacheDatabase::_recoverInterruptedReplacement()
+{
+    _removeDatabaseFiles(_databasePath + QLatin1String(kImportSuffix));
+
+    const QString backupPath = _databasePath + QLatin1String(kBackupSuffix);
+    if (QFile::exists(_databasePath) || !QFile::exists(backupPath)) {
+        return true;
+    }
+    if (!QFile::rename(backupPath, _databasePath)) {
+        // An empty cache in its place would keep the backup from being restored the next time
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the tile cache from" << backupPath;
+        return false;
+    }
+    return true;
 }
 
 DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, ProgressCallback progressCb)

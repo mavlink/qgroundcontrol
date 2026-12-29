@@ -57,6 +57,7 @@ private slots:
     void _importSkipsRetiredProviders();
     void _testFailedReplaceImportKeepsTheCache_data();
     void _testFailedReplaceImportKeepsTheCache();
+    void _testInterruptedReplaceImportKeepsTheCache();
     void _testImportSetsMergeDeduplicatesName();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();
