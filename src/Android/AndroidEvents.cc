@@ -46,12 +46,12 @@ bool AndroidEvents::handleActivityResult(jint requestCode, jint resultCode, jobj
 {
     qCDebug(AndroidEventsLog) << "Activity result:" << requestCode << resultCode;
     emit activityResult(requestCode, resultCode, QJniObject(data));
-    return true;
+    return false;  // Only observed: Qt asks no further listener, such as that of its FileDialog, after a true
 }
 
 bool AndroidEvents::handleNewIntent(JNIEnv*, jobject intent)
 {
     qCDebug(AndroidEventsLog) << "New intent received";
     emit newIntent(QJniObject(intent));
-    return true;
+    return false;
 }

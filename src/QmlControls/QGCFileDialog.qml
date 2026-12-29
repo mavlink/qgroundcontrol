@@ -110,7 +110,7 @@ Item {
 
     Connections {
         target: QGCFileDialogController
-        enabled: Qt.platform.os === "android" && _root._importPending
+        enabled: _root._importPending
 
         function onFileImported() {
             _root._importPending = false
@@ -139,6 +139,17 @@ Item {
             }
         }
         onRejected: _root.rejected()
+    }
+
+    // Has no name filters: the pickers of Android and iOS can disable files that match them
+    FileDialog {
+        id:     importDialog
+        title:  _root.title
+
+        onAccepted: {
+            _root._importPending = true
+            QGCFileDialogController.importFile(selectedFile, _root.folder, _rgExtensions)
+        }
     }
 
     FolderDialog {
@@ -225,13 +236,9 @@ Item {
                 QGCButton {
                     anchors.left:   parent.left
                     anchors.right:  parent.right
-                    text:           qsTr("Import")
-                    visible:        Qt.platform.os === "android"
-
-                    onClicked: {
-                        _root._importPending = true
-                        QGCFileDialogController.importFromNativePicker()
-                    }
+                    text:           QGCFileDialogController.importing ? qsTr("Importing...") : qsTr("Import")
+                    enabled:        !QGCFileDialogController.importing
+                    onClicked:      importDialog.open()
                 }
             }
         }

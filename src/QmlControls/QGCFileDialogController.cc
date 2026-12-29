@@ -1,16 +1,14 @@
 #include "QGCFileDialogController.h"
 
+#include <QtConcurrent/QtConcurrentRun>
 #include <QtCore/QDir>
+#include <QtCore/QFileInfo>
+#include <QtCore/QSaveFile>
 
 #include "AppSettings.h"
+#include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
-
-#ifdef Q_OS_ANDROID
-#include <QtCore/QPointer>
-
-#include "AndroidInterface.h"
-#endif
 
 QGC_LOGGING_CATEGORY(QGCFileDialogControllerLog, "QMLControls.QGCFileDialogController")
 
@@ -132,8 +130,7 @@ QString QGCFileDialogController::fullFolderPathToShortMobilePath(const QString& 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     const QString defaultSavePath = SettingsManager::instance()->appSettings()->savePath()->rawValueString();
     if (fullFolderPath.startsWith(defaultSavePath)) {
-        const int lastDirSepIndex = fullFolderPath.lastIndexOf(QStringLiteral("/"));
-        return (QCoreApplication::applicationName() + QStringLiteral("/") + fullFolderPath.right(fullFolderPath.length() - lastDirSepIndex));
+        return QCoreApplication::applicationName() + fullFolderPath.mid(fullFolderPath.lastIndexOf(QLatin1Char('/')));
     }
 #else
     qCWarning(QGCFileDialogControllerLog) << Q_FUNC_INFO << "should only be used in mobile builds";
@@ -171,46 +168,77 @@ QUrl QGCFileDialogController::localFileToUrl(const QString& localFile)
     return localFile.isEmpty() ? QUrl() : QUrl::fromLocalFile(localFile);
 }
 
-void QGCFileDialogController::importFromNativePicker()
+/// Returns the path of the copy, empty when it failed
+static QString copyToFolder(const QString& sourcePath, const QString& fileName, const QString& directoryPath)
 {
-#ifdef Q_OS_ANDROID
-    const QString missionPath = SettingsManager::instance()->appSettings()->missionSavePath();
-    if (missionPath.isEmpty()) {
-        qCWarning(QGCFileDialogControllerLog) << "Missions save path is empty";
-        emit importFailed(tr("Missions directory is not configured"));
+    QFile source(sourcePath);
+    if (fileName.isEmpty() || !source.open(QIODevice::ReadOnly)) {
+        qCWarning(QGCFileDialogControllerLog) << "Could not open the file to import:" << source.errorString();
+        return QString();
+    }
+
+    const QDir directory(directoryPath);
+    const QFileInfo nameInfo(fileName);
+    const QString suffix = nameInfo.suffix().isEmpty() ? QString() : (QLatin1Char('.') + nameInfo.suffix());
+    QString filePath = directory.filePath(fileName);
+    for (int i = 1; QFileInfo::exists(filePath); i++) {
+        filePath = directory.filePath(QStringLiteral("%1_%2%3").arg(nameInfo.completeBaseName(), QString::number(i), suffix));
+    }
+
+    // Not QFile::copy, which fails for a content provider that does not tell the size of the file
+    QSaveFile copy(filePath);
+    bool copied = copy.open(QIODevice::WriteOnly);
+    while (copied) {
+        const QByteArray data = source.read(QGCFileHelper::kBufferSizeMax);
+        if (data.isEmpty()) {
+            copied = (source.error() == QFileDevice::NoError);
+            break;
+        }
+        copied = (copy.write(data) == data.size());
+    }
+    if (!copied || !copy.commit()) {
+        qCWarning(QGCFileDialogControllerLog) << "Could not copy the file to import to" << filePath << source.errorString() << copy.errorString();
+        return QString();
+    }
+    return filePath;
+}
+
+void QGCFileDialogController::_setImporting(bool importing)
+{
+    if (importing != _importing) {
+        _importing = importing;
+        emit importingChanged();
+    }
+}
+
+void QGCFileDialogController::importFile(const QUrl& url, const QString& directoryPath, const QStringList& nameFilters)
+{
+    if (_importing) {
+        return;
+    }
+    if (directoryPath.isEmpty() || !QDir(directoryPath).exists()) {
+        qCWarning(QGCFileDialogControllerLog) << "Import folder does not exist:" << directoryPath;
+        emit importFailed(tr("The folder to import to does not exist"));
         return;
     }
 
-    QDir dir(missionPath);
-    if (!dir.exists()) {
-        qCWarning(QGCFileDialogControllerLog) << "Missions save path does not exist";
-        emit importFailed(tr("Missions save path does not exist"));
+    // Not from the url: that of an Android content provider need not hold the name
+    const QString sourcePath = urlToLocalFile(url);
+    const QString fileName = QGCFileHelper::safeFileName(QFileInfo(sourcePath).fileName());
+    if (!nameFilters.isEmpty() && !QDir::match(nameFilters, fileName)) {
+        emit importFailed(tr("Only files of these types can be imported here: %1").arg(nameFilters.join(QStringLiteral(", "))));
         return;
     }
 
-    QPointer<QGCFileDialogController> self = this;
-    AndroidInterface::openFileImportDialog(missionPath, [self](const QString& filePath) {
-        if (self) {
-            QMetaObject::invokeMethod(self, [filePath, self]() { self->_handleImportResult(filePath); }, Qt::QueuedConnection);
+    _setImporting(true);
+    // A large file, or one that a cloud provider still has to download, takes a while
+    QtConcurrent::run(copyToFolder, sourcePath, fileName, directoryPath).then(this, [this](const QString& filePath) {
+        _setImporting(false);
+        if (filePath.isEmpty()) {
+            emit importFailed(tr("Failed to import file"));
+        } else {
+            qCDebug(QGCFileDialogControllerLog) << "File imported to:" << filePath;
+            emit fileImported(filePath);
         }
     });
-#else
-    qCWarning(QGCFileDialogControllerLog) << Q_FUNC_INFO << "only supported on Android";
-#endif
 }
-
-#ifdef Q_OS_ANDROID
-
-void QGCFileDialogController::_handleImportResult(const QString& filePath)
-{
-    if (filePath.isEmpty()) {
-        qCWarning(QGCFileDialogControllerLog) << "Import failed: empty file path received from Java";
-        emit importFailed(tr("Failed to import file"));
-        return;
-    }
-
-    qCDebug(QGCFileDialogControllerLog) << "File imported successfully to:" << filePath;
-    emit fileImported(filePath);
-}
-
-#endif  // Q_OS_ANDROID

@@ -145,7 +145,7 @@ label.
 | `combobox` | `LabelledFactComboBox` |
 | `textfield` | `LabelledFactTextField` |
 | `slider` | Slider with optional enable checkbox and button |
-| `browse` | `LabelledFactBrowse` file or folder picker (desktop only; pair with `showWhen: "!ScreenTools.isMobile"`) |
+| `browse` | `LabelledFactBrowse` file or folder picker. On mobile it needs the `folder` property and picks files only (pair a folder with `showWhen: "!ScreenTools.isMobile"`) |
 | `scaler` | `LabelledFactIncrementer` percentage scaler (for `uiScalePercent`) |
 | `component` | The hand-written component named by `component` |
 | `info` | Read-only `LabelledLabel` showing `label` and `value`, with an optional `button` |
@@ -167,9 +167,9 @@ expressions. Controls cannot set `id`, `objectName`, `label`, `fact` or `enabled
 {
     "setting": "flyViewSettings.osmFilePath",
     "control": "browse",
-    "showWhen": "!ScreenTools.isMobile",
     "properties": {
         "selectFolder": false,
+        "folder": "QGroundControl.settingsManager.appSettings.missionSavePath",
         "nameFilters": "[ qsTr(\"OpenStreetMap files (*.osm)\") ]"
     }
 }

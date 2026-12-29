@@ -1,7 +1,5 @@
 #pragma once
 
-#include <functional>
-
 #include <QtCore/QJniEnvironment>
 #include <QtCore/QString>
 
@@ -28,7 +26,6 @@ enum class BackgroundWork
 /// alive in the background, and the CPU and Wi-Fi awake with the screen off. Qt still pauses the main thread
 /// there: what other threads do goes on, as a video recording does.
 void setBackgroundWork(BackgroundWork work, bool active);
-void openFileImportDialog(const QString& destPath, std::function<void(const QString&)> callback);
 
 constexpr const char* kJniQGCActivityClassName = "org/mavlink/qgroundcontrol/QGCActivity";
 

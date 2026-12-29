@@ -18,6 +18,7 @@ add_qgc_test_suites(
     PreFlightCheckModelTest
     QGCCheckBoxSliderTest
     QGCComboBoxTest
+    QGCFileDialogControllerTest
     QGCGeoBoundingCubeTest
     QmlObjectListModelTest
     QmlUnitsConversionTest

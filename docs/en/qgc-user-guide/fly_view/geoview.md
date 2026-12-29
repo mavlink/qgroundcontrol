@@ -46,7 +46,7 @@ To have the terrain of an area without an internet connection, download an [offl
 
 ## Buildings
 
-The Fly View map can show the buildings of an area in 3D mode. Export the area from [OpenStreetMap](https://www.openstreetmap.org/export) as an `.osm` file, and select the file in [Fly View Settings](../settings_view/fly_view.md#_3d-buildings).
+The Fly View map can show the buildings of an area in 3D mode. Export the area from [OpenStreetMap](https://www.openstreetmap.org/export) as an `.osm` file, and select the file in [Fly View Settings](../settings_view/fly_view.md#_3d-buildings). On Android and iOS, select **Browse** and then **Import** to copy the file from the device to QGroundControl first.
 
 ## Plan View
 

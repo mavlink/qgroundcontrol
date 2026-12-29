@@ -77,16 +77,11 @@
                 {
                     "setting": "flyViewSettings.osmFilePath",
                     "control": "browse",
-                    "showWhen": "!ScreenTools.isMobile",
                     "properties": {
                         "selectFolder": false,
+                        "folder": "QGroundControl.settingsManager.appSettings.missionSavePath",
                         "nameFilters": "[ qsTr(\"OpenStreetMap files (*.osm)\"), qsTr(\"All Files (*)\") ]"
                     }
-                },
-                {
-                    "setting": "flyViewSettings.osmFilePath",
-                    "control": "textfield",
-                    "showWhen": "ScreenTools.isMobile"
                 },
                 {
                     "setting": "flyViewSettings.buildingLevelHeight"

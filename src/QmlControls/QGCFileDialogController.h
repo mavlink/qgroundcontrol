@@ -10,9 +10,14 @@ class QGCFileDialogController : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
+    /// An import is under way. There is one at a time.
+    Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
+
 public:
     explicit QGCFileDialogController(QObject* parent = nullptr);
     ~QGCFileDialogController();
+
+    bool importing() const { return _importing; }
 
     /// Return all file in the specified path which match the specified extension
     Q_INVOKABLE static QStringList getFiles(const QString& directoryPath, const QStringList& nameFilters);
@@ -37,9 +42,11 @@ public:
     /// Example: "/Users/Don/Document/QGroundControl/Missions" returns "QGroundControl/Missions"
     Q_INVOKABLE static QString fullFolderPathToShortMobilePath(const QString& fullFolderPath);
 
-    /// Opens Android's native file picker (ACTION_OPEN_DOCUMENT).
-    /// On non-Android platforms this is a no-op.
-    Q_INVOKABLE void importFromNativePicker();
+    /// Copies a file to a folder, under a new name if its own is taken. fileImported or importFailed follows.
+    /// @param url File that a FileDialog returned, also a content:// url of Android
+    /// @param directoryPath Existing folder to copy to
+    /// @param nameFilters Files to accept, such as "*.plan". Empty accepts any file.
+    Q_INVOKABLE void importFile(const QUrl& url, const QString& directoryPath, const QStringList& nameFilters);
 
     /// @name Unit test file dialog shim
     /// Native file dialogs cannot be driven from automated tests. Tests arm the
@@ -66,8 +73,10 @@ public:
     ///@}
 
 signals:
-    /// Emitted when the selected file has been successfully imported to the Missions directory.
-    /// @param filePath Fully-qualified path of the imported file in the Missions directory.
+    void importingChanged();
+
+    /// Emitted when the selected file has been copied.
+    /// @param filePath Fully-qualified path of the copy
     void fileImported(const QString& filePath);
 
     /// Emitted when the import operation fails.
@@ -75,7 +84,7 @@ signals:
     void importFailed(const QString& errorMessage);
 
 private:
-#ifdef Q_OS_ANDROID
-    void _handleImportResult(const QString& filePath);
-#endif
+    void _setImporting(bool importing);
+
+    bool _importing = false;
 };
