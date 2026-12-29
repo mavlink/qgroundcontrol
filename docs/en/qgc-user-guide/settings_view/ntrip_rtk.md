@@ -198,8 +198,8 @@ If they need more, QGC skips some rounds of satellite observations on that link 
 Vehicles still get current corrections, but less often. For the full rate, use a faster link, or a correction stream with fewer messages or a lower rate.
 The warning uses the average rate over 10 seconds and the baud rate set for the link.
 
-QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, and slow TCP and Bluetooth links. **Corrections Status** names the link if this keeps happening.
-QGC cannot tell when a UDP link is too slow.
+QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, slow TCP links, and slow Bluetooth connections. **Corrections Status** names the link if this keeps happening.
+QGC cannot tell when a UDP link is too slow, or when the serial side of a Bluetooth module is. Some modules discard what they cannot pass on, including vehicle commands. Set the module's baud rate well above the correction data rate, for example to 115200.
 
 QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
 Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.
