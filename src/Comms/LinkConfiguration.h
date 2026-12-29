@@ -128,7 +128,7 @@ public:
         TypeUdp,        ///< UDP Link
         TypeTcp,        ///< TCP Link
         TypeBluetooth,  ///< Bluetooth Link
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
         TypeMock,       ///< Mock Link for Unitesting
 #endif
         TypeLogReplay,

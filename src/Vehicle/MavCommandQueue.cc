@@ -15,7 +15,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
 #include "MockLink.h"
 #endif
 
@@ -243,7 +243,7 @@ std::optional<int> MavCommandQueue::testAckTimeoutOverride()
 bool MavCommandQueue::_shouldRetry(MAV_CMD command)
 {
     switch (command) {
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     // These MockLink commands should be retried so we can create unit tests to test retry code
     case MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED:
     case MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_FAILED:

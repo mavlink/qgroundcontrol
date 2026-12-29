@@ -21,7 +21,7 @@
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
 #endif
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
 #include "MockLink.h"
 #endif
 
@@ -131,13 +131,13 @@ bool QGroundControlQmlGlobal::loadBoolGlobalSetting(const QString& key, bool def
     return settings.value(key, defaultValue).toBool();
 }
 
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
 QGC_LOGGING_CATEGORY(QGroundControlQmlGlobalLog, "QMLControls.QGroundControlQmlGlobal")
 #endif
 
 void QGroundControlQmlGlobal::startMockLink(const QVariantMap& properties)
 {
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     MockConfiguration* const mockConfig = new MockConfiguration(QStringLiteral("MockLink"));
     for (auto it = properties.cbegin(); it != properties.cend(); ++it) {
         if (!mockConfig->setProperty(it.key().toUtf8().constData(), it.value())) {
@@ -152,7 +152,7 @@ void QGroundControlQmlGlobal::startMockLink(const QVariantMap& properties)
 
 QStringList QGroundControlQmlGlobal::mockLinkApmFirmwareVersions(int vehicleType) const
 {
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     return MockLink::apmParamSetVersions(static_cast<MAV_TYPE>(vehicleType));
 #else
     Q_UNUSED(vehicleType);
@@ -162,7 +162,7 @@ QStringList QGroundControlQmlGlobal::mockLinkApmFirmwareVersions(int vehicleType
 
 void QGroundControlQmlGlobal::stopOneMockLink(void)
 {
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     QList<SharedLinkInterfacePtr> sharedLinks = LinkManager::instance()->links();
 
     for (int i = 0; i < sharedLinks.count(); i++) {

@@ -1,4 +1,4 @@
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(NOT QGC_ENABLE_MOCKLINK)
     return()
 endif()
 
