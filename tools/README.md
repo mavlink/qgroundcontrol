@@ -104,6 +104,7 @@ cores), and `QT_DIR` override the build recipes.
 | Recipe                          | Description                                                              |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `just test`                     | CTest, labels `Unit`/`Integration`, excluding `Flaky`/`Network`          |
+| `just test-release`             | Build and test the Release build CI tests, `Linux-release-tests` (Linux) |
 | `just stress NAME [ARGS]`       | Many isolated copies of one CTest suite at once, to find races (Linux)   |
 | `just test-python [ARGS]`       | Python tooling tests with CI's dependency groups, parallel, random order |
 | `just lint [ARGS]`              | prek hooks on all files; `ARGS` select hooks or stages                   |

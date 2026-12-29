@@ -196,8 +196,9 @@ otherwise on only in Debug builds.
 `macOS-ci-debug` and `Windows-ci-debug` are the unity Debug builds whose tests CI runs on those platforms.
 
 The `just configure` and `just build` recipes use the matching `default*` configure and build
-presets for `BUILD_TYPE`. `just test` always uses the `default` test preset and passes `BUILD_TYPE`
-through `--build-config`. `tools/configure.py` selects a configure preset by build type and accepts
+presets for `BUILD_TYPE`. Debug builds in `build/` and the others in `build/default-<type>/`, so switching
+does not reconfigure. Only the Debug one has tests; `just test-release` builds and tests `Linux-release-tests`.
+`tools/configure.py` selects a configure preset by build type and accepts
 an explicit `--preset`, configuring into the preset's `binaryDir` unless `-B` is given. Coverage uses
 `Linux-coverage`. Docker uses the platform presets with mounted build-directory overrides;
 unsupported build types and its dynamic ARM64 sysroot keep explicit `qt-cmake` configuration.

@@ -189,7 +189,7 @@ just test        # Run the unit tests
 ```
 
 - `just setup` runs the whole [first-time sequence](#quick-start).
-- `just release` configures and builds Release instead. `BUILD_TYPE` selects other build types, for example `BUILD_TYPE=RelWithDebInfo just configure build`.
+- `just release` configures and builds Release instead, in `build/default-release/`. `BUILD_TYPE` selects other build types, for example `BUILD_TYPE=RelWithDebInfo just configure build`.
 - `tools/configure.py` (which `just configure` runs) uses the `qt-cmake` from the Qt version that QGC pins, or from the newest Qt when that version is not installed. It looks under `~/Qt`, then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; on Windows it looks in `C:\Qt` before `~/Qt`.
   Set `QT_ROOT_DIR` to a Qt kit directory, such as `~/Qt/{{ $frontmatter.qt_version }}/gcc_64`, to choose a different one.
   If no Qt is found, it stops and tells you to run `just qt`.

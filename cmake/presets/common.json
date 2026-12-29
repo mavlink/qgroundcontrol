@@ -18,7 +18,7 @@
       "name": "default-release",
       "displayName": "Default (Release)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/build/default-release",
       "inherits": [
         "release"
       ]
@@ -27,7 +27,7 @@
       "name": "default-relwithdebinfo",
       "displayName": "Default (RelWithDebInfo)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/build/default-relwithdebinfo",
       "inherits": [
         "relwithdebinfo"
       ]
@@ -36,7 +36,7 @@
       "name": "default-minsizerel",
       "displayName": "Default (MinSizeRel)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/build/default-minsizerel",
       "inherits": [
         "minsizerel"
       ]

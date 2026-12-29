@@ -339,6 +339,18 @@ def test_linux_test_legs_match_their_presets() -> None:
     }
 
 
+def test_configure_presets_do_not_share_a_build_directory() -> None:
+    names: dict[str, str] = {}
+    for name, preset in _load_preset_graph()["configure"].items():
+        if preset.get("hidden"):
+            continue
+        # macOS and Windows ignore case, and a build in build/ puts its output in build/Release and so on.
+        directory = preset["binaryDir"].casefold()
+        assert directory not in names, f"{name} and {names[directory]} both build in {directory}"
+        names[directory] = name
+        assert not directory.endswith(("/debug", "/release", "/relwithdebinfo", "/minsizerel"))
+
+
 def test_sanitizer_preset_supplies_ci_runtime_options_to_every_test(tmp_path: Path) -> None:
     configure_presets = _load_preset_graph()["configure"]
     sanitizer_cache = {

@@ -75,13 +75,15 @@ src/
 ## Build & Test Commands
 
 The `just` recipes are the canonical workflow — see [tools/README.md](tools/README.md) for the full list. They
-configure and build `build/` with the `default*` preset for `BUILD_TYPE` (default `Debug`, tests enabled).
+configure and build the `default*` preset for `BUILD_TYPE`: `Debug` (the default, tests enabled) in `build/`, the
+others in `build/default-<type>/`.
 
 ```bash
 just qt                 # install the pinned Qt into ~/Qt; does nothing when configure already finds it
 just configure          # CMake configure through the default preset
 just build              # incremental build; uses all cores (override with JOBS=N)
 just test               # ctest --preset default, LABELS="Unit|Integration" EXCLUDE="Flaky|Network"
+just test-release       # configure, build and test the Release build CI tests (Linux)
 just lint               # prek run --all-files (the pre-commit hooks)
 just lint-docs          # only the docs hooks, on docs/en pages (pass --changed for branch changes)
 just test-python        # pytest for tools/tests with CI's dependency groups (CI script tests in tools/tests/ci)
