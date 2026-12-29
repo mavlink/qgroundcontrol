@@ -7,6 +7,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
@@ -27,6 +28,13 @@
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 #include "Transport/Support/PseudoTerminal.h"
 #endif
+
+void LinkManagerTest::init()
+{
+    CommsTest::init();
+    // Qt says so once, when the first Bluetooth link is created on a host without BlueZ.
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
+}
 
 SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, bool dynamic, bool autoConnect)
 {
