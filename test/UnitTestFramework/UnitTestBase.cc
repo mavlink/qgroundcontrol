@@ -1,11 +1,16 @@
 #include "UnitTestBase.h"
 
+#include <atomic>
+#include <utility>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
@@ -16,6 +21,10 @@
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(UnitTestLog, "Test.UnitTest")
+
+static std::atomic<bool> s_inTestFunction{false};
+static QBasicMutex s_suiteMessagesMutex;
+Q_GLOBAL_STATIC(QList<TestLogMessage>, s_suiteMessages)
 
 struct UnitTestBase::ExpectedLogMessages
 {
@@ -313,6 +322,7 @@ void UnitTestBase::init()
     _expectedLogMessages->consumedMessageIndices.clear();
 
     startLogCapture();
+    s_inTestFunction.store(true, std::memory_order_relaxed);
 }
 
 void UnitTestBase::cleanup()
@@ -326,7 +336,10 @@ void UnitTestBase::cleanup()
     // emitted while draining queued events are still subject to strict checking.
     // The scope guard guarantees capture is disabled on every exit path, including
     // the early returns taken by the QFAIL macros below.
-    const auto captureGuard = qScopeGuard([this] { stopLogCapture(); });
+    const auto captureGuard = qScopeGuard([this] {
+        s_inTestFunction.store(false, std::memory_order_relaxed);
+        stopLogCapture();
+    });
     const auto tempDirGuard = qScopeGuard([this] { _tempDir.reset(); });
 
     // Drain queued events and flush DeferredDelete across several passes to
@@ -357,6 +370,36 @@ void UnitTestBase::cleanup()
 
     if (!strictDetails.isEmpty()) {
         QFAIL(qPrintable(QStringLiteral("Unexpected log messages (strict mode):\n%1").arg(strictDetails)));
+    }
+}
+
+void UnitTestBase::recordSuiteMessage(QtMsgType type, const QMessageLogContext& context, const QString& message)
+{
+    // The harness itself logs the context of a failure
+    if (s_inTestFunction.load(std::memory_order_relaxed) || ((type != QtWarningMsg) && (type != QtCriticalMsg)) || (qstrcmp(context.category, UnitTestLog().categoryName()) == 0)) {
+        return;
+    }
+    const QMutexLocker locker(&s_suiteMessagesMutex);
+    s_suiteMessages->append({.type = type, .category = QString::fromLatin1(context.category), .message = message});
+}
+
+void UnitTestBase::clearSuiteMessages()
+{
+    const QMutexLocker locker(&s_suiteMessagesMutex);
+    s_suiteMessages->clear();
+}
+
+void UnitTestBase::failOnSuiteMessages()
+{
+    QString unexpected;
+    {
+        const QMutexLocker locker(&s_suiteMessagesMutex);
+        for (const TestLogMessage& message : std::as_const(*s_suiteMessages)) {
+            unexpected += describeUnlessIgnored(message);
+        }
+    }
+    if (!unexpected.isEmpty()) {
+        QFAIL(qPrintable(QStringLiteral("Unexpected log messages outside the test functions:\n%1").arg(unexpected)));
     }
 }
 

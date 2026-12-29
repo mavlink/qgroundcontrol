@@ -21,6 +21,8 @@ void portableCaptureHandler(QtMsgType type, const QMessageLogContext& context, c
         s_portableCapturedMessages.append({.type = type, .category = QString::fromLatin1(context.category ? context.category : ""), .message = message});
     }
 
+    UnitTestBase::recordSuiteMessage(type, context, message);
+
     const QtMessageHandler handler = s_portableQTestHandler.load(std::memory_order_acquire);
     if (handler) {
         handler(type, context, message);
@@ -36,6 +38,7 @@ void PortableTest::initTestCase()
 
     // As in the application, where QGC's categories log debug and info messages only when asked to
     QLoggingCategory::setFilterRules(QStringLiteral("*.debug=false\n*.info=false"));
+    clearSuiteMessages();
     s_portableQTestHandler.store(qInstallMessageHandler(portableCaptureHandler), std::memory_order_release);
 }
 
@@ -45,6 +48,7 @@ void PortableTest::cleanupTestCase()
     if (previous) {
         (void) qInstallMessageHandler(previous);
     }
+    failOnSuiteMessages();
 }
 
 void PortableTest::startLogCapture()

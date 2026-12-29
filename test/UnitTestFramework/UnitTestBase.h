@@ -195,6 +195,10 @@ public:
 
     const QList<FunctionTime>& functionTimes() const { return _functionTimes; }
 
+    /// For the harness's message handler: keeps a warning or critical that is logged outside the test functions, whose
+    /// cleanup() checks only what they log themselves. Called on any thread
+    static void recordSuiteMessage(QtMsgType type, const QMessageLogContext& context, const QString& message);
+
 protected slots:
     /// Called before each test function: clears the expectations and starts capturing the log
     virtual void init();
@@ -254,6 +258,13 @@ protected:
 
     /// The line that a failure shows for @a message, or an empty string if an ignoreLogMessage() call covers it
     QString describeUnlessIgnored(const TestLogMessage& message) const;
+
+    /// Forget what recordSuiteMessage() kept of an earlier suite
+    static void clearSuiteMessages();
+
+    /// Fails cleanupTestCase() on the messages that recordSuiteMessage() kept, but for those that the last test function
+    /// ignored
+    void failOnSuiteMessages();
 
     /// Clear the captured messages and start capturing
     virtual void startLogCapture() = 0;

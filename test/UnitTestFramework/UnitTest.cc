@@ -383,11 +383,6 @@ static QBasicMutex s_criticalStacksMutex;
 using CriticalStacks = QHash<QString, QString>;
 Q_GLOBAL_STATIC(CriticalStacks, s_criticalStacks)
 
-/// The warnings a suite logs outside its test functions, whose cleanup() checks only what they log themselves
-static std::atomic<bool> s_inTestFunction{false};
-static QBasicMutex s_suiteMessagesMutex;
-Q_GLOBAL_STATIC(QList<TestLogMessage>, s_suiteMessages)
-
 /// The offscreen and software backends of the UI tests give these for every window and frame. Printed, they made up
 /// nearly all of a UI suite's output and used up its warning limit.
 static bool isOffscreenNoise(const QString& msg)
@@ -404,11 +399,8 @@ static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context
 {
     // Capture for unit‑test introspection
     LogManager::captureIfEnabled(type, context, msg);
-    // The harness itself logs the context of a failure
-    if (!s_inTestFunction.load(std::memory_order_relaxed) && ((type == QtWarningMsg) || (type == QtCriticalMsg)) && !isOffscreenNoise(msg) &&
-        (qstrcmp(context.category, UnitTestLog().categoryName()) != 0)) {
-        const QMutexLocker locker(&s_suiteMessagesMutex);
-        s_suiteMessages->append({.type = type, .category = QString::fromLatin1(context.category), .message = msg});
+    if (!isOffscreenNoise(msg)) {
+        UnitTestBase::recordSuiteMessage(type, context, msg);
     }
     if (type == QtCriticalMsg) {
         const QMutexLocker locker(&s_criticalStacksMutex);
@@ -440,11 +432,7 @@ void UnitTest::initTestCase()
 {
     // Reset test tracking state at start of each test class
     _resetTestState();
-
-    {
-        const QMutexLocker locker(&s_suiteMessagesMutex);
-        s_suiteMessages->clear();
-    }
+    clearSuiteMessages();
 
     // Install the capture wrapper on top of QTest's handler
     s_qtestHandler.store(qInstallMessageHandler(testCaptureHandler), std::memory_order_release);
@@ -459,18 +447,8 @@ void UnitTest::cleanupTestCase()
     }
 
     // Without a test function, what the suite ignores is unknown
-    if (!_initCalled) {
-        return;
-    }
-    QString unexpected;
-    {
-        const QMutexLocker locker(&s_suiteMessagesMutex);
-        for (const TestLogMessage& message : std::as_const(*s_suiteMessages)) {
-            unexpected += describeUnlessIgnored(message);
-        }
-    }
-    if (!unexpected.isEmpty()) {
-        QFAIL(qPrintable(QStringLiteral("Unexpected log messages outside the test functions:\n%1").arg(unexpected)));
+    if (_initCalled) {
+        failOnSuiteMessages();
     }
 }
 
@@ -717,12 +695,10 @@ void UnitTest::startLogCapture()
         s_criticalStacks->clear();
     }
     LogManager::setCaptureEnabled(true);
-    s_inTestFunction.store(true, std::memory_order_relaxed);
 }
 
 void UnitTest::stopLogCapture()
 {
-    s_inTestFunction.store(false, std::memory_order_relaxed);
     LogManager::setCaptureEnabled(false);
 }
 

@@ -6,14 +6,14 @@ QGC_LOGGING_CATEGORY(SuiteWarningProbeLog, "Test.SuiteWarningProbe")
 
 void SuiteWarningProbe::initTestCase()
 {
-    UnitTest::initTestCase();
+    PortableTest::initTestCase();
     qCWarning(SuiteWarningProbeLog) << "from initTestCase";
 }
 
 void SuiteWarningProbe::cleanupTestCase()
 {
     qCWarning(SuiteWarningProbeLog) << "from cleanupTestCase";
-    UnitTest::cleanupTestCase();
+    PortableTest::cleanupTestCase();
 }
 
 void SuiteWarningProbe::_passes()
@@ -21,4 +21,8 @@ void SuiteWarningProbe::_passes()
     QVERIFY(true);
 }
 
+#ifdef QGC_PORTABLE_TEST
+QGC_REGISTER_PORTABLE_TEST(SuiteWarningProbe)
+#else
 UT_REGISTER_TEST_STANDALONE(SuiteWarningProbe)
+#endif
