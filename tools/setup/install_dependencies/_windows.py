@@ -204,10 +204,16 @@ def install_windows(
     msvc_arm64: bool = False,
     nsis: bool = False,
 ) -> bool:
-    """Install the requested Windows tools. CMake downloads the GStreamer SDK at configure time."""
+    """Install the requested Windows tools, or without a request the pinned ccache.
+
+    Only the requested tools need an Administrator prompt. CMake downloads the GStreamer SDK at configure time.
+    """
     _c.log_info("Installing Windows dependencies...")
     arch = os.environ.get("PROCESSOR_ARCHITECTURE", "unknown")
     print(f"Architecture: {arch}")
+
+    if not (msvc or nsis or vulkan) and not _c.install_ccache(dry_run):
+        return False
 
     if msvc and not install_windows_msvc(dry_run, msvc_arm64):
         return False

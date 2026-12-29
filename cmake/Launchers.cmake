@@ -118,6 +118,10 @@ function(qgc_config_caching)
     )
         unset(QGC_CACHE_PROGRAM CACHE)
     endif()
+    set(_tools_env "$ENV{QGC_PYTHON_ENV}")
+    if(NOT _tools_env)
+        set(_tools_env "${CMAKE_SOURCE_DIR}/tools/.venv")
+    endif()
     # Allow presets to prefer a specific backend via QGC_CACHE_BACKEND
     foreach(_names IN ITEMS "${QGC_CACHE_BACKEND}" "ccache;sccache")
         if(_names)
@@ -125,7 +129,8 @@ function(qgc_config_caching)
             find_program(
                 QGC_CACHE_PROGRAM
                 NAMES ${_names}
-                PATHS "$ENV{QGC_PYTHON_ENV}/bin" "${CMAKE_SOURCE_DIR}/tools/.venv/bin" VALIDATOR _qgc_verify_cache_tool
+                PATHS "${_tools_env}"
+                PATH_SUFFIXES bin Scripts VALIDATOR _qgc_verify_cache_tool
                 NO_DEFAULT_PATH
             )
             find_program(QGC_CACHE_PROGRAM NAMES ${_names} VALIDATOR _qgc_verify_cache_tool)

@@ -79,7 +79,7 @@ just run
 - `just setup` runs `just deps` ([Install Additional Packages](#install-additional-packages)), `just qt` ([Install Qt](#install-qt)), `just configure` and `just build`.
 - `just qt` downloads 0.3 to 0.4 GB and installs about 2.2 GB on Linux, 2.4 GB on macOS and 3.5 GB on Windows (measured for Qt 6.12.0 in November 2026). It does nothing when `just configure` already finds Qt {{ $frontmatter.qt_version }}.
 - On Windows, `just` runs its recipes with `sh`, so the `sh` from Git for Windows (by default in `C:\Program Files\Git\bin`) must be on your `PATH`.
-  `just setup` leaves `just deps` out there because it needs an Administrator prompt and installs only optional tools: CMake downloads the GStreamer SDK when you configure.
+  `just deps` installs only ccache there: CMake downloads the GStreamer SDK when you configure.
 
 #### Prerequisites
 
@@ -147,8 +147,9 @@ Run the dependency script from the root of the cloned repository (`cd qgroundcon
   The platform is detected automatically; override it with `--platform debian|fedora|arch|macos`.
   On Linux it installs system packages with apt, dnf or pacman (using `sudo`). `just deps` installs only what building and testing need (`--category build`); the script without a category adds the tools for AppImage packaging and debugging (such as `gdb` and `valgrind`), Android and CI.
   On macOS, and with `just deps` on Linux, CMake, Ninja, `just` and ccache go into `tools/.venv`.
-- **Windows:** `uv run --frozen --project tools python tools/setup/install_dependencies --platform windows`, from an Administrator prompt.
-  It installs only what its flags ask for: `--nsis` installs NSIS (needed to build the installer), `--msvc` installs the Visual Studio 2022 Build Tools C++ workload, and `--vulkan` installs the Vulkan SDK.
+- **Windows:** `just deps` puts ccache into `tools/.venv`. For the optional tools, run
+  `uv run --frozen --project tools python tools/setup/install_dependencies --platform windows` with their flags from an Administrator prompt:
+  `--nsis` installs NSIS (needed to build the installer), `--msvc` installs the Visual Studio 2022 Build Tools C++ workload, and `--vulkan` installs the Vulkan SDK.
 
 Useful options: `--dry-run` shows what would be installed, `--list` lists the packages by category, and on Linux `--category <name>` installs one category (`build`, `core`, `qt`, `gstreamer`, `sdl`, `audio` or `misc`; on Debian/Ubuntu also `android`, which is `core` plus the JDK for Gradle).
 
@@ -312,7 +313,7 @@ QGC uses two build caches, both enabled automatically at configure time and stor
 tree so they survive build directory deletion:
 
 - **ccache** caches compiler output (`.cache/ccache/`). The one `just deps` puts into `tools/.venv` is used first,
-  then the one on your `PATH`; `sccache` is used instead if only it is found,
+  then the one on your `PATH`, with a warning if it is older; `sccache` is used instead if only it is found,
   with precompiled headers turned off because sccache can reuse a stale GCC precompiled header.
 - **moccache** caches the output of Qt's moc and of its QML compiler, qmlcachegen (`.cache/moccache/`). QGC has a large number of moc-processed
   headers, so on clean builds, branch switches, and rebuilds after deleting the build directory a

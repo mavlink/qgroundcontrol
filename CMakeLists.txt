@@ -121,6 +121,9 @@ endif()
 
 include(HostEnvironment)
 qgc_warn_build_environment()
+if(QGC_USE_CACHE)
+    qgc_warn_old_ccache()
+endif()
 qgc_skip_ccache_links()
 
 # ----------------------------------------------------------------------------

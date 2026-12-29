@@ -351,7 +351,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `install_dependencies --platform fedora`  | Linux (Fedora/RHEL)   | Build dependencies via dnf                                             |
 | `install_dependencies --platform arch`    | Linux (Arch)          | Build dependencies via pacman                                          |
 | `install_dependencies --platform macos`   | macOS                 | CMake, Ninja, `just` and ccache into `tools/.venv`                     |
-| `install_dependencies --platform windows` | Windows (as Admin)    | Installs on request: `--msvc`, `--msvc-arm64`, `--nsis`, `--vulkan`    |
+| `install_dependencies --platform windows` | Windows               | ccache into `tools/.venv`, or as Admin `--msvc`, `--nsis`, `--vulkan`  |
 | `install_uv.py`                           | Linux, macOS          | Install the required uv release when `uv` is not on `PATH`             |
 | `install_python.py`                       | All                   | Install locked [Python tool groups](#python-environment)               |
 | `install_qt.py`                           | All                   | Install [Qt](#qt-installer)                                            |
@@ -361,7 +361,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
-| `install_ccache.py`                       | Linux, macOS          | Install the ccache release pinned in `build-config.json`               |
+| `install_ccache.py`                       | All                   | Install the ccache release pinned in `build-config.json`               |
 
 For `install_dependencies` on Linux:
 

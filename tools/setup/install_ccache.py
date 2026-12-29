@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Install the ccache release that .github/build-config.json pins (`tools.ccache`) on Linux or macOS, as
-CI's runners use it, after verifying the release archive's SHA-256. The devcontainer image installs
-it to /usr/local/bin, ahead of the distribution's older ccache on PATH; install_dependencies puts it
-in tools/.venv on macOS, and on Linux for a developer's machine (`just deps`).
+Install the ccache release that .github/build-config.json pins (`tools.ccache`), as CI's runners use
+it, after verifying the release archive's SHA-256. The devcontainer image installs it to
+/usr/local/bin, ahead of the distribution's older ccache on PATH; install_dependencies puts it in
+tools/.venv for a developer's machine (`just deps`).
 
 Usage:
-    install_ccache.py [--prefix /usr/local]
+    install_ccache.py [--prefix /usr/local]    (--prefix is required on Windows)
 """
 
 from __future__ import annotations
@@ -24,21 +24,27 @@ import _bootstrap as _bootstrap
 from common.build_config import pinned_release
 from common.logging import log_error, log_ok
 from common.net import fetch_release_member
-from common.platform import host_arch, is_linux, is_macos
+from common.platform import host_arch, is_macos, is_windows
 
 
 def install(prefix: Path) -> Path:
-    """Install the pinned ccache as <prefix>/bin/ccache and return its path."""
+    """Install the pinned ccache beside the programs of the environment or prefix; return its path."""
     ccache = pinned_release("ccache")
-    platform = "darwin" if is_macos() else f"linux-{host_arch()}-glibc"
-    extension = "tar.gz" if is_macos() else "tar.xz"
+    directory, program = "bin", "ccache"
+    if is_windows():
+        platform, extension = f"windows-{host_arch()}", "zip"
+        directory, program = "Scripts", "ccache.exe"
+    elif is_macos():
+        platform, extension = "darwin", "tar.gz"
+    else:
+        platform, extension = f"linux-{host_arch()}-glibc", "tar.xz"
     stem = f"ccache-{ccache.version}-{platform}"
-    destination = prefix / "bin" / "ccache"
+    destination = prefix / directory / program
     with tempfile.TemporaryDirectory() as staging:
         source = fetch_release_member(
             f"{ccache.url}/{stem}.{extension}",
             ccache.sha256[platform],
-            f"{stem}/ccache",
+            f"{stem}/{program}",
             Path(staging),
         )
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -58,11 +64,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--prefix", type=Path, default=Path("/usr/local"))
+    parser.add_argument(
+        "--prefix",
+        type=Path,
+        required=is_windows(),
+        default=None if is_windows() else Path("/usr/local"),
+    )
     args = parser.parse_args(argv)
-    if not (is_linux() or is_macos()):
-        log_error("install_ccache.py installs the Linux and macOS releases only")
-        return 1
     try:
         destination = install(args.prefix)
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:

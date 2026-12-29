@@ -280,6 +280,19 @@ def test_install_macos_dry_run_downloads_nothing() -> None:
     ccache.assert_not_called()
 
 
+@pytest.mark.parametrize("requested", [None, "nsis"])
+def test_install_windows_puts_ccache_in_the_environment_unless_tools_are_requested(
+    requested, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("QGC_PYTHON_ENV", str(tmp_path))
+    with (
+        patch.object(_windows, "install_windows_nsis", return_value=True) as nsis,
+        patch("setup.install_ccache.install") as ccache,
+    ):
+        assert _windows.install_windows(nsis=requested == "nsis") is True
+    assert (ccache.called, nsis.called) == (requested is None, requested == "nsis")
+
+
 def test_get_fedora_packages_categories() -> None:
     assert "cmake" in get_packages("fedora", "core")
     assert any("gstreamer1" in p for p in get_packages("fedora", "gstreamer"))
