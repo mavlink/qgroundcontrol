@@ -138,33 +138,15 @@ qgc_disable_dependency_warnings(ulog_cpp)
 # valijson (header-only JSON-Schema validator, native Qt-JSON adapter)
 # ============================================================================
 
-include(CPMPatchCache)
-
-set(_valijson_patch "${CMAKE_CURRENT_SOURCE_DIR}/valijson-qtjson-int64.patch")
-qgc_cpm_patch_cache_key(
-    _valijson_cache_key
-    GIT_REPOSITORY "https://github.com/tristanpenman/valijson.git"
-    GIT_TAG v1.1.0
-    PATCHES "${_valijson_patch}"
-)
-
 CPMAddPackage(
     NAME valijson
     GITHUB_REPOSITORY tristanpenman/valijson
-    # Pinned to 1.1.0: 1.1.1 calls std::from_chars(double) unguarded, which AppleClang's
-    # libc++ (macos-15/ios CI, pre-LLVM 20) lacks — valijson#239, fixed in 1.1.2.
-    GIT_TAG v1.1.0
+    GIT_TAG v1.1.6
     GIT_CONFIG "${QGC_GIT_NO_SUBMODULES}"
-    # CPM's default source-cache key hashes the patch's absolute path, not its contents, so every
-    # checkout location cloned its own copy.
-    CUSTOM_CACHE_KEY "${_valijson_cache_key}"
     OPTIONS
         "valijson_BUILD_TESTS OFF"
         "valijson_BUILD_EXAMPLES OFF"
         "valijson_INSTALL OFF"
-    # QtJsonAdapter isInteger()/getInteger() use 32-bit toInt(), so integral values
-    # > INT_MAX (e.g. PX4 uint32 fileCrc) fail "type": "integer" checks or truncate.
-    PATCHES "${_valijson_patch}"
 )
 
 # Keep header-only Valijson diagnostics outside QGC's warning policy.
@@ -173,6 +155,12 @@ set_target_properties(
     PROPERTIES
         SYSTEM TRUE
 )
+
+# valijson picks std::from_chars(double) by the libc++ version alone, but Apple makes it unavailable
+# to deployment targets before macOS and iOS 26.
+if(APPLE)
+    target_compile_definitions(valijson INTERFACE VALIJSON_HAS_STD_FROM_CHARS=0)
+endif()
 
 target_link_libraries(
     QGCParsing
