@@ -6,10 +6,14 @@ import json
 import sys
 
 import pytest
-from ci.cache.cpm_helper import compute_gstreamer_fingerprint, linux_gstreamer_fingerprint
+from ci.cache.cpm_helper import (
+    compute_gstreamer_fingerprint,
+    linux_gstreamer_fingerprint,
+    main,
+)
 from qgc_tools.configure_inputs import compute_cpm_fingerprint
 
-from ..._helpers import commit_files, git
+from ..._helpers import commit_files, git, write_files
 
 pytestmark = pytest.mark.windows
 
@@ -56,6 +60,41 @@ def test_linux_gstreamer_fingerprint_tracks_the_meson_build(tmp_path):
     for tool in ("meson", "ninja"):
         lock.write_text(f'[[package]]\nname = "{tool}"\nversion = "2"\n')
         assert fingerprint() != before
+
+
+def test_prune_drops_only_replaced_versions_of_the_packages_a_build_uses(tmp_path):
+    cache, build = tmp_path / "CPM", tmp_path / "build"
+    kept = [
+        "sdl3/new1/.git/object",
+        "sdl3/new1.hash",
+        "sdl3/cmake.lock",
+        "openssl-src/openssl-3.5.9.tar.gz",
+        "unused/old1/source",
+        "gstreamer-ios-1.28/tree/lib",
+    ]
+    replaced = ["sdl3/old1/.git/object", "sdl3/old1.hash", "sdl3/old1.lock"]
+    write_files(cache, dict.fromkeys([*kept, *replaced], ""))
+    # Git writes its objects read-only, which Windows refuses to delete.
+    (cache / replaced[0]).chmod(0o444)
+    cmake_cache = {
+        "CMakeCache.txt": f"CPM_SOURCE_CACHE:PATH={cache.as_posix()}\n"
+        f"CPM_PACKAGE_SDL3_SOURCE_DIR:INTERNAL={cache.as_posix()}/sdl3/new1/sub\n"
+        f"CPM_PACKAGE_local_SOURCE_DIR:INTERNAL={tmp_path.as_posix()}/checkout\n"
+    }
+    write_files(build, cmake_cache)
+
+    assert main(["prune-cache", "--build-dir", str(build)]) == 0
+
+    files = {path.relative_to(cache).as_posix() for path in cache.rglob("*") if path.is_file()}
+    assert files == set(kept)
+    assert not (cache / "sdl3/old1").exists()
+
+
+def test_prune_without_a_configured_build_deletes_nothing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    write_files(tmp_path, {"sdl3/old1/source": ""})
+    assert main(["prune-cache", "--build-dir", "missing"]) == 1
+    assert (tmp_path / "sdl3/old1/source").exists()
 
 
 def _seed(tmp_path):

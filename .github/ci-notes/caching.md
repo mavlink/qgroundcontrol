@@ -101,9 +101,11 @@ as usual.
     snapshot and skip their own copy when it exists.
   - Debug legs restore their platform's Release snapshot. `cache-key-suffix` splits keys (Android
     legs), which fall back to the unsuffixed sources.
+  - `cmake-configure` drops the versions a changed dependency replaced before a job saves, because
+    the archive it restored still holds them. Docker builds do not.
   - A managed runner image's CPM seed fills an empty cache when its fingerprint matches.
   - Bump `CPM_KEY_PREFIX` when a dependency's checkout shrinks or its directory layout changes:
-    restore keys otherwise carry the old content into every later archive.
+    restore keys otherwise carry the old content into the next archive.
   - ArduPilot's parameter metadata lives here too: `qgc_git_sparse_checkout()` checks out only the
     parameter definitions of the pinned commit.
 - **GStreamer SDKs** have separate immutable caches (macOS, Windows, Android, iOS). Keys cover the `gstreamer` section of `build-config.json` (except the

@@ -339,6 +339,7 @@ def plan_caches(inputs: CacheInputs, workspace: Path) -> CachePlan:
         environment.update(CCACHE_DISABLE="1", MOCCACHE_DISABLE="1")
 
     environment.update(prepare_cpm_cache(CPM_MODULES, workspace))
+    environment["QGC_PRUNE_CPM_CACHE"] = str(dependency_mode == "save").lower()
     fingerprint = compute_cpm_fingerprint(root)
     outputs["check_results_key"] = outputs["check_results_restore_keys"] = ""
     environment["QGC_CHECK_RESULTS_KEY"] = ""

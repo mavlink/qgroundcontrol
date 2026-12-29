@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compute GStreamer cache keys and manage CPM cache paths and runner image seeds.
+Compute GStreamer cache keys and manage CPM cache paths, contents and runner image seeds.
 
 cache_plan.py imports the SDK fingerprint and the cache path setup.
 
@@ -8,6 +8,7 @@ Subcommands:
     gstreamer-build  Fingerprint the inputs of the Linux GStreamer source build
     create-seed     Populate a runner image seed through CMake configuration
     seed-cache      Copy a compatible seed into an empty job cache
+    prune-cache     Delete the dependency versions that a configured build replaced
 """
 
 from __future__ import annotations
@@ -16,22 +17,31 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
+from common.cmake import read_cache_dict
 from common.gh_actions import github_cache_path, write_github_output
 from common.io import read_json, write_json
 from common.tool_version import uv_lock_version
 from qgc_tools.configure_inputs import compute_cpm_fingerprint
 from setup.gstreamer.config import plugin_options
 from setup.install_dependencies._packages import get_debian_packages
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+_CPM_SOURCE_DIR_RE = re.compile(r"CPM_PACKAGE_.+_SOURCE_DIR")
 
 
 def compute_gstreamer_fingerprint(root: Path) -> str:
@@ -157,9 +167,46 @@ def seed_cache(root: Path, destination: Path, seed: Path) -> bool:
     return True
 
 
+def _remove_read_only(remove: Callable[[str], object], path: str, _error: BaseException) -> None:
+    """Retry a removal that Windows refuses because Git made its object files read-only."""
+    Path(path).chmod(stat.S_IWRITE)
+    remove(path)
+
+
+def prune_cpm_cache(build_dir: Path) -> list[str]:
+    """Delete the other versions of each package that *build_dir* uses; return what was deleted.
+
+    An archive restored for older declarations holds the versions they named, which would otherwise
+    stay in every later archive. A package that the build does not use keeps all its versions.
+    """
+    entries = read_cache_dict(build_dir / "CMakeCache.txt")
+    cache = Path(entries.get("CPM_SOURCE_CACHE") or "")
+    if not cache.is_absolute():
+        raise ValueError(f"No CPM_SOURCE_CACHE in {build_dir / 'CMakeCache.txt'}")
+    used: dict[str, set[str]] = {}
+    for name, value in entries.items():
+        source = Path(value)
+        if _CPM_SOURCE_DIR_RE.fullmatch(name) and source.is_relative_to(cache):
+            package, version, *_ = (*source.relative_to(cache).parts, "", "")
+            if version:
+                used.setdefault(package, set()).add(version)
+
+    pruned = []
+    for package, versions in sorted(used.items()):
+        for path in sorted((cache / package).iterdir()):
+            if path.name in versions or path.is_symlink() or not path.is_dir():
+                continue
+            shutil.rmtree(path, onexc=_remove_read_only)
+            for suffix in (".hash", ".lock"):
+                path.with_name(path.name + suffix).unlink(missing_ok=True)
+            pruned.append(f"{package}/{path.name}")
+    print(f"Pruned {len(pruned)} superseded CPM sources", *pruned, sep="\n  ")
+    return pruned
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="CPM helper for CI: GStreamer builds and runner image CPM source seeds",
+        description="CPM helper for CI: GStreamer builds, CPM source pruning and runner image seeds",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -177,6 +224,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     seed.add_argument("--root", type=Path, required=True)
     seed.add_argument("--path", type=Path, required=True)
     seed.add_argument("--seed", type=Path, required=True)
+    prune = sub.add_parser(
+        "prune-cache", help="Delete the dependency versions that a configured build replaced"
+    )
+    prune.add_argument("--build-dir", type=Path, required=True)
 
     return parser.parse_args(argv)
 
@@ -189,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
             write_github_output({"fingerprint": linux_gstreamer_fingerprint(Path.cwd())})
         elif args.command == "create-seed":
             create_seed(args.root.resolve(), args.qt_root.resolve(), args.seed.resolve())
+        elif args.command == "prune-cache":
+            prune_cpm_cache(args.build_dir)
         else:
             seed_cache(args.root.resolve(), args.path.resolve(), args.seed.resolve())
         return 0

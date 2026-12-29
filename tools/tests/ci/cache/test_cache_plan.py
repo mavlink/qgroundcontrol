@@ -150,6 +150,7 @@ def test_pull_request_cache_keys_and_environment(workspace, monkeypatch) -> None
         "QGC_CACHE_USE_START": "1234",
         "CPM_SOURCE_CACHE": cpm_cache.as_posix(),
         "CPM_CACHE_PATH": ".cache/CPM",
+        "QGC_PRUNE_CPM_CACHE": "false",
         "QGC_BUILD_CACHE_ARTIFACT": "true",
         "QGC_BUILD_CACHE_ARTIFACT_NAME": artifact_name(f"{ccache}-pr-42", f"{moc}-pr-42-Release"),
         "QGC_BUILD_CACHE_SHARED_ARTIFACT": artifact_name(
@@ -286,12 +287,14 @@ def test_scoped_caches_are_restore_only_for_github_prs_and_merge_queues(
     ],
 )
 def test_dependency_cache_modes(workspace, changes, gst_mode, cpm_mode, probe) -> None:
-    outputs = plan(workspace, **changes).outputs
+    result = plan(workspace, **changes)
+    outputs = result.outputs
     assert (outputs["gst_mode"], outputs["cpm_mode"], outputs["cpm_shared_probe"]) == (
         gst_mode,
         cpm_mode,
         probe,
     )
+    assert result.env["QGC_PRUNE_CPM_CACHE"] == str(cpm_mode == "save").lower()
     assert ("gst_key" in outputs) == bool(gst_mode)
     assert ("cpm_key" in outputs) == bool(cpm_mode)
 
