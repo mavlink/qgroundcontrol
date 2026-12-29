@@ -117,7 +117,7 @@ as usual.
 
 | Cache | Key and save rules |
 | --- | --- |
-| Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
+| Qt SDKs (incl. Android, not iOS) | Host, target, arch, version, archive subset, and a digest of modules, archive subset, and (except aqt) installer. Not saved for a reused preinstalled SDK, a fork PR, or a Copilot session |
 | apt `.deb`s | Distro, arch, month, package-list hash (`apt-debs-…`; a `category` install has its own family). Copilot sessions cannot save and use the `copilot-apt-debs` artifact ([runners.md](runners.md#copilot-agent-environments)) |
 | GStreamer built from source (`gstreamer-ubuntu-24.04-…`) | Linux Release and sanitizer jobs key on architecture, SDK version, Linux plugin options, apt build dependencies, Meson and Ninja pins, and build scripts. Release tags skip the cache. Other Linux jobs use the system's GStreamer |
 | Gradle User Home | S3 backend only, because on GitHub's cache it evicted compiler caches (#14474). PRs save too. `build-setup` restores it before CPM and Qt: hashing `**/*.gradle*` afterwards fails on Windows at `android_openssl`'s directory symlinks |
