@@ -56,7 +56,7 @@ public:
     /// gave up more than 100 others ago. Downloads that time out together must not be that many.
     static constexpr int kMaxConcurrentDownloads = 32;
 
-    /// How many levels coarser than the tile asked for the imagery shown in its place may be
+    /// How many levels coarser than the tile asked for the imagery shown in its place may be, for maps with a server
     static constexpr int kMaxCoarserTileLevels = 5;
 
     /// How many tiles are remembered as having no imagery, so that they are not asked for again. Beyond it they

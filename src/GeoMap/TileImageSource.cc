@@ -125,7 +125,9 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
 
 bool TileImageSource::_lookUpCoarserTile(int requestId, const TileMath::TileKey& requestedKey, const TileMath::TileKey& key)
 {
-    if ((key.zoom <= TileMath::kMinZoom) || ((requestedKey.zoom - key.zoom) >= kMaxCoarserTileLevels)) {
+    // An imported map has only the levels of its file, which can end far above the one asked for
+    const bool tooCoarse = _provider->hasServer() && ((requestedKey.zoom - key.zoom) >= kMaxCoarserTileLevels);
+    if ((key.zoom <= TileMath::kMinZoom) || tooCoarse) {
         return false;
     }
     _lookUp(requestId, requestedKey, TileMath::TileKey{key.x >> 1, key.y >> 1, key.zoom - 1});
