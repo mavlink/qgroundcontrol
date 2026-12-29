@@ -9,6 +9,7 @@ and derives its output from input + force-included content + args.
 from __future__ import annotations
 
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from moccache import core, stats, trim
+from moccache import core, include_order, stats, trim
 
 from .._helpers import REPO_ROOT, TOOLS_DIR
 
@@ -547,6 +548,78 @@ class TestChangedIncludePath:
         assert f"hit-include-path  {harness.input}" not in out
 
 
+class TestLibcxxFirst:
+    @pytest.mark.parametrize("macos", [True, False])
+    @pytest.mark.parametrize("disabled", [True, False])
+    def test_moc_searches_libcxx_first_on_macos_only(
+        self, harness: Harness, macos: bool, disabled: bool
+    ) -> None:
+        harness.monkeypatch.setattr(core, "_HOST_IS_MACOS", macos)
+        if disabled:
+            harness.monkeypatch.setenv("MOCCACHE_DISABLE", "1")
+        tree = harness.make_tree("build")
+        libcxx = ["-I/sdk/c++/v1", "-I/sdk/c++/17"]
+        outputs = []
+        for includes in (["-I/a", *libcxx, "-I/sdk"], [*libcxx, "-I/a", "-I/sdk"]):
+            out = tree.out_path()
+            argv = ["-DX", *includes, "-F", "/fw", str(harness.input), "-o", str(out)]
+            assert harness.run(tree, argv_override=argv) == 0
+            outputs.append(out.read_bytes())
+        # The fake moc's output depends on the order of its arguments
+        assert (outputs[0] == outputs[1]) == macos
+
+    def test_other_arguments_keep_their_order(self) -> None:
+        argv = ["-DX", "-I/a", "-I/c++", "-I/sdk/c++/v1/ext", "Foo.h", "-o", "out"]
+        assert core._libcxx_first(argv) == argv
+
+    @pytest.mark.parametrize(
+        ("file", "hidden"),
+        [
+            ("Math.h", True),
+            ("ext/hash_map", True),
+            ("vehicle.h", False),
+            ("memory/pool.h", False),  # moc skips a directory named like the header
+            ("module.modulemap", False),
+        ],
+    )
+    def test_check_reports_files_libcxx_hides(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], file: str, hidden: bool
+    ) -> None:
+        libcxx = tmp_path / "sdk" / "c++" / "v1"
+        for name in ("math.h", "memory", "ext/hash_map", "module.modulemap"):
+            (libcxx / name).parent.mkdir(parents=True, exist_ok=True)
+            (libcxx / name).write_text("")
+        project_file = tmp_path / "project" / file
+        project_file.parent.mkdir(parents=True)
+        project_file.write_text("")
+        after = tmp_path / "sdk" / "include"
+        after.mkdir()
+        (after / "math.h").write_text("")
+        build = tmp_path / "build"
+        self._write_autogen_info(build, build, [tmp_path / "project", libcxx, after])
+
+        assert include_order.check_include_order_main([str(build)]) == int(hidden)
+        assert (project_file.as_posix() in capsys.readouterr().err) == hidden
+
+    def test_check_fails_when_it_has_nothing_to_check(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        build = tmp_path / "build"
+        nested = build / "nested"
+        self._write_autogen_info(build, build, [tmp_path / "project"])
+        self._write_autogen_info(nested, nested, [tmp_path, tmp_path / "c++" / "v1"])
+        assert include_order.check_include_order_main([str(build)]) == 1
+        assert "has libc++ in its include path" in capsys.readouterr().err
+
+    @staticmethod
+    def _write_autogen_info(directory: Path, launcher_dir: Path, includes: list[Path]) -> None:
+        info = directory / "CMakeFiles" / "App_autogen.dir" / "AutogenInfo.json"
+        info.parent.mkdir(parents=True)
+        moc = launcher_dir / "moccache-launcher"
+        paths = [i.as_posix() for i in includes]
+        info.write_text(json.dumps({"QT_MOC_EXECUTABLE": str(moc), "MOC_INCLUDES": paths}))
+
+
 # ---------------------------------------------------------------------------
 # Cross-tree sharing (the whole point of the cache)
 # ---------------------------------------------------------------------------
@@ -1033,6 +1106,7 @@ class TestTrim:
         (["--trim"], "requires --max-size or MOCCACHE_MAX_SIZE"),
         (["--show-stats"], "--show-stats requires --build-dir"),
         (["--show-stats", "--build-dir"], "--build-dir requires a path"),
+        (["--check-include-order"], "--check-include-order requires a build directory"),
     ],
 )
 def test_cli_argument_errors(

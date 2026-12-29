@@ -593,6 +593,16 @@ endif()
 
 qgc_apply_moccache()
 
+get_property(_moccache_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
+if(_moccache_launcher
+   AND QGC_BUILD_TESTING
+   AND CMAKE_HOST_APPLE
+   AND CMAKE_GENERATOR STREQUAL "Ninja"
+)
+    add_test(NAME CMake.MoccacheIncludeOrder COMMAND "${QGC_MOCCACHE_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/moccache_launcher.py" --check-include-order "${CMAKE_BINARY_DIR}")
+    set_tests_properties(CMake.MoccacheIncludeOrder PROPERTIES LABELS "CMake;Unit")
+endif()
+
 # ============================================================================
 # Installation & Packaging
 # ============================================================================

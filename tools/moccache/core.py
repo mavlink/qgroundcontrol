@@ -19,7 +19,7 @@ from pathlib import Path
 # where they are needed: a hit never needs them, and the imports are a
 # measurable share of a hit's runtime.
 
-# moc looks up frameworks only on macOS hosts.
+# moc's framework lookup and the cost of its failed lookups are specific to macOS hosts.
 _HOST_IS_MACOS = sys.platform == "darwin"
 
 # Options whose value is a separate following argument.
@@ -40,6 +40,26 @@ _VALUE_OPTS = {
     "-A",
     "--json-output",
 }
+
+
+_LIBCXX_DIR = re.compile(r".*/c\+\+/[^/]+")
+
+
+def is_libcxx_dir(directory: str) -> bool:
+    return _LIBCXX_DIR.fullmatch(directory) is not None
+
+
+def _libcxx_first(argv: list[str]) -> list[str]:
+    """argv with libc++'s -I directories ahead of the others.
+
+    Most headers moc reads are libc++'s, and AUTOMOC lists its directories after about 200 others.
+    macOS serializes the failed lookups in those, which made up most of a clean build (#15692).
+    moc finds the same files as long as --check-include-order passes.
+    """
+    first = [a for a in argv if a.startswith("-I") and is_libcxx_dir(a[2:])]
+    rest = [a for a in argv if a not in first]
+    at = next((i for i, a in enumerate(rest) if a.startswith("-I")), 0)
+    return [*rest[:at], *first, *rest[at:]]
 
 
 def _expand_response_files(argv: list[str]) -> list[str]:
@@ -683,6 +703,10 @@ def main() -> int:
         from .stats import zero_stats_main
 
         return zero_stats_main(argv[1:])
+    if argv and argv[0] == "--check-include-order":
+        from .include_order import check_include_order_main
+
+        return check_include_order_main(argv[1:])
     real_moc = None
     if argv and argv[0] == "--real-moc":
         if len(argv) < 2:
@@ -695,6 +719,8 @@ def main() -> int:
     if real_moc is None or not real_moc.is_file():
         print("moccache: real moc not found (set MOCCACHE_MOC or use --real-moc)", file=sys.stderr)
         return 2
+    if _HOST_IS_MACOS:
+        argv = _libcxx_first(argv)
 
     def passthrough() -> int:
         import subprocess

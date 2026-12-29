@@ -337,6 +337,9 @@ Cache misses fall through to the real moc and never fail the build; corrupt or s
 caught on every use, when each recorded include is re-validated by content hash unless its mtime,
 ctime and size still match the values recorded with that hash.
 
+On macOS the launcher also moves the C++ standard library's folders to the front of moc's include path,
+which makes moc much faster there. This also applies with `MOCCACHE_DISABLE`.
+
 Environment variables (set by the launcher, overridable at build time):
 
 | Variable            | Default                  | Purpose                                                 |

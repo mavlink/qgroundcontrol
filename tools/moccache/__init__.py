@@ -15,9 +15,12 @@ reused if none of those directories has a file that the input or its includes
 look up. Like any hit, this does not notice a file that newly appears in a
 directory both runs have and shadows an include further down the path.
 
-``core`` holds everything a moc run needs; ``trim`` (LRU eviction) and
-``stats`` (reports) are imported only when their subcommands run or an
-auto-trim is due, so a hit loads neither.
+On macOS, moc gets libc++'s directories first, also with MOCCACHE_DISABLE. The
+CMake.MoccacheIncludeOrder test checks that this hides no other header.
+
+``core`` holds everything a moc run needs; ``trim`` (LRU eviction), ``stats``
+(reports) and ``include_order`` are imported only when their subcommands run or
+an auto-trim is due, so a hit loads none of them.
 
 Usage (as CMake AUTOMOC executable, via a shim that bakes the real moc path):
     moccache_launcher.py --real-moc /path/to/moc [moc args...]
@@ -28,6 +31,8 @@ or trim the cache to a size limit (LRU eviction):
 or report / reset recorded stats (requires MOCCACHE_STATS during the build):
     moccache_launcher.py --show-stats --build-dir DIR [--verbose]
     moccache_launcher.py --zero-stats
+or check that moc may search libc++ first in a configured build:
+    moccache_launcher.py --check-include-order DIR
 
 Environment:
     MOCCACHE_MOC      Path to the real moc (if --real-moc not given).
