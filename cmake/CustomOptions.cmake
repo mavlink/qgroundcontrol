@@ -113,11 +113,11 @@ set(GStreamer_ROOT_DIR
 # Coverage thresholds
 set(QGC_COVERAGE_LINE_THRESHOLD
     30
-    CACHE STRING "Minimum line coverage percentage"
+    CACHE STRING "Minimum line coverage percentage of src/"
 )
 set(QGC_COVERAGE_BRANCH_THRESHOLD
     20
-    CACHE STRING "Minimum branch coverage percentage"
+    CACHE STRING "Minimum branch coverage percentage of src/"
 )
 
 # Valgrind options

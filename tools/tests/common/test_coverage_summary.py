@@ -3,48 +3,13 @@
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 from common.coverage_summary import CoverageSummary, CoverageSummaryError, read_gcovr_summary
 
-# Project totals as gcovr 8.6 `--json-summary` writes them (per-file entries omitted).
-GCOVR_SUMMARY = {
-    "root": ".",
-    "gcovr/summary_format_version": "0.6",
-    "files": [],
-    "line_total": 10,
-    "line_covered": 6,
-    "line_percent": 60.0,
-    "function_total": 3,
-    "function_covered": 2,
-    "function_percent": 66.7,
-    "branch_total": 4,
-    "branch_covered": 1,
-    "branch_percent": 25.0,
-}
-
-
-@pytest.mark.parametrize(
-    "content",
-    [
-        "{",
-        "[]",
-        json.dumps({key: value for key, value in GCOVR_SUMMARY.items() if key != "branch_total"}),
-        json.dumps({**GCOVR_SUMMARY, "line_total": "10"}),
-        json.dumps({**GCOVR_SUMMARY, "line_total": True}),
-        json.dumps({**GCOVR_SUMMARY, "line_covered": -1}),
-        json.dumps({**GCOVR_SUMMARY, "line_covered": 11}),
-        json.dumps({**GCOVR_SUMMARY, "function_covered": 4}),
-        json.dumps({**GCOVR_SUMMARY, "branch_percent": 100.1}),
-        json.dumps({**GCOVR_SUMMARY, "line_percent": None}),
-        '{"line_percent": NaN}',
-    ],
-)
-def test_rejects_invalid_summaries(tmp_path, content: str) -> None:
-    report = tmp_path / "coverage-summary.json"
-    report.write_text(content, encoding="utf-8")
-    with pytest.raises(CoverageSummaryError):
-        read_gcovr_summary(report)
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _file(filename: str, lines: tuple[int, int], branches: tuple[int, int]) -> dict[str, object]:
@@ -62,26 +27,45 @@ def _file(filename: str, lines: tuple[int, int], branches: tuple[int, int]) -> d
     }
 
 
-def test_path_prefix_sums_only_the_files_under_it(tmp_path) -> None:
+def _write(path: Path, files: object) -> Path:
+    path.write_text(json.dumps({"line_total": 999, "files": files}), encoding="utf-8")
+    return path
+
+
+def test_sums_only_the_application_files(tmp_path) -> None:
     files = [
         _file("src/Vehicle/Vehicle.cc", (2, 3), (1, 4)),
         _file("src/Comms/LinkManager.cc", (1, 1), (0, 0)),
-        # Test code is nearly always covered and would inflate the application's percentages.
         _file("test/Vehicle/VehicleTest.cc", (50, 50), (5, 5)),
     ]
-    report = tmp_path / "coverage-summary.json"
-    report.write_text(json.dumps({**GCOVR_SUMMARY, "files": files}), encoding="utf-8")
-    assert read_gcovr_summary(report, path_prefix="src/") == CoverageSummary(
-        75.0, 4, 3, 25.0, 4, 1, 100.0, 2, 2
-    )
+    report = _write(tmp_path / "coverage-summary.json", files)
+    assert read_gcovr_summary(report) == CoverageSummary(75.0, 4, 3, 25.0, 4, 1, 100.0, 2, 2)
+
+
+VALID_FILE = _file("src/a.cc", (1, 2), (0, 0))
 
 
 @pytest.mark.parametrize(
     "files",
-    [None, [_file("src/a.cc", (-1, 2), (0, 0))], [_file("src/a.cc", (3, 2), (0, 0))]],
+    [
+        None,
+        [{key: value for key, value in VALID_FILE.items() if key != "branch_total"}],
+        [VALID_FILE | {"line_total": "10"}],
+        [VALID_FILE | {"line_total": True}],
+        [VALID_FILE | {"line_covered": -1}],
+        [VALID_FILE | {"line_covered": 3}],
+        [VALID_FILE | {"function_covered": 2}],
+    ],
 )
-def test_path_prefix_rejects_invalid_files(tmp_path, files) -> None:
-    report = tmp_path / "coverage-summary.json"
-    report.write_text(json.dumps({**GCOVR_SUMMARY, "files": files}), encoding="utf-8")
+def test_rejects_invalid_files(tmp_path, files) -> None:
+    report = _write(tmp_path / "coverage-summary.json", files)
     with pytest.raises(CoverageSummaryError):
-        read_gcovr_summary(report, path_prefix="src/")
+        read_gcovr_summary(report)
+
+
+@pytest.mark.parametrize("content", ["{", "[]", "{}"])
+def test_rejects_invalid_reports(tmp_path, content: str) -> None:
+    report = tmp_path / "coverage-summary.json"
+    report.write_text(content, encoding="utf-8")
+    with pytest.raises(CoverageSummaryError):
+        read_gcovr_summary(report)

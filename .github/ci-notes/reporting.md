@@ -46,7 +46,7 @@ after a failure is listed in [`actions/README.md`](../actions/README.md#action-n
     percentage counts partly covered lines as missed, so it contradicted Build Results, which links to
     it, and the checks sometimes stayed "in progress" for good.
   - The job summary, threshold check, and Build Results comment read gcovr's
-    `coverage-summary.json`. `coverage_report.py` fails if the tests wrote no `.gcda` files.
+    `coverage-summary.json` and count `src/` only; the HTML report also shows `test/`. `coverage_report.py` fails if the tests wrote no `.gcda` files.
   - `verify_coverage_thresholds.py --build-dir` reads thresholds from `CMakeCache.txt` and compares
     exact covered/total counts.
 
