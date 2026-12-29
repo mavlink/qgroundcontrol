@@ -19,6 +19,7 @@ private slots:
     void _testInitWithEmptySignalList();
     void _testInitWithInvalidSignalName();
     void _testReInitCleansUp();
+    void _testEmissionsOutliveEmitter();
 
     // Constants tests
     void _testMaxSignalsConstant();
@@ -59,4 +60,6 @@ private slots:
 
     // Argument extraction tests
     void _testArgumentExtraction();
+    void _testMissingArgument_data();
+    void _testMissingArgument();
 };

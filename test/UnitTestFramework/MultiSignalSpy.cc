@@ -47,11 +47,6 @@ void MultiSignalSpy::_cleanup()
     _signalEmitter = nullptr;
 }
 
-void MultiSignalSpy::_onEmitterDestroyed()
-{
-    _cleanup();
-}
-
 bool MultiSignalSpy::init(QObject* signalEmitter)
 {
     if (!signalEmitter) {
@@ -61,8 +56,6 @@ bool MultiSignalSpy::init(QObject* signalEmitter)
 
     _cleanup();
     _signalEmitter = signalEmitter;
-
-    connect(_signalEmitter, &QObject::destroyed, this, &MultiSignalSpy::_onEmitterDestroyed);
 
     const QMetaObject* metaObject = signalEmitter->metaObject();
 
@@ -131,8 +124,6 @@ bool MultiSignalSpy::init(QObject* signalEmitter, const QStringList& signalNames
     _cleanup();
     _signalEmitter = signalEmitter;
 
-    connect(_signalEmitter, &QObject::destroyed, this, &MultiSignalSpy::_onEmitterDestroyed);
-
     const QMetaObject* metaObject = signalEmitter->metaObject();
 
     // Build lookup map for O(1) signal resolution
@@ -171,10 +162,6 @@ bool MultiSignalSpy::init(QObject* signalEmitter, const QStringList& signalNames
 
 int MultiSignalSpy::_indexForSignal(const char* signalName) const
 {
-    if (!_signalEmitter) {
-        return -1;
-    }
-
     // Normalize to handle both "isCurrentItemChanged" and "2isCurrentItemChanged(bool)"
     const QString normalizedName = normalizeSignalName(signalName);
     const auto it = _nameToIndex.constFind(normalizedName);
@@ -201,7 +188,7 @@ QList<int> MultiSignalSpy::_indicesForSignals(const QList<const char*>& signalNa
 
 bool MultiSignalSpy::_emittedWorker(const QList<int>& indices, bool multipleAllowed) const
 {
-    if (!_signalEmitter || indices.isEmpty()) {
+    if (indices.isEmpty()) {
         return false;
     }
 
@@ -222,7 +209,7 @@ bool MultiSignalSpy::_emittedWorker(const QList<int>& indices, bool multipleAllo
 
 bool MultiSignalSpy::_onlyEmittedWorker(const QList<int>& indices, bool multipleAllowed) const
 {
-    if (!_signalEmitter || indices.isEmpty()) {
+    if (indices.isEmpty()) {
         return false;
     }
 
@@ -271,10 +258,6 @@ bool MultiSignalSpy::onlyEmitted(const QList<const char*>& signalNames) const
 
 bool MultiSignalSpy::notEmitted(const QList<const char*>& signalNames) const
 {
-    if (!_signalEmitter) {
-        return true;
-    }
-
     const QList<int> indices = _indicesForSignals(signalNames);
     if (indices.isEmpty()) {
         return false;
@@ -290,16 +273,7 @@ bool MultiSignalSpy::notEmitted(const QList<const char*>& signalNames) const
 
 bool MultiSignalSpy::noneEmitted() const
 {
-    if (!_signalEmitter) {
-        return true;
-    }
-
-    for (size_t i = 0; i < _spies.size(); ++i) {
-        if (_spies[i]->count() != 0) {
-            return false;
-        }
-    }
-    return true;
+    return !_spies.empty() && (totalEmissions() == 0);
 }
 
 void MultiSignalSpy::clearSignal(const char* signalName)
@@ -328,6 +302,9 @@ bool MultiSignalSpy::waitForSignal(const char* signalName, std::chrono::millisec
     if (s->count() > 0) {
         return true;
     }
+    if (!_signalEmitter) {
+        return false;
+    }
 
     const QString normalizedName = normalizeSignalName(signalName);
     return UnitTest::waitForSignal(*s, timeout, normalizedName);
@@ -346,6 +323,22 @@ int MultiSignalSpy::count(const char* signalName) const
 {
     const QSignalSpy* s = spy(signalName);
     return s ? s->count() : 0;
+}
+
+QVariant MultiSignalSpy::_argument(const char* signalName, int emission, int argIndex, QMetaType type) const
+{
+    const QSignalSpy* s = spy(signalName);
+    if (!s) {
+        return {};
+    }
+
+    const QVariant argument = s->value(emission).value(argIndex);
+    if (!argument.canConvert(type)) {
+        qCWarning(MultiSignalSpyLog).nospace() << "No " << type.name() << " argument " << argIndex << " in emission " << emission << " of " << signalName << ", emitted "
+                                               << s->count() << " times";
+        return {};
+    }
+    return argument;
 }
 
 bool MultiSignalSpy::hasSignal(const char* signalName) const

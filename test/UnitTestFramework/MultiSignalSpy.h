@@ -7,8 +7,11 @@
 #include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QLoggingCategory>
+#include <QtCore/QMetaType>
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
 #include <QtTest/QSignalSpy>
 
 #include "UnitTest.h"
@@ -18,7 +21,8 @@ Q_DECLARE_LOGGING_CATEGORY(MultiSignalSpyLog)
 /// Multi-signal spy for unit testing.
 ///
 /// Monitors multiple signals on a QObject and provides methods to check
-/// signal counts, wait for signals, and extract arguments.
+/// signal counts, wait for signals, and extract arguments. What it recorded
+/// outlives the object.
 ///
 /// Usage (automatic discovery):
 ///     MultiSignalSpy spy;
@@ -65,10 +69,10 @@ public:
     /// Each named signal emitted at least once AND no other monitored signal fired
     bool onlyEmitted(const QList<const char*>& signalNames) const;
 
-    /// None of the named signals were emitted
+    /// None of the named signals were emitted. False if one of them is not monitored
     bool notEmitted(const QList<const char*>& signalNames) const;
 
-    /// No signals emitted
+    /// No signals emitted. False before a successful init()
     bool noneEmitted() const;
 
     template <typename... Args>
@@ -133,14 +137,11 @@ public:
     // Argument extraction
     // ------------------------------------------------------------------------
 
+    /// An argument that was not recorded, or is not a T, logs a warning, which fails the test, and returns T{}
     template <typename T>
     T argument(const char* signalName, int emission = 0, int argIndex = 0) const
     {
-        QSignalSpy* s = spy(signalName);
-        if (!s || emission >= s->count()) {
-            return T{};
-        }
-        return s->at(emission).at(argIndex).value<T>();
+        return _argument(signalName, emission, argIndex, QMetaType::fromType<T>()).template value<T>();
     }
 
     // ------------------------------------------------------------------------
@@ -151,17 +152,15 @@ public:
     int totalEmissions() const;
     int uniqueSignalsEmitted() const;
 
-private slots:
-    void _onEmitterDestroyed();
-
 private:
     int _indexForSignal(const char* signalName) const;
     QList<int> _indicesForSignals(const QList<const char*>& signalNames) const;
     bool _emittedWorker(const QList<int>& indices, bool multipleAllowed) const;
     bool _onlyEmittedWorker(const QList<int>& indices, bool multipleAllowed) const;
+    QVariant _argument(const char* signalName, int emission, int argIndex, QMetaType type) const;
     void _cleanup();
 
-    QObject* _signalEmitter = nullptr;
+    QPointer<QObject> _signalEmitter;
     QStringList _signalNames;
     std::vector<std::unique_ptr<QSignalSpy>> _spies;
     QHash<QString, int> _nameToIndex;
