@@ -1609,9 +1609,11 @@ DatabaseResult QGCTileCacheDatabase::importMBTiles(const QString& path, const QS
     if (!linkTile.prepare(QStringLiteral("INSERT OR IGNORE INTO SetTiles(tileID, setID) SELECT tileID, ? FROM Tiles WHERE hash = ?"))) {
         return fail(linkTile);
     }
-    // SQLite can store NULL, text and fractional values even in columns declared INTEGER.
-    if (!source.exec(QStringLiteral("SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles "
-                                    "WHERE typeof(zoom_level) = 'integer' AND typeof(tile_column) = 'integer' AND typeof(tile_row) = 'integer'"))) {
+    // SQLite can store NULL, text and fractional values even in columns declared INTEGER. Whole numbers of another
+    // type are fine: a view that computes the rows can give 2.0.
+    if (!source.exec(QStringLiteral("SELECT CAST(zoom_level AS INTEGER), CAST(tile_column AS INTEGER), CAST(tile_row AS INTEGER), tile_data FROM tiles "
+                                    "WHERE CAST(zoom_level AS INTEGER) = zoom_level AND CAST(tile_column AS INTEGER) = tile_column "
+                                    "AND CAST(tile_row AS INTEGER) = tile_row"))) {
         return fail(source);
     }
 

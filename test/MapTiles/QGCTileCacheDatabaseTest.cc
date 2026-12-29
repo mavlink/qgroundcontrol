@@ -2100,6 +2100,12 @@ void QGCTileCacheDatabaseTest::_testImportMBTilesInPlaceOfTheCache_data()
 
     const QString png = QStringLiteral("(1, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex());
     QTest::newRow("images") << QString() << png << QStringList() << QString();
+    QTest::newRow("whole numbers stored as text and as fractions")
+        << QString() << png
+        << QStringList{QStringLiteral("ALTER TABLE tiles RENAME TO images"),
+                       QStringLiteral("CREATE VIEW tiles AS SELECT zoom_level || '.0' AS zoom_level, CAST(tile_column AS TEXT) AS tile_column, "
+                                      "CAST(tile_row AS REAL) AS tile_row, tile_data FROM images")}
+        << QString();
     QTest::newRow("null zoom") << QString() << QStringLiteral("(NULL, 0, 0, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
     QTest::newRow("text column") << QString() << QStringLiteral("(1, 'x', 0, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
     QTest::newRow("fractional row") << QString() << QStringLiteral("(1, 0, 0.5, x'%1')").arg(MBTilesTestFile::imageHex()) << QStringList() << QStringLiteral("no map tiles");
