@@ -1683,6 +1683,7 @@ void independentIntegrity(GPSTestClock& clock)
         for (const auto& expected : GPSFixture::integrity) {
             auto remaining = std::span(integrityBytes).subspan(expected.offset, expected.size);
             auto corrupt = std::vector<uint8_t>(remaining.begin(), remaining.end());
+            QVERIFY(!corrupt.empty());
             corrupt.back() ^= 1;
             QVERIFY(ubx.decode(corrupt).events.empty());
             while (!remaining.empty()) {
@@ -1915,6 +1916,7 @@ void independentSequences(GPSTestClock& clock)
         QVERIFY(frame.valid() && frame.messageId() == expected.id);
         QCOMPARE(frame.frame().size(), expected.size);
         std::vector<uint8_t> corrupt(frame.frame().begin(), frame.frame().end());
+        QVERIFY(!corrupt.empty());
         corrupt.back() ^= 1;
         QVERIFY(!RTCMFramer::isValidFrame(std::span<const uint8_t>(corrupt)));
     }

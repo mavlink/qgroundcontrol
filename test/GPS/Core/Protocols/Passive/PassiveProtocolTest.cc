@@ -267,6 +267,7 @@ void corrections(GPSTestClock& clock)
     }
     Receiver receiver(clock);
     auto corrupt = binary;
+    QVERIFY(!corrupt.empty());
     corrupt.back() ^= 1;
     receiver.consume(corrupt);
     QVERIFY(receiver.reports<GPSRTCMFrame>().empty());

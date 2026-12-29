@@ -1,12 +1,11 @@
 #include "PaperPlaneGeometryTest.h"
 
-#include <array>
 #include <cmath>
-#include <cstring>
 
 #include <QtGui/QVector3D>
 
 #include "PaperPlaneGeometry.h"
+#include "VertexTestHelpers.h"
 
 namespace {
 
@@ -15,11 +14,9 @@ constexpr int kNormalOffset = 3;
 constexpr int kColorOffset = 6;
 constexpr int kAlphaOffset = 9;
 
-std::array<float, PaperPlaneGeometry::kFloatsPerVertex> vertexAt(const QByteArray& data, int index)
+auto vertexAt(const QByteArray& data, int index)
 {
-    std::array<float, PaperPlaneGeometry::kFloatsPerVertex> vertex{};
-    std::memcpy(vertex.data(), data.constData() + (static_cast<qsizetype>(index) * sizeof(vertex)), sizeof(vertex));
-    return vertex;
+    return GeoMapTest::vertexAt<PaperPlaneGeometry::kFloatsPerVertex>(data, index);
 }
 
 }  // namespace

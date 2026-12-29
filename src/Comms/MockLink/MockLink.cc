@@ -2024,11 +2024,11 @@ void MockLink::_paramRequestListWorker()
     if (_shouldSkipParamSend(componentId, paramName, _currentParamRequestListParamIndex)) {
         qCDebug(MockLinkLog) << "Skipping param send:" << paramName;
     } else {
-        char paramId[MAVLINK_MSG_ID_PARAM_VALUE_LEN]{};
+        char paramId[MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN + 1]{};
         mavlink_message_t responseMsg{};
 
         if (!_mapParamName2Value[componentId].contains(paramName) || !_mapParamName2MavParamType[componentId].contains(paramName) ||
-            paramName.length() > MAVLINK_MSG_ID_PARAM_VALUE_LEN) {
+            paramName.length() > MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN) {
             qCWarning(MockLinkLog) << "Cannot stream invalid mock parameter" << componentId << paramName;
             _currentParamRequestListComponentIndex = -1;
             _paramRequestListComponentIds.clear();
@@ -2038,7 +2038,7 @@ void MockLink::_paramRequestListWorker()
 
         const MAV_PARAM_TYPE paramType = _mapParamName2MavParamType[componentId][paramName];
 
-        (void) strncpy(paramId, paramName.toLocal8Bit().constData(), MAVLINK_MSG_ID_PARAM_VALUE_LEN);
+        (void) strncpy(paramId, paramName.toLocal8Bit().constData(), MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN);
 
         qCDebug(MockLinkLog) << "Sending msg_param_value" << componentId << paramId << paramType << _mapParamName2Value[componentId][paramId];
 
