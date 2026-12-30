@@ -4,7 +4,6 @@
 
 #include <QtCore/QVersionNumber>
 
-#include "AppMessages.h"
 #include "Fact.h"
 #include "FirmwareCatalog.h"
 #include "FirmwareImage.h"
@@ -73,8 +72,7 @@ FirmwareUpgradeController::FirmwareUpgradeController(void)
     connect(_catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged, this, &FirmwareUpgradeController::_updateReleases);
     connect(_catalog, &FirmwareCatalog::downloadingArduPilotManifestChanged, this, &FirmwareUpgradeController::downloadingFirmwareListChanged);
 
-    // Tests must not depend on the firmware servers
-    if (!QGC::runningUnitTests()) {
+    if (_catalogDownloadsEnabled) {
         if (stackSupported(AutoPilotStackAPM)) {
             _catalog->downloadArduPilotManifest();
         }
@@ -539,8 +537,7 @@ void FirmwareUpgradeController::_updateReleases()
             _releases.append(_release(buildType));
         }
     }
-    // Tests must not depend on the servers
-    if (_bootloaderFound && !sikRadio() && _selectedStack == AutoPilotStackAPM && !_singleFirmwareMode && !QGC::runningUnitTests()) {
+    if (_bootloaderFound && !sikRadio() && _selectedStack == AutoPilotStackAPM && !_singleFirmwareMode && _catalogDownloadsEnabled) {
         _catalog->downloadArduPilotNotes(_selectedVehicleType());
     }
     _updateReleaseNotes();

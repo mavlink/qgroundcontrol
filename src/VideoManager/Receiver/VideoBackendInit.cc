@@ -16,7 +16,7 @@ void VideoBackendInit::start()
     }
 
     VideoBackend& backend = VideoBackend::instance();
-    if (!backend.capabilities().asyncInit || VideoBackend::disabledForUnitTests()) {
+    if (!_backendInitEnabled || !backend.capabilities().asyncInit) {
         _state = State::Ready;
         return;
     }

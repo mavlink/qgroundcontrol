@@ -52,7 +52,18 @@ public:
 
     bool shouldSendStatusText() const { return _sendStatusText; }
 
+    /// How closely new links imitate a vehicle. Test runs start faster and leave out what gets in their way.
+    struct Behavior
+    {
+        bool sendRcChannels = true;  ///< Off for tests that simulate RC themselves
+        int homePositionDelay = 10;  ///< 1 Hz ticks without a home position
+        int gpsPositionDelay = 100;  ///< 10 Hz ticks without a GPS position
+        int paramsPerBatch = 1;      ///< Parameters of a list sent at each step of the transfer
+    };
+    static Behavior behavior;
+
     bool isConnected() const final { return _connected; }
+    bool startsInitialConnect() const final { return _initialConnect; }
     void disconnect() final;
 
     Q_INVOKABLE void setCommLost(bool commLost) { _commLost = commLost; }
@@ -600,6 +611,7 @@ private:
     const bool _ftpCapability = false;                             ///< Test-only: advertise MAV_PROTOCOL_CAPABILITY_FTP
     const bool _sendRadioStatusEnabled = true;                     ///< Stream RADIO_STATUS at 1Hz (marks the link as a radio link)
     const bool _companionParams = _mockConfig->companionParams();  ///< Test-only: companion param component
+    const bool _initialConnect = _mockConfig->initialConnect();    ///< Test-only: the vehicle skips the connect sequence
     const quint32 _vehicleSystemId = 0;
     const QGeoCoordinate _homeCoordinate = MockConfiguration::homeCoordinate(_mockConfig->homeLocationEnum());
     const double _defaultVehicleLatitude = _homeCoordinate.latitude();
@@ -660,7 +672,6 @@ private:
     uint32_t _mavCustomMode = PX4CustomMode::MANUAL;
 
     QElapsedTimer _runningTime;
-    static constexpr int kTestParamRequestListBatch = 25;
     static constexpr int32_t _batteryMaxTimeRemaining = 15 * 60;
     int8_t _battery1PctRemaining = 100;
     int32_t _battery1TimeRemaining = _batteryMaxTimeRemaining;
@@ -682,8 +693,8 @@ private:
     bool _signingEnabled = false;
     bool _highLatencyTransmissionEnabled = true;
 
-    int _sendHomePositionDelayCount = 10;     ///< No home position for 4 seconds
-    int _sendGPSPositionDelayCount = 100;     ///< No gps lock for 5 seconds
+    int _sendHomePositionDelayCount = behavior.homePositionDelay;
+    int _sendGPSPositionDelayCount = behavior.gpsPositionDelay;
     uint64_t _gpsRawIntTimeTick = 0;          ///< Stands in for GPS_RAW_INT's timestamp
     uint32_t _globalPositionIntTimeTick = 0;  ///< Stands in for GLOBAL_POSITION_INT's timestamp
 

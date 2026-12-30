@@ -53,7 +53,6 @@ void VideoSettingsTest::_videoFitEnumMatchesMetaData()
 
 void VideoSettingsTest::_retiredVideoFitsShowWholePicture()
 {
-    // SettingsFacts ignore QSettings under unit tests, so assert against the stored values rather than the fact.
     QSettings settings;
     settings.beginGroup(VideoSettings::settingsGroup);
     const auto storedAfterStart = [&settings](int stored) {
@@ -145,11 +144,11 @@ void VideoSettingsTest::_absentStoredCameraStaysSelected()
 
     const QString notConnected = QStringLiteral("QGC Test Camera (not connected)");
 
+    QSettings().setValue(QStringLiteral("%1/%2").arg(QLatin1StringView(VideoSettings::settingsGroup), setting), kTestCamera);
+
     QStringList cameras;
     VideoSettings videoSettings;
     videoSettings._cameraNames = [&cameras] { return cameras; };
-    // SettingsFacts ignore QSettings under unit tests, so the default stands in for the stored camera.
-    videoSettings._nameToMetaDataMap[setting]->setRawDefaultValue(kTestCamera);
     Fact* const fact = videoSettings.property(setting.toLatin1().constData()).value<Fact*>();
     QVERIFY(fact);
 
@@ -182,9 +181,8 @@ void VideoSettingsTest::_cameraFormatsFollowCamera()
     const QString mjpeg = QStringLiteral("1920x1080 30 fps MJPEG");
     const QString yuyv = QStringLiteral("640x480 30 fps YUYV");
 
+    QSettings().setValue(QStringLiteral("%1/%2").arg(QLatin1StringView(VideoSettings::settingsGroup), QLatin1StringView(VideoSettings::uvcCameraFormatName)), mjpeg);
     VideoSettings videoSettings;
-    // SettingsFacts ignore QSettings under unit tests, so the default stands in for the stored format.
-    videoSettings._nameToMetaDataMap[QString::fromLatin1(VideoSettings::uvcCameraFormatName)]->setRawDefaultValue(mjpeg);
     Fact* const format = videoSettings.uvcCameraFormat();
 
     // Without a camera Auto is offered, and the stored format, which stays selected.

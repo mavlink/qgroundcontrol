@@ -51,7 +51,6 @@ public:
 
     static QGCApplication* instance() { return _instance; }
 
-    bool simpleBootTest() const { return _simpleBootTest; }
     bool bootTestPassed() const { return _bootTestPassed; }
 
     /// Returns true if Qt debug output should be logged to a file
@@ -99,7 +98,6 @@ public:
     {
         _qmlAppEngine = engine;
         _mainRootWindow = nullptr;  // cached from the previous engine's root object
-        _uiTestMode = (engine != nullptr);
     }
     /// showRebootAppMessage() debounces repeat messages (2 min). Tests reset the
     /// debounce per-test so each one deterministically sees its own message.
@@ -150,7 +148,7 @@ private:
     static inline QGCApplication* _instance = nullptr;
 
     bool _simpleBootTest = false;
-    bool _uiTestMode = false;                                              ///< true: QML UI test harness registered its engine via setQmlAppEngine()
+    bool _unitTestRun = false;                                             ///< true: runs unit tests, which start what they need themselves
     bool _fakeMobile = false;                                              ///< true: Fake ui into displaying mobile interface
     bool _logOutput = false;                                               ///< true: Log Qt debug output to file
     quint32 _systemId = 0;                                                 ///< MAVLink system ID, 0 means not set

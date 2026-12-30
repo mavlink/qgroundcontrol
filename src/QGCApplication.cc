@@ -17,7 +17,6 @@
 #include <QtQuickControls2/QQuickStyle>
 #include <QtSvg/QSvgRenderer>
 
-#include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
@@ -76,6 +75,7 @@ bool isTestRunDirectory(const QDir& dir)
 QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& cli)
     : QGuiApplication(argc, argv)
     , _simpleBootTest(cli.simpleBootTest)
+    , _unitTestRun(cli.runningUnitTests)
     , _fakeMobile(cli.fakeMobile)
     , _logOutput(cli.logOutput)
     , _systemId(cli.systemId.value_or(0))
@@ -95,9 +95,14 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     _missingParamsDelayedDisplayTimer.setInterval(_missingParamsDelayedDisplayTimerTimeout);
     (void) connect(&_missingParamsDelayedDisplayTimer, &QTimer::timeout, this, &QGCApplication::_missingParamsDisplay);
 
+    const bool testRun = _unitTestRun || _simpleBootTest;
+    if (testRun) {
+        AppSettings::defaultSaveLocation = QStandardPaths::TempLocation;
+    }
+
     // Set application information
     QString applicationName;
-    if (QGC::runningUnitTests() || _simpleBootTest) {
+    if (testRun) {
         applicationName = testRunName(cli.unitTests.value(0));
     } else {
 #ifdef QGC_DAILY_BUILD
@@ -126,7 +131,6 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // The setting will delete all settings on this boot
     fClearSettingsOptions |= settings.value(AppSettings::clearSettingsNextBootKey, false).toBool();
 
-    const bool testRun = QGC::runningUnitTests() || _simpleBootTest;
     if (testRun) {
         // Unit tests run with clean settings
         fClearSettingsOptions = true;
@@ -170,11 +174,6 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // Set up our logging filters
     QGCLoggingCategoryManager::init();
     QGCLoggingCategoryManager::instance()->installFilter(loggingOptions);
-
-    if (QGC::runningUnitTests()) {
-        // Enable the AppMessage category so showAppMessage() debug logs are visible during unit tests.
-        QGCLoggingCategoryManager::instance()->setCategoryEnabled(QStringLiteral("API.QGCApplication.AppMessage"), true);
-    }
 
     // We need to set language as early as possible prior to loading on JSON files.
     setLanguage();
@@ -289,7 +288,7 @@ void QGCApplication::init()
         // Java and C++ are bound to each other only as the app runs, so the boot test also proves that binding.
         _bootTestPassed = AndroidSerial::selfTest() && _bootTestPassed;
 #endif
-    } else if (!QGC::runningUnitTests()) {
+    } else if (!_unitTestRun) {
         _initForNormalAppBoot();
     }
 }
@@ -334,7 +333,9 @@ void QGCApplication::_initForNormalAppBoot()
 
     AudioOutput::instance()->init(SettingsManager::instance()->appSettings()->audioVolume(), SettingsManager::instance()->appSettings()->audioMuted());
     FollowMe::instance()->init();
+    MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
     LinkManager::instance()->init();
+    LinkManager::instance()->startAutoConnect();
     GPSManager::instance()->init();
     VideoManager::instance()->init(mainRootWindow());
     TerrainDataMonitor::instance()->check();
@@ -451,9 +452,8 @@ void QGCApplication::showCriticalVehicleMessage(const QString& message)
         QVariant varReturn;
         QVariant varMessage = QVariant::fromValue(message);
         QMetaObject::invokeMethod(rootQmlObject, "showCriticalVehicleMessage", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, varMessage));
-    } else if (QGC::runningUnitTests() || !_showErrorsInToolbar) {
-        // Unit tests can run without UI
-        qCDebug(QGCApplicationLog) << "QGCApplication::showCriticalVehicleMessage unittest" << message;
+    } else if (!_showErrorsInToolbar) {
+        qCDebug(QGCApplicationLog) << "No UI for critical vehicle message:" << message;
     } else {
         qCWarning(QGCApplicationLog) << "Internal error";
     }
@@ -463,17 +463,13 @@ void QGCApplication::showAppMessage(const QString& message, const QString& title
 {
     const QString dialogTitle = title.isEmpty() ? applicationName() : title;
 
-    if (QGC::runningUnitTests()) {
-        // Logged under QGCAppMessageLog so tests can assert expected dialogs via
-        // expectAppMessage() without matching against the general QGCApplication category.
-        qCDebug(QGCAppMessageLog) << "showAppMessage:" << dialogTitle << "-" << message;
-        if (!_uiTestMode) {
-            // Headless test: there is no QML root to host the dialog and the delayed-message
-            // timer would retry forever, so the log is the only record.
-            return;
-        }
-        // UI tests fall through: the message dialog is a non-blocking QML popup, so show it
-        // for real and let the test handle it the same way a user would.
+    // Logged under QGCAppMessageLog so tests can assert expected dialogs via
+    // expectAppMessage() without matching against the general QGCApplication category.
+    qCDebug(QGCAppMessageLog) << "showAppMessage:" << dialogTitle << "-" << message;
+    if (_unitTestRun && !_qmlAppEngine) {
+        // Headless test: there is no QML root to host the dialog and the delayed-message
+        // timer would retry forever, so the log is the only record.
+        return;
     }
 
     QObject* const rootQmlObject = _rootQmlObject();
@@ -748,7 +744,7 @@ void QGCApplication::shutdown()
     // destroyed after it) and before test runs remove the cache directory holding it.
     QGCMapEngine::closeInstance();
 
-    if (QGC::runningUnitTests() || _simpleBootTest) {
+    if (_unitTestRun || _simpleBootTest) {
         removeTestRunData();
 
         QDir appDir(SettingsManager::instance()->appSettings()->savePath()->rawValue().toString());

@@ -2,14 +2,20 @@
 
 #include <chrono>
 
+#include "AppSettings.h"
+#include "AudioOutput.h"
 #include "FTPManager.h"
+#include "FirmwarePlugin.h"
+#include "FirmwareUpgradeController.h"
 #include "GimbalController.h"
 #include "MavCommandQueue.h"
+#include "MockLink.h"
 #include "ParameterManager.h"
 #include "PlanManager.h"
 #include "SigningChannel.h"
 #include "TransectStyleComplexItem.h"
 #include "VehicleCameraControl.h"
+#include "VideoBackendInit.h"
 
 namespace TestEnvironment {
 
@@ -27,6 +33,16 @@ void apply()
     VehicleCameraControl::timings = {.settingsRefresh = milliseconds(50), .continuousZoomRefresh = milliseconds(50)};
     SigningChannel::detectCooldown = milliseconds(200);
     TransectStyleComplexItem::terrainQueryDelay = milliseconds(10);
+
+    // RC tests send their own RC channels
+    MockLink::behavior = {.sendRcChannels = false, .homePositionDelay = 0, .gpsPositionDelay = 0, .paramsPerBatch = 25};
+
+    AppSettings::defaultSaveLocation = QStandardPaths::TempLocation;
+    // Loading the platform's speech plugins can log critical errors, which fail the run
+    AudioOutput::setEngineName(QStringLiteral("none"));
+    FirmwarePlugin::setVersionCheckEnabled(false);
+    FirmwareUpgradeController::setCatalogDownloadsEnabled(false);
+    VideoBackendInit::setBackendInitEnabled(false);
 }
 
 }  // namespace TestEnvironment

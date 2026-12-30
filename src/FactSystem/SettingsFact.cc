@@ -2,7 +2,6 @@
 
 #include <QtCore/QSettings>
 
-#include "AppMessages.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
@@ -34,10 +33,7 @@ SettingsFact::SettingsFact(const QString& settingsGroup, FactMetaData* metaData,
         const QVariant rawDefaultValue = metaData->rawDefaultValue();
         QVariant resolvedValue;
 
-        if (QGC::runningUnitTests()) {
-            // Don't use saved settings
-            resolvedValue = rawDefaultValue;
-        } else if (_userVisible) {
+        if (_userVisible) {
             QVariant typedValue;
             QString errorString;
             (void) metaData->convertAndValidateRaw(settings.value(_name, rawDefaultValue), true /* conertOnly */, typedValue, errorString);

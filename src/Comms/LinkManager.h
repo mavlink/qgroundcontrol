@@ -52,6 +52,8 @@ public:
     static LinkManager* instance();
 
     void init();
+    /// From now on looks for links to connect by itself: serial devices and the UDP link, as set in AutoConnectSettings.
+    void startAutoConnect();
 
     /// Create/Edit Link Configuration
     Q_INVOKABLE LinkConfiguration* createConfiguration(int type, const QString& name);

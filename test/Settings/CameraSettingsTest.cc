@@ -16,16 +16,14 @@ void CameraSettingsTest::_photoCaptureSettingsMigration()
         settings.setValue(key, value);
     }
 
-    // Migration runs in the constructor. SettingsFacts ignore QSettings under unit tests,
-    // so assert against the raw stored values rather than the facts.
-    const CameraSettings cameraSettings;
+    // Migration runs in the constructor
+    CameraSettings cameraSettings;
     for (const auto& [key, value] : oldSettings) {
         QVERIFY2(!settings.contains(key), qPrintable(key));
     }
-    settings.beginGroup(CameraSettings::settingsGroup);
-    QCOMPARE(settings.value(CameraSettings::photoCaptureModeName).toInt(), 1);
-    QCOMPARE(settings.value(CameraSettings::photoLapseName).toDouble(), 12.5);
-    QCOMPARE(settings.value(CameraSettings::photoLapseCountName).toInt(), 7);
+    QCOMPARE(cameraSettings.photoCaptureMode()->rawValue().toInt(), 1);
+    QCOMPARE(cameraSettings.photoLapse()->rawValue().toDouble(), 12.5);
+    QCOMPARE(cameraSettings.photoLapseCount()->rawValue().toInt(), 7);
 }
 
 UT_REGISTER_TEST(CameraSettingsTest)

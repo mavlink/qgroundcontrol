@@ -327,8 +327,7 @@ MavlinkCameraControlInterface* FirmwarePlugin::createCameraControl(const mavlink
 
 void FirmwarePlugin::checkIfIsLatestStable(Vehicle* vehicle) const
 {
-    // This is required as mocklink uses a hardcoded firmware version
-    if (QGC::runningUnitTests()) {
+    if (!_versionCheckEnabled) {
         qCDebug(FirmwarePluginLog) << "Skipping version check";
         return;
     }
@@ -589,9 +588,12 @@ QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle* vehicle) con
     }
 
     const QString internalFile = _internalParameterMetaDataFile(vehicle);
-    // Tests always use the bundled file; resolving its version parses the whole file.
-    if (QGC::runningUnitTests()) {
-        qCDebug(FirmwarePluginLog) << "Using internal parameter metadata:" << internalFile;
+    const QDir cacheDir = _parameterMetaDataCacheDir();
+    const QString wildcard = QStringLiteral("%1_%2.*.json").arg(kCachedMetaDataFilePrefix).arg(autopilot);
+    const QStringList entries = cacheDir.entryList(QStringList(wildcard), QDir::Files);
+    // Without a cache there is nothing to compare, and resolving the internal version can parse the whole file.
+    if (entries.isEmpty()) {
+        qCDebug(FirmwarePluginLog) << "No cached parameter metadata found, using internal:" << internalFile;
         return internalFile;
     }
 
@@ -608,10 +610,6 @@ QString FirmwarePlugin::_cachedParameterMetaDataFile(const Vehicle* vehicle) con
     }
 
     const int wantedMajorVersion = internalVersion.majorVersion();
-
-    const QDir cacheDir = _parameterMetaDataCacheDir();
-    const QString wildcard = QStringLiteral("%1_%2.*.json").arg(kCachedMetaDataFilePrefix).arg(autopilot);
-    const QStringList entries = cacheDir.entryList(QStringList(wildcard), QDir::Files);
 
     QString bestFile;
     QVersionNumber bestVersion;

@@ -103,11 +103,11 @@ AUTOPILOT_VERSION uses `RetryableRequestMessageState`:
 
 ## A) Entire machine skipped
 
-In unit tests, the machine is **not started** only for synthetic generic vehicles:
+The machine is **not started** for a vehicle whose link turns it off:
 
-- Condition: `qgcApp()->runningUnitTests() && _vehicleType == MAV_TYPE_GENERIC`
+- Condition: `!link->startsInitialConnect()`
 
-All real vehicle types still run initial connect during tests.
+Only `MockLink::startNoInitialConnectMockLink()` does, for tests of single steps. All other vehicles run initial connect during tests too.
 
 ## B) AUTOPILOT_VERSION request skipped
 
@@ -268,7 +268,7 @@ The latest-stable firmware check is triggered as a **side-effect** of AUTOPILOT_
 
 This is asynchronous (downloads and parses a version file), and **does not gate** state machine transitions. Initial connect continues regardless of result.
 
-It is skipped during unit tests in `FirmwarePlugin::checkIfIsLatestStable`.
+Test runs turn it off with `FirmwarePlugin::setVersionCheckEnabled`.
 
 ---
 
@@ -327,7 +327,7 @@ Assumptions for this matrix:
 
 - Primary link exists
 - Geofence and rally are supported by capability bits
-- State machine is started (not the `runningUnitTests && MAV_TYPE_GENERIC` bypass)
+- State machine is started (not the bypass of section 4 A)
 - `Armed=1` means the armed skip of section 4 C: the vehicle is armed and the setting is enabled
 
 Legend:

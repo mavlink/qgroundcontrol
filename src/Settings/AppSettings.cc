@@ -185,12 +185,7 @@ DECLARE_SETTINGGROUP(App, "")
         savePathFact->setRawValue(rootDir.absolutePath());
         savePathFact->setUserVisible(false);
 #else
-        QDir rootDir;
-        if (QGC::runningUnitTests() || qgcApp()->simpleBootTest()) {
-            rootDir = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
-        } else {
-            rootDir = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
-        }
+        const QDir rootDir(QStandardPaths::writableLocation(defaultSaveLocation));
         savePathFact->setRawValue(rootDir.filePath(QCoreApplication::applicationName()));
 #endif
     }

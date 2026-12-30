@@ -31,6 +31,8 @@ public:
 
     virtual bool isConnected() const = 0;
     virtual bool isLogReplay() const { return false; }
+    /// False: a vehicle on this link doesn't run the initial connect sequence.
+    virtual bool startsInitialConnect() const { return true; }
     virtual bool isSecureConnection() const { return false; }  ///< Returns true if the connection is secure (e.g. USB, wired ethernet)
     /// True for SiK/RFD telemetry radio links (~252 byte air frame). Detected from RADIO_STATUS traffic, which only
     /// the radios inject, so it also works through UDP/TCP bridges. Subclasses may add transport-specific knowledge.

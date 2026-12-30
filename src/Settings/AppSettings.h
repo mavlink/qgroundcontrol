@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QLocale>
+#include <QtCore/QStandardPaths>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "SettingsGroup.h"
@@ -14,6 +15,9 @@ class AppSettings : public SettingsGroup
     QML_UNCREATABLE("")
 public:
     AppSettings(QObject* parent = nullptr);
+
+    /// Where the default save path goes on desktop. Test runs keep theirs out of the user's documents.
+    static inline QStandardPaths::StandardLocation defaultSaveLocation = QStandardPaths::DocumentsLocation;
 
     DEFINE_SETTING_NAME_GROUP()
 

@@ -89,11 +89,12 @@ void LinkManager::init()
         _serialAutoConnect = std::make_unique<SerialAutoConnect>(*SerialPortManager::instance(), [this](SharedLinkConfigurationPtr& config) { createConnectedLink(config); });
     }
 #endif
+}
 
-    if (!QGC::runningUnitTests()) {
-        (void) connect(_portListTimer, &QTimer::timeout, this, &LinkManager::_updateAutoConnectLinks);
-        _portListTimer->start(_autoconnectUpdateTimerMSecs);  // timeout must be long enough to get past bootloader on second pass
-    }
+void LinkManager::startAutoConnect()
+{
+    (void) connect(_portListTimer, &QTimer::timeout, this, &LinkManager::_updateAutoConnectLinks, Qt::UniqueConnection);
+    _portListTimer->start(_autoconnectUpdateTimerMSecs);  // timeout must be long enough to get past bootloader on second pass
 }
 
 QList<SharedLinkInterfacePtr> LinkManager::links()

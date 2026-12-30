@@ -40,6 +40,9 @@ public:
     ///     @return The singleton instance.
     static AudioOutput* instance();
 
+    /// The speech engine to use instead of the platform's. Call it before the first instance().
+    static void setEngineName(const QString& engineName) { _requestedEngineName = engineName; }
+
     /// Initialize the Singleton
     void init(Fact* volumeFact, Fact* mutedFact);
 
@@ -81,6 +84,8 @@ private:
 
     /// Replaces a failed Piper engine with Qt's default engine for the platform.
     void _fallBackToDefaultEngine();
+
+    static inline QString _requestedEngineName;
 
     static const QHash<QString, QString> _textHash;
     static const QSet<QString> _spelledAcronyms;

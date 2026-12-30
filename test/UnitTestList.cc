@@ -15,7 +15,6 @@
 #include <QtCore/QStandardPaths>
 #include <QtQuickControls2/QQuickStyle>
 
-#include "AppMessages.h"
 #include "LogManager.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
@@ -197,7 +196,6 @@ void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
         return;
     }
     if (args.runningUnitTests) {
-        QGC::setRunningUnitTests();
         TestEnvironment::apply();
         startStartupCapture();
     }
@@ -325,6 +323,9 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
 
     // Handle --unittest
     if (args.runningUnitTests) {
+        // expectAppMessage() matches against this log
+        QGCLoggingCategoryManager::instance()->setCategoryEnabled(QStringLiteral("API.QGCApplication.AppMessage"), true);
+
         // Count tests that will run
         const int testCount = selectedTestNames(args.unitTests, labelFilter).count();
 

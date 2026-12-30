@@ -143,9 +143,7 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
 
     // Command queue timer is managed by MavCommandQueue itself.
 
-    // MAV_TYPE_GENERIC is used by unit test for creating a vehicle which doesn't do the connect sequence. This
-    // way we can test the methods that are used within the connect sequence.
-    if (!QGC::runningUnitTests() || _vehicleType != MAV_TYPE_GENERIC) {
+    if (link->startsInitialConnect()) {
         _initialConnectStateMachine->start();
     }
 

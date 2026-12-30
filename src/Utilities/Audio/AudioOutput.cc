@@ -1,6 +1,5 @@
 #include "AudioOutput.h"
 
-#include "AppMessages.h"
 #include "Fact.h"
 #include "QGCLoggingCategory.h"
 #ifdef QGC_PIPER_TTS
@@ -69,10 +68,8 @@ AudioOutput::AudioOutput(QObject* parent)
 
 QString AudioOutput::_engineName()
 {
-    // The "none" backend avoids probing system plugins (e.g. speechd) that emit critical load errors
-    // and trip the strict log check.
-    if (QGC::runningUnitTests()) {
-        return QStringLiteral("none");
+    if (!_requestedEngineName.isEmpty()) {
+        return _requestedEngineName;
     }
 
 #ifdef QGC_PIPER_TTS
@@ -164,15 +161,12 @@ void AudioOutput::init(Fact* volumeFact, Fact* mutedFact)
         // Some backends (notably Android) start in Error state while binding to the system TTS
         // service, then transition to Ready. Defer and only warn if the engine never becomes usable.
         qCDebug(AudioOutputLog) << "QTextToSpeech engine not ready; deferring init. State:" << _engine->state();
-        if (!QGC::runningUnitTests()) {
-            // Skip under unit tests: the "none" backend never becomes Ready and the warning would trip the strict log check.
-            QTimer::singleShot(kEngineInitWarnTimeout, this, [this]() {
-                if (!_initialized) {
-                    qCWarning(AudioOutputLog) << "No usable QTextToSpeech engine available. Engine:" << _engine->engine() << "State:" << _engine->state()
-                                              << "Reason:" << _engine->errorReason() << _engine->errorString();
-                }
-            });
-        }
+        QTimer::singleShot(kEngineInitWarnTimeout, this, [this]() {
+            if (!_initialized) {
+                qCWarning(AudioOutputLog) << "No usable QTextToSpeech engine available. Engine:" << _engine->engine() << "State:" << _engine->state()
+                                          << "Reason:" << _engine->errorReason() << _engine->errorString();
+            }
+        });
     }
 }
 
@@ -255,9 +249,8 @@ void AudioOutput::_setVolume()
 void AudioOutput::say(const QString& text, TextMods textMods)
 {
     if (!_initialized) {
-        if (!QGC::runningUnitTests()) {
-            qCWarning(AudioOutputLog) << "AudioOutput not initialized. Call init() before using say().";
-        }
+        // init() warns about an engine that doesn't become ready
+        qCDebug(AudioOutputLog) << "Not initialized, dropped:" << text;
         return;
     }
 

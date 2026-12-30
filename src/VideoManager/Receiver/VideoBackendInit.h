@@ -6,7 +6,7 @@
 #include <QtCore/QObject>
 
 /// Runs the video backend's global initialization (VideoBackend::initialize()) once, off the GUI thread, and tells
-/// when it is over. A backend that needs none, as every backend under unit tests, is ready as soon as it is started.
+/// when it is over. A backend that needs none is ready as soon as it is started.
 ///
 /// Threading: the GUI thread.
 class VideoBackendInit : public QObject
@@ -23,6 +23,10 @@ public:
     };
 
     explicit VideoBackendInit(QObject* parent = nullptr);
+
+    /// Off: every backend is taken for one that needs no initialization. Test runs, whose suites initialize the backend
+    /// they test, turn it off.
+    static void setBackendInitEnabled(bool enabled) { _backendInitEnabled = enabled; }
 
     State state() const { return _state; }
 
@@ -45,6 +49,8 @@ signals:
 
 private:
     void _finish(bool ready);
+
+    static inline bool _backendInitEnabled = true;
 
     State _state = State::NotStarted;
     QFuture<bool> _initialization;
