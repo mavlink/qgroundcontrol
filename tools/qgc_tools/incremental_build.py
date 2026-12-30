@@ -224,6 +224,8 @@ def check_unchanged(tree: NinjaTree) -> CheckResult:
 
 def check_reconfigure(tree: NinjaTree) -> CheckResult:
     """Another configure, which changes only what CMake prints, compiles and links nothing."""
+    # Qt orders a program's QML plugins differently in the first configure of a directory than later.
+    tree.configure()
     tree.build()
     value = tree.cache.get(MESSAGE_SWITCH, "OFF")
     commands, generated = tree.commands(), tree.generated_files()
