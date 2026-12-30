@@ -866,12 +866,13 @@ void GstVideoReceiverPipelineTest::_testKeyframeGateOpensWithoutKeyframe()
     ManualReceiver stream(udpListenUri(), /*autoReconnect=*/false, GstReceiverTest::kWatchdogTimeout);
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
-    QVERIFY(stream.advance(2 * kStatsInterval));
-    QVERIFY(stream.receiver->stats().valid);
-    const qint64 droppedBefore = stream.receiver->stats().framesDropped;
+    // Before the clock moves: a gate that a slow host's own leak closed would use up the warning, which comes only once.
     const auto scenario = std::make_shared<DisplayQueueScenario>();
     scenario->leak = true;
     QVERIFY(stageDisplayQueue(stream.receiver.get(), scenario));
+    QVERIFY(stream.advance(2 * kStatsInterval));
+    QVERIFY(stream.receiver->stats().valid);
+    const qint64 droppedBefore = stream.receiver->stats().framesDropped;
     // The gate closes for the leaked frame and asks for a keyframe, which this stream never sends: UDP carries no
     // request to the sender, and every frame from here on is a delta frame.
     scenario->armed.store(true);
