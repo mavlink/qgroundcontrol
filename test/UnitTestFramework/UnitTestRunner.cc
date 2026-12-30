@@ -13,6 +13,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QMetaClassInfo>
 #include <QtCore/QMetaMethod>
 #include <QtTest/QTest>
 
@@ -109,9 +110,39 @@ QStringList testFunctionNames(const QMetaObject& metaObject, TestShard shard)
     if (shard.count == 0) {
         return names;
     }
+    if ((shard.index == 0) || (shard.index > shard.count) || (shard.index > names.size())) {
+        return {};
+    }
+
+    // Assign longest first, breaking ties by declaration order and then shard index. Equal weights
+    // reproduce round-robin selection. Every process must use the same estimates, even on a cold run.
+    struct Function
+    {
+        qsizetype index;
+        int durationMs;
+    };
+    QList<Function> functions;
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        const QByteArray key = QByteArrayLiteral("durationMs.") + names.at(i).toLatin1();
+        const int info = metaObject.indexOfClassInfo(key.constData());
+        const int durationMs = (info < 0) ? 1 : QByteArray(metaObject.classInfo(info).value()).toInt();
+        functions.append({i, std::max(1, durationMs)});
+    }
+    std::ranges::stable_sort(functions, std::ranges::greater{}, &Function::durationMs);
+
+    QList<qint64> loads(std::min<qsizetype>(shard.count, names.size()), 0);
+    QList<bool> selected(names.size());
+    for (const Function& function : std::as_const(functions)) {
+        const auto lightest = std::ranges::min_element(loads);
+        *lightest += function.durationMs;
+        selected[function.index] = ((lightest - loads.begin()) + 1 == shard.index);
+    }
+
     QStringList shardNames;
-    for (qsizetype i = shard.index - 1; i < names.size(); i += shard.count) {
-        shardNames.append(names.at(i));
+    for (qsizetype i = 0; i < names.size(); ++i) {
+        if (selected.at(i)) {
+            shardNames.append(names.at(i));
+        }
     }
     return shardNames;
 }

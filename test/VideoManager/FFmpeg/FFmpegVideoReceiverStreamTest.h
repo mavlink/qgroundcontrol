@@ -11,6 +11,13 @@ class FFmpegVideoReceiver;
 class FFmpegVideoReceiverStreamTest : public GStreamerTestBase
 {
     Q_OBJECT
+    Q_CLASSINFO("durationMs._testChosenByBackendSetting", "25")
+    Q_CLASSINFO("durationMs._testPlaysMockStreams", "11100")
+    Q_CLASSINFO("durationMs._testLowLatencyTakesSwappedPackets", "1400")
+    Q_CLASSINFO("durationMs._testStopWhileConnectingIsPrompt", "320")
+    Q_CLASSINFO("durationMs._testRecordsStream", "10500")
+    Q_CLASSINFO("durationMs._testRecordingContinuesAfterReconnect", "3500")
+    Q_CLASSINFO("durationMs._testOutputSetAgainWaitsForKeyframe", "3400")
 
 public:
     /// Has @p receiver sample its stream five times a second rather than once: the tests wait for its statistics,

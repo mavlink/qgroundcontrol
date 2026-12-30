@@ -125,8 +125,9 @@ List a lightweight suite that takes more than about half a second under `SEPARAT
 | `PROCESSORS <n>`                 | Reserve 2 CTest slots for a CPU-bound test or 1 (the default) otherwise                          |
 | `ENV_MODIFICATION`, `SKIP_REGEX` | CTest `ENVIRONMENT_MODIFICATION`, `SKIP_REGULAR_EXPRESSION`                                      |
 
-- A shard gets every n-th function in declaration order (data rows stay together). A shard that selects none fails, so
-  lower `SHARDS` when a class loses functions.
+- Shards take every n-th function by default. To balance uneven suites, use `QGC_TEST_TIMINGS` to sum each
+  function's rows and add estimates such as `Q_CLASSINFO("durationMs._testPlaysMockStreams", "9800")` to the
+  suite. The runner assigns the longest functions first, keeping data rows together. Empty shards fail.
 - Add group-specific sources with `target_sources(${_qgc_test_target} PRIVATE ...)`. `add_qgc_test()` registers
   a second suite defined in another suite's files.
 - Put group dependencies in the matching `qgc_add_test_group()` call in [test/CMakeLists.txt](CMakeLists.txt).
