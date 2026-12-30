@@ -2,6 +2,7 @@
 
 #include <QtTest/QTest>
 
+#include "CameraFeedbackChecks.h"
 #include "FileFixtures.h"
 #include "GeoTagData.h"
 #include "ULogParser.h"
@@ -26,10 +27,7 @@ void ULogParserTest::_getTagsFromLogTest()
     QString errorMessage;
     QVERIFY(ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage));
     QVERIFY(errorMessage.isEmpty());
-    QVERIFY(!cameraFeedback.isEmpty());
-
-    const GeoTagData firstCameraFeedback = cameraFeedback.constFirst();
-    QCOMPARE(firstCameraFeedback.imageSequence, 0u);  // First event has seq=0
+    TestFixtures::verifyCameraFeedback(cameraFeedback);
 }
 
 void ULogParserTest::_getTagsFromLogEmptyTest()
@@ -52,36 +50,6 @@ void ULogParserTest::_getTagsFromLogInvalidTest()
     QVERIFY(!ULogParser::getTagsFromLog(invalidBuffer, cameraFeedback, errorMessage));
     QVERIFY(!errorMessage.isEmpty());
     QVERIFY(cameraFeedback.isEmpty());
-}
-
-void ULogParserTest::_parseGeoTagDataFieldsTest()
-{
-    const QByteArray logBuffer = generateTestULog(tempFilePath(QStringLiteral("log.ulg")), 20);
-    QVERIFY(!logBuffer.isEmpty());
-
-    QList<GeoTagData> cameraFeedback;
-    QString errorMessage;
-    QVERIFY(ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage));
-    QVERIFY(!cameraFeedback.isEmpty());
-
-    // Verify parsed fields are reasonable
-    for (const GeoTagData& data : cameraFeedback) {
-        // Timestamp should be positive
-        QVERIFY(data.timestamp >= 0);
-
-        // Coordinates should be valid if capture was successful
-        if (data.captureResult == GeoTagData::CaptureResult::Success) {
-            QVERIFY(data.coordinate.isValid());
-            QVERIFY(data.coordinate.latitude() >= -90 && data.coordinate.latitude() <= 90);
-            QVERIFY(data.coordinate.longitude() >= -180 && data.coordinate.longitude() <= 180);
-        }
-
-        // Quaternion should be normalized (approximately)
-        const float quatLength = data.attitude.length();
-        if (quatLength > 0) {
-            QVERIFY(qAbs(quatLength - 1.0f) < 0.01f);
-        }
-    }
 }
 
 void ULogParserTest::_generatedULogTest()

@@ -1,5 +1,6 @@
 #include "DataFlashParserTest.h"
 
+#include "CameraFeedbackChecks.h"
 #include "DataFlashParser.h"
 #include "DataFlashTestGenerator.h"
 #include "FileFixtures.h"
@@ -24,10 +25,7 @@ void DataFlashParserTest::_getTagsFromLogTest()
     QString errorMessage;
     QVERIFY(DataFlashParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage));
     QVERIFY(errorMessage.isEmpty());
-    QVERIFY(!cameraFeedback.isEmpty());
-
-    const GeoTagData firstCameraFeedback = cameraFeedback.constFirst();
-    QCOMPARE(firstCameraFeedback.imageSequence, 0u);
+    TestFixtures::verifyCameraFeedback(cameraFeedback);
 }
 
 void DataFlashParserTest::_getTagsFromLogEmptyTest()
@@ -68,32 +66,6 @@ void DataFlashParserTest::_getTagsFromLogTruncatedValueTest()
     verifyExpectedLogMessage();
     QVERIFY(cameraFeedback.isEmpty());
     QVERIFY(!errorMessage.isEmpty());
-}
-
-void DataFlashParserTest::_parseGeoTagDataFieldsTest()
-{
-    const QByteArray logBuffer = generateTestDataFlash(tempFilePath(QStringLiteral("log.bin")), 20);
-    QVERIFY(!logBuffer.isEmpty());
-
-    QList<GeoTagData> cameraFeedback;
-    QString errorMessage;
-    QVERIFY(DataFlashParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage));
-    QVERIFY(!cameraFeedback.isEmpty());
-
-    for (const GeoTagData& data : cameraFeedback) {
-        QVERIFY(data.timestamp >= 0);
-
-        if (data.captureResult == GeoTagData::CaptureResult::Success) {
-            QVERIFY(data.coordinate.isValid());
-            QVERIFY(data.coordinate.latitude() >= -90 && data.coordinate.latitude() <= 90);
-            QVERIFY(data.coordinate.longitude() >= -180 && data.coordinate.longitude() <= 180);
-        }
-
-        const float quatLength = data.attitude.length();
-        if (quatLength > 0) {
-            QVERIFY(qAbs(quatLength - 1.0f) < 0.01f);
-        }
-    }
 }
 
 void DataFlashParserTest::_generatedDataFlashTest()

@@ -189,7 +189,7 @@ void SurveyComplexItemTest::_testItemCount()
     }
 }
 
-QList<MAV_CMD> SurveyComplexItemTest::_createExpectedCommands(bool hasTurnaround, bool useConditionGate)
+void SurveyComplexItemTest::_testItemGeneration()
 {
     static const QList<MAV_CMD> singleFullTransect = {
         MAV_CMD_NAV_WAYPOINT,    // Turnaround
@@ -198,59 +198,7 @@ QList<MAV_CMD> SurveyComplexItemTest::_createExpectedCommands(bool hasTurnaround
         MAV_CMD_CONDITION_GATE,  // Survey area exit edge
         MAV_CMD_DO_SET_CAM_TRIGG_DIST, MAV_CMD_NAV_WAYPOINT,
     };
-    QList<MAV_CMD> singleTransect = singleFullTransect;
-    QList<MAV_CMD> expectedCommands;
-    if (!useConditionGate) {
-        for (MAV_CMD& cmd : singleTransect) {
-            cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
-        }
-    }
-    if (!hasTurnaround) {
-        singleTransect.takeFirst();
-        singleTransect.takeLast();
-    }
-    for (int i = 0; i < _expectedTransectCount; i++) {
-        expectedCommands.append(singleTransect);
-    }
-    return expectedCommands;
-}
-
-void SurveyComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands)
-{
-    qCDebug(UnitTestLog)
-        << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3").arg(imagesInTurnaround).arg(hasTurnaround).arg(useConditionGate);
-    _surveyItem->turnAroundDistance()->setRawValue(hasTurnaround ? 50 : 0);
-    _surveyItem->cameraTriggerInTurnAround()->setRawValue(imagesInTurnaround);
-    _planViewSettings->useConditionGate()->setRawValue(useConditionGate);
-    QList<MissionItem*> items;
-    _surveyItem->appendMissionItems(items, this);
-    QCOMPARE(items.count(), expectedCommands.count());
-    for (int i = 0; i < expectedCommands.count(); i++) {
-        int actualCommand = items[i]->command();
-        int expectedCommand = expectedCommands[i];
-        QCOMPARE(actualCommand, expectedCommand);
-    }
-}
-
-void SurveyComplexItemTest::_testItemGeneration()
-{
-    // Test all the combinations of: cameraTriggerInTurnAround: false, hasTurnAround: *, useConditionGate: *
-    struct TestCase_t
-    {
-        bool hasTurnaround;
-        bool useConditionGate;
-    };
-
-    static const TestCase_t rgTestCases[] = {
-        {false, false},
-        {false, true},
-        {true, false},
-        {true, true},
-    };
-    for (const TestCase_t& testCase : rgTestCases) {
-        _testItemGenerationWorker(
-            false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate, _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
-    }
+    QVERIFY_NO_FAILURE(_checkTransects(*_surveyItem, _expectedTransectCount, singleFullTransect));
     // Test cameraTriggerInTurnAround = true cases
     QList<MAV_CMD> imagesInTurnaroundWithTurnaroundDistanceCommands = {
         // Transect 1
@@ -268,12 +216,12 @@ void SurveyComplexItemTest::_testItemGeneration()
         MAV_CMD_CONDITION_GATE,         // Final turnaround
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,
     };
-    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */, imagesInTurnaroundWithTurnaroundDistanceCommands);
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, true, true, true, imagesInTurnaroundWithTurnaroundDistanceCommands));
     // Switch to non CONDITION_GATE usage
     for (MAV_CMD& cmd : imagesInTurnaroundWithTurnaroundDistanceCommands) {
         cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
     }
-    _testItemGenerationWorker(true /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */, imagesInTurnaroundWithTurnaroundDistanceCommands);
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, true, true, false, imagesInTurnaroundWithTurnaroundDistanceCommands));
     QList<MAV_CMD> imagesInTurnaroundWithoutTurnaroundDistanceCommands = {
         // Transect 1
         MAV_CMD_CONDITION_GATE,         // Survey entry
@@ -285,12 +233,12 @@ void SurveyComplexItemTest::_testItemGeneration()
         MAV_CMD_CONDITION_GATE,         // Survey exit
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,  // Camera trigger stop for entire survey
     };
-    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, true /* useConditionGate */, imagesInTurnaroundWithoutTurnaroundDistanceCommands);
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, true, false, true, imagesInTurnaroundWithoutTurnaroundDistanceCommands));
     // Switch to non CONDITION_GATE usage
     for (MAV_CMD& cmd : imagesInTurnaroundWithoutTurnaroundDistanceCommands) {
         cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
     }
-    _testItemGenerationWorker(true /* imagesInTurnaround */, false /* hasTurnaround */, false /* useConditionGate */, imagesInTurnaroundWithoutTurnaroundDistanceCommands);
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, true, false, false, imagesInTurnaroundWithoutTurnaroundDistanceCommands));
 }
 
 void SurveyComplexItemTest::_testHoverCaptureItemGeneration()
@@ -316,8 +264,8 @@ void SurveyComplexItemTest::_testHoverCaptureItemGeneration()
     double triggerDistance = (polyHeightDistance / 3.0) + 1.0;
     _surveyItem->cameraCalc()->adjustedFootprintFrontal()->setRawValue(triggerDistance);
     _surveyItem->hoverAndCapture()->setRawValue(true);
-    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, true /* useConditionGate */, expectedCommands);
-    _testItemGenerationWorker(false /* imagesInTurnaround */, true /* hasTurnaround */, false /* useConditionGate */, expectedCommands);
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, false, true, true, expectedCommands));
+    QVERIFY_NO_FAILURE(_checkItemGeneration(*_surveyItem, false, true, false, expectedCommands));
 }
 
 void SurveyComplexItemTest::_testCameraShots()

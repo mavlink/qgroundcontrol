@@ -6,6 +6,7 @@
 target_sources(
     QGCUnitTests
     PRIVATE
+        CameraFeedbackChecks.h
         DataFlashTestGenerator.cc
         DataFlashTestGenerator.h
         ULogTestGenerator.cc

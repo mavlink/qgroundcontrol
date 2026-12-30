@@ -134,7 +134,7 @@ void CorridorScanComplexItemTest::_testPathChanges()
     QVERIFY_TRUE_WAIT(_multiSpyCorridorPolygon->emitted("pathChanged"), TestTimeout::mediumMs());
 }
 
-QList<MAV_CMD> CorridorScanComplexItemTest::_createExpectedCommands(bool hasTurnaround, bool useConditionGate)
+void CorridorScanComplexItemTest::_testItemGeneration()
 {
     static const QList<MAV_CMD> singleFullTransect = {
         MAV_CMD_NAV_WAYPOINT,    // Turnaround
@@ -145,61 +145,7 @@ QList<MAV_CMD> CorridorScanComplexItemTest::_createExpectedCommands(bool hasTurn
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,
         MAV_CMD_NAV_WAYPOINT,    // Turnaround
     };
-    QList<MAV_CMD> singleTransect = singleFullTransect;
-    QList<MAV_CMD> expectedCommands;
-    if (!useConditionGate) {
-        for (MAV_CMD& cmd : singleTransect) {
-            cmd = cmd == MAV_CMD_CONDITION_GATE ? MAV_CMD_NAV_WAYPOINT : cmd;
-        }
-    }
-    if (!hasTurnaround) {
-        singleTransect.takeFirst();
-        singleTransect.takeLast();
-    }
-    for (int i = 0; i < _expectedTransectCount; i++) {
-        expectedCommands.append(singleTransect);
-    }
-    return expectedCommands;
-}
-
-void CorridorScanComplexItemTest::_testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands)
-{
-    qCDebug(UnitTestLog)
-        << QStringLiteral("_testItemGenerationWorker imagesInTurnaround:%1 turnaround:%2 gate:%3").arg(imagesInTurnaround).arg(hasTurnaround).arg(useConditionGate);
-    _corridorItem->turnAroundDistance()->setRawValue(hasTurnaround ? 50 : 0);
-    _corridorItem->cameraTriggerInTurnAround()->setRawValue(imagesInTurnaround);
-    _planViewSettings->useConditionGate()->setRawValue(useConditionGate);
-    QList<MissionItem*> items;
-    _corridorItem->appendMissionItems(items, this);
-    //_printItemCommands(items);
-    QCOMPARE(items.count(), expectedCommands.count());
-    for (int i = 0; i < expectedCommands.count(); i++) {
-        int actualCommand = items[i]->command();
-        int expectedCommand = expectedCommands[i];
-        // qCDebug(UnitTestLog) << "Index" << i;
-        QCOMPARE(actualCommand, expectedCommand);
-    }
-}
-
-void CorridorScanComplexItemTest::_testItemGeneration()
-{
-    // Test all the combinations of: cameraTriggerInTurnAround: false, hasTurnAround: *, useConditionGate: *
-    struct TestCase_t
-    {
-        bool hasTurnaround;
-        bool useConditionGate;
-    };
-
-    static const TestCase_t rgTestCases[] = {
-        {false, false},
-        {false, true},
-        {true, false},
-        {true, true},
-    };
-    for (const TestCase_t& testCase : rgTestCases) {
-        _testItemGenerationWorker(
-            false /* imagesInTurnaround */, testCase.hasTurnaround, testCase.useConditionGate, _createExpectedCommands(testCase.hasTurnaround, testCase.useConditionGate));
-    }
+    QVERIFY_NO_FAILURE(_checkTransects(*_corridorItem, _expectedTransectCount, singleFullTransect));
 }
 
 void CorridorScanComplexItemTest::_testCameraShots()

@@ -64,3 +64,18 @@ void SectionTest::_commonScanTest(Section* section)
     QCOMPARE(section->scanForSection(&complexVisualItems, scanIndex), false);
     QCOMPARE(scanIndex, 0);
 }
+
+void SectionTest::_checkSectionItems(Section& section, const QList<const MissionItem*>& expected)
+{
+    int sequence = 0;
+    QList<MissionItem*> items;
+    if (expected.isEmpty()) {
+        QCOMPARE(section.itemCount(), 0);
+    }
+    section.appendSectionItems(items, this, sequence);
+    QCOMPARE(items.size(), expected.size());
+    QCOMPARE(sequence, expected.size());
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        QVERIFY_NO_FAILURE(_missionItemsEqual(*items[i], *expected[i]));
+    }
+}

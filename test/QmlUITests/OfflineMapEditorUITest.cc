@@ -4,10 +4,6 @@
 #include <memory>
 
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
-#include <QtCore/QSettings>
-#include <QtCore/QStringList>
-#include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QQmlComponent>
 #include <QtQml/qqml.h>
@@ -16,6 +12,7 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "FlightMapViewFixture.h"
 #include "GeoMapCamera.h"
 #include "OfflineMapsSettings.h"
 #include "QGCCachedTileSet.h"
@@ -32,33 +29,7 @@ void OfflineMapEditorUITest::_addNewSetOpensAtSharedViewWithoutSavingIt()
     // reloaded from QSettings at engine boot, so both the settings and the in-memory copy are seeded.
     const QGeoCoordinate savedCenter(-33.8568, 151.2153);
     constexpr double kSavedZoom = 12.0;
-    const QString settingsGroup = QStringLiteral("FlightMapPosition");
-    const QStringList settingsKeys = {QStringLiteral("Latitude"), QStringLiteral("Longitude"), QStringLiteral("FlightMapZoom")};
-    QVariantList previousValues;
-    const QGeoCoordinate previousPosition = QGroundControlQmlGlobal::flightMapPosition();
-    const double previousZoom = QGroundControlQmlGlobal::flightMapZoom();
-    {
-        QSettings settings;
-        settings.beginGroup(settingsGroup);
-        for (const QString& key : settingsKeys) {
-            previousValues.append(settings.value(key));
-        }
-        settings.setValue(settingsKeys[0], savedCenter.latitude());
-        settings.setValue(settingsKeys[1], savedCenter.longitude());
-        settings.setValue(settingsKeys[2], kSavedZoom);
-    }
-    const auto savedViewGuard = qScopeGuard([&settingsGroup, &settingsKeys, &previousValues, previousPosition, previousZoom] {
-        QGroundControlQmlGlobal::setFlightMapViewForTest(previousPosition, previousZoom);
-        QSettings settings;
-        settings.beginGroup(settingsGroup);
-        for (qsizetype i = 0; i < settingsKeys.size(); i++) {
-            if (previousValues[i].isValid()) {
-                settings.setValue(settingsKeys[i], previousValues[i]);
-            } else {
-                settings.remove(settingsKeys[i]);
-            }
-        }
-    });
+    const auto savedViewGuard = TestFixtures::saveFlightMapView(savedCenter, kSavedZoom);
     QGroundControlQmlGlobal::setFlightMapViewForTest(savedCenter, kSavedZoom);
 
     QVERIFY_NO_FAILURE(startUI());

@@ -12,6 +12,7 @@ target_sources(
         Items/PlanViewItems.h
         Items/PX4SensorsItems.cc
         Items/PX4SensorsItems.h
+        FlightMapViewFixture.h
         QmlUITestBase.cc
         QmlUITestBase.h
         VehicleConfigUITestBase.cc
