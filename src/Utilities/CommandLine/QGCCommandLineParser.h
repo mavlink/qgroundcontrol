@@ -8,6 +8,12 @@
 
 namespace QGCCommandLineParser {
 
+enum class Program
+{
+    Application,
+    UnitTests
+};
+
 /// @brief Result of parsing command-line arguments
 ///
 /// Contains all parsed options and status information.
@@ -64,14 +70,18 @@ struct CommandLineParseResult
 /// @brief Parse command-line arguments (requires existing QCoreApplication)
 /// @return Parsed result with status and option values
 /// @note Prefer using parse() which manages the QCoreApplication lifecycle
-CommandLineParseResult parseCommandLine();
+CommandLineParseResult parseCommandLine(Program program = Program::Application);
+
+/// Parse explicit arguments, including the executable name, without changing application metadata.
+CommandLineParseResult parseCommandLine(const QStringList& arguments, Program program);
 
 /// @brief Parse command-line arguments with automatic QCoreApplication management
 /// @param argc Argument count from main()
 /// @param argv Argument values from main()
+/// @param program Executable whose options to show in help
 /// @return Parsed result with status and option values
 /// @note Creates a temporary QCoreApplication internally for parsing
-CommandLineParseResult parse(int argc, char* argv[]);
+CommandLineParseResult parse(int argc, char* argv[], Program program = Program::Application);
 
 /// @brief Handle early exit conditions (help, version, error)
 /// @param result The parse result to check

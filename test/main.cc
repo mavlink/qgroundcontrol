@@ -11,7 +11,7 @@
 // Starts as the application does (src/main.cc), so the suites run in the same environment
 int main(int argc, char* argv[])
 {
-    const auto args = QGCCommandLineParser::parse(argc, argv);
+    const auto args = QGCCommandLineParser::parse(argc, argv, QGCCommandLineParser::Program::UnitTests);
     if (const auto exitCode = QGCCommandLineParser::handleParseResult(args)) {
         return *exitCode;
     }

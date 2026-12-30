@@ -4,6 +4,7 @@
 
 using QGCCommandLineParser::AppMode;
 using QGCCommandLineParser::CommandLineParseResult;
+using QGCCommandLineParser::Program;
 
 void QGCCommandLineParserTest::_testDefaultResult()
 {
@@ -40,6 +41,24 @@ void QGCCommandLineParserTest::_testDefaultResult()
 
     QCOMPARE(result.useSwRast, false);
     QCOMPARE(result.quietWindowsAsserts, false);
+}
+
+void QGCCommandLineParserTest::_testProgramHelp()
+{
+    const QStringList arguments{QStringLiteral("qgc"), QStringLiteral("--list-tests")};
+    const auto application = QGCCommandLineParser::parseCommandLine(arguments, Program::Application);
+    const auto tests = QGCCommandLineParser::parseCommandLine(arguments, Program::UnitTests);
+    QVERIFY(application.listTests);
+    QVERIFY(tests.listTests);
+
+    const QStringList appHelp = application.parser->helpText().simplified().split(QLatin1Char(' '));
+    const QStringList testHelp = tests.parser->helpText().simplified().split(QLatin1Char(' '));
+    QVERIFY(appHelp.contains(QStringLiteral("--simple-boot-test")));
+    QVERIFY(!testHelp.contains(QStringLiteral("--simple-boot-test")));
+    for (const auto* option : {"--unittest", "--unittest-stress", "--unittest-output", "--unittest-shard", "--label", "--list-tests", "--onscreen"}) {
+        QVERIFY2(!appHelp.contains(QLatin1StringView(option)), option);
+        QVERIFY2(testHelp.contains(QLatin1StringView(option)), option);
+    }
 }
 
 void QGCCommandLineParserTest::_testDetermineAppMode_Gui()
