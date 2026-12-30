@@ -14,6 +14,7 @@ from pathlib import Path
 
 from common.build_config import get_build_config_value
 from common.cmake import read_cache_var
+from common.git import run_git
 from common.proc import run_captured, run_tee
 from common.qt import find_qt_tool
 
@@ -22,6 +23,7 @@ __all__ = [
     "CMakeConfig",
     "configure",
     "find_qt_cmake",
+    "local_cache_args",
     "local_compiler_args",
     "select_preset",
 ]
@@ -71,6 +73,27 @@ def _last_cmake(config: CMakeConfig) -> str | None:
         return None
     cmake = read_cache_var(_build_dir(config) / "CMakeCache.txt", "_QGC_CMAKE_COMMAND")
     return cmake if cmake and Path(cmake).is_file() else None
+
+
+def local_cache_args(config: CMakeConfig) -> list[str]:
+    """Share downloads and compiler storage with the main checkout for new local worktrees."""
+    if (
+        os.environ.get("CI")
+        or not (config.source_dir / ".git").is_file()
+        or (_build_dir(config) / "CMakeCache.txt").exists()
+    ):
+        return []
+    result = run_git(
+        "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=config.source_dir
+    )
+    common = Path(result.stdout.strip())
+    if result.returncode or not common.is_absolute() or common.name != ".git":
+        return []
+    cache = common.parent / ".cache"
+    args = [f"-DQGC_CCACHE_DIR:PATH={cache.as_posix()}/ccache"]
+    if not os.environ.get("CPM_SOURCE_CACHE"):
+        args.append(f"-DCPM_SOURCE_CACHE:PATH={cache.as_posix()}/CPM")
+    return args
 
 
 def local_compiler_args(config: CMakeConfig) -> list[str]:
