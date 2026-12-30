@@ -421,4 +421,4 @@ void NTRIPHttpCodecTest::_retryAfter()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpCodecTest)
+UT_REGISTER_TEST(NTRIPHttpCodecTest)

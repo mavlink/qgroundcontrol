@@ -9,7 +9,6 @@
 
 #include "Fact.h"
 #include "QtMultimediaVideoReceiver.h"
-#include "ScreenToolsController.h"
 #include "SettingsFact.h"
 #include "SettingsManager.h"
 #include "UVCDevices.h"
@@ -388,7 +387,9 @@ void TopLevelViewsTest::_testSettingsDividerVisibility()
     QCOMPARE(dividers.size(), 3);
     QTRY_VERIFY(dividers[0]->isVisible());
     QTRY_VERIFY(dividers[1]->isVisible());
-    QTRY_COMPARE(dividers[2]->isVisible(), ScreenToolsController::isDebug());
+    // All test builds include MockLink, including Release.
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsButton_Mock Link")));
+    QTRY_VERIFY(dividers[2]->isVisible());
 
     // Search flattens the list into matches only
     QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("settings_searchField"));
@@ -401,7 +402,7 @@ void TopLevelViewsTest::_testSettingsDividerVisibility()
     searchField->setProperty("text", QString());
     QTRY_VERIFY(dividers[0]->isVisible());
     QTRY_VERIFY(dividers[1]->isVisible());
-    QTRY_COMPARE(dividers[2]->isVisible(), ScreenToolsController::isDebug());
+    QTRY_VERIFY(dividers[2]->isVisible());
 }
 
 // With no vehicle the component group is empty and Parameters is hidden: the divider

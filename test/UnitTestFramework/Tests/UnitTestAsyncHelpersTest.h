@@ -12,6 +12,9 @@ private slots:
     void _testWaitForSignalTimeout();
     void _testWaitForSignalCountSuccess();
     void _testWaitForSignalCountAlreadySatisfied();
+    void _testSignalCountStays();
+    void _testSignalCountStaysFails_data();
+    void _testSignalCountStaysFails();
     void _testWaitForConditionSuccess();
     void _testWaitForConditionTimeout();
     void _testWaitMacros();

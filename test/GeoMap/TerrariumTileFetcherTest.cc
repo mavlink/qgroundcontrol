@@ -751,7 +751,7 @@ void TerrariumTileFetcherTest::_heldTileNotRefetched()
     // The field already holds this tile: a new request is a satisfied no-op
     QVERIFY(source.requestTile(key));
     // Negative window: a refetch would come from the local tile cache well within 250 ms
-    QVERIFY_NO_SIGNAL_WAIT(regionSpy, 250);
+    QVERIFY_SIGNAL_COUNT_STAYS(regionSpy, 1, 250);
     QCOMPARE(nam.requestCount, 1);
 }
 

@@ -11,6 +11,9 @@ class LinkManagerTest : public CommsTest
 
 private slots:
     void init() override;
+    void _testSavedLinkType_data();
+    void _testSavedLinkType();
+    void _testNamedLinkTypeOverridesIndex();
     void _testReservedBluetoothDeviceNotOpened();
     void _testBluetoothReservationFollowsLink();
     void _testBluetoothPermission_data();

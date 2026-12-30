@@ -20,8 +20,9 @@ public:
     void cancel(TaskId task) override;
     bool advanceToUs(quint64 targetUs);
     bool advanceBy(std::chrono::microseconds duration);
-    /// Run the next live deadline, leaving time unchanged if none is within maxDelay.
-    bool advanceToNext(std::chrono::microseconds maxDelay);
+    /// Advance through the next deadline for @a contextType, including earlier tasks of other controllers.
+    /// Leave time unchanged if no matching deadline is within @a maxDelay.
+    bool advanceToNext(std::chrono::microseconds maxDelay, const QMetaObject& contextType = QObject::staticMetaObject);
     qsizetype pendingCount() const;
 
 private:

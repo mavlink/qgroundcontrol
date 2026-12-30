@@ -66,7 +66,6 @@ MockConfiguration* newMockConfiguration(const QString& name)
     auto* mockConfig = new MockConfiguration(name);
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
-    mockConfig->setDynamic(true);
     return mockConfig;
 }
 
@@ -205,21 +204,7 @@ void VehicleCameraControlTest::_testDistinctCameraNamesDoNotShareCacheFile()
 
 void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 {
-    QSignalSpy spyVehicle(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-
-    SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
-    QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
-
-    _vehicle = MultiVehicleManager::instance()->activeVehicle();
-    QVERIFY(_vehicle);
-    _mockLink = qobject_cast<MockLink*>(linkConfig->link());
-    QVERIFY(_mockLink);
-
-    if (!_vehicle->isInitialConnectComplete()) {
-        QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
-        QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
-    }
+    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
 }
 
 MavlinkCameraControlInterface* VehicleCameraControlTest::_firstCamera()
@@ -438,38 +423,6 @@ void VehicleCameraControlTest::_testUnusableFtpDefinitionDoesNotStallSetup()
     verifyExpectedLogMessage();
     // The next connection would use it instead of asking the camera again
     QVERIFY(!QFile::exists(camera->cacheFile()));
-}
-
-void VehicleCameraControlTest::initTestCase()
-{
-    UnitTest::initTestCase();
-    MultiVehicleManager::instance()->init();
-}
-
-void VehicleCameraControlTest::init()
-{
-    UnitTest::init();
-    _mockLink = nullptr;
-    _vehicle = nullptr;
-}
-
-void VehicleCameraControlTest::cleanup()
-{
-    if (_mockLink) {
-        QSignalSpy spyDisconnect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-        _mockLink->disconnect();
-        _mockLink = nullptr;
-
-        if (_vehicle) {
-            UnitTest::waitForSignal(spyDisconnect, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged"));
-        }
-        _vehicle = nullptr;
-
-        UnitTest::settleEventLoopForCleanup();
-    }
-
-    dumpFailureContextIfTestFailed(QStringLiteral("cleanup"));
-    UnitTest::cleanup();
 }
 
 void VehicleCameraControlTest::_testCameraCapFlags()

@@ -1,6 +1,31 @@
 #include "UnitTestLogExpectationTest.h"
 
+#include <utility>
+
 #include <QtCore/QRegularExpression>
+
+#include "QGCLoggingCategory.h"
+
+QGC_LOGGING_CATEGORY(UnitTestLogExpectationTestLog, "Test.UnitTestLogExpectationTest")
+
+void UnitTestLogExpectationTest::initTestCase()
+{
+    UnitTest::initTestCase();
+    ignoreLogMessage("Test.UnitTestLogExpectationTest", QtWarningMsg, QRegularExpression(QStringLiteral("^ignored after cleanup$")));
+}
+
+void UnitTestLogExpectationTest::cleanup()
+{
+    UnitTest::cleanup();
+    if (std::exchange(_logAfterCleanup, false)) {
+        qCWarning(UnitTestLogExpectationTestLog) << "ignored after cleanup";
+    }
+}
+
+void UnitTestLogExpectationTest::_testIgnoredMessageAfterCleanup()
+{
+    _logAfterCleanup = true;
+}
 
 void UnitTestLogExpectationTest::_testExpectVerifySingleMessage()
 {
@@ -53,4 +78,4 @@ void UnitTestLogExpectationTest::_testIgnoreLogMessagePersistentSuppression()
     qCWarning(UnitTestLog) << "ignore expected log 2";
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnitTestLogExpectationTest)
+UT_REGISTER_TEST(UnitTestLogExpectationTest)

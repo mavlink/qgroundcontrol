@@ -1,8 +1,6 @@
 #include "FlightPathGeometryTest.h"
 
-#include <array>
 #include <cmath>
-#include <cstring>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
@@ -13,6 +11,7 @@
 #include "FlightPathGeometry.h"
 #include "GeoScene.h"
 #include "TileMath.h"
+#include "VertexTestHelpers.h"
 
 namespace {
 
@@ -26,11 +25,9 @@ constexpr int kHighlightOffset = 10;
 // offsets equal altitude differences exactly
 const QGeoCoordinate kStart(0.001, 0.001, 100.0);
 
-std::array<float, FlightPathGeometry::kFloatsPerVertex> vertexAt(const QByteArray& data, int index)
+auto vertexAt(const QByteArray& data, int index)
 {
-    std::array<float, FlightPathGeometry::kFloatsPerVertex> vertex{};
-    std::memcpy(vertex.data(), data.constData() + (static_cast<qsizetype>(index) * sizeof(vertex)), sizeof(vertex));
-    return vertex;
+    return GeoMapTest::vertexAt<FlightPathGeometry::kFloatsPerVertex>(data, index);
 }
 
 QVariantList makePath(const QList<QGeoCoordinate>& coordinates)
@@ -392,4 +389,4 @@ void FlightPathGeometryTest::_anchorOverrideAnchorsOffsets()
     QCOMPARE(vertexAt(geometry.vertexData(), 0)[2], 0.0f);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FlightPathGeometryTest)
+UT_REGISTER_TEST(FlightPathGeometryTest)

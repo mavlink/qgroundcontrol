@@ -83,7 +83,7 @@ void MavlinkLogTest::cleanup()
 
 void MavlinkLogTest::_connectAndArm()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(vehicle);
     vehicle->setArmedShowError(true);
@@ -104,7 +104,7 @@ void MavlinkLogTest::_disconnectNotArmed_test()
 
     SettingsManager::instance()->mavlinkSettings()->telemetrySaveNotArmed()->setRawValue(saveNotArmed);
 
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY_TRUE_WAIT((telemetryLogNames(inProgressTelemetryLogFilter).count() + telemetryLogNames(savedTelemetryLogFilter).count()) == 1, TestTimeout::mediumMs());
     _disconnectMockLink();
 
@@ -255,7 +255,7 @@ void MavlinkLogTest::_saveDirectoryMissing_test()
     QVERIFY(QDir(saveDirPath).removeRecursively());
 
     expectAppMessage(QRegularExpression(QStringLiteral("Telemetry log save path is not valid\\. Telemetry save directory .* does not exist")));
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     verifyExpectedLogMessage();
 
     // Recording starts once the directory is back, without reconnecting.
@@ -267,7 +267,7 @@ void MavlinkLogTest::_savedNameCollision_test()
 {
     // With saving off the log keeps its in-progress name, which gives the start time to collide with.
     SettingsManager::instance()->mavlinkSettings()->telemetrySave()->setRawValue(false);
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 1);
     const QString startTimeString = QFileInfo(telemetryLogNames(inProgressTelemetryLogFilter).first()).baseName();
     const QString existingLogName = startTimeString + QStringLiteral(".tlog");

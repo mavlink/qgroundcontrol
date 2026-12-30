@@ -3,6 +3,8 @@ target_sources(
     PRIVATE
         AllocationTrackerTest.cc
         SignalEmitter.h
+        SuiteWarningProbe.cc
+        SuiteWarningProbe.h
 )
 
 # File-scope `using namespace TestFixtures;` would leak into later sources of a unity unit.
@@ -16,13 +18,49 @@ set_source_files_properties(
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_qgc_test_suites(LocalHttpTestServerTest LABELS Unit)
-add_qgc_test(AllocationTrackerTest LABELS Unit)
+add_qgc_test_suites(LIGHTWEIGHT LocalHttpTestServerTest LABELS Unit)
+add_qgc_test(AllocationTrackerTest LIGHTWEIGHT LABELS Unit)
 add_qgc_test_suites(
-    MultiSignalSpyTest
     TestBaseClassesTest
     TestFixturesTest
-    UnitTestLogExpectationTest
+    LIGHTWEIGHT MultiSignalSpyTest
     LABELS Unit
 )
-add_qgc_test_suites(UnitTestAsyncHelpersTest LABELS Unit Utilities)
+add_qgc_test_suites(LIGHTWEIGHT UnitTestLogExpectationTest LABELS Unit)
+add_qgc_test_suites(LIGHTWEIGHT UnitTestAsyncHelpersTest LABELS Unit Utilities)
+
+# Add test <name>, which passes when a run of the given suites, functions or data rows has output matching <regex>. The
+# other properties are those of UnitTestLogExpectationTest.
+function(_qgc_add_runner_output_test name regex)
+    list(TRANSFORM ARGN PREPEND "--unittest:" OUTPUT_VARIABLE _suites)
+    add_test(
+        NAME ${name}
+        COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_suites} --allow-multiple
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)
+        get_test_property(UnitTestLogExpectationTest ${_property} _value)
+        if(NOT _value STREQUAL "NOTFOUND")
+            set_tests_properties(${name} PROPERTIES ${_property} "${_value}")
+        endif()
+    endforeach()
+    set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
+endfunction()
+
+# QGC_LOG_LEVEL warns of a level it doesn't know, before the first test
+_qgc_add_runner_output_test(UnitTestStartupWarning "FAIL!  : Startup Unexpected log messages.*QGC_LOG_LEVEL: unknown level" UnitTestLogExpectationTest)
+set_property(
+    TEST UnitTestStartupWarning
+    APPEND
+    PROPERTY ENVIRONMENT "QGC_LOG_LEVEL=unknown"
+)
+_qgc_add_runner_output_test(
+    UnitTestSuiteWarning "FAIL!  : SuiteWarningProbe::cleanupTestCase\\(\\) Unexpected log messages.*from initTestCase.*from cleanupTestCase" SuiteWarningProbe
+)
+_qgc_add_runner_output_test(
+    UnitTestBatchFailure "Rerun .*--unittest:SuiteWarningProbe --allow-multiple.*Start testing of UnitTestLogExpectationTest" SuiteWarningProbe UnitTestLogExpectationTest
+)
+# Two rows and a function without rows, beside initTestCase() and cleanupTestCase()
+set(_function QGCCommandLineParserTest::_testParseUnitTestShard)
+_qgc_add_runner_output_test(UnitTestFunctionSelection "Totals: 5 passed, 0 failed" "${_function}:zero-index" QGCCommandLineParserTest::_testDefaultResult "${_function}:last")
+_qgc_add_runner_output_test(UnitTestUnknownRow "Unknown testdata for function _testParseUnitTestShard.*Totals: [0-9]+ passed, 1 failed" "${_function}:unknown")

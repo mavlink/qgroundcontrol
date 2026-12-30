@@ -123,7 +123,7 @@ void APMSummaryItemsTest::_summaryItemsOnOtherFirmware()
         };
     }
     _disconnectMockLink();
-    _connectMockLink(startMockLink);
+    QVERIFY_NO_FAILURE(_connectMockLink(startMockLink));
     QVERIFY(waitForParametersReady());
 
     _verifySummaryItems(component, params, expectedItems);

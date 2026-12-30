@@ -185,4 +185,4 @@ void NTRIPCaptureTest::_stationPositions()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPCaptureTest)
+UT_REGISTER_TEST(NTRIPCaptureTest)

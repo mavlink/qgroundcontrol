@@ -358,4 +358,4 @@ void HealthAndArmingCheckReportTest::_testProblemExpandedSignal()
     QCOMPARE(expandedSpy.count(), 2);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(HealthAndArmingCheckReportTest)
+UT_REGISTER_TEST(HealthAndArmingCheckReportTest)

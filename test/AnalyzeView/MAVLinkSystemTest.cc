@@ -150,4 +150,4 @@ void MAVLinkSystemTest::_selectedMsgOnEmptySystemTest()
     QVERIFY(system.selectedMsg() == nullptr);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkSystemTest)
+UT_REGISTER_TEST(MAVLinkSystemTest)

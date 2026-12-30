@@ -2,18 +2,20 @@
 
 #include <functional>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QLocale>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
+#include "Fixtures/VehicleTime.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCApplication.h"
@@ -251,18 +253,16 @@ QString VehicleConfigUITestBase::languageAnchorObjectName() const
     return QStringLiteral("sensorsSetup_calibrateCompass");
 }
 
-void VehicleConfigUITestBase::waitForParamRefreshQuiet(Vehicle* vehicle)
+void VehicleConfigUITestBase::waitForParameterUpdates(Vehicle* vehicle)
 {
-    ParameterManager* mgr = vehicle->parameterManager();
-    QElapsedTimer sinceLastResponse;
-    sinceLastResponse.start();
-
-    QObject context;
-    QObject::connect(mgr, &ParameterManager::_paramRequestReadSuccess, &context, [&] { sinceLastResponse.restart(); });
-    QObject::connect(mgr, &ParameterManager::_paramRequestReadFailure, &context, [&] { sinceLastResponse.restart(); });
-
-    QVERIFY2(
-        QTest::qWaitFor([&] { return sinceLastResponse.elapsed() > 500; }, TestTimeout::longMs()), "waitForParamRefreshQuiet: parameter refresh traffic still active after 10s");
+    QVERIFY(vehicle);
+    const QPointer<ParameterManager> manager = vehicle->parameterManager();
+    QVERIFY(manager);
+    if (manager->pendingUpdates()) {
+        QSignalSpy updatesFinished(manager, &ParameterManager::parameterUpdatesFinished);
+        QVERIFY_SIGNAL_WAIT(updatesFinished, TestTimeout::longMs());
+        QVERIFY(manager && !manager->pendingUpdates());
+    }
 }
 
 void VehicleConfigUITestBase::navigateToAPMSensorsPage()
@@ -304,8 +304,9 @@ void VehicleConfigUITestBase::verifyAPMCalIndicators(bool compassGreen, bool acc
     }
 }
 
-void VehicleConfigUITestBase::runAPMFullAccelCal()
+void VehicleConfigUITestBase::runAPMFullAccelCal(MockLink& link)
 {
+    link.enableManualCalibration();
     // APM requires accel cal before compass can be run.
     // Click Accelerometer button → orientation dialog opens → accept (full cal, not simple).
     QVERIFY2(clickButton(QStringLiteral("sensorsSetup_calibrateAccel")), "Failed to click Accelerometer button");
@@ -314,13 +315,9 @@ void VehicleConfigUITestBase::runAPMFullAccelCal()
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "Pre-accel-cal dialog accept button not found");
     QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to accept pre-accel-cal dialog");
 
-    // MockLink will now drive the 6-pose ACCELCAL_VEHICLE_POS handshake.
-    // For each pose the orientation cal area becomes visible with the relevant
-    // side InProgress; the user (test) clicks Next to advance.
+    TestFixtures::advanceCalibration(link);
 
-    // Poses in the order MockLink sends them:
-    // LEVEL→downSide, LEFT→leftSide, RIGHT→rightSide,
-    // NOSEDOWN→noseDownSide, NOSEUP→tailDownSide, BACK→upsideDownSide
+    // LEVEL, LEFT, RIGHT, NOSEDOWN, NOSEUP, BACK in the firmware's order.
     struct PoseInfo
     {
         const char* sideObjectName;
@@ -347,6 +344,7 @@ void VehicleConfigUITestBase::runAPMFullAccelCal()
         QVERIFY2(QTest::qWaitFor([&] { return nextBtn && nextBtn->property("enabled").toBool(); }, TestTimeout::mediumMs()),
                  qPrintable(QStringLiteral("Next button not enabled for side: %1").arg(QLatin1String(pose.sideObjectName))));
         QVERIFY2(clickButton(QStringLiteral("sensorsSetup_nextButton")), "Failed to click Next button");
+        TestFixtures::advanceCalibration(link);
     }
 
     // After the last pose MockLink sends ACCELCAL_VEHICLE_POS_SUCCESS → _stopCalibration(Success)
@@ -368,25 +366,26 @@ void VehicleConfigUITestBase::runAPMFullAccelCal()
     QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to dismiss post-accel-cal dialog");
 }
 
-void VehicleConfigUITestBase::runAPMCompassCal()
+void VehicleConfigUITestBase::startAPMCompassCal(MockLink& link)
 {
+    link.enableManualCalibration();
     QVERIFY2(clickButton(QStringLiteral("sensorsSetup_calibrateCompass")), "Failed to click Compass button");
 
     // Orientation dialog opens → accept to start MAV_CMD_DO_START_MAG_CAL
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton")), "Pre-compass-cal dialog accept button not found");
     QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to accept pre-compass-cal dialog");
 
-    // MockLink sends MAG_CAL_PROGRESS 0→100 at ~10Hz
+    // The controller sends START only after the vehicle has acknowledged CANCEL.
+    QVERIFY_TRUE_WAIT(link.receivedMavCommandCount(MAV_CMD_DO_START_MAG_CAL) == 1, TestTimeout::mediumMs());
+    TestFixtures::advanceCalibration(link, 2);  // 0% and 10%
     QPointer<QQuickItem> progressBar = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_progressBar"));
-    QVERIFY2(progressBar, "Progress bar not found during compass cal");
+    QVERIFY(progressBar);
+    QVERIFY_TRUE_WAIT(progressBar && (progressBar->property("value").toDouble() > 0.0) && (progressBar->property("value").toDouble() < 1.0), TestTimeout::mediumMs());
+}
 
-    // Wait for progress > 0 (calibration is running)
-    QVERIFY2(
-        QTest::qWaitFor([&] { return progressBar && (progressBar->property("value").toDouble() > 0.0); }, TestTimeout::mediumMs()), "Compass cal progress never advanced above 0");
-
-    // Wait for completion: MAG_CAL_REPORT → StopCalibrationSuccessShowLog → dialog opens.
-    // Note: StopCalibrationSuccessShowLog resets progress to 0 (not 1.0), so wait for
-    // the post-cal dialog directly rather than waiting for progress == 1.0.
+void VehicleConfigUITestBase::finishAPMCompassCal(MockLink& link)
+{
+    TestFixtures::advanceCalibration(link, 9);  // 20% through 100%, then MAG_CAL_REPORT
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("postOnboardCompassCalibrationDialog"), TestTimeout::longMs()), "Post-compass-cal dialog not shown");
     Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(vehicle);

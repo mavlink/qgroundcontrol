@@ -43,7 +43,9 @@ public:
 
     void run1HzTasks();
     void run10HzTasks();
-    void run500HzTasks();
+    /// Sends the next messages of each running transfer
+    /// @return False when no transfer is left
+    bool runTransferBatch();
     void sendStatusTextMessages();
     void sendBootStatusTextMessages();
 
@@ -78,6 +80,10 @@ public:
     ///     @param severity MAV_SEVERITY value
     void sendStatusTextMessage(uint8_t severity, const QString& text);
 
+    /// Replace the periodic calibration tick with explicit steps on the link worker.
+    void enableManualCalibration() { _manualCalibration = true; }
+    void advanceCalibration(int ticks = 1);
+
     /// Test API: places the simulated vehicle into the given pose during calibration
     void setCalibrationPose(MockLinkPX4Calibration::Pose pose) const { _mockLinkPX4Calibration->setPose(pose); }
 
@@ -92,9 +98,6 @@ public:
 
     /// Test API: makes the simulated PX4 gyroscope calibration report that the vehicle moved
     void setGyroCalibrationFails(bool fails) { _gyroCalibrationFails = fails; }
-
-    /// Test API: makes the simulated PX4 baro, level horizon and gyroscope calibrations run until cancelled
-    void setInlineCalibrationStalls(bool stalls) { _mockLinkPX4Calibration->setInlineCalibrationStalls(stalls); }
 
     /// Test API: makes the simulated PX4 refuse the large vehicle compass calibration command, as it does when armed
     void setLargeVehicleCalibrationRejected(bool rejected) { _largeVehicleCalibrationRejected = rejected; }
@@ -323,6 +326,18 @@ public:
     /// Target component of each PARAM_REQUEST_LIST received, in arrival order
     QList<int> paramRequestListTargetLog() const { return _paramRequestListTargetLog; }
 
+    /// What MockLink sends in batches after a request
+    enum class Transfer
+    {
+        ParameterList,
+        StandardModes,
+        LogData,
+    };
+    /// False once the last message is sent, or when the transfer is cancelled
+    bool transferInProgress(Transfer transfer) const;
+    /// Batches sent since the link was made, which stays the same while no transfer is running
+    int transferBatchCount() const { return _transferBatchCount; }
+
     /// Change a float parameter value directly on MockLink (for testing cache invalidation)
     void setMockParamValue(int componentId, const QString& paramName, float value);
 
@@ -497,6 +512,7 @@ private:
     void _handleLogRequestList(const mavlink_message_t& msg);
     void _handleLogErase(const mavlink_message_t& msg);
     void _handleLogRequestData(const mavlink_message_t& msg);
+    void _handleLogRequestEnd(const mavlink_message_t& msg);
     void _handleParamMapRC(const mavlink_message_t& msg);
     void _handleSetupSigning(const mavlink_message_t& msg);
     void _sendParamError(int componentId, const char* paramId, int16_t paramIndex, uint8_t errorCode);
@@ -537,9 +553,14 @@ private:
     void _sendLocalPositionNed();
     void _sendPositionTargetLocalNed();
 
+    /// Call after setting up the state of a transfer
+    void _startTransfers();
+    void _cancelTransfers();
+    void _endParamRequestList() QGC_REQUIRES(_paramRequestListMutex);
     void _paramRequestListWorker();
     void _logDownloadWorker();
     void _availableModesWorker();
+    void _calibrationTick();
     void _apmCompassCalWorker();
     void _apmAccelCalWorker();
     void _sendAvailableMode(uint8_t modeIndexOneBased);
@@ -549,6 +570,9 @@ private:
     static MockLink* _startMockLinkWorker(const QString& configName, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, MockConfiguration::Options options,
                                           MockConfiguration::FailureMode_t failureMode, MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
     static MockLink* _startMockLink(MockConfiguration* mockConfig);
+    /// The next automatic vehicle ID, starting over at the end of the range and never QGC's own.
+    /// @param increment false to give the next vehicle the same ID
+    static quint32 _allocateSystemId(bool increment);
 
     void _startVideoStreamServer();
     void _stopVideoStreamServer();
@@ -593,6 +617,7 @@ private:
     MockLinkGimbal* const _mockLinkGimbal = nullptr;
     MockLinkRTK _mockLinkRTK;
     MockLinkPX4Calibration* const _mockLinkPX4Calibration = nullptr;
+    std::atomic<bool> _manualCalibration = false;
     std::atomic<bool> _baroCalibrationFails = false;
     std::atomic<bool> _levelCalibrationFails = false;
     std::atomic<bool> _gyroCalibrationFails = false;
@@ -668,17 +693,17 @@ private:
     QStringList _paramRequestListParamNames QGC_GUARDED_BY(_paramRequestListMutex);      ///< Cached param names for current component (avoids repeated keys() calls)
     /// Protects _paramRequestListComponentIds and _paramRequestListParamNames from race conditions between:
     ///   - Main thread: _handleParamRequestList() modifying cache on incoming MAV_CMD_PARAM_REQUEST_LIST
-    ///   - Worker thread: _paramRequestListWorker() reading cache every 2ms (500Hz)
-    QGCMutex _paramRequestListMutex;
+    ///   - Worker thread: _paramRequestListWorker() reading cache for each batch
+    mutable QGCMutex _paramRequestListMutex;
 
     // Mavlink standard modes worker information
     int _availableModesWorkerNextModeIndex QGC_GUARDED_BY(_availableModesWorkerMutex) = 0;  ///< 0: inactive; otherwise the next one-based streaming index
     /// Protects _availableModesWorkerNextModeIndex from check-then-set and read-modify-write races:
     ///   - Main thread: _handleRequestMessageAvailableModes() checking/starting a stream
-    ///   - Worker thread: _availableModesWorker() incrementing index every 2ms (500Hz)
-    QGCMutex _availableModesWorkerMutex;
+    ///   - Worker thread: _availableModesWorker() incrementing index for each batch
+    mutable QGCMutex _availableModesWorkerMutex;
     /// Sequence number sent in AVAILABLE_MODES_MONITOR. Written from the test (main) thread via
-    /// bumpAvailableModesMonitorSequence, read from the worker thread at 1Hz/500Hz.
+    /// bumpAvailableModesMonitorSequence, read from the worker thread.
     std::atomic<uint8_t> _availableModesMonitorSeqNumber = 0;
     std::atomic<uint8_t> _availableModesSequenceBumpAtIndex = 0;
     std::atomic<bool> _availableModesSequenceBumpRepeatedly = false;
@@ -691,8 +716,9 @@ private:
     uint32_t _logDownloadBytesRemaining QGC_GUARDED_BY(_logDownloadMutex) = 0;  ///< Number of bytes still to send, 0 = send inactive
     /// Protects log download state from race conditions between:
     ///   - Main thread: _handleLogRequestData() writing offset/count when new request arrives
-    ///   - Worker thread: _logDownloadWorker() reading/modifying offset/remaining every 2ms (500Hz)
+    ///   - Worker thread: _logDownloadWorker() reading/modifying offset/remaining for each batch
     mutable QGCMutex _logDownloadMutex;
+    std::atomic<int> _transferBatchCount = 0;
 
     RequestMessageFailureMode_t _requestMessageFailureMode = FailRequestMessageNone;
     mutable QGCMutex _requestMessageNoResponseMutex;
@@ -725,7 +751,6 @@ private:
     // worker thread reads/increments each 100ms tick.
     mutable QGCMutex _apmCompassCalMutex;
     int _apmCompassCalProgress QGC_GUARDED_BY(_apmCompassCalMutex) = -1;  ///< -1 = inactive, 0-100 = progress pct
-    int _apmCompassCalTickCount QGC_GUARDED_BY(_apmCompassCalMutex) = 0;  ///< 500 Hz tick counter for ~10 Hz throttle
     bool _apmStaleFailedMagCalReportStreaming = false;                    ///< Streaming MAG_CAL_REPORT(FAILED) from a previous failed cal
     bool _apmMagCalStartFailureMode = false;                              ///< Reject MAV_CMD_DO_START_MAG_CAL with MAV_RESULT_FAILED
 
@@ -739,7 +764,6 @@ private:
     };
     int _apmAccelCalPosIndex QGC_GUARDED_BY(_apmAccelCalMutex) = -1;    ///< -1 = inactive, 0..5 = current pos, 6 = done
     bool _apmAccelCalGotAck QGC_GUARDED_BY(_apmAccelCalMutex) = false;  ///< GCS clicked Next
-    int _apmAccelCalTickCount QGC_GUARDED_BY(_apmAccelCalMutex) = 0;    ///< 500 Hz tick counter for ~10 Hz throttle
 
     struct RCChannelOverride
     {
@@ -779,7 +803,9 @@ private:
     static constexpr int _numberOfVehicles = 5;     ///< Number of ADS-B vehicles
     double _adsbAngles[_numberOfVehicles]{};        ///< Array for angles of each vehicle
 
-    static std::atomic<int> _nextVehicleSystemId;
+    static constexpr quint32 _firstVehicleSystemId = 128;
+    static constexpr quint32 _lastVehicleSystemId = 254;  ///< MAVLink v1 has one byte, and 255 is the usual GCS ID
+    static quint32 _nextVehicleSystemId;
 
     static constexpr const char* _failParam = "COM_FLTMODE6";
 

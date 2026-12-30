@@ -709,4 +709,4 @@ void AndroidSerialPortUsbErrorTest::_requestToSendIsRefusedUnderHardwareFlowCont
     QVERIFY(!java().requestToSend);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidSerialPortUsbErrorTest)
+UT_REGISTER_TEST(AndroidSerialPortUsbErrorTest)

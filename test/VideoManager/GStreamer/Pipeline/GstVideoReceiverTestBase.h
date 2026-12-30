@@ -63,6 +63,7 @@ inline constexpr int kFrameHeight = 240;
 // before its final moov holds only the samples of the first header update (one).
 inline constexpr int kRecordFrames = 15;
 inline constexpr int kMinRecordedFrames = 5;
+inline constexpr std::chrono::milliseconds kWatchdogInterval{100};
 inline constexpr std::chrono::seconds kWatchdogTimeout{5};
 // The shortest watchdog timeout, so losing the stream is noticed within about two seconds.
 inline constexpr std::chrono::seconds kShortWatchdogTimeout{1};
@@ -152,7 +153,7 @@ struct Receiver : VideoTestHelpers::SpiedReceiver<GstVideoReceiver>
 {
     explicit Receiver(const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
-        : Receiver(GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100)}, uri, autoReconnect, timeout, stream)
+        : Receiver(GstReceiverTimings{.watchdogInterval = kWatchdogInterval}, uri, autoReconnect, timeout, stream)
     {}
 
     /// With @p timings in place of the app's, for a test that would have to wait one of them out.
@@ -215,16 +216,16 @@ struct Receiver : VideoTestHelpers::SpiedReceiver<GstVideoReceiver>
         return current;
     }
 
-    /// startRecording(), then waits for the file to open and for kRecordFrames more frames sent into it.
-    [[nodiscard]] bool record(const QString& path, FileFormat format = FileFormat::Mp4)
+    /// Waits for the recorder to accept the first keyframe of the new file.
+    [[nodiscard]] bool openRecording(const QString& path, FileFormat format = FileFormat::Mp4)
     {
         const int started = recordingStartedSpy.count();
         receiver->startRecording(path, format);
-        if (!UnitTest::waitForSignalCount(recordingStartedSpy, started + 1, TestTimeout::mediumDuration(), u"recordingStarted")) {
-            return false;
-        }
-        return framesSent(kRecordFrames);
+        return UnitTest::waitForSignalCount(recordingStartedSpy, started + 1, TestTimeout::mediumDuration(), u"recordingStarted");
     }
+
+    /// Sends enough frames after the file opens to check playback after finalization.
+    [[nodiscard]] bool record(const QString& path, FileFormat format = FileFormat::Mp4) { return openRecording(path, format) && framesSent(kRecordFrames); }
 
     [[nodiscard]] bool framesSent(int count)
     {

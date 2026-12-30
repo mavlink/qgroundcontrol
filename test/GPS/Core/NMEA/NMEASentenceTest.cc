@@ -925,4 +925,4 @@ void NMEASentenceTest::_fixtureSentences()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NMEASentenceTest)
+UT_REGISTER_TEST(NMEASentenceTest)

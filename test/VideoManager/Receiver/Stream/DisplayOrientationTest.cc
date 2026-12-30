@@ -34,4 +34,4 @@ void DisplayOrientationTest::_testDamagedUnits()
     QCOMPARE(tracker.follow(unit, layout), std::optional(DisplayOrientation{.mirrored = false, .clockwiseQuarters = 1}));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(DisplayOrientationTest)
+UT_REGISTER_TEST(DisplayOrientationTest)

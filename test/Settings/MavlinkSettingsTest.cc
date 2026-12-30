@@ -46,4 +46,4 @@ void MavlinkSettingsTest::_noInitialDownloadWhenFlyingMigration()
     settings.endGroup();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MavlinkSettingsTest)
+UT_REGISTER_TEST(MavlinkSettingsTest)

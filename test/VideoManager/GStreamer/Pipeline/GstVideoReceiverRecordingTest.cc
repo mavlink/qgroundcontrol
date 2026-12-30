@@ -26,6 +26,7 @@ using GstReceiverTest::kFrameRate;
 using GstReceiverTest::kMinRecordedFrames;
 using GstReceiverTest::kRecordFrames;
 using GstReceiverTest::kShortWatchdogTimeout;
+using GstReceiverTest::kWatchdogInterval;
 using GstReceiverTest::kWatchdogTimeout;
 using GstReceiverTest::loopbackUri;
 using GstReceiverTest::Receiver;
@@ -304,7 +305,7 @@ void GstVideoReceiverRecordingTest::_testCodecMp4CannotHoldIsRecordedAsMatroska(
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc", "avenc_mpeg2video", "mpegtsmux", "tsdemux", "matroskamux", "matroskademux");
 
-    Receiver stream(GstReceiverTimings{.recordingPartDuration = std::chrono::seconds(1)}, loopbackUri(QLatin1StringView("mpegts"), 0));
+    Receiver stream(GstReceiverTimings{.watchdogInterval = kWatchdogInterval, .recordingPartDuration = std::chrono::seconds(1)}, loopbackUri(QLatin1StringView("mpegts"), 0));
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(State::Connecting));
     // MPEG-2 video, which neither MP4 nor MOV holds, as an MPEG-TS camera of that kind sends it.
@@ -377,7 +378,7 @@ void GstVideoReceiverRecordingTest::_testReconnectResumesRecordingInNextPart()
 void GstVideoReceiverRecordingTest::_testLongRecordingContinuesInNextPart()
 {
     // Parts of three groups of pictures, which the worker looks for often enough to end them on time.
-    Receiver stream(GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100), .recordingPartDuration = std::chrono::milliseconds(500)});
+    Receiver stream(GstReceiverTimings{.watchdogInterval = kWatchdogInterval, .recordingPartDuration = std::chrono::milliseconds(500)});
     // Without the jitter buffer, which may drop a late packet: every frame sent is to reach a file.
     VideoReceiver::Config config = stream.receiver->config();
     config.lowLatency = true;
@@ -386,7 +387,7 @@ void GstVideoReceiverRecordingTest::_testLongRecordingContinuesInNextPart()
 
     const QString path = _tempDir->filePath(QStringLiteral("long.mp4"));
     const QStringList parts{path, _tempDir->filePath(QStringLiteral("long_part2.mp4")), _tempDir->filePath(QStringLiteral("long_part3.mp4"))};
-    QVERIFY(stream.record(path));
+    QVERIFY(stream.openRecording(path));
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, parts.size(), TestTimeout::mediumMs());
     QVERIFY(stream.receiver->recording());
     stream.receiver->stopRecording();
@@ -423,7 +424,7 @@ void GstVideoReceiverRecordingTest::_testFileSwitchRequestsOneKeyframe()
         stream.probeBranchHead(requestProbe, GStreamer::PipelineBranch::Recording, "queue", "sink", GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, countRecordingKeyframeRequests, &requests));
     QVERIFY(stream.probeBranchHead(keyframeProbe, GStreamer::PipelineBranch::Recording, "valve", "sink", GST_PAD_PROBE_TYPE_BUFFER, dropHeldKeyframes, &keyframes));
 
-    QVERIFY(stream.record(_tempDir->filePath(QStringLiteral("first.mp4"))));
+    QVERIFY(stream.openRecording(_tempDir->filePath(QStringLiteral("first.mp4"))));
     QCOMPARE(requests.load(), 1);
 
     // No keyframe is on its way to the recorder any more once one was dropped.
@@ -484,7 +485,7 @@ void GstVideoReceiverRecordingTest::_testFramesArrivingTogetherStartNoNewPart()
 
     // Recorded for longer than the muxer's estimate takes to be looked at: the recording stays in its file.
     const QString path = _tempDir->filePath(QStringLiteral("burst.mp4"));
-    QVERIFY(stream.record(path));
+    QVERIFY(stream.openRecording(path));
     QVERIFY(stream.framesSent(2 * kFrameRate));
     stream.receiver->stopRecording();
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::mediumMs());
@@ -495,7 +496,7 @@ void GstVideoReceiverRecordingTest::_testFramesArrivingTogetherStartNoNewPart()
 void GstVideoReceiverRecordingTest::_testRecordingLeavesFileBeforeHeaderSpaceRunsOut()
 {
     // The muxer's estimate counts sooner than in the app: this file's header is short of room whatever the estimate.
-    constexpr std::chrono::seconds kEstimateDelay{1};
+    constexpr std::chrono::milliseconds kEstimateDelay{500};
     Receiver stream(GstReceiverTimings{.recordingHeaderEstimateDelay = kEstimateDelay});
     QVERIFY(stream.startStreaming());
 
@@ -525,8 +526,7 @@ void GstVideoReceiverRecordingTest::_testRecordingLeavesFileBeforeHeaderSpaceRun
     // Once the muxer's estimate counts, the recording goes on in the next part, whose header has the regular room, and
     // the file is closed in good order.
     const QString part2 = _tempDir->filePath(QStringLiteral("header_part2.mp4"));
-    const int estimateDelayMs = static_cast<int>(std::chrono::milliseconds(kEstimateDelay).count());
-    QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, 2, estimateDelayMs + TestTimeout::mediumMs());
+    QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, 2, static_cast<int>(kEstimateDelay.count()) + TestTimeout::mediumMs());
     QCOMPARE(stream.recordingStartedSpy.at(0).constFirst().toString(), path);
     QCOMPARE(stream.recordingStartedSpy.at(1).constFirst().toString(), part2);
     QCOMPARE(stream.recordingFinishedSpy.count(), 1);
@@ -709,7 +709,7 @@ void GstVideoReceiverRecordingTest::_testStopRecordsFramesStillQueued()
 
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
-    QVERIFY(stream.record(_tempDir->filePath(QStringLiteral("stopped.mkv")), FileFormat::Mkv));
+    QVERIFY(stream.openRecording(_tempDir->filePath(QStringLiteral("stopped.mkv")), FileFormat::Mkv));
 
     // Frames into the recording's queue, and out of its valve into the recorder.
     std::atomic<int> queued{0};
@@ -818,7 +818,7 @@ void GstVideoReceiverRecordingTest::_testRecordingSwitchWithoutDisplay()
     QVERIFY(stream.startStreaming());
     const QString first = _tempDir->filePath(QStringLiteral("first.mp4"));
     const QString second = _tempDir->filePath(QStringLiteral("second.mp4"));
-    QVERIFY(stream.record(first));
+    QVERIFY(stream.openRecording(first));
     // Switched without a stop: the second file starts once the first one is finalized.
     QVERIFY(stream.record(second));
     QCOMPARE(stream.recordingFinishedSpy.count(), 1);
@@ -936,7 +936,7 @@ void GstVideoReceiverRecordingTest::_testFullStorageNamedInRecordingError()
     Receiver stream;
     QVERIFY(stream.startStreaming());
     const QString path = _tempDir->filePath(QStringLiteral("full.mp4"));
-    QVERIFY(stream.record(path));
+    QVERIFY(stream.openRecording(path));
 
     const QString text = QStringLiteral("Error while writing to file.");
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error:")));
@@ -952,7 +952,7 @@ void GstVideoReceiverRecordingTest::_testFailedSyncAtEndFailsRecording()
     Receiver stream;
     QVERIFY(stream.startStreaming());
     const QString path = _tempDir->filePath(QStringLiteral("unsynced.mkv"));
-    QVERIFY(stream.record(path, FileFormat::Mkv));
+    QVERIFY(stream.openRecording(path, FileFormat::Mkv));
 
     // Storage that caches writes can be full for what a muxer wrote last, which only the sync of the finished file
     // tells.
@@ -994,7 +994,7 @@ void GstVideoReceiverRecordingTest::_testFailedRecordingStartLeavesBranchUsable(
     verifyExpectedLogMessage();
 
     QVERIFY(runOnPipeline(stream.receiver.get(), [nameTaken](GstElement* pipeline) { (void) gst_bin_remove(GST_BIN(pipeline), nameTaken); }));
-    QVERIFY(stream.record(_tempDir->filePath(QStringLiteral("accepted.mp4"))));
+    QVERIFY(stream.openRecording(_tempDir->filePath(QStringLiteral("accepted.mp4"))));
 }
 
 void GstVideoReceiverRecordingTest::_testRecordingStartKeepsPipelinePlaying()

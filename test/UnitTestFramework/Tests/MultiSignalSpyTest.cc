@@ -1,5 +1,7 @@
 #include "MultiSignalSpyTest.h"
 
+#include <memory>
+
 #include <QtCore/QObject>
 #include <QtCore/QRegularExpression>
 #include <QtTest/QTest>
@@ -91,18 +93,40 @@ void MultiSignalSpyTest::_testInitWithInvalidSignalName()
 
 void MultiSignalSpyTest::_testReInitCleansUp()
 {
-    TestEmitter emitter1;
+    auto emitter1 = std::make_unique<TestEmitter>();
     TestEmitter emitter2;
     MultiSignalSpy spy;
     // First init
-    QVERIFY(spy.init(&emitter1, {"signal1"}));
-    emitter1.emitSignal1();
+    QVERIFY(spy.init(emitter1.get(), {"signal1"}));
+    emitter1->emitSignal1();
     QCOMPARE(spy.count("signal1"), 1);
     // Re-init should clean up previous state
     QVERIFY(spy.init(&emitter2, {"signal2"}));
     QVERIFY(!spy.hasSignal("signal1"));
     QVERIFY(spy.hasSignal("signal2"));
     QCOMPARE(spy.count("signal2"), 0);
+    // The previous emitter no longer matters
+    emitter1.reset();
+    QVERIFY(spy.isValid());
+    emitter2.emitSignal2();
+    QVERIFY(spy.emittedOnce("signal2"));
+}
+
+void MultiSignalSpyTest::_testEmissionsOutliveEmitter()
+{
+    auto emitter = std::make_unique<TestEmitter>();
+    MultiSignalSpy spy;
+    QVERIFY(spy.init(emitter.get(), {"valueChanged", "signal1"}));
+    emitter->emitValueChanged(42);
+    emitter.reset();
+
+    QVERIFY(!spy.isValid());
+    QVERIFY(!spy.noneEmitted());
+    QVERIFY(!spy.notEmitted("valueChanged"));
+    QVERIFY(spy.notEmitted("signal1"));
+    QVERIFY(spy.onlyEmittedOnce("valueChanged"));
+    QCOMPARE(spy.argument<int>("valueChanged"), 42);
+    QVERIFY(!spy.waitForSignal("signal1"));
 }
 
 // ============================================================================
@@ -129,6 +153,7 @@ void MultiSignalSpyTest::_testIsValidBeforeInit()
 {
     MultiSignalSpy spy;
     QVERIFY(!spy.isValid());
+    QVERIFY(!spy.noneEmitted());
 }
 
 // ============================================================================
@@ -377,18 +402,43 @@ void MultiSignalSpyTest::_testArgumentExtraction()
 {
     TestEmitter emitter;
     MultiSignalSpy spy;
-    spy.init(&emitter, {"valueChanged"});
+    QVERIFY(spy.init(&emitter, {"valueChanged", "boolChanged", "stringChanged"}));
     emitter.emitValueChanged(42);
-    int value = spy.argument<int>("valueChanged");
-    QCOMPARE(value, 42);
-
-    // Test bool extraction
-    MultiSignalSpy spy2;
-    spy2.init(&emitter, {"boolChanged"});
     emitter.emitBoolChanged(true);
-    QVERIFY(spy2.argument<bool>("boolChanged"));
+    emitter.emitStringChanged(QStringLiteral("123"));
+    QCOMPARE(spy.argument<int>("valueChanged"), 42);
+    QVERIFY(spy.argument<bool>("boolChanged"));
+    QCOMPARE(spy.argument<int>("stringChanged"), 123);
+
+    emitter.emitStringChanged(QStringLiteral("abc"));
+    expectLogMessage("Test.MultiSignalSpy", QtWarningMsg, QRegularExpression(QStringLiteral("^No int argument 0 in emission 1 of stringChanged")));
+    QCOMPARE(spy.argument<int>("stringChanged", 1), 0);
+    verifyExpectedLogMessage();
+}
+
+void MultiSignalSpyTest::_testMissingArgument_data()
+{
+    QTest::addColumn<int>("emission");
+    QTest::addColumn<int>("argIndex");
+
+    QTest::newRow("emission") << 1 << 0;
+    QTest::newRow("argument") << 0 << 1;
+}
+
+void MultiSignalSpyTest::_testMissingArgument()
+{
+    QFETCH(const int, emission);
+    QFETCH(const int, argIndex);
+
+    TestEmitter emitter;
+    MultiSignalSpy spy;
+    QVERIFY(spy.init(&emitter, {"valueChanged"}));
+    emitter.emitValueChanged(42);
+    expectLogMessage("Test.MultiSignalSpy", QtWarningMsg, QRegularExpression(QStringLiteral("^No int argument %1 in emission %2 of valueChanged").arg(argIndex).arg(emission)));
+    QCOMPARE(spy.argument<int>("valueChanged", emission, argIndex), 0);
+    verifyExpectedLogMessage();
 }
 
 #include "MultiSignalSpyTest.moc"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MultiSignalSpyTest)
+UT_REGISTER_TEST(MultiSignalSpyTest)

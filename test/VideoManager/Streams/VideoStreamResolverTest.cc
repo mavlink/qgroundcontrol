@@ -288,4 +288,4 @@ void VideoStreamResolverTest::_testNetworkSources()
     QCOMPARE(VideoStreamResolver::isNetworkSource(videoSource), networkSource);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(VideoStreamResolverTest)
+UT_REGISTER_TEST(VideoStreamResolverTest)

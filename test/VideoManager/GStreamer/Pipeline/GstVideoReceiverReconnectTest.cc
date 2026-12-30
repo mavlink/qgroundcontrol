@@ -43,6 +43,7 @@ void GstVideoReceiverReconnectTest::_testPermanentFailureStops()
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QCOMPARE(stream.receiver->state(), State::Stopped);
+    stream.stateSpy.clear();
 
     // Recording needs a stream that runs.
     stream.receiver->startRecording(QStringLiteral("unused.mp4"), FileFormat::Mp4);
@@ -227,7 +228,7 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerIsReported()
     QCOMPARE(stream.receiver->state(), State::Stopped);
     QVERIFY(!stream.receiver->decoding());
     // Once, for as long as the worker is stuck.
-    QVERIFY_NO_SIGNAL_WAIT(stream.errorSpy, kRepeatedReportWindowMs);
+    QVERIFY_SIGNAL_COUNT_STAYS(stream.errorSpy, 1, kRepeatedReportWindowMs);
 
     // The decoder returns after all: the worker restarts the stream, and the receiver follows it again.
     stream.receiver->setHeartbeatInterval(GstVideoReceiver::kHeartbeatInterval);

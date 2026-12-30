@@ -1,5 +1,7 @@
 #include "MavCommandQueue.h"
 
+#include <chrono>
+
 #include <QtCore/QTimer>
 
 #include "AppMessages.h"
@@ -13,7 +15,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
 #include "MockLink.h"
 #endif
 
@@ -24,25 +26,33 @@ std::optional<int> MavCommandQueue::_testAckTimeoutOverride;
 MavCommandQueue::MavCommandQueue(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
+    , _scheduler(RuntimeScheduler::orDefault(nullptr, this))
 {
-    _responseCheckTimer.setSingleShot(false);
-    _responseCheckTimer.setInterval(_responseCheckIntervalMSecs());
-    _responseCheckTimer.start();
-    connect(&_responseCheckTimer, &QTimer::timeout, this, &MavCommandQueue::_responseTimeoutCheck);
+    _startResponseChecks(QGC::runningUnitTests() ? std::chrono::milliseconds(50) : kResponseCheckInterval);
 }
 
-MavCommandQueue::~MavCommandQueue()
+MavCommandQueue::~MavCommandQueue() = default;
+
+void MavCommandQueue::setScheduler(RuntimeScheduler& scheduler)
 {
-    _responseCheckTimer.stop();
-    _responseCheckTimer.disconnect();
+    _clockOffsetMs = nowMs() - scheduler.nowMs();
+    _scheduler = &scheduler;
+    if (!_stopped) {
+        _startResponseChecks(kResponseCheckInterval);
+    }
+}
+
+void MavCommandQueue::_startResponseChecks(std::chrono::milliseconds interval)
+{
+    _responseCheckTask.emplace(_scheduler, this);
+    _responseCheckTask->scheduleRepeating(interval, [this]() { _responseTimeoutCheck(); });
 }
 
 void MavCommandQueue::stop()
 {
     qCDebug(MavCommandQueueLog) << "stop - clearing pending commands and halting response timer";
     _stopped = true;
-    _responseCheckTimer.stop();
-    _responseCheckTimer.disconnect();
+    _responseCheckTask.reset();
     _list.clear();
 }
 
@@ -207,15 +217,9 @@ int MavCommandQueue::findEntryIndex(int targetCompId, MAV_CMD command) const
     return -1;
 }
 
-int MavCommandQueue::_responseCheckIntervalMSecs()
-{
-    // Use shorter check interval during unit tests for faster test execution
-    return QGC::runningUnitTests() ? 50 : 500;
-}
-
 int MavCommandQueue::_ackTimeoutMSecs()
 {
-    return _testAckTimeoutOverride.value_or(_ackTimeoutMSecsDefault);
+    return _testAckTimeoutOverride.value_or(kAckTimeout.count());
 }
 
 void MavCommandQueue::setTestAckTimeoutOverride(std::optional<int> msecs)
@@ -239,7 +243,7 @@ std::optional<int> MavCommandQueue::testAckTimeoutOverride()
 bool MavCommandQueue::_shouldRetry(MAV_CMD command)
 {
     switch (command) {
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     // These MockLink commands should be retried so we can create unit tests to test retry code
     case MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED:
     case MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_FAILED:
@@ -369,7 +373,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
     entry.rgParam7 = param7;
     entry.maxTries = _shouldRetry(command) ? kMaxRetryCount : 1;
     entry.ackTimeoutMSecs = sharedLink->linkConfiguration()->isHighLatency() ? _ackTimeoutMSecsHighLatency : _ackTimeoutMSecs();
-    entry.elapsedTimer.start();
+    entry.lastActivityMs = nowMs();
 
     qCDebug(MavCommandQueueLog) << "Sending" << _formatCommand(command, param1) << "param1-7:" << command << param1 << param2 << param3 << param4 << param5 << param6 << param7;
 
@@ -464,7 +468,7 @@ void MavCommandQueue::_sendFromList(int index)
 
     // Every attempt gets the whole ack timeout: without the restart, the attempt after a resend follows at the
     // next check
-    _list[index].elapsedTimer.start();
+    _list[index].lastActivityMs = nowMs();
     _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
 
@@ -487,7 +491,7 @@ void MavCommandQueue::_responseTimeoutCheck()
             continue;
         }
         MavCommandListEntry_t& commandEntry = _list[i];
-        if (commandEntry.elapsedTimer.elapsed() > commandEntry.ackTimeoutMSecs) {
+        if (nowMs() - commandEntry.lastActivityMs > commandEntry.ackTimeoutMSecs) {
             // Try sending command again
             _sendFromList(i);
         }
@@ -536,8 +540,8 @@ void MavCommandQueue::handleCommandAck(const mavlink_message_t& message, const m
         } else {
             // Command has not completed yet, don't remove
             MavCommandListEntry_t& commandEntryRef = _list[entryIndex];
-            commandEntryRef.maxTries = 1;          // Vehicle responded to command so don't retry
-            commandEntryRef.elapsedTimer.start();  // We've heard from vehicle, restart elapsed timer for no ack received timeout
+            commandEntryRef.maxTries = 1;  // Vehicle responded to command so don't retry
+            commandEntryRef.lastActivityMs = nowMs();
             commandEntry = commandEntryRef;
         }
 

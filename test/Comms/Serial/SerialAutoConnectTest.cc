@@ -113,7 +113,7 @@ void SerialAutoConnectTest::_discoveryDeadlineAndRetryState()
     QVERIFY(discovery._configs.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SerialAutoConnectTest)
+UT_REGISTER_TEST(SerialAutoConnectTest)
 
 void SerialAutoConnectTest::_replacementDeviceResetsConfiguration()
 {

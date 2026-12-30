@@ -442,4 +442,4 @@ void NTRIPFailoverTest::_removedBackupCannotFinishHandshake()
     QCOMPARE(attempts.hosts.size(), 5);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPFailoverTest)
+UT_REGISTER_TEST(NTRIPFailoverTest)

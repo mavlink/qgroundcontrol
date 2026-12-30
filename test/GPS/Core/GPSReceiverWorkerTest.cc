@@ -296,7 +296,7 @@ void GPSReceiverWorkerTest::_exchangesDataWithPassiveReceiver()
     QVERIFY(errors.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSReceiverWorkerTest)
+UT_REGISTER_TEST(GPSReceiverWorkerTest)
 
 namespace {
 

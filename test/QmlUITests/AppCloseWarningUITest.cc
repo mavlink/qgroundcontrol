@@ -105,7 +105,7 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
     // so only the engine needs destroying.
     const auto guard = qScopeGuard([&] {
         if (!appClosed) {
-            disconnectMockLink(mockLink);
+            disconnectMockLink();
         }
         stopUI();
     });
@@ -295,7 +295,7 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
 
     QPointer<MockLink> mockLink;
     const auto guard = qScopeGuard([&] {
-        disconnectMockLink(mockLink);
+        disconnectMockLink();
         stopUI();
     });
 

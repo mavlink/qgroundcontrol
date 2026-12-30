@@ -81,18 +81,16 @@ bool ManualScheduler::advanceBy(std::chrono::microseconds duration)
         advanceToUs(_nowUs + static_cast<quint64>(duration.count()));
 }
 
-bool ManualScheduler::advanceToNext(std::chrono::microseconds maxDelay)
+bool ManualScheduler::advanceToNext(std::chrono::microseconds maxDelay, const QMetaObject& contextType)
 {
     if (!_isCurrentThread() || _advancing || maxDelay.count() < 0) {
         return false;
     }
-    while (!_tasks.empty() && !_tasks.begin()->second.context) {
-        _tasks.erase(_tasks.begin());
-    }
-    if (_tasks.empty()) {
+    const auto next = std::ranges::find_if(_tasks, [&contextType](const auto& entry) { return contextType.cast(entry.second.context.data()); });
+    if (next == _tasks.end()) {
         return false;
     }
-    const quint64 deadline = _tasks.begin()->first.first;
+    const quint64 deadline = next->first.first;
     return deadline - _nowUs <= static_cast<quint64>(maxDelay.count()) && advanceToUs(deadline);
 }
 

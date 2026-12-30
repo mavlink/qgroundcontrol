@@ -271,4 +271,4 @@ void AsyncFunctionStateTest::_testSkippedBeforeMachineStops()
     QCOMPARE(signalOrder, QStringList({QStringLiteral("advance"), QStringLiteral("stopped")}));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AsyncFunctionStateTest)
+UT_REGISTER_TEST(AsyncFunctionStateTest)

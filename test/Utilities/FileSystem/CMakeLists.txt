@@ -6,9 +6,10 @@
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    QGCFileHelperTest
-    QGCFileWatcherTest
-    QGCFileWriterTest
+    LIGHTWEIGHT
+        QGCFileHelperTest
+        QGCFileWatcherTest
+        QGCFileWriterTest
     LABELS Unit Utilities
 )
 add_qgc_test_suites(QGCCachedFileDownloadTest LABELS Integration Network Utilities)

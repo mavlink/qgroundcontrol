@@ -13,6 +13,7 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "GeoMapCamera.h"
 #include "MissionController.h"
 #include "PlanMasterController.h"
 #include "QGCMapPolygon.h"
@@ -146,6 +147,13 @@ void PlanPanelUITestBase::_openPlanView()
              "Map did not settle on the requested center");
 
     QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPlanPanel)), "Tabbed plan panel did not appear");
+}
+
+void PlanPanelUITestBase::_switchTo3D(QQuickItem* map, GeoMapCamera* camera)
+{
+    camera->setMode(GeoMapCamera::Mode::Mode3D);
+    QVERIFY(QMetaObject::invokeMethod(map, "completeCameraAnimations"));
+    QCOMPARE(camera->tilt(), GeoMapCamera::kDefault3DTilt);
 }
 
 void PlanPanelUITestBase::_clickMap(qreal fractionX, qreal fractionY)

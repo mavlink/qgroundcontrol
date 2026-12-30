@@ -79,6 +79,7 @@ public:
     Q_PROPERTY(bool                 singleVehicleSupport    READ   singleVehicleSupport    CONSTANT)
     Q_PROPERTY(bool                 px4ProFirmwareSupported READ   px4ProFirmwareSupported CONSTANT)
     Q_PROPERTY(bool                 apmFirmwareSupported    READ   apmFirmwareSupported    CONSTANT)
+    Q_PROPERTY(bool                 mockLinkAvailable       READ   mockLinkAvailable       CONSTANT)
     Q_PROPERTY(bool                 betaflightFirmwareSupported READ betaflightFirmwareSupported CONSTANT)
     Q_PROPERTY(double               flightMapInitialZoom    MEMBER _flightMapInitialZoom   CONSTANT)  ///< Zoom level to use when either gcs or vehicle shows up for first time
     Q_PROPERTY(QString              parameterFileExtension  READ   parameterFileExtension  CONSTANT)
@@ -199,6 +200,12 @@ public:
     static QString qgcVersion();
     static QString qgcAppDate();
     static QString newStableVersion();
+#ifdef QGC_ENABLE_MOCKLINK
+    static bool mockLinkAvailable() { return true; }
+#else
+    static bool mockLinkAvailable() { return false; }
+#endif
+
 #ifdef QGC_DAILY_BUILD
     static bool qgcDailyBuild() { return true; }
 #else

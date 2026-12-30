@@ -18,18 +18,22 @@ def test_build_step_summary_reads_gcovr_summary(tmp_path: Path) -> None:
     report.write_text(
         json.dumps(
             {
-                "line_total": 100,
-                "line_covered": 42,
-                "line_percent": 42.0,
-                "branch_total": 50,
-                "branch_covered": 5,
-                "branch_percent": 10.0,
+                "files": [
+                    {
+                        "filename": "src/Vehicle/Vehicle.cc",
+                        "line_total": 100,
+                        "line_covered": 42,
+                        "branch_total": 50,
+                        "branch_covered": 5,
+                    }
+                ]
             }
         ),
         encoding="utf-8",
     )
     markdown = build_step_summary(report)
     assert markdown.startswith("### Coverage\n\n| Item | Value |")
+    assert "| Sources | `src/`, without the test code |" in markdown
     assert "| Lines | 42.0% (42 of 100) |" in markdown
     assert "| Branches | 10.0% (5 of 50) |" in markdown
     assert "Functions" not in markdown

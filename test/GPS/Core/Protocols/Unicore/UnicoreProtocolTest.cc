@@ -184,6 +184,7 @@ void fixedBaseAndTransition(GPSTestClock& clock)
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
     QCOMPARE(transportCalls(receiver), calls);
     auto corrupt = frame;
+    QVERIFY(!corrupt.empty());
     corrupt.back() ^= 1;
     driver.consume(corrupt);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
@@ -653,4 +654,4 @@ void UnicoreProtocolTest::_commandFailures()
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnicoreProtocolTest)
+UT_REGISTER_TEST(UnicoreProtocolTest)

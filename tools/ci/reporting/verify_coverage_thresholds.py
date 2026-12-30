@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a gcovr JSON coverage summary meets line and branch coverage thresholds."""
+"""Verify the application's line and branch coverage in a gcovr JSON summary meets the thresholds."""
 
 import argparse
 import sys
@@ -9,12 +9,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import _bootstrap as _bootstrap
 from common.cmake import read_cache_var
-from common.coverage_summary import SUMMARY_FILENAME, CoverageSummaryError, read_gcovr_summary
+from common.coverage_summary import (
+    COVERAGE_PREFIX,
+    SUMMARY_FILENAME,
+    CoverageSummaryError,
+    read_gcovr_summary,
+)
 from common.gh_actions import gh_error, gh_group, gh_warning
 
 DEFAULT_THRESHOLDS = {
-    "QGC_COVERAGE_LINE_THRESHOLD": 30.0,
-    "QGC_COVERAGE_BRANCH_THRESHOLD": 20.0,
+    "QGC_COVERAGE_LINE_THRESHOLD": 70.0,
+    "QGC_COVERAGE_BRANCH_THRESHOLD": 35.0,
 }
 
 
@@ -66,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if summary.line_total == 0:
         gh_error(
-            "Coverage report contains 0 lines — "
+            f"Coverage report contains 0 lines of {COVERAGE_PREFIX} — "
             f"lines-covered={summary.line_covered}, branches={summary.branch_total}"
         )
         output = path.parent / "coverage-output.txt"
@@ -78,8 +83,8 @@ def main(argv: list[str] | None = None) -> int:
 
     line_rate = f"{summary.line_percent:.1f}%"
     branch_rate = f"{summary.branch_percent:.1f}%" if summary.branch_total else "N/A"
-    print(f"Line coverage: {line_rate} (threshold: {line_threshold}%)")
-    print(f"Branch coverage: {branch_rate} (threshold: {branch_threshold}%)")
+    print(f"Line coverage of {COVERAGE_PREFIX}: {line_rate} (threshold: {line_threshold}%)")
+    print(f"Branch coverage of {COVERAGE_PREFIX}: {branch_rate} (threshold: {branch_threshold}%)")
 
     failed = False
     if _below(summary.line_covered, summary.line_total, line_threshold):

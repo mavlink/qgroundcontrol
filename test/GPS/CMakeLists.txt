@@ -4,12 +4,14 @@
 # Support/ beside the suites that share them; includes are rooted here.
 # ============================================================================
 
-# Adds each suite with add_qgc_test_suites(), under @a labels. File-local helpers reuse names across suites (Receiver,
-# SCENARIOS, ...), so the suites stay out of unity batches. The GPS label is passed explicitly: the directory's label
-# does not reach add_qgc_test(); a check below enforces it.
+# Adds the suites, listed as for add_qgc_test_suites(), under @a labels. File-local helpers reuse names across suites
+# (Receiver, SCENARIOS, ...), so the suites stay out of unity batches. The GPS label is passed explicitly: the
+# directory's label does not reach add_qgc_test(); a check below enforces it.
 function(qgc_add_gps_suites labels)
     add_qgc_test_suites(${ARGN} LABELS ${labels} GPS)
-    foreach(_suite IN LISTS ARGN)
+    set(_suites ${ARGN})
+    list(REMOVE_ITEM _suites LIGHTWEIGHT SEPARATE)
+    foreach(_suite IN LISTS _suites)
         set_property(SOURCE ${_suite}.cc TARGET_DIRECTORY QGCUnitTests PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
     endforeach()
 endfunction()
@@ -40,29 +42,8 @@ target_sources(
 set(_qgc_gps_suites
     GPSManagerTest
     GPSSettingsBindingsTest
-    Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
-    Corrections/GPSCorrectionSelectorTest
     Corrections/RTCMCasterTest
-    Corrections/RTCMMAVLinkPacketTest
-    Corrections/RTCMMAVLinkTest
-    Corrections/RTCMUdpInputTest
-    NTRIP/HTTP/NTRIPConnectionConfigTest
-    NTRIP/HTTP/NTRIPHttpCodecTest
-    NTRIP/HTTP/NTRIPHttpSessionTest
-    NTRIP/NTRIPCaptureTest
-    NTRIP/NTRIPCasterSelectorTest
-    NTRIP/NTRIPConnectionPolicyTest
-    NTRIP/NTRIPConnectionStatsTest
-    NTRIP/NTRIPFailoverTest
-    NTRIP/NTRIPGgaReporterTest
-    NTRIP/NTRIPHttpTransportTest
-    NTRIP/NTRIPManagerTest
-    NTRIP/NTRIPSourceTableControllerTest
-    NTRIP/NTRIPSourceTableTest
-    NTRIP/NTRIPTlsTest
-    Positioning/GPSSourceHealthTest
-    Positioning/PositionManagerTest
     Qml/GNSSPageTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
@@ -72,7 +53,6 @@ set(_qgc_gps_suites
     Qml/GPSSatelliteViewTest
     Qml/NTRIPMountpointBrowserTest
     Qml/NTRIPSavedCastersTest
-    Receiver/GPSBaseStationSettingsTest
     Receiver/GPSBluetoothLinkTest
     Receiver/GPSReceiverBluetoothTest
     Receiver/GPSReceiverConnectionPolicyTest
@@ -82,6 +62,30 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverTest
     Receiver/GPSSiteAveragingTest
     Receiver/GPSSolutionHistoryTest
+    LIGHTWEIGHT
+    Corrections/GPSCorrectionLossAlertTest
+    Corrections/GPSCorrectionSelectorTest
+    Corrections/RTCMMAVLinkPacketTest
+    Corrections/RTCMMAVLinkTest
+    Corrections/RTCMUdpInputTest
+    NTRIP/HTTP/NTRIPConnectionConfigTest
+    NTRIP/HTTP/NTRIPHttpCodecTest
+    NTRIP/NTRIPCaptureTest
+    NTRIP/NTRIPCasterSelectorTest
+    NTRIP/NTRIPConnectionPolicyTest
+    NTRIP/NTRIPConnectionStatsTest
+    NTRIP/NTRIPFailoverTest
+    NTRIP/NTRIPGgaReporterTest
+    NTRIP/NTRIPSourceTableTest
+    Positioning/GPSSourceHealthTest
+    Positioning/PositionManagerTest
+    Receiver/GPSBaseStationSettingsTest
+    SEPARATE
+    NTRIP/HTTP/NTRIPHttpSessionTest
+    NTRIP/NTRIPHttpTransportTest
+    NTRIP/NTRIPManagerTest
+    NTRIP/NTRIPSourceTableControllerTest
+    NTRIP/NTRIPTlsTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
 qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest Qml/GPSBaseStationMapTest)

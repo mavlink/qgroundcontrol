@@ -23,8 +23,9 @@ add_qgc_test_suites(
     LABELS Integration Vehicle
 )
 add_qgc_test_suites(
-    ComponentInformationCacheTest
-    ComponentInformationTranslationTest
-    JsonSchemaValidatorTest
+    LIGHTWEIGHT
+        ComponentInformationCacheTest
+        ComponentInformationTranslationTest
+        JsonSchemaValidatorTest
     LABELS Unit Vehicle
 )

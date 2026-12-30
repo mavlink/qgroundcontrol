@@ -700,4 +700,4 @@ void NTRIPHttpTransportTest::_bodyPublicationRetiresAttempt()
     QCOMPARE(scheduler.pendingCount(), restart ? 1 : 0);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpTransportTest)
+UT_REGISTER_TEST(NTRIPHttpTransportTest)

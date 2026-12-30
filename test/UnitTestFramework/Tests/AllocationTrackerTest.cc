@@ -255,6 +255,6 @@ void AllocationTrackerTest::_threadIsolation()
     QCOMPARE(counts.bytes, size_t{3});
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AllocationTrackerTest)
+UT_REGISTER_TEST(AllocationTrackerTest)
 
 #include "AllocationTrackerTest.moc"

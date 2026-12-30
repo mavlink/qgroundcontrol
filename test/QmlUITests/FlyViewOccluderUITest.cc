@@ -28,8 +28,6 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
                         QVERIFY_NO_FAILURE();
                         auto* const scene = geoMap->findChild<GeoScene*>(QStringLiteral("geoMapScene"));
                         QVERIFY2(scene, "GeoScene not found");
-                        auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY2(positionTracker, "MapPositionTracker not found");
                         const auto placeVehicleAt = [geoMap, cam, scene](const QPointF& screenPoint) {
                             const auto vehicleCoordinate = geoMap->property("_trackedVehicleCoordinate").value<QGeoCoordinate>();
                             cam->setCenter(scene->centerForCoordinateAtScreenPoint(vehicleCoordinate, screenPoint));
@@ -39,9 +37,8 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
                         QVERIFY2(bottomRightRow, "Bottom right instrument row not visible");
                         QTRY_VERIFY_WITH_TIMEOUT(bottomRightRow->width() > 0 && bottomRightRow->height() > 0, TestTimeout::mediumMs());
 
-                        // The one-shot centering on the first vehicle position would also move the map
-                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
-
+                        auto* const positionTracker = waitForMapVehiclePosition(geoMap);
+                        QVERIFY(positionTracker);
                         QSignalSpy recenterSpy(positionTracker, &MapPositionTracker::recenterVehicleTo);
                         placeVehicleAt(QPointF(mapItem->width() / 2, mapItem->height() / 2));
                         QVERIFY_NO_SIGNAL_WAIT(recenterSpy, TestTimeout::shortMs());

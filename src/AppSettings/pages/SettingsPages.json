@@ -105,7 +105,7 @@
             "name": "Mock Link",
             "qml": "MockLink.qml",
             "icon": "qrc:/InstrumentValueIcons/drone.svg",
-            "visible": "ScreenTools.isDebug"
+            "visible": "QGroundControl.mockLinkAvailable"
         },
         {
             "name": "Debug",

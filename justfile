@@ -28,8 +28,8 @@ qt_dir := env_var_or_default("QT_DIR", "")
 qt_root_arg := if qt_dir == "" { "" } else { "--qt-root \"" + qt_dir + "\"" }
 qt_dir_display := if qt_dir == "" { env_var_or_default("QT_ROOT_DIR", "auto-detected") } else { qt_dir }
 build_type := env_var_or_default("BUILD_TYPE", "Debug")
-build_dir := "build"
 build_preset := if build_type == "Debug" { "default" } else if build_type == "Release" { "default-release" } else if build_type == "RelWithDebInfo" { "default-relwithdebinfo" } else { "default-minsizerel" }
+build_dir := if build_preset == "default" { "build" } else { "build" / build_preset }
 android_preset := if build_type == "Release" { "Android" } else { "Android-debug" }
 # Use all cores by default; override with JOBS=N.
 jobs := env_var_or_default("JOBS", num_cpus())
@@ -100,8 +100,17 @@ setup: deps qt configure build
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Run application tests (matches CI label filters; override with `LABELS=... EXCLUDE=... JOBS=N just test`)
-test labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"):
-    {{ build_tool }} ctest --preset default --build-config {{ build_type }} --parallel {{ test_slots }} --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
+test labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"): (_ctest "default" build_dir build_type labels exclude)
+
+# Configure, build and test the optimized build CI tests, in build/Linux-release-tests (takes the arguments of `test`)
+[linux]
+test-release labels=env_var_or_default("LABELS", "Unit|Integration") exclude=env_var_or_default("EXCLUDE", "Flaky|Network"): && (_ctest "Linux-release-tests" "build/Linux-release-tests" "Release" labels exclude)
+    {{ build_tool }} python ./tools/configure.py --preset Linux-release-tests {{ qt_root_arg }}
+    {{ build_tool }} cmake --build --preset Linux-release-tests --parallel {{ jobs }}
+
+_ctest preset dir config labels exclude:
+    {{ build_tool }} cmake -DCOST_FILE={{ dir }}/Testing/Temporary/QGCTestCosts-{{ config }}.txt -P cmake/RecentTestCosts.cmake
+    {{ build_tool }} ctest --preset {{ preset }} --test-dir {{ dir }} --build-config {{ config }} --parallel {{ test_slots }} --overwrite CostDataFile=Testing/Temporary/QGCTestCosts-{{ config }}.txt --no-tests=error -L "{{ labels }}" -LE "{{ exclude }}"
 
 # Run many copies of one test suite at once to surface races (e.g. `just stress PlanGeoMapUITest --rounds 8`)
 stress NAME *ARGS:

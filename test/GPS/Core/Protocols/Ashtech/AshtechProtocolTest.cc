@@ -520,4 +520,4 @@ void AshtechProtocolTest::_fixedBaseCheck()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AshtechProtocolTest)
+UT_REGISTER_TEST(AshtechProtocolTest)

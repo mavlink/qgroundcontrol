@@ -90,7 +90,7 @@ void PX4BatteryControllerTest::_unansweredParamNotRequestedAgain()
 
     // A reconnected vehicle is asked again
     _disconnectMockLink();
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(waitForInitialConnect());
     QVERIFY(waitForParametersReady());
     PX4BatteryController controller;

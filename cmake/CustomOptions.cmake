@@ -69,6 +69,15 @@ else()
 endif()
 option(QGC_BUILD_TESTING "Enable unit tests" ${_qgc_debug_build})
 option(QGC_BUILD_PORTABLE_TESTS "Build standalone portable utility tests" OFF)
+# The tests need it. Off by default for multi-config generators, whose Release configuration would ship it.
+include(CMakeDependentOption)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_qgc_mocklink_default ON)
+else()
+    set(_qgc_mocklink_default OFF)
+endif()
+cmake_dependent_option(QGC_ENABLE_MOCKLINK "Build MockLink, the simulated vehicle" ${_qgc_mocklink_default} "NOT QGC_BUILD_TESTING" ON)
+unset(_qgc_mocklink_default)
 option(QGC_DEBUG_QML "Enable QML debugging/profiling" ${_qgc_debug_build})
 option(QT_QML_NO_CACHEGEN "Skip qmlcachegen (faster Debug builds, slower QML startup)" ${_qgc_debug_build})
 option(QGC_ENABLE_COVERAGE "Enable code coverage instrumentation" OFF)
@@ -112,12 +121,12 @@ set(GStreamer_ROOT_DIR
 
 # Coverage thresholds
 set(QGC_COVERAGE_LINE_THRESHOLD
-    30
-    CACHE STRING "Minimum line coverage percentage"
+    70
+    CACHE STRING "Minimum line coverage percentage of src/"
 )
 set(QGC_COVERAGE_BRANCH_THRESHOLD
-    20
-    CACHE STRING "Minimum branch coverage percentage"
+    35
+    CACHE STRING "Minimum branch coverage percentage of src/"
 )
 
 # Valgrind options

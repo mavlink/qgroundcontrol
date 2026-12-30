@@ -2,6 +2,7 @@
 
 #include <QtTest/QSignalSpy>
 
+#include "ManualScheduler.h"
 #include "StreamSupervisor.h"
 
 namespace {
@@ -18,12 +19,26 @@ qint64 failSec(StreamSupervisor& supervisor)
 
 void StreamSupervisorTest::_testBackoffSequence()
 {
-    StreamSupervisor supervisor;
+    ManualScheduler scheduler;
+    StreamSupervisor supervisor(nullptr, StreamSupervisor::kDefaultBackoff, &scheduler);
+    QSignalSpy due(&supervisor, &StreamSupervisor::reconnectDue);
     for (const qint64 expectedSec : {1, 2, 4, 8, 16, 30, 30}) {
         supervisor.sessionStarted();
         QCOMPARE(failSec(supervisor), expectedSec);
+        QVERIFY(scheduler.advanceBy(std::chrono::seconds(expectedSec) - 1ms));
+        QVERIFY(due.isEmpty());
+        QVERIFY(supervisor.reconnectPending());
+        QVERIFY(scheduler.advanceBy(1ms));
+        QCOMPARE(due.count(), 1);
+        QVERIFY(!supervisor.reconnectPending());
+        due.clear();
     }
     QCOMPARE(supervisor.reconnectAttempts(), 7);
+
+    (void) failSec(supervisor);
+    supervisor.stop();
+    QVERIFY(scheduler.advanceBy(30s));
+    QVERIFY(due.isEmpty());
 }
 
 void StreamSupervisorTest::_testBackoffRestartsAfterRecovery()
@@ -43,13 +58,15 @@ void StreamSupervisorTest::_testBackoffRestartsAfterRecovery()
 
 void StreamSupervisorTest::_testStartOverResetsBackoffAndReconnects()
 {
-    StreamSupervisor supervisor;
+    ManualScheduler scheduler;
+    StreamSupervisor supervisor(nullptr, StreamSupervisor::kDefaultBackoff, &scheduler);
     for (int session = 0; session < 3; ++session) {
         supervisor.sessionStarted();
         supervisor.sessionStreaming();
-        // A session counts once, however often it reports streaming.
+        QVERIFY(scheduler.advanceBy(1250ms));
+        // A repeated streaming notification must not restart the session clock.
         supervisor.sessionStreaming();
-        QVERIFY(supervisor.uptime() >= 0ms);
+        QCOMPARE(supervisor.uptime(), 1250ms);
         (void) failSec(supervisor);
         QCOMPARE(supervisor.uptime(), 0ms);
     }
@@ -150,12 +167,6 @@ void StreamSupervisorTest::_testReconnectDue()
     QCOMPARE(outcome.reconnectDelay, 10ms);
     QVERIFY(due.wait(TestTimeout::shortMs()));
     QCOMPARE(due.count(), 1);
-
-    // Stopping drops a pending reconnect.
-    (void) supervisor.sessionFailed(QStringLiteral("failed"), StreamSupervisor::Failure::Transient,
-                                    /*autoReconnect=*/true);
-    supervisor.stop();
-    QVERIFY(!due.wait(100));
 }
 
 void StreamSupervisorTest::_testReconnectNow()
@@ -186,4 +197,4 @@ void StreamSupervisorTest::_testReconnectNow()
     QVERIFY(supervisor.halted());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(StreamSupervisorTest)
+UT_REGISTER_TEST(StreamSupervisorTest)

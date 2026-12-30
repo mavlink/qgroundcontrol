@@ -17,6 +17,8 @@
 #include "LogReplayLink.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MockConfiguration.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "NTRIP/Support/NTRIPTestBase.h"
 #include "NTRIPVehicleGgaSource.h"

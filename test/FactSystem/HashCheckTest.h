@@ -9,15 +9,11 @@ class HashCheckTest : public VehicleTestManualConnect
     Q_OBJECT
 
 private slots:
-    void cleanup() override;
-
     void _hashCheckMatrix_data();
     void _hashCheckMatrix();
 
 private:
     void _deleteCacheFiles();
-    void _connectAndWaitForParams();
-    void _disconnectAndSettle();
     MockLink* _startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
     MockLink* _startPX4MockLinkHighLatency();
 };

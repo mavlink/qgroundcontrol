@@ -100,4 +100,4 @@ void MAVLinkMessageFieldTest::_labelFormatTest()
     QCOMPARE(field.label(), expected);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkMessageFieldTest)
+UT_REGISTER_TEST(MAVLinkMessageFieldTest)

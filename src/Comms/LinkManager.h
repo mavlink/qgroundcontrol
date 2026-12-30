@@ -7,6 +7,7 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QList>
 #include <QtCore/QStringList>
+#include <QtCore/QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
@@ -158,6 +159,7 @@ private:
     QGCMutex _linksMutex;                 ///< Protects _rgLinks access from multiple threads
     QList<SharedLinkInterfacePtr> _rgLinks QGC_GUARDED_BY(_linksMutex);
     QList<SharedLinkConfigurationPtr> _rgLinkConfigs;
+    QList<QVariantMap> _unavailableLinkSettings;
 
     static constexpr const char* _defaultUDPLinkName = "UDP Link (AutoConnect)";
     static constexpr const char* _mavlinkForwardingLinkName = "MAVLink Forwarding Link";

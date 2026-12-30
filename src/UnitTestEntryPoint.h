@@ -11,18 +11,19 @@
 namespace QGCUnitTest {
 
 /// Sets a test run apart from the regular application and the desktop: its own settings and cache locations, no window
-/// system, no input method. Does nothing unless args ask for tests. Call it before anything reads settings or paths.
+/// system, no input method. Warnings logged from here to the first test fail the run. Does nothing unless args ask for
+/// tests. Call it before anything reads settings or paths.
 void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args);
 
-/// Only explicitly named suites that all opt in can run without QGCApplication.
+/// Discovery needs only the registry. To run without QGCApplication, every named suite must opt in.
 bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args);
 
-/// Run the selected suites with a bare QCoreApplication.
+/// List or run the selected suites with a bare QCoreApplication.
 int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args);
 
 /// Handle all test-related command line options (--list-tests, --unittest, etc.)
 /// @param args Parsed command line arguments
-/// @return 0 on success, negative number indicating failure count
+/// @return The exit code of the process, EXIT_SUCCESS or EXIT_FAILURE
 int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args);
 
 }  // namespace QGCUnitTest

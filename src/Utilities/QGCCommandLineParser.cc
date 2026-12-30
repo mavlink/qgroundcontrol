@@ -159,8 +159,8 @@ CommandLineParseResult parseCommandLine()
 
 #ifdef QGC_UNITTEST_BUILD
     // --- Test options (only in test builds) ---
-    const QCommandLineOption unittestOpt(
-        QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests (optional filter value)."), QCoreApplication::translate("main", "filter"));
+    const QCommandLineOption unittestOpt(QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests: all, or one suite, suite::function or suite::function:row."),
+                                         QCoreApplication::translate("main", "test"));
     (void) parser.addOption(unittestOpt);
 
     const QCommandLineOption unittestStressOpt(
@@ -362,9 +362,9 @@ CommandLineParseResult parseCommandLine()
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
-        if (out.unitTests.size() != 1) {
+        if ((out.unitTests.size() != 1) || out.unitTests.first().contains(QLatin1StringView("::"))) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString = QCoreApplication::translate("main", "--unittest-shard requires exactly one --unittest:<name>.");
+            out.errorString = QCoreApplication::translate("main", "--unittest-shard requires exactly one --unittest:<suite>.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }

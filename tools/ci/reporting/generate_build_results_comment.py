@@ -34,6 +34,7 @@ from common.analysis_diagnostics import (
     load_unique_warnings,
 )
 from common.coverage_summary import (
+    COVERAGE_PREFIX,
     CoverageSummary,
     CoverageSummaryError,
     read_gcovr_summary,
@@ -79,8 +80,6 @@ SLOW_WARN_MIN_SECONDS = 3.0
 SLOW_TOGETHER_COUNT = 10
 # add_qgc_test() names the CTest entries of a sharded test Name.1, Name.2, ...
 _SHARD_SUFFIX = re.compile(r"\.\d+$")
-# Coverage covers the application only; Codecov also ignores test/.
-COVERAGE_PREFIX = "src/"
 
 STATE_LABELS = {
     "success": "✅ Passed",
@@ -462,7 +461,7 @@ def _read_coverage(path: Path) -> CoverageSummary | None:
     if not path.is_file():
         return None
     try:
-        summary = read_gcovr_summary(path, path_prefix=COVERAGE_PREFIX)
+        summary = read_gcovr_summary(path)
     except CoverageSummaryError:
         logger.warning("Failed to parse coverage from %s", path, exc_info=True)
         return None

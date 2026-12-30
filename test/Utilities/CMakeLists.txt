@@ -32,10 +32,11 @@ qt_add_resources(
 )
 
 add_qgc_test_suites(
-    DataRateTrackerTest
-    QGCCommandLineParserTest
-    QGCMathTest
-    QGCVersionCheckTest
-    SecureMemoryTest
+    LIGHTWEIGHT
+        DataRateTrackerTest
+        QGCCommandLineParserTest
+        QGCMathTest
+        QGCVersionCheckTest
+        SecureMemoryTest
     LABELS Unit Utilities
 )

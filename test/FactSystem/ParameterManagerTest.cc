@@ -4,18 +4,18 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
-#include <memory>
+#include <optional>
 
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtCore/QVersionNumber>
 #include <QtTest/QSignalSpy>
 
 #include "BulkRefreshJob.h"
 #include "Fixtures/FileFixtures.h"
 #include "Fixtures/ProcessFixtures.h"
+#include "Fixtures/VehicleTime.h"
 #include "LogManager.h"
 #include "MAVLinkLib.h"
 #include "MockLinkFTP.h"
@@ -32,29 +32,13 @@ void ParameterManagerTest::_ignoreParamResponseTimeouts()
     ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("Timeout \".*WaitForParamResponseState\""));
 }
 
-void ParameterManagerTest::_timeRequestsByHand(Vehicle* vehicle)
+void ParameterManagerTest::_expireAckTimeout(ManualScheduler& clock, uint32_t requestMessageId, int receivedCount)
 {
-    QVERIFY(vehicle);
-    if (!_scheduler) {
-        _scheduler = std::make_unique<ManualScheduler>();
-    }
-    vehicle->parameterManager()->setScheduler(_scheduler.get());
-}
-
-void ParameterManagerTest::_timeNextVehicleByHand()
-{
-    _vehicleAddedConnection =
-        connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, [this](Vehicle* vehicle) { _timeRequestsByHand(vehicle); }, Qt::SingleShotConnection);
-}
-
-void ParameterManagerTest::_expireAckTimeout(uint32_t requestMessageId, int receivedCount)
-{
-    QVERIFY(_scheduler);
     QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(requestMessageId), receivedCount, TestTimeout::mediumMs());
     // The timeout of the attempt runs on the scheduler of the test, and not by itself. One ack timeout and no more:
     // the timeout of the attempt that follows is not to expire with it.
-    QCOMPARE_GT(_scheduler->pendingCount(), 0);
-    QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(ParameterManager::kWaitForParamValueAckMs)));
+    QCOMPARE_GT(clock.pendingCount(), 0);
+    QVERIFY(clock.advanceBy(std::chrono::milliseconds(ParameterManager::kWaitForParamValueAckMs)));
 }
 
 void ParameterManagerTest::_expectIndexLoadFailureWarning()
@@ -84,89 +68,74 @@ int ParameterManagerTest::_readCountForComponent(const QList<QPair<int, int>>& r
     return static_cast<int>(std::count_if(readLog.cbegin(), readLog.cend(), [componentId](const QPair<int, int>& entry) { return entry.first == componentId; }));
 }
 
-bool ParameterManagerTest::_waitForAppMessage(const QRegularExpression& pattern)
+void ParameterManagerTest::_finishIndexRetries(ManualScheduler& clock)
 {
-    return UnitTest::waitForCondition(
-        [&pattern]() {
-            const auto messages = LogManager::capturedMessages();
-            return std::any_of(messages.cbegin(), messages.cend(), [&pattern](const LogEntry& entry) {
-                return (entry.category == QLatin1String("API.QGCApplication.AppMessage")) && pattern.match(entry.message).hasMatch();
-            });
-        },
-        TestTimeout::longMs(), QStringLiteral("app message"));
-}
+    // The worker sends the list in batches. Deliver the last batch before treating any index as missing.
+    QVERIFY(waitForCondition([this] { return !_mockLink->paramRequestListTargetLog().isEmpty() && !_mockLink->transferInProgress(MockLink::Transfer::ParameterList); },
+                             TestTimeout::mediumMs(), u"parameter list sent"));
+    TestFixtures::deliverPendingMessages(*_mockLink);
+    QCOMPARE(clock.pendingCount(), 1);
 
-void ParameterManagerTest::cleanup()
-{
-    // Some tests create MockLink directly (not via _connectMockLink), so we need special handling.
-    // For those cases, disconnect directly and wait for cleanup before calling base class.
-    if (_mockLink && MultiVehicleManager::instance()->activeVehicle()) {
-        _mockLink->disconnect();
-        _mockLink = nullptr;
-        QSignalSpy spy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-        if (!UnitTest::waitForSignal(spy, TestTimeout::mediumMs(), QStringLiteral("activeVehicleChanged"))) {
-            qWarning() << "ParameterManagerTest::cleanup: timeout waiting for vehicle disconnect";
-        }
+    // One final deadline after the last read lets the manager give up on an unanswered index.
+    for (int round = 0; clock.pendingCount() > 0; ++round) {
+        QCOMPARE_LE(round, ParameterManager::kMaxInitialLoadRetrySingleParam);
+        QVERIFY(clock.advanceToNext(TestTimeout::mediumDuration()));
+        TestFixtures::deliverPendingMessages(*_mockLink);
     }
-    VehicleTestManualConnect::cleanup();
-    disconnect(_vehicleAddedConnection);
-    _scheduler.reset();
 }
 
-/// Test failure modes which should still lead to param load success
-void ParameterManagerTest::_noFailureWorker(MockConfiguration::FailureMode_t failureMode)
+void ParameterManagerTest::_parameterLoadSucceeds_data()
 {
-    QVERIFY2(!_mockLink, "MockLink already connected");
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-    // Spy from vehicle creation: a fast load can complete before the vehicle becomes active
+    QTest::addColumn<bool>("missingIndex");
+
+    QTest::newRow("normal load") << false;
+    QTest::newRow("one successful retry") << true;
+}
+
+void ParameterManagerTest::_parameterLoadSucceeds()
+{
+    QFETCH(bool, missingIndex);
+
+    // A fast load can complete before the vehicle becomes active.
+    auto* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    std::unique_ptr<QSignalSpy> spyProgress;
-    const QMetaObject::Connection vehicleAddedConnection = connect(vehicleMgr, &MultiVehicleManager::vehicleAdded, this, [&spyProgress](Vehicle* addedVehicle) {
-        spyProgress = std::make_unique<QSignalSpy>(addedVehicle->parameterManager(), &ParameterManager::loadProgressChanged);
-    });
-    const auto disconnectVehicleAdded = qScopeGuard([vehicleAddedConnection] { disconnect(vehicleAddedConnection); });
-    _mockLink = MockLink::startPX4MockLink(MockConfiguration::OptionNone, failureMode);
-    // Wait for the Vehicle to get created
+    std::optional<QSignalSpy> spyProgress;
+    const QObject context;
+    connect(
+        vehicleMgr, &MultiVehicleManager::vehicleAdded, &context,
+        [&spyProgress](Vehicle* vehicle) {
+            QVERIFY(vehicle);
+            spyProgress.emplace(vehicle->parameterManager(), &ParameterManager::loadProgressChanged);
+        },
+        Qt::SingleShotConnection);
+
+    if (missingIndex) {
+        auto& clock = useManualClock(ClockTarget::Parameters);
+        QVERIFY(_connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnInitialRequest));
+        QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+        QCOMPARE(_mockLink->paramRequestReadIndexLog().count(), 1);
+        QVERIFY(_vehicle->parameterManager()->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("COM_FLTMODE6")));
+    } else {
+        QVERIFY_NO_FAILURE(_connectMockLink());
+    }
+
     QVERIFY_SIGNAL_COUNT_WAIT(spyVehicle, 1, TestTimeout::mediumMs());
     QCOMPARE(spyVehicle.count(), 1);
-    QList<QVariant> arguments = spyVehicle.takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QCOMPARE(arguments.at(0).toBool(), true);
-    Vehicle* vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
+    QVERIFY(spyVehicle.first().at(0).toBool());
     QVERIFY(spyProgress);
-    // We should get progress bar updates during load
     QVERIFY_SIGNAL_COUNT_WAIT(*spyProgress, 1, TestTimeout::mediumMs());
-    arguments = spyProgress->takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QVERIFY(arguments.at(0).toFloat() > 0.0f);
-    // When param load is complete we get the param ready signal
+    QVERIFY(spyProgress->first().at(0).toFloat() > 0.0f);
     QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::longMs());
-    arguments = spyParamsReady.takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QCOMPARE(arguments.at(0).toBool(), true);
-    // Progress should have been set back to 0
-    arguments = spyProgress->takeLast();
-    QCOMPARE(arguments.count(), 1);
-    QCOMPARE(arguments.at(0).toFloat(), 0.0f);
-}
-
-void ParameterManagerTest::_noFailure()
-{
-    _noFailureWorker(MockConfiguration::FailNone);
-}
-
-void ParameterManagerTest::_requestListMissingParamSuccess()
-{
-    _noFailureWorker(MockConfiguration::FailMissingParamOnInitialRequest);
+    QVERIFY(spyParamsReady.first().at(0).toBool());
+    QVERIFY(!_vehicle->parameterManager()->missingParameters());
+    QCOMPARE(spyProgress->last().at(0).toFloat(), 0.0f);
 }
 
 // Test no response to param_request_list
 void ParameterManagerTest::_requestListNoResponse()
 {
-    _timeNextVehicleByHand();
+    auto& clock = useManualClock(ClockTarget::Parameters);
     Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailParamNoResponseToRequestList);
     QVERIFY(vehicle);
     MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
@@ -175,18 +144,9 @@ void ParameterManagerTest::_requestListNoResponse()
     QSignalSpy spyRequestFailed(vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
     expectAppMessage(QRegularExpression("did not respond to request for parameters"));
     expectLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("did not respond to request for parameters"));
-    // ParameterManager sends the request again each time it is left unanswered, and gives up after its retries
-    // without any progress bar updates or a parameter ready signal.
-    int requestsSent = 0;
-    while (spyRequestFailed.isEmpty()) {
-        requestsSent++;
-        QCOMPARE_LE(requestsSent, ParameterManager::kMaxInitialRequestListRetry + 1);
-        QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), requestsSent, TestTimeout::mediumMs());
-        QCOMPARE_GT(_scheduler->pendingCount(), 0);
-        QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs)));
-    }
-    // The download of the parameter file, which this vehicle refuses at once, was the first attempt
-    QCOMPARE(requestsSent, ParameterManager::kMaxInitialRequestListRetry);
+    QVERIFY(TestFixtures::expireParameterListRequests(clock, *_mockLink));
+    QCOMPARE(spyRequestFailed.count(), 1);
+    QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), ParameterManager::kMaxInitialRequestListRetry);
     QCOMPARE(spyProgress.count(), 0);
     QCOMPARE(spyParamsReady.count(), 0);
     verifyExpectedLogMessage();
@@ -197,7 +157,7 @@ void ParameterManagerTest::_requestListNoResponse()
 // PARAM_REQUEST_LIST. One of them is not the answer: taken for it, it ended the wait for the list.
 void ParameterManagerTest::_unrequestedParamBeforeListResponseIsDisregarded()
 {
-    _timeNextVehicleByHand();
+    auto& clock = useManualClock(ClockTarget::Parameters);
     Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailParamNoResponseToRequestList);
     QVERIFY(vehicle);
     ParameterManager* const paramManager = vehicle->parameterManager();
@@ -221,104 +181,100 @@ void ParameterManagerTest::_unrequestedParamBeforeListResponseIsDisregarded()
     QVERIFY(!paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QString::fromLatin1(paramName)));
 
     // The list is still waited for, and requested again when it does not come
-    QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs)));
+    QVERIFY(clock.advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs)));
     QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), 2, TestTimeout::mediumMs());
 }
 
-// MockLink will fail to send a param on initial request, it will also fail to send it on subsequent
-// param_read requests. The packed file is disabled so the stream path is exercised.
-// The initial-load re-read loop is the only retry authority: exactly one PARAM_REQUEST_READ per retry cycle,
-// and no PARAM_REQUEST_READ state machine timeouts.
+// An index that never arrives exhausts its retries on both initial load and refresh. No final PARAM_VALUE
+// arrives to clear the progress bar, so the timeout has to clear it.
 void ParameterManagerTest::_requestListMissingParamFail()
 {
+    auto& clock = useManualClock(ClockTarget::Parameters);
     Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnAllRequests);
     QVERIFY(vehicle);
-    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    QSignalSpy spyProgress(vehicle->parameterManager(), &ParameterManager::loadProgressChanged);
-    // We will get progress bar updates, since it will fail after getting partially through the request
-    QVERIFY_SIGNAL_WAIT(spyProgress, TestTimeout::mediumMs());
-    QList<QVariant> arguments = spyProgress.takeFirst();
-    QCOMPARE(arguments.count(), 1);
-    QVERIFY(arguments.at(0).toFloat() > 0.0f);
+    auto* const paramManager = vehicle->parameterManager();
+    QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
+    QSignalSpy spyProgress(paramManager, &ParameterManager::loadProgressChanged);
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from vehicle"));
     _expectIndexLoadFailureWarning();
-    // We should get a parameters ready signal, but Vehicle should indicate missing params
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
-    QCOMPARE(vehicle->parameterManager()->missingParameters(), true);
-    QCOMPARE(_mockLink->paramRequestReadIndexLog().count(), ParameterManager::kMaxInitialLoadRetrySingleParam);
-    verifyExpectedLogMessage();
-    verifyExpectedLogMessage();
+
+    for (int load = 1; load <= 2; ++load) {
+        if (load == 2) {
+            spyProgress.clear();
+            paramManager->refreshAllParameters();
+        }
+        QVERIFY_SIGNAL_COUNT_WAIT(spyProgress, 1, TestTimeout::mediumMs());
+        QVERIFY(spyProgress.first().at(0).toFloat() > 0.0f);
+        QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+        QCOMPARE(_mockLink->paramRequestReadIndexLog().count(), load * ParameterManager::kMaxInitialLoadRetrySingleParam);
+        QCOMPARE(paramManager->loadProgress(), 0.0);
+        QCOMPARE(spyProgress.last().at(0).toFloat(), 0.0f);
+        if (load == 1) {
+            QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::mediumMs());
+            QVERIFY(paramManager->missingParameters());
+            verifyExpectedLogMessage();
+            verifyExpectedLogMessage();
+        }
+    }
 }
 
-// The autopilot serves all its params but a second component (simulated DroneCAN node) never serves one of
-// its params. Only default component failures may block the UI, so missingParameters must stay false.
-void ParameterManagerTest::_requestListMissingParamNonDefaultComponentFail()
+void ParameterManagerTest::_requestListNonDefaultComponentFailure_data()
 {
-    Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnAllRequestsNonDefaultComponent);
-    QVERIFY(vehicle);
-    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from component"));
-    _expectIndexLoadFailureWarning();
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
-    QCOMPARE(vehicle->parameterManager()->missingParameters(), false);
-    QVERIFY(_waitForAppMessage(QRegularExpression("from component")));
-    // A single dead index is below the unresponsive-component threshold: per-index retries only
-    QCOMPARE(_readCountForComponent(_mockLink->paramRequestReadIndexLog(), 125), ParameterManager::kMaxInitialLoadRetrySingleParam);
-    verifyExpectedLogMessage();
-    verifyExpectedLogMessage();
+    QTest::addColumn<bool>("unresponsive");
+
+    QTest::newRow("one missing index") << false;
+    QTest::newRow("silent component") << true;
 }
 
-// The second component streams 2 of its 14 params and never answers a read. Once enough re-reads are in flight
-// and it stays silent for consecutive cycles it must be given up on as a whole, not one index at a time.
-void ParameterManagerTest::_requestListNonDefaultComponentDead()
+void ParameterManagerTest::_requestListNonDefaultComponentFailure()
 {
-    Vehicle* vehicle = _connectAndWaitForVehicle(MockConfiguration::FailNonDefaultComponentDead);
+    QFETCH(bool, unresponsive);
+
+    auto& clock = useManualClock(ClockTarget::Parameters);
+    const auto failure = unresponsive ? MockConfiguration::FailNonDefaultComponentDead : MockConfiguration::FailMissingParamOnAllRequestsNonDefaultComponent;
+    Vehicle* const vehicle = _connectAndWaitForVehicle(failure);
     QVERIFY(vehicle);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    expectLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("unresponsive"));
+    QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
+    if (unresponsive) {
+        expectLogMessage("FactSystem.ParameterManager", QtWarningMsg, QRegularExpression("unresponsive"));
+    }
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from component"));
     _expectIndexLoadFailureWarning();
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
-    QCOMPARE(vehicle->parameterManager()->missingParameters(), false);
-    QVERIFY(_waitForAppMessage(QRegularExpression("from component")));
+
+    // The autopilot alone gates readiness. A background component can fail later without blocking the UI.
+    QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::mediumMs());
+    QVERIFY(!vehicle->parameterManager()->missingParameters());
+    QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+    QVERIFY(!vehicle->parameterManager()->missingParameters());
     const int readCount = _readCountForComponent(_mockLink->paramRequestReadIndexLog(), 125);
-    QVERIFY2(readCount <= ParameterManager::kUnresponsiveSilentCycles * ParameterManager::kIndexBatchMaxOutstanding,
-             qPrintable(QStringLiteral("%1 reads sent to dead component").arg(readCount)));
+    if (unresponsive) {
+        QCOMPARE_GE(readCount, ParameterManager::kUnresponsiveMinOutstanding);
+        QCOMPARE_LE(readCount, ParameterManager::kUnresponsiveSilentCycles * ParameterManager::kIndexBatchMaxOutstanding);
+        verifyExpectedLogMessage();
+    } else {
+        QCOMPARE(readCount, ParameterManager::kMaxInitialLoadRetrySingleParam);
+    }
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
-    verifyExpectedLogMessage();
-}
-
-// Same component, but it answers the second read of every param. A lossy component must not be declared
-// unresponsive: every param loads, no failure message.
-void ParameterManagerTest::_requestListNonDefaultComponentLossy()
-{
-    Vehicle* vehicle = _connectAndWaitForVehicle(MockConfiguration::FailNonDefaultComponentLossy);
-    QVERIFY(vehicle);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
-    QCOMPARE(vehicle->parameterManager()->missingParameters(), false);
-    QTRY_COMPARE_WITH_TIMEOUT(vehicle->parameterManager()->parameterNames(125).count(), 14, TestTimeout::longMs());
 }
 
 // Ready is gated on the autopilot alone. The second component streamed first (MAV_COMP_ID_ALL) and is still
 // re-reading its lost params when the autopilot finishes; it must not hold the UI and must keep loading afterwards.
 void ParameterManagerTest::_requestListNonDefaultComponentDoesNotGateReady()
 {
+    auto& clock = useManualClock(ClockTarget::Parameters);
     Vehicle* vehicle = _connectAndWaitForVehicle(MockConfiguration::FailNonDefaultComponentLossy);
     QVERIFY(vehicle);
     MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
+    QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::mediumMs());
+    QVERIFY(!vehicle->parameterManager()->missingParameters());
     QCOMPARE(_readCountForComponent(_mockLink->paramRequestReadIndexLog(), 125), 0);
     QVERIFY(vehicle->parameterManager()->parameterNames(125).count() < 14);
     // The bar is initial-load UI; the background load of the second component must not bring it back
     QSignalSpy spyProgress(vehicle->parameterManager(), &ParameterManager::loadProgressChanged);
-    QTRY_COMPARE_WITH_TIMEOUT(vehicle->parameterManager()->parameterNames(125).count(), 14, TestTimeout::longMs());
+    QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+    QCOMPARE(vehicle->parameterManager()->parameterNames(125).count(), 14);
     QCOMPARE(vehicle->parameterManager()->missingParameters(), false);
     QCOMPARE(spyProgress.count(), 0);
 }
@@ -328,11 +284,12 @@ void ParameterManagerTest::_requestListNonDefaultComponentDoesNotGateReady()
 // the stream path.
 void ParameterManagerTest::_refreshAllViaFtpKeepsProgressDownForBackgroundComponent()
 {
-    QVERIFY_NO_FAILURE(
-        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle));
+    QVERIFY_NO_FAILURE(QVERIFY_NO_FAILURE(
+        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionNone, MockConfiguration::FailNonDefaultComponentLossy); }, WaitFor::Vehicle)));
     QVERIFY(waitForParametersReady());
     ParameterManager* const paramManager = _vehicle->parameterManager();
 
+    auto& clock = useManualClock(ClockTarget::Parameters);
     // Initial load went via FTP, which only covers the autopilot. Kick 125 into a slow lossy stream load.
     paramManager->refreshAllParameters(125);
     QTRY_VERIFY_WITH_TIMEOUT(paramManager->parameterNames(125).count() >= 2, TestTimeout::mediumMs());
@@ -352,33 +309,10 @@ void ParameterManagerTest::_refreshAllViaFtpKeepsProgressDownForBackgroundCompon
     const int readsAtFtpDone = _readCountForComponent(_mockLink->paramRequestReadIndexLog(), 125);
 
     // 125 must still be re-reading after the FTP parse, and none of that may bring the bar back
-    QTRY_COMPARE_WITH_TIMEOUT(paramManager->parameterNames(125).count(), 14, TestTimeout::longMs());
+    QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+    QCOMPARE(paramManager->parameterNames(125).count(), 14);
     QVERIFY(_readCountForComponent(_mockLink->paramRequestReadIndexLog(), 125) > readsAtFtpDone);
     QCOMPARE(spyProgress.count(), firstZeroIndex() + 1);
-}
-
-// A post-ready stream refresh whose last missing index is given up on gets no further PARAM_VALUE. The bar must
-// still return to 0 off the timeout path rather than staying stuck at the last streamed value.
-void ParameterManagerTest::_refreshAllViaStreamClearsProgressAfterGiveUp()
-{
-    Vehicle* vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamOnAllRequests);
-    QVERIFY(vehicle);
-    MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
-    QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-    expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from vehicle"));
-    _expectIndexLoadFailureWarning();
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
-    verifyExpectedLogMessage();
-    verifyExpectedLogMessage();
-    ParameterManager* const paramManager = vehicle->parameterManager();
-    QVERIFY(paramManager);
-    QCOMPARE(paramManager->loadProgress(), 0.0);
-
-    QSignalSpy spyProgress(paramManager, &ParameterManager::loadProgressChanged);
-    paramManager->refreshAllParameters();
-    QTRY_VERIFY_WITH_TIMEOUT(spyProgress.count() > 0 && spyProgress.first().at(0).toFloat() > 0.0f, TestTimeout::mediumMs());
-    QTRY_COMPARE_WITH_TIMEOUT(paramManager->loadProgress(), 0.0, TestTimeout::longMs());
-    QCOMPARE(spyProgress.last().at(0).toFloat(), 0.0f);
 }
 
 // Both components are missing param index 1 after the initial stream. The autopilot's index 1 is dead, the second
@@ -386,13 +320,15 @@ void ParameterManagerTest::_refreshAllViaStreamClearsProgressAfterGiveUp()
 // index 1 must be requested in the first re-read cycle, not starved until the autopilot's index 1 is given up.
 void ParameterManagerTest::_requestListSharedIndexAcrossComponents()
 {
+    auto& clock = useManualClock(ClockTarget::Parameters);
     Vehicle* const vehicle = _connectAndWaitForVehicle(MockConfiguration::FailMissingParamSharedIndexAcrossComponents);
     QVERIFY(vehicle);
     MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
     QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     expectAppMessage(QRegularExpression("was unable to retrieve the full set of parameters from vehicle"));
     _expectIndexLoadFailureWarning();
-    QVERIFY_SIGNAL_WAIT(spyParamsReady, TestTimeout::longMs());
+    QVERIFY_NO_FAILURE(_finishIndexRetries(clock));
+    QVERIFY_SIGNAL_COUNT_WAIT(spyParamsReady, 1, TestTimeout::mediumMs());
     QCOMPARE(vehicle->parameterManager()->missingParameters(), true);
     QVERIFY(vehicle->parameterManager()->parameterExists(125, QStringLiteral("BATT_MONITOR")));
 
@@ -456,12 +392,12 @@ void ParameterManagerTest::_paramReadFirstAttemptNoResponseRetry()
 
     _ignoreParamResponseTimeouts();
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
-    _timeRequestsByHand(_vehicle);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     if (!timedByTest) {
         paramManager->setScheduler(nullptr);
     }
@@ -473,11 +409,11 @@ void ParameterManagerTest::_paramReadFirstAttemptNoResponseRetry()
     _mockLink->clearReceivedMavlinkMessageCounts();
     paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, fact->name());
     if (timedByTest) {
-        _expireAckTimeout(MAVLINK_MSG_ID_PARAM_REQUEST_READ, 1);
+        _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_REQUEST_READ, 1);
     } else {
         // The attempt ends by itself: the scheduler of the test has nothing of it to time
         QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_READ), 1, TestTimeout::mediumMs());
-        QCOMPARE(_scheduler->pendingCount(), 0);
+        QCOMPARE(clock.pendingCount(), 0);
     }
     QVERIFY_SIGNAL_COUNT_WAIT(paramReadSuccessSpy, 1, TestTimeout::mediumMs());
     QCOMPARE(paramReadSuccessSpy.count(), 1);
@@ -489,7 +425,7 @@ void ParameterManagerTest::_paramReadNoResponse()
 {
     _ignoreParamResponseTimeouts();
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -498,13 +434,13 @@ void ParameterManagerTest::_paramReadNoResponse()
     QVERIFY(fact);
     QSignalSpy vehicleUpdatedSpy(fact, &Fact::vehicleUpdated);
     QSignalSpy paramReadFailureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
-    _timeRequestsByHand(_vehicle);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);
     expectAppMessage(QRegularExpression("Parameter read failed"));
     _mockLink->clearReceivedMavlinkMessageCounts();
     paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, fact->name());
     for (int attempt = 1; attempt <= ParameterManager::kParamRequestReadRetryCount + 1; attempt++) {
-        _expireAckTimeout(MAVLINK_MSG_ID_PARAM_REQUEST_READ, attempt);
+        _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_REQUEST_READ, attempt);
     }
     // The read fails with its last timeout
     QCOMPARE(paramReadFailureSpy.count(), 1);
@@ -533,7 +469,7 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
         _ignoreParamResponseTimeouts();
     }
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -541,7 +477,9 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
     Fact* const fact = paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_V_CHARGED"));
     QVERIFY(fact);
     QVERIFY(paramManager->findChildren<QGCStateMachine*>().isEmpty());
-    _timeRequestsByHand(_vehicle);
+    QVERIFY(!paramManager->pendingUpdates());
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     _mockLink->clearReceivedMavlinkMessageCounts();
 
     if (write) {
@@ -556,16 +494,19 @@ void ParameterManagerTest::_requestStateMachineDeletedWhenFinished()
         paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, fact->name(), false /* notifyFailure */);
     }
     QVERIFY(!paramManager->findChildren<QGCStateMachine*>().isEmpty());
+    QVERIFY(paramManager->pendingUpdates());
     if (!vehicleResponds) {
         const uint32_t requestMessageId = write ? MAVLINK_MSG_ID_PARAM_SET : MAVLINK_MSG_ID_PARAM_REQUEST_READ;
         const int attempts = (write ? ParameterManager::kParamSetRetryCount : ParameterManager::kParamRequestReadRetryCount) + 1;
         for (int attempt = 1; attempt <= attempts; attempt++) {
-            _expireAckTimeout(requestMessageId, attempt);
+            _expireAckTimeout(clock, requestMessageId, attempt);
         }
     }
 
     // A failed write is followed by a refresh of the parameter, which runs a machine of its own
-    QVERIFY_TRUE_WAIT(paramManager->findChildren<QGCStateMachine*>().isEmpty(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(paramManager->findChildren<QGCStateMachine*>().isEmpty(), TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     if (write) {
         verifyExpectedLogMessage();
         if (!vehicleResponds) {
@@ -601,7 +542,7 @@ void ParameterManagerTest::_paramReadParamError()
     QFETCH(bool, notifyFailure);
 
     QVERIFY2(!_mockLink, "MockLink already connected");
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -634,7 +575,7 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
         ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
     }
     // Bring up a clean mock vehicle for each run
-    _connectMockLink(autopilot);
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     _mockLink->setParamSetFailureMode(failureMode);
@@ -642,7 +583,7 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
     QVERIFY(vehicleMgr);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
-    _timeRequestsByHand(_vehicle);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     // The attempts that the vehicle leaves unanswered
     int unansweredAttempts = 0;
     if (failureMode == MockLink::FailParamSetNoAck) {
@@ -689,7 +630,7 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
     fact->setRawValue(newValue);
     QCOMPARE(_vehicle->rebootRequired(), fact->vehicleRebootRequired());
     for (int attempt = 1; attempt <= unansweredAttempts; attempt++) {
-        _expireAckTimeout(MAVLINK_MSG_ID_PARAM_SET, attempt);
+        _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_SET, attempt);
     }
     // We should see pendingWrites go to true and then back to false
     bool sawPendingTrue = false;
@@ -780,7 +721,7 @@ void ParameterManagerTest::_rebootRequiredNotice()
     QFETCH(int, unsuppressCalls);
     QFETCH(bool, expectNotice);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -1009,18 +950,21 @@ UT_REGISTER_TEST(ParameterManagerTest)
 // Two exact param names — both should resolve and succeed on round 0.
 void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("BAT1_V_CHARGED"), QStringLiteral("BAT1_N_CELLS")});
-
-    const int maxWaitMs = ParameterManager::kWaitForParamValueAckMs * (ParameterManager::kParamRequestReadRetryCount + 1) + TestTimeout::shortMs();
-    QVERIFY_SIGNAL_COUNT_WAIT(successSpy, 2, maxWaitMs);
+    QVERIFY(paramManager->pendingUpdates());
+    QVERIFY_SIGNAL_COUNT_WAIT(updatesFinished, 1, TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
+    QCOMPARE(successSpy.count(), 2);
     QCOMPARE(failureSpy.count(), 0);
 
     QStringList succeededNames;
@@ -1036,7 +980,7 @@ void ParameterManagerTest::_bulkRefreshExactNamesAllSucceed()
 // A wildcard prefix "BAT1_*" should expand to all BAT1_ parameters and all should succeed.
 void ParameterManagerTest::_bulkRefreshPrefixExpansion()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -1066,7 +1010,7 @@ void ParameterManagerTest::_bulkRefreshPrefixExpansion()
 // Passing only non-existent names should resolve to an empty set — no requests are sent.
 void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 {
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
     QVERIFY(paramManager);
@@ -1080,6 +1024,7 @@ void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 
     // bulkRefresh starts its job synchronously, so no job means no request can follow
     QVERIFY(paramManager->findChildren<BulkRefreshJob*>(Qt::FindDirectChildrenOnly).isEmpty());
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 0);
     QCOMPARE(failureSpy.count(), 0);
 
@@ -1090,7 +1035,7 @@ void ParameterManagerTest::_bulkRefreshUnknownNameSkipped()
 void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 {
     _ignoreParamResponseTimeouts();
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -1098,22 +1043,31 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
     // Round 0: MockLink drops all responses — per-param SM exhausts retries → _paramRequestReadFailure
-    _timeRequestsByHand(_vehicle);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);
     _mockLink->clearReceivedMavlinkMessageCounts();
     paramManager->bulkRefresh(MAV_COMP_ID_AUTOPILOT1, {QStringLiteral("BAT1_V_CHARGED")});
     for (int attempt = 1; attempt <= ParameterManager::kParamRequestReadRetryCount + 1; attempt++) {
-        _expireAckTimeout(MAVLINK_MSG_ID_PARAM_REQUEST_READ, attempt);
+        _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_REQUEST_READ, attempt);
     }
     QCOMPARE(failureSpy.count(), 1);
 
-    // Allow BulkRefreshJob's retry round, which it starts after its delay, to succeed
+    // An unrelated read can finish while the bulk job is waiting for its next round.
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNone);
-    QCOMPARE(_scheduler->pendingCount(), 1);
-    QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs)));
+    paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_N_CELLS"));
     QVERIFY_SIGNAL_COUNT_WAIT(successSpy, 1, TestTimeout::mediumMs());
+    QCOMPARE(successSpy.takeFirst().at(1).toString(), QStringLiteral("BAT1_N_CELLS"));
+    QVERIFY(updatesFinished.isEmpty());
+    QVERIFY(paramManager->pendingUpdates());
+
+    QCOMPARE(clock.pendingCount(), 1);
+    QVERIFY(clock.advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs)));
+    QVERIFY_SIGNAL_COUNT_WAIT(updatesFinished, 1, TestTimeout::mediumMs());
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 1);
     QCOMPARE(successSpy.at(0).at(1).toString(), QStringLiteral("BAT1_V_CHARGED"));
 
@@ -1124,7 +1078,7 @@ void ParameterManagerTest::_bulkRefreshRetrySucceeds()
 void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
 {
     _ignoreParamResponseTimeouts();
-    _connectMockLink();
+    QVERIFY_NO_FAILURE(_connectMockLink());
     QVERIFY(_mockLink);
     QVERIFY(_vehicle);
     ParameterManager* const paramManager = _vehicle->parameterManager();
@@ -1132,8 +1086,9 @@ void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
 
     QSignalSpy successSpy(paramManager, &ParameterManager::_paramRequestReadSuccess);
     QSignalSpy failureSpy(paramManager, &ParameterManager::_paramRequestReadFailure);
+    QSignalSpy updatesFinished(paramManager, &ParameterManager::parameterUpdatesFinished);
 
-    _timeRequestsByHand(_vehicle);
+    auto& clock = useManualClock(ClockTarget::Parameters);
     _mockLink->setParamRequestReadFailureMode(MockLink::FailParamRequestReadNoResponse);
     expectAppMessage(QRegularExpression("Parameter refresh failed"));
     _mockLink->clearReceivedMavlinkMessageCounts();
@@ -1144,14 +1099,18 @@ void ParameterManagerTest::_bulkRefreshAllRetriesExhausted()
     const int attemptsPerRound = ParameterManager::kParamRequestReadRetryCount + 1;
     for (int round = 0; round <= BulkRefreshJob::kMaxRetryRounds; round++) {
         for (int attempt = 1; attempt <= attemptsPerRound; attempt++) {
-            _expireAckTimeout(MAVLINK_MSG_ID_PARAM_REQUEST_READ, round * attemptsPerRound + attempt);
+            _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_REQUEST_READ, round * attemptsPerRound + attempt);
         }
         QCOMPARE(failureSpy.count(), round + 1);
         if (round < BulkRefreshJob::kMaxRetryRounds) {
-            QCOMPARE(_scheduler->pendingCount(), 1);
-            QVERIFY(_scheduler->advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs << round)));
+            QVERIFY(updatesFinished.isEmpty());
+            QVERIFY(paramManager->pendingUpdates());
+            QCOMPARE(clock.pendingCount(), 1);
+            QVERIFY(clock.advanceBy(std::chrono::milliseconds(BulkRefreshJob::kRetryBaseDelayMs << round)));
         }
     }
+    QCOMPARE(updatesFinished.count(), 1);
+    QVERIFY(!paramManager->pendingUpdates());
     QCOMPARE(successSpy.count(), 0);
     verifyExpectedLogMessage();
 

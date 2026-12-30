@@ -410,4 +410,4 @@ void SigningControllerTest::_testWallClockTimerRefreshesAfterEnable()
     QVERIFY(!ctrl.wallClockRefreshActiveForTesting());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SigningControllerTest)
+UT_REGISTER_TEST(SigningControllerTest)

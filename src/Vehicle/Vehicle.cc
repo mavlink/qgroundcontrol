@@ -2,6 +2,9 @@
 
 #include <utility>
 
+#include <QtCore/QDateTime>
+#include <QtCore/QSettings>
+
 #include "ADSBVehicleManager.h"
 #include "APM.h"
 #include "Actuators.h"
@@ -81,13 +84,6 @@
 #include "VehicleVibrationFactGroup.h"
 #include "VehicleWindFactGroup.h"
 #include "VideoSettings.h"
-
-#ifdef QT_DEBUG
-#include "MockLink.h"
-#endif
-
-#include <QtCore/QDateTime>
-#include <QtCore/QSettings>
 
 QGC_LOGGING_CATEGORY(VehicleLog, "Vehicle.Vehicle")
 

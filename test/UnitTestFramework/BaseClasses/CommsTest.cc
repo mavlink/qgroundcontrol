@@ -6,6 +6,8 @@
 #include <QtTest/QTest>
 
 #include "LinkManager.h"
+#include "MockConfiguration.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"

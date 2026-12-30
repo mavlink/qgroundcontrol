@@ -5,6 +5,7 @@
 #include "BluetoothDeviceReservation.h"
 #include "BluetoothLink.h"
 #include "LogReplayLink.h"
+#include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
@@ -25,7 +26,7 @@
 #endif
 #endif
 
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
 #include "MockLink.h"
 #endif
 
@@ -34,6 +35,7 @@
 #include <utility>
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QMetaEnum>
 #include <QtCore/QTimer>
 
 QGC_LOGGING_CATEGORY(LinkManagerLog, "Comms.LinkManager")
@@ -294,7 +296,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
     case LinkConfiguration::TypeLogReplay:
         link = std::make_shared<LogReplayLink>(config);
         break;
-#ifdef QT_DEBUG
+#ifdef QGC_ENABLE_MOCKLINK
     case LinkConfiguration::TypeMock:
         link = std::make_shared<MockLink>(config);
         break;
@@ -499,6 +501,7 @@ void LinkManager::saveLinkConfigurationList()
     QSettings settings;
     settings.remove(LinkConfiguration::settingsRoot());
 
+    const QMetaEnum linkTypes = QMetaEnum::fromType<LinkConfiguration::LinkType>();
     int trueCount = 0;
     for (int i = 0; i < _rgLinkConfigs.count(); i++) {
         SharedLinkConfigurationPtr linkConfig = _rgLinkConfigs[i];
@@ -513,32 +516,58 @@ void LinkManager::saveLinkConfigurationList()
 
         const QString root = LinkConfiguration::settingsRoot() + QStringLiteral("/Link%1").arg(trueCount++);
         settings.setValue(root + "/name", linkConfig->name());
+        // Only older versions need the numeric index, which depends on the enabled transports.
         settings.setValue(root + "/type", linkConfig->type());
+        settings.setValue(root + "/typeName", QString::fromLatin1(linkTypes.valueToKey(linkConfig->type())));
         settings.setValue(root + "/auto", linkConfig->isAutoConnect());
         settings.setValue(root + "/high_latency", linkConfig->isHighLatency());
         linkConfig->saveSettings(settings, root);
     }
 
-    const QString root = QString(LinkConfiguration::settingsRoot());
-    settings.setValue(root + "/count", trueCount);
+    for (const auto& entry : std::as_const(_unavailableLinkSettings)) {
+        settings.beginGroup(LinkConfiguration::settingsRoot() + QStringLiteral("/Link%1").arg(trueCount++));
+        for (const auto& [key, value] : entry.asKeyValueRange()) {
+            settings.setValue(key, value);
+        }
+        settings.endGroup();
+    }
+    settings.setValue(LinkConfiguration::settingsRoot() + "/count", trueCount);
 }
 
 void LinkManager::loadLinkConfigurationList()
 {
     QSettings settings;
+    const QMetaEnum linkTypes = QMetaEnum::fromType<LinkConfiguration::LinkType>();
+    _unavailableLinkSettings.clear();
     // Is the group even there?
     if (settings.contains(LinkConfiguration::settingsRoot() + "/count")) {
         // Find out how many configurations we have
         const int count = settings.value(LinkConfiguration::settingsRoot() + "/count").toInt();
         for (int i = 0; i < count; i++) {
             const QString root = LinkConfiguration::settingsRoot() + QStringLiteral("/Link%1").arg(i);
-            if (!settings.contains(root + "/type")) {
-                qCWarning(LinkManagerLog) << "Link Configuration" << root << "has no type.";
+            QByteArray typeName = settings.value(root + "/typeName").toByteArray();
+            if (typeName.isEmpty()) {
+                // Legacy Mock and Log Replay IDs overlap. Both wrote a distinguishing key.
+                if (settings.contains(root + "/logFilename")) {
+                    typeName = "TypeLogReplay";
+                } else if (settings.contains(root + "/FirmwareType")) {
+                    typeName = "TypeMock";
+                }
+            }
+            const int type = typeName.isEmpty() ? settings.value(root + "/type", -1).toInt() : linkTypes.keyToValue(typeName.constData());
+            if (!typeName.isEmpty() && (type < 0)) {
+                // Editing another link must not erase a transport omitted from this build.
+                settings.beginGroup(root);
+                QVariantMap entry;
+                for (const QString& key : settings.allKeys()) {
+                    entry.insert(key, settings.value(key));
+                }
+                settings.endGroup();
+                entry.insert(QStringLiteral("typeName"), QString::fromLatin1(typeName));
+                _unavailableLinkSettings.append(std::move(entry));
                 continue;
             }
-
-            LinkConfiguration::LinkType type = static_cast<LinkConfiguration::LinkType>(settings.value(root + "/type").toInt());
-            if (type >= LinkConfiguration::TypeLast) {
+            if ((type < 0) || (type >= LinkConfiguration::TypeLast)) {
                 qCWarning(LinkManagerLog) << "Link Configuration" << root << "an invalid type:" << type;
                 continue;
             }
@@ -554,36 +583,7 @@ void LinkManager::loadLinkConfigurationList()
                 continue;
             }
 
-            LinkConfiguration* link = nullptr;
-            switch (type) {
-#ifndef QGC_NO_SERIAL_LINK
-            case LinkConfiguration::TypeSerial:
-                link = new SerialConfiguration(name);
-                break;
-#endif
-            case LinkConfiguration::TypeUdp:
-                link = new UDPConfiguration(name);
-                break;
-            case LinkConfiguration::TypeTcp:
-                link = new TCPConfiguration(name);
-                break;
-            case LinkConfiguration::TypeBluetooth:
-                link = new BluetoothConfiguration(name);
-                break;
-            case LinkConfiguration::TypeLogReplay:
-                link = new LogReplayConfiguration(name);
-                break;
-#ifdef QT_DEBUG
-            case LinkConfiguration::TypeMock:
-                link = new MockConfiguration(name);
-                break;
-#endif
-            case LinkConfiguration::TypeLast:
-            default:
-                break;
-            }
-
-            if (link) {
+            if (LinkConfiguration* const link = LinkConfiguration::createSettings(type, name)) {
                 const bool autoConnect = settings.value(root + "/auto").toBool();
                 link->setAutoConnect(autoConnect);
                 const bool highLatency = settings.value(root + "/high_latency").toBool();
@@ -736,10 +736,10 @@ QStringList LinkManager::linkTypeStrings() const
     list += tr("UDP");
     list += tr("TCP");
     list += tr("Bluetooth");
-#ifdef QT_DEBUG
+    list += tr("Log Replay");
+#ifdef QGC_ENABLE_MOCKLINK
     list += tr("Mock Link");
 #endif
-    list += tr("Log Replay");
 
     if (list.size() != static_cast<int>(LinkConfiguration::TypeLast)) {
         qCWarning(LinkManagerLog) << "Internal error";

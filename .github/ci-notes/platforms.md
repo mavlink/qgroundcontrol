@@ -49,8 +49,8 @@ settings, publishing, and signing. The [CI overview](../ci-overview.md) has the 
 See [test/README.md](../../test/README.md#running-tests) for how tests run and
 [reporting.md](reporting.md#test-results-and-coverage) for results. Per platform:
 
-- `test-phase` runs Unit and Integration for Linux Debug (coverage, ASan + UBSan, TSan), macOS Debug, and
-  Windows Debug.
+- `test-phase` runs Unit and Integration for Linux Debug (coverage, ASan + UBSan, TSan), Linux Release, macOS
+  Debug, and Windows Debug.
 - Every platform package runs `QGroundControl --simple-boot-test`, which includes the
   [GStreamer self-test](../../src/VideoManager/GStreamer/README.md#boot-self-test) and, on Android,
   the USB serial self-test.
@@ -59,7 +59,7 @@ See [test/README.md](../../test/README.md#running-tests) for how tests run and
   They are separate builds: ThreadSanitizer can't be combined with ASan.
 - Manual Linux coverage dispatches also run the `Network|Flaky` tests, which can fail the job.
 - Reproduce a Linux lane with `cmake --workflow --preset Linux-sanitizers` (or `Linux-tsan`,
-  `Linux-coverage`).
+  `Linux-coverage`, `Linux-release-tests`).
 - Windows (not the cross build), macOS and Linux arm64 Release run the portable utility tests
   (`QGC_BUILD_PORTABLE_TESTS=ON`, label `Portable`).
 - `windows.yml`'s `debug-tests` job is the only coverage of `cmake/GStreamer`'s Windows script

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
 #include "MavCommandQueue.h"
@@ -155,6 +154,10 @@ void RequestMessageCoordinator::_sendNextFromQueue(int compId)
 
 void RequestMessageCoordinator::handleReceivedMessage(const mavlink_message_t& message)
 {
+    if (_infoMap.isEmpty()) {
+        return;
+    }
+
     if (_infoMap.contains(message.compid) && _infoMap[message.compid].contains(message.msgid)) {
         auto pInfo = _infoMap[message.compid][message.msgid];
         auto resultHandler = pInfo->resultHandler;
@@ -193,11 +196,11 @@ void RequestMessageCoordinator::handleReceivedMessage(const mavlink_message_t& m
     int timedOutMsgId = -1;
     RequestMessageResultHandler timedOutHandler = nullptr;
     void* timedOutHandlerData = nullptr;
+    // Tests allowing extra time for slow ACKs also allow it for the requested message.
+    const int messageWaitTimeoutMs = std::max(1000, MavCommandQueue::testAckTimeoutOverride().value_or(0));
     for (auto& compIdEntry : _infoMap) {
         for (auto info : compIdEntry) {
-            // Shorter timeout during unit tests keeps failure-path tests fast. A test which allows for slow acks allows for slow messages too.
-            const int messageWaitTimeoutMs = QGC::runningUnitTests() ? std::max(500, MavCommandQueue::testAckTimeoutOverride().value_or(0)) : 1000;
-            if (info->messageWaitElapsedTimer.isValid() && info->messageWaitElapsedTimer.elapsed() > messageWaitTimeoutMs) {
+            if (info->messageWaitStartMs && (_commandQueue->nowMs() - *info->messageWaitStartMs > messageWaitTimeoutMs)) {
                 const mavlink_message_info_t* msgInfo = MAVLinkMessageInfo::byId(info->msgId);
                 QString msgName = msgInfo ? msgInfo->name : QString::number(info->msgId);
                 const int queueDepth = _queueMap.contains(info->compId) ? _queueMap[info->compId].count() : 0;
@@ -274,7 +277,7 @@ void RequestMessageCoordinator::_cmdResultHandler(void* resultHandlerData_, [[ma
     }
 
     // We have the ack, but we are still waiting for the message. Start the timer to wait for the message
-    info->messageWaitElapsedTimer.start();
+    info->messageWaitStartMs = coordinator->_commandQueue->nowMs();
 }
 
 void RequestMessageCoordinator::requestMessage(RequestMessageResultHandler resultHandler, void* resultHandlerData, int compId, int messageId, float param1, float param2,

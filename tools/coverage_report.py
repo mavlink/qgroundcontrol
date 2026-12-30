@@ -12,7 +12,12 @@ import webbrowser
 from pathlib import Path
 
 import _bootstrap as _bootstrap
-from common.coverage_summary import SUMMARY_FILENAME, CoverageSummaryError, read_gcovr_summary
+from common.coverage_summary import (
+    COVERAGE_PREFIX,
+    SUMMARY_FILENAME,
+    CoverageSummaryError,
+    read_gcovr_summary,
+)
 from common.file_traversal import find_repo_root
 from common.format import format_count, format_percent
 from common.gh_actions import gh_error, is_ci, write_step_summary
@@ -136,6 +141,7 @@ def build_step_summary(summary_json: Path) -> str:
     return summary_section(
         "Coverage",
         [
+            ("Sources", f"{code_span(COVERAGE_PREFIX)}, without the test code"),
             ("Lines", metric(summary.line_covered, summary.line_total)),
             (
                 "Functions",

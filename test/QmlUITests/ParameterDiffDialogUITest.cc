@@ -281,8 +281,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             // ...while SYS_AUTOSTART (unchecked) must remain at the vehicle default
                             QCOMPARE(mockLink->paramValue(1, QStringLiteral("SYS_AUTOSTART")).toInt(), 4001);
 
-                            // Let in-flight param traffic settle before the next case
-                            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+                            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
                         }
 
                         // -------------------------------------------------------------------------
@@ -311,8 +310,7 @@ void ParameterDiffDialogUITest::_testDiffDialogCases()
                             QVERIFY2(fact, "SYS_AUTOSTART fact not found");
                             QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toInt(), 4002, TestTimeout::mediumMs());
 
-                            // Let in-flight PARAM_SET/PARAM_REQUEST_READ traffic settle before link teardown
-                            waitForParamRefreshQuiet(vehicle);
+                            waitForParameterUpdates(vehicle);
                         }
                     });
 }

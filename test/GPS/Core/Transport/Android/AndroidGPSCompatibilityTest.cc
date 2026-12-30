@@ -160,4 +160,4 @@ void AndroidGPSCompatibilityTest::_quietReadTimeoutAndCancellation()
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QStringLiteral("; "))));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(AndroidGPSCompatibilityTest)
+UT_REGISTER_TEST(AndroidGPSCompatibilityTest)

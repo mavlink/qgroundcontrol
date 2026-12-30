@@ -299,4 +299,4 @@ void QGCFileWatcherTest::_testWatchEmptyPath()
     verifyExpectedLogMessage();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCFileWatcherTest)
+UT_REGISTER_TEST(QGCFileWatcherTest)

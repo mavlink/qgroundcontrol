@@ -33,7 +33,7 @@ constexpr const char* kUnpopulatedFacts[] = {
 
 void VehicleDistanceSensorFactGroupTest::_startVehicle(MockConfiguration::Options options)
 {
-    _connectMockLink([options] { return MockLink::startPX4MockLink(options); }, WaitFor::Vehicle);
+    QVERIFY_NO_FAILURE(_connectMockLink([options] { return MockLink::startPX4MockLink(options); }, WaitFor::Vehicle));
 }
 
 void VehicleDistanceSensorFactGroupTest::_testProximityTelemetry()

@@ -38,14 +38,18 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 )
 
-set(_qml_quick_test_environment "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "QT_LOGGING_RULES=*.debug=false" "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}/qml")
+# Marks warnings for FAIL_REGULAR_EXPRESSION: Qt Test's own QWARN is missing from those logged while a test file loads
+set(_qml_quick_test_message_pattern "%{if-warning}WARNING: %{endif}%{if-critical}CRITICAL: %{endif}%{if-category}%{category}: %{endif}%{message}")
+set(_qml_quick_test_environment "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "QT_LOGGING_RULES=*.debug=false" "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}/qml"
+                                "QT_MESSAGE_PATTERN=${_qml_quick_test_message_pattern}"
+)
 set_tests_properties(
     QmlQuickTests
     PROPERTIES
         LABELS "Unit;QML"
         TIMEOUT ${QGC_TEST_TIMEOUT_UNIT}
         ENVIRONMENT "${_qml_quick_test_environment}"
-        FAIL_REGULAR_EXPRESSION "FAIL!;QFATAL;Segmentation fault;ASSERT"
+        FAIL_REGULAR_EXPRESSION "FAIL!;WARNING: ;CRITICAL: ;QFATAL;Segmentation fault;ASSERT"
 )
 
 foreach(_check_target check check-unit check-fast check-ci)

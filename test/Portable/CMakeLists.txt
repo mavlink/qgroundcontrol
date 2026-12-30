@@ -101,6 +101,14 @@ foreach(_qgc_harness_probe_case IN LISTS _qgc_harness_probe_cases)
     endif()
 endforeach()
 
+# That it fails a suite on warnings from outside its test functions, as the application's harness does
+qgc_add_portable_test(SuiteWarningProbe ../UnitTestFramework/Tests/SuiteWarningProbe)
+target_link_libraries(SuiteWarningProbe PRIVATE QGCLoggingCategory)
+set_tests_properties(
+    Portable.SuiteWarningProbe
+    PROPERTIES PASS_REGULAR_EXPRESSION "FAIL! +: SuiteWarningProbe::cleanupTestCase\\(\\) Unexpected log messages.*from initTestCase.*from cleanupTestCase"
+)
+
 qgc_add_portable_test(DataRateTrackerTest ../Utilities/DataRateTrackerTest)
 target_link_libraries(DataRateTrackerTest PRIVATE QGCIO)
 

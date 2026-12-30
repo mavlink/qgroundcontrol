@@ -5,8 +5,9 @@ target_link_libraries(
         QGCTiming
 )
 add_qgc_test_suites(
-    ExponentialBackoffTest
-    MonotonicClockTest
-    ScheduledTaskTest
+    LIGHTWEIGHT
+        ExponentialBackoffTest
+        MonotonicClockTest
+        ScheduledTaskTest
     LABELS Unit Utilities
 )

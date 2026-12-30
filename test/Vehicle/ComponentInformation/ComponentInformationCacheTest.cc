@@ -173,4 +173,4 @@ void ComponentInformationCacheTest::_failedInsertRemovesFile()
     _cleanup();
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ComponentInformationCacheTest)
+UT_REGISTER_TEST(ComponentInformationCacheTest)

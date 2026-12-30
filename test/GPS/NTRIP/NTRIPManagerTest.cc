@@ -1145,4 +1145,4 @@ void NTRIPManagerTest::_casterChangeClearsListAndPendingFetch()
     QCOMPARE(controller->fetchStatus(), NTRIPSourceTableController::FetchStatus::Idle);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPManagerTest)
+UT_REGISTER_TEST(NTRIPManagerTest)

@@ -2,6 +2,7 @@
 
 #include <chrono>
 
+#include "Fixtures/VehicleTime.h"
 #include "LinkConfiguration.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -150,11 +151,10 @@ void GPSBaseStationMapTest::_linkAvailability()
     auto* primary = qobject_cast<MockLink*>(manager->primaryLink().lock().get());
     QVERIFY(primary);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
-    primary->setCommLost(true);
-    QTRY_VERIFY_WITH_TIMEOUT(manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
+    QVERIFY(TestFixtures::loseSingleLink(*manager, *primary));
     QVERIFY(map.pin->isVisible() && map.path->coordinates().isEmpty() && !map.label->isVisible());
     primary->setCommLost(false);
-    QTRY_VERIFY_WITH_TIMEOUT(!manager->communicationLost(), VehicleLinkManager::kTestCommLostDetectionTimeoutMs);
+    QTRY_VERIFY_WITH_TIMEOUT(!manager->communicationLost(), TestTimeout::mediumMs());
     QVERIFY(map.line->isVisible() && !map.label->isVisible());
     reportBaseline(*vehicle);
     QVERIFY(map.label->isVisible());

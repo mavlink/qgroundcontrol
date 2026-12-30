@@ -1166,6 +1166,8 @@ if(TEST_CASE MATCHES "^qgc-test-")
             0
             CACHE STRING "" FORCE
         )
+    elseif(TEST_CASE STREQUAL "qgc-test-invalid-batch-size")
+        set(QGC_TEST_BATCH_SIZE 0)
     endif()
     include(CTest)
     include("${QGC_MODULE_DIR}/QGCTest.cmake")
@@ -1186,6 +1188,22 @@ if(TEST_CASE MATCHES "^qgc-test-")
         add_qgc_test(MissingTimeout TIMEOUT)
     elseif(TEST_CASE STREQUAL "qgc-test-unsafe-name")
         add_qgc_test("../UnsafeName")
+    elseif(TEST_CASE STREQUAL "qgc-test-costs")
+        include("${QGC_MODULE_DIR}/tests/_assert.cmake")
+        set(COST_FILE "${CMAKE_CURRENT_BINARY_DIR}/recent.txt")
+        set(_seed "${CMAKE_CURRENT_BINARY_DIR}/CTestCostData.txt")
+        set(_original "Short 120 0.25\nSlow.2 83 19.2\n---\nShort\n")
+        file(WRITE "${_seed}" "${_original}")
+        file(REMOVE "${COST_FILE}")
+        include("${QGC_MODULE_DIR}/RecentTestCosts.cmake")
+        file(READ "${COST_FILE}" _actual)
+        qgc_test_assert_streq("initial costs" "Short 0 0.25\nSlow.2 0 19.2\n---\nShort\n" "${_actual}")
+        file(WRITE "${COST_FILE}" "Slow.2 2 7.5\nShort 0 0.25\n---\nSlow.2\n")
+        include("${QGC_MODULE_DIR}/RecentTestCosts.cmake")
+        file(READ "${COST_FILE}" _actual)
+        qgc_test_assert_streq("recent costs" "Slow.2 1 7.5\nShort 0 0.25\n---\nSlow.2\n" "${_actual}")
+        file(READ "${_seed}" _actual)
+        qgc_test_assert_streq("original CTest history" "${_original}" "${_actual}")
     elseif(TEST_CASE STREQUAL "qgc-test-shards")
         add_qgc_test(Sharded SHARDS 3 LABELS Unit)
         foreach(_shard 1 2 3)
@@ -1242,6 +1260,55 @@ if(TEST_CASE MATCHES "^qgc-test-")
         endif()
         # The files do not exist, so the target must not reach the generate step.
         set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
+    elseif(TEST_CASE STREQUAL "qgc-test-batches")
+        add_library(QGCUnitTests OBJECT)
+        set(QGC_TEST_BATCH_SIZE 2)
+        add_qgc_test_suites(
+            Regular
+            LIGHTWEIGHT
+                Nested/First
+                Second
+                Third
+            SEPARATE Waiting
+            LABELS Unit Utilities
+        )
+        add_qgc_test_suites(
+            LIGHTWEIGHT
+                Locked
+                Other
+            LABELS Unit
+            RESOURCE_LOCK MockLink
+        )
+        set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
+        get_property(
+            _tests
+            DIRECTORY
+            PROPERTY TESTS
+        )
+        list(SORT _tests)
+        if(NOT _tests STREQUAL "First.Second;Locked;Other;Regular;Third;Waiting")
+            message(FATAL_ERROR "Unexpected test batches: ${_tests}")
+        endif()
+        get_test_property(First.Second LABELS _labels)
+        get_test_property(First.Second TIMEOUT _timeout)
+        get_test_property(First.Second ENVIRONMENT _environment)
+        if(NOT _labels STREQUAL "Unit;Utilities"
+           OR NOT _timeout STREQUAL "120"
+           OR NOT "QTEST_FUNCTION_TIMEOUT=35000" IN_LIST _environment
+        )
+            message(FATAL_ERROR "Unexpected batch properties: ${_labels}, ${_timeout}, ${_environment}")
+        endif()
+        get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+        foreach(_suite IN ITEMS First Second)
+            if(NOT _entries MATCHES "QStringLiteral\\(\"${_suite}\"\\)")
+                message(FATAL_ERROR "Missing runtime labels for ${_suite}: ${_entries}")
+            endif()
+        endforeach()
+        get_property(_lightweight GLOBAL PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES)
+        string(REGEX MATCHALL "[A-Za-z]+\"" _lightweight "${_lightweight}")
+        if(NOT _lightweight STREQUAL "First\";Second\";Waiting\";Third\";Locked\";Other\"")
+            message(FATAL_ERROR "Unexpected lightweight suites: ${_lightweight}")
+        endif()
     elseif(TEST_CASE STREQUAL "qgc-test-suites-without-labels")
         add_qgc_test_suites(UnlabelledTest)
     else()

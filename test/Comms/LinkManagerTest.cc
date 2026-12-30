@@ -30,11 +30,84 @@
 #include "Transport/Support/PseudoTerminal.h"
 #endif
 
+namespace {
+
+// The empty label makes the lookup fail at once, without waiting for the machine's DNS server
+const QString kUnresolvableHost = QStringLiteral("drone..invalid");
+
+}  // namespace
+
 void LinkManagerTest::init()
 {
     CommsTest::init();
     // Qt says so once, when the first Bluetooth link is created on a host without BlueZ.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
+}
+
+void LinkManagerTest::_testSavedLinkType_data()
+{
+    QTest::addColumn<int>("storedType");
+    QTest::addColumn<bool>("replay");
+
+    constexpr int releaseReplay = LinkConfiguration::TypeBluetooth + 1;
+    QTest::newRow("release replay") << releaseReplay << true;
+    QTest::newRow("legacy debug replay") << releaseReplay + 1 << true;
+    QTest::newRow("legacy mock") << releaseReplay << false;
+    QTest::newRow("mock") << releaseReplay + 1 << false;
+}
+
+void LinkManagerTest::_testSavedLinkType()
+{
+    QFETCH(const int, storedType);
+    QFETCH(const bool, replay);
+    QSettings settings;
+    const QString root = LinkConfiguration::settingsRoot() + QStringLiteral("/Link0");
+    settings.setValue(LinkConfiguration::settingsRoot() + QStringLiteral("/count"), 1);
+    settings.setValue(root + QStringLiteral("/name"), QStringLiteral("Saved"));
+    settings.setValue(root + QStringLiteral("/type"), storedType);
+    if (replay) {
+        settings.setValue(root + QStringLiteral("/logFilename"), QStringLiteral("flight.tlog"));
+    } else {
+        settings.setValue(root + QStringLiteral("/FirmwareType"), MAV_AUTOPILOT_ARDUPILOTMEGA);
+    }
+
+    LinkManager manager;
+    manager.loadLinkConfigurationList();
+    QCOMPARE(manager._rgLinkConfigs.size(), 1);
+    const auto& link = manager._rgLinkConfigs.first();
+    QCOMPARE(link->type(), replay ? LinkConfiguration::TypeLogReplay : LinkConfiguration::TypeMock);
+    manager.saveLinkConfigurationList();
+    QCOMPARE(settings.value(root + QStringLiteral("/type")).toInt(), LinkConfiguration::TypeBluetooth + (replay ? 1 : 2));
+    QCOMPARE(settings.value(root + QStringLiteral("/typeName")).toString(), replay ? QStringLiteral("TypeLogReplay") : QStringLiteral("TypeMock"));
+    if (replay) {
+        QCOMPARE(settings.value(root + QStringLiteral("/logFilename")).toString(), QStringLiteral("flight.tlog"));
+    } else {
+        QCOMPARE(settings.value(root + QStringLiteral("/FirmwareType")).toInt(), MAV_AUTOPILOT_ARDUPILOTMEGA);
+    }
+}
+
+void LinkManagerTest::_testNamedLinkTypeOverridesIndex()
+{
+    QSettings settings;
+    const QString root = LinkConfiguration::settingsRoot();
+    settings.setValue(root + QStringLiteral("/count"), 2);
+    settings.setValue(root + QStringLiteral("/Link0/name"), QStringLiteral("Saved"));
+    settings.setValue(root + QStringLiteral("/Link0/type"), LinkConfiguration::TypeTcp);
+    settings.setValue(root + QStringLiteral("/Link0/typeName"), QStringLiteral("TypeUdp"));
+    settings.setValue(root + QStringLiteral("/Link1/name"), QStringLiteral("Unavailable"));
+    settings.setValue(root + QStringLiteral("/Link1/type"), LinkConfiguration::TypeUdp);
+    settings.setValue(root + QStringLiteral("/Link1/typeName"), QStringLiteral("TypeUnavailable"));
+    settings.setValue(root + QStringLiteral("/Link1/options/port"), 1234);
+
+    LinkManager manager;
+    manager.loadLinkConfigurationList();
+    QCOMPARE(manager._rgLinkConfigs.size(), 1);
+    QCOMPARE(manager._rgLinkConfigs.first()->name(), QStringLiteral("Saved"));
+    QCOMPARE(manager._rgLinkConfigs.first()->type(), LinkConfiguration::TypeUdp);
+    manager.saveLinkConfigurationList();
+    QCOMPARE(settings.value(root + QStringLiteral("/count")).toInt(), 2);
+    QCOMPARE(settings.value(root + QStringLiteral("/Link1/typeName")).toString(), QStringLiteral("TypeUnavailable"));
+    QCOMPARE(settings.value(root + QStringLiteral("/Link1/options/port")).toInt(), 1234);
 }
 
 SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, bool dynamic, bool autoConnect)
@@ -296,11 +369,11 @@ void LinkManagerTest::_testLinkActiveStableAcrossReconnect()
 void LinkManagerTest::_testUdpUnresolvedHostFailsConnect()
 {
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdp"));
-    udpConfig->addHost(QStringLiteral("drone.invalid"), 14550);
+    udpConfig->addHost(kUnresolvableHost, 14550);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
 
-    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
-    expectAppMessage(QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
+    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host: drone\\.\\.invalid")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Could not resolve host: drone\\.\\.invalid")));
     QVERIFY(linkManager()->createConnectedLink(config));
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -313,7 +386,7 @@ void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 {
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdpAllowed"));
     udpConfig->setRequireResolvedHosts(false);
-    udpConfig->addHost(QStringLiteral("drone.invalid"), 14550);
+    udpConfig->addHost(kUnresolvableHost, 14550);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
 
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host")));
@@ -417,13 +490,13 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
     mavlinkSettings->forwardMavlink()->setRawValue(true);
     expectAppMessage(QRegularExpression(QStringLiteral("Restart application")));
-    mavlinkSettings->forwardMavlinkHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkHostName()->setRawValue(kUnresolvableHost + QStringLiteral(":14445"));
     verifyExpectedLogMessage();
 
     const auto forwardingConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingLinkName); };
     QVERIFY(forwardingConfigs().isEmpty());
 
-    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone.invalid"));
+    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone\\.\\.invalid"));
     expectLogMessage("Comms.UDPLink", QtWarningMsg, unresolved);
     expectAppMessage(unresolved);
     linkManager()->_addMAVLinkForwardingLink();
@@ -461,12 +534,12 @@ void LinkManagerTest::_testForwardingLinkUnresolvedHostRetries()
 void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 {
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
-    mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
+    mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(kUnresolvableHost + QStringLiteral(":14445"));
 
     const auto supportConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingSupportLinkName); };
     QVERIFY(supportConfigs().isEmpty());
 
-    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone.invalid"));
+    const QRegularExpression unresolved(QStringLiteral("Could not resolve host: drone\\.\\.invalid"));
     for (int attempt = 0; attempt < 2; attempt++) {
         expectLogMessage("Comms.UDPLink", QtWarningMsg, unresolved);
         expectAppMessage(unresolved);

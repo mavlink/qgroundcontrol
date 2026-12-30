@@ -25,7 +25,7 @@ void SendMavlinkCommandStateTest::_testCommandResult()
     QFETCH(bool, setUpAfterConstruction);
     QFETCH(bool, accepted);
 
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
@@ -74,7 +74,7 @@ void SendMavlinkCommandStateTest::_testIgnoresResultThatIsNotItsOwn()
     QFETCH(bool, sameCommand);
     QFETCH(bool, sameComponent);
 
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     // The state's own command stays unanswered and is not given up on while the test runs
@@ -122,7 +122,7 @@ void SendMavlinkCommandStateTest::_testFailsWhenItsCommandGetsNoAck()
 {
     QFETCH(bool, pendingAlready);
 
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
     // An unanswered command is given up on at once, or not while the test runs

@@ -9,6 +9,7 @@ class MAVLinkSystemIdTest : public VehicleTestManualConnect
 private slots:
     void _connectWideVehicle_data();
     void _connectWideVehicle();
+    void _automaticIdsAvoidGcs();
     void _distinctSystems();
     void _sequenceCacheEviction();
 };

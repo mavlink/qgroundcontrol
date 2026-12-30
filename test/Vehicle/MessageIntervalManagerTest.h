@@ -11,9 +11,7 @@ class MessageIntervalManagerTest : public VehicleTestNoInitialConnect
 public:
     explicit MessageIntervalManagerTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_INVALID);
-    }
+    {}
 
 private slots:
     void _onlyRefusalsRemembered_data();

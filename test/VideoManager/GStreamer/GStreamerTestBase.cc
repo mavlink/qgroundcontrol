@@ -3,14 +3,12 @@
 #include <QtCore/QRegularExpression>
 
 #include "GStreamer.h"
-#include "GStreamerLogging.h"
 #include "GStreamerTestHelpers.h"
 
 void GStreamerTestBase::initTestCase()
 {
     UnitTest::initTestCase();
 
-    GStreamer::redirectGLibLogging();
     if (GstTest::initGStreamer().isEmpty()) {
         QVERIFY2(GStreamer::completeInit(), "GStreamer::completeInit() failed");
     }

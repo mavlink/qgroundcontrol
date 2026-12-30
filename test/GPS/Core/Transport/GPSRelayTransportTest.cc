@@ -341,4 +341,4 @@ void GPSRelayTransportTest::_linkEndsBeforeSessionStarts()
     QCOMPARE(opened.detail, kLost);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSRelayTransportTest)
+UT_REGISTER_TEST(GPSRelayTransportTest)

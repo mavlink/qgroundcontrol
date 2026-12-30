@@ -1,40 +1,45 @@
 #include "TestBaseClassesTest.h"
 
+#include <cstdlib>
+
+#include <QtCore/QRegularExpression>
 #include <QtTest/QTest>
 
 #include "LinkManager.h"
 #include "MissionController.h"
+#include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "RemoteIDManager.h"
 #include "UnitTest.h"
 #include "UnitTestEntryPoint.h"
 #include "UnitTestLabels.h"
+#include "UnitTestList.h"
+#include "UnitTestRunner.h"
 #include "Vehicle.h"
 
 void TestBaseClassesTest::_testVehicleTestDerived()
 {
-    // Create an instance of our simple derived class
     SimpleVehicleTest vehicleTest;
-    // Use public wrapper to initialize
-    vehicleTest.doInit();
-    // Verify the vehicle was connected
+    QVERIFY_NO_FAILURE(vehicleTest.doInit());
     QVERIFY2(vehicleTest.wasInitCalled(), "init() should have been called");
     QVERIFY2(vehicleTest.hadVehicle(), "Vehicle should have been connected during init");
-    QVERIFY(vehicleTest.vehicle() != nullptr);
-    QVERIFY(vehicleTest.mockLink() != nullptr);
-    // Verify vehicle properties
-    QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
-    // What the dump of a failed test says about the vehicle
     Vehicle* const connected = vehicleTest.vehicle();
+    QVERIFY(connected);
+    QVERIFY(vehicleTest.mockLink());
+    QCOMPARE(vehicleTest.autopilotType(), MAV_AUTOPILOT_PX4);
+
+    // Exercise the fixture's headless GPS warning policy even when the test finishes before the first Remote ID tick.
+    QVERIFY(QMetaObject::invokeMethod(connected->remoteIDManager(), "_sendMessages", Qt::DirectConnection));
+
+    // What the dump of a failed test says about the vehicle
     connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
     const QString context = vehicleTest.doFailureContextSummary();
     for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
         QVERIFY2(context.contains(expected), qPrintable(context));
     }
-    // Cleanup using public wrapper
-    vehicleTest.doCleanup();
+    QVERIFY_NO_FAILURE(vehicleTest.doCleanup());
     QVERIFY(vehicleTest.wasCleanupCalled());
-    // Vehicle should be disconnected after cleanup
-    QVERIFY(vehicleTest.vehicle() == nullptr);
+    QVERIFY(!vehicleTest.vehicle());
 }
 
 void TestBaseClassesTest::_testOfflineMissionTestDerived()
@@ -86,43 +91,49 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     const QStringList all = {
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
         QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testSlowestFunctions"),
-        QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testLabelsMatchCTest"),
+        QStringLiteral("_testLightweightSelection"),       QStringLiteral("_testNothingToRunFails"),         QStringLiteral("_testLabelsMatchCTest"),
+        QStringLiteral("_testFunctionSelection"),
     };
-    QCOMPARE(UnitTest::testFunctionNames(this), all);
+    QCOMPARE(UnitTestRunner::testFunctionNames(objectName()), all);
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject()), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{9, 9}).isEmpty());
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{1, 3}), QStringList({all.at(0), all.at(3), all.at(6), all.at(9)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{2, 3}), QStringList({all.at(1), all.at(4), all.at(7)}));
+    QCOMPARE(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{3, 3}), QStringList({all.at(2), all.at(5), all.at(8)}));
+    QVERIFY(UnitTestRunner::testFunctionNames(*metaObject(), TestShard{11, 11}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
 {
     const QString test = QStringLiteral("MyTest");
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test), QStringLiteral("out/results-MyTest.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test), QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results.xml"), test), QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results"), test), QStringLiteral("out/results-MyTest.xml"));
     // Parallel shards given the same output path must not overwrite each other's reports
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
+    QCOMPARE(UnitTestRunner::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
 }
 
 void TestBaseClassesTest::_testSlowestFunctions()
 {
     using namespace std::chrono_literals;
-    QCOMPARE(UnitTest::slowestFunctions({}), QString());
-    QCOMPARE(UnitTest::slowestFunctions({{QStringLiteral("_quick"), 999ms}}), QString());
-    QCOMPARE(UnitTest::slowestFunctions(
+    QCOMPARE(UnitTestRunner::slowestFunctions({}), QString());
+    QCOMPARE(UnitTestRunner::slowestFunctions({{QStringLiteral("_quick"), 999ms}}), QString());
+    QCOMPARE(UnitTestRunner::slowestFunctions(
                  {{QStringLiteral("_c"), 1s}, {QStringLiteral("_quick"), 10ms}, {QStringLiteral("_a [row]"), 21440ms}, {QStringLiteral("_d"), 1s}, {QStringLiteral("_b"), 3s}}),
              QStringLiteral("21.4 s _a [row], 3.0 s _b, 1.0 s _c"));
 }
 
 void TestBaseClassesTest::_testLightweightSelection()
 {
+    QCOMPARE(_appAtConstruction, QCoreApplication::instance());
     QGCCommandLineParser::CommandLineParseResult args;
+    args.listTests = true;
+    QVERIFY(QGCUnitTest::canRunLightweight(args));
+    args.listTests = false;
     args.runningUnitTests = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
-    args.unitTests = UnitTest::registeredLightweightTests();
+    args.unitTests = {QStringLiteral("MultiSignalSpyTest"), QStringLiteral("GeoTest::_anyFunction:row")};
     QVERIFY(QGCUnitTest::canRunLightweight(args));
     args.onscreen = true;
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
@@ -131,20 +142,80 @@ void TestBaseClassesTest::_testLightweightSelection()
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
     args.unitTests.last() = QStringLiteral("UnregisteredTest");
     QVERIFY(!QGCUnitTest::canRunLightweight(args));
+    args.listTests = true;
+    QVERIFY(QGCUnitTest::canRunLightweight(args));
+}
+
+void TestBaseClassesTest::_testNothingToRunFails()
+{
+    const auto expectWarnings = [this](const QStringList& patterns) {
+        for (const QString& pattern : patterns) {
+            expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(pattern));
+        }
+    };
+
+    expectWarnings({QStringLiteral("^Unknown test.*UnregisteredTest"), QStringLiteral("^Available tests")});
+    QCOMPARE(QGCUnitTest::runTests({QStringLiteral("UnregisteredTest")}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    expectWarnings({QStringLiteral("^No tests match the labels.*UnusedLabel")});
+    QCOMPARE(QGCUnitTest::runTests({}, 1, {}, {QStringLiteral("UnusedLabel")}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+
+    QGCCommandLineParser::CommandLineParseResult args;
+    args.runningUnitTests = true;
+    args.labelFilter = QStringLiteral("UnusedLabel");
+    expectWarnings({QStringLiteral("^Invalid label.*UnusedLabel"), QStringLiteral("^Available labels")});
+    QCOMPARE(QGCUnitTest::handleTestOptions(args), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
 }
 
 void TestBaseClassesTest::_testLabelsMatchCTest()
 {
-    QCOMPARE(labels(), QStringList{QStringLiteral("Unit")});
-    QVERIFY(hasAnyLabel({QStringLiteral("Vehicle"), QStringLiteral("unit")}));
-    QVERIFY(!hasAnyLabel({QStringLiteral("Vehicle")}));
+    QCOMPARE(QGCUnitTest::testLabels().value(objectName()), QStringList{QStringLiteral("Unit")});
+    QVERIFY(UnitTestRunner::registeredTests({QStringLiteral("Vehicle"), QStringLiteral("unit")}).contains(objectName()));
+    QVERIFY(!UnitTestRunner::registeredTests({QStringLiteral("Vehicle")}).contains(objectName()));
 
     // CI runs what CTest knows. A suite that only UT_REGISTER_TEST knows would never run there.
-    const QStringList registered = UnitTest::registeredTests();
-    const QStringList standalone = UnitTest::standaloneTests();
+    const QStringList registered = UnitTestRunner::registeredTests();
+    const QStringList standalone = UnitTestRunner::standaloneTests();
+    // Those run only when named
+    const QStringList selected = QGCUnitTest::selectedTestNames({}, {});
+    QCOMPARE(selected.size(), registered.size() - standalone.size());
+    for (const QString& name : standalone) {
+        QVERIFY2(!selected.contains(name), qPrintable(name));
+        QCOMPARE(QGCUnitTest::selectedTestNames({name}, {}), QStringList{name});
+    }
     for (const QString& name : registered) {
         QVERIFY2(standalone.contains(name) || !QGCUnitTest::testLabels().value(name).isEmpty(), qPrintable(QStringLiteral("%1 has no add_qgc_test() with LABELS").arg(name)));
     }
+}
+
+void TestBaseClassesTest::_testFunctionSelection()
+{
+    const QString suite = objectName();
+    const QString function = suite + QStringLiteral("::_testFunctionSelection");
+    const QStringList valid = {suite, function, function + QStringLiteral(":any::row"), QStringLiteral("GeoTest")};
+    QCOMPARE(QGCUnitTest::validateTestNames(valid), QStringList());
+    // One run of the suite, and none of those the label filter would add
+    QCOMPARE(QGCUnitTest::selectedTestNames(valid, {QStringLiteral("Vehicle")}), QStringList({suite, QStringLiteral("GeoTest")}));
+
+    const QStringList invalid = {
+        suite + QStringLiteral("::"),
+        suite + QStringLiteral("::_unknown"),
+        suite + QStringLiteral("::_unknown:row"),
+        suite + QStringLiteral("::init"),
+        QStringLiteral("UnregisteredTest::_testFunctionSelection"),
+    };
+    QCOMPARE(QGCUnitTest::validateTestNames(invalid), invalid);
+
+    expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(QStringLiteral("^Unknown test.*::_unknown")));
+    expectLogMessage("Test.UnitTestList", QtWarningMsg, QRegularExpression(QStringLiteral("^Functions of.*_testFunctionSelection")));
+    QCOMPARE(QGCUnitTest::runTests({invalid.at(1)}), EXIT_FAILURE);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
 }
 
 UT_REGISTER_TEST(TestBaseClassesTest)

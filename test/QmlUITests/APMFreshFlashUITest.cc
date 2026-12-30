@@ -65,7 +65,7 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
     expectAppMessage(QRegularExpression(QStringLiteral("Configuration tasks remain before this vehicle is ready to fly")));
     runWithMockLink(
         [] { return MockLink::startAPMArduCopterMockLink(MockConfiguration::OptionAPMStartFreshParams); },
-        [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             // Dismiss the setup-incomplete message dialog before interacting with the UI
             QVERIFY2(acceptDialog(), "Setup-incomplete app message dialog never shown");
             QVERIFY_NO_FAILURE(verifyExpectedLogMessage());
@@ -172,11 +172,12 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
             // -------------------------------------------------------------------
             QVERIFY_NO_FAILURE(navigateToAPMSensorsPage());
 
-            QVERIFY_NO_FAILURE(runAPMFullAccelCal());
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(runAPMFullAccelCal(*mockLink));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
-            QVERIFY_NO_FAILURE(runAPMCompassCal());
-            QVERIFY_NO_FAILURE(waitForParamRefreshQuiet(vehicle));
+            QVERIFY_NO_FAILURE(startAPMCompassCal(*mockLink));
+            QVERIFY_NO_FAILURE(finishAPMCompassCal(*mockLink));
+            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
 
             QVERIFY2(QTest::qWaitFor([&] { return sensorsComp->setupComplete(); }, TestTimeout::mediumMs()), "Sensors setupComplete still false after accel + compass calibration");
             QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/true));

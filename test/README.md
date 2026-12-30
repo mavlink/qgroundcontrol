@@ -15,18 +15,23 @@ ctest --test-dir build -L Unit --output-on-failure  # By label (-LE excludes)
 ctest --test-dir build --rerun-failed
 ```
 
-`just test` uses the `default` test preset, which tests `build/` only; for a preset with its own build directory, run
-`ctest --preset <name>`. CI runs `Unit` and `Integration` as separate CTest runs. CI and `just test` give CTest two
-slots per CPU: most tests mostly wait and take one, UI tests take both (`PROCESSORS`). Settings, cache and temporary
-directories are isolated per test and local network fixtures use ephemeral ports; preserve this when adding integration
-tests.
+`just test` uses the `default` test preset in `build/`. For a preset with its own build directory, run
+`ctest --preset <name>`. The local `default` configure preset groups up to six lightweight unit suites per process.
+`ctest -R MyTest` and `--rerun-failed` run the whole matching batch. Run `--unittest:MyTest` to isolate one suite
+or configure with `-DQGC_TEST_BATCH_SIZE=1` to disable batching.
+
+CI registers suites individually and runs `Unit` and `Integration` separately. CI and `just test` give CTest two
+slots per CPU. Most tests take one slot and UI tests take both (`PROCESSORS`). Settings, cache and temporary
+directories are isolated per process and local network fixtures use ephemeral ports.
 
 The binary (`build/Debug/QGroundControl` on Linux) also runs tests directly:
 
 ```bash
 ./QGroundControl --list-tests --label=Unit,Utilities             # --label is optional
-./QGroundControl --unittest:MyTest                               # One suite; there is no single-function selector
-./QGroundControl --unittest --label=Unit                         # All suites, optionally by label
+./QGroundControl --unittest:MyTest                               # One suite
+./QGroundControl --unittest:MyTest::_myBehavior                  # One test function; repeat the option for more
+./QGroundControl "--unittest:MyTest::_myBehavior:my row"         # One data row
+./QGroundControl --unittest --label=Unit                         # All but standalone suites, optionally by label
 ./QGroundControl --unittest:MyTest --unittest-output:results.xml # JUnit XML in results-MyTest.xml
 ./QGroundControl --unittest:MyTest --unittest-stress:50          # 50 iterations
 ./QGroundControl --unittest:MyTest --unittest-shard:2/3          # Every 3rd test function, starting at the 2nd
@@ -75,7 +80,7 @@ Pick the narrowest one that provides the fixtures you need.
 | `VehicleTest`                     | A connected MockLink vehicle (PX4)                 |
 | `VehicleTestAPM`                  | ... ArduPilot                                      |
 | `VehicleTestBetaflight`           | ... Betaflight                                     |
-| `VehicleTestNoInitialConnect`     | ... without waiting for the initial connect        |
+| `VehicleTestNoInitialConnect`     | ... which never runs the initial connect           |
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
 | `MissionTest`                     | `VehicleTest` for MissionController on a vehicle   |
@@ -93,9 +98,10 @@ private slots:
 UT_REGISTER_TEST(MyTest)
 ```
 
-Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication` (no QML, vehicles, `SettingsManager`
-or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map engine startup, if
-**every** named suite opts in and `--onscreen` isn't given.
+List a suite after `LIGHTWEIGHT` in `add_qgc_test_suites` if it needs only `QCoreApplication` (no QML, vehicles,
+`SettingsManager` or tile cache; `qgcApp()` is null). CTest and `--unittest:<name>` runs then skip GUI, settings and map
+engine startup, if **every** named suite is lightweight and `--onscreen` isn't given. Lightweight unit suites of one call
+can share a process. List one that takes more than about half a second after `SEPARATE` instead, so it runs alone.
 
 Write files with `writeTempFile()` or to `tempFilePath()`: the folder is new for each test function and data row, and
 removed after it.
@@ -165,7 +171,8 @@ chrono forms, instead of literal milliseconds. If a literal is necessary, commen
 ```cpp
 QVERIFY_SIGNAL_WAIT(spy, TestTimeout::shortMs());          // A new emission
 QVERIFY_SIGNAL_COUNT_WAIT(spy, 3, TestTimeout::shortMs()); // spy.count() >= 3
-QVERIFY_NO_SIGNAL_WAIT(spy, 250);
+QVERIFY_NO_SIGNAL_WAIT(spy, 250);                          // None since the spy was created or cleared
+QVERIFY_SIGNAL_COUNT_STAYS(spy, 2, 250);                   // Those two, and no more
 QVERIFY_TRUE_WAIT(condition, TestTimeout::shortMs());
 QCOMPARE_TRUE_WAIT(actual, expected, TestTimeout::shortMs());
 QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout::shortMs(), QStringLiteral("thing.ready()")));
@@ -175,14 +182,20 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
 `QVERIFY_NO_FAILURE(_helper());` (or `QVERIFY_NO_FAILURE();` after the fact) rather than a hand-written
 `if (QTest::currentTestFailed()) { return; }`.
 
+In a `VehicleTest`, `auto& clock = useManualClock(ClockTarget::Parameters);` lets the test advance parameter deadlines.
+Call it before connecting to cover initial load. Additional targets share that vehicle's clock. Wait for MockLink to
+process each attempt before advancing time. A vehicle using manual time is disconnected after the test.
+
 - Never sleep with `QTest::qWait(N)` (the `check-no-fixed-qwait` hook rejects non-zero literals in `test/`) or poll in a
   `qWait` loop.
 - `QVERIFY_SIGNAL_WAIT` calls `QSignalSpy::wait()`, so a signal already in the spy doesn't count. Use
   `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired, e.g. emitted from another thread.
-- `QVERIFY_NO_SIGNAL_WAIT` always burns the full timeout: keep it to a few hundred ms and after a wait that proves state
-  has settled. Better, use a positive barrier: send a trailing valid input and expect exactly one signal, or wait for the
-  terminal signal and check the spy is empty. If the reply is handled synchronously, check right after the call. In UI
-  tests, use `findVisibleItem(root, name, 0)` for negative checks after a positive barrier and inside `QTRY_*`.
+- `QVERIFY_NO_SIGNAL_WAIT` and `QVERIFY_SIGNAL_COUNT_STAYS` count from when the spy was created or cleared: do that
+  before the operation, or they miss what it emits synchronously. They always burn the full timeout: keep it to a few
+  hundred ms and after a wait that proves state has settled. Better, use a positive barrier: send a trailing valid input
+  and expect exactly one signal, or wait for the terminal signal and check the spy is empty. If the reply is handled
+  synchronously, check right after the call. In UI tests, use `findVisibleItem(root, name, 0)` for negative checks after a
+  positive barrier and inside `QTRY_*`.
 - An item in an asynchronous `Loader` is visible before it takes input. `clickButton()` waits for that; call
   `waitForItemReady()` before a `dragMouse()` that starts on an item.
 - Once the test function has failed, `QSignalSpy::wait()` and the two signal wait macros return immediately. Teardown
@@ -193,8 +206,8 @@ QVERIFY(UnitTest::waitForCondition([&]() { return thing.ready(); }, TestTimeout:
 
 ### Log messages
 
-Every test runs with strict log checking: an unexpected log message fails it. `QTest::ignoreMessage` is banned
-(`check-no-qtest-ignore-message`).
+Every test runs with strict log checking: an unexpected log message fails it, and so does a warning while the application
+starts, in `initTestCase()` or in `cleanupTestCase()`. `QTest::ignoreMessage` is banned (`check-no-qtest-ignore-message`).
 
 ```cpp
 expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg,
@@ -203,8 +216,8 @@ somethingThatLogs();
 verifyExpectedLogMessage();  // Required; cleanup() fails the test without it
 ```
 
-Prefer this pair, which also asserts that the message was emitted. `ignoreLogMessage()` (same arguments) is a last resort
-for environment-dependent noise that can't be tied to a call site.
+Prefer this pair, which also asserts that the message was emitted. Use `ignoreLogMessage()` only for environment-dependent
+noise. It applies to the current row. Register it in `initTestCase()` to cover the whole suite, including setup and teardown.
 
 ### MultiSignalSpy
 

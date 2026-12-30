@@ -287,7 +287,7 @@ void SerialPortManagerTest::_portLinksLeadToListedPorts()
 #endif
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SerialPortManagerTest)
+UT_REGISTER_TEST(SerialPortManagerTest)
 
 void SerialPortManagerTest::_inventoryNotificationsAndBaudRates()
 {

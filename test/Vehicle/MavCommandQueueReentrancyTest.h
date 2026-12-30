@@ -17,9 +17,7 @@ class MavCommandQueueReentrancyTest : public VehicleTestNoInitialConnect
 public:
     explicit MavCommandQueueReentrancyTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_INVALID);
-    }
+    {}
 
 private slots:
     void _testCloseVehicleFromGiveUpHandler();

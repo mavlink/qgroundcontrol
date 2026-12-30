@@ -9,6 +9,7 @@
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QGCVideoStreamInfo.h"
+#include "RuntimeScheduler.h"
 #include "SimulatedCameraControl.h"
 #include "Vehicle.h"
 
@@ -68,6 +69,8 @@ QGCCameraManager::QGCCameraManager(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
     , _simulatedCameraControl(new SimulatedCameraControl(vehicle, this))
+    , _stepScheduler(RuntimeScheduler::orDefault(nullptr, this))
+    , _lastCameraChangeMs(_stepScheduler->nowMs())
 {
     qCDebug(CameraManagerLog) << this;
 
@@ -83,7 +86,6 @@ QGCCameraManager::QGCCameraManager(Vehicle* vehicle)
     _camerasLostHeartbeatTimer.setSingleShot(false);
     _lastZoomChange.start();
     _lastFocusChange.start();
-    _lastCameraChange.start();
     _camerasLostHeartbeatTimer.start(kHeartbeatTickMs);
 }
 
@@ -768,10 +770,25 @@ void QGCCameraManager::_stopFocus()
     }
 }
 
+void QGCCameraManager::setStepScheduler(RuntimeScheduler& scheduler)
+{
+    _stepScheduler = &scheduler;
+    _lastCameraChangeMs = scheduler.nowMs();
+}
+
+bool QGCCameraManager::_beginStep()
+{
+    const qint64 nowMs = _stepScheduler->nowMs();
+    if (nowMs - _lastCameraChangeMs <= 1000) {
+        return false;
+    }
+    _lastCameraChangeMs = nowMs;
+    return true;
+}
+
 void QGCCameraManager::_stepCamera(int direction)
 {
-    if (_lastCameraChange.elapsed() > 1000) {
-        _lastCameraChange.start();
+    if (_beginStep()) {
         qCDebug(CameraManagerLog) << "Step Camera" << direction;
         int camera = _currentCameraIndex + direction;
         if (camera < 0) {
@@ -785,8 +802,7 @@ void QGCCameraManager::_stepCamera(int direction)
 
 void QGCCameraManager::_stepStream(int direction)
 {
-    if (_lastCameraChange.elapsed() > 1000) {
-        _lastCameraChange.start();
+    if (_beginStep()) {
         MavlinkCameraControlInterface* pCamera = currentCameraInstance();
         if (pCamera) {
             qCDebug(CameraManagerLog) << "Step Camera Stream" << direction;

@@ -1,6 +1,7 @@
 #include "MAVLinkSystemIdTest.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QSet>
 #include <QtTest/QSignalSpy>
 
 #include "FTPManager.h"
@@ -121,9 +122,25 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
     _disconnectMockLink();
 }
 
+void MAVLinkSystemIdTest::_automaticIdsAvoidGcs()
+{
+    constexpr quint32 gcsId = 200;
+    SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(gcsId);
+
+    // Enough links to go once around the range, wherever earlier tests left it
+    SharedLinkConfigurationPtr config = std::make_shared<MockConfiguration>(QStringLiteral("Automatic system ID"));
+    QSet<quint32> ids;
+    for (int i = 0; i < 127; ++i) {
+        const quint32 id = MockLink(config).vehicleId();
+        QVERIFY2((id >= 128) && (id < 255) && (id != gcsId), qPrintable(QString::number(id)));
+        ids.insert(id);
+    }
+    QCOMPARE(ids.size(), 126);
+}
+
 void MAVLinkSystemIdTest::_distinctSystems()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_mockLink);
     _mockLink->setCommLost(true);
     MAVLinkInspectorController inspector;
@@ -156,7 +173,7 @@ void MAVLinkSystemIdTest::_distinctSystems()
 
 void MAVLinkSystemIdTest::_sequenceCacheEviction()
 {
-    _connectMockLinkNoInitialConnectSequence();
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_mockLink);
     _mockLink->setCommLost(true);
     MAVLinkProtocol* const protocol = MAVLinkProtocol::instance();

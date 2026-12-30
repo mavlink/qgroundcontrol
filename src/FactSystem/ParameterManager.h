@@ -19,6 +19,7 @@
 class QTextStream;
 
 class ParameterEditorController;
+class QGCStateMachine;
 class Vehicle;
 
 class ParameterManager : public QObject
@@ -107,6 +108,9 @@ public:
 
     bool pendingWrites() const;
 
+    /// Includes writes, individual reads and bulk refreshes between retry rounds. Parameter downloads are separate.
+    bool pendingUpdates() const { return _pendingUpdateCount > 0; }
+
     /// While suppressed, writes to reboot-required parameters still latch Vehicle::rebootRequired but skip the
     /// reboot notice, so a page can present the reboot state itself. Calls nest and must be balanced.
     void suppressRebootMessage();
@@ -150,6 +154,8 @@ signals:
     void cacheCheckOnlyFailed();
     void initialParametersRequestFailed();  ///< Vehicle never responded to PARAM_REQUEST_LIST, all retries exhausted
     void pendingWritesChanged(bool pendingWrites);
+    /// All pending updates have finished, successfully or otherwise.
+    void parameterUpdatesFinished();
     void parameterDownloadSkippedChanged();
     void factAdded(int componentId, Fact* fact);
 
@@ -222,6 +228,8 @@ private:
     bool _parseParamFile(const QString& filename);
     void _incrementPendingWriteCount();
     void _decrementPendingWriteCount();
+    void _startParameterRequest(QGCStateMachine* request);
+    void _parameterUpdateFinished();
     QString _vehicleAndComponentString(int componentId) const;
 
     static QVariant _stringToTypedVariant(const QString& string, FactMetaData::ValueType_t type, bool failOk = false);
@@ -257,14 +265,13 @@ private:
     bool _refreshAllProgressActive = false;  ///< true: a user refresh-all is in progress, show stream progress even after initial load
 
     static constexpr int _maxInitialRequestListRetry = kMaxInitialRequestListRetry;
-    int _initialRequestRetryCount = 0;        ///< Current retry count for request list
+    int _initialRequestRetryCount = 0;                    ///< Current retry count for request list
     static constexpr int _maxInitialLoadRetrySingleParam = kMaxInitialLoadRetrySingleParam;
-    bool _disableAllRetries = false;          ///< true: Don't retry any requests (used for testing and logReplay)
+    bool _disableAllRetries = false;                      ///< true: Don't retry any requests (used for testing and logReplay)
 
-    bool _indexBatchQueueActive = false;      ///< true: we are actively batching re-requests for missing index base params, false: index based re-request has not yet started
-    QList<QPair<int, int>> _indexBatchQueue;  ///< In-flight index re-requests: (component id, parameter index)
+    QList<QPair<int, int>> _indexBatchQueue;              ///< In-flight index re-requests: (component id, parameter index)
 
-    QMap<int, int> _paramCountMap;            ///< Key: Component id, Value: count of parameters in this component
+    QMap<int, int> _paramCountMap;                        ///< Key: Component id, Value: count of parameters in this component
     QMap<int, QMap<int, int>> _waitingReadParamIndexMap;  ///< Key: Component id, Value: Map { Key: parameter index still waiting for, Value: retry count }
     QMap<int, QList<int>> _failedReadParamIndexMap;       ///< Key: Component id, Value: failed parameter index
     QMap<int, int> _paramValuesReceivedThisCycle;         ///< Key: Component id, Value: PARAM_VALUEs received since the last _waitingParamTimeout
@@ -272,6 +279,7 @@ private:
 
     int _totalParamCount = 0;                             ///< Number of parameters across all components
     int _pendingWritesCount = 0;                          ///< Number of parameters with pending writes
+    int _pendingUpdateCount = 0;
 
     RuntimeScheduler* _ownScheduler = nullptr;
     RuntimeScheduler* _scheduler = nullptr;  ///< _ownScheduler, or the one a test has set

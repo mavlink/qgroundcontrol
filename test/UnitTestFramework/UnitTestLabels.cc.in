@@ -9,6 +9,14 @@ const QHash<QString, QStringList>& QGCUnitTest::testLabels()
     return labels;
 }
 
+const QSet<QString>& QGCUnitTest::lightweightTests()
+{
+    static const QSet<QString> tests = {
+@_lightweight@
+    };
+    return tests;
+}
+
 QStringList QGCUnitTest::availableLabels()
 {
     QStringList all;

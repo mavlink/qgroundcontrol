@@ -559,4 +559,4 @@ void APMDataFlashUtilityTest::_testIterateMessagesProgress()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(APMDataFlashUtilityTest)
+UT_REGISTER_TEST(APMDataFlashUtilityTest)

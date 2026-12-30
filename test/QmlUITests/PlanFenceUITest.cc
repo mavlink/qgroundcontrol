@@ -95,11 +95,8 @@ void PlanFenceUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
         return coordinate.value<QGeoCoordinate>().isValid();
     };
     if (steepTilt) {
-        // At the steepest tilt the upper viewport corners point into the sky; the tilt is set once the 3D
-        // transition ended
-        camera->setMode(GeoMapCamera::Mode::Mode3D);
-        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-                 "The camera did not finish the transition to 3D");
+        // At the steepest tilt the upper viewport corners point into the sky
+        QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
         camera->setTilt(GeoMapCamera::kMaxTilt);
         QVERIFY2(waitForCondition([&] { return !groundUnderTopLeft(); }, TestTimeout::mediumMs(), QStringLiteral("sky above the horizon")),
                  "The upper viewport corner must point into the sky for this test");

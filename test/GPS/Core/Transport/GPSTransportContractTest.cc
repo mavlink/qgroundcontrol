@@ -448,4 +448,4 @@ void GPSTransportContractTest::_closedPeerIsTerminal()
     }
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GPSTransportContractTest)
+UT_REGISTER_TEST(GPSTransportContractTest)

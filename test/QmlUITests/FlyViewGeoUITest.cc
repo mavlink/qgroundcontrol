@@ -705,9 +705,7 @@ void FlyViewGeoUITest::_testVirtualJoystickKeepsThumb()
                         const auto [viewport, geoMap, cam] = flyViewGeoMap();
                         QVERIFY_NO_FAILURE();
                         // The first vehicle fix also changes zoom. Let it arrive before measuring the gesture.
-                        auto* const tracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY(tracker);
-                        QTRY_VERIFY_WITH_TIMEOUT(tracker->firstVehiclePositionReceived(), TestTimeout::longMs());
+                        QVERIFY(waitForMapVehiclePosition(geoMap));
                         QList<QQuickItem*> pads;
                         QVERIFY_TRUE_WAIT((pads = virtualJoystickPads(_rootItem)).size() == 2, TestTimeout::mediumMs());
                         const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
@@ -1005,14 +1003,8 @@ void FlyViewGeoUITest::_testLoiterRadiusEdit()
                         QVERIFY2(loiterRadius, "Loiter radius Fact not found");
 
                         const double defaultRadius = SettingsManager::instance()->flyViewSettings()->forwardFlightGoToLocationLoiterRad()->rawValue().toDouble();
-                        // The map one-shot centers on the first vehicle position and follows the vehicle back into view:
-                        // wait out the one-shot and keep the vehicle in view, clear of the instruments at the bottom,
-                        // so the camera stays put under the drags
-                        auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY2(positionTracker, "MapPositionTracker not found");
-                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
-                        // A mission that arrives before the first position sets that too
-                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->coordinate().isValid(), TestTimeout::longMs());
+                        // Keep the vehicle clear of the instruments so the map stays put under the drags.
+                        QVERIFY(waitForMapVehiclePosition(geoMap));
                         const QGeoCoordinate loiterCenter = vehicle->coordinate().atDistanceAndAzimuth(100, 90);
                         cam->lookAt(loiterCenter, 0, 0, 600);
                         QVERIFY(QMetaObject::invokeMethod(gotoItem, "show", Q_ARG(QVariant, QVariant::fromValue(loiterCenter))));
@@ -1216,11 +1208,9 @@ void FlyViewGeoUITest::_testFitRtkBase()
                         auto* geoMap = adapter->property("geoMap").value<QQuickItem*>();
                         QVERIFY(geoMap);
                         auto* camera = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-                        auto* tracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY(camera && tracker);
-                        QTRY_VERIFY_WITH_TIMEOUT(tracker->firstVehiclePositionReceived(), TestTimeout::longMs());
-                        // A mission that arrives before the first position sets that too
-                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->coordinate().isValid(), TestTimeout::longMs());
+                        QVERIFY(camera);
+                        auto* const tracker = waitForMapVehiclePosition(geoMap);
+                        QVERIFY(tracker);
                         QVERIFY(QMetaObject::invokeMethod(geoMap, "completeCameraAnimations"));
                         QCOMPARE(camera->mode(), mode);
                         camera->lookAt(vehicle->coordinate(), 0, mode == GeoMapCamera::Mode::Mode3D ? 35 : 0, camera->distanceForZoomLevel(16));
@@ -1386,14 +1376,8 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
                         const auto [viewport, geoMap, cam] = flyViewGeoMap();
                         QVERIFY_NO_FAILURE();
-                        auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY2(positionTracker, "MapPositionTracker not found");
-
-                        // Past the one-shot vehicle centering (it would also set a zoom), then zoom far
-                        // out: only the mission fit can bring the camera back in
-                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
-                        // A mission that arrives before the first position sets that too
-                        QTRY_VERIFY_WITH_TIMEOUT(vehicle->coordinate().isValid(), TestTimeout::longMs());
+                        // Zoom out after initial centering so only the mission fit can bring the camera back in.
+                        QVERIFY(waitForMapVehiclePosition(geoMap));
                         constexpr double kFarZoom = 5.0;
                         cam->lookAt(vehicle->coordinate(), 0, 0, cam->distanceForZoomLevel(kFarZoom));
 
@@ -1491,11 +1475,7 @@ void FlyViewGeoUITest::_testOverlappingMarkersPicker()
             QVERIFY2(planController, "Fly View PlanMasterController not found");
             const auto [viewport, geoMap, cam] = flyViewGeoMap();
             QVERIFY_NO_FAILURE();
-            auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
-            QVERIFY2(positionTracker, "MapPositionTracker not found");
-            QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
-            // A mission that arrives before the first position sets that too
-            QTRY_VERIFY_WITH_TIMEOUT(vehicle->coordinate().isValid(), TestTimeout::longMs());
+            QVERIFY(waitForMapVehiclePosition(geoMap));
 
             // Completing the initial plan download refits the view, which would undo the zoom below
             QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
@@ -1611,9 +1591,7 @@ void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
                         QVERIFY2(planController, "Fly View PlanMasterController not found");
                         const auto [viewport, geoMap, cam] = flyViewGeoMap();
                         QVERIFY_NO_FAILURE();
-                        auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
-                        QVERIFY2(positionTracker, "MapPositionTracker not found");
-                        QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), TestTimeout::longMs());
+                        QVERIFY(waitForMapVehiclePosition(geoMap));
 
                         // Completing the initial plan download refits the view, which would undo the camera pose below
                         QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), TestTimeout::longMs());

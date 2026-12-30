@@ -637,4 +637,4 @@ void SBFProtocolTest::_scenario()
     runScenario(SCENARIOS);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SBFProtocolTest)
+UT_REGISTER_TEST(SBFProtocolTest)

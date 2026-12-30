@@ -590,4 +590,4 @@ void NTRIPTlsTest::_plaintextCasterFailsAsTlsError()
     QVERIFY(started.isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPTlsTest)
+UT_REGISTER_TEST(NTRIPTlsTest)

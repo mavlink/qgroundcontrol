@@ -102,4 +102,4 @@ void MAVLinkChartControllerTest::_setInspectorControllerTest()
     QCOMPARE(chart.inspectorController(), &controller);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(MAVLinkChartControllerTest)
+UT_REGISTER_TEST(MAVLinkChartControllerTest)

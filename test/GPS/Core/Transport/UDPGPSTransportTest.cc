@@ -235,4 +235,4 @@ void UDPGPSTransportTest::_portInUse()
     QVERIFY(transport.fatalError());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UDPGPSTransportTest)
+UT_REGISTER_TEST(UDPGPSTransportTest)

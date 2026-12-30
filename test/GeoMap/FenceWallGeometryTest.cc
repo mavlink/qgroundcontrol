@@ -1,8 +1,6 @@
 #include "FenceWallGeometryTest.h"
 
-#include <array>
 #include <cmath>
-#include <cstring>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QCoreApplication>
@@ -14,6 +12,7 @@
 #include "FenceWallGeometry.h"
 #include "GeoScene.h"
 #include "TileMath.h"
+#include "VertexTestHelpers.h"
 
 namespace {
 
@@ -24,11 +23,9 @@ constexpr qreal kWallHeight = 121.92;
 // meters
 const QGeoCoordinate kOrigin(0.001, 0.001);
 
-std::array<float, kFloatsPerVertex> vertexAt(const QByteArray& data, int index)
+auto vertexAt(const QByteArray& data, int index)
 {
-    std::array<float, kFloatsPerVertex> vertex{};
-    std::memcpy(vertex.data(), data.constData() + (static_cast<qsizetype>(index) * sizeof(vertex)), sizeof(vertex));
-    return vertex;
+    return GeoMapTest::vertexAt<kFloatsPerVertex>(data, index);
 }
 
 QVariantList makeRing(const QList<QGeoCoordinate>& coordinates)
@@ -230,4 +227,4 @@ void FenceWallGeometryTest::_deferredCoalescedRebuild()
     QCOMPARE(geometry.anchorCoordinate(), QGeoCoordinate(settled.latitude(), settled.longitude(), 0.0));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FenceWallGeometryTest)
+UT_REGISTER_TEST(FenceWallGeometryTest)

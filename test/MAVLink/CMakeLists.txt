@@ -8,12 +8,13 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_subdirectory(Signing)
 
 add_qgc_test_suites(
-    EventHandlerTest
-    HealthAndArmingCheckReportTest
     ImageProtocolManagerTest
     MAVLinkEnumsQmlTest
-    QGCMAVLinkTest
-    StatusTextHandlerTest
-    SysStatusSensorInfoTest
+    LIGHTWEIGHT
+        EventHandlerTest
+        HealthAndArmingCheckReportTest
+        QGCMAVLinkTest
+        StatusTextHandlerTest
+        SysStatusSensorInfoTest
     LABELS Unit MAVLink
 )

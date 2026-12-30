@@ -11,7 +11,7 @@ public:
     explicit APMMotorIdentificationControllerTest(QObject* parent = nullptr)
         : VehicleTestAPM(parent)
     {
-        setWaitForParameters(true);
+        setWaitFor(WaitFor::Parameters);
     }
 
 private slots:

@@ -16,22 +16,23 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
-    Receiver/Stats/KeyframeIntervalMeterTest
     Receiver/Recording/RecordingControllerTest
-    Receiver/Recording/RecordingPlanTest
-    QtMultimedia/SharedVideoFrameTest
-    Receiver/Stream/DisplayOrientationTest
-    Receiver/Stream/H264FrameOrderHintTest
-    Receiver/Stream/H265FrameOrderTest
     Receiver/Stream/StreamCertificateCheckTest
-    Receiver/StreamSupervisorTest
-    Receiver/StreamWatchdogTest
     UVC/UVCCameraControllerTest
     UVC/UVCDevicesTest
     VideoManagerInitTest
     VideoManagerTest
     Recording/VideoRecordingServiceTest
     Receiver/VideoScreenshotTest
+    LIGHTWEIGHT
+        Receiver/Stats/KeyframeIntervalMeterTest
+        Receiver/Recording/RecordingPlanTest
+        QtMultimedia/SharedVideoFrameTest
+        Receiver/Stream/DisplayOrientationTest
+        Receiver/Stream/H264FrameOrderHintTest
+        Receiver/Stream/H265FrameOrderTest
+        Receiver/StreamSupervisorTest
+        Receiver/StreamWatchdogTest
     LABELS Unit
 )
 add_qgc_test_suites(
@@ -54,9 +55,10 @@ if(LINUX)
 endif()
 add_qgc_test_suites(Qml/VideoStreamOutputRenderTest LABELS Integration NoSanitizer ${_video_render_env_mod})
 add_qgc_test_suites(
-    Streams/VideoStreamResolverTest
-    Receiver/Stats/VideoStreamStatsMeterTest
-    Receiver/Stream/VideoStreamUriTest
+    LIGHTWEIGHT
+        Streams/VideoStreamResolverTest
+        Receiver/Stats/VideoStreamStatsMeterTest
+        Receiver/Stream/VideoStreamUriTest
     LABELS Unit
 )
 add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehicle)
@@ -68,7 +70,7 @@ if(QGC_ENABLE_GST_VIDEOSTREAMING)
     # NoThreadSanitizer, here and below: FFmpeg cancels its udp-rx thread, which TSan reports as "finished with ignores
     # enabled" and offers no suppression for.
     add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration NoThreadSanitizer)
-    add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 3)
+    add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 5)
 endif()
 
 get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
@@ -82,8 +84,9 @@ if(_qgc_ffmpeg_video_built)
     )
     add_qgc_test_suites(
         FFmpeg/FFmpegDecodeQueueTest
-        FFmpeg/FFmpegHardwareDecoderCheckTest
-        FFmpeg/RtpFrameAssemblerTest
+        LIGHTWEIGHT
+            FFmpeg/FFmpegHardwareDecoderCheckTest
+            FFmpeg/RtpFrameAssemblerTest
         LABELS Unit
     )
 endif()

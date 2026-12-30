@@ -406,4 +406,4 @@ void RtpFrameAssemblerTest::_testDamagedPackets()
     QCOMPARE(takeAll(frames), (QList<QByteArray>{kStart + slice, kStart + slice}));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(RtpFrameAssemblerTest)
+UT_REGISTER_TEST(RtpFrameAssemblerTest)

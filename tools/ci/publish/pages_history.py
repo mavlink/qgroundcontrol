@@ -60,7 +60,6 @@ PAGES_WORKFLOW = "pages.yml"
 ANALYSIS_WORKFLOW = "Code Analysis"
 ANALYSIS_ARTIFACT_PREFIX = "clang-tidy-clazy-output"
 COVERAGE_ARTIFACT = "coverage-report"
-COVERAGE_PREFIX = "src/"
 TEST_RESULTS_PREFIX = "test-results-"
 BUILD_STEP = "Build"
 
@@ -297,7 +296,7 @@ def suite_metrics(
 
 def _coverage(path: Path) -> dict[str, float | int] | None:
     try:
-        summary = read_gcovr_summary(path, path_prefix=COVERAGE_PREFIX)
+        summary = read_gcovr_summary(path)
     except CoverageSummaryError as exc:
         gh_warning(f"Cannot read coverage summary: {exc}")
         return None

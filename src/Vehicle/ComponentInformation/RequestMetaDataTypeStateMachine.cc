@@ -10,6 +10,7 @@
 #include "QGCCachedFileDownload.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
+#include "RuntimeScheduler.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -35,8 +36,8 @@ QString metadataUriFromField(const char (&field)[Length])
 
 }  // namespace
 
-RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts)
-    : QGCStateMachine("RequestMetaDataType", compMgr->vehicle(), parent)
+RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts, RuntimeScheduler* scheduler)
+    : QGCStateMachine("RequestMetaDataType", compMgr->vehicle(), parent, scheduler)
     , _compMgr(compMgr)
     , _slowDownloadCheckMs(timeouts.slowDownloadCheck)
 {
@@ -488,7 +489,7 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
             // Throughput is measured from the first data packet (see _ftpDownloadProgress), not from here: the
             // leading session reset and open can take several seconds on a lossy link without saying anything
             // about transfer speed
-            _downloadStartTime.invalidate();
+            _firstFtpProgressMs.reset();
             state->connectWhileWaiting(ftpManager, &FTPManager::commandProgress, [this](float progress) { _ftpDownloadProgress(progress); });
         } else {
             _transferInFlight = Transfer::None;
@@ -514,9 +515,7 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
                 state->complete();
             });
         _transferInFlight = Transfer::Http;
-        if (cachedFileDownload->download(uri, crcValid ? 0 : ComponentInformationManager::cachedFileMaxAgeSec)) {
-            _downloadStartTime.start();
-        } else {
+        if (!cachedFileDownload->download(uri, crcValid ? 0 : ComponentInformationManager::cachedFileMaxAgeSec)) {
             _transferInFlight = Transfer::None;
             qCWarning(RequestMetaDataTypeStateMachineLog) << "QGCCachedFileDownload::download returned failure";
             state->complete();
@@ -583,12 +582,13 @@ void RequestMetaDataTypeStateMachine::_cancelTransfer()
 
 void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
 {
-    if (!_downloadStartTime.isValid()) {
-        _downloadStartTime.start();
+    const qint64 nowMs = scheduler()->nowMs();
+    if (!_firstFtpProgressMs) {
+        _firstFtpProgressMs = nowMs;
         return;
     }
 
-    const qint64 elapsedMs = _downloadStartTime.elapsed();
+    const qint64 elapsedMs = nowMs - *_firstFtpProgressMs;
     const double totalDownloadTime = (static_cast<double>(elapsedMs) / 1000.0) / progress;
 
     // Abort download if it's too slow (e.g. over telemetry link) and use the fallback. This sits in front of

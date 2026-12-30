@@ -28,4 +28,4 @@ void CameraSettingsTest::_photoCaptureSettingsMigration()
     QCOMPARE(settings.value(CameraSettings::photoLapseCountName).toInt(), 7);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(CameraSettingsTest)
+UT_REGISTER_TEST(CameraSettingsTest)

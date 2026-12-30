@@ -5,10 +5,9 @@ endif()
 # Gl and GlPrototypes (gst-gl) are optional: the GLMemory GPU path and the glupload bin are built only when
 # HwBuffers' gst-gl header probe succeeds.
 # Linux adds Allocators (gstreamer-allocators-1.0) for the DMABuf header probe in Orchestrator.cmake.
-# RtspServer (gstreamer-rtsp-server-1.0) drives the MockLink test video stream server, which is
-# Debug-only (see Comms/MockLink/CMakeLists.txt) — so only request it in Debug to keep the
-# rtsp-server lib out of release builds. It is also optional: a define is emitted below only
-# when the SDK actually ships it.
+# RtspServer (gstreamer-rtsp-server-1.0) drives the MockLink test video stream server, so only request it
+# with MockLink to keep the rtsp-server lib out of shipped builds. It is also optional: a define is emitted
+# below only when the SDK actually ships it.
 # Pbutils (gstreamer-pbutils-1.0) names the plugin a stream is missing (PipelineSession).
 set(_qgc_gst_components
     Base
@@ -19,7 +18,7 @@ set(_qgc_gst_components
     Rtsp
     Pbutils
 )
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(QGC_ENABLE_MOCKLINK)
     list(APPEND _qgc_gst_components RtspServer)
 endif()
 if(LINUX)
@@ -69,10 +68,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
     )
 endif()
 
-# gstreamer-rtsp-server-1.0 is only requested in Debug (MockLink test server) and may be absent
+# gstreamer-rtsp-server-1.0 is only requested with MockLink (its test server) and may be absent
 # on minimal installs. Its GStreamer::RtspServer target is already aggregated into GStreamer::GStreamer
 # when found; just flag availability for MockLink's MockVideoStreamServer.
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND GStreamer_RtspServer_FOUND)
+if(QGC_ENABLE_MOCKLINK AND GStreamer_RtspServer_FOUND)
     target_compile_definitions(QGCGStreamer PUBLIC QGC_GST_RTSP_SERVER)
     if(ANDROID OR IOS)
         # The app links only GStreamer::mobile, so keep the RTSP server functions MockVideoStreamServer calls in it.

@@ -7,7 +7,7 @@
 #include "MAVLinkLib.h"
 #include "VehicleTypes.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(FailureInjectionTest)
+UT_REGISTER_TEST(FailureInjectionTest)
 
 void FailureInjectionTest::_catalogPopulatedFromMavlinkEnums()
 {

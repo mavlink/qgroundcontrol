@@ -1,7 +1,6 @@
 #include "DataFlashTestGenerator.h"
 
-#include <cstring>
-
+#include <QtCore/QByteArray>
 #include <QtCore/QDataStream>
 #include <QtCore/QFile>
 
@@ -29,6 +28,12 @@ void writeHeader(QDataStream& stream)
     writeByte(stream, kHeaderByte2);
 }
 
+// A fixed-size field, padded with zeros and unterminated when full
+void writeText(QDataStream& stream, const char* text, int size)
+{
+    stream.writeRawData(QByteArray(text).leftJustified(size, '\0', true).constData(), size);
+}
+
 void writeFmtMessage(QDataStream& stream, uint8_t type, uint8_t length, const char* name, const char* format, const char* columns)
 {
     writeHeader(stream);
@@ -37,20 +42,9 @@ void writeFmtMessage(QDataStream& stream, uint8_t type, uint8_t length, const ch
     writeByte(stream, type);
     writeByte(stream, length);
 
-    // Name (4 bytes)
-    char nameBuf[4] = {0};
-    strncpy(nameBuf, name, 4);
-    stream.writeRawData(nameBuf, 4);
-
-    // Format (16 bytes)
-    char formatBuf[16] = {0};
-    strncpy(formatBuf, format, 16);
-    stream.writeRawData(formatBuf, 16);
-
-    // Columns (64 bytes)
-    char columnsBuf[64] = {0};
-    strncpy(columnsBuf, columns, 64);
-    stream.writeRawData(columnsBuf, 64);
+    writeText(stream, name, 4);
+    writeText(stream, format, 16);
+    writeText(stream, columns, 64);
 }
 
 void writeCamMessage(QDataStream& stream, const CameraCaptureEvent& event)

@@ -57,6 +57,8 @@ protected:
     /// Opens the Plan view of an already booted UI and puts the map at a known center
     void _openPlanView();
 
+    static void _switchTo3D(QQuickItem* map, GeoMapCamera* camera);
+
     /// Map click on the Plan tab sets home, which the other tabs need
     void _setHome();
 

@@ -62,6 +62,48 @@ void UnitTestAsyncHelpersTest::_testWaitForSignalCountAlreadySatisfied()
     QVERIFY(UnitTest::waitForSignalCount(spy, 1, 1, QStringLiteral("ping")));
 }
 
+void UnitTestAsyncHelpersTest::_testSignalCountStays()
+{
+    AsyncSignalEmitter emitter;
+    QSignalSpy spy(&emitter, &AsyncSignalEmitter::ping);
+
+    QVERIFY_NO_SIGNAL_WAIT(spy, 20);
+    emit emitter.ping(1);
+    QVERIFY_SIGNAL_COUNT_STAYS(spy, 1, 20);
+}
+
+void UnitTestAsyncHelpersTest::_testSignalCountStaysFails_data()
+{
+    QTest::addColumn<int>("before");
+    QTest::addColumn<int>("queued");
+    QTest::addColumn<int>("expected");
+
+    QTest::newRow("emitted before the wait") << 1 << 0 << 0;
+    QTest::newRow("emitted during the wait") << 0 << 1 << 0;
+    QTest::newRow("one more during the wait") << 1 << 1 << 1;
+    QTest::newRow("fewer than expected") << 1 << 0 << 2;
+}
+
+void UnitTestAsyncHelpersTest::_testSignalCountStaysFails()
+{
+    QFETCH(int, before);
+    QFETCH(int, queued);
+    QFETCH(int, expected);
+
+    AsyncSignalEmitter emitter;
+    QSignalSpy spy(&emitter, &AsyncSignalEmitter::ping);
+    for (int i = 0; i < before; ++i) {
+        emit emitter.ping(i);
+    }
+    for (int i = 0; i < queued; ++i) {
+        QMetaObject::invokeMethod(&emitter, [&emitter] { emit emitter.ping(0); }, Qt::QueuedConnection);
+    }
+
+    expectLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression(QStringLiteral("Unexpected signal count")));
+    QVERIFY(!UnitTest::signalCountStays(spy, expected, TestTimeout::shortMs(), QStringLiteral("ping")));
+    verifyExpectedLogMessage();
+}
+
 void UnitTestAsyncHelpersTest::_testWaitForConditionSuccess()
 {
     bool ready = false;
@@ -95,4 +137,4 @@ void UnitTestAsyncHelpersTest::_testWaitMacros()
 
 #include "UnitTestAsyncHelpersTest.moc"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(UnitTestAsyncHelpersTest)
+UT_REGISTER_TEST(UnitTestAsyncHelpersTest)

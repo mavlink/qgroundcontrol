@@ -1,11 +1,16 @@
 #include "UnitTestBase.h"
 
+#include <atomic>
+#include <utility>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
@@ -16,6 +21,10 @@
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(UnitTestLog, "Test.UnitTest")
+
+static std::atomic<bool> s_inTestFunction{false};
+static QBasicMutex s_suiteMessagesMutex;
+Q_GLOBAL_STATIC(QList<TestLogMessage>, s_suiteMessages)
 
 struct UnitTestBase::ExpectedLogMessages
 {
@@ -34,7 +43,11 @@ struct UnitTestBase::ExpectedLogMessages
         qsizetype startIndex = 0;
     };
 
+    /// The line that a failure shows for @a message, or an empty string if @a ignored covers it
+    static QString describeUnlessIgnored(const TestLogMessage& message, const QList<Entry>& ignored);
+
     QList<Entry> ignored;
+    QList<Entry> ignoredInSuite;
     QList<PendingExpectation> pending;
     QSet<qsizetype> consumedMessageIndices;
 };
@@ -155,18 +168,17 @@ bool UnitTestBase::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds time
     return false;
 }
 
-bool UnitTestBase::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
+bool UnitTestBase::signalCountStays(QSignalSpy& spy, int expectedCount, std::chrono::milliseconds timeout, QStringView signalName, std::source_location location)
 {
-    const int initialCount = spy.count();
     QElapsedTimer waitTimer;
     waitTimer.start();
 
-    const bool signalReceived = QTest::qWaitFor([&spy, initialCount]() { return spy.count() > initialCount; }, timeout);
-    if (!signalReceived) {
+    const bool countDiffers = QTest::qWaitFor([&spy, expectedCount]() { return spy.count() != expectedCount; }, timeout);
+    if (!countDiffers) {
         return true;
     }
 
-    logWaitFailure("Unexpected signal", signalName, location, waitTimer, timeout, QStringLiteral(", initial:%1, current:%2").arg(initialCount).arg(spy.count()));
+    logWaitFailure("Unexpected signal count", signalName, location, waitTimer, timeout, QStringLiteral(", expected:%1, actual:%2").arg(expectedCount).arg(spy.count()));
     return false;
 }
 
@@ -301,18 +313,21 @@ void UnitTestBase::ignoreLogMessage(const char* category, QtMsgType type, const 
     Q_ASSERT_X(category && *category != '\0', "ignoreLogMessage",
                "category must not be empty — use the exact Qt logging category string (e.g. "
                "\"Utilities.QGCFileHelper\")");
-    _expectedLogMessages->ignored.append({type, pattern, QString::fromLatin1(category)});
+    const bool suiteSetup = qstrcmp(QTest::currentTestFunction(), "initTestCase") == 0;
+    auto& ignored = suiteSetup ? _expectedLogMessages->ignoredInSuite : _expectedLogMessages->ignored;
+    ignored.append({type, pattern, QString::fromLatin1(category)});
 }
 
 void UnitTestBase::init()
 {
     _failureContextDumped = false;
     _testTimer.start();
-    _expectedLogMessages->ignored.clear();
+    _expectedLogMessages->ignored = _expectedLogMessages->ignoredInSuite;
     _expectedLogMessages->pending.clear();
     _expectedLogMessages->consumedMessageIndices.clear();
 
     startLogCapture();
+    s_inTestFunction.store(true, std::memory_order_relaxed);
 }
 
 void UnitTestBase::cleanup()
@@ -326,7 +341,10 @@ void UnitTestBase::cleanup()
     // emitted while draining queued events are still subject to strict checking.
     // The scope guard guarantees capture is disabled on every exit path, including
     // the early returns taken by the QFAIL macros below.
-    const auto captureGuard = qScopeGuard([this] { stopLogCapture(); });
+    const auto captureGuard = qScopeGuard([this] {
+        s_inTestFunction.store(false, std::memory_order_relaxed);
+        stopLogCapture();
+    });
     const auto tempDirGuard = qScopeGuard([this] { _tempDir.reset(); });
 
     // Drain queued events and flush DeferredDelete across several passes to
@@ -347,34 +365,64 @@ void UnitTestBase::cleanup()
         QFAIL(qPrintable(detail));
     }
 
-    const auto isIgnored = [this](const TestLogMessage& message) {
-        for (const auto& entry : std::as_const(_expectedLogMessages->ignored)) {
-            if (entry.matches(message)) {
-                return true;
-            }
-        }
-        return false;
-    };
-
     const QList<TestLogMessage> allMsgs = capturedLogMessages();
     QString strictDetails;
     for (qsizetype i = 0; i < allMsgs.size(); ++i) {
-        const TestLogMessage& m = allMsgs[i];
-        if (_expectedLogMessages->consumedMessageIndices.contains(i) || isIgnored(m)) {
-            continue;
+        if (!_expectedLogMessages->consumedMessageIndices.contains(i)) {
+            strictDetails += ExpectedLogMessages::describeUnlessIgnored(allMsgs[i], _expectedLogMessages->ignored);
         }
-        const char* lvl = (m.type == QtDebugMsg) ? "debug"
-            : (m.type == QtWarningMsg)           ? "warning"
-            : (m.type == QtInfoMsg)              ? "info"
-            : (m.type == QtCriticalMsg)
-            ? "critical"
-            : "other";
-        strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message) + m.stack;
     }
 
     if (!strictDetails.isEmpty()) {
         QFAIL(qPrintable(QStringLiteral("Unexpected log messages (strict mode):\n%1").arg(strictDetails)));
     }
+}
+
+void UnitTestBase::recordSuiteMessage(QtMsgType type, const QMessageLogContext& context, const QString& message)
+{
+    // The harness itself logs the context of a failure
+    if (s_inTestFunction.load(std::memory_order_relaxed) || ((type != QtWarningMsg) && (type != QtCriticalMsg)) || (qstrcmp(context.category, UnitTestLog().categoryName()) == 0)) {
+        return;
+    }
+    const QMutexLocker locker(&s_suiteMessagesMutex);
+    s_suiteMessages->append({.type = type, .category = QString::fromLatin1(context.category), .message = message});
+}
+
+void UnitTestBase::clearSuiteMessages()
+{
+    _expectedLogMessages->ignoredInSuite.clear();
+    const QMutexLocker locker(&s_suiteMessagesMutex);
+    s_suiteMessages->clear();
+}
+
+void UnitTestBase::failOnSuiteMessages()
+{
+    QString unexpected;
+    {
+        const QMutexLocker locker(&s_suiteMessagesMutex);
+        for (const TestLogMessage& message : std::as_const(*s_suiteMessages)) {
+            unexpected += ExpectedLogMessages::describeUnlessIgnored(message, _expectedLogMessages->ignoredInSuite);
+        }
+    }
+    if (!unexpected.isEmpty()) {
+        QFAIL(qPrintable(QStringLiteral("Unexpected log messages outside the test functions:\n%1").arg(unexpected)));
+    }
+}
+
+QString UnitTestBase::ExpectedLogMessages::describeUnlessIgnored(const TestLogMessage& message, const QList<Entry>& ignored)
+{
+    for (const Entry& entry : ignored) {
+        if (entry.matches(message)) {
+            return {};
+        }
+    }
+    const char* lvl = (message.type == QtDebugMsg) ? "debug"
+        : (message.type == QtWarningMsg)           ? "warning"
+        : (message.type == QtInfoMsg)              ? "info"
+        : (message.type == QtCriticalMsg)
+        ? "critical"
+        : "other";
+    return QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), message.category, message.message) + message.stack;
 }
 
 QString UnitTestBase::tempDirPath()

@@ -25,7 +25,7 @@ void VehicleFactGroupTest::_attitudeQuaternionReprOffsetRates()
     QFETCH(QVector3D, bodyRates);
     QFETCH(QVector3D, displayRates);
 
-    _connectMockLink(MAV_AUTOPILOT_PX4);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
     QVERIFY(vehicle());
 
     const float reprOffset[4] = {static_cast<float>(M_SQRT1_2), 0.0f, static_cast<float>(M_SQRT1_2), 0.0f};
@@ -87,7 +87,7 @@ void VehicleFactGroupTest::_altitudeTuningSetpoint()
     if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
         QSKIP("ArduPilot support not registered in this build");
     }
-    _connectMockLink(autopilot);
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot));
     QVERIFY(vehicle());
     QCOMPARE(vehicle()->px4Firmware(), autopilot == MAV_AUTOPILOT_PX4);
     QCOMPARE(vehicle()->apmFirmware(), autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA);

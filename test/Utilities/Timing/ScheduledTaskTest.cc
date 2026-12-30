@@ -49,14 +49,17 @@ void ScheduledTaskTest::_advanceToNextLiveDeadline()
     QVERIFY(scheduler.schedule(this, 5ms, [&]() { calls.append(1); }));
     QVERIFY(scheduler.schedule(this, 5ms, [&]() { calls.append(2); }));
     QVERIFY(scheduler.schedule(this, 6ms, [&]() { calls.append(3); }));
+    QVERIFY(scheduler.schedule(&scheduler, 7ms, [&]() { calls.append(4); }));
     QVERIFY(!scheduler.advanceToNext(4ms));
     QCOMPARE(scheduler.nowUs(), start);
     QVERIFY(scheduler.advanceToNext(5ms));
     QCOMPARE(scheduler.nowUs(), start + 5000);
     QCOMPARE(calls, (QList<int>{1, 2}));
-    QVERIFY(scheduler.advanceToNext(10ms));
-    QCOMPARE(scheduler.nowUs(), start + 6000);
-    QCOMPARE(calls.last(), 3);
+    QVERIFY(!scheduler.advanceToNext(1ms, RuntimeScheduler::staticMetaObject));
+    QCOMPARE(scheduler.nowUs(), start + 5000);
+    QVERIFY(scheduler.advanceToNext(2ms, RuntimeScheduler::staticMetaObject));
+    QCOMPARE(scheduler.nowUs(), start + 7000);
+    QCOMPARE(calls, (QList<int>{1, 2, 3, 4}));
 }
 
 void ScheduledTaskTest::_repeatingRunsUntilCancelled()
@@ -243,4 +246,4 @@ void ScheduledTaskTest::_callbackDestroysDependency()
     QTRY_VERIFY_WITH_TIMEOUT(called, TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(ScheduledTaskTest)
+UT_REGISTER_TEST(ScheduledTaskTest)

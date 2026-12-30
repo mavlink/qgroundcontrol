@@ -14,7 +14,6 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
-#include "GeoMapCamera.h"
 #include "GeoMapItem.h"
 #include "GeoMapProjectedPath.h"
 #include "MissionController.h"
@@ -223,20 +222,16 @@ void PlanRallyUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     QQuickItem* marker = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapRallyPoint(marker));
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    auto* const point = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
-    QVERIFY(point);
+    const auto [map, camera] = planViewGeoMap();
+    QVERIFY_NO_FAILURE();
+    auto* const rallyPoint = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
+    QVERIFY(rallyPoint);
     if (!qIsNaN(altitude)) {
-        point->altitude()->setRawValue(altitude);
+        rallyPoint->altitude()->setRawValue(altitude);
     }
     QVERIFY(map->setProperty("zoomLevel", zoomLevel));
-    QVERIFY(map->setProperty("center", QVariant::fromValue(point->coordinate())));
-    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-    QVERIFY2(camera, "GeoMapCamera not found");
-    camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, TestTimeout::mediumMs(), QStringLiteral("3D transition")),
-             "The camera did not finish the transition to 3D");
+    QVERIFY(map->setProperty("center", QVariant::fromValue(rallyPoint->coordinate())));
+    QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
 
     const QList<QQuickItem*> markings = findGeoMapItems(marker, markingName);
     QVERIFY2(!markings.isEmpty(), qPrintable(QStringLiteral("No %1 under the rally marker").arg(markingName)));

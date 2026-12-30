@@ -93,4 +93,4 @@ void LogReplayLinkControllerTest::_testDetachedLinkSignalsIgnored()
     QVERIFY(controller.property("playheadTime").toString().isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(LogReplayLinkControllerTest)
+UT_REGISTER_TEST(LogReplayLinkControllerTest)

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <memory>
-#include <utility>
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
@@ -201,24 +200,28 @@ void FFmpegVideoReceiverStreamTest::_testLowLatencyTakesSwappedPackets()
         QSKIP("This GStreamer install lacks an H.264 encoder");
     }
 
-    // Sends the stream on, with the first two of the packets that arrive together the other way round.
+    // Hold the first packet of each pair across readyRead signals so the test doesn't depend on UDP bursts.
     const quint16 port = freeUdpPort();
-    int swaps = 0;
+    constexpr int kSwapCount = 10;
+    int swapsRemaining = 0;
+    QByteArray held;
     QUdpSocket relay;
     QVERIFY(relay.bind(QHostAddress::LocalHost));
     // It loses none itself while the receiver's window opens.
     relay.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, udpReceiveBufferSize());
-    (void) connect(&relay, &QUdpSocket::readyRead, &relay, [&relay, &swaps, port] {
-        QList<QByteArray> packets;
+    (void) connect(&relay, &QUdpSocket::readyRead, &relay, [&relay, &held, &swapsRemaining, port] {
         while (relay.hasPendingDatagrams()) {
-            packets.append(relay.receiveDatagram().data());
-        }
-        if (packets.size() > 1) {
-            packets.swapItemsAt(0, 1);
-            ++swaps;
-        }
-        for (const QByteArray& packet : std::as_const(packets)) {
-            (void) relay.writeDatagram(packet, QHostAddress::LocalHost, port);
+            const QByteArray packet = relay.receiveDatagram().data();
+            if ((swapsRemaining > 0) && held.isEmpty()) {
+                held = packet;
+                continue;
+            }
+            QCOMPARE(relay.writeDatagram(packet, QHostAddress::LocalHost, port), packet.size());
+            if (!held.isEmpty()) {
+                QCOMPARE(relay.writeDatagram(held, QHostAddress::LocalHost, port), held.size());
+                held.clear();
+                --swapsRemaining;
+            }
         }
     });
 
@@ -232,12 +235,14 @@ void FFmpegVideoReceiverStreamTest::_testLowLatencyTakesSwappedPackets()
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForDisplay());
 
-    const int swapsBefore = swaps;
-    QTRY_VERIFY_WITH_TIMEOUT(swaps >= (swapsBefore + 10), TestTimeout::longMs());
+    swapsRemaining = kSwapCount;
+    QTRY_COMPARE_WITH_TIMEOUT(swapsRemaining, 0, TestTimeout::longMs());
+    const auto lastSample = stream.receiver->stats().uptimeMs;
+    QTRY_VERIFY_WITH_TIMEOUT(stream.receiver->stats().uptimeMs > lastSample, TestTimeout::mediumMs());
     QVERIFY(stream.receiver->stats().hasRtpStats());
     // Each swap would lose one. A busy machine may lose a packet of its own.
     const qint64 lost = stream.receiver->stats().packetsLost;
-    QVERIFY2(lost < (swaps / 4), qPrintable(QStringLiteral("%1 lost in %2 swaps").arg(lost).arg(swaps)));
+    QVERIFY2(lost < (kSwapCount / 4), qPrintable(QStringLiteral("%1 lost in %2 swaps").arg(lost).arg(kSwapCount)));
     QVERIFY(stream.errorSpy.isEmpty());
 }
 

@@ -36,7 +36,7 @@
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
 
-std::atomic<int> MockLink::_nextVehicleSystemId{128};
+quint32 MockLink::_nextVehicleSystemId = MockLink::_firstVehicleSystemId;
 
 namespace {
 
@@ -294,11 +294,7 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     , _stayMavlinkV1(_mockConfig->stayMavlinkV1())
     , _ftpCapability(_mockConfig->ftpCapability())
     , _sendRadioStatusEnabled(_mockConfig->sendRadioStatus())
-    // clang-format off
-    , _vehicleSystemId(_mockConfig->systemId()
-                           ? _mockConfig->systemId()
-                           : (_mockConfig->incrementVehicleId() ? _nextVehicleSystemId++ : static_cast<int>(_nextVehicleSystemId)))
-    // clang-format on
+    , _vehicleSystemId(_mockConfig->systemId() ? _mockConfig->systemId() : _allocateSystemId(_mockConfig->incrementVehicleId()))
     , _vehicleLatitude(_defaultVehicleLatitude + ((static_cast<int>(_vehicleSystemId & 0xFF) - 128) * 0.0001))
     , _vehicleLongitude(_defaultVehicleLongitude + ((static_cast<int>(_vehicleSystemId & 0xFF) - 128) * 0.0001))
     , _boardVendorId(_mockConfig->boardVendorId())
@@ -361,6 +357,20 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     (void) connect(_workerThread, &QThread::started, _worker, &MockLinkWorker::startWork);
     (void) connect(_workerThread, &QThread::finished, _worker, &QObject::deleteLater);
     _workerThread->start();
+}
+
+quint32 MockLink::_allocateSystemId(bool increment)
+{
+    const auto following = [](quint32 systemId) { return (systemId < _lastVehicleSystemId) ? (systemId + 1) : _firstVehicleSystemId; };
+
+    if (_nextVehicleSystemId == MAVLinkProtocol::instance()->getSystemId()) {
+        _nextVehicleSystemId = following(_nextVehicleSystemId);
+    }
+    const quint32 systemId = _nextVehicleSystemId;
+    if (increment) {
+        _nextVehicleSystemId = following(systemId);
+    }
+    return systemId;
 }
 
 MockLink::~MockLink()
@@ -438,6 +448,7 @@ void MockLink::disconnect()
         _workerThread->quit();
         _workerThread->wait();
     }
+    _cancelTransfers();
 
     // signing/streams pointers alias MockLink memory — clear before emit in case the disconnected signal frees us.
     if (_outgoingMavlinkChannelIsSet()) {
@@ -557,7 +568,10 @@ void MockLink::run1HzTasks()
     if (_vehicleType != MAV_TYPE_SUBMARINE) {
         _sendRemoteIDArmStatus();
     }
-    _sendAvailableModesMonitor();
+    // A vehicle without the connect sequence hasn't downloaded the modes, so this would start that in the middle of a test
+    if (_vehicleType != MAV_TYPE_GENERIC) {
+        _sendAvailableModesMonitor();
+    }
 
     if (_enableGimbal) {
         _mockLinkGimbal->run1HzTasks();
@@ -615,7 +629,9 @@ void MockLink::run10HzTasks()
         _sendLocalPositionNed();
         _sendPositionTargetLocalNed();
 
-        _mockLinkPX4Calibration->run10HzTasks();
+        if (!_manualCalibration) {
+            _calibrationTick();
+        }
 
         if (_enableCamera) {
             // Same rate as the autopilot heartbeat, so camera discovery starts right after initial connect
@@ -625,26 +641,87 @@ void MockLink::run10HzTasks()
     }
 }
 
-void MockLink::run500HzTasks()
+void MockLink::_calibrationTick()
 {
-    if (_mavlinkStarted && _connected && mavlinkChannelIsSet()) {
-        // Standard modes are served even on high-latency links since the request is still accepted there.
-        _availableModesWorker();
-    }
+    _mockLinkPX4Calibration->run10HzTasks();
+    _apmCompassCalWorker();
+    _apmAccelCalWorker();
+}
 
-    if (linkConfiguration()->isHighLatency()) {
+void MockLink::advanceCalibration(int ticks)
+{
+    if (!_manualCalibration) {
         return;
     }
+    _runOnWorkerWhenConnected([this, ticks] {
+        for (int i = 0; i < ticks; ++i) {
+            _calibrationTick();
+        }
+    });
+}
 
+bool MockLink::runTransferBatch()
+{
     if (_mavlinkStarted && _connected && mavlinkChannelIsSet()) {
+        ++_transferBatchCount;
+        _availableModesWorker();
         const int paramSends = QGC::runningUnitTests() ? kTestParamRequestListBatch : 1;
         for (int i = 0; i < paramSends; ++i) {
             _paramRequestListWorker();
         }
         _logDownloadWorker();
-        _apmCompassCalWorker();
-        _apmAccelCalWorker();
     }
+    return transferInProgress(Transfer::StandardModes) || transferInProgress(Transfer::ParameterList) || transferInProgress(Transfer::LogData);
+}
+
+bool MockLink::transferInProgress(Transfer transfer) const
+{
+    switch (transfer) {
+    case Transfer::ParameterList: {
+        QGCMutexLocker locker(_paramRequestListMutex);
+        return _currentParamRequestListComponentIndex != -1;
+    }
+    case Transfer::StandardModes: {
+        QGCMutexLocker locker(_availableModesWorkerMutex);
+        return _availableModesWorkerNextModeIndex != 0;
+    }
+    case Transfer::LogData: {
+        QGCMutexLocker locker(_logDownloadMutex);
+        return _logDownloadBytesRemaining != 0;
+    }
+    }
+    return false;
+}
+
+void MockLink::_startTransfers()
+{
+    // disconnect() stops the worker thread, whose finished signal deletes _worker
+    if (_workerThread && _workerThread->isRunning()) {
+        (void) QMetaObject::invokeMethod(_worker, &MockLinkWorker::startTransfers, Qt::QueuedConnection);
+    }
+}
+
+void MockLink::_cancelTransfers()
+{
+    {
+        QGCMutexLocker locker(_paramRequestListMutex);
+        _endParamRequestList();
+    }
+    {
+        QGCMutexLocker locker(_availableModesWorkerMutex);
+        _availableModesWorkerNextModeIndex = 0;
+    }
+    {
+        QGCMutexLocker locker(_logDownloadMutex);
+        _logDownloadBytesRemaining = 0;
+    }
+}
+
+void MockLink::_endParamRequestList()
+{
+    _currentParamRequestListComponentIndex = -1;
+    _paramRequestListComponentIds.clear();
+    _paramRequestListParamNames.clear();
 }
 
 void MockLink::sendStatusTextMessages()
@@ -1243,12 +1320,12 @@ void MockLink::restoreTestState(const TestState& state)
     _mavCustomMode = state.customMode;
 
     _commLost = false;
+    _manualCalibration = false;
     _baroCalibrationFails = false;
     _levelCalibrationFails = false;
     _gyroCalibrationFails = false;
     _largeVehicleCalibrationRejected = false;
     _motorTestRejected = false;
-    _mockLinkPX4Calibration->setInlineCalibrationStalls(false);
     clearVehicleAttitudeOverride();
 
     _missionItemHandler->setFailureMode(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED);
@@ -1460,6 +1537,9 @@ void MockLink::_handleIncomingMavlinkMsg(const mavlink_message_t& msg)
         break;
     case MAVLINK_MSG_ID_LOG_REQUEST_DATA:
         _handleLogRequestData(msg);
+        break;
+    case MAVLINK_MSG_ID_LOG_REQUEST_END:
+        _handleLogRequestEnd(msg);
         break;
     case MAVLINK_MSG_ID_LOG_ERASE:
         _handleLogErase(msg);
@@ -1914,6 +1994,10 @@ void MockLink::_handleParamRequestList(const mavlink_message_t& msg)
         return;
     }
     _paramRequestListTargetLog.append(request.target_component);
+    // Too much data for such a link, which only serves the standard modes
+    if (linkConfiguration()->isHighLatency()) {
+        return;
+    }
 
     // Cache component IDs and first component's param names to avoid repeated keys() calls in worker
     // Thread safety: Lock mutex before modifying shared state accessed by worker thread
@@ -1935,10 +2019,10 @@ void MockLink::_handleParamRequestList(const mavlink_message_t& msg)
         _paramRequestListParamNames = _mapParamName2Value[_paramRequestListComponentIds.first()].keys();
     }
 
-    // Start the worker routine
     _currentParamRequestListComponentIndex = 0;
     _currentParamRequestListParamIndex = 0;
     _paramRequestListHashCheckSent = false;
+    _startTransfers();
 }
 
 void MockLink::_paramRequestListWorker()
@@ -1951,7 +2035,7 @@ void MockLink::_paramRequestListWorker()
         return;
     }
 
-    // Use cached lists instead of calling keys() on every iteration (500Hz)
+    // Use cached lists instead of calling keys() for every message
     if (_currentParamRequestListComponentIndex >= _paramRequestListComponentIds.count()) {
         _currentParamRequestListComponentIndex = -1;
         return;
@@ -1988,9 +2072,7 @@ void MockLink::_paramRequestListWorker()
 
         // Move to next component
         if (++_currentParamRequestListComponentIndex >= _paramRequestListComponentIds.count()) {
-            _currentParamRequestListComponentIndex = -1;
-            _paramRequestListComponentIds.clear();
-            _paramRequestListParamNames.clear();
+            _endParamRequestList();
         } else {
             // Cache param names for the new component
             _paramRequestListParamNames = _mapParamName2Value[_paramRequestListComponentIds.at(_currentParamRequestListComponentIndex)].keys();
@@ -2005,21 +2087,19 @@ void MockLink::_paramRequestListWorker()
     if (_shouldSkipParamSend(componentId, paramName, _currentParamRequestListParamIndex)) {
         qCDebug(MockLinkLog) << "Skipping param send:" << paramName;
     } else {
-        char paramId[MAVLINK_MSG_ID_PARAM_VALUE_LEN]{};
+        char paramId[MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN + 1]{};
         mavlink_message_t responseMsg{};
 
         if (!_mapParamName2Value[componentId].contains(paramName) || !_mapParamName2MavParamType[componentId].contains(paramName) ||
-            paramName.length() > MAVLINK_MSG_ID_PARAM_VALUE_LEN) {
+            paramName.length() > MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN) {
             qCWarning(MockLinkLog) << "Cannot stream invalid mock parameter" << componentId << paramName;
-            _currentParamRequestListComponentIndex = -1;
-            _paramRequestListComponentIds.clear();
-            _paramRequestListParamNames.clear();
+            _endParamRequestList();
             return;
         }
 
         const MAV_PARAM_TYPE paramType = _mapParamName2MavParamType[componentId][paramName];
 
-        (void) strncpy(paramId, paramName.toLocal8Bit().constData(), MAVLINK_MSG_ID_PARAM_VALUE_LEN);
+        (void) strncpy(paramId, paramName.toLocal8Bit().constData(), MAVLINK_MSG_PARAM_VALUE_FIELD_PARAM_ID_LEN);
 
         qCDebug(MockLinkLog) << "Sending msg_param_value" << componentId << paramId << paramType << _mapParamName2Value[componentId][paramId];
 
@@ -2065,9 +2145,7 @@ void MockLink::_handleParamSet(const mavlink_message_t& msg)
     // of the normal parameter maps.
     if ((_firmwareType == MAV_AUTOPILOT_PX4) && (strncmp(paramId, "_HASH_CHECK", MAVLINK_MSG_PARAM_SET_FIELD_PARAM_ID_LEN) == 0)) {
         QGCMutexLocker locker(_paramRequestListMutex);
-        _currentParamRequestListComponentIndex = -1;
-        _paramRequestListComponentIds.clear();
-        _paramRequestListParamNames.clear();
+        _endParamRequestList();
         qCDebug(MockLinkLog) << "Received _HASH_CHECK PARAM_SET, stopping parameter stream";
         return;
     }
@@ -2411,14 +2489,17 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
             } else {
                 QGCMutexLocker locker(_apmCompassCalMutex);
                 _apmCompassCalProgress = 0;
-                _apmCompassCalTickCount = 0;
                 commandResult = MAV_RESULT_ACCEPTED;
             }
         }
         break;
     case MAV_CMD_DO_CANCEL_MAG_CAL:
-        // Stop APM compass calibration worker
         if (_firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
+            // Put a final stale report in flight while the new calibration waits for the CANCEL acknowledgement.
+            if (_manualCalibration && apmStaleFailedMagCalReportStreamingActive()) {
+                advanceCalibration();
+                waitForWorkerIdle();
+            }
             QGCMutexLocker locker(_apmCompassCalMutex);
             _apmStaleFailedMagCalReportStreaming = false;
             _apmCompassCalProgress = -1;
@@ -3091,7 +3172,6 @@ void MockLink::_handlePreFlightCalibration(const mavlink_command_long_t& request
             QGCMutexLocker locker(_apmAccelCalMutex);
             _apmAccelCalPosIndex = 0;
             _apmAccelCalGotAck = false;
-            _apmAccelCalTickCount = 0;
         } else {
             // Accelerometer calibration runs the full pose-driven simulation
             _mockLinkPX4Calibration->startAccelCalibration();
@@ -3211,7 +3291,12 @@ void MockLink::_handleLogRequestData(const mavlink_message_t& msg)
     mavlink_log_request_data_t request{};
     mavlink_msg_log_request_data_decode(&msg, &request);
 
-    // Serialize with _logDownloadWorker which reads this state every 2ms on the worker thread
+    // Too much data for such a link, which only serves the standard modes
+    if (linkConfiguration()->isHighLatency()) {
+        return;
+    }
+
+    // Serialize with _logDownloadWorker which reads this state on the worker thread
     QGCMutexLocker locker(_logDownloadMutex);
 
     const QList<MockLinkFTP::LogFile> logFiles = _logsErased ? QList<MockLinkFTP::LogFile>() : _mockLinkFTP->logFiles();
@@ -3245,17 +3330,27 @@ void MockLink::_handleLogRequestData(const mavlink_message_t& msg)
         return;
     }
 
-    // This will trigger _logDownloadWorker to send data
     _logDownloadCurrentOffset = request.ofs;
     if (request.ofs + request.count > _logDownloadSize) {
         request.count = _logDownloadSize - request.ofs;
     }
     _logDownloadBytesRemaining = request.count;
+    _startTransfers();
+}
+
+void MockLink::_handleLogRequestEnd(const mavlink_message_t& msg)
+{
+    if (mavlink_msg_get_target_sysid(&msg, mavlink_get_msg_entry(msg.msgid)) != _vehicleSystemId) {
+        return;
+    }
+
+    QGCMutexLocker locker(_logDownloadMutex);
+    _logDownloadBytesRemaining = 0;
 }
 
 void MockLink::_logDownloadWorker()
 {
-    // Runs every 2ms (500Hz on worker thread). Must protect shared state modified by main thread.
+    // Runs on the worker thread. Must protect shared state modified by main thread.
     // Without lock: main could write new offset/count while we're reading, causing corrupted downloads.
     QGCMutexLocker locker(_logDownloadMutex);
     if (_logDownloadBytesRemaining == 0) {
@@ -3400,6 +3495,7 @@ void MockLink::_handleRequestMessageAvailableModes(const mavlink_command_long_t&
         }
         qCDebug(MockLinkLog) << "MAVLINK_MSG_ID_AVAILABLE_MODES: starting available modes sequence worker";
         _availableModesWorkerNextModeIndex = 1;  // Start with the first mode in sequence (1-based index)
+        _startTransfers();
     } else {
         // Request for specific mode
         if (request.param2 < 1 || request.param2 > _flightModeList().count()) {
@@ -3714,14 +3810,13 @@ const QList<MockLink::FlightMode_t>& MockLink::_flightModeList() const
 //
 // Driven by _apmCompassCalProgress: -1 = inactive, 0..100 = current pct.
 // Main thread sets it to 0 to start and -1 to stop.
-// Worker sends MAG_CAL_PROGRESS at ~10Hz (every 50 calls of 500Hz worker),
+// Worker sends MAG_CAL_PROGRESS at 10 Hz,
 // then sends MAG_CAL_REPORT when pct reaches 100.
 // ---------------------------------------------------------------------------
 void MockLink::startAPMStaleFailedMagCalReportStreaming()
 {
     QGCMutexLocker locker(_apmCompassCalMutex);
     _apmStaleFailedMagCalReportStreaming = true;
-    _apmCompassCalTickCount = 0;
 }
 
 bool MockLink::apmStaleFailedMagCalReportStreamingActive() const
@@ -3740,12 +3835,6 @@ void MockLink::_apmCompassCalWorker()
     if ((_apmCompassCalProgress < 0) && !_apmStaleFailedMagCalReportStreaming) {
         return;
     }
-
-    // Tick ~10 Hz: advance every 50 calls of the 500 Hz worker
-    if (++_apmCompassCalTickCount < 50) {
-        return;
-    }
-    _apmCompassCalTickCount = 0;
 
     if (_apmStaleFailedMagCalReportStreaming) {
         // Simulate ArduPilot streaming the report from a previously failed cal until cancelled
@@ -3829,6 +3918,11 @@ void MockLink::_apmAccelCalWorker()
         return;
     }
 
+    if (_apmAccelCalGotAck) {
+        _apmAccelCalGotAck = false;
+        ++_apmAccelCalPosIndex;
+    }
+
     if (_apmAccelCalPosIndex == 6) {
         // All poses done: send SUCCESS
         mavlink_message_t msg{};
@@ -3857,25 +3951,13 @@ void MockLink::_apmAccelCalWorker()
         return;
     }
 
-    // Send the current position request once; wait for Next ack before advancing
-    if (!_apmAccelCalGotAck) {
-        // Throttle re-sends to ~10 Hz
-        if (++_apmAccelCalTickCount < 50) {
-            return;
-        }
-        _apmAccelCalTickCount = 0;
-
-        mavlink_message_t msg{};
-        mavlink_command_long_t cmd{};
-        cmd.target_system = 255;
-        cmd.target_component = MAV_COMP_ID_MISSIONPLANNER;
-        cmd.command = MAV_CMD_ACCELCAL_VEHICLE_POS;
-        cmd.param1 = static_cast<float>(kAPMAccelCalPosSequence[_apmAccelCalPosIndex]);
-        (void) mavlink_msg_command_long_encode_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg, &cmd);
-        respondWithMavlinkMessage(msg);
-    } else {
-        // Ack received — advance to next pose
-        _apmAccelCalGotAck = false;
-        _apmAccelCalPosIndex++;
-    }
+    // Repeat the current pose until the GCS acknowledges it.
+    mavlink_message_t msg{};
+    mavlink_command_long_t cmd{};
+    cmd.target_system = 255;
+    cmd.target_component = MAV_COMP_ID_MISSIONPLANNER;
+    cmd.command = MAV_CMD_ACCELCAL_VEHICLE_POS;
+    cmd.param1 = static_cast<float>(kAPMAccelCalPosSequence[_apmAccelCalPosIndex]);
+    (void) mavlink_msg_command_long_encode_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel, &msg, &cmd);
+    respondWithMavlinkMessage(msg);
 }

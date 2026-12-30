@@ -143,4 +143,4 @@ void QGCVideoStreamInfoTest::_updateChangedFieldsEmitsSignal_test()
     QVERIFY(streamInfo.isThermal());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(QGCVideoStreamInfoTest)
+UT_REGISTER_TEST(QGCVideoStreamInfoTest)

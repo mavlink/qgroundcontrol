@@ -924,4 +924,4 @@ void GeoMapCameraTest::_scenePose()
     QCOMPARE(poseSpy.count(), 4);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapCameraTest)
+UT_REGISTER_TEST(GeoMapCameraTest)

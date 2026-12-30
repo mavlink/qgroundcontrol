@@ -19,6 +19,7 @@ class Joystick;
 class MavlinkCameraControlInterface;
 class QGCCameraManagerTest;
 class QGCVideoStreamInfo;
+class RuntimeScheduler;
 class SimulatedCameraControl;
 
 /// \brief Camera Manager
@@ -85,6 +86,8 @@ public:
     int currentCamera() const { return _currentCameraIndex; }
     MavlinkCameraControlInterface* currentCameraInstance();
     void setCurrentCamera(int sel);
+    /// Starts the camera and stream step interval on a clock that must outlive the manager.
+    void setStepScheduler(RuntimeScheduler& scheduler);
     /// Ends the tracking of every camera that tracks a target, for something else to move the gimbal.
     void stopTracking();
     QGCVideoStreamInfo* currentStreamInstance();
@@ -140,6 +143,7 @@ private:
     void _handleTrackingImageStatus(const mavlink_message_t& message);
     void _addCameraControlToLists(MavlinkCameraControlInterface* cameraControl);
     void _handleCameraFovStatus(const mavlink_message_t& message);
+    bool _beginStep();
 
     Vehicle* _vehicle;  ///< Raw pointer is safe: QGCCameraManager is a QObject child of Vehicle, so Vehicle always outlives us
     QPointer<SimulatedCameraControl> _simulatedCameraControl;
@@ -150,7 +154,8 @@ private:
     int _currentCameraIndex = 0;
     QElapsedTimer _lastZoomChange;
     QElapsedTimer _lastFocusChange;
-    QElapsedTimer _lastCameraChange;
+    RuntimeScheduler* _stepScheduler;
+    qint64 _lastCameraChangeMs;
     QTimer _camerasLostHeartbeatTimer;
     QMap<QString, CameraStruct*> _cameraInfoRequest;
     QHash<uint8_t, CameraInfoRequestContext*> _cameraInfoContexts;

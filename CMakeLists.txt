@@ -480,6 +480,9 @@ if(QGC_BUILD_TESTING)
     # target-scoped definition would not cover them all.
     add_compile_definitions(QGC_UNITTEST_BUILD)
 endif()
+if(QGC_ENABLE_MOCKLINK)
+    add_compile_definitions(QGC_ENABLE_MOCKLINK)
+endif()
 
 # Global flags are final here, and the dependencies under src/ run most configure checks.
 include(CheckResultCache)

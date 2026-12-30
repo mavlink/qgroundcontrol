@@ -10,15 +10,17 @@ add_subdirectory(Bluetooth)
 add_qgc_test_suites(LinkConfigurationTest LABELS Unit Comms)
 add_qgc_test_suites(LinkManagerTest LABELS Integration Comms)
 add_qgc_test_suites(
-    LogReplayLinkControllerTest
-    LogReplayLinkTest
-    MockLinkTest
-    TCPLinkTest
+    LIGHTWEIGHT
+        LogReplayLinkControllerTest
+        LogReplayLinkTest
+        MockLinkTest
+        TCPLinkTest
     LABELS Unit Comms
 )
 add_qgc_test_suites(
     MAVLinkSystemIdTest
     MAVLinkV1TrafficTest
+    MockLinkTransferTest
     LABELS Integration Comms
 )
 if(NOT QGC_NO_SERIAL_LINK)

@@ -242,7 +242,7 @@ void LoggingCategoryModelTest::_testTreeModelRoleNames()
     QCOMPARE(names.value(static_cast<int>(Roles::EnabledRole)), QByteArrayLiteral("categoryEnabled"));
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(LoggingCategoryModelTest)
+UT_REGISTER_TEST(LoggingCategoryModelTest)
 
 void LoggingCategoryModelTest::_testWorkerRegistrationUpdatesManagerModels()
 {

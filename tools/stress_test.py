@@ -77,13 +77,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def parse_tests(listing: Mapping[str, Any], name: str) -> list[CTest]:
-    """Return the runnable tests called *name*, or its shards, from `ctest --show-only=json-v1`."""
+    """Select a suite, its shards, or a single member of a batch from `ctest --show-only=json-v1`."""
     wanted = re.compile(rf"{re.escape(name)}(\.\d+)?")
     tests = []
     for entry in listing.get("tests", []):
-        if not entry.get("command") or not wanted.fullmatch(entry["name"]):
+        if not entry.get("command"):
             continue
+        test_name = entry["name"]
+        command = tuple(entry["command"])
         properties = {item["name"]: item["value"] for item in entry.get("properties", [])}
+        timeout = float(properties.get("TIMEOUT", DEFAULT_TIMEOUT))
+        if not wanted.fullmatch(test_name):
+            suites = [
+                arg.removeprefix("--unittest:") for arg in command if arg.startswith("--unittest:")
+            ]
+            if name not in suites or ".".join(suites) != test_name:
+                continue
+            test_name = name
+            if "TIMEOUT" in properties:
+                timeout /= len(suites)
+            command = tuple(
+                arg
+                for arg in command
+                if not arg.startswith("--unittest:") or arg == f"--unittest:{name}"
+            )
         environment = dict(item.split("=", 1) for item in properties.get("ENVIRONMENT", []))
         unset = set()
         for modification in properties.get("ENVIRONMENT_MODIFICATION", []):
@@ -98,12 +115,12 @@ def parse_tests(listing: Mapping[str, Any], name: str) -> list[CTest]:
                 raise ValueError(f"{entry['name']}: unsupported environment change {modification}")
         tests.append(
             CTest(
-                name=entry["name"],
-                command=tuple(entry["command"]),
+                name=test_name,
+                command=command,
                 environment=environment,
                 unset=frozenset(unset),
                 directory=properties.get("WORKING_DIRECTORY"),
-                timeout=float(properties.get("TIMEOUT", DEFAULT_TIMEOUT)),
+                timeout=timeout,
             )
         )
     return tests

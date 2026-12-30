@@ -320,17 +320,35 @@ def test_developer_debug_presets_keep_full_debug_info_and_per_file_builds() -> N
             )
 
 
-def test_debug_legs_exclude_the_labels_their_test_presets_exclude() -> None:
+def test_linux_test_legs_match_their_presets() -> None:
     # `ctest --preset <preset>` locally and CI's leg must skip the same tests.
     job = load_workflow("linux.yml")["jobs"]["debug-validation"]
     (tests,) = (step for step in job["steps"] if local_action(step) == "test-phase")
     assert tests["with"]["exclude-labels"] == "${{ matrix.exclude-labels }}"
-    presets = _load_preset_graph()["test"]
-    legs = {leg["preset"]: leg["exclude-labels"] for leg in job["strategy"]["matrix"]["include"]}
-    assert legs == {
-        name: _effective_test_exclude(presets, name)
-        for name in ("Linux-coverage", "Linux-sanitizers", "Linux-tsan")
+    presets = _load_preset_graph()
+    legs = {
+        leg["preset"]: (leg["build-type"], leg["exclude-labels"])
+        for leg in job["strategy"]["matrix"]["include"]
     }
+    assert legs == {
+        name: (
+            _effective_configure_cache_value(presets["configure"], name, "CMAKE_BUILD_TYPE"),
+            _effective_test_exclude(presets["test"], name),
+        )
+        for name in ("Linux-coverage", "Linux-sanitizers", "Linux-tsan", "Linux-release-tests")
+    }
+
+
+def test_configure_presets_do_not_share_a_build_directory() -> None:
+    names: dict[str, str] = {}
+    for name, preset in _load_preset_graph()["configure"].items():
+        if preset.get("hidden"):
+            continue
+        # macOS and Windows ignore case, and a build in build/ puts its output in build/Release and so on.
+        directory = preset["binaryDir"].casefold()
+        assert directory not in names, f"{name} and {names[directory]} both build in {directory}"
+        names[directory] = name
+        assert not directory.endswith(("/debug", "/release", "/relwithdebinfo", "/minsizerel"))
 
 
 def test_sanitizer_preset_supplies_ci_runtime_options_to_every_test(tmp_path: Path) -> None:

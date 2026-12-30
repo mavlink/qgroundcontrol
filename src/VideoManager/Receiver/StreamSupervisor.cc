@@ -2,16 +2,12 @@
 
 #include <algorithm>
 
-StreamSupervisor::StreamSupervisor(QObject* parent, ExponentialBackoff backoff)
+StreamSupervisor::StreamSupervisor(QObject* parent, ExponentialBackoff backoff, RuntimeScheduler* scheduler)
     : QObject(parent)
     , _backoff(backoff)
-    , _reconnectTimer(this)
-{
-    _reconnectTimer.setSingleShot(true);
-    // Backoff delays are asserted by tests; a coarse timer may fire up to 5% early.
-    _reconnectTimer.setTimerType(Qt::PreciseTimer);
-    (void) connect(&_reconnectTimer, &QTimer::timeout, this, &StreamSupervisor::reconnectDue);
-}
+    , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
+    , _reconnectTask(_scheduler, this)
+{}
 
 VideoReceiver::State StreamSupervisor::state() const
 {
@@ -36,12 +32,13 @@ int StreamSupervisor::reconnects() const
 
 std::chrono::milliseconds StreamSupervisor::uptime() const
 {
-    return std::chrono::milliseconds(_sinceStreaming.isValid() ? _sinceStreaming.elapsed() : 0);
+    const auto elapsed = std::chrono::microseconds(_streamingSinceUs ? _scheduler->nowUs() - *_streamingSinceUs : 0);
+    return std::chrono::duration_cast<std::chrono::milliseconds>(elapsed);
 }
 
 void StreamSupervisor::startOver()
 {
-    _reconnectTimer.stop();
+    _reconnectTask.cancel();
     _backoff.reset();
     _streamedSessions = 0;
     _haltedPermanently = false;
@@ -52,25 +49,24 @@ void StreamSupervisor::startOver()
 
 void StreamSupervisor::stop()
 {
-    _reconnectTimer.stop();
-    _endSession();
+    _reconnectTask.cancel();
+    _streamingSinceUs.reset();
     _haltedPermanently = false;
     _setPhase(Phase::Idle);
 }
 
 void StreamSupervisor::sessionStarted()
 {
-    _reconnectTimer.stop();
-    _endSession();
+    _reconnectTask.cancel();
+    _streamingSinceUs.reset();
     _setPhase(Phase::Connecting);
 }
 
 void StreamSupervisor::sessionStreaming()
 {
-    if (!_sessionStreamed) {
-        _sessionStreamed = true;
+    if (!_streamingSinceUs) {
         ++_streamedSessions;
-        _sinceStreaming.start();
+        _streamingSinceUs = _scheduler->nowUs();
     }
     _setPhase(Phase::Streaming);
 }
@@ -79,28 +75,28 @@ StreamSupervisor::FailureOutcome StreamSupervisor::sessionFailed(const QString& 
 {
     const bool permanent = (failure == Failure::Permanent);
     _lastFailure = message;
-    if (_sessionStreamed) {
+    if (_streamingSinceUs) {
         _backoff.reset();
+        _streamingSinceUs.reset();
     }
-    _endSession();
 
     if (permanent || !autoReconnect) {
-        _reconnectTimer.stop();
+        _reconnectTask.cancel();
         _haltedPermanently = permanent;
         _setPhase(Phase::Halted);
         return {.halted = true};
     }
 
     const std::chrono::milliseconds delay = _backoff.next();
-    _reconnectTimer.start(delay);
+    _reconnectTask.schedule(delay, [this] { emit reconnectDue(); });
     _setPhase(Phase::Reconnecting);
     return {.halted = false, .reconnectDelay = delay};
 }
 
 StreamSupervisor::AutoReconnectChange StreamSupervisor::autoReconnectChanged(bool autoReconnect)
 {
-    if (!autoReconnect && _reconnectTimer.isActive()) {
-        _reconnectTimer.stop();
+    if (!autoReconnect && reconnectPending()) {
+        _reconnectTask.cancel();
         _haltedPermanently = false;
         _setPhase(Phase::Halted);
         return AutoReconnectChange::Halted;
@@ -114,10 +110,10 @@ StreamSupervisor::AutoReconnectChange StreamSupervisor::autoReconnectChanged(boo
 
 void StreamSupervisor::reconnectNow()
 {
-    if (!_reconnectTimer.isActive()) {
+    if (!reconnectPending()) {
         return;
     }
-    _reconnectTimer.stop();
+    _reconnectTask.cancel();
     _backoff.reset();
     emit reconnectDue();
 }
@@ -132,10 +128,4 @@ void StreamSupervisor::_setPhase(Phase phase)
     if (state() != previous) {
         emit stateChanged(state());
     }
-}
-
-void StreamSupervisor::_endSession()
-{
-    _sessionStreamed = false;
-    _sinceStreaming.invalidate();
 }

@@ -2,7 +2,7 @@
 
 #include "PX4FlightModeConfig.h"
 
-UT_REGISTER_TEST_LIGHTWEIGHT(PX4FlightModeConfigTest)
+UT_REGISTER_TEST(PX4FlightModeConfigTest)
 
 namespace {
 

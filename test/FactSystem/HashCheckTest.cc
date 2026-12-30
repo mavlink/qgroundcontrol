@@ -1,13 +1,11 @@
 #include "HashCheckTest.h"
 
-#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
-#include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
@@ -15,17 +13,6 @@
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "Vehicle.h"
-
-void HashCheckTest::cleanup()
-{
-    if (_mockLink && MultiVehicleManager::instance()->activeVehicle()) {
-        QSignalSpy spy(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-        _mockLink->disconnect();
-        _mockLink = nullptr;
-        (void) UnitTest::waitForSignal(spy, TestTimeout::mediumMs(), QStringLiteral("activeVehicleChanged"));
-    }
-    VehicleTestManualConnect::cleanup();
-}
 
 void HashCheckTest::_deleteCacheFiles()
 {
@@ -38,30 +25,6 @@ void HashCheckTest::_deleteCacheFiles()
     }
 }
 
-void HashCheckTest::_connectAndWaitForParams()
-{
-    MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY(vehicleMgr);
-
-    QTRY_VERIFY_WITH_TIMEOUT(vehicleMgr->activeVehicle() != nullptr, TestTimeout::mediumMs());
-
-    Vehicle* const vehicle = vehicleMgr->activeVehicle();
-    QVERIFY(vehicle);
-
-    auto* parameterManager = vehicle->parameterManager();
-    QVERIFY(parameterManager);
-    QTRY_VERIFY_WITH_TIMEOUT(parameterManager->parametersReady(), TestTimeout::longMs());
-}
-
-void HashCheckTest::_disconnectAndSettle()
-{
-    QSignalSpy spyDisconnect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged);
-    _mockLink->disconnect();
-    _mockLink = nullptr;
-    QTRY_VERIFY_WITH_TIMEOUT(!spyDisconnect.isEmpty(), TestTimeout::longMs());
-    UnitTest::settleEventLoopForCleanup();
-}
-
 MockLink* HashCheckTest::_startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode)
 {
     auto* const mockConfig = new MockConfiguration(QStringLiteral("PX4 MockLink"));
@@ -69,13 +32,7 @@ MockLink* HashCheckTest::_startPX4MockLinkNoIncrement(MockConfiguration::Failure
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setIncrementVehicleId(false);
     mockConfig->setFailureMode(failureMode);
-    mockConfig->setDynamic(true);
-
-    SharedLinkConfigurationPtr config = LinkManager::instance()->addConfiguration(mockConfig);
-    if (LinkManager::instance()->createConnectedLink(config)) {
-        return qobject_cast<MockLink*>(config->link());
-    }
-    return nullptr;
+    return MockLink::startMockLink(mockConfig);
 }
 
 MockLink* HashCheckTest::_startPX4MockLinkHighLatency()
@@ -84,13 +41,7 @@ MockLink* HashCheckTest::_startPX4MockLinkHighLatency()
     mockConfig->setFirmwareType(MAV_AUTOPILOT_PX4);
     mockConfig->setVehicleType(MAV_TYPE_QUADROTOR);
     mockConfig->setHighLatency(true);
-    mockConfig->setDynamic(true);
-
-    SharedLinkConfigurationPtr config = LinkManager::instance()->addConfiguration(mockConfig);
-    if (LinkManager::instance()->createConnectedLink(config)) {
-        return qobject_cast<MockLink*>(config->link());
-    }
-    return nullptr;
+    return MockLink::startMockLink(mockConfig);
 }
 
 // Data-driven test matrix for all _HASH_CHECK parameter cache scenarios.
@@ -177,9 +128,8 @@ void HashCheckTest::_hashCheckMatrix()
 
     // Phase 2: Optional preconnect to populate the parameter cache
     if (populateCache) {
-        _mockLink = _startPX4MockLinkNoIncrement();
-        _connectAndWaitForParams();
-        _disconnectAndSettle();
+        QVERIFY_NO_FAILURE(_connectMockLink([this] { return _startPX4MockLinkNoIncrement(); }, WaitFor::Parameters));
+        QVERIFY_NO_FAILURE(_disconnectMockLink());
 
         if (deleteCache) {
             _deleteCacheFiles();
@@ -188,7 +138,7 @@ void HashCheckTest::_hashCheckMatrix()
 
     // Phase 3: Create the test link and connect
     if (manualRefresh) {
-        _connectMockLink(firmwareType);
+        QVERIFY_NO_FAILURE(_connectMockLink(firmwareType));
         QVERIFY(_vehicle);
         QVERIFY(_vehicle->parameterManager()->parametersReady());
 
@@ -204,49 +154,35 @@ void HashCheckTest::_hashCheckMatrix()
         QTRY_COMPARE_WITH_TIMEOUT(fact->rawValue().toFloat(), kChangedValue, TestTimeout::mediumMs());
 
     } else if (highLatency) {
-        _mockLink = _startPX4MockLinkHighLatency();
-        _connectAndWaitForParams();
+        QVERIFY_NO_FAILURE(_connectMockLink([this] { return _startPX4MockLinkHighLatency(); }, WaitFor::Parameters));
 
     } else if (!px4) {
-        _connectMockLink(firmwareType);
+        QVERIFY_NO_FAILURE(_connectMockLink(firmwareType));
         QVERIFY(_vehicle);
 
-    } else if (xReady) {
-        // PX4 normal path — params will become ready
-        _mockLink = _startPX4MockLinkNoIncrement(failMode);
-        if (failNoResponse) {
-            _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-        }
-        if (changeParam) {
-            _mockLink->setMockParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_V_CHARGED"), 99.0f);
-        }
-        if (hashCheckNoResponse) {
-            _mockLink->setHashCheckNoResponse(true);
-        }
-        _connectAndWaitForParams();
-
     } else {
-        // PX4 path where params never become ready (hash, FTP, and PARAM_REQUEST_LIST all fail)
-        _mockLink = _startPX4MockLinkNoIncrement(failMode);
-        if (failNoResponse) {
-            _mockLink->mockLinkFTP()->setParamPckEnabled(false);
-        }
-        if (hashCheckNoResponse) {
-            _mockLink->setHashCheckNoResponse(true);
-        }
+        const auto start = [&]() -> MockLink* {
+            MockLink* const link = _startPX4MockLinkNoIncrement(failMode);
+            if (!link) {
+                return nullptr;
+            }
+            if (failNoResponse) {
+                link->mockLinkFTP()->setParamPckEnabled(false);
+            }
+            if (changeParam) {
+                link->setMockParamValue(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BAT1_V_CHARGED"), 99.0f);
+            }
+            link->setHashCheckNoResponse(hashCheckNoResponse);
+            return link;
+        };
+        QVERIFY_NO_FAILURE(_connectMockLink(start, xReady ? WaitFor::Parameters : WaitFor::Vehicle));
+    }
 
-        MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-        QVERIFY(vehicleMgr);
-
-        QSignalSpy spyVehicle(vehicleMgr, &MultiVehicleManager::activeVehicleAvailableChanged);
-        QVERIFY_SIGNAL_WAIT(spyVehicle, TestTimeout::mediumMs());
-
-        Vehicle* const vehicle = vehicleMgr->activeVehicle();
-        QVERIFY(vehicle);
-
-        QSignalSpy spyParamsReady(vehicleMgr, &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
+    if (!xReady) {
+        // Hash, FTP, and PARAM_REQUEST_LIST all fail, so the parameters never become ready
+        QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
         const int maxWaitMs = ParameterManager::kTestHashCheckTimeoutMs + ParameterManager::kTestMaxInitialRequestTimeMs + TestTimeout::shortMs();
-        QSignalSpy spyRequestFailed(vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
+        QSignalSpy spyRequestFailed(_vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
         QVERIFY_SIGNAL_COUNT_WAIT(spyRequestFailed, 1, maxWaitMs);
         QVERIFY(spyParamsReady.isEmpty());
     }
@@ -257,20 +193,14 @@ void HashCheckTest::_hashCheckMatrix()
     QCOMPARE_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_SET) > 0, xCacheHit, TestTimeout::shortMs());
 
     if (xReady) {
-        Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
-        QVERIFY(vehicle);
-        QVERIFY(vehicle->parameterManager()->parametersReady());
-        QCOMPARE(vehicle->parameterManager()->missingParameters(), xMissing);
+        QVERIFY(_vehicle);
+        QVERIFY(_vehicle->parameterManager()->parametersReady());
+        QCOMPARE(_vehicle->parameterManager()->missingParameters(), xMissing);
     }
 
     // PARAM_REQUEST_LIST is only checked for PX4 (ArduPilot uses FTP)
     if (px4) {
         QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST) > 0, xPRL);
-    }
-
-    // Phase 5: Cleanup for tests that used _connectMockLink
-    if (manualRefresh || !px4) {
-        _disconnectMockLink();
     }
 }
 

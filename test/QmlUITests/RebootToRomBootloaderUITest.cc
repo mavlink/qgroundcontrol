@@ -114,11 +114,11 @@ void RebootToRomBootloaderUITest::_vehicleGoneBeforeConfirmIsHarmless()
     }
 
     runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
-                    [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
                         QVERIFY_NO_FAILURE(_showVehicleActions());
                         QVERIFY_NO_FAILURE(_openConfirmDialog());
 
-                        QVERIFY_NO_FAILURE(disconnectMockLink(mockLink));
+                        QVERIFY_NO_FAILURE(disconnectMockLink());
 
                         // Accepting must not touch the vehicle which is gone: a QML error fails the test
                         QVERIFY(dialogVisible(kDialogTitle));

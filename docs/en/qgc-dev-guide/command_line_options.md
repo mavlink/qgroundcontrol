@@ -66,4 +66,5 @@ These options are only available in builds with unit tests (`QGC_BUILD_TESTING`,
 Notes:
 
 - For example, `--unittest:ParameterManagerTest --unittest-stress:20` runs `ParameterManagerTest` 20 times.
+- `--unittest:name::function` runs one test function, and `--unittest:name::function:row` one of its data rows.
 - When running unit tests, _QGroundControl_ runs under the control of the unit test (it does not start normally).

@@ -14,6 +14,8 @@ if(NOT QGC_BUILD_TESTING)
     return()
 endif()
 
+include("${CMAKE_CURRENT_LIST_DIR}/Helpers.cmake")
+
 # ----------------------------------------------------------------------------
 # Configuration
 # ----------------------------------------------------------------------------
@@ -46,13 +48,17 @@ set(QGC_TEST_TIMEOUT_DEFAULT
 )
 
 option(QGC_TEST_ONSCREEN "Run tests with native display instead of offscreen" OFF)
+set(QGC_TEST_BATCH_SIZE
+    1
+    CACHE STRING "Maximum lightweight suites per CTest process (1 runs each separately)"
+)
 
 # LSan's tracer process needs ptrace, which Yama (ptrace_scope>=1) and containers
 # often block, failing tests with "Tracer caught signal 11" at exit. Tests therefore
 # run with detect_leaks=0 unless this is ON, as in the Linux-sanitizers preset.
 option(QGC_TEST_DETECT_LEAKS "Allow LSan leak detection under ASan (requires ptrace permission)" OFF)
 
-foreach(_qgc_positive_setting IN ITEMS QGC_TEST_PARALLEL_LEVEL)
+foreach(_qgc_positive_setting IN ITEMS QGC_TEST_PARALLEL_LEVEL QGC_TEST_BATCH_SIZE)
     if(NOT "${${_qgc_positive_setting}}" MATCHES "^[1-9][0-9]*$")
         message(FATAL_ERROR "${_qgc_positive_setting} must be a positive integer")
     endif()
@@ -167,9 +173,11 @@ function(qgc_track_test_moc_sources target)
     )
 endfunction()
 
-# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given.
+# Call after registering the suites. Tells the test runner the labels that add_qgc_test() was given, and which suites
+# are lightweight.
 function(qgc_generate_test_labels target)
     get_property(_entries GLOBAL PROPERTY QGC_TEST_LABEL_ENTRIES)
+    get_property(_lightweight GLOBAL PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES)
     configure_file("${CMAKE_SOURCE_DIR}/test/UnitTestFramework/UnitTestLabels.cc.in" "${CMAKE_CURRENT_BINARY_DIR}/UnitTestLabels.cc" @ONLY)
     target_sources(
         ${target}
@@ -255,7 +263,9 @@ endfunction()
 # Registers a test with CTest and configures properties.
 #
 # Arguments:
-#   test_name           - Class name given to UT_REGISTER_TEST
+#   suites              - Class name given to UT_REGISTER_TEST, or a list of lightweight suites to run together
+#   LIGHTWEIGHT         - The suites need only QCoreApplication: no QML, vehicles, SettingsManager or tile cache, and
+#                         qgcApp() is null. The test runner then starts nothing else.
 #   LABELS label...     - Test labels for filtering (Unit, Integration, Slow, etc.)
 #   TIMEOUT seconds     - Override default timeout
 #   RESOURCE_LOCK res.. - Resources that prevent parallel execution
@@ -275,16 +285,21 @@ endfunction()
 #
 # Example:
 #   add_qgc_test(ParameterManagerTest LABELS Integration Vehicle SHARDS 3)
-function(add_qgc_test test_name)
-    # Argument validation and per-shard registration keep this public entry point long.
+function(add_qgc_test suites)
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
-
-    if(NOT test_name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "LIGHTWEIGHT" "TIMEOUT;SHARDS;PROCESSORS" "LABELS;RESOURCE_LOCK;SKIP_REGEX;ENV_MODIFICATION")
+    if(NOT suites)
         message(FATAL_ERROR "add_qgc_test: test name is required")
     endif()
-    if(NOT test_name MATCHES "^[A-Za-z0-9_.+-]+$")
-        message(FATAL_ERROR "add_qgc_test(${test_name}): test name contains unsafe characters")
+    foreach(_suite IN LISTS suites)
+        if(NOT _suite MATCHES "^[A-Za-z0-9_.+-]+$")
+            message(FATAL_ERROR "add_qgc_test(${_suite}): test name contains unsafe characters")
+        endif()
+    endforeach()
+    list(JOIN suites "." test_name)
+    list(LENGTH suites _suite_count)
+    if(DEFINED ARG_SHARDS AND _suite_count GREATER 1)
+        message(FATAL_ERROR "add_qgc_test(${test_name}): SHARDS requires a single suite")
     endif()
     if(ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "add_qgc_test(${test_name}): missing values for: ${ARG_KEYWORDS_MISSING_VALUES}")
@@ -309,11 +324,18 @@ function(add_qgc_test test_name)
         message(FATAL_ERROR "add_qgc_test(${test_name}): PROCESSORS must be a positive integer")
     endif()
 
+    # The runner still knows the labels and the name of each individual suite.
     list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
     list(JOIN _label_literals ", " _label_literals)
-    set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${test_name}\"), {${_label_literals}}},\n")
-
-    set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest:${test_name} --allow-multiple)
+    set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}>)
+    foreach(_suite IN LISTS suites)
+        set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${_suite}\"), {${_label_literals}}},\n")
+        if(ARG_LIGHTWEIGHT)
+            set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LIGHTWEIGHT_ENTRIES "        QStringLiteral(\"${_suite}\"),\n")
+        endif()
+        list(APPEND _test_command --unittest:${_suite})
+    endforeach()
+    list(APPEND _test_command --allow-multiple)
     if(QGC_TEST_ONSCREEN)
         list(APPEND _test_command --onscreen)
     endif()
@@ -355,6 +377,11 @@ function(add_qgc_test test_name)
         list(APPEND _base_test_env "QTEST_FUNCTION_TIMEOUT=${_function_timeout_ms}")
     endif()
 
+    # Budget for the whole process without relaxing Qt Test's per-function limit.
+    if(_suite_count GREATER 1)
+        math(EXPR _timeout "${_timeout} * ${_suite_count}")
+    endif()
+
     # Shard index 0 registers the unsharded test
     set(_shard_indices 0)
     if(DEFINED ARG_SHARDS)
@@ -384,7 +411,13 @@ function(add_qgc_test test_name)
         # Windows) never collide. This needs no C++ change — QTemporaryDir and
         # QStandardPaths pick it up.
         set(_test_env ${_base_test_env})
-        set(_test_tmpdir "${CMAKE_BINARY_DIR}/test-tmp/${_ctest_name}")
+        # Bound the path length even for a batch of long C++ class names.
+        if(_suite_count GREATER 1)
+            list(GET suites 0 _temp_name)
+        else()
+            set(_temp_name "${_ctest_name}")
+        endif()
+        set(_test_tmpdir "${CMAKE_BINARY_DIR}/test-tmp/${_temp_name}")
         file(MAKE_DIRECTORY "${_test_tmpdir}")
         list(APPEND _test_env "TMPDIR=${_test_tmpdir}")
         if(WIN32)
@@ -429,10 +462,13 @@ endfunction()
 #
 # Arguments:
 #   path...             - Suites, relative to the calling directory
+#   LIGHTWEIGHT path... - LIGHTWEIGHT suites of add_qgc_test(). Up to QGC_TEST_BATCH_SIZE of a call share a process, if
+#                         they are plain Unit suites
+#   SEPARATE path...    - LIGHTWEIGHT suites which take more than about half a second, each in a process of its own
 #   LABELS label...     - As for add_qgc_test(), and followed by any other options of it; all apply to each suite
 #
 # Example:
-#   add_qgc_test_suites(FirmwarePluginTest Serial/SerialWorkerTest LABELS Unit Vehicle)
+#   add_qgc_test_suites(FirmwarePluginTest LIGHTWEIGHT Parsing/ParserTest Parsing/WriterTest LABELS Unit Vehicle)
 function(add_qgc_test_suites)
     list(FIND ARGN LABELS _options_start)
     if(_options_start LESS 1)
@@ -441,7 +477,21 @@ function(add_qgc_test_suites)
     list(SUBLIST ARGN 0 ${_options_start} _suites)
     list(SUBLIST ARGN ${_options_start} -1 _options)
 
+    # Only combine plain Unit suites, whose labels match as they are of one call.
+    set(_batch_size 1)
+    if(NOT QGC_TEST_ONSCREEN
+       AND "Unit" IN_LIST _options
+       AND NOT "${_options}" MATCHES "(^|;)(Integration|Slow|Flaky|Network|TIMEOUT|SHARDS|PROCESSORS|RESOURCE_LOCK|SKIP_REGEX|ENV_MODIFICATION)(;|$)"
+    )
+        set(_batch_size ${QGC_TEST_BATCH_SIZE})
+    endif()
+    set(_kind "")
+    set(_batch "")
     foreach(_suite IN LISTS _suites)
+        if(_suite MATCHES "^(LIGHTWEIGHT|SEPARATE)$")
+            set(_kind ${_suite})
+            continue()
+        endif()
         target_sources(
             QGCUnitTests
             PRIVATE
@@ -449,8 +499,22 @@ function(add_qgc_test_suites)
                 ${_suite}.h
         )
         get_filename_component(_suite_name "${_suite}" NAME)
-        add_qgc_test(${_suite_name} ${_options})
+        if(_kind STREQUAL "LIGHTWEIGHT")
+            list(APPEND _batch "${_suite_name}")
+            list(LENGTH _batch _size)
+            if(_size EQUAL _batch_size)
+                add_qgc_test("${_batch}" LIGHTWEIGHT ${_options})
+                set(_batch "")
+            endif()
+        elseif(_kind STREQUAL "SEPARATE")
+            add_qgc_test("${_suite_name}" LIGHTWEIGHT ${_options})
+        else()
+            add_qgc_test("${_suite_name}" ${_options})
+        endif()
     endforeach()
+    if(_batch)
+        add_qgc_test("${_batch}" LIGHTWEIGHT ${_options})
+    endif()
 endfunction()
 
 # ----------------------------------------------------------------------------

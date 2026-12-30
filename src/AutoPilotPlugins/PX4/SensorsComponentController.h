@@ -1,9 +1,12 @@
 #pragma once
 
-#include <QtCore/QTimer>
+#include <optional>
+
+#include <QtCore/QPointer>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactPanelController.h"
+#include "ScheduledTask.h"
 
 /// \brief Sensors Component MVC Controller for SensorsComponent.qml.
 ///
@@ -95,7 +98,10 @@ public:
 
     bool calibrationActive() const { return activeCalibration() != ActiveCalibrationNone; }
 
-    bool largeVehicleCalibrationPending() const { return _largeVehicleCalibrationPending; }
+    bool largeVehicleCalibrationPending() const { return _largeVehicleCalibrationTimeout.has_value(); }
+
+    /// Times future large vehicle calibrations. The scheduler must share this controller's thread and outlive it.
+    void setScheduler(RuntimeScheduler& scheduler) { _scheduler = &scheduler; }
 
     double calibrationProgress() const { return _calibrationProgress; }
 
@@ -153,7 +159,6 @@ private:
     void _refreshParams(void);
     void _watchLargeVehicleCalibration(void);
     void _stopWatchingLargeVehicleCalibration(void);
-    void _setLargeVehicleCalibrationPending(bool pending);
     void _hideAllCalAreas(void);
     void _setAllSidesState(SideCalState state);
 
@@ -202,7 +207,6 @@ private:
     double _calibrationProgress = 0;
 
     static const int _supportedFirmwareCalVersion = 2;
-    QTimer _largeVehicleCalibrationTimer;
-    bool _largeVehicleCalibrationPending = false;
-    static constexpr int _largeVehicleCalibrationTimeoutMs = 5000;
+    QPointer<RuntimeScheduler> _scheduler;
+    std::optional<ScheduledTask> _largeVehicleCalibrationTimeout;
 };

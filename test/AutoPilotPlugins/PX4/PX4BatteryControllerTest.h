@@ -12,7 +12,7 @@ public:
     explicit PX4BatteryControllerTest(QObject* parent = nullptr)
         : VehicleTest(parent)
     {
-        setWaitForParameters(true);
+        setWaitFor(WaitFor::Parameters);
     }
 
 private slots:

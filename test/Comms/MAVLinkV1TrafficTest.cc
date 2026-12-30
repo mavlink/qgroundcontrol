@@ -51,7 +51,7 @@ void MAVLinkV1TrafficTest::_testV1UpgradeToV2NoWarning()
 {
     // MockLink starts out sending MAVLink v1 just like a real ArduPilot. The initial connect
     // sequence can only complete if the v1 -> v2 upgrade handshake works.
-    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA));
 
     const mavlink_status_t* const outgoingStatus = mavlink_get_channel_status(_mockLink->outgoingMavlinkChannel());
     QVERIFY2(!(outgoingStatus->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1), "MockLink should have upgraded outgoing traffic to MAVLink v2");
@@ -70,7 +70,7 @@ void MAVLinkV1TrafficTest::_testV1OnlyVehicleWarns()
 
     // Vehicle which never upgrades to v2: MockLink streams telemetry at 1Hz, so once the grace
     // period expires the next v1 message must trigger the warning.
-    _connectMockLinkNoInitialConnectSequence(MockConfiguration::OptionStayMavlinkV1);
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence(MockConfiguration::OptionStayMavlinkV1));
 
     QTRY_VERIFY_WITH_TIMEOUT(_mockLink->mavlinkV1TrafficReported(), TestTimeout::longMs());
     verifyExpectedLogMessage();
@@ -79,7 +79,7 @@ void MAVLinkV1TrafficTest::_testV1OnlyVehicleWarns()
 
 void MAVLinkV1TrafficTest::_testV1RadioStatusDoesNotWarn()
 {
-    _connectMockLinkNoInitialConnectSequence(MockConfiguration::OptionStayMavlinkV1);
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence(MockConfiguration::OptionStayMavlinkV1));
 
     // Silence MockLink's own streams so the injected messages are the only v1 traffic.
     _mockLink->setCommLost(true);

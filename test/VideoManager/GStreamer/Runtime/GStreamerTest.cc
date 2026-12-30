@@ -100,9 +100,10 @@ void GStreamerTest::_testAvailableDecoderFamilies()
 
     // The decoder setting offers a hardware family where a decoder of it is installed, and nowhere else: no platform
     // has a list of its own.
-    VideoSettings* const settings = SettingsManager::instance()->videoSettings();
-    settings->pruneUnavailableDecoders();
-    const QVariantList offered = settings->forceVideoDecoder()->enumValues();
+    // Settings of its own: pruning lasts for the process, and another suite may have done it without GStreamer.
+    VideoSettings settings;
+    settings.pruneUnavailableDecoders();
+    const QVariantList offered = settings.forceVideoDecoder()->enumValues();
     for (const VideoDecoderOption family :
          {VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel}) {
         QCOMPARE(offered.contains(QVariant(static_cast<int>(family))), installed.contains(family));

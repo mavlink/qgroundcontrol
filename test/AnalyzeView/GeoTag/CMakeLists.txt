@@ -26,11 +26,12 @@ qt_add_resources(
 )
 
 add_qgc_test_suites(
-    DataFlashParserTest
-    ExifParserTest
-    ULogParserTest
-    GeoTagControllerTest
-    GeoTagDataTest
-    GeoTagImageModelTest
+    LIGHTWEIGHT
+        DataFlashParserTest
+        ExifParserTest
+        ULogParserTest
+        GeoTagControllerTest
+        GeoTagDataTest
+        GeoTagImageModelTest
     LABELS Unit AnalyzeView
 )

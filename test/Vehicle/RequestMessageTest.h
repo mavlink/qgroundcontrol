@@ -11,9 +11,7 @@ class RequestMessageTest : public VehicleTestNoInitialConnect
 public:
     explicit RequestMessageTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_INVALID);
-    }
+    {}
 
 signals:
     void resultHandlerCalled();
@@ -35,10 +33,7 @@ private:
         int expectedMessageId;
         bool resultHandlerCalled;
         int callbackCount;
-        bool expectAckTimeout = false;  ///< Outcome depends on the ack timeout expiring at least once
     };
-
-    void _testCaseWorker(TestCase_t& testCase);
 
     static void _requestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
                                              const mavlink_message_t& message);
