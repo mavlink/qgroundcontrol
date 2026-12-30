@@ -865,7 +865,7 @@ std::optional<QGCTile> QGCTileCacheDatabase::getSavedTile(quint64 setID)
     const QStringView coordinates = QStringView(tile.hash).sliced(UrlFactory::kHashCacheIdDigits);
     tile.x = coordinates.first(UrlFactory::kHashXYDigits).toInt();
     tile.y = coordinates.sliced(UrlFactory::kHashXYDigits, UrlFactory::kHashXYDigits).toInt();
-    tile.z = coordinates.sliced(2 * UrlFactory::kHashXYDigits, UrlFactory::kHashZoomDigits).toInt();
+    tile.z = coordinates.sliced(qsizetype{2} * UrlFactory::kHashXYDigits, UrlFactory::kHashZoomDigits).toInt();
     return tile;
 }
 
