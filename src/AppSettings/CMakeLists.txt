@@ -96,6 +96,13 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
+# Xcode needs each independent consumer to reach the single rule that generates the pages.
+foreach(_consumer IN ITEMS copy_qml qmllint qmllint_json qmllint_module)
+    if(TARGET AppSettingsModule_${_consumer})
+        add_dependencies(AppSettingsModule_${_consumer} GenerateSettingsQml)
+    endif()
+endforeach()
+
 qt_add_resources(
     QGCCore appsettings_resources
     PREFIX "/res"

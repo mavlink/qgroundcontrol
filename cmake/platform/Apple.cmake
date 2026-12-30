@@ -15,10 +15,6 @@ endif()
 # for macOS + iOS rather than relying on a deferred enable_language inside Find modules.
 enable_language(OBJC OBJCXX)
 
-if(CMAKE_GENERATOR STREQUAL "Xcode" AND MACOS)
-    set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_ENTITLEMENTS "${QGC_MACOS_ENTITLEMENTS_PATH}")
-endif()
-
 # ----------------------------------------------------------------------------
 # macOS/iOS Bundle Configuration
 # ----------------------------------------------------------------------------
@@ -57,17 +53,27 @@ if(MACOS)
         PROPERTIES
             MACOSX_PACKAGE_LOCATION Resources
     )
-    set_source_files_properties(
-        "${QGC_MACOS_ENTITLEMENTS_PATH}"
-        PROPERTIES
-            MACOSX_PACKAGE_LOCATION Resources
-    )
     target_sources(
         ${CMAKE_PROJECT_NAME}
         PRIVATE
-            "${QGC_MACOS_ENTITLEMENTS_PATH}"
             "${QGC_MACOS_ICON_PATH}"
     )
+
+    if(XCODE)
+        # Only the app uses the sandbox. Test executables load plugins directly from the Qt installation.
+        set_property(TARGET ${CMAKE_PROJECT_NAME} PROPERTY XCODE_ATTRIBUTE_CODE_SIGN_ENTITLEMENTS "${QGC_MACOS_ENTITLEMENTS_PATH}")
+    else()
+        set_source_files_properties(
+            "${QGC_MACOS_ENTITLEMENTS_PATH}"
+            PROPERTIES
+                MACOSX_PACKAGE_LOCATION Resources
+        )
+        target_sources(
+            ${CMAKE_PROJECT_NAME}
+            PRIVATE
+                "${QGC_MACOS_ENTITLEMENTS_PATH}"
+        )
+    endif()
 
     message(STATUS "QGC: macOS platform configuration applied")
 elseif(IOS)

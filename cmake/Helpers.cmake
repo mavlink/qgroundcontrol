@@ -203,6 +203,12 @@ function(qgc_add_big_resources target resource_name)
         return()
     endif()
 
+    # For resources declared in a subdirectory Qt creates a pass-1 target. Without this edge Xcode
+    # also assigns its generation rule to the object library, producing two rules for the same file.
+    if(TARGET ${target}_${resource_name})
+        add_dependencies(${_object_library} ${target}_${resource_name})
+    endif()
+
     # rcc patches the payload into the pass-1 object; LTO objects hold compiler IR instead of that placeholder.
     set(_properties INTERPROCEDURAL_OPTIMIZATION)
     foreach(_config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)

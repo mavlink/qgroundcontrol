@@ -39,6 +39,10 @@ function(qgc_set_warning_flags target)
     )
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        if(XCODE)
+            # Xcode enables -Wshorten-64-to-32 independently of the project's Clang warning flags.
+            set_property(TARGET ${target} PROPERTY XCODE_ATTRIBUTE_GCC_WARN_64_TO_32_BIT_CONVERSION NO)
+        endif()
         target_compile_options(
             ${target} PRIVATE
             -Wall # Enable common warnings
