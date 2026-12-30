@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include <QtGui/QImage>
+
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "ElevationMapProvider.h"
@@ -559,6 +561,12 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
     const QString format = mapProvider->getImageFormat(image);
     if (format.isEmpty()) {
         qCWarning(QGCCachedTileSetLog) << "Empty Format";
+        _tileUnusable(hash);
+        return;
+    }
+    // A map cannot show it, and offline has no other to ask for
+    if (!mapProvider->isElevationProvider() && QImage::fromData(image).isNull()) {
+        qCWarning(QGCCachedTileSetLog) << "Damaged image for tile" << hash;
         _tileUnusable(hash);
         return;
     }

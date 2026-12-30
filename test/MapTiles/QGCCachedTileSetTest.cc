@@ -13,6 +13,7 @@
 #include "ElevationMapProvider.h"
 #include "Fact.h"
 #include "Fixtures/CannedNetwork.h"
+#include "MBTilesTestFile.h"
 #include "ManualScheduler.h"
 #include "PropertyTestHelper.h"
 #include "QGCCacheTile.h"
@@ -32,10 +33,11 @@ namespace {
 
 const QString kPendingTileSetType = QStringLiteral("Bing Road");
 
-/// The first bytes of a PNG: a body the set would save
-const QByteArray kSavedTileBody = QByteArrayLiteral(
-    "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"
-    "tile");
+/// An image the set would save, other than the one of the tile generator
+QByteArray savedTileBody()
+{
+    return QByteArray::fromHex(MBTilesTestFile::imageHex().toLatin1());
+}
 
 /// More than a download asks for at once
 constexpr int kTilesPastTheFirstRequests = 7;
@@ -436,35 +438,40 @@ void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck()
 
 void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError_data()
 {
+    QTest::addColumn<QString>("type");
     QTest::addColumn<QByteArray>("body");
     QTest::addColumn<QString>("warning");
 
+    const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
+    const QByteArray image = savedTileBody();
+    QTest::newRow("a truncated image") << kPendingTileSetType << image.left(image.size() / 2) << QStringLiteral("Damaged image");
+
     // What a captive portal answers in place of every tile, with HTTP 200. Saved as terrain, it
     // would leave a set that reports itself complete and holds no heights.
-    QTest::newRow("a sign-in page") << QByteArrayLiteral("<html>Sign in to continue</html>") << QStringLiteral("Failed to Serialize Terrain Tile");
-    QTest::newRow("an empty body") << QByteArray() << QStringLiteral("Empty Image");
+    QTest::newRow("a sign-in page") << terrain << QByteArrayLiteral("<html>Sign in to continue</html>") << QStringLiteral("Failed to Serialize Terrain Tile");
+    QTest::newRow("an empty body") << terrain << QByteArray() << QStringLiteral("Empty Image");
 
     // GeoMap decodes neither of these: a set holding them must not report itself complete
     const QByteArray tile = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
-    QTest::newRow("a truncated tile") << tile.left(tile.size() / 2) << QStringLiteral("Failed to Serialize Terrain Tile");
+    QTest::newRow("a truncated tile") << terrain << tile.left(tile.size() / 2) << QStringLiteral("Failed to Serialize Terrain Tile");
     QByteArray smallTile;
     QBuffer buffer(&smallTile);
     QVERIFY(buffer.open(QIODevice::WriteOnly));
     QVERIFY(QImage(128, 128, QImage::Format_RGB32).save(&buffer, "PNG"));
-    QTest::newRow("a tile of another size") << smallTile << QStringLiteral("Failed to Serialize Terrain Tile");
+    QTest::newRow("a tile of another size") << terrain << smallTile << QStringLiteral("Failed to Serialize Terrain Tile");
 }
 
 void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
 {
+    QFETCH(QString, type);
     QFETCH(QByteArray, body);
     QFETCH(QString, warning);
 
-    const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
     getQGCMapEngine()->ensureInitialized();
     QGCCachedTileSet tileSet(QStringLiteral("Unusable"));
 
     expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
-    const QString hash = UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    const QString hash = UrlFactory::getTileHash(type, 1, 1, QGCTerrainElevationProvider::kMaxZoom);
     tileSet.tileDownloaded(hash, body);
     verifyExpectedLogMessage();
 
@@ -492,7 +499,7 @@ void QGCCachedTileSetTest::_testCancelBeforeTheTileListArrivesEndsTheDownload()
 void QGCCachedTileSetTest::_testResumedDownloadAsksForEachTileOnce()
 {
     CannedNetworkAccessManager server;
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Resumed"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
@@ -512,7 +519,7 @@ void QGCCachedTileSetTest::_testCancelAbortsOutstandingReplies()
 {
     CannedNetworkAccessManager server;
     server.holdReplies = true;
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Aborted"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
@@ -550,7 +557,7 @@ void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
 
     CannedNetworkAccessManager server;
     server.holdReplies = true;
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Changed Source"), kTilesPastTheFirstRequests, type);
     QVERIFY(tileSet);
     const int x = UrlFactory::long2tileX(type, 10.02, 13);
@@ -569,8 +576,8 @@ void QGCCachedTileSetTest::_testTileIsSavedAsOneOfTheSourceItWasAskedFrom()
     QTRY_COMPARE_WITH_TIMEOUT(tileSet->savedTileCount(), 1U, TestTimeout::mediumMs());
 
     // The tile generator answers for a tile that the cache does not have
-    QCOMPARE(cachedTile(hashOfA), kSavedTileBody);
-    QCOMPARE_NE(cachedTile(UrlFactory::getTileHash(type, x, y, 13)), kSavedTileBody);
+    QCOMPARE(cachedTile(hashOfA), savedTileBody());
+    QCOMPARE_NE(cachedTile(UrlFactory::getTileHash(type, x, y, 13)), savedTileBody());
 
     server.holdReplies = false;
     expectAppMessage(QRegularExpression(QStringLiteral("Map Download Paused.*Changed Source")));
@@ -609,7 +616,7 @@ void QGCCachedTileSetTest::_testFailedTileIsAskedForAgain()
         CannedAnswer answer;
         answer.httpStatus = httpStatus;
         if (httpStatus == 200) {
-            answer.body = kSavedTileBody;
+            answer.body = savedTileBody();
         } else if (httpStatus == 404) {
             answer.error = QNetworkReply::ContentNotFoundError;
         } else {
@@ -803,7 +810,7 @@ void QGCCachedTileSetTest::_testDownloadStopsWhenTheConnectionIsLost()
     CannedNetworkAccessManager server;
     // As many as all attempts for all tiles would take
     server.answers = QList<CannedAnswer>(kTilesPastTheFirstRequests * 3, CannedAnswer{.error = QNetworkReply::HostNotFoundError});
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Offline"), kTilesPastTheFirstRequests);
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
@@ -850,7 +857,7 @@ void QGCCachedTileSetTest::_testDownloadStopsWhenTilesCannotBeSaved()
 
     CannedNetworkAccessManager server;
     server.holdReplies = true;
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Unsaved"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
@@ -907,7 +914,7 @@ void QGCCachedTileSetTest::_testDownloadWaitsWhileTheServerWantsNoRequests()
 
     CannedNetworkAccessManager server;
     server.answers = {CannedAnswer{.error = QNetworkReply::UnknownContentError, .httpStatus = 429, .retryAfter = QByteArrayLiteral("60")}};
-    server.body = kSavedTileBody;
+    server.body = savedTileBody();
     const PendingTileSet tileSet(QStringLiteral("Paused"));
     QVERIFY(tileSet);
     tileSet->setNetworkManager(&server);
