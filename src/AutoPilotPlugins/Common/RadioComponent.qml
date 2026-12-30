@@ -17,8 +17,6 @@ SetupPage {
         RemoteControlCalibration {
             id: remoteControlCalibration
 
-            useDeadband: false
-
             controller: RadioComponentController {
                 statusText: remoteControlCalibration.statusText
                 cancelButton: remoteControlCalibration.cancelButton

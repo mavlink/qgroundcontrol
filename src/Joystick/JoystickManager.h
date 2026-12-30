@@ -28,6 +28,7 @@ class JoystickManager : public QObject
     // clang-format on
 
     friend class JoystickManagerTest;
+    friend class JoystickVehicleTest;
 
 public:
     explicit JoystickManager(QObject* parent = nullptr);

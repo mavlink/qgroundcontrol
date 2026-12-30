@@ -33,7 +33,7 @@ If raw joystick mode fixes (or fails to fix) an RC transmitter for you, please r
 
 1. Open **Application Settings > Logging**, click **Categories**, and enable `Joystick.JoystickSDL` and `RemoteControl.RemoteControlCalibrationController`.
 1. Quit _QGroundControl_, plug in the controller, and start _QGroundControl_ again so joystick discovery runs with logging on.
-1. Go to **Vehicle Setup > Joystick > Calibrate**, press **Start**, and follow the steps until calibration stalls. Press **Cancel**.
+1. Go to **Vehicle Setup > Joystick > Calibration**, press **Calibrate**, and follow the steps until calibration stalls. Press **Cancel**.
 1. Back in **Application Settings > Logging**, press **Save** and open the saved file.
 
 Look for these lines from joystick discovery:

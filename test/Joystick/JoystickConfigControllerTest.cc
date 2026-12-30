@@ -10,6 +10,7 @@
 #include "JoystickConfigController.h"
 #include "JoystickSDL.h"
 #include "MockJoystick.h"
+#include "StubJoystick.h"
 
 namespace {
 
@@ -212,6 +213,51 @@ void JoystickConfigControllerTest::_nonCenteredThrottleMidpointCenterTest()
     QCOMPARE(throttleCalibration.min, -32768);
     QCOMPARE(throttleCalibration.max, throttleMax);
     QCOMPARE(throttleCalibration.center, -32768 + ((throttleMax - -32768) / 2));
+}
+
+// Android reports no axis values until the first movement. Leaving the neutral step before that
+// would save placeholder rest values, so a trigger's jump to its real rest position would be
+// detected as the throttle stick and the throttle-down step could never complete.
+void JoystickConfigControllerTest::_calibrateBeforeFirstAxisValuesTest()
+{
+    CalibrationWizard wizard(QStringLiteral("Unreported Controller"));
+    QVERIFY(wizard.joystick && wizard.joystick->isValid());
+    JoystickConfigController& controller = wizard.controller;
+
+    constexpr int throttleChannel = 2;
+    constexpr int triggerChannel = 5;
+    const QString moveStickText = QStringLiteral("Move any stick");
+
+    QCOMPARE(controller.channelCount(), wizard.joystick->axisCount());
+    controller.nextButtonClicked();
+    QVERIFY(controller.calibrating());
+    QVERIFY(!wizard.nextButton.isEnabled());
+    QVERIFY(wizard.statusText.property("text").toString().contains(moveStickText));
+
+    wizard.feed(triggerChannel, -32768);
+    QVERIFY(wizard.nextButton.isEnabled());
+    QVERIFY(!wizard.statusText.property("text").toString().contains(moveStickText));
+    controller.nextButtonClicked();
+
+    QVERIFY(wizard.feedUntilStatus(throttleChannel, 32767, QStringLiteral("all the way down")));
+    QVERIFY(wizard.feedUntilStatus(throttleChannel, -32768, QStringLiteral("Yaw")));
+
+    controller.cancelButtonClicked();
+    QVERIFY(!controller.calibrating());
+}
+
+// Reading the calibration of the extra axes would write past the channel array, over the function mapping
+void JoystickConfigControllerTest::_moreAxesThanChannelsTest()
+{
+    StubJoystick joystick(QStringLiteral("Many Axes Controller"), QGCMAVLinkTypes::maxRcChannels + 8);
+    JoystickConfigController controller;
+    controller.setProperty("joystick", QVariant::fromValue(static_cast<Joystick*>(&joystick)));
+
+    QCOMPARE(controller.channelCount(), static_cast<int>(QGCMAVLinkTypes::maxRcChannels));
+    QVERIFY(!controller.rollChannelMapped());
+    QVERIFY(!controller.pitchChannelMapped());
+    QVERIFY(!controller.yawChannelMapped());
+    QVERIFY(!controller.throttleChannelMapped());
 }
 
 UT_REGISTER_TEST(JoystickConfigControllerTest)

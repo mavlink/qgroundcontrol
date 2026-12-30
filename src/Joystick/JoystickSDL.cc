@@ -626,6 +626,22 @@ int JoystickSDL::_getAxisValue(int idx) const
     return SDL_GetJoystickAxis(_sdlJoystick, idx);
 }
 
+bool JoystickSDL::_axisValuesReported() const
+{
+#ifdef Q_OS_ANDROID
+    // Android only delivers axis values with the first motion event. Until then SDL returns 0 for
+    // every axis, which is wrong for axes such as triggers that don't rest at the center.
+    const int axisCount = SDL_GetNumJoystickAxes(_sdlJoystick);
+    for (int axis = 0; axis < axisCount; axis++) {
+        if (!SDL_GetJoystickAxisInitialState(_sdlJoystick, axis, nullptr)) {
+            return false;
+        }
+    }
+#endif
+
+    return true;
+}
+
 bool JoystickSDL::_getHat(int hat, int idx) const
 {
     if (idx < 0 || static_cast<size_t>(idx) >= kHatButtonMasks.size()) {

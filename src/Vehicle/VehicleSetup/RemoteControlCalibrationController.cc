@@ -27,6 +27,7 @@ static constexpr const char* msgBeginThrottleCenter = QT_TRANSLATE_NOOP(
     "* Make sure any additional axes are at a neutral position.\n"
     "* Please ensure all motor power is disconnected from the vehicle.\n"
     "* Click Next to continue");
+static constexpr const char* msgMoveAnyStick = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "* Move any stick to begin.");
 // clang-format off
 static constexpr const char *msgThrottleUp       = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way up and hold it there...");
 static constexpr const char *msgThrottleDown     = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way down and leave it there...");
@@ -48,7 +49,7 @@ RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *
     : FactPanelController(parent)
     , _stateMachine{
         // stickFunction,                stepFunction,                       channelInputFn,                                            nextButtonFn
-        { stickFunctionMax,               StateMachineStepStickNeutral,       &RemoteControlCalibrationController::_inputCenterWaitBegin, &RemoteControlCalibrationController::_saveAllTrims },
+        { stickFunctionMax,               StateMachineStepStickNeutral,       nullptr,                                                    &RemoteControlCalibrationController::_saveAllTrims },
         { stickFunctionThrottle,          StateMachineStepThrottleUp,         &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
         { stickFunctionThrottle,          StateMachineStepThrottleDown,       &RemoteControlCalibrationController::_inputStickMin,        nullptr },
         { stickFunctionYaw,               StateMachineStepYawRight,           &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
@@ -393,6 +394,12 @@ void RemoteControlCalibrationController::_setupCurrentState()
         msg = msg.arg(QCoreApplication::translate("RemoteControlCalibrationController", extName));
     }
 
+    // Without channel values there are no rest positions to save when leaving the neutral step
+    const bool waitingForChannelValues = (state.stepFunction == StateMachineStepStickNeutral) && !_channelValuesReceived;
+    if (waitingForChannelValues) {
+        msg.prepend(QCoreApplication::translate("RemoteControlCalibrationController", msgMoveAnyStick) + QLatin1Char('\n'));
+    }
+
     _setSingleStickDisplay(state.stepFunction == StateMachineStepExtensionHighHorz || state.stepFunction == StateMachineStepExtensionHighVert ||
                            state.stepFunction == StateMachineStepExtensionLowHorz || state.stepFunction == StateMachineStepExtensionLowVert);
 
@@ -415,7 +422,7 @@ void RemoteControlCalibrationController::_setupCurrentState()
     qCDebug(RemoteControlCalibrationControllerLog) << "Step" << _currentStep << "function:" << _stickFunctionToString(state.stickFunction) << "stepFunction:" << state.stepFunction
                                                    << "mappedChannel:" << (state.stickFunction != stickFunctionMax ? _rgFunctionChannelMapping[state.stickFunction] : _chanMax);
 
-    _nextButton->setEnabled(state.nextButtonFn != nullptr);
+    _nextButton->setEnabled((state.nextButtonFn != nullptr) && !waitingForChannelValues);
     emit oneSidedButtonVisibleChanged(oneSidedButtonVisible());
 }
 
@@ -496,6 +503,14 @@ void RemoteControlCalibrationController::_processChannelValues(QVector<int> chan
             }
         }
     }
+
+    if (!_channelValuesReceived && (channelCount > 0)) {
+        _channelValuesReceived = true;
+        if (_currentStep != -1) {
+            // Calibration was started while waiting for the first values
+            _setupCurrentState();
+        }
+    }
 }
 
 void RemoteControlCalibrationController::nextButtonClicked()
@@ -561,35 +576,6 @@ void RemoteControlCalibrationController::_saveAllTrims()
         }
     }
     _advanceState();
-}
-
-void RemoteControlCalibrationController::_inputCenterWaitBegin(StickFunction /*stickFunction*/, int channel, int value)
-{
-    if (_joystickMode) {
-        // Deadband is a center concept. An axis that rests or moves well away from the center
-        // point during this step is being positioned (a throttle at the bottom, a switch or
-        // slider at an extreme), not gently wiggled, so it gets no deadband at all.
-        static constexpr int deadbandCaptureWindow = 8192;
-        if (abs(value - _calCenterPoint) > deadbandCaptureWindow) {
-            if (!_deadbandCaptureInhibited[channel]) {
-                _deadbandCaptureInhibited[channel] = true;
-                _rgChannelInfo[channel].deadband = 0;
-            }
-        } else if (!_deadbandCaptureInhibited[channel]) {
-            // Track deadband adjustments from gently wiggling the axis
-            int newDeadband = static_cast<int>(abs(value - _calCenterPoint) * 1.1);  // add 10% on top for fudge factor
-            if (newDeadband > _rgChannelInfo[channel].deadband) {
-                _rgChannelInfo[channel].deadband = qMin(newDeadband, _calValidMaxValue);
-                qCDebug(RemoteControlCalibrationControllerLog) << "Channel:" << channel << "Deadband:" << _rgChannelInfo[channel].deadband;
-                StickFunction stickFunction = _rgChannelInfo[channel].stickFunction;
-                if (stickFunction != stickFunctionMax) {
-                    _emitDeadbandChanged(stickFunction);
-                }
-            }
-        }
-    }
-
-    _nextButton->setEnabled(true);
 }
 
 bool RemoteControlCalibrationController::_stickSettleComplete(int value)
@@ -883,8 +869,6 @@ void RemoteControlCalibrationController::_resetInternalCalibrationValues()
         info->channelMin = RemoteControlCalibrationController::_calCenterPoint;
         info->channelMax = RemoteControlCalibrationController::_calCenterPoint;
         info->channelTrim = RemoteControlCalibrationController::_calCenterPoint;
-        info->deadband = 0;
-        _deadbandCaptureInhibited[i] = false;
     }
 
     // Initialize attitude function mapping to function channel not set
@@ -944,7 +928,6 @@ void RemoteControlCalibrationController::_validateAndAdjustCalibrationValues()
             channelInfo.channelMax = _calDefaultMaxValue;
             channelInfo.channelTrim = channelInfo.channelMin + ((channelInfo.channelMax - channelInfo.channelMin) / 2);
             channelInfo.channelReversed = false;
-            channelInfo.deadband = 0;
             channelInfo.stickFunction = stickFunctionMax;
         }
     }
@@ -1441,79 +1424,6 @@ void RemoteControlCalibrationController::_signalAllAttitudeValueChanges()
     emit additionalAxis6ChannelReversedChanged(additionalAxis6ChannelReversed());
     emit yawChannelReversedChanged(yawChannelReversed());
     emit throttleChannelReversedChanged(throttleChannelReversed());
-
-    _emitDeadbandChanged(stickFunctionRoll);
-    _emitDeadbandChanged(stickFunctionPitch);
-    _emitDeadbandChanged(stickFunctionRollExtension);
-    _emitDeadbandChanged(stickFunctionPitchExtension);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis1);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis2);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis3);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis4);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis5);
-    _emitDeadbandChanged(stickFunctionAdditionalAxis6);
-    _emitDeadbandChanged(stickFunctionYaw);
-    _emitDeadbandChanged(stickFunctionThrottle);
-}
-
-int RemoteControlCalibrationController::rollDeadband()
-{
-    return _deadbandForFunction(stickFunctionRoll);
-}
-
-int RemoteControlCalibrationController::pitchDeadband()
-{
-    return _deadbandForFunction(stickFunctionPitch);
-}
-
-int RemoteControlCalibrationController::rollExtensionDeadband()
-{
-    return _deadbandForFunction(stickFunctionRollExtension);
-}
-
-int RemoteControlCalibrationController::pitchExtensionDeadband()
-{
-    return _deadbandForFunction(stickFunctionPitchExtension);
-}
-
-int RemoteControlCalibrationController::additionalAxis1Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis1);
-}
-
-int RemoteControlCalibrationController::additionalAxis2Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis2);
-}
-
-int RemoteControlCalibrationController::additionalAxis3Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis3);
-}
-
-int RemoteControlCalibrationController::additionalAxis4Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis4);
-}
-
-int RemoteControlCalibrationController::additionalAxis5Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis5);
-}
-
-int RemoteControlCalibrationController::additionalAxis6Deadband()
-{
-    return _deadbandForFunction(stickFunctionAdditionalAxis6);
-}
-
-int RemoteControlCalibrationController::yawDeadband()
-{
-    return _deadbandForFunction(stickFunctionYaw);
-}
-
-int RemoteControlCalibrationController::throttleDeadband()
-{
-    return _deadbandForFunction(stickFunctionThrottle);
 }
 
 void RemoteControlCalibrationController::copyTrims()
@@ -1569,65 +1479,6 @@ void RemoteControlCalibrationController::setJoystickMode(bool joystickMode)
 
     _joystickMode = joystickMode;
     emit joystickModeChanged(_joystickMode);
-}
-
-int RemoteControlCalibrationController::_deadbandForFunction(StickFunction stickFunction) const
-{
-    if (stickFunction < 0 || stickFunction >= stickFunctionMax) {
-        return 0;
-    }
-
-    int channel = _rgFunctionChannelMapping[stickFunction];
-    if (channel != _chanMax) {
-        return _rgChannelInfo[channel].deadband;
-    }
-
-    return 0;
-}
-
-void RemoteControlCalibrationController::_emitDeadbandChanged(StickFunction stickFunction)
-{
-    const int deadband = _deadbandForFunction(stickFunction);
-    switch (stickFunction) {
-    case stickFunctionRoll:
-        emit rollDeadbandChanged(deadband);
-        break;
-    case stickFunctionPitch:
-        emit pitchDeadbandChanged(deadband);
-        break;
-    case stickFunctionYaw:
-        emit yawDeadbandChanged(deadband);
-        break;
-    case stickFunctionThrottle:
-        emit throttleDeadbandChanged(deadband);
-        break;
-    case stickFunctionRollExtension:
-        emit rollExtensionDeadbandChanged(deadband);
-        break;
-    case stickFunctionPitchExtension:
-        emit pitchExtensionDeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis1:
-        emit additionalAxis1DeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis2:
-        emit additionalAxis2DeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis3:
-        emit additionalAxis3DeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis4:
-        emit additionalAxis4DeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis5:
-        emit additionalAxis5DeadbandChanged(deadband);
-        break;
-    case stickFunctionAdditionalAxis6:
-        emit additionalAxis6DeadbandChanged(deadband);
-        break;
-    default:
-        break;
-    }
 }
 
 void RemoteControlCalibrationController::_saveCalibrationValues()

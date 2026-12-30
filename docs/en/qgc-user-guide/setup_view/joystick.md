@@ -37,7 +37,7 @@ To configure a joystick:
    The screen below will appear.
 
 1. Make sure your joystick is selected in the **Active joystick** dropdown.
-1. Go to the **Calibrate** Tab, press the **Start** button and then follow the on-screen instructions to calibrate/move the sticks.
+1. Press the **Calibrate** button in the **Calibration** tab and then follow the on-screen instructions to calibrate/move the sticks.
 
    The joystick is _enabled_ as the last step of the calibration process.
 
@@ -45,15 +45,32 @@ To configure a joystick:
     On some controllers the calibration process does not work because of incorrect channel mappings. You can follow [supported joysticks section](#supported-joysticks) for more information.
     :::
 
-1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the channel and button monitor next to the **Buttons** and **Settings** tabs.
+    ::: info
+    On Android, _QGroundControl_ only receives stick positions once you move a stick.
+    Move any stick after connecting the joystick: until then calibration can't begin, and an enabled joystick doesn't send stick commands to the vehicle.
+    :::
+
+1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the **Monitor** section at the bottom of the page.
 1. In the **Buttons** tab, select a button, choose the flight mode/vehicle function it should activate with **Select Action...**, then select **Add**.
    To pick the button by pressing it, select **Detect** first and then press the button on the controller.
    Buttons are named as on the controller (for example **Cross** or **L1**) when it is recognized as a gamepad, and numbered otherwise.
    Select the action of an assigned button to change it, or select the trash can icon to remove the assignment.
 
+## Deadband
+
+A deadband ignores small stick movements near the center position.
+This helps with noisy sticks, and with sticks which do not re-center well.
+
+In the **Calibration** tab, enter the deadband for each axis in the **Deadband** column to the right of the **Attitude Controls** sliders.
+The MANUAL_CONTROL extensions and additional axes are listed there once you turn them on in the **Advanced** tab.
+The value is a percentage of the stick travel from center to either end, from 0 (no deadband) to 50.
+The highlighted area on the slider shows the deadband.
+
+Leave the throttle deadband at 0 for a throttle stick which does not center itself, since the deadband makes part of the middle of its travel have no effect.
+
 ## Advanced Options
 
-Some additional Options are available at the **Advanced** tab.
+Some additional Options are available in the **Settings** and **Advanced** tabs.
 These options may be useful for specific, unusual setups, for increasing sensibility, and for handling noisy joysticks.
 
 ### Throttle Options
@@ -84,7 +101,7 @@ Changing it requires recalibration.
 
 ### Advanced Settings
 
-The advanced settings are not recommended for everyday users.
+The settings in the **Advanced** tab are not recommended for everyday users.
 They can cause unpredicted results if used incorrectly.
 
 The following settings are available:
@@ -113,10 +130,6 @@ The following settings are available:
 
   - **Enabled:** The joystick values are adjusted in software to ensure full range of commands.
     The usable area of travel and resolution is decreased, however, because the area highlighted grey in the figure is no longer used.
-
-- **Deadbands:** Deadbands allow input changes to be ignored when the sticks are near their neutral positions.
-  This helps to avoid noise or small oscillations on sensitive sticks which may be interpreted as commands, or small offsets when sticks do not re-center well.
-  They can be adjusted during the first step of the [calibration](#configure), or by dragging vertically on the corresponding axis monitor.
 
 ## Supported Joysticks
 

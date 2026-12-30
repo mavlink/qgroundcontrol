@@ -67,6 +67,9 @@ void JoystickConfigController::_setJoystick(Joystick* joystick)
     }
 
     _joystick = joystick;
+    // The joystick may not report values, which also set the count, until its first movement
+    _chanCount = qMin(_joystick->axisCount(), _chanMax);
+    emit channelCountChanged(_chanCount);
     // A gamepad's sticks self-center; RC transmitters and flight sticks typically have a throttle
     // whose neutral position is at the bottom. Rovers always use a centered throttle (center is
     // stop). The user can override this with the Centered Throttle checkbox.
@@ -113,13 +116,12 @@ void JoystickConfigController::_saveStoredCalibrationValues()
     // calibration but not by this one don't keep their stale axis
     _joystick->_resetFunctionToAxisMap();
 
-    for (int chan = 0; chan < _joystick->axisCount(); chan++) {
+    for (int chan = 0; chan < _chanCount; chan++) {
         ChannelInfo* const channelInfo = &_rgChannelInfo[chan];
         Joystick::AxisCalibration_t joystickAxisInfo;
 
         qCDebug(JoystickConfigControllerLog) << "chan:" << chan << "function:" << _stickFunctionToString(channelInfo->stickFunction) << "min:" << channelInfo->channelMin
-                                             << "max:" << channelInfo->channelMax << "trim:" << channelInfo->channelTrim << "reversed:" << channelInfo->channelReversed
-                                             << "deadband:" << channelInfo->deadband;
+                                             << "max:" << channelInfo->channelMax << "trim:" << channelInfo->channelTrim << "reversed:" << channelInfo->channelReversed;
 
         // A non-centering throttle rests at its minimum during the neutral step, but manual
         // control conversion expects a -1..1 range around the center: a bottom-rest center
@@ -132,7 +134,6 @@ void JoystickConfigController::_saveStoredCalibrationValues()
         joystickAxisInfo.min = channelInfo->channelMin;
         joystickAxisInfo.max = channelInfo->channelMax;
         joystickAxisInfo.reversed = channelInfo->channelReversed;
-        joystickAxisInfo.deadband = channelInfo->deadband;
         _joystick->setAxisCalibration(chan, joystickAxisInfo);
 
         if (channelInfo->stickFunction != stickFunctionMax) {
@@ -164,7 +165,7 @@ void JoystickConfigController::_readStoredCalibrationValues()
         _rgFunctionChannelMapping[i] = _chanMax;
     }
 
-    for (int i = 0; i < _joystick->axisCount(); ++i) {
+    for (int i = 0; i < _chanCount; ++i) {
         ChannelInfo* const info = &_rgChannelInfo[i];
         Joystick::AxisCalibration_t calibration = _joystick->getAxisCalibration(i);
 
@@ -172,7 +173,6 @@ void JoystickConfigController::_readStoredCalibrationValues()
         info->channelMin = calibration.min;
         info->channelMax = calibration.max;
         info->channelReversed = calibration.reversed;
-        info->deadband = calibration.deadband;
     }
 
     for (int stickFunctionInt = 0; stickFunctionInt < Joystick::maxAxisFunction; stickFunctionInt++) {

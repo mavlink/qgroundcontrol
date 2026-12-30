@@ -28,9 +28,13 @@ private slots:
     void _discoverOffMainThreadTest();
     void _readAxisValuesTest();
     void _axisUpdateDueTest();
+    void _placeholderAxisValuesNotSignalledTest();
     void _readButtonStatesTest();
     void _calibrationDataTest();
     void _adjustRangeTest();
+    void _adjustRangeDeadbandTest_data();
+    void _adjustRangeDeadbandTest();
+    void _deadbandPerFunctionTest();
     void _adjustRangeToRcOverridePwmTest();
     void _invalidIndexTest();
     void _zeroCapabilityJoystickTest();

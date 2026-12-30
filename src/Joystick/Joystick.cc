@@ -52,8 +52,10 @@ static constexpr const char* kAxisFunctionKey = "function";
 static constexpr const char* kAxisMinKey = "min";
 static constexpr const char* kAxisMaxKey = "max";
 static constexpr const char* kAxisCenterKey = "center";
-static constexpr const char* kAxisDeadbandKey = "deadband";
 static constexpr const char* kAxisReversedKey = "reversed";
+
+// Matches the limit of the deadband settings, which isn't enforced on values loaded from the settings file
+static constexpr double kMaxDeadbandPct = 50.0;
 
 }  // namespace
 
@@ -112,7 +114,6 @@ Joystick::Joystick(const QString& name, int axisCount, int buttonCount, int hatC
 
         ensureFactThread(_joystickSettings.calibrated());
         ensureFactThread(_joystickSettings.circleCorrection());
-        ensureFactThread(_joystickSettings.useDeadband());
         ensureFactThread(_joystickSettings.negativeThrust());
         ensureFactThread(_joystickSettings.throttleSmoothing());
         ensureFactThread(_joystickSettings.axisFrequencyHz());
@@ -120,6 +121,18 @@ Joystick::Joystick(const QString& name, int axisCount, int buttonCount, int hatC
         ensureFactThread(_joystickSettings.throttleModeCenterZero());
         ensureFactThread(_joystickSettings.transmitterMode());
         ensureFactThread(_joystickSettings.exponentialPct());
+        ensureFactThread(_joystickSettings.rollDeadbandPct());
+        ensureFactThread(_joystickSettings.pitchDeadbandPct());
+        ensureFactThread(_joystickSettings.yawDeadbandPct());
+        ensureFactThread(_joystickSettings.throttleDeadbandPct());
+        ensureFactThread(_joystickSettings.pitchExtensionDeadbandPct());
+        ensureFactThread(_joystickSettings.rollExtensionDeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis1DeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis2DeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis3DeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis4DeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis5DeadbandPct());
+        ensureFactThread(_joystickSettings.additionalAxis6DeadbandPct());
         ensureFactThread(_joystickSettings.enableManualControlPitchExtension());
         ensureFactThread(_joystickSettings.enableManualControlRollExtension());
         ensureFactThread(_joystickSettings.enableAdditionalAxis1());
@@ -294,7 +307,6 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
     const QString minKey = QString::fromLatin1(kAxisMinKey);
     const QString maxKey = QString::fromLatin1(kAxisMaxKey);
     const QString centerKey = QString::fromLatin1(kAxisCenterKey);
-    const QString deadbandKey = QString::fromLatin1(kAxisDeadbandKey);
     const QString reversedKey = QString::fromLatin1(kAxisReversedKey);
 
     qCDebug(JoystickLog) << "Axis Settings:";
@@ -327,13 +339,11 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
         axisCalibration.center = axisSettings.value(centerKey, axisCalibration.center).toInt();
         axisCalibration.min = axisSettings.value(minKey, axisCalibration.min).toInt();
         axisCalibration.max = axisSettings.value(maxKey, axisCalibration.max).toInt();
-        axisCalibration.deadband = axisSettings.value(deadbandKey, axisCalibration.deadband).toInt();
         axisCalibration.reversed = axisSettings.value(reversedKey, axisCalibration.reversed).toBool();
 
         qCDebug(JoystickLog) << "    "
                              << "axis:" << axis << "min:" << axisCalibration.min << "max:" << axisCalibration.max << "center:" << axisCalibration.center
-                             << "reversed:" << axisCalibration.reversed << "deadband:" << axisCalibration.deadband
-                             << "axisFunction:" << axisFunctionToString(static_cast<AxisFunction_t>(axisFunction));
+                             << "reversed:" << axisCalibration.reversed << "axisFunction:" << axisFunctionToString(static_cast<AxisFunction_t>(axisFunction));
 
         axisSettings.endGroup();
     }
@@ -448,7 +458,6 @@ void Joystick::_loadFromSettingsIntoCalibrationData()
     qCDebug(JoystickLog) << "    negativeThrust:" << _joystickSettings.negativeThrust()->rawValue().toBool();
     qCDebug(JoystickLog) << "    circleCorrection:" << _joystickSettings.circleCorrection()->rawValue().toBool();
     qCDebug(JoystickLog) << "    exponentialPct:" << _joystickSettings.exponentialPct()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    useDeadband:" << _joystickSettings.useDeadband()->rawValue().toBool();
     qCDebug(JoystickLog) << "    transmitterMode:" << transmitterMode;
     qCDebug(JoystickLog) << "    enableManualControlPitchExtension:" << _joystickSettings.enableManualControlPitchExtension()->rawValue().toBool();
     qCDebug(JoystickLog) << "    enableManualControlRollExtension:" << _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
@@ -480,7 +489,6 @@ void Joystick::_saveAxisSettings(int transmitterMode)
     const QString minKey = QString::fromLatin1(kAxisMinKey);
     const QString maxKey = QString::fromLatin1(kAxisMaxKey);
     const QString centerKey = QString::fromLatin1(kAxisCenterKey);
-    const QString deadbandKey = QString::fromLatin1(kAxisDeadbandKey);
     const QString reversedKey = QString::fromLatin1(kAxisReversedKey);
 
     for (int axis = 0; axis < _axisCount; axis++) {
@@ -495,13 +503,12 @@ void Joystick::_saveAxisSettings(int transmitterMode)
         axisSettings.setValue(centerKey, calibration->center);
         axisSettings.setValue(minKey, calibration->min);
         axisSettings.setValue(maxKey, calibration->max);
-        axisSettings.setValue(deadbandKey, calibration->deadband);
         axisSettings.setValue(reversedKey, calibration->reversed);
         axisSettings.setValue(functionKey, static_cast<int>(function));
 
         qCDebug(JoystickLog) << "    "
                              << "axis:" << axis << "min:" << calibration->min << "max:" << calibration->max << "center:" << calibration->center
-                             << "reversed:" << calibration->reversed << "deadband:" << calibration->deadband << "axisFunction:" << axisFunctionToString(function);
+                             << "reversed:" << calibration->reversed << "axisFunction:" << axisFunctionToString(function);
 
         axisSettings.endGroup();
     }
@@ -583,7 +590,6 @@ void Joystick::_saveFromCalibrationDataIntoSettings()
     qCDebug(JoystickLog) << "    negativeThrust:" << _joystickSettings.negativeThrust()->rawValue().toBool();
     qCDebug(JoystickLog) << "    circleCorrection:" << _joystickSettings.circleCorrection()->rawValue().toBool();
     qCDebug(JoystickLog) << "    exponentialPct:" << _joystickSettings.exponentialPct()->rawValue().toDouble();
-    qCDebug(JoystickLog) << "    useDeadband:" << _joystickSettings.useDeadband()->rawValue().toBool();
     qCDebug(JoystickLog) << "    enableManualControlPitchExtension:" << _joystickSettings.enableManualControlPitchExtension()->rawValue().toBool();
     qCDebug(JoystickLog) << "    enableManualControlRollExtension:" << _joystickSettings.enableManualControlRollExtension()->rawValue().toBool();
     qCDebug(JoystickLog) << "    additionalAxesFunction:" << (_joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 1 ? "RC_CHANNELS_OVERRIDE" : "MANUAL_CONTROL");
@@ -833,7 +839,7 @@ void Joystick::_handleButtons()
     }
 }
 
-float Joystick::_adjustRange(int value, const AxisCalibration_t& calibration, bool withDeadbands)
+float Joystick::_adjustRange(int value, const AxisCalibration_t& calibration, double deadbandPct)
 {
     float valueNormalized;
     float axisLength;
@@ -861,18 +867,9 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t& calibration, bo
         return 0.0f;
     }
 
-    float axisPercent;
-    if (withDeadbands) {
-        if (valueNormalized > calibration.deadband) {
-            axisPercent = (valueNormalized - calibration.deadband) / (axisLength - calibration.deadband);
-        } else if (valueNormalized < -calibration.deadband) {
-            axisPercent = (valueNormalized + calibration.deadband) / (axisLength - calibration.deadband);
-        } else {
-            axisPercent = 0.f;
-        }
-    } else {
-        axisPercent = valueNormalized / axisLength;
-    }
+    // Travel outside the deadband is rescaled so the output starts at 0 and still reaches full range
+    const float deadband = static_cast<float>(std::clamp(deadbandPct, 0.0, kMaxDeadbandPct) / 100.0);
+    const float axisPercent = std::max(0.0f, ((valueNormalized / axisLength) - deadband) / (1.0f - deadband));
 
     float correctedValue = axisBasis * axisPercent;
     if (calibration.reversed) {
@@ -882,9 +879,53 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t& calibration, bo
     return std::max(-1.0f, std::min(correctedValue, 1.0f));
 }
 
-uint16_t Joystick::_adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, bool withDeadbands)
+double Joystick::_deadbandPct(AxisFunction_t function)
 {
-    const float normalizedValue = _adjustRange(value, calibration, withDeadbands);
+    switch (function) {
+    case rollFunction:
+        return _joystickSettings.rollDeadbandPct()->rawValue().toDouble();
+    case pitchFunction:
+        return _joystickSettings.pitchDeadbandPct()->rawValue().toDouble();
+    case yawFunction:
+        return _joystickSettings.yawDeadbandPct()->rawValue().toDouble();
+    case throttleFunction:
+        return _joystickSettings.throttleDeadbandPct()->rawValue().toDouble();
+    case pitchExtensionFunction:
+        return _joystickSettings.pitchExtensionDeadbandPct()->rawValue().toDouble();
+    case rollExtensionFunction:
+        return _joystickSettings.rollExtensionDeadbandPct()->rawValue().toDouble();
+    case additionalAxis1Function:
+        return _joystickSettings.additionalAxis1DeadbandPct()->rawValue().toDouble();
+    case additionalAxis2Function:
+        return _joystickSettings.additionalAxis2DeadbandPct()->rawValue().toDouble();
+    case additionalAxis3Function:
+        return _joystickSettings.additionalAxis3DeadbandPct()->rawValue().toDouble();
+    case additionalAxis4Function:
+        return _joystickSettings.additionalAxis4DeadbandPct()->rawValue().toDouble();
+    case additionalAxis5Function:
+        return _joystickSettings.additionalAxis5DeadbandPct()->rawValue().toDouble();
+    case additionalAxis6Function:
+        return _joystickSettings.additionalAxis6DeadbandPct()->rawValue().toDouble();
+    default:
+        return 0.0;
+    }
+}
+
+float Joystick::_axisFunctionValue(AxisFunction_t function)
+{
+    const int axis = _getJoystickAxisForAxisFunction(function);
+    return _adjustRange(_getAxisValue(axis), _rgCalibration[axis], _deadbandPct(function));
+}
+
+uint16_t Joystick::_axisFunctionRcOverridePwm(AxisFunction_t function)
+{
+    const int axis = _getJoystickAxisForAxisFunction(function);
+    return _adjustRangeToRcOverridePwm(_getAxisValue(axis), _rgCalibration[axis], _deadbandPct(function));
+}
+
+uint16_t Joystick::_adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, double deadbandPct)
+{
+    const float normalizedValue = _adjustRange(value, calibration, deadbandPct);
     const bool oneSidedAxis = (calibration.center == calibration.min) || (calibration.center == calibration.max);
 
     float pwmValue;
@@ -912,6 +953,11 @@ void Joystick::_handleAxis()
         return;
     }
 
+    // Placeholders would be calibrated as rest positions, or flown as real stick positions
+    if (!_axisValuesReported()) {
+        return;
+    }
+
     if (flags.testFlag(PollingForConfiguration)) {
         // Signal the axis values to Joystick Config/Cal. Axes in Joystick terminology are the same as Channels in
         // RemoteControlCalibrationController terminology.
@@ -934,7 +980,6 @@ void Joystick::_handleAxis()
             return;
         }
 
-        bool useDeadband = _joystickSettings.useDeadband()->rawValue().toBool();
         bool throttleModeCenterZero = _joystickSettings.throttleModeCenterZero()->rawValue().toBool();
         bool negativeThrust = _joystickSettings.negativeThrust()->rawValue().toBool();
         bool circleCorrection = _joystickSettings.circleCorrection()->rawValue().toBool();
@@ -951,14 +996,10 @@ void Joystick::_handleAxis()
             qCWarning(JoystickLog) << "Internal Error: Missing attitude control axis function mapping!";
             return;
         }
-        int axisIndex = _getJoystickAxisForAxisFunction(rollFunction);
-        float roll = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(pitchFunction);
-        float pitch = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(yawFunction);
-        float yaw = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(throttleFunction);
-        float throttle = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], throttleModeCenterZero ? useDeadband : false);
+        float roll = _axisFunctionValue(rollFunction);
+        float pitch = _axisFunctionValue(pitchFunction);
+        float yaw = _axisFunctionValue(yawFunction);
+        float throttle = _axisFunctionValue(throttleFunction);
 
         float pitchExtension = qQNaN();
         if (_joystickSettings.enableManualControlPitchExtension()->rawValue().toBool()) {
@@ -966,8 +1007,7 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing pitch extension axis function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(pitchExtensionFunction);
-            pitchExtension = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+            pitchExtension = _axisFunctionValue(pitchExtensionFunction);
         }
         float rollExtension = qQNaN();
         if (_joystickSettings.enableManualControlRollExtension()->rawValue().toBool()) {
@@ -975,8 +1015,7 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing roll extension axis function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(rollExtensionFunction);
-            rollExtension = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+            rollExtension = _axisFunctionValue(rollExtensionFunction);
         }
         std::array<uint16_t, 6> auxRcOverridePwm{};
         std::array<bool, 6> auxRcOverrideEnabled{};
@@ -987,11 +1026,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 1 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis1Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl1 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl1 = _axisFunctionValue(additionalAxis1Function);
             } else {
-                auxRcOverridePwm[0] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[0] = _axisFunctionRcOverridePwm(additionalAxis1Function);
                 auxRcOverrideEnabled[0] = true;
             }
         }
@@ -1001,11 +1039,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 2 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis2Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl2 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl2 = _axisFunctionValue(additionalAxis2Function);
             } else {
-                auxRcOverridePwm[1] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[1] = _axisFunctionRcOverridePwm(additionalAxis2Function);
                 auxRcOverrideEnabled[1] = true;
             }
         }
@@ -1015,11 +1052,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 3 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis3Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl3 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl3 = _axisFunctionValue(additionalAxis3Function);
             } else {
-                auxRcOverridePwm[2] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[2] = _axisFunctionRcOverridePwm(additionalAxis3Function);
                 auxRcOverrideEnabled[2] = true;
             }
         }
@@ -1029,11 +1065,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 4 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis4Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl4 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl4 = _axisFunctionValue(additionalAxis4Function);
             } else {
-                auxRcOverridePwm[3] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[3] = _axisFunctionRcOverridePwm(additionalAxis4Function);
                 auxRcOverrideEnabled[3] = true;
             }
         }
@@ -1043,11 +1078,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 5 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis5Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl5 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl5 = _axisFunctionValue(additionalAxis5Function);
             } else {
-                auxRcOverridePwm[4] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[4] = _axisFunctionRcOverridePwm(additionalAxis5Function);
                 auxRcOverrideEnabled[4] = true;
             }
         }
@@ -1057,11 +1091,10 @@ void Joystick::_handleAxis()
                 qCWarning(JoystickLog) << "Internal Error: Missing additional axis 6 function mapping!";
                 return;
             }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis6Function);
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl6 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl6 = _axisFunctionValue(additionalAxis6Function);
             } else {
-                auxRcOverridePwm[5] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[5] = _axisFunctionRcOverridePwm(additionalAxis6Function);
                 auxRcOverrideEnabled[5] = true;
             }
         }

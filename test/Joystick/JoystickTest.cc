@@ -7,11 +7,13 @@
 #include <QtCore/QSettings>
 #include <QtQml/QQmlComponent>
 #include <QtQuick/QQuickItem>
+#include <QtTest/QSignalSpy>
 
 #include "Joystick.h"
 #include "JoystickSDL.h"
 #include "JoystickSettings.h"
 #include "SDLJoystick.h"
+#include "StubJoystick.h"
 
 namespace {
 
@@ -226,6 +228,23 @@ void JoystickTest::_axisUpdateDueTest()
     QVERIFY(Joystick::_axisUpdateDue(41, 40));
 }
 
+void JoystickTest::_placeholderAxisValuesNotSignalledTest()
+{
+    StubJoystick joystick(QStringLiteral("Placeholder Values Test"), 1);
+    joystick.axisValuesReported = false;
+    QSignalSpy valuesSpy(&joystick, &Joystick::rawChannelValuesChanged);
+    joystick._startPollingForConfiguration();
+
+    // The second check means that the first axis update is over
+    QTRY_VERIFY_WITH_TIMEOUT(joystick.axisValuesReportedChecks >= 2, TestTimeout::mediumMs());
+    QCOMPARE(valuesSpy.count(), 0);
+
+    joystick.axisValuesReported = true;
+    QTRY_VERIFY_WITH_TIMEOUT(valuesSpy.count() > 0, TestTimeout::mediumMs());
+
+    joystick._stopPollingForConfiguration();
+}
+
 //-----------------------------------------------------------------------------
 // Button Tests
 //-----------------------------------------------------------------------------
@@ -279,7 +298,6 @@ void JoystickTest::_calibrationDataTest()
     QCOMPARE(cal.min, Joystick::AxisMin);
     QCOMPARE(cal.max, Joystick::AxisMax);
     QCOMPARE(cal.center, 0);
-    QCOMPARE(cal.deadband, 0);
     QCOMPARE(cal.reversed, false);
     // Every field of every axis reads back
     for (int axis = 0; axis < js->axisCount(); ++axis) {
@@ -287,7 +305,6 @@ void JoystickTest::_calibrationDataTest()
         axisCal.min = -32000 + axis * 100;
         axisCal.max = 32000 - axis * 100;
         axisCal.center = axis * 10;
-        axisCal.deadband = 500 + axis * 50;
         axisCal.reversed = (axis % 2 == 0);
         js->setAxisCalibration(axis, axisCal);
     }
@@ -297,7 +314,6 @@ void JoystickTest::_calibrationDataTest()
         QCOMPARE(axisCal.min, -32000 + axis * 100);
         QCOMPARE(axisCal.max, 32000 - axis * 100);
         QCOMPARE(axisCal.center, axis * 10);
-        QCOMPARE(axisCal.deadband, 500 + axis * 50);
         QCOMPARE(axisCal.reversed, (axis % 2 == 0));
     }
 }
@@ -312,7 +328,6 @@ void JoystickTest::_adjustRangeTest()
     cal.min = -32767;
     cal.max = 32767;
     cal.center = 0;
-    cal.deadband = 0;
     cal.reversed = false;
     js->setAxisCalibration(0, cal);
     // Test center value maps to 0
@@ -335,20 +350,102 @@ void JoystickTest::_adjustRangeTest()
     cal.center = 0;
     cal.reversed = false;
     js->setAxisCalibration(0, cal);
-    QVERIFY(qAbs(js->_adjustRange(0, cal, false) - 0.0f) < 0.0001f);
-    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMax / 2, cal, false) - 0.5f) < 0.0001f);
-    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMax, cal, false) - 1.0f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(0, cal) - 0.0f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMax / 2, cal) - 0.5f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMax, cal) - 1.0f) < 0.0001f);
 
     cal.min = Joystick::AxisMin;
     cal.max = 0;
     cal.center = 0;
     cal.reversed = true;
     js->setAxisCalibration(0, cal);
-    QVERIFY(qAbs(js->_adjustRange(0, cal, false) - 0.0f) < 0.0001f);
-    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMin / 2, cal, false) - 0.5f) < 0.0001f);
-    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMin, cal, false) - 1.0f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(0, cal) - 0.0f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMin / 2, cal) - 0.5f) < 0.0001f);
+    QVERIFY(qAbs(js->_adjustRange(Joystick::AxisMin, cal) - 1.0f) < 0.0001f);
 
     js->_close();
+}
+
+void JoystickTest::_adjustRangeDeadbandTest_data()
+{
+    QTest::addColumn<int>("min");
+    QTest::addColumn<int>("center");
+    QTest::addColumn<int>("max");
+    QTest::addColumn<bool>("reversed");
+    QTest::addColumn<double>("deadbandPct");
+    QTest::addColumn<int>("value");
+    QTest::addColumn<float>("expected");
+
+    QTest::newRow("no deadband") << -1000 << 0 << 1000 << false << 0.0 << 100 << 0.1f;
+    QTest::newRow("center") << -1000 << 0 << 1000 << false << 20.0 << 0 << 0.0f;
+    QTest::newRow("inside, above center") << -1000 << 0 << 1000 << false << 20.0 << 199 << 0.0f;
+    QTest::newRow("inside, below center") << -1000 << 0 << 1000 << false << 20.0 << -199 << 0.0f;
+    QTest::newRow("outside rescaled, above center") << -1000 << 0 << 1000 << false << 20.0 << 600 << 0.5f;
+    QTest::newRow("outside rescaled, below center") << -1000 << 0 << 1000 << false << 20.0 << -600 << -0.5f;
+    QTest::newRow("reversed") << -1000 << 0 << 1000 << true << 20.0 << 600 << -0.5f;
+    QTest::newRow("largest deadband") << -1000 << 0 << 1000 << false << 50.0 << 500 << 0.0f;
+    QTest::newRow("largest deadband, full travel") << -1000 << 0 << 1000 << false << 50.0 << 1000 << 1.0f;
+    // Settings loaded from a file aren't range checked
+    QTest::newRow("above the largest deadband") << -1000 << 0 << 1000 << false << 100.0 << 750 << 0.5f;
+    // Each side is a percentage of its own travel
+    QTest::newRow("off-center, short side") << -1000 << 500 << 1000 << false << 20.0 << 750 << 0.375f;
+    QTest::newRow("off-center, long side") << -1000 << 500 << 1000 << false << 20.0 << 200 << 0.0f;
+}
+
+void JoystickTest::_adjustRangeDeadbandTest()
+{
+    QFETCH(const int, min);
+    QFETCH(const int, center);
+    QFETCH(const int, max);
+    QFETCH(const bool, reversed);
+    QFETCH(const double, deadbandPct);
+    QFETCH(const int, value);
+    QFETCH(const float, expected);
+
+    StubJoystick joystick(QStringLiteral("Deadband Range Test"));
+    Joystick::AxisCalibration_t cal;
+    cal.min = min;
+    cal.center = center;
+    cal.max = max;
+    cal.reversed = reversed;
+    QCOMPARE_LT(qAbs(joystick._adjustRange(value, cal, deadbandPct) - expected), 0.0001f);
+}
+
+void JoystickTest::_deadbandPerFunctionTest()
+{
+    StubJoystick joystick(QStringLiteral("Deadband Function Test"), Joystick::maxAxisFunction);
+    JoystickSettings* const settings = joystick.settings();
+    const QMap<Joystick::AxisFunction_t, Fact*> deadbands = {
+        {Joystick::rollFunction, settings->rollDeadbandPct()},
+        {Joystick::pitchFunction, settings->pitchDeadbandPct()},
+        {Joystick::yawFunction, settings->yawDeadbandPct()},
+        {Joystick::throttleFunction, settings->throttleDeadbandPct()},
+        {Joystick::pitchExtensionFunction, settings->pitchExtensionDeadbandPct()},
+        {Joystick::rollExtensionFunction, settings->rollExtensionDeadbandPct()},
+        {Joystick::additionalAxis1Function, settings->additionalAxis1DeadbandPct()},
+        {Joystick::additionalAxis2Function, settings->additionalAxis2DeadbandPct()},
+        {Joystick::additionalAxis3Function, settings->additionalAxis3DeadbandPct()},
+        {Joystick::additionalAxis4Function, settings->additionalAxis4DeadbandPct()},
+        {Joystick::additionalAxis5Function, settings->additionalAxis5DeadbandPct()},
+        {Joystick::additionalAxis6Function, settings->additionalAxis6DeadbandPct()},
+    };
+    QCOMPARE(deadbands.count(), static_cast<qsizetype>(Joystick::maxAxisFunction));
+
+    // Every function has its own axis and deadband, with the axis at 60% of its travel
+    for (int function = 0; function < Joystick::maxAxisFunction; function++) {
+        const auto axisFunction = static_cast<Joystick::AxisFunction_t>(function);
+        joystick.axisValues.append(600);
+        joystick.setAxisCalibration(function, {.min = -1000, .max = 1000});
+        joystick._setJoystickAxisForAxisFunction(axisFunction, function);
+        deadbands[axisFunction]->setRawValue(function + 1);
+    }
+    for (int function = 0; function < Joystick::maxAxisFunction; function++) {
+        const auto axisFunction = static_cast<Joystick::AxisFunction_t>(function);
+        const float deadband = (function + 1) / 100.0f;
+        const float expected = (0.6f - deadband) / (1.0f - deadband);
+        QVERIFY2(qAbs(joystick._axisFunctionValue(axisFunction) - expected) < 0.0001f, qPrintable(Joystick::axisFunctionToString(axisFunction)));
+        QCOMPARE(joystick._axisFunctionRcOverridePwm(axisFunction), static_cast<uint16_t>(std::lround(1500.0f + (expected * 500.0f))));
+    }
 }
 
 void JoystickTest::_adjustRangeToRcOverridePwmTest()
@@ -362,46 +459,34 @@ void JoystickTest::_adjustRangeToRcOverridePwmTest()
     cal.min = Joystick::AxisMin;
     cal.max = Joystick::AxisMax;
     cal.center = 0;
-    cal.deadband = 0;
     cal.reversed = false;
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal, false), static_cast<uint16_t>(1500));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal, false), static_cast<uint16_t>(2000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal, false), static_cast<uint16_t>(1000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal), static_cast<uint16_t>(1500));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal), static_cast<uint16_t>(2000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal), static_cast<uint16_t>(1000));
 
     // Reversed normal axis: directions flip, center stays at 1500
     cal.reversed = true;
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal, false), static_cast<uint16_t>(1500));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal, false), static_cast<uint16_t>(1000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal, false), static_cast<uint16_t>(2000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal), static_cast<uint16_t>(1500));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal), static_cast<uint16_t>(1000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal), static_cast<uint16_t>(2000));
 
     // One-sided axis (e.g. trigger): center == min → output range 1000–2000; noise below center clamps to 1000
     cal.min = 0;
     cal.max = Joystick::AxisMax;
     cal.center = 0;
     cal.reversed = false;
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal, false), static_cast<uint16_t>(1000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal, false), static_cast<uint16_t>(2000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(-100, cal, false), static_cast<uint16_t>(1000));  // below-center noise → clamped
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal), static_cast<uint16_t>(1000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal), static_cast<uint16_t>(2000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(-100, cal), static_cast<uint16_t>(1000));  // below-center noise → clamped
 
     // One-sided axis (inverted trigger): center == max, reversed → output range 1000–2000; noise above center clamps to 1000
     cal.min = Joystick::AxisMin;
     cal.max = 0;
     cal.center = 0;
     cal.reversed = true;
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal, false), static_cast<uint16_t>(1000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal, false), static_cast<uint16_t>(2000));
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(100, cal, false), static_cast<uint16_t>(1000));  // above-center noise → clamped
-
-    // Two-sided axis with deadband: value inside deadband maps to neutral (1500)
-    cal.min = Joystick::AxisMin;
-    cal.max = Joystick::AxisMax;
-    cal.center = 0;
-    cal.deadband = 10000;
-    cal.reversed = false;
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal, true), static_cast<uint16_t>(1500));                  // center
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(5000, cal, true), static_cast<uint16_t>(1500));               // within deadband
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMax, cal, true), static_cast<uint16_t>(2000));  // full positive
-    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal, true), static_cast<uint16_t>(1000));  // full negative
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(0, cal), static_cast<uint16_t>(1000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(Joystick::AxisMin, cal), static_cast<uint16_t>(2000));
+    QCOMPARE(js->_adjustRangeToRcOverridePwm(100, cal), static_cast<uint16_t>(1000));  // above-center noise → clamped
 
     js->_close();
 }

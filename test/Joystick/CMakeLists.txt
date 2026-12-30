@@ -20,5 +20,10 @@ add_qgc_test_suites(
     LABELS Unit Joystick
     RESOURCE_LOCK Joystick
 )
-add_qgc_test_suites(JoystickConfigControllerTest LABELS Integration Joystick RESOURCE_LOCK Joystick)
+add_qgc_test_suites(
+    JoystickConfigControllerTest
+    JoystickVehicleTest
+    LABELS Integration Joystick
+    RESOURCE_LOCK Joystick
+)
 add_qgc_test_suites(JoystickManagerTest LABELS Unit Joystick RESOURCE_LOCK Joystick TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})

@@ -85,7 +85,6 @@ qgc_add_qml_module(
         AppSettings.qml
         APMSubMotorDisplay.qml
         AutotuneUI.qml
-        AxisMonitor.qml
         CameraTriggerIcon.qml
         ClickableColor.qml
         ConfigButton.qml

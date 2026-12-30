@@ -72,18 +72,6 @@ class RemoteControlCalibrationController : public FactPanelController
     Q_PROPERTY(int         additionalAxis4ChannelReversed      READ   additionalAxis4ChannelReversed                                NOTIFY additionalAxis4ChannelReversedChanged)
     Q_PROPERTY(int         additionalAxis5ChannelReversed      READ   additionalAxis5ChannelReversed                                NOTIFY additionalAxis5ChannelReversedChanged)
     Q_PROPERTY(int         additionalAxis6ChannelReversed      READ   additionalAxis6ChannelReversed                                NOTIFY additionalAxis6ChannelReversedChanged)
-    Q_PROPERTY(int         rollDeadband                        READ   rollDeadband                                                  NOTIFY rollDeadbandChanged)
-    Q_PROPERTY(int         pitchDeadband                       READ   pitchDeadband                                                 NOTIFY pitchDeadbandChanged)
-    Q_PROPERTY(int         rollExtensionDeadband               READ   rollExtensionDeadband                                         NOTIFY rollExtensionDeadbandChanged)
-    Q_PROPERTY(int         yawDeadband                         READ   yawDeadband                                                   NOTIFY yawDeadbandChanged)
-    Q_PROPERTY(int         throttleDeadband                    READ   throttleDeadband                                              NOTIFY throttleDeadbandChanged)
-    Q_PROPERTY(int         pitchExtensionDeadband              READ   pitchExtensionDeadband                                        NOTIFY pitchExtensionDeadbandChanged)
-    Q_PROPERTY(int         additionalAxis1Deadband             READ   additionalAxis1Deadband                                       NOTIFY additionalAxis1DeadbandChanged)
-    Q_PROPERTY(int         additionalAxis2Deadband             READ   additionalAxis2Deadband                                       NOTIFY additionalAxis2DeadbandChanged)
-    Q_PROPERTY(int         additionalAxis3Deadband             READ   additionalAxis3Deadband                                       NOTIFY additionalAxis3DeadbandChanged)
-    Q_PROPERTY(int         additionalAxis4Deadband             READ   additionalAxis4Deadband                                       NOTIFY additionalAxis4DeadbandChanged)
-    Q_PROPERTY(int         additionalAxis5Deadband             READ   additionalAxis5Deadband                                       NOTIFY additionalAxis5DeadbandChanged)
-    Q_PROPERTY(int         additionalAxis6Deadband             READ   additionalAxis6Deadband                                       NOTIFY additionalAxis6DeadbandChanged)
     // clang-format on
 
 public:
@@ -159,18 +147,6 @@ public:
     bool additionalAxis6ChannelReversed();
     bool yawChannelReversed();
     bool throttleChannelReversed();
-    int rollDeadband();
-    int pitchDeadband();
-    int rollExtensionDeadband();
-    int pitchExtensionDeadband();
-    int additionalAxis1Deadband();
-    int additionalAxis2Deadband();
-    int additionalAxis3Deadband();
-    int additionalAxis4Deadband();
-    int additionalAxis5Deadband();
-    int additionalAxis6Deadband();
-    int yawDeadband();
-    int throttleDeadband();
     int channelCount() const { return _chanCount; }
     int transmitterMode() const { return _transmitterMode; }
     QList<int> stickDisplayPositions() const { return _stickDisplayPositions; }
@@ -231,18 +207,6 @@ signals:
     void additionalAxis6ChannelReversedChanged(bool reversed);
     void yawChannelReversedChanged(bool reversed);
     void throttleChannelReversedChanged(bool reversed);
-    void rollDeadbandChanged(int deadband);
-    void pitchDeadbandChanged(int deadband);
-    void rollExtensionDeadbandChanged(int deadband);
-    void pitchExtensionDeadbandChanged(int deadband);
-    void additionalAxis1DeadbandChanged(int deadband);
-    void additionalAxis2DeadbandChanged(int deadband);
-    void additionalAxis3DeadbandChanged(int deadband);
-    void additionalAxis4DeadbandChanged(int deadband);
-    void additionalAxis5DeadbandChanged(int deadband);
-    void additionalAxis6DeadbandChanged(int deadband);
-    void yawDeadbandChanged(int deadband);
-    void throttleDeadbandChanged(int deadband);
     void transmitterModeChanged();
     void stickDisplayPositionsChanged();
     void centeredThrottleChanged(bool centeredThrottle);
@@ -269,7 +233,6 @@ protected:
         int channelMin;
         int channelMax;
         int channelTrim;                   ///< Trim position (usually center for sticks)
-        int deadband;                      ///< deadband around center
     };
     ChannelInfo _rgChannelInfo[_chanMax];  ///< Information associated with each rc channel
 
@@ -355,7 +318,6 @@ private:
     const StateMachineEntry& _getStateMachineEntry(int step) const;
     void _advanceState();
     void _setupCurrentState();
-    void _inputCenterWaitBegin(StickFunction stickFunction, int channel, int value);
     void _inputStickDetect(StickFunction stickFunction, int channel, int value);
     void _inputStickMin(StickFunction stickFunction, int channel, int value);
     void _checkForHalfRangeStick(StickFunction stickFunction, int channel, int value);
@@ -372,8 +334,6 @@ private:
     void _saveCurrentRawValues();  ///< Saves the current channel values, so that we can detect when the user moves an input.
     void _loadCalibrationUISettings();
     void _saveCalibrationUISettings();
-    int _deadbandForFunction(StickFunction stickFunction) const;
-    void _emitDeadbandChanged(StickFunction stickFunction);
     void _setSingleStickDisplay(bool singleStickDisplay);
     int _adjustChannelRawValue(const ChannelInfo& info, int rawValue) const;
     bool _isOneSidedCalibrationStep(int step) const;
@@ -394,9 +354,9 @@ private:
         rcCalStateSave
     };
 
-    int _channelValueSave[_chanMax]{};           ///< Saved values prior to detecting channel movement
-    int _channelRawValue[_chanMax]{};            ///< Current set of raw channel values
-    bool _deadbandCaptureInhibited[_chanMax]{};  ///< Channel left the center region during the neutral step: no center deadband applies
+    int _channelValueSave[_chanMax]{};  ///< Saved values prior to detecting channel movement
+    int _channelRawValue[_chanMax]{};   ///< Current set of raw channel values
+    bool _channelValuesReceived = false;
 
     int _stickDetectChannel = 0;
     int _stickDetectValue = 0;

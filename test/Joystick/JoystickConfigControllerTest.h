@@ -14,4 +14,6 @@ private slots:
     void _halfRangeStickSuspectedTest();
     void _halfRangeStickSuspectedAtDetectTest();
     void _nonCenteredThrottleMidpointCenterTest();
+    void _calibrateBeforeFirstAxisValuesTest();
+    void _moreAxesThanChannelsTest();
 };

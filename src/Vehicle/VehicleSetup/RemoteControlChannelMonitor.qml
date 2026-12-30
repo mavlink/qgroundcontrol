@@ -22,6 +22,8 @@ GridLayout {
     required property int channelValueMax
 
     property bool twoColumn: false
+    property bool showHeading: true
+    property color barColor: qgcPal.windowCard
 
     /// Should be called by consumers whenever a raw channel value changes
     function rawChannelValueChanged(channel, channelValue) {
@@ -42,6 +44,7 @@ GridLayout {
     QGCLabel {
         Layout.columnSpan: parent.columns
         text: qsTr("Raw Channel Monitor")
+        visible: control.showHeading
     }
 
     Repeater {
@@ -65,6 +68,7 @@ GridLayout {
                     mode: RemoteControlChannelValueDisplay.RawValue
                     channelValueMin: control.channelValueMin
                     channelValueMax: control.channelValueMax
+                    barColor: control.barColor
                 }
             }
         }
