@@ -128,25 +128,6 @@ def install_with_retries(apk_path: Path, retries: int, retry_delay: int) -> bool
     return False
 
 
-def grant_all_files_access(package_name: str) -> None:
-    """Grant the app all-files access before it starts.
-
-    QGC otherwise requests it at startup by opening the system settings over its window, which
-    then never gets a surface, so the boot test does not complete.
-    """
-    cmd = ["adb", "shell", "appops", "set", "--uid", package_name]
-    try:
-        result = run_command(
-            [*cmd, "MANAGE_EXTERNAL_STORAGE", "allow"], timeout=ADB_PROBE_TIMEOUT_SECONDS
-        )
-    except subprocess.TimeoutExpired:
-        gh_warning(f"Granting {package_name} all-files access timed out")
-        return
-    if result.returncode != 0:
-        detail = output_text(result.stderr).strip() or output_text(result.stdout).strip()
-        gh_warning(f"Cannot grant {package_name} all-files access: {detail}")
-
-
 def read_logcat() -> str:
     try:
         result = run_command(["adb", "logcat", "-d"], timeout=LOGCAT_TIMEOUT_SECONDS)
@@ -570,7 +551,6 @@ def main(argv: list[str] | None = None) -> int:
             args.log_output,
             app_log_pattern,
         )
-    grant_all_files_access(args.package)
 
     final_error_message = "Boot test did not reach a passing condition"
     final_notice = None
