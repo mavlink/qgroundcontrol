@@ -1,0 +1,212 @@
+# The folders of src/ for tools/analyzers/include_order.py. A file may include headers of its own folder and of those
+# listed before it. "." is the files directly in src/. Folders without C++ code are not listed.
+folders = [
+    "Utilities",
+    "Android",
+    "MAVLink",
+    "LogManager",
+    "ADSB",
+    "FactSystem",
+    "Settings",
+    "API",
+    "MapTiles",
+    "Terrain",
+    "Comms",
+    "GPS",
+    "Vehicle",
+    "FollowMe",
+    "FirmwarePlugin",
+    "GeoMap",
+    "QmlControls",
+    "Joystick",
+    "Camera",
+    "VideoManager",
+    "Gimbal",
+    "AutoPilotPlugins",
+    "MissionManager",
+    "AnalyzeView",
+    ".",
+]
+
+# Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
+# add any.
+[exceptions]
+"FactSystem/Fact.cc" = ["API/QGCCorePlugin.h", "QGCApplication.h", "Settings/SettingsManager.h"]
+"FactSystem/FactControls/FactPanelController.cc" = [
+    "AutoPilotPlugins/AutoPilotPlugin.h",
+    "QGCApplication.h",
+    "Vehicle/MultiVehicleManager.h",
+    "Vehicle/Vehicle.h",
+]
+"FactSystem/FactGroupListModel.cc" = ["Vehicle/Vehicle.h"]
+"FactSystem/FactMetaData.cc" = ["Settings/SettingsManager.h", "Settings/UnitsSettings.h"]
+"FactSystem/ParameterManager.cc" = [
+    "AutoPilotPlugins/AutoPilotPlugin.h",
+    "Comms/MAVLinkProtocol.h",
+    "FirmwarePlugin/FirmwarePlugin.h",
+    "QGCApplication.h",
+    "Vehicle/ComponentInformation/CompInfoParam.h",
+    "Vehicle/ComponentInformation/ComponentInformationManager.h",
+    "Vehicle/FTPManager.h",
+    "Vehicle/MultiVehicleManager.h",
+    "Vehicle/StateMachine/VehicleStateMachine.h",
+    "Vehicle/StateMachine/WaitForParamResponseState.h",
+    "Vehicle/Vehicle.h",
+    "Vehicle/VehicleLinkManager.h",
+]
+"FactSystem/SettingsFact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
+"Settings/APMMavlinkStreamRateSettings.cc" = ["Vehicle/MultiVehicleManager.h", "Vehicle/Vehicle.h"]
+"Settings/AppSettings.cc" = [
+    "Comms/LinkManager.h",
+    "FirmwarePlugin/FirmwarePluginManager.h",
+    "QGCApplication.h",
+    "QmlControls/QGCPalette.h",
+]
+"Settings/AutoConnectSettings.cc" = ["Comms/LinkManager.h"]
+"Settings/NTRIPSettings.cc" = ["GPS/NTRIP/HTTP/NTRIPConnectionConfig.h"]
+"Settings/NTRIPSettings.h" = ["GPS/NTRIP/NTRIPSavedCaster.h"]
+"Settings/RTKSettings.h" = ["GPS/Receiver/RTKBaseSite.h"]
+"Settings/SettingsGroup.cc" = ["API/QGCCorePlugin.h"]
+"Settings/SettingsManager.cc" = ["API/QGCCorePlugin.h"]
+"Settings/VideoSettings.cc" = [
+    "VideoManager/Receiver/Recording/QtVideoRecorder.h",
+    "VideoManager/Receiver/VideoBackend.h",
+    "VideoManager/UVC/UVCDevices.h",
+]
+"API/QGCCorePlugin.cc" = [
+    "FirmwarePlugin/FirmwarePluginManager.h",
+    "Joystick/JoystickManager.h",
+    "MissionManager/BlankPlanCreator.h",
+    "MissionManager/ComplexMissionItem.h",
+    "MissionManager/CorridorScanComplexItem.h",
+    "MissionManager/CorridorScanPlanCreator.h",
+    "MissionManager/FixedWingLandingComplexItem.h",
+    "MissionManager/PlanMasterController.h",
+    "MissionManager/StructureScanComplexItem.h",
+    "MissionManager/StructureScanPlanCreator.h",
+    "MissionManager/SurveyComplexItem.h",
+    "MissionManager/SurveyPlanCreator.h",
+    "MissionManager/VTOLLandingComplexItem.h",
+    "QmlControls/HorizontalFactValueGrid.h",
+    "QmlControls/InstrumentValueData.h",
+    "Vehicle/Vehicle.h",
+    "VideoManager/Receiver/VideoBackend.h",
+    "VideoManager/Receiver/VideoReceiver.h",
+]
+"API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
+"MapTiles/QGCCachedTileSet.cpp" = ["Terrain/TerrainDataMonitor.h"]
+"Comms/LinkInterface.cc" = ["Vehicle/MAVLinkSigningKeys.h"]
+"Comms/LinkManager.cc" = ["Vehicle/MultiVehicleManager.h"]
+"Comms/LogReplayLink.cc" = ["Vehicle/MultiVehicleManager.h"]
+"Comms/MAVLinkProtocol.cc" = ["Vehicle/MultiVehicleManager.h"]
+"Comms/MockLink/MockLink.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"Comms/MockLink/MockLink.h" = [
+    "FirmwarePlugin/Betaflight/BetaflightCustomMode.h",
+    "FirmwarePlugin/PX4/px4_custom_mode.h",
+]
+"Comms/MockLink/MockLinkCamera.cc" = ["MissionManager/MissionCommandTree.h"]
+"Comms/MockLink/MockLinkGimbal.cc" = ["MissionManager/MissionCommandTree.h"]
+"Comms/MockLink/MockLinkRTK.h" = ["GPS/Core/RTCM/RTCMFramer.h", "GPS/Core/RTCM/RTCMStreamContent.h"]
+"Comms/MockLink/MockVideoStreamServer.cc" = ["VideoManager/GStreamer/Runtime/GstScoped.h"]
+"GPS/Corrections/GPSCorrectionManager.cc" = [
+    "Vehicle/MultiVehicleManager.h",
+    "Vehicle/Vehicle.h",
+    "Vehicle/VehicleLinkManager.h",
+]
+"GPS/Corrections/RTCMMAVLink.cc" = [
+    "Vehicle/FactGroups/VehicleGPSFactGroup.h",
+    "Vehicle/MultiVehicleManager.h",
+    "Vehicle/Vehicle.h",
+    "Vehicle/VehicleLinkManager.h",
+]
+"GPS/NTRIP/NTRIPVehicleGgaSource.cc" = [
+    "Vehicle/FactGroups/VehicleGPSFactGroup.h",
+    "Vehicle/MultiVehicleManager.h",
+    "Vehicle/Vehicle.h",
+    "Vehicle/VehicleLinkManager.h",
+]
+"Vehicle/Actuators/GeometryImage.h" = ["QmlControls/QGCPalette.h"]
+"Vehicle/ComponentInformation/CompInfoParam.cc" = [
+    "FirmwarePlugin/FirmwarePlugin.h",
+    "FirmwarePlugin/ParameterMetaData.h",
+]
+"Vehicle/ComponentInformation/RequestMetaDataTypeStateMachine.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"Vehicle/FactGroups/VehicleClockFactGroup.cc" = ["QGCApplication.h"]
+"Vehicle/HomePositionCoordinator.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"Vehicle/InitialConnectStateMachine.cc" = [
+    "FirmwarePlugin/FirmwarePlugin.h",
+    "MissionManager/GeoFenceManager.h",
+    "MissionManager/MissionManager.h",
+    "MissionManager/RallyPointManager.h",
+]
+"Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "MissionManager/MissionCommandTree.h"]
+"Vehicle/StandardModes.h" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"Vehicle/StateMachine/SendMavlinkCommandState.cc" = ["MissionManager/MissionCommandTree.h"]
+"Vehicle/Vehicle.cc" = [
+    "AutoPilotPlugins/AutoPilotPlugin.h",
+    "Camera/QGCCameraManager.h",
+    "FirmwarePlugin/APM/APM.h",
+    "FirmwarePlugin/FirmwarePlugin.h",
+    "FirmwarePlugin/FirmwarePluginManager.h",
+    "Gimbal/GimbalController.h",
+    "Joystick/Joystick.h",
+    "Joystick/JoystickManager.h",
+    "MissionManager/GeoFenceManager.h",
+    "MissionManager/MissionCommandTree.h",
+    "MissionManager/MissionManager.h",
+    "MissionManager/PlanMasterController.h",
+    "MissionManager/RallyPointManager.h",
+    "QGCApplication.h",
+    "QmlControls/QGCImageProvider.h",
+    "QmlControls/QGCMapCircle.h",
+    "QmlControls/QGCQGeoCoordinate.h",
+]
+"Vehicle/VehicleReadiness.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
+"Vehicle/VehicleSetup/FirmwareImage.cc" = [
+    "FirmwarePlugin/FirmwarePlugin.h",
+    "FirmwarePlugin/FirmwarePluginManager.h",
+    "QGCApplication.h",
+]
+"Vehicle/VehicleSetup/FirmwareUpgradeController.cc" = ["FirmwarePlugin/FirmwarePluginManager.h"]
+"Vehicle/VehicleSetup/JoystickConfigController.cc" = ["Joystick/Joystick.h"]
+"Vehicle/VehicleSupports.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"FollowMe/FollowMe.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
+"FirmwarePlugin/APM/APMFirmwarePlugin.cc" = [
+    "AutoPilotPlugins/APM/APMAutoPilotPlugin.h",
+    "MissionManager/MissionManager.h",
+    "QGCApplication.h",
+]
+"FirmwarePlugin/Betaflight/BetaflightFirmwarePlugin.cc" = ["AutoPilotPlugins/Betaflight/BetaflightAutoPilotPlugin.h"]
+"FirmwarePlugin/FirmwarePlugin.cc" = [
+    "AutoPilotPlugins/AutoPilotPlugin.h",
+    "AutoPilotPlugins/Generic/GenericAutoPilotPlugin.h",
+    "AutoPilotPlugins/VehicleComponent.h",
+    "Camera/QGCCameraManager.h",
+    "Camera/VehicleCameraControl.h",
+    "QGCApplication.h",
+    "QGCVersionCheck.h",
+]
+"FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" = ["AutoPilotPlugins/PX4/PX4AutoPilotPlugin.h"]
+"QmlControls/QGCMapPolygon.cc" = ["QGCApplication.h"]
+"QmlControls/QGCMapPolyline.cc" = ["QGCApplication.h"]
+"QmlControls/QGroundControlQmlGlobal.cc" = [
+    "MissionManager/MissionCommandTree.h",
+    "QGCVersionCheck.h",
+    "VideoManager/VideoManager.h",
+]
+"QmlControls/ScreenToolsController.cc" = ["QGCApplication.h"]
+"QmlControls/TerrainProfile.cc" = [
+    "MissionManager/ComplexMissionItem.h",
+    "MissionManager/MissionController.h",
+    "QGCApplication.h",
+]
+"Joystick/Joystick.cc" = ["Gimbal/GimbalController.h"]
+"Camera/SimulatedCameraControl.cc" = ["VideoManager/VideoManager.h"]
+"Camera/VehicleCameraControl.cc" = ["MissionManager/MissionCommandTree.h", "VideoManager/VideoManager.h"]
+"AutoPilotPlugins/PX4/ActuatorComponent.cc" = ["QGCApplication.h"]
+"MissionManager/LandingComplexItem.cc" = ["QGCApplication.h"]
+"MissionManager/MissionController.cc" = ["QGCApplication.h"]
+"MissionManager/StructureScanComplexItem.cc" = ["QGCApplication.h"]
+"MissionManager/TransectStyleComplexItem.cc" = ["QGCApplication.h"]
+"AnalyzeView/MAVLinkInspector/MAVLinkChartController.cc" = ["QGCApplication.h"]
+"AnalyzeView/MAVLinkInspector/MAVLinkMessageField.cc" = ["QGCApplication.h"]
