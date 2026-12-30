@@ -1,13 +1,14 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "PortableTest.h"
 
-class ScheduledTaskTest : public UnitTest
+class ScheduledTaskTest : public PortableTest
 {
     Q_OBJECT
 
 private slots:
     void _replacementAndReentrantScheduling();
+    void _switchClocks();
     void _advanceToNextLiveDeadline();
     void _repeatingRunsUntilCancelled();
     void _dependencyLifetime_data();

@@ -35,6 +35,23 @@ void ScheduledTaskTest::_replacementAndReentrantScheduling()
     QCOMPARE(delivered, QList<int>({1, 2, 3}));
 }
 
+void ScheduledTaskTest::_switchClocks()
+{
+    ManualScheduler original;
+    ManualScheduler replacement;
+    ScheduledTask task(&original, this);
+    int calls = 0;
+    QVERIFY(task.scheduleRepeating(std::chrono::seconds(1), [&]() { ++calls; }));
+    task.setScheduler(replacement);
+    QCOMPARE(original.pendingCount(), 0);
+    QVERIFY(!task.active());
+    QVERIFY(task.schedule(std::chrono::seconds(1), [&]() { ++calls; }));
+    QVERIFY(original.advanceBy(std::chrono::seconds(2)));
+    QCOMPARE(calls, 0);
+    QVERIFY(replacement.advanceBy(std::chrono::seconds(1)));
+    QCOMPARE(calls, 1);
+}
+
 void ScheduledTaskTest::_advanceToNextLiveDeadline()
 {
     using namespace std::chrono_literals;
@@ -246,4 +263,4 @@ void ScheduledTaskTest::_callbackDestroysDependency()
     QTRY_VERIFY_WITH_TIMEOUT(called, TestTimeout::shortMs());
 }
 
-UT_REGISTER_TEST(ScheduledTaskTest)
+QGC_REGISTER_PORTABLE_TEST(ScheduledTaskTest)

@@ -20,6 +20,12 @@ ScheduledTask::~ScheduledTask()
     cancel();
 }
 
+void ScheduledTask::setScheduler(RuntimeScheduler& scheduler)
+{
+    cancel();
+    _scheduler = &scheduler;
+}
+
 bool ScheduledTask::schedule(std::chrono::microseconds delay, RuntimeScheduler::Callback callback)
 {
     cancel();
