@@ -7,6 +7,8 @@
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkEnumsQml.h"
+#include "SigningFailure.h"
+#include "SigningStatus.h"
 
 void MAVLinkEnumsQmlTest::_metaObjectExposesEveryEnumerator()
 {
@@ -52,6 +54,11 @@ void MAVLinkEnumsQmlTest::_qmlReadsMavlinkValues()
             property var gpsSensor:           MAVLinkEnums.MAV_SYS_STATUS_SENSOR_GPS
             property var gripperGrab:         MAVLinkEnums.GRIPPER_ACTION_GRAB
             property var sensorMask:          MAVLinkEnums.MAV_SYS_STATUS_SENSOR_3D_GYRO | MAVLinkEnums.MAV_SYS_STATUS_SENSOR_GPS
+
+            property signingStatus status
+            property signingFailure failure
+            readonly property bool enabling: status.state === SigningStatus.State.Enabling
+            readonly property bool unreachable: failure.reason === SigningFailure.Reason.VehicleUnreachable
         }
     )",
                       QUrl());
@@ -70,6 +77,15 @@ void MAVLinkEnumsQmlTest::_qmlReadsMavlinkValues()
     QCOMPARE(valueOf("gpsSensor"), static_cast<qlonglong>(MAV_SYS_STATUS_SENSOR_GPS));
     QCOMPARE(valueOf("gripperGrab"), static_cast<qlonglong>(GRIPPER_ACTION_GRAB));
     QCOMPARE(valueOf("sensorMask"), static_cast<qlonglong>(MAV_SYS_STATUS_SENSOR_3D_GYRO | MAV_SYS_STATUS_SENSOR_GPS));
+
+    SigningStatus status;
+    status.state = SigningStatus::State::Enabling;
+    SigningFailure failure;
+    failure.reason = SigningFailure::Reason::VehicleUnreachable;
+    QVERIFY(object->setProperty("status", QVariant::fromValue(status)));
+    QVERIFY(object->setProperty("failure", QVariant::fromValue(failure)));
+    QVERIFY(object->property("enabling").toBool());
+    QVERIFY(object->property("unreachable").toBool());
 }
 
 UT_REGISTER_TEST(MAVLinkEnumsQmlTest)
