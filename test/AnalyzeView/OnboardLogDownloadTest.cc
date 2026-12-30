@@ -1,5 +1,6 @@
 #include "OnboardLogDownloadTest.h"
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QTimeZone>
@@ -19,12 +20,13 @@
 // Waits until an already started listing cycle has fully completed.
 static bool waitForListComplete(OnboardLogController* controller, MultiSignalSpy* multiSpy)
 {
-    if (!multiSpy->waitForSignal("requestingListChanged", TestTimeout::longMs())) {
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
+    if (!multiSpy->waitForSignal("requestingListChanged", std::chrono::milliseconds(deadline.remainingTime()))) {
         return false;
     }
     multiSpy->clearAllSignals();
     if (controller->property("requestingList").toBool()) {
-        if (!multiSpy->waitForSignal("requestingListChanged", TestTimeout::longMs())) {
+        if (!multiSpy->waitForSignal("requestingListChanged", std::chrono::milliseconds(deadline.remainingTime()))) {
             return false;
         }
         if (controller->property("requestingList").toBool()) {
@@ -65,13 +67,14 @@ static QList<MockLinkFTP::LogFile> threeLogFiles()
 static bool downloadAndWaitForComplete(OnboardLogController* controller, MultiSignalSpy* multiSpy, const QString& downloadTo)
 {
     multiSpy->clearAllSignals();
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
     controller->download(downloadTo);
-    if (!multiSpy->waitForSignal("downloadingLogsChanged", TestTimeout::longMs())) {
+    if (!multiSpy->waitForSignal("downloadingLogsChanged", std::chrono::milliseconds(deadline.remainingTime()))) {
         return false;
     }
     multiSpy->clearAllSignals();
     if (controller->property("downloadingLogs").toBool()) {
-        if (!multiSpy->waitForSignal("downloadingLogsChanged", TestTimeout::longMs())) {
+        if (!multiSpy->waitForSignal("downloadingLogsChanged", std::chrono::milliseconds(deadline.remainingTime()))) {
             return false;
         }
         if (controller->property("downloadingLogs").toBool()) {

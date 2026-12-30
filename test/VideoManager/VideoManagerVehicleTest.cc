@@ -1,5 +1,6 @@
 #include "VideoManagerVehicleTest.h"
 
+#include <QtCore/QDeadlineTimer>
 #include <QtTest/QSignalSpy>
 
 #include "MavlinkCameraControlInterface.h"
@@ -17,7 +18,8 @@
 MavlinkCameraControlInterface* VideoManagerVehicleTest::_selectStreamingCamera()
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
-    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longMs(), u"two cameras discovered")) {
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
+    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longDuration(), u"two cameras discovered")) {
         return nullptr;
     }
     MavlinkCameraControlInterface* camera = nullptr;
@@ -28,7 +30,8 @@ MavlinkCameraControlInterface* VideoManagerVehicleTest::_selectStreamingCamera()
             cameraManager->setCurrentCamera(i);
         }
     }
-    const bool streamsKnown = camera && waitForCondition([camera] { return camera->streamLabels().size() == 2; }, TestTimeout::longMs(), u"the camera's two streams announced");
+    const bool streamsKnown = camera &&
+        waitForCondition([camera] { return camera->streamLabels().size() == 2; }, std::chrono::milliseconds(deadline.remainingTime()), u"the camera's two streams announced");
     return streamsKnown ? camera : nullptr;
 }
 
@@ -53,7 +56,8 @@ bool VideoManagerVehicleTest::_connectThermalCameras(MockConfiguration::CameraTh
     mockConfig->setCameraThermalStream(thermalStream);
     _connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); });
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
-    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longMs(), u"two cameras discovered")) {
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
+    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longDuration(), u"two cameras discovered")) {
         return false;
     }
     MavlinkCameraControlInterface* const camera = _camera(MAV_COMP_ID_CAMERA);
@@ -69,7 +73,7 @@ bool VideoManagerVehicleTest::_connectThermalCameras(MockConfiguration::CameraTh
         }
         return count;
     };
-    return waitForCondition([streamCount] { return streamCount() == 2; }, TestTimeout::longMs(), u"the cameras' streams announced");
+    return waitForCondition([streamCount] { return streamCount() == 2; }, std::chrono::milliseconds(deadline.remainingTime()), u"the cameras' streams announced");
 }
 
 void VideoManagerVehicleTest::_testTilesFollowCameraStreams()

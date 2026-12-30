@@ -15,6 +15,7 @@ if(NOT QGC_BUILD_TESTING)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/Helpers.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/modules/CacheDefault.cmake")
 
 # ----------------------------------------------------------------------------
 # Configuration
@@ -30,10 +31,7 @@ set(QGC_TEST_PARALLEL_LEVEL
     CACHE STRING "CTest slots of the check targets; see PROCESSORS of add_qgc_test()"
 )
 
-set(QGC_TEST_TIMEOUT_UNIT
-    60
-    CACHE STRING "Timeout for unit tests (seconds)"
-)
+qgc_set_cache_default(QGC_TEST_TIMEOUT_UNIT 120 "Timeout for unit tests (seconds)" PREVIOUS 60)
 set(QGC_TEST_TIMEOUT_INTEGRATION
     120
     CACHE STRING "Timeout for integration tests (seconds)"
@@ -42,10 +40,7 @@ set(QGC_TEST_TIMEOUT_SLOW
     180
     CACHE STRING "Timeout for slow tests (seconds)"
 )
-set(QGC_TEST_TIMEOUT_DEFAULT
-    90
-    CACHE STRING "Default test timeout (seconds)"
-)
+qgc_set_cache_default(QGC_TEST_TIMEOUT_DEFAULT 120 "Default test timeout (seconds)" PREVIOUS 90)
 
 option(QGC_TEST_ONSCREEN "Run tests with native display instead of offscreen" OFF)
 set(QGC_TEST_BATCH_SIZE
@@ -247,10 +242,11 @@ function(_qgc_generate_memcheck_tests)
 endfunction()
 cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_generate_memcheck_tests)
 
-# Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
-# the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
+# Qt Test aborts when a test function runs this long, and prints the stacks, which takes 15 seconds or more. That must
+# end before CTest kills the suite, but start only after a wait of TestTimeout::longMs(), a minute on CI, has reported
+# its failure. CMake.QGCTestTimeoutOrder checks both for every default limit.
 function(_qgc_function_timeout out_var timeout)
-    math(EXPR _milliseconds "${timeout} * 1000 / 2 + 5000")
+    math(EXPR _milliseconds "${timeout} * 1000 * 2 / 3")
     set(${out_var}
         ${_milliseconds}
         PARENT_SCOPE

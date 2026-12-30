@@ -150,12 +150,12 @@ builds raise the [default limits](../cmake/README.md#tests).
 | --- | ---: | ---: |
 | `Slow` | 180 s | 540 s |
 | `Integration` | 120 s | 360 s |
-| `Unit` | 60 s | 180 s |
-| Other | 90 s | 270 s |
+| `Unit` | 120 s | 180 s |
+| Other | 120 s | 270 s |
 
 For a batch, CTest multiplies the suite timeout by the number of suites. Qt Test still limits each function to
-half the **single-suite** timeout plus 5 seconds. For example, six 60-second suites share 360 seconds, but each
-function still has 35 seconds. On timeout Qt Test aborts and prints stacks, or just the function name on Windows.
+two thirds of the **single-suite** timeout. For example, six 120-second suites share 720 seconds, but each
+function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or just the function name on Windows.
 
 ## Fixtures and Test Isolation
 
@@ -223,7 +223,8 @@ Register it in `initTestCase()` to cover the whole suite, including setup and te
 Wait for an observable condition with `QTRY_VERIFY_WITH_TIMEOUT` or `QTRY_COMPARE_WITH_TIMEOUT`. Avoid fixed
 `QTest::qWait(N)` delays and polling loops. Use [`TestTimeout`](UnitTestFramework/TestTimeout.h) for wait limits.
 Short, medium and long waits default to 1, 5 and 30 seconds locally and double on CI. Explain any literal
-timeout in a comment.
+timeout in a comment. An operation with several long waits shares one `QDeadlineTimer(TestTimeout::longDuration())`
+among them, so that it reports its failure before Qt Test aborts the function.
 
 ```cpp
 QTRY_VERIFY_WITH_TIMEOUT(thing.ready(), TestTimeout::shortDuration());
