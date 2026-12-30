@@ -99,6 +99,17 @@ The release notes of the selected version are shown next to it.
 If the installation fails, the page tells you whether the old firmware was erased and what to do next.
 See [Loading Firmware](../setup_view/firmware.md) for details.
 
+### Joystick
+
+The Joystick page now has four tabs: **Calibration**, **Buttons**, **Settings** and **Advanced**. The channel and button monitor stays below them.
+A calibrated joystick opens on the **Buttons** tab.
+
+The deadband is now a percentage that you enter for each axis on the **Calibration** tab, from 0 to 50. It replaces the **Deadband** setting and is no longer measured during calibration.
+
+**Your earlier deadbands are not kept.** After updating, the deadband of every axis is 0, so a noisy stick, or one that doesn't return exactly to its center, can send small commands with your hands off it. Check your joystick and set the deadbands again before you fly. You don't have to recalibrate.
+
+See [Deadband](../setup_view/joystick.md#deadband) for details.
+
 ### Betaflight Safety Overview
 
 The Betaflight Safety overview now includes geofence status and action alongside ground station and autopilot link-loss actions.

@@ -73,6 +73,7 @@ class Joystick : public QThread
     friend class JoystickManager;
     friend class JoystickConfigController;
     friend class JoystickTest;
+    friend class JoystickVehicleTest;
     friend class VehicleReadinessPX4Test;
 
 public:
@@ -135,7 +136,6 @@ public:
         int min = AxisMin;
         int max = AxisMax;
         int center = 0;
-        int deadband = 0;
         bool reversed = false;
 
         void reset()
@@ -143,7 +143,6 @@ public:
             min = AxisMin;
             max = AxisMax;
             center = 0;
-            deadband = 0;
             reversed = false;
         }
     };
@@ -581,6 +580,10 @@ private:
 
     virtual bool _getButton(int i) const = 0;
     virtual int _getAxisValue(int axis) const = 0;
+
+    /// false while _getAxisValue() can only return placeholders because the device hasn't reported its axes yet
+    virtual bool _axisValuesReported() const { return true; }
+
     virtual bool _getHat(int hat, int i) const = 0;
 
     void run() override;
@@ -618,8 +621,15 @@ private:
     void _clearButtonSettings();
 
     /// Adjust the raw axis value to the -1:1 range given calibration information
-    float _adjustRange(int reversedAxisValue, const AxisCalibration_t& calibration, bool withDeadbands);
-    uint16_t _adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, bool withDeadbands);
+    ///     @param deadbandPct Percentage of the travel from center to each end which maps to 0
+    float _adjustRange(int reversedAxisValue, const AxisCalibration_t& calibration, double deadbandPct = 0.0);
+    uint16_t _adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, double deadbandPct = 0.0);
+    /// Deadband percentage for the function, 0 for functions without deadband support
+    double _deadbandPct(AxisFunction_t function);
+    /// Current value of the axis assigned to the function, with its calibration and deadband applied.
+    /// The function must have an axis assigned.
+    float _axisFunctionValue(AxisFunction_t function);
+    uint16_t _axisFunctionRcOverridePwm(AxisFunction_t function);
 
     void _executeButtonAction(const QString& action, ButtonEvent_t buttonEvent, unsigned generation);
     int _findAvailableButtonActionIndex(const QString& action);

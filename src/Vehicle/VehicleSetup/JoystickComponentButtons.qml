@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
 import QGroundControl.VehicleSetup
 import QGroundControl.FactControls
@@ -133,106 +134,115 @@ ColumnLayout {
         }
     }
 
-    QGCLabel {
-        Layout.preferredWidth: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Multiple buttons that have the same action must be pressed simultaneously to invoke the action.")
-    }
+    ConfigRow {
+        title: qsTr("Assign Button")
+        active: true
 
-    RowLayout {
-        spacing: ScreenTools.defaultFontPixelWidth
+        ConfigNote {
+            text: qsTr("Multiple buttons that have the same action must be pressed simultaneously to invoke the action.")
+        }
 
-        QGCButton {
-            id: detectButton
-            objectName: "joystickButtons_detectButton"
-            text: qsTr("Detect")
-            checkable: true
+        cellsData: QGCCaptionCell {
+            RowLayout {
+                spacing: ScreenTools.defaultFontPixelWidth
 
-            Timer {
-                interval: root._detectTimeoutMsecs
-                running: detectButton.checked
-                onTriggered: detectButton.checked = false
+                QGCButton {
+                    id: detectButton
+                    objectName: "joystickButtons_detectButton"
+                    text: qsTr("Detect")
+                    checkable: true
+
+                    Timer {
+                        interval: root._detectTimeoutMsecs
+                        running: detectButton.checked
+                        onTriggered: detectButton.checked = false
+                    }
+                }
+
+                QGCComboBox {
+                    id: newButtonCombo
+                    objectName: "joystickButtons_newButtonCombo"
+                    model: root._unassignedButtons.map((buttonIndex) => root.joystick.buttonLabelForType(buttonIndex))
+                    sizeToContents: true
+                }
+
+                QGCButton {
+                    objectName: "joystickButtons_newActionButton"
+                    text: root._newActionValid ? root._newAction : qsTr("Select Action...")
+
+                    onClicked: root._openActionDialog(root._newAction, root._newAssignment)
+                }
+
+                QGCButton {
+                    objectName: "joystickButtons_addButton"
+                    text: qsTr("Add")
+                    enabled: newButtonCombo.currentIndex >= 0 && root._newActionValid
+
+                    onClicked: {
+                        const buttonIndex = root._unassignedButtons[newButtonCombo.currentIndex]
+                        root.joystick.setButtonAction(buttonIndex, root._newAction)
+                    }
+                }
             }
         }
-
-        QGCComboBox {
-            id: newButtonCombo
-            objectName: "joystickButtons_newButtonCombo"
-            model: root._unassignedButtons.map((buttonIndex) => root.joystick.buttonLabelForType(buttonIndex))
-            sizeToContents: true
-        }
-
-        QGCButton {
-            objectName: "joystickButtons_newActionButton"
-            text: root._newActionValid ? root._newAction : qsTr("Select Action...")
-
-            onClicked: root._openActionDialog(root._newAction, root._newAssignment)
-        }
-
-        QGCButton {
-            objectName: "joystickButtons_addButton"
-            text: qsTr("Add")
-            enabled: newButtonCombo.currentIndex >= 0 && root._newActionValid
-
-            onClicked: {
-                const buttonIndex = root._unassignedButtons[newButtonCombo.currentIndex]
-                root.joystick.setButtonAction(buttonIndex, root._newAction)
-            }
-        }
     }
 
-    QGCLabel {
-        text: qsTr("Assigned buttons")
+    ConfigRow {
+        title: qsTr("Assigned Buttons")
+        active: true
+        showSeparator: true
         visible: assignedButtonModel.count > 0
-    }
 
-    Repeater {
-        model: assignedButtonModel
+        cellsData: QGCCaptionCell {
+            Repeater {
+                model: assignedButtonModel
 
-        RowLayout {
-            id: assignmentRow
+                RowLayout {
+                    id: assignmentRow
 
-            required property int buttonIndex
-            required property string buttonLabel
-            required property string buttonAction
-            required property bool repeat
+                    required property int buttonIndex
+                    required property string buttonLabel
+                    required property string buttonAction
+                    required property bool repeat
 
-            objectName: "joystickButtons_assignmentRow"
-            spacing: ScreenTools.defaultFontPixelWidth
+                    objectName: "joystickButtons_assignmentRow"
+                    spacing: ScreenTools.defaultFontPixelWidth
 
-            QGCButton {
-                objectName: "joystickButtons_deleteButton"
-                Layout.preferredWidth: implicitHeight
-                leftPadding: topPadding
-                rightPadding: topPadding
-                iconSource: "/res/TrashCan.svg"
-                Accessible.name: qsTr("Delete")
+                    QGCButton {
+                        objectName: "joystickButtons_deleteButton"
+                        Layout.preferredWidth: implicitHeight
+                        leftPadding: topPadding
+                        rightPadding: topPadding
+                        iconSource: "/res/TrashCan.svg"
+                        Accessible.name: qsTr("Delete")
 
-                onClicked: root.joystick.setButtonAction(assignmentRow.buttonIndex, root.joystick.buttonActionNone)
-            }
+                        onClicked: root.joystick.setButtonAction(assignmentRow.buttonIndex, root.joystick.buttonActionNone)
+                    }
 
-            QGCLabel {
-                Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 18)
-                text: assignmentRow.buttonLabel
-            }
+                    QGCLabel {
+                        Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 18)
+                        text: assignmentRow.buttonLabel
+                    }
 
-            QGCButton {
-                objectName: "joystickButtons_actionButton"
-                Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 28)
-                text: assignmentRow.buttonAction
+                    QGCButton {
+                        objectName: "joystickButtons_actionButton"
+                        Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 28)
+                        text: assignmentRow.buttonAction
 
-                onClicked: root._openActionDialog(assignmentRow.buttonAction, assignmentRow.buttonIndex)
-            }
+                        onClicked: root._openActionDialog(assignmentRow.buttonAction, assignmentRow.buttonIndex)
+                    }
 
-            QGCCheckBox {
-                objectName: "joystickButtons_repeatCheckBox"
-                text: qsTr("Repeat")
-                checked: assignmentRow.repeat
-                visible: root._actionCanRepeat(assignmentRow.buttonAction)
+                    QGCCheckBox {
+                        objectName: "joystickButtons_repeatCheckBox"
+                        text: qsTr("Repeat")
+                        checked: assignmentRow.repeat
+                        visible: root._actionCanRepeat(assignmentRow.buttonAction)
 
-                onClicked: {
-                    root.joystick.setButtonRepeat(assignmentRow.buttonIndex, checked)
-                    root._syncAssignments()
+                        onClicked: {
+                            root.joystick.setButtonRepeat(assignmentRow.buttonIndex, checked)
+                            root._syncAssignments()
+                        }
+                    }
                 }
             }
         }

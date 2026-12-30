@@ -15,8 +15,8 @@ Item {
     required property int mode ///< Mode of display using Mode enum values
     property bool channelMapped: false
     property int channelValue: _valueBarRange / 2 + _valueBarMin
-    property int deadbandValue: 0
-    property bool deadbandEnabled: false
+    property real deadbandPct: 0 ///< Percentage of the travel from center to each end
+    property color barColor: qgcPal.windowCard
 
     id: control
     implicitHeight: ScreenTools.defaultFontPixelHeight
@@ -43,7 +43,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
         height: parent.height / 2
-        color: qgcPal.windowCard
+        color: control.barColor
     }
 
     Rectangle {
@@ -55,10 +55,9 @@ Item {
         radius: ScreenTools.defaultFontPixelHeight / 4
         color: qgcPal.accent
         opacity: 0.35
-        visible: control.deadbandEnabled && control.deadbandValue > 0
-        readonly property real _rangeSpan: Math.max(1, control.channelValueMax - control.channelValueMin)
+        visible: control.deadbandPct > 0
         readonly property real _usableWidth: parent.width / (1 + control._valueRangeBarOvershootPercent)
-        readonly property real _deadbandWidth: Math.min(1, (control.deadbandValue * 2) / _rangeSpan) * _usableWidth
+        readonly property real _deadbandWidth: (control.deadbandPct / 100) * _usableWidth
         readonly property real _deadbandOffset: (parent.width - _usableWidth) / 2 + (_usableWidth - _deadbandWidth) / 2
     }
 

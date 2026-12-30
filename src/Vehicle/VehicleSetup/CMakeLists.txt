@@ -42,13 +42,17 @@ qgc_add_qml_module(
         FirmwareUpgrade.qml
         JoystickActionDialog.qml
         JoystickComponent.qml
+        JoystickComponentAdvancedSettings.qml
         JoystickComponentButtons.qml
         JoystickComponentButtonMonitor.qml
         JoystickComponentSettings.qml
         OpticalFlowSensor.qml
+        RemoteControlAttitudeControls.qml
         RemoteControlCalibration.qml
+        RemoteControlCalibrationCommands.qml
         RemoteControlChannelMonitor.qml
         RemoteControlChannelValueDisplay.qml
+        RemoteControlStickDisplay.qml
         SetupParameterEditor.qml
         VehicleConfigView.qml
         VehicleSummary.qml

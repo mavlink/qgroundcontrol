@@ -4,8 +4,10 @@
 #include <QtQuick/QQuickWindow>
 
 #include "Joystick.h"
+#include "JoystickConfigController.h"
 #include "JoystickManager.h"
 #include "JoystickManagerSettings.h"
+#include "JoystickSettings.h"
 #include "MockLink.h"
 #include "SDLJoystick.h"
 #include "SettingsManager.h"
@@ -32,7 +34,7 @@ void JoystickButtonsUITest::_refreshJoysticks()
     QMetaObject::invokeMethod(JoystickManager::instance(), "_checkForAddedOrRemovedJoysticks", Qt::DirectConnection);
 }
 
-void JoystickButtonsUITest::_actionDialogSetsActions()
+void JoystickButtonsUITest::_joystickPageTest()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
@@ -49,6 +51,35 @@ void JoystickButtonsUITest::_actionDialogSetsActions()
                         QVERIFY(joystick->assignableActionTitles().contains(vehicle->flightModes().constFirst()));
 
                         QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Joystick")));
+                        const auto tabSelected = [this](const QString& tabName) {
+                            const QQuickItem* const tab = findItem(_window->contentItem(), tabName);
+                            return tab && tab->property("checked").toBool();
+                        };
+                        QTRY_VERIFY_WITH_TIMEOUT(tabSelected(QStringLiteral("joystick_calibrationTab")), TestTimeout::mediumMs());
+
+                        for (const QString& tabName : {QStringLiteral("joystick_settingsTab"), QStringLiteral("joystick_advancedTab"), QStringLiteral("joystick_calibrationTab")}) {
+                            QVERIFY(clickButton(tabName));
+                            QTRY_VERIFY_WITH_TIMEOUT(tabSelected(tabName), TestTimeout::mediumMs());
+                        }
+
+                        // An additional axis has a deadband field once it is turned on
+                        const QString axisDeadband = QStringLiteral("joystick_additionalAxis1DeadbandPct");
+                        const auto deadbandShown = [this](const QString& fieldName) {
+                            const QQuickItem* const field = findItem(_window->contentItem(), fieldName);
+                            return field && field->isVisible();
+                        };
+                        QVERIFY(deadbandShown(QStringLiteral("joystick_rollDeadbandPct")));
+                        QVERIFY(!deadbandShown(axisDeadband));
+                        joystick->settings()->enableAdditionalAxis1()->setRawValue(true);
+                        QTRY_VERIFY_WITH_TIMEOUT(deadbandShown(axisDeadband), TestTimeout::mediumMs());
+
+                        // Becoming calibrated leaves the tab alone, but the page then opens on the buttons
+                        joystick->settings()->calibrated()->setRawValue(true);
+                        QVERIFY(tabSelected(QStringLiteral("joystick_calibrationTab")));
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Radio")));
+                        QVERIFY(openComponentPage(QStringLiteral("vehicleConfig_comp_Joystick")));
+                        QTRY_VERIFY_WITH_TIMEOUT(tabSelected(QStringLiteral("joystick_buttonsTab")), TestTimeout::mediumMs());
+
                         const QString flickable = QStringLiteral("setupPage_flickable");
                         QVERIFY(clickButtonScrolled(QStringLiteral("joystickButtons_newActionButton"), flickable));
                         QVERIFY(waitForDialog(QStringLiteral("Select Action")));
@@ -74,5 +105,13 @@ void JoystickButtonsUITest::_actionDialogSetsActions()
                         QTRY_COMPARE_WITH_TIMEOUT(joystick->getButtonAction(0), changedAction, TestTimeout::mediumMs());
                         QVERIFY(verifyText(QStringLiteral("joystickButtons_actionButton"), changedAction, QStringLiteral("after changing")));
                         QVERIFY(verifyText(QStringLiteral("joystickButtons_newActionButton"), action, QStringLiteral("after changing the assigned row")));
+
+                        // The page offers to enable the joystick once it is calibrated
+                        auto* const controller = _window->findChild<JoystickConfigController*>();
+                        QVERIFY(controller);
+                        emit controller->calibrationCompleted();
+                        QVERIFY(waitForDialog(QStringLiteral("Enable Joystick")));
+                        QVERIFY(clickButton(QStringLiteral("popupDialog_rejectButton")));
+                        QTRY_VERIFY_WITH_TIMEOUT(!dialogVisible(QStringLiteral("Enable Joystick")), TestTimeout::mediumMs());
                     });
 }
