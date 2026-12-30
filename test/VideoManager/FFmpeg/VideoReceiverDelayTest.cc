@@ -369,7 +369,7 @@ void VideoReceiverDelayTest::_testDelay()
     }
 
     const DelayPlan plan = delayPlan();
-    const quint16 port = VideoTestHelpers::freeUdpPort();
+    const quint16 port = VideoTestHelpers::reserveUdpPort(*this);
     DelaySender sender;
     QVERIFY(sender.start(port));
     QQuickWindow window;

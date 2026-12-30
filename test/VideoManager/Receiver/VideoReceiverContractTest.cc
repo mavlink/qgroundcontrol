@@ -106,7 +106,7 @@ struct ContractStream : VideoTestHelpers::SpiedReceiver<>
     ContractStream(ContractBackend backend, bool autoReconnect, const QString& resource = QString::fromLatin1(GstTest::kH264Stream))
         : SpiedReceiver(createContractReceiver(backend))
         , output(new QQuickVideoOutput(window.contentItem()))
-        , port(VideoTestHelpers::freeUdpPort())
+        , port(VideoTestHelpers::reserveUdpPort(window))
         , sender(resource)
     {
         window.resize(kContractFrameSize);
