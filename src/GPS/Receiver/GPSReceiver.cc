@@ -146,9 +146,10 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
-    auto* const units = SettingsManager::instance()->unitsSettings();
-    connect(units->horizontalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
-    connect(units->verticalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
+    if (auto* const units = SettingsManager::instance()->unitsSettings()) {
+        connect(units->horizontalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
+        connect(units->verticalDistanceUnits(), &Fact::rawValueChanged, this, &GPSReceiver::_emitChanges);
+    }
     _notified.receiver = _receiverState();
     connect(_serial, &GPSReceiverSerialPorts::enumerated, this, &GPSReceiver::_onSerialPortsEnumerated);
 }

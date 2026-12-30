@@ -11,6 +11,8 @@ qgc_add_module(
         FTPController.h
         FTPManager.cc
         FTPManager.h
+        GPSVehicleBindings.cc
+        GPSVehicleBindings.h
         HomePositionCoordinator.cc
         HomePositionCoordinator.h
         InitialConnectStateMachine.cc
@@ -27,6 +29,8 @@ qgc_add_module(
         MessageIntervalManager.h
         MultiVehicleManager.cc
         MultiVehicleManager.h
+        NTRIPVehicleGgaSource.cc
+        NTRIPVehicleGgaSource.h
         RemoteIDManager.cc
         RemoteIDManager.h
         RequestMessageCoordinator.cc
@@ -47,6 +51,8 @@ qgc_add_module(
         VehicleObjectAvoidance.h
         VehicleReadiness.cc
         VehicleReadiness.h
+        VehicleRTCMOutputs.cc
+        VehicleRTCMOutputs.h
         VehicleSigningController.cc
         VehicleSigningController.h
         VehicleSupports.cc

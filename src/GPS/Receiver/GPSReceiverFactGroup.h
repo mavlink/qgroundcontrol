@@ -4,7 +4,6 @@
 #include <optional>
 
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactGroup.h"
 #include "GPSReceiverConfig.h"
@@ -15,8 +14,6 @@
 class GPSReceiverFactGroup : public FactGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
     Q_PROPERTY(Fact* currentDuration   READ currentDuration   CONSTANT FINAL)

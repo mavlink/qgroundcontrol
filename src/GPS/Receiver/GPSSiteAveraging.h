@@ -6,7 +6,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSReceiverReports.h"
 
@@ -15,8 +14,6 @@
 class GPSSiteAveraging : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
     Q_PROPERTY(State          state          READ state          NOTIFY changed FINAL)

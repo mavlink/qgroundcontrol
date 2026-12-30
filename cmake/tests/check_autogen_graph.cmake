@@ -78,8 +78,15 @@ function(_qgc_generates_mavlink out_var target)
 endfunction()
 
 foreach(
-    _step IN ITEMS QGCCore_autogen/timestamp src/MAVLink/QGCMAVLink_autogen/timestamp src/Comms/QGCComms_autogen/timestamp src/FactSystem/QGCFactSystem_autogen/timestamp
-                   src/Comms/QGCLinkManager_autogen/timestamp src/Settings/QGCSettings_autogen/timestamp
+    _step IN
+    ITEMS
+        QGCCore_autogen/timestamp
+        src/MAVLink/QGCMAVLink_autogen/timestamp
+        src/Comms/QGCComms_autogen/timestamp
+        src/FactSystem/QGCFactSystem_autogen/timestamp
+        src/Comms/QGCLinkManager_autogen/timestamp
+        src/Settings/QGCSettings_autogen/timestamp
+        src/GPS/QGCGPS_autogen/timestamp
 )
     _qgc_generates_mavlink(_generates "${_step}")
     if(NOT _generates)

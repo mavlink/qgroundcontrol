@@ -4,13 +4,11 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 /// A Bluetooth device a scan found.
 struct GPSBluetoothDevice
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsBluetoothDevice)
 
     // clang-format off
     Q_PROPERTY(QString address MEMBER address FINAL)
@@ -30,8 +28,6 @@ public:
 class GPSBluetoothDiscovery : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
     Q_PROPERTY(QList<GPSBluetoothDevice> devices       READ devices       NOTIFY devicesChanged  FINAL)

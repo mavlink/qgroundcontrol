@@ -12,7 +12,6 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "ExponentialBackoff.h"
 #include "NTRIPCasterSelector.h"
@@ -53,8 +52,6 @@ struct NTRIPManagerDependencies
 class NTRIPManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by the GPS manager")
     Q_MOC_INCLUDE("NTRIPConnectionStats.h")
 
     // clang-format off

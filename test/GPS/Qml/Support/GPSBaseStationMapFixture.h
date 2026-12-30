@@ -4,6 +4,7 @@
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "FlyViewSettings.h"
+#include "GPSVehicleBindings.h"
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
 #include "GeoMapProjectedPath.h"
@@ -20,6 +21,7 @@ struct BaseStationMapFixture
 {
     [[nodiscard]] bool open(bool enabled = true)
     {
+        GPSVehicleBindings::bindActiveLink(&stream.corrections);
         showBase->setRawValue(enabled);
         SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
         camera.setViewportSize(window.window()->size());

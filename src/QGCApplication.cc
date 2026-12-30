@@ -29,6 +29,7 @@
 #include "FirmwarePluginManager.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
+#include "GPSVehicleBindings.h"
 #include "GeometryImage.h"
 #include "GraphicsSetup.h"
 #include "JoystickManager.h"
@@ -42,7 +43,10 @@
 #include "MavlinkSettings.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
+#include "NTRIPManager.h"
+#include "NTRIPVehicleGgaSource.h"
 #include "ParameterManager.h"
+#include "PositionManager.h"
 #include "QGCCommandLineParser.h"
 #include "QGCCorePlugin.h"
 #include "QGCFormat.h"
@@ -319,6 +323,7 @@ void QGCApplication::init()
     });
     _initLogging();
     _initADSB();
+    GPSVehicleBindings::bindCorrections(GPSManager::instance()->corrections());
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     if (const SignalHandler* const signalHandler = SignalHandler::current()) {
@@ -455,7 +460,11 @@ void QGCApplication::_initForNormalAppBoot()
     MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
     LinkManager::instance()->init();
     LinkManager::instance()->startAutoConnect();
-    GPSManager::instance()->init();
+    GPSManager* const gps = GPSManager::instance();
+    gps->positionManager()->setPlatformSourceFactory([](QObject* parent) { return QGCCorePlugin::instance()->createPositionSource(parent); });
+    auto* const vehicleGga = new NTRIPVehicleGgaSource(gps->scheduler(), gps->ntrip());
+    vehicleGga->attach(gps->ntrip());
+    gps->init();
     VideoManager::instance()->init(mainRootWindow());
     TerrainDataMonitor::instance()->check();
 

@@ -9,7 +9,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSObservation.h"
 #include "GPSReceiverConnector.h"
@@ -54,11 +53,9 @@ struct GPSReceiverDependencies
 /// Public methods and report handlers update state first and emit each changed signal once at their end. The status
 /// Facts notify QML of survey changes with each report and other telemetry at most once a second.
 /// Observers may stop or replace the receiver from a signal, and delete it only with deleteLater().
-class GPSReceiver final : public QObject, private GPSReceiverConnector
+class GPSReceiver : public QObject, private GPSReceiverConnector
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Managed by GPSManager")
     Q_MOC_INCLUDE("GPSBluetoothDiscovery.h")
     Q_MOC_INCLUDE("GPSReceiverFactGroup.h")
     Q_MOC_INCLUDE("GPSReceiverRecorder.h")
@@ -130,7 +127,7 @@ public:
     using Dependencies = GPSReceiverDependencies;
 
     explicit GPSReceiver(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, const Dependencies& dependencies = {});
-    ~GPSReceiver();
+    ~GPSReceiver() override;
 
     void setConfiguration(const Configuration& configuration);
     /// Prevent the two receivers from opening the same device or network endpoint.

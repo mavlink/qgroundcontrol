@@ -54,23 +54,6 @@ folders = [
     "VideoManager/Receiver/VideoReceiver.h",
 ]
 "API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
-"GPS/Corrections/GPSCorrectionManager.cc" = [
-    "Vehicle/MultiVehicleManager.h",
-    "Vehicle/Vehicle.h",
-    "Vehicle/VehicleLinkManager.h",
-]
-"GPS/Corrections/RTCMMAVLink.cc" = [
-    "Vehicle/FactGroups/VehicleGPSFactGroup.h",
-    "Vehicle/MultiVehicleManager.h",
-    "Vehicle/Vehicle.h",
-    "Vehicle/VehicleLinkManager.h",
-]
-"GPS/NTRIP/NTRIPVehicleGgaSource.cc" = [
-    "Vehicle/FactGroups/VehicleGPSFactGroup.h",
-    "Vehicle/MultiVehicleManager.h",
-    "Vehicle/Vehicle.h",
-    "Vehicle/VehicleLinkManager.h",
-]
 "Vehicle/ComponentInformation/CompInfoParam.cc" = [
     "FirmwarePlugin/FirmwarePlugin.h",
     "FirmwarePlugin/ParameterMetaData.h",

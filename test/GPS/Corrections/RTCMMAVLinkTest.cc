@@ -42,6 +42,19 @@ void RTCMMAVLinkTest::_testOutputFanout()
     QCOMPARE(sender.totalBytesSubmitted(), 720ULL);
 }
 
+void RTCMMAVLinkTest::_testSharedLinkCheckFollowsProvider()
+{
+    GPSTest::ScriptedCorrectionLink link;
+    const auto outputs = [&link] { return QList<RTCMMAVLink::Output>{link.output()}; };
+    RTCMMAVLink sender;
+    sender.setOutputProvider(outputs, [] { return true; });
+    QVERIFY(!sender.activeLinkShared());
+    sender.setVehicles(GPSCorrectionSettings::ActiveVehicle);
+    QVERIFY(sender.activeLinkShared());
+    sender.setOutputProvider(outputs);
+    QVERIFY(!sender.activeLinkShared());
+}
+
 void RTCMMAVLinkTest::_testPartialOutput_data()
 {
     QTest::addColumn<int>("rejectAt");

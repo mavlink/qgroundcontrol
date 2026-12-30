@@ -2,6 +2,8 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
+#include <optional>
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
@@ -13,6 +15,7 @@
 #include "RTCMMAVLinkPacket.h"
 
 class LinkConfiguration;
+class LinkInterface;
 
 class RTCMMAVLink
 {
@@ -43,6 +46,10 @@ public:
 
     /// Whether corrections may go over a link with @a config: not for a log replay, a high-latency link or no link.
     [[nodiscard]] static bool acceptsCorrections(const LinkConfiguration* config);
+    [[nodiscard]] static bool acceptsCorrections(const std::shared_ptr<LinkInterface>& link);
+
+    /// A weak destination for a connected link that accepts corrections.
+    [[nodiscard]] static std::optional<Output> outputForLink(const std::shared_ptr<LinkInterface>& link);
 
     using OutputProvider = std::function<QList<Output>()>;
 
@@ -55,11 +62,12 @@ public:
 
     /// GPS_RTCM_DATA is a broadcast even when we choose only the active vehicle's primary link.
     bool activeLinkShared() const;
+    GPSCorrectionSettings::CorrectionVehicles vehicles() const { return _vehicles; }
     void setVehicles(GPSCorrectionSettings::CorrectionVehicles selection) { _vehicles = selection; }
 
     quint64 totalBytesSubmitted() const { return _submittedBytes; }
 
-    void setOutputProvider(OutputProvider provider);
+    void setOutputProvider(OutputProvider provider, std::function<bool()> sharedLinkCheck = {});
     /// Packs @a data once and submits its packets to each output that keeps up at @a now, stopping at the first packet
     /// an output refuses.
     Submission submitToOutputs(QByteArrayView data, std::chrono::milliseconds now);
@@ -70,6 +78,7 @@ public:
 private:
     GPSCorrectionSettings::CorrectionVehicles _vehicles = GPSCorrectionSettings::AllVehicles;
     OutputProvider _outputProvider;
+    std::function<bool()> _activeLinkShared;
     RTCMLinkLimiter _limiter;
     quint64 _submittedBytes = 0;
     uint8_t _sequenceId = 0;

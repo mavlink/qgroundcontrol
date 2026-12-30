@@ -4,7 +4,6 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "RTKSettings.h"
@@ -13,7 +12,6 @@
 class GPSFixedBaseEcef : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
 
     // clang-format off
     Q_PROPERTY(Fact* x READ x CONSTANT FINAL)

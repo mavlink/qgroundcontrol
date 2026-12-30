@@ -1,42 +1,48 @@
 # Local GPS receiver: sessions, connection policy, base sites, and the receiver's status Facts.
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCGPS
+    PRIVATE
         GPSBluetoothDiscovery.cc
-        GPSBluetoothDiscovery.h
         GPSBluetoothLink.cc
-        GPSBluetoothLink.h
         GPSReceiver.cc
-        GPSReceiver.h
         GPSReceiverBluetooth.cc
-        GPSReceiverBluetooth.h
         GPSReceiverConnectionPolicy.cc
-        GPSReceiverConnectionPolicy.h
-        GPSReceiverConnector.h
         GPSReceiverDiagnostics.cc
-        GPSReceiverDiagnostics.h
         GPSReceiverFactGroup.cc
-        GPSReceiverFactGroup.h
         GPSReceiverMemory.cc
-        GPSReceiverMemory.h
         GPSReceiverMessages.cc
-        GPSReceiverMessages.h
         GPSReceiverRecorder.cc
-        GPSReceiverRecorder.h
         GPSReceiverSerialPorts.cc
-        GPSReceiverSerialPorts.h
         GPSReceiverSession.cc
-        GPSReceiverSession.h
         GPSFixedBaseEcef.cc
-        GPSFixedBaseEcef.h
         GPSSiteAveraging.cc
-        GPSSiteAveraging.h
         GPSSolutionHistory.cc
-        GPSSolutionHistory.h
+    PUBLIC
+        FILE_SET receiver
+        TYPE HEADERS
+        FILES
+            GPSBluetoothDiscovery.h
+            GPSBluetoothLink.h
+            GPSReceiver.h
+            GPSReceiverBluetooth.h
+            GPSReceiverConnectionPolicy.h
+            GPSReceiverConnector.h
+            GPSReceiverDiagnostics.h
+            GPSReceiverFactGroup.h
+            GPSReceiverMemory.h
+            GPSReceiverMessages.h
+            GPSReceiverRecorder.h
+            GPSReceiverSerialPorts.h
+            GPSReceiverSession.h
+            GPSFixedBaseEcef.h
+            GPSSiteAveraging.h
+            GPSSolutionHistory.h
 )
 
 qt_add_resources(
-    QGCCore json_gps
+    QGCGPS json_gps
     PREFIX "/json/GPS"
     FILES
         GPSReceiverFact.json
 )
+qgc_configure_local_targets()

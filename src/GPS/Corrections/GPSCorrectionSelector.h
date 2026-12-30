@@ -5,7 +5,6 @@
 #include <optional>
 
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSCorrectionSettings.h"
 
@@ -16,8 +15,6 @@ inline constexpr int GPS_CORRECTION_SOURCE_COUNT = static_cast<int>(GPSCorrectio
 struct GPSCorrectionStream
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsCorrectionStream)
-    QML_STRUCTURED_VALUE
 
     // clang-format off
     Q_PROPERTY(int     source     MEMBER source     FINAL)

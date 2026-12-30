@@ -5,25 +5,27 @@
 # ============================================================================
 
 add_subdirectory(HTTP)
-target_link_libraries(QGCCore PUBLIC QGCNTRIPHttp)
 
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCGPS
+    PRIVATE
         NTRIPCasterSelector.cc
-        NTRIPCasterSelector.h
         NTRIPConnectionStats.cc
-        NTRIPConnectionStats.h
         NTRIPGgaReporter.cc
-        NTRIPGgaReporter.h
         NTRIPHttpTransport.cc
-        NTRIPHttpTransport.h
         NTRIPManager.cc
-        NTRIPManager.h
         NTRIPSourceTable.cc
-        NTRIPSourceTable.h
         NTRIPSourceTableController.cc
-        NTRIPSourceTableController.h
-        NTRIPTransport.h
-        NTRIPVehicleGgaSource.cc
-        NTRIPVehicleGgaSource.h
+    PUBLIC
+        FILE_SET ntrip
+        TYPE HEADERS
+        FILES
+            NTRIPCasterSelector.h
+            NTRIPConnectionStats.h
+            NTRIPGgaReporter.h
+            NTRIPHttpTransport.h
+            NTRIPManager.h
+            NTRIPSourceTable.h
+            NTRIPSourceTableController.h
+            NTRIPTransport.h
 )

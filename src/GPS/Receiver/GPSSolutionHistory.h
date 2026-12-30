@@ -7,7 +7,6 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtGui/QPolygonF>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSReceiverReports.h"
 
@@ -17,7 +16,6 @@ class RuntimeScheduler;
 struct GPSSolutionReading
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsSolutionReading)
 
     // clang-format off
     Q_PROPERTY(int    fixType                  READ   fixTypeValue             FINAL)
@@ -45,7 +43,6 @@ public:
 struct GPSFixPeriod
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsFixPeriod)
 
     // clang-format off
     Q_PROPERTY(int    fixType    MEMBER fixType    FINAL)
@@ -65,8 +62,6 @@ public:
 class GPSSolutionHistory : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by GPSReceiver")
 
     // clang-format off
     Q_PROPERTY(bool empty READ empty NOTIFY emptyChanged FINAL)

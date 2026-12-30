@@ -3,7 +3,6 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSType.h"
 
@@ -17,7 +16,6 @@ struct Failure;
 struct GPSReceiverDiagnostics
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsReceiverDiagnostics)
 
     // clang-format off
     Q_PROPERTY(int         attempts           MEMBER attempts           FINAL)

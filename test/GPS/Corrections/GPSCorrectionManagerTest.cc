@@ -249,6 +249,26 @@ void GPSCorrectionManagerTest::_noVehicleOutputFollowsSelection()
     QCOMPARE(changed.size(), 4);
 }
 
+void GPSCorrectionManagerTest::_activeLinkStatusAndShutdown()
+{
+    using ActiveLink = GPSCorrectionManager::ActiveLink;
+    GPSCorrectionManager corrections;
+    QSignalSpy changed(&corrections, &GPSCorrectionManager::activeLinkChanged);
+    corrections.setActiveLink(ActiveLink::Eligible);
+    corrections.setActiveLink(ActiveLink::Eligible);
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(corrections.activeLinkEligible() && !corrections.activeLinkHighLatency());
+
+    corrections.setActiveLink(ActiveLink::HighLatency);
+    QCOMPARE(changed.size(), 2);
+    QVERIFY(!corrections.activeLinkEligible() && corrections.activeLinkHighLatency());
+
+    corrections.shutdown();
+    corrections.setActiveLink(ActiveLink::Eligible);
+    QCOMPARE(changed.size(), 3);
+    QVERIFY(!corrections.activeLinkEligible() && !corrections.activeLinkHighLatency());
+}
+
 void GPSCorrectionManagerTest::_warnsWhenLinkIsTooSlow()
 {
     using namespace std::chrono_literals;

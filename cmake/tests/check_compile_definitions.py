@@ -7,12 +7,13 @@ from pathlib import Path
 
 database, application, *groups = sys.argv[1:]
 tests = {"QGCUnitTests", *groups}
-link_libraries = {"QGCComms", "QGCLinkManager"}
+link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS"}
 consumers = tests | {application, "QGCCore", "QGCAppStartup"} | link_libraries
 consumers.update(f"{target}Consumer" for target in link_libraries)
 mocklink_targets = consumers | {
     f"{target}_verify_interface_header_sets" for target in link_libraries
 }
+mocklink_resources = tuple(f"{target}_resources_" for target in link_libraries | {"QGCCore"})
 seen = set()
 
 for entry in json.loads(Path(database).read_text(encoding="utf-8")):
@@ -33,9 +34,7 @@ for entry in json.loads(Path(database).read_text(encoding="utf-8")):
     expected = set()
     if target in tests or "QGC_PORTABLE_TEST" in command:
         expected.add("QGC_UNITTEST_BUILD")
-    if target in mocklink_targets or target.startswith(
-        ("QGCCore_resources_", "QGCComms_resources_", "QGCLinkManager_resources_")
-    ):
+    if target in mocklink_targets or target.startswith(mocklink_resources):
         expected.add("QGC_ENABLE_MOCKLINK")
     if target == "QGCFFmpegVideo":
         expected.update(f"QGC_FFMPEG_LIB{lib}_MAJOR" for lib in ("AVCODEC", "AVFORMAT", "AVUTIL"))
