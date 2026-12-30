@@ -555,7 +555,7 @@ else()
 endif()
 
 qt_add_translations(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     TS_FILES
         ${TS_SOURCES}
         ${_qgc_translation_embedding}

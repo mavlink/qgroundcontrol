@@ -65,6 +65,7 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test_data()
 
     // A translation can break a file that parses clean untranslated, e.g. by dropping an enum string
     QDirIterator it(QStringLiteral(":/i18n"), {QStringLiteral("qgc_json_*.qm")}, QDir::Files);
+    QVERIFY2(it.hasNext(), "No JSON translation catalogs embedded in QGCUnitTests");
     while (it.hasNext()) {
         const QString translationFile = it.next();
         QTest::newRow(qPrintable(QFileInfo(translationFile).completeBaseName())) << translationFile;
