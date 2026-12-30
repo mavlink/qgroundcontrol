@@ -21,6 +21,7 @@ public:
     QString name() const final { return _name; }
 
     QString description() const final;
+    QString section() const final { return systemSection(); }
     QString iconResource() const final;
 
     bool requiresSetup() const final { return false; }

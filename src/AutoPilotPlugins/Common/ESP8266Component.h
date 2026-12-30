@@ -12,6 +12,7 @@ public:
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }
     QString description() const final { return tr("The ESP8266 WiFi Bridge Component is used to setup the WiFi link."); }
+    QString section() const final { return systemSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/wifi.svg"); }
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final { return true; }

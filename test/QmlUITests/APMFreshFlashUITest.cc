@@ -108,6 +108,12 @@ void APMFreshFlashUITest::_testFreshFlashSetupState()
             // -------------------------------------------------------------------
             QVERIFY_NO_FAILURE(navigateToConfigureView());
 
+            // Setup starts with Frame, the first component the plugin lists
+            QVERIFY2(clickButton(QStringLiteral("vehicleSummary_continueSetup")), "Failed to click Continue setup button");
+            QQuickItem* const panelLoader = findItem(_rootItem, QStringLiteral("vehicleConfig_panelLoader"));
+            QVERIFY(panelLoader);
+            QTRY_COMPARE_WITH_TIMEOUT(panelLoader->property("vehicleComponent").value<VehicleComponent*>(), frameComp, TestTimeout::shortMs());
+
             // All three sidebar buttons must show the red setup-required icon
             QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Frame"), /*expectSetupComplete=*/false));
             QVERIFY_NO_FAILURE(_verifySetupIndicator(QStringLiteral("vehicleConfig_comp_Sensors"), /*expectSetupComplete=*/false));

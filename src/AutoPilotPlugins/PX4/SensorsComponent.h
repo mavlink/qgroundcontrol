@@ -23,6 +23,7 @@ public:
     virtual QString name(void) const override;
     virtual QString description(void) const override;
     QStringList searchKeywords() const override;
+    virtual QString section() const override { return hardwareSection(); }
     virtual QString iconResource(void) const override;
     virtual bool requiresSetup(void) const override;
 

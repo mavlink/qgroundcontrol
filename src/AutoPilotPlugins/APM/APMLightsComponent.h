@@ -13,6 +13,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure light output channels."); }
+    QString section() const final { return hardwareSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/LightsComponentIcon.png"); }
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final { return true; }

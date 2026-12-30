@@ -12,6 +12,7 @@ public:
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }
     QString description() const final;
+    QString section() const final { return systemSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/OnboardLogIcon.svg"); }
     QStringList searchKeywords() const final;
     bool requiresSetup() const final { return false; }

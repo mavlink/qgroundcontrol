@@ -15,6 +15,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure the airframe type that matches your vehicle."); }
+    QString section() const final { return hardwareSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/AirframeComponentIcon.png"); }
     bool requiresSetup() const final { return _requiresFrameSetup; }
     bool setupComplete() const final;

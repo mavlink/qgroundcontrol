@@ -10,6 +10,7 @@ public:
 
     QString name(void) const override;
     QString description(void) const override;
+    QString section() const override { return systemSection(); }
     QString iconResource(void) const override;
 
     bool requiresSetup(void) const override { return false; }

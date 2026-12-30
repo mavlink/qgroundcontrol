@@ -13,6 +13,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure transmitter switch assignments and flight mode selection."); }
+    QString section() const final { return controlSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/FlightModesComponentIcon.png"); }
     bool requiresSetup() const final { return true; }
     bool setupComplete() const final { return true; }

@@ -15,6 +15,7 @@ public:
     // Virtuals from VehicleComponent
     QString name(void) const final;
     QString description(void) const final;
+    QString section() const final { return flightSection(); }
     QString iconResource(void) const final;
     bool requiresSetup(void) const final;
     bool setupComplete(void) const final;

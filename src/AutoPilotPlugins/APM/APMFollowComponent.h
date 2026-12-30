@@ -11,6 +11,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure the vehicle to track the ground station position."); }
+    QString section() const final { return flightSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/FlightModesComponentIcon.png"); }
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final { return true; }

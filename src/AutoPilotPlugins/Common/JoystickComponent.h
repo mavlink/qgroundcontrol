@@ -23,6 +23,7 @@ public:
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }
     QString description() const final;
+    QString section() const final { return controlSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/Joystick.png"); }
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final;
