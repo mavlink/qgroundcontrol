@@ -69,7 +69,8 @@ bool FactMetaData::applySettings(const QString& group)
 
 void FactMetaData::applyOverrides(const QJsonObject& fields, const FactMetaData& overrides)
 {
-    for (const QString& metaDataName : fields.keys()) {
+    for (auto it = fields.constBegin(); it != fields.constEnd(); ++it) {
+        const auto metaDataName = it.keyView();
         if (metaDataName == _defaultValueJsonKey) {
             qCDebug(FactMetaDataLog) << "  Setting default to" << overrides.rawDefaultValue();
             setRawDefaultValue(overrides.rawDefaultValue());
@@ -1203,9 +1204,9 @@ FactMetaData* FactMetaData::createFromJsonObject(const QJsonObject& json, const 
 
 void FactMetaData::_loadJsonDefines(const QJsonObject& jsonDefinesObject, QMap<QString, QString>& defineMap)
 {
-    for (const QString& defineName : jsonDefinesObject.keys()) {
-        const QString mapKey = _jsonMetaDataDefinesName + QStringLiteral(".") + defineName;
-        defineMap[mapKey] = jsonDefinesObject[defineName].toString();
+    for (auto it = jsonDefinesObject.constBegin(); it != jsonDefinesObject.constEnd(); ++it) {
+        const QString mapKey = _jsonMetaDataDefinesName + QStringLiteral(".") + it.key();
+        defineMap[mapKey] = it.value().toString();
     }
 }
 
