@@ -383,9 +383,7 @@ void LinkConfigurationTest::_testUdpSettingsRoundtrip()
 
     {
         UDPConfiguration config(QStringLiteral("UDPLoad"));
-        // Pre-populate the port key so loadSettings doesn't fall back to
-        // SettingsManager (which is not available in unit tests). saveSettings
-        // writes "port" unconditionally, so the value is already present.
+        config.setLocalPort(14551);
         config.loadSettings(settings, root);
 
         QCOMPARE(config.localPort(), quint16(14550));

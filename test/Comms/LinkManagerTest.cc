@@ -103,7 +103,9 @@ void LinkManagerTest::_testNamedLinkTypeOverridesIndex()
     manager.loadLinkConfigurationList();
     QCOMPARE(manager._rgLinkConfigs.size(), 1);
     QCOMPARE(manager._rgLinkConfigs.first()->name(), QStringLiteral("Saved"));
-    QCOMPARE(manager._rgLinkConfigs.first()->type(), LinkConfiguration::TypeUdp);
+    const auto* udp = qobject_cast<const UDPConfiguration*>(manager._rgLinkConfigs.first().get());
+    QVERIFY(udp);
+    QCOMPARE(udp->localPort(), SettingsManager::instance()->autoConnectSettings()->udpListenPort()->rawValue().toUInt());
     manager.saveLinkConfigurationList();
     QCOMPARE(settings.value(root + QStringLiteral("/count")).toInt(), 2);
     QCOMPARE(settings.value(root + QStringLiteral("/Link1/typeName")).toString(), QStringLiteral("TypeUnavailable"));

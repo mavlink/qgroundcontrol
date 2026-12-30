@@ -64,10 +64,11 @@ after declaring them. The top level handles the root of a custom overlay.
 
 In the standard build, the autogen step (moc) of a project target does not wait for the libraries the target links
 (`qgc_configure_target()` sets `AUTOGEN_ORIGIN_DEPENDS OFF`), so the libraries' moc steps and compiles start together.
-Only `QGCCore` and the programs that link it wait for the generated protocol headers (`qgc-analysis-headers`). Add a new
-build-time header generator to that target when the core's moc can read its headers, or to the `AUTOGEN_TARGET_DEPENDS`
-of the target whose moc does. Custom builds keep CMake's dependencies because the standard build does not know their
-generators. The `CMake.AutogenGraph` test checks every project autogen step.
+The core and its programs wait for `qgc-analysis-headers`. The MAVLink and communications libraries need only
+`mavlink_enums`, which also generates the dialect headers. Add a new generator to `qgc-analysis-headers` when the
+core's moc reads its outputs, or to the `AUTOGEN_TARGET_DEPENDS` of the target whose moc does. Custom builds
+keep CMake's dependencies because the standard build does not know their generators. The `CMake.AutogenGraph`
+test checks every project autogen step.
 
 `qgc_link_core()` links the application and `QGCUnitTests` to the same `QGCCore` library and `QGCAppStartup` objects.
 The startup objects carry the application entry logic, QML registration and resources into both executables.

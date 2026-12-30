@@ -1,10 +1,11 @@
 #pragma once
 
+#include <memory>
+
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSettings>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class LinkInterface;
 
@@ -13,8 +14,6 @@ class LinkInterface;
 class LinkConfiguration : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("LinkInterface.h")
 
     // clang-format off

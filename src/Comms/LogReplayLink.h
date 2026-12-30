@@ -3,48 +3,12 @@
 #include <atomic>
 
 #include <QtCore/QFile>
-#include <QtQmlIntegration/qqmlintegration.h>
 
-#include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "LogReplayConfiguration.h"
 #include "QGCMAVLinkTypes.h"
 
 class QTimer;
-
-/*===========================================================================*/
-
-class LogReplayConfiguration : public LinkConfiguration
-{
-    Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
-
-    // clang-format off
-    Q_PROPERTY(QString filename READ logFilename WRITE setLogFilename NOTIFY filenameChanged)
-    // clang-format on
-
-public:
-    explicit LogReplayConfiguration(const QString& name, QObject* parent = nullptr);
-    explicit LogReplayConfiguration(const LogReplayConfiguration* copy, QObject* parent = nullptr);
-    virtual ~LogReplayConfiguration();
-
-    LinkType type() const override { return LinkConfiguration::TypeLogReplay; }
-    void copyFrom(const LinkConfiguration* source) override;
-    void loadSettings(QSettings& settings, const QString& root) override;
-    void saveSettings(QSettings& settings, const QString& root) const override;
-    QString settingsURL() const override { return QStringLiteral("LogReplaySettings.qml"); }
-    QString settingsTitle() const override { return tr("Log Replay Link Settings"); }
-
-    QString logFilenameShort() const;
-    QString logFilename() const { return _logFilename; }
-    void setLogFilename(const QString& logFilename);
-
-signals:
-    void filenameChanged();
-
-private:
-    QString _logFilename;
-};
 
 /*===========================================================================*/
 

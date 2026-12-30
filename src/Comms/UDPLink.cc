@@ -7,10 +7,8 @@
 #include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QUdpSocket>
 
-#include "AutoConnectSettings.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkHelper.h"
-#include "SettingsManager.h"
 #include "UdpPeer.h"
 
 QGC_LOGGING_CATEGORY(UDPLinkLog, "Comms.UDPLink")
@@ -92,7 +90,7 @@ void UDPConfiguration::loadSettings(QSettings& settings, const QString& root)
 {
     settings.beginGroup(root);
 
-    setLocalPort(static_cast<quint16>(settings.value("port", SettingsManager::instance()->autoConnectSettings()->udpListenPort()->rawValue().toUInt()).toUInt()));
+    setLocalPort(static_cast<quint16>(settings.value("port", _localPort).toUInt()));
 
     _targetHosts.clear();
     const qsizetype hostCount = settings.value("hostCount", 0).toUInt();

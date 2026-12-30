@@ -1,17 +1,7 @@
-# ============================================================================
-# Communications Module
-# Handles all communication links (TCP, UDP, Serial, Bluetooth, etc.)
-# ============================================================================
-
-# ----------------------------------------------------------------------------
-# Core Communication Sources
-# ----------------------------------------------------------------------------
+# Link management, log playback and protocol routing use application services.
 qgc_add_module(
     SOURCES
-        LinkConfiguration.cc
-        LinkConfiguration.h
-        LinkInterface.cc
-        LinkInterface.h
+        CommsQmlTypes.h
         LinkManager.cc
         LinkManager.h
         LogReplayLink.cc
@@ -20,29 +10,50 @@ qgc_add_module(
         LogReplayLinkController.h
         MAVLinkProtocol.cc
         MAVLinkProtocol.h
-        TCPLink.cc
-        TCPLink.h
-        UDPLink.cc
-        UDPLink.h
 )
 
-# ============================================================================
-# Optional Communication Features
-# ============================================================================
-
-# ----------------------------------------------------------------------------
-# Serial Port Communication
-# ----------------------------------------------------------------------------
+qt_add_library(
+    QGCComms STATIC
+    LinkConfiguration.cc
+    LinkInterface.cc
+    LogReplayConfiguration.cc
+    MAVLinkChannelPool.cc
+    TCPLink.cc
+    UDPLink.cc
+)
+target_sources(
+    QGCComms
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            LinkConfiguration.h
+            LinkInterface.h
+            LogReplayConfiguration.h
+            MAVLinkChannelPool.h
+            TCPLink.h
+            UDPLink.h
+)
+target_link_libraries(
+    QGCComms
+    PUBLIC
+        Qt6::Core
+        Qt6::Network
+        QGCConcurrency
+        QGCIO
+        QGCMAVLink
+    PRIVATE
+        Qt6::Qml
+        QGCAppMessages
+        QGCLoggingCategory
+        QGCNetwork
+)
+set_property(
+    TARGET QGCComms
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
+target_link_libraries(QGCCore PUBLIC QGCComms)
 
 add_subdirectory(Serial)
-
-# ----------------------------------------------------------------------------
-# Bluetooth Communication
-# ----------------------------------------------------------------------------
 add_subdirectory(Bluetooth)
-
-# ============================================================================
-# Communication Link Subdirectories
-# ============================================================================
-
 add_subdirectory(MockLink)

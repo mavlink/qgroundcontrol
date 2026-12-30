@@ -11,7 +11,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "QGCSerialPortInfo.h"
 
@@ -19,8 +18,6 @@
 class SerialPortManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Managed by QGroundControl")
 
     friend class GPSReceiverConnectionPolicyTest;
     friend class LinkManagerTest;

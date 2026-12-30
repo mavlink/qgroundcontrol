@@ -478,11 +478,6 @@ endif()
 # ----------------------------------------------------------------------------
 # Source & Test Subdirectories
 # ----------------------------------------------------------------------------
-# LinkConfiguration and QGroundControlQmlGlobal expose MockLink declarations to core consumers.
-if(QGC_ENABLE_MOCKLINK)
-    target_compile_definitions(QGCCore PUBLIC QGC_ENABLE_MOCKLINK)
-endif()
-
 # Global flags are final here, and the dependencies under src/ run most configure checks.
 include(CheckResultCache)
 qgc_restore_check_results()

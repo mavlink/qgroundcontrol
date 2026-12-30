@@ -5,8 +5,8 @@
 #include "BluetoothDeviceReservation.h"
 #include "BluetoothLink.h"
 #include "LogReplayLink.h"
-#include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
@@ -41,12 +41,15 @@
 QGC_LOGGING_CATEGORY(LinkManagerLog, "Comms.LinkManager")
 QGC_LOGGING_CATEGORY(LinkManagerVerboseLog, "Comms.LinkManager:verbose")
 
+// MAVLink channel state is process-wide, including when multiple managers exist.
+Q_APPLICATION_STATIC(MAVLinkChannelPool, _mavlinkChannels);
 Q_APPLICATION_STATIC(LinkManager, _linkManagerInstance);
 
 LinkManager::LinkManager(QObject* parent)
     : QObject(parent)
     , _portListTimer(new QTimer(this))
     , _qmlConfigurations(new QmlObjectListModel(this))
+    , _channels(*_mavlinkChannels)
 {
     qCDebug(LinkManagerLog) << this;
 
@@ -311,7 +314,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
         return false;
     }
 
-    if (!link->_allocateMavlinkChannel()) {
+    if (!link->_allocateMavlinkChannel(_channels, *MAVLinkSigningKeys::instance())) {
         qCWarning(LinkManagerLog) << "Link failed to setup mavlink channels";
         return false;
     }
@@ -331,7 +334,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
         (void) disconnect(link.get(), &LinkInterface::bytesReceived, MAVLinkProtocol::instance(), &MAVLinkProtocol::receiveBytes);
         (void) disconnect(link.get(), &LinkInterface::bytesSent, MAVLinkProtocol::instance(), &MAVLinkProtocol::logSentBytes);
         (void) disconnect(link.get(), &LinkInterface::disconnected, this, &LinkManager::_linkDisconnected);
-        link->_freeMavlinkChannel();
+        link->_freeMavlinkChannel(_channels);
         config->setLink(nullptr);
         return false;
     }
@@ -468,7 +471,7 @@ void LinkManager::_linkDisconnected()
     (void) disconnect(link, &LinkInterface::connected, this, &LinkManager::_linkConnected);
     (void) disconnect(link, &LinkInterface::disconnected, this, &LinkManager::_linkDisconnected);
 
-    link->_freeMavlinkChannel();
+    link->_freeMavlinkChannel(_channels);
 }
 
 SharedLinkInterfacePtr LinkManager::sharedLinkInterfacePointerForLink(const LinkInterface* link)
@@ -589,6 +592,9 @@ void LinkManager::loadLinkConfigurationList()
                 link->setAutoConnect(autoConnect);
                 const bool highLatency = settings.value(root + "/high_latency").toBool();
                 link->setHighLatency(highLatency);
+                if (auto* const udp = qobject_cast<UDPConfiguration*>(link)) {
+                    udp->setLocalPort(SettingsManager::instance()->autoConnectSettings()->udpListenPort()->rawValue().toUInt());
+                }
                 link->loadSettings(settings, root);
                 addConfiguration(link);
             }
@@ -909,36 +915,6 @@ void LinkManager::startAutoConnectedLinks()
             createConnectedLink(sharedConfig);
         }
     }
-}
-
-uint8_t LinkManager::allocateMavlinkChannel()
-{
-    for (uint8_t mavlinkChannel = 0; mavlinkChannel < MAVLINK_COMM_NUM_BUFFERS; mavlinkChannel++) {
-        if (_mavlinkChannelsUsedBitMask & (1 << mavlinkChannel)) {
-            continue;
-        }
-
-        mavlink_reset_channel_status(mavlinkChannel);
-        mavlink_status_t* const mavlinkStatus = mavlink_get_channel_status(mavlinkChannel);
-        mavlinkStatus->flags |= MAVLINK_STATUS_FLAG_OUT_MAVLINK1;
-        _mavlinkChannelsUsedBitMask |= (1 << mavlinkChannel);
-        qCDebug(LinkManagerLog) << "allocateMavlinkChannel" << mavlinkChannel;
-        return mavlinkChannel;
-    }
-
-    qCWarning(LinkManagerLog) << "allocateMavlinkChannel: all channels reserved!";
-    return invalidMavlinkChannel();
-}
-
-void LinkManager::freeMavlinkChannel(uint8_t channel)
-{
-    qCDebug(LinkManagerLog) << "freeMavlinkChannel" << channel;
-
-    if (invalidMavlinkChannel() == channel) {
-        return;
-    }
-
-    _mavlinkChannelsUsedBitMask &= ~(1 << channel);
 }
 
 LogReplayLink* LinkManager::startLogReplay(const QString& logFile)

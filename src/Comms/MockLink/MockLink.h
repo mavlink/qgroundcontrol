@@ -483,8 +483,8 @@ private:
     } FlightMode_t;
 
     bool _connect() final;
-    bool _allocateMavlinkChannel() final;
-    void _freeMavlinkChannel() final;
+    bool _allocateMavlinkChannel(MAVLinkChannelPool& channels, SigningKeyStore& keys) final;
+    void _freeMavlinkChannel(MAVLinkChannelPool& channels) final;
 
     bool _incomingMavlinkChannelIsSet() const;
     bool _outgoingMavlinkChannelIsSet() const;
@@ -658,10 +658,10 @@ private:
     MockConfiguration::VideoStreamType _servedVideoStreamType QGC_GUARDED_BY(_videoStreamMutex) = MockConfiguration::VideoStreamNone;
     QString _videoStreamUri QGC_GUARDED_BY(_videoStreamMutex);
 
-    uint8_t _incomingMavlinkChannel = std::numeric_limits<uint8_t>::max();
+    uint8_t _incomingMavlinkChannel = MAVLinkChannelPool::InvalidChannel;
     QGCMutex _incomingMavlinkMutex;
     /// Outgoing (vehicle-side) channel; signing state lives here, decoupled from QGC's incoming parser channel.
-    uint8_t _outgoingMavlinkChannel = std::numeric_limits<uint8_t>::max();
+    uint8_t _outgoingMavlinkChannel = MAVLinkChannelPool::InvalidChannel;
 
     mavlink_signing_t _mockSigning{};
     mavlink_signing_streams_t _mockSigningStreams{};

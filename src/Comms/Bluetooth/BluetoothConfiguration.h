@@ -12,7 +12,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 
@@ -21,8 +20,6 @@
 class BluetoothConfiguration : public LinkConfiguration
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(BluetoothMode mode                READ mode               WRITE setMode        NOTIFY modeChanged)

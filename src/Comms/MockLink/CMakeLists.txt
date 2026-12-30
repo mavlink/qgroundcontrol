@@ -2,10 +2,22 @@ if(NOT QGC_ENABLE_MOCKLINK)
     return()
 endif()
 
+# LinkConfiguration::LinkType and the configuration factory include MockLink in these builds.
+target_compile_definitions(QGCComms PUBLIC QGC_ENABLE_MOCKLINK)
+target_link_libraries(QGCComms PUBLIC Qt6::Positioning)
+target_sources(
+    QGCComms
+    PRIVATE
+        MockConfiguration.cc
+    PUBLIC
+        FILE_SET mock
+        TYPE HEADERS
+        FILES
+            MockConfiguration.h
+)
+
 qgc_add_module(
     SOURCES
-        MockConfiguration.cc
-        MockConfiguration.h
         MockLink.cc
         MockLink.h
         MockLinkCamera.cc

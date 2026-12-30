@@ -5,9 +5,7 @@
 #include <QtQml/QQmlEngine>
 
 #include "AppMessages.h"
-#include "LinkManager.h"
 #include "MAVLinkLib.h"
-#include "MAVLinkSigningKeys.h"
 #include "QGCLoggingCategory.h"
 #include "SigningController.h"
 
@@ -92,17 +90,17 @@ uint8_t LinkInterface::mavlinkChannel() const
 
 bool LinkInterface::mavlinkChannelIsSet() const
 {
-    return (LinkManager::invalidMavlinkChannel() != _mavlinkChannel);
+    return (MAVLinkChannelPool::InvalidChannel != _mavlinkChannel);
 }
 
-bool LinkInterface::_allocateMavlinkChannel()
+bool LinkInterface::_allocateMavlinkChannel(MAVLinkChannelPool& channels, SigningKeyStore& keys)
 {
     if (mavlinkChannelIsSet()) {
         qCWarning(LinkInterfaceLog) << "already have" << _mavlinkChannel;
         return true;
     }
 
-    _mavlinkChannel = LinkManager::instance()->allocateMavlinkChannel();
+    _mavlinkChannel = channels.allocate();
 
     if (!mavlinkChannelIsSet()) {
         qCWarning(LinkInterfaceLog) << "failed";
@@ -111,9 +109,9 @@ bool LinkInterface::_allocateMavlinkChannel()
 
     qCDebug(LinkInterfaceLog) << "_allocateMavlinkChannel" << _mavlinkChannel;
 
-    mavlink_set_proto_version(_mavlinkChannel, MAVLINK_VERSION);  // We only support v2 protcol
+    mavlink_set_proto_version(_mavlinkChannel, MAVLINK_VERSION);  // We only support MAVLink 2.
 
-    _signingController = std::make_unique<SigningController>(static_cast<mavlink_channel_t>(_mavlinkChannel), *MAVLinkSigningKeys::instance());
+    _signingController = std::make_unique<SigningController>(static_cast<mavlink_channel_t>(_mavlinkChannel), keys);
     _signingController->clearSigning();
 
     qCDebug(LinkInterfaceLog) << "SigningController created for channel" << _mavlinkChannel << (isSecureConnection() ? "(secure)" : "(will auto-detect)");
@@ -121,7 +119,7 @@ bool LinkInterface::_allocateMavlinkChannel()
     return true;
 }
 
-void LinkInterface::_freeMavlinkChannel()
+void LinkInterface::_freeMavlinkChannel(MAVLinkChannelPool& channels)
 {
     qCDebug(LinkInterfaceLog) << _mavlinkChannel;
 
@@ -138,8 +136,8 @@ void LinkInterface::_freeMavlinkChannel()
     status->signing_streams = nullptr;
     mavlink_reset_channel_status(_mavlinkChannel);
 
-    LinkManager::instance()->freeMavlinkChannel(_mavlinkChannel);
-    _mavlinkChannel = LinkManager::invalidMavlinkChannel();
+    channels.release(_mavlinkChannel);
+    _mavlinkChannel = MAVLinkChannelPool::InvalidChannel;
 }
 
 void LinkInterface::writeBytesThreadSafe(const char* bytes, int length)
