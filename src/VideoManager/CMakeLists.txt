@@ -54,6 +54,32 @@ if(QGC_ENABLE_FFMPEG_VIDEO)
 endif()
 add_subdirectory(Qml)
 
+# Follow QGCGStreamer's Clang restriction. Unity builds have too few video objects to amortize a PCH.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+   AND NOT MSVC
+   AND NOT QGC_UNITY_BUILD
+)
+    set(_video_qt_headers <QtCore/QLoggingCategory> <QtCore/QObject> <QtMultimedia/QMediaRecorder>)
+    target_precompile_headers(
+        QGCVideoReceiver
+        PRIVATE
+            <chrono>
+            <optional>
+            ${_video_qt_headers}
+    )
+    if(TARGET QGCGStreamerVideo)
+        target_precompile_headers(
+            QGCGStreamerVideo
+            PRIVATE
+                <chrono>
+                <optional>
+                <gst/gst.h>
+                <gst/video/video.h>
+                ${_video_qt_headers}
+        )
+    endif()
+endif()
+
 target_link_libraries(
     QGCCore
     PUBLIC QGCVideoReceiver
