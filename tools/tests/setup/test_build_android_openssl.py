@@ -330,8 +330,11 @@ def test_cmake_builds_and_uses_the_variant_of_the_build_type(
 
 
 def test_cmake_leaves_the_downloaded_package_unchanged(openssl: OpenSSLBuild) -> None:
+    legacy = openssl.patch.parent / "ssl_1.patch"
+    legacy.write_text("legacy")
     openssl.configure()
-    assert list(openssl.patch.parent.iterdir()) == [openssl.patch]
+    assert legacy.read_text() == "legacy"
+    assert openssl.patch.read_text() == "patch"
 
 
 def test_cmake_builds_every_abi_once_for_the_sub_builds(openssl: OpenSSLBuild) -> None:
@@ -360,6 +363,13 @@ def test_cmake_rebuilds_only_the_abi_that_misses_a_file(
     (openssl.used_directory / missing).unlink()
 
     assert openssl.configure("arm64-v8a", "x86_64") == "arm64 asm"
+
+
+def test_cmake_repairs_a_changed_library_in_the_shared_cache(openssl: OpenSSLBuild) -> None:
+    openssl.configure()
+    (openssl.used_directory / "libssl_3.so").write_bytes(b"corrupt")
+    assert openssl.configure() == "arm64 asm"
+    assert openssl.configure() == ""
 
 
 @pytest.mark.parametrize("changed", ["sha256", "min_sdk", "patch", "ndk"])

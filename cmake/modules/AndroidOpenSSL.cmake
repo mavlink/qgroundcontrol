@@ -1,5 +1,6 @@
 include_guard(GLOBAL)
 include(Download)
+include("${CMAKE_CURRENT_LIST_DIR}/InstalledHeaders.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/BuildConfigReader.cmake")
 
 # OpenSSL built from source for Android: .github/build-config.json pins the release and its source tarball. KDAB's
@@ -35,8 +36,6 @@ CPMAddPackage(
 )
 
 qgc_require_cpm_added(android_openssl)
-
-file(REMOVE_RECURSE "${android_openssl_SOURCE_DIR}/ssl_1.1" "${android_openssl_SOURCE_DIR}/no-asm/ssl_1.1" "${android_openssl_SOURCE_DIR}/ssl_1.patch")
 
 # This build's ABI, and those that its sub-builds will use
 set(_qgc_target_abis ${CMAKE_ANDROID_ARCH_ABI} ${QT_ANDROID_ABIS})
@@ -77,23 +76,8 @@ else()
     set(_ossl_arch_x86_64 x86_64)
     set(_ossl_arch_x86 x86)
 
-    # Each ABI has its own directory, named after everything that decides what the build produces, so none can pass
-    # for another version or ABI. The builder moves a directory into place only when it is complete.
-    set(_ossl_missing_abis "")
-    foreach(_abi IN LISTS _qgc_target_abis)
-        if(NOT DEFINED _ossl_arch_${_abi})
-            message(FATAL_ERROR "QGC: Unsupported Android ABI for OpenSSL: ${_abi}")
-        endif()
-        set(_ossl_dir_${_abi} "${_ossl_cache_dir}/openssl-android/${QGC_ANDROID_OPENSSL_VERSION}-${_abi}-${_ossl_variant}-${_ossl_key}")
-        foreach(_ossl_file IN ITEMS libcrypto_3.so libssl_3.so include/openssl/opensslv.h)
-            if(NOT EXISTS "${_ossl_dir_${_abi}}/${_ossl_file}")
-                list(APPEND _ossl_missing_abis "${_abi}")
-                break()
-            endif()
-        endforeach()
-    endforeach()
-
-    if(_ossl_missing_abis)
+    # Build one ABI in isolation from the downloaded KDAB package.
+    function(_qgc_build_android_openssl output)
         set(_ossl_tag "openssl-${QGC_ANDROID_OPENSSL_VERSION}")
         qgc_resilient_download(
             FILENAME
@@ -110,14 +94,12 @@ else()
             LOG_TAG
             "Android OpenSSL"
         )
-    endif()
-    foreach(_abi IN LISTS _ossl_missing_abis)
         message(STATUS "QGC: Building OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} ${_ossl_variant} for Android ${_abi} — first configure only, this is slow")
         execute_process(
             COMMAND
                 "${Python3_EXECUTABLE}" "${_ossl_script}" --version "${QGC_ANDROID_OPENSSL_VERSION}" --tarball "${_ossl_tarball}" --ndk "${CMAKE_ANDROID_NDK}" --patch
                 "${_ossl_patch}" --build-dir "${CMAKE_BINARY_DIR}/_deps/openssl-build" --api "${QGC_QT_ANDROID_MIN_SDK_VERSION}" --arch "${_ossl_arch_${_abi}}" --variant
-                "${_ossl_variant}" --output "${_ossl_dir_${_abi}}"
+                "${_ossl_variant}" --output "${output}"
             RESULT_VARIABLE _ossl_build_result
         )
         if(NOT _ossl_build_result EQUAL 0)
@@ -125,6 +107,14 @@ else()
                 FATAL_ERROR "QGC: OpenSSL ${QGC_ANDROID_OPENSSL_VERSION} Android build failed (exit ${_ossl_build_result}). " "Ensure perl and nasm (for x86 asm) are installed."
             )
         endif()
+    endfunction()
+
+    foreach(_abi IN LISTS _qgc_target_abis)
+        if(NOT DEFINED _ossl_arch_${_abi})
+            message(FATAL_ERROR "QGC: Unsupported Android ABI for OpenSSL: ${_abi}")
+        endif()
+        set(_ossl_dir_${_abi} "${_ossl_cache_dir}/openssl-android/${QGC_ANDROID_OPENSSL_VERSION}-${_abi}-${_ossl_variant}-${_ossl_key}")
+        qgc_ensure_artifact("${_ossl_dir_${_abi}}" _qgc_build_android_openssl libcrypto_3.so libssl_3.so include/openssl/opensslv.h)
     endforeach()
     set(_ossl_lib_dir "${_ossl_dir_${CMAKE_ANDROID_ARCH_ABI}}")
     set(_ossl_include_dir "${_ossl_lib_dir}/include")

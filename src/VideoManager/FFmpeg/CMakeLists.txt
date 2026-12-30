@@ -54,61 +54,8 @@ endif()
 
 set(_ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}")
 
-# The headers come from the release's source, through its configure and "make install-headers", which compile nothing.
-include(InstalledHeaders)
-qgc_check_installed_headers(_ffmpeg_headers_installed "${_ffmpeg_prefix}/include")
-if(NOT _ffmpeg_headers_installed)
-    CPMAddPackage(
-        NAME ffmpeg_source
-        URL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/${QGC_FFMPEG_TAG}.tar.gz"
-        URL_HASH "SHA256=${QGC_FFMPEG_SOURCE_SHA256}"
-        DOWNLOAD_ONLY YES
-    )
-    qgc_require_cpm_added(ffmpeg_source)
-
-    set(_ffmpeg_header_build "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}-headers-build")
-    file(REMOVE_RECURSE "${_ffmpeg_header_build}" "${_ffmpeg_prefix}/include")
-    file(MAKE_DIRECTORY "${_ffmpeg_header_build}")
-    if(ANDROID)
-        # A cross build, with the NDK's compiler for the ABI: configure then runs nothing of what it compiles.
-        set(_ffmpeg_target
-            --enable-cross-compile
-            --target-os=android
-            "--arch=${CMAKE_SYSTEM_PROCESSOR}"
-            "--cc=${CMAKE_C_COMPILER} --target=${CMAKE_C_COMPILER_TARGET}"
-            "--ar=${CMAKE_AR}"
-            "--nm=${CMAKE_NM}"
-            "--ranlib=${CMAKE_RANLIB}"
-            "--strip=${CMAKE_STRIP}"
-            --disable-asm
-        )
-    else()
-        set(_ffmpeg_target "--cc=${CMAKE_C_COMPILER}" --disable-x86asm)
-    endif()
-    message(STATUS "QGC: Generating the FFmpeg ${QGC_FFMPEG_TAG} headers")
-    execute_process(
-        COMMAND "${QGC_FFMPEG_SH}" "${ffmpeg_source_SOURCE_DIR}/configure" "--prefix=${_ffmpeg_prefix}" ${_ffmpeg_target} --disable-programs --disable-doc --disable-avdevice
-                --disable-avfilter --disable-autodetect --enable-shared --disable-static
-        WORKING_DIRECTORY "${_ffmpeg_header_build}"
-        RESULT_VARIABLE _ffmpeg_result
-        OUTPUT_FILE "${_ffmpeg_header_build}/configure.log"
-        ERROR_FILE "${_ffmpeg_header_build}/configure.log"
-    )
-    if(_ffmpeg_result EQUAL 0)
-        execute_process(
-            COMMAND "${QGC_FFMPEG_MAKE}" install-headers
-            WORKING_DIRECTORY "${_ffmpeg_header_build}"
-            RESULT_VARIABLE _ffmpeg_result
-            OUTPUT_FILE "${_ffmpeg_header_build}/install-headers.log"
-            ERROR_FILE "${_ffmpeg_header_build}/install-headers.log"
-        )
-    endif()
-    if(NOT _ffmpeg_result EQUAL 0 OR NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
-        message(FATAL_ERROR "QGC: Generating the FFmpeg headers failed; see the logs in ${_ffmpeg_header_build}")
-    endif()
-    qgc_record_installed_headers("${_ffmpeg_prefix}/include")
-    file(REMOVE_RECURSE "${_ffmpeg_header_build}")
-endif()
+include(FFmpegHeaders)
+qgc_prepare_ffmpeg_headers("${_ffmpeg_prefix}")
 
 # The headers must be those of the kit's libraries: their major versions name the libraries' ABI.
 set(_ffmpeg_header_majors "")
