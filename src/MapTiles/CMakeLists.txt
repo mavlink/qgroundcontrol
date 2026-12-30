@@ -6,40 +6,48 @@
 qt_add_library(
     QGCMapTiles STATIC
     Providers/BingMapProvider.cpp
-    Providers/BingMapProvider.h
     Providers/ElevationMapProvider.cpp
-    Providers/ElevationMapProvider.h
     Providers/EsriMapProvider.cpp
-    Providers/EsriMapProvider.h
     Providers/GenericMapProvider.cpp
-    Providers/GenericMapProvider.h
     Providers/GoogleMapProvider.cpp
-    Providers/GoogleMapProvider.h
     Providers/MapboxMapProvider.cpp
-    Providers/MapboxMapProvider.h
     Providers/MapProvider.cpp
-    Providers/MapProvider.h
     Providers/TianDiTuProvider.cpp
-    Providers/TianDiTuProvider.h
     QGCCachedTileSet.cpp
-    QGCCachedTileSet.h
-    QGCCacheTile.h
     QGCMapEngine.cpp
-    QGCMapEngine.h
     QGCMapEngineManager.cc
-    QGCMapEngineManager.h
-    QGCMapTaskBase.h
     QGCMapTasks.cpp
-    QGCMapTasks.h
     QGCMapUrlEngine.cpp
-    QGCMapUrlEngine.h
-    QGCTile.h
     QGCTileCacheDatabase.cpp
-    QGCTileCacheDatabase.h
-    QGCTileCacheTypes.h
     QGCTileCacheWorker.cpp
-    QGCTileCacheWorker.h
-    QGCTileSet.h
+    TerrainDataMonitor.cc
+)
+target_sources(
+    QGCMapTiles
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            Providers/BingMapProvider.h
+            Providers/ElevationMapProvider.h
+            Providers/EsriMapProvider.h
+            Providers/GenericMapProvider.h
+            Providers/GoogleMapProvider.h
+            Providers/MapboxMapProvider.h
+            Providers/MapProvider.h
+            Providers/TianDiTuProvider.h
+            QGCCachedTileSet.h
+            QGCCacheTile.h
+            QGCMapEngine.h
+            QGCMapEngineManager.h
+            QGCMapTaskBase.h
+            QGCMapTasks.h
+            QGCMapUrlEngine.h
+            QGCTile.h
+            QGCTileCacheDatabase.h
+            QGCTileCacheTypes.h
+            QGCTileCacheWorker.h
+            QGCTileSet.h
+            TerrainDataMonitor.h
 )
 
 if(IOS)
@@ -49,7 +57,10 @@ endif()
 target_link_libraries(
     QGCMapTiles
     PRIVATE
+        Qt6::Gui
         Qt6::Positioning
+        Qt6::Qml
+        Qt6::Sql
         QGCAppMessages
         QGCCompression
         QGCDatabase
@@ -65,16 +76,7 @@ target_link_libraries(
         Qt6::Network
 )
 
-target_include_directories(
-    QGCMapTiles
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/Providers
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/..
-        ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain
-        ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain/Providers
-)
+target_include_directories(QGCMapTiles PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Providers)
 
 target_link_libraries(QGCCore PUBLIC QGCMapTiles)
 

@@ -54,7 +54,6 @@ folders = [
     "VideoManager/Receiver/VideoReceiver.h",
 ]
 "API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
-"MapTiles/QGCCachedTileSet.cpp" = ["Terrain/TerrainDataMonitor.h"]
 "Comms/LinkManager.cc" = ["Vehicle/MAVLinkSigningKeys.h", "Vehicle/MultiVehicleManager.h"]
 "Comms/LogReplayLink.cc" = ["Vehicle/MultiVehicleManager.h"]
 "Comms/MAVLinkProtocol.cc" = ["Vehicle/MultiVehicleManager.h"]

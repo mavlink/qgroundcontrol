@@ -2,7 +2,6 @@
 
 #include <chrono>
 
-#include <QtBluetooth/QBluetoothLocalDevice>
 #include <QtCore/QFile>
 #include <QtCore/QIODevice>
 #include <QtCore/QJsonDocument>
@@ -852,12 +851,6 @@ bool isNetworkEthernet()
 {
     const QNetworkInformation* netInfo = networkInformation();
     return netInfo && netInfo->transportMedium() == QNetworkInformation::TransportMedium::Ethernet;
-}
-
-bool isBluetoothAvailable()
-{
-    const QList<QBluetoothHostInfo> devices = QBluetoothLocalDevice::allDevices();
-    return !devices.isEmpty();
 }
 
 ConnectionType connectionType()

@@ -27,8 +27,6 @@ TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* net
         _networkManager = new QNetworkAccessManager(this);
         QGCNetworkHelper::configureProxy(_networkManager);
     }
-
-    getQGCMapEngine()->ensureInitialized();
 }
 
 TerrainTileLoader::~TerrainTileLoader()
@@ -56,6 +54,8 @@ void TerrainTileLoader::load(const TileKey& key)
         return;
     }
 
+    QGCMapEngine* const engine = getQGCMapEngine();
+    engine->ensureInitialized();
     QGCFetchTileTask* const task = QGCMapEngine::createFetchTileTask(_providerType, key.x, key.y, key.zoom);
     (void) connect(task, &QGCFetchTileTask::tileFetched, this, [this, key](QGCCacheTile* cacheTile) {
         const std::unique_ptr<QGCCacheTile> guard(cacheTile);  // the task hands over ownership
@@ -69,7 +69,7 @@ void TerrainTileLoader::load(const TileKey& key)
         }
     });
     (void) connect(task, &QGCMapTask::error, this, [this, key]() { _fetchFromNetwork(key); });
-    if (!getQGCMapEngine()->addTask(task)) {
+    if (!engine->addTask(task)) {
         task->deleteLater();
         // Answered later, as every load is
         (void) QMetaObject::invokeMethod(this, [this, key]() { _failLoad(key, QStringLiteral("the tile cache is not available")); }, Qt::QueuedConnection);

@@ -2,6 +2,7 @@
 
 #include "AppMessages.h"
 #include "AutoConnectSettings.h"
+#include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
 #include "BluetoothLink.h"
 #include "LogReplayLink.h"
@@ -10,7 +11,6 @@
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
-#include "QGCNetworkHelper.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "TCPLink.h"
@@ -878,7 +878,7 @@ void LinkManager::_removeConfiguration(const LinkConfiguration* config)
 
 bool LinkManager::isBluetoothAvailable()
 {
-    return QGCNetworkHelper::isBluetoothAvailable();
+    return BluetoothConfiguration::isBluetoothAvailable();
 }
 
 bool LinkManager::containsLink(const LinkInterface* link)

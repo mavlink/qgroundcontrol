@@ -12,7 +12,6 @@
 #include <QtCore/QVariantMap>
 
 #include "QGCLoggingCategory.h"
-#include "QGCNetworkHelper.h"
 
 QGC_LOGGING_CATEGORY(BluetoothConfigurationLog, "Comms.Bluetooth.BluetoothConfiguration")
 QGC_LOGGING_CATEGORY(BluetoothConfigurationVerboseLog, "Comms.Bluetooth.BluetoothConfiguration.Verbose")
@@ -351,7 +350,7 @@ QString BluetoothConfiguration::settingsTitle() const
 
 bool BluetoothConfiguration::isBluetoothAvailable()
 {
-    return QGCNetworkHelper::isBluetoothAvailable();
+    return !QBluetoothLocalDevice::allDevices().isEmpty();
 }
 
 QVariantList BluetoothConfiguration::devicesModel() const

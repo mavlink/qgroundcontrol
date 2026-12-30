@@ -147,6 +147,15 @@ qgc_add_library_consumer(
     TIMEOUT 30
 )
 
+foreach(target IN ITEMS QGCMapTiles QGCTerrain)
+    qgc_add_library_consumer(
+        ${target}
+        SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
+        LABELS Unit Terrain
+        TIMEOUT 30
+    )
+endforeach()
+
 add_subdirectory(Utilities/Timing/Support)
 add_subdirectory(UnitTestFramework)
 target_link_libraries(
