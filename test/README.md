@@ -192,7 +192,8 @@ process each attempt before advancing time. A vehicle using manual time is disco
 - Never sleep with `QTest::qWait(N)` (the `check-no-fixed-qwait` hook rejects non-zero literals in `test/`) or poll in a
   `qWait` loop.
 - `QVERIFY_SIGNAL_WAIT` calls `QSignalSpy::wait()`, so a signal already in the spy doesn't count. Use
-  `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired, e.g. emitted from another thread.
+  `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired. A spy records on the emitting thread: for a signal that
+  another thread keeps emitting, such as MockLink's `bytesReceived`, connect a lambda with a context object instead.
 - `QVERIFY_NO_SIGNAL_WAIT` and `QVERIFY_SIGNAL_COUNT_STAYS` count from when the spy was created or cleared: do that
   before the operation, or they miss what it emits synchronously. They always burn the full timeout: keep it to a few
   hundred ms and after a wait that proves state has settled. Better, use a positive barrier: send a trailing valid input

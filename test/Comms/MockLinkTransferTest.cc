@@ -3,7 +3,6 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
-#include <QtTest/QSignalSpy>
 
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
@@ -151,10 +150,12 @@ void MockLinkTransferTest::_send(const QList<mavlink_message_t>& messages)
 void MockLinkTransferTest::_verifyNoMoreBatches()
 {
     const int batches = _mockLink->transferBatchCount();
-    QSignalSpy telemetrySpy(_mockLink, &MockLink::bytesReceived);
+    // Not a QSignalSpy: it records on the worker's thread, which can be in it when it is deleted here
+    bool telemetryReceived = false;
+    QObject context;
+    (void) connect(_mockLink, &MockLink::bytesReceived, &context, [&telemetryReceived] { telemetryReceived = true; });
     // A tick of the 10 Hz telemetry lasts as long as 50 batches
-    QVERIFY(
-        waitForCondition([&telemetrySpy, firstTick = QDeadlineTimer(100)] { return firstTick.hasExpired() && !telemetrySpy.isEmpty(); }, TestTimeout::mediumMs(), u"telemetry"));
+    QVERIFY(waitForCondition([&telemetryReceived, firstTick = QDeadlineTimer(100)] { return firstTick.hasExpired() && telemetryReceived; }, TestTimeout::mediumMs(), u"telemetry"));
     _mockLink->waitForWorkerIdle();
     QCOMPARE(_mockLink->transferBatchCount(), batches);
 }
