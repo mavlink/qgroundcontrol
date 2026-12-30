@@ -13,6 +13,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCOptions.h"
 #include "RallyPointManager.h"
+#include "RetryableRequestMessageState.h"
 #include "SettingsManager.h"
 #include "StandardModes.h"
 #include "Vehicle.h"
@@ -25,7 +26,7 @@ QGC_LOGGING_CATEGORY(InitialConnectStateMachineLog, "Vehicle.InitialConnectState
 // ============================================================================
 
 InitialConnectStateMachine::InitialConnectStateMachine(Vehicle* vehicle, QObject* parent)
-    : QGCStateMachine(QStringLiteral("InitialConnectStateMachine"), vehicle, parent)
+    : VehicleStateMachine(QStringLiteral("InitialConnectStateMachine"), vehicle, parent)
 {
     _createStates();
     _wireTransitions();

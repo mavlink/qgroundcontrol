@@ -11,7 +11,7 @@ It also covers upstream/downstream dependencies that influence behavior:
 
 - `src/Vehicle/Vehicle.cc`
 - `src/Vehicle/ComponentInformation/ComponentInformationManager.*`
-- `src/Utilities/StateMachine/*`
+- `src/Utilities/StateMachine/*` and `src/Vehicle/StateMachine/*`
 - `src/FirmwarePlugin/FirmwarePlugin.cc`
 - `src/FactSystem/ParameterManager.cc`
 - `src/MissionManager/GeoFenceManager.cc`

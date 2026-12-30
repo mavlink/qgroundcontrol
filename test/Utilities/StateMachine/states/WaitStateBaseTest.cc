@@ -25,7 +25,7 @@ void WaitStateBaseTest::_testTimeoutRunsOnMachineScheduler()
 {
     ignoreTimeoutWarnings();
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("MachineSchedulerTest"), nullptr, nullptr, &scheduler);
+    QGCStateMachine machine(QStringLiteral("MachineSchedulerTest"), nullptr, &scheduler);
     const int timeoutMs = 200;
 
     auto* waitState = new TestWaitState(QStringLiteral("Wait"), &machine, timeoutMs);
@@ -102,7 +102,7 @@ void WaitStateBaseTest::_testMachineStopEndsWait()
     QFETCH(bool, restart);
 
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("StopEndsWaitTest"), nullptr, nullptr, &scheduler);
+    QGCStateMachine machine(QStringLiteral("StopEndsWaitTest"), nullptr, &scheduler);
     const int timeoutMs = 200;
 
     // Not the initial state, so that the run after a restart does not enter it again
@@ -141,7 +141,7 @@ void WaitStateBaseTest::_testMachineStopEndsWait()
 
 void WaitStateBaseTest::_testMachineStopAfterExitEndsNothing()
 {
-    QGCStateMachine machine(QStringLiteral("StopAfterExitTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("StopAfterExitTest"));
 
     auto* waitState = new TestWaitState(QStringLiteral("Wait"), &machine);
     auto* nextState = new QGCState(QStringLiteral("Next"), &machine);
@@ -164,7 +164,7 @@ void WaitStateBaseTest::_testMachineStopAfterExitEndsNothing()
 
 void WaitStateBaseTest::_testRestartKeepsOneCompletionConnection()
 {
-    QGCStateMachine machine(QStringLiteral("RestartCompletionConnectionTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RestartCompletionConnectionTest"));
     QObject sender;
     int slotCalls = 0;
 
@@ -208,7 +208,7 @@ void WaitStateBaseTest::_testNoTimeoutWhenZero()
 void WaitStateBaseTest::_testTimeoutCancelledOnComplete()
 {
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("CancelTimeoutTest"), nullptr, nullptr, &scheduler);
+    QGCStateMachine machine(QStringLiteral("CancelTimeoutTest"), nullptr, &scheduler);
     const int timeoutMs = 200;
 
     auto* waitState = new TestWaitState(QStringLiteral("TestCancelTimeout"), &machine, timeoutMs);

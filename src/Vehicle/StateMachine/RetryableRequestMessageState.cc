@@ -10,7 +10,7 @@ QGC_LOGGING_CATEGORY(RetryableRequestMessageStateLog, "Utilities.StateMachine.Re
 
 RetryableRequestMessageState::RetryableRequestMessageState(const QString& stateName, QState* parent, uint32_t messageId, MessageHandler messageHandler, int maxRetries, int compId,
                                                            int timeoutMsecs)
-    : WaitStateBase(stateName, parent, timeoutMsecs)
+    : VehicleWaitState(stateName, parent, timeoutMsecs)
     , _messageId(messageId)
     , _messageHandler(std::move(messageHandler))
     , _compId(compId)
@@ -24,7 +24,7 @@ RetryableRequestMessageState::~RetryableRequestMessageState()
 
 void RetryableRequestMessageState::onWaitEntered()
 {
-    WaitStateBase::onWaitEntered();
+    VehicleWaitState::onWaitEntered();
     _retryCount = 0;
     _retryWhenRequestFails = false;
 
@@ -41,7 +41,7 @@ void RetryableRequestMessageState::onWaitExited()
 {
     _requestActive = false;
     _cancelRequest();
-    WaitStateBase::onWaitExited();
+    VehicleWaitState::onWaitExited();
 }
 
 void RetryableRequestMessageState::_cancelRequest()
@@ -193,10 +193,10 @@ void RetryableRequestMessageState::onWaitTimeout()
         emit retriesExhausted();
 
         if (_failOnMaxRetries) {
-            WaitStateBase::onWaitTimeout();  // Emits timedOut()
-            waitFailed();                    // Emits error()
+            VehicleWaitState::onWaitTimeout();  // Emits timedOut()
+            waitFailed();                       // Emits error()
         } else {
-            waitComplete();                  // Advance anyway
+            waitComplete();                     // Advance anyway
         }
     }
 }

@@ -4,7 +4,7 @@
 #include <functional>
 
 #include "MAVLinkMessageType.h"
-#include "WaitStateBase.h"
+#include "VehicleWaitState.h"
 
 /// \brief Base class for states that wait for a MAVLink message from the vehicle
 ///
@@ -15,7 +15,7 @@
 /// timeout it waits again by itself, as often as the retry count of the request allows: timedOut() is emitted
 /// when the last attempt has timed out. A request that cannot be sent fails the state.
 ///
-class VehicleMessageWaitState : public WaitStateBase
+class VehicleMessageWaitState : public VehicleWaitState
 {
     Q_OBJECT
     Q_DISABLE_COPY(VehicleMessageWaitState)
@@ -28,7 +28,7 @@ public:
     void setRequest(MessageEncoder encoder, int retryCount);
 
 protected:
-    using WaitStateBase::WaitStateBase;
+    using VehicleWaitState::VehicleWaitState;
 
     void connectWaitSignal() override;
     void disconnectWaitSignal() override;

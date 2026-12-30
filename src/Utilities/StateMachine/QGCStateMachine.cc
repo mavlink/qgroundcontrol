@@ -3,19 +3,12 @@
 #include <utility>
 
 #include "RuntimeScheduler.h"
-#include "Vehicle.h"
 
-QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent, RuntimeScheduler* scheduler)
+QGCStateMachine::QGCStateMachine(const QString& machineName, QObject* parent, RuntimeScheduler* scheduler)
     : QStateMachine(parent)
-    , _vehicle(vehicle)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
 {
     setObjectName(machineName);
-
-    if (_vehicle) {
-        // States check vehicle() for null, so a machine that outlives its vehicle must not keep the pointer
-        connect(_vehicle, &QObject::destroyed, this, [this]() { _vehicle = nullptr; });
-    }
 
     connect(this, &QGCStateMachine::started, this, [this]() {
         qCDebug(QGCStateMachineLog) << "State machine started:" << objectName();

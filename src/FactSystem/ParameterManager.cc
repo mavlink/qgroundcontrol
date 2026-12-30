@@ -25,10 +25,11 @@
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "QGCMath.h"
-#include "QGCStateMachine.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
+#include "VehicleStateMachine.h"
+#include "WaitForParamResponseState.h"
 
 QGC_LOGGING_CATEGORY(ParameterManagerLog, "FactSystem.ParameterManager")
 QGC_LOGGING_CATEGORY(ParameterManagerVerbose1Log, "FactSystem.ParameterManager:verbose1")
@@ -395,7 +396,7 @@ void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramNam
     //      Refresh parameter from vehicle
 
     // Create states
-    auto stateMachine = new QGCStateMachine(QStringLiteral("ParameterManager PARAM_SET"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("ParameterManager PARAM_SET"), vehicle(), this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramSetEncoder, kParamSetRetryCount);
     connect(waitAckState, &QState::entered, this, &ParameterManager::_incrementPendingWriteCount);
@@ -1086,7 +1087,7 @@ void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& 
     //      Notify user of failure
 
     // Create states
-    auto stateMachine = new QGCStateMachine(QStringLiteral("PARAM_REQUEST_READ"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("PARAM_REQUEST_READ"), vehicle(), this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramRequestReadEncoder, kParamRequestReadRetryCount);
     auto userNotifyState = new FunctionState(QStringLiteral("User notify"), stateMachine, [waitAckState, paramName, this, componentId]() {

@@ -4,7 +4,7 @@
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
-#include "QGCStateMachine.h"
+#include "VehicleStateMachine.h"
 #include "VehicleTypes.h"
 class Vehicle;
 class ComponentInformationManager;
@@ -13,7 +13,7 @@ class AsyncFunctionState;
 class CompletionWaitState;
 class QGCState;
 
-class RequestMetaDataTypeStateMachine : public QGCStateMachine
+class RequestMetaDataTypeStateMachine : public VehicleStateMachine
 {
     Q_OBJECT
 

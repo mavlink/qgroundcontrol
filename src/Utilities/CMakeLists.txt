@@ -18,6 +18,7 @@ add_subdirectory(IO)
 add_subdirectory(Math)
 add_subdirectory(Memory)
 add_subdirectory(ObjectModels)
+add_subdirectory(StateMachine)
 add_subdirectory(Timing)
 target_link_libraries(
     ${CMAKE_PROJECT_NAME}
@@ -32,6 +33,7 @@ target_link_libraries(
         QGCMath
         QGCObjectModels
         QGCSecureMemory
+        QGCStateMachine
         QGCTiming
 )
 
@@ -45,4 +47,3 @@ add_subdirectory(Parsing)
 add_subdirectory(Platform)
 add_subdirectory(SDL)
 add_subdirectory(Sensors)
-add_subdirectory(StateMachine)

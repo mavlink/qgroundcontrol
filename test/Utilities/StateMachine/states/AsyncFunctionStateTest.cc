@@ -255,7 +255,7 @@ void AsyncFunctionStateTest::_testSkipPredicate()
 
 void AsyncFunctionStateTest::_testSkippedBeforeMachineStops()
 {
-    QGCStateMachine machine(QStringLiteral("SkippedBeforeStoppedTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("SkippedBeforeStoppedTest"));
     QStringList signalOrder;
 
     // The skip action stops the machine while the state is entered

@@ -18,18 +18,12 @@
 #include "QGCState.h"
 #include "QGCStateMachineEvent.h"
 #include "RetryTransition.h"
-#include "RetryableRequestMessageState.h"
-#include "SendMavlinkCommandState.h"
 #include "SignalSender.h"
-#include "VehicleMessageWaitState.h"
-#include "WaitForMavlinkMessageState.h"
-#include "WaitForParamResponseState.h"
 #include "WaitStateBase.h"
 
 class RuntimeScheduler;
-class Vehicle;
 
-/// \brief QStateMachine that knows its vehicle, whether it is in progress, and how far it has progressed
+/// \brief QStateMachine that knows whether it is in progress and how far it has progressed
 ///
 /// A machine can be a state of another machine, as a QStateMachine can: the outer machine starts it when it
 /// enters it and stops it when it leaves it, and its finished() is that of a state. Qt does not leave the states
@@ -51,10 +45,7 @@ class QGCStateMachine : public QStateMachine
 public:
     /// @param scheduler Times the waits and delays of the machine's states. The machine creates its own when none
     ///        is given; one that is given must share the machine's thread and outlive it.
-    QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
-
-    /// @return The vehicle, nullptr if the machine has none or the vehicle has been destroyed
-    Vehicle* vehicle() const { return _vehicle; }
+    explicit QGCStateMachine(const QString& machineName, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
 
     RuntimeScheduler* scheduler() const { return _scheduler; }
 
@@ -209,7 +200,6 @@ private:
     float _calculateProgress() const;
     void _startProgressOver();
 
-    Vehicle* _vehicle = nullptr;
     RuntimeScheduler* const _scheduler;
     bool _inProgress = false;
     bool _restartPending = false;

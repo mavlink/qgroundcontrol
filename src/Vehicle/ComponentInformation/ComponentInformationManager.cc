@@ -15,7 +15,7 @@
 QGC_LOGGING_CATEGORY(ComponentInformationManagerLog, "ComponentInformation.ComponentInformationManager")
 
 ComponentInformationManager::ComponentInformationManager(Vehicle* vehicle, QObject* parent)
-    : QGCStateMachine("ComponentInformationManager", vehicle, parent)
+    : VehicleStateMachine("ComponentInformationManager", vehicle, parent)
     // Without a QObject parent: a machine whose parent is this machine is one of its states to Qt
     , _requestTypeStateMachine(this)
     , _cachedFileDownload(new QGCCachedFileDownload(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String("/QGCCompInfoFileDownloadCache"), this))

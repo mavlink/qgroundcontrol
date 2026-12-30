@@ -54,6 +54,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
             Network
             Qml
             Sql
+            StateMachine
             Test
     )
     foreach(
@@ -73,6 +74,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         Network/IO
         ObjectModels
         Parsing/Json
+        StateMachine
         Timing
     )
         string(REPLACE "/" "" _qgc_binary_directory "${directory}")
@@ -128,6 +130,7 @@ set(_qgc_utility_libraries
     QGCNetworkIO
     QGCObjectModels
     QGCSecureMemory
+    QGCStateMachine
     QGCTiming
 )
 # These need the version of the application, which only its own build generates.

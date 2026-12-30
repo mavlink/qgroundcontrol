@@ -14,7 +14,7 @@ void QGCStateTest::_testStateName()
 
 void QGCStateTest::_testStateNameInQGCStateMachine()
 {
-    QGCStateMachine machine(QStringLiteral("Machine"), nullptr);
+    QGCStateMachine machine(QStringLiteral("Machine"));
 
     auto* state = new TestSignalState(QStringLiteral("State"), &machine);
     auto* finalState = new QGCFinalState(QStringLiteral("Final"), &machine);

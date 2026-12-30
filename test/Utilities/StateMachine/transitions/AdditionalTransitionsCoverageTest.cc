@@ -21,7 +21,7 @@ void AdditionalTransitionsCoverageTest::_testGuardedTransitionGuardDecides()
     QFETCH(bool, guardAllows);
 
     // A constructed transition runs in a plain QStateMachine; the factory is a member of QGCStateMachine
-    QGCStateMachine qgcMachine(QStringLiteral("GuardedTransitionTest"), nullptr);
+    QGCStateMachine qgcMachine(QStringLiteral("GuardedTransitionTest"));
     QStateMachine plainMachine;
     QStateMachine& machine = (createdBy == QStringLiteral("constructor")) ? plainMachine : qgcMachine;
     bool guardCalled = false;
@@ -101,7 +101,7 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionRetriesThenAdvances(
 
     ignoreTimeoutWarnings();
     // A constructed transition runs in a plain QStateMachine; the factory is a member of QGCStateMachine
-    QGCStateMachine qgcMachine(QStringLiteral("RetryTest"), nullptr);
+    QGCStateMachine qgcMachine(QStringLiteral("RetryTest"));
     QStateMachine plainMachine;
     QStateMachine& machine = throughFactory ? qgcMachine : plainMachine;
     int retryCount = 0;
@@ -170,7 +170,7 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionWaitRearmedBeforeRet
 void AdditionalTransitionsCoverageTest::_testRetrySetsAsyncStateUpAgain()
 {
     ignoreTimeoutWarnings();
-    QGCStateMachine machine(QStringLiteral("RetryAsyncTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RetryAsyncTest"));
     // Its advance() stands for the answer that the state waits for
     TestSignalState replier(QStringLiteral("Replier"), nullptr);
     int setupCalls = 0;
@@ -210,7 +210,7 @@ void AdditionalTransitionsCoverageTest::_testRetrySetsAsyncStateUpAgain()
 void AdditionalTransitionsCoverageTest::_testRetryTransitionCountStartsAgainOnEntry()
 {
     ignoreTimeoutWarnings();
-    QGCStateMachine machine(QStringLiteral("RetryReentryTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RetryReentryTest"));
     int retryActionCalls = 0;
 
     // Never completes, so every wait ends in a timeout
@@ -251,7 +251,7 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionKeepsSignalWhileRetr
     QFETCH(bool, otherOnParentState);
 
     ignoreTimeoutWarnings();
-    QGCStateMachine machine(QStringLiteral("RetrySignalTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RetrySignalTest"));
     int retries = 0;
     bool otherReached = false;
 
