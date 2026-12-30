@@ -34,7 +34,7 @@ set_source_files_properties(
 
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/APMDataFlash
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4ULog

@@ -5,7 +5,7 @@
 # ============================================================================
 
 add_subdirectory(HTTP)
-target_link_libraries(QGCCore PRIVATE QGCNTRIPHttp)
+target_link_libraries(QGCCore PUBLIC QGCNTRIPHttp)
 
 qgc_add_module(
     SOURCES

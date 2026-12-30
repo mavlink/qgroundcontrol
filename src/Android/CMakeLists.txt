@@ -118,7 +118,7 @@ target_sources(
         ${_qtat_dir}/QAndroidScreen.cpp
         ${_qtat_dir}/QAndroidScreen.h
 )
-target_include_directories(QGCCore PRIVATE ${_qtat_dir})
+target_include_directories(QGCCore PUBLIC ${_qtat_dir})
 
 # Deploy Java sources to QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR (added to build.gradle's source set)
 file(COPY "${_qtat_dir}/src/com/falsinsoft/qtandroidtools/AndroidScreen.java" DESTINATION "${QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR}/com/falsinsoft/qtandroidtools")

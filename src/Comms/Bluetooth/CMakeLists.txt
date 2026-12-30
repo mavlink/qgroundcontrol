@@ -1,4 +1,4 @@
-target_link_libraries(QGCCore PRIVATE Qt6::Bluetooth)
+target_link_libraries(QGCCore PUBLIC Qt6::Bluetooth)
 
 qgc_add_module(
     SOURCES

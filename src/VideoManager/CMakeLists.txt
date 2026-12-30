@@ -34,7 +34,7 @@ target_sources(
 
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Recording
         ${CMAKE_CURRENT_SOURCE_DIR}/Streams

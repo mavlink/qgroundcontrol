@@ -7,7 +7,7 @@ qt_add_resources(
 )
 
 if(QGC_NO_SERIAL_LINK)
-    target_compile_definitions(QGCCore PRIVATE QGC_NO_SERIAL_LINK)
+    target_compile_definitions(QGCCore PUBLIC QGC_NO_SERIAL_LINK)
     return()
 endif()
 
@@ -24,5 +24,5 @@ qgc_add_module(
 )
 
 if(NOT ANDROID)
-    target_link_libraries(QGCCore PRIVATE Qt6::SerialPort)
+    target_link_libraries(QGCCore PUBLIC Qt6::SerialPort)
 endif()

@@ -44,9 +44,8 @@ target_link_libraries(
 # so its type registrations end up in the executable.
 target_link_libraries(
     QGCCore
-    PRIVATE
-        QGCLogManager
-        QGCLogManagerplugin
+    PUBLIC QGCLogManager
+    PRIVATE QGCLogManagerplugin
 )
 
 qgc_configure_local_targets()

@@ -190,7 +190,7 @@ qgc_add_module(
 target_include_directories(QGCCore BEFORE PRIVATE "${_ffmpeg_prefix}/include")
 target_compile_definitions(
     QGCCore
-    PRIVATE
+    PUBLIC
         QGC_FFMPEG_VIDEO
         ${_ffmpeg_header_majors}
 )

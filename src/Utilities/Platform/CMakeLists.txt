@@ -65,7 +65,9 @@ target_link_libraries(
         QGCVersion
 )
 
-target_link_libraries(QGCCore PRIVATE QGCPlatform)
+if(IOS)
+    target_link_libraries(QGCCore PRIVATE QGCPlatform)
+endif()
 
 if(COMMAND qgc_configure_local_targets)
     qgc_configure_local_targets()

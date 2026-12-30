@@ -41,5 +41,5 @@ CPMAddPackage(
     PATCHES "${_libevents_patch}"
 )
 
-target_link_libraries(QGCCore PRIVATE libevents)
-target_include_directories(QGCCore SYSTEM PRIVATE ${libevents_SOURCE_DIR}/libs/cpp)
+target_link_libraries(QGCCore PUBLIC libevents)
+target_include_directories(QGCCore SYSTEM PUBLIC ${libevents_SOURCE_DIR}/libs/cpp)

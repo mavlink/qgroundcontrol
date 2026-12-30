@@ -16,9 +16,8 @@ qgc_add_module(
 )
 target_link_libraries(
     QGCCore
-    PRIVATE
-        QGCGPSCore
-        GPSModule
+    PUBLIC QGCGPSCore
+    PRIVATE GPSModule
 )
 
 add_subdirectory(Corrections)

@@ -69,10 +69,10 @@ build-time header generator to that target when the core's moc can read its head
 of the target whose moc does. Custom builds keep CMake's dependencies because the standard build does not know their
 generators. The `CMake.AutogenGraph` test checks every project autogen step.
 
-`QGCCore` holds everything but `main()`. The application and the test program `QGCUnitTests` link it with
-`qgc_link_core()`. Test include directories and test support libraries are attached to `QGCUnitTests`, never to
-`QGCCore`, whose objects would otherwise recompile whenever a test directory is added; configure fails when `QGCCore`
-gains an include directory under `test/`.
+`qgc_link_core()` links the application and `QGCUnitTests` to the same `QGCCore` library and `QGCAppStartup` objects.
+The startup objects carry the application entry logic, QML registration and resources into both executables.
+`QGC_ENABLE_MOCKLINK` is part of the core's public interface. Keep test definitions, includes and libraries on
+the [test targets](../test/README.md#register-in-cmakeliststxt) so changes to tests leave production objects intact.
 
 `QGC_USE_MOCCACHE` (default `ON`) routes AUTOMOC through a generated `<build>/moccache-launcher`, which runs
 `tools/moccache_launcher.py` to import [`tools/moccache/`](../tools/README.md#moccache) with cached bytecode.

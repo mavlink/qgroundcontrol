@@ -386,12 +386,24 @@ qt_add_executable(
     MACOSX_BUNDLE # macOS application bundle
 )
 
-# Everything but main(), shared by the application and QGCUnitTests. Link it with qgc_link_core().
-# Static because qt_add_qml_module() accepts no object library.
+# Qt collects the core's QML metadata from its sources and does not accept an object library.
 qt_add_library(QGCCore STATIC)
+# Both executables link the startup and registration objects directly, including static initializers.
+add_library(QGCAppStartup OBJECT)
+target_link_libraries(
+    QGCAppStartup
+    PUBLIC
+        QGCCore
+        QGCPlatform
+)
+set_property(
+    TARGET QGCAppStartup
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
+)
 
 qgc_add_big_resources(
-    QGCCore qgc_fonts
+    QGCAppStartup qgc_fonts
     PREFIX "/fonts"
     BASE "${CMAKE_SOURCE_DIR}/resources/fonts"
     FILES
@@ -399,7 +411,7 @@ qgc_add_big_resources(
 )
 
 qt_add_resources(
-    QGCCore qgc_app_resources
+    QGCAppStartup qgc_app_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -411,6 +423,7 @@ include(Sanitizers)
 include(Coverage)
 
 qgc_configure_target(QGCCore)
+qgc_configure_target(QGCAppStartup)
 qgc_configure_target(${CMAKE_PROJECT_NAME})
 
 # ============================================================================
@@ -454,6 +467,8 @@ qt_add_qml_module(
         QGroundControl.GPS
     NO_PLUGIN
 )
+
+qgc_attach_qml_registration(QGCCore QGCAppStartup)
 
 if(NOT QGC_CUSTOM_BUILD)
     # List the slow generated sources early so Ninja can overlap them with the application sources.
@@ -533,7 +548,7 @@ else()
 endif()
 
 qt_add_translations(
-    QGCCore
+    QGCAppStartup
     TS_FILES
         ${TS_SOURCES}
         ${_qgc_translation_embedding}
@@ -544,7 +559,7 @@ qt_add_translations(
 
 if(_qgc_qm_files)
     qgc_add_big_resources(
-        QGCCore ${CMAKE_PROJECT_NAME}_translations
+        QGCAppStartup ${CMAKE_PROJECT_NAME}_translations
         PREFIX "/"
         BASE "${CMAKE_BINARY_DIR}"
         FILES
@@ -558,7 +573,7 @@ endif()
 qgc_set_qt_resource_alias("${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf")
 
 qt_add_resources(
-    QGCCore "qgcresources_cmake"
+    QGCAppStartup "qgcresources_cmake"
     PREFIX "/"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf"
@@ -608,6 +623,7 @@ add_library(QGCVersion STATIC)
 qgc_add_version_source(QGCVersion)
 target_include_directories(QGCVersion PUBLIC "${CMAKE_BINARY_DIR}")
 target_link_libraries(QGCCore PRIVATE QGCVersion)
+target_link_libraries(QGCAppStartup PRIVATE QGCVersion)
 
 # ============================================================================
 # Build Summary

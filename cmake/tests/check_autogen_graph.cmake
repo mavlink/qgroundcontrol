@@ -16,7 +16,7 @@ string(REGEX MATCHALL "[^\n:]+_autogen/timestamp:" _autogen_steps "${_targets}")
 list(TRANSFORM _autogen_steps REPLACE ":$" "")
 # Ninja also lists each step by absolute path.
 list(FILTER _autogen_steps EXCLUDE REGEX "^(/|[A-Za-z]:|_deps/)")
-set(_header_readers QGCCore_autogen/timestamp "${APP_TARGET}_autogen/timestamp" test/QGCUnitTests_autogen/timestamp)
+set(_header_readers QGCAppStartup_autogen/timestamp QGCCore_autogen/timestamp "${APP_TARGET}_autogen/timestamp" test/QGCUnitTests_autogen/timestamp)
 foreach(_step IN LISTS _header_readers)
     if(NOT _step IN_LIST _autogen_steps)
         message(FATAL_ERROR "Found no autogen step ${_step} in ${BUILD_DIR}")

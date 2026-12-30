@@ -70,7 +70,7 @@ qgc_require_cpm_added(mavlink)
 add_dependencies(QGCCore mavlink)
 target_include_directories(
     QGCCore
-    PRIVATE
+    PUBLIC
         ${mavlink_BINARY_DIR}/include/mavlink
         ${mavlink_BINARY_DIR}/include/mavlink/${QGC_MAVLINK_DIALECT}
 )
@@ -103,7 +103,7 @@ set_property(
     APPEND
     PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
 )
-target_include_directories(QGCCore PRIVATE "${CMAKE_BINARY_DIR}")
+target_include_directories(QGCCore PUBLIC "${CMAKE_BINARY_DIR}")
 
 # Register the QML anchor files so AUTOMOC picks up Q_NAMESPACE + Q_ENUM_NS
 set_source_files_properties(

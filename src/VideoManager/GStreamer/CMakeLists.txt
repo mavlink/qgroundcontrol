@@ -116,7 +116,7 @@ add_subdirectory(Sink/gstqgc)
 # HwBuffers' gstreamer-*-1.0 probes were the last to need the SDK's pkg-config environment.
 qgc_gst_restore_pkgconfig_env()
 
-target_link_libraries(QGCCore PRIVATE QGCGStreamer)
+target_link_libraries(QGCCore PUBLIC QGCGStreamer)
 
 # GStreamer:: facade: app-facing API + source/receiver glue. App-coupled, so it stays on the app
 # target and inherits QGCGStreamer's PUBLIC deps/defs/includes via the link above.

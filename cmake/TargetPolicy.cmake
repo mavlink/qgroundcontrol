@@ -17,7 +17,7 @@ function(qgc_add_module)
                 ${ARG_SOURCES}
         )
     endif()
-    target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(QGCCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     cmake_language(DEFER CALL qgc_configure_local_targets)
 endfunction()
 

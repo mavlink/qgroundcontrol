@@ -159,7 +159,7 @@ qt_add_resources(
         "${SDL_GAMECONTROLLERDB_PATH}"
 )
 
-target_link_libraries(QGCCore PRIVATE QGCSDL)
+target_link_libraries(QGCCore PUBLIC QGCSDL)
 
 if(ANDROID)
     set_property(

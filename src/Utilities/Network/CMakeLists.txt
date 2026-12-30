@@ -39,7 +39,7 @@ target_precompile_headers(
         <QtNetwork/QNetworkReply>
 )
 
-target_link_libraries(QGCCore PRIVATE QGCNetwork)
+target_link_libraries(QGCCore PUBLIC QGCNetwork)
 
 if(COMMAND qgc_configure_local_targets)
     qgc_configure_local_targets()

@@ -10,8 +10,8 @@ endif()
 # Windows-Specific Definitions
 # ----------------------------------------------------------------------------
 target_compile_definitions(
-    QGCCore # qgc_link_core() passes them on to the programs
-    PRIVATE
+    QGCCore
+    PUBLIC
         _USE_MATH_DEFINES # Enable M_PI and other math constants
         NOMINMAX # Prevent min/max macro conflicts
         WIN32_LEAN_AND_MEAN # Reduce Windows.h bloat
@@ -19,7 +19,7 @@ target_compile_definitions(
 )
 
 if(MSVC)
-    foreach(_target IN ITEMS QGCCore ${CMAKE_PROJECT_NAME})
+    foreach(_target IN ITEMS QGCCore QGCAppStartup ${CMAKE_PROJECT_NAME})
         target_compile_options(
             ${_target} PRIVATE
             /bigobj
