@@ -40,9 +40,16 @@ private slots:
     void _buttonActionAssignmentTest();
     void _buttonAssignmentEditorListsAssignedButtonsInOrderTest();
     void _buttonAssignmentEditorAddAssignsSelectedButtonTest();
+    void _buttonAssignmentEditorDetectSelectsPressedButtonTest();
+    void _buttonAssignmentEditorDetectTimesOutTest();
     void _buttonAssignmentEditorRowEditsApplyImmediatelyTest();
     void _buttonAssignmentEditorFollowsJoystickChangeTest();
+    void _gamepadButtonLabelsTest_data();
+    void _gamepadButtonLabelsTest();
+    void _rawJoystickButtonLabelsTest();
     void _buttonActionUnknownActionPreservedTest();
+    void _renamedButtonActionConvertedTest_data();
+    void _renamedButtonActionConvertedTest();
     // Raw joystick mode (#11017)
     void _rcTransmitterForcedRawModeTest();
     void _rawJoystickUserOverrideTest();

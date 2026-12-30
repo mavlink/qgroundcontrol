@@ -18,6 +18,11 @@ ColumnLayout {
     readonly property var _selectableActions: joystick.assignableActionTitles.filter(
         (actionTitle) => actionTitle !== joystick.buttonActionNone)
     property var _unassignedButtons: []
+    property int _detectTimeoutMsecs: 5000
+    readonly property int _newAssignment: -1 ///< Button index which stands for the Add row
+    property string _newAction
+    // The selected action can go away, for example a flight mode when the vehicle changes
+    readonly property bool _newActionValid: _selectableActions.includes(_newAction)
 
     function _actionCanRepeat(actionTitle) {
         const assignableActions = joystick.assignableActions
@@ -30,8 +35,30 @@ ColumnLayout {
         return false
     }
 
+    function _actionGroups() {
+        const groups = []
+        const assignableActions = joystick.assignableActions
+        for (let i = 0; i < assignableActions.count; i++) {
+            const assignableAction = assignableActions.get(i)
+            if (assignableAction.action === joystick.buttonActionNone) {
+                continue
+            }
+            const group = groups.find((existingGroup) => existingGroup.heading === assignableAction.group)
+            if (group) {
+                group.actions.push(assignableAction.action)
+            } else {
+                groups.push({ "heading": assignableAction.group, "actions": [assignableAction.action] })
+            }
+        }
+        return groups
+    }
+
+    function _openActionDialog(currentAction, buttonIndex) {
+        actionDialogFactory.open({ actionGroups: _actionGroups(), currentAction: currentAction, buttonIndex: buttonIndex })
+    }
+
     // Updates the rows in place rather than rebuilding the model, so the row being edited is not destroyed
-    // while its own combo box or check box is still handling the edit.
+    // while its own check box is still handling the edit.
     function _syncAssignments() {
         const buttonActions = joystick.buttonActions
         const unassignedButtons = []
@@ -40,7 +67,9 @@ ColumnLayout {
             const rowIsForButton = row < assignedButtonModel.count
                                    && assignedButtonModel.get(row).buttonIndex === buttonIndex
             if (buttonActions[buttonIndex] === joystick.buttonActionNone) {
-                unassignedButtons.push(buttonIndex)
+                if (joystick.hasButton(buttonIndex)) {
+                    unassignedButtons.push(buttonIndex)
+                }
                 if (rowIsForButton) {
                     assignedButtonModel.remove(row)
                 }
@@ -48,6 +77,7 @@ ColumnLayout {
             }
             const assignment = {
                 "buttonIndex": buttonIndex,
+                "buttonLabel": joystick.buttonLabelForType(buttonIndex),
                 "buttonAction": buttonActions[buttonIndex],
                 "repeat": joystick.getButtonRepeat(buttonIndex)
             }
@@ -62,15 +92,45 @@ ColumnLayout {
         if (assignedButtonModel.count > row) {
             assignedButtonModel.remove(row, assignedButtonModel.count - row)
         }
+        // The combo goes back to its first entry when its list changes
+        const pickedButton = _unassignedButtons[newButtonCombo.currentIndex]
         _unassignedButtons = unassignedButtons
+        const pickedIndex = unassignedButtons.indexOf(pickedButton)
+        if (pickedIndex >= 0) {
+            newButtonCombo.currentIndex = pickedIndex
+        }
     }
 
     spacing: ScreenTools.defaultFontPixelHeight / 2
 
-    onJoystickChanged: _syncAssignments()
+    onJoystickChanged: {
+        detectButton.checked = false
+        _syncAssignments()
+    }
 
     ListModel {
         id: assignedButtonModel
+    }
+
+    QGCPopupDialogFactory {
+        id: actionDialogFactory
+        dialogComponent: actionDialogComponent
+    }
+
+    Component {
+        id: actionDialogComponent
+
+        JoystickActionDialog {
+            property int buttonIndex
+
+            onActionSelected: (action) => {
+                if (buttonIndex === root._newAssignment) {
+                    root._newAction = action
+                } else {
+                    root.joystick.setButtonAction(buttonIndex, action)
+                }
+            }
+        }
     }
 
     QGCLabel {
@@ -82,31 +142,41 @@ ColumnLayout {
     RowLayout {
         spacing: ScreenTools.defaultFontPixelWidth
 
-        QGCLabel {
-            text: qsTr("Button")
+        QGCButton {
+            id: detectButton
+            objectName: "joystickButtons_detectButton"
+            text: qsTr("Detect")
+            checkable: true
+
+            Timer {
+                interval: root._detectTimeoutMsecs
+                running: detectButton.checked
+                onTriggered: detectButton.checked = false
+            }
         }
 
         QGCComboBox {
             id: newButtonCombo
             objectName: "joystickButtons_newButtonCombo"
-            model: root._unassignedButtons
+            model: root._unassignedButtons.map((buttonIndex) => root.joystick.buttonLabelForType(buttonIndex))
+            sizeToContents: true
         }
 
-        QGCComboBox {
-            id: newActionCombo
-            objectName: "joystickButtons_newActionCombo"
-            model: root._selectableActions
-            sizeToContents: true
+        QGCButton {
+            objectName: "joystickButtons_newActionButton"
+            text: root._newActionValid ? root._newAction : qsTr("Select Action...")
+
+            onClicked: root._openActionDialog(root._newAction, root._newAssignment)
         }
 
         QGCButton {
             objectName: "joystickButtons_addButton"
             text: qsTr("Add")
-            enabled: newButtonCombo.currentIndex >= 0 && newActionCombo.currentIndex >= 0
+            enabled: newButtonCombo.currentIndex >= 0 && root._newActionValid
 
             onClicked: {
                 const buttonIndex = root._unassignedButtons[newButtonCombo.currentIndex]
-                root.joystick.setButtonAction(buttonIndex, newActionCombo.currentText)
+                root.joystick.setButtonAction(buttonIndex, root._newAction)
             }
         }
     }
@@ -123,6 +193,7 @@ ColumnLayout {
             id: assignmentRow
 
             required property int buttonIndex
+            required property string buttonLabel
             required property string buttonAction
             required property bool repeat
 
@@ -141,18 +212,16 @@ ColumnLayout {
             }
 
             QGCLabel {
-                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
-                horizontalAlignment: Text.AlignRight
-                text: assignmentRow.buttonIndex
+                Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 18)
+                text: assignmentRow.buttonLabel
             }
 
-            QGCComboBox {
-                objectName: "joystickButtons_actionCombo"
-                model: root._selectableActions
-                currentIndex: root._selectableActions.indexOf(assignmentRow.buttonAction)
-                sizeToContents: true
+            QGCButton {
+                objectName: "joystickButtons_actionButton"
+                Layout.preferredWidth: Math.max(implicitWidth, ScreenTools.defaultFontPixelWidth * 28)
+                text: assignmentRow.buttonAction
 
-                onActivated: (index) => { root.joystick.setButtonAction(assignmentRow.buttonIndex, textAt(index)) }
+                onClicked: root._openActionDialog(assignmentRow.buttonAction, assignmentRow.buttonIndex)
             }
 
             QGCCheckBox {
@@ -174,6 +243,18 @@ ColumnLayout {
 
         function onButtonActionsChanged() {
             root._syncAssignments()
+        }
+
+        function onRawButtonPressedChanged(index, pressed) {
+            if (!detectButton.checked || !pressed) {
+                return
+            }
+            // Keep waiting on buttons which can't be added: already assigned, or a duplicate of another button
+            const comboIndex = root._unassignedButtons.indexOf(index)
+            if (comboIndex >= 0) {
+                newButtonCombo.currentIndex = comboIndex
+                detectButton.checked = false
+            }
         }
     }
 

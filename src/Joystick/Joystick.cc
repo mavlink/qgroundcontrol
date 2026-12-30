@@ -67,10 +67,11 @@ AssignedButtonAction::AssignedButtonAction(const QString& actionName_, bool repe
     qCDebug(JoystickVerboseLog) << this;
 }
 
-AvailableButtonAction::AvailableButtonAction(const QString& actionName_, std::function<void()> onDown_, std::function<void()> onUp_, std::function<void()> onRepeat_,
-                                             QObject* parent)
+AvailableButtonAction::AvailableButtonAction(const QString& actionName_, const QString& group_, std::function<void()> onDown_, std::function<void()> onUp_,
+                                             std::function<void()> onRepeat_, QObject* parent)
     : QObject(parent)
     , _actionName(actionName_)
+    , _group(group_)
     , _onDown(std::move(onDown_))
     , _onRepeat(std::move(onRepeat_))
     , _onUp(std::move(onUp_))
@@ -202,6 +203,12 @@ void Joystick::_loadButtonSettings()
 {
     const QString actionNameKey = QString::fromLatin1(kButtonActionNameKey);
     const QString repeatKey = QString::fromLatin1(kButtonRepeatKey);
+    // Assignments are stored by action name, so ones saved before an action was renamed need converting
+    const QHash<QString, QString> renamedActions = {
+        {QStringLiteral("Gimbal Center"), _buttonActionGimbalLookForward},
+        {QStringLiteral("Gimbal Yaw Lock"), _buttonActionGimbalHoldHeading},
+        {QStringLiteral("Gimbal Yaw Follow"), _buttonActionGimbalFollowVehicle},
+    };
 
     QSettings buttonSettings;
     buttonSettings.beginGroup(_joystickSettings.settingsGroup());
@@ -218,7 +225,11 @@ void Joystick::_loadButtonSettings()
             }
 
             buttonSettings.beginGroup(QString::number(buttonIndex));
-            const QString actionName = buttonSettings.value(actionNameKey).toString();
+            QString actionName = buttonSettings.value(actionNameKey).toString();
+            if (const auto renamed = renamedActions.constFind(actionName); renamed != renamedActions.constEnd()) {
+                actionName = *renamed;
+                buttonSettings.setValue(actionNameKey, actionName);
+            }
             const bool repeat = buttonSettings.value(repeatKey, false).toBool();
             buttonSettings.endGroup();
 
@@ -1654,7 +1665,7 @@ void Joystick::_addAvailableButtonActionIfMissing(const QString& action)
 
     // No onDown handler: _executeButtonAction() falls through to flight mode / MAVLink
     // dispatch at button press time.
-    _availableButtonActions->append(new AvailableButtonAction(action, nullptr));
+    _availableButtonActions->append(new AvailableButtonAction(action, tr("Other"), nullptr));
     _availableActionTitles << action;
     emit assignableActionsChanged();
 }
@@ -1666,52 +1677,62 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle* vehicle)
     }
     _availableActionTitles.clear();
 
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNone, nullptr));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionArm, [this]() { _requestArmed(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionDisarm, [this]() { emit setArmed(false); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleArm, [this]() { _requestArmed(!_pollingVehicle->armed()); }));
+    const QString armingGroup = tr("Arming & Safety");
+    const QString vtolGroup = tr("VTOL");
+    const QString cameraGroup = tr("Camera");
+    const QString videoGroup = tr("Video");
+    const QString gimbalGroup = tr("Gimbal");
+    const QString gripperGroup = tr("Gripper");
+    const QString landingGearGroup = tr("Landing Gear");
+
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNone, QString(), nullptr));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionArm, armingGroup, [this]() { _requestArmed(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionDisarm, armingGroup, [this]() { emit setArmed(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleArm, armingGroup, [this]() { _requestArmed(!_pollingVehicle->armed()); }));
     if (vehicle) {
         const QStringList list = vehicle->flightModes();
         for (const QString& mode : list) {
-            _availableButtonActions->append(new AvailableButtonAction(mode, nullptr));
+            _availableButtonActions->append(new AvailableButtonAction(mode, tr("Flight Modes"), nullptr));
         }
     }
 
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLFixedWing, [this]() { emit setVtolInFwdFlight(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLMultiRotor, [this]() { emit setVtolInFwdFlight(false); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomIn, [this]() { emit startContinuousZoom(1); }, [this]() { emit stopContinuousZoom(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionContinuousZoomOut, [this]() { emit startContinuousZoom(-1); }, [this]() { emit stopContinuousZoom(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomIn, [this]() { emit stepZoom(1); }, nullptr, [this]() { emit stepZoom(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomOut, [this]() { emit stepZoom(-1); }, nullptr, [this]() { emit stepZoom(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLFixedWing, vtolGroup, [this]() { emit setVtolInFwdFlight(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionVTOLMultiRotor, vtolGroup, [this]() { emit setVtolInFwdFlight(false); }));
     _availableButtonActions->append(
-        new AvailableButtonAction(_buttonActionContinuousFocusIn, [this]() { emit startContinuousFocus(1); }, [this]() { emit stopContinuousFocus(); }));
+        new AvailableButtonAction(_buttonActionContinuousZoomIn, cameraGroup, [this]() { emit startContinuousZoom(1); }, [this]() { emit stopContinuousZoom(); }));
     _availableButtonActions->append(
-        new AvailableButtonAction(_buttonActionContinuousFocusOut, [this]() { emit startContinuousFocus(-1); }, [this]() { emit stopContinuousFocus(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusIn, [this]() { emit stepFocus(1); }, nullptr, [this]() { emit stepFocus(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusOut, [this]() { emit stepFocus(-1); }, nullptr, [this]() { emit stepFocus(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextStream, [this]() { emit stepStream(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousStream, [this]() { emit stepStream(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextCamera, [this]() { emit stepCamera(1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousCamera, [this]() { emit stepCamera(-1); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionTriggerCamera, [this]() { emit triggerCamera(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStartVideoRecord, [this]() { emit startVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStopVideoRecord, [this]() { emit stopVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleVideoRecord, [this]() { emit toggleVideoRecord(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalDown, [this]() { emit gimbalPitchStart(-1); }, [this]() { emit gimbalPitchStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalUp, [this]() { emit gimbalPitchStart(1); }, [this]() { emit gimbalPitchStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalLeft, [this]() { emit gimbalYawStart(-1); }, [this]() { emit gimbalYawStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalRight, [this]() { emit gimbalYawStart(1); }, [this]() { emit gimbalYawStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalCenter, [this]() { emit centerGimbal(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawLock, [this]() { emit gimbalYawLock(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalYawFollow, [this]() { emit gimbalYawLock(false); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionEmergencyStop, [this]() { emit emergencyStop(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperGrab, [this]() { emit gripperAction(GRIPPER_ACTION_GRAB); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperRelease, [this]() { emit gripperAction(GRIPPER_ACTION_RELEASE); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperHold, [this]() { emit gripperAction(GRIPPER_ACTION_HOLD); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearDeploy, [this]() { emit landingGearDeploy(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearRetract, [this]() { emit landingGearRetract(); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockEnable, [this]() { emit motorInterlock(true); }));
-    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockDisable, [this]() { emit motorInterlock(false); }));
+        new AvailableButtonAction(_buttonActionContinuousZoomOut, cameraGroup, [this]() { emit startContinuousZoom(-1); }, [this]() { emit stopContinuousZoom(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomIn, cameraGroup, [this]() { emit stepZoom(1); }, nullptr, [this]() { emit stepZoom(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepZoomOut, cameraGroup, [this]() { emit stepZoom(-1); }, nullptr, [this]() { emit stepZoom(-1); }));
+    _availableButtonActions->append(
+        new AvailableButtonAction(_buttonActionContinuousFocusIn, cameraGroup, [this]() { emit startContinuousFocus(1); }, [this]() { emit stopContinuousFocus(); }));
+    _availableButtonActions->append(
+        new AvailableButtonAction(_buttonActionContinuousFocusOut, cameraGroup, [this]() { emit startContinuousFocus(-1); }, [this]() { emit stopContinuousFocus(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusIn, cameraGroup, [this]() { emit stepFocus(1); }, nullptr, [this]() { emit stepFocus(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStepFocusOut, cameraGroup, [this]() { emit stepFocus(-1); }, nullptr, [this]() { emit stepFocus(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextStream, videoGroup, [this]() { emit stepStream(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousStream, videoGroup, [this]() { emit stepStream(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionNextCamera, cameraGroup, [this]() { emit stepCamera(1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionPreviousCamera, cameraGroup, [this]() { emit stepCamera(-1); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionTriggerCamera, cameraGroup, [this]() { emit triggerCamera(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStartVideoRecord, videoGroup, [this]() { emit startVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionStopVideoRecord, videoGroup, [this]() { emit stopVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionToggleVideoRecord, videoGroup, [this]() { emit toggleVideoRecord(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalDown, gimbalGroup, [this]() { emit gimbalPitchStart(-1); }, [this]() { emit gimbalPitchStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalUp, gimbalGroup, [this]() { emit gimbalPitchStart(1); }, [this]() { emit gimbalPitchStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalLeft, gimbalGroup, [this]() { emit gimbalYawStart(-1); }, [this]() { emit gimbalYawStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalRight, gimbalGroup, [this]() { emit gimbalYawStart(1); }, [this]() { emit gimbalYawStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalLookForward, gimbalGroup, [this]() { emit centerGimbal(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalHoldHeading, gimbalGroup, [this]() { emit gimbalYawLock(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGimbalFollowVehicle, gimbalGroup, [this]() { emit gimbalYawLock(false); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionEmergencyStop, armingGroup, [this]() { emit emergencyStop(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperGrab, gripperGroup, [this]() { emit gripperAction(GRIPPER_ACTION_GRAB); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperRelease, gripperGroup, [this]() { emit gripperAction(GRIPPER_ACTION_RELEASE); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionGripperHold, gripperGroup, [this]() { emit gripperAction(GRIPPER_ACTION_HOLD); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearDeploy, landingGearGroup, [this]() { emit landingGearDeploy(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionLandingGearRetract, landingGearGroup, [this]() { emit landingGearRetract(); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockEnable, armingGroup, [this]() { emit motorInterlock(true); }));
+    _availableButtonActions->append(new AvailableButtonAction(_buttonActionMotorInterlockDisable, armingGroup, [this]() { emit motorInterlock(false); }));
 
     const auto customActions = QGCCorePlugin::instance()->joystickActions();
     for (const auto& action : customActions) {
@@ -1719,12 +1740,12 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle* vehicle)
         // A non-null onRepeat makes canRepeat() return true, preserving the UI toggle,
         // but custom plugin repeat dispatch is not supported (unknownAction carries no event type).
         std::function<void()> repeatFn = action.canRepeat ? std::function<void()>([] {}) : nullptr;
-        _availableButtonActions->append(new AvailableButtonAction(action.name, nullptr, nullptr, repeatFn));
+        _availableButtonActions->append(new AvailableButtonAction(action.name, tr("Custom"), nullptr, nullptr, repeatFn));
     }
 
     for (int i = 0; i < _mavlinkActionManager->actions()->count(); i++) {
         const MavlinkAction* const mavlinkAction = _mavlinkActionManager->actions()->value<const MavlinkAction*>(i);
-        _availableButtonActions->append(new AvailableButtonAction(mavlinkAction->label(), nullptr));
+        _availableButtonActions->append(new AvailableButtonAction(mavlinkAction->label(), tr("MAVLink Actions"), nullptr));
     }
 
     // Always include actions currently assigned to buttons even if they are not otherwise
@@ -1734,7 +1755,7 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle* vehicle)
     for (int buttonIndex = 0; buttonIndex < _assignedButtonActions.count(); buttonIndex++) {
         const AssignedButtonAction* const assigned = _assignedButtonActions[buttonIndex];
         if (assigned && (_findAvailableButtonActionIndex(assigned->actionName) == -1)) {
-            _availableButtonActions->append(new AvailableButtonAction(assigned->actionName, nullptr));
+            _availableButtonActions->append(new AvailableButtonAction(assigned->actionName, tr("Other"), nullptr));
         }
     }
 

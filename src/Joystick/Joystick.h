@@ -35,14 +35,16 @@ class AvailableButtonAction : public QObject
 
     // clang-format off
     Q_PROPERTY(QString action    READ action    CONSTANT)
+    Q_PROPERTY(QString group     READ group     CONSTANT)   ///< Translated heading to list the action under
     Q_PROPERTY(bool    canRepeat READ canRepeat CONSTANT)
     // clang-format on
 
 public:
-    AvailableButtonAction(const QString& actionName, std::function<void()> onDown, std::function<void()> onUp = nullptr, std::function<void()> onRepeat = nullptr,
-                          QObject* parent = nullptr);
+    AvailableButtonAction(const QString& actionName, const QString& group, std::function<void()> onDown, std::function<void()> onUp = nullptr,
+                          std::function<void()> onRepeat = nullptr, QObject* parent = nullptr);
 
     const QString& action() const { return _actionName; }
+    const QString& group() const { return _group; }
     bool canRepeat() const { return bool(_onRepeat); }
     const std::function<void()>& onDown() const { return _onDown; }
     const std::function<void()>& onRepeat() const { return _onRepeat; }
@@ -50,6 +52,7 @@ public:
 
 private:
     const QString _actionName;
+    const QString _group;
     const std::function<void()> _onDown;
     const std::function<void()> _onRepeat;
     const std::function<void()> _onUp;
@@ -284,11 +287,6 @@ public:
         Q_UNUSED(axis);
         return QString();
     }
-    Q_INVOKABLE virtual QString buttonLabel(int button) const
-    {
-        Q_UNUSED(button);
-        return QString();
-    }
     Q_INVOKABLE virtual QString getMapping() const { return QString(); }
     Q_INVOKABLE virtual bool addMapping(const QString& mapping)
     {
@@ -355,6 +353,8 @@ public:
     }
 
     // Capability queries
+    /// Whether to offer the button to the user: false for buttons the device lacks and for hat
+    /// directions which are already reported as a gamepad button
     Q_INVOKABLE virtual bool hasButton(int button) const
     {
         Q_UNUSED(button);
@@ -369,7 +369,7 @@ public:
     // Real gamepad type (actual hardware vs mapped type)
     Q_INVOKABLE virtual QString realGamepadType() const { return QString(); }
 
-    // Type-specific button labels (shows correct names for controller type, e.g., "Cross" vs "A")
+    /// Name of the button as printed on the controller type, e.g. "Cross" vs "A". Hat directions are included.
     Q_INVOKABLE virtual QString buttonLabelForType(int button) const
     {
         Q_UNUSED(button);
@@ -678,9 +678,9 @@ private:
     static constexpr const char* _buttonActionGimbalUp = QT_TR_NOOP("Gimbal Up");
     static constexpr const char* _buttonActionGimbalLeft = QT_TR_NOOP("Gimbal Left");
     static constexpr const char* _buttonActionGimbalRight = QT_TR_NOOP("Gimbal Right");
-    static constexpr const char* _buttonActionGimbalCenter = QT_TR_NOOP("Gimbal Center");
-    static constexpr const char* _buttonActionGimbalYawLock = QT_TR_NOOP("Gimbal Yaw Lock");
-    static constexpr const char* _buttonActionGimbalYawFollow = QT_TR_NOOP("Gimbal Yaw Follow");
+    static constexpr const char* _buttonActionGimbalLookForward = QT_TR_NOOP("Gimbal Look Forward");
+    static constexpr const char* _buttonActionGimbalHoldHeading = QT_TR_NOOP("Gimbal Hold Heading");
+    static constexpr const char* _buttonActionGimbalFollowVehicle = QT_TR_NOOP("Gimbal Follow Vehicle");
     static constexpr const char* _buttonActionEmergencyStop = QT_TR_NOOP("Emergency Stop");
     static constexpr const char* _buttonActionGripperGrab = QT_TR_NOOP("Gripper Grab");
     static constexpr const char* _buttonActionGripperRelease = QT_TR_NOOP("Gripper Release");

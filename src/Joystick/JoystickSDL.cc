@@ -22,6 +22,9 @@
 
 QGC_LOGGING_CATEGORY(JoystickSDLLog, "Joystick.JoystickSDL")
 
+/// SDL masks in the order the hat directions are exposed as buttons
+static constexpr std::array<uint8_t, 4> kHatButtonMasks = {SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT};
+
 /// Discovery cache - the last discover()'s joysticks. Only the main thread changes it; shutdown() empties it.
 /// The mutex guards the map alone, for the copy discover() returns off the main thread. Lock order: the SDL
 /// joystick lock, if held, comes first, and nothing that can block or re-enter runs under the mutex (only a
@@ -348,6 +351,7 @@ QMap<QString, Joystick*> JoystickSDL::discover()
 
         QList<int> gamepadAxes;
         QSet<int> joyAxesMappedToGamepad;
+        GamepadButtonLayout buttonLayout;
 
         const bool rawJoystickMode = _effectiveRawJoystickMode(name, instanceId);
         if (rawJoystickMode) {
@@ -403,6 +407,8 @@ QMap<QString, Joystick*> JoystickSDL::discover()
                 qCWarning(JoystickSDLLog) << "Failed to get bindings for" << name << "error:" << SDL_GetError();
             }
 
+            buttonLayout = _readButtonLayout(tmpGamepad);
+
             SDL_CloseGamepad(tmpGamepad);
         }
 
@@ -431,7 +437,9 @@ QMap<QString, Joystick*> JoystickSDL::discover()
         qCDebug(JoystickSDLLog) << "Creating JoystickSDL for" << name << "jid:" << jid << "rawAxisCount:" << axisCount << "gamepadAxes (QGC axis 0..):" << gamepadAxisNames
                                 << "nonGamepadAxes (raw, appended after):" << nonGamepadAxes;
 
-        current[name] = new JoystickSDL(name, gamepadAxes, nonGamepadAxes, qMax(0, buttonCount), qMax(0, hatCount), instanceId, rawJoystickMode);
+        auto* const joystick = new JoystickSDL(name, gamepadAxes, nonGamepadAxes, qMax(0, buttonCount), qMax(0, hatCount), instanceId, rawJoystickMode);
+        joystick->_buttonLayout = buttonLayout;
+        current[name] = joystick;
     }
 
     SDL_free(ids);
@@ -623,13 +631,11 @@ int JoystickSDL::_getAxisValue(int idx) const
 
 bool JoystickSDL::_getHat(int hat, int idx) const
 {
-    static constexpr std::array<uint8_t, 4> hatButtons = {SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT};
-
-    if (idx < 0 || static_cast<size_t>(idx) >= hatButtons.size()) {
+    if (idx < 0 || static_cast<size_t>(idx) >= kHatButtonMasks.size()) {
         return false;
     }
 
-    return ((SDL_GetJoystickHat(_sdlJoystick, hat) & hatButtons[idx]) != 0);
+    return ((SDL_GetJoystickHat(_sdlJoystick, hat) & kHatButtonMasks[idx]) != 0);
 }
 
 //-----------------------------------------------------------------------------
@@ -944,17 +950,6 @@ QString JoystickSDL::axisLabel(int axis) const
     return tr("Axis %1").arg(axis);
 }
 
-QString JoystickSDL::buttonLabel(int button) const
-{
-    if (_sdlGamepad && button >= 0 && button < SDL_GAMEPAD_BUTTON_COUNT) {
-        const char* label = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button));
-        if (label) {
-            return QString::fromUtf8(label);
-        }
-    }
-    return tr("Button %1").arg(button);
-}
-
 //-----------------------------------------------------------------------------
 // Mapping Management
 //-----------------------------------------------------------------------------
@@ -1208,13 +1203,18 @@ QVariantMap JoystickSDL::getBall(int ball) const
 
 bool JoystickSDL::hasButton(int button) const
 {
-    if (_sdlGamepad && button >= 0 && button < SDL_GAMEPAD_BUTTON_COUNT) {
-        return SDL_GamepadHasButton(_sdlGamepad, static_cast<SDL_GamepadButton>(button));
+    if ((button < 0) || (button >= buttonCount())) {
+        return false;
     }
-    if (_sdlJoystick && button >= 0 && button < SDL_GetNumJoystickButtons(_sdlJoystick)) {
-        return true;
+    if (button >= _buttonCount) {
+        const int boundButton = _buttonLayout.hatButtonBindings.value(button - _buttonCount, SDL_GAMEPAD_BUTTON_INVALID);
+        // Gamepad buttons past the raw button count are never polled, so there the hat is the only source
+        return (boundButton == SDL_GAMEPAD_BUTTON_INVALID) || (boundButton >= _buttonCount);
     }
-    return false;
+    if (!_buttonLayout.buttons.isEmpty() && (button < SDL_GAMEPAD_BUTTON_COUNT)) {
+        return _buttonLayout.buttons.contains(button);
+    }
+    return true;
 }
 
 bool JoystickSDL::hasAxis(int axis) const
@@ -1245,33 +1245,141 @@ QString JoystickSDL::realGamepadType() const
 // Type-Specific Labels
 //-----------------------------------------------------------------------------
 
-QString JoystickSDL::buttonLabelForType(int button) const
+JoystickSDL::GamepadButtonLayout JoystickSDL::_readButtonLayout(SDL_Gamepad* gamepad)
 {
-    if (_sdlGamepad && button >= 0 && button < SDL_GAMEPAD_BUTTON_COUNT) {
-        SDL_GamepadType type = SDL_GetGamepadType(_sdlGamepad);
-        SDL_GamepadButtonLabel label = SDL_GetGamepadButtonLabelForType(type, static_cast<SDL_GamepadButton>(button));
-        switch (label) {
-        case SDL_GAMEPAD_BUTTON_LABEL_A:
-            return QStringLiteral("A");
-        case SDL_GAMEPAD_BUTTON_LABEL_B:
-            return QStringLiteral("B");
-        case SDL_GAMEPAD_BUTTON_LABEL_X:
-            return QStringLiteral("X");
-        case SDL_GAMEPAD_BUTTON_LABEL_Y:
-            return QStringLiteral("Y");
-        case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
-            return QStringLiteral("Cross");
-        case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
-            return QStringLiteral("Circle");
-        case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:
-            return QStringLiteral("Square");
-        case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
-            return QStringLiteral("Triangle");
-        default:
-            break;
+    GamepadButtonLayout layout;
+    layout.type = SDL_GetGamepadType(gamepad);
+    for (int button = 0; button < SDL_GAMEPAD_BUTTON_COUNT; button++) {
+        if (SDL_GamepadHasButton(gamepad, static_cast<SDL_GamepadButton>(button))) {
+            layout.buttons.insert(button);
         }
     }
-    return buttonLabel(button);
+
+    int bindingCount = 0;
+    SDL_GamepadBinding** const bindings = SDL_GetGamepadBindings(gamepad, &bindingCount);
+    if (!bindings) {
+        return layout;
+    }
+    for (int i = 0; i < bindingCount; i++) {
+        const SDL_GamepadBinding* const binding = bindings[i];
+        if (!binding || (binding->input_type != SDL_GAMEPAD_BINDTYPE_HAT) || (binding->output_type != SDL_GAMEPAD_BINDTYPE_BUTTON)) {
+            continue;
+        }
+        for (size_t direction = 0; direction < kHatButtonMasks.size(); direction++) {
+            if (binding->input.hat.hat_mask == kHatButtonMasks[direction]) {
+                const int hatButton = (binding->input.hat.hat * static_cast<int>(kHatButtonMasks.size())) + static_cast<int>(direction);
+                layout.hatButtonBindings.insert(hatButton, binding->output.button);
+            }
+        }
+    }
+    SDL_free(bindings);
+
+    return layout;
+}
+
+QString JoystickSDL::_gamepadButtonLabel(int type, int button)
+{
+    const auto gamepadType = static_cast<SDL_GamepadType>(type);
+    const auto gamepadButton = static_cast<SDL_GamepadButton>(button);
+
+    switch (SDL_GetGamepadButtonLabelForType(gamepadType, gamepadButton)) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A:
+        return QStringLiteral("A");
+    case SDL_GAMEPAD_BUTTON_LABEL_B:
+        return QStringLiteral("B");
+    case SDL_GAMEPAD_BUTTON_LABEL_X:
+        return QStringLiteral("X");
+    case SDL_GAMEPAD_BUTTON_LABEL_Y:
+        return QStringLiteral("Y");
+    case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
+        return tr("Cross");
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
+        return tr("Circle");
+    case SDL_GAMEPAD_BUTTON_LABEL_SQUARE:
+        return tr("Square");
+    case SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE:
+        return tr("Triangle");
+    default:
+        break;
+    }
+
+    // SDL only names the face buttons
+    const bool isPS3 = gamepadType == SDL_GAMEPAD_TYPE_PS3;
+    const bool isPS5 = gamepadType == SDL_GAMEPAD_TYPE_PS5;
+    const bool isPlayStation = isPS3 || isPS5 || (gamepadType == SDL_GAMEPAD_TYPE_PS4);
+    const bool isXboxOne = gamepadType == SDL_GAMEPAD_TYPE_XBOXONE;
+    const bool isXbox = isXboxOne || (gamepadType == SDL_GAMEPAD_TYPE_XBOX360);
+
+    switch (gamepadButton) {
+    case SDL_GAMEPAD_BUTTON_BACK:
+        if (isPlayStation) {
+            return isPS3 ? QStringLiteral("Select") : (isPS5 ? QStringLiteral("Create") : QStringLiteral("Share"));
+        }
+        return isXboxOne ? QStringLiteral("View") : tr("Back");
+    case SDL_GAMEPAD_BUTTON_GUIDE:
+        return isPlayStation ? QStringLiteral("PS") : (isXbox ? QStringLiteral("Xbox") : tr("Guide"));
+    case SDL_GAMEPAD_BUTTON_START:
+        if (isPlayStation && !isPS3) {
+            return QStringLiteral("Options");
+        }
+        return isXboxOne ? QStringLiteral("Menu") : tr("Start");
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK:
+        return isPlayStation ? QStringLiteral("L3") : (isXbox ? QStringLiteral("LS") : tr("Left Stick"));
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
+        return isPlayStation ? QStringLiteral("R3") : (isXbox ? QStringLiteral("RS") : tr("Right Stick"));
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
+        return isPlayStation ? QStringLiteral("L1") : (isXbox ? QStringLiteral("LB") : tr("Left Shoulder"));
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
+        return isPlayStation ? QStringLiteral("R1") : (isXbox ? QStringLiteral("RB") : tr("Right Shoulder"));
+    case SDL_GAMEPAD_BUTTON_DPAD_UP:
+        return tr("D-pad Up");
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+        return tr("D-pad Down");
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+        return tr("D-pad Left");
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+        return tr("D-pad Right");
+    case SDL_GAMEPAD_BUTTON_MISC1:
+        return isPS5 ? tr("Mic") : (isXboxOne ? QStringLiteral("Share") : tr("Misc %1").arg(1));
+    case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1:
+        return tr("Right Paddle %1").arg(1);
+    case SDL_GAMEPAD_BUTTON_LEFT_PADDLE1:
+        return tr("Left Paddle %1").arg(1);
+    case SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2:
+        return tr("Right Paddle %1").arg(2);
+    case SDL_GAMEPAD_BUTTON_LEFT_PADDLE2:
+        return tr("Left Paddle %1").arg(2);
+    case SDL_GAMEPAD_BUTTON_TOUCHPAD:
+        return tr("Touchpad");
+    case SDL_GAMEPAD_BUTTON_MISC2:
+    case SDL_GAMEPAD_BUTTON_MISC3:
+    case SDL_GAMEPAD_BUTTON_MISC4:
+    case SDL_GAMEPAD_BUTTON_MISC5:
+    case SDL_GAMEPAD_BUTTON_MISC6:
+        return tr("Misc %1").arg(button - SDL_GAMEPAD_BUTTON_MISC2 + 2);
+    default:
+        return tr("Button %1").arg(button);
+    }
+}
+
+QString JoystickSDL::buttonLabelForType(int button) const
+{
+    if ((button >= _buttonCount) && (button < buttonCount())) {
+        const int hatButton = button - _buttonCount;
+        const auto binding = _buttonLayout.hatButtonBindings.constFind(hatButton);
+        if (binding != _buttonLayout.hatButtonBindings.constEnd()) {
+            const QString label = _gamepadButtonLabel(_buttonLayout.type, *binding);
+            return hasButton(button) ? label : tr("%1 (hat)").arg(label);
+        }
+
+        const std::array<QString, kHatButtonMasks.size()> directions = {tr("Up"), tr("Down"), tr("Left"), tr("Right")};
+        const int directionCount = static_cast<int>(directions.size());
+        return tr("Hat %1 %2").arg(hatButton / directionCount + 1).arg(directions[hatButton % directionCount]);
+    }
+    if (_buttonLayout.buttons.contains(button)) {
+        return _gamepadButtonLabel(_buttonLayout.type, button);
+    }
+    return tr("Button %1").arg(button);
 }
 
 //-----------------------------------------------------------------------------

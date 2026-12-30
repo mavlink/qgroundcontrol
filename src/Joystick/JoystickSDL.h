@@ -2,6 +2,8 @@
 
 #include <atomic>
 
+#include <QtCore/QMap>
+#include <QtCore/QSet>
 #include <QtGui/QVector3D>
 
 #include "Joystick.h"
@@ -75,7 +77,6 @@ public:
 
     // Control labels
     QString axisLabel(int axis) const override;
-    QString buttonLabel(int button) const override;
 
     // Mapping management
     QString getMapping() const override;
@@ -152,6 +153,17 @@ public:
     static QMap<QString, Joystick*> discover();
 
 private:
+    /// Captured at discovery so that button names don't depend on the device being open
+    struct GamepadButtonLayout
+    {
+        int type = 0;                      ///< SDL_GamepadType
+        QSet<int> buttons;                 ///< SDL_GamepadButtons the device has
+        QMap<int, int> hatButtonBindings;  ///< Hat button (4 * hat + direction) to the SDL_GamepadButton it drives
+    };
+
+    static GamepadButtonLayout _readButtonLayout(SDL_Gamepad* gamepad);
+    static QString _gamepadButtonLabel(int type, int button);
+
     [[nodiscard]] bool _open() final;
     void _close() final;
     bool _update() final;
@@ -175,6 +187,7 @@ private:
     QList<int> _nonGamepadAxes;
     int _instanceId = -1;
     bool _rawJoystickMode = false;
+    GamepadButtonLayout _buttonLayout;
 
     SDL_Joystick* _sdlJoystick = nullptr;
     SDL_Gamepad* _sdlGamepad = nullptr;

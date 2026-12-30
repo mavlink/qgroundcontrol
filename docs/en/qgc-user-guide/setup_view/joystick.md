@@ -45,9 +45,11 @@ To configure a joystick:
     On some controllers the calibration process does not work because of incorrect channel mappings. You can follow [supported joysticks section](#supported-joysticks) for more information.
     :::
 
-1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the Axis/Button monitor in the **General** tab.
-1. In the **Buttons** tab, select a button number and the flight mode/vehicle function it should activate, then select **Add**.
-   Assigned buttons are listed by button number: change the action directly in the list, or select the trash can icon to remove the assignment.
+1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the channel and button monitor next to the **Buttons** and **Settings** tabs.
+1. In the **Buttons** tab, select a button, choose the flight mode/vehicle function it should activate with **Select Action...**, then select **Add**.
+   To pick the button by pressing it, select **Detect** first and then press the button on the controller.
+   Buttons are named as on the controller (for example **Cross** or **L1**) when it is recognized as a gamepad, and numbered otherwise.
+   Select the action of an assigned button to change it, or select the trash can icon to remove the assignment.
 
 ## Advanced Options
 
