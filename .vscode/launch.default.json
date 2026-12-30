@@ -63,9 +63,9 @@
       "cwd": "${workspaceFolder}",
       "environment": [],
       "externalConsole": false,
-      "name": "Run Unit Tests (Debug)",
+      "name": "Run Unit Tests",
       "preLaunchTask": "CMake: Build Tests",
-      "program": "${workspaceFolder}/build/Debug/QGCUnitTests",
+      "program": "${input:unitTestProgram}",
       "request": "launch",
       "setupCommands": [
         {
@@ -87,7 +87,7 @@
       "externalConsole": false,
       "name": "Debug Specific Test",
       "preLaunchTask": "CMake: Build Tests",
-      "program": "${workspaceFolder}/build/Debug/QGCUnitTests",
+      "program": "${input:unitTestProgram}",
       "request": "launch",
       "setupCommands": [
         {
@@ -116,6 +116,14 @@
     }
   ],
   "inputs": [
+    {
+      "args": {
+        "targetName": "QGCUnitTests"
+      },
+      "command": "cmake.getLaunchTargetPath",
+      "id": "unitTestProgram",
+      "type": "command"
+    },
     {
       "description": "Test class name (e.g., FactSystemTest)",
       "id": "testClass",
