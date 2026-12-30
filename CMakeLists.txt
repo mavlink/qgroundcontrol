@@ -316,6 +316,10 @@ endif()
 qgc_config_rcc_launcher()
 qgc_config_qmlcachegen_launcher()
 
+if(QGC_LINK_REPORT)
+    qgc_config_link_report()
+endif()
+
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
 if(QT_QML_NO_CACHEGEN)

@@ -34,6 +34,7 @@ tools/
 ├── configure.py             # CMake configuration wrapper
 ├── coverage_report.py       # Code coverage reports
 ├── gcovr_report.py          # Runs gcovr in parallel for the coverage-report target
+├── link_launcher.py         # Linker launcher that reports each link (CMake option QGC_LINK_REPORT)
 ├── moccache_launcher.py     # moccache entry point: the CMake AUTOMOC launcher and the stats/trim CLI
 ├── pre_commit.py            # Pre-commit runner with CI summaries
 ├── stress_test.py           # Run many isolated copies of a test at once to surface races (Linux)

@@ -1,4 +1,4 @@
-# Launchers that QGC puts in front of the compiler (ccache or sccache), moc (moccache), and rcc.
+# Launchers that QGC puts in front of the compiler (ccache or sccache), the linker (link report), moc (moccache), and rcc.
 
 include_guard(GLOBAL)
 
@@ -202,6 +202,27 @@ esac
     else()
         message(WARNING "QGC: No ccache/sccache found - building without a compiler cache")
     endif()
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_config_link_report
+# Routes the links of targets created later through tools/link_launcher.py, which logs them to
+# <build>/link-report.jsonl. Leaves a launcher the user chose alone. Must be called after find_package(Python3).
+# ----------------------------------------------------------------------------
+function(qgc_config_link_report)
+    if(NOT CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+        message(WARNING "QGC: QGC_LINK_REPORT needs a Ninja or Makefile generator; ignoring with ${CMAKE_GENERATOR}")
+        return()
+    endif()
+    foreach(_language IN ITEMS C CXX OBJC OBJCXX)
+        set(_variable "CMAKE_${_language}_LINKER_LAUNCHER")
+        if(NOT ${_variable})
+            set(${_variable}
+                "${Python3_EXECUTABLE};${CMAKE_SOURCE_DIR}/tools/link_launcher.py;--log;${CMAKE_BINARY_DIR}/link-report.jsonl;--"
+                PARENT_SCOPE
+            )
+        endif()
+    endforeach()
 endfunction()
 
 # ----------------------------------------------------------------------------

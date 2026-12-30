@@ -28,6 +28,7 @@ qgc_add_cmake_contract_test(HelpersCacheProgramLookup helpers-cache-program-look
 qgc_add_cmake_contract_test(HelpersCachingOff helpers-caching-off)
 qgc_add_cmake_contract_test(HelpersClangTidyOff helpers-clang-tidy-off)
 qgc_add_cmake_contract_test(HelpersCompileCommandsLink helpers-compile-commands-link)
+qgc_add_cmake_contract_test(HelpersLinkReport helpers-link-report)
 qgc_add_cmake_contract_test(HelpersLtoCache helpers-lto-cache)
 qgc_add_cmake_contract_test(HelpersMemcheckOptions helpers-memcheck-options)
 qgc_add_cmake_contract_test(HelpersMsvcLinker helpers-msvc-linker)
