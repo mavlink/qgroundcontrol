@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
@@ -209,6 +210,11 @@ void ScheduledTaskTest::_invalidRequests()
     QCOMPARE(scheduler->schedule(nullptr, zero, [] {}), RuntimeScheduler::TaskId{0});
     QCOMPARE(scheduler->schedule(&context, zero, {}), RuntimeScheduler::TaskId{0});
     QCOMPARE(scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY + std::chrono::microseconds(1), [] {}), RuntimeScheduler::TaskId{0});
+    if (useQt) {
+        // Windows can decline a precise timer at the maximum interval. Qt then registers a coarse timer.
+        ignoreLogMessage("default", QtWarningMsg,
+                         QRegularExpression(QStringLiteral("^QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer with interval 4294967295 ms,")));
+    }
     const auto maximum = scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY, [] {});
     QVERIFY(maximum);
     scheduler->cancel(maximum);
