@@ -40,15 +40,10 @@ set(CMAKE_AUTOGEN_USE_SYSTEM_INCLUDE ON)
 
 include(CompilerWarnings)
 
+# Experimental in CMake, where it fails without its experimental gate, and useful only with C++20 modules
 # set(CMAKE_EXPORT_BUILD_DATABASE ON)
 
-# In-source builds make link and target the same path, which CREATE_LINK rejects.
-if(CMAKE_EXPORT_COMPILE_COMMANDS
-   AND NOT CMAKE_HOST_WIN32
-   AND NOT "${CMAKE_BINARY_DIR}" STREQUAL "${CMAKE_SOURCE_DIR}"
-)
-    file(CREATE_LINK "${CMAKE_BINARY_DIR}/compile_commands.json" "${CMAKE_SOURCE_DIR}/compile_commands.json" SYMBOLIC)
-endif()
+qgc_link_compile_commands()
 
 # ----------------------------------------------------------------------------
 # Static Analysis (clang-tidy)

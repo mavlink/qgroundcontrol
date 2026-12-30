@@ -193,6 +193,7 @@ just test        # Run the unit tests
 - `tools/configure.py` (which `just configure` runs) uses the `qt-cmake` from the Qt version that QGC pins, or from the newest Qt when that version is not installed. It looks under `~/Qt`, then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; on Windows it looks in `C:\Qt` before `~/Qt`.
   Set `QT_ROOT_DIR` to a Qt kit directory, such as `~/Qt/{{ $frontmatter.qt_version }}/gcc_64`, to choose a different one.
   If no Qt is found, it stops and tells you to run `just qt`.
+- On Linux, `just configure` uses Clang for a new Debug build if it is installed, because it builds much faster than GCC. Run `CC=gcc CXX=g++ just configure` to use GCC instead. An existing build directory keeps its compiler.
 - `just check` runs the lint checks, the Python tooling tests and the unit tests; see [Code Submission](../contribute/index.md) and [Unit Tests](../contribute/unit_tests.md).
 
 #### Build using CMake on CLI {#cmake}

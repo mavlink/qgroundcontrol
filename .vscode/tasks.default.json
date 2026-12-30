@@ -1,6 +1,14 @@
 {
   "inputs": [
     {
+      "args": {
+        "name": "QGC_TEST_PARALLEL_LEVEL"
+      },
+      "command": "cmake.cacheVariable",
+      "id": "testParallelLevel",
+      "type": "command"
+    },
+    {
       "description": "CTest test name or regular expression (e.g., FactSystemTest)",
       "id": "testClass",
       "type": "promptString"
@@ -52,6 +60,17 @@
       "preset": "${command:cmake.activeBuildPresetName}"
     },
     {
+      "command": "build",
+      "group": "build",
+      "label": "CMake: Build Tests",
+      "problemMatcher": [],
+      "type": "cmake",
+      "targets": [
+        "test/all"
+      ],
+      "preset": "${command:cmake.activeBuildPresetName}"
+    },
+    {
       "args": [
         "clean"
       ],
@@ -63,33 +82,34 @@
     },
     {
       "args": [
-        "test"
+        "--preset",
+        "${command:cmake.activeTestPresetName}",
+        "--parallel",
+        "${input:testParallelLevel}"
       ],
-      "command": "just",
-      "dependsOn": "CMake: Build",
+      "command": "ctest",
+      "dependsOn": "CMake: Build Tests",
       "group": {
         "isDefault": true,
         "kind": "test"
       },
       "label": "Run Tests",
       "problemMatcher": [],
-      "type": "shell"
+      "type": "process"
     },
     {
       "args": [
         "--preset",
-        "default",
-        "--build-config",
-        "Debug",
+        "${command:cmake.activeTestPresetName}",
         "-R",
         "${input:testClass}"
       ],
       "command": "ctest",
-      "dependsOn": "CMake: Build",
+      "dependsOn": "CMake: Build Tests",
       "group": "test",
       "label": "Run Specific Test",
       "problemMatcher": [],
-      "type": "shell"
+      "type": "process"
     },
     {
       "args": [

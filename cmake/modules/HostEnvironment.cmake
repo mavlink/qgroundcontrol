@@ -127,3 +127,23 @@ function(_qgc_is_ccache program out_var)
         endif()
     endif()
 endfunction()
+
+# qgc_record_cmake()
+# Records which CMake configured the build directory, for tools/configure.py, and reports a change. CMake writes its own
+# path into the build commands, so another one, even of the same version, runs most of them again. Call it last, so a
+# CMake that cannot configure QGC is not recorded.
+function(qgc_record_cmake)
+    if(_QGC_CMAKE_COMMAND
+       AND NOT _QGC_CMAKE_COMMAND STREQUAL CMAKE_COMMAND
+       AND EXISTS "${_QGC_CMAKE_COMMAND}"
+    )
+        message(
+            WARNING "QGC: ${_QGC_CMAKE_COMMAND} configured this build directory before. The next build runs most steps again, because ${CMAKE_COMMAND} "
+                    "configured it now. Use one of them for this directory; 'just configure' keeps the last one."
+        )
+    endif()
+    set(_QGC_CMAKE_COMMAND
+        "${CMAKE_COMMAND}"
+        CACHE INTERNAL "CMake that last configured this build directory"
+    )
+endfunction()

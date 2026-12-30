@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         BilinearUV.h
         DrapedPolygon.cc
@@ -28,11 +28,11 @@ target_sources(
         TileImageSource.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Triangulates the polygons in DrapedPolygon.cc and BuildingTile.cc
 include(Earcut)
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE earcut_hpp::earcut_hpp)
+target_link_libraries(QGCCore PRIVATE earcut_hpp::earcut_hpp)
 
 qt_add_library(GeoMapModule STATIC)
 

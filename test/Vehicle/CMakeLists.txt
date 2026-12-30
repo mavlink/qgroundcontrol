@@ -9,6 +9,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Component Information Tests
 # ----------------------------------------------------------------------------
 add_subdirectory(ComponentInformation)
+add_subdirectory(Parameters)
 add_subdirectory(StateMachine)
 
 add_qgc_test_suites(

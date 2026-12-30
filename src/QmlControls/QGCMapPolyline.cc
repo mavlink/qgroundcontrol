@@ -1,12 +1,11 @@
 #include "QGCMapPolyline.h"
 
-#include <QMetaMethod>
+#include <QtCore/QTimer>
 
 #include "AppMessages.h"
 #include "Geodesy.h"
 #include "JsonParsing.h"
 #include "PlanarGeometry.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCQGeoCoordinate.h"
 #include "ShapeFileHelper.h"
@@ -31,11 +30,6 @@ QGCMapPolyline::QGCMapPolyline(const QGCMapPolyline& other, QObject* parent)
     _init();
 }
 
-QGCMapPolyline::~QGCMapPolyline()
-{
-    qgcApp()->removeCompressedSignal(QMetaMethod::fromSignal(&QGCMapPolyline::pathChanged));
-}
-
 const QGCMapPolyline& QGCMapPolyline::operator=(const QGCMapPolyline& other)
 {
     clear();
@@ -58,8 +52,6 @@ void QGCMapPolyline::_init(void)
 
     connect(this, &QGCMapPolyline::countChanged, this, &QGCMapPolyline::isValidChanged);
     connect(this, &QGCMapPolyline::countChanged, this, &QGCMapPolyline::isEmptyChanged);
-
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&QGCMapPolyline::pathChanged));
 }
 
 void QGCMapPolyline::clear(void)

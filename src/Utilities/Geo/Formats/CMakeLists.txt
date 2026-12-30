@@ -68,4 +68,4 @@ target_precompile_headers(
         <QtQmlIntegration/qqmlintegration.h>
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCGeoFormats)
+target_link_libraries(QGCCore PRIVATE QGCGeoFormats)

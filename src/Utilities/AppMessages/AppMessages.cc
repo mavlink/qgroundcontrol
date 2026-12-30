@@ -32,6 +32,13 @@ void showRebootAppMessage(const QString& message, const QString& title)
     }
 }
 
+void reportMissingParameter(int componentId, const QString& name)
+{
+    if (s_handler) {
+        s_handler->missingParameter(componentId, name);
+    }
+}
+
 void setAppMessageHandler(AppMessageHandler handler)
 {
     s_handler = std::move(handler);

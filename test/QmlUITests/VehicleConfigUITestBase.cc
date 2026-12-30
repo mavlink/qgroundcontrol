@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <functional>
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QLocale>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
@@ -340,14 +341,16 @@ void VehicleConfigUITestBase::runAPMFullAccelCal(MockLink& link)
         {"sensorsCal_downSide"}, {"sensorsCal_leftSide"}, {"sensorsCal_rightSide"}, {"sensorsCal_noseDownSide"}, {"sensorsCal_tailDownSide"}, {"sensorsCal_upsideDownSide"},
     };
 
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
+    const auto remainingMs = [&deadline] { return static_cast<int>(deadline.remainingTime()); };
     for (const PoseInfo& pose : kPoses) {
         // Wait for the orientation cal area to show (controller.showOrientationCalArea = true)
         // and this side to be InProgress (calState == VehicleRotationCal.CalState.InProgress == 2)
-        QPointer<QQuickItem> sideItem = findVisibleItem(_rootItem, QLatin1String(pose.sideObjectName), TestTimeout::longMs());
+        QPointer<QQuickItem> sideItem = findVisibleItem(_rootItem, QLatin1String(pose.sideObjectName), remainingMs());
         QVERIFY2(sideItem, qPrintable(QStringLiteral("Side indicator not visible: %1").arg(QLatin1String(pose.sideObjectName))));
 
         // calState InProgress == 2 (VehicleRotationCal.CalState enum)
-        QVERIFY2(QTest::qWaitFor([&] { return sideItem && (sideItem->property("calState").toInt() == 2); }, TestTimeout::longMs()),
+        QVERIFY2(QTest::qWaitFor([&] { return sideItem && (sideItem->property("calState").toInt() == 2); }, remainingMs()),
                  qPrintable(QStringLiteral("Side never went InProgress: %1").arg(QLatin1String(pose.sideObjectName))));
 
         // Click Next — sends COMMAND_ACK back to MockLink to advance to next pose.
@@ -365,7 +368,7 @@ void VehicleConfigUITestBase::runAPMFullAccelCal(MockLink& link)
     // Progress bar goes to 1.0 and the cal area closes
     QPointer<QQuickItem> progressBar = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_progressBar"));
     QVERIFY2(progressBar, "Progress bar not found during accel cal");
-    QVERIFY2(QTest::qWaitFor([&] { return progressBar && qFuzzyCompare(progressBar->property("value").toDouble(), 1.0); }, TestTimeout::longMs()),
+    QVERIFY2(QTest::qWaitFor([&] { return progressBar && qFuzzyCompare(progressBar->property("value").toDouble(), 1.0); }, remainingMs()),
              "Progress bar never reached 1.0 after accel cal success");
 
     // Accel cal completion must show the generic post-calibration dialog

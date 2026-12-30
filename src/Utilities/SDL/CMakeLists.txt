@@ -8,7 +8,7 @@
 # SDL3 Library Integration
 # ============================================================================
 
-qgc_begin_check_group(SDL3 "${CMAKE_CURRENT_LIST_FILE}")
+qgc_begin_check_group(SDL3 FILES "${CMAKE_CURRENT_LIST_FILE}" OPTIONS "^SDL_")
 set(SDL_EXTRA_OPTIONS "")
 if(WIN32)
     set(SDL_EXTRA_OPTIONS ${SDL_EXTRA_OPTIONS} "SDL_DIRECTX OFF" "SDL_XINPUT ON")
@@ -159,7 +159,7 @@ qt_add_resources(
         "${SDL_GAMECONTROLLERDB_PATH}"
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCSDL)
+target_link_libraries(QGCCore PRIVATE QGCSDL)
 
 if(ANDROID)
     set_property(

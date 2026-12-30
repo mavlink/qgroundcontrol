@@ -16,6 +16,8 @@ namespace GeometryImage {
 class VehicleGeometryImageProvider : public QQuickImageProvider
 {
 public:
+    static constexpr const char* ProviderId = "actuators";
+
     struct ImagePosition
     {
         ActuatorGeometry::Type type;
@@ -28,6 +30,7 @@ public:
 
     QPixmap requestPixmap(const QString& id, QSize* size, const QSize& requestedSize) override;
 
+    /// Belongs to the QML engine it is added to, and is created again after that engine is gone
     static VehicleGeometryImageProvider* instance();
 
     int getHighlightedMotorIndexAtPos(const QSizeF& displaySize, const QPointF& position);

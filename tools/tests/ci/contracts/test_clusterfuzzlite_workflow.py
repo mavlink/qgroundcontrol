@@ -70,7 +70,7 @@ def test_mavlink_defaults_survive_cmake_formatting(tmp_path, multiline, key, hel
     separator = "\n    " if multiline else " "
     config = tmp_path / "CustomOptions.cmake"
     declaration = (
-        f'qgc_set_mavlink_git_tag_default({separator}"{value}"{separator})\n'
+        f'qgc_set_cache_default(QGC_MAVLINK_{key}{separator}"{value}"{separator}"Description")\n'
         if helper
         else f'set(QGC_MAVLINK_{key}{separator}"{value}"{separator}CACHE STRING "Description")\n'
     )
@@ -110,9 +110,12 @@ def test_mavlink_tag_default_is_readable_from_project_config():
         ("DIALECT", ""),
         ("DIALECT", 'set(QGC_MAVLINK_DIALECT "")'),
         ("DIALECT", 'set(QGC_MAVLINK_DIALECT "all")\n' * 2),
-        ("GIT_TAG", 'qgc_set_mavlink_git_tag_default("")'),
-        ("GIT_TAG", 'qgc_set_mavlink_git_tag_default("a")\n' * 2),
-        ("GIT_TAG", 'set(QGC_MAVLINK_GIT_TAG "a")\nqgc_set_mavlink_git_tag_default("b")'),
+        ("GIT_TAG", 'qgc_set_cache_default(QGC_MAVLINK_GIT_TAG "")'),
+        ("GIT_TAG", 'qgc_set_cache_default(QGC_MAVLINK_GIT_TAG "a")\n' * 2),
+        (
+            "GIT_TAG",
+            'set(QGC_MAVLINK_GIT_TAG "a")\nqgc_set_cache_default(QGC_MAVLINK_GIT_TAG "b")',
+        ),
     ],
 )
 def test_mavlink_defaults_reject_missing_empty_or_ambiguous_values(tmp_path, key, defaults):

@@ -11,7 +11,6 @@
 #include "MultiVehicleManager.h"
 #include "RemoteIDManager.h"
 #include "UnitTest.h"
-#include "UnitTestEntryPoint.h"
 #include "UnitTestLabels.h"
 #include "UnitTestList.h"
 #include "UnitTestRunner.h"

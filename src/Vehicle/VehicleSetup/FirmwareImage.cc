@@ -6,7 +6,7 @@
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
 #include "JsonParsing.h"
-#include "QGCApplication.h"
+#include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(FirmwareImageLog, "Vehicle.VehicleSetup.FirmwareImage")
@@ -194,7 +194,7 @@ bool FirmwareImage::isCompatible(uint32_t boardId, uint32_t firmwareId)
 void FirmwareImage::cacheMetaData()
 {
     if (!_parameterMetaData.isEmpty()) {
-        QString parameterFilename = QGCApplication::cachedParameterMetaDataFile();
+        QString parameterFilename = ParameterManager::cachedParameterMetaDataFile();
         QFile parameterFile(parameterFilename);
 
         if (parameterFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -217,9 +217,9 @@ void FirmwareImage::cacheMetaData()
     }
 
     if (!_airframeMetaData.isEmpty()) {
-        QString airframeFilename = QGCApplication::cachedAirframeMetaDataFile();
+        QString airframeFilename = ParameterManager::cachedAirframeMetaDataFile();
         // qDebug() << airframeFilename;
-        QFile airframeFile(QGCApplication::cachedAirframeMetaDataFile());
+        QFile airframeFile(ParameterManager::cachedAirframeMetaDataFile());
 
         if (airframeFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             qint64 bytesWritten = airframeFile.write(_airframeMetaData);

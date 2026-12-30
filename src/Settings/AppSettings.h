@@ -127,11 +127,11 @@ public:
 
 signals:
     void savePathsChanged();
+    void languageSettingChanged();
 
 private slots:
     void _indoorPaletteChanged();
     void _checkSavePathDirectories();
-    void _qLocaleLanguageChanged();
 
 private:
     static QLocale::Language _qLocaleLanguageEarlyAccess(void);

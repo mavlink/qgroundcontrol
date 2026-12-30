@@ -36,7 +36,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Test Data Resources
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "MissionManagerTest_res"
+    QGCUnitTests "MissionManagerTest_res"
     PREFIX "/unittest"
     FILES
         MissionPlanner.waypoints
@@ -56,7 +56,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "MissionManagerTest_res1"
+    QGCUnitTests "MissionManagerTest_res1"
     PREFIX "/qml"
     FILES
         MissionCommandTreeEditorTestWindow.qml
@@ -65,7 +65,7 @@ qt_add_resources(
 set(_manualTestPlansDir "${CMAKE_CURRENT_SOURCE_DIR}/../plans")
 file(GLOB _manualTestPlans CONFIGURE_DEPENDS "${_manualTestPlansDir}/*.plan")
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "MissionManagerTest_manualTestPlans"
+    QGCUnitTests "MissionManagerTest_manualTestPlans"
     PREFIX "/unittest/manualTestPlans"
     BASE "${_manualTestPlansDir}"
     FILES

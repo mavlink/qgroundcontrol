@@ -52,6 +52,10 @@ public:
     /// @return Directory of parameter caches
     static QDir parameterCacheDir();
 
+    /// Metadata from the PX4 firmware that QGC flashed last, stored next to the settings
+    static QString cachedParameterMetaDataFile();
+    static QString cachedAirframeMetaDataFile();
+
     /// @return Location of parameter cache file
     static QString parameterCacheFile(quint32 vehicleId, int componentId);
 
@@ -126,9 +130,6 @@ public:
 #endif
 
     Vehicle* vehicle();
-
-    static MAV_PARAM_TYPE factTypeToMavType(FactMetaData::ValueType_t factType);
-    static FactMetaData::ValueType_t mavTypeToFactType(MAV_PARAM_TYPE mavType);
 
     static constexpr int defaultComponentId = -1;
 

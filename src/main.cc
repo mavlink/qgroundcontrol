@@ -1,13 +1,12 @@
+#include <cstdio>
+#include <cstdlib>
+
 #include "LogManager.h"
 #include "Platform.h"
 #include "QGCApplication.h"
 #include "QGCCommandLineParser.h"
 #include "QGCLoggingCategory.h"
 #include "VideoBackend.h"
-
-#ifdef QGC_UNITTEST_BUILD
-#include "UnitTestEntryPoint.h"
-#endif
 
 QGC_LOGGING_CATEGORY_ON(MainLog, "Main")
 
@@ -19,9 +18,11 @@ int main(int argc, char* argv[])
         return *exitCode;
     }
 
-#ifdef QGC_UNITTEST_BUILD
-    QGCUnitTest::setupProcess(args);
-#endif
+    // The command line parser is shared with the test program
+    if (args.listTests || args.runningUnitTests) {
+        (void) std::fputs("The application has no unit tests, run QGCUnitTests instead\n", stderr);
+        return EXIT_FAILURE;
+    }
 
     // --- Platform initialization ---
     if (const auto exitCode = Platform::initialize(argc, argv, args)) {
@@ -30,12 +31,6 @@ int main(int argc, char* argv[])
     // Both must come before Qt starts
     VideoBackend::instance().configureQtGraphics(args.useSwRast);
     VideoBackend::configureQtMultimedia();
-
-#ifdef QGC_UNITTEST_BUILD
-    if (QGCUnitTest::canRunLightweight(args)) {
-        return QGCUnitTest::runLightweightTests(argc, argv, args);
-    }
-#endif
 
     QGCApplication app(argc, argv, args);
 
@@ -48,27 +43,18 @@ int main(int argc, char* argv[])
     // Apply after installFilter() (called during app.init) so rules aren't overwritten.
     LogManager::applyEnvironmentLogLevel();
 
-    // --- Run application or tests ---
+    // --- Run application ---
     const auto run = [&]() -> int {
-        using QGCCommandLineParser::AppMode;
-        switch (QGCCommandLineParser::determineAppMode(args)) {
-#ifdef QGC_UNITTEST_BUILD
-        case AppMode::ListTests:
-        case AppMode::Test:
-            return QGCUnitTest::handleTestOptions(args);
-#endif
-        case AppMode::BootTest:
+        if (QGCCommandLineParser::determineAppMode(args) == QGCCommandLineParser::AppMode::BootTest) {
             if (!app.bootTestPassed()) {
                 qCCritical(MainLog) << "Simple boot test failed";
                 return EXIT_FAILURE;
             }
             qCInfo(MainLog) << "Simple boot test completed";
             return EXIT_SUCCESS;
-        case AppMode::Gui:
-            qCInfo(MainLog) << "Starting application event loop";
-            return app.exec();
         }
-        Q_UNREACHABLE();
+        qCInfo(MainLog) << "Starting application event loop";
+        return app.exec();
     };
 
     const int exitCode = run();

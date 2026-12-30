@@ -35,9 +35,11 @@ set(XZ_SANDBOX
     CACHE STRING "Sandboxing of the xz tools"
 )
 
-# The libraries link themselves to the application, which is not built here
+# The libraries link themselves to the core and check the application, which are not built here
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/application.cc" "")
-add_library(${PROJECT_NAME} STATIC EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/application.cc")
+foreach(_target IN ITEMS QGCCore ${PROJECT_NAME})
+    add_library(${_target} STATIC EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/application.cc")
+endforeach()
 
 foreach(directory Logging/Category Concurrency FileSystem Compression)
     string(REPLACE "/" "" _qgc_binary_directory "${directory}")

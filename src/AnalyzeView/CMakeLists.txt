@@ -10,7 +10,7 @@ add_subdirectory(MAVLinkInspector)
 add_subdirectory(OnboardLogs)
 add_subdirectory(VideoRecordings)
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # QML Module for Analyze View UI
@@ -64,7 +64,7 @@ set_source_files_properties(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} analyzeview_qmlimages
+    QGCCore analyzeview_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}"
     FILES

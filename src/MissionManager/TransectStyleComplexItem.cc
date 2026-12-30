@@ -3,6 +3,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QMetaMethod>
 
+#include "CompressedSignals.h"
 #include "FirmwarePlugin.h"
 #include "FlightPathSegment.h"
 #include "JsonParsing.h"
@@ -11,7 +12,6 @@
 #include "MissionCommandUIInfo.h"
 #include "MissionController.h"
 #include "PlanMasterController.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
 #include "TerrainElevation.h"
@@ -37,7 +37,7 @@ TransectStyleComplexItem::TransectStyleComplexItem(PlanMasterController* masterC
 
     // The follow is used to compress multiple recalc calls in a row to into a single call.
     connect(this, &TransectStyleComplexItem::_updateFlightPathSegmentsSignal, this, &TransectStyleComplexItem::_updateFlightPathSegmentsDontCallDirectly, Qt::QueuedConnection);
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&TransectStyleComplexItem::_updateFlightPathSegmentsSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&TransectStyleComplexItem::_updateFlightPathSegmentsSignal));
 
     connect(&_turnAroundDistanceFact, &Fact::rawValueChanged, this, &TransectStyleComplexItem::_rebuildTransects);
     connect(&_hoverAndCaptureFact, &Fact::rawValueChanged, this, &TransectStyleComplexItem::_rebuildTransects);

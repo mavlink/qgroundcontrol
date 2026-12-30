@@ -1,26 +1,14 @@
 #include "ActuatorComponent.h"
 
-#include <QtQml/QQmlApplicationEngine>
-
 #include "Actuators/Actuators.h"
-#include "GeometryImage.h"
 #include "MAVLinkLib.h"
-#include "QGCApplication.h"
 #include "Vehicle.h"
-
-static bool imageProviderAdded{false};
 
 ActuatorComponent::ActuatorComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
     , _name(tr("Actuators"))
     , _actuators(*vehicle->actuators())
 {
-    if (!imageProviderAdded) {
-        // TODO: qmlAppEngine should not be accessed inside app
-        qgcApp()->qmlAppEngine()->addImageProvider(QLatin1String("actuators"), GeometryImage::VehicleGeometryImageProvider::instance());
-        imageProviderAdded = true;
-    }
-
     connect(&_actuators, &Actuators::hasUnsetRequiredFunctionsChanged, this, [this]() { _triggerUpdated({}); });
 }
 

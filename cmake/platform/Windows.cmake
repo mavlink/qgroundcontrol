@@ -10,7 +10,7 @@ endif()
 # Windows-Specific Definitions
 # ----------------------------------------------------------------------------
 target_compile_definitions(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore # qgc_link_core() passes them on to the programs
     PRIVATE
         _USE_MATH_DEFINES # Enable M_PI and other math constants
         NOMINMAX # Prevent min/max macro conflicts
@@ -19,11 +19,13 @@ target_compile_definitions(
 )
 
 if(MSVC)
-    target_compile_options(
-        ${CMAKE_PROJECT_NAME} PRIVATE
-        /bigobj
-        /Zc:preprocessor
-    )
+    foreach(_target IN ITEMS QGCCore ${CMAKE_PROJECT_NAME})
+        target_compile_options(
+            ${_target} PRIVATE
+            /bigobj
+            /Zc:preprocessor
+        )
+    endforeach()
 endif()
 
 # ----------------------------------------------------------------------------

@@ -52,23 +52,20 @@ endif()
 # Extract Clean Version Tag
 # ----------------------------------------------------------------------------
 execute_process(
-    COMMAND "${GIT_EXECUTABLE}" describe --always --tags --abbrev=0 ${_qgc_version_tags}
+    COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0 ${_qgc_version_tags}
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     OUTPUT_VARIABLE QGC_APP_VERSION
     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
 )
-if(NOT QGC_APP_VERSION)
-    set(QGC_APP_VERSION "v0.0.0")
-endif()
 
 # ----------------------------------------------------------------------------
 # Extract Commit Date for Version Timestamp
 # ----------------------------------------------------------------------------
 
-if(QGC_STABLE_BUILD)
+if(QGC_STABLE_BUILD AND QGC_APP_VERSION)
     set(QGC_APP_DATE_VERSION "${QGC_APP_VERSION}")
 else()
-    # Daily builds use date of last commit
+    # Daily builds and checkouts without a version tag use the last commit.
     set(QGC_APP_DATE_VERSION "HEAD")
 endif()
 
@@ -85,6 +82,11 @@ endif()
 # ----------------------------------------------------------------------------
 # Parse Version Components (Major.Minor.Patch)
 # ----------------------------------------------------------------------------
+# A shallow checkout may have no reachable version tag. Keep the hash in QGC_APP_VERSION_STR.
+if(NOT QGC_APP_VERSION)
+    set(QGC_APP_VERSION "0.0.0")
+endif()
+
 # Strip 'v' prefix if present (e.g., v1.2.3 -> 1.2.3)
 string(REGEX REPLACE "^v" "" QGC_APP_VERSION_CLEAN "${QGC_APP_VERSION}")
 

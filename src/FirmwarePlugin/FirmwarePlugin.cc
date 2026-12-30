@@ -1,6 +1,8 @@
 #include "FirmwarePlugin.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QEventLoop>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
@@ -15,8 +17,8 @@
 #include "GenericAutoPilotPlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MonotonicClock.h"
 #include "ParameterMetaData.h"
-#include "QGCApplication.h"
 #include "QGCCameraManager.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
@@ -489,7 +491,7 @@ void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMo
 
     mavlink_follow_target_t follow_target{};
 
-    follow_target.timestamp = QGCApplication::msecsSinceBoot();
+    follow_target.timestamp = MonotonicClock::uptimeMs();
     follow_target.est_capabilities = estimationCapabilities;
     follow_target.position_cov[0] = static_cast<float>(motionReport.pos_std_dev[0]);
     follow_target.position_cov[2] = static_cast<float>(motionReport.pos_std_dev[2]);

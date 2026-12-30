@@ -33,6 +33,7 @@ inline std::chrono::milliseconds mediumDuration()
 }
 
 /// Long timeout for slow operations like vehicle connection (30s local, 60s CI)
+/// The limits in cmake/QGCTest.cmake allow a test function one of these, so waits of one operation share a deadline.
 inline std::chrono::milliseconds longDuration()
 {
     return std::chrono::milliseconds{isCI() ? 60000 : 30000};

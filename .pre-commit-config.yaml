@@ -413,6 +413,14 @@ repos:
         exclude: ^(test/|tools/tests/fixtures/)
         pass_filenames: true
 
+      # Checks all of src/, so an exception that is no longer needed fails too.
+      - id: include-order
+        name: Check for includes of higher src/ folders
+        entry: uv run --frozen --project tools --group scripts python tools/analyzers/include_order.py
+        language: system
+        files: ^(src/|tools/analyzers/include_order\.py$|tools/configs/include-order\.toml$)
+        pass_filenames: false
+
       - id: qt-translate-noop-check
         name: Check QT_TRANSLATE_NOOP misuse
         entry: uv run --frozen --project tools --group scripts python tools/analyzers/qt_translate_noop_check.py

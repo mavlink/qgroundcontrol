@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(QGCInstalledHeaders NONE)
+
+include("${QGC_MODULE_DIR}/modules/InstalledHeaders.cmake")
+set(_include "${CMAKE_BINARY_DIR}/sdk/include")
+qgc_check_installed_headers(_installed "${_include}")
+if(NOT _installed)
+    file(REMOVE_RECURSE "${_include}")
+    file(WRITE "${_include}/libavcodec/version_major.h" "codec\n")
+    file(WRITE "${_include}/libavformat/avformat.h" "format\n")
+    file(APPEND "${CMAKE_BINARY_DIR}/installs.txt" "x")
+    if(NOT QGC_TEST_INTERRUPT)
+        qgc_record_installed_headers("${_include}")
+    endif()
+endif()
+add_custom_target(noop ALL COMMENT "Nothing to build")

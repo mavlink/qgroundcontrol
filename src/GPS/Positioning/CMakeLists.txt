@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         DeviceSatellites.cc
         DeviceSatellites.h
@@ -18,14 +18,14 @@ target_sources(
         PositionManager.cc
         PositionManager.h
 )
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(WIN32)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCCore
         PRIVATE
             WindowsLocationAccess.cc
             WindowsLocationAccess.h
     )
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE runtimeobject)
+    target_link_libraries(QGCCore PRIVATE runtimeobject)
 endif()

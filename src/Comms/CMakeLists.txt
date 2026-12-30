@@ -7,7 +7,7 @@
 # Core Communication Sources
 # ----------------------------------------------------------------------------
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         LinkConfiguration.cc
         LinkConfiguration.h
@@ -27,10 +27,7 @@ target_sources(
         UDPLink.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
-# Uncomment to enable Qt socket debugging
-# target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE QABSTRACTSOCKET_DEBUG)
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # Optional Communication Features

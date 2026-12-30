@@ -1,6 +1,6 @@
 # ============================================================================
 # Fact System Unit Tests
-# Tests for parameter management and fact metadata
+# Tests for facts and their metadata
 # ============================================================================
 
 target_sources(
@@ -8,8 +8,6 @@ target_sources(
     PRIVATE
         FactSystemTestBase.cc
         FactSystemTestBase.h
-        ParameterManagerTest.cc
-        ParameterManagerTest.h
         ParameterMetaDataTestHelper.h
 )
 
@@ -28,10 +26,7 @@ add_qgc_test_suites(
     LABELS Unit
 )
 add_qgc_test_suites(
-    FactPanelControllerTest
     FactSystemTestPX4
     ParameterEditorControllerTest
     LABELS Integration Vehicle
 )
-add_qgc_test_suites(HashCheckTest LABELS Integration Vehicle TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED})
-add_qgc_test(ParameterManagerTest LABELS Integration Vehicle TIMEOUT ${QGC_TEST_TIMEOUT_EXTENDED} SHARDS 3)

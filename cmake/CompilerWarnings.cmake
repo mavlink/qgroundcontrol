@@ -8,6 +8,7 @@ include_guard(GLOBAL)
 
 include(CheckCompilerFlag)
 include(CMakePushCheckState)
+include("${CMAKE_CURRENT_LIST_DIR}/Helpers.cmake")
 
 # Adds -Wno-<warning> to `target` when the compiler knows -W<warning>.
 function(qgc_add_optional_no_warning target scope warning)
@@ -194,7 +195,7 @@ function(qgc_configure_target target)
     qgc_set_warning_flags(${target})
     get_target_property(_automoc ${target} AUTOMOC)
     if(_automoc
-       AND NOT "${target}" STREQUAL "${CMAKE_PROJECT_NAME}"
+       AND NOT "${target}" STREQUAL "QGCCore"
        AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"
     )
         # Generated moc parameters can shadow members; stable APIs may retain unused parameters.
@@ -204,15 +205,12 @@ function(qgc_configure_target target)
             -Wno-error=unused-parameter
         )
     endif()
-    if(_automoc AND QGC_AUTOGEN_TARGET_DEPENDS)
-        # moc reads sources and generated headers, never built libraries. Forwarding the target's own dependencies
-        # makes its autogen step wait for every archive it links, which builds the libraries one after another.
+    # moc reads sources and generated headers, never built libraries. Forwarding the target's own dependencies makes its
+    # autogen step wait for every archive it links, which builds the libraries one after another. A target whose moc
+    # reads generated headers names their generator in AUTOGEN_TARGET_DEPENDS. A custom build may add generators of its
+    # own, so it keeps CMake's dependency graph.
+    if(_automoc AND NOT QGC_CUSTOM_BUILD)
         set_property(TARGET ${target} PROPERTY AUTOGEN_ORIGIN_DEPENDS OFF)
-        set_property(
-            TARGET ${target}
-            APPEND
-            PROPERTY AUTOGEN_TARGET_DEPENDS ${QGC_AUTOGEN_TARGET_DEPENDS}
-        )
     endif()
     if(COMMAND qgc_apply_coverage_to_target)
         qgc_apply_coverage_to_target(${target})
@@ -348,40 +346,8 @@ function(_qgc_group_qml_cache_sources target)
     )
 endfunction()
 
-# Recurses through project subdirectories under root_directory, configuring their compiled targets.
-function(_qgc_configure_directory_targets directory root_directory)
-    get_property(
-        _targets
-        DIRECTORY "${directory}"
-        PROPERTY BUILDSYSTEM_TARGETS
-    )
-    foreach(_target IN LISTS _targets)
-        get_target_property(_dependency_target ${_target} QGC_DEPENDENCY_TARGET)
-        get_target_property(_target_type ${_target} TYPE)
-        if(NOT _dependency_target AND _target_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
-            qgc_configure_target(${_target})
-        endif()
-    endforeach()
-
-    get_property(
-        _subdirectories
-        DIRECTORY "${directory}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdirectory IN LISTS _subdirectories)
-        get_property(
-            _source_directory
-            DIRECTORY "${_subdirectory}"
-            PROPERTY SOURCE_DIR
-        )
-        cmake_path(IS_PREFIX root_directory "${_source_directory}" NORMALIZE _is_project_directory)
-        if(_is_project_directory)
-            _qgc_configure_directory_targets("${_subdirectory}" "${root_directory}")
-        endif()
-    endforeach()
-endfunction()
-
-# External source trees and targets marked as dependencies are excluded.
+# Configures the compiled targets of directory and those below it, except external source trees and targets marked as
+# dependencies.
 function(qgc_configure_directory_targets directory)
     if(NOT IS_ABSOLUTE "${directory}" OR NOT IS_DIRECTORY "${directory}")
         message(FATAL_ERROR "QGC: qgc_configure_directory_targets: '${directory}' must be an absolute source directory")
@@ -395,7 +361,23 @@ function(qgc_configure_directory_targets directory)
     if(NOT _source_directory)
         message(FATAL_ERROR "QGC: qgc_configure_directory_targets: '${directory}' has not been added to the build")
     endif()
-    _qgc_configure_directory_targets("${directory}" "${_source_directory}")
+
+    qgc_get_directories(_directories "${directory}")
+    foreach(_directory IN LISTS _directories)
+        cmake_path(IS_PREFIX _source_directory "${_directory}" NORMALIZE _is_project_directory)
+        if(NOT _is_project_directory)
+            list(REMOVE_ITEM _directories "${_directory}")
+        endif()
+    endforeach()
+
+    qgc_get_targets(_targets ${_directories})
+    foreach(_target IN LISTS _targets)
+        get_target_property(_dependency_target ${_target} QGC_DEPENDENCY_TARGET)
+        get_target_property(_target_type ${_target} TYPE)
+        if(NOT _dependency_target AND _target_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
+            qgc_configure_target(${_target})
+        endif()
+    endforeach()
 endfunction()
 
 # ----------------------------------------------------------------------------
@@ -408,5 +390,6 @@ function(qgc_apply_warning_flags)
     else()
         message(STATUS "QGC: Compiler warnings enabled without warnings-as-errors")
     endif()
+    qgc_configure_target(QGCCore)
     qgc_configure_target(${CMAKE_PROJECT_NAME})
 endfunction()

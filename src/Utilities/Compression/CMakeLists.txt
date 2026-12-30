@@ -28,7 +28,10 @@ qt_add_library(
 )
 
 # libarchive and its decoders
-qgc_begin_check_group(LibArchive "${CMAKE_CURRENT_LIST_DIR}/CompressionLibraries.cmake")
+qgc_begin_check_group(
+    LibArchive FILES "${CMAKE_CURRENT_LIST_DIR}/CompressionLibraries.cmake" OPTIONS
+    "^(QGC_(USE_SYSTEM_LIBS|SYSTEM_LIBS_ONLY|ENABLE_(BZIP2|LZ4|ZSTD))$|(BZIP2|ENABLE|LIBLZMA|LZ4|POSIX|XZ|ZLIB|ZSTD)_)"
+)
 include(CompressionLibraries.cmake)
 qgc_end_check_group(LibArchive)
 
@@ -83,7 +86,7 @@ if(QGC_ENABLE_TAR)
     target_compile_definitions(QGCCompression PUBLIC QGC_ENABLE_TAR)
 endif()
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCCompression)
+target_link_libraries(QGCCore PRIVATE QGCCompression)
 
 # An ELF executable exports what it defines of a symbol that a shared library it links also uses. The libraries loaded
 # with QGC (Qt, libpng, freetype, GStreamer plugins, ...) would then call the bundled zlib for some functions and the

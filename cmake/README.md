@@ -39,7 +39,9 @@ maintenance; the pre-commit CMake hooks intentionally exclude it.
 
 Versions and digests of what the build downloads belong in [`.github/build-config.json`](../.github/build-config.json),
 read with `qgc_config_read()` (`modules/BuildConfigReader.cmake`); only the C++ libraries that `CPMAddPackage` fetches
-are pinned at their call. Besides Qt, the Android toolchain and GStreamer, it pins:
+are pinned at their call. Give a cache variable such a default with `qgc_set_config_default()`
+(`modules/CacheDefault.cmake`): with `set(... CACHE)`, an existing build directory would keep the old value. Besides Qt,
+the Android toolchain and GStreamer, the file pins:
 
 - `android.openssl_version` and `android.openssl_sha256`: the OpenSSL release `modules/AndroidOpenSSL.cmake` builds
   from source for the APK.
@@ -56,16 +58,17 @@ adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-d
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
 
-In the standard build, the autogen step (moc) of every project target waits for `qgc-analysis-headers` instead of the
-libraries the target links, so the libraries' moc steps and compiles start together (`QGC_AUTOGEN_TARGET_DEPENDS`,
-applied by `qgc_configure_target()`, which also sets `AUTOGEN_ORIGIN_DEPENDS OFF`). Add new build-time header generators to that prerequisite target when moc can
-consume them, or to the `AUTOGEN_TARGET_DEPENDS` of the one target whose moc reads them. Custom builds retain forwarded
-dependencies because their additional generators are not known to the standard build. The `CMake.AutogenGraph` test
-checks every project autogen step and fails when one waits for a library.
+In the standard build, the autogen step (moc) of a project target does not wait for the libraries the target links
+(`qgc_configure_target()` sets `AUTOGEN_ORIGIN_DEPENDS OFF`), so the libraries' moc steps and compiles start together.
+Only `QGCCore` and the programs that link it wait for the generated protocol headers (`qgc-analysis-headers`). Add a new
+build-time header generator to that target when the core's moc can read its headers, or to the `AUTOGEN_TARGET_DEPENDS`
+of the target whose moc does. Custom builds keep CMake's dependencies because the standard build does not know their
+generators. The `CMake.AutogenGraph` test checks every project autogen step.
 
-Test include directories and test support libraries are attached to `QGCUnitTests`, never to the application target,
-whose objects would otherwise recompile whenever a test directory is added; configure fails when the application gains
-an include directory under `test/`.
+`QGCCore` holds everything but `main()`. The application and the test program `QGCUnitTests` link it with
+`qgc_link_core()`. Test include directories and test support libraries are attached to `QGCUnitTests`, never to
+`QGCCore`, whose objects would otherwise recompile whenever a test directory is added; configure fails when `QGCCore`
+gains an include directory under `test/`.
 
 `QGC_USE_MOCCACHE` (default `ON`) routes AUTOMOC through a generated `<build>/moccache-launcher`, which runs
 `tools/moccache_launcher.py` to import [`tools/moccache/`](../tools/README.md#moccache) with cached bytecode.
@@ -85,6 +88,13 @@ applies only without IPO (single-config Debug or RelWithDebInfo): lld-link canno
 and multi-config builds, which keep `link.exe`. CMake must find `lld-link` when it first detects the compiler (next to
 `cl.exe` or on `PATH`: install LLVM, or add `VC\Tools\Llvm\x64\bin` from Visual Studio's "C++ Clang tools"), or take
 it from `-DCMAKE_LINKER_LLD=<path>` on a fresh configure; otherwise configure keeps `link.exe`.
+
+`QGC_LINK_REPORT` (default `OFF`, `ON` in the local `default` preset; Ninja and Makefile generators) runs each link through
+[`tools/link_launcher.py`](../tools/link_launcher.py), which prints its time, file size and peak memory (not on Windows), and
+on Linux and Android the size of the code and data without debug information. Sizes include the change since the last link.
+It logs every link to `<build>/link-report.jsonl`, but prints only those of 10 MB or more. With MSVC the log is the only
+place to look: CMake hides the output of its successful links, and links incremental builds twice. Turning it on or off
+relinks the programs.
 
 `QGC_USE_RELEASE_QT` (default `OFF`) links MSVC Debug builds to the release Qt and C++ runtime, as Debug builds on
 other platforms do. QGC's own code stays a Debug build; Qt's internal assertions and the debug runtime's heap and
@@ -117,7 +127,7 @@ The timeouts and sanitizer behavior are described in [test/README.md](../test/RE
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer, coverage and MSVC Debug builds raise them |
+| `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 120, 120, 180, 120 | CTest timeouts in seconds; sanitizer, coverage and MSVC Debug builds raise them |
 | `QGC_TEST_BATCH_SIZE` | 1 | Maximum lightweight unit suites per process. The local `default` preset sets 6. See [Running Tests](../test/README.md#running-tests). |
 | `QGC_TEST_PARALLEL_LEVEL` | 2 × logical cores | CTest slots of the `check*` targets |
 | `QGC_TEST_FLAKY_REPEAT` | 3 | `check-flaky` repeat count |
@@ -171,10 +181,14 @@ cmake --workflow --preset Linux-debug
 cmake --workflow --preset Linux-deb
 ```
 
-`Linux-clang-debug` is `Linux-debug` built with Clang, which loads precompiled headers far faster than
-GCC: a cold build on 24 cores takes about 75 s instead of 205 s. Clang emits a class's debug info only
-where its key function is compiled, so types from libraries without debug symbols (such as Qt without
-its debug files) can show as incomplete in the debugger; add `-fstandalone-debug` to
+On Linux, `just configure` uses Clang for a new Debug build if `clang` and `clang++` are installed. Clang loads
+precompiled headers far faster than GCC: a cold build on 24 cores takes about 90 s instead of 165 s, and the build
+directory is less than half the size. An existing build directory keeps its compiler; `just rebuild` starts a new one.
+`CC=gcc CXX=g++ just configure` chooses GCC. The presets themselves do not choose a compiler, so CI, Release builds and
+IDEs use the system's default one, except for `Linux-clang-debug`, which is `Linux-debug` built with Clang.
+
+Clang emits a class's debug info only where its key function is compiled, so types from libraries without debug
+symbols (such as Qt without its debug files) can show as incomplete in the debugger; add `-fstandalone-debug` to
 `CMAKE_CXX_FLAGS_DEBUG` if that gets in the way.
 
 The hidden `lean-debug` preset uses line-table debug info (`-g1`), which is all gcov and sanitizer stack traces

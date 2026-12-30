@@ -18,6 +18,13 @@ inline int64_t nowMs()
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+/// Milliseconds since the first call, which the application makes as it starts.
+inline uint64_t uptimeMs()
+{
+    static const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
+
 /// Age of @a timestamp at @a now, both in the same unit; empty for a missing or future timestamp.
 template <typename Rep, typename Period>
 constexpr std::optional<std::chrono::duration<Rep, Period>> age(std::chrono::duration<Rep, Period> timestamp, std::chrono::duration<Rep, Period> now)

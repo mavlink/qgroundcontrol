@@ -1,10 +1,12 @@
 #include "MissionController.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtMath>
 
 #include "AppSettings.h"
+#include "CompressedSignals.h"
 #include "CorridorScanComplexItem.h"
 #include "FirmwarePlugin.h"
 #include "FixedWingLandingComplexItem.h"
@@ -16,7 +18,6 @@
 #include "MissionSettingsItem.h"
 #include "PlanMasterController.h"
 #include "PlanViewSettings.h"
-#include "QGCApplication.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
@@ -61,10 +62,10 @@ MissionController::MissionController(PlanMasterController* masterController, QOb
     connect(this, &MissionController::_recalcMissionFlightStatusSignal, this, &MissionController::_recalcMissionFlightStatus, Qt::QueuedConnection);
     connect(this, &MissionController::_recalcFlightPathSegmentsSignal, this, &MissionController::_recalcFlightPathSegments, Qt::QueuedConnection);
     connect(this, &MissionController::_recalcSplinePathsSignal, this, &MissionController::_recalcSplinePaths, Qt::QueuedConnection);
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcMissionFlightStatusSignal));
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcFlightPathSegmentsSignal));
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcSplinePathsSignal));
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::recalcTerrainProfile));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcMissionFlightStatusSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcFlightPathSegmentsSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcSplinePathsSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&MissionController::recalcTerrainProfile));
 
     // Whether spline waypoints are flown as curves depends on the firmware and vehicle type
     connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);

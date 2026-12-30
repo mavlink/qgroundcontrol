@@ -48,7 +48,7 @@ in a rule fails CI on a violation. Full list with code examples:
 
 ## Critical Files (Read First!)
 
-1. `src/FactSystem/Fact.h` — Parameter system foundation
+1. `src/FactSystem/Fact.h` — Fact System foundation
 2. `src/Vehicle/Vehicle.h` — Core vehicle model
 3. `src/FirmwarePlugin/FirmwarePlugin.h` — Firmware abstraction
 
@@ -58,9 +58,9 @@ Key modules (`src/` has about 30 subdirectories):
 
 ```text
 src/
-├── Vehicle/          # Vehicle state/comms
+├── Vehicle/          # Vehicle state/comms, parameters
 ├── Comms/            # Link layer (serial, UDP, TCP, Bluetooth)
-├── FactSystem/       # Parameter management
+├── FactSystem/       # Facts and their metadata
 ├── FirmwarePlugin/   # PX4/ArduPilot abstraction
 ├── AutoPilotPlugins/ # Vehicle setup UI
 ├── MissionManager/   # Mission planning
@@ -95,7 +95,7 @@ just info               # print configured versions (Qt, CMake minimum, GStreame
 
 - **Build incrementally** — rebuild every few file edits during multi-file C++/Qt work, not just at the end; fix build errors before continuing.
 - **Tight test loops** — iterate one test with `ctest --test-dir build -R <name>` or
-  `build/Debug/QGroundControl --unittest:<name>` (Linux path); run `just test` on the final pass.
+  `build/Debug/QGCUnitTests --unittest:<name>` (Linux path); run `just test` on the final pass.
 - **Match CI** — Linux CI runs the `Unit` and then the `Integration` label as separate CTest runs, excluding
   `Flaky|Network`, in the `Linux-coverage` and `Linux-sanitizers` (ASan + UBSan; also excludes `NoSanitizer`)
   presets, and in Release (`Linux-release-tests`). Reproduce a sanitizer failure with

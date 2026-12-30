@@ -12,6 +12,10 @@
         {
           "name": "QML_IMPORT_TRACE",
           "value": "0"
+        },
+        {
+          "name": "QT_DEBUG_PLUGINS",
+          "value": "0"
         }
       ],
       "externalConsole": false,
@@ -34,6 +38,7 @@
       "cwd": "${workspaceFolder}",
       "env": {
         "QML_IMPORT_TRACE": "0",
+        "QT_DEBUG_PLUGINS": "0",
         "QT_QPA_PLATFORM": "cocoa"
       },
       "name": "Launch QGroundControl (LLDB)",
@@ -58,9 +63,9 @@
       "cwd": "${workspaceFolder}",
       "environment": [],
       "externalConsole": false,
-      "name": "Run Unit Tests (Debug)",
-      "preLaunchTask": "CMake: Build",
-      "program": "${command:cmake.launchTargetPath}",
+      "name": "Run Unit Tests",
+      "preLaunchTask": "CMake: Build Tests",
+      "program": "${input:unitTestProgram}",
       "request": "launch",
       "setupCommands": [
         {
@@ -81,8 +86,8 @@
       "environment": [],
       "externalConsole": false,
       "name": "Debug Specific Test",
-      "preLaunchTask": "CMake: Build",
-      "program": "${command:cmake.launchTargetPath}",
+      "preLaunchTask": "CMake: Build Tests",
+      "program": "${input:unitTestProgram}",
       "request": "launch",
       "setupCommands": [
         {
@@ -111,6 +116,14 @@
     }
   ],
   "inputs": [
+    {
+      "args": {
+        "targetName": "QGCUnitTests"
+      },
+      "command": "cmake.getLaunchTargetPath",
+      "id": "unitTestProgram",
+      "type": "command"
+    },
     {
       "description": "Test class name (e.g., FactSystemTest)",
       "id": "testClass",

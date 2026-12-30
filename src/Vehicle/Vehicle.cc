@@ -42,10 +42,8 @@
 #include "ParameterManager.h"
 #include "PlanMasterController.h"
 #include "PositionManager.h"
-#include "QGCApplication.h"
 #include "QGCCameraManager.h"
 #include "QGCCorePlugin.h"
-#include "QGCImageProvider.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapCircle.h"
 #include "QGCMath.h"
@@ -3538,7 +3536,7 @@ void Vehicle::_createImageProtocolManager()
 {
     _imageProtocolManager = new ImageProtocolManager(this);
     (void) connect(_imageProtocolManager, &ImageProtocolManager::flowImageIndexChanged, this, &Vehicle::flowImageIndexChanged);
-    (void) connect(_imageProtocolManager, &ImageProtocolManager::imageReady, this, [this](const QImage& image) { qgcApp()->qgcImageProvider()->setImage(image, _systemID); });
+    (void) connect(_imageProtocolManager, &ImageProtocolManager::imageReady, this, &Vehicle::imageReceived);
 }
 
 uint32_t Vehicle::flowImageIndex() const

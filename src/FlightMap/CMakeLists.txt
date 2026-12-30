@@ -37,7 +37,7 @@ qt_add_qml_module(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} flightmap_resources
+    QGCCore flightmap_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -52,7 +52,7 @@ set_source_files_properties(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} flightmap_qmlimages
+    QGCCore flightmap_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/FlightMap/Images"
     FILES

@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ESP8266Component.cc
         ESP8266Component.h
@@ -26,7 +26,7 @@ target_sources(
         SyslinkComponentController.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Common AutoPilot Plugins QML Module
@@ -72,14 +72,14 @@ qt_add_qml_module(
 # Common AutoPilot Plugins Resources
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_resource
+    QGCCore autopilot_plugin_common_resource
     PREFIX "/json"
     FILES
         PowerModulePresets.json
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_images
+    QGCCore autopilot_plugin_common_images
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -90,7 +90,7 @@ qt_add_resources(
 # Airframe icons. URL form: /qmlimages/Airframe/<name>.svg, populated dynamically
 # from PX4 AirframeFactMetaData.xml image="..." values and APM frame-class lookups.
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_airframes
+    QGCCore autopilot_plugin_common_airframes
     PREFIX "/qmlimages/Airframe"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/Common/Images"
     FILES
@@ -132,7 +132,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_qmlimages
+    QGCCore autopilot_plugin_common_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/Common/Images"
     FILES

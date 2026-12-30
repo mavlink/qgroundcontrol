@@ -22,6 +22,7 @@ protected:
 private slots:
     void _testDirty();
     void _testRebuildTransects();
+    void _repeatedUpdatesRebuildFlightPathOnce();
     void _testDistanceSignalling();
     void _testAltitudes();
     void _testStaleTerrainAnswerIsIgnored();

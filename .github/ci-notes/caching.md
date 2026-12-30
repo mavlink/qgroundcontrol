@@ -17,7 +17,8 @@ indexed in [`actions/README.md`](../actions/README.md), their scripts in
   Default-branch pushes, schedules, and manual runs share the `shared` scope; PRs use
   `pr-<number>`. `pull_request_target` never saves under the default `save-cache: auto`.
 - Compiler, moc, CPM, and workspace Qt caches use workspace-relative paths, so keys match across
-  hosted and RunsOn checkouts.
+  hosted and RunsOn checkouts. Clang's precompiled headers, and the objects that use them, only hit in the build
+  directory they came from.
 - There are no cache-warming builds, so a warm default-branch cache is not guaranteed.
 - Post-job saves must read environment values, not composite step outputs, which are gone by then
   (`test_cache_contracts.py::test_post_job_saves_read_no_inputs_or_step_outputs_of_their_composite_action`).
@@ -66,12 +67,14 @@ Who saves (with the default `save-cache: auto`):
   ccache archive under `qgc-lto/` (`qgc_enable_lto_cache` in `cmake/Helpers.cmake`), so their links
   regenerate code only for modules that changed. It adds about 150 MB to an Android archive.
 - Configure-check results (`check_include_file` and similar) ride in the ccache archive under
-  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). All groups check the toolchain,
+  `qgc-configure-checks/` (`cmake/modules/CheckResultCache.cmake`). All groups depend on the toolchain,
   flags, Qt, GStreamer and NDK pins, runner image, installed packages, and include paths. Docker
   uses the image's packages, including those unpacked into the aarch64 sysroot.
   - Fresh build trees cache libarchive and its decoders together and SDL3 separately. Pass each
-    group's declarations and any patches to `qgc_begin_check_group`. The remaining checks share
-    a fingerprint of all configured dependencies' declarations and patches.
+    group's declarations and any patches to `qgc_begin_check_group` as `FILES`, and the names of
+    the options that decide its checks as `OPTIONS`. The remaining checks share a fingerprint of the
+    other dependencies' declarations and patches and of the `QGC_*` switches that affect more than
+    a build's reports.
   - A pull request also saves them on their own (`configure-checks-v1-*`, a few KB): most save no
     compiler cache, so one that edits a dependency or such a pin reran every check on each push.
     Jobs with `save-cache: false`, such as analysis shards after the first, only restore them.

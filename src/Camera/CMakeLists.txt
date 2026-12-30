@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         CameraMetaData.cc
         CameraMetaData.h
@@ -22,20 +22,20 @@ target_sources(
         VehicleCameraControl.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Camera Metadata Resources
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} json_mavlink_camera
+    QGCCore json_mavlink_camera
     PREFIX "/json"
     FILES
         CameraMetaData.json
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} camera_qmlimages
+    QGCCore camera_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/images"
     FILES

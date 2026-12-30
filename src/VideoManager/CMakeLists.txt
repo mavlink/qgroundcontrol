@@ -8,7 +8,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         VideoManager.cc
         VideoManager.h
@@ -33,7 +33,7 @@ target_sources(
 )
 
 target_include_directories(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Recording
@@ -50,4 +50,4 @@ if(QGC_ENABLE_FFMPEG_VIDEO)
 endif()
 add_subdirectory(Qml)
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE VideoManagerModule)
+target_link_libraries(QGCCore PRIVATE VideoManagerModule)

@@ -1,7 +1,7 @@
 # QGroundControl Unit Testing
 
-Desktop Debug builds enable `QGC_BUILD_TESTING` by default. Most suites are Qt `QObject` classes built into the
-application. See [specialized test suites](#specialized-test-suites) for QML, portable utilities, GPS and fuzzing.
+Desktop Debug builds enable `QGC_BUILD_TESTING` by default. Most suites are Qt `QObject` classes built into
+`QGCUnitTests`, a program separate from the application. See [specialized test suites](#specialized-test-suites) for QML, portable utilities, GPS and fuzzing.
 
 ## Running Tests
 
@@ -18,7 +18,7 @@ ctest --test-dir build --rerun-failed --output-on-failure
 `just test` uses the `default` test preset. Running `ctest --test-dir build -L Unit` directly includes unit suites
 labeled `Network` or `Flaky` unless you add `-LE 'Flaky|Network'`. See the [test recipes](../tools/README.md#quality)
 to override the filters or parallelism. For another preset, use `ctest --preset <name>`. The
-[`check*` CMake targets](../cmake/QGCTest.cmake) build the application first, as in `cmake --build build --target check-unit`.
+[`check*` CMake targets](../cmake/QGCTest.cmake) build `QGCUnitTests` first, as in `cmake --build build --target check-unit`.
 
 The local `default` configure preset groups up to six lightweight unit suites per process. Both `ctest -R` and
 `--rerun-failed` run the whole matching batch. Preview the selection with `ctest --test-dir build -N -R ScheduledTaskTest`.
@@ -26,13 +26,13 @@ To isolate a suite, run it directly or [disable batching](../cmake/README.md#tes
 
 ### Debugging Test Failures
 
-On Linux, use the Debug binary to narrow a failure to one suite, function or data row.
+On Linux, use the Debug test program to narrow a failure to one suite, function or data row.
 
 ```bash
-build/Debug/QGroundControl --list-tests --label=Unit,Utilities
-build/Debug/QGroundControl --unittest:ScheduledTaskTest
-build/Debug/QGroundControl --unittest:ScheduledTaskTest::_cancellationAndReplacement
-build/Debug/QGroundControl --unittest:ScheduledTaskTest::_cancellationAndReplacement:manual
+build/Debug/QGCUnitTests --list-tests --label=Unit,Utilities
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest::_cancellationAndReplacement
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest::_cancellationAndReplacement:manual
 ```
 
 `--label=Unit,Utilities` matches **either** label with `--list-tests` or a bare `--unittest`. An explicit
@@ -102,7 +102,7 @@ UT_REGISTER_TEST(ScheduledTaskTest)
 ### Register in CMakeLists.txt
 
 Add the suite to the matching `add_qgc_test_suites()` call in its directory. This compiles the `.cc` and `.h`
-into `QGCUnitTests`, which the application links, and registers the suite with CTest.
+into `QGCUnitTests` and registers the suite with CTest.
 
 ```cmake
 add_qgc_test_suites(LIGHTWEIGHT ScheduledTaskTest LABELS Unit Utilities)
@@ -125,8 +125,8 @@ List a lightweight suite that takes more than about half a second under `SEPARAT
   lower `SHARDS` when a class loses functions.
 - Add other sources, such as shared fixtures, with `target_sources(QGCUnitTests PRIVATE ...)`. `add_qgc_test()`
   registers a second suite defined in another suite's files.
-- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects application include
-  directories under `test/` to prevent unnecessary recompilation.
+- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects include directories
+  under `test/` on `QGCCore`, the code shared with the application, to prevent unnecessary recompilation.
 
 ### Labels and timeouts
 
@@ -150,12 +150,12 @@ builds raise the [default limits](../cmake/README.md#tests).
 | --- | ---: | ---: |
 | `Slow` | 180 s | 540 s |
 | `Integration` | 120 s | 360 s |
-| `Unit` | 60 s | 180 s |
-| Other | 90 s | 270 s |
+| `Unit` | 120 s | 180 s |
+| Other | 120 s | 270 s |
 
 For a batch, CTest multiplies the suite timeout by the number of suites. Qt Test still limits each function to
-half the **single-suite** timeout plus 5 seconds. For example, six 60-second suites share 360 seconds, but each
-function still has 35 seconds. On timeout Qt Test aborts and prints stacks, or just the function name on Windows.
+two thirds of the **single-suite** timeout. For example, six 120-second suites share 720 seconds, but each
+function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or just the function name on Windows.
 
 ## Fixtures and Test Isolation
 
@@ -223,7 +223,8 @@ Register it in `initTestCase()` to cover the whole suite, including setup and te
 Wait for an observable condition with `QTRY_VERIFY_WITH_TIMEOUT` or `QTRY_COMPARE_WITH_TIMEOUT`. Avoid fixed
 `QTest::qWait(N)` delays and polling loops. Use [`TestTimeout`](UnitTestFramework/TestTimeout.h) for wait limits.
 Short, medium and long waits default to 1, 5 and 30 seconds locally and double on CI. Explain any literal
-timeout in a comment.
+timeout in a comment. An operation with several long waits shares one `QDeadlineTimer(TestTimeout::longDuration())`
+among them, so that it reports its failure before Qt Test aborts the function.
 
 ```cpp
 QTRY_VERIFY_WITH_TIMEOUT(thing.ready(), TestTimeout::shortDuration());
@@ -266,7 +267,7 @@ for the timings and MockLink defaults the runner sets before startup.
 
 For parameter loading, use `VehicleTestManualConnect` and call `useManualClock(ClockTarget::Parameters)`
 before connecting. Wait for MockLink to process each attempt before advancing the returned clock, as in
-[`ParameterManagerTest`](FactSystem/ParameterManagerTest.cc). Additional targets share the vehicle's clock.
+[`ParameterManagerTest`](Vehicle/Parameters/ParameterManagerTest.cc). Additional targets share the vehicle's clock.
 The fixture disconnects a vehicle using manual time after the test.
 
 ## Continuous Integration

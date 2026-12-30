@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         BlankPlanCreator.cc
         BlankPlanCreator.h
@@ -90,7 +90,7 @@ target_sources(
 qgc_add_json_resources(json_mission_manager)
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} missionmanager_qmlimages
+    QGCCore missionmanager_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}"
     FILES
@@ -98,7 +98,7 @@ qt_add_resources(
 )
 
 qgc_add_big_resources(
-    ${CMAKE_PROJECT_NAME} missionmanager_plancreator_images
+    QGCCore missionmanager_plancreator_images
     PREFIX "/qmlimages/PlanCreator"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}"
     FILES
@@ -108,32 +108,4 @@ qgc_add_big_resources(
         "${CMAKE_CURRENT_SOURCE_DIR}/SurveyPlanCreator.png"
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
-# qt_add_qml_module(QGC
-#     URI QGroundControl.MissionManager
-#     VERSION 1.0
-#     RESOURCES
-#       BlankPlanCreator.png
-#       CogWheel.svg
-#       StructureScanPlanCreator.png
-#       SurveyPlanCreator.png
-#     QML_FILES
-#       MapLineArrow.qml
-#       QGCMapCircleVisuals.qml
-#       QGCMapPolygonVisuals.qml
-#       QGCMapPolylineVisuals.qml
-#     OUTPUT_TARGETS MissionManager_targets
-#     IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY}
-#     IMPORTS
-#       QtQuick
-#       QtQuick.Controls
-#       QtLocation
-#       QtPositioning
-
-#       QGroundControl
-#       QGroundControl.ScreenTools
-#       QGroundControl.Palette
-#       QGroundControl.Controls
-#       QGroundControl.FlightMap
-# )
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

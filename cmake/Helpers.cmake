@@ -41,6 +41,63 @@ function(_qgc_write_if_changed path content)
     file(WRITE "${path}" "${content}")
 endfunction()
 
+# ----------------------------------------------------------------------------
+# qgc_link_compile_commands
+# Links compile_commands.json into the source directory, where clangd looks for it. The default preset's build always
+# takes the link; another build only when there is none, or its build directory is gone.
+# ----------------------------------------------------------------------------
+function(qgc_link_compile_commands)
+    set(_link "${CMAKE_SOURCE_DIR}/compile_commands.json")
+    # In-source builds make link and target the same path, which CREATE_LINK rejects.
+    if(CMAKE_HOST_WIN32 OR CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
+        return()
+    endif()
+    if(CMAKE_BINARY_DIR STREQUAL "${CMAKE_SOURCE_DIR}/build" OR NOT EXISTS "${_link}")
+        file(CREATE_LINK "${CMAKE_BINARY_DIR}/compile_commands.json" "${_link}" SYMBOLIC)
+    endif()
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_get_directories
+# Sets out_var to directory and all those added below it so far, parents first. External source trees are included.
+# ----------------------------------------------------------------------------
+function(qgc_get_directories out_var directory)
+    set(_directories "${directory}")
+    get_property(
+        _subdirectories
+        DIRECTORY "${directory}"
+        PROPERTY SUBDIRECTORIES
+    )
+    foreach(_subdirectory IN LISTS _subdirectories)
+        qgc_get_directories(_below "${_subdirectory}")
+        list(APPEND _directories ${_below})
+    endforeach()
+    set(${out_var}
+        "${_directories}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_get_targets
+# Sets out_var to the targets that the given directories themselves define.
+# ----------------------------------------------------------------------------
+function(qgc_get_targets out_var)
+    set(_targets "")
+    foreach(_directory IN LISTS ARGN)
+        get_property(
+            _directory_targets
+            DIRECTORY "${_directory}"
+            PROPERTY BUILDSYSTEM_TARGETS
+        )
+        list(APPEND _targets ${_directory_targets})
+    endforeach()
+    set(${out_var}
+        "${_targets}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # Keep AUTOMOC in charge of discovery and QML metadata, but compile its large include list in parallel.
 # Single-config Ninja exposes mocs_compilation.cpp as a build-time dependency at this path.
 function(qgc_optimize_autogen_sources target)
@@ -50,7 +107,7 @@ function(qgc_optimize_autogen_sources target)
     set(_dir "${CMAKE_CURRENT_BINARY_DIR}/${target}_autogen")
     set(_aggregate "${_dir}/mocs_compilation.cpp")
     set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/modules/GroupMocSources.cmake")
-    if("${target}" STREQUAL "${CMAKE_PROJECT_NAME}")
+    if("${target}" STREQUAL "QGCCore")
         # Reserve group zero for the generated MAVLink enums.
         set(_first_group 0)
         set(_group_count 8)
@@ -105,6 +162,29 @@ function(qgc_optimize_autogen_sources target)
         ${target}
         PRIVATE
             ${_outputs}
+    )
+endfunction()
+
+# Links an executable's main() with QGCCore and compiles it with the same include directories and definitions.
+# The whole archive, because plugin factories, resources and QML types register themselves and nothing refers to them.
+function(qgc_link_core target)
+    # Qt scans an executable's QML imports, for the plugins to link and to deploy, only if it links Qt6::Qml itself.
+    target_link_libraries(
+        ${target}
+        PRIVATE
+            QGCCore
+            Qt6::Qml
+    )
+    # Not $<LINK_LIBRARY:...>, which hides the core when Qt walks the linked targets for the plugins to link or deploy.
+    set_property(TARGET ${target} PROPERTY LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,QGCCore")
+    set_property(TARGET ${target} PROPERTY QT_QML_IMPORT_SCANNER_EXTRA_ROOT_PATHS "${CMAKE_SOURCE_DIR}/src")
+    target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,COMPILE_DEFINITIONS>)
+    # Its moc reads the same generated protocol headers as the core's.
+    set_property(
+        TARGET ${target}
+        APPEND
+        PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
     )
 endfunction()
 
@@ -249,15 +329,12 @@ endfunction()
 # Runs clang-tidy with every C++ compile when QGC_ENABLE_CLANG_TIDY is on
 # ----------------------------------------------------------------------------
 function(qgc_config_clang_tidy)
-    # Older QGC versions cached the program, which kept clang-tidy running after the option was turned off.
-    if(QGC_CLANG_TIDY_PROGRAM AND "$CACHE{CMAKE_CXX_CLANG_TIDY}" STREQUAL QGC_CLANG_TIDY_PROGRAM)
-        unset(CMAKE_CXX_CLANG_TIDY CACHE)
-    endif()
     if(NOT QGC_ENABLE_CLANG_TIDY)
         return()
     endif()
     find_program(QGC_CLANG_TIDY_PROGRAM NAMES clang-tidy)
     if(QGC_CLANG_TIDY_PROGRAM)
+        # Not cached: clang-tidy would keep running after the option is turned off.
         set(CMAKE_CXX_CLANG_TIDY
             "${QGC_CLANG_TIDY_PROGRAM}"
             PARENT_SCOPE
@@ -274,8 +351,7 @@ endfunction()
 # the options to DartConfiguration.tcl. CTest splits them at spaces: a list would reach Valgrind as one argument.
 # ----------------------------------------------------------------------------
 function(qgc_set_memcheck_options)
-    # Older QGC versions cached a list.
-    if(NOT MEMORYCHECK_COMMAND_OPTIONS OR MEMORYCHECK_COMMAND_OPTIONS MATCHES ";")
+    if(NOT MEMORYCHECK_COMMAND_OPTIONS)
         string(
             CONCAT _options "--tool=memcheck --leak-check=full --show-leak-kinds=definite,possible --track-origins=yes "
                    "--trace-children=yes --error-exitcode=1 --gen-suppressions=all --num-callers=50"
@@ -513,8 +589,8 @@ function(qgc_add_json_resources name)
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    if(NOT TARGET ${CMAKE_PROJECT_NAME})
-        message(FATAL_ERROR "qgc_add_json_resources(${name}): project target '${CMAKE_PROJECT_NAME}' does not exist")
+    if(NOT TARGET QGCCore)
+        message(FATAL_ERROR "qgc_add_json_resources(${name}): target 'QGCCore' does not exist")
     endif()
     if(NOT ARG_PREFIX)
         set(ARG_PREFIX "/json")
@@ -536,7 +612,7 @@ function(qgc_add_json_resources name)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): no files matched '${ARG_PATTERN}' in ${CMAKE_CURRENT_SOURCE_DIR}")
     endif()
     qt_add_resources(
-        ${CMAKE_PROJECT_NAME} ${name}
+        QGCCore ${name}
         PREFIX "${ARG_PREFIX}"
         FILES
             ${_json}

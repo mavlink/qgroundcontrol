@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ImageProtocolManager.cc
         ImageProtocolManager.h
@@ -27,13 +27,13 @@ target_sources(
 set_source_files_properties(
     MAVLinkMessageInfo.cc
     TARGET_DIRECTORY
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PROPERTIES
         SKIP_PRECOMPILE_HEADERS ON
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # MAVLink Protocol Library Integration
@@ -51,6 +51,7 @@ qgc_cpm_patch_cache_key(
     PATCHES "${_mavlink_patch}"
 )
 
+set(CMAKE_PROJECT_mavlink_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/MAVLinkInputs.cmake")
 CPMAddPackage(
     NAME mavlink
     GIT_REPOSITORY ${QGC_MAVLINK_GIT_REPO}
@@ -65,11 +66,13 @@ CPMAddPackage(
     PATCHES "${_mavlink_patch}"
 )
 
+unset(CMAKE_PROJECT_mavlink_INCLUDE)
+
 qgc_require_cpm_added(mavlink)
 
-add_dependencies(${CMAKE_PROJECT_NAME} mavlink)
+add_dependencies(QGCCore mavlink)
 target_include_directories(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ${mavlink_BINARY_DIR}/include/mavlink
         ${mavlink_BINARY_DIR}/include/mavlink/${QGC_MAVLINK_DIALECT}
@@ -96,14 +99,14 @@ add_custom_target(
     DEPENDS "${MAVLINK_ENUMS_H}" "${MAVLINK_ENUMS_QML_H}" "${MAVLINK_ENUMS_QML_CC}"
     COMMENT "Checking generated MAVLink enum bindings"
 )
-add_dependencies(${CMAKE_PROJECT_NAME} mavlink_enums)
-# Ensure AUTOMOC runs after the generator
+add_dependencies(QGCCore mavlink_enums)
+# Ensure AUTOMOC runs after the generators
 set_property(
-    TARGET ${CMAKE_PROJECT_NAME}
+    TARGET QGCCore
     APPEND
-    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+    PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
 )
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}")
+target_include_directories(QGCCore PRIVATE "${CMAKE_BINARY_DIR}")
 
 # Register the QML anchor files so AUTOMOC picks up Q_NAMESPACE + Q_ENUM_NS
 set_source_files_properties(
@@ -113,7 +116,7 @@ set_source_files_properties(
         GENERATED TRUE
 )
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         "${MAVLINK_ENUMS_QML_H}"
         "${MAVLINK_ENUMS_QML_CC}"
@@ -135,7 +138,7 @@ add_custom_target(
     DEPENDS "${MAVLINK_INSTANCE_FIELDS_H}"
     COMMENT "Checking generated MAVLink instance fields"
 )
-add_dependencies(${CMAKE_PROJECT_NAME} mavlink_instance_fields)
+add_dependencies(QGCCore mavlink_instance_fields)
 
 # Bundle the upstream component_metadata JSON schemas (referenced from the CPM dir, never
 # vendored) so ComponentInformation validates metadata against the pinned QGC_MAVLINK_GIT_TAG.
@@ -145,7 +148,7 @@ set(MAVLINK_SCHEMA_FILES
     "${MAVLINK_COMPONENT_METADATA_DIR}/peripherals.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/translation.schema.json"
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} mavlink_component_metadata_schemas
+    QGCCore mavlink_component_metadata_schemas
     PREFIX "/json/component_metadata"
     BASE "${MAVLINK_COMPONENT_METADATA_DIR}"
     FILES

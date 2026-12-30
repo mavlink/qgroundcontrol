@@ -43,7 +43,7 @@ target_link_libraries(
 # import scanner can't see QGroundControl.LogManager. Force-link the plugin
 # so its type registrations end up in the executable.
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         QGCLogManager
         QGCLogManagerplugin

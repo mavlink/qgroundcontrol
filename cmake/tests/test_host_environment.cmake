@@ -82,3 +82,15 @@ set(ENV{CXXFLAGS} "-O1")
 set(ENV{CMAKE_PREFIX_PATH} "/opt/conda")
 qgc_warn_build_environment()
 _qgc_expect_warnings("variables that change the build" "this build: CXXFLAGS, CMAKE_PREFIX_PATH\\.")
+
+# The CMake recorded in the build directory|<warning pattern>
+foreach(_case IN ITEMS "|" "${CMAKE_COMMAND}|" "${_root}/removed/cmake|" "${_root}/bin/ccache|/bin/ccache configured this build directory before")
+    qgc_test_split("${_case}" _recorded _pattern)
+    set(_QGC_CMAKE_COMMAND
+        "${_recorded}"
+        CACHE INTERNAL ""
+    )
+    qgc_record_cmake()
+    _qgc_expect_warnings("recorded CMake '${_recorded}'" ${_pattern})
+    qgc_test_assert_streq("this CMake is recorded" "${CMAKE_COMMAND}" "${_QGC_CMAKE_COMMAND}")
+endforeach()

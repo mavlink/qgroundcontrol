@@ -119,12 +119,16 @@ static QStringList normalizeArgs(const QStringList& args)
 // Command Line Parsing
 // ============================================================================
 
-CommandLineParseResult parseCommandLine()
+CommandLineParseResult parseCommandLine(Program program)
 {
     // Set application info (needed for --help and --version)
     QCoreApplication::setApplicationName(QLatin1String(QGC_APP_NAME));
     QCoreApplication::setApplicationVersion(QLatin1String(QGC_APP_VERSION_STR));
+    return parseCommandLine(QCoreApplication::arguments(), program);
+}
 
+CommandLineParseResult parseCommandLine(const QStringList& arguments, Program program)
+{
     CommandLineParseResult out{};
     out.parser = std::make_unique<QCommandLineParser>();
 
@@ -154,37 +158,45 @@ CommandLineParseResult parseCommandLine()
     const QCommandLineOption logOutputOpt(QString(kOptLogOutput), QCoreApplication::translate("main", "Log to console."));
     (void) parser.addOption(logOutputOpt);
 
+    // Keep the other program's options recognizable so main() can direct users to the right executable.
+    const auto addProgramOption = [&parser, program](QCommandLineOption option, Program owner) {
+        if (program != owner) {
+            option.setFlags(QCommandLineOption::HiddenFromHelp);
+        }
+        (void) parser.addOption(option);
+    };
+
     const QCommandLineOption simpleBootOpt(QString(kOptSimpleBoot), QCoreApplication::translate("main", "Initialize subsystems and exit."));
-    (void) parser.addOption(simpleBootOpt);
+    addProgramOption(simpleBootOpt, Program::Application);
 
 #ifdef QGC_UNITTEST_BUILD
     // --- Test options (only in test builds) ---
     const QCommandLineOption unittestOpt(QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests: all, or one suite, suite::function or suite::function:row."),
                                          QCoreApplication::translate("main", "test"));
-    (void) parser.addOption(unittestOpt);
+    addProgramOption(unittestOpt, Program::UnitTests);
 
     const QCommandLineOption unittestStressOpt(
         QString(kOptUnittestStress), QCoreApplication::translate("main", "Stress unit tests."), QCoreApplication::translate("main", "count"));
-    (void) parser.addOption(unittestStressOpt);
+    addProgramOption(unittestStressOpt, Program::UnitTests);
 
     const QCommandLineOption unittestOutputOpt(
         QString(kOptUnittestOutput), QCoreApplication::translate("main", "Output test results to file (JUnit XML format)."), QCoreApplication::translate("main", "file"));
-    (void) parser.addOption(unittestOutputOpt);
+    addProgramOption(unittestOutputOpt, Program::UnitTests);
 
     const QCommandLineOption unittestShardOpt(QString(kOptUnittestShard), QCoreApplication::translate("main", "Run one shard of a single test's functions (1-based index/count)."),
                                               QCoreApplication::translate("main", "index/count"));
-    (void) parser.addOption(unittestShardOpt);
+    addProgramOption(unittestShardOpt, Program::UnitTests);
 
     const QCommandLineOption unittestLabelOpt(
         QString(kOptUnittestLabel), QCoreApplication::translate("main", "Filter tests by label (unit, integration, vehicle, missionmanager, etc.)."),
         QCoreApplication::translate("main", "labels"));
-    (void) parser.addOption(unittestLabelOpt);
+    addProgramOption(unittestLabelOpt, Program::UnitTests);
 
     const QCommandLineOption listTestsOpt(QString(kOptListTests), QCoreApplication::translate("main", "List available unit tests and exit."));
-    (void) parser.addOption(listTestsOpt);
+    addProgramOption(listTestsOpt, Program::UnitTests);
 
     const QCommandLineOption onscreenOpt(QString(kOptOnscreen), QCoreApplication::translate("main", "Show test windows on screen instead of running offscreen."));
-    (void) parser.addOption(onscreenOpt);
+    addProgramOption(onscreenOpt, Program::UnitTests);
 #endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
@@ -209,7 +221,7 @@ CommandLineParseResult parseCommandLine()
 #endif
 
     // --- Parse arguments ---
-    const QStringList normalizedArgs = normalizeArgs(QCoreApplication::arguments());
+    const QStringList normalizedArgs = normalizeArgs(arguments);
     parser.process(normalizedArgs);
 
     // --- Validate unknown options ---
@@ -414,13 +426,13 @@ CommandLineParseResult parseCommandLine()
     return out;
 }
 
-CommandLineParseResult parse(int argc, char* argv[])
+CommandLineParseResult parse(int argc, char* argv[], Program program)
 {
 #ifdef QGC_UNITTEST_BUILD
     overrideCommandLine(argc, argv);
 #endif
     const QCoreApplication app(argc, argv);
-    return parseCommandLine();
+    return parseCommandLine(program);
 }
 
 std::optional<int> handleParseResult(const CommandLineParseResult& result)

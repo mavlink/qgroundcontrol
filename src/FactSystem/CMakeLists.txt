@@ -1,30 +1,26 @@
 # ============================================================================
 # Fact System Module
-# Parameter management and data binding infrastructure
+# Facts, their metadata and data binding
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
-        BulkRefreshJob.cc
-        BulkRefreshJob.h
         Fact.cc
         Fact.h
         FactGroup.cc
         FactGroup.h
-        FactGroupListModel.cc
-        FactGroupListModel.h
         FactGroupWithId.cc
         FactGroupWithId.h
         FactMetaData.cc
         FactMetaData.h
-        ParameterManager.cc
-        ParameterManager.h
+        MAVLinkParamType.cc
+        MAVLinkParamType.h
         SettingsFact.cc
         SettingsFact.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Fact Controls UI

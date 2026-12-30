@@ -105,7 +105,7 @@ def test_pull_request_cache_keys_and_environment(workspace, monkeypatch) -> None
     compiler_hash, moc_hash = build_cache_fingerprints(workspace, BASE)
     ccache = "ccache-linux-linux_gcc_64-Release"
     moc = "moccache-linux-linux_gcc_64"
-    cpm = "cpm-sources-v4-linux-linux_gcc_64"
+    cpm = "cpm-sources-v5-linux-linux_gcc_64"
     checks = "configure-checks-v1-linux-linux_gcc_64-Release-pr-42-"
 
     assert result.outputs == {
@@ -176,7 +176,7 @@ def test_variant_and_suffix_cache_keys(workspace) -> None:
     compiler_hash, moc_hash = build_cache_fingerprints(workspace, BASE)
     ccache = "ccache-linux-linux_gcc_64-Debug-custom"
     moc = "moccache-linux-linux_gcc_64-shared"
-    cpm = "cpm-sources-v4-linux-linux_gcc_64"
+    cpm = "cpm-sources-v5-linux-linux_gcc_64"
 
     assert result.outputs["ccache_key"] == f"{ccache}-custom-debug-shared-{compiler_hash}-7-1"
     assert restore_keys(result.outputs["ccache_restore_keys"]) == [

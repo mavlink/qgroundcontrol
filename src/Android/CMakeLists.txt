@@ -9,7 +9,7 @@ if(NOT ANDROID)
 endif()
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         AndroidEvents.cc
         AndroidEvents.h
@@ -18,7 +18,7 @@ target_sources(
         AndroidInterface.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Android Serial Port Support
@@ -92,7 +92,7 @@ target_link_libraries(
     PUBLIC Qt6::Core
     PRIVATE Qt6::CorePrivate
 )
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE qtandroidextensions_lockers)
+target_link_libraries(QGCCore PRIVATE qtandroidextensions_lockers)
 
 # Deploy Java sources to QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR (added to build.gradle's source set)
 file(GLOB _qjnihelpers_java "${_qjni_dir}/ru.dublgis.qjnihelpers/*.java")
@@ -116,12 +116,12 @@ qgc_require_cpm_added(QtAndroidTools)
 set(_qtat_dir ${QtAndroidTools_SOURCE_DIR}/QtAndroidTools)
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ${_qtat_dir}/QAndroidScreen.cpp
         ${_qtat_dir}/QAndroidScreen.h
 )
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${_qtat_dir})
+target_include_directories(QGCCore PRIVATE ${_qtat_dir})
 
 # Deploy Java sources to QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR (added to build.gradle's source set)
 file(COPY "${_qtat_dir}/src/com/falsinsoft/qtandroidtools/AndroidScreen.java" DESTINATION "${QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR}/com/falsinsoft/qtandroidtools")

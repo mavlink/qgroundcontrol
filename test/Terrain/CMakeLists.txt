@@ -12,7 +12,7 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "TerrainTest_res"
+    QGCUnitTests "TerrainTest_res"
     PREFIX "/unittest"
     FILES
         TerrainTile_13_558_3635.png

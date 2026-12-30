@@ -21,7 +21,7 @@
 #include "FirmwareUpgradeController.h"
 #include "LinkManager.h"
 #include "PX4FirmwareUpgradeThread.h"
-#include "QGCApplication.h"
+#include "ParameterManager.h"
 
 using FlashState = FirmwareUpgradeController::FlashState;
 
@@ -390,7 +390,7 @@ void FirmwareUpgradeControllerTest::_metaDataCachedAfterFlash()
     const QString userSettingsPath = QFileInfo(QFileInfo(userSettings.fileName()).path()).path();
     QSettings::setPath(userSettings.format(), QSettings::UserScope, settingsDir.path());
     const auto restorePath = qScopeGuard([&] { QSettings::setPath(userSettings.format(), QSettings::UserScope, userSettingsPath); });
-    const QString cachePath = QGCApplication::cachedAirframeMetaDataFile();
+    const QString cachePath = ParameterManager::cachedAirframeMetaDataFile();
     QVERIFY2(cachePath.startsWith(settingsDir.path()), qPrintable(cachePath));
     QVERIFY(QDir().mkpath(QFileInfo(cachePath).path()));
     const QByteArray airframes("<airframes/>");

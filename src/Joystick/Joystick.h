@@ -565,10 +565,11 @@ private:
     using PollingFlags = QFlags<PollingFlag>;
 
     // The polling thread must see the mode and its generation together, even if the same vehicle reconnects.
+    // No default member initializers: with them, Clang rejects std::atomic<PollingState> inside Joystick (libstdc++ 15+).
     struct PollingState
     {
-        PollingFlags flags = PollingNone;
-        unsigned generation = 0;
+        PollingFlags flags;
+        unsigned generation;
     };
 
     using AxisFunctionMap_t = QMap<AxisFunction_t, int>;

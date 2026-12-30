@@ -2,10 +2,10 @@
 
 #include <QtQml/QQmlEngine>
 
+#include "AppMessages.h"
 #include "AutoPilotPlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
@@ -63,7 +63,7 @@ void FactPanelController::_reportMissingParameter(int componentId, const QString
         componentId = _vehicle->defaultComponentId();
     }
 
-    qgcApp()->reportMissingParameter(componentId, name);
+    QGC::reportMissingParameter(componentId, name);
     qCWarning(FactPanelControllerLog) << "Missing parameter:" << componentId << name;
 }
 
@@ -83,7 +83,10 @@ bool FactPanelController::_allParametersExists(int componentId, const QStringLis
 
 Fact* FactPanelController::getParameterFact(int componentId, const QString& name, bool reportMissing) const
 {
-    if (_vehicle && _vehicle->parameterManager()->parameterExists(componentId, name)) {
+    if (!_vehicle) {
+        return nullptr;
+    }
+    if (_vehicle->parameterManager()->parameterExists(componentId, name)) {
         Fact* const fact = _vehicle->parameterManager()->getParameter(componentId, name);
         QQmlEngine::setObjectOwnership(fact, QQmlEngine::CppOwnership);
         return fact;

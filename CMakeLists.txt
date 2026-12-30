@@ -91,15 +91,9 @@ endif()
 # The iOS preset sets CMAKE_SYSTEM_NAME before project(); otherwise this is macOS.
 if(APPLE)
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        set(CMAKE_OSX_DEPLOYMENT_TARGET
-            "${QGC_CONFIG_IOS_DEPLOYMENT_TARGET}"
-            CACHE STRING "iOS minimum deployment target"
-        )
+        qgc_set_config_default(CMAKE_OSX_DEPLOYMENT_TARGET QGC_CONFIG_IOS_DEPLOYMENT_TARGET "iOS minimum deployment target")
     else()
-        set(CMAKE_OSX_DEPLOYMENT_TARGET
-            "${QGC_CONFIG_MACOS_DEPLOYMENT_TARGET}"
-            CACHE STRING "macOS minimum deployment target"
-        )
+        qgc_set_config_default(CMAKE_OSX_DEPLOYMENT_TARGET QGC_CONFIG_MACOS_DEPLOYMENT_TARGET "macOS minimum deployment target")
         if(QGC_MACOS_UNIVERSAL_BUILD)
             set(CMAKE_OSX_ARCHITECTURES "x86_64h;arm64")
         endif()
@@ -114,7 +108,6 @@ include(Git)
 # ----------------------------------------------------------------------------
 # Compiler Caching Configuration
 # ----------------------------------------------------------------------------
-qgc_forget_cached_launchers()
 if(QGC_USE_CACHE)
     qgc_config_caching()
 endif()
@@ -323,6 +316,10 @@ endif()
 qgc_config_rcc_launcher()
 qgc_config_qmlcachegen_launcher()
 
+if(QGC_LINK_REPORT)
+    qgc_config_link_report()
+endif()
+
 qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
 if(QT_QML_NO_CACHEGEN)
@@ -332,8 +329,6 @@ endif()
 # ============================================================================
 # QGroundControl Resources
 # ============================================================================
-
-# Resources go on the executable (not a library) to avoid Q_INIT_RESOURCE().
 
 set(QGC_APP_RESOURCES
     "${CMAKE_SOURCE_DIR}/resources/BingNoTileBytes.dat"
@@ -395,8 +390,12 @@ qt_add_executable(
     MACOSX_BUNDLE # macOS application bundle
 )
 
+# Everything but main(), shared by the application and QGCUnitTests. Link it with qgc_link_core().
+# Static because qt_add_qml_module() accepts no object library.
+qt_add_library(QGCCore STATIC)
+
 qgc_add_big_resources(
-    ${CMAKE_PROJECT_NAME} qgc_fonts
+    QGCCore qgc_fonts
     PREFIX "/fonts"
     BASE "${CMAKE_SOURCE_DIR}/resources/fonts"
     FILES
@@ -404,7 +403,7 @@ qgc_add_big_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} qgc_app_resources
+    QGCCore qgc_app_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -414,13 +413,6 @@ qt_add_resources(
 include(Sanitizers)
 
 include(Coverage)
-
-# The autogen step (moc) of every project target waits for the generated protocol headers instead of the libraries
-# the target links (qgc_configure_target). Custom builds may introduce additional generators, so they retain CMake's
-# dependency graph.
-if(NOT QGC_CUSTOM_BUILD)
-    set(QGC_AUTOGEN_TARGET_DEPENDS qgc-analysis-headers)
-endif()
 
 qgc_apply_warning_flags()
 
@@ -450,7 +442,7 @@ endif()
 # QML Module Configuration
 # ----------------------------------------------------------------------------
 qt_add_qml_module(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     URI QGC
     VERSION 1.0
     RESOURCE_PREFIX /qml
@@ -462,11 +454,12 @@ qt_add_qml_module(
     # Application types expose GPS library types registered by the GPS module.
     DEPENDENCIES
         QGroundControl.GPS
+    NO_PLUGIN
 )
 
 if(NOT QGC_CUSTOM_BUILD)
     # List the slow generated sources early so Ninja can overlap them with the application sources.
-    qgc_optimize_autogen_sources(${CMAKE_PROJECT_NAME})
+    qgc_optimize_autogen_sources(QGCCore)
 endif()
 
 # ----------------------------------------------------------------------------
@@ -476,7 +469,7 @@ if(QGC_BUILD_TESTING)
     # Marks test-capable builds at the preprocessor level so production code can
     # compile out unit-test-only hooks (e.g. QGCCacheWorker::setUnitTestTileGenerator).
     # Directory scope is intentional: the hooks live in sources compiled into several
-    # targets (${CMAKE_PROJECT_NAME}, QGroundControlModule, QGCMapTiles), so a single
+    # targets (QGCCore, QGroundControlModule, QGCMapTiles), so a single
     # target-scoped definition would not cover them all.
     add_compile_definitions(QGC_UNITTEST_BUILD)
 endif()
@@ -498,13 +491,19 @@ if(QGC_BUILD_TESTING)
     add_subdirectory(cmake/tests)
 endif()
 
+# A thin archive lists QGCCore's objects instead of copying them, about 1 GB in a Debug build. Set after the
+# subdirectories, whose libraries keep the default.
+if(LINUX)
+    set(CMAKE_CXX_ARCHIVE_CREATE "<CMAKE_AR> qcT <TARGET> <LINK_FLAGS> <OBJECTS>")
+endif()
+
 add_custom_target(
     qgc-analysis-headers
     DEPENDS mavlink_enums mavlink_instance_fields generate_c_headers libevents_receive
     COMMENT "Generate protocol headers for compiler analysis"
 )
 
-if(QGC_AUTOGEN_TARGET_DEPENDS
+if(NOT QGC_CUSTOM_BUILD
    AND QGC_BUILD_TESTING
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
@@ -556,7 +555,7 @@ else()
 endif()
 
 qt_add_translations(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     TS_FILES
         ${TS_SOURCES}
         ${_qgc_translation_embedding}
@@ -567,7 +566,7 @@ qt_add_translations(
 
 if(_qgc_qm_files)
     qgc_add_big_resources(
-        ${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_translations
+        QGCCore ${CMAKE_PROJECT_NAME}_translations
         PREFIX "/"
         BASE "${CMAKE_BINARY_DIR}"
         FILES
@@ -581,7 +580,7 @@ endif()
 qgc_set_qt_resource_alias("${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf")
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "qgcresources_cmake"
+    QGCCore "qgcresources_cmake"
     PREFIX "/"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf"
@@ -630,7 +629,7 @@ include(Install)
 add_library(QGCVersion STATIC)
 qgc_add_version_source(QGCVersion)
 target_include_directories(QGCVersion PUBLIC "${CMAKE_BINARY_DIR}")
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCVersion)
+target_link_libraries(QGCCore PRIVATE QGCVersion)
 
 # ============================================================================
 # Build Summary
@@ -643,3 +642,5 @@ include(PrintSummary)
 if(ANDROID)
     set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)
 endif()
+
+qgc_record_cmake()

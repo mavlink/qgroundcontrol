@@ -28,12 +28,14 @@ tools/
 ├── analyze.py               # Static analysis and formatting (clang-format, clang-tidy, clazy, cppcheck, qmllint, qmlformat)
 ├── build_profile.py         # Summarize Ninja and Clang time-trace build hotspots
 ├── check_deps.py            # Check for outdated dependencies
+├── check_incremental_build.py # Check that an incremental build does only the work a change needs
 ├── ci_script_index.py       # Generate the CI script index in ci/README.md from module docstrings
 ├── ci_timing.py             # CI job, queue and step times and cache hit rates over recent runs
 ├── clean.py                 # Clean build artifacts and caches
 ├── configure.py             # CMake configuration wrapper
 ├── coverage_report.py       # Code coverage reports
 ├── gcovr_report.py          # Runs gcovr in parallel for the coverage-report target
+├── link_launcher.py         # Linker launcher that reports each link (CMake option QGC_LINK_REPORT)
 ├── moccache_launcher.py     # moccache entry point: the CMake AUTOMOC launcher and the stats/trim CLI
 ├── pre_commit.py            # Pre-commit runner with CI summaries
 ├── stress_test.py           # Run many isolated copies of a test at once to surface races (Linux)
@@ -56,6 +58,7 @@ tools/
 │   ├── Doxyfile             # Doxygen API docs, run from the repository root
 │   ├── editorconfig-checker.json # editorconfig-checker exclusions and relaxed checks
 │   ├── gersemirc.yaml       # gersemi CMake formatter trial (manual hook)
+│   ├── include-order.toml   # Order of the src/ folders, and the includes that break it (hook)
 │   ├── lychee.toml          # Link checker settings and dated URL exceptions
 │   ├── trufflehog-exclude.txt # Paths the trufflehog pre-commit hook skips
 │   ├── typos.toml           # Spell checker words and exclusions
@@ -152,9 +155,10 @@ root with `tools/.venv` activated, or prefix with `uv run --frozen --project too
 (`QT_DIR` for `just`), `QT_ROOT_DIR`, or a standard Qt install, the pinned version before the newest (`~/Qt`,
 then `/opt/Qt` on Linux or `/Applications/Qt` on macOS; `C:/Qt`, then `~/Qt` on Windows). Use `--no-qt-cmake`
 only with an explicit target toolchain, as Android CI does. It configures into the preset's `binaryDir`, where
-`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. A fresh configure reuses the compiler
-checks of earlier ones from `.cache/configure-checks` until a system package, dependency, or `/usr/local` changes;
-pass `-- -DQGC_CHECK_RESULT_CACHE_DIR=` to run them all. Presets are described in
+`cmake --build --preset` and `ctest --preset` look; `-B` overrides it. An existing build directory keeps the
+CMake that last configured it, because another one runs most build steps again. A fresh configure reuses the
+compiler checks of earlier ones from `.cache/configure-checks` until a system package, dependency, or
+`/usr/local` changes; pass `-- -DQGC_CHECK_RESULT_CACHE_DIR=` to run them all. Presets are described in
 [cmake/README.md](../cmake/README.md); put machine-local paths in `CMakeUserPresets.json`.
 
 ## Development Scripts
@@ -242,6 +246,19 @@ For the trace sections, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. 
 because commands run in parallel; they are not elapsed time. The Build Profile workflow runs
 this on pull requests, and Build Results shows the totals and most expensive headers.
 Clang 18 and older charge header times to the wrong header; use a newer one.
+
+### check_incremental_build.py
+
+Fails if Ninja does needless work after no change, after a configure that changes only its messages, or after an edit
+to one source file. It edits the file and puts it back.
+
+```bash
+python tools/check_incremental_build.py                                      # build/, two default source files
+python tools/check_incremental_build.py --source src/Comms/LinkManager.cc    # Another file
+python tools/check_incremental_build.py -B build --compare build/no-ffmpeg   # Compile commands that differ
+```
+
+The Build Profile workflow runs it. Unity builds are not supported, because they compile several files as one.
 
 ### moccache/
 
@@ -359,7 +376,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `setup_vscode.py`                         | All                   | Install missing VS Code workspace files                                |
 | `read_config.py`                          | All                   | Read `.github/build-config.json`                                       |
 | `build_gstreamer.py`                      | All                   | [Build GStreamer from source](#building-gstreamer) (optional)          |
-| `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
+| `build_android_openssl.py`                | Android               | Cross-compile OpenSSL for one ABI; configure runs it when needed       |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
 | `install_ccache.py`                       | All                   | Install the ccache release pinned in `build-config.json`               |

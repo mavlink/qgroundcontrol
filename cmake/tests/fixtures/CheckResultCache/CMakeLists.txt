@@ -13,6 +13,9 @@ include(CheckSymbolExists)
 include(CheckTypeSize)
 include("${QGC_MODULE_DIR}/modules/CheckResultCache.cmake")
 
+option(QGC_FIXTURE_FEATURE "Stand-in for a switch that may decide a check outside the groups" OFF)
+option(QGC_VERBOSE_CONFIGURE "Decides only what a configure prints" OFF)
+
 qgc_restore_check_results()
 
 # A multi-architecture size mismatch caches 0 and keeps its per-architecture map in the build tree.
@@ -47,7 +50,7 @@ set(_groups "")
 foreach(_group IN ITEMS first second)
     set(_input "${CMAKE_BINARY_DIR}/${_group}.txt")
     file(WRITE "${_input}" "${${_group}_VERSION}")
-    qgc_begin_check_group("${_group}" "${_input}")
+    qgc_begin_check_group("${_group}" FILES "${_input}" OPTIONS "^${_group}_OPTION")
     if(DEFINED CACHE{FIXTURE_${_group}})
         list(APPEND _groups "${_group}")
     endif()

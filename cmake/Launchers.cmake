@@ -1,4 +1,4 @@
-# Launchers that QGC puts in front of the compiler (ccache or sccache), moc (moccache), and rcc.
+# Launchers that QGC puts in front of the compiler (ccache or sccache), the linker (link report), moc (moccache), and rcc.
 
 include_guard(GLOBAL)
 
@@ -74,20 +74,6 @@ function(_qgc_write_script out_var name body)
         "${_path}"
         PARENT_SCOPE
     )
-endfunction()
-
-# ----------------------------------------------------------------------------
-# qgc_forget_cached_launchers
-# Older QGC versions cached the compiler launcher, so their build directories kept
-# using it with QGC_USE_CACHE off. Leaves a launcher the user chose alone.
-# ----------------------------------------------------------------------------
-function(qgc_forget_cached_launchers)
-    foreach(_language IN ITEMS C CXX)
-        set(_launcher "$CACHE{CMAKE_${_language}_COMPILER_LAUNCHER}")
-        if(_launcher AND (_launcher MATCHES "/ccache-launcher(\\.cmd)?$" OR _launcher STREQUAL "${QGC_CACHE_PROGRAM}"))
-            unset(CMAKE_${_language}_COMPILER_LAUNCHER CACHE)
-        endif()
-    endforeach()
 endfunction()
 
 # ----------------------------------------------------------------------------
@@ -172,6 +158,15 @@ esac
 ]=]
                 )
             endif()
+            # Clang stores the build directory's path in a PCH, and cannot read it once that directory is gone, so give
+            # each build directory its own. Nothing else in the key names it: CCACHE_BASEDIR and -ffile-prefix-map hide it.
+            if(CMAKE_HOST_WIN32)
+                # The arguments are in a response file, which CMake names after the output: cmake_pch.hxx.pch.rsp.
+                # MSVC compiles its PCH to cmake_pch.cxx.obj.
+                string(APPEND _script "for %%A in (%*) do for %%B in (\"%%~nA\") do if \"%%~xB\"==\".pch\" set \"CCACHE_NAMESPACE=%CCACHE_NAMESPACE%${CMAKE_BINARY_DIR}\"\n")
+            else()
+                string(APPEND _script "case \" $* \" in *\" -emit-pch \"*) export CCACHE_NAMESPACE=\"\${CCACHE_NAMESPACE}${CMAKE_BINARY_DIR}\" ;; esac\n")
+            endif()
             _qgc_script_run(_script "\"${QGC_CACHE_PROGRAM}\"")
             _qgc_write_script(_cache_launcher ccache-launcher "${_script}")
         elseif(_cache_tool STREQUAL "sccache")
@@ -199,9 +194,6 @@ esac
             "${_cache_launcher}"
             PARENT_SCOPE
         )
-        # Linker launchers not currently used but available if needed
-        # set(CMAKE_C_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C linker cache")
-        # set(CMAKE_CXX_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "CXX linker cache")
 
         # This runs before project(), so the compiler is only known at generation time. Without the flag, Clang
         # records header mtimes in the PCH and ccache rejects it after a fresh checkout or MAVLink regeneration.
@@ -210,6 +202,27 @@ esac
     else()
         message(WARNING "QGC: No ccache/sccache found - building without a compiler cache")
     endif()
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_config_link_report
+# Routes the links of targets created later through tools/link_launcher.py, which logs them to
+# <build>/link-report.jsonl. Leaves a launcher the user chose alone. Must be called after find_package(Python3).
+# ----------------------------------------------------------------------------
+function(qgc_config_link_report)
+    if(NOT CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+        message(WARNING "QGC: QGC_LINK_REPORT needs a Ninja or Makefile generator; ignoring with ${CMAKE_GENERATOR}")
+        return()
+    endif()
+    foreach(_language IN ITEMS C CXX OBJC OBJCXX)
+        set(_variable "CMAKE_${_language}_LINKER_LAUNCHER")
+        if(NOT ${_variable})
+            set(${_variable}
+                "${Python3_EXECUTABLE};${CMAKE_SOURCE_DIR}/tools/link_launcher.py;--log;${CMAKE_BINARY_DIR}/link-report.jsonl;--"
+                PARENT_SCOPE
+            )
+        endif()
+    endforeach()
 endfunction()
 
 # ----------------------------------------------------------------------------
@@ -326,48 +339,31 @@ function(qgc_config_moccache)
     message(STATUS "QGC: Using moccache for AUTOMOC (${_real_moc})")
 endfunction()
 
-# Apply moccache to targets after all AUTOMOC properties have been configured.
-function(_qgc_apply_moccache_to_directory directory)
-    get_property(_moccache_wrapper GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
-    get_property(
-        _targets
-        DIRECTORY "${directory}"
-        PROPERTY BUILDSYSTEM_TARGETS
-    )
-    foreach(_target IN LISTS _targets)
-        get_target_property(_automoc ${_target} AUTOMOC)
-        get_property(
-            _automoc_executable_set
-            TARGET ${_target}
-            PROPERTY AUTOMOC_EXECUTABLE
-            SET
-        )
-        if(_automoc AND NOT _automoc_executable_set)
-            set_property(TARGET ${_target} PROPERTY AUTOMOC_EXECUTABLE "${_moccache_wrapper}")
-            if(CMAKE_HOST_WIN32)
-                # Leave room for the Python launcher below cmd.exe's 8191-character limit.
-                set_property(TARGET ${_target} PROPERTY AUTOGEN_COMMAND_LINE_LENGTH_MAX 7000)
-            endif()
-        endif()
-    endforeach()
-
-    get_property(
-        _subdirectories
-        DIRECTORY "${directory}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdirectory IN LISTS _subdirectories)
-        _qgc_apply_moccache_to_directory("${_subdirectory}")
-    endforeach()
-endfunction()
-
 # Apply the configured moccache launcher to every AUTOMOC target and print
 # this build's hit/miss stats after the main executable links (when
 # MOCCACHE_STATS is set). Ninja only: the per-build scoping needs .ninja_log.
+# Must be called after all AUTOMOC properties have been configured.
 function(qgc_apply_moccache)
     get_property(_moccache_wrapper GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
     if(_moccache_wrapper)
-        _qgc_apply_moccache_to_directory("${CMAKE_SOURCE_DIR}")
+        qgc_get_directories(_directories "${CMAKE_SOURCE_DIR}")
+        qgc_get_targets(_targets ${_directories})
+        foreach(_target IN LISTS _targets)
+            get_target_property(_automoc ${_target} AUTOMOC)
+            get_property(
+                _automoc_executable_set
+                TARGET ${_target}
+                PROPERTY AUTOMOC_EXECUTABLE
+                SET
+            )
+            if(_automoc AND NOT _automoc_executable_set)
+                set_property(TARGET ${_target} PROPERTY AUTOMOC_EXECUTABLE "${_moccache_wrapper}")
+                if(CMAKE_HOST_WIN32)
+                    # Leave room for the Python launcher below cmd.exe's 8191-character limit.
+                    set_property(TARGET ${_target} PROPERTY AUTOGEN_COMMAND_LINE_LENGTH_MAX 7000)
+                endif()
+            endif()
+        endforeach()
     endif()
 
     get_property(_moccache_stats GLOBAL PROPERTY QGC_MOCCACHE_STATS_EXECUTABLE)
@@ -501,14 +497,11 @@ function(qgc_config_qmlcachegen_launcher)
     set_property(GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER "${_launcher}")
 endfunction()
 
-# Appends the files that qmlcachegen reads from the QML modules in directory and below.
-function(_qgc_get_qml_module_files directory out_var)
+# Sets out_var to the files that qmlcachegen reads from the QML modules in the whole build.
+function(_qgc_get_qml_module_files out_var)
     set(_files "")
-    get_property(
-        _targets
-        DIRECTORY "${directory}"
-        PROPERTY BUILDSYSTEM_TARGETS
-    )
+    qgc_get_directories(_directories "${CMAKE_SOURCE_DIR}")
+    qgc_get_targets(_targets ${_directories})
     foreach(_target IN LISTS _targets)
         get_target_property(_types ${_target} QT_QML_MODULE_PLUGIN_TYPES_FILE)
         if(_types)
@@ -532,16 +525,6 @@ function(_qgc_get_qml_module_files directory out_var)
             get_target_property(_binary_dir ${_target} BINARY_DIR)
             list(APPEND _files "${_binary_dir}/.qt/${_target}_qml.txt")
         endif()
-    endforeach()
-
-    get_property(
-        _subdirectories
-        DIRECTORY "${directory}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdirectory IN LISTS _subdirectories)
-        _qgc_get_qml_module_files("${_subdirectory}" _files_below)
-        list(APPEND _files ${_files_below})
     endforeach()
     set(${out_var}
         "${_files}"
@@ -568,7 +551,7 @@ function(qgc_order_qmlcachegen)
         set(_index_command COMMAND "${CMAKE_COMMAND}" -E touch "${_launcher}")
     endif()
 
-    _qgc_get_qml_module_files("${CMAKE_SOURCE_DIR}" _module_files)
+    _qgc_get_qml_module_files(_module_files)
     add_custom_command(
         OUTPUT "${_launcher}"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_template}" "${_launcher}" ${_index_command}

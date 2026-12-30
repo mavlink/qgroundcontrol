@@ -18,6 +18,7 @@ set_property(
 file(READ "${QGC_BUILD_CONFIG_FILE}" QGC_BUILD_CONFIG_CONTENT)
 
 include("${CMAKE_CURRENT_LIST_DIR}/modules/BuildConfigReader.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/modules/CacheDefault.cmake")
 
 qgc_config_get_value(QGC_CONFIG_QT_VERSION "qt.version")
 qgc_config_get_value(QGC_CONFIG_QT_MINIMUM_VERSION "qt.minimum_version")

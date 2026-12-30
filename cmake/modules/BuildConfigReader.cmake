@@ -54,7 +54,8 @@ function(qgc_config_read out_var)
 endfunction()
 
 # qgc_config_get_value(<var_name> <dotted.key>)
-# Caches the scalar at <dotted.key>, a path whose keys contain no dots, as <var_name>.
+# Caches the scalar at <dotted.key>, a path whose keys contain no dots, as <var_name>, and sets <var_name>_PREVIOUS to
+# the value the build directory was last configured with.
 function(qgc_config_get_value var_name json_key)
     if(NOT ARGC EQUAL 2
        OR NOT var_name MATCHES "^[A-Za-z_][A-Za-z0-9_]*$"
@@ -64,6 +65,11 @@ function(qgc_config_get_value var_name json_key)
     endif()
     string(REPLACE "." ";" _path "${json_key}")
     qgc_config_read(_value ${_path})
+    set(_previous "${var_name}_PREVIOUS")
+    set(${_previous}
+        "$CACHE{${var_name}}"
+        PARENT_SCOPE
+    )
     set(${var_name}
         "${_value}"
         CACHE STRING "${json_key}" FORCE

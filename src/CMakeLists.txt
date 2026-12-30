@@ -79,9 +79,8 @@ add_subdirectory(MapTiles)
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
-        main.cc
         pch.h
         QGCApplication.cc
         QGCApplication.h
@@ -89,11 +88,19 @@ target_sources(
         QGCVersionCheck.h
 )
 
+# The application is only main() on top of QGCCore.
+target_sources(
+    ${CMAKE_PROJECT_NAME}
+    PRIVATE
+        main.cc
+)
+qgc_link_core(${CMAKE_PROJECT_NAME})
+
 # ----------------------------------------------------------------------------
 # Include Directories
 # ----------------------------------------------------------------------------
 target_include_directories(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_BINARY_DIR}
@@ -103,9 +110,10 @@ target_include_directories(
 # Link Libraries
 # ============================================================================
 
+# Public, because Qt finds the plugins that a program needs (to deploy, or to link where Qt is static) through these.
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
-    PRIVATE
+    QGCCore
+    PUBLIC
         # Qt6 Core
         Qt6::Graphs
         Qt6::Concurrent
@@ -134,6 +142,7 @@ target_link_libraries(
         # Qt6 Multimedia
         Qt6::Multimedia
         Qt6::MultimediaQuickPrivate
+    PRIVATE
         # QGC Modules
         AnalyzeViewModule
         AppSettingsModule
@@ -153,26 +162,26 @@ target_link_libraries(
 # ----------------------------------------------------------------------------
 # Optional/Conditional Modules
 # ----------------------------------------------------------------------------
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsAPMModule)
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsBetaflightModule)
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsPX4Module)
+target_link_libraries(QGCCore PRIVATE AutoPilotPluginsAPMModule)
+target_link_libraries(QGCCore PRIVATE AutoPilotPluginsBetaflightModule)
+target_link_libraries(QGCCore PRIVATE AutoPilotPluginsPX4Module)
 
 # ============================================================================
 # Compile Definitions
 # ============================================================================
 
 # Application metadata (version macros provided via generated qgc_version.h)
-target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
+target_compile_definitions(QGCCore PRIVATE $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
 
 target_compile_definitions(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         QT_DISABLE_DEPRECATED_UP_TO=${QGC_QT_DISABLE_DEPRECATED_UP_TO}
         QT_ENABLE_STRICT_MODE_UP_TO=${QGC_QT_ENABLE_STRICT_MODE_UP_TO}
 )
 
 target_compile_definitions(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         $<$<CONFIG:Release>:QT_MESSAGELOGCONTEXT>
         $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>
@@ -183,15 +192,14 @@ target_compile_definitions(
 # ============================================================================
 
 set_target_properties(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PROPERTIES
         QT_RESOURCE_PREFIX "/qml"
-        OUTPUT_NAME ${CMAKE_PROJECT_NAME}
 )
 
 # Helper STATIC libs declare their own tailored PCH; REUSE_FROM is impractical
 # because clang's PCH validator requires matching link-set-derived defines.
-target_precompile_headers(${CMAKE_PROJECT_NAME} PRIVATE pch.h)
+target_precompile_headers(QGCCore PRIVATE pch.h)
 
 # Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface
 # pruning is safe.
@@ -214,22 +222,22 @@ if(QGC_CUSTOM_BUILD)
 
     if(CUSTOM_SOURCES)
         target_sources(
-            ${CMAKE_PROJECT_NAME}
+            QGCCore
             PRIVATE
                 ${CUSTOM_SOURCES}
         )
     endif()
 
     if(CUSTOM_LIBRARIES)
-        target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE ${CUSTOM_LIBRARIES})
+        target_link_libraries(QGCCore PRIVATE ${CUSTOM_LIBRARIES})
     endif()
 
     if(CUSTOM_INCLUDE_DIRECTORIES)
-        target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CUSTOM_INCLUDE_DIRECTORIES})
+        target_include_directories(QGCCore PRIVATE ${CUSTOM_INCLUDE_DIRECTORIES})
     endif()
 
     if(CUSTOM_DEFINITIONS)
-        target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE ${CUSTOM_DEFINITIONS})
+        target_compile_definitions(QGCCore PRIVATE ${CUSTOM_DEFINITIONS})
     endif()
 
     message(STATUS "QGC: Custom build configuration applied")

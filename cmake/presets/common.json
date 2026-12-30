@@ -8,6 +8,7 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
+        "QGC_LINK_REPORT": "ON",
         "QGC_TEST_BATCH_SIZE": "6"
       },
       "inherits": [

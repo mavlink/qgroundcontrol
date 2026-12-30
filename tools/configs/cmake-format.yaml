@@ -275,6 +275,11 @@ parse:
     qgc_config_read:
       pargs: {nargs: '1+', flags: [LIST, OPTIONAL]}
 
+    qgc_set_cache_default:
+      pargs: {nargs: 3}
+      kwargs:
+        PREVIOUS: 1
+
     qgc_cpm_patch_cache_key:
       pargs: {nargs: '1+'}
       kwargs:

@@ -27,6 +27,8 @@ qgc_add_cmake_contract_test(HelpersSccachePch helpers-sccache-pch)
 qgc_add_cmake_contract_test(HelpersCacheProgramLookup helpers-cache-program-lookup)
 qgc_add_cmake_contract_test(HelpersCachingOff helpers-caching-off)
 qgc_add_cmake_contract_test(HelpersClangTidyOff helpers-clang-tidy-off)
+qgc_add_cmake_contract_test(HelpersCompileCommandsLink helpers-compile-commands-link)
+qgc_add_cmake_contract_test(HelpersLinkReport helpers-link-report)
 qgc_add_cmake_contract_test(HelpersLtoCache helpers-lto-cache)
 qgc_add_cmake_contract_test(HelpersMemcheckOptions helpers-memcheck-options)
 qgc_add_cmake_contract_test(HelpersMsvcLinker helpers-msvc-linker)
@@ -41,6 +43,7 @@ qgc_add_cmake_contract_test(QmlCodegenValid qml-codegen-valid)
 qgc_add_cmake_contract_test(QmlCodegenConfigureValid qml-codegen-configure-valid)
 qgc_add_cmake_contract_test(QmlCodegenConfigureListOutputs qml-codegen-configure-list-outputs)
 qgc_add_cmake_contract_test(QGCTestTimeoutZero qgc-test-timeout-zero)
+qgc_add_cmake_contract_test(QGCTestTimeoutOrder qgc-test-timeout-order)
 qgc_add_cmake_contract_test(QGCTestShards qgc-test-shards)
 qgc_add_cmake_contract_test(QGCTestProcessors qgc-test-processors)
 qgc_add_cmake_contract_test(QGCTestCosts qgc-test-costs)
@@ -174,6 +177,17 @@ if(CMAKE_GENERATOR MATCHES "^Ninja" AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(CMake.QGCTestIncrementalMoc PROPERTIES LABELS "CMake;Unit")
 endif()
 
+if(CMAKE_GENERATOR STREQUAL "Ninja" AND NOT CMAKE_CROSSCOMPILING)
+    add_test(
+        NAME CMake.IncrementalBuild
+        COMMAND
+            "${CMAKE_COMMAND}" "-DQGC_SOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/IncrementalBuild"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/IncrementalBuild" "-DPYTHON=${Python3_EXECUTABLE}" "-DQt6_DIR=${Qt6_DIR}" -P
+            "${CMAKE_CURRENT_SOURCE_DIR}/run_incremental_build_test.cmake"
+    )
+    set_tests_properties(CMake.IncrementalBuild PROPERTIES LABELS "CMake;Unit")
+endif()
+
 add_test(
     NAME CMake.HelpersInstallLicense
     COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${_qgc_cmake_fixture_source}"
@@ -222,11 +236,27 @@ set_tests_properties(
 )
 
 add_test(
-    NAME CMake.MavlinkGitTagCache
-    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MavlinkGitTag"
-            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MavlinkGitTag" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_mavlink_git_tag_cache.cmake"
+    NAME CMake.CacheDefault COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/CacheDefault"
+                                    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/CacheDefault" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_cache_default_test.cmake"
 )
-set_tests_properties(CMake.MavlinkGitTagCache PROPERTIES LABELS "CMake;Unit")
+set_tests_properties(CMake.CacheDefault PROPERTIES LABELS "CMake;Unit")
+
+add_test(
+    NAME CMake.InstalledHeaders
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/InstalledHeaders"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/InstalledHeaders" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_installed_headers_test.cmake"
+)
+set_tests_properties(CMake.InstalledHeaders PROPERTIES LABELS "CMake;Unit")
+
+# MAVLink's CMake project, XML and generator come from the source this build uses.
+add_test(
+    NAME CMake.MAVLinkInputs
+    COMMAND
+        "${CMAKE_COMMAND}" "-DQGC_SOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DMAVLINK_SOURCE_DIR=${mavlink_SOURCE_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
+        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MAVLinkInputs" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MAVLinkInputs" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/run_mavlink_inputs_test.cmake"
+)
+set_tests_properties(CMake.MAVLinkInputs PROPERTIES LABELS "CMake;Unit")
 
 # Fixtures use the generator and compilers of this build, not the ones CMake would pick for the host
 cmake_path(GET CMAKE_MAKE_PROGRAM PARENT_PATH _qgc_make_program_dir)

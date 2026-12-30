@@ -1,5 +1,5 @@
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
+    QGCUnitTests
     PRIVATE
         QGCClock
         QGCTiming

@@ -55,7 +55,9 @@ endif()
 set(_ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}")
 
 # The headers come from the release's source, through its configure and "make install-headers", which compile nothing.
-if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
+include(InstalledHeaders)
+qgc_check_installed_headers(_ffmpeg_headers_installed "${_ffmpeg_prefix}/include")
+if(NOT _ffmpeg_headers_installed)
     CPMAddPackage(
         NAME ffmpeg_source
         URL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/${QGC_FFMPEG_TAG}.tar.gz"
@@ -65,7 +67,7 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     qgc_require_cpm_added(ffmpeg_source)
 
     set(_ffmpeg_header_build "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}-headers-build")
-    file(REMOVE_RECURSE "${_ffmpeg_header_build}")
+    file(REMOVE_RECURSE "${_ffmpeg_header_build}" "${_ffmpeg_prefix}/include")
     file(MAKE_DIRECTORY "${_ffmpeg_header_build}")
     if(ANDROID)
         # A cross build, with the NDK's compiler for the ABI: configure then runs nothing of what it compiles.
@@ -104,6 +106,7 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     if(NOT _ffmpeg_result EQUAL 0 OR NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
         message(FATAL_ERROR "QGC: Generating the FFmpeg headers failed; see the logs in ${_ffmpeg_header_build}")
     endif()
+    qgc_record_installed_headers("${_ffmpeg_prefix}/include")
     file(REMOVE_RECURSE "${_ffmpeg_header_build}")
 endif()
 
@@ -216,7 +219,7 @@ set_target_properties(
 )
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         FFmpegDecodeQueue.cc
         FFmpegDecodeQueue.h
@@ -237,12 +240,12 @@ target_sources(
         RtpFrameAssembler.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Ahead of every other directory: GStreamer's Android SDK has the headers of its own FFmpeg, another release with
 # other struct layouts, and the system may have one's too. FFmpegPointers.cc checks which ones the compiler found.
-target_include_directories(${CMAKE_PROJECT_NAME} BEFORE PRIVATE "${_ffmpeg_prefix}/include")
+target_include_directories(QGCCore BEFORE PRIVATE "${_ffmpeg_prefix}/include")
 target_compile_definitions(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         QGC_FFMPEG_VIDEO
         ${_ffmpeg_header_majors}
@@ -250,7 +253,7 @@ target_compile_definitions(
 # For the tests and the configure summary, which can't tell from the option that the receiver is in the build.
 set_property(GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT TRUE)
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         Qt6::FFmpegMediaPluginImplPrivate
         Qt6::MultimediaPrivate

@@ -1,13 +1,12 @@
 #include "QGCMapPolygon.h"
 
-#include <QMetaMethod>
+#include <QtCore/QTimer>
 
 #include "AppMessages.h"
 #include "Geodesy.h"
 #include "JsonParsing.h"
 #include "KMLDomDocument.h"
 #include "PlanarGeometry.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCQGeoCoordinate.h"
 #include "ShapeFileHelper.h"
@@ -34,11 +33,6 @@ QGCMapPolygon::QGCMapPolygon(const QGCMapPolygon& other, QObject* parent)
     *this = other;
 
     _init();
-}
-
-QGCMapPolygon::~QGCMapPolygon()
-{
-    qgcApp()->removeCompressedSignal(QMetaMethod::fromSignal(&QGCMapPolygon::pathChanged));
 }
 
 void QGCMapPolygon::_init(void)

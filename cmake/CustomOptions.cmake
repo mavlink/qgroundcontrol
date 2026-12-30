@@ -84,6 +84,7 @@ option(QGC_ENABLE_COVERAGE "Enable code coverage instrumentation" OFF)
 unset(_qgc_debug_build)
 option(QGC_ENABLE_CLANG_TIDY "Enable clang-tidy static analysis during build" OFF)
 option(QGC_TIME_TRACE "Emit per-TU Clang -ftime-trace JSON for build profiling (Clang only)" OFF)
+option(QGC_LINK_REPORT "Report the time, output size and peak memory of each link (Ninja and Makefiles)" OFF)
 option(QGC_SPLIT_DWARF "Use -gsplit-dwarf + --gdb-index for faster Debug links (Linux/Android ELF only; marginal win with mold)" OFF)
 option(QGC_USE_RELEASE_QT "Link MSVC Debug builds to the release Qt and C++ runtime, several times faster to run" OFF)
 option(QGC_USE_LLD_LINK "Link MSVC builds without IPO (Debug, RelWithDebInfo) with lld-link (CMake 3.29+)" OFF)
@@ -171,8 +172,7 @@ set(QGC_MAVLINK_GIT_REPO
     "https://github.com/mavlink/mavlink.git"
     CACHE STRING "MAVLink repository URL"
 )
-include("${CMAKE_CURRENT_LIST_DIR}/modules/MavlinkGitTag.cmake")
-qgc_set_mavlink_git_tag_default("4e2d89b80930fcf03b5f55b50adffa43547e1157")
+qgc_set_cache_default(QGC_MAVLINK_GIT_TAG "4e2d89b80930fcf03b5f55b50adffa43547e1157" "MAVLink repository commit/tag" PREVIOUS "87da370c02e40f6f9a2eacf1b162d7f07e640467")
 set(QGC_MAVLINK_DIALECT
     "all"
     CACHE STRING "MAVLink dialect"
@@ -202,18 +202,9 @@ option(QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY "Disable Betaflight plugin factory"
 # ----------------------------------------------------------------------------
 # Android Platform
 # ----------------------------------------------------------------------------
-set(QGC_QT_ANDROID_COMPILE_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_PLATFORM}"
-    CACHE STRING "Android compile SDK version"
-)
-set(QGC_QT_ANDROID_TARGET_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_PLATFORM}"
-    CACHE STRING "Android target SDK version"
-)
-set(QGC_QT_ANDROID_MIN_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_MIN_SDK}"
-    CACHE STRING "Android minimum SDK version"
-)
+qgc_set_config_default(QGC_QT_ANDROID_COMPILE_SDK_VERSION QGC_CONFIG_ANDROID_PLATFORM "Android compile SDK version")
+qgc_set_config_default(QGC_QT_ANDROID_TARGET_SDK_VERSION QGC_CONFIG_ANDROID_PLATFORM "Android target SDK version")
+qgc_set_config_default(QGC_QT_ANDROID_MIN_SDK_VERSION QGC_CONFIG_ANDROID_MIN_SDK "Android minimum SDK version")
 set(QGC_ANDROID_PACKAGE_NAME
     "${QGC_PACKAGE_NAME}"
     CACHE STRING "Android package identifier"
@@ -254,10 +245,7 @@ option(QGC_MACOS_UNIVERSAL_BUILD "Build macOS universal binary (x86_64h + arm64)
 # ----------------------------------------------------------------------------
 # iOS Platform
 # ----------------------------------------------------------------------------
-set(QGC_IOS_DEPLOYMENT_TARGET
-    "${QGC_CONFIG_IOS_DEPLOYMENT_TARGET}"
-    CACHE STRING "iOS minimum deployment target"
-)
+qgc_set_config_default(QGC_IOS_DEPLOYMENT_TARGET QGC_CONFIG_IOS_DEPLOYMENT_TARGET "iOS minimum deployment target")
 set(QGC_IOS_TARGETED_DEVICE_FAMILY
     "1,2"
     CACHE STRING "iOS targeted device family (1=iPhone, 2=iPad)"
@@ -341,14 +329,8 @@ set(QGC_WINDOWS_RESOURCE_FILE_PATH
 # Qt Configuration
 # ============================================================================
 
-set(QGC_QT_MINIMUM_VERSION
-    "${QGC_CONFIG_QT_MINIMUM_VERSION}"
-    CACHE STRING "Minimum supported Qt version"
-)
-set(QGC_QT_MAXIMUM_VERSION
-    "${QGC_CONFIG_QT_VERSION}"
-    CACHE STRING "Maximum supported Qt version"
-)
+qgc_set_config_default(QGC_QT_MINIMUM_VERSION QGC_CONFIG_QT_MINIMUM_VERSION "Minimum supported Qt version")
+qgc_set_config_default(QGC_QT_MAXIMUM_VERSION QGC_CONFIG_QT_VERSION "Maximum supported Qt version")
 
 set(QT_QML_OUTPUT_DIRECTORY
     "${CMAKE_BINARY_DIR}/qml"
@@ -383,10 +365,6 @@ set(QGC_QT_ENABLE_STRICT_MODE_UP_TO
     CACHE STRING "Enable strict Qt API mode up to this version"
 )
 
-# Debug environment variables (uncomment to enable)
-# set(ENV{QT_DEBUG_PLUGINS} "1")
-# set(ENV{QML_IMPORT_TRACE} "1")
-
 # ============================================================================
 # CMake Package Manager (CPM)
 # ============================================================================
@@ -398,5 +376,4 @@ set(QGC_QT_ENABLE_STRICT_MODE_UP_TO
 # CMake Configuration
 # ============================================================================
 
-# Uncomment for verbose package finding
-# option(CMAKE_FIND_DEBUG_MODE "Print search paths when finding packages" OFF)
+option(CMAKE_FIND_DEBUG_MODE "Print search paths when finding packages" OFF)

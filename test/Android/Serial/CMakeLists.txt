@@ -73,7 +73,7 @@ target_link_libraries(
         Qt6::Test
         QGCLoggingCategory
 )
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCAndroidSerialTestBackend)
+target_link_libraries(QGCUnitTests PRIVATE QGCAndroidSerialTestBackend)
 add_qgc_test(AndroidSerialPortInfoTest LIGHTWEIGHT LABELS Unit Comms)
 add_qgc_test(AndroidSerialPortPosixTest LIGHTWEIGHT LABELS Unit Comms)
 add_qgc_test(AndroidSerialPortUsbErrorTest LIGHTWEIGHT LABELS Unit Comms)

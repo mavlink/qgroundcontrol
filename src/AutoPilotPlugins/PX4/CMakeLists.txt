@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ActuatorComponent.cc
         ActuatorComponent.h
@@ -66,13 +66,13 @@ target_sources(
 # PX4 Airframe Metadata
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_px4_resource
+    QGCCore autopilot_plugin_px4_resource
     PREFIX "/AutoPilotPlugins/PX4"
     FILES
         AirframeFactMetaData.xml
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # PX4 QML Module
@@ -148,7 +148,7 @@ qt_add_qml_module(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_px4_qmlimages
+    QGCCore autopilot_plugin_px4_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/PX4/Images"
     FILES

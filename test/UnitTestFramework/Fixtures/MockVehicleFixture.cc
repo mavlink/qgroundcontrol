@@ -1,5 +1,6 @@
 #include "MockVehicleFixture.h"
 
+#include <QtCore/QDeadlineTimer>
 #include <QtTest/QTest>
 
 #include "MockLink.h"
@@ -56,8 +57,10 @@ bool MockVehicleFixture::connect(const Start& start, WaitFor waitFor)
 bool MockVehicleFixture::wait(WaitFor waitFor) const
 {
     const MultiVehicleManager* const vehicles = MultiVehicleManager::instance();
+    const QDeadlineTimer deadline(TestTimeout::longDuration());
+    const auto remaining = [&deadline] { return std::chrono::milliseconds(deadline.remainingTime()); };
     // The manager makes a new vehicle the active one a little after adding it
-    if (!UnitTestBase::waitForCondition([this, vehicles] { return vehicle() && (vehicles->activeVehicle() == vehicle()); }, TestTimeout::longMs(), u"active vehicle")) {
+    if (!UnitTestBase::waitForCondition([this, vehicles] { return vehicle() && (vehicles->activeVehicle() == vehicle()); }, remaining(), u"active vehicle")) {
         failTest("Timeout waiting for vehicle connection");
         return false;
     }
@@ -65,7 +68,7 @@ bool MockVehicleFixture::wait(WaitFor waitFor) const
         return true;
     }
 
-    if (!UnitTestBase::waitForCondition([this] { return vehicle() && vehicle()->isInitialConnectComplete(); }, TestTimeout::longMs(), u"initial connect")) {
+    if (!UnitTestBase::waitForCondition([this] { return vehicle() && vehicle()->isInitialConnectComplete(); }, remaining(), u"initial connect")) {
         failTest("Timeout waiting for initial connect");
         return false;
     }
@@ -75,7 +78,7 @@ bool MockVehicleFixture::wait(WaitFor waitFor) const
 
     // The UI follows the manager, which hears of it from the vehicle
     const auto parametersReady = [this, vehicles] { return vehicle() && vehicle()->parameterManager()->parametersReady() && vehicles->parameterReadyVehicleAvailable(); };
-    if (!UnitTestBase::waitForCondition(parametersReady, TestTimeout::longMs(), u"parameters ready")) {
+    if (!UnitTestBase::waitForCondition(parametersReady, remaining(), u"parameters ready")) {
         failTest("Timeout waiting for parameters");
         return false;
     }

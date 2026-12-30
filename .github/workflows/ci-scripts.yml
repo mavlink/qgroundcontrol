@@ -35,6 +35,8 @@ on:
       - 'src/AppSettings/pages/**'
       - 'src/**/CMakeLists.txt'
       - 'src/**/*.cmake'
+      - 'src/Utilities/Format/QGCFormat.cc'
+      - 'src/Vehicle/Vehicle.cc'
       - 'src/Vehicle/FactGroups/VehicleGPSFactGroup.h'
       - 'src/FactSystem/factmetadata.schema.json'
       - 'src/VideoManager/GStreamer/README.md'
@@ -97,6 +99,8 @@ jobs:
             src/Settings
             src/**/CMakeLists.txt
             src/**/*.cmake
+            src/Utilities/Format/QGCFormat.cc
+            src/Vehicle/Vehicle.cc
             src/Vehicle/FactGroups/VehicleGPSFactGroup.h
             src/FactSystem/factmetadata.schema.json
             src/VideoManager/GStreamer/README.md
@@ -147,10 +151,13 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             .github
+            CMakeLists.txt
             cmake/GStreamer/PluginPolicy.cmake
             cmake/Helpers.cmake
             cmake/Launchers.cmake
             deploy/docker/Dockerfile
+            src/**/CMakeLists.txt
+            src/**/*.cmake
             tools
           sparse-checkout-cone-mode: false
           persist-credentials: false

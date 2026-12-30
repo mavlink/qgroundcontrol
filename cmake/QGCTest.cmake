@@ -15,6 +15,7 @@ if(NOT QGC_BUILD_TESTING)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/Helpers.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/modules/CacheDefault.cmake")
 
 # ----------------------------------------------------------------------------
 # Configuration
@@ -30,10 +31,7 @@ set(QGC_TEST_PARALLEL_LEVEL
     CACHE STRING "CTest slots of the check targets; see PROCESSORS of add_qgc_test()"
 )
 
-set(QGC_TEST_TIMEOUT_UNIT
-    60
-    CACHE STRING "Timeout for unit tests (seconds)"
-)
+qgc_set_cache_default(QGC_TEST_TIMEOUT_UNIT 120 "Timeout for unit tests (seconds)" PREVIOUS 60)
 set(QGC_TEST_TIMEOUT_INTEGRATION
     120
     CACHE STRING "Timeout for integration tests (seconds)"
@@ -42,10 +40,7 @@ set(QGC_TEST_TIMEOUT_SLOW
     180
     CACHE STRING "Timeout for slow tests (seconds)"
 )
-set(QGC_TEST_TIMEOUT_DEFAULT
-    90
-    CACHE STRING "Default test timeout (seconds)"
-)
+qgc_set_cache_default(QGC_TEST_TIMEOUT_DEFAULT 120 "Default test timeout (seconds)" PREVIOUS 90)
 
 option(QGC_TEST_ONSCREEN "Run tests with native display instead of offscreen" OFF)
 set(QGC_TEST_BATCH_SIZE
@@ -150,9 +145,9 @@ foreach(_category IN LISTS _qgc_test_categories)
     list(APPEND _qgc_check_targets check-${_target_suffix})
 endforeach()
 
-# Ensure all check targets build the main executable first
+# Ensure all check targets build the test program first
 foreach(_target IN LISTS _qgc_check_targets)
-    add_dependencies(${_target} ${CMAKE_PROJECT_NAME})
+    add_dependencies(${_target} QGCUnitTests)
 endforeach()
 
 # Call after registering the suites. Ninja's previous AUTOMOC depfile cannot name a newly added
@@ -247,10 +242,11 @@ function(_qgc_generate_memcheck_tests)
 endfunction()
 cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_generate_memcheck_tests)
 
-# Qt Test aborts when a test function runs this long, and the stacks are printed. That must come before CTest kills
-# the suite without a trace, but after a wait of TestTimeout::longMs(), a minute on CI, has reported its failure.
+# Qt Test aborts when a test function runs this long, and prints the stacks, which takes 15 seconds or more. That must
+# end before CTest kills the suite, but start only after a wait of TestTimeout::longMs(), a minute on CI, has reported
+# its failure. CMake.QGCTestTimeoutOrder checks both for every default limit.
 function(_qgc_function_timeout out_var timeout)
-    math(EXPR _milliseconds "${timeout} * 1000 / 2 + 5000")
+    math(EXPR _milliseconds "${timeout} * 1000 * 2 / 3")
     set(${out_var}
         ${_milliseconds}
         PARENT_SCOPE
@@ -327,7 +323,7 @@ function(add_qgc_test suites)
     # The runner still knows the labels and the name of each individual suite.
     list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
     list(JOIN _label_literals ", " _label_literals)
-    set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}>)
+    set(_test_command $<TARGET_FILE:QGCUnitTests>)
     foreach(_suite IN LISTS suites)
         set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${_suite}\"), {${_label_literals}}},\n")
         if(ARG_LIGHTWEIGHT)
@@ -523,31 +519,6 @@ endfunction()
 # Every test halts on its first sanitizer report so findings fail it, as in CI. These replace any
 # *SAN_OPTIONS in the caller's environment; run a test executable directly to try other options.
 
-# Appends test_environment to the ENVIRONMENT of every test in directory and its subdirectories.
-function(_qgc_append_test_environment directory test_environment)
-    get_property(
-        _tests
-        DIRECTORY "${directory}"
-        PROPERTY TESTS
-    )
-    if(_tests)
-        set_property(
-            TEST ${_tests}
-            DIRECTORY "${directory}"
-            APPEND
-            PROPERTY ENVIRONMENT "${test_environment}"
-        )
-    endif()
-    get_property(
-        _subdirectories
-        DIRECTORY "${directory}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdirectory IN LISTS _subdirectories)
-        _qgc_append_test_environment("${_subdirectory}" "${test_environment}")
-    endforeach()
-endfunction()
-
 # Sets the enabled sanitizers' runtime options for every test in the tree.
 function(_qgc_apply_sanitizer_test_environment)
     set(_dir "${CMAKE_BINARY_DIR}")
@@ -572,7 +543,22 @@ function(_qgc_apply_sanitizer_test_environment)
         list(APPEND _options "MSAN_OPTIONS=halt_on_error=1")
     endif()
     if(_options)
-        _qgc_append_test_environment("${CMAKE_CURRENT_SOURCE_DIR}" "${_options}")
+        qgc_get_directories(_directories "${CMAKE_CURRENT_SOURCE_DIR}")
+        foreach(_directory IN LISTS _directories)
+            get_property(
+                _tests
+                DIRECTORY "${_directory}"
+                PROPERTY TESTS
+            )
+            if(_tests)
+                set_property(
+                    TEST ${_tests}
+                    DIRECTORY "${_directory}"
+                    APPEND
+                    PROPERTY ENVIRONMENT "${_options}"
+                )
+            endif()
+        endforeach()
     endif()
 endfunction()
 

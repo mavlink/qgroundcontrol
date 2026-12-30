@@ -1,9 +1,11 @@
 #include "LandingComplexItem.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QMetaMethod>
 
 #include "AppMessages.h"
 #include "CameraSection.h"
+#include "CompressedSignals.h"
 #include "Fact.h"
 #include "JsonParsing.h"
 #include "MissionCommandTree.h"
@@ -11,7 +13,6 @@
 #include "MissionController.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SimpleMissionItem.h"
 #include "TakeoffMissionItem.h"
@@ -26,7 +27,7 @@ LandingComplexItem::LandingComplexItem(PlanMasterController* masterController, b
 
     // The following is used to compress multiple recalc calls in a row to into a single call.
     connect(this, &LandingComplexItem::_updateFlightPathSegmentsSignal, this, &LandingComplexItem::_updateFlightPathSegmentsDontCallDirectly, Qt::QueuedConnection);
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&LandingComplexItem::_updateFlightPathSegmentsSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&LandingComplexItem::_updateFlightPathSegmentsSignal));
 }
 
 void LandingComplexItem::_init(void)

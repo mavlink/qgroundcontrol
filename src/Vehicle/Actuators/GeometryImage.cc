@@ -3,6 +3,7 @@
 #include <array>
 
 #include <QtCore/QDir>
+#include <QtCore/QPointer>
 
 using namespace GeometryImage;
 
@@ -375,8 +376,7 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
 
 VehicleGeometryImageProvider* VehicleGeometryImageProvider::instance()
 {
-    static VehicleGeometryImageProvider* instance = nullptr;
-    // The instance is managed & deleted by the QML engine
+    static QPointer<VehicleGeometryImageProvider> instance;
     if (!instance) {
         instance = new VehicleGeometryImageProvider();
     }

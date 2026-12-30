@@ -16,9 +16,6 @@ set(QGC_APPIMAGE_UPDATE_INFORMATION
     CACHE STRING "AppImage update information passed to appimagetool; empty disables delta-update metadata"
 )
 
-# Note: Installer generation could be conditioned on Release builds
-# if(QGC_BUILD_INSTALLER AND CMAKE_INSTALL_CONFIG_NAME MATCHES "^[Rr]elease$")
-
 # ----------------------------------------------------------------------------
 # Main Target Installation
 # ----------------------------------------------------------------------------
@@ -212,8 +209,6 @@ endif()
 # ----------------------------------------------------------------------------
 if(ANDROID)
     # Android deployment handled by Qt
-    # get_target_property(QGC_ANDROID_DEPLOY_FILE ${CMAKE_PROJECT_NAME} QT_ANDROID_DEPLOYMENT_SETTINGS_FILE)
-    # cmake_print_variables(QGC_ANDROID_DEPLOY_FILE)
 
     # ----------------------------------------------------------------------------
     # Linux Installation & AppImage Creation

@@ -21,7 +21,7 @@ target_include_directories(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "OsmTest_res"
+    QGCUnitTests "OsmTest_res"
     PREFIX "/unittest"
     BASE Osm
     FILES

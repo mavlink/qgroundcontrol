@@ -9,7 +9,8 @@ the NDK's llvm-readelf and requires:
 - every DT_NEEDED library packaged in the same ABI directory or a public NDK system library at
   the app's minimum API level (the NDK sysroot's stub libraries for it).
 
-Each ABI directory must also hold ``libgstreamer_android.so`` when the build enables GStreamer.
+Each ABI directory must also hold the OpenSSL release that build-config.json pins, and
+``libgstreamer_android.so`` when the build enables GStreamer.
 Then runs ``zipalign -c -P 16 -v 4`` when the SDK's zipalign has ``-P``, else skips it with a
 notice. Problems become error annotations; every run writes the job summary's APK check section.
 """
@@ -46,6 +47,7 @@ PAGE_ALIGNED_ABIS = frozenset({"arm64-v8a", "x86_64"})
 MIN_LOAD_ALIGNMENT = 0x4000
 ZIPALIGN_PAGE_SIZE_KB = "16"
 GSTREAMER_LIBRARY = "libgstreamer_android.so"
+OPENSSL_LIBRARIES = ("libcrypto_3.so", "libssl_3.so")
 GSTREAMER_OPTION = "QGC_ENABLE_GST_VIDEOSTREAMING"
 MAX_ANNOTATIONS = 10
 MAX_ZIPALIGN_LINES = 5
@@ -171,7 +173,12 @@ def library_problems(
 
 
 def check_libraries(
-    apk_path: Path, readelf: Path, prebuilt: Path, api: int, required: list[str]
+    apk_path: Path,
+    readelf: Path,
+    prebuilt: Path,
+    api: int,
+    required: list[str],
+    openssl_version: str | None,
 ) -> ApkReport:
     """Check every native library of the APK at *apk_path*; *required* names libraries every ABI needs."""
     report = ApkReport()
@@ -195,6 +202,12 @@ def check_libraries(
                 extracted = Path(scratch, name)
                 with apk.open(f"lib/{abi}/{name}") as source, extracted.open("wb") as target:
                     shutil.copyfileobj(source, target)
+                if (
+                    openssl_version
+                    and name == "libcrypto_3.so"
+                    and f"OpenSSL {openssl_version} ".encode() not in extracted.read_bytes()
+                ):
+                    report.problems.append(f"lib/{abi}/{name} is not OpenSSL {openssl_version}")
                 try:
                     info = read_elf(readelf, extracted)
                 except RuntimeError as error:
@@ -293,6 +306,12 @@ def main(argv: list[str] | None = None) -> int:
         default=int(get_build_config_value("android.min_sdk", "0")),
         help="Minimum API level whose NDK system libraries may be needed (default: build-config.json's)",
     )
+    parser.add_argument(
+        "--openssl-version",
+        # A Windows host cannot build OpenSSL and packages KDAB's older libraries.
+        default=None if os.name == "nt" else get_build_config_value("android.openssl_version"),
+        help="OpenSSL release the APK must hold (default: build-config.json's; any on Windows)",
+    )
     args = parser.parse_args(argv)
     if args.ndk_root is None:
         parser.error("--ndk-root or ANDROID_NDK_ROOT is required")
@@ -307,9 +326,13 @@ def main(argv: list[str] | None = None) -> int:
     if readelf is None:
         gh_error(f"llvm-readelf not found in {prebuilt / 'bin'}", title="APK check")
         return 1
-    required = [GSTREAMER_LIBRARY] if args.build_dir and gstreamer_enabled(args.build_dir) else []
+    required = [*OPENSSL_LIBRARIES]
+    if args.build_dir and gstreamer_enabled(args.build_dir):
+        required.append(GSTREAMER_LIBRARY)
 
-    report = check_libraries(args.apk, readelf, prebuilt, args.min_sdk, required)
+    report = check_libraries(
+        args.apk, readelf, prebuilt, args.min_sdk, required, args.openssl_version
+    )
     zipalign = None
     if args.sdk_root and args.build_tools:
         zipalign = find_tool(args.sdk_root / "build-tools" / args.build_tools, "zipalign")

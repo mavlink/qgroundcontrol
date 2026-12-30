@@ -2,7 +2,7 @@
 # Qt Quick Test (QML Testing)
 # ----------------------------------------------------------------------------
 if(TARGET Qt6::QuickTest)
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::QuickTest)
+    target_link_libraries(QGCUnitTests PRIVATE Qt6::QuickTest)
 else()
     message(WARNING "Qt6::QuickTest not found - QML testing disabled")
     return()

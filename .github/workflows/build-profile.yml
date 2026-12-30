@@ -13,7 +13,9 @@ on:
       - '.github/build-config.json'
       - '.github/workflows/build-profile.yml'
       - 'tools/build_profile.py'
+      - 'tools/check_incremental_build.py'
       - 'tools/qgc_tools/build_profile.py'
+      - 'tools/qgc_tools/incremental_build.py'
   # Master's profiles are what the Build Results comment compares a pull request with.
   push:
     branches: [master]
@@ -121,3 +123,8 @@ jobs:
             ${{ runner.temp }}/build/.ninja_log
           if-no-files-found: ignore
           retention-days: 90
+
+      # After the upload, because its builds are added to .ninja_log.
+      - name: Check incremental builds
+        run: |
+          python3 tools/check_incremental_build.py --build-dir "${RUNNER_TEMP}/build" --step-summary

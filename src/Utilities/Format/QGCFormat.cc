@@ -12,7 +12,23 @@ constexpr quint64 kMB = kKB * 1024ULL;
 constexpr quint64 kGB = kMB * 1024ULL;
 constexpr quint64 kTB = kGB * 1024ULL;
 
+QLocale& mutableApplicationLocale()
+{
+    static QLocale locale = QLocale::system();
+    return locale;
+}
+
 }  // namespace
+
+QLocale applicationLocale()
+{
+    return mutableApplicationLocale();
+}
+
+void setApplicationLocale(const QLocale& locale)
+{
+    mutableApplicationLocale() = locale;
+}
 
 QString numberToString(quint64 number)
 {

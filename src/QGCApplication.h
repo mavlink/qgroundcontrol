@@ -1,8 +1,6 @@
 #pragma once
 
 #include <QtCore/QLoggingCategory>
-#include <QtCore/QMap>
-#include <QtCore/QSet>
 #include <QtCore/QTime>
 #include <QtCore/QTimer>
 #include <QtCore/QTranslator>
@@ -16,12 +14,10 @@ struct CommandLineParseResult;
 
 class QQmlApplicationEngine;
 class QQuickWindow;
-class QGCImageProvider;
 class QGCApplication;
 class QEvent;
 class QPostEventList;
-class QMetaMethod;
-struct QMetaObject;
+class Vehicle;
 
 #if defined(qApp)
 #undef qApp
@@ -56,27 +52,10 @@ public:
     /// Returns true if Qt debug output should be logged to a file
     bool logOutput() const { return _logOutput; }
 
-    /// Used to report a missing Parameter. Warning will be displayed to user. Method may be called
-    /// multiple times.
-    void reportMissingParameter(int componentId, const QString& name);
-
-    /// @return true: Fake ui into showing mobile interface
-    bool fakeMobile() const { return _fakeMobile; }
-
     void setLanguage();
     QQuickWindow* mainRootWindow();
-    /// Works without an application object, counting from the first call then
-    static uint64_t msecsSinceBoot();
-
-    /// Registers the signal such that only the last duplicate signal added is left in the queue.
-    void addCompressedSignal(const QMetaMethod& method);
-
-    void removeCompressedSignal(const QMetaMethod& method);
 
     bool event(QEvent* e) final;
-
-    static QString cachedParameterMetaDataFile();
-    static QString cachedAirframeMetaDataFile();
 
     /// The application name of a test run. Settings and caches are stored under it, so the run neither uses the regular
     /// application's nor shares them with another test process.
@@ -109,9 +88,6 @@ signals:
 public slots:
     void qmlAttemptWindowClose();
 
-    /// Get current language
-    QLocale getCurrentLanguage() const { return _locale; }
-
     /// Show non-modal vehicle message to the user
     void showCriticalVehicleMessage(const QString& message);
 
@@ -121,8 +97,6 @@ public slots:
     /// Show modal application message to the user about the need for a reboot. Multiple messages will be supressed if they occur
     /// one after the other.
     void showRebootAppMessage(const QString& message, const QString& title = QString());
-
-    QGCImageProvider* qgcImageProvider();
 
 private slots:
     /// Called when the delay timer fires to show the missing parameters warning
@@ -151,6 +125,12 @@ private:
     /// Initialize the application for normal application boot. Or in other words we are not going to run unit tests.
     void _initForNormalAppBoot();
 
+    /// Warns the user about a missing parameter, together with others reported around the same time
+    void _reportMissingParameter(int componentId, const QString& name);
+
+    /// Shows the images of the vehicle in QML
+    void _provideImages(Vehicle* vehicle);
+
     QObject* _rootQmlObject();
     bool _rebootMessageDebounced();
 
@@ -158,7 +138,6 @@ private:
 
     bool _simpleBootTest = false;
     bool _unitTestRun = false;                                             ///< true: runs unit tests, which start what they need themselves
-    bool _fakeMobile = false;                                              ///< true: Fake ui into displaying mobile interface
     bool _logOutput = false;                                               ///< true: Log Qt debug output to file
     quint32 _systemId = 0;                                                 ///< MAVLink system ID, 0 means not set
     QTime _lastRebootMessageTime;                                          ///< showRebootAppMessage() debounce state
@@ -179,25 +158,6 @@ private:
     bool _bootTestPassed = true;
 
     QList<QPair<QString /* title */, QString /* message */>> _delayedAppMessages;
-
-    class CompressedSignalList
-    {
-    public:
-        CompressedSignalList() {}
-        void add(const QMetaMethod& method);
-        void remove(const QMetaMethod& method);
-        bool contains(const QMetaObject* metaObject, int signalIndex);
-
-    private:
-        /// Returns a signal index that is can be compared to QMetaCallEvent.signalId
-        static int _signalIndex(const QMetaMethod& method);
-
-        QMap<const QMetaObject*, QSet<int>> _signalMap;
-
-        Q_DISABLE_COPY(CompressedSignalList)
-    };
-
-    CompressedSignalList _compressedSignals;
 
     const QString _settingsVersionKey = QStringLiteral("SettingsVersion");  ///< Settings key which hold settings version
 
