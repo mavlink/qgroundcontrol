@@ -6,16 +6,24 @@ Shared by the ``tools/configure.py`` developer CLI and CI's ``cmake_helper.py co
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from common.build_config import get_build_config_value
-from common.proc import run_tee
+from common.proc import run_captured, run_tee
 from common.qt import find_qt_tool
 
-__all__ = ["LOCAL_PRESETS", "CMakeConfig", "configure", "find_qt_cmake", "select_preset"]
+__all__ = [
+    "LOCAL_PRESETS",
+    "CMakeConfig",
+    "configure",
+    "find_qt_cmake",
+    "local_compiler_args",
+    "select_preset",
+]
 
 LOCAL_PRESETS = {
     "Debug": "default",
@@ -44,6 +52,40 @@ class CMakeConfig:
 def select_preset(config: CMakeConfig) -> str:
     """Return the explicit preset, or the canonical local preset for the build type."""
     return config.preset or LOCAL_PRESETS[config.build_type]
+
+
+def local_compiler_args(config: CMakeConfig) -> list[str]:
+    """Choose Clang for a new local Debug build on Linux, where it builds much faster than GCC.
+
+    An existing build directory keeps its compiler, and CC, CXX or a -D argument overrides the
+    choice. The other presets keep the default compiler, as CI does.
+    """
+    build_dir = config.build_dir or config.source_dir / "build"
+    if (
+        sys.platform != "linux"
+        or select_preset(config) != LOCAL_PRESETS["Debug"]
+        or (build_dir / "CMakeCache.txt").exists()
+        or os.environ.get("CC")
+        or os.environ.get("CXX")
+        or any(
+            arg.startswith(("-DCMAKE_C_COMPILER", "-DCMAKE_CXX_COMPILER", "-DCMAKE_TOOLCHAIN_FILE"))
+            for arg in config.extra_args
+        )
+        or not (shutil.which("clang") and shutil.which("clang++"))
+    ):
+        return []
+    # Clang uses the C++ headers of the newest GCC, which may be too new for it, or not installed.
+    probe = run_captured(
+        ["clang++", "-std=c++20", "-fsyntax-only", "-x", "c++", "-"],
+        input_text="#include <atomic>\n",
+    )
+    if probe.returncode != 0:
+        print(
+            "Compiler: the default one, because Clang cannot use the installed C++ standard library"
+        )
+        return []
+    print("Compiler: Clang (set CC and CXX to choose another)")
+    return ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
 
 
 def find_qt_cmake(qt_root: Path | None = None) -> Path | None:

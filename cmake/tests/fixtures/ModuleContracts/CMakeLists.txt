@@ -329,6 +329,8 @@ if(TEST_CASE STREQUAL "coverage-clean-without-gcovr")
     set(QGC_BUILD_TESTING OFF)
     set(CMAKE_FIND_USE_CMAKE_SYSTEM_PATH OFF)
     set(CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH OFF)
+    # Clang also needs llvm-cov, which these settings hide.
+    set(LLVM_COV_PATH llvm-cov)
     add_executable(${PROJECT_NAME} main.cpp)
     include("${QGC_MODULE_DIR}/modules/Coverage.cmake")
     if(NOT TARGET coverage-clean)

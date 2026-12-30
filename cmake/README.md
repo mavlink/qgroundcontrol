@@ -181,10 +181,14 @@ cmake --workflow --preset Linux-debug
 cmake --workflow --preset Linux-deb
 ```
 
-`Linux-clang-debug` is `Linux-debug` built with Clang, which loads precompiled headers far faster than
-GCC: a cold build on 24 cores takes about 75 s instead of 205 s. Clang emits a class's debug info only
-where its key function is compiled, so types from libraries without debug symbols (such as Qt without
-its debug files) can show as incomplete in the debugger; add `-fstandalone-debug` to
+On Linux, `just configure` uses Clang for a new Debug build if `clang` and `clang++` are installed. Clang loads
+precompiled headers far faster than GCC: a cold build on 24 cores takes about 90 s instead of 165 s, and the build
+directory is less than half the size. An existing build directory keeps its compiler; `just rebuild` starts a new one.
+`CC=gcc CXX=g++ just configure` chooses GCC. The presets themselves do not choose a compiler, so CI, Release builds and
+IDEs use the system's default one, except for `Linux-clang-debug`, which is `Linux-debug` built with Clang.
+
+Clang emits a class's debug info only where its key function is compiled, so types from libraries without debug
+symbols (such as Qt without its debug files) can show as incomplete in the debugger; add `-fstandalone-debug` to
 `CMAKE_CXX_FLAGS_DEBUG` if that gets in the way.
 
 The hidden `lean-debug` preset uses line-table debug info (`-g1`), which is all gcov and sanitizer stack traces
