@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from common.build_config import get_build_config_value
+from common.cmake import read_cache_var
 from common.proc import run_captured, run_tee
 from common.qt import find_qt_tool
 
@@ -54,17 +55,34 @@ def select_preset(config: CMakeConfig) -> str:
     return config.preset or LOCAL_PRESETS[config.build_type]
 
 
+def _build_dir(config: CMakeConfig) -> Path:
+    """Return the build directory: the explicit one, or the ``binaryDir`` of QGC's presets."""
+    preset = select_preset(config)
+    default = config.source_dir / "build"
+    return config.build_dir or (default if preset == "default" else default / preset)
+
+
+def _last_cmake(config: CMakeConfig) -> str | None:
+    """Return the CMake that last configured the build directory, if it is still installed.
+
+    CMake writes its own path into the build commands, so another one would run most of them again.
+    """
+    if "--fresh" in config.extra_args:
+        return None
+    cmake = read_cache_var(_build_dir(config) / "CMakeCache.txt", "_QGC_CMAKE_COMMAND")
+    return cmake if cmake and Path(cmake).is_file() else None
+
+
 def local_compiler_args(config: CMakeConfig) -> list[str]:
     """Choose Clang for a new local Debug build on Linux, where it builds much faster than GCC.
 
     An existing build directory keeps its compiler, and CC, CXX or a -D argument overrides the
     choice. The other presets keep the default compiler, as CI does.
     """
-    build_dir = config.build_dir or config.source_dir / "build"
     if (
         sys.platform != "linux"
         or select_preset(config) != LOCAL_PRESETS["Debug"]
-        or (build_dir / "CMakeCache.txt").exists()
+        or (_build_dir(config) / "CMakeCache.txt").exists()
         or os.environ.get("CC")
         or os.environ.get("CXX")
         or any(
@@ -117,8 +135,9 @@ def configure(config: CMakeConfig, *, log_file: Path | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        print(f"Using: {qt_cmake}")
-    cmake_cmd = str(qt_cmake) if qt_cmake else "cmake"
+    last_cmake = _last_cmake(config)
+    cmake_cmd = last_cmake or str(qt_cmake or "cmake")
+    print(f"Using: {cmake_cmd}")
 
     args = [cmake_cmd, "--preset", preset, "-S", str(config.source_dir)]
     if config.build_dir is not None:
@@ -136,6 +155,11 @@ def configure(config: CMakeConfig, *, log_file: Path | None = None) -> int:
     env = os.environ.copy()
     if qt_cmake:
         env["QT_ROOT_DIR"] = str(qt_cmake.parent.parent.resolve())
+        if last_cmake:
+            # What qt-cmake does besides choosing a CMake
+            env["CMAKE_TOOLCHAIN_FILE"] = str(
+                qt_cmake.parent / "../lib/cmake/Qt6/qt.toolchain.cmake"
+            )
     elif config.qt_root:
         env["QT_ROOT_DIR"] = str(config.qt_root.resolve())
     if log_file is None:

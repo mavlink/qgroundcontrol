@@ -96,6 +96,48 @@ def test_configure_without_build_dir_keeps_the_preset_binary_dir(
     ]
 
 
+@pytest.mark.parametrize(
+    ("preset", "folder", "extra_args", "installed", "kept"),
+    [
+        ("default", "build", [], True, True),
+        ("Linux-debug", "build/Linux-debug", [], True, True),
+        ("default", "build", ["--fresh"], True, False),
+        ("default", "build", [], False, False),
+    ],
+)
+def test_configure_keeps_the_cmake_of_the_build_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    preset: str,
+    folder: str,
+    extra_args: list[str],
+    installed: bool,
+    kept: bool,
+) -> None:
+    qt_cmake = tmp_path / "qt/bin/qt-cmake"
+    qt_cmake.parent.mkdir(parents=True)
+    qt_cmake.touch(mode=0o755)
+    last_cmake = tmp_path / "other/cmake"
+    if installed:
+        last_cmake.parent.mkdir()
+        last_cmake.touch()
+    cache = tmp_path / folder / "CMakeCache.txt"
+    cache.parent.mkdir(parents=True)
+    cache.write_text(f"_QGC_CMAKE_COMMAND:INTERNAL={last_cmake.as_posix()}\n")
+    monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
+    invocation: dict[str, Any] = {}
+    _capture_run(monkeypatch, invocation)
+
+    config = CMakeConfig(
+        source_dir=tmp_path, preset=preset, qt_root=tmp_path / "qt", extra_args=extra_args
+    )
+    assert configure(config) == 0
+
+    assert Path(invocation["args"][0]) == (last_cmake if kept else qt_cmake)
+    # qt-cmake passes the toolchain itself.
+    assert ("CMAKE_TOOLCHAIN_FILE" in invocation["env"]) == kept
+
+
 CLANG_ARGS = ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
 
 

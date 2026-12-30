@@ -642,3 +642,5 @@ include(PrintSummary)
 if(ANDROID)
     set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)
 endif()
+
+qgc_record_cmake()
