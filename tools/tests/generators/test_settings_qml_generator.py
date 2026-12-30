@@ -474,6 +474,7 @@ def settings_dir(tmp_path: Path) -> Path:
             "Layout.fillWidth: true",
             "ColumnLayout {",
             "spacing: 0",
+            absent=("visible:",),
         ),
         _emits(
             "component-group-properties",
@@ -571,15 +572,6 @@ def settings_dir(tmp_path: Path) -> Path:
             ),
             "LabelledLabel {",
             "enabled: someCondition",
-        ),
-        _emits(
-            "section-filter",
-            [
-                GroupDef(heading="A", controls=[ControlDef(setting=_BOOL)]),
-                GroupDef(heading="B", controls=[ControlDef(setting=_NUMBER)]),
-            ],
-            "sectionFilter === 0",
-            "sectionFilter === 1",
         ),
         _emits(
             "missing-placeholder-escaped",
@@ -702,6 +694,7 @@ def pages_setup(tmp_path: Path) -> Path:
     pages_json = {
         "version": 1,
         "pages": [
+            {"heading": "Test Heading"},
             {
                 "name": "Test Page",
                 "qml": "TestPage.qml",
@@ -741,29 +734,36 @@ def _write_pages(tmp_path: Path, **root) -> Path:
         pytest.param(('"Divider"',), id="divider"),
         pytest.param(
             (
-                'name: qsTranslate("Test.SettingsUI.json", "Section A")',
+                'heading: qsTranslate("SettingsPages.json", "Test Heading")',
+                'headingKey: "Test Heading"',
+            ),
+            id="heading",
+        ),
+        pytest.param(
+            (
                 'nameKey: "Section A"',
-                'name: qsTranslate("Test.SettingsUI.json", "Section B")',
+                'nameKey: "Section B"',
             ),
             id="sections",
         ),
         pytest.param(
             (
                 "sections: function()",
-                "property QtObject _page0SectionState: QtObject",
+                "property QtObject _page1SectionState: QtObject",
                 "property var advancedMode: QGroundControl.corePlugin.showAdvancedUI",
                 "property bool pageVisible: advancedMode && !unusedBinding",
                 "property var unusedBinding: QGroundControl.settingsManager.appSettings.y.userVisible",
-                "visible: _page0SectionState._sectionVisibility[0]",
+                "visible: _page1SectionState._sectionVisibility[0]",
                 "(pageVisible) && (QGroundControl.settingsManager.appSettings.x.userVisible)",
                 "(QGroundControl.settingsManager.appSettings.y.userVisible)",
-                "visible: _page0SectionState._sectionVisibility[2]",
+                "visible: _page1SectionState._sectionVisibility[2]",
             ),
             id="section-visibility",
         ),
         pytest.param(
             (
                 'searchTerms: ["test page section a"',
+                'qsTranslate("SettingsPages.json", "Test Page").toLowerCase()',
                 'qsTranslate("Test.SettingsUI.json", "Section A")',
             ),
             id="search-terms",
@@ -808,6 +808,11 @@ def test_pages_model_accepts(tmp_path: Path, root: dict, expected: str):
         ),
         # "oops" must not be iterated per-character
         pytest.param({"pages": "oops"}, "must be a JSON array", id="non-array-pages"),
+        pytest.param({"pages": [{"heading": ""}]}, "must not be empty", id="empty-heading"),
+        pytest.param({"pages": [{"heading": 'a"b'}]}, "page list heading", id="unsafe-heading"),
+        pytest.param(
+            {"pages": [{**_PAGE, "heading": "H"}]}, "must not have page keys", id="heading-on-page"
+        ),
         *(
             pytest.param(
                 {"pages": [{**_PAGE, field: f'bad"{field}'}]},
@@ -984,6 +989,12 @@ _ALPHA = {
             id="same-anchor-keeps-order",
         ),
         pytest.param(lambda gamma: [{"remove": "Beta"}], ("Alpha",), ("Beta",), id="remove"),
+        pytest.param(
+            lambda gamma: [{"heading": "H", "insertBefore": "Beta"}],
+            ("Alpha", "H", "Beta"),
+            (),
+            id="heading",
+        ),
     ],
 )
 def test_overlay_page_order(
@@ -993,7 +1004,7 @@ def test_overlay_page_order(
     if entries is not None:
         _write_overlay(custom_dir, entries(functools.partial(_gamma_entry, custom_dir)))
     qml = generate_pages_model_qml(pages_path, custom_pages_dir=custom_dir)
-    positions = [qml.index(f'nameKey: "{name}"') for name in order]
+    positions = [qml.index(f'Key: "{name}"') for name in order]
     assert positions == sorted(positions)
     assert all(f'nameKey: "{name}"' not in qml for name in absent)
     if "Gamma" in order:

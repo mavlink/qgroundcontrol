@@ -409,11 +409,8 @@ Rectangle {
 
                         required property var modelData
 
-                        QGCCaptionLabel {
+                        SidebarHeading {
                             objectName: "vehicleConfig_section_" + text
-                            Layout.topMargin: ScreenTools.defaultFontPixelHeight / 2
-                            Layout.bottomMargin: ScreenTools.defaultFontPixelHeight / 4
-                            Layout.leftMargin: ScreenTools.defaultFontPixelWidth * 0.75
                             text: sectionColumn.modelData.name
                             visible: sectionColumn.modelData.components.some(vehicleConfigView._componentVisible)
                         }

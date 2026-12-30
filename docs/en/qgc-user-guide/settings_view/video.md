@@ -55,6 +55,58 @@ Connection settings vary by source type:
   listens on every IPv4 address. With GStreamer, the stream doesn't start while another program is listening on
   the same port.
 
+## Video Display
+
+How the video is shown in the Fly View. The **Video** tab of the [camera panel](../fly_view/camera_tools.md) has the
+same settings.
+
+- **Video Scaling** — how the video fits a window of another shape
+  - Whole Picture (default): shows all of the video, with black bars beside it
+  - Fill Window: leaves no bars, and cuts off what doesn't fit
+- **Video Grid Lines** — draw a grid over the video
+- **Telemetry Overlay** — show the telemetry bar's values along the bottom of the video
+  (see [Live Overlay](../fly_view/video_overlay.md#live-overlay))
+
+## Local Video Storage
+
+Recordings are saved in the `Video` folder of the [Application Load/Save Path](general.md#load_save_path). A recording
+needs 256 MB free on that storage: with less it isn't started, and one that is running is stopped, with a message.
+Free space that can't be read keeps nothing from being recorded. On Android, recordings and photos also show in the
+device's gallery app.
+
+- **Record File Format** — mp4 / mov / mkv
+- **Recording Codec** (USB cameras, and streams with the Qt Multimedia [video backend](#settings)) — the codec a
+  recording that QGroundControl encodes tries first, from the ones Qt can encode on this computer. **Auto** records with
+  the first of H.264, H.265, AV1, VP9, MPEG-4 Part 2 and MPEG-2 that encodes, which also follow a chosen codec the
+  encoder turns down, and a chosen codec Qt can't encode on this computer, listed as **(not available)**. A codec the
+  recording format's container can't hold goes into another container. GStreamer saves
+  a stream as it arrives, without encoding it again, so this setting and the next don't apply to its recordings and are
+  hidden.
+- **Recording Quality** (the same recordings) — Very Low / Low / Normal / High / Very High (default: High). A lower
+  quality makes a smaller file. On Android these recordings are several times larger than the quality asks for, a defect
+  in Qt 6.12: about 340 MB a minute for 1080p at High and 45 MB at Very Low on the tablet tested.
+- **Save Telemetry Subtitles** — save the telemetry as a [subtitle file](../fly_view/video_overlay.md) beside each
+  recording (default: on)
+- **Auto-Delete Saved Recordings** — automatically delete the oldest recordings when the storage limit is reached. The
+  limit is checked when a recording starts and every minute while one runs. At a start it makes room first: the free
+  space a recording needs is looked at once the oldest recordings are deleted. Files being recorded are kept, so a long
+  recording can end up with only its latest [parts](../fly_view/video.md#record-video-stream-on-gcs).
+- **Max Storage Usage** — maximum disk space for saved recordings (default: 10240 MB)
+
+## Video Tiles
+
+Which streams of the vehicle's MAVLink cameras are shown in [tiles](../fly_view/video.md#video-tiles) of the Fly View.
+Cameras aren't asked to send the streams that are left out, which saves bandwidth on the vehicle's link. You can still
+select them in the [camera tools](../fly_view/camera_tools.md).
+
+- **Show All Cameras** (default: on) — show the video of the vehicle's other cameras too. When off, only the current
+  camera's video is shown.
+- **Show All Streams of Each Camera** (default: off) — show every stream a camera offers, such as its zoom and thermal
+  streams. When off, only each camera's current stream is shown. Recordings and photos then have only that stream as well.
+
+With both off, only the main video is shown, and the USB camera if you chose one as **USB Camera Tile**. A stream that is
+being recorded stays until the recording ends.
+
 ## Settings
 
 - **Video backend** — plays network streams with **GStreamer** (default) or **Qt Multimedia**'s player (FFmpeg).
@@ -128,55 +180,3 @@ Connection settings vary by source type:
   NXP i.MX, `nvvidconv` on NVIDIA Jetson) and GStreamer's software converter (`videoconvertscale`) elsewhere. Name
   another element, such as `videoconvertscale`, when the board's converter shows the video wrongly; a name that isn't
   installed is ignored. It applies to the GStreamer backend only, and changing it restarts the video stream.
-
-## Video Tiles
-
-Which streams of the vehicle's MAVLink cameras are shown in [tiles](../fly_view/video.md#video-tiles) of the Fly View.
-Cameras aren't asked to send the streams that are left out, which saves bandwidth on the vehicle's link. You can still
-select them in the [camera tools](../fly_view/camera_tools.md).
-
-- **Show All Cameras** (default: on) — show the video of the vehicle's other cameras too. When off, only the current
-  camera's video is shown.
-- **Show All Streams of Each Camera** (default: off) — show every stream a camera offers, such as its zoom and thermal
-  streams. When off, only each camera's current stream is shown. Recordings and photos then have only that stream as well.
-
-With both off, only the main video is shown, and the USB camera if you chose one as **USB Camera Tile**. A stream that is
-being recorded stays until the recording ends.
-
-## Video Display
-
-How the video is shown in the Fly View. The **Video** tab of the [camera panel](../fly_view/camera_tools.md) has the
-same settings.
-
-- **Video Scaling** — how the video fits a window of another shape
-  - Whole Picture (default): shows all of the video, with black bars beside it
-  - Fill Window: leaves no bars, and cuts off what doesn't fit
-- **Video Grid Lines** — draw a grid over the video
-- **Telemetry Overlay** — show the telemetry bar's values along the bottom of the video
-  (see [Live Overlay](../fly_view/video_overlay.md#live-overlay))
-
-## Local Video Storage
-
-Recordings are saved in the `Video` folder of the [Application Load/Save Path](general.md#load_save_path). A recording
-needs 256 MB free on that storage: with less it isn't started, and one that is running is stopped, with a message.
-Free space that can't be read keeps nothing from being recorded. On Android, recordings and photos also show in the
-device's gallery app.
-
-- **Record File Format** — mp4 / mov / mkv
-- **Recording Codec** (USB cameras, and streams with the Qt Multimedia [video backend](#settings)) — the codec a
-  recording that QGroundControl encodes tries first, from the ones Qt can encode on this computer. **Auto** records with
-  the first of H.264, H.265, AV1, VP9, MPEG-4 Part 2 and MPEG-2 that encodes, which also follow a chosen codec the
-  encoder turns down, and a chosen codec Qt can't encode on this computer, listed as **(not available)**. A codec the
-  recording format's container can't hold goes into another container. GStreamer saves
-  a stream as it arrives, without encoding it again, so this setting and the next don't apply to its recordings and are
-  hidden.
-- **Recording Quality** (the same recordings) — Very Low / Low / Normal / High / Very High (default: High). A lower
-  quality makes a smaller file. On Android these recordings are several times larger than the quality asks for, a defect
-  in Qt 6.12: about 340 MB a minute for 1080p at High and 45 MB at Very Low on the tablet tested.
-- **Save Telemetry Subtitles** — save the telemetry as a [subtitle file](../fly_view/video_overlay.md) beside each
-  recording (default: on)
-- **Auto-Delete Saved Recordings** — automatically delete the oldest recordings when the storage limit is reached. The
-  limit is checked when a recording starts and every minute while one runs. At a start it makes room first: the free
-  space a recording needs is looked at once the oldest recordings are deleted. Files being recorded are kept, so a long
-  recording can end up with only its latest [parts](../fly_view/video.md#record-video-stream-on-gcs).
-- **Max Storage Usage** — maximum disk space for saved recordings (default: 10240 MB)

@@ -29,7 +29,7 @@ from common.io import write_text_if_changed
 
 from .emit import generate_page_qml, generate_pages_model_qml
 from .metadata import load_settings_metadata
-from .model import load_page_def, load_pages_data, resolve_page_def_path
+from .model import is_page_entry, load_page_def, load_pages_data, resolve_page_def_path
 
 PAGES_DIR = Path("src/AppSettings/pages")
 SETTINGS_DIR = Path("src/Settings")
@@ -80,7 +80,7 @@ def main() -> int:
 
     # Generate per-page QML files
     for entry in page_entries:
-        if entry.get("divider"):
+        if not is_page_entry(entry):
             continue
 
         page_def_name = entry.get("pageDefinition")

@@ -20,6 +20,17 @@ def test_add_loc_keys_injects_factmetadata_defaults() -> None:
     assert d["arrayIDKeys"] == "name"
 
 
+def test_settings_page_names_and_headings_extracted(tmp_path: Path) -> None:
+    path = tmp_path / "SettingsPages.json"
+    path.write_text(
+        '{"fileType": "SettingsPages", "pages": [{"heading": "Logs"}, {"name": "Help"}]}',
+        encoding="utf-8",
+    )
+    loc_dict: dict[str, list[str]] = {}
+    mod.parse_json(path, loc_dict)
+    assert set(loc_dict) == {"Logs", "Help"}
+
+
 def test_add_loc_keys_respects_existing_translate_keys() -> None:
     d: dict[str, Any] = {"fileType": "MavCmdInfo", "translateKeys": "custom"}
     mod.add_loc_keys_based_on_qgc_file_type(d)

@@ -2,17 +2,6 @@
 
 Configure how QGroundControl connects to vehicles.
 
-## Auto-Connect
-
-By default, QGC auto-detects and connects to common devices:
-
-- **Pixhawk** — auto-connect Pixhawk flight controllers via USB
-- **SiK Radio** — auto-connect SiK telemetry radios
-- **LibrePilot** — auto-connect LibrePilot controllers
-- **UDP** — auto-connect via UDP broadcast
-
-GNSS receivers, including NMEA devices that provide the GCS position, are connected in the [GNSS Receiver](gnss_receiver.md) settings.
-
 ## Link Management
 
 Manually create and manage communication links when auto-connect is insufficient:
@@ -26,6 +15,17 @@ Manually create and manage communication links when auto-connect is insufficient
 - **High Latency** — mark the link as high-latency (reduces message rate)
 
 Existing links can be edited, deleted, connected, or disconnected from the link list.
+
+## Auto-Connect
+
+By default, QGC auto-detects and connects to common devices:
+
+- **Pixhawk** — auto-connect Pixhawk flight controllers via USB
+- **SiK Radio** — auto-connect SiK telemetry radios
+- **LibrePilot** — auto-connect LibrePilot controllers
+- **UDP** — auto-connect via UDP broadcast
+
+GNSS receivers, including NMEA devices that provide the GCS position, are connected in the [GNSS Receiver](gnss_receiver.md) settings.
 
 ## Android Serial
 

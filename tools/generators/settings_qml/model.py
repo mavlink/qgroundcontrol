@@ -281,6 +281,7 @@ _ALLOWED_PAGE_ENTRY_KEYS = frozenset(
     {
         "comment",
         "divider",
+        "heading",
         "name",
         "url",
         "qml",
@@ -293,12 +294,25 @@ _OVERLAY_POSITION_KEYS = frozenset({"insertAfter", "insertBefore"})
 _ALLOWED_OVERLAY_ENTRY_KEYS = _ALLOWED_PAGE_ENTRY_KEYS | _OVERLAY_POSITION_KEYS | {"remove"}
 
 
+def is_page_entry(entry: dict) -> bool:
+    """Whether a page list entry is a page rather than a divider or a heading."""
+    return not entry.get("divider") and "heading" not in entry
+
+
 def _load_pages_file(pages_json_path: Path, allowed_entry_keys: frozenset[str]) -> list[dict]:
     data = read_json(pages_json_path)
     reject_unknown_keys(data, _ALLOWED_PAGES_ROOT_KEYS, "pages file", pages_json_path)
     entries = require_list(data.get("pages", []), "'pages'", pages_json_path)
     for entry in entries:
         reject_unknown_keys(entry, allowed_entry_keys, "page entry", pages_json_path)
+        if "heading" in entry:
+            if not require_qml_safe_string(entry["heading"], "page list heading", pages_json_path):
+                raise ValueError(f"{pages_json_path}: 'heading' must not be empty")
+            if set(entry) - {"heading", "comment"} - _OVERLAY_POSITION_KEYS:
+                raise ValueError(
+                    f"{pages_json_path}: a 'heading' entry must not have page keys "
+                    f"(entry: {clamped_repr(entry)})"
+                )
         for key in ("pageDefinition", "qml"):
             if key not in entry:
                 continue
@@ -317,7 +331,7 @@ def _load_pages_file(pages_json_path: Path, allowed_entry_keys: frozenset[str]) 
 
 def _entry_index(entries: list[dict], name: str) -> int:
     for i, entry in enumerate(entries):
-        if not entry.get("divider") and entry.get("name") == name:
+        if is_page_entry(entry) and entry.get("name") == name:
             return i
     return -1
 
@@ -357,7 +371,7 @@ def _merge_overlay(
         insert_before = raw.get("insertBefore")
 
         entry = {k: v for k, v in raw.items() if k not in _OVERLAY_POSITION_KEYS}
-        if not entry.get("divider"):
+        if is_page_entry(entry):
             if not entry.get("name"):
                 raise ValueError(
                     f"{overlay_path}: page entry must have a 'name' (entry: {clamped_repr(raw)})"

@@ -23,7 +23,7 @@ FILE_TYPE_DEFAULTS: dict[str, tuple[str, str]] = {
     "MavCmdInfo": ("label,enumStrings,friendlyName,description,category", "rawName,comment"),
     "FactMetaData": ("shortDesc,longDesc,enumStrings,label,keywords", "name"),
     "SettingsUI": ("heading,sectionName,label,text,placeholder,keywords", "heading,sectionName"),
-    "SettingsPages": ("name", "name"),
+    "SettingsPages": ("name,heading", "name,heading"),
 }
 
 COMMA_SEPARATED_FIELDS = {"enumStrings", "keywords"}

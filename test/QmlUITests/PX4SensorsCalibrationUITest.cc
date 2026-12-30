@@ -27,11 +27,8 @@ void PX4SensorsCalibrationUITest::_navigateToSensorsPanel()
 {
     QVERIFY_NO_FAILURE(navigateToConfigureView());
 
-    QQuickItem* sensorsBtn = clickSidebarButton(QStringLiteral("vehicleConfig_comp_Sensors"));
+    clickSidebarButton(QStringLiteral("vehicleConfig_comp_Sensors"));
     QVERIFY_NO_FAILURE();
-
-    // The Sensors page is a single page without a section tree
-    QVERIFY2(!sensorsBtn->property("expanded").toBool(), "Sensors button expanded a section tree");
 
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_calibrateCompass")), "Calibrate Compass button not found after opening Sensors page");
 

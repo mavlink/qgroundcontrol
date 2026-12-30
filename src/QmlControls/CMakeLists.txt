@@ -182,6 +182,7 @@ qt_add_qml_module(
         SettingsButton.qml
         SetupPage.qml
         SidebarDivider.qml
+        SidebarHeading.qml
         SliderSwitch.qml
         SubMenuButton.qml
         TimedProgressTracker.qml
