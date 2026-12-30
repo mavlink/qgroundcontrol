@@ -227,3 +227,17 @@ add_test(
             "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MavlinkGitTag" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_mavlink_git_tag_cache.cmake"
 )
 set_tests_properties(CMake.MavlinkGitTagCache PROPERTIES LABELS "CMake;Unit")
+
+# Fixtures use the generator and compilers of this build, not the ones CMake would pick for the host
+cmake_path(GET CMAKE_MAKE_PROGRAM PARENT_PATH _qgc_make_program_dir)
+get_property(
+    _qgc_cmake_tests
+    DIRECTORY
+    PROPERTY TESTS
+)
+set_tests_properties(
+    ${_qgc_cmake_tests}
+    PROPERTIES
+        ENVIRONMENT "CMAKE_GENERATOR=${CMAKE_GENERATOR};CC=${CMAKE_C_COMPILER};CXX=${CMAKE_CXX_COMPILER}"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_append:${_qgc_make_program_dir}"
+)
