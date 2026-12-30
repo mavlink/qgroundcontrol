@@ -123,9 +123,7 @@ TerrainTileLoader::TileKey loaderKey(const TileMath::TileKey& key)
 
 TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManager* networkManager, TerrainDataMonitor* dataMonitor)
     : HeightSource(parent)
-    // No limit on downloads: the map requests tiles as it moves and gives none of them up, so
-    // behind a limit the tiles in view would wait for those of everywhere it has been
-    , _loader(new TerrainTileLoader(this, networkManager, dataMonitor, TerrainTileLoader::kNoDownloadLimit))
+    , _loader(new TerrainTileLoader(this, networkManager, dataMonitor, TerrainTileLoader::kMaxConcurrentMapDownloads))
 {
     TerrainDataMonitor* const monitor = dataMonitor ? dataMonitor : TerrainDataMonitor::instance();
     connect(monitor, &TerrainDataMonitor::dataVersionChanged, this, &TerrariumTileFetcher::sourceDataReplaced);

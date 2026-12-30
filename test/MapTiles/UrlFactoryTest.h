@@ -40,6 +40,7 @@ private slots:
     void _testCoordConversionInvalidType();
     void _testQGCTerrainProvider();
     void _testGetTileCountValid();
+    void _testGetTileCountOfMapWithoutServer();
     void _testGetTileCountInvalidType();
     void _testGetTileCountZoomClamped();
     void _testGetMapProviderValid();

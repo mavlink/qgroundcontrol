@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <QtCore/QByteArrayView>
+#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -39,10 +40,12 @@ public:
 
     static const QList<std::shared_ptr<const MapProvider>>& getProviders() { return _providers; }
 
-    /// Cache ids of providers that were removed. The tile cache deletes their tiles.
+    /// Cache ids of providers that were removed, or whose tiles were of the wrong map. The tile cache deletes their tiles.
+    /// 9: TianDiTu Road, when it was the labels for satellite images
+    /// 27, 28: MapQuest Map and MapQuest Sat, whose servers are gone
     /// 40: Auterion Copernicus elevation
     /// 41: Tilezen terrarium elevation
-    static constexpr std::array<int, 2> kRetiredCacheIds = {40, 41};
+    static constexpr std::array<int, 5> kRetiredCacheIds = {9, 27, 28, 40, 41};
 
     static QStringList getElevationProviderTypes();
     static QStringList getProviderTypes();
@@ -56,14 +59,25 @@ public:
     /// provider of each tile, and it is the first ten digits of every tile hash.
     static int cacheIdFromProviderType(QStringView type);
     static QString tileHashToType(QStringView tileHash);
-    /// Empty for an unknown provider type
+    /// The hash of a tile of the source that the settings name now, so for the main thread only. Empty for an unknown
+    /// provider type.
     static QString getTileHash(QStringView type, int x, int y, int z);
+    static QString getTileHash(QStringView type, int x, int y, int z, const QString& sourceSuffix);
+    /// The hash of the same tile of the source that the settings name now. Main thread only.
+    static QString tileHashOfCurrentSource(const QString& tileHash);
 
-    /// Digits of the fields of a tile hash, which follow each other as cache id, x, y, zoom.
+    /// Ends the hashes of the tiles of the source that the settings name now: '-' and a digest of the settings. Empty
+    /// for a provider with a fixed source, or whose source is not set. Main thread only.
+    static QString sourceSuffix(QStringView type);
+    /// The suffixes that are not empty, by cache id. Main thread only.
+    static QHash<int, QString> sourceSuffixes();
+
+    /// Digits of the fields of a tile hash, which follow each other as cache id, x, y, zoom, before the source suffix.
     /// Every tile cache stores the hashes of its tiles, so the layout is permanent.
     static constexpr int kHashCacheIdDigits = 10;
     static constexpr int kHashXYDigits = 8;
     static constexpr int kHashZoomDigits = 3;
+    static constexpr int kHashLengthWithoutSource = kHashCacheIdDigits + (2 * kHashXYDigits) + kHashZoomDigits;
 
 private:
     template <typename Provider>

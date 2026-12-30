@@ -22,13 +22,12 @@ GeoMapView {
     rotationGesturesEnabled: false
     sharedHeading: false
     saveSharedView: false
-    mapType: _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
+    mapType: QGroundControl.mapEngineManager.chosenMap
 
     property var tileSet: null
 
     property var _settingsManager: QGroundControl.settingsManager
     property var _settings: _settingsManager.offlineMapsSettings
-    property var _fmSettings: _settingsManager.flightMapSettings
 
     property bool isMapInteractive: false
     property bool _showPreview: true
@@ -39,14 +38,17 @@ GeoMapView {
     property real _adjustableFontPointSize: _saveRealEstate ? ScreenTools.smallFontPointSize : ScreenTools.defaultFontPointSize
 
     property string _mapAdjustedColor: _map.isSatelliteMap ? "white" : "black"
-    property bool _tooManyTiles: QGroundControl.mapEngineManager.tileCount > _maxTilesForDownload
+    // Apart, as they come from different servers
+    property bool _tooManyImageTiles: QGroundControl.mapEngineManager.imageTileCount > _maxTilesForDownload
+    property bool _tooManyElevationTiles: QGroundControl.mapEngineManager.elevationTileCount > _maxElevationTilesForDownload
     property var _addNewSetViewObject: null
 
     readonly property real _minDownloadZoom: 1
-    readonly property real _maxDownloadZoom: 20
+    readonly property real _maxDownloadZoom: Math.min(20, QGroundControl.mapEngineManager.maximumZoom(mapType))
     readonly property real sliderTouchArea: ScreenTools.defaultFontPixelWidth * (ScreenTools.isTinyScreen ? 5 : (ScreenTools.isMobile ? 6 : 3))
 
-    readonly property int _maxTilesForDownload: _settings.maxTilesForDownload.rawValue
+    readonly property real _maxTilesForDownload: _settings.maxTilesForDownload.rawValue
+    readonly property real _maxElevationTilesForDownload: _settings.maxElevationTilesForDownload.rawValue
 
     QGCPalette { id: qgcPal }
 
@@ -56,10 +58,7 @@ GeoMapView {
         handleChanges()
     }
 
-    Connections {
-        target: QGroundControl.mapEngineManager
-        function onErrorMessageChanged() { errorDialogFactory.open() }
-    }
+    function _countText(count: real): string { return Number(count).toLocaleString(Qt.locale(), "f", 0) }
 
     function handleChanges() {
         if (isMapInteractive && _addNewSetViewObject) {
@@ -76,9 +75,10 @@ GeoMapView {
     }
 
     function addNewSet() {
+        mapType = QGroundControl.mapEngineManager.chosenMap
+        // The view picks another map if this one cannot be downloaded
         _addNewSetViewObject = addNewSetViewComponent.createObject(_map)
         isMapInteractive = true
-        mapType = _fmSettings.mapProvider.rawValue + " " + _fmSettings.mapType.rawValue
         resetMapToDefaults()
         handleChanges()
     }
@@ -158,7 +158,7 @@ GeoMapView {
     MapScale {
         objectName: "offlineMapEditor_mapScale"
         anchors.leftMargin: ScreenTools.defaultFontPixelWidth / 2
-        anchors.bottomMargin: anchors.leftMargin
+        anchors.bottomMargin: anchors.leftMargin + _map.attributionHeight
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         mapControl: _map
@@ -179,7 +179,7 @@ GeoMapView {
             color: Qt.rgba(qgcPal.window.r, qgcPal.window.g, qgcPal.window.b, 0.85)
             radius: ScreenTools.defaultFontPixelWidth * 0.5
 
-            property bool _extraButton: !_map._defaultSet && _map.tileSet && !_map.tileSet.complete
+            property bool _extraButton: !_map._defaultSet && _map.tileSet && !_map.tileSet.complete && _map.tileSet.downloadable
 
             property real _labelWidth: ScreenTools.defaultFontPixelWidth * 10
             property real _valueWidth: ScreenTools.defaultFontPixelWidth * 14
@@ -257,6 +257,15 @@ GeoMapView {
                     QGCLabel { text: qsTr("Error Count:"); width: infoView._labelWidth }
                     QGCLabel { text: _map.tileSet ? _map.tileSet.errorCountStr : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }
+                QGCLabel {
+                    objectName: "offlineMapEditor_infoWaiting"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    wrapMode: Text.WordWrap
+                    text: qsTr("The server asked to wait. The download goes on by itself.")
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: _map.tileSet && _map.tileSet.waitingForServer
+                }
                 //-- Default Tile Set
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
@@ -278,14 +287,14 @@ GeoMapView {
                     QGCButton {
                         objectName: "offlineMapEditor_resumeButton"
                         text: qsTr("Resume Download")
-                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && !_map.tileSet.downloading
+                        visible: _map.tileSet && infoView._extraButton && !_map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: _map.tileSet.resumeDownloadTask()
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_cancelDownloadButton"
                         text: qsTr("Cancel Download")
-                        visible: _map.tileSet && !_map._defaultSet && !_map.tileSet.complete && _map.tileSet.downloading
+                        visible: _map.tileSet && infoView._extraButton && _map.tileSet.downloading
                         width: ScreenTools.defaultFontPixelWidth * 16
                         onClicked: _map.tileSet.cancelDownloadTask()
                     }
@@ -294,7 +303,8 @@ GeoMapView {
                         text: qsTr("Delete")
                         width: ScreenTools.defaultFontPixelWidth * (infoView._extraButton ? 6 : 10)
                         onClicked: deleteConfirmationDialogFactory.open()
-                        enabled: _map.tileSet && _map.tileSet.savedTileSize > 0
+                        // A set that the user created may never get a tile, as with a wrong address of its map
+                        enabled: _map.tileSet && (!_map._defaultSet || _map.tileSet.uniqueTileCount > 0)
                     }
                     QGCButton {
                         objectName: "offlineMapEditor_infoOkButton"
@@ -530,12 +540,13 @@ GeoMapView {
                                     _map.mapType = textAt(index)
                                 }
                                 Component.onCompleted: {
-                                    const index = mapCombo.find(_map.mapType)
+                                    let index = mapCombo.find(_map.mapType)
                                     if (index === -1) {
-                                        console.warn("Active map name not in combo", _map.mapType)
-                                    } else {
-                                        mapCombo.currentIndex = index
+                                        // Its provider does not allow it, or it is the map of imported tiles, which has none to download
+                                        index = 0
+                                        _map.mapType = textAt(index)
                                     }
+                                    mapCombo.currentIndex = index
                                 }
                             }
                             QGCCheckBox {
@@ -583,18 +594,18 @@ GeoMapView {
                                     to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
-                                    property bool _updateSetting: false
-                                    Component.onCompleted: {
-                                        minZoomSlider.value = _map._settings.minZoomLevelDownload.rawValue
-                                        _updateSetting = true
+                                    // Also when a map ends at another zoom level, which limits the value but not the setting
+                                    onToChanged: value = _map._settings.minZoomLevelDownload.rawValue
+                                    Component.onCompleted: value = _map._settings.minZoomLevelDownload.rawValue
+                                    onMoved: {
+                                        _map._settings.minZoomLevelDownload.rawValue = value
+                                        if (_map._settings.maxZoomLevelDownload.rawValue < value) {
+                                            _map._settings.maxZoomLevelDownload.rawValue = value
+                                        }
                                     }
                                     onValueChanged: {
                                         if (minZoomSlider.value > maxZoomSlider.value) {
                                             maxZoomSlider.value = minZoomSlider.value
-                                        }
-                                        if (_updateSetting) {
-                                            // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _map._settings.minZoomLevelDownload.rawValue = value
                                         }
                                         _map.handleChanges()
                                     }
@@ -627,18 +638,18 @@ GeoMapView {
                                     to: _map._maxDownloadZoom
                                     stepSize: 1
                                     live: true
-                                    property bool _updateSetting: false
-                                    Component.onCompleted: {
-                                        maxZoomSlider.value = _map._settings.maxZoomLevelDownload.rawValue
-                                        _updateSetting = true
+                                    // Also when a map ends at another zoom level, which limits the value but not the setting
+                                    onToChanged: value = _map._settings.maxZoomLevelDownload.rawValue
+                                    Component.onCompleted: value = _map._settings.maxZoomLevelDownload.rawValue
+                                    onMoved: {
+                                        _map._settings.maxZoomLevelDownload.rawValue = value
+                                        if (_map._settings.minZoomLevelDownload.rawValue > value) {
+                                            _map._settings.minZoomLevelDownload.rawValue = value
+                                        }
                                     }
                                     onValueChanged: {
                                         if (maxZoomSlider.value < minZoomSlider.value) {
                                             minZoomSlider.value = maxZoomSlider.value
-                                        }
-                                        if (_updateSetting) {
-                                            // Don't update setting until after Component.onCompleted since bad values come through before that
-                                            _map._settings.maxZoomLevelDownload.rawValue = value
                                         }
                                         _map.handleChanges()
                                     }
@@ -689,10 +700,24 @@ GeoMapView {
 
                         QGCLabel {
                             objectName: "offlineMapEditor_tooManyTiles"
-                            text: qsTr("Too many tiles")
-                            visible: _map._tooManyTiles
+                            text: qsTr("Too many map tiles: %1, the limit is %2").arg(_map._countText(QGroundControl.mapEngineManager.imageTileCount)).arg(_map._countText(_map._maxTilesForDownload))
+                            visible: _map._tooManyImageTiles
                             color: qgcPal.errorText
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                        }
+
+                        QGCLabel {
+                            objectName: "offlineMapEditor_tooManyElevationTiles"
+                            text: qsTr("Too many elevation tiles: %1, the limit is %2").arg(_map._countText(QGroundControl.mapEngineManager.elevationTileCount)).arg(_map._countText(_map._maxElevationTilesForDownload))
+                            visible: _map._tooManyElevationTiles
+                            color: qgcPal.errorText
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                         }
 
                         QGCLabel {
@@ -712,7 +737,7 @@ GeoMapView {
                                 objectName: "offlineMapEditor_downloadButton"
                                 text: qsTr("Download")
                                 width: (addNewSetColumn.width * 0.5) - (addButtonRow.spacing * 0.5)
-                                enabled: !_map._tooManyTiles && setName.text.length > 0
+                                enabled: !_map._tooManyImageTiles && !_map._tooManyElevationTiles && setName.text.length > 0
                                 onClicked: {
                                     if (QGroundControl.mapEngineManager.findName(setName.text)) {
                                         duplicateName.visible = true
@@ -747,22 +772,6 @@ GeoMapView {
     }
 
     QGCPopupDialogFactory {
-        id: errorDialogFactory
-
-        dialogComponent: errorDialogComponent
-    }
-
-    Component {
-        id: errorDialogComponent
-
-        QGCSimpleMessageDialog {
-            title: qsTr("Error Message")
-            text: QGroundControl.mapEngineManager.errorMessage
-            buttons: Dialog.Close
-        }
-    }
-
-    QGCPopupDialogFactory {
         id: deleteConfirmationDialogFactory
 
         dialogComponent: deleteConfirmationDialogComponent
@@ -779,7 +788,7 @@ GeoMapView {
                     return ""
                 }
                 if (_map.tileSet.defaultSet) {
-                    return qsTr("This will delete all tiles INCLUDING the tile sets you have created yourself.\n\nIs this really what you want?")
+                    return qsTr("This will delete all tiles that are not in a tile set you have created yourself.\n\nIs this really what you want?")
                 }
                 return qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(_map.tileSet.name)
             }

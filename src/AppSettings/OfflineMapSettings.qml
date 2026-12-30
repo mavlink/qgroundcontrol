@@ -38,7 +38,8 @@ Item {
 
                 OfflineMapInfo {
                     tileSet:    object
-                    enabled:    !object.deleting
+                    // An import replaces the listed sets when it ends, which would leave an open editor without its set
+                    enabled:    !object.deleting && !_currentlyImportOrExporting
                     onClicked:  offlineMapEditorComponent.createObject(mainWindow.contentItem, { tileSet: object }).showInfo()
                 }
             }
@@ -160,7 +161,7 @@ Item {
             onAccepted: {
                 close()
                 fileDialog.title = qsTr("Import Tiles")
-                fileDialog.nameFilters = [ qsTr("Tile Sets") + " (*.%1 *.zip)".arg(_appSettings.tilesetFileExtension) ]
+                fileDialog.nameFilters = [ qsTr("Tile Sets and MBTiles") + " (*.%1 *.mbtiles *.zip)".arg(_appSettings.tilesetFileExtension) ]
                 fileDialog.openForLoad()
             }
 

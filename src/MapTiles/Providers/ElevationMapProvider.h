@@ -43,6 +43,9 @@ public:
     static constexpr double terrariumHeight(int r, int g, int b) { return (r * 256.0) + g + (b / 256.0) - 32768.0; }
 
     bool hasDataVersion() const final { return true; }
+    int maximumZoom() const final { return kMaxZoom; }
+    /// The short form. The user guide has the notice in full (docs/en/qgc-user-guide/fly_view/geoview.md).
+    QString attribution() const final { return QStringLiteral("Terrain: Copernicus DEM © DLR e.V., © Airbus Defence and Space GmbH"); }
 
     static constexpr const char* kProviderKey = "QGC Terrain";
     static constexpr const char* kProviderURL = "https://terrain.assets.qgroundcontrol.com";

@@ -1,13 +1,17 @@
 #include "SurfacePatchImageryTest.h"
 
+#include <QtCore/QBuffer>
 #include <QtCore/QRegularExpression>
-#include <QtNetwork/QNetworkAccessManager>
-#include <QtNetwork/QNetworkReply>
 #include <QtTest/QSignalSpy>
 
+#include "AppSettings.h"
+#include "Fact.h"
+#include "Fixtures/CannedNetwork.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
+#include "QGCMapEngine.h"
 #include "QGCMapUrlEngine.h"
+#include "SettingsManager.h"
 #include "SurfacePatchModel.h"
 #include "UnitTestTileGenerator.h"
 
@@ -58,49 +62,6 @@ int rowsReportingImage(const SurfacePatchModel& model)
     }
     return count;
 }
-
-/// Reply that fails asynchronously without touching the network
-class FailingReply : public QNetworkReply
-{
-public:
-    explicit FailingReply(const QNetworkRequest& request, QObject* parent)
-        : QNetworkReply(parent)
-    {
-        setRequest(request);
-        setOperation(QNetworkAccessManager::GetOperation);
-        open(ReadOnly);
-        QMetaObject::invokeMethod(
-            this,
-            [this] {
-                setError(ContentNotFoundError, QStringLiteral("canned failure"));
-                emit errorOccurred(ContentNotFoundError);
-                setFinished(true);
-                emit finished();
-            },
-            Qt::QueuedConnection);
-    }
-
-    void abort() final {}
-
-protected:
-    qint64 readData(char*, qint64) final { return -1; }
-};
-
-/// Every network fetch fails: models a provider/connectivity outage
-class FailingNam : public QNetworkAccessManager
-{
-public:
-    using QNetworkAccessManager::QNetworkAccessManager;
-
-    int requestCount = 0;
-
-protected:
-    QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) final
-    {
-        requestCount++;
-        return new FailingReply(request, this);
-    }
-};
 
 }  // namespace
 
@@ -263,7 +224,8 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
 
     GeoMapCamera camera;
     GeoScene scene;
-    FailingNam nam;  // must outlive the model: its TileImageSource borrows the manager
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.answers = QList<CannedAnswer>(10000, CannedAnswer{.error = QNetworkReply::HostNotFoundError});
     SurfacePatchModel model;
     model.setTileImageNetworkManager(&nam);
     attach(model, scene, camera);
@@ -291,6 +253,116 @@ void SurfacePatchImageryTest::_imagesRecoverAfterTransientOutage()
     UnitTestTileGenerator::setForcedMissCount(0);
     QTRY_COMPARE_WITH_TIMEOUT(rowsReportingImage(model), model.rowCount(), TestTimeout::longMs());
     QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::longMs());
+}
+
+void SurfacePatchImageryTest::_tilesTheServerDoesNotHaveAreNotAskedForAgain()
+{
+    const QString type = mapType();
+    QVERIFY2(!type.isEmpty(), "no non-elevation map provider registered");
+
+    GeoMapCamera camera;
+    GeoScene scene;
+    CannedNetworkAccessManager nam;  // HTTP 404 for every tile
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("no imagery")));
+    attach(model, scene, camera);
+    model.setMapType(type);
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, 10000);
+    verifyExpectedLogMessage();
+
+    // They stay in view, and nothing is left to retry
+    QCOMPARE_GT(nam.requestCount, 0);
+    QCOMPARE(model.imagesAwaitingRetry(), 0);
+}
+
+void SurfacePatchImageryTest::_importedTilesShowAtOnce()
+{
+    const QString type = QStringLiteral("MBTiles Imported");
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    attach(model, scene, camera);
+    model.setMapType(type);
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, 10000);
+    QCOMPARE(rowsWithImage(model), 0);
+
+    // The cache has the tiles from here on
+    UnitTestTileGenerator::setForcedMissCount(0);
+    QGCMapEngine* const mapEngine = getQGCMapEngine();
+    emit mapEngine->tilesChanged(type);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), 5000);
+}
+
+void SurfacePatchImageryTest::_changedSourceShowsItsTilesOnly()
+{
+    const auto tileOfColor = [](Qt::GlobalColor color) {
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(color);
+        QByteArray body;
+        QBuffer buffer(&body);
+        (void) buffer.open(QIODevice::WriteOnly);
+        (void) image.save(&buffer, "PNG");
+        return body;
+    };
+    const auto rowsOfColor = [](const SurfacePatchModel& model, Qt::GlobalColor color) {
+        int count = 0;
+        for (int row = 0; row < model.rowCount(); row++) {
+            const QImage image = model.data(model.index(row), SurfacePatchModel::TileImageRole).value<QImage>();
+            count += (!image.isNull() && (image.pixelColor(0, 0) == QColor(color))) ? 1 : 0;
+        }
+        return count;
+    };
+    Fact* const customUrl = SettingsManager::instance()->appSettings()->customURL();
+    customUrl->setRawValue(QStringLiteral("https://a.example/{z}/{x}/{y}.png"));
+
+    // Every tile comes from the network, which answers in the color of the source
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.body = tileOfColor(Qt::red);
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    attach(model, scene, camera);
+    model.setMapType(QStringLiteral("CustomURL Custom"));
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(rowsOfColor(model, Qt::red), model.rowCount(), TestTimeout::mediumMs());
+
+    nam.body = tileOfColor(Qt::blue);
+    customUrl->setRawValue(QStringLiteral("https://b.example/{z}/{x}/{y}.png"));
+    QTRY_COMPARE_WITH_TIMEOUT(rowsOfColor(model, Qt::blue), model.rowCount(), TestTimeout::mediumMs());
+}
+
+void SurfacePatchImageryTest::_enteredTokenLoadsTheTilesInView()
+{
+    Fact* const token = SettingsManager::instance()->appSettings()->tiandituToken();
+    token->setRawValue(QString());
+    UnitTestTileGenerator::setForcedMissCount(10000);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    CannedNetworkAccessManager nam;  // must outlive the model: its TileImageSource borrows the manager
+    nam.body = UnitTestTileGenerator::syntheticImageTileData();
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    model.setTileImageNetworkManager(&nam);
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("access token is not set")));
+    attach(model, scene, camera);
+    model.setMapType(QStringLiteral("TianDiTu Road"));
+    QCOMPARE_GT(model.rowCount(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(model.pendingImageCount(), 0, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QCOMPARE(rowsWithImage(model), 0);
+
+    token->setRawValue(QStringLiteral("token"));
+    QTRY_COMPARE_WITH_TIMEOUT(rowsWithImage(model), model.rowCount(), TestTimeout::mediumMs());
 }
 
 UT_REGISTER_TEST(SurfacePatchImageryTest)

@@ -32,8 +32,7 @@ Item {
 
     /// Imagery draped on the surface, as "Provider Type" (see QGCMapUrlEngine);
     /// defaults to the shared map setting. Empty disables imagery.
-    property string mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
-                             + " " + QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+    property string mapType: QGroundControl.mapEngineManager.chosenMap
 
     /// false: flat ground with no elevation fetches, for a plain 2D map
     property bool terrain: true

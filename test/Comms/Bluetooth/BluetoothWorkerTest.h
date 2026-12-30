@@ -14,6 +14,10 @@ class BluetoothWorkerTest : public BluetoothTestBase
 {
     Q_OBJECT
 
+protected slots:
+    void initTestCase() override;
+    void cleanupTestCase() override;
+
 private slots:
     void _testFactoryCreatesClassicWorker();
     void _testFactoryCreatesBleWorker();

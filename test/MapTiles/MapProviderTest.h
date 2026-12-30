@@ -9,6 +9,8 @@ class MapProviderTest : public UnitTest
 private slots:
     void _testProviderLayerUrls_data();
     void _testProviderLayerUrls();
+    void _testLabelsAreInTheLanguageOfQGC_data();
+    void _testLabelsAreInTheLanguageOfQGC();
     void _testGetImageFormatPng();
     void _testGetImageFormatJpeg();
     void _testGetImageFormatGif();
@@ -31,6 +33,16 @@ private slots:
     void _testGetServerNumBasic();
     void _testGetServerNumWrap();
     void _testGettersReturnConstructorValues();
-    void _testTianDiTuMaximumZoom();
-    void _testTianDiTuUserAgent();
+    void _testMaximumZoom_data();
+    void _testMaximumZoom();
+    void _testElevationMaximumZoom();
+    void _testNoUrlWithoutTheUsersAccess();
+    void _testTileHashNamesTheSource();
+    void _testOfflineTileSetsAreOfMapsThatAllowThem();
+    void _testMapsOfKnownSourcesHaveACredit();
+    void _testRequestIdentity_data();
+    void _testRequestIdentity();
+    void _testTileUrlScheme_data();
+    void _testTileUrlScheme();
+    void _testTileIsNoPlaceholder();
 };

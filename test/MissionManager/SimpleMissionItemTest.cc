@@ -494,4 +494,28 @@ void SimpleMissionItemTest::_testFlyViewTerrainQuery()
     QVERIFY(qIsNaN(relativeItem->terrainAltitude()));
 }
 
+void SimpleMissionItemTest::_testTerrainAnswerForPreviousCoordinateIsDropped()
+{
+    // Outside the synthetic regions, where the terrain is at 0 m
+    const QGeoCoordinate firstCoord(TerrainTest::pointNemo().latitude() + 0.05, TerrainTest::pointNemo().longitude() - 0.05);
+    MissionItem missionItem(1, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, firstCoord.latitude(), firstCoord.longitude(), 40.0,
+                            true,    // autoContinue
+                            false);  // isCurrentItem
+    SimpleMissionItem* const item = new SimpleMissionItem(planController(), false /* flyView */, missionItem);
+
+    QList<double> heights;
+    connect(item, &VisualMissionItem::terrainAltitudeChanged, this, [&heights](double height) {
+        if (!qIsNaN(height)) {
+            heights.append(height);
+        }
+    });
+
+    // Stands in for the item's timer: the request for the first coordinate is in flight as the item moves
+    QVERIFY(QMetaObject::invokeMethod(item, "_reallyUpdateTerrainAltitude"));
+    item->setCoordinate(UnitTestTerrainData::flat10Region.center());
+
+    QTRY_VERIFY_WITH_TIMEOUT(!heights.isEmpty(), TestTimeout::mediumMs());
+    QCOMPARE(heights, QList<double>{UnitTestTerrainData::Flat10Region::amslElevation});
+}
+
 UT_REGISTER_TEST(SimpleMissionItemTest)

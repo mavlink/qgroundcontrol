@@ -13,6 +13,11 @@ protected:
         , _mapTypeId(mapTypeId)
     {}
 
+public:
+    QString attribution() const final;
+    Fact* tokenSetting() const final;
+    bool isConfigured() const override;
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 
@@ -89,4 +94,7 @@ public:
     MapboxCustomMapProvider()
         : MapboxMapProvider(QStringLiteral("Mapbox Custom"), QStringLiteral("mapbox.custom"), QGC_AVERAGE_TILE_SIZE, MapProvider::CustomMap)
     {}
+
+    QList<Fact*> sourceSettings() const final;
+    bool isConfigured() const final;
 };

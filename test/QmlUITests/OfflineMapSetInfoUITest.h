@@ -13,8 +13,13 @@ private slots:
     void _setInfoShowsRegionZoomAndCounts();
     void _setInfoBoundaryWiderThan180();
     void _setInfoRenamePersists();
+    void _setInfoDeleteRemovesSet_data();
     void _setInfoDeleteRemovesSet();
     void _setInfoResumeDownloadCompletes();
+    void _setShowsThatItsDownloadWaitsForTheServer();
+    void _setOfAMapThatForbidsDownloadsCanOnlyBeDeleted();
     void _defaultSetInfo();
+    void _errorOpensOneDialogOverTheEditor();
+    void _setCannotBeEditedDuringImport();
     void _elevationSetKeepsImagery();
 };

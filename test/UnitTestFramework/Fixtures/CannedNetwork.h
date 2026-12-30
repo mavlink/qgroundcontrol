@@ -10,15 +10,31 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 
-/// Serves a canned body (or an error when the body is empty) asynchronously;
-/// held replies stay open until finished manually (stale-reply race testing)
+/// What a server answers one request
+struct CannedAnswer
+{
+    QByteArray body = QByteArray();
+    QNetworkReply::NetworkError error = QNetworkReply::NoError;
+    int httpStatus = 0;                    ///< 0: no answer of the server, or one of no interest
+    QByteArray retryAfter = QByteArray();  ///< the Retry-After header, none if empty
+};
+
+/// Serves a canned answer asynchronously; held replies stay open until finished
+/// manually (stale-reply race testing)
 class CannedNetworkReply : public QNetworkReply
 {
 public:
-    CannedNetworkReply(const QNetworkRequest& request, const QByteArray& body, QObject* parent, bool hold = false)
+    CannedNetworkReply(const QNetworkRequest& request, const CannedAnswer& answer, QObject* parent, bool hold = false)
         : QNetworkReply(parent)
-        , _body(body)
+        , _body(answer.body)
+        , _error(answer.error)
     {
+        if (answer.httpStatus != 0) {
+            setAttribute(QNetworkRequest::HttpStatusCodeAttribute, answer.httpStatus);
+        }
+        if (!answer.retryAfter.isEmpty()) {
+            setRawHeader(QByteArrayLiteral("Retry-After"), answer.retryAfter);
+        }
         setRequest(request);
         setOperation(QNetworkAccessManager::GetOperation);
         (void) open(ReadOnly);
@@ -29,9 +45,9 @@ public:
 
     void finishNormally()
     {
-        if (_body.isEmpty()) {
-            setError(ContentNotFoundError, QStringLiteral("canned error"));
-            emit errorOccurred(ContentNotFoundError);
+        if (_error != NoError) {
+            setError(_error, QStringLiteral("canned error"));
+            emit errorOccurred(_error);
         }
         setFinished(true);
         emit finished();
@@ -65,6 +81,7 @@ protected:
 
 private:
     const QByteArray _body;
+    const NetworkError _error;
     qint64 _offset = 0;
 };
 
@@ -77,6 +94,7 @@ public:
     QByteArray body;
     /// When set, the body of each reply in place of \a body: empty for the tiles that are out of reach
     std::function<QByteArray(const QUrl&)> bodyForUrl;
+    QList<CannedAnswer> answers;         ///< served one a request, in order, before \a body
     int requestCount = 0;
     QUrl lastUrl;                        ///< of the most recent request
     QList<QUrl> requests;                ///< of every request, in order
@@ -89,7 +107,14 @@ protected:
         requestCount++;
         lastUrl = request.url();
         requests.append(request.url());
-        CannedNetworkReply* const reply = new CannedNetworkReply(request, bodyForUrl ? bodyForUrl(request.url()) : body, this, holdReplies);
+        CannedAnswer answer;
+        if (!answers.isEmpty()) {
+            answer = answers.takeFirst();
+        } else {
+            answer.body = bodyForUrl ? bodyForUrl(request.url()) : body;
+            answer.error = answer.body.isEmpty() ? QNetworkReply::ContentNotFoundError : QNetworkReply::NoError;
+        }
+        CannedNetworkReply* const reply = new CannedNetworkReply(request, answer, this, holdReplies);
         if (holdReplies) {
             replies.append(reply);
         }

@@ -20,13 +20,17 @@ private slots:
     void _testFetchTileSets();
     void _testCreateAndDeleteTileSet();
     void _testPruneCache();
-    void _testResetDatabase();
+    void _failedPruneDoesNotTriggerAnotherPrune();
+    void _testClearCache();
     void _testUpdateDataVersion();
     void _testRetiredTileSetsAreAnnounced();
+    void _testRefusedImportNamesTheSetsLeftOut();
     void _testStopWhileProcessing();
     void _testMapEngineCloseStopsWorkerAndRefusesInit();
     void _testMapEngineEnsureInitializedAcceptsTasks();
 
 private:
     bool _startWorker(QGCCacheWorker& worker, int timeoutMs = TestTimeout::mediumMs());
+    /// A cache file of a build that still had a provider removed since, with a tile set of it that holds no tiles yet
+    void _createCacheWithRetiredTileSet(const QString& path, const QString& setName);
 };

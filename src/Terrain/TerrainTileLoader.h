@@ -1,7 +1,5 @@
 #pragma once
 
-#include <limits>
-
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
@@ -39,9 +37,10 @@ public:
     };
 
     static constexpr int kMaxConcurrentDownloads = 6;
-    /// For a reader that cannot have its loads wait in turn behind a few downloads: a map, whose
-    /// tiles in view would wait behind those it has since left
-    static constexpr int kNoDownloadLimit = std::numeric_limits<int>::max();
+    /// For a map, which wants all the tiles in view soon and gives up none it has left. Well below 100: Qt closes
+    /// an HTTP/2 connection, failing all its downloads, when an answer arrives to one it gave up more than 100
+    /// others ago. Downloads that time out together must not be that many.
+    static constexpr int kMaxConcurrentMapDownloads = 32;
 
     /// @param networkManager in place of one of its own, and @param dataMonitor in place of
     ///        TerrainDataMonitor::instance(): for unit tests

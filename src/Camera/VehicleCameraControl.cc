@@ -302,8 +302,11 @@ void VehicleCameraControl::_initWhenReady()
 
     emit infoChanged();
 
-    delete _netManager;
-    _netManager = nullptr;
+    // Later: after a download this runs within finished() of a reply of the manager, which must outlive its signal
+    if (_netManager) {
+        _netManager->deleteLater();
+        _netManager = nullptr;
+    }
 }
 
 bool VehicleCameraControl::canRecordVideo() const
@@ -2337,6 +2340,7 @@ void VehicleCameraControl::_downloadFinished()
     if (!reply) {
         return;
     }
+    reply->deleteLater();
     int err = reply->error();
     int http_code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     QByteArray data = reply->readAll();
@@ -2348,7 +2352,6 @@ void VehicleCameraControl::_downloadFinished()
                           .arg(reply->url().toDisplayString(), reply->errorString(), reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString());
     }
     emit dataReady(data);
-    // reply->deleteLater();
 }
 
 void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const QString& errorMsg)

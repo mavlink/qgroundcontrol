@@ -233,8 +233,16 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 
 void QGCCacheWorkerTest::_testFetchTileSets()
 {
+    const QString databasePath = tempFilePath("tile_sets.db");
+    {
+        QGCTileCacheDatabase db(databasePath);
+        QVERIFY(db.init());
+        QVERIFY(db.connectDB());
+        // The name that the map had in earlier versions
+        QVERIFY(db.createTileSet(QStringLiteral("Older Set"), QStringLiteral("Street Map"), 10.021, 10.02, 10.02, 10.021, 5, 5, QStringLiteral("OpenStreetMap"), 1).has_value());
+    }
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempFilePath("tile_sets.db"));
+    worker.setDatabaseFile(databasePath);
     QVERIFY(_startWorker(worker));
 
     // Wait for updateTotals after the fetch task completes to know all sets were emitted
@@ -249,9 +257,11 @@ void QGCCacheWorkerTest::_testFetchTileSets()
     QTRY_VERIFY_WITH_TIMEOUT(taskDone, TestTimeout::mediumMs());
     disconnect(totalsConn);
 
-    QCOMPARE(sets.size(), 1);
+    QCOMPARE(sets.size(), 2);
     QVERIFY(sets[0]->defaultSet());
     QCOMPARE(sets[0]->name(), QStringLiteral("Default Tile Set"));
+    QCOMPARE(sets[1]->name(), QStringLiteral("Older Set"));
+    QCOMPARE(sets[1]->mapTypeStr(), QStringLiteral("OpenStreetMap"));
     qDeleteAll(sets);
 
     worker.stop();
@@ -333,6 +343,28 @@ void QGCCacheWorkerTest::_testPruneCache()
     worker.wait(TestTimeout::mediumMs());
 }
 
+void QGCCacheWorkerTest::_failedPruneDoesNotTriggerAnotherPrune()
+{
+    const QString path = tempFilePath(QStringLiteral("failed-prune.db"));
+    {
+        QGCTileCacheDatabase db(path);
+        QVERIFY(db.init() && db.connectDB());
+        QVERIFY(db.saveTile(QStringLiteral("tile"), QStringLiteral("png"), QByteArray(100, 'P'), kTestProviderType, QGCTileCacheDatabase::kInvalidTileSet));
+        QVERIFY(QSqlQuery(db.database()).exec(QStringLiteral("CREATE TRIGGER failPrune BEFORE DELETE ON Tiles BEGIN SELECT RAISE(ABORT, 'test failure'); END")));
+    }
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(path);
+    QVERIFY(_startWorker(worker));
+    QSignalSpy totals(&worker, &QGCCacheWorker::updateTotals);
+    auto* const prune = new QGCPruneCacheTask(50);
+    QSignalSpy failed(prune, &QGCMapTask::error);
+    QVERIFY(worker.enqueueTask(prune));
+    QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, TestTimeout::mediumMs());
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::mediumMs()));
+    QVERIFY(totals.isEmpty());
+}
+
 void QGCCacheWorkerTest::_testUpdateDataVersion()
 {
     QGCCacheWorker worker;
@@ -364,21 +396,47 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
     worker.wait(TestTimeout::mediumMs());
 }
 
+void QGCCacheWorkerTest::_createCacheWithRetiredTileSet(const QString& path, const QString& setName)
+{
+    QGCTileCacheDatabase db(path);
+    QVERIFY(db.init());
+    QVERIFY(db.connectDB());
+    QSqlQuery query(db.database());
+    QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
+    query.addBindValue(setName);
+    query.addBindValue(UrlFactory::kRetiredCacheIds.front());
+    QVERIFY(query.exec());
+}
+
+void QGCCacheWorkerTest::_testRefusedImportNamesTheSetsLeftOut()
+{
+    const QString importPath = tempFilePath("import.db");
+    const QString setName = QStringLiteral("Field Elevation");
+    QVERIFY_NO_FAILURE(_createCacheWithRetiredTileSet(importPath, setName));
+
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(tempFilePath("cache.db"));
+    QVERIFY(_startWorker(worker));
+
+    QStringList setsLeftOut;
+    QString error;
+    QGCImportTileTask* const task = new QGCImportTileTask(importPath, true /* replace */);
+    connect(task, &QGCImportTileTask::tilesLeftOut, this, [&setsLeftOut](quint64, const QStringList& names) { setsLeftOut = names; }, Qt::QueuedConnection);
+    connect(task, &QGCMapTask::error, this, [&error](QGCMapTask::TaskType, const QString& message) { error = message; }, Qt::QueuedConnection);
+    QVERIFY(worker.enqueueTask(task));
+    QTRY_VERIFY_WITH_TIMEOUT(!error.isEmpty(), TestTimeout::mediumMs());
+    QVERIFY2(error.contains(QStringLiteral("no compatible map tiles")), qPrintable(error));
+    QCOMPARE(setsLeftOut, QStringList{setName});
+
+    worker.stop();
+    worker.wait(TestTimeout::mediumMs());
+}
+
 void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
 {
     const QString path = tempFilePath("retired.db");
     const QString setName = QStringLiteral("Field Elevation");
-    {
-        // A cache from a build that still had the provider
-        QGCTileCacheDatabase db(path);
-        QVERIFY(db.init());
-        QVERIFY(db.connectDB());
-        QSqlQuery query(db.database());
-        QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
-        query.addBindValue(setName);
-        query.addBindValue(UrlFactory::kRetiredCacheIds.front());
-        QVERIFY(query.exec());
-    }
+    QVERIFY_NO_FAILURE(_createCacheWithRetiredTileSet(path, setName));
 
     QGCCacheWorker worker;
     worker.setDatabaseFile(path);
@@ -393,20 +451,20 @@ void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
     worker.wait(TestTimeout::mediumMs());
 }
 
-void QGCCacheWorkerTest::_testResetDatabase()
+void QGCCacheWorkerTest::_testClearCache()
 {
     QGCCacheWorker worker;
-    worker.setDatabaseFile(tempFilePath("reset.db"));
+    worker.setDatabaseFile(tempFilePath("clear.db"));
     QVERIFY(_startWorker(worker));
 
     auto* tile = new QGCCacheTile(QStringLiteral("r1"), QByteArray("data"), QStringLiteral("png"), kTestProviderType);
     QVERIFY(worker.enqueueTask(new QGCSaveTileTask(tile)));
 
-    auto* resetTask = new QGCResetTask();
-    bool resetDone = false;
-    connect(resetTask, &QGCResetTask::resetCompleted, this, [&]() { resetDone = true; }, Qt::QueuedConnection);
-    QVERIFY(worker.enqueueTask(resetTask));
-    QTRY_VERIFY_WITH_TIMEOUT(resetDone, TestTimeout::mediumMs());
+    auto* clearTask = new QGCClearCacheTask();
+    bool cleared = false;
+    connect(clearTask, &QGCClearCacheTask::cacheCleared, this, [&]() { cleared = true; }, Qt::QueuedConnection);
+    QVERIFY(worker.enqueueTask(clearTask));
+    QTRY_VERIFY_WITH_TIMEOUT(cleared, TestTimeout::mediumMs());
 
     // Verify saved tile is gone
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("r1"));

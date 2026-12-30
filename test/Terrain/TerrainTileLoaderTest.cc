@@ -1,15 +1,18 @@
 #include "TerrainTileLoaderTest.h"
 
+#include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSet>
 #include <QtCore/QUrl>
 #include <QtGui/QImage>
 
 #include "Fixtures/CannedNetwork.h"
+#include "ManualScheduler.h"
 #include "QGCMapUrlEngine.h"
 #include "ScriptedTerrainDataMonitor.h"
 #include "TerrainTile.h"
 #include "TerrainTileLoader.h"
+#include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
 
 void TerrainTileLoaderTest::_testCancelTakesAWaitingDownloadOffTheQueue()
@@ -60,6 +63,37 @@ void TerrainTileLoaderTest::_testCancelTakesAWaitingDownloadOffTheQueue()
     QTRY_VERIFY_WITH_TIMEOUT(server.requests.contains(waitingUrl), TestTimeout::mediumMs());
     server.replies.last()->finishNormally();
     QVERIFY(loaded.contains(waiting));
+}
+
+void TerrainTileLoaderTest::_testServerThatAskedToWaitIsNotAsked()
+{
+    ManualScheduler scheduler;
+    TileServerPauses pauses(&scheduler);
+    TileServerPauses::setInstanceForTest(&pauses);
+    const auto restorePauses = qScopeGuard([] { TileServerPauses::setInstanceForTest(nullptr); });
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.answers = {CannedAnswer{.error = QNetworkReply::UnknownContentError, .httpStatus = 429, .retryAfter = QByteArrayLiteral("60")}};
+    TerrainTileLoader loader(nullptr, &server, &monitor);
+    QList<TerrainTileLoader::TileKey> failed;
+    (void) connect(&loader, &TerrainTileLoader::tileFailed, this, [&failed](const TerrainTileLoader::TileKey& key, const QString&) { failed.append(key); });
+
+    UnitTestTileGenerator::setForcedMissCount(2);
+    const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    const TerrainTileLoader::TileKey refused{.x = 5010, .y = 3010, .zoom = TerrainTile::kZoom};
+    expectLogMessage("MapTiles.TileServerPauses", QtWarningMsg, QRegularExpression(QStringLiteral("asked to wait")));
+    loader.load(refused);
+    QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+
+    // Fails at once, as whoever asked for terrain waits for the answer
+    const TerrainTileLoader::TileKey next{.x = 5011, .y = 3010, .zoom = TerrainTile::kZoom};
+    loader.load(next);
+    QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 2, TestTimeout::mediumMs());
+    QCOMPARE(failed, (QList<TerrainTileLoader::TileKey>{refused, next}));
+    QCOMPARE(server.requestCount, 1);
 }
 
 UT_REGISTER_TEST(TerrainTileLoaderTest)

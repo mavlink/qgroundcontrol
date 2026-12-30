@@ -40,6 +40,14 @@ GeoMap {
     property real controlsLeftMargin: ScreenTools.defaultFontPixelWidth * 0.75
     property real controlsTopMargin: ScreenTools.defaultFontPixelWidth * 0.75
 
+    /// false: the imagery and the terrain are not credited, for a map that is a small picture beside a larger one
+    property bool showAttribution: true
+    /// Larger margins keep the credit clear of what a view puts in the bottom left corner
+    property alias attributionLeftMargin: attribution.leftMargin
+    property alias attributionBottomMargin: attribution.bottomMargin
+    /// For a view to put its own controls above the credit
+    readonly property real attributionHeight: attribution.visible ? attribution.height : 0
+
     /// A polygon or polyline on this map is being traced with its tools: map clicks add its vertices
     property bool tracing: false
 
@@ -47,6 +55,9 @@ GeoMap {
 
     /// GCS position for the map controls (CenterMapDropButton), the last known one while there is no current one
     readonly property var gcsPosition: QGroundControl.positionManager.gcsMarkerPosition
+
+    // Of the area shown, for the maps whose suppliers are known by area
+    property string _imageryCredit: ""
 
     // Breaks the center/zoomLevel <-> camera cycle: camera moves echo into them and must not be written back
     property bool _echoingCamera: false
@@ -102,6 +113,19 @@ GeoMap {
         _echoingCamera = false
     }
 
+    function _updateImageryCredit() {
+        if (root.showAttribution) {
+            _imageryCredit = QGroundControl.mapEngineManager.mapAttributionAt(root.mapType, root.camera.center, root.zoomLevel, root.camera.viewportSize)
+        }
+    }
+
+    // The camera can move with every frame
+    function _updateImageryCreditSoon() {
+        if (!imageryCreditTimer.running) {
+            imageryCreditTimer.start()
+        }
+    }
+
     function _restoreSharedView() {
         root.camera.center = QGroundControl.flightMapPosition
         if (sharedZoom) {
@@ -124,6 +148,9 @@ GeoMap {
             _applyZoomLevel()
         }
     }
+
+    onMapTypeChanged: _updateImageryCredit()
+    onShowAttributionChanged: _updateImageryCredit()
 
     onVisibleChanged: {
         if (visible && restoreSharedViewWhenShown) {
@@ -150,6 +177,7 @@ GeoMap {
 
         function onCenterChanged() {
             root._echoCameraCenter()
+            root._updateImageryCreditSoon()
             // Hidden: don't overwrite the position another view is sharing
             if (root.visible && root.saveSharedView) {
                 QGroundControl.flightMapPosition = root.camera.center
@@ -158,6 +186,7 @@ GeoMap {
 
         function onDistanceChanged() {
             root._echoCameraZoom()
+            root._updateImageryCreditSoon()
             if (root.visible && root.saveSharedView && root.sharedZoom && root._viewportValid()) {
                 QGroundControl.flightMapZoom = root.zoomLevel
             }
@@ -180,6 +209,20 @@ GeoMap {
                 root._echoCameraZoom()
             }
         }
+    }
+
+    Connections {
+        target: QGroundControl.mapEngineManager
+
+        function onMapSuppliersChanged() {
+            root._updateImageryCredit()
+        }
+    }
+
+    Timer {
+        id: imageryCreditTimer
+        interval: 250
+        onTriggered: root._updateImageryCredit()
     }
 
     Loader {
@@ -207,6 +250,23 @@ GeoMap {
         }
     }
 
+    MapAttribution {
+        id: attribution
+        objectName: "mapAttribution"
+        z: 1  // Above the content that views add
+        map: root
+        text: {
+            const manager = QGroundControl.mapEngineManager
+            const credits = [root.mapType === manager.importedMap ? manager.importedAttribution : root._imageryCredit]
+            // The relief is drawn in 3D only
+            if (root.terrain && root.camera.mode === GeoMapCamera.Mode3D) {
+                credits.push(manager.terrainAttribution)
+            }
+            return credits.filter((credit) => credit !== "").join(" | ")
+        }
+        visible: root.showAttribution && text !== ""
+    }
+
     QGCPopupDialogFactory {
         id: specifyMapPositionDialogFactory
         dialogComponent: specifyMapPositionDialogComponent
@@ -226,5 +286,6 @@ GeoMap {
         _restoreSharedView()
         _echoCameraCenter()
         _echoCameraZoom()
+        _updateImageryCredit()
     }
 }

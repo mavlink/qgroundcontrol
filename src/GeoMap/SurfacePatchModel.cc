@@ -24,6 +24,7 @@
 #include "HeightField.h"
 #include "HeightSource.h"
 #include "QGCLoggingCategory.h"
+#include "QGCMapEngine.h"
 #include "SurfaceAnalysis.h"
 #include "SurfaceModel.h"
 #include "TerrariumTileFetcher.h"
@@ -120,7 +121,19 @@ void SurfacePatchModel::setMapType(const QString& mapType)
     qCDebug(GeoMapSurfacePatchModelLog) << "mapType" << _mapType << "->" << mapType;
     _mapType = mapType;
     emit mapTypeChanged();
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::tilesChanged, this, &SurfacePatchModel::_tilesChanged, Qt::UniqueConnection);
+    _loadImagery();
+}
 
+void SurfacePatchModel::_tilesChanged(const QString& mapType)
+{
+    if (mapType == _mapType) {
+        _loadImagery();
+    }
+}
+
+void SurfacePatchModel::_loadImagery()
+{
     _resetImagery();
     delete _tileSource;
     _tileSource = nullptr;
@@ -145,6 +158,7 @@ void SurfacePatchModel::_resetImagery()
     _imageRequestKey.clear();
     _imageRequestByKey.clear();
     _failedImageKeys.clear();
+    _imageRetryMs = kImageRetryMs;
     if (_imageRetryTimer) {
         _imageRetryTimer->stop();
     }
@@ -183,6 +197,7 @@ void SurfacePatchModel::_tileImageReady(int requestId, const QImage& image)
         return;
     }
     _tileImages.insert(key, image);
+    _imageRetryMs = kImageRetryMs;
     _fallbackCache.remove(key);  // own image supersedes any cached miss
     qCDebug(GeoMapSurfacePatchModelVerboseLog) << "tile image ready for" << key;
     _invalidateFallbacks(key);
@@ -232,7 +247,7 @@ void SurfacePatchModel::_notifyTileImageChanged(const TileMath::TileKey& key)
     }
 }
 
-void SurfacePatchModel::_tileImageFailed(int requestId)
+void SurfacePatchModel::_tileImageFailed(int requestId, bool forGood)
 {
     const auto it = _imageRequestKey.constFind(requestId);
     if (it == _imageRequestKey.constEnd()) {
@@ -245,7 +260,7 @@ void SurfacePatchModel::_tileImageFailed(int requestId)
     // The delegate keeps its fallback meanwhile; a resident patch retries on
     // the paced timer (patch churn cannot be relied on to re-request - a
     // patch that stays resident would keep the loading fallback forever)
-    if (!_keys.contains(key)) {
+    if (forGood || !_keys.contains(key)) {
         return;
     }
     qCDebug(GeoMapSurfacePatchModelLog) << "tile image failed for" << key << "(retry scheduled)";
@@ -253,16 +268,17 @@ void SurfacePatchModel::_tileImageFailed(int requestId)
     if (!_imageRetryTimer) {
         _imageRetryTimer = new QTimer(this);
         _imageRetryTimer->setSingleShot(true);
-        _imageRetryTimer->setInterval(kImageRetryMs);
         connect(_imageRetryTimer, &QTimer::timeout, this, &SurfacePatchModel::_retryFailedImages);
     }
     if (!_imageRetryTimer->isActive()) {
-        _imageRetryTimer->start();
+        _imageRetryTimer->start(_imageRetryMs);
     }
 }
 
 void SurfacePatchModel::_retryFailedImages()
 {
+    // Longer each time, until an image arrives again
+    _imageRetryMs = std::min(_imageRetryMs * 2, kMaxImageRetryMs);
     const QSet<TileMath::TileKey> failed = std::exchange(_failedImageKeys, {});
     for (const TileMath::TileKey& key : failed) {
         // Re-check residency and in-flight state: churn may have re-requested

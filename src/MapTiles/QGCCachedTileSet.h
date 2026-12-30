@@ -8,8 +8,8 @@
 #include <QtNetwork/QNetworkReply>
 
 #include "QGCMutex.h"
+#include "QGCTile.h"
 
-struct QGCTile;
 class QGCMapEngineManager;
 class TerrainDataMonitor;
 class QNetworkAccessManager;
@@ -17,7 +17,6 @@ class QNetworkAccessManager;
 class QGCCachedTileSet : public QObject
 {
     Q_OBJECT
-    Q_MOC_INCLUDE("QGCTile.h")
 
     // clang-format off
     Q_PROPERTY(QString   mapTypeStr     READ mapTypeStr     CONSTANT)
@@ -30,6 +29,7 @@ class QGCCachedTileSet : public QObject
     Q_PROPERTY(QDateTime creationDate   READ creationDate   CONSTANT)
     Q_PROPERTY(bool      defaultSet     READ defaultSet     CONSTANT)
     Q_PROPERTY(bool      elevation      READ elevation      CONSTANT)
+    Q_PROPERTY(bool      downloadable   READ downloadable   CONSTANT)
     Q_PROPERTY(quint64   id             READ id             CONSTANT)
 
     Q_PROPERTY(QString name               READ name                                 NOTIFY nameChanged)
@@ -49,6 +49,7 @@ class QGCCachedTileSet : public QObject
     Q_PROPERTY(bool    complete           READ complete                             NOTIFY completeChanged)
     Q_PROPERTY(bool    deleting           READ deleting                             NOTIFY deletingChanged)
     Q_PROPERTY(bool    downloading        READ downloading                          NOTIFY downloadingChanged)
+    Q_PROPERTY(bool    waitingForServer   READ waitingForServer                     NOTIFY waitingForServerChanged)
     Q_PROPERTY(quint32 errorCount         READ errorCount                           NOTIFY errorCountChanged)
     Q_PROPERTY(QString errorCountStr      READ errorCountStr                        NOTIFY errorCountChanged)
     Q_PROPERTY(bool    selected           READ selected           WRITE setSelected NOTIFY selectedChanged)
@@ -62,16 +63,16 @@ public:
     /// provider's cache id, which is not the map id tile requests go by.
     static QNetworkRequest downloadRequest(const QGCTile& tile);
 
-    /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
+    /// Saves a tile of this set that was downloaded, which counts as saved once the tile cache has it. One that cannot
+    /// be used is counted as an error.
+    /// @param hash of the tile in the download list
     void tileDownloaded(const QString& hash, QByteArray image);
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
+    /// Stops the download at once: pending tiles are dropped and the outstanding replies aborted
+    /// unanswered, which are no errors of the set. Only tiles that the tile cache was given before are still saved.
     Q_INVOKABLE void cancelDownloadTask();
-
-    /// Stops the download at once, for a set about to be deleted: pending tiles are dropped and the
-    /// outstanding replies aborted unanswered, so nothing is saved once the set's row is gone.
-    void stopDownload();
 
     const QString& name() const { return _name; }
     const QString& mapTypeStr() const { return _mapTypeStr; }
@@ -105,8 +106,12 @@ public:
 
     /// True if the set holds terrain elevation tiles, which are not pictures a map can show
     bool elevation() const;
+    /// False if the provider of the map does not allow offline tile sets. Earlier versions made such sets
+    bool downloadable() const;
     bool deleting() const { return _deleting; }
     bool downloading() const { return _downloading; }
+    /// True while the download makes no requests because the server asked for a pause (TileServerPauses)
+    bool waitingForServer() const { return _waitingForServer; }
     quint32 errorCount() const { return _errorCount; }
     QString errorCountStr() const;
     bool selected() const { return _selected; }
@@ -209,6 +214,7 @@ public:
 signals:
     void deletingChanged();
     void downloadingChanged();
+    void waitingForServerChanged();
     void totalTileCountChanged();
     void uniqueTileCountChanged();
     void uniqueTileSizeChanged();
@@ -231,12 +237,34 @@ private:
     /// if the check fails.
     bool _awaitDataVersionCheck();
     void _prepareDownload();
+    /// False if there is no address to ask for the next tile: it is then done with
+    bool _requestNextTile();
+    /// Ends the download before its tiles are done with, and tells the user why. It can be resumed.
+    void _stopDownload(const QString& reason, const QString& title);
+    /// True if the next request has to wait for its turn, as the server asked for a pause. The download then goes on.
+    bool _waitForServer();
+    void _setWaitingForServer(bool waiting);
+    /// Puts a tile that was not downloaded back in the queue, unless it has failed for good or too often
+    bool _requestAgain(const QString& hash, bool serverAskedToWait, bool failsForGood);
     /// For a reply that ends with no hash to take it off the list by: the download is done only
     /// once no reply is listed
     void _forgetReply(const QNetworkReply* reply);
     /// A downloaded tile that cannot be saved: an error like one the network reports, so that the
     /// download goes on and ends as incomplete
     void _tileUnusable(const QString& hash);
+    void _tileMissing(const QString& hash);
+    void _updateTileState(const QString& hash, QGCTile::TileState state);
+    void _saveTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format);
+    void _tileSaved(qsizetype size);
+    /// Ends the download if no data may be saved: its tiles would be lost
+    bool _stopIfPersistenceDisabled();
+    /// Takes the tiles that the server does not have out of the set, which is complete without them. If the server
+    /// sends none at all they count as errors, as its address is probably wrong.
+    void _settleMissingTiles();
+    /// For a download that got nothing but missing tiles: asks for a tile that the set has already, which tells a server
+    /// that has no more tiles from one that sends none. The download is then done.
+    void _checkServerWithSavedTile();
+    void _requestSavedTile(const QGCTile& tile);
     void _doneWithDownload();
 
     QString _name;
@@ -254,6 +282,9 @@ private:
     quint32 _savedTileCount = 0;
     quint64 _savedTileSize = 0;
     quint32 _errorCount = 0;
+    int _connectionFailures = 0;     ///< in a row, requests that did not reach the server
+    quint32 _missingTileCount = 0;   ///< of this download, those that the server does not have
+    bool _serverSendsTiles = false;  ///< it has sent one in this download
     int _minZoom = 3;
     int _maxZoom = 3;
     bool _defaultSet = false;
@@ -262,20 +293,28 @@ private:
     bool _noMoreTiles = false;
     bool _batchRequested = false;
     bool _selected = false;
-    bool _cancelPending = false;
+    int _pendingSaves = 0;        ///< tiles of this download that the tile cache has yet to answer for
+    int _cancelledDownloads = 0;  ///< tells an answer that a cancelled download asked for from one of this download
+    bool _requestHeld = false;    ///< TileServerPauses calls back when the next request can go
+    bool _waitingForServer = false;
     QDateTime _creationDate;
 
     QHash<QString, QNetworkReply*> _replies QGC_GUARDED_BY(_repliesMutex);
     QGCMutex _repliesMutex;
     QQueue<QGCTile*> _tilesToDownload;
+    QHash<QString, QGCTile> _requestedTiles;  ///< by hash, those that _replies are of
+    QHash<QString, int> _failedAttempts;      ///< by hash, for the tiles that are asked for again
     QGCMapEngineManager* _manager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;
     QNetworkAccessManager* _networkManager = nullptr;
 
     static constexpr int kTileBatchSize = 256;
+    static constexpr int kMaxAttempts = 3;  ///< requests for a tile that keep failing, as with a server error
     /// QNetworkAccessManager queues the requests it receives, and for HTTP on desktop platforms executes 6 in
     /// parallel for one host/port combination
     static constexpr int kConcurrentDownloads = 6;
+    /// The connection is taken for lost once all requests of two rounds failed to reach the server
+    static constexpr int kMaxConnectionFailures = 2 * kConcurrentDownloads;
     /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
 };

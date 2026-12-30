@@ -603,10 +603,10 @@ void TerrariumTileFetcherTest::_cancelledFetchDoesNotReachTheNetwork()
     QCOMPARE(nam.requests.count(url), 1);
 }
 
-void TerrariumTileFetcherTest::_downloadsDoNotWaitTheirTurn()
+void TerrariumTileFetcherTest::_downloadsAreLimited()
 {
-    // More sea tiles no other test reads than a loader with a limit downloads at once
-    constexpr int tileCount = TerrainTileLoader::kMaxConcurrentDownloads + 2;
+    // Sea tiles no other test reads
+    constexpr int tileCount = TerrainTileLoader::kMaxConcurrentMapDownloads + 2;
     const TileMath::TileKey first = keyOver(QGeoCoordinate(5.123, 80.1), kFineZoom);
 
     MockNam nam;
@@ -619,9 +619,8 @@ void TerrariumTileFetcherTest::_downloadsDoNotWaitTheirTurn()
         source.requestPatchHeights(TileMath::TileKey{first.x + i, first.y, first.zoom}, kGridSize);
     }
 
-    // None of the downloads ends, and all of them start: the map gives up no tile it has asked
-    // for, so behind a limit the tiles in view would wait for those of everywhere it has been
-    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, tileCount, TestTimeout::mediumMs());
+    QVERIFY(UnitTestTileGenerator::waitForTileCache());
+    QCOMPARE(nam.requestCount, TerrainTileLoader::kMaxConcurrentMapDownloads);
 }
 
 void TerrariumTileFetcherTest::_staleCancelledReplyDoesNotFailNewRequest()

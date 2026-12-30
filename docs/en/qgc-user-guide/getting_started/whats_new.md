@@ -103,12 +103,55 @@ After updating, the map can show tiles of a different map type than the one sele
 Terrain elevation is not affected.
 
 To fix this, delete the cache once: in **Application Settings > Maps**, under **Offline Maps**, open **Default Tile Set** and press **Delete**.
-This also deletes the tile sets you created, so download those again afterwards.
+Then delete each tile set you created with V5.1 in the same way, and download it again.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
 ### Import Zipped Tile Sets
 
 **Import** under **Offline Maps** now also takes a ZIP archive that contains an exported tile set file, so you no longer have to unpack it first.
+See [Maps](../settings_view/maps.md#offline-maps) for details.
+
+### Import MBTiles Files
+
+**Import** also takes MBTiles files (`.mbtiles`), which QGIS, MapTiler, MOBAC and other programs save. This lets you fly over your own orthophoto, or a map that no provider has, without an internet connection.
+Select the provider **MBTiles** and the type **Imported** to see it.
+See [MBTiles Files](../settings_view/maps.md#mbtiles-files) for details.
+
+### Map Credits
+
+Maps now show the credit of their provider in the bottom left corner, and in 3D that of the terrain as well.
+On **Esri** street and satellite maps, the credit also names who supplied the data of the area you are looking at.
+
+### OpenStreetMap
+
+The **Street Map** provider is now named **OpenStreetMap**, and shows its map again in place of "Access blocked" pictures.
+It can no longer be downloaded for offline use, because the tile usage policy of OpenStreetMap does not allow it. A tile set you already downloaded still works, but an unfinished one can only be deleted.
+
+### New Topographic Maps
+
+- **OpenTopoMap** is a topographic map of the world with contour lines.
+- **NSW** > **Topo** is the topographic map of New South Wales, Australia.
+
+Neither needs a token, and neither can be downloaded for offline use.
+
+### TianDiTu Road
+
+**TianDiTu Road** now shows the road map. Before, it requested only the labels that go on top of satellite images.
+Offline tile sets of it hold those labels. They are removed the first time this version starts, and a message names them: create them again.
+
+### MapQuest Removed
+
+The **MapQuest** maps are gone, because MapQuest no longer runs the servers they came from. If you had one selected, QGroundControl switches to its default map. MapQuest tiles that are still cached are deleted, along with offline tile sets of them.
+
+### Offline Tile Sets
+
+- Deleting the **Default Tile Set** now only clears the tiles saved while you looked at maps. Before, it also deleted the tile sets you created.
+- A download waits when the map's server asks for it, says so, and goes on by itself.
+- Map tiles and elevation tiles now each have a limit of 100,000 for a download. Before, they shared one. A message says which limit an area exceeds.
+- A tile set is now complete when the only tiles left are ones the server does not have.
+- A download of a map whose access token, account or address is not set now ends with a message, in place of never finishing.
+- A download now stops with a message when the connection is lost. Select **Resume Download** once you are connected again.
+
 See [Maps](../settings_view/maps.md#offline-maps) for details.
 
 ### Max Memory Cache Setting Removed

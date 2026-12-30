@@ -1,8 +1,11 @@
 #include "QGCMapEngineManagerTest.h"
 
+#include <memory>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QStandardPaths>
@@ -11,15 +14,20 @@
 
 #include "ArchiveFixtures.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
 #include "FileFixtures.h"
 #include "Fixtures/CannedNetwork.h"
+#include "FlightMapSettings.h"
+#include "MBTilesTestFile.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
 #include "QGCMapTasks.h"
+#include "QGCMapUrlEngine.h"
 #include "QGCTileCacheDatabase.h"
 #include "QmlObjectListModel.h"
 #include "ScriptedTerrainDataMonitor.h"
+#include "SettingsManager.h"
 #include "UnitTest.h"
 #include "UnitTestTileGenerator.h"
 
@@ -300,11 +308,54 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
     // A finished import loads the tile sets
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
 
-    expectAppMessage(QRegularExpression(QStringLiteral("Terrain Not Imported.*left out of the import: 1\\. Elevation tile sets left out: Empty Elevation\\.")));
+    const QSignalSpy changed(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
+    expectAppMessage(QRegularExpression(QStringLiteral("Tiles Not Imported.*Skipped one incompatible tile\\..*Empty Elevation\\.")));
     QVERIFY(manager.importSets(importPath));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().toString(), QStringLiteral("Bing Road"));
+}
+
+void QGCMapEngineManagerTest::_importedMBTilesFileIsATileSetOfItsName()
+{
+    const QString path = tempFilePath(QStringLiteral("Imported Field.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QStringLiteral("('attribution', '<img src=\"logo.png\"><a href=\"https://a.example\">&copy; A &amp; B</a>\n<b>2026</b>')"),
+                                    QStringLiteral("(3, 4, 5, x'%1')").arg(MBTilesTestFile::imageHex())));
+
+    getQGCMapEngine()->ensureInitialized();
+    QGCMapEngineManager manager;
+    const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    QSignalSpy importedSpy(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
+    QVERIFY(manager.importSets(path));
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+
+    // The text of the credit in the file, which is HTML
+    QCOMPARE(manager.importedAttribution(), QStringLiteral("© A & B 2026"));
+
+    const QString importedMap = QGCMapEngineManager::importedMap();
+    QCOMPARE(importedSpy.count(), 1);
+    QCOMPARE(importedSpy.first().first().toString(), importedMap);
+    // Offered to look at, but not to download
+    QVERIFY(QGCMapEngineManager::mapProviderList().contains(QStringLiteral("MBTiles")));
+    QCOMPARE(QGCMapEngineManager::mapTypeList(QStringLiteral("MBTiles")), QStringList{QStringLiteral("Imported")});
+    QVERIFY(!QGCMapEngineManager::mapList().contains(importedMap));
+
+    QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("Imported Field")), TestTimeout::mediumMs());
+    for (int i = 0; i < manager.tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+        if (tileSet && (tileSet->name() == QStringLiteral("Imported Field"))) {
+            QCOMPARE(tileSet->mapTypeStr(), importedMap);
+            QCOMPARE(tileSet->savedTileCount(), 1U);
+            QVERIFY(tileSet->complete());
+            manager.deleteTileSet(tileSet);
+        }
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(importedSpy.count(), 2, TestTimeout::mediumMs());
+    QCOMPARE(importedSpy.last().first().toString(), importedMap);
+    QTRY_VERIFY_WITH_TIMEOUT(manager.importedAttribution().isEmpty(), TestTimeout::mediumMs());
 }
 
 void QGCMapEngineManagerTest::_newSetTileCountIncludesEveryZoomOfItsTerrain()
@@ -429,6 +480,218 @@ void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
     QTRY_VERIFY_WITH_TIMEOUT(!listedTileSet(manager, setID), TestTimeout::mediumMs());
     deletedByManager = true;
     waitForTileCache();
+}
+
+void QGCMapEngineManagerTest::_importDuringADownload_data()
+{
+    QTest::addColumn<bool>("replace");
+    QTest::addColumn<bool>("usable");
+
+    QTest::newRow("sets added: the download goes on") << false << true;
+    QTest::newRow("sets replaced: the download ends") << true << true;
+    QTest::newRow("replacement refused: the download is resumed") << true << false;
+}
+
+void QGCMapEngineManagerTest::_importDuringADownload()
+{
+    QFETCH(bool, replace);
+    QFETCH(bool, usable);
+    const bool replaced = replace && usable;
+
+    const QString path = tempFilePath(QStringLiteral("During Download.mbtiles"));
+    QVERIFY(MBTilesTestFile::create(path, QString(), QStringLiteral("(3, 4, 5, x'%1')").arg(usable ? MBTilesTestFile::imageHex() : QStringLiteral("00"))));
+    getQGCMapEngine()->ensureInitialized();
+    const std::unique_ptr<QGCCachedTileSet> created(createTerrainTileSet(36.04));
+    QVERIFY(created);
+    const quint64 setID = created->id();
+
+    QGCMapEngineManager manager;
+    const auto cleanup = qScopeGuard([&manager]() {
+        waitForTileCache();
+        for (int i = 0; i < manager.tileSets()->count(); i++) {
+            const QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+            if (tileSet && !tileSet->defaultSet()) {
+                (void) getQGCMapEngine()->addTask(new QGCDeleteTileSetTask(tileSet->id()));
+            }
+        }
+        deleteLoadedTileSets(manager);
+    });
+    manager.loadTileSets();
+    waitForTileCache();
+    const QPointer<QGCCachedTileSet> listed(listedTileSet(manager, setID));
+    QVERIFY(listed);
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    listed->setDataMonitor(&monitor);
+    listed->setNetworkManager(&server);
+    listed->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
+
+    const QSignalSpy changed(getQGCMapEngine(), &QGCMapEngine::tilesChanged);
+    // The import aborts the replies so far, unless it only adds sets
+    const qsizetype abortedReplies = replace ? server.replies.size() : 0;
+    if (!usable) {
+        expectLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg, QRegularExpression(QStringLiteral("error:")));
+    }
+    QVERIFY(manager.setProperty("importReplace", replace));
+    QVERIFY(manager.importSets(path));
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
+    if (usable) {
+        QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
+        QTRY_VERIFY_WITH_TIMEOUT(manager.findName(QStringLiteral("During Download")), TestTimeout::mediumMs());
+    } else {
+        verifyExpectedLogMessage();
+    }
+
+    // A replacement removes the previous maps, even those absent from this MBTiles file.
+    QCOMPARE(changed.contains({QStringLiteral("Mapbox Streets")}), replaced);
+    QCOMPARE(listed->downloading(), !replaced);
+    QCOMPARE(listedTileSet(manager, setID) == listed.data(), !replaced);
+    if (replaced) {
+        delete listed.data();  // no longer listed, so nothing else does
+        return;
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(server.replies.size() > abortedReplies, TestTimeout::mediumMs());
+    const QList<CannedNetworkReply*> replies = server.replies.sliced(abortedReplies);
+    for (CannedNetworkReply* const reply : replies) {
+        reply->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
+}
+
+void QGCMapEngineManagerTest::_clearingTheCacheLeavesTileSetsAndTheirDownloads()
+{
+    getQGCMapEngine()->ensureInitialized();
+    QGCCachedTileSet* const created = createTerrainTileSet(36.03);
+    QVERIFY(created);
+    const quint64 setID = created->id();
+    const auto cleanup = qScopeGuard([created]() { deleteTerrainTileSets({created}); });
+
+    QGCMapEngineManager manager;
+    const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    manager.loadTileSets();
+    waitForTileCache();
+    QGCCachedTileSet* const listed = listedTileSet(manager, setID);
+    QVERIFY(listed);
+    QGCCachedTileSet* defaultSet = nullptr;
+    for (int i = 0; i < manager.tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+        if (tileSet && tileSet->defaultSet()) {
+            defaultSet = tileSet;
+        }
+    }
+    QVERIFY(defaultSet);
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    listed->setDataMonitor(&monitor);
+    listed->setNetworkManager(&server);
+    listed->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
+
+    manager.deleteTileSet(defaultSet);
+    QVERIFY(defaultSet->deleting());
+    QTRY_VERIFY_WITH_TIMEOUT(!defaultSet->deleting(), TestTimeout::mediumMs());
+    waitForTileCache();
+
+    // The page goes on showing the download, which completes
+    QCOMPARE(listedTileSet(manager, setID), listed);
+    QVERIFY(listed->downloading());
+    for (CannedNetworkReply* const reply : std::as_const(server.replies)) {
+        reply->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
+    waitForTileCache();
+}
+
+void QGCMapEngineManagerTest::_providerAndTypeSelectEveryMap()
+{
+    // A word in the names of maps, but no provider
+    QCOMPARE(QGCMapEngineManager::mapTypeList(QStringLiteral("Street")), QStringList());
+
+    QStringList selectable;
+    for (const QString& provider : QGCMapEngineManager::mapProviderList()) {
+        const QStringList types = QGCMapEngineManager::mapTypeList(provider);
+        if (types.isEmpty()) {
+            selectable.append(provider);
+        }
+        for (const QString& type : types) {
+            selectable.append(provider + u' ' + type);
+        }
+    }
+    QStringList maps = UrlFactory::getProviderTypes();
+    for (const QString& elevation : UrlFactory::getElevationProviderTypes()) {
+        (void) maps.removeAll(elevation);
+    }
+    selectable.sort();
+    maps.sort();
+    QCOMPARE(selectable, maps);
+}
+
+void QGCMapEngineManagerTest::_chosenMapFollowsSettingsThatNameAMap()
+{
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    settings->mapProvider()->setRawValue(QStringLiteral("Bing"));
+    settings->mapType()->setRawValue(QStringLiteral("Hybrid"));
+    const QGCMapEngineManager manager;
+    QSignalSpy chosenMapSpy(&manager, &QGCMapEngineManager::chosenMapChanged);
+
+    // The settings page sets the provider, then the type. There is no map "CustomURL Hybrid"
+    settings->mapProvider()->setRawValue(QStringLiteral("CustomURL"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("Bing Hybrid"));
+    settings->mapType()->setRawValue(QStringLiteral("Custom"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("CustomURL Custom"));
+    QCOMPARE(chosenMapSpy.count(), 1);
+
+    // Has no types: the one of the provider before stays set
+    settings->mapProvider()->setRawValue(QStringLiteral("OpenAIP"));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("OpenAIP"));
+    QCOMPARE(chosenMapSpy.count(), 2);
+
+    // Terrain is no map to look at
+    settings->mapProvider()->setRawValue(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey));
+    QCOMPARE(manager.chosenMap(), QStringLiteral("OpenAIP"));
+    QCOMPARE(chosenMapSpy.count(), 2);
+}
+
+void QGCMapEngineManagerTest::_savedSettingsThatNameNoMapAreRepaired_data()
+{
+    QTest::addColumn<QString>("provider");
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<QString>("repairedProvider");
+    QTest::addColumn<QString>("repairedType");  // empty if the provider has no types
+
+    QTest::newRow("OpenStreetMap, as earlier versions saved it") << QStringLiteral("Street") << QStringLiteral("Street Map") << QStringLiteral("OpenStreetMap") << QString();
+    QTest::newRow("a provider that is gone") << QStringLiteral("No Such Provider") << QStringLiteral("Map") << QStringLiteral("Bing") << QStringLiteral("Hybrid");
+    QTest::newRow("they name a map") << QStringLiteral("Esri") << QStringLiteral("Terrain") << QStringLiteral("Esri") << QStringLiteral("Terrain");
+}
+
+void QGCMapEngineManagerTest::_savedSettingsThatNameNoMapAreRepaired()
+{
+    QFETCH(QString, provider);
+    QFETCH(QString, type);
+    QFETCH(QString, repairedProvider);
+    QFETCH(QString, repairedType);
+
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    settings->mapProvider()->setRawValue(provider);
+    settings->mapType()->setRawValue(type);
+
+    const QGCMapEngineManager manager;
+    QCOMPARE(settings->mapProvider()->rawValue().toString(), repairedProvider);
+    if (repairedType.isEmpty()) {
+        QCOMPARE(manager.chosenMap(), repairedProvider);
+    } else {
+        QCOMPARE(settings->mapType()->rawValue().toString(), repairedType);
+        QCOMPARE(manager.chosenMap(), repairedProvider + u' ' + repairedType);
+    }
 }
 
 UT_REGISTER_TEST(QGCMapEngineManagerTest)

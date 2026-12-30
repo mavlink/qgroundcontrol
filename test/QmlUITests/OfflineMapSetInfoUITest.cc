@@ -1,15 +1,18 @@
 #include "OfflineMapSetInfoUITest.h"
 
+#include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
 
 #include "Fact.h"
-#include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
+#include "ManualScheduler.h"
 #include "QGCCachedTileSet.h"
+#include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
-#include "SettingsManager.h"
+#include "TileServerPauses.h"
 #include "UnitTestTileGenerator.h"
 
 UT_REGISTER_TEST(OfflineMapSetInfoUITest)
@@ -128,10 +131,21 @@ void OfflineMapSetInfoUITest::_setInfoRenamePersists()
     stopUI();
 }
 
+void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet_data()
+{
+    QTest::addColumn<int>("savedTileCount");
+
+    QTest::newRow("with a tile") << 1;
+    QTest::newRow("never got a tile") << 0;
+}
+
 void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet()
 {
+    QFETCH(int, savedTileCount);
+
     SeededTileSet spec;
     spec.name = uniqueSetName(QStringLiteral("UITest Delete"));
+    spec.savedTileCount = savedTileCount;
     const quint64 setID = seedTileSet(spec);
     QVERIFY(setID != 0);
 
@@ -139,8 +153,7 @@ void OfflineMapSetInfoUITest::_setInfoDeleteRemovesSet()
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(spec.name));
 
-    // Enabled once the set's saved size has been listed
-    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("set has tiles")));
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("set of the user")));
     QVERIFY(clickButton(QStringLiteral("offlineMapEditor_deleteButton")));
     QVERIFY(waitForDialog(QStringLiteral("Confirm Delete")));
     QVERIFY(acceptDialog());
@@ -178,19 +191,125 @@ void OfflineMapSetInfoUITest::_setInfoResumeDownloadCompletes()
     stopUI();
 }
 
+void OfflineMapSetInfoUITest::_setShowsThatItsDownloadWaitsForTheServer()
+{
+    ManualScheduler scheduler;
+    TileServerPauses pauses(&scheduler);
+    TileServerPauses::setInstanceForTest(&pauses);
+    const auto restorePauses = qScopeGuard([]() { TileServerPauses::setInstanceForTest(nullptr); });
+
+    SeededTileSet spec;
+    spec.name = uniqueSetName(QStringLiteral("UITest Waiting"));
+    QVERIFY(seedTileSet(spec) != 0);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(spec.name));
+    QGCCachedTileSet* const listed = listedSetByName(spec.name);
+    QVERIFY(listed);
+    _cannedTileServer.answers = {CannedAnswer{.error = QNetworkReply::UnknownContentError, .httpStatus = 429, .retryAfter = QByteArrayLiteral("60")}};
+    _cannedTileServer.body = UnitTestTileGenerator::syntheticImageTileData();
+    listed->setNetworkManager(&_cannedTileServer);
+
+    // The page with the list of sets stays under the editor
+    QQuickItem* const row = findItem(_rootItem, QStringLiteral("offlineMaps_setRow_") + spec.name);
+    QVERIFY(row);
+    const QQuickItem* const status = findItem(row, QStringLiteral("offlineMapInfo_status"));
+    QVERIFY(status);
+    const QString waiting = QStringLiteral("Waiting for the server");
+    QCOMPARE_NE(status->property("text").toString(), waiting);
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), false, QStringLiteral("not downloading")));
+
+    expectLogMessage("MapTiles.TileServerPauses", QtWarningMsg, QRegularExpression(QStringLiteral("asked to wait")));
+    QVERIFY(clickButton(QStringLiteral("offlineMapEditor_resumeButton")));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), true, QStringLiteral("paused")));
+    verifyExpectedLogMessage();
+    QCOMPARE(status->property("text").toString(), waiting);
+
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds{60} + (TileServerPauses::kReleaseInterval * TileServerPauses::kReleaseTurns)));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoWaiting"), false, QStringLiteral("pause over")));
+    QTRY_VERIFY_WITH_TIMEOUT(listed->complete(), TestTimeout::mediumMs());
+    QCOMPARE_NE(status->property("text").toString(), waiting);
+
+    stopUI();
+}
+
+void OfflineMapSetInfoUITest::_setOfAMapThatForbidsDownloadsCanOnlyBeDeleted()
+{
+    SeededTileSet spec;
+    spec.name = uniqueSetName(QStringLiteral("UITest Forbidden"));
+    spec.mapType = QStringLiteral("OpenStreetMap");
+    spec.savedTileCount = 0;
+    QVERIFY(seedTileSet(spec) != 0);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(spec.name));
+
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("no tile will come")));
+    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_resumeButton"), false, QStringLiteral("download not allowed")));
+
+    stopUI();
+}
+
 void OfflineMapSetInfoUITest::_defaultSetInfo()
 {
+    QVERIFY(seedTileSet({.name = uniqueSetName(QStringLiteral("Offline only"))}) != 0);
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QVERIFY(openSetInfo(QStringLiteral("Default Tile Set")));
 
     QVERIFY(verifyText(QStringLiteral("offlineMapEditor_infoMapType"), QStringLiteral("System Wide Tile Cache"), QStringLiteral("default set")));
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoDefaultSize"), true, QStringLiteral("default set")));
+    QGCCachedTileSet* const cache = listedSetByName(QStringLiteral("Default Tile Set"));
+    QVERIFY(cache);
+    QVERIFY(cache->savedTileSize() > 0);
+    QCOMPARE(cache->uniqueTileCount(), 0U);
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), false, QStringLiteral("only offline tiles")));
+    QGCMapEngine::cacheTile(QStringLiteral("Bing Road"), 1, 1, 2, UnitTestTileGenerator::syntheticImageTileData(), QStringLiteral("png"));
+    QTRY_COMPARE_WITH_TIMEOUT(cache->uniqueTileCount(), 1U, TestTimeout::mediumMs());
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), true, QStringLiteral("a cached tile")));
+    QGCMapEngineManager::instance()->deleteTileSet(cache);
+    QTRY_COMPARE_WITH_TIMEOUT(cache->uniqueTileCount(), 0U, TestTimeout::mediumMs());
+    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_deleteButton"), false, QStringLiteral("cache cleared")));
     // The default set cannot be renamed and its editor only closes
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_infoOkButton"), false, QStringLiteral("default set")));
     QVERIFY(verifyProperty(QStringLiteral("offlineMapEditor_infoCloseButton"), "text", QStringLiteral("Close"), QStringLiteral("default set")));
     QVERIFY(clickButton(QStringLiteral("offlineMapEditor_infoCloseButton")));
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor"), false, QStringLiteral("editor closed")));
+
+    stopUI();
+}
+
+void OfflineMapSetInfoUITest::_errorOpensOneDialogOverTheEditor()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QVERIFY(openSetInfo(QStringLiteral("Default Tile Set")));
+
+    // The settings page stays under the editor, and it is the one that reports errors
+    QGCMapEngineManager::instance()->setErrorMessage(QStringLiteral("Error of this test"));
+    QVERIFY(waitForDialog(QStringLiteral("Error Message")));
+    QVERIFY(rejectDialog());
+    QTRY_VERIFY_WITH_TIMEOUT(!dialogVisible(QStringLiteral("Error Message")), TestTimeout::shortMs());
+    QVERIFY(clickButton(QStringLiteral("offlineMapEditor_infoCloseButton")));
+
+    stopUI();
+}
+
+void OfflineMapSetInfoUITest::_setCannotBeEditedDuringImport()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    const QQuickItem* const row = findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_Default Tile Set"), QStringLiteral("settingsPageFlickable"));
+    QVERIFY(row);
+    QVERIFY(row->isEnabled());
+
+    QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
+    manager->setImportAction(QGCMapEngineManager::ImportAction::ActionImporting);
+    QVERIFY(!row->isEnabled());
+    manager->setImportAction(QGCMapEngineManager::ImportAction::ActionDone);
+    QVERIFY(row->isEnabled());
 
     stopUI();
 }
@@ -208,9 +327,7 @@ void OfflineMapSetInfoUITest::_elevationSetKeepsImagery()
     QVERIFY(editor);
 
     // Elevation tiles are not pictures: the editor keeps the regular map imagery over the set's region
-    FlightMapSettings* const fmSettings = SettingsManager::instance()->flightMapSettings();
-    const QString flightMapType = fmSettings->mapProvider()->rawValue().toString() + QStringLiteral(" ") + fmSettings->mapType()->rawValue().toString();
-    QCOMPARE(editor->property("mapType").toString(), flightMapType);
+    QCOMPARE(editor->property("mapType").toString(), QGCMapEngineManager::instance()->chosenMap());
     QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_boundary"), true, QStringLiteral("set region")));
 
     stopUI();

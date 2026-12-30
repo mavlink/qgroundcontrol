@@ -1,5 +1,7 @@
 #include "QGCMapEngineManager.h"
 
+#include <utility>
+
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
@@ -9,6 +11,8 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStorageInfo>
 #include <QtCore/QTemporaryDir>
+#include <QtGui/QTextDocumentFragment>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQml/QQmlEngine>
 
 #include "AppMessages.h"
@@ -16,6 +20,10 @@
 #include "Compression.h"
 #include "CompressionJob.h"
 #include "ElevationMapProvider.h"
+#include "Fact.h"
+#include "FlightMapSettings.h"
+#include "GenericMapProvider.h"
+#include "MapSuppliers.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
 #include "QGCFormat.h"
@@ -24,6 +32,7 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QmlObjectListModel.h"
+#include "SettingsManager.h"
 
 using namespace Qt::StringLiterals;
 
@@ -42,7 +51,7 @@ bool isTileDatabaseName(const QString& name)
         return false;
     }
     const QString suffix = info.suffix().toLower();
-    return (suffix == QLatin1StringView(AppSettings::tilesetFileExtension)) || (suffix == "db"_L1) || (suffix == "sqlite"_L1);
+    return (suffix == QLatin1StringView(AppSettings::tilesetFileExtension)) || (suffix == "db"_L1) || (suffix == "sqlite"_L1) || (suffix == "mbtiles"_L1);
 }
 
 }  // namespace
@@ -55,12 +64,24 @@ QGCMapEngineManager* QGCMapEngineManager::instance()
 QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
     : QObject(parent)
     , _tileSets(new QmlObjectListModel(this))
+    , _mapSuppliers(new MapSuppliers(nullptr, this))
 {
     qCDebug(QGCMapEngineManagerLog) << this;
 
     (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0, "QGCMapEngineManager", "Reference only");
 
     (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals, Qt::UniqueConnection);
+
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::importedAttributionsChanged, this, &QGCMapEngineManager::_updateImportedAttribution);
+    _updateImportedAttribution();
+
+    (void) connect(_mapSuppliers, &MapSuppliers::listFetched, this, &QGCMapEngineManager::mapSuppliersChanged);
+
+    _repairMapSettings();
+    _updateChosenMap();
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    (void) connect(settings->mapProvider(), &Fact::rawValueChanged, this, &QGCMapEngineManager::_updateChosenMap);
+    (void) connect(settings->mapType(), &Fact::rawValueChanged, this, &QGCMapEngineManager::_updateChosenMap);
 }
 
 QGCMapEngineManager::~QGCMapEngineManager()
@@ -262,14 +283,102 @@ QString QGCMapEngineManager::loadSetting(const QString& key, const QString& defa
 
 QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
 {
-    QStringList mapStringList = mapList();
-    mapStringList = mapStringList.filter(QRegularExpression(provider));
+    // A map is named "<provider> <type>"
+    const QString prefix = provider + u' ';
+    const QStringList maps = _imageryMapList();
+    QStringList types;
+    for (const QString& map : maps) {
+        if (map.startsWith(prefix)) {
+            types.append(map.sliced(prefix.size()));
+        }
+    }
+    return types;
+}
 
-    static const QRegularExpression providerType = QRegularExpression(uR"(^([^\ ]*) (.*)$)"_s);
-    (void) mapStringList.replaceInStrings(providerType, "\\2");
-    (void) mapStringList.removeDuplicates();
+int QGCMapEngineManager::maximumZoom(const QString& mapType)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    return provider ? provider->maximumZoom() : QGC_MAX_MAP_ZOOM;
+}
 
-    return mapStringList;
+QString QGCMapEngineManager::mapAttribution(const QString& mapType)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    return provider ? provider->attribution() : QString();
+}
+
+QString QGCMapEngineManager::mapAttributionAt(const QString& mapType, const QGeoCoordinate& center, double zoomLevel, const QSizeF& viewportSize)
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(mapType);
+    if (!provider) {
+        return QString();
+    }
+    const QUrl listUrl = provider->supplierListUrl();
+    const QStringList suppliers = listUrl.isEmpty() ? QStringList() : _mapSuppliers->suppliersAt(listUrl, center, zoomLevel, viewportSize);
+    return suppliers.isEmpty() ? provider->attribution() : provider->attributionOf(suppliers);
+}
+
+QString QGCMapEngineManager::terrainAttribution()
+{
+    return mapAttribution(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey));
+}
+
+QString QGCMapEngineManager::importedMap()
+{
+    return QString::fromLatin1(ImportedMapProvider::kProviderKey);
+}
+
+void QGCMapEngineManager::_updateImportedAttribution()
+{
+    QStringList credits;
+    for (const QString& html : getQGCMapEngine()->importedAttributions()) {
+        const QString credit = QTextDocumentFragment::fromHtml(html).toPlainText().remove(QChar::ObjectReplacementCharacter).simplified();
+        if (!credit.isEmpty() && !credits.contains(credit)) {
+            credits.append(credit);
+        }
+    }
+    const QString attribution = credits.join(" | "_L1);
+    if (attribution != _importedAttribution) {
+        _importedAttribution = attribution;
+        emit importedAttributionChanged();
+    }
+}
+
+QString QGCMapEngineManager::_mapOfSettings()
+{
+    FlightMapSettings* const settings = SettingsManager::instance()->flightMapSettings();
+    const QString provider = settings->mapProvider()->rawValue().toString();
+    // Without types, the setting still has the one of the provider before
+    return mapTypeList(provider).isEmpty() ? provider : (provider + u' ' + settings->mapType()->rawValue().toString());
+}
+
+void QGCMapEngineManager::_repairMapSettings()
+{
+    Fact* const providerFact = SettingsManager::instance()->flightMapSettings()->mapProvider();
+    if (providerFact->rawValue().toString() == "Street"_L1) {
+        providerFact->setRawValue(QStringLiteral("OpenStreetMap"));
+    }
+    if (_imageryMapList().contains(_mapOfSettings())) {
+        return;
+    }
+
+    Fact* const typeFact = SettingsManager::instance()->flightMapSettings()->mapType();
+    const QStringList types = mapTypeList(providerFact->rawValue().toString());
+    if (types.isEmpty()) {
+        providerFact->setRawValue(providerFact->rawDefaultValue());
+        typeFact->setRawValue(typeFact->rawDefaultValue());
+    } else {
+        typeFact->setRawValue(types.constFirst());
+    }
+}
+
+void QGCMapEngineManager::_updateChosenMap()
+{
+    const QString map = _mapOfSettings();
+    if ((map != _chosenMap) && _imageryMapList().contains(map)) {
+        _chosenMap = map;
+        emit chosenMapChanged();
+    }
 }
 
 void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
@@ -282,18 +391,14 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
     qCDebug(QGCMapEngineManagerLog) << "Deleting tile set" << tileSet->name();
 
     if (tileSet->defaultSet()) {
-        for (int i = 0; i < _tileSets->count(); i++) {
-            QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
-            if (set) {
-                // The reset deletes every set's row: a download left running would save tiles
-                // into a row that is gone
-                set->stopDownload();
-                set->setDeleting(true);
-            }
-        }
+        // The offline tile sets, and their downloads, are left alone
+        tileSet->setDeleting(true);
 
-        QGCResetTask* task = new QGCResetTask();
-        (void) connect(task, &QGCResetTask::resetCompleted, this, &QGCMapEngineManager::_resetCompleted);
+        QGCClearCacheTask* task = new QGCClearCacheTask();
+        (void) connect(task, &QGCClearCacheTask::cacheCleared, tileSet, [tileSet]() { tileSet->setDeleting(false); });
+        // Brings the listed sets up to date in place: a set that is downloading stays the one that shows it
+        (void) connect(task, &QGCClearCacheTask::cacheCleared, this, &QGCMapEngineManager::loadTileSets);
+        (void) connect(task, &QGCMapTask::error, tileSet, [tileSet]() { tileSet->setDeleting(false); });
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
             task->deleteLater();
@@ -301,7 +406,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
     } else {
         // Stopped before the deletion is queued: a reply that answered in between would save its
         // tile into the set's row after that is gone
-        tileSet->stopDownload();
+        tileSet->cancelDownloadTask();
         tileSet->setDeleting(true);
 
         QGCDeleteTileSetTask* task = new QGCDeleteTileSetTask(tileSet->id());
@@ -337,9 +442,14 @@ void QGCMapEngineManager::_tileSetDeleted(quint64 setID)
     for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set && (set->id() == setID)) {
+            const bool imported = set->mapTypeStr() == importedMap();
             (void) _tileSets->removeAt(i);
             delete set;
             emit tileSetsChanged();
+            if (imported) {
+                QGCMapEngine* const mapEngine = getQGCMapEngine();
+                emit mapEngine->tilesChanged(importedMap());
+            }
             break;
         }
     }
@@ -364,8 +474,8 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& er
     case QGCMapTask::TaskType::taskDeleteTileSet:
         task = tr("Delete Tile Set");
         break;
-    case QGCMapTask::TaskType::taskReset:
-        task = tr("Reset Tile Sets");
+    case QGCMapTask::TaskType::taskClearCache:
+        task = tr("Clear Tile Cache");
         break;
     case QGCMapTask::TaskType::taskExport:
         task = tr("Export Tile Sets");
@@ -389,6 +499,8 @@ void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, q
         if (set && set->defaultSet()) {
             set->setSavedTileSize(totalsize);
             set->setSavedTileCount(totaltiles);
+            set->setUniqueTileSize(defaultsize);
+            set->setUniqueTileCount(defaulttiles);
             set->setTotalTileCount(defaulttiles);
             set->setTotalTileSize(defaultsize);
             return;
@@ -522,9 +634,21 @@ bool QGCMapEngineManager::exportSets(const QString& path)
 
 bool QGCMapEngineManager::_startImport(const QString& path, const std::shared_ptr<QTemporaryDir>& extractionDir)
 {
-    QGCImportTileTask* const task = new QGCImportTileTask(path, _importReplace);
+    const bool replace = _importReplace;
+    if (replace) {
+        // The sets go, and an imported one can get the id that a download would go on saving its tiles under
+        for (int i = 0; i < _tileSets->count(); i++) {
+            QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
+            if (set && set->downloading()) {
+                _downloadsStoppedForImport.append(set);
+                set->cancelDownloadTask();
+            }
+        }
+    }
+
+    QGCImportTileTask* const task = new QGCImportTileTask(path, replace);
     (void) connect(task, &QGCImportTileTask::tilesLeftOut, this, &QGCMapEngineManager::_importLeftOutTiles);
-    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
+    (void) connect(task, &QGCImportTileTask::actionCompleted, this, &QGCMapEngineManager::_importCompleted);
     if (extractionDir) {
         // The extraction was the first half
         (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
@@ -554,32 +678,53 @@ void QGCMapEngineManager::_endActionWithError(const QString& message)
 {
     setErrorMessage(message);
     setImportAction(ImportAction::ActionDone);
+    _resumeDownloadsStoppedForImport();
+}
+
+void QGCMapEngineManager::_resumeDownloadsStoppedForImport()
+{
+    const QList<QPointer<QGCCachedTileSet>> stopped = std::exchange(_downloadsStoppedForImport, {});
+    for (const QPointer<QGCCachedTileSet>& set : stopped) {
+        if (set && !set->deleting()) {
+            set->resumeDownloadTask();
+        }
+    }
 }
 
 void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& setNames)
 {
-    // The count is of every provider with a data version (MapProvider::hasDataVersion). The wording
-    // holds while QGC Terrain is the only one.
     QStringList parts;
     if (count > 0) {
-        parts.append(tr("Terrain elevation tiles left out of the import: %1.").arg(count));
+        parts.append((count == 1) ? tr("Skipped one incompatible tile.") : tr("Skipped %1 incompatible tiles.").arg(count));
     }
     if (!setNames.isEmpty()) {
-        parts.append(tr("Elevation tile sets left out: %1.").arg(setNames.join(QStringLiteral(", "))));
+        parts.append(tr("The following tile sets were skipped: %1.").arg(setNames.join(QStringLiteral(", "))));
     }
-    parts.append(
-        tr("QGroundControl could not confirm that their terrain is of the current data version, so it "
-           "could hold errors that have since been corrected. Download the terrain of those areas again."));
-    QGC::showAppMessage(parts.join(QStringLiteral(" ")), tr("Terrain Not Imported"));
+    parts.append(tr("Some map providers are no longer available or the terrain data version could not be verified. Download any missing terrain again."));
+    QGC::showAppMessage(parts.join(QStringLiteral(" ")), tr("Tiles Not Imported"));
 }
 
 void QGCMapEngineManager::_actionCompleted()
 {
-    const ImportAction oldState = _importAction;
     setImportAction(ImportAction::ActionDone);
+}
 
-    if (oldState == ImportAction::ActionImporting) {
+void QGCMapEngineManager::_importCompleted(bool replaced, const QSet<int>& importedTypes)
+{
+    setImportAction(ImportAction::ActionDone);
+    _downloadsStoppedForImport.clear();
+
+    if (replaced) {
         _reloadTileSets();
+    } else {
+        loadTileSets();  // keeps the listed sets, of which one can be downloading
+    }
+    QGCMapEngine* const mapEngine = getQGCMapEngine();
+    // Replacement also removes tiles from maps absent from the file.
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (replaced || importedTypes.contains(provider->cacheId())) {
+            emit mapEngine->tilesChanged(provider->getMapName());
+        }
     }
 }
 
@@ -587,6 +732,7 @@ void QGCMapEngineManager::_actionFailed(QGCMapTask::TaskType type, const QString
 {
     taskError(type, error);
     setImportAction(ImportAction::ActionDone);
+    _resumeDownloadsStoppedForImport();
 }
 
 QString QGCMapEngineManager::getUniqueName() const
@@ -602,18 +748,29 @@ QString QGCMapEngineManager::getUniqueName() const
 
 QStringList QGCMapEngineManager::mapList()
 {
-    return UrlFactory::getProviderTypes();
+    QStringList types;
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (!provider->isElevationProvider() && provider->allowsOfflineDownload()) {
+            types.append(provider->getMapName());
+        }
+    }
+    return types;
+}
+
+QStringList QGCMapEngineManager::_imageryMapList()
+{
+    QStringList maps;
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        if (!provider->isElevationProvider()) {
+            maps.append(provider->getMapName());
+        }
+    }
+    return maps;
 }
 
 QStringList QGCMapEngineManager::mapProviderList()
 {
-    QStringList mapStringList = mapList();
-    // Elevation providers are not imagery
-    const QStringList elevationStringList = UrlFactory::getElevationProviderTypes();
-    for (const QString& elevationProviderName : elevationStringList) {
-        (void) mapStringList.removeAll(elevationProviderName);
-    }
-
+    QStringList mapStringList = _imageryMapList();
     static const QRegularExpression providerType = QRegularExpression(uR"(^([^\ ]*) (.*)$)"_s);
     (void) mapStringList.replaceInStrings(providerType, "\\1");
     (void) mapStringList.removeDuplicates();

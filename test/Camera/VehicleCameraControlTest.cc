@@ -7,14 +7,18 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTemporaryDir>
+#include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
 #include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
 #include "FTPManager.h"
 #include "FileFixtures.h"
 #include "LinkManager.h"
+#include "LocalHttpTestServer.h"
 #include "MavlinkCameraControlInterface.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
@@ -34,6 +38,8 @@ public:
     using VehicleCameraControl::VehicleCameraControl;
 
     QString cacheFile() const { return _cacheFile; }
+
+    QNetworkAccessManager* netManager() const { return _netManager; }
 
     QByteArray offlineDefinition;
 
@@ -297,6 +303,43 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadRefusedFallsBack()
 
     // The refused download must not leave the camera waiting forever for a definition.
     QVERIFY(camera->paramComplete());
+}
+
+// The camera is set up as soon as its definition has arrived, within the signal of the reply that brought it, and
+// then gives up its network manager and with it the reply. A reply must not be deleted within its own signal.
+void VehicleCameraControlTest::_testHttpDefinitionReplyOutlivesItsFinishedSignal()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("CameraHttpDefinitionTest"))));
+    const auto restoreSavePath = overrideSavePath(tempDirPath());
+
+    TestFixtures::LocalHttpTestServer server;
+    QVERIFY(server.listen());
+    server.installHttpResponder(cameraDefinition("Downloaded"));
+
+    const QByteArray uriBytes = server.url(QStringLiteral("/definition.xml")).toUtf8();
+    mavlink_camera_information_t info{};
+    memcpy(info.vendor_name, "Acme", 5);
+    memcpy(info.model_name, "Cam", 4);
+    QVERIFY(uriBytes.size() < static_cast<qsizetype>(sizeof(info.cam_definition_uri)));
+    memcpy(info.cam_definition_uri, uriBytes.constData(), static_cast<size_t>(uriBytes.size()));
+
+    auto camera = std::make_unique<CameraControlProbe>(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+    const QPointer<QNetworkAccessManager> manager = camera->netManager();
+    QVERIFY(manager);
+    const QPointer<QNetworkReply> reply = manager->findChild<QNetworkReply*>();
+    QVERIFY(reply);
+
+    // Connected after the camera, so told after it: not at all by a reply that the camera deleted
+    bool toldAfterCamera = false;
+    (void) connect(reply, &QNetworkReply::finished, this, [&toldAfterCamera] { toldAfterCamera = true; });
+
+    QTRY_VERIFY_WITH_TIMEOUT(camera->paramComplete(), TestTimeout::longMs());
+    QCOMPARE(camera->modelName(), QStringLiteral("Downloaded"));
+    QVERIFY(toldAfterCamera);
+
+    // Neither is left once the camera is set up
+    QCOMPARE(camera->netManager(), nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(manager.isNull() && reply.isNull(), TestTimeout::mediumMs());
 }
 
 void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile_data()

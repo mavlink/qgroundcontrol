@@ -20,10 +20,12 @@ public:
         taskDeleteTileSet,
         taskRenameTileSet,
         taskPruneCache,
-        taskReset,
+        taskClearCache,
         taskExport,
         taskImport,
-        taskUpdateDataVersion
+        taskUpdateDataVersion,
+        taskDropMissingTiles,
+        taskGetSavedTile
     };
     Q_ENUM(TaskType);
 

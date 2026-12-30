@@ -32,6 +32,7 @@ qt_add_qml_module(
         Widgets/QGCCompassWidget.qml
         Widgets/QGCPitchIndicator.qml
         Widgets/VerticalCompassAttitude.qml
+        MapAttribution.qml
         MapScale.qml
     NO_PLUGIN
 )

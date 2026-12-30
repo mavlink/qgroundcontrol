@@ -2,12 +2,14 @@
 
 #include <chrono>
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QUrl>
 #include <QtCore/QtMinMax>
 
 #include "BingMapProvider.h"
 #include "ElevationMapProvider.h"
 #include "EsriMapProvider.h"
+#include "Fact.h"
 #include "GenericMapProvider.h"
 #include "GoogleMapProvider.h"
 #include "MapboxMapProvider.h"
@@ -103,7 +105,7 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     _provider<BingSatelliteMapProvider>(7),
     _provider<BingHybridMapProvider>(8),
 
-    _provider<TianDiTuRoadProvider>(9),
+    _provider<TianDiTuRoadProvider>(44),
     _provider<TianDiTuSatelliteProvider>(10),
     _provider<StatkartTopoMapProvider>(11),
     _provider<StatkartBaseMapProvider>(12),
@@ -125,9 +127,6 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     _provider<MapboxBrightMapProvider>(25),
     _provider<MapboxCustomMapProvider>(26),
 
-    _provider<MapQuestMapMapProvider>(27),
-    _provider<MapQuestSatMapProvider>(28),
-
     _provider<VWorldStreetMapProvider>(29),
     _provider<VWorldSatMapProvider>(30),
 
@@ -139,13 +138,18 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
 
     _provider<LINZBasemapMapProvider>(36),
 
+    _provider<NSWTopoMapProvider>(46),
+
     _provider<OpenStreetMapProvider>(37),
+    _provider<OpenTopoMapProvider>(45),
 
     _provider<OpenAIPMapProvider>(38),
 
     _provider<CustomURLMapProvider>(39),
 
-    _provider<QGCTerrainElevationProvider>(42)};
+    _provider<QGCTerrainElevationProvider>(42),
+
+    _provider<ImportedMapProvider>(43)};
 // clang-format on
 
 QString UrlFactory::getImageFormat(int mapId, QByteArrayView image)
@@ -232,7 +236,6 @@ QGCTileSet UrlFactory::getTileCount(int zoom, double topleftLon, double topleftL
 {
     const SharedMapProvider provider = getMapProviderFromProviderType(mapType);
     if (provider) {
-        // TODO: zoom = qBound(QGeoCameraCapabilities.minimumZoomLevel(), zoom, QGeoCameraCapabilities.maximumZoomLevel());
         zoom = qBound(0, zoom, QGC_MAX_MAP_ZOOM);
         return provider->getTileCount(zoom, topleftLon, topleftLat, bottomRightLon, bottomRightLat);
     }
@@ -366,9 +369,52 @@ QString UrlFactory::tileHashToType(QStringView tileHash)
 
 QString UrlFactory::getTileHash(QStringView type, int x, int y, int z)
 {
+    return getTileHash(type, x, y, z, sourceSuffix(type));
+}
+
+QString UrlFactory::getTileHash(QStringView type, int x, int y, int z, const QString& sourceSuffix)
+{
     const int cacheId = cacheIdFromProviderType(type);
     if (cacheId < 0) {
         return QString();
     }
-    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y, kHashZoomDigits, z);
+    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y, kHashZoomDigits, z) + sourceSuffix;
+}
+
+QString UrlFactory::tileHashOfCurrentSource(const QString& tileHash)
+{
+    return tileHash.left(kHashLengthWithoutSource) + sourceSuffix(tileHashToType(tileHash));
+}
+
+QString UrlFactory::sourceSuffix(QStringView type)
+{
+    for (const SharedMapProvider& provider : _providers) {
+        if (provider->getMapName() != type) {
+            continue;
+        }
+        QStringList values;
+        const QList<Fact*> settings = provider->sourceSettings();
+        for (const Fact* const setting : settings) {
+            values.append(setting->rawValue().toString());
+        }
+        if (values.join(QString()).isEmpty()) {
+            return QString();
+        }
+        // Not qHash(), whose values differ between runs: the cache stores the hashes
+        const QByteArray digest = QCryptographicHash::hash(values.join(u'\n').toUtf8(), QCryptographicHash::Sha256).toHex();
+        return u'-' + QString::fromLatin1(digest.first(8));
+    }
+    return QString();
+}
+
+QHash<int, QString> UrlFactory::sourceSuffixes()
+{
+    QHash<int, QString> suffixes;
+    for (const SharedMapProvider& provider : _providers) {
+        const QString suffix = sourceSuffix(provider->getMapName());
+        if (!suffix.isEmpty()) {
+            suffixes.insert(provider->cacheId(), suffix);
+        }
+    }
+    return suffixes;
 }

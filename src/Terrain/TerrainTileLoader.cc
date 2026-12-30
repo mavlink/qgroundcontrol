@@ -14,6 +14,7 @@
 #include "QGCMapUrlEngine.h"
 #include "QGCNetworkHelper.h"
 #include "TerrainDataMonitor.h"
+#include "TileServerPauses.h"
 
 TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* networkManager, TerrainDataMonitor* dataMonitor, int maxConcurrentDownloads)
     : QObject(parent)
@@ -136,6 +137,11 @@ void TerrainTileLoader::_startDownloads()
 {
     while (!_downloadQueue.isEmpty() && (_downloads.count() < _maxConcurrentDownloads)) {
         const TileKey key = _downloadQueue.dequeue();
+        // Not held until the pause ends: a query of terrain heights waits for the answer
+        if (TileServerPauses::instance()->paused(_providerType)) {
+            _failLoad(key, QStringLiteral("the terrain server asked to wait"));
+            continue;
+        }
         const QNetworkRequest request = UrlFactory::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
         QNetworkReply* const reply = _networkManager->get(request);
         (void) _downloads.insert(key, reply);
@@ -147,6 +153,7 @@ void TerrainTileLoader::_downloadFinished(const TileKey& key, QNetworkReply* rep
 {
     reply->deleteLater();
     (void) _downloads.remove(key);
+    (void) TileServerPauses::instance()->replyFinished(_providerType, reply);
 
     if (reply->error() != QNetworkReply::NoError) {
         _failLoad(key, reply->errorString());

@@ -20,6 +20,10 @@
 #include "BluetoothLink.h"
 #include "BluetoothWorker.h"
 
+#ifdef Q_OS_WIN
+#include <objbase.h>
+#endif
+
 using BluetoothTest::ScriptedBluetoothWorker;
 
 namespace {
@@ -42,6 +46,24 @@ enum class ClassicAttemptEnding
 static SharedLinkConfigurationPtr _unansweredPermissionConfig(const QString& name)
 {
     return std::make_shared<BluetoothConfiguration>(name, nullptr, [](QObject*, std::function<void(bool)>) {});
+}
+
+void BluetoothWorkerTest::initTestCase()
+{
+    BluetoothTestBase::initTestCase();
+#ifdef Q_OS_WIN
+    // QBluetoothSocket releases its native socket only after giving up COM, and crashes if nothing else holds COM.
+    // The application's GUI thread does, but this suite runs without one.
+    QVERIFY(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)));
+#endif
+}
+
+void BluetoothWorkerTest::cleanupTestCase()
+{
+#ifdef Q_OS_WIN
+    CoUninitialize();
+#endif
+    BluetoothTestBase::cleanupTestCase();
 }
 
 void BluetoothWorkerTest::_testFactoryCreatesClassicWorker()

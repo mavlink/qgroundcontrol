@@ -37,6 +37,7 @@ Item {
     property alias zoomLevel: geoMapControl.zoomLevel
     property alias isSatelliteMap: geoMapControl.isSatelliteMap
     property alias pinchZoomDisabledByVirtualJoysticks: geoMapControl.pinchZoomDisabledByVirtualJoysticks
+    property alias attributionLeftMargin: geoMapControl.attributionLeftMargin
 
     // Escape hatch for GeoMap-specific chrome/controls
     readonly property var geoMap: geoMapControl
@@ -117,6 +118,8 @@ Item {
         compact: root.compact
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
+        showAttribution: !root.compact
+        attributionBottomMargin: root.chromeBottomMargin
 
         sharedZoom: !root.compact
         sharedHeading: !root.compact
@@ -165,7 +168,7 @@ Item {
         geoMap: geoMapControl
         visible: !root.compact
         buttonsTopMargin: root.chromeTopMargin
-        overlayBottomMargin: root.chromeBottomMargin
+        overlayBottomMargin: root.chromeBottomMargin + geoMapControl.attributionHeight
     }
 
     MapFitFunctions {

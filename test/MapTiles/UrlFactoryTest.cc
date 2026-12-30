@@ -94,7 +94,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("Google Terrain"), 3},       {QStringLiteral("Google Hybrid"), 4},
         {QStringLiteral("Google Labels"), 5},        {QStringLiteral("Bing Road"), 6},
         {QStringLiteral("Bing Satellite"), 7},       {QStringLiteral("Bing Hybrid"), 8},
-        {QStringLiteral("TianDiTu Road"), 9},        {QStringLiteral("TianDiTu Satellite"), 10},
+        {QStringLiteral("TianDiTu labels"), 9},      {QStringLiteral("TianDiTu Satellite"), 10},
         {QStringLiteral("Statkart Topo"), 11},       {QStringLiteral("Statkart Basemap"), 12},
         {QStringLiteral("Svalbard Topo"), 13},       {QStringLiteral("Eniro Topo"), 14},
         {QStringLiteral("Esri World Street"), 15},   {QStringLiteral("Esri World Satellite"), 16},
@@ -108,9 +108,11 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("Japan-GSI Contour"), 31},   {QStringLiteral("Japan-GSI Seamless"), 32},
         {QStringLiteral("Japan-GSI Anaglyph"), 33},  {QStringLiteral("Japan-GSI Slope"), 34},
         {QStringLiteral("Japan-GSI Relief"), 35},    {QStringLiteral("LINZ Basemap"), 36},
-        {QStringLiteral("Street Map"), 37},          {QStringLiteral("OpenAIP"), 38},
+        {QStringLiteral("OpenStreetMap"), 37},       {QStringLiteral("OpenAIP"), 38},
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
+        {QStringLiteral("MBTiles Imported"), 43},    {QStringLiteral("TianDiTu Road"), 44},
+        {QStringLiteral("OpenTopoMap"), 45},         {QStringLiteral("NSW Topo"), 46},
     };
     // clang-format on
 
@@ -198,7 +200,7 @@ void UrlFactoryTest::_testTileHashToTypeRoundtrip()
 {
     const QStringList types = UrlFactory::getProviderTypes();
     for (const auto& type : types) {
-        const QString hash = UrlFactory::getTileHash(type, 42, 99, 7);
+        const QString hash = UrlFactory::getTileHash(type, 42, 99, 7, QStringLiteral("-0a1b2c3d"));
         const QString recovered = UrlFactory::tileHashToType(hash);
         QCOMPARE(recovered, type);
     }
@@ -334,6 +336,13 @@ void UrlFactoryTest::_testGetTileCountValid()
     QCOMPARE(set.tileCount, static_cast<quint64>(4));
 }
 
+void UrlFactoryTest::_testGetTileCountOfMapWithoutServer()
+{
+    // It has no tiles to download
+    const auto set = UrlFactory::getTileCount(10, -73.0, 41.0, -72.0, 40.0, QStringLiteral("MBTiles Imported"));
+    QCOMPARE(set.tileCount, static_cast<quint64>(0));
+}
+
 void UrlFactoryTest::_testGetTileCountInvalidType()
 {
     const auto set = UrlFactory::getTileCount(10, -73.0, 41.0, -72.0, 40.0, QString());
@@ -370,7 +379,6 @@ void UrlFactoryTest::_testGetMapProviderValid()
     auto provider = UrlFactory::getMapProviderFromMapId(id);
     QVERIFY(provider != nullptr);
     QCOMPARE(provider->getMapName(), kBingRoad);
-    QVERIFY(provider->isBingProvider());
 
     auto byType = UrlFactory::getMapProviderFromProviderType(kBingRoad);
     QVERIFY(byType != nullptr);

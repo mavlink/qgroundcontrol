@@ -37,6 +37,8 @@ Keyboard modifiers provide alternatives to the multi-button mouse gestures (usef
 
 The GeoMap engine drapes the same map imagery you have selected in **Application Settings > Maps** over its terrain surface. Terrain elevation comes from QGroundControl's own terrain tiles, which are built from the Copernicus DEM: a height sample about every 30 m, and every 90 m where the 30 m data has no coverage.
 
+In 3D, the map credits the terrain in its bottom left corner, next to the credit of the imagery. The notices in full:
+
 - Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 

@@ -5,6 +5,8 @@
 
 qt_add_library(
     QGCMapTiles STATIC
+    MapSuppliers.cc
+    MapSuppliers.h
     Providers/BingMapProvider.cpp
     Providers/BingMapProvider.h
     Providers/ElevationMapProvider.cpp
@@ -40,6 +42,8 @@ qt_add_library(
     QGCTileCacheWorker.cpp
     QGCTileCacheWorker.h
     QGCTileSet.h
+    TileServerPauses.cc
+    TileServerPauses.h
 )
 
 if(IOS)
@@ -49,6 +53,7 @@ endif()
 target_link_libraries(
     QGCMapTiles
     PRIVATE
+        Qt6::Gui
         Qt6::Positioning
         QGCAppMessages
         QGCCompression
@@ -62,6 +67,7 @@ target_link_libraries(
         QGCConcurrency
         Qt6::Core
         Qt6::Network
+        QGCTiming
 )
 
 target_include_directories(

@@ -16,6 +16,7 @@
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "FlightMapSettings.h"
 #include "GeoMapCamera.h"
 #include "OfflineMapsSettings.h"
 #include "QGCCachedTileSet.h"
@@ -116,17 +117,83 @@ void OfflineMapEditorUITest::_addNewSetTileCountFollowsControls()
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_fetchElevation"), QStringLiteral("offlineMapEditor_flickable")));
     QTRY_VERIFY2_WITH_TIMEOUT(manager->tileCount() < countZoom12, "disabling elevation did not lower the count", TestTimeout::mediumMs());
 
+    // The sliders end at the deepest zoom level of the map
+    QVERIFY(editor->setProperty("mapType", QStringLiteral("Japan-GSI Relief")));
+    QVERIFY(maxSlider->setProperty("value", 20.0));
+    QCOMPARE(maxSlider->property("value").toInt(), QGCMapEngineManager::maximumZoom(QStringLiteral("Japan-GSI Relief")));
+
     // The min slider pushed past the max drags the max along
+    QVERIFY(maxSlider->setProperty("value", 12.0));
     QVERIFY(minSlider->setProperty("value", 15.0));
     QTRY_COMPARE_WITH_TIMEOUT(maxSlider->property("value").toDouble(), 15.0, TestTimeout::mediumMs());
 
     stopUI();
 }
 
+void OfflineMapEditorUITest::_addNewSetOnlySavesZoomLevelsTheUserChose()
+{
+    const QString shallowMap = QStringLiteral("Japan-GSI Relief");
+    const int shallowMaxZoom = QGCMapEngineManager::maximumZoom(shallowMap);
+    OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
+    Fact* const minZoom = settings->minZoomLevelDownload();
+    Fact* const maxZoom = settings->maxZoomLevelDownload();
+    maxZoom->setRawValue(shallowMaxZoom + 3);
+    minZoom->setRawValue(shallowMaxZoom + 1);
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QQuickItem* const editor = openAddNewSet();
+    QVERIFY(editor);
+    const QString deepMap = editor->property("mapType").toString();
+    QQuickItem* const minSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_minZoomSlider"));
+    QQuickItem* const maxSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_maxZoomSlider"));
+    QVERIFY(minSlider && maxSlider);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom + 3);
+
+    // A map that ends sooner limits the sliders, until another map is chosen
+    QVERIFY(editor->setProperty("mapType", shallowMap));
+    QCOMPARE(minSlider->property("value").toInt(), shallowMaxZoom);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom);
+    QVERIFY(editor->setProperty("mapType", deepMap));
+    QCOMPARE(minSlider->property("value").toInt(), shallowMaxZoom + 1);
+    QCOMPARE(maxSlider->property("value").toInt(), shallowMaxZoom + 3);
+
+    // The user drags the minimum on the map that ends sooner: the maximum was not chosen
+    QVERIFY(editor->setProperty("mapType", shallowMap));
+    QVERIFY(scrollIntoView(minSlider, QStringLiteral("offlineMapEditor_flickable")));
+    const QQuickItem* const handle = minSlider->property("handle").value<QQuickItem*>();
+    QVERIFY(handle);
+    const QPoint from = sceneRect(handle).center().toPoint();
+    dragMouse(from, from - QPoint(qRound(minSlider->width() / 2), 0));
+    QCOMPARE_LT(minSlider->property("value").toInt(), shallowMaxZoom);
+    QCOMPARE(minZoom->rawValue().toInt(), minSlider->property("value").toInt());
+    QCOMPARE(maxZoom->rawValue().toInt(), shallowMaxZoom + 3);
+
+    stopUI();
+}
+
+void OfflineMapEditorUITest::_addNewSetIsOfAMapThatCanBeDownloaded()
+{
+    // The user looks at the map of imported tiles, which has none to download
+    FlightMapSettings* const flightMapSettings = SettingsManager::instance()->flightMapSettings();
+    flightMapSettings->mapProvider()->setRawValue(QStringLiteral("MBTiles"));
+    flightMapSettings->mapType()->setRawValue(QStringLiteral("Imported"));
+
+    QVERIFY_NO_FAILURE(startUI());
+    QVERIFY(openSettingsPage(QStringLiteral("Maps")));
+    QQuickItem* const editor = openAddNewSet();
+    QVERIFY(editor);
+    QQuickItem* const mapCombo = findItem(_rootItem, QStringLiteral("offlineMapEditor_mapTypeCombo"));
+    QVERIFY(mapCombo);
+    const QString firstMap = QGCMapEngineManager::mapList().constFirst();
+    QCOMPARE(mapCombo->property("currentText").toString(), firstMap);
+    QCOMPARE(editor->property("mapType").toString(), firstMap);
+
+    stopUI();
+}
+
 void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
 {
-    SettingsManager::instance()->offlineMapsSettings()->maxTilesForDownload()->setRawValue(1);
-
     QVERIFY_NO_FAILURE(startUI());
     QVERIFY(openSettingsPage(QStringLiteral("Maps")));
     QQuickItem* const tooManyEditor = openAddNewSet();
@@ -136,10 +203,32 @@ void OfflineMapEditorUITest::_addNewSetTooManyTilesBlocksDownload()
     QQuickItem* const maxSlider = findItem(_rootItem, QStringLiteral("offlineMapEditor_maxZoomSlider"));
     QVERIFY(maxSlider);
     QVERIFY(maxSlider->setProperty("value", 16.0));
-    QTRY_VERIFY2_WITH_TIMEOUT(QGCMapEngineManager::instance()->tileCount() > 1, "tile count never exceeded the limit", TestTimeout::longMs());
+    const QGCMapEngineManager* const manager = QGCMapEngineManager::instance();
+    QTRY_VERIFY2_WITH_TIMEOUT((manager->imageTileCount() > 1) && (manager->elevationTileCount() > 1), "the viewport never produced a tile count", TestTimeout::longMs());
 
-    QVERIFY(verifyVisibility(QStringLiteral("offlineMapEditor_tooManyTiles"), true, QStringLiteral("over the limit")));
-    QVERIFY(verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), false, QStringLiteral("over the limit")));
+    // Both at their limit, which their sum exceeds
+    OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
+    const uint imageTiles = static_cast<uint>(manager->imageTileCount());
+    const uint elevationTiles = static_cast<uint>(manager->elevationTileCount());
+    settings->maxTilesForDownload()->setRawValue(imageTiles);
+    settings->maxElevationTilesForDownload()->setRawValue(elevationTiles);
+    const auto verifyLimits = [this](bool tooManyImage, bool tooManyElevation, const QString& context) {
+        return verifyVisibility(QStringLiteral("offlineMapEditor_tooManyTiles"), tooManyImage, context) &&
+            verifyVisibility(QStringLiteral("offlineMapEditor_tooManyElevationTiles"), tooManyElevation, context) &&
+            verifyEnabled(QStringLiteral("offlineMapEditor_downloadButton"), !tooManyImage && !tooManyElevation, context);
+    };
+    QVERIFY(verifyLimits(false, false, QStringLiteral("at both limits")));
+
+    settings->maxTilesForDownload()->setRawValue(imageTiles - 1);
+    QVERIFY(verifyLimits(true, false, QStringLiteral("over the limit of map tiles")));
+
+    settings->maxTilesForDownload()->setRawValue(imageTiles);
+    settings->maxElevationTilesForDownload()->setRawValue(elevationTiles - 1);
+    QVERIFY(verifyLimits(false, true, QStringLiteral("over the limit of elevation tiles")));
+
+    // Without elevation its limit does not matter
+    QVERIFY(clickButtonScrolled(QStringLiteral("offlineMapEditor_fetchElevation"), QStringLiteral("offlineMapEditor_flickable")));
+    QVERIFY(verifyLimits(false, false, QStringLiteral("without elevation")));
 
     stopUI();
 }

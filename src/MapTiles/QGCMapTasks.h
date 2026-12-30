@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
@@ -38,14 +39,13 @@ class QGCCreateTileSetTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    explicit QGCCreateTileSetTask(QGCCachedTileSet* tileSet, QObject* parent = nullptr)
-        : QGCMapTask(TaskType::taskCreateTileSet, parent)
-        , m_tileSet(tileSet)
-        , m_saved(false)
-    {}
+    /// To be created on the main thread, where the settings can be read that name the source of the set's tiles
+    explicit QGCCreateTileSetTask(QGCCachedTileSet* tileSet, QObject* parent = nullptr);
     ~QGCCreateTileSetTask();
 
     QGCCachedTileSet* tileSet() { return m_tileSet; }
+    /// see UrlFactory::sourceSuffix
+    QString sourceSuffix() const { return m_sourceSuffix; }
 
     void setTileSetSaved()
     {
@@ -58,6 +58,7 @@ signals:
 
 private:
     QGCCachedTileSet* const m_tileSet = nullptr;
+    const QString m_sourceSuffix;
     bool m_saved = false;
 };
 
@@ -101,6 +102,11 @@ public:
     const QGCCacheTile* tile() const { return m_tile; }
     QGCCacheTile* tile() { return m_tile; }
 
+    void setTileSaved() { emit tileSaved(); }
+
+signals:
+    void tileSaved();
+
 private:
     QGCCacheTile* const m_tile = nullptr;
 };
@@ -112,15 +118,17 @@ class QGCGetTileDownloadListTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    QGCGetTileDownloadListTask(quint64 setID, int count, QObject* parent = nullptr)
+    QGCGetTileDownloadListTask(quint64 setID, int count, const QString& initialSource = {}, QObject* parent = nullptr)
         : QGCMapTask(TaskType::taskGetTileDownloadList, parent)
         , m_setID(setID)
         , m_count(count)
+        , m_initialSource(initialSource)
     {}
     ~QGCGetTileDownloadListTask() = default;
 
     quint64 setID() const { return m_setID; }
     int count() const { return m_count; }
+    const QString& initialSource() const { return m_initialSource; }
 
     void setTileListFetched(const QQueue<QGCTile*>& tiles) { emit tileListFetched(tiles); }
 
@@ -130,6 +138,7 @@ signals:
 private:
     const quint64 m_setID = 0;
     const int m_count = 0;
+    const QString m_initialSource;
 };
 
 //-----------------------------------------------------------------------------
@@ -155,6 +164,51 @@ private:
     const quint64 m_setID = 0;
     const QGCTile::TileState m_state = QGCTile::StatePending;
     const QString m_hash;
+};
+
+//-----------------------------------------------------------------------------
+
+/// see QGCTileCacheDatabase::getSavedTile
+class QGCGetSavedTileTask : public QGCMapTask
+{
+    Q_OBJECT
+
+public:
+    explicit QGCGetSavedTileTask(quint64 setID, QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskGetSavedTile, parent)
+        , m_setID(setID)
+    {}
+    ~QGCGetSavedTileTask() = default;
+
+    quint64 setID() const { return m_setID; }
+
+    void setSavedTileFetched(const QGCTile& tile) { emit savedTileFetched(tile); }
+
+signals:
+    void savedTileFetched(const QGCTile& tile);
+
+private:
+    const quint64 m_setID = 0;
+};
+
+//-----------------------------------------------------------------------------
+
+/// see QGCTileCacheDatabase::dropMissingTiles
+class QGCDropMissingTilesTask : public QGCMapTask
+{
+    Q_OBJECT
+
+public:
+    explicit QGCDropMissingTilesTask(quint64 setID, QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskDropMissingTiles, parent)
+        , m_setID(setID)
+    {}
+    ~QGCDropMissingTilesTask() = default;
+
+    quint64 setID() const { return m_setID; }
+
+private:
+    const quint64 m_setID = 0;
 };
 
 //-----------------------------------------------------------------------------
@@ -266,20 +320,21 @@ private:
 
 //-----------------------------------------------------------------------------
 
-class QGCResetTask : public QGCMapTask
+/// Deletes the tiles that are in no offline tile set
+class QGCClearCacheTask : public QGCMapTask
 {
     Q_OBJECT
 
 public:
-    explicit QGCResetTask(QObject* parent = nullptr)
-        : QGCMapTask(TaskType::taskReset, parent)
+    explicit QGCClearCacheTask(QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskClearCache, parent)
     {}
-    ~QGCResetTask() = default;
+    ~QGCClearCacheTask() = default;
 
-    void setResetCompleted() { emit resetCompleted(); }
+    void setCacheCleared() { emit cacheCleared(); }
 
 signals:
-    void resetCompleted();
+    void cacheCleared();
 };
 
 //-----------------------------------------------------------------------------
@@ -319,18 +374,17 @@ class QGCImportTileTask : public QGCMapTask
     Q_OBJECT
 
 public:
-    QGCImportTileTask(const QString& path, bool replace, QObject* parent = nullptr)
-        : QGCMapTask(TaskType::taskImport, parent)
-        , m_path(path)
-        , m_replace(replace)
-    {}
+    /// To be created on the main thread, where the settings can be read that name the sources of tiles
+    QGCImportTileTask(const QString& path, bool replace, QObject* parent = nullptr);
     ~QGCImportTileTask() = default;
 
     QString path() const { return m_path; }
     bool replace() const { return m_replace; }
+    /// see UrlFactory::sourceSuffixes
+    QHash<int, QString> sourceSuffixes() const { return m_sourceSuffixes; }
     int progress() const { return m_progress; }
 
-    void setImportCompleted() { emit actionCompleted(); }
+    void setImportCompleted(const QSet<int>& importedTypes) { emit actionCompleted(m_replace, importedTypes); }
 
     void setTilesLeftOut(quint64 count, const QStringList& setNames) { emit tilesLeftOut(count, setNames); }
 
@@ -341,15 +395,15 @@ public:
     }
 
 signals:
-    void actionCompleted();
+    void actionCompleted(bool replaced, const QSet<int>& importedTypes);
     void actionProgress(int percentage);
-    /// The import left out tiles whose data version the file does not record as this cache's,
-    /// and the tile sets that held them, named even when they held no tiles yet
+    /// Includes incompatible tile sets even if they held no tiles yet.
     void tilesLeftOut(quint64 count, const QStringList& setNames);
 
 private:
     const QString m_path;
     const bool m_replace = false;
+    const QHash<int, QString> m_sourceSuffixes;
     int m_progress = 0;
 };
 

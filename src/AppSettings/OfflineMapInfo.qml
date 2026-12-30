@@ -20,12 +20,18 @@ RowLayout {
         objectName:         "offlineMapInfo_name"
         Layout.fillWidth:   true
         text:               tileSet.name
+        elide:              Text.ElideRight
     }
 
     QGCLabel {
         id:         sizeLabel
         objectName: "offlineMapInfo_status"
-        text:       _tileCount > 0 ? qsTr("%1 (%n tile(s))", "", _tileCount).arg(tileSet.downloadStatus) : tileSet.downloadStatus
+        text: {
+            if (tileSet.waitingForServer) {
+                return qsTr("Waiting for the server")
+            }
+            return _tileCount > 0 ? qsTr("%1 (%n tile(s))", "", _tileCount).arg(tileSet.downloadStatus) : tileSet.downloadStatus
+        }
     }
 
     Rectangle {

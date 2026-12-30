@@ -9,6 +9,8 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "Fact.h"
+#include "MapProvider.h"
 #include "MapsSettings.h"
 #include "QGCCacheTile.h"
 #include "QGCCachedTileSet.h"
@@ -99,8 +101,20 @@ void QGCMapEngine::init(const QString& databasePath)
 
     m_worker = new QGCCacheWorker(this);
     m_worker->setDatabaseFile(databasePath);
+    m_worker->setSourceSuffixes(UrlFactory::sourceSuffixes());
     (void) connect(m_worker, &QGCCacheWorker::updateTotals, this, &QGCMapEngine::_updateTotals);
     (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
+    (void) connect(m_worker, &QGCCacheWorker::importedAttributionsRead, this, &QGCMapEngine::_importedAttributionsRead);
+    for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
+        QList<Fact*> settings = provider->sourceSettings();
+        if (Fact* const token = provider->tokenSetting()) {
+            settings.append(token);  // tiles refused without it are not asked for again
+        }
+        for (const Fact* const setting : std::as_const(settings)) {
+            // The worker is the context, as shutdown() deletes it
+            (void) connect(setting, &Fact::rawValueChanged, m_worker, [this, mapType = provider->getMapName()] { emit tilesChanged(mapType); });
+        }
+    }
 
     QGCMapTask* task = new QGCMapTask(QGCMapTask::TaskType::taskInit);
     if (!addTask(task)) {
@@ -120,19 +134,15 @@ void QGCMapEngine::ensureInitialized()
     init(_databaseFilePath);
 }
 
-void QGCMapEngine::cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format, qulonglong set)
+void QGCMapEngine::cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format)
 {
-    cacheTile(type, UrlFactory::getTileHash(type, x, y, z), image, format, set);
-}
-
-void QGCMapEngine::cacheTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format, qulonglong set)
-{
+    const QString hash = UrlFactory::getTileHash(type, x, y, z);
     // The tile of an unknown provider has no hash
     if (hash.isEmpty() || SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool()) {
         return;
     }
 
-    QGCSaveTileTask* task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type, set));
+    QGCSaveTileTask* task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type));
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }
@@ -243,6 +253,8 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
         const quint64 amountToPrune = defaultsize - maxSize;
         QGCPruneCacheTask* task = new QGCPruneCacheTask(amountToPrune);
         (void) connect(task, &QGCPruneCacheTask::pruned, this, &QGCMapEngine::_pruned);
+        // A prune that failed must not keep later ones from starting
+        (void) connect(task, &QGCMapTask::error, this, &QGCMapEngine::_pruned);
         if (!addTask(task)) {
             task->deleteLater();
             m_pruning = false;
@@ -250,14 +262,18 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
     }
 }
 
+void QGCMapEngine::_importedAttributionsRead(const QStringList& attributions)
+{
+    if (attributions != m_importedAttributions) {
+        m_importedAttributions = attributions;
+        emit importedAttributionsChanged();
+    }
+}
+
 void QGCMapEngine::_retiredTileSetsDeleted(const QStringList& names)
 {
-    // The only provider that had offline tile sets and was removed is the earlier source of
-    // terrain elevation
-    QGC::showAppMessage(
-        tr("QGroundControl now takes terrain elevation from its own terrain tiles. These offline elevation "
-           "tile sets hold data of the earlier source, which is no longer used, and were removed: %1.\n\n"
-           "Create them again to have terrain elevation without an internet connection.")
-            .arg(names.join(QStringLiteral(", "))),
-        tr("Offline Elevation Removed"));
+    QGC::showAppMessage(tr("These offline tile sets hold tiles that QGroundControl no longer uses, and were removed: %1.\n\n"
+                           "To have a map or terrain elevation of their areas without an internet connection, create new ones.")
+                            .arg(names.join(QStringLiteral(", "))),
+                        tr("Offline Tile Sets Removed"));
 }

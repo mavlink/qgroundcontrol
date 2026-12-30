@@ -163,6 +163,9 @@ public:
     /// Tile image requests awaiting delivery or failure
     int pendingImageCount() const { return _imageRequestKey.count(); }
 
+    /// Patches whose tile image failed and is requested again later
+    int imagesAwaitingRetry() const { return _failedImageKeys.count(); }
+
     /// Network manager for tile imagery fetches, applied at the next
     /// setMapType (test injection seam)
     void setTileImageNetworkManager(QNetworkAccessManager* networkManager) { _tileImageNetworkManager = networkManager; }
@@ -220,12 +223,15 @@ private slots:
     void _patchRemoved(const TileMath::TileKey& key);
     void _sceneOriginChanged();
     void _tileImageReady(int requestId, const QImage& image);
-    void _tileImageFailed(int requestId);
+    void _tileImageFailed(int requestId, bool forGood);
+    void _tilesChanged(const QString& mapType);
     void _statsTick();
 
 private:
     void _rebuildSurfaceModel();
     double _surfaceHeightAt(const QPointF& world) const;
+    /// Requests the images of every patch anew
+    void _loadImagery();
     void _resetImagery();
     void _requestTileImage(const TileMath::TileKey& key);
     void _retryFailedImages();
@@ -242,9 +248,10 @@ private:
 
     static constexpr int kMaxRetiredImages = 128;         ///< tiles kept after patch removal (fallback source)
     static constexpr int kMaxAncestorFallbackLevels = 8;  ///< how far up the quadtree fallback looks
-    static constexpr int kImageRetryMs = 3000;            ///< pacing for re-requesting failed tile images
+    static constexpr int kImageRetryMs = 3000;            ///< first wait before failed tile images are requested again
+    static constexpr int kMaxImageRetryMs = 60000;
     static constexpr double kSegmentSampleSpacingMeters = 30.0;
-    static constexpr int kMaxSegmentSamples = 2000;       ///< full spacing up to GeoMapMissionPath's 50 km pieces
+    static constexpr int kMaxSegmentSamples = 2000;  ///< full spacing up to GeoMapMissionPath's 50 km pieces
 
     GeoScene* _scene = nullptr;
     HeightSource* _heightSource = nullptr;
@@ -265,6 +272,7 @@ private:
     QHash<TileMath::TileKey, int> _imageRequestByKey;  ///< reverse map for cancellation
     QSet<TileMath::TileKey> _failedImageKeys;          ///< resident patches awaiting an image retry
     QTimer* _imageRetryTimer = nullptr;
+    int _imageRetryMs = kImageRetryMs;                 ///< the next wait: doubled by each round of retries
     QList<TileMath::TileKey> _keys;                    ///< row order; data fetched from SurfaceModel by key
 
     // Perf counters sampled by _statsTick (see setStatsEnabled)

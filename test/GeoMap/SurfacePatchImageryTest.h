@@ -13,4 +13,8 @@ private slots:
     void _fallbackCoversLodChanges();
     void _imagesRecoverAfterGestureChurn();
     void _imagesRecoverAfterTransientOutage();
+    void _tilesTheServerDoesNotHaveAreNotAskedForAgain();
+    void _importedTilesShowAtOnce();
+    void _changedSourceShowsItsTilesOnly();
+    void _enteredTokenLoadsTheTilesInView();
 };

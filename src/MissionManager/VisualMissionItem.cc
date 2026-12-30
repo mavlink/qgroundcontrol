@@ -148,6 +148,9 @@ void VisualMissionItem::_updateTerrainAltitude(void)
         return;
     }
 
+    // The answer in flight is for the previous coordinate
+    _terrainRequest.cancel();
+
     _terrainAltitude = qQNaN();
     emit terrainAltitudeChanged(qQNaN());
 

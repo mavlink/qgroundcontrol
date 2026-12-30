@@ -1,6 +1,7 @@
 #include "QGCTileCacheWorker.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 
 #include "QGCCacheTile.h"
@@ -90,10 +91,14 @@ void QGCCacheWorker::run()
     if (_database->isValid()) {
         if (_database->connectDB()) {
             _database->deleteBingNoTileTiles();
+            _database->adoptTilesWithoutSource(_sourceSuffixes);
+            emit importedAttributionsRead(_database->importedAttributions());
         }
     }
 
     _dbValid = _database->isValid();
+    // Opening the cache can have deleted tiles, and an earlier run can have quit with pages left to release
+    _releasePending = true;
 
     const QStringList retiredTileSets = _database->retiredTileSetsDeleted();
     if (!retiredTileSets.isEmpty()) {
@@ -107,6 +112,7 @@ void QGCCacheWorker::run()
         if (!_taskQueue.isEmpty()) {
             QGCMapTask* const task = _taskQueue.dequeue();
             lock.unlock();
+            const bool pruning = task->type() == QGCMapTask::TaskType::taskPruneCache;
             _runTask(task);
             lock.relock();
             task->deleteLater();
@@ -118,13 +124,19 @@ void QGCCacheWorker::run()
                 _updateTimeout = kShortTimeoutMs;
             }
 
-            if ((count == 0) || _updateTimer.hasExpired(_updateTimeout)) {
+            // Pruning reports its own totals on success. Reporting unchanged totals on failure queues another prune.
+            if (!pruning && ((count == 0) || _updateTimer.hasExpired(_updateTimeout))) {
                 if (_database && _database->isValid()) {
                     lock.unlock();
                     _emitTotals();
                     lock.relock();
                 }
             }
+        } else if (_releasePending) {
+            // While there is nothing else to do, and in batches: a task queued meanwhile waits for one batch
+            lock.unlock();
+            _releasePending = _database && _database->isValid() && (_database->releaseFreePages(kReleaseBatchPages) > 0);
+            lock.relock();
         } else {
             (void) _taskQueueMutex.wait(_waitc, QDeadlineTimer(5000));
         }
@@ -167,6 +179,12 @@ void QGCCacheWorker::_runTask(QGCMapTask* task)
     case QGCMapTask::TaskType::taskUpdateTileDownloadState:
         _updateTileDownloadState(task);
         break;
+    case QGCMapTask::TaskType::taskDropMissingTiles:
+        _dropMissingTiles(task);
+        break;
+    case QGCMapTask::TaskType::taskGetSavedTile:
+        _getSavedTile(task);
+        break;
     case QGCMapTask::TaskType::taskDeleteTileSet:
         _deleteTileSet(task);
         break;
@@ -176,8 +194,8 @@ void QGCCacheWorker::_runTask(QGCMapTask* task)
     case QGCMapTask::TaskType::taskPruneCache:
         _pruneCache(task);
         break;
-    case QGCMapTask::TaskType::taskReset:
-        _resetCacheDatabase(task);
+    case QGCMapTask::TaskType::taskClearCache:
+        _clearCache(task);
         break;
     case QGCMapTask::TaskType::taskExport:
         _exportSets(task);
@@ -220,7 +238,9 @@ void QGCCacheWorker::_saveTile(QGCMapTask* mtask)
     QGCSaveTileTask* task = static_cast<QGCSaveTileTask*>(mtask);
     if (!_database->saveTile(task->tile()->hash, task->tile()->format, task->tile()->img, task->tile()->type, task->tile()->tileSet)) {
         mtask->setError("Error saving tile to cache");
+        return;
     }
+    task->setTileSaved();
 }
 
 void QGCCacheWorker::_getTile(QGCMapTask* mtask)
@@ -232,7 +252,12 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
     QGCFetchTileTask* task = static_cast<QGCFetchTileTask*>(mtask);
     auto tile = _database->getTile(task->hash());
     if (tile) {
+        const bool missing = tile->missing;
         task->setTileFetched(tile.release());
+        // After the map has its tile, which need not wait for the write
+        if (!missing) {
+            _database->markTileUsed(task->hash());
+        }
         return;
     }
 
@@ -266,14 +291,15 @@ void QGCCacheWorker::_getTileSets(QGCMapTask* mtask)
         set->blockSignals(true);
 
         set->setId(rec.setID);
-        set->setMapTypeStr(rec.mapTypeStr);
+        set->setType(UrlFactory::providerTypeFromCacheId(rec.type));
+        // By its permanent id, as a map can have another name than when the set was saved
+        set->setMapTypeStr(set->type().isEmpty() ? rec.mapTypeStr : set->type());
         set->setTopleftLat(rec.topleftLat);
         set->setTopleftLon(rec.topleftLon);
         set->setBottomRightLat(rec.bottomRightLat);
         set->setBottomRightLon(rec.bottomRightLon);
         set->setMinZoom(rec.minZoom);
         set->setMaxZoom(rec.maxZoom);
-        set->setType(UrlFactory::providerTypeFromCacheId(rec.type));
         set->setTotalTileCount(rec.numTiles);
         set->setDefaultSet(rec.defaultSet);
         set->setCreationDate(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(rec.date)));
@@ -300,7 +326,8 @@ void QGCCacheWorker::_createTileSet(QGCMapTask* mtask)
     QGCCreateTileSetTask* task = static_cast<QGCCreateTileSetTask*>(mtask);
     const auto setID = _database->createTileSet(
         task->tileSet()->name(), task->tileSet()->mapTypeStr(), task->tileSet()->topleftLat(), task->tileSet()->topleftLon(), task->tileSet()->bottomRightLat(),
-        task->tileSet()->bottomRightLon(), task->tileSet()->minZoom(), task->tileSet()->maxZoom(), task->tileSet()->type(), task->tileSet()->totalTileCount());
+        task->tileSet()->bottomRightLon(), task->tileSet()->minZoom(), task->tileSet()->maxZoom(), task->tileSet()->type(), task->tileSet()->totalTileCount(),
+        task->sourceSuffix());
 
     if (!setID.has_value()) {
         mtask->setError("Error saving tile set");
@@ -328,7 +355,7 @@ void QGCCacheWorker::_getTileDownloadList(QGCMapTask* mtask)
     }
 
     QGCGetTileDownloadListTask* task = static_cast<QGCGetTileDownloadListTask*>(mtask);
-    const QList<QGCTile> tileValues = _database->getTileDownloadList(task->setID(), task->count());
+    const QList<QGCTile> tileValues = _database->getTileDownloadList(task->setID(), task->count(), task->initialSource());
     QQueue<QGCTile*> tiles;
     for (const auto& t : tileValues) {
         tiles.enqueue(new QGCTile(t));
@@ -354,6 +381,33 @@ void QGCCacheWorker::_updateTileDownloadState(QGCMapTask* mtask)
     }
 }
 
+void QGCCacheWorker::_dropMissingTiles(QGCMapTask* mtask)
+{
+    if (!_testTask(mtask)) {
+        return;
+    }
+
+    const QGCDropMissingTilesTask* const task = static_cast<QGCDropMissingTilesTask*>(mtask);
+    if (!_database->dropMissingTiles(task->setID())) {
+        mtask->setError("Error updating the number of tiles of a tile set");
+    }
+}
+
+void QGCCacheWorker::_getSavedTile(QGCMapTask* mtask)
+{
+    if (!_testTask(mtask)) {
+        return;
+    }
+
+    QGCGetSavedTileTask* const task = static_cast<QGCGetSavedTileTask*>(mtask);
+    const std::optional<QGCTile> tile = _database->getSavedTile(task->setID());
+    if (!tile) {
+        mtask->setError("No saved tile in the tile set");
+        return;
+    }
+    task->setSavedTileFetched(*tile);
+}
+
 void QGCCacheWorker::_pruneCache(QGCMapTask* mtask)
 {
     if (!_testTask(mtask)) {
@@ -365,7 +419,9 @@ void QGCCacheWorker::_pruneCache(QGCMapTask* mtask)
         mtask->setError("Error pruning cache");
         return;
     }
+    _releasePending = true;
     task->setPruned();
+    _emitTotals();
 }
 
 void QGCCacheWorker::_deleteTileSet(QGCMapTask* mtask)
@@ -379,6 +435,8 @@ void QGCCacheWorker::_deleteTileSet(QGCMapTask* mtask)
         mtask->setError("Error deleting tile set");
         return;
     }
+    _releasePending = true;
+    emit importedAttributionsRead(_database->importedAttributions());
     _emitTotals();
     task->setTileSetDeleted();
 }
@@ -395,19 +453,19 @@ void QGCCacheWorker::_renameTileSet(QGCMapTask* mtask)
     }
 }
 
-void QGCCacheWorker::_resetCacheDatabase(QGCMapTask* mtask)
+void QGCCacheWorker::_clearCache(QGCMapTask* mtask)
 {
     if (!_testTask(mtask)) {
         return;
     }
 
-    QGCResetTask* task = static_cast<QGCResetTask*>(mtask);
-    if (!_database->resetDatabase()) {
-        mtask->setError("Error resetting cache database");
+    QGCClearCacheTask* task = static_cast<QGCClearCacheTask*>(mtask);
+    if (!_database->deleteCachedTiles()) {
+        mtask->setError("Error clearing cache database");
         return;
     }
-    _dbValid = _database->isValid();
-    task->setResetCompleted();
+    _releasePending = true;
+    task->setCacheCleared();
 }
 
 void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
@@ -424,6 +482,7 @@ void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
         return;
     }
     if (*tilesDeleted) {
+        _releasePending = true;
         _emitTotals();
     }
     QList<quint64> deletedSetIDs;
@@ -445,17 +504,32 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
     auto progress = [task](int pct) { task->setProgress(pct); };
 
     DatabaseResult result;
-    if (task->replace()) {
+    if (QGCTileCacheDatabase::isMBTiles(task->path())) {
+        // A file named by its extension alone has no name to give the set
+        const QString fileName = QFileInfo(task->path()).completeBaseName();
+        result = _database->importMBTiles(task->path(), fileName.isEmpty() ? QStringLiteral("MBTiles") : fileName, task->replace(), progress);
+    } else if (task->replace()) {
         result = _database->importSetsReplace(task->path(), progress);
     } else {
         result = _database->importSetsMerge(task->path(), progress);
     }
 
     _dbValid = _database->isValid();
+    _releasePending = true;
+
+    // Also for a refused file, which can hold nothing else
+    if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
+        task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
+    }
 
     if (!result.success) {
         task->setError(result.errorString);
         return;
+    }
+
+    if (_database->isValid()) {
+        _database->adoptTilesWithoutSource(task->sourceSuffixes());
+        emit importedAttributionsRead(_database->importedAttributions());
     }
 
     if (task->replace() && _database->isValid()) {
@@ -464,10 +538,7 @@ void QGCCacheWorker::_importSets(QGCMapTask* mtask)
         _database->deleteBingNoTileTiles();
     }
 
-    if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
-        task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
-    }
-    task->setImportCompleted();
+    task->setImportCompleted(result.importedTypes);
 }
 
 void QGCCacheWorker::_exportSets(QGCMapTask* mtask)

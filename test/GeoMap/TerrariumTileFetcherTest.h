@@ -31,7 +31,7 @@ private slots:
     void _cancelDestroysAbortedReply();
     void _cancelledFetchDoesNotReachTheNetwork_data();
     void _cancelledFetchDoesNotReachTheNetwork();
-    void _downloadsDoNotWaitTheirTurn();
+    void _downloadsAreLimited();
     void _staleCancelledReplyDoesNotFailNewRequest();
     void _tileRequestPopulatesField();
     void _deepZoomTileRequestFetchesAncestor();
