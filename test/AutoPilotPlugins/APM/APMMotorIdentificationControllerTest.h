@@ -3,14 +3,15 @@
 #include "BaseClasses/VehicleTest.h"
 
 /// ArduPilot motor identification routine against an ArduCopter MockLink
-class APMMotorIdentificationControllerTest : public VehicleTestAPM
+class APMMotorIdentificationControllerTest : public VehicleTest
 {
     Q_OBJECT
 
 public:
     explicit APMMotorIdentificationControllerTest(QObject* parent = nullptr)
-        : VehicleTestAPM(parent)
+        : VehicleTest(parent)
     {
+        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
         setWaitFor(WaitFor::Parameters);
     }
 

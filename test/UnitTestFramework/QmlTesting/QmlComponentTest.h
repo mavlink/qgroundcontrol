@@ -35,24 +35,8 @@ protected:
 ///   QVERIFY(slider);
 /// \endcode
 /// Use QmlUITestBase for navigation, the layout of the whole window, and what a view does as it comes and goes.
-class QmlComponentTest : public QmlComponentTestBase<UnitTest>
-{
-    Q_OBJECT
-
-public:
-    explicit QmlComponentTest(QObject* parent = nullptr)
-        : QmlComponentTestBase(parent)
-    {}
-};
+using QmlComponentTest = QmlComponentTestBase<UnitTest>;
 
 /// Tests one QML component of a vehicle, which the test connects with _connectMockLink() and the options it needs. The
 /// component is deleted before the vehicle disconnects, as the view around it does in the application.
-class QmlVehicleTest : public QmlComponentTestBase<VehicleTestManualConnect>
-{
-    Q_OBJECT
-
-public:
-    explicit QmlVehicleTest(QObject* parent = nullptr)
-        : QmlComponentTestBase(parent)
-    {}
-};
+using QmlVehicleTest = QmlComponentTestBase<VehicleTestManualConnect>;

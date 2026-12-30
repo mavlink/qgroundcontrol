@@ -6,14 +6,15 @@ class VehicleComponent;
 class VehicleSummaryItem;
 
 /// What the ArduPilot row-page components show on the Summary page, read from ArduPilot MockLink parameters
-class APMSummaryItemsTest : public VehicleTestAPM
+class APMSummaryItemsTest : public VehicleTest
 {
     Q_OBJECT
 
 public:
     explicit APMSummaryItemsTest(QObject* parent = nullptr)
-        : VehicleTestAPM(parent)
+        : VehicleTest(parent)
     {
+        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
         setWaitFor(WaitFor::Parameters);
     }
 

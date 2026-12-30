@@ -5,9 +5,16 @@
 class BetaflightFirmwarePlugin;
 class QGeoCoordinate;
 
-class BetaflightFirmwarePluginTest : public VehicleTestBetaflight
+class BetaflightFirmwarePluginTest : public VehicleTest
 {
     Q_OBJECT
+
+public:
+    explicit BetaflightFirmwarePluginTest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {
+        setAutopilotType(MAV_AUTOPILOT_BETAFLIGHT);
+    }
 
 protected slots:
     void init() override;

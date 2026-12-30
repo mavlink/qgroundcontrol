@@ -173,8 +173,6 @@ function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or j
 | `TerrainTest`                     | Terrain heights                                    |
 | `OfflineMissionTest`              | Mission logic without a vehicle                    |
 | `VehicleTest`                     | A connected MockLink vehicle (PX4)                 |
-| `VehicleTestAPM`                  | A connected ArduPilot vehicle                      |
-| `VehicleTestBetaflight`           | A connected Betaflight vehicle                     |
 | `VehicleTestNoInitialConnect`     | A PX4 vehicle without the initial connect sequence |
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
@@ -196,7 +194,8 @@ function still has 80 seconds. On timeout Qt Test aborts and prints stacks, or j
 
 ### MockLink vehicles
 
-`VehicleTest` connects a fresh PX4 vehicle in `init()`. Use `VehicleTestManualConnect` to control when it connects.
+`VehicleTest` connects a fresh PX4 vehicle in `init()`. Call `setAutopilotType()` in the constructor for another firmware.
+Use `VehicleTestManualConnect` to control when it connects.
 For a custom `MockConfiguration`, pass a function that starts the link to `_connectMockLink()`.
 `connectAdditionalVehicle()` adds a second vehicle. The fixture disconnects both during cleanup by default.
 

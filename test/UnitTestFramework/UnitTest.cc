@@ -55,7 +55,6 @@ std::unique_ptr<QQmlEngine> s_qmlEngine;
 
 UnitTest::UnitTest(QObject* parent)
     : UnitTestBase(parent)
-    , _mockVehicles(std::make_unique<MockVehicleFixture>())
 {}
 
 UnitTest::~UnitTest()
@@ -308,16 +307,26 @@ void UnitTest::init()
 void UnitTest::cleanup()
 {
     _cleanupCalled = true;
-    _mockVehicles->disconnectAdditional();
+    if (_mockVehicles) {
+        _mockVehicles->disconnectAdditional();
+    }
     _restoreSettings();
     UnitTestBase::cleanup();
     _failOnLeftovers();
 }
 
+MockVehicleFixture& UnitTest::mockVehicles()
+{
+    if (!_mockVehicles) {
+        _mockVehicles = std::make_unique<MockVehicleFixture>();
+    }
+    return *_mockVehicles;
+}
+
 std::pair<Vehicle*, MockLink*> UnitTest::connectAdditionalVehicle(const std::function<MockLink*()>& start)
 {
     expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const std::pair<Vehicle*, MockLink*> connected = _mockVehicles->connectAdditional(start);
+    const std::pair<Vehicle*, MockLink*> connected = mockVehicles().connectAdditional(start);
     if (connected.first) {
         verifyExpectedLogMessage();
     }

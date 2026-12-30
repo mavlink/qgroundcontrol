@@ -178,32 +178,6 @@ private:
     bool _skipInitialConnect = false;
 };
 
-/// Convenience class for ArduPilot-specific vehicle tests
-class VehicleTestAPM : public VehicleTest
-{
-    Q_OBJECT
-
-public:
-    explicit VehicleTestAPM(QObject* parent = nullptr)
-        : VehicleTest(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_ARDUPILOTMEGA);
-    }
-};
-
-/// Convenience class for Betaflight-specific vehicle tests
-class VehicleTestBetaflight : public VehicleTest
-{
-    Q_OBJECT
-
-public:
-    explicit VehicleTestBetaflight(QObject* parent = nullptr)
-        : VehicleTest(parent)
-    {
-        setAutopilotType(MAV_AUTOPILOT_BETAFLIGHT);
-    }
-};
-
 /// Test fixture whose vehicle never runs the initial connect sequence, so it has no parameters.
 class VehicleTestNoInitialConnect : public VehicleTest
 {
