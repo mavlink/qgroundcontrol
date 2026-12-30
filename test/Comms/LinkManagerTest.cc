@@ -23,6 +23,8 @@
 #include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "MockLink.h"
+#include "MultiVehicleManager.h"
+#include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "UDPLink.h"
 #include "UdpPeer.h"
@@ -160,6 +162,43 @@ void LinkManagerTest::_verifyUdpBindFailureLogs()
     for (int i = 0; i < 3; i++) {
         verifyExpectedLogMessage();
     }
+}
+
+void LinkManagerTest::_testMissingSigningStore()
+{
+    LinkManager manager;
+    SharedLinkConfigurationPtr config = std::make_shared<UDPConfiguration>(QStringLiteral("Unconfigured"));
+    expectLogMessage("Comms.LinkManager", QtWarningMsg, QRegularExpression(QStringLiteral("No signing key store configured")));
+    QVERIFY(!manager.createConnectedLink(config));
+    verifyExpectedLogMessage();
+    QVERIFY(!config->link());
+}
+
+void LinkManagerTest::_testReplayRejectedWithActiveVehicle()
+{
+    QVERIFY(createMockLinkAndWaitForVehicle());
+    SharedLinkConfigurationPtr automatic(linkManager()->createConfiguration(LinkConfiguration::TypeLogReplay, QStringLiteral("Automatic replay")));
+    automatic->setAutoConnect(true);
+    QVERIFY(!linkManager()->createConnectedLink(automatic));
+    QVERIFY(!automatic->link());
+
+    const auto configCount = linkManager()->_rgLinkConfigs.size();
+    expectAppMessage(QRegularExpression(QStringLiteral("You must close all connections prior to replaying a log")));
+    QVERIFY(!linkManager()->startLogReplay(QStringLiteral("flight.tlog")));
+    verifyExpectedLogMessage();
+    QCOMPARE(linkManager()->_rgLinkConfigs.size(), configCount);
+    QCOMPARE(linkManager()->links().size(), 1);
+}
+
+void LinkManagerTest::_testShutdownWaitsForVehicleRemoval()
+{
+    QVERIFY(createMockLinkAndWaitForVehicle());
+    const auto resume = qScopeGuard([this]() { linkManager()->setConnectionsAllowed(); });
+    linkManager()->shutdown();
+    QVERIFY(linkManager()->connectionsSuspended());
+    auto* const vehicles = MultiVehicleManager::instance();
+    QVERIFY(vehicles->vehicles()->isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicles->activeVehicle(), TestTimeout::mediumMs());
 }
 
 void LinkManagerTest::_testReservedBluetoothDeviceNotOpened()

@@ -54,12 +54,6 @@ folders = [
     "VideoManager/Receiver/VideoReceiver.h",
 ]
 "API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
-"Comms/LinkManager.cc" = ["Vehicle/MAVLinkSigningKeys.h", "Vehicle/MultiVehicleManager.h"]
-"Comms/LogReplayLink.cc" = ["Vehicle/MultiVehicleManager.h"]
-"Comms/MAVLinkProtocol.cc" = ["Vehicle/MultiVehicleManager.h"]
-"Comms/MockLink/MockLinkCamera.cc" = ["MissionManager/MissionCommandTree.h"]
-"Comms/MockLink/MockLinkGimbal.cc" = ["MissionManager/MissionCommandTree.h"]
-"Comms/MockLink/MockVideoStreamServer.cc" = ["VideoManager/GStreamer/Runtime/GstScoped.h"]
 "GPS/Corrections/GPSCorrectionManager.cc" = [
     "Vehicle/MultiVehicleManager.h",
     "Vehicle/Vehicle.h",

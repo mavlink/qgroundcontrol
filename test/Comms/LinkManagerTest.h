@@ -14,6 +14,9 @@ private slots:
     void _testSavedLinkType_data();
     void _testSavedLinkType();
     void _testNamedLinkTypeOverridesIndex();
+    void _testMissingSigningStore();
+    void _testReplayRejectedWithActiveVehicle();
+    void _testShutdownWaitsForVehicleRemoval();
     void _testReservedBluetoothDeviceNotOpened();
     void _testBluetoothReservationFollowsLink();
     void _testBluetoothPermission_data();

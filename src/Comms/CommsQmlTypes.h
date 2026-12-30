@@ -5,6 +5,7 @@
 #include "BluetoothConfiguration.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
+#include "LinkManager.h"
 #include "LogReplayConfiguration.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
@@ -23,6 +24,14 @@ struct LinkInterfaceQmlType
     Q_GADGET
     QML_FOREIGN(LinkInterface)
     QML_NAMED_ELEMENT(LinkInterface)
+    QML_UNCREATABLE("")
+};
+
+struct LinkManagerQmlType
+{
+    Q_GADGET
+    QML_FOREIGN(LinkManager)
+    QML_NAMED_ELEMENT(LinkManager)
     QML_UNCREATABLE("")
 };
 

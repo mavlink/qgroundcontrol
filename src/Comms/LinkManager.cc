@@ -7,9 +7,7 @@
 #include "BluetoothLink.h"
 #include "LogReplayLink.h"
 #include "MAVLinkProtocol.h"
-#include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
-#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
@@ -257,6 +255,11 @@ void LinkManager::disconnectLinkConfiguration(LinkConfiguration* config)
 
 bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
 {
+    if (!_vehicleServices.signingKeys) {
+        qCWarning(LinkManagerLog) << "No signing key store configured";
+        return false;
+    }
+
     config->setSuppressAutoReconnect(false);
 
     SharedLinkInterfacePtr link = nullptr;
@@ -298,6 +301,11 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
         break;
     }
     case LinkConfiguration::TypeLogReplay:
+        if (_vehicleServices.hasActiveVehicle && _vehicleServices.hasActiveVehicle()) {
+            const QString reason = LogReplayWorker::tr("You must close all connections prior to replaying a log.");
+            _reportCommunicationError(config.get(), LogReplayLink::tr("Log Replay Link Error"), LogReplayLink::tr("Link: %1, %2.").arg(config->name(), reason));
+            return false;
+        }
         link = std::make_shared<LogReplayLink>(config);
         break;
 #ifdef QGC_ENABLE_MOCKLINK
@@ -314,7 +322,7 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
         return false;
     }
 
-    if (!link->_allocateMavlinkChannel(_channels, *MAVLinkSigningKeys::instance())) {
+    if (!link->_allocateMavlinkChannel(_channels, _vehicleServices.signingKeys())) {
         qCWarning(LinkManagerLog) << "Link failed to setup mavlink channels";
         return false;
     }
@@ -367,8 +375,11 @@ void LinkManager::_linkConnected()
 void LinkManager::_communicationError(const QString& title, const QString& error)
 {
     const LinkInterface* const link = qobject_cast<LinkInterface*>(sender());
-    const SharedLinkConfigurationPtr config = link ? link->linkConfiguration() : nullptr;
+    _reportCommunicationError(link ? link->linkConfiguration().get() : nullptr, title, error);
+}
 
+void LinkManager::_reportCommunicationError(const LinkConfiguration* config, const QString& title, const QString& error)
+{
     // Auto-connect links retry on a timer; a popup per failed attempt is just noise. Log only.
     if (config && config->isAutoConnect() && !config->suppressAutoReconnect()) {
         qCDebug(LinkManagerLog) << "Auto-connect link error (will retry):" << title << error;
@@ -724,7 +735,7 @@ void LinkManager::shutdown()
     disconnectAll();
 
     // Wait for all the vehicles to go away to ensure an orderly shutdown and deletion of all objects
-    while (MultiVehicleManager::instance()->vehicles()->count()) {
+    while (_vehicleServices.hasVehicles && _vehicleServices.hasVehicles()) {
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     }
 }
@@ -928,6 +939,7 @@ LogReplayLink* LinkManager::startLogReplay(const QString& logFile)
         return qobject_cast<LogReplayLink*>(sharedConfig->link());
     }
 
+    _removeConfiguration(linkConfig);
     return nullptr;
 }
 

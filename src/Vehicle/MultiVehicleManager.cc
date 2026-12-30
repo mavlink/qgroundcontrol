@@ -161,6 +161,9 @@ void MultiVehicleManager::_deleteVehiclePhase1(Vehicle* vehicle)
 
     _setActiveVehicleAvailable(false);
     _setParameterReadyVehicleAvailable(false);
+    if (_vehicles->count() == 0) {
+        MAVLinkProtocol::instance()->stopLogging();
+    }
     emit vehicleRemoved(vehicle);
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)

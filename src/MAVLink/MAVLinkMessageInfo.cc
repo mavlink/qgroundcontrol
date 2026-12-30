@@ -4,6 +4,7 @@
 
 #include "MAVLinkMessageInfo.h"
 
+#include "MAVLinkEnums.h"
 #include "MAVLinkLib.h"
 
 namespace MAVLinkMessageInfo {
@@ -11,6 +12,12 @@ namespace MAVLinkMessageInfo {
 const mavlink_message_info_t* byId(uint32_t msgId)
 {
     return mavlink_get_message_info_by_id(msgId);
+}
+
+QString commandName(uint16_t command)
+{
+    const char* const name = qgc_mavlink_command_name(command);
+    return name ? QString::fromLatin1(name) : QStringLiteral("MAV_CMD(%1)").arg(command);
 }
 
 }  // namespace MAVLinkMessageInfo

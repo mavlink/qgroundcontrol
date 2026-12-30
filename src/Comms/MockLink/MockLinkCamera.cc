@@ -10,7 +10,6 @@
 
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
-#include "MissionManager/MissionCommandTree.h"
 #include "MockLink.h"
 #include "MonotonicClock.h"
 #include "QGCLoggingCategory.h"
@@ -1075,8 +1074,10 @@ void MockLinkCamera::_sendCommandAck(uint8_t compId, uint16_t command, uint8_t r
         0);  // target_component
     _mockLink->respondWithMavlinkMessage(msg);
 
-    QString commandName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(command));
-    QString logMsg = QStringLiteral("Sent COMMAND_ACK for compId: %1 command: %2 result: %3").arg(compId).arg(commandName).arg(result);
+    if (!MockLinkCameraLog().isDebugEnabled()) {
+        return;
+    }
+    QString logMsg = QStringLiteral("Sent COMMAND_ACK for compId: %1 command: %2 result: %3").arg(compId).arg(MAVLinkMessageInfo::commandName(command)).arg(result);
 
     if (command == MAV_CMD_REQUEST_MESSAGE && requestedMsgId >= 0) {
         const mavlink_message_info_t* info = MAVLinkMessageInfo::byId(static_cast<uint32_t>(requestedMsgId));

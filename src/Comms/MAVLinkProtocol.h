@@ -25,8 +25,6 @@ public:
 
     static MAVLinkProtocol* instance();
 
-    void init();
-
     static QString getName() { return QStringLiteral("MAVLink protocol"); }
 
     quint32 getSystemId() const;
@@ -46,6 +44,8 @@ public:
 
     /// Whether to write telemetry logs. Off until the application turns it on.
     void setTelemetryLoggingEnabled(bool enabled) { _telemetryLoggingEnabled = enabled; }
+    /// Finalize the current telemetry log when the last vehicle disconnects.
+    void stopLogging();
 
 signals:
     void vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType, int vehicleType);
@@ -59,14 +59,10 @@ public slots:
 
     void logSentBytes(const LinkInterface* link, const QByteArray& data);
 
-private slots:
-    void _vehicleCountChanged();
-
 private:
     void _logData(LinkInterface* link, const mavlink_message_t& message);
     bool _closeLogFile();
     void _startLogging();
-    void _stopLogging();
     bool _logFileInProgress() const;
     /// @return true if the log should be saved under the current settings and armed state
     bool _keepLog() const;
@@ -92,7 +88,7 @@ private:
     bool _logStartErrorShown = false;
     bool _logKeepCheckPending = false;  ///< The log has not been checked for saving since it opened
     bool _logPromoteFailed = false;
-    bool _logFinalizePending = false;   ///< A log was opened and not yet saved or deleted by _stopLogging()
+    bool _logFinalizePending = false;   ///< A log was opened and not yet saved or deleted by stopLogging()
     bool _telemetryLoggingEnabled = false;
     bool _logSuspendReplay = false;
     bool _vehicleWasArmed = false;
@@ -103,8 +99,6 @@ private:
     uint64_t _totalReceiveCounter[MAVLINK_COMM_NUM_BUFFERS]{};
     uint64_t _totalLossCounter[MAVLINK_COMM_NUM_BUFFERS]{};
     float _runningLossPercent[MAVLINK_COMM_NUM_BUFFERS]{};
-
-    bool _initialized = false;
 
     /// A log is recorded in the telemetry save directory as "<recording start time>.tlog.inprogress".
     static constexpr const char* _logStartTimeFormat = "yyyy-MM-dd hh-mm-ss";

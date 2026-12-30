@@ -8,7 +8,6 @@
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
-#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(LogReplayLinkLog, "Comms.LogReplayLink")
@@ -42,11 +41,6 @@ void LogReplayWorker::connectToLog()
 {
     if (isConnected()) {
         qCWarning(LogReplayLinkLog) << "Already connected";
-        return;
-    }
-
-    if (MultiVehicleManager::instance()->activeVehicle()) {
-        emit errorOccurred(tr("You must close all connections prior to replaying a log."));
         return;
     }
 

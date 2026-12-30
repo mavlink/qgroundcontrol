@@ -124,7 +124,7 @@ endif()
 # ============================================================================
 
 include(LibraryBoundaryChecks)
-foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents QGCComms)
+foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents QGCComms QGCLinkManager)
     qgc_add_library_consumer(
         ${target}
         SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"

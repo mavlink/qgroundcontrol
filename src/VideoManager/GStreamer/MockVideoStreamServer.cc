@@ -10,9 +10,9 @@
 #pragma pop_macro("signals")
 #endif
 
-#include "GstScoped.h"
 #include "MockVideoStreamServer.h"
 #include "QGCLoggingCategory.h"
+#include "Runtime/GstScoped.h"
 
 QGC_LOGGING_CATEGORY(MockVideoStreamServerLog, "VideoManager.MockVideoStreamServer")
 

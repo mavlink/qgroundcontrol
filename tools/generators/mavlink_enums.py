@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract enum definitions from MAVLink dialect headers and emit:
 
-  1. MAVLinkEnums.h       — C-compatible enum typedefs (unchanged behavior)
+  1. MAVLinkEnums.h       — C-compatible enum typedefs and optional command names
   2. MAVLinkEnumsQml.h    — Q_NAMESPACE + Q_ENUM_NS wrapper for QML exposure
   3. MAVLinkEnumsQml.cc   — anchor TU so AUTOMOC generates the meta-object
 
@@ -100,7 +100,7 @@ def build_enums_header(dialects):
 #pragma once
 
 /// @file MAVLinkEnums.h
-/// @brief MAVLink enum definitions only - no message pack/unpack code.
+/// @brief MAVLink enums and optional command names - no message pack/unpack code.
 ///
 /// AUTO-GENERATED from MAVLink dialect headers during the build.
 /// Do not edit manually. Regenerate via tools/generators/mavlink_enums.py.
@@ -119,6 +119,16 @@ extern "C" {
         if filtered.strip():
             parts.append(f"\n// ---- enums from {name}/{name}.h ----\n")
             parts.append(filtered)
+    if "MAV_CMD" in enum_bodies:
+        body = _without_comments(enum_bodies["MAV_CMD"])
+        parts.append("\n#ifdef MAVLINK_USE_MESSAGE_INFO\n")
+        parts.append(
+            "static inline const char* qgc_mavlink_command_name(unsigned int command)\n{\n"
+        )
+        for name in re.findall(r"\b(MAV_CMD_[A-Z0-9_]+)\s*=", body):
+            if name != "MAV_CMD_ENUM_END":
+                parts.append(f'    if (command == {name}) {{ return "{name}"; }}\n')
+        parts.append("    return 0;\n}\n#endif\n")
     parts.append("""
 #ifdef __cplusplus
 }
@@ -127,9 +137,13 @@ extern "C" {
     return "".join(parts), enum_bodies
 
 
+def _without_comments(body):
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.DOTALL)
+
+
 def enum_base(body, *, qml):
     # mavgen emits literal values. MSVC otherwise truncates enums wider than 32 bits.
-    body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.DOTALL)
+    body = _without_comments(body)
     values = [
         int(value, 0)
         for value in re.findall(r"=\s*(-?(?:0[xX][0-9a-fA-F]+|[0-9]+))\s*(?:,|}|$)", body)

@@ -23,7 +23,6 @@
 #include "AppSettings.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
-#include "MAVLinkProtocol.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -95,7 +94,6 @@ void QmlUITestBase::startUI()
     _ackTimeout.emplace(TestTimeout::mediumMs());
 
     QGCCorePlugin::instance()->init();
-    MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();
 
     // Suppress first-run prompts so they don't block the UI

@@ -7,7 +7,6 @@
 
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
-#include "MissionCommandTree.h"
 #include "MockLink.h"
 #include "QGCLoggingCategory.h"
 
@@ -165,8 +164,7 @@ void MockLinkGimbal::_sendGimbalDeviceInformation()
 
 void MockLinkGimbal::_sendCommandAck(uint16_t command, uint8_t result, uint8_t sourceCompId)
 {
-    QString commandName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(command));
-    qCDebug(MockLinkGimbalLog) << "Sending command ACK -" << QString("%1(%2)").arg(commandName).arg(command) << "result:"
+    qCDebug(MockLinkGimbalLog) << "Sending command ACK -" << QStringLiteral("%1(%2)").arg(MAVLinkMessageInfo::commandName(command)).arg(command) << "result:"
                                << (result == MAV_RESULT_ACCEPTED     ? "ACCEPTED"
                                        : result == MAV_RESULT_DENIED ? "DENIED"
                                                                      : QString::number(result));

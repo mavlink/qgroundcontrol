@@ -38,6 +38,7 @@
 #include "LogManagerSettings.h"
 #include "LogModel.h"
 #include "MAVLinkProtocol.h"
+#include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
@@ -52,6 +53,7 @@
 #include "QGCNetworkHelper.h"
 #include "QGCPalette.h"
 #include "QGCVersionCheck.h"
+#include "QmlObjectListModel.h"
 #include "ScreenToolsController.h"
 #include "SettingsGroup.h"
 #include "SettingsManager.h"
@@ -310,6 +312,11 @@ void QGCApplication::_initSettings()
 void QGCApplication::init()
 {
     _initSettings();
+    LinkManager::instance()->setVehicleServices({
+        .signingKeys = []() -> SigningKeyStore& { return *MAVLinkSigningKeys::instance(); },
+        .hasActiveVehicle = []() { return MultiVehicleManager::instance()->activeVehicle() != nullptr; },
+        .hasVehicles = []() { return !MultiVehicleManager::instance()->vehicles()->isEmpty(); },
+    });
     _initLogging();
     _initADSB();
 
@@ -409,7 +416,6 @@ bool QGCApplication::_initQmlRootWindow()
 {
     QQuickStyle::setStyle("Basic");
     QGCCorePlugin::instance()->init();
-    MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &QGCApplication::_provideImages);
     _qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);

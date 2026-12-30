@@ -79,7 +79,7 @@ endfunction()
 
 foreach(
     _step IN ITEMS QGCCore_autogen/timestamp src/MAVLink/QGCMAVLink_autogen/timestamp src/Comms/QGCComms_autogen/timestamp src/FactSystem/QGCFactSystem_autogen/timestamp
-                   src/Settings/QGCSettings_autogen/timestamp
+                   src/Comms/QGCLinkManager_autogen/timestamp src/Settings/QGCSettings_autogen/timestamp
 )
     _qgc_generates_mavlink(_generates "${_step}")
     if(NOT _generates)
