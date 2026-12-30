@@ -127,6 +127,8 @@ def compute_cpm_fingerprint(root: Path) -> str:
         root / "cmake/modules/CPMPatchCache.cmake",
         # Decides which files the checkouts it fetches hold, without declaring a CPM package.
         root / "cmake/modules/GitSparseCheckout.cmake",
+        # Builds the OpenSSL libraries that the Android cache holds.
+        root / "tools/setup/build_android_openssl.py",
     ]:
         if exact.exists():
             candidates.append(exact)

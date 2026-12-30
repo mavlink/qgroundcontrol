@@ -14,6 +14,7 @@ from ..._helpers import completed
 if TYPE_CHECKING:
     import subprocess
 
+OPENSSL_VERSION = "3.99.0"
 ELF_STUB = b"\x7fELF\x02\x01\x01"
 
 # llvm-readelf 18 (NDK r27) output for --program-headers --dynamic-table --wide, trimmed.
@@ -133,7 +134,16 @@ def tools(monkeypatch: pytest.MonkeyPatch) -> FakeTools:
 
 
 def good_libraries() -> dict[str, str]:
+    openssl = {
+        f"lib/{abi}/{name}": f"{content}OpenSSL {OPENSSL_VERSION} 29 Sep 2026\n"
+        for abi, content in (
+            ("arm64-v8a", readelf_output("libcrypto_3.so")),
+            ("armeabi-v7a", READELF_32.replace("libc++_shared.so", "libc.so")),
+        )
+        for name in ("libcrypto_3.so", "libssl_3.so")
+    }
     return {
+        **openssl,
         "lib/arm64-v8a/libQGroundControl_arm64-v8a.so": readelf_output(
             "libQGroundControl_arm64-v8a.so",
             ("libgstreamer_android.so", "libc++_shared.so", "libEGL.so", "liblog.so", "libc.so"),
@@ -160,6 +170,8 @@ def run(apk: Path, ndk: Path, sdk: Path, *extra: str) -> int:
             "36.0.0",
             "--min-sdk",
             "28",
+            "--openssl-version",
+            OPENSSL_VERSION,
             *extra,
         ]
     )
@@ -192,7 +204,7 @@ def test_passes_a_well_formed_apk(
     summary = gh_summary.read_text()
     assert "### APK check" in summary
     assert "| Result | passed |" in summary
-    assert "| Native libraries | 5 |" in summary
+    assert "| Native libraries | 9 |" in summary
     assert "| zipalign | passed |" in summary
     assert [
         str(sdk / "build-tools/36.0.0/zipalign"),
@@ -293,6 +305,34 @@ def test_requires_the_gstreamer_library_when_the_build_enables_gstreamer(
         assert (
             f"::error title=APK check::lib/{abi}/libgstreamer_android.so is missing" in out
         ) is required
+
+
+@pytest.mark.parametrize(
+    ("packaged", "problem"),
+    [
+        ("OpenSSL 3.1.8 11 Feb 2025", f"libcrypto_3.so is not OpenSSL {OPENSSL_VERSION}"),
+        (None, "libcrypto_3.so is missing"),
+    ],
+)
+def test_fails_an_abi_without_the_pinned_openssl(
+    tmp_path: Path,
+    ndk: Path,
+    sdk: Path,
+    tools: FakeTools,
+    packaged: str | None,
+    problem: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    libraries = good_libraries()
+    del libraries["lib/armeabi-v7a/libcrypto_3.so"]
+    if packaged:
+        libraries["lib/armeabi-v7a/libcrypto_3.so"] = (
+            f"{readelf_output('libcrypto_3.so')}{packaged}\n"
+        )
+    assert run(write_apk(tmp_path / "app.apk", libraries), ndk, sdk) == 1
+    out = capsys.readouterr().out
+    assert f"::error title=APK check::lib/armeabi-v7a/{problem}" in out
+    assert out.count("::error") == 1
 
 
 def test_fails_an_apk_without_native_libraries(

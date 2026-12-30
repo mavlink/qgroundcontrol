@@ -359,7 +359,7 @@ uv run --frozen --project tools python tools/setup/read_config.py --get qt.versi
 | `setup_vscode.py`                         | All                   | Install missing VS Code workspace files                                |
 | `read_config.py`                          | All                   | Read `.github/build-config.json`                                       |
 | `build_gstreamer.py`                      | All                   | [Build GStreamer from source](#building-gstreamer) (optional)          |
-| `build_android_openssl.py`                | Android               | Cross-compile OpenSSL; configure builds only the build type's variant  |
+| `build_android_openssl.py`                | Android               | Cross-compile OpenSSL for one ABI; configure runs it when needed       |
 | `build_clazy.py`                          | Linux                 | Build CI's pinned Clazy (`--prefix .cache/clazy`, then add its `bin/`) |
 | `install_analysis_tools.py`               | Debian 13+/Ubuntu 24+ | Install CI's analysis LLVM, clang-tidy, and Clazy                      |
 | `install_ccache.py`                       | All                   | Install the ccache release pinned in `build-config.json`               |

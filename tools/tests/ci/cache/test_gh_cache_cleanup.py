@@ -428,7 +428,7 @@ def test_storage_pressure_spares_a_pull_requests_newest_check_results() -> None:
 def test_select_prune_victims_never_evicts_protected() -> None:
     caches = [
         _usage("ccache-linux", 6000),
-        _usage("cpm-sources-v4-shared", 1000),
+        _usage("cpm-sources-v5-shared", 1000),
         _usage("cpm-sources-v3-shared", 1000),
         _usage("avd-Linux", 3000),
     ]
