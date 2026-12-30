@@ -7,9 +7,7 @@
 
 class MissionCommandTree;
 class MissionCommandUIInfo;
-#ifdef QGC_UNITTEST_BUILD
 class MissionCommandTreeTest;
-#endif
 
 /// \brief UI Information associated with a mission command (MAV_CMD) parameter
 ///
@@ -230,7 +228,5 @@ private:
     static constexpr const char* _advancedCategory = "Advanced";
 
     friend class MissionCommandTree;
-#ifdef QGC_UNITTEST_BUILD
     friend class MissionCommandTreeTest;
-#endif
 };

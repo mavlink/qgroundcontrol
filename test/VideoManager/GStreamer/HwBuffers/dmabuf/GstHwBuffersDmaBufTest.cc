@@ -86,6 +86,28 @@ enum class ImportedBetween
 #if defined(QGC_HAS_GST_DMABUF_VULKAN_IMPORT)
 namespace {
 
+std::optional<GstQtDmaBufImport::ImportOutcome> importPlaneForTest(const GstDmaBufVulkan::DeviceFns& fns, const GstQtDmaBufImport::Plane& plane)
+{
+    GstDmaBufVulkan::OwnedPlanes owned;
+    owned.fns = fns;
+    const std::optional<GstQtDmaBufImport::ImportOutcome> failure =
+        importPlane(fns, VK_NULL_HANDLE, VK_NULL_HANDLE, plane, VK_FORMAT_R8_UNORM, QSize(64, 64), owned.images[0], owned.memories[0]);
+    destroyPlanes(owned);
+    return failure;
+}
+
+std::function<void()> deferredReleaseForTest(QRhi& rhi, const GstDmaBufVulkan::DeviceFns& fns, GstBuffer* buffer)
+{
+    GstDmaBufVulkan::OwnedPlanes owned;
+    // Any non-null handles: only @p fns is given them.
+    owned.dev = VkDevice(quintptr(1));
+    owned.images[0] = VkImage(quintptr(1));
+    owned.memories[0] = VkDeviceMemory(quintptr(1));
+    owned.buffer = gst_buffer_ref(buffer);
+    owned.fns = fns;
+    return deferredRelease(rhi, VK_NULL_HANDLE, owned);
+}
+
 /// What stands in for a Vulkan device where the import's bookkeeping is tested without one: it creates images unless
 /// told to refuse them, its fences signal once the test lets the GPU be done, and it counts what is destroyed.
 struct StandInVulkanDevice
@@ -403,7 +425,7 @@ void GstHwBuffersDmaBufTest::_testDmaDrmModifierPolicy()
     QFETCH(bool, importable);
 
     // Qt imports each plane as its own EGLImage: compression and auxiliary (CCS/DCC) planes can't survive that.
-    QCOMPARE(GstHw::dmaDrmModifierImportableForTest(modifier), importable);
+    QCOMPARE(GstHw::dmaDrmModifierImportable(modifier), importable);
 }
 
 void GstHwBuffersDmaBufTest::_testDmaBufImportsEveryPlaneOfOfferedFormats()
@@ -842,16 +864,16 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanFdDupFailureIsNotARefusal()
     s_standInVulkanDevice.restart();
     s_standInVulkanDevice.refusesImages = true;
     expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg, QRegularExpression(QStringLiteral("vkCreateImage failed")));
-    QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::Rejected);
+    QVERIFY(importPlaneForTest(fns, plane) == ImportOutcome::Rejected);
     verifyExpectedLogMessage();
 
     // Warned about once, with the errno, until the scene graph is recreated.
     GstDmaBufVideoBuffer::resetCachedState();
     s_standInVulkanDevice.restart();
     expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBufVulkan", QtWarningMsg, QRegularExpression(QStringLiteral("dma-buf fd failed: errno %1 ").arg(EBADF)));
-    QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
+    QVERIFY(importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
     verifyExpectedLogMessage();
-    QVERIFY(GstDmaBufVulkan::importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
+    QVERIFY(importPlaneForTest(fns, plane) == ImportOutcome::FdDupFailed);
 
     // And counted apart from the imports a driver refused.
     GstVideoInfo info;
@@ -888,7 +910,7 @@ void GstHwBuffersDmaBufTest::_testDmaBufVulkanRetiredBufferNeedsNoLaterFrame()
     const auto bufferRefs = [buffer] { return GST_MINI_OBJECT_REFCOUNT_VALUE(buffer); };
 
     // Qt destroys a frame's bundle while the GPU still samples its images: the decoder must not get the buffer yet.
-    GstDmaBufVulkan::deferredReleaseForTest(*rhi, standInVulkanDeviceFns(), buffer)();
+    deferredReleaseForTest(*rhi, standInVulkanDeviceFns(), buffer)();
     QCOMPARE(bufferRefs(), 2);
 
     if (rhiDestroyedFirst) {

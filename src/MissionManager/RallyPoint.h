@@ -116,7 +116,5 @@ private:
     static constexpr const char* _latitudeFactName = "Latitude";
     static constexpr const char* _altitudeFactName = "Altitude";
 
-#ifdef QGC_UNITTEST_BUILD
     friend class RallyPointTest;
-#endif
 };

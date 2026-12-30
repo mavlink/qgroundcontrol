@@ -81,15 +81,6 @@ void SurfacePatchModel::_scheduleStatsChanged()
     });
 }
 
-#ifdef QGC_UNITTEST_BUILD
-void SurfacePatchModel::drainUpdates()
-{
-    if (_surfaceModel) {
-        _surfaceModel->drainUpdates();
-    }
-}
-#endif
-
 void SurfacePatchModel::setTerrain(bool terrain)
 {
     if (terrain == _terrain) {

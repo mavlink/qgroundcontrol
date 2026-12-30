@@ -192,9 +192,6 @@ bool JoystickSDL::_isKnownRCTransmitter(quint16 vendorId, quint16 productId)
         {0x1209, 0x4F54},  // OpenTX/EdgeTX radios (RadioMaster TX12/TX16S/Zorro/Pocket/Boxer, ...)
         {0x0483, 0x5710},  // FrSky Taranis in joystick mode
         {0x2E3C, 0x5750},  // RadioMaster AX12 (reports as "FLYSHARK Composite VCP and Joystick")
-#ifdef QGC_UNITTEST_BUILD
-        {0x0F0F, 0x0F0F},  // Reserved for unit tests, not a real device
-#endif
     };
 
     for (const VidPid& entry : kKnownRCTransmitters) {

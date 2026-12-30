@@ -35,21 +35,6 @@ PlanMasterController::PlanMasterController(QObject* parent)
     _commonInit();
 }
 
-#ifdef QGC_UNITTEST_BUILD
-PlanMasterController::PlanMasterController(MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent)
-    : QObject(parent)
-    , _multiVehicleMgr(MultiVehicleManager::instance())
-    , _controllerVehicle(new Vehicle(firmwareType, vehicleType))
-    , _managerVehicle(_controllerVehicle)
-    , _missionController(this)
-    , _geoFenceController(this)
-    , _rallyPointController(this)
-    , _useOfflineEditingSettings(false)
-{
-    _commonInit();
-}
-#endif
-
 void PlanMasterController::_commonInit(void)
 {
     const auto dirtyChanged = [this](bool dirty, SyncSequence component) {

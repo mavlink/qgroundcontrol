@@ -1,6 +1,7 @@
 target_sources(
     QGCUnitTests
     PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/ApplicationTestHooks.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/CannedNetwork.h
         ${CMAKE_CURRENT_SOURCE_DIR}/CoordFixtures.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/CoordFixtures.h

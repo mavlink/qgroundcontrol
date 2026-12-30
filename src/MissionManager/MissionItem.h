@@ -13,9 +13,7 @@
 class SurveyComplexItem;
 class SimpleMissionItem;
 class MissionController;
-#ifdef QGC_UNITTEST_BUILD
 class MissionItemTest;
-#endif
 
 // Represents a Mavlink mission command.
 class MissionItem : public QObject
@@ -128,7 +126,5 @@ private:
     friend class SurveyComplexItem;
     friend class SimpleMissionItem;
     friend class MissionController;
-#ifdef QGC_UNITTEST_BUILD
     friend class MissionItemTest;
-#endif
 };

@@ -171,7 +171,6 @@ public:
 
     static double flightMapHeading() { return _heading; }
 
-#ifdef QGC_UNITTEST_BUILD
     static void setFlightMapViewForTest(const QGeoCoordinate& position, double zoom)
     {
         _coord = position;
@@ -179,7 +178,6 @@ public:
     }
 
     static void setFlightMapHeadingForTest(double heading) { _heading = heading; }
-#endif
 
     qreal zOrderTopMost() { return 1000; }
     qreal zOrderWidgets() { return 100; }

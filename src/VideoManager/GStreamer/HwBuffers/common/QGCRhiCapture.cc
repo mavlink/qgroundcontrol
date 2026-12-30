@@ -173,12 +173,10 @@ DeviceSnapshot& deviceSnapshot() noexcept
     return s_snapshot;
 }
 
-#ifdef QGC_UNITTEST_BUILD
 void publishDeviceSnapshotForTest(QRhi* rhi)
 {
     populateSnapshot(rhi);
 }
-#endif
 
 void* qtEglDisplay()
 {
@@ -252,12 +250,10 @@ void connectWindow(QQuickWindow* window)
     }
 }
 
-#ifdef QGC_UNITTEST_BUILD
 void connectQRhiWindowForTest(QQuickWindow* window)
 {
     connectWindow(window);
     s_rhiSceneGraph.store(true, std::memory_order_release);
 }
-#endif
 
 }  // namespace QGCRhiCapture

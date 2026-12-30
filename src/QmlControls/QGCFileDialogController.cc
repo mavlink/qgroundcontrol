@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <QtConcurrent/QtConcurrentRun>
@@ -26,45 +27,15 @@ static bool isShapefile(const QString& fileName)
     return QFileInfo(fileName).suffix().compare(QStringLiteral("shp"), Qt::CaseInsensitive) == 0;
 }
 
-#ifdef QGC_UNITTEST_BUILD
-static bool s_testHookArmed = false;
-static QString s_testNextFile;
-
 bool QGCFileDialogController::testHookArmed()
 {
-    return s_testHookArmed;
+    return _nextFile.has_value();
 }
 
 QString QGCFileDialogController::takeTestNextFile()
 {
-    s_testHookArmed = false;
-    const QString file = s_testNextFile;
-    s_testNextFile.clear();
-    return file;
+    return std::exchange(_nextFile, std::nullopt).value_or(QString());
 }
-
-void QGCFileDialogController::setTestNextFileForAccept(const QString& file)
-{
-    s_testHookArmed = true;
-    s_testNextFile = file;
-}
-
-void QGCFileDialogController::setTestRejectNext()
-{
-    s_testHookArmed = true;
-    s_testNextFile.clear();
-}
-#else
-bool QGCFileDialogController::testHookArmed()
-{
-    return false;
-}
-
-QString QGCFileDialogController::takeTestNextFile()
-{
-    return QString();
-}
-#endif
 
 QGCFileDialogController::QGCFileDialogController(QObject* parent)
     : QObject(parent)

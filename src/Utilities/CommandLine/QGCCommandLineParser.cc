@@ -32,7 +32,6 @@ constexpr QLatin1StringView kOptFakeMobile = QLatin1StringView("fake-mobile");
 constexpr QLatin1StringView kOptAllowMultiple = QLatin1StringView("allow-multiple");
 #endif
 
-#ifdef QGC_UNITTEST_BUILD
 // --- Test options ---
 constexpr QLatin1StringView kOptUnittest = QLatin1StringView("unittest");
 constexpr QLatin1StringView kOptUnittestStress = QLatin1StringView("unittest-stress");
@@ -41,7 +40,6 @@ constexpr QLatin1StringView kOptUnittestShard = QLatin1StringView("unittest-shar
 constexpr QLatin1StringView kOptUnittestLabel = QLatin1StringView("label");
 constexpr QLatin1StringView kOptListTests = QLatin1StringView("list-tests");
 constexpr QLatin1StringView kOptOnscreen = QLatin1StringView("onscreen");
-#endif
 
 #ifdef Q_OS_WIN
 // --- Windows-only options ---
@@ -64,11 +62,7 @@ constexpr QLatin1StringView kOptSwrast = QLatin1StringView("swrast");
 /// and handles special cases like --unittest without a value. In a build with GStreamer it
 /// leaves out GStreamer's own options (--gst-...), which gst_init_check() reads from the
 /// application's arguments.
-#ifdef QGC_UNITTEST_BUILD
 QStringList normalizeArgs(const QStringList& args)
-#else
-static QStringList normalizeArgs(const QStringList& args)
-#endif
 {
     QStringList out;
     out.reserve(args.size() + 4);
@@ -81,7 +75,6 @@ static QStringList normalizeArgs(const QStringList& args)
             continue;
         }
 #endif
-#ifdef QGC_UNITTEST_BUILD
         if (arg == QLatin1String("--unittest")) {
             const bool valueFollows = ((i + 1) < args.size()) && !args.at(i + 1).startsWith(QLatin1Char('-'));
             out << arg;
@@ -90,7 +83,6 @@ static QStringList normalizeArgs(const QStringList& args)
             }
             continue;
         }
-#endif
 
         // Convert --option:value to --option value
         if (arg.startsWith(QLatin1String("--")) && arg.contains(QLatin1Char(':'))) {
@@ -100,12 +92,9 @@ static QStringList normalizeArgs(const QStringList& args)
             out << opt;
             if (!val.isEmpty()) {
                 out << val;
-            }
-#ifdef QGC_UNITTEST_BUILD
-            else if (opt == QLatin1String("--unittest")) {
+            } else if (opt == QLatin1String("--unittest")) {
                 out << QString();
             }
-#endif
         } else {
             out << arg;
         }
@@ -169,8 +158,7 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
     const QCommandLineOption simpleBootOpt(QString(kOptSimpleBoot), QCoreApplication::translate("main", "Initialize subsystems and exit."));
     addProgramOption(simpleBootOpt, Program::Application);
 
-#ifdef QGC_UNITTEST_BUILD
-    // --- Test options (only in test builds) ---
+    // --- Test runner options ---
     const QCommandLineOption unittestOpt(QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests: all, or one suite, suite::function or suite::function:row."),
                                          QCoreApplication::translate("main", "test"));
     addProgramOption(unittestOpt, Program::UnitTests);
@@ -197,7 +185,6 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
 
     const QCommandLineOption onscreenOpt(QString(kOptOnscreen), QCoreApplication::translate("main", "Show test windows on screen instead of running offscreen."));
     addProgramOption(onscreenOpt, Program::UnitTests);
-#endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     // --- Desktop-only options ---
@@ -229,21 +216,6 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
 
     // Check for platform-specific option errors on wrong platform
     if (!out.unknownOptions.isEmpty()) {
-        // Check for test options in non-test build
-        if (out.unknownOptions.contains(QLatin1String("unittest")) || out.unknownOptions.contains(QLatin1String("unittest-stress")) ||
-            out.unknownOptions.contains(QLatin1String("unittest-output")) || out.unknownOptions.contains(QLatin1String("unittest-shard")) ||
-            out.unknownOptions.contains(QLatin1String("list-tests"))) {
-#ifndef QGC_UNITTEST_BUILD
-            out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString = QCoreApplication::translate(
-                "main",
-                "--unittest/--unittest-stress/--unittest-output/--unittest-shard/"
-                "--list-tests options are only available in unittest builds.");
-            qCWarning(QGCCommandLineParserLog) << out.errorString.value();
-            return out;
-#endif
-        }
-
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
         // Mobile platforms don't support desktop options
         if (out.unknownOptions.contains(QLatin1String("fake-mobile")) || out.unknownOptions.contains(QLatin1String("allow-multiple"))) {
@@ -326,7 +298,6 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
     out.logOutput = parser.isSet(logOutputOpt);
     out.simpleBootTest = parser.isSet(simpleBootOpt);
 
-#ifdef QGC_UNITTEST_BUILD
     // --- Parse test options ---
     if (parser.isSet(unittestOpt)) {
         out.runningUnitTests = true;
@@ -396,7 +367,6 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
     }
 
     out.onscreen = parser.isSet(onscreenOpt);
-#endif
 
     // --- Parse desktop options ---
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
@@ -428,9 +398,6 @@ CommandLineParseResult parseCommandLine(const QStringList& arguments, Program pr
 
 CommandLineParseResult parse(int argc, char* argv[], Program program)
 {
-#ifdef QGC_UNITTEST_BUILD
-    overrideCommandLine(argc, argv);
-#endif
     const QCoreApplication app(argc, argv);
     return parseCommandLine(program);
 }
@@ -454,14 +421,12 @@ std::optional<int> handleParseResult(const CommandLineParseResult& result)
 
 AppMode determineAppMode(const CommandLineParseResult& args)
 {
-#ifdef QGC_UNITTEST_BUILD
     if (args.listTests) {
         return AppMode::ListTests;
     }
     if (args.runningUnitTests) {
         return AppMode::Test;
     }
-#endif
     if (args.simpleBootTest) {
         return AppMode::BootTest;
     }
@@ -493,24 +458,5 @@ std::optional<std::pair<uint, uint>> parseUnitTestShard(const QString& value)
     }
     return std::make_pair(index, count);
 }
-
-#ifdef QGC_UNITTEST_BUILD
-void overrideCommandLine(int& argc, char**& argv)
-{
-    constexpr bool enabled = false;  // Set to true to enable
-    if constexpr (!enabled) {
-        return;
-    }
-
-    static char arg0[256];
-    static char arg1[] = "--unittest:FTPManagerTest";
-    static char arg2[] = "--logging:Vehicle.FTPManager";
-    static char* newArgv[] = {arg0, arg1, arg2, nullptr};
-
-    qstrncpy(arg0, argv[0], sizeof(arg0));
-    argc = 3;
-    argv = newArgv;
-}
-#endif
 
 }  // namespace QGCCommandLineParser

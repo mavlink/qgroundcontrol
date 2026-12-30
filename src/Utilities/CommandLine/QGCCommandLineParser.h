@@ -17,8 +17,7 @@ enum class Program
 /// @brief Result of parsing command-line arguments
 ///
 /// Contains all parsed options and status information.
-/// All fields are always present for ABI stability, but test-related
-/// command-line options are only available in QGC_UNITTEST_BUILD.
+/// Both programs recognize the same options so they can direct users to the right executable.
 struct CommandLineParseResult
 {
     enum class Status
@@ -46,7 +45,7 @@ struct CommandLineParseResult
     bool logOutput = false;
     bool simpleBootTest = false;
 
-    // --- Test options (command-line parsing only in QGC_UNITTEST_BUILD) ---
+    // --- Test runner options ---
     bool runningUnitTests = false;
     QStringList unitTests;
     bool stressUnitTests = false;
@@ -93,10 +92,8 @@ enum class AppMode
 {
     Gui,       ///< Normal GUI application
     BootTest,  ///< Initialize and exit (for CI validation)
-#ifdef QGC_UNITTEST_BUILD
     Test,      ///< Run unit tests
     ListTests  ///< List available tests and exit
-#endif
 };
 
 /// @brief Determine the application mode from parsed arguments
@@ -112,15 +109,6 @@ std::optional<quint32> parseSystemId(const QString& value);
 /// @return The 1-based shard index and shard count, or std::nullopt unless 1 <= index <= count
 std::optional<std::pair<uint, uint>> parseUnitTestShard(const QString& value);
 
-#ifdef QGC_UNITTEST_BUILD
 QStringList normalizeArgs(const QStringList& args);
-
-/// @brief Developer helper: Override argc/argv for debugging specific tests.
-///
-/// To use: set enabled=true in the implementation, modify the arguments,
-/// and rebuild. This allows quick iteration on specific tests without
-/// typing the full command line.
-void overrideCommandLine(int& argc, char**& argv);
-#endif
 
 }  // namespace QGCCommandLineParser

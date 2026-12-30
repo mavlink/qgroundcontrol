@@ -77,30 +77,20 @@ void QGCCommandLineParserTest::_testDetermineAppMode_BootTest()
 
 void QGCCommandLineParserTest::_testDetermineAppMode_Test()
 {
-#ifdef QGC_UNITTEST_BUILD
-    // In the unit-test build both Test and ListTests short-circuit ahead of
-    // simpleBootTest, so set simpleBootTest too to prove precedence.
     CommandLineParseResult result;
     result.runningUnitTests = true;
     result.simpleBootTest = true;
     QCOMPARE(QGCCommandLineParser::determineAppMode(result), AppMode::Test);
-#else
-    QSKIP("Test mode only exists in QGC_UNITTEST_BUILD");
-#endif
 }
 
 void QGCCommandLineParserTest::_testDetermineAppMode_ListTests()
 {
-#ifdef QGC_UNITTEST_BUILD
     // listTests must win over both runningUnitTests and simpleBootTest.
     CommandLineParseResult result;
     result.listTests = true;
     result.runningUnitTests = true;
     result.simpleBootTest = true;
     QCOMPARE(QGCCommandLineParser::determineAppMode(result), AppMode::ListTests);
-#else
-    QSKIP("ListTests mode only exists in QGC_UNITTEST_BUILD");
-#endif
 }
 
 void QGCCommandLineParserTest::_testHandleParseResult_OkReturnsNullopt()

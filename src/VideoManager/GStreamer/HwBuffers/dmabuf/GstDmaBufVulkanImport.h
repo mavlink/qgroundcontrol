@@ -83,14 +83,22 @@ struct DeviceFns
     }
 };
 
-#ifdef QGC_UNITTEST_BUILD
-/// Imports @p plane as importTextures() does each plane of a frame, on a device that is @p fns alone, and destroys
-/// what it created. Why the import failed; nothing when it didn't.
-std::optional<GstQtDmaBufImport::ImportOutcome> importPlaneForTest(const DeviceFns& fns, const GstQtDmaBufImport::Plane& plane);
-/// The release callback importTextures() gives a frame's textures, for textures whose one image and its memory are on
-/// a device that is @p fns alone and of @p rhi, and which hold a new reference to @p buffer.
-std::function<void()> deferredReleaseForTest(QRhi& rhi, const DeviceFns& fns, GstBuffer* buffer);
-#endif
+/// The images of one frame and their memory, owned by the frame's GstVulkanOwnedFrameTextures, and the buffer they
+/// sample.
+struct OwnedPlanes
+{
+    VkDevice dev = VK_NULL_HANDLE;
+    std::array<VkImage, GstHw::kMaxPlanes> images{};
+    std::array<VkDeviceMemory, GstHw::kMaxPlanes> memories{};
+    /// Referenced until the GPU is done with the images, so the decoder can't write the next frame into it meanwhile.
+    GstBuffer* buffer = nullptr;
+    DeviceFns fns;
+};
+
+void destroyPlanes(const OwnedPlanes& owned);
+std::function<void()> deferredRelease(QRhi& rhi, VkQueue queue, const OwnedPlanes& owned);
+std::optional<GstQtDmaBufImport::ImportOutcome> importPlane(const DeviceFns& fns, VkDevice dev, VkPhysicalDevice physicalDevice, const GstQtDmaBufImport::Plane& plane,
+                                                            VkFormat format, QSize size, VkImage& image, VkDeviceMemory& memory);
 
 }  // namespace GstDmaBufVulkan
 

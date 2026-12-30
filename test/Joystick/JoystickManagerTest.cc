@@ -243,11 +243,9 @@ void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest()
 void JoystickManagerTest::_rawJoystickModeUncheckListedDeviceTest()
 {
     JoystickManager* manager = JoystickManager::instance();
-    // The reserved VID:PID shares a synthesized-mapping name across the whole process (see
-    // kVirtualRCRadioName in MockJoystick.h)
     const QString name = kVirtualRCRadioName;
 
-    QVERIFY(_createGamepad(name, 0x0F0F, 0x0F0F) >= 0);
+    QVERIFY(_createGamepad(name, kVirtualRCRadioVendor, kVirtualRCRadioProduct) >= 0);
     QVERIFY(_waitForJoystickNames(manager, {name}));
 
     auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
@@ -272,7 +270,7 @@ void JoystickManagerTest::_rawJoystickModeFlapCoalescesTest()
     JoystickManager* manager = JoystickManager::instance();
     const QString name = kVirtualRCRadioName;
 
-    QVERIFY(_createGamepad(name, 0x0F0F, 0x0F0F) >= 0);
+    QVERIFY(_createGamepad(name, kVirtualRCRadioVendor, kVirtualRCRadioProduct) >= 0);
     QVERIFY(_waitForJoystickNames(manager, {name}));
 
     auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));

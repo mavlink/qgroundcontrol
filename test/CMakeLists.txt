@@ -59,8 +59,7 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/Portable
 )
 
-# QGC_UNITTEST_BUILD is defined directory-wide from the root CMakeLists.txt when
-# QGC_BUILD_TESTING is enabled, covering this target and all src/ targets.
+target_compile_definitions(QGCUnitTests PRIVATE QGC_UNITTEST_BUILD)
 
 # ----------------------------------------------------------------------------
 # CTest Integration (CTest included in root CMakeLists.txt)

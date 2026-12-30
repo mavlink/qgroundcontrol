@@ -72,10 +72,8 @@ class Joystick : public QThread
 
     friend class JoystickManager;
     friend class JoystickConfigController;
-#ifdef QGC_UNITTEST_BUILD
     friend class JoystickTest;
     friend class VehicleReadinessPX4Test;
-#endif
 
 public:
     // clang-format off

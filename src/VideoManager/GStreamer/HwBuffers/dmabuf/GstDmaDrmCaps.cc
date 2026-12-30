@@ -21,11 +21,9 @@ QGC_LOGGING_CATEGORY(GstDmaDrmCapsLog, "Video.GStreamer.HwBuffers.GstDmaDrmCaps"
 
 namespace GstHw {
 
-namespace {
-
 // Qt's importer binds one EGLImage per format plane, so compressed layouts and those with auxiliary planes (CCS, DCC,
 // AFBC, UBWC) can't be imported. Plain vendor tilings can: the modifier goes with each plane.
-bool modifierImportable(guint64 modifier) noexcept
+bool dmaDrmModifierImportable(guint64 modifier) noexcept
 {
     const guint64 code = modifier & 0x00ffffffffffffffULL;
     switch (modifier >> 56) {
@@ -42,6 +40,8 @@ bool modifierImportable(guint64 modifier) noexcept
         return modifier != DRM_FORMAT_MOD_INVALID;
     }
 }
+
+namespace {
 
 // The DRM fourcc the importer samples plane @p plane of a @p pixelFormat frame through; 0 when it imports no such
 // plane.
@@ -164,7 +164,7 @@ std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, Qt
         }
         const guint planes = GST_VIDEO_FORMAT_INFO_N_PLANES(gst_video_format_get_info(format));
         for (const EGLuint64KHR mod : modifiers.all(fourcc)) {
-            bool importable = modifierImportable(mod);
+            bool importable = dmaDrmModifierImportable(mod);
             for (guint plane = 0; importable && (plane < planes); ++plane) {
                 const guint32 planeFourcc = planeImportFourcc(pixelFormatOf(format), plane);
                 importable = (planeFourcc != 0) && std::ranges::any_of(modifiers.sampleable(planeFourcc), [mod](EGLuint64KHR m) { return m == mod; });
@@ -200,7 +200,7 @@ std::string buildVulkanDmaDrmCaps([[maybe_unused]] std::span<const GstVideoForma
         // The modifiers the first plane imports with, kept when every other plane imports with them too.
         const QVideoFrameFormat::PixelFormat pixelFormat = pixelFormatOf(format);
         for (const quint64 modifier : GstDmaBufVulkan::importableModifiers(planeImportFourcc(pixelFormat, 0))) {
-            bool importable = modifierImportable(modifier);
+            bool importable = dmaDrmModifierImportable(modifier);
             for (guint plane = 1; importable && (plane < planes); ++plane) {
                 const std::vector<quint64> planeModifiers = GstDmaBufVulkan::importableModifiers(planeImportFourcc(pixelFormat, plane));
                 importable = std::ranges::find(planeModifiers, modifier) != planeModifiers.end();
@@ -216,13 +216,6 @@ std::string buildVulkanDmaDrmCaps([[maybe_unused]] std::span<const GstVideoForma
     }
     return "video/x-raw(memory:DMABuf), format=DMA_DRM, drm-format={ " + entries + " }; ";
 }
-
-#ifdef QGC_UNITTEST_BUILD
-bool dmaDrmModifierImportableForTest(guint64 modifier) noexcept
-{
-    return modifierImportable(modifier);
-}
-#endif
 
 }  // namespace GstHw
 

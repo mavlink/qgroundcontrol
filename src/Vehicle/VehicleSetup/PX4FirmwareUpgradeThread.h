@@ -20,9 +20,7 @@ class QTimer;
 class PX4FirmwareUpgradeThreadWorker : public QObject
 {
     Q_OBJECT
-#ifdef QGC_UNITTEST_BUILD
     friend class FirmwareUpgradeControllerTest;  // Unit test
-#endif
 
 public:
     PX4FirmwareUpgradeThreadWorker(PX4FirmwareUpgradeThreadController* controller);
@@ -86,9 +84,7 @@ private:
 class PX4FirmwareUpgradeThreadController : public QObject
 {
     Q_OBJECT
-#ifdef QGC_UNITTEST_BUILD
     friend class FirmwareUpgradeControllerTest;  // Unit test
-#endif
 
 public:
     PX4FirmwareUpgradeThreadController(QObject* parent = nullptr);

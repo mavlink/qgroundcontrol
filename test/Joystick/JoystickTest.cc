@@ -943,17 +943,10 @@ void JoystickTest::_renamedButtonActionConvertedTest()
 // Raw Joystick Mode Tests (#11017)
 //-----------------------------------------------------------------------------
 
-// Tests using the reserved RC transmitter test VID:PID: SDL registers the synthesized
-// gamepad mapping under the CRC-masked GUID (bus + VID:PID) and reports the mapping's name for any
-// later device with the same ids, so these tests must agree on one name (kVirtualRCRadioName,
-// shared through MockJoystick.h with every suite in the process)
-
-// A device with a known RC transmitter VID:PID defaults to the raw joystick path even though
-// SDL reports it as a gamepad. Uses the reserved test VID:PID so the test never couples to
-// real hardware that may be attached.
+// A known RC transmitter defaults to raw joystick mode even when SDL reports a gamepad.
 void JoystickTest::_rcTransmitterForcedRawModeTest()
 {
-    JoystickSDL* js = _createVirtualGamepad(kVirtualRCRadioName, 0x0F0F, 0x0F0F);
+    JoystickSDL* js = _createVirtualGamepad(kVirtualRCRadioName, kVirtualRCRadioVendor, kVirtualRCRadioProduct);
     QVERIFY(js);
     QVERIFY(js->gamepadMappingAvailable());
     QVERIFY(js->rawJoystickMode());
@@ -1032,7 +1025,7 @@ void JoystickTest::_rawJoystickStoredStateKeepsGamepadModeTest()
         }
     }
 
-    JoystickSDL* js = _createVirtualGamepad(name, 0x0F0F, 0x0F0F);
+    JoystickSDL* js = _createVirtualGamepad(name, kVirtualRCRadioVendor, kVirtualRCRadioProduct);
     QVERIFY(js);
     QCOMPARE(js->name(), name);
     QVERIFY(js->gamepadMappingAvailable());

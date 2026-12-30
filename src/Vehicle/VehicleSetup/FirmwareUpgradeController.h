@@ -22,10 +22,8 @@ class FirmwareUpgradeController : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-#ifdef QGC_UNITTEST_BUILD
     friend class FirmwareUpgradeControllerTest;  // Unit test
     friend class FirmwareUpgradeUITest;          // Unit test
-#endif
 public:
     typedef enum
     {

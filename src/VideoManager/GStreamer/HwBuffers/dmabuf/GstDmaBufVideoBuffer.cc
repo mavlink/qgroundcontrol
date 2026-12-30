@@ -308,19 +308,15 @@ void waitForProducer(EGLDisplay eglDpy, GstBuffer* buffer)
 // Bounded so a GPU that hangs can't keep a decoder's buffer for good.
 constexpr int kGpuReadsTimeoutMs = 1000;
 
-#ifdef QGC_UNITTEST_BUILD
 std::atomic<int> s_gpuFenceForTest{-1};
-#endif
 
 /// A sync file that signals once the GPU has run everything the context current on this thread has issued so far; -1
 /// when none is current or EGL can't export its fences (EGL_ANDROID_native_fence_sync).
 int exportGpuFence(EGLDisplay eglDpy)
 {
-#ifdef QGC_UNITTEST_BUILD
     if (const int fd = s_gpuFenceForTest.load(std::memory_order_relaxed); fd >= 0) {
         return ::dup(fd);
     }
-#endif
     QOpenGLContext* const context = QOpenGLContext::currentContext();
     if (!context || !GstEglHelpers::displaySupportsExtension(eglDpy, kNativeFenceExt)) {
         return -1;
@@ -509,7 +505,6 @@ constinit const HwPathDescriptor GstHwPaths::kDmaBuf = {
         },
 };
 
-#ifdef QGC_UNITTEST_BUILD
 void GstDmaBufVideoBuffer::recordImportFailureForTest(const GstHw::DmaBufLayout& layout)
 {
     noteLayoutImportOutcome(layout, /*tiled=*/false, ImportOutcome::Unrecoverable);
@@ -529,7 +524,6 @@ void GstDmaBufVideoBuffer::setGpuFenceForTest(int fd)
 {
     s_gpuFenceForTest.store(fd, std::memory_order_relaxed);
 }
-#endif
 
 bool GstDmaBufVideoBuffer::validatePlaneHandles() const
 {

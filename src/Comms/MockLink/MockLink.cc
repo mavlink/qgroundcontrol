@@ -3313,11 +3313,9 @@ void MockLink::_handleLogRequestData(const mavlink_message_t& msg)
             _logDownloadSize = static_cast<uint32_t>(logFiles[request.id].size);
         }
     } else {
-#ifdef QGC_UNITTEST_BUILD
         if (_logDownloadFilename.isEmpty()) {
             _logDownloadFilename = _createRandomFile(_logDownloadFileSize);
         }
-#endif
         if (request.id != _logDownloadLogId) {
             qCWarning(MockLinkLog) << "_handleLogRequestData id must be" << _logDownloadLogId;
             return;
