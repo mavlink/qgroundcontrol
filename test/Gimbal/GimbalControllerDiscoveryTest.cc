@@ -158,7 +158,8 @@ void GimbalControllerDiscoveryTest::_testActiveGimbalFollowsCurrentCamera()
     gimbalController()->sendPitchBodyYaw(-30.0f, 0.0f, false);
     const int ratesSent = mockGimbal()->lastSetAttitudeCommand().count;
     cameraManager->setCurrentCamera(secondCamera);
-    QVERIFY(!QTest::qWaitFor([this, ratesSent] { return mockGimbal()->lastSetAttitudeCommand().count > ratesSent; }, 5 * GimbalController::kTestRateResendIntervalMs));
+    QVERIFY(!QTest::qWaitFor(
+        [this, ratesSent] { return mockGimbal()->lastSetAttitudeCommand().count > ratesSent; }, static_cast<int>(5 * GimbalController::timings.rateResend.count())));
 
     // A gimbal without a camera is left to the user to select.
     _announceGimbal(MAV_COMP_ID_GIMBAL3);
@@ -341,7 +342,7 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
     elapsed.start();
     while (!activeGimbal() && (elapsed.elapsed() < TestTimeout::longMs())) {
         mockGimbal()->sendGimbalDeviceAttitudeStatusNow();
-        (void) QTest::qWaitFor([this]() { return activeGimbal() != nullptr; }, 2 * GimbalController::kTestStatusRequestSpacingMs);
+        (void) QTest::qWaitFor([this]() { return activeGimbal() != nullptr; }, static_cast<int>(2 * GimbalController::timings.statusRequestSpacing.count()));
     }
     QVERIFY(activeGimbal());
 

@@ -294,7 +294,6 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     for (int index = 0; index < 3; ++index) {
         const quint64 timestamp = 1700000000000000ULL + index * 1000000ULL;
         mavlink_message_t heartbeat{};
-        // A generic heartbeat avoids the mock vehicle's test connect sequence.
         mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &heartbeat, MAV_TYPE_GENERIC, MAV_AUTOPILOT_PX4, 0, 0, MAV_STATE_ACTIVE);
         append(timestamp, heartbeat);
         mavlink_message_t position{};

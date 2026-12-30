@@ -80,11 +80,14 @@ public:
     static constexpr auto kAckTimeout = std::chrono::milliseconds(1200);
     static constexpr auto kResponseCheckInterval = std::chrono::milliseconds(500);
 
-    /// Test-only: shorten the ack timeout for tests whose outcome depends on at least one ack window
-    /// expiring (no ack, or ack only after a retry). Tests where every command is acked on first send
-    /// must leave this unset so they run against the production timeout.
-    static void setTestAckTimeoutOverride(std::optional<int> msecs);
-    static std::optional<int> testAckTimeoutOverride();
+    struct Timings
+    {
+        std::chrono::milliseconds ackTimeout = kAckTimeout;
+        std::chrono::milliseconds responseCheckInterval = kResponseCheckInterval;
+        std::chrono::milliseconds messageWait{1000};  ///< For a requested message, once its request was acked
+    };
+    /// Shared by all vehicles. The response check interval is read by each new queue, the others at each use.
+    static Timings timings;
 
 signals:
     /// Emitted for every terminal ack that has no user-provided resultHandler.
@@ -121,7 +124,6 @@ private:
     void _sendFromList(int index);
     static bool _shouldRetry(MAV_CMD command);
     static bool _canBeDuplicated(MAV_CMD command);
-    static int _ackTimeoutMSecs();
     static QString _formatCommand(MAV_CMD command, float param1);
 
     Vehicle* _vehicle = nullptr;
@@ -132,5 +134,4 @@ private:
     bool _stopped = false;  // set by stop(), gates all send paths
 
     static constexpr int _ackTimeoutMSecsHighLatency = 120000;
-    static std::optional<int> _testAckTimeoutOverride;
 };

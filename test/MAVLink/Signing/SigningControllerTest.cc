@@ -86,7 +86,7 @@ void SigningControllerTest::cleanupTestCase()
 
 void SigningControllerTest::cleanup()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     ctrl.clearSigning();
     ctrl.clearDetectCooldown();
     ctrl.resetBadSigBurst();
@@ -96,7 +96,7 @@ void SigningControllerTest::cleanup()
 
 void SigningControllerTest::_testInitialState()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     QCOMPARE(ctrl.state(), SigningController::State::Off);
     QVERIFY(!ctrl.status().pending());
     QVERIFY(ctrl.status().keyName.isEmpty());
@@ -105,7 +105,7 @@ void SigningControllerTest::_testInitialState()
 
 void SigningControllerTest::_testReentryRejected()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     const auto key = makeKey(0x11);
 
     QVERIFY(!ctrl.tryBeginEnable(kTestSysId, QStringLiteral("a"), key));
@@ -130,7 +130,7 @@ void SigningControllerTest::_testReentryRejected()
 
 void SigningControllerTest::_testEnableTimeoutFails()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     EnableOutcome outcome;
     wireEnable(ctrl, outcome);
     const auto key = makeKey(0x33);
@@ -147,7 +147,7 @@ void SigningControllerTest::_testEnableTimeoutFails()
 
 void SigningControllerTest::_testDisableTimeoutVehicleUnreachable()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     const auto key = makeKey(0x55);
     const QByteArrayView kv = keyView(key);
     QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
@@ -166,7 +166,7 @@ void SigningControllerTest::_testDisableTimeoutVehicleUnreachable()
 
 void SigningControllerTest::_testDestructorDuringEnableDetaches()
 {
-    auto* ctrl = new SigningController(kTestChannel);
+    auto* ctrl = new SigningController(kTestChannel, *MAVLinkSigningKeys::instance());
     (void) ctrl->tryBeginEnable(kTestSysId, QStringLiteral("k"), makeKey(0xBB));
     QCOMPARE(ctrl->state(), SigningController::State::Enabling);
     QVERIFY(ctrl->channel().detectSnapshot().autoDetectSuspended);
@@ -181,7 +181,7 @@ void SigningControllerTest::_testDestructorDuringEnableDetaches()
 
 void SigningControllerTest::_testDestructorDuringDisableRestoresStrictCallback()
 {
-    auto* ctrl = new SigningController(kTestChannel);
+    auto* ctrl = new SigningController(kTestChannel, *MAVLinkSigningKeys::instance());
     const auto key = makeKey(0xDD);
     const QByteArrayView kv = keyView(key);
     QVERIFY(ctrl->initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
@@ -204,7 +204,7 @@ void SigningControllerTest::_testDestructorDuringDisableRestoresStrictCallback()
 
 void SigningControllerTest::_testCancelDuringPendingEnable()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     EnableOutcome outcome;
     wireEnable(ctrl, outcome);
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
@@ -233,7 +233,7 @@ void SigningControllerTest::_testCancelDuringPendingEnable()
 
 void SigningControllerTest::_testCancelDuringPendingDisable()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     const auto key = makeKey(0xAA);
     QVERIFY(ctrl.initSigningImmediate(keyView(key), MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
     QCOMPARE(ctrl.state(), SigningController::State::On);
@@ -263,7 +263,7 @@ void SigningControllerTest::_testCancelDuringPendingDisable()
 // One alert per burst: at the third bad frame, not again until the burst state is reset
 void SigningControllerTest::_testBadSignatureAlertThreshold()
 {
-    SigningController ctrl(kMgrTestChannel);
+    SigningController ctrl(kMgrTestChannel, *MAVLinkSigningKeys::instance());
     QSignalSpy alertSpy(&ctrl, &SigningController::alertRaised);
     const auto msg = heartbeat(kMgrTestChannel);
     const auto badFrames = [&ctrl, &msg](int count) {
@@ -288,7 +288,7 @@ void SigningControllerTest::_testBadSignatureAlertThreshold()
 
 void SigningControllerTest::_testBadSignatureAlertResetOnOk()
 {
-    SigningController ctrl(kMgrTestChannel);
+    SigningController ctrl(kMgrTestChannel, *MAVLinkSigningKeys::instance());
     QSignalSpy alertSpy(&ctrl, &SigningController::alertRaised);
     const auto msg = heartbeat(kMgrTestChannel);
 
@@ -304,7 +304,7 @@ void SigningControllerTest::_testBadSignatureAlertResetOnOk()
 
 void SigningControllerTest::_testKeyAutoDetected()
 {
-    SigningController ctrl(kMgrTestChannel);
+    SigningController ctrl(kMgrTestChannel, *MAVLinkSigningKeys::instance());
     auto* keys = MAVLinkSigningKeys::instance();
     QVERIFY(keys->addKey(QStringLiteral("DetectKey"), QStringLiteral("auto-detect-passphrase")));
     const auto* entry = keys->keyAt(0);
@@ -327,7 +327,7 @@ void SigningControllerTest::_testKeyAutoDetected()
 
 void SigningControllerTest::_testStateOn()
 {
-    SigningController ctrl(kMgrTestChannel);
+    SigningController ctrl(kMgrTestChannel, *MAVLinkSigningKeys::instance());
     QByteArray rawKey(32, '\x42');
     const auto key = MAVLinkSigning::makeSigningKey(rawKey).value();
     const QByteArrayView kv = keyView(key);
@@ -340,7 +340,7 @@ void SigningControllerTest::_testStateOn()
 
 void SigningControllerTest::_testPermanentListenerSurvivesMultipleCycles()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     int failureCount = 0;
     QObject::connect(&ctrl, &SigningController::signingFailed, &ctrl, [&](const SigningFailure&) { ++failureCount; });
 
@@ -357,7 +357,7 @@ void SigningControllerTest::_testPermanentListenerSurvivesMultipleCycles()
 
 void SigningControllerTest::_testCancelOnIdleNoOp()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     QSignalSpy failedSpy(&ctrl, &SigningController::signingFailed);
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
 
@@ -370,7 +370,7 @@ void SigningControllerTest::_testCancelOnIdleNoOp()
 
 void SigningControllerTest::_testExpectedSysIdScopedToPendingOp()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     const auto key = makeKey(0x77);
     (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
 
@@ -387,7 +387,7 @@ void SigningControllerTest::_testExpectedSysIdScopedToPendingOp()
 // idle outbound path doesn't drift behind wall clock. Guards the timer-gating that replaced the always-on ctor timer.
 void SigningControllerTest::_testWallClockTimerRefreshesAfterEnable()
 {
-    SigningController ctrl(kTestChannel);
+    SigningController ctrl(kTestChannel, *MAVLinkSigningKeys::instance());
     QVERIFY(!ctrl.wallClockRefreshActiveForTesting());
 
     const auto key = makeKey(0x5A);

@@ -50,7 +50,7 @@ void VehicleMessageWaitState::onWaitTimeout()
         return;
     }
 
-    WaitStateBase::onWaitTimeout();
+    VehicleWaitState::onWaitTimeout();
 }
 
 void VehicleMessageWaitState::_sendRequest()

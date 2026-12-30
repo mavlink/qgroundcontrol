@@ -17,10 +17,13 @@
 #include <QtQuickControls2/QQuickStyle>
 #include <QtSvg/QSvgRenderer>
 
+#include "ADSBVehicleManager.h"
+#include "ADSBVehicleManagerSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
+#include "Fact.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "GraphicsSetup.h"
@@ -28,6 +31,8 @@
 #include "JsonParsing.h"
 #include "LinkManager.h"
 #include "LogManager.h"
+#include "LogManagerSettings.h"
+#include "LogModel.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
@@ -76,11 +81,17 @@ bool isTestRunDirectory(const QDir& dir)
 QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& cli)
     : QGuiApplication(argc, argv)
     , _simpleBootTest(cli.simpleBootTest)
+    , _unitTestRun(cli.runningUnitTests)
     , _fakeMobile(cli.fakeMobile)
     , _logOutput(cli.logOutput)
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    QGC::setAppMessageHandler({
+        .appMessage = [this](const QString& message, const QString& title) { showAppMessage(message, title); },
+        .criticalVehicleMessage = [this](const QString& message) { showCriticalVehicleMessage(message); },
+        .rebootAppMessage = [this](const QString& message, const QString& title) { showRebootAppMessage(message, title); },
+    });
     (void) msecsSinceBoot();  // starts counting
 
     // Setup for network proxy support
@@ -95,9 +106,14 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     _missingParamsDelayedDisplayTimer.setInterval(_missingParamsDelayedDisplayTimerTimeout);
     (void) connect(&_missingParamsDelayedDisplayTimer, &QTimer::timeout, this, &QGCApplication::_missingParamsDisplay);
 
+    const bool testRun = _unitTestRun || _simpleBootTest;
+    if (testRun) {
+        AppSettings::defaultSaveLocation = QStandardPaths::TempLocation;
+    }
+
     // Set application information
     QString applicationName;
-    if (QGC::runningUnitTests() || _simpleBootTest) {
+    if (testRun) {
         applicationName = testRunName(cli.unitTests.value(0));
     } else {
 #ifdef QGC_DAILY_BUILD
@@ -126,7 +142,6 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // The setting will delete all settings on this boot
     fClearSettingsOptions |= settings.value(AppSettings::clearSettingsNextBootKey, false).toBool();
 
-    const bool testRun = QGC::runningUnitTests() || _simpleBootTest;
     if (testRun) {
         // Unit tests run with clean settings
         fClearSettingsOptions = true;
@@ -170,11 +185,6 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     // Set up our logging filters
     QGCLoggingCategoryManager::init();
     QGCLoggingCategoryManager::instance()->installFilter(loggingOptions);
-
-    if (QGC::runningUnitTests()) {
-        // Enable the AppMessage category so showAppMessage() debug logs are visible during unit tests.
-        QGCLoggingCategoryManager::instance()->setCategoryEnabled(QStringLiteral("API.QGCApplication.AppMessage"), true);
-    }
 
     // We need to set language as early as possible prior to loading on JSON files.
     setLanguage();
@@ -240,6 +250,7 @@ void QGCApplication::setLanguage()
 
 QGCApplication::~QGCApplication()
 {
+    QGC::clearAppMessageHandler();
     _instance = nullptr;
 }
 
@@ -261,7 +272,8 @@ void QGCApplication::init()
         SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
     }
 
-    LogManager::instance()->init();
+    _initLogging();
+    _initADSB();
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     if (const SignalHandler* const signalHandler = SignalHandler::current()) {
@@ -289,9 +301,47 @@ void QGCApplication::init()
         // Java and C++ are bound to each other only as the app runs, so the boot test also proves that binding.
         _bootTestPassed = AndroidSerial::selfTest() && _bootTestPassed;
 #endif
-    } else if (!QGC::runningUnitTests()) {
+    } else if (!_unitTestRun) {
         _initForNormalAppBoot();
     }
+}
+
+void QGCApplication::_initLogging()
+{
+    LogManager* const logManager = LogManager::instance();
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    LogManagerSettings* const logSettings = SettingsManager::instance()->logManagerSettings();
+
+    const auto setDirectory = [logManager, appSettings]() { logManager->setLogDirectory(appSettings->logSavePath()); };
+    setDirectory();
+    (void) connect(appSettings, &AppSettings::savePathsChanged, logManager, setDirectory);
+
+    const auto follow = [logManager](Fact* fact, auto apply) {
+        apply(fact->rawValue());
+        (void) connect(fact, &Fact::rawValueChanged, logManager, apply);
+    };
+    follow(logSettings->diskLoggingEnabled(), [logManager](const QVariant& value) { logManager->setDiskLoggingEnabled(value.toBool()); });
+    follow(logSettings->diskLoggingMaxFileSizeMB(), [logManager](const QVariant& value) { logManager->setMaxLogFileSizeMB(value.toInt()); });
+    follow(logSettings->diskLoggingMaxBackupFiles(), [logManager](const QVariant& value) { logManager->setMaxBackupFiles(value.toInt()); });
+    follow(appSettings->showAppLogTimestampAsElapsedTime(), [logManager](const QVariant& value) { logManager->model()->setTimestampsElapsed(value.toBool()); });
+
+    logManager->init();
+}
+
+void QGCApplication::_initADSB()
+{
+    ADSBVehicleManager* const adsb = ADSBVehicleManager::instance();
+    ADSBVehicleManagerSettings* const settings = SettingsManager::instance()->adsbVehicleManagerSettings();
+
+    const auto setEnabled = [adsb, settings](const QVariant& enabled) {
+        if (enabled.toBool()) {
+            adsb->startServerLink(settings->adsbServerHostAddress()->rawValue().toString(), settings->adsbServerPort()->rawValue().toUInt());
+        } else {
+            adsb->stopServerLink();
+        }
+    };
+    setEnabled(settings->adsbServerConnectEnabled()->rawValue());
+    (void) connect(settings->adsbServerConnectEnabled(), &Fact::rawValueChanged, adsb, setEnabled);
 }
 
 bool QGCApplication::_initVideo()
@@ -326,15 +376,28 @@ bool QGCApplication::_initQmlRootWindow()
     return mainRootWindow() != nullptr;
 }
 
+void QGCApplication::_initAudio()
+{
+    AudioOutput* const audio = AudioOutput::instance();
+    Fact* const volume = SettingsManager::instance()->appSettings()->audioVolume();
+    Fact* const muted = SettingsManager::instance()->appSettings()->audioMuted();
+
+    audio->init(volume->rawValue().toDouble(), muted->rawValue().toBool());
+    (void) connect(volume, &Fact::valueChanged, audio, [audio, volume]() { audio->setVolume(volume->rawValue().toDouble()); });
+    (void) connect(muted, &Fact::valueChanged, audio, [audio, muted]() { audio->setMuted(muted->rawValue().toBool()); });
+}
+
 void QGCApplication::_initForNormalAppBoot()
 {
     (void) _initVideo();
 
     (void) _initQmlRootWindow();
 
-    AudioOutput::instance()->init(SettingsManager::instance()->appSettings()->audioVolume(), SettingsManager::instance()->appSettings()->audioMuted());
+    _initAudio();
     FollowMe::instance()->init();
+    MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
     LinkManager::instance()->init();
+    LinkManager::instance()->startAutoConnect();
     GPSManager::instance()->init();
     VideoManager::instance()->init(mainRootWindow());
     TerrainDataMonitor::instance()->check();
@@ -451,9 +514,8 @@ void QGCApplication::showCriticalVehicleMessage(const QString& message)
         QVariant varReturn;
         QVariant varMessage = QVariant::fromValue(message);
         QMetaObject::invokeMethod(rootQmlObject, "showCriticalVehicleMessage", Q_RETURN_ARG(QVariant, varReturn), Q_ARG(QVariant, varMessage));
-    } else if (QGC::runningUnitTests() || !_showErrorsInToolbar) {
-        // Unit tests can run without UI
-        qCDebug(QGCApplicationLog) << "QGCApplication::showCriticalVehicleMessage unittest" << message;
+    } else if (!_showErrorsInToolbar) {
+        qCDebug(QGCApplicationLog) << "No UI for critical vehicle message:" << message;
     } else {
         qCWarning(QGCApplicationLog) << "Internal error";
     }
@@ -463,17 +525,13 @@ void QGCApplication::showAppMessage(const QString& message, const QString& title
 {
     const QString dialogTitle = title.isEmpty() ? applicationName() : title;
 
-    if (QGC::runningUnitTests()) {
-        // Logged under QGCAppMessageLog so tests can assert expected dialogs via
-        // expectAppMessage() without matching against the general QGCApplication category.
-        qCDebug(QGCAppMessageLog) << "showAppMessage:" << dialogTitle << "-" << message;
-        if (!_uiTestMode) {
-            // Headless test: there is no QML root to host the dialog and the delayed-message
-            // timer would retry forever, so the log is the only record.
-            return;
-        }
-        // UI tests fall through: the message dialog is a non-blocking QML popup, so show it
-        // for real and let the test handle it the same way a user would.
+    // Logged under QGCAppMessageLog so tests can assert expected dialogs via
+    // expectAppMessage() without matching against the general QGCApplication category.
+    qCDebug(QGCAppMessageLog) << "showAppMessage:" << dialogTitle << "-" << message;
+    if (_unitTestRun && !_qmlAppEngine) {
+        // Headless test: there is no QML root to host the dialog and the delayed-message
+        // timer would retry forever, so the log is the only record.
+        return;
     }
 
     QObject* const rootQmlObject = _rootQmlObject();
@@ -748,7 +806,7 @@ void QGCApplication::shutdown()
     // destroyed after it) and before test runs remove the cache directory holding it.
     QGCMapEngine::closeInstance();
 
-    if (QGC::runningUnitTests() || _simpleBootTest) {
+    if (_unitTestRun || _simpleBootTest) {
         removeTestRunData();
 
         QDir appDir(SettingsManager::instance()->appSettings()->savePath()->rawValue().toString());

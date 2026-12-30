@@ -7,7 +7,6 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QList>
 #include <QtCore/QThread>
-#include <QtCore/QTimer>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoSink>
 
@@ -40,17 +39,13 @@ QList<GstVideoReceiver*>& liveReceivers()
 
 }  // namespace
 
-GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& timings)
+GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& timings, RuntimeScheduler* scheduler, RuntimeScheduler* workerScheduler)
     : VideoReceiver(parent)
     , _workerThread(new QThread(this))
-    , _worker(new GstReceiverWorker(timings))
-    , _heartbeatTimer(new QTimer(this))
+    , _worker(new GstReceiverWorker(timings, workerScheduler))
+    , _heartbeatTask(RuntimeScheduler::orDefault(scheduler, this), this)
 {
     qCDebug(GstVideoReceiverLog) << this;
-
-    _heartbeatTimer->setSingleShot(true);
-    _heartbeatTimer->setInterval(kHeartbeatInterval);
-    (void) connect(_heartbeatTimer, &QTimer::timeout, this, &GstVideoReceiver::_checkWorker);
 
     // Queued, with this receiver as the context: once it is destroyed, the worker's reports go nowhere.
     (void) connect(_worker, &GstReceiverWorker::statusChanged, this, &GstVideoReceiver::_onWorkerStatus);
@@ -63,6 +58,9 @@ GstVideoReceiver::GstVideoReceiver(QObject* parent, const GstReceiverTimings& ti
     (void) connect(_worker, &GstReceiverWorker::graphicsDeviceLost, this, &GstVideoReceiver::restart);
 
     _workerThread->setObjectName(QStringLiteral("GstVideoReceiver"));
+    if (workerScheduler) {
+        workerScheduler->setParent(_worker);
+    }
     _worker->moveToThread(_workerThread);
     (void) connect(_workerThread, &QThread::finished, _worker, &QObject::deleteLater);
     _workerThread->start();
@@ -87,11 +85,6 @@ GstVideoReceiver::~GstVideoReceiver()
     if (_workerThread->isFinished()) {
         delete _workerThread;
     }
-}
-
-void GstVideoReceiver::setHeartbeatInterval(std::chrono::milliseconds interval)
-{
-    _heartbeatTimer->setInterval(interval);
 }
 
 void GstVideoReceiver::onGraphicsDeviceSettled()
@@ -171,6 +164,11 @@ void GstVideoReceiver::_postRequest()
     _postToWorker([request = _request](GstReceiverWorker& worker) { worker.apply(request); });
 }
 
+void GstVideoReceiver::_scheduleWorkerCheck()
+{
+    (void) _heartbeatTask.schedule(kHeartbeatInterval, [this]() { _checkWorker(); });
+}
+
 void GstVideoReceiver::_checkWorker()
 {
     const bool frameShown = std::exchange(_frameShown, false);
@@ -190,14 +188,14 @@ void GstVideoReceiver::_checkWorker()
     } else if (_workerStuck) {
         _applyStuckStatus(frameShown);
     } else if (++_stalledChecks >= kStuckWorkerChecks) {
-        qCWarning(GstVideoReceiverLog) << "The worker of" << name() << "has run none of its tasks for" << (kStuckWorkerChecks * _heartbeatTimer->intervalAsDuration()).count()
-                                       << "ms: a streaming thread it waits for doesn't return";
+        qCWarning(GstVideoReceiverLog) << "The worker of" << name() << "has run none of its tasks for" << (kStuckWorkerChecks * kHeartbeatInterval).count()
+                                       << "s: a streaming thread it waits for doesn't return";
         _workerStuck = true;
         _applyStuckStatus(frameShown);
         emit errorOccurred(tr("The video decoder or recorder stopped responding. Restart %1 to get video working again.").arg(QCoreApplication::applicationName()));
     }
     // A full interval from now, not from when this check was due: one that comes late puts the next ones off.
-    _heartbeatTimer->start();
+    _scheduleWorkerCheck();
 }
 
 void GstVideoReceiver::_onWorkerTaskDone()
@@ -258,8 +256,8 @@ void GstVideoReceiver::_postToWorker(std::function<void(GstReceiverWorker&)> tas
         Qt::QueuedConnection);
 
     ++_tasksPosted;
-    if (!_heartbeatTimer->isActive()) {
-        _heartbeatTimer->start();
+    if (!_heartbeatTask.active()) {
+        _scheduleWorkerCheck();
     }
 }
 

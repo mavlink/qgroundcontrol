@@ -345,7 +345,7 @@ bool MAVLinkProtocol::_closeLogFile()
 
 void MAVLinkProtocol::_startLogging()
 {
-    if (QGC::runningUnitTests() && !_loggingEnabledForTest) {
+    if (!_telemetryLoggingEnabled) {
         return;
     }
 

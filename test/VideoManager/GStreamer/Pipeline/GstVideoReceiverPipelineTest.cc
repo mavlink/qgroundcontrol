@@ -20,6 +20,7 @@
 #include "GstScoped.h"
 #include "HwBuffers/HwBuffers.h"
 #include "MockVideoStreamServer.h"
+#include "VideoDecoderOptions.h"
 
 #if defined(QGC_HAS_ANY_GPU_PATH)
 #include <QtCore/QLoggingCategory>
@@ -36,6 +37,7 @@ using GstReceiverTest::kFrameHeight;
 using GstReceiverTest::kFrameWidth;
 using GstReceiverTest::kRecordFrames;
 using GstReceiverTest::loopbackUri;
+using GstReceiverTest::ManualReceiver;
 using GstReceiverTest::Receiver;
 using GstReceiverTest::State;
 using GstReceiverTest::udpListenUri;
@@ -99,6 +101,8 @@ struct DisplayQueueScenario
     std::atomic<bool> played = false;
     // Set by the first buffer the keyframe gate lets through.
     std::atomic<bool> gateOpen = false;
+    // The buffers the gate let through.
+    std::atomic<int> gated = 0;
     // The longest stretch of the armed stream that the gate kept from the decoder.
     std::atomic<GstClockTime> longestGap = 0;
     // Each is used by one streaming thread only.
@@ -154,6 +158,7 @@ GstPadProbeReturn gatedStreamProbe([[maybe_unused]] GstPad* pad, GstPadProbeInfo
 {
     DisplayQueueScenario& scenario = **static_cast<std::shared_ptr<DisplayQueueScenario>*>(data);
     scenario.gateOpen.store(true);
+    (void) scenario.gated.fetch_add(1);
     const GstClockTime pts = GST_BUFFER_PTS(GST_PAD_PROBE_INFO_BUFFER(info));
     if (!GST_CLOCK_TIME_IS_VALID(pts)) {
         return GST_PAD_PROBE_OK;
@@ -854,24 +859,35 @@ void GstVideoReceiverPipelineTest::_testOverrunWithoutLeakLeavesKeyframeGateOpen
 
 void GstVideoReceiverPipelineTest::_testKeyframeGateOpensWithoutKeyframe()
 {
-    Receiver stream;
+    constexpr std::chrono::milliseconds kInstant{1};
+    constexpr std::chrono::milliseconds kStatsInterval = GstReceiverTimings{}.watchdogInterval;
+
+    // A stream timeout the gate's two seconds stay within.
+    ManualReceiver stream(udpListenUri(), /*autoReconnect=*/false, GstReceiverTest::kWatchdogTimeout);
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
-    QVERIFY_TRUE_WAIT(stream.receiver->stats().valid, TestTimeout::mediumMs());
-    const qint64 droppedBefore = stream.receiver->stats().framesDropped;
+    // Before the clock moves: a gate that a slow host's own leak closed would use up the warning, which comes only once.
     const auto scenario = std::make_shared<DisplayQueueScenario>();
     scenario->leak = true;
     QVERIFY(stageDisplayQueue(stream.receiver.get(), scenario));
-    QSignalSpy frameSpy(stream.videoSink(), &QVideoSink::videoFrameChanged);
-
+    QVERIFY(stream.advance(2 * kStatsInterval));
+    QVERIFY(stream.receiver->stats().valid);
+    const qint64 droppedBefore = stream.receiver->stats().framesDropped;
     // The gate closes for the leaked frame and asks for a keyframe, which this stream never sends: UDP carries no
     // request to the sender, and every frame from here on is a delta frame.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within \\d+ ms of the request")));
     scenario->armed.store(true);
-    QVERIFY_TRUE_WAIT(stream.receiver->stats().framesDropped >= (droppedBefore + GstReceiverTest::kFrameRate), TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(scenario->played.load(), TestTimeout::mediumMs());
+    QVERIFY(stream.framesSent(kRecordFrames));
+    const int gated = scenario->gated.load();
+    QVERIFY(stream.advance(kMaxKeyframeWait - kInstant));
+    QVERIFY(stream.framesSent(kRecordFrames));
+    QCOMPARE(scenario->gated.load(), gated);
+    QCOMPARE_GT(stream.receiver->stats().framesDropped, droppedBefore);
 
     // Rather than hold the picture for good, the gate opens again after its two seconds, and says why.
-    frameSpy.clear();
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe within \\d+ ms of the request")));
+    QSignalSpy frameSpy(stream.videoSink(), &QVideoSink::videoFrameChanged);
+    QVERIFY(stream.advance(kInstant));
     QVERIFY_SIGNAL_COUNT_WAIT(frameSpy, GstReceiverTest::kFrameRate, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
 }
@@ -894,7 +910,7 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
     const GStreamer::GstElementPtr otherBin = GStreamer::adoptFloating(gst_bin_new(nullptr));
     const GStreamer::GstPadPtr otherPad = GStreamer::adoptFloating(gst_pad_new("other", GST_PAD_SINK));
 
-    Receiver stream;
+    ManualReceiver stream;
     stream.window.show();
     stream.receiver->setVideoOutput(stream.output);
     if (sinkTaken) {
@@ -915,8 +931,6 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
     const QRegularExpression insertionWarning(warning);
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, insertionWarning);
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:")));
-    // Each later try that fails warns again: as many as it takes this test to clear the decoder's way.
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, insertionWarning);
 
     // A stream that can't be shown is still received, as one whose decoder keeps failing: only its picture is
     // missing, which the user is told once.
@@ -936,8 +950,8 @@ void GstVideoReceiverPipelineTest::_testDecoderInsertionFailureKeepsStream()
             (void) gst_pad_unlink(src.get(), otherPad.get());
         }));
     }
-    // The tries come further apart each time one fails.
-    QVERIFY_TRUE_WAIT(stream.receiver->decoding(), TestTimeout::longMs());
+    QVERIFY(stream.advance(GstReceiverTest::kFirstReconnectDelay));
+    QVERIFY_TRUE_WAIT(stream.receiver->decoding(), TestTimeout::mediumMs());
     QCOMPARE(stream.receiver->state(), State::Streaming);
     QCOMPARE(stream.errorSpy.count(), 1);
 }

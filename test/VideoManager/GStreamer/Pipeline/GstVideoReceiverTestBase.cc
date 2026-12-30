@@ -1,6 +1,10 @@
 #include "GstVideoReceiverTestBase.h"
 
+#include <utility>
+
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QFutureWatcher>
+#include <QtCore/QPromise>
 #include <QtCore/QSemaphore>
 #include <QtTest/QTest>
 
@@ -61,6 +65,24 @@ GStreamer::GstElementPtr GstVideoReceiverTestBase::displayVideoSink(const GstVid
 void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate)
 {
     receiver->_postToWorker([gate](GstReceiverWorker& /*worker*/) { gate->wait(); });
+}
+
+bool GstReceiverTest::ManualReceiver::advance(std::chrono::milliseconds duration)
+{
+    // The watcher's completion follows the worker's reports. A late result after a timeout can outlive the receiver.
+    QPromise<bool> promise;
+    promise.start();
+    QFutureWatcher<bool> watcher;
+    QSignalSpy finished(&watcher, &QFutureWatcher<bool>::finished);
+    watcher.setFuture(promise.future());
+    const bool posted = QMetaObject::invokeMethod(
+        clock,
+        [scheduler = clock, duration, promise = std::move(promise)]() mutable {
+            promise.addResult(scheduler->advanceBy(duration));
+            promise.finish();
+        },
+        Qt::QueuedConnection);
+    return posted && UnitTest::waitForSignalCount(finished, 1, TestTimeout::longDuration(), u"worker's time moved") && !watcher.isCanceled() && watcher.result();
 }
 
 void GstVideoReceiverTestBase::initTestCase()

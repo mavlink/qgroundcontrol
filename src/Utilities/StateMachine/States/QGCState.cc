@@ -15,23 +15,9 @@ QGCStateMachine* QGCState::machine() const
     return qgcStateMachineOf(this);
 }
 
-Vehicle* QGCState::vehicle() const
-{
-    return machine() ? machine()->vehicle() : nullptr;
-}
-
 QString QGCState::stateName() const
 {
     return qualifiedStateName(this);
-}
-
-Vehicle* QGCState::vehicleOrWarn(const QLoggingCategory& (*category)()) const
-{
-    Vehicle* const stateVehicle = vehicle();
-    if (!stateVehicle) {
-        qCWarning(category) << "No vehicle available" << stateName();
-    }
-    return stateVehicle;
 }
 
 RuntimeScheduler* QGCState::scheduler()

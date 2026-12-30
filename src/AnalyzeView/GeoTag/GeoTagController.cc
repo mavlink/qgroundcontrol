@@ -957,7 +957,7 @@ GeoTagController::TagResult GeoTagController::_tagImage(const TagTask& task)
         // Detach from cache before modifying (copy-on-write)
         imageBuffer.detach();
 
-        if (!ExifParser::write(imageBuffer, task.geoTag)) {
+        if (!ExifParser::write(imageBuffer, task.geoTag.coordinate)) {
             result.errorMessage = tr("Geotagging failed. Couldn't write EXIF to image: %1").arg(result.fileName);
             return result;
         }

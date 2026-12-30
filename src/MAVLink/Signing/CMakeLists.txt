@@ -3,13 +3,12 @@ target_sources(
     PRIVATE
         MAVLinkSigning.cc
         MAVLinkSigning.h
-        MAVLinkSigningKeys.cc
-        MAVLinkSigningKeys.h
         SigningChannel.cc
         SigningChannel.h
         SigningController.cc
         SigningController.h
         SigningFailure.h
+        SigningKeyStore.h
         SigningStatus.h
 )
 

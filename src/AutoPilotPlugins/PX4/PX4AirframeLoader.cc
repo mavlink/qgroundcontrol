@@ -8,7 +8,6 @@
 #include <QtCore/QXmlStreamReader>
 
 #include "AirframeComponentAirframes.h"
-#include "AppMessages.h"
 #include "AutoPilotPlugin.h"
 #include "QGCLoggingCategory.h"
 
@@ -45,14 +44,9 @@ void PX4AirframeLoader::loadAirframeMetaData(void)
         return;
     }
 
-    QString airframeFilename;
-
-    // We want unit test builds to always use the resource based meta data to provide repeatable results
-    if (!QGC::runningUnitTests()) {
-        // First look for meta data that comes from a firmware download. Fall back to resource if not there.
-        airframeFilename = aiframeMetaDataFile();
-    }
-    if (airframeFilename.isEmpty() || !QFile(airframeFilename).exists()) {
+    // First look for meta data that comes from a firmware download. Fall back to resource if not there.
+    QString airframeFilename = aiframeMetaDataFile();
+    if (!QFile(airframeFilename).exists()) {
         airframeFilename = ":/AutoPilotPlugins/PX4/AirframeFactMetaData.xml";
     }
 

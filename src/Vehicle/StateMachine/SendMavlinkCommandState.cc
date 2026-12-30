@@ -5,13 +5,13 @@
 
 SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6,
                                                  double param7)
-    : WaitStateBase(QStringLiteral("SendMavlinkCommandState"), parent, 0)
+    : VehicleWaitState(QStringLiteral("SendMavlinkCommandState"), parent, 0)
 {
     setup(command, param1, param2, param3, param4, param5, param6, param7);
 }
 
 SendMavlinkCommandState::SendMavlinkCommandState(QState* parent)
-    : WaitStateBase(QStringLiteral("SendMavlinkCommandState"), parent, 0)
+    : VehicleWaitState(QStringLiteral("SendMavlinkCommandState"), parent, 0)
 {}
 
 void SendMavlinkCommandState::setup(MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6, double param7)

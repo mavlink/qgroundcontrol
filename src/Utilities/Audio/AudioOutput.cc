@@ -1,7 +1,5 @@
 #include "AudioOutput.h"
 
-#include "AppMessages.h"
-#include "Fact.h"
 #include "QGCLoggingCategory.h"
 #ifdef QGC_PIPER_TTS
 #include "PiperTtsEngine.h"
@@ -69,10 +67,8 @@ AudioOutput::AudioOutput(QObject* parent)
 
 QString AudioOutput::_engineName()
 {
-    // The "none" backend avoids probing system plugins (e.g. speechd) that emit critical load errors
-    // and trip the strict log check.
-    if (QGC::runningUnitTests()) {
-        return QStringLiteral("none");
+    if (!_requestedEngineName.isEmpty()) {
+        return _requestedEngineName;
     }
 
 #ifdef QGC_PIPER_TTS
@@ -109,17 +105,14 @@ AudioOutput* AudioOutput::instance()
     return _audioOutput();
 }
 
-void AudioOutput::init(Fact* volumeFact, Fact* mutedFact)
+void AudioOutput::init(double volume, bool muted)
 {
-    Q_CHECK_PTR(volumeFact);
-    Q_CHECK_PTR(mutedFact);
-
     if (_initialized) {
         return;
     }
 
-    _volumeFact = volumeFact;
-    _mutedFact = mutedFact;
+    setVolume(volume);
+    setMuted(muted);
 
     // Some QTextToSpeech backends (notably Android) initialize asynchronously, so finalize on Ready rather than bailing (Qt docs).
     (void) connect(_engine, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State state) {
@@ -164,25 +157,18 @@ void AudioOutput::init(Fact* volumeFact, Fact* mutedFact)
         // Some backends (notably Android) start in Error state while binding to the system TTS
         // service, then transition to Ready. Defer and only warn if the engine never becomes usable.
         qCDebug(AudioOutputLog) << "QTextToSpeech engine not ready; deferring init. State:" << _engine->state();
-        if (!QGC::runningUnitTests()) {
-            // Skip under unit tests: the "none" backend never becomes Ready and the warning would trip the strict log check.
-            QTimer::singleShot(kEngineInitWarnTimeout, this, [this]() {
-                if (!_initialized) {
-                    qCWarning(AudioOutputLog) << "No usable QTextToSpeech engine available. Engine:" << _engine->engine() << "State:" << _engine->state()
-                                              << "Reason:" << _engine->errorReason() << _engine->errorString();
-                }
-            });
-        }
+        QTimer::singleShot(kEngineInitWarnTimeout, this, [this]() {
+            if (!_initialized) {
+                qCWarning(AudioOutputLog) << "No usable QTextToSpeech engine available. Engine:" << _engine->engine() << "State:" << _engine->state()
+                                          << "Reason:" << _engine->errorReason() << _engine->errorString();
+            }
+        });
     }
 }
 
 void AudioOutput::_finishInit()
 {
     _applyEngineSettings();
-
-    (void) connect(_volumeFact, &Fact::valueChanged, this, [this]() { _setVolume(); });
-
-    (void) connect(_mutedFact, &Fact::valueChanged, this, [this]() { _setVolume(); });
 
     if (AudioOutputLog().isDebugEnabled()) {
         (void) connect(_engine, &QTextToSpeech::localeChanged, this, [](const QLocale& locale) { qCDebug(AudioOutputLog) << "TTS Locale change to:" << locale; });
@@ -193,19 +179,21 @@ void AudioOutput::_finishInit()
     }
 
     _initialized = true;
-    _setVolume();
+    _applyVolume();
 
-    qCDebug(AudioOutputLog) << "AudioOutput initialized with volume:" << _volumeSetting() << "%";
+    qCDebug(AudioOutputLog) << "AudioOutput initialized with volume:" << _volume << "%";
 }
 
-double AudioOutput::_volumeSetting() const
+void AudioOutput::setVolume(double volume)
 {
-    return std::clamp(_volumeFact->rawValue().toDouble(), 0.0, 100.0);
+    _volume = std::clamp(volume, 0.0, 100.0);
+    _applyVolume();
 }
 
-bool AudioOutput::_mutedSetting() const
+void AudioOutput::setMuted(bool muted)
 {
-    return _mutedFact->rawValue().toBool();
+    _muted = muted;
+    _applyVolume();
 }
 
 void AudioOutput::_applyEngineSettings()
@@ -228,10 +216,14 @@ void AudioOutput::_applyEngineSettings()
     _speakCapable = _engine->engineCapabilities().testFlag(QTextToSpeech::Capability::Speak);
 }
 
-void AudioOutput::_setVolume()
+void AudioOutput::_applyVolume()
 {
-    const bool muted = _mutedSetting();
-    const double volume = muted ? 0.0 : _volumeSetting();
+    if (!_initialized) {
+        // _finishInit() applies it once the engine is ready
+        return;
+    }
+
+    const double volume = _muted ? 0.0 : _volume;
 
     // qFuzzyCompare fails near zero; adding 1.0 shifts values into a safe range
     if (qFuzzyCompare(1.0 + volume, 1.0 + _lastVolume)) {
@@ -255,13 +247,12 @@ void AudioOutput::_setVolume()
 void AudioOutput::say(const QString& text, TextMods textMods)
 {
     if (!_initialized) {
-        if (!QGC::runningUnitTests()) {
-            qCWarning(AudioOutputLog) << "AudioOutput not initialized. Call init() before using say().";
-        }
+        // init() warns about an engine that doesn't become ready
+        qCDebug(AudioOutputLog) << "Not initialized, dropped:" << text;
         return;
     }
 
-    if (_volumeSetting() <= 0.0 || _mutedSetting()) {
+    if (_volume <= 0.0 || _muted) {
         return;
     }
 
@@ -310,7 +301,7 @@ void AudioOutput::testAudioOutput()
     _engine->stop(QTextToSpeech::BoundaryHint::Immediate);
     _textQueueSize = 0;
 
-    const QString testText = tr("Audio test. Volume is %1 percent").arg(_volumeSetting(), 0, 'f', 1);
+    const QString testText = tr("Audio test. Volume is %1 percent").arg(_volume, 0, 'f', 1);
     say(testText);
 }
 

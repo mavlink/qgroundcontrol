@@ -10,13 +10,13 @@
 
 #include "GstReceiverRequest.h"
 #include "GstReceiverTimings.h"
+#include "ScheduledTask.h"
 #include "VideoReceiver.h"
 
 class GstReceiverWorker;
 class GstVideoReceiverTestBase;
 class QGCQVideoSinkController;
 class QThread;
-class QTimer;
 
 namespace GstQgc {
 
@@ -51,17 +51,15 @@ public:
     // Above the worker's longest waits in a row: a recording's end (3 s), RTSP TEARDOWN (1 s), a TCP connect (3 s).
     static constexpr std::chrono::seconds kHeartbeatInterval{10};
 
-    explicit GstVideoReceiver(QObject* parent = nullptr, const GstReceiverTimings& timings = {});
+    /// @p workerScheduler, for the worker's watchdog and reconnects, goes to the worker's thread and belongs to the worker.
+    explicit GstVideoReceiver(QObject* parent = nullptr, const GstReceiverTimings& timings = {}, RuntimeScheduler* scheduler = nullptr,
+                              RuntimeScheduler* workerScheduler = nullptr);
     /// Finalizes a recording and stops the pipeline, waiting at most a few seconds for the worker.
     ~GstVideoReceiver() override;
 
     /// Factory name of the decoder decodebin3 plugged last; empty while the stream has no decoder: before it streams,
     /// without a video output, and while a decoder is being replaced. For tests.
     QString decoderName() const { return _decoderName; }
-
-    /// Checks the worker every @p interval from now on, instead of kHeartbeatInterval. For tests, which can't wait
-    /// that long.
-    void setHeartbeatInterval(std::chrono::milliseconds interval);
 
     /// Has every receiver hand its worker the display sink, which waits for HwBuffers::graphicsDeviceSettled(): for
     /// each time the main window's scene graph comes up. GUI thread.
@@ -85,6 +83,7 @@ private:
     void _postRequest();
     void _onWorkerStatus(const GstReceiverStatus& status);
     void _applyStatus(const GstReceiverStatus& status);
+    void _scheduleWorkerCheck();
     /// Counts the checks at which the worker has run none of its tasks since the check before.
     void _checkWorker();
     void _onWorkerTaskDone();
@@ -105,7 +104,7 @@ private:
     QMetaObject::Connection _videoSizeConnection;
     QString _decoderName;
 
-    QTimer* const _heartbeatTimer;
+    ScheduledTask _heartbeatTask;
     quint64 _tasksPosted = 0;
     quint64 _tasksDone = 0;
     /// _tasksDone at the last check of the worker.

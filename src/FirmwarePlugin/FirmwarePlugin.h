@@ -386,6 +386,9 @@ public:
     /// Used to check if running firmware is latest stable version.
     virtual void checkIfIsLatestStable(Vehicle* vehicle) const;
 
+    /// The check downloads from the firmware's servers. On unless a test run turns it off.
+    static void setVersionCheckEnabled(bool enabled) { _versionCheckEnabled = enabled; }
+
     /// Settings key identifying the stable firmware stream (firmware + vehicle class) for this vehicle
     static QString stableFirmwareSettingsKey(const Vehicle* vehicle);
 
@@ -472,6 +475,8 @@ protected:
 
     QVariantList _toolIndicatorList;
     QVariantList _modeIndicatorList;
+
+    static inline bool _versionCheckEnabled = true;
 };
 
 /*===========================================================================*/

@@ -8,6 +8,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/MultiSignalSpy.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/MultiSignalSpy.h
         ${CMAKE_CURRENT_SOURCE_DIR}/PropertyTestHelper.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/TestEnvironment.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/TestEnvironment.h
         ${CMAKE_CURRENT_SOURCE_DIR}/TestTimeout.h
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/UnitTest.h

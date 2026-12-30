@@ -85,7 +85,7 @@ QtMultimediaVideoReceiver::QtMultimediaVideoReceiver(QObject* parent)
 QtMultimediaVideoReceiver::~QtMultimediaVideoReceiver()
 {
     _closing = true;
-    _sampleTimer.stop();
+    _sampleTask.cancel();
     // Qt writes the file on a thread of its own, which the application's exit would cut short.
     _recorder->stopAndWait();
     // As closeSession(): unloaded first, so that its destruction doesn't wait out a network read.
@@ -103,7 +103,7 @@ void QtMultimediaVideoReceiver::onVideoOutputChanged()
     }
     _bindVideoSink();
     // No frame reached an output while there was none.
-    _watchdog.excuseSinkSilence(StreamWatchdog::now());
+    _watchdog.excuseSinkSilence(_watchdog.now());
 }
 
 void QtMultimediaVideoReceiver::beginRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding)

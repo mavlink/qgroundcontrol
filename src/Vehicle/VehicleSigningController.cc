@@ -2,10 +2,10 @@
 
 #include <QtCore/QMetaEnum>
 
+#include "AppMessages.h"
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigning.h"
 #include "MAVLinkSigningKeys.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SecureMemory.h"
 #include "SigningController.h"
@@ -90,7 +90,7 @@ void VehicleSigningController::_refreshStatus()
 void VehicleSigningController::_onSigningAlertRaised(const QString& detail)
 {
     qCWarning(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] signing alert:" << detail;
-    qgcApp()->showAppMessage(tr("Vehicle %1: %2").arg(_vehicle->id()).arg(detail));
+    QGC::showAppMessage(tr("Vehicle %1: %2").arg(_vehicle->id()).arg(detail));
 }
 
 void VehicleSigningController::_onSigningConfirmed(const QString& confirmedKey)
@@ -108,7 +108,7 @@ void VehicleSigningController::_onSigningFailed(const SigningFailure& failure)
     qCWarning(VehicleSigningControllerLog) << "[veh" << _vehicle->id()
                                            << "] signing failed:" << QMetaEnum::fromType<SigningFailure::Reason>().valueToKey(static_cast<int>(failure.reason)) << failure.detail;
     emit signingFailed(failure);
-    qgcApp()->showAppMessage(failure.detail);
+    QGC::showAppMessage(failure.detail);
 }
 
 void VehicleSigningController::_startRetransmit()
@@ -202,7 +202,7 @@ void VehicleSigningController::enable(const QString& keyName)
 
     // Atomic FSM commit BEFORE wiring/transmit — re-entry rejected without putting bytes on the wire.
     if (auto fail = _active->tryBeginEnable(_vehicle->id(), keyName, *keyBytes)) {
-        qgcApp()->showAppMessage(fail->detail);
+        QGC::showAppMessage(fail->detail);
         emit signingFailed(*fail);
         return;
     }
@@ -228,7 +228,7 @@ void VehicleSigningController::disable()
     }
 
     if (auto fail = _active->tryBeginDisable(_vehicle->id())) {
-        qgcApp()->showAppMessage(fail->detail);
+        QGC::showAppMessage(fail->detail);
         emit signingFailed(*fail);
         return;
     }

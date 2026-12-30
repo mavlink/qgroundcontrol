@@ -3,7 +3,7 @@
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
 #include "VehicleTypes.h"
-#include "WaitStateBase.h"
+#include "VehicleWaitState.h"
 
 class Vehicle;
 
@@ -41,7 +41,7 @@ class Vehicle;
 /// );
 /// @endcode
 ///
-class RetryableRequestMessageState : public WaitStateBase
+class RetryableRequestMessageState : public VehicleWaitState
 {
     Q_OBJECT
     Q_DISABLE_COPY(RetryableRequestMessageState)

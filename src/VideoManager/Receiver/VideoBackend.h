@@ -36,9 +36,6 @@ public:
 
     static VideoBackend& instance();
 
-    /// True when the backend is skipped under unit tests.
-    static bool disabledForUnitTests();
-
     /// The persisted gstDebugLevel setting, read before the settings system exists; nullopt when it was never set.
     static std::optional<int> persistedDebugLevel();
 

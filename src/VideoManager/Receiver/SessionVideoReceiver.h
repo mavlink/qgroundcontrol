@@ -1,11 +1,11 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QLoggingCategory>
-#include <QtCore/QTimer>
 
+#include "ScheduledTask.h"
 #include "StreamCertificateCheck.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
@@ -48,7 +48,7 @@ protected:
         Yes,
     };
 
-    SessionVideoReceiver(LogCategory log, PacketsNoted packetsNoted, QObject* parent);
+    SessionVideoReceiver(LogCategory log, PacketsNoted packetsNoted, QObject* parent, RuntimeScheduler* scheduler = nullptr);
 
     void onConfigChanged() final;
     void onActiveChanged() final;
@@ -93,8 +93,10 @@ protected:
     /// The URI without its credentials, for logs and messages.
     QString redactedUri() const;
 
+    RuntimeScheduler* const _scheduler;
     StreamSupervisor* const _supervisor;
-    QTimer _sampleTimer;
+    std::chrono::milliseconds _sampleInterval{1000};
+    ScheduledTask _sampleTask;
     VideoStreamStatsSampler _statsSampler;
     /// The config the session started with.
     Config _sessionConfig;
@@ -118,11 +120,12 @@ private:
     /// The stream has stopped for good, until it is started over: ends its recording and reports @p message.
     void _onHalted(const QString& message);
     void _sample();
+    /// How long ago the session was opened.
+    std::chrono::milliseconds _sessionAge() const;
 
     const LogCategory _log;
     const PacketsNoted _packetsNoted;
-    /// Since the session was opened.
-    QElapsedTimer _sinceOpened;
+    qint64 _openedAtMs = 0;
     /// Runs between a session's failure and what follows from it, which _uncheckedFailure is the reason for, or ahead
     /// of a session, when that is empty.
     StreamCertificateCheck _certificateCheck;

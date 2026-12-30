@@ -13,9 +13,10 @@
 #include "ManualScheduler.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
-#include "QGCStateMachine.h"
 #include "RequestMessageCoordinator.h"
+#include "RetryableRequestMessageState.h"
 #include "StateTestCommon.h"
+#include "VehicleStateMachine.h"
 
 using namespace std::chrono_literals;
 
@@ -32,7 +33,7 @@ void RetryableRequestMessageStateTest::_testSuccessFirstAttempt()
     Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(vehicle != nullptr);
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), vehicle);
     bool messageReceived = false;
 
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageNone);
@@ -63,7 +64,7 @@ void RetryableRequestMessageStateTest::_testRetryOnFailure()
     QVERIFY(_waitForNoAutopilotRequests());
 
     auto& clock = useManualClock(ClockTarget::Commands);
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
     _mockLink->clearReceivedMavCommandCounts();
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageCommandAcceptedMsgNotSent);
 
@@ -132,7 +133,7 @@ void RetryableRequestMessageStateTest::_testRetryAfterTimeout()
     _mockLink->clearReceivedMavCommandCounts();
 
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int handlerCallCount = 0;
     // One retry, as the initial connect sequence uses
     const int maxRetries = 1;
@@ -195,7 +196,7 @@ void RetryableRequestMessageStateTest::_testRefusedRequestEndsAtItsTimeout()
     QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG) == 1, TestTimeout::shortMs());
 
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int handlerCallCount = 0;
     const int maxRetries = 1;
     auto* requestState = new RetryableRequestMessageState(
@@ -235,7 +236,7 @@ void RetryableRequestMessageStateTest::_testMaxRetriesExhausted()
     QVERIFY(_waitForNoAutopilotRequests());
 
     auto& clock = useManualClock(ClockTarget::Commands);
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_DEBUG);
     _mockLink->clearReceivedMavCommandCounts();
 
@@ -274,7 +275,7 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetries()
     _mockLink->clearReceivedMavCommandCounts();
 
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     int failureHandlerCallCount = 0;
 
     auto* requestState = new RetryableRequestMessageState(
@@ -321,7 +322,7 @@ void RetryableRequestMessageStateTest::_testFailOnMaxRetriesWhenVehicleReportsFa
     _mockLink->setRequestMessageFailureMode(MockLink::FailRequestMessageCommandAcceptedMsgNotSent);
 
     auto& clock = useManualClock(ClockTarget::Commands);
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &clock);
     auto* requestState = new RetryableRequestMessageState(QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG, nullptr, 0 /* maxRetries */);
     requestState->setFailOnMaxRetries(true);
     finishOn(machine, requestState, &QGCState::error);
@@ -353,7 +354,7 @@ void RetryableRequestMessageStateTest::_testStateDestroyedWhileRequestOutstandin
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_DEBUG);
     _mockLink->clearReceivedMavCommandCounts();
 
-    auto machine = std::make_unique<QGCStateMachine>(QStringLiteral("TestMachine"), _vehicle);
+    auto machine = std::make_unique<VehicleStateMachine>(QStringLiteral("TestMachine"), _vehicle);
     int handlerCallCount = 0;
     auto* requestState = new RetryableRequestMessageState(
         QStringLiteral("RequestDebug"), machine.get(), MAVLINK_MSG_ID_DEBUG, [&handlerCallCount](Vehicle*, const mavlink_message_t&) { handlerCallCount++; });
@@ -383,7 +384,7 @@ void RetryableRequestMessageStateTest::_testVehicleDestroyedWhileMachineAlive()
     QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
     auto* requestState = new RetryableRequestMessageState(QStringLiteral("RequestDebug"), &machine, MAVLINK_MSG_ID_DEBUG);
     finishOn(machine, requestState, &QGCState::error);
     QCOMPARE(machine.vehicle(), _vehicle);

@@ -14,7 +14,7 @@ using VideoTestHelpers::freeUdpPort;
 
 void QtMultimediaVideoReceiverTest::sampleOften(QtMultimediaVideoReceiver& receiver)
 {
-    receiver._sampleTimer.setInterval(std::chrono::milliseconds(200));
+    receiver._sampleInterval = std::chrono::milliseconds(200);
 }
 
 void QtMultimediaVideoReceiverTest::_ignorePlayerLogs()

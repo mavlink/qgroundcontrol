@@ -2,12 +2,6 @@
 # QmlControls Unit Tests
 # ============================================================================
 
-target_sources(
-    QGCUnitTests
-    PRIVATE
-        TestDirtyObject.h
-)
-
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
@@ -21,10 +15,7 @@ add_qgc_test_suites(
     LIGHTWEIGHT
         MapMarkerGroupingTest
         MapPositionTrackerTest
-        ObjectItemModelBaseTest
-        ObjectListModelBaseTest
         QGCGeoBoundingCubeTest
-        QmlObjectListModelTest
     LABELS Unit
 )
 add_qgc_test(RCToParamDialogControllerVehicleTest LABELS Integration Vehicle)

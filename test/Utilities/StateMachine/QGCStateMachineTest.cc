@@ -31,7 +31,7 @@ void QGCStateMachineTest::_testInProgressSpansQueuedStart()
     QFETCH(bool, hasInitialState);
     QFETCH(bool, stopBeforeStartRuns);
 
-    QGCStateMachine machine(QStringLiteral("InProgressSpansQueuedStartTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("InProgressSpansQueuedStartTest"));
     auto* state = new QGCState(QStringLiteral("State"), &machine);
     auto* finalState = addFinalState(&machine);
     machine.addEventTransition(state, QStringLiteral("finish"), finalState);
@@ -84,7 +84,7 @@ void QGCStateMachineTest::_testInProgressSpansQueuedStart()
 
 void QGCStateMachineTest::_testStopFromInProgressListenerIsHonored()
 {
-    QGCStateMachine machine(QStringLiteral("StopFromInProgressListenerTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("StopFromInProgressListenerTest"));
     auto* state = new QGCState(QStringLiteral("State"), &machine);
     machine.setInitialState(state);
     QSignalSpy stoppedSpy(&machine, &QStateMachine::stopped);
@@ -103,7 +103,7 @@ void QGCStateMachineTest::_testStopFromInProgressListenerIsHonored()
 
 void QGCStateMachineTest::_testStartWhileInProgressIsCritical()
 {
-    QGCStateMachine machine(QStringLiteral("StartWhileInProgressTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("StartWhileInProgressTest"));
     auto* state = new QGCState(QStringLiteral("State"), &machine);
     auto* finalState = addFinalState(&machine);
     machine.addEventTransition(state, QStringLiteral("finish"), finalState);
@@ -125,7 +125,7 @@ void QGCStateMachineTest::_testStartWhileInProgressIsCritical()
 
 void QGCStateMachineTest::_testStartBypassIsCritical()
 {
-    QGCStateMachine machine(QStringLiteral("StartBypassTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("StartBypassTest"));
     auto* state = new QGCState(QStringLiteral("State"), &machine);
     auto* finalState = addFinalState(&machine);
     machine.addEventTransition(state, QStringLiteral("finish"), finalState);
@@ -147,7 +147,7 @@ void QGCStateMachineTest::_testStartBypassIsCritical()
 
 void QGCStateMachineTest::_testErrorInMachineIsCritical()
 {
-    QGCStateMachine machine(QStringLiteral("MachineErrorTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("MachineErrorTest"));
     // Qt cannot enter a state that has child states and no initial state, and stops the machine
     auto* compoundState = new QGCState(QStringLiteral("Compound"), &machine);
     auto* childState = new QGCState(QStringLiteral("Child"), compoundState);
@@ -174,7 +174,7 @@ void QGCStateMachineTest::_testErrorInMachineIsCritical()
 
 void QGCStateMachineTest::_testTargetOutsideMachineIsExplained()
 {
-    QGCStateMachine machine(QStringLiteral("TargetOutsideTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("TargetOutsideTest"));
     auto* state = new FunctionState(QStringLiteral("State"), &machine, []() {});
     // A state without a parent belongs to no machine, and nothing objects when a transition is given it as target
     QGCState stateOutside(QStringLiteral("Outside"), nullptr);
@@ -207,8 +207,8 @@ void QGCStateMachineTest::_testMachineAsStateOfAnotherMachine()
 {
     QFETCH(bool, leftBeforeItFinishes);
 
-    QGCStateMachine outer(QStringLiteral("OuterMachine"), nullptr);
-    auto* nested = new QGCStateMachine(QStringLiteral("NestedMachine"), nullptr, &outer);
+    QGCStateMachine outer(QStringLiteral("OuterMachine"));
+    auto* nested = new QGCStateMachine(QStringLiteral("NestedMachine"), &outer);
     auto* nestedWait = new QGCState(QStringLiteral("NestedWait"), nested);
     nested->addEventTransition(nestedWait, QStringLiteral("finish"), addFinalState(nested));
     nested->setInitialState(nestedWait);
@@ -253,7 +253,7 @@ void QGCStateMachineTest::_testMachineAsStateOfAnotherMachine()
 void QGCStateMachineTest::_testTransitionBuildersTakeSignalOfDerivedState()
 {
     // advance() is declared by a class derived from QState: the builders take it from a state of that class
-    QGCStateMachine machine(QStringLiteral("DerivedSignalBuilderTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("DerivedSignalBuilderTest"));
     auto* first = new FunctionState(QStringLiteral("First"), &machine, []() {});
     auto* second = new FunctionState(QStringLiteral("Second"), &machine, []() {});
     auto* third = new FunctionState(QStringLiteral("Third"), &machine, []() {});
@@ -299,7 +299,7 @@ void QGCStateMachineTest::_testTransitionBuildersTakeSignalOfDerivedState()
 
 void QGCStateMachineTest::_testProgressTrackingWithSubProgress()
 {
-    QGCStateMachine machine(QStringLiteral("ProgressTrackingTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("ProgressTrackingTest"));
 
     auto* state1 = new QGCState(QStringLiteral("State1"), &machine);
     auto* state2 = new QGCState(QStringLiteral("State2"), &machine);
@@ -348,7 +348,7 @@ void QGCStateMachineTest::_testRepeatedRestartRequests()
 {
     QFETCH(bool, firstFromStoppedListener);
 
-    QGCStateMachine machine(QStringLiteral("RepeatedRestartTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RepeatedRestartTest"));
     // A state that waits, so that both requests meet a machine in progress
     auto* first = new QGCState(QStringLiteral("First"), &machine);
     machine.setInitialState(first);
@@ -394,7 +394,7 @@ void QGCStateMachineTest::_testRestartResetsProgress()
     QFETCH(bool, progressFirst);
     QFETCH(bool, stopFirst);
 
-    QGCStateMachine machine(QStringLiteral("RestartProgressTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RestartProgressTest"));
     auto* first = new QGCState(QStringLiteral("First"), &machine);
     auto* second = new QGCState(QStringLiteral("Second"), &machine);
     machine.addEventTransition(first, QStringLiteral("next"), second);
@@ -436,7 +436,7 @@ void QGCStateMachineTest::_testRestartResetsProgress()
 
 void QGCStateMachineTest::_testRestartWhenFinishedResetsProgress()
 {
-    QGCStateMachine machine(QStringLiteral("RestartWhenFinishedTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("RestartWhenFinishedTest"));
     auto* first = new QGCState(QStringLiteral("First"), &machine);
     QFinalState* finalState = addFinalState(&machine);
     machine.addEventTransition(first, QStringLiteral("done"), finalState);
@@ -468,7 +468,7 @@ void QGCStateMachineTest::_testRestartWhenFinishedResetsProgress()
 
 void QGCStateMachineTest::_testSecondRunReportsProgress()
 {
-    QGCStateMachine machine(QStringLiteral("SecondRunProgressTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("SecondRunProgressTest"));
     auto* first = new QGCState(QStringLiteral("First"), &machine);
     machine.addEventTransition(first, QStringLiteral("done"), addFinalState(&machine));
     machine.setProgressWeights({{first, 1}});
@@ -492,7 +492,7 @@ void QGCStateMachineTest::_testSecondRunReportsProgress()
 
 void QGCStateMachineTest::_testProgressWeightsReplaced()
 {
-    QGCStateMachine machine(QStringLiteral("ProgressWeightsReplacedTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("ProgressWeightsReplacedTest"));
     auto* state1 = new QGCState(QStringLiteral("State1"), &machine);
     auto* state2 = new QGCState(QStringLiteral("State2"), &machine);
     machine.addEventTransition(state1, QStringLiteral("next"), state2);

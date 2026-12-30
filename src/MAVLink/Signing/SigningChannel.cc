@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstring>
 
-#include "AppMessages.h"
 #include "MAVLinkSigning.h"
 #include "QGCLoggingCategory.h"
 #include "SecureMemory.h"
@@ -159,7 +158,7 @@ bool SigningChannel::isInDetectCooldown() const
 void SigningChannel::recordDetectMiss()
 {
     QWriteLocker locker(&_lock);
-    _detectCooldown.setRemainingTime(QGC::runningUnitTests() ? kTestDetectCooldownMs : kDetectCooldownMs);
+    _detectCooldown.setRemainingTime(detectCooldown);
 }
 
 void SigningChannel::clearDetectCooldown()

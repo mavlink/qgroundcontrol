@@ -3,35 +3,66 @@
 # Platform abstractions, single-instance guard, and signal handling
 # ============================================================================
 
+qt_add_library(
+    QGCPlatform STATIC
+    GraphicsSetup.cc
+    Platform.cc
+    RunGuard.cc
+)
+set_target_properties(
+    QGCPlatform
+    PROPERTIES
+        AUTOMOC ON
+)
 target_sources(
-    ${CMAKE_PROJECT_NAME}
-    PRIVATE
-        Platform.cc
-        Platform.h
-        GraphicsSetup.cc
-        GraphicsSetup.h
-        RunGuard.cc
-        RunGuard.h
+    QGCPlatform
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            GraphicsSetup.h
+            Platform.h
+            RunGuard.h
 )
 
 # Signal handling uses POSIX signals, not available on mobile platforms
 if(NOT ANDROID AND NOT IOS)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCPlatform
         PRIVATE
             SignalHandler.cc
-            SignalHandler.h
+        PUBLIC
+            FILE_SET HEADERS
+            FILES
+                SignalHandler.h
     )
 endif()
 
 # iOS-specific screen management
 if(IOS)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCPlatform
         PRIVATE
             MobileScreenMgr.mm
-            MobileScreenMgr.h
+        PUBLIC
+            FILE_SET HEADERS
+            FILES
+                MobileScreenMgr.h
     )
+    target_link_libraries(QGCPlatform PRIVATE "-framework UIKit")
+elseif(APPLE)
+    target_link_libraries(QGCPlatform PRIVATE "-framework CoreFoundation")
 endif()
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(
+    QGCPlatform
+    PUBLIC Qt6::Core
+    PRIVATE
+        Qt6::Gui
+        Qt6::GuiPrivate
+        Qt6::Quick
+        QGCCommandLine
+        QGCLoggingCategory
+        QGCVersion
+)
+
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCPlatform)

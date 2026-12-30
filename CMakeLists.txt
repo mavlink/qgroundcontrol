@@ -627,7 +627,10 @@ endif()
 
 include(Install)
 
-qgc_add_version_source(${CMAKE_PROJECT_NAME})
+add_library(QGCVersion STATIC)
+qgc_add_version_source(QGCVersion)
+target_include_directories(QGCVersion PUBLIC "${CMAKE_BINARY_DIR}")
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCVersion)
 
 # ============================================================================
 # Build Summary

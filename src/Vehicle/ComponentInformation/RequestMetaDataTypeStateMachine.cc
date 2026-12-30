@@ -14,7 +14,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-// State types included via QGCStateMachine.h in header
+// State types included via VehicleStateMachine.h in header
 
 #include <utility>
 
@@ -37,7 +37,7 @@ QString metadataUriFromField(const char (&field)[Length])
 }  // namespace
 
 RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts, RuntimeScheduler* scheduler)
-    : QGCStateMachine("RequestMetaDataType", compMgr->vehicle(), parent, scheduler)
+    : VehicleStateMachine("RequestMetaDataType", compMgr->vehicle(), parent, scheduler)
     , _compMgr(compMgr)
     , _slowDownloadCheckMs(timeouts.slowDownloadCheck)
 {

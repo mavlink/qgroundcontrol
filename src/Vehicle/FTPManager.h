@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QObject>
@@ -298,8 +300,6 @@ private:
     uint16_t _expectedIncomingSeqNumber = 0;
     WithTimeSupport_t _listDirWithTimeSupport = WithTimeSupport_t::Unknown;
 
-    // Loaded SiK radios queue up to ~2.5s; a shorter timeout misreads that as a dead stream and restarts the burst
-    static const int _ackOrNakTimeoutMsecs = 3000;
     static const int _maxRetry = 3;
 
 public:
@@ -313,8 +313,7 @@ public:
     static constexpr uint8_t kRadioReadChunkSizeSigned = kRadioReadChunkSize - 13;
     /// Max times a download re-opens after the server expires the session (PX4 idle timer fires mid-burst)
     static constexpr int kMaxDownloadSessionReopens = 2;
-    /// Keep timeout tests fast while allowing queued MockLink replies during UI startup.
-    static constexpr int kTestAckTimeoutMs = 100;
-    /// Maximum wait time for FTP operations in unit tests (generous for multi-packet transfers)
-    static constexpr int kTestOperationMaxWaitMs = 5000;
+    /// Wait for an ack or nak. Loaded SiK radios queue up to ~2.5s; a shorter timeout misreads that as a dead stream and
+    /// restarts the burst. Shared by all vehicles: change it only before the first one, as a test run does.
+    static inline std::chrono::milliseconds ackTimeout{3000};
 };

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "MAVLinkEnums.h"
-#include "QGCStateMachine.h"
 #include "RequestMetaDataTypeStateMachine.h"
+#include "VehicleStateMachine.h"
 
 class Vehicle;
 class ComponentInformationTranslation;
@@ -15,7 +15,7 @@ class AsyncFunctionState;
 class FunctionState;
 class QGCFinalState;
 
-class ComponentInformationManager : public QGCStateMachine
+class ComponentInformationManager : public VehicleStateMachine
 {
     Q_OBJECT
 

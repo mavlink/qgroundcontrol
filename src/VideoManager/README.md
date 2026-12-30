@@ -227,4 +227,4 @@ This project has reported none of these to Qt. As of November 2026:
 - Tests that need streams from `MockVideoStreamServer` need GStreamer: the contract test,
   `QtMultimediaVideoReceiverStreamTest` (`QtMultimediaVideoReceiverTest` doesn't), and `test/VideoManager/FFmpeg/`, which
   also needs `QGC_ENABLE_FFMPEG_VIDEO` ([FFmpeg/README.md](FFmpeg/README.md#tests)).
-- [GStreamer/README.md](GStreamer/README.md#automated-tests) lists the GStreamer classes and how to run them.
+- [GStreamer/README.md](GStreamer/README.md#automated-tests) explains how to run the GStreamer tests and when they skip.

@@ -10,10 +10,6 @@
 #include "QGCMapUrlEngine.h"
 #include "QGCTileCacheDatabase.h"
 
-#ifdef QGC_UNITTEST_BUILD
-#include "AppMessages.h"
-#endif
-
 QGC_LOGGING_CATEGORY(QGCTileCacheWorkerLog, "MapTiles.QGCTileCacheWorker")
 
 #ifdef QGC_UNITTEST_BUILD
@@ -244,7 +240,7 @@ void QGCCacheWorker::_getTile(QGCMapTask* mtask)
     // erroring, so tile consumers never fall back to real network fetches (late
     // replies race UI teardown and crash). See UnitTestTileGenerator.
 #ifdef QGC_UNITTEST_BUILD
-    if (QGC::runningUnitTests() && _unitTestTileGenerator) {
+    if (_unitTestTileGenerator) {
         QGCCacheTile* const generated = _unitTestTileGenerator(task->hash());
         if (generated) {
             task->setTileFetched(generated);

@@ -51,13 +51,11 @@ Fact::Fact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent
     SettingsManager::adjustSettingMetaData(settingsGroup, *metaData, visible);
     setMetaData(metaData, true /* setDefaultFromMetaData */);
 
-    if (!QGC::runningUnitTests()) {
-        if (metaData->defaultValueAvailable() && !visible) {
-            // If setting is not visible, we force to default value
-            const QVariant defaultValue = metaData->rawDefaultValue();
-            QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
-            _rawValue = defaultValue;
-        }
+    if (metaData->defaultValueAvailable() && !visible) {
+        // If setting is not visible, we force to default value
+        const QVariant defaultValue = metaData->rawDefaultValue();
+        QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
+        _rawValue = defaultValue;
     }
 
     _init();

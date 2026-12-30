@@ -16,7 +16,6 @@
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 
-#include "AppMessages.h"
 #include "FactMetaData.h"
 #include "FirmwarePlugin.h"
 #include "LinkManager.h"
@@ -35,6 +34,8 @@
 
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
+
+MockLink::Behavior MockLink::behavior;
 
 quint32 MockLink::_nextVehicleSystemId = MockLink::_firstVehicleSystemId;
 
@@ -569,7 +570,7 @@ void MockLink::run1HzTasks()
         _sendRemoteIDArmStatus();
     }
     // A vehicle without the connect sequence hasn't downloaded the modes, so this would start that in the middle of a test
-    if (_vehicleType != MAV_TYPE_GENERIC) {
+    if (_initialConnect) {
         _sendAvailableModesMonitor();
     }
 
@@ -587,13 +588,12 @@ void MockLink::run1HzTasks()
         _sendRadioStatus();
     }
 
-    if (!QGC::runningUnitTests()) {
-        // Sending RC Channels during unit test breaks RC tests which does it's own RC simulation
+    if (behavior.sendRcChannels) {
         _sendRCChannels();
     }
 
-    if (_sendHomePositionDelayCount > 0 && !QGC::runningUnitTests()) {
-        // We delay home position to simulate a real vehicle, but not during unit tests to keep them fast
+    if (_sendHomePositionDelayCount > 0) {
+        // We delay home position to simulate a real vehicle
         _sendHomePositionDelayCount--;
     } else {
         _sendHomePosition();
@@ -616,7 +616,7 @@ void MockLink::run10HzTasks()
             // We delay gps position for better testing
             _sendGPSPositionDelayCount--;
         }
-        if (gpsDelayExpired || QGC::runningUnitTests()) {
+        if (gpsDelayExpired) {
             if (_vehicleType != MAV_TYPE_SUBMARINE) {
                 _sendGpsRawInt();
                 _sendGlobalPositionInt();
@@ -665,8 +665,7 @@ bool MockLink::runTransferBatch()
     if (_mavlinkStarted && _connected && mavlinkChannelIsSet()) {
         ++_transferBatchCount;
         _availableModesWorker();
-        const int paramSends = QGC::runningUnitTests() ? kTestParamRequestListBatch : 1;
-        for (int i = 0; i < paramSends; ++i) {
+        for (int i = 0; i < behavior.paramsPerBatch; ++i) {
             _paramRequestListWorker();
         }
         _logDownloadWorker();
@@ -3049,6 +3048,7 @@ MockLink* MockLink::_startMockLinkWorker(const QString& configName, MAV_AUTOPILO
     mockConfig->setFtpCapability(options.testFlag(MockConfiguration::OptionFtpCapability));
     mockConfig->setSendRadioStatus(!options.testFlag(MockConfiguration::OptionNoRadioStatus));
     mockConfig->setCompanionParams(options.testFlag(MockConfiguration::OptionCompanionParams));
+    mockConfig->setInitialConnect(!options.testFlag(MockConfiguration::OptionNoInitialConnect));
     mockConfig->setVideoStreamType(videoStreamType);
     mockConfig->setFailureMode(failureMode);
 
@@ -3077,7 +3077,8 @@ MockLink* MockLink::startGenericMockLink(MockConfiguration::Options options, Moc
 
 MockLink* MockLink::startNoInitialConnectMockLink(MockConfiguration::Options options, MockConfiguration::FailureMode_t failureMode)
 {
-    return _startMockLinkWorker(QStringLiteral("No Initial Connect MockLink"), MAV_AUTOPILOT_PX4, MAV_TYPE_GENERIC, options, failureMode);
+    return _startMockLinkWorker(
+        QStringLiteral("No Initial Connect MockLink"), MAV_AUTOPILOT_PX4, MAV_TYPE_GENERIC, options | MockConfiguration::OptionNoInitialConnect, failureMode);
 }
 
 MockLink* MockLink::startAPMArduCopterMockLink(MockConfiguration::Options options, MockConfiguration::FailureMode_t failureMode, MockConfiguration::VideoStreamType videoStreamType)

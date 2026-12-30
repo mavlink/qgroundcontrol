@@ -7,12 +7,12 @@
 #include <gst/gst.h>
 
 #include <QtCore/QString>
-#include <QtCore/QTimer>
 
 #include "BranchContext.h"
 #include "ExponentialBackoff.h"
 #include "GstScoped.h"
 #include "HwBuffers/HwBuffers.h"
+#include "ScheduledTask.h"
 #include "TeeBranchHead.h"
 #include "gstqgc/GstQgcSinkStats.h"
 
@@ -184,7 +184,7 @@ private:
     std::atomic<quint64> _overruns = 0;
     /// Set when the queue drops a frame; delta frames are dropped while it is set.
     std::atomic<bool> _gateClosed = false;
-    /// When the gate closed, as StreamWatchdog::now() tells time.
+    /// When the gate closed, as the watchdog's now() tells time.
     std::atomic<qint64> _gateClosedAtMs = 0;
     /// Until when the watchdog was told of the time the gate is closed. Used by the queue's streaming thread only.
     qint64 _gateExcusedToMs = 0;
@@ -203,7 +203,7 @@ private:
     bool _failing = false;
     ExponentialBackoff _retryBackoff;
     /// Runs while the decoder is given up and a video sink waits for one: tries a decoder again.
-    QTimer _retryTimer;
+    ScheduledTask _retryTask;
     int _restartsWithoutFrame = 0;
     quint64 _decoderRestarts = 0;
     QString _decoderName;

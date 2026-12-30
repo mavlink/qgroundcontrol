@@ -4,11 +4,14 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 #include <QtQuick/QQuickItem>
+#include <QtTest/QSignalSpy>
 
+#include "AppSettings.h"
 #include "LogEntry.h"
 #include "LogManager.h"
 #include "LogModel.h"
 #include "LogTestHelpers.h"
+#include "SettingsManager.h"
 #include "UnitTestList.h"
 
 // Share a single QQmlEngine across all test methods.
@@ -136,6 +139,30 @@ void LoggingQmlBindingTest::_filterBindingsWork()
 
     const auto categories = obj->property("categories").toStringList();
     QVERIFY(categories.size() >= 0);  // May be empty initially
+}
+
+void LoggingQmlBindingTest::_followsSettings()
+{
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    QCOMPARE(LogManager::instance()->logDirectory(), appSettings->logSavePath());
+
+    LogModel* const model = LogManager::instance()->model();
+    const int row = model->totalCount();
+    const LogEntry entry = LogTestHelpers::makeEntry(QStringLiteral("timestamp"));
+    model->enqueue(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(model->totalCount() > row, TestTimeout::shortMs());
+
+    const QModelIndex timestamp = model->index(row, static_cast<int>(LogEntry::TimestampColumn));
+    const QString elapsed = entry.columnDisplayData(timestamp.column()).toString();
+    const QSignalSpy changedSpy(model, &QAbstractItemModel::dataChanged);
+
+    appSettings->showAppLogTimestampAsElapsedTime()->setRawValue(false);
+    QCOMPARE(timestamp.data().toString(), QStringLiteral("10:30:00.000"));
+    QCOMPARE(changedSpy.count(), 1);
+
+    appSettings->showAppLogTimestampAsElapsedTime()->setRawValue(true);
+    QCOMPARE(timestamp.data().toString(), elapsed);
+    QCOMPARE(changedSpy.count(), 2);
 }
 
 UT_REGISTER_TEST(LoggingQmlBindingTest)

@@ -25,15 +25,18 @@
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "QGCMath.h"
-#include "QGCStateMachine.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
+#include "VehicleStateMachine.h"
+#include "WaitForParamResponseState.h"
 
 QGC_LOGGING_CATEGORY(ParameterManagerLog, "FactSystem.ParameterManager")
 QGC_LOGGING_CATEGORY(ParameterManagerVerbose1Log, "FactSystem.ParameterManager:verbose1")
 QGC_LOGGING_CATEGORY(ParameterManagerVerbose2Log, "FactSystem.ParameterManager:verbose2")
 QGC_LOGGING_CATEGORY(ParameterManagerDebugCacheFailureLog, "FactSystem.ParameterManager:debugCacheFailure")  // Turn on to debug parameter cache crc misses
+
+ParameterManager::Timings ParameterManager::timings;
 
 ParameterManager::ParameterManager(Vehicle* vehicle)
     : QObject(vehicle)
@@ -70,30 +73,25 @@ void ParameterManager::setScheduler(RuntimeScheduler* scheduler)
     _scheduler = scheduler ? scheduler : _ownScheduler;
 }
 
-void ParameterManager::_startTimer(std::optional<ScheduledTask>& timer, int intervalMs, void (ParameterManager::*timeout)())
+void ParameterManager::_startTimer(std::optional<ScheduledTask>& timer, std::chrono::milliseconds interval, void (ParameterManager::*timeout)())
 {
     timer.emplace(_scheduler, this);
-    timer->schedule(std::chrono::milliseconds(intervalMs), [this, timeout]() { (this->*timeout)(); });
+    timer->schedule(interval, [this, timeout]() { (this->*timeout)(); });
 }
 
 void ParameterManager::_startHashCheckTimer()
 {
-    _startTimer(_hashCheckTimer, QGC::runningUnitTests() ? kTestHashCheckTimeoutMs : kHashCheckTimeoutMs, &ParameterManager::_hashCheckTimeout);
+    _startTimer(_hashCheckTimer, timings.hashCheck, &ParameterManager::_hashCheckTimeout);
 }
 
 void ParameterManager::_startParamRequestListTimer()
 {
-    _startTimer(_paramRequestListTimer, QGC::runningUnitTests() ? kTestInitialRequestIntervalMs : kParamRequestListTimeoutMs, &ParameterManager::_paramRequestListTimeout);
+    _startTimer(_paramRequestListTimer, timings.paramRequestList, &ParameterManager::_paramRequestListTimeout);
 }
 
 void ParameterManager::_startWaitingParamTimeoutTimer()
 {
-    _startTimer(_waitingParamTimeoutTimer, _waitingParamTimeoutMs(), &ParameterManager::_waitingParamTimeout);
-}
-
-int ParameterManager::_waitingParamTimeoutMs()
-{
-    return QGC::runningUnitTests() ? 500 : 3000;
+    _startTimer(_waitingParamTimeoutTimer, timings.waitingParam, &ParameterManager::_waitingParamTimeout);
 }
 
 void ParameterManager::_updateProgressBar()
@@ -398,7 +396,7 @@ void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramNam
     //      Refresh parameter from vehicle
 
     // Create states
-    auto stateMachine = new QGCStateMachine(QStringLiteral("ParameterManager PARAM_SET"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("ParameterManager PARAM_SET"), vehicle(), this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramSetEncoder, kParamSetRetryCount);
     connect(waitAckState, &QState::entered, this, &ParameterManager::_incrementPendingWriteCount);
@@ -931,7 +929,7 @@ void ParameterManager::_waitingParamTimeout()
         return;
     }
 
-    qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "_waitingParamTimeout after" << _waitingParamTimeoutMs() << "ms";
+    qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "_waitingParamTimeout after" << timings.waitingParam.count() << "ms";
 
     _giveUpOnUnresponsiveComponents();
 
@@ -1089,7 +1087,7 @@ void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& 
     //      Notify user of failure
 
     // Create states
-    auto stateMachine = new QGCStateMachine(QStringLiteral("PARAM_REQUEST_READ"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("PARAM_REQUEST_READ"), vehicle(), this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramRequestReadEncoder, kParamRequestReadRetryCount);
     auto userNotifyState = new FunctionState(QStringLiteral("User notify"), stateMachine, [waitAckState, paramName, this, componentId]() {

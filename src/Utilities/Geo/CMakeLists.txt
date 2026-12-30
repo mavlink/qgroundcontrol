@@ -12,6 +12,8 @@ qt_add_library(
     GeomagneticField.h
     PlanarGeometry.cc
     PlanarGeometry.h
+    TileMath.cc
+    TileMath.h
 )
 
 include(GeographicLib.cmake)
@@ -49,7 +51,7 @@ target_link_libraries(
     PRIVATE
         ${_qgc_clipper2_target}
         GeographicLib::GeographicLib
-        QGCLogging
+        QGCLoggingCategory
 )
 
 target_include_directories(QGCGeoMath PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

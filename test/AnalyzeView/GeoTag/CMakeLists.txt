@@ -1,6 +1,6 @@
 # ============================================================================
 # GeoTag Unit Tests
-# Tests for geotagging, EXIF parsing, and log parsing
+# Tests for geotagging and log parsing
 # ============================================================================
 
 target_sources(
@@ -28,7 +28,6 @@ qt_add_resources(
 add_qgc_test_suites(
     LIGHTWEIGHT
         DataFlashParserTest
-        ExifParserTest
         ULogParserTest
         GeoTagControllerTest
         GeoTagDataTest

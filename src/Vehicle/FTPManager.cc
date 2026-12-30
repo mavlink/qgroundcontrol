@@ -9,7 +9,6 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 
-#include "AppMessages.h"
 #include "MAVLinkProtocol.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
@@ -24,7 +23,7 @@ FTPManager::FTPManager(Vehicle* vehicle)
     , _vehicle(vehicle)
 {
     _ackOrNakTimeoutTimer.setSingleShot(true);
-    _ackOrNakTimeoutTimer.setInterval(QGC::runningUnitTests() ? kTestAckTimeoutMs : _ackOrNakTimeoutMsecs);
+    _ackOrNakTimeoutTimer.setInterval(ackTimeout);
     connect(&_ackOrNakTimeoutTimer, &QTimer::timeout, this, &FTPManager::_ackOrNakTimeout);
 
     // Make sure we don't have bad structure packing

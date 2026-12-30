@@ -24,10 +24,7 @@ target_sources(
         MavlinkAction.h
         MavlinkActionManager.cc
         MavlinkActionManager.h
-        ObjectItemModelBase.cc
-        ObjectItemModelBase.h
-        ObjectListModelBase.cc
-        ObjectListModelBase.h
+        ObjectModelQmlTypes.h
         ParameterEditorController.cc
         ParameterEditorController.h
         QGCFenceCircle.cc
@@ -54,8 +51,6 @@ target_sources(
         QGCQGeoCoordinate.h
         QGroundControlQmlGlobal.cc
         QGroundControlQmlGlobal.h
-        QmlObjectListModel.cc
-        QmlObjectListModel.h
         QmlUnitsConversion.cc
         QmlUnitsConversion.h
         RCChannelMonitorController.cc

@@ -1,5 +1,6 @@
 #include "CorridorScanComplexItem.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 
 #include "AppMessages.h"
@@ -8,7 +9,6 @@
 #include "JsonParsing.h"
 #include "PlanMasterController.h"
 #include "PlanarGeometry.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 
@@ -112,7 +112,7 @@ bool CorridorScanComplexItem::_loadWorker(const QJsonObject& complexObject, int 
     QString itemType = complexObject[VisualMissionItem::jsonTypeKey].toString();
     QString complexType = complexObject[ComplexMissionItem::jsonComplexItemTypeKey].toString();
     if (itemType != VisualMissionItem::jsonTypeComplexItemValue || complexType != jsonComplexItemTypeValue) {
-        errorString = tr("%1 does not support loading this complex mission item type: %2:%3").arg(qgcApp()->applicationName()).arg(itemType).arg(complexType);
+        errorString = tr("%1 does not support loading this complex mission item type: %2:%3").arg(QCoreApplication::applicationName()).arg(itemType).arg(complexType);
         _ignoreRecalc = false;
         return false;
     }

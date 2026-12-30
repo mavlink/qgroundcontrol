@@ -172,7 +172,7 @@ void SigningTest::_testTryDetectKey()
     const mavlink_message_t message = signedHeartbeat(keyView(bravoEntry->keyBytes()), MAVLINK_COMM_2);
     QVERIFY(MAVLinkSigning::isMessageSigned(message));
 
-    SigningController ctrl(MAVLINK_COMM_3);
+    SigningController ctrl(MAVLINK_COMM_3, *MAVLinkSigningKeys::instance());
     QVERIFY(!ctrl.isEnabled());
     QCOMPARE(signingKeys->tryDetectKey(&ctrl, message), QStringLiteral("KeyBravo"));
     QVERIFY(ctrl.isEnabled());
@@ -184,7 +184,7 @@ void SigningTest::_testTryDetectKeyUnsignedMessage()
     auto* signingKeys = MAVLinkSigningKeys::instance();
     signingKeys->addKey(QStringLiteral("TestKey"), QStringLiteral("passphrase"));
 
-    SigningController ctrl(MAVLINK_COMM_0);
+    SigningController ctrl(MAVLINK_COMM_0, *MAVLinkSigningKeys::instance());
     const mavlink_message_t message = heartbeat(MAVLINK_COMM_0);
 
     QVERIFY(!MAVLinkSigning::isMessageSigned(message));
@@ -203,7 +203,7 @@ void SigningTest::_testTryDetectKeyHintCache()
     const mavlink_message_t message = signedHeartbeat(keyView(signingKeys->keyAt(1)->keyBytes()), MAVLINK_COMM_2);
     QVERIFY(MAVLinkSigning::isMessageSigned(message));
 
-    SigningController ctrl(static_cast<mavlink_channel_t>(4));
+    SigningController ctrl(static_cast<mavlink_channel_t>(4), *MAVLinkSigningKeys::instance());
     QVERIFY(!ctrl.isEnabled());
     QCOMPARE(signingKeys->tryDetectKey(&ctrl, message), QStringLiteral("KeyBravo"));
     QVERIFY(ctrl.isEnabled());
@@ -423,7 +423,7 @@ void SigningTest::_testTryDetectKeySuspended()
     const mavlink_message_t message = signedHeartbeat(kv, MAVLINK_COMM_2);
 
     constexpr auto kSuspendedCh = static_cast<mavlink_channel_t>(5);
-    SigningController suspendedCtrl(kSuspendedCh);
+    SigningController suspendedCtrl(kSuspendedCh, *MAVLinkSigningKeys::instance());
     QVERIFY(!suspendedCtrl.isEnabled());
     QVERIFY(!suspendedCtrl.channel().isAutoDetectSuspended());
 
@@ -437,7 +437,7 @@ void SigningTest::_testTryDetectKeySuspended()
     QVERIFY(!suspendedCtrl.channel().isAutoDetectSuspended());
 
     constexpr auto kActiveCh = static_cast<mavlink_channel_t>(6);
-    SigningController activeCtrl(kActiveCh);
+    SigningController activeCtrl(kActiveCh, *MAVLinkSigningKeys::instance());
     QCOMPARE(MAVLinkSigningKeys::instance()->tryDetectKey(&activeCtrl, message), QStringLiteral("KeySuspend"));
     QVERIFY(activeCtrl.isEnabled());
 }
@@ -455,7 +455,7 @@ void SigningTest::_testTryDetectKeyCooldown()
     signingKeys->removeAllKeys();
 
     constexpr auto kCh = static_cast<mavlink_channel_t>(7);
-    SigningController ctrl(kCh);
+    SigningController ctrl(kCh, *MAVLinkSigningKeys::instance());
     QVERIFY(!ctrl.isEnabled());
     QVERIFY(MAVLinkSigningKeys::instance()->tryDetectKey(&ctrl, message).isEmpty());
     QVERIFY(ctrl.channel().isInDetectCooldown());
@@ -476,7 +476,7 @@ void SigningTest::_testChannelKeyName()
     const QString name = QStringLiteral("Named");
     QVERIFY(signingKeys->addKey(name, QStringLiteral("phrasephrase")));
 
-    SigningController ctrl(MAVLINK_COMM_0);
+    SigningController ctrl(MAVLINK_COMM_0, *MAVLinkSigningKeys::instance());
     QVERIFY(ctrl.keyName().isEmpty());
 
     const QByteArrayView kv = keyView(signingKeys->keyAt(0)->keyBytes());
@@ -496,7 +496,7 @@ void SigningTest::_testInitSigningWithPersistedTimestamp()
     constexpr uint64_t kFuture = uint64_t(1) << 50;
     signingKeys->recordTimestamp(name, kFuture);
 
-    SigningController ctrl(MAVLINK_COMM_0);
+    SigningController ctrl(MAVLINK_COMM_0, *MAVLinkSigningKeys::instance());
     const QByteArrayView kv = keyView(signingKeys->keyAt(0)->keyBytes());
     QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, name));
 
@@ -576,7 +576,7 @@ void SigningTest::_testTryDetectKeyInstallsSecureCallback()
     const mavlink_message_t message = signedHeartbeat(keyView(keyBytes), MAVLINK_COMM_2);
 
     constexpr auto kCh = static_cast<mavlink_channel_t>(8);
-    SigningController ctrl(kCh);
+    SigningController ctrl(kCh, *MAVLinkSigningKeys::instance());
     QCOMPARE(MAVLinkSigningKeys::instance()->tryDetectKey(&ctrl, message), QStringLiteral("DetectSecure"));
 
     const mavlink_status_t* const status = mavlink_get_channel_status(kCh);

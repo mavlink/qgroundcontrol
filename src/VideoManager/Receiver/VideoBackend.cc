@@ -3,9 +3,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSettings>
 
-#include "AppMessages.h"
 #include "AppSettings.h"
-#include "QGCApplication.h"
 #include "QtMultimediaVideoReceiver.h"
 #include "SettingsManager.h"
 #include "VideoSettings.h"
@@ -74,11 +72,6 @@ void VideoBackend::configureQtMultimedia()
         (void) qputenv(kDecodingDevicesEnv, ",");
     }
 #endif
-}
-
-bool VideoBackend::disabledForUnitTests()
-{
-    return QGC::runningUnitTests();
 }
 
 QString VideoBackend::initFailureMessage() const

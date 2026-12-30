@@ -50,12 +50,14 @@ target_link_libraries(
     QGCMapTiles
     PRIVATE
         Qt6::Positioning
+        QGCAppMessages
         QGCCompression
         QGCDatabase
         QGCFileSystem
         QGCFormat
         QGCLogging
         QGCNetwork
+        QGCObjectModels
     PUBLIC
         QGCConcurrency
         Qt6::Core
@@ -70,11 +72,9 @@ target_include_directories(
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${CMAKE_CURRENT_SOURCE_DIR}/../FactSystem
-        ${CMAKE_CURRENT_SOURCE_DIR}/../QmlControls
         ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain
         ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain/Providers
         ${CMAKE_CURRENT_SOURCE_DIR}/../Settings
-        ${CMAKE_CURRENT_SOURCE_DIR}/../Utilities
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCMapTiles)

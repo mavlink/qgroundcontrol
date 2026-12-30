@@ -46,15 +46,10 @@ bool isIssuerOrNameError(const QSslError& error)
 
 }  // namespace
 
-StreamCertificateCheck::StreamCertificateCheck(QObject* parent)
+StreamCertificateCheck::StreamCertificateCheck(QObject* parent, RuntimeScheduler* scheduler)
     : QObject(parent)
-{
-    _timeout.setSingleShot(true);
-    (void) connect(&_timeout, &QTimer::timeout, this, [this] {
-        _result.failure = tr("the server doesn't answer");
-        _finish();
-    });
-}
+    , _timeout(RuntimeScheduler::orDefault(scheduler, this), this)
+{}
 
 StreamCertificateCheck::~StreamCertificateCheck()
 {
@@ -86,13 +81,16 @@ void StreamCertificateCheck::start(const QUrl& url, const StreamCertificateTrust
         }
         _finish();
     });
-    _timeout.start(timeout);
+    (void) _timeout.schedule(timeout, [this] {
+        _result.failure = tr("the server doesn't answer");
+        _finish();
+    });
     _socket->connectToHostEncrypted(url.host(), static_cast<quint16>(url.port(StreamCertificateTrust::kDefaultPort)));
 }
 
 void StreamCertificateCheck::cancel()
 {
-    _timeout.stop();
+    _timeout.cancel();
     if (QSslSocket* const socket = std::exchange(_socket, nullptr)) {
         // Later, as this may run in one of its signals.
         (void) disconnect(socket, nullptr, this, nullptr);

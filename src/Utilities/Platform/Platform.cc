@@ -8,7 +8,6 @@
 #include <QtQuick/QSGRendererInterface>
 
 #include "QGCCommandLineParser.h"
-#include "VideoBackend.h"
 #include "qgc_version.h"
 
 #if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
@@ -379,8 +378,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[], const QGCCommand
         QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
 #endif
     }
-    VideoBackend::instance().configureQtGraphics(args.useSwRast);
-    VideoBackend::configureQtMultimedia();
     QCoreApplication::setAttribute(Qt::AA_CompressTabletEvents);
 
     return std::nullopt;

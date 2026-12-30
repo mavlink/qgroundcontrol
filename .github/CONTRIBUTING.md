@@ -97,8 +97,8 @@ QGroundControl uses [Crowdin](https://crowdin.com/project/qgroundcontrol) for co
 3. **Make your changes** following our [coding standards](#coding-standards)
 
 4. **Test your changes thoroughly**
-   - Run `just test` (Unit and Integration labels, as in CI), or
-     `ctest --test-dir build --output-on-failure -L Unit` for unit tests only
+   - Run `just test` for Unit and Integration or `just test Unit` for unit tests only.
+     Both exclude `Flaky` and `Network` by default.
    - Test on all relevant platforms when possible
    - Test with both PX4 and ArduPilot if applicable
 

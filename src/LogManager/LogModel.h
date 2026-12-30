@@ -60,6 +60,9 @@ public:
 
     void setFilterRegex(bool enabled);
 
+    /// Shows the time since the application started instead of the time of day
+    void setTimestampsElapsed(bool elapsed);
+
     QStringList categoriesList() const;
     Q_INVOKABLE void setFilterTextDeferred(const QString& text);
     Q_INVOKABLE void clearFilters();
@@ -109,6 +112,7 @@ private:
     QString _filterCategory;
     QString _filterText;
     bool _filterRegex = false;
+    bool _timestampsElapsed = true;
     bool _filterBypassed = true;  // true when no active filter — avoids identity-map allocation
     QRegularExpression _compiledRegex;
 

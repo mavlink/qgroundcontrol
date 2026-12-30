@@ -1,7 +1,7 @@
 #pragma once
 
 #include "MAVLinkMessageType.h"
-#include "QGCStateMachine.h"
+#include "VehicleStateMachine.h"
 
 class Vehicle;
 class AsyncFunctionState;
@@ -17,7 +17,7 @@ class FunctionState;
 /// states contribute different amounts to the overall progress (e.g., parameter
 /// loading takes longer than version request).
 ///
-class InitialConnectStateMachine : public QGCStateMachine
+class InitialConnectStateMachine : public VehicleStateMachine
 {
     Q_OBJECT
 

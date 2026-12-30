@@ -37,6 +37,8 @@
 QGC_LOGGING_CATEGORY(VehicleCameraControlLog, "Camera.VehicleCameraControl")
 QGC_LOGGING_CATEGORY(VehicleCameraControlVerboseLog, "Camera.VehicleCameraControl.Verbose")
 
+VehicleCameraControl::Timings VehicleCameraControl::timings;
+
 QGCCameraOptionExclusion::QGCCameraOptionExclusion(QObject* parent, QString param_, QString value_, QStringList exclusions_)
     : QObject(parent)
     , param(param_)
@@ -212,18 +214,15 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* i
     // so re-request it after an accepted zoom/focus command to keep zoom level and
     // FOV current. The delay also coalesces bursts of zoom/focus commands into a
     // single request.
-    constexpr int kCameraSettingsRefreshDelayMsecs = 1000;
-    constexpr int kTestCameraSettingsRefreshDelayMsecs = 50;
     _cameraSettingsRefreshTimer.setSingleShot(true);
-    _cameraSettingsRefreshTimer.setInterval(QGC::runningUnitTests() ? kTestCameraSettingsRefreshDelayMsecs : kCameraSettingsRefreshDelayMsecs);
+    _cameraSettingsRefreshTimer.setInterval(timings.settingsRefresh);
     connect(&_cameraSettingsRefreshTimer, &QTimer::timeout, this, [this]() {
         _cameraSettingsRetries = 0;  // Start a fresh request/retry cycle
         _requestCameraSettings();
     });
 
     // A continuous zoom is a single command, so the refresh after its ack would show only the level it started from
-    constexpr int kContinuousZoomRefreshMsecs = 250;
-    _continuousZoomRefreshTimer.setInterval(QGC::runningUnitTests() ? kTestCameraSettingsRefreshDelayMsecs : kContinuousZoomRefreshMsecs);
+    _continuousZoomRefreshTimer.setInterval(timings.continuousZoomRefresh);
     connect(&_continuousZoomRefreshTimer, &QTimer::timeout, this, [this]() {
         _cameraSettingsRetries = 0;
         _requestCameraSettings();

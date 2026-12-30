@@ -34,12 +34,11 @@ void MavlinkSettingsTest::_noInitialDownloadWhenFlyingMigration()
     }
     settings.endGroup();
 
-    // Migration runs in the constructor. SettingsFacts ignore QSettings under unit tests,
-    // so assert against the raw stored values rather than the facts.
-    const MavlinkSettings mavlinkSettings;
+    // Migration runs in the constructor
+    MavlinkSettings mavlinkSettings;
+    QCOMPARE(mavlinkSettings.noInitialDownloadWhenArmed()->rawValue().toBool(), expectedArmedValue);
     settings.beginGroup(MavlinkSettings::settingsGroup);
     QVERIFY(settings.contains(MavlinkSettings::noInitialDownloadWhenArmedName));
-    QCOMPARE(settings.value(MavlinkSettings::noInitialDownloadWhenArmedName).toBool(), expectedArmedValue);
     if (!storedArmedValue.isValid()) {
         QVERIFY(!settings.contains(kDeprecatedNoInitialDownloadKey));
     }

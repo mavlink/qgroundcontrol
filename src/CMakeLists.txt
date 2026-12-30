@@ -85,6 +85,8 @@ target_sources(
         pch.h
         QGCApplication.cc
         QGCApplication.h
+        QGCVersionCheck.cc
+        QGCVersionCheck.h
 )
 
 # ----------------------------------------------------------------------------

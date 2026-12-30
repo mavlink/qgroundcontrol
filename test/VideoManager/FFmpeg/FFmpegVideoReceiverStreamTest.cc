@@ -93,7 +93,7 @@ using FFmpegReceiverUnderTest = VideoTestHelpers::PlayingReceiver<FFmpegVideoRec
 
 void FFmpegVideoReceiverStreamTest::sampleOften(FFmpegVideoReceiver& receiver)
 {
-    receiver._sampleTimer.setInterval(std::chrono::milliseconds(200));
+    receiver._sampleInterval = std::chrono::milliseconds(200);
 }
 
 bool FFmpegVideoReceiverStreamTest::_sessionsEnded(const FFmpegVideoReceiver& receiver)

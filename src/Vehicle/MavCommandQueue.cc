@@ -21,14 +21,14 @@
 
 QGC_LOGGING_CATEGORY(MavCommandQueueLog, "Vehicle.MavCommandQueue")
 
-std::optional<int> MavCommandQueue::_testAckTimeoutOverride;
+MavCommandQueue::Timings MavCommandQueue::timings;
 
 MavCommandQueue::MavCommandQueue(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
     , _scheduler(RuntimeScheduler::orDefault(nullptr, this))
 {
-    _startResponseChecks(QGC::runningUnitTests() ? std::chrono::milliseconds(50) : kResponseCheckInterval);
+    _startResponseChecks(timings.responseCheckInterval);
 }
 
 MavCommandQueue::~MavCommandQueue() = default;
@@ -217,29 +217,6 @@ int MavCommandQueue::findEntryIndex(int targetCompId, MAV_CMD command) const
     return -1;
 }
 
-int MavCommandQueue::_ackTimeoutMSecs()
-{
-    return _testAckTimeoutOverride.value_or(kAckTimeout.count());
-}
-
-void MavCommandQueue::setTestAckTimeoutOverride(std::optional<int> msecs)
-{
-    if (!QGC::runningUnitTests()) {
-        qCWarning(MavCommandQueueLog) << "setTestAckTimeoutOverride called outside unit tests, ignoring";
-        return;
-    }
-    if (msecs.has_value() && *msecs <= 0) {
-        qCWarning(MavCommandQueueLog) << "setTestAckTimeoutOverride rejecting non-positive timeout:" << *msecs;
-        return;
-    }
-    _testAckTimeoutOverride = msecs;
-}
-
-std::optional<int> MavCommandQueue::testAckTimeoutOverride()
-{
-    return _testAckTimeoutOverride;
-}
-
 bool MavCommandQueue::_shouldRetry(MAV_CMD command)
 {
     switch (command) {
@@ -372,7 +349,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
     entry.rgParam6 = param6;
     entry.rgParam7 = param7;
     entry.maxTries = _shouldRetry(command) ? kMaxRetryCount : 1;
-    entry.ackTimeoutMSecs = sharedLink->linkConfiguration()->isHighLatency() ? _ackTimeoutMSecsHighLatency : _ackTimeoutMSecs();
+    entry.ackTimeoutMSecs = sharedLink->linkConfiguration()->isHighLatency() ? _ackTimeoutMSecsHighLatency : static_cast<int>(timings.ackTimeout.count());
     entry.lastActivityMs = nowMs();
 
     qCDebug(MavCommandQueueLog) << "Sending" << _formatCommand(command, param1) << "param1-7:" << command << param1 << param2 << param3 << param4 << param5 << param6 << param7;

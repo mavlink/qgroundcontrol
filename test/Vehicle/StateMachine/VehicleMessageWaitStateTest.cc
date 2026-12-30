@@ -11,6 +11,7 @@
 #include "StateTestCommon.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
+#include "VehicleStateMachine.h"
 #include "WaitForMavlinkMessageState.h"
 
 void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
@@ -29,7 +30,7 @@ void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
         (void) mavlink_msg_debug_pack_chan(systemId, MAVLinkProtocol::getComponentId(), channel, message, 0, debugIndex, 0.0f);
     };
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
     auto* const state = new WaitForMavlinkMessageState(&machine, MAVLINK_MSG_ID_DEBUG_VECT, 0);
     state->setRequest(encoder, 0);
     machine.setInitialState(state);
@@ -63,7 +64,7 @@ void VehicleMessageWaitStateTest::_testRequestIsSentAgainAfterEachTimeout()
     constexpr int timeoutMs = 200;
     const std::chrono::milliseconds timeout(timeoutMs);
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
 
     // Waits for a message that MockLink does not send. Once its attempts are used up the state is entered again,
     // as in a machine that runs again.
@@ -113,7 +114,7 @@ void VehicleMessageWaitStateTest::_testAnswerToResentRequestCompletes()
     constexpr int timeoutMs = 200;
     const std::chrono::milliseconds timeout(timeoutMs);
     ManualScheduler scheduler;
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle, nullptr, &scheduler);
     auto* const state = new WaitForMavlinkMessageState(&machine, MAVLINK_MSG_ID_DEBUG_VECT, timeoutMs);
     state->setRequest(encoder, 2);
     machine.setInitialState(state);
@@ -139,7 +140,7 @@ void VehicleMessageWaitStateTest::_testRequestThatCannotBeSentFails()
 {
     // An offline vehicle has no link to send on
     Vehicle vehicle(MAV_AUTOPILOT_GENERIC, MAV_TYPE_GENERIC);
-    QGCStateMachine machine(QStringLiteral("TestMachine"), &vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), &vehicle);
 
     int encoderCallCount = 0;
     auto* const state = new WaitForMavlinkMessageState(&machine, MAVLINK_MSG_ID_DEBUG_VECT, 0);

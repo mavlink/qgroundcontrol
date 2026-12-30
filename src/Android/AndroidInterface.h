@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QJniEnvironment>
 #include <QtCore/QString>
 
@@ -7,6 +9,8 @@ namespace AndroidInterface {
 
 void setNativeMethods();
 bool checkStoragePermissions();
+/// Has @p handler told, on the main thread, what the user answers a storage permission request. Main thread.
+void setStoragePermissionHandler(std::function<void(bool granted)> handler);
 QString getSDCardPath();
 /// The shared Documents folder, empty when it is known to be unavailable. Asks for the storage access that goes
 /// with it, all files access only once ever; the save path follows the answer.

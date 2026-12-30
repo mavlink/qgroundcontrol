@@ -7,6 +7,7 @@
 #include "SendMavlinkCommandState.h"
 #include "StateTestCommon.h"
 #include "Vehicle.h"
+#include "VehicleStateMachine.h"
 
 void SendMavlinkCommandStateTest::_testCommandResult_data()
 {
@@ -28,7 +29,7 @@ void SendMavlinkCommandStateTest::_testCommandResult()
     QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
     QVERIFY(_vehicle);
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
     SendMavlinkCommandState* state = nullptr;
     if (setUpAfterConstruction) {
         state = new SendMavlinkCommandState(&machine);
@@ -81,7 +82,7 @@ void SendMavlinkCommandStateTest::_testIgnoresResultThatIsNotItsOwn()
     TestFixtures::MavCommandAckTimeoutFixture ackTimeout(TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
     auto* const state = new SendMavlinkCommandState(&machine, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE);
     machine.setInitialState(state);
 
@@ -135,7 +136,7 @@ void SendMavlinkCommandStateTest::_testFailsWhenItsCommandGetsNoAck()
         expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries"));
     }
 
-    QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
+    VehicleStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
     auto* const state = new SendMavlinkCommandState(&machine, command);
     finishOn(machine, state, &QGCState::error);
 

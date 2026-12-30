@@ -1,6 +1,7 @@
 #include "NTRIPSettingsTest.h"
 
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
@@ -136,13 +137,11 @@ void NTRIPSettingsTest::_savedCastersLoad()
     QFETCH(QString, saved);
     QFETCH(QStringList, names);
     QFETCH(QString, warning);
-    NTRIPSettings settings;
-    QVERIFY(settings.savedCasters().isEmpty());
-    // The constructor loads the saved value, which a SettingsFact ignores under unit tests, as a change of it does.
+    QSettings().setValue(QStringLiteral("%1/%2").arg(QLatin1StringView(NTRIPSettings::settingsGroup), QLatin1StringView(NTRIPSettings::ntripSavedCastersName)), saved);
     if (!warning.isEmpty()) {
         expectLogMessage("GPS.Settings.NTRIPSettings", QtWarningMsg, QRegularExpression(warning));
     }
-    settings.ntripSavedCasters()->setRawValue(saved);
+    NTRIPSettings settings;
     if (!warning.isEmpty()) {
         verifyExpectedLogMessage();
     }

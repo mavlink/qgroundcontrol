@@ -5,10 +5,10 @@
 
 #include "MAVLinkLib.h"
 #include "MAVLinkSigning.h"
-#include "MAVLinkSigningKeys.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "SecureMemory.h"
+#include "SigningKeyStore.h"
 
 QGC_LOGGING_CATEGORY(SigningControllerLog, "MAVLink.SigningController")
 
@@ -21,9 +21,10 @@ const char* failReasonName(SigningController::FailReason r)
 
 }  // namespace
 
-SigningController::SigningController(mavlink_channel_t channel, QObject* parent)
+SigningController::SigningController(mavlink_channel_t channel, SigningKeyStore& keys, QObject* parent)
     : QObject(parent)
     , _mavlinkChannel(channel)
+    , _keys(keys)
 {
     _timeout.setSingleShot(true);
     connect(&_timeout, &QTimer::timeout, this, &SigningController::_onTimeout);
@@ -127,7 +128,7 @@ bool SigningController::clearSigning()
     if (_channel.isEnabled()) {
         const auto snap = _channel.currentTimestampAndName();
         if (!snap.keyName.isEmpty() && snap.timestamp > 0) {
-            MAVLinkSigningKeys::instance()->recordTimestamp(snap.keyName, snap.timestamp);
+            _keys.recordTimestamp(snap.keyName, snap.timestamp);
         }
     }
     const bool ok = _channel.init(_mavlinkChannel, QByteArrayView(), nullptr);
@@ -138,7 +139,7 @@ bool SigningController::clearSigning()
 
 bool SigningController::initSigningImmediate(QByteArrayView key, MAVLinkSigning::UnsignedAcceptancePolicy policy, const QString& keyNameHint)
 {
-    const uint64_t persisted = keyNameHint.isEmpty() ? 0 : MAVLinkSigningKeys::instance()->lastTimestamp(keyNameHint);
+    const uint64_t persisted = keyNameHint.isEmpty() ? 0 : _keys.lastTimestamp(keyNameHint);
     const bool ok = _channel.init(_mavlinkChannel, key, MAVLinkSigning::callbackForPolicy(policy), persisted, keyNameHint);
     _setWallClockRefresh(_channel.isEnabled());
     return ok;
@@ -156,7 +157,7 @@ std::optional<SigningFailure> SigningController::tryBeginEnable(quint32 expected
         // PendingEnableVerifyOnly: signOutgoing=false, lenient policy keeps non-responding vehicle observable while lib
         // verifies its signed reply.
         const QByteArrayView keyView(reinterpret_cast<const char*>(keyBytes.data()), keyBytes.size());
-        const uint64_t persisted = kName.isEmpty() ? 0 : MAVLinkSigningKeys::instance()->lastTimestamp(kName);
+        const uint64_t persisted = kName.isEmpty() ? 0 : _keys.lastTimestamp(kName);
         if (!_channel.init(_mavlinkChannel, keyView, MAVLinkSigning::callbackForPolicy(MAVLinkSigning::UnsignedAcceptancePolicy::Pending), persisted, kName,
                            /*signOutgoing=*/false)) {
             qCWarning(SigningControllerLog) << "[ch" << _mavlinkChannel << "] enable rejected: signing init failed";
@@ -246,7 +247,7 @@ bool SigningController::processFrame(bool framingOk, const mavlink_message_t& me
     if (MAVLinkSigning::isMessageSigned(message) && !_channel.isEnabled()) {
         // Auto-detect bypasses the deferred-confirm FSM intentionally: tryDetectKey verifies the HMAC first, so the
         // vehicle is provably already signing with this key.
-        const QString detected = MAVLinkSigningKeys::instance()->tryDetectKey(this, message);
+        const QString detected = _keys.tryDetectKey(this, message);
         if (!detected.isEmpty()) {
             QMetaObject::invokeMethod(this, [this, detected]() { emit keyAutoDetected(detected); }, Qt::AutoConnection);
             autoDetected = true;

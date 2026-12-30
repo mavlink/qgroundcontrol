@@ -31,6 +31,7 @@ add_qgc_test_suites(
         Receiver/Stream/DisplayOrientationTest
         Receiver/Stream/H264FrameOrderHintTest
         Receiver/Stream/H265FrameOrderTest
+        Receiver/SessionVideoReceiverTest
         Receiver/StreamSupervisorTest
         Receiver/StreamWatchdogTest
     LABELS Unit

@@ -1024,6 +1024,12 @@ void JoystickTest::_rawJoystickStoredStateKeepsGamepadModeTest()
         QSettings settings;
         settings.beginGroup(JoystickSettings::settingsGroupName(name));
         settings.setValue(key, value);
+        if (key == QLatin1StringView(JoystickSettings::calibratedName)) {
+            // A calibration without its control axes is reset
+            for (const int axis : {Joystick::rollFunction, Joystick::pitchFunction, Joystick::yawFunction, Joystick::throttleFunction}) {
+                settings.setValue(QStringLiteral("JoystickAxisSettingsArray/%1/function").arg(axis), axis);
+            }
+        }
     }
 
     JoystickSDL* js = _createVirtualGamepad(name, 0x0F0F, 0x0F0F);

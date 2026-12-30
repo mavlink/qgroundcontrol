@@ -26,8 +26,6 @@ target_sources(
         TerrariumTileFetcher.h
         TileImageSource.cc
         TileImageSource.h
-        TileMath.cc
-        TileMath.h
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -137,6 +135,7 @@ target_link_libraries(
         Qt6::Qml
         Qt6::Quick
         Qt6::Quick3D
+        QGCGeoMath
     PRIVATE
         QGCLogging
         earcut_hpp::earcut_hpp

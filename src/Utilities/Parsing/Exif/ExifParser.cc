@@ -2,11 +2,12 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
+#include <QtPositioning/QGeoCoordinate>
 
 #include "ExifUtility.h"
 #include "QGCLoggingCategory.h"
 
-QGC_LOGGING_CATEGORY(ExifParserLog, "AnalyzeView.ExifParser")
+QGC_LOGGING_CATEGORY(ExifParserLog, "Utilities.ExifParser")
 
 namespace ExifParser {
 
@@ -29,7 +30,7 @@ QDateTime readTime(const QByteArray& buffer)
     return QDateTime::fromString(dateTimeDigitized, QStringLiteral("yyyy:MM:dd HH:mm:ss"));
 }
 
-bool write(QByteArray& buffer, const GeoTagData& geotag)
+bool write(QByteArray& buffer, const QGeoCoordinate& coordinate)
 {
     ExifData* data = ExifUtility::loadFromBuffer(buffer);
     if (!data) {
@@ -62,25 +63,25 @@ bool write(QByteArray& buffer, const GeoTagData& geotag)
 
     // Latitude
     ExifEntry* latRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE_REF), EXIF_FORMAT_ASCII, 2);
-    ExifUtility::writeGpsRef(latRefEntry, geotag.coordinate.latitude() >= 0 ? 'N' : 'S');
+    ExifUtility::writeGpsRef(latRefEntry, coordinate.latitude() >= 0 ? 'N' : 'S');
 
     ExifEntry* latEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE), EXIF_FORMAT_RATIONAL, 3);
-    ExifUtility::writeGpsCoordinate(latEntry, order, geotag.coordinate.latitude());
+    ExifUtility::writeGpsCoordinate(latEntry, order, coordinate.latitude());
 
     // Longitude
     ExifEntry* lonRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE_REF), EXIF_FORMAT_ASCII, 2);
-    ExifUtility::writeGpsRef(lonRefEntry, geotag.coordinate.longitude() >= 0 ? 'E' : 'W');
+    ExifUtility::writeGpsRef(lonRefEntry, coordinate.longitude() >= 0 ? 'E' : 'W');
 
     ExifEntry* lonEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE), EXIF_FORMAT_RATIONAL, 3);
-    ExifUtility::writeGpsCoordinate(lonEntry, order, geotag.coordinate.longitude());
+    ExifUtility::writeGpsCoordinate(lonEntry, order, coordinate.longitude());
 
     // Altitude, where the coordinate has one; any the image had is another position's
-    if (!qIsNaN(geotag.coordinate.altitude())) {
+    if (!qIsNaN(coordinate.altitude())) {
         ExifEntry* altRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_ALTITUDE_REF), EXIF_FORMAT_BYTE, 1);
-        ExifUtility::writeGpsAltRef(altRefEntry, geotag.coordinate.altitude() < 0 ? 1 : 0);
+        ExifUtility::writeGpsAltRef(altRefEntry, coordinate.altitude() < 0 ? 1 : 0);
 
         ExifEntry* altEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_ALTITUDE), EXIF_FORMAT_RATIONAL, 1);
-        ExifUtility::writeRational(altEntry, order, geotag.coordinate.altitude(), 100);
+        ExifUtility::writeRational(altEntry, order, coordinate.altitude(), 100);
     } else {
         for (const int tag : {EXIF_TAG_GPS_ALTITUDE_REF, EXIF_TAG_GPS_ALTITUDE}) {
             if (ExifEntry* const stale = exif_content_get_entry(data->ifd[EXIF_IFD_GPS], static_cast<ExifTag>(tag))) {

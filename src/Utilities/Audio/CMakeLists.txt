@@ -9,16 +9,10 @@ target_link_libraries(
     PUBLIC
         Qt6::Core
         Qt6::TextToSpeech
-    PRIVATE QGCLogging
+    PRIVATE QGCLoggingCategory
 )
 
-target_include_directories(
-    QGCAudio
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-    PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/FactSystem
-        ${CMAKE_SOURCE_DIR}/src/Utilities
-)
+target_include_directories(QGCAudio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCAudio)
 
@@ -42,7 +36,7 @@ if(LINUX)
             Qt6::TextToSpeech
         PRIVATE
             Qt6::Multimedia
-            QGCLogging
+            QGCLoggingCategory
     )
 
     target_include_directories(QGCPiperTts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

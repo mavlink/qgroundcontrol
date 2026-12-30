@@ -8,7 +8,6 @@
 #include <QtCore/QString>
 
 class QTextToSpeech;
-class Fact;
 class AudioOutputTest;
 
 /// \brief The AudioOutput class provides functionality for audio output using text-to-speech.
@@ -40,8 +39,16 @@ public:
     ///     @return The singleton instance.
     static AudioOutput* instance();
 
+    /// The speech engine to use instead of the platform's. Call it before the first instance().
+    static void setEngineName(const QString& engineName) { _requestedEngineName = engineName; }
+
     /// Initialize the Singleton
-    void init(Fact* volumeFact, Fact* mutedFact);
+    ///     @param volume 0.0 - 100.0
+    void init(double volume, bool muted);
+
+    ///     @param volume 0.0 - 100.0
+    void setVolume(double volume);
+    void setMuted(bool muted);
 
     /// Reads the specified text with optional text modifications.
     ///     @param text The text to be read.
@@ -57,23 +64,17 @@ private:
     bool _initialized = false;
     bool _engineSwitched = false;
     bool _speakCapable = false;
-    Fact* _volumeFact = nullptr;
-    Fact* _mutedFact = nullptr;
+    double _volume = 0.0;  ///< 0.0 - 100.0
+    bool _muted = false;
     double _lastVolume = -1.0;
 
-    /// Returns the current volume (0.0 - 100.0) from the settings Fact.
-    double _volumeSetting() const;
-
-    /// Returns the current muted state from the settings Fact.
-    bool _mutedSetting() const;
-
-    /// Sets the TTS engine volume from the current Fact value.
-    void _setVolume();
+    /// Sets the TTS engine volume from the volume and the muted state.
+    void _applyVolume();
 
     /// Applies engine-dependent settings (locale, cached capabilities) for the current engine.
     void _applyEngineSettings();
 
-    /// Finalizes initialization once the engine is Ready: applies settings, wires Facts, sets volume.
+    /// Finalizes initialization once the engine is Ready: applies settings, sets volume.
     void _finishInit();
 
     /// Returns the QTextToSpeech engine to use; empty selects Qt's default for the platform.
@@ -81,6 +82,8 @@ private:
 
     /// Replaces a failed Piper engine with Qt's default engine for the platform.
     void _fallBackToDefaultEngine();
+
+    static inline QString _requestedEngineName;
 
     static const QHash<QString, QString> _textHash;
     static const QSet<QString> _spelledAcronyms;

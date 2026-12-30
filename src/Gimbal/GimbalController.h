@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -35,12 +37,15 @@ public:
     ~GimbalController();
 
     // These are public for creating unit tests
-    static constexpr int kRateResendIntervalMs = 500;     ///< Rate command resend period while an axis is moving
-    static constexpr int kTestRateResendIntervalMs = 50;  ///< Shortened rate resend period in unit tests
-    static constexpr int kStopRepeatIntervalMs = 100;     ///< Between the stops for a gimbal that turns as another becomes the active one
-    /// Minimum time between GIMBAL_MANAGER_STATUS interval requests, per gimbal
-    static constexpr int kStatusRequestSpacingMs = 1000;
-    static constexpr int kTestStatusRequestSpacingMs = 50;  ///< Shortened status request spacing in unit tests
+    static constexpr int kStopRepeatIntervalMs = 100;  ///< Between the stops for a gimbal that turns as another becomes the active one
+
+    struct Timings
+    {
+        std::chrono::milliseconds rateResend{500};             ///< Rate command resend period while an axis is moving
+        std::chrono::milliseconds statusRequestSpacing{1000};  ///< Minimum time between GIMBAL_MANAGER_STATUS interval requests, per gimbal
+    };
+    /// Shared by all vehicles. Change it only before the first one, as a test run does.
+    static Timings timings;
 
     Gimbal* activeGimbal() const { return _activeGimbal; }
     QmlObjectListModel* gimbals() const { return _gimbals; }

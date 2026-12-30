@@ -10,6 +10,8 @@
 #include "GstScoped.h"
 
 class PipelineDotDumper;
+class QObject;
+class RuntimeScheduler;
 class StreamWatchdog;
 
 namespace GStreamer {
@@ -71,6 +73,9 @@ struct BranchContext
     QString redactedUri;
     const PipelineDotDumper* dotDumper = nullptr;
     StreamWatchdog* watchdog = nullptr;
+    RuntimeScheduler* scheduler = nullptr;
+    /// What the scheduler's tasks end with.
+    QObject* session = nullptr;
     GstReceiverTimings timings{};
     /// Runs a task on the worker thread unless the session is gone by then.
     std::function<void(std::function<void()>)> post;

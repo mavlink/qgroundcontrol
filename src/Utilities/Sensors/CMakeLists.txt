@@ -11,7 +11,7 @@ target_link_libraries(
         Qt6::Core
         Qt6::Gui
         Qt6::Sensors
-    PRIVATE QGCLogging
+    PRIVATE QGCLoggingCategory
 )
 
 target_include_directories(QGCSensors PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

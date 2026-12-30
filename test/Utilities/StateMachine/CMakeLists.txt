@@ -44,9 +44,3 @@ add_qgc_test_suites(
         transitions/AdditionalTransitionsCoverageTest
     LABELS Unit Utilities
 )
-add_qgc_test_suites(
-    states/RetryableRequestMessageStateTest
-    states/SendMavlinkCommandStateTest
-    states/VehicleMessageWaitStateTest
-    LABELS Integration Vehicle Utilities
-)

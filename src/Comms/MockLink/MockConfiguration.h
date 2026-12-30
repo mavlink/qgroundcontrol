@@ -65,6 +65,7 @@ public:
         OptionNoRadioStatus       = 1 << 8,
         OptionCompanionParams     = 1 << 9,
         OptionCameraDefinition    = 1 << 10,  ///< With OptionEnableCamera: camera 1 has a camera definition file
+        OptionNoInitialConnect    = 1 << 11,  ///< The vehicle skips the initial connect sequence, so tests can run its steps
         // clang-format on
     };
     Q_DECLARE_FLAGS(Options, Option)
@@ -412,6 +413,10 @@ public:
 
     void setCompanionParams(bool companionParams) { _companionParams = companionParams; }
 
+    bool initialConnect() const { return _initialConnect; }
+
+    void setInitialConnect(bool initialConnect) { _initialConnect = initialConnect; }
+
 signals:
     void firmwareChanged();
     void vehicleChanged();
@@ -466,6 +471,7 @@ private:
     bool _ftpCapability = false;
     bool _sendRadioStatus = true;
     bool _companionParams = false;
+    bool _initialConnect = true;
 
     // Camera capability flags (defaults match current Camera 1 configuration)
     bool _cameraCaptureVideo = true;

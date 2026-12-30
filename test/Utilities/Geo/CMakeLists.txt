@@ -30,5 +30,6 @@ add_qgc_test_suites(
         KMLDomDocumentTest
         PlanarGeometryTest
         ShapeTest
+        TileMathTest
     LABELS Unit Utilities
 )

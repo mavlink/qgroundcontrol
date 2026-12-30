@@ -7,6 +7,8 @@
 
 #include <QtCore/QtTypes>
 
+class RuntimeScheduler;
+
 /// Health of one receiver's stream: notices when frames stop arriving. StreamSupervisor paces the reconnects.
 ///
 /// It watches two sides: the source, whose frames are the stream as it arrives, and the sink, whose frames are the
@@ -41,7 +43,13 @@ public:
         std::chrono::milliseconds firstFrameGrace{0};
     };
 
-    static qint64 now();
+    /// @p clock is what now() reads; the steady clock without one. It outlives the threads that note frames.
+    explicit StreamWatchdog(const RuntimeScheduler* clock = nullptr)
+        : _clock(clock)
+    {}
+
+    /// Any thread.
+    qint64 now() const;
 
     /// Watches a new session, whose source stalls after @p timeout (at least 1 s) without frames. Before its first
     /// frame it stalls after @p timeout plus @p firstFrameGrace, or never without one (nullopt).
@@ -71,6 +79,7 @@ public:
     Result check(qint64 nowMs, bool displaying);
 
 private:
+    const RuntimeScheduler* const _clock;
     qint64 _timeoutMs = 0;
     /// nullopt: the first frame may take any time.
     std::optional<qint64> _firstFrameGraceMs = 0;

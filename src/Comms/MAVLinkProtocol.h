@@ -44,7 +44,8 @@ public:
     /// saving, so one still in progress never qualified.
     static void removeOrphanedLogFiles();
 
-    void setLoggingEnabledForTest(bool enabled) { _loggingEnabledForTest = enabled; }
+    /// Whether to write telemetry logs. Off until the application turns it on.
+    void setTelemetryLoggingEnabled(bool enabled) { _telemetryLoggingEnabled = enabled; }
 
 signals:
     void vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType, int vehicleType);
@@ -92,7 +93,7 @@ private:
     bool _logKeepCheckPending = false;  ///< The log has not been checked for saving since it opened
     bool _logPromoteFailed = false;
     bool _logFinalizePending = false;   ///< A log was opened and not yet saved or deleted by _stopLogging()
-    bool _loggingEnabledForTest = false;
+    bool _telemetryLoggingEnabled = false;
     bool _logSuspendReplay = false;
     bool _vehicleWasArmed = false;
 

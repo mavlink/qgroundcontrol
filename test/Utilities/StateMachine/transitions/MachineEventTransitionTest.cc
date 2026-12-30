@@ -19,7 +19,7 @@ void MachineEventTransitionTest::_testMachineEventTransition()
 {
     QFETCH(bool, delayed);
 
-    QGCStateMachine machine(QStringLiteral("EventTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("EventTest"));
     bool eventHandled = false;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
@@ -48,7 +48,7 @@ void MachineEventTransitionTest::_testMachineEventTransition()
 
 void MachineEventTransitionTest::_testMachineEventTransitionWithGuard()
 {
-    QGCStateMachine machine(QStringLiteral("EventGuardTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("EventGuardTest"));
     bool guardCalled = false;
     bool transitioned = false;
 
@@ -87,7 +87,7 @@ void MachineEventTransitionTest::_testMachineEventTransitionWithGuard()
 
 void MachineEventTransitionTest::_testDelayedEventCancel()
 {
-    QGCStateMachine machine(QStringLiteral("CancelEventTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("CancelEventTest"));
     bool eventReceived = false;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
@@ -126,7 +126,7 @@ void MachineEventTransitionTest::_testEventThatIsNotPostedIsDeleted()
     QFETCH(bool, started);
     QFETCH(bool, running);
 
-    QGCStateMachine machine(QStringLiteral("EventNotPostedTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("EventNotPostedTest"));
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
     machine.addEventTransition(waitState, QStringLiteral("go"), addFinalState(&machine));
     machine.setInitialState(waitState);
@@ -167,7 +167,7 @@ void MachineEventTransitionTest::_testEventThatIsNotPostedIsDeleted()
 
 void MachineEventTransitionTest::_testEventPriority()
 {
-    QGCStateMachine machine(QStringLiteral("PriorityTest"), nullptr);
+    QGCStateMachine machine(QStringLiteral("PriorityTest"));
     QStringList eventOrder;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);

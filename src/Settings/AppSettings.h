@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QLocale>
+#include <QtCore/QStandardPaths>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "SettingsGroup.h"
@@ -14,6 +15,9 @@ class AppSettings : public SettingsGroup
     QML_UNCREATABLE("")
 public:
     AppSettings(QObject* parent = nullptr);
+
+    /// Where the default save path goes on desktop. Test runs keep theirs out of the user's documents.
+    static inline QStandardPaths::StandardLocation defaultSaveLocation = QStandardPaths::DocumentsLocation;
 
     DEFINE_SETTING_NAME_GROUP()
 
@@ -94,12 +98,6 @@ public:
     QString mavlinkActionsSavePath();
     QString settingsSavePath();
 
-#ifdef Q_OS_ANDROID
-    /// Points savePath at the SD card root when saving there is enabled and possible, otherwise at the shared
-    /// Documents folder. App-specific storage is the last resort, when neither can be written to.
-    void updateAndroidSavePath();
-#endif
-
     // Helper methods for working with firstRunPromptIds QVariant settings string list
     static QList<int> firstRunPromptsIdsVariantToList(const QVariant& firstRunPromptIds);
     static QVariant firstRunPromptsIdsListToVariant(const QList<int>& rgIds);
@@ -137,6 +135,13 @@ private slots:
 
 private:
     static QLocale::Language _qLocaleLanguageEarlyAccess(void);
+
+#ifdef Q_OS_ANDROID
+    /// Points savePath at the SD card root when saving there is enabled and possible, otherwise at the shared
+    /// Documents folder. App-specific storage is the last resort, when neither can be written to.
+    void _updateAndroidSavePath();
+    void _onAndroidStoragePermission(bool granted);
+#endif
 
     static QList<QLocale::Language> _rgReleaseLanguages;
     static QList<QLocale::Language> _rgPartialLanguages;

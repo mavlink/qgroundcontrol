@@ -444,7 +444,7 @@ void FFmpegStreamSession::_onVideoPacket(const AVStream& stream, AVPacket& packe
 {
     const bool first = (_packets.fetch_add(1) == 0);
     _bytes.fetch_add(static_cast<quint64>(std::max(packet.size, 0)));
-    (void) _watchdog.noteSourceFrame(StreamWatchdog::now());
+    (void) _watchdog.noteSourceFrame(_watchdog.now());
     if (first) {
         _listener.onSessionStreaming(_id, ffmpegCodecName(stream.codecpar->codec_id));
     }

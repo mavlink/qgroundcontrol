@@ -1,8 +1,10 @@
 # State machines
 
-A thin layer over Qt's `QStateMachine` for sequences that talk to a vehicle: a machine that knows its
-vehicle and its progress, and states for the steps such sequences are made of. Everything Qt's state
-machine framework offers still applies; this module only adds to it.
+A thin layer over Qt's `QStateMachine` for sequences of asynchronous steps: a machine that knows its
+progress, and states for the steps such sequences are made of. Everything Qt's state machine framework
+offers still applies; this module only adds to it. It knows nothing of the application. The machine and
+the states of a sequence that talks to a vehicle, which this page covers too, are in
+`src/Vehicle/StateMachine`.
 
 Four parts of the application build their sequences with it:
 
@@ -26,7 +28,7 @@ something, wait for the answer or for a timeout, go on. It is not the tool for:
 
 `QGCStateMachine` is a `QStateMachine` with:
 
-- a name (its `objectName()`, used in the log) and a `vehicle()`;
+- a name (its `objectName()`, used in the log);
 - `inProgress()`, which is true from `start()` until `stopped` or `finished`;
 - a progress from 0 to 1, from weights given to its states (`setProgressWeights()`,
   `setSubProgress()`), which starts over with every `start()`;
@@ -34,6 +36,8 @@ something, wait for the answer or for a timeout, go on. It is not the tool for:
   (`src/Utilities/Timing`) given to its constructor, one of its own otherwise;
 - factories for transitions;
 - `restart()`.
+
+`VehicleStateMachine` adds the `vehicle()` that the vehicle states ask it for.
 
 ## The states
 
@@ -60,9 +64,9 @@ as its retry count allows. `timedOut()` then comes when the last attempt has tim
 application yet. They are kept for code that does by hand what they do.
 
 The base classes, for a state of your own: `QGCState` (name, exit callback, `advance()` and
-`error()`, `addThisTransition()`, `vehicleOrWarn()`), `WaitStateBase` (a wait with a timeout),
-`CompletionWaitState` (a wait that a signal or a call ends) and `VehicleMessageWaitState` (a wait
-for a message of the vehicle).
+`error()`, `addThisTransition()`), `WaitStateBase` (a wait with a timeout), `CompletionWaitState` (a
+wait that a signal or a call ends), `VehicleWaitState` (a wait with `vehicle()` and `vehicleOrWarn()`)
+and `VehicleMessageWaitState` (a wait for a message of the vehicle).
 
 ## The transitions
 
@@ -85,7 +89,7 @@ The application uses none of the three yet.
 ## An example
 
 ```cpp
-auto* machine = new QGCStateMachine(QStringLiteral("Example"), vehicle, this);
+auto* machine = new VehicleStateMachine(QStringLiteral("Example"), vehicle, this);
 
 auto* request = new RetryableRequestMessageState(
     QStringLiteral("RequestVersion"), machine, MAVLINK_MSG_ID_AUTOPILOT_VERSION,
@@ -142,7 +146,7 @@ machine->start();
   created without a parent.
 - **The vehicle may be gone.** `vehicle()` returns `nullptr` for a machine without a vehicle and once
   the vehicle has been destroyed. The states that need a vehicle log a warning and emit `error()`
-  then. Check it in your own callbacks.
+  then, as they do in a machine that is not a `VehicleStateMachine`. Check it in your own callbacks.
 - **Retries.** A state that waits for a message of the vehicle sends its request again by itself
   (`setRequest()`), and the retries start over each time it is entered.
   `RetryableRequestMessageState` retries by itself too, and after its last retry it emits
@@ -182,8 +186,8 @@ The module logs in `Utilities.StateMachine.QGCStateMachine` (the machines and th
 
 ## Tests
 
-The suites are in `test/Utilities/StateMachine` and run with
-`ctest --test-dir build -L Utilities -R 'State|Transition'`. `StateMachineTest` is their base class, and
+The suites are in `test/Utilities/StateMachine` and `test/Vehicle/StateMachine` and run with
+`ctest --test-dir build -R 'State|Transition'`. `StateMachineTest` is their base class, and
 `states/StateTestCommon.h` has the helpers and test states they share. `Helpers/SignalSenderShapes.cc`
 checks at compile time which senders and signals the templates that take a signal accept and reject.
 
@@ -192,7 +196,7 @@ A test of a timeout or a delay gives its machine a `ManualScheduler`
 
 ```cpp
 ManualScheduler scheduler;
-QGCStateMachine machine(QStringLiteral("Test"), nullptr, nullptr, &scheduler);
+QGCStateMachine machine(QStringLiteral("Test"), nullptr, &scheduler);
 // ... a state with a timeout of 200 ms is entered ...
 QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(200)));
 QCOMPARE(timedOutSpy.count(), 1);

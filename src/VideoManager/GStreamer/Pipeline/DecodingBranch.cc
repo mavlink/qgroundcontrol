@@ -117,15 +117,8 @@ DecodingBranch::DecodingBranch(const BranchContext& context, Listener& listener,
     , _lowLatency(lowLatency)
     , _softwareDecoderThreads(softwareDecoderThreads)
     , _retryBackoff(StreamSupervisor::kDefaultBackoff)
-{
-    _retryTimer.setSingleShot(true);
-    (void) QObject::connect(&_retryTimer, &QTimer::timeout, &_retryTimer, [this]() {
-        if (_sink && _streaming && !_decoder) {
-            qCDebug(GstVideoReceiverLog) << "Trying a decoder again" << _context.redactedUri;
-            _insertDecoder();
-        }
-    });
-}
+    , _retryTask(context.scheduler, context.session)
+{}
 
 DecodingBranch::~DecodingBranch()
 {
@@ -161,7 +154,7 @@ bool DecodingBranch::build()
 
 void DecodingBranch::reset()
 {
-    _retryTimer.stop();
+    _retryTask.cancel();
     _keyframeGate.remove();
     _removeDecoder();
     _sinkFrameProbe.remove();
@@ -180,7 +173,7 @@ void DecodingBranch::setVideoSink(const GstQgc::SinkBin* sink)
     }
 
     // A new sink gets a decoder at once, and the tries that follow one that fails start over.
-    _retryTimer.stop();
+    _retryTask.cancel();
     _retryBackoff.reset();
     _removeDecoder();
     _sinkFrameProbe.remove();
@@ -307,7 +300,7 @@ void DecodingBranch::_retireSinkCounts()
 
 void DecodingBranch::_insertDecoder()
 {
-    _retryTimer.stop();
+    _retryTask.cancel();
     // decodebin3 gets no stream that no decoder takes. Not every decodebin3 reports the missing plugin for one
     // (failDecoder()): GStreamer 1.24's refuses the stream's caps instead, which fails the push into it as not
     // negotiated.
@@ -328,7 +321,12 @@ void DecodingBranch::_giveUp(const QString& cause)
 {
     const std::chrono::milliseconds delay = _retryBackoff.next();
     qCDebug(GstVideoReceiverLog) << "No decoder for now, the next try follows in" << delay.count() << "ms" << _context.redactedUri;
-    _retryTimer.start(delay);
+    (void) _retryTask.schedule(delay, [this]() {
+        if (_sink && _streaming && !_decoder) {
+            qCDebug(GstVideoReceiverLog) << "Trying a decoder again" << _context.redactedUri;
+            _insertDecoder();
+        }
+    });
     if (!std::exchange(_failing, true)) {
         _listener.onDecoderFailed(cause);
     }
@@ -368,7 +366,7 @@ bool DecodingBranch::_tryInsertDecoder()
     _context.dotDumper->dump(_context.pipeline, "pipeline-with-decoder");
 
     (void) _insertions.fetch_add(1, std::memory_order_relaxed);
-    _context.watchdog->startSinkClock(StreamWatchdog::now());
+    _context.watchdog->startSinkClock(_context.watchdog->now());
     _gateClosed.store(false, std::memory_order_relaxed);
     // Without a keyframe the new decoder has nothing to start from until the stream's next one.
     _head.open();
@@ -490,7 +488,7 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
         const quint64 leaked = self->_overruns.exchange(0, std::memory_order_relaxed);
         (void) self->_framesDropped.fetch_add(leaked, std::memory_order_relaxed);
         if ((leaked > 0) && !self->_gateClosed.exchange(true, std::memory_order_relaxed)) {
-            const qint64 now = StreamWatchdog::now();
+            const qint64 now = self->_context.watchdog->now();
             self->_gateClosedAtMs.store(now, std::memory_order_relaxed);
             self->_gateExcusedToMs = now;
             self->_context.post([self]() { self->_head.requestKeyframe(); });
@@ -502,7 +500,7 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
         return GST_PAD_PROBE_OK;
     }
     if (buffer && GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
-        const qint64 now = StreamWatchdog::now();
+        const qint64 now = self->_context.watchdog->now();
         if ((now - self->_gateClosedAtMs.load(std::memory_order_relaxed)) < kMaxKeyframeWait.count()) {
             (void) self->_framesDropped.fetch_add(1, std::memory_order_relaxed);
             // The gate's time is not the decoder's: with the shortest stream timeout the decoder counts as stalled
@@ -527,7 +525,8 @@ GstPadProbeReturn DecodingBranch::_gateProbe(GstPad* /*pad*/, GstPadProbeInfo* i
 GstPadProbeReturn DecodingBranch::_sinkProbe(GstPad* /*pad*/, GstPadProbeInfo* /*info*/, gpointer data)
 {
     auto* const self = static_cast<DecodingBranch*>(data);
-    if (self->_context.watchdog->noteSinkFrame(StreamWatchdog::now())) {
+    StreamWatchdog& watchdog = *self->_context.watchdog;
+    if (watchdog.noteSinkFrame(watchdog.now())) {
         const quint64 insertion = self->_insertions.load(std::memory_order_relaxed);
         self->_context.post([self, insertion]() { self->_onFirstFrame(insertion); });
     }

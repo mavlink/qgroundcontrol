@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "MonotonicClock.h"
+#include "RuntimeScheduler.h"
 
 namespace {
 
@@ -10,9 +11,9 @@ constexpr qint64 kMinTimeoutMs = 1000;
 
 }  // namespace
 
-qint64 StreamWatchdog::now()
+qint64 StreamWatchdog::now() const
 {
-    return MonotonicClock::nowMs();
+    return _clock ? _clock->nowMs() : MonotonicClock::nowMs();
 }
 
 void StreamWatchdog::start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace, SinkLimits sink)

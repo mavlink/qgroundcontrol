@@ -460,7 +460,7 @@ void FTPManagerTest::_testCancelDownloadBeforeOpen()
     // The clear-stale reset, then the one releasing the abandoned session
     QVERIFY_SIGNAL_COUNT_WAIT(spyReset, 2, TestTimeout::mediumMs());
     // Nothing should proceed past the cancel: a live state machine would resend the unanswered reset every
-    // kTestAckTimeoutMs (100 ms)
+    // FTPManager::ackTimeout, 100 ms in tests
     QVERIFY_SIGNAL_COUNT_STAYS(spyReset, 2, 250);
     QVERIFY(spyComplete.isEmpty());
     QCOMPARE(mockFtp->openFileROCount(), 0);

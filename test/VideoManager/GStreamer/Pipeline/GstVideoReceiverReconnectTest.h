@@ -10,6 +10,8 @@ class GstVideoReceiverReconnectTest : public GstVideoReceiverTestBase
 private slots:
     void _testPermanentFailureStops();
     void _testReconnectBacksOffAfterFailedStart();
+    void _testLostStream_data();
+    void _testLostStream();
     void _testUnresponsiveRtspServer_data();
     void _testUnresponsiveRtspServer();
     void _testRtspUnauthorizedStops();

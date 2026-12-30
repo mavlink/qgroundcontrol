@@ -10,6 +10,8 @@ qt_add_library(
     QGCParsing STATIC
     APMDataFlash/APMDataFlashUtility.cc
     APMDataFlash/APMDataFlashUtility.h
+    Exif/ExifParser.cc
+    Exif/ExifParser.h
     Exif/ExifUtility.cc
     Exif/ExifUtility.h
     Json/JsonParsing.cc
@@ -172,7 +174,7 @@ target_link_libraries(
         ulog_cpp::ulog_cpp
     PRIVATE
         QGCCompression
-        QGCLogging
+        QGCLoggingCategory
         QGCWire
         ValiJSON::valijson
 )

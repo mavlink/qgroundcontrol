@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 
 #include <QtCore/QDir>
@@ -140,12 +141,15 @@ public:
     static constexpr int kIndexBatchMaxOutstanding = 10;       ///< Maximum index re-reads in flight at once
     static constexpr int kUnresponsiveMinOutstanding = 5;      ///< Minimum in-flight re-reads to a component before a silent cycle counts against it
     static constexpr int kUnresponsiveSilentCycles = 2;        ///< Consecutive silent cycles before a non-default component is given up on
-    static constexpr int kHashCheckTimeoutMs = 1000;           ///< Timeout for standalone _HASH_CHECK request
-    static constexpr int kTestHashCheckTimeoutMs = 200;        ///< Shortened _HASH_CHECK timeout in unit tests (MockLink responds instantly)
-    static constexpr int kParamRequestListTimeoutMs = 5000;    ///< Timeout for PARAM_REQUEST_LIST response
-    static constexpr int kTestInitialRequestIntervalMs = 500;  ///< Timer interval for initial request in test mode
-    /// Maximum time to wait for initial request retries to exhaust in tests
-    static constexpr int kTestMaxInitialRequestTimeMs = (kMaxInitialRequestListRetry + 1) * kTestInitialRequestIntervalMs + 1000;
+
+    struct Timings
+    {
+        std::chrono::milliseconds hashCheck{1000};         ///< Timeout for standalone _HASH_CHECK request
+        std::chrono::milliseconds paramRequestList{5000};  ///< Timeout for PARAM_REQUEST_LIST response
+        std::chrono::milliseconds waitingParam{3000};      ///< Silence after which missing parameters are requested again
+    };
+    /// Shared by all vehicles. Change it only before the first one, as a test run does.
+    static Timings timings;
 
 signals:
     void parametersReadyChanged(bool parametersReady);
@@ -183,8 +187,7 @@ private:
     void _startHashCheckTimer();
     void _startParamRequestListTimer();
     void _startWaitingParamTimeoutTimer();
-    void _startTimer(std::optional<ScheduledTask>& timer, int intervalMs, void (ParameterManager::*timeout)());
-    static int _waitingParamTimeoutMs();
+    void _startTimer(std::optional<ScheduledTask>& timer, std::chrono::milliseconds interval, void (ParameterManager::*timeout)());
     /// Translates ParameterManager::defaultComponentId to real component id if needed
     int _actualComponentId(int componentId) const;
     void _mavlinkParamRequestRead(int componentId, const QString& paramName, int paramIndex, bool notifyFailure);

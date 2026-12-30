@@ -2,7 +2,6 @@
 
 #include <QtCore/QObject>
 
-// Shared test helper for QmlControls tests
 class TestDirtyObject : public QObject
 {
     Q_OBJECT

@@ -39,6 +39,8 @@ public:
     static void installHandler(bool logOutput);
     static void applyEnvironmentLogLevel();
 
+    /// Writes to disk what was logged so far, if disk logging is on. Call once, after the log directory and the disk
+    /// logging are set.
     void init();
 
     [[nodiscard]] LogModel* model() { return _model; }
@@ -50,6 +52,10 @@ public:
     void setLogDirectory(const QString& path);
 
     [[nodiscard]] QString logDirectory() const { return _logDirectory; }
+
+    void setDiskLoggingEnabled(bool enabled);
+    void setMaxLogFileSizeMB(int megabytes) { _maxLogFileSize = megabytes * 1024 * 1024; }
+    void setMaxBackupFiles(int count) { _maxBackupFiles = count; }
 
     Q_INVOKABLE void writeMessages(const QString& destFile);
     Q_INVOKABLE void clearError();
@@ -81,8 +87,6 @@ private:
     static LogEntry buildEntry(QtMsgType type, const QMessageLogContext& context, const QString& message);
 
     void _dispatchToSinks(const LogEntry& entry);
-    void _replayEarlyEntries();
-    void _setDiskLoggingEnabled(bool enabled);
     void _rotateLogs();
     void _setIoError(const QString& message);
     void _exportEntries(QList<LogEntry> entries, const QString& destFile);
@@ -110,7 +114,6 @@ private:
     QString _logDirectory;
     bool _ioError = false;
     QString _lastError;
-    bool _initialized = false;
     bool _diskLoggingEnabled = false;
     bool _rateLimitingEnabled = false;
     int _maxLogFileSize = 10 * 1024 * 1024;

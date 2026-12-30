@@ -22,6 +22,7 @@ public:
     /// @a scheduler, or a QtRuntimeScheduler owned by @a owner when it is null.
     [[nodiscard]] static RuntimeScheduler* orDefault(RuntimeScheduler* scheduler, QObject* owner);
 
+    /// The clock alone, unlike the callbacks, may be read on any thread.
     virtual quint64 nowUs() const = 0;
 
     qint64 nowMs() const { return static_cast<qint64>(nowUs() / 1000); }

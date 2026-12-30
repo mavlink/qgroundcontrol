@@ -78,6 +78,9 @@ public:
     FirmwareUpgradeController(void);
     ~FirmwareUpgradeController();
 
+    /// Whether to download what the firmware servers offer. On unless a test run turns it off.
+    static void setCatalogDownloadsEnabled(bool enabled) { _catalogDownloadsEnabled = enabled; }
+
     // clang-format off
     Q_PROPERTY(QVariantList         availablePorts            MEMBER _availablePorts                    NOTIFY availablePortsChanged)
     Q_PROPERTY(FlashState           flashState                READ   flashState                         NOTIFY flashStateChanged)
@@ -221,6 +224,8 @@ private:
     QVariantMap _release(FirmwareBuildType_t buildType) const;
     /// @return The kind of vehicle which firmware of the selected stack is for
     FirmwareVehicleType_t _selectedVehicleType() const;
+
+    static inline bool _catalogDownloadsEnabled = true;
 
     QString _singleFirmwareURL;
     bool _singleFirmwareMode;

@@ -49,8 +49,7 @@ QString siteJson(const QString& name, const QString& latitude = QStringLiteral("
 
 }  // namespace
 
-// Migrations run in the constructors. SettingsFacts ignore QSettings under unit tests,
-// so these assertions read the raw stored values rather than the facts.
+// Migrations run in the constructors. These assertions read what they stored, which also shows the keys they removed.
 
 void RTKSettingsTest::_autoConnectMigration()
 {
@@ -239,13 +238,11 @@ void RTKSettingsTest::_baseSitesLoad()
     QFETCH(QString, saved);
     QFETCH(QStringList, names);
     QFETCH(QString, warning);
-    RTKSettings rtk;
-    QVERIFY(rtk.baseSites().isEmpty());
-    // The constructor loads the saved value, which a SettingsFact ignores under unit tests, as a change of it does.
+    QSettings().setValue(QStringLiteral("%1/%2").arg(QLatin1StringView(RTKSettings::settingsGroup), QLatin1StringView(RTKSettings::savedBaseSitesName)), saved);
     if (!warning.isEmpty()) {
         expectLogMessage("GPS.Settings.RTKSettings", QtWarningMsg, QRegularExpression(warning));
     }
-    rtk.savedBaseSites()->setRawValue(saved);
+    RTKSettings rtk;
     if (!warning.isEmpty()) {
         verifyExpectedLogMessage();
     }

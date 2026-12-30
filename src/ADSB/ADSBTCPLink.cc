@@ -42,8 +42,7 @@ ADSBTCPLink::ADSBTCPLink(const QString& hostAddress, quint16 port, QObject* pare
         _socket, &QTcpSocket::errorOccurred, this,
         [this](QTcpSocket::SocketError error) {
             qCDebug(ADSBTCPLinkLog) << error << _socket->errorString();
-            // TODO: Check if it is a critical error or not and send if the socket is stopped/recoverable
-            emit errorOccurred(_socket->errorString(), false);
+            emit errorOccurred(_socket->errorString());
         },
         Qt::AutoConnection);
 

@@ -1,6 +1,7 @@
 #include "RAIIFixtures.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <memory>
 
@@ -9,7 +10,6 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
-#include "MavCommandQueue.h"
 #include "QGCLoggingCategoryManager.h"
 #include "QGCMAVLink.h"
 #include "RunGuard.h"
@@ -137,14 +137,14 @@ QString SingleInstanceLockFixture::key() const
 // ============================================================================
 
 MavCommandAckTimeoutFixture::MavCommandAckTimeoutFixture(int timeoutMs)
-    : _previousOverride(MavCommandQueue::testAckTimeoutOverride())
 {
-    MavCommandQueue::setTestAckTimeoutOverride(timeoutMs);
+    MavCommandQueue::timings.ackTimeout = std::chrono::milliseconds(timeoutMs);
+    MavCommandQueue::timings.messageWait = std::max(MavCommandQueue::timings.messageWait, MavCommandQueue::timings.ackTimeout);
 }
 
 MavCommandAckTimeoutFixture::~MavCommandAckTimeoutFixture()
 {
-    MavCommandQueue::setTestAckTimeoutOverride(_previousOverride);
+    MavCommandQueue::timings = _previousTimings;
 }
 
 // ============================================================================

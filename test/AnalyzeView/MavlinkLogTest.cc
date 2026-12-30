@@ -69,13 +69,13 @@ void MavlinkLogTest::init()
     removeFiles(telemetrySaveDir(), inProgressTelemetryLogFilter);
     removeFiles(telemetrySaveDir(), savedTelemetryLogFilter);
 
-    MAVLinkProtocol::instance()->setLoggingEnabledForTest(true);
+    MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
 }
 
 void MavlinkLogTest::cleanup()
 {
     _disconnectMockLink();
-    MAVLinkProtocol::instance()->setLoggingEnabledForTest(false);
+    MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(false);
     removeFiles(telemetrySaveDir(), inProgressTelemetryLogFilter);
     removeFiles(telemetrySaveDir(), savedTelemetryLogFilter);
     UnitTest::cleanup();

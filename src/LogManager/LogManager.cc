@@ -17,13 +17,10 @@
 #include <QtCore/QThread>
 #include <QtQml/QJSEngine>
 
-#include "AppSettings.h"
 #include "LogFormatter.h"
-#include "LogManagerSettings.h"
 #include "LogModel.h"
 #include "QGCFileWriter.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(LogManagerLog, "Utilities.LogManager")
 
@@ -181,50 +178,10 @@ void LogManager::applyEnvironmentLogLevel()
 }
 
 // ---------------------------------------------------------------------------
-// Two-phase init (called after SettingsManager is ready)
-// ---------------------------------------------------------------------------
-
-void LogManager::init()
-{
-    auto* appSettings = SettingsManager::instance()->appSettings();
-    auto* logSettings = SettingsManager::instance()->logManagerSettings();
-
-    // --- Log directory ---
-    setLogDirectory(appSettings->logSavePath());
-    (void) connect(appSettings, &AppSettings::savePathsChanged, this, [this, appSettings]() { setLogDirectory(appSettings->logSavePath()); });
-
-    // --- Disk logging settings ---
-    _setDiskLoggingEnabled(logSettings->diskLoggingEnabled()->rawValue().toBool());
-    (void) connect(
-        logSettings->diskLoggingEnabled(), &Fact::rawValueChanged, this, [this, logSettings]() { _setDiskLoggingEnabled(logSettings->diskLoggingEnabled()->rawValue().toBool()); });
-
-    // --- Disk log rotation settings ---
-    _maxLogFileSize = logSettings->diskLoggingMaxFileSizeMB()->rawValue().toInt() * 1024 * 1024;
-    (void) connect(logSettings->diskLoggingMaxFileSizeMB(), &Fact::rawValueChanged, this,
-                   [this, logSettings]() { _maxLogFileSize = logSettings->diskLoggingMaxFileSizeMB()->rawValue().toInt() * 1024 * 1024; });
-
-    _maxBackupFiles = logSettings->diskLoggingMaxBackupFiles()->rawValue().toInt();
-    (void) connect(logSettings->diskLoggingMaxBackupFiles(), &Fact::rawValueChanged, this,
-                   [this, logSettings]() { _maxBackupFiles = logSettings->diskLoggingMaxBackupFiles()->rawValue().toInt(); });
-
-    // --- Elapsed time display setting ---
-    (void) connect(appSettings->showAppLogTimestampAsElapsedTime(), &Fact::rawValueChanged, _model, [this]() {
-        const int rows = _model->rowCount();
-        if (rows > 0) {
-            const auto col = static_cast<int>(LogEntry::TimestampColumn);
-            emit _model->dataChanged(_model->index(0, col), _model->index(rows - 1, col), {Qt::DisplayRole});
-        }
-    });
-
-    _replayEarlyEntries();
-    _initialized = true;
-}
-
-// ---------------------------------------------------------------------------
 // Early-message replay
 // ---------------------------------------------------------------------------
 
-void LogManager::_replayEarlyEntries()
+void LogManager::init()
 {
     const QList<LogEntry> earlyEntries = _model->allEntriesSnapshot();
     for (const auto& entry : earlyEntries) {
@@ -343,7 +300,7 @@ void LogManager::clearError()
     }
 }
 
-void LogManager::_setDiskLoggingEnabled(bool enabled)
+void LogManager::setDiskLoggingEnabled(bool enabled)
 {
     if (_diskLoggingEnabled != enabled) {
         if (!enabled) {

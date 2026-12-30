@@ -181,7 +181,9 @@ void HashCheckTest::_hashCheckMatrix()
     if (!xReady) {
         // Hash, FTP, and PARAM_REQUEST_LIST all fail, so the parameters never become ready
         QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
-        const int maxWaitMs = ParameterManager::kTestHashCheckTimeoutMs + ParameterManager::kTestMaxInitialRequestTimeMs + TestTimeout::shortMs();
+        const std::chrono::milliseconds retries =
+            ParameterManager::timings.hashCheck + (ParameterManager::kMaxInitialRequestListRetry + 1) * ParameterManager::timings.paramRequestList;
+        const int maxWaitMs = static_cast<int>(retries.count()) + TestTimeout::mediumMs();
         QSignalSpy spyRequestFailed(_vehicle->parameterManager(), &ParameterManager::initialParametersRequestFailed);
         QVERIFY_SIGNAL_COUNT_WAIT(spyRequestFailed, 1, maxWaitMs);
         QVERIFY(spyParamsReady.isEmpty());

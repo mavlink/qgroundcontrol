@@ -95,7 +95,7 @@ inline bool expireParameterListRequests(ManualScheduler& clock, MockLink& link)
     for (int attempt = 1; attempt <= ParameterManager::kMaxInitialRequestListRetry; ++attempt) {
         if (!UnitTestBase::waitForCondition(
                 [&] { return link.receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST) == attempt; }, TestTimeout::mediumMs(), u"parameter list request") ||
-            (clock.pendingCount() == 0) || !clock.advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs))) {
+            (clock.pendingCount() == 0) || !clock.advanceBy(ParameterManager::timings.paramRequestList)) {
             return false;
         }
     }
