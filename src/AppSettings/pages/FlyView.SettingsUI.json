@@ -49,6 +49,21 @@
             ]
         },
         {
+            "heading": "Instrument Panel",
+            "keywords": ["compass", "indicators", "hud", "instrument", "nose up"],
+            "controls": [
+                {
+                    "setting": "flyViewSettings.showAdditionalIndicatorsCompass"
+                },
+                {
+                    "setting": "flyViewSettings.lockNoseUpCompass"
+                },
+                {
+                    "setting": "flyViewSettings.instrumentQmlFile2"
+                }
+            ]
+        },
+        {
             "heading": "Guided Commands",
             "keywords": ["altitude", "guided", "minimum", "maximum", "goto", "go to", "loiter radius", "confirmation"],
             "controls": [
@@ -67,6 +82,16 @@
                 {
                     "setting": "flyViewSettings.goToLocationRequiresConfirmInGuided"
                 }
+            ]
+        },
+        {
+            "component": "MavlinkActionSettings",
+            "sectionName": "MAVLink Actions",
+            "keywords": [
+                "mavlink action",
+                "pre-arm",
+                "post-arm",
+                "disarm"
             ]
         },
         {
@@ -89,16 +114,6 @@
             ]
         },
         {
-            "component": "MavlinkActionSettings",
-            "sectionName": "MAVLink Actions",
-            "keywords": [
-                "mavlink action",
-                "pre-arm",
-                "post-arm",
-                "disarm"
-            ]
-        },
-        {
             "heading": "Virtual Joystick",
             "keywords": ["joystick", "virtual stick", "throttle", "left handed", "auto center"],
             "controls": [
@@ -112,21 +127,6 @@
                 {
                     "setting": "appSettings.virtualJoystickLeftHandedMode",
                     "enableWhen": "virtualJoystickOn"
-                }
-            ]
-        },
-        {
-            "heading": "Instrument Panel",
-            "keywords": ["compass", "indicators", "hud", "instrument", "nose up"],
-            "controls": [
-                {
-                    "setting": "flyViewSettings.showAdditionalIndicatorsCompass"
-                },
-                {
-                    "setting": "flyViewSettings.lockNoseUpCompass"
-                },
-                {
-                    "setting": "flyViewSettings.instrumentQmlFile2"
                 }
             ]
         }

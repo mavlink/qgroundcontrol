@@ -16,12 +16,11 @@ public:
 
 private slots:
     void _testNavigateViews();
-    void _testSettingsSectionVisibility();
-    void _testSettingsHiddenSectionAfterPageSwitch();
-    void _testSettingsSectionCollapseToSingle();
+    void _testSettingsGroupVisibility();
+    void _testSettingsSearchScrollsToGroup();
     void _testSettingsPageUnavailableFallback();
     void _testSettingsSearchExcludesHiddenSections();
-    void _testSettingsDividerVisibility();
+    void _testSettingsHeadingVisibility();
     void _testVehicleConfigDividersNoVehicle();
     void _testDiscoveredCameraReceiverSettingsVisible();
     void _testRecordingEncodingSettingsVisible();

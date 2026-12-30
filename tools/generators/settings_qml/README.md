@@ -34,7 +34,7 @@ The ordered list of pages in the Settings sidebar.
             "icon": "qrc:/res/QGCLogoWhite.svg",
             "pageDefinition": "General.SettingsUI.json"
         },
-        { "divider": true },
+        { "heading": "Connections" },
         {
             "name": "Comm Links",
             "qml": "CommLinksSettings.qml",
@@ -53,7 +53,13 @@ The ordered list of pages in the Settings sidebar.
 | `pageDefinition` | `*.SettingsUI.json` file to generate from (bare name; requires `qml`) |
 | `url` | `qrc:` URL of a hand-written page; use instead of `pageDefinition` |
 | `visible` | Expression; the entry is hidden when falsy |
-| `divider` | `true` makes this entry a divider |
+
+Two other entries start a new group of pages, and hide when no page in it is available:
+
+| Entry | Description |
+| --- | --- |
+| `{ "heading": "Logs" }` | A heading (translatable) |
+| `{ "divider": true }` | A divider without a heading |
 
 ## Custom build overlay
 
@@ -61,7 +67,8 @@ In a custom build, CMake passes `--custom-pages-dir` and `--custom-settings-dir`
 `<custom>/src/AppSettings/pages` and `<custom>/src/Settings` exist:
 
 - `<custom pages>/SettingsPages.json` is merged into the stock list. An entry whose `name` matches
-  an existing page replaces it in place; other entries are appended unless positioned:
+  an existing page replaces it in place; other entries, headings and dividers included, are appended unless positioned.
+  Appended pages join the last group, "Developer", so position a page or append a `heading` before it:
 
   | Overlay key | Description |
   | --- | --- |
@@ -108,7 +115,7 @@ A group box with an optional heading. It is also hidden when none of its setting
 | `headingDescription` | Expression for a description under the heading |
 | `showWhen` | Expression; group hidden when falsy |
 | `enableWhen` | Expression; group disabled when falsy (not applied to `component` groups) |
-| `sectionName` | Name in the sidebar tree; defaults to `heading` |
+| `sectionName` | Name for search and for links from other views; defaults to `heading` |
 | `keywords` | Extra search terms (array, or comma-separated string) |
 | `controls` | Array of controls |
 | `component` | Hand-written QML component to use as the whole group, instead of `controls` |

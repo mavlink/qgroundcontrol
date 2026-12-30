@@ -139,6 +139,29 @@ For identical backup connections, QGC uses the first profile in the list. Differ
 To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
 If the primary caster rejects your login before it has delivered corrections, QGC stops so you can correct it. QGC skips a backup that does so until you update that profile or reconnect.
 
+## Correction routing
+
+- **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. With _NTRIP_ or _UDP_ selected, vehicles do not get the corrections of a connected base, and the receiver status warns you. When several UDP senders deliver, QGC stays on the first fresh one.
+- **Send corrections to** defaults to _All vehicles_. QGC sends one copy on each eligible primary link. Choose _Active vehicle only_ to follow the active vehicle and pause vehicle output when none is active.
+
+If corrections arrive with no eligible vehicle link, **Corrections Status** warns you. Check the connection and select a vehicle if you chose to target the active vehicle.
+
+Corrections may use up to 80% of a serial link's baud rate, which leaves room for vehicle commands.
+If they need more, QGC skips some rounds of satellite observations on that link and always sends the base station's position. **Corrections Status** then names the slowest link and the toolbar GNSS indicator turns orange.
+Vehicles still get current corrections, but less often. For the full rate, use a faster link, or a correction stream with fewer messages or a lower rate.
+The warning uses the average rate over 10 seconds and the baud rate set for the link.
+
+QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, slow TCP links, and slow Bluetooth connections. **Corrections Status** names the link if this keeps happening.
+QGC cannot tell when a UDP link is too slow, or when the serial side of a Bluetooth module is. Some modules discard what they cannot pass on, including vehicle commands. Set the module's baud rate well above the correction data rate, for example to 115200.
+
+QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
+Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.
+
+Vehicle links, UDP forwarding and the NTRIP caster use the same selected stream.
+QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
+If corrections are arriving but the active vehicle's primary link is marked **High Latency**, **Corrections Status** shows a warning.
+Other vehicles on regular links, UDP forwarding and the NTRIP caster are unaffected. Corrections resume for the active vehicle when it switches to a regular link.
+
 ## GGA position reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
@@ -150,13 +173,6 @@ If a combined GNS report corrects the satellite count for the current position, 
 The correction does not extend the lifetime of the position.
 The connection can wait for a position without reconnecting. If a position is already known, QGC also sends it with the connection request to casters that use NTRIP version 2. After the first GGA, the caster has two minutes to start sending data.
 Once data arrives, the normal 30-second timeout for valid corrections applies.
-
-## NTRIP message filter
-
-Enter comma-separated IDs from 1 to 4095 in **RTCM Message Filter** (for example, `1005,1077,1087`). Leave the field blank to forward all NTRIP messages.
-
-An invalid filter stops NTRIP forwarding until corrected. If no recent messages match, the connection panel lists the IDs the caster is sending.
-The counters include all valid incoming messages. Changing the filter does not reconnect or affect local receivers or UDP input.
 
 ## UDP RTCM input
 
@@ -186,25 +202,9 @@ Up to eight devices can connect at once. QGC disconnects one that is too slow to
 The connection is not encrypted, and corrections contain the base station's position. Use the caster only on a network you trust.
 QGC refuses to connect to its own caster. Do not have two ground stations take corrections from each other, which would send the same corrections round in a loop.
 
-## Correction routing
+## NTRIP message filter
 
-- **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. With _NTRIP_ or _UDP_ selected, vehicles do not get the corrections of a connected base, and the receiver status warns you. When several UDP senders deliver, QGC stays on the first fresh one.
-- **Send corrections to** defaults to _All vehicles_. QGC sends one copy on each eligible primary link. Choose _Active vehicle only_ to follow the active vehicle and pause vehicle output when none is active.
+Enter comma-separated IDs from 1 to 4095 in **RTCM Message Filter** (for example, `1005,1077,1087`). Leave the field blank to forward all NTRIP messages.
 
-If corrections arrive with no eligible vehicle link, **Corrections Status** warns you. Check the connection and select a vehicle if you chose to target the active vehicle.
-
-Corrections may use up to 80% of a serial link's baud rate, which leaves room for vehicle commands.
-If they need more, QGC skips some rounds of satellite observations on that link and always sends the base station's position. **Corrections Status** then names the slowest link and the toolbar GNSS indicator turns orange.
-Vehicles still get current corrections, but less often. For the full rate, use a faster link, or a correction stream with fewer messages or a lower rate.
-The warning uses the average rate over 10 seconds and the baud rate set for the link.
-
-QGC also skips observations while a link has data waiting to be sent, or while a telemetry radio reports that its transmit buffer is nearly full. This covers radios whose over-the-air rate is below the baud rate, slow TCP links, and slow Bluetooth connections. **Corrections Status** names the link if this keeps happening.
-QGC cannot tell when a UDP link is too slow, or when the serial side of a Bluetooth module is. Some modules discard what they cannot pass on, including vehicle commands. Set the module's baud rate well above the correction data rate, for example to 115200.
-
-QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
-Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding or the NTRIP caster.
-
-Vehicle links, UDP forwarding and the NTRIP caster use the same selected stream.
-QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
-If corrections are arriving but the active vehicle's primary link is marked **High Latency**, **Corrections Status** shows a warning.
-Other vehicles on regular links, UDP forwarding and the NTRIP caster are unaffected. Corrections resume for the active vehicle when it switches to a regular link.
+An invalid filter stops NTRIP forwarding until corrected. If no recent messages match, the connection panel lists the IDs the caster is sending.
+The counters include all valid incoming messages. Changing the filter does not reconnect or affect local receivers or UDP input.

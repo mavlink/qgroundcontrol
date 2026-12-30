@@ -3,6 +3,9 @@
     "fileType": "SettingsPages",
     "pages": [
         {
+            "heading": "Application"
+        },
+        {
             "name": "General",
             "qml": "GeneralSettings.qml",
             "icon": "qrc:/res/QGCLogoWhite.svg",
@@ -21,13 +24,20 @@
             "pageDefinition": "PlanView.SettingsUI.json"
         },
         {
-            "divider": true
+            "name": "Maps",
+            "qml": "MapsSettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/globe.svg",
+            "pageDefinition": "Maps.SettingsUI.json"
         },
         {
-            "name": "ADSB Server",
-            "qml": "ADSBServerSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/airplane.svg",
-            "pageDefinition": "ADSBVehicleManager.SettingsUI.json"
+            "name": "Video",
+            "qml": "VideoSettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/camera.svg",
+            "pageDefinition": "Video.SettingsUI.json",
+            "visible": "QGroundControl.settingsManager.videoSettings.userVisible"
+        },
+        {
+            "heading": "Connections"
         },
         {
             "name": "Comm Links",
@@ -36,21 +46,10 @@
             "pageDefinition": "CommLinks.SettingsUI.json"
         },
         {
-            "name": "App Logging",
-            "qml": "LoggingSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/conversation.svg",
-            "pageDefinition": "Logging.SettingsUI.json"
-        },
-        {
-            "name": "App Log Viewer",
-            "qml": "AppLogging.qml",
-            "icon": "qrc:/InstrumentValueIcons/conversation.svg"
-        },
-        {
-            "name": "Maps",
-            "qml": "MapsSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/globe.svg",
-            "pageDefinition": "Maps.SettingsUI.json"
+            "name": "Telemetry",
+            "qml": "TelemetrySettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/drone.svg",
+            "pageDefinition": "Telemetry.SettingsUI.json"
         },
         {
             "name": "GNSS Receiver",
@@ -65,11 +64,13 @@
             "pageDefinition": "RTKCorrections.SettingsUI.json"
         },
         {
-            "name": "PX4 Log Transfer",
-            "qml": "PX4LogTransferSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/inbox-download.svg",
-            "visible": "QGroundControl.corePlugin.options.showPX4LogTransferOptions && QGroundControl.px4ProFirmwareSupported && (QGroundControl.multiVehicleManager.activeVehicle ? QGroundControl.multiVehicleManager.activeVehicle.px4Firmware : true)",
-            "pageDefinition": "PX4LogTransfer.SettingsUI.json"
+            "heading": "Airspace"
+        },
+        {
+            "name": "ADSB Server",
+            "qml": "ADSBServerSettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/airplane.svg",
+            "pageDefinition": "ADSBVehicleManager.SettingsUI.json"
         },
         {
             "name": "Remote ID",
@@ -78,17 +79,25 @@
             "pageDefinition": "RemoteID.SettingsUI.json"
         },
         {
-            "name": "Telemetry",
-            "qml": "TelemetrySettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/drone.svg",
-            "pageDefinition": "Telemetry.SettingsUI.json"
+            "heading": "Logs"
         },
         {
-            "name": "Video",
-            "qml": "VideoSettings.qml",
-            "icon": "qrc:/InstrumentValueIcons/camera.svg",
-            "pageDefinition": "Video.SettingsUI.json",
-            "visible": "QGroundControl.settingsManager.videoSettings.userVisible"
+            "name": "App Logging",
+            "qml": "LoggingSettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/conversation.svg",
+            "pageDefinition": "Logging.SettingsUI.json"
+        },
+        {
+            "name": "App Log Viewer",
+            "qml": "AppLogging.qml",
+            "icon": "qrc:/InstrumentValueIcons/conversation.svg"
+        },
+        {
+            "name": "PX4 Log Transfer",
+            "qml": "PX4LogTransferSettings.qml",
+            "icon": "qrc:/InstrumentValueIcons/inbox-download.svg",
+            "visible": "QGroundControl.corePlugin.options.showPX4LogTransferOptions && QGroundControl.px4ProFirmwareSupported && (QGroundControl.multiVehicleManager.activeVehicle ? QGroundControl.multiVehicleManager.activeVehicle.px4Firmware : true)",
+            "pageDefinition": "PX4LogTransfer.SettingsUI.json"
         },
         {
             "divider": true
@@ -99,7 +108,7 @@
             "icon": "qrc:/InstrumentValueIcons/question.svg"
         },
         {
-            "divider": true
+            "heading": "Developer"
         },
         {
             "name": "Mock Link",

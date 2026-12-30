@@ -9,7 +9,6 @@
 
 #include "Fact.h"
 #include "QtMultimediaVideoReceiver.h"
-#include "SettingsFact.h"
 #include "SettingsManager.h"
 #include "UVCDevices.h"
 #include "VideoManager.h"
@@ -22,56 +21,9 @@ UT_REGISTER_TEST(TopLevelViewsTest)
 // This test assumes Advanced UI mode is enabled (the default). All views including
 // Analyze are expected to be visible.
 
-// Section nav buttons carry a sectionIndex property; match on the label text so
-// tests don't depend on section ordering in the page definition JSON.
-static QQuickItem* findVisibleSectionButton(QQuickItem* root, const QString& sectionName)
-{
-    if (!root || !root->isVisible()) {
-        return nullptr;
-    }
-    const auto children = root->childItems();
-    if (root->property("sectionIndex").isValid()) {
-        for (auto* label : children) {
-            if (label->isVisible() && label->property("text").toString() == sectionName) {
-                return root;
-            }
-        }
-    }
-    for (auto* child : children) {
-        if (auto* found = findVisibleSectionButton(child, sectionName)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
-
 static void setVideoSource(const char* source)
 {
     SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(source));
-}
-
-static void collectSettingsDividers(QQuickItem* item, QList<QQuickItem*>& dividers)
-{
-    if (!item) {
-        return;
-    }
-    if (item->objectName().startsWith(QStringLiteral("settingsDivider_"))) {
-        dividers.append(item);
-    }
-    const auto children = item->childItems();
-    for (auto* child : children) {
-        collectSettingsDividers(child, dividers);
-    }
-}
-
-// Settings sidebar dividers are named settingsDivider_<modelIndex>; returns them in model order
-static QList<QQuickItem*> findSettingsDividers(QQuickItem* root)
-{
-    QList<QQuickItem*> dividers;
-    collectSettingsDividers(root, dividers);
-    std::sort(dividers.begin(), dividers.end(),
-              [](const QQuickItem* a, const QQuickItem* b) { return a->objectName().section('_', 1).toInt() < b->objectName().section('_', 1).toInt(); });
-    return dividers;
 }
 
 static void collectVisibleSettingsButtons(QQuickItem* item, QList<QQuickItem*>& buttons)
@@ -206,113 +158,84 @@ void TopLevelViewsTest::_testNavigateViews()
     stopUI();
 }
 
-void TopLevelViewsTest::_testSettingsSectionVisibility()
+void TopLevelViewsTest::_testSettingsGroupVisibility()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
+    setVideoSource(VideoSettings::videoSourceRTSP);
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
-
-    QQuickItem* const videoButton = _clickSettingsButton(QStringLiteral("Video"));
-    if (!videoButton) {
+    if (!_clickSettingsButton(QStringLiteral("Video"))) {
         return;
     }
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video")));
-
-    QQuickItem* settingsSection = nullptr;
-    QTRY_VERIFY((settingsSection = findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings"))));
-    QVERIFY(scrollIntoView(settingsSection, QStringLiteral("settings_buttonList")));
-    QVERIFY(_clickItemAt(settingsSection, 0.5, 0.5, QStringLiteral("section Settings")));
-
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Settings")));
 
     setVideoSource(VideoSettings::videoDisabled);
 
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
     QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Settings"), 0));
-    QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource"), 0));
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video")));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource")));
 }
 
-// Primary #14898 regression: hidden sections must not reappear in the nav tree
-// after another page is selected and the Video page contents unload.
-void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
+// A page opened from a search shows all of its groups, scrolled to the one that matches.
+void TopLevelViewsTest::_testSettingsSearchScrollsToGroup()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
+    setVideoSource(VideoSettings::videoSourceRTSP);
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
+    QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("settings_searchField"));
+    QVERIFY(searchField);
 
-    QQuickItem* const videoButton = _clickSettingsButton(QStringLiteral("Video"));
-    if (!videoButton) {
-        return;
+    const QString flickable = QStringLiteral("settingsPageFlickable");
+    const QString outline = QStringLiteral("settingsGroupOutline");
+
+    // Looked up each time, as the outline is destroyed once it has faded
+    const auto isOutlined = [&](const QQuickItem* group) {
+        const QQuickItem* const item = findVisibleItem(_rootItem, outline, 0);
+        return item && (item->mapRectToScene(item->boundingRect()) == group->mapRectToScene(group->boundingRect()));
+    };
+
+    // The second search finds another group of the page that is already open
+    const std::pair<QString, QString> searches[] = {
+        {QStringLiteral("mkv"), QStringLiteral("settingsGroup_LocalVideoStorage")},
+        {QStringLiteral("zero-copy"), QStringLiteral("settingsGroup_Settings")},
+    };
+    for (const auto& [query, groupName] : searches) {
+        searchField->setProperty("text", query);
+        if (!_clickSettingsButton(QStringLiteral("Video"))) {
+            return;
+        }
+        QQuickItem* const group = findVisibleItem(_rootItem, groupName);
+        QVERIFY2(group, qPrintable(groupName));
+        QTRY_VERIFY2(isOutlined(group), qPrintable(groupName));
+        QTRY_VERIFY2(isTopInView(group, flickable), qPrintable(groupName));
+
+        QQuickItem* const firstGroup = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource"));
+        QVERIFY2(firstGroup, "Groups without a match are hidden");
+        QVERIFY2(!isTopInView(firstGroup, flickable), "Page not scrolled");
     }
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video")));
-    QTRY_VERIFY(findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
 
-    setVideoSource(VideoSettings::videoDisabled);
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
+    // A press on the page ends it at once, so that changing a setting does not scroll the page
+    QQuickItem* const page = findVisibleItem(_rootItem, flickable);
+    QVERIFY(page);
+    QVERIFY(_clickItemAt(page, 0.02, 0.5, flickable));
+    QVERIFY(!findVisibleItem(_rootItem, outline, 0));
 
-    // Select another page; the Video entry stays expanded in the nav tree,
-    // which is the path that used to resurrect the hidden sections
-    if (!_clickSettingsButton(QStringLiteral("General"))) {
-        return;
-    }
-    QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_General"), 0));
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Connection")));
-
-    // Back to Video: panel must show the remaining content, not go blank
+    // Otherwise it fades
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
         return;
     }
-    QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video"), 0));
-    QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource"), 0));
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
-}
+    QVERIFY(findVisibleItem(_rootItem, outline));
+    QTRY_VERIFY(!findVisibleItem(_rootItem, outline, 0));
 
-// When a page collapses to a single visible section while one of its sections is
-// selected, the selection must normalize to the page itself so the nav still has
-// a checked item.
-void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
-{
-    // As in a custom build that hides them: their sections would stay without a source.
-    VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
-    const auto setDisplaySettingsVisible = [videoSettings](bool visible) {
-        for (Fact* const fact :
-             {videoSettings->showAllCameras(), videoSettings->showAllStreams(), videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
-            qobject_cast<SettingsFact*>(fact)->setUserVisible(visible);
-        }
-    };
-    setDisplaySettingsVisible(false);
-    const auto restoreDisplaySettings = qScopeGuard([setDisplaySettingsVisible] { setDisplaySettingsVisible(true); });
-
-    QVERIFY_NO_FAILURE(startUI());
-
-    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceRTSP));
-
-    QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
-
-    QQuickItem* const videoButton = _clickSettingsButton(QStringLiteral("Video"));
-    if (!videoButton) {
+    // The page's name matches all of its groups, so none stands out
+    searchField->setProperty("text", QStringLiteral("video"));
+    if (!_clickSettingsButton(QStringLiteral("Video"))) {
         return;
     }
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video")));
-
-    // Select the always-visible "Video Source" section
-    QQuickItem* sourceSection = nullptr;
-    QTRY_VERIFY((sourceSection = findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Video Source"))));
-    QVERIFY(_clickItemAt(sourceSection, 0.5, 0.5, QStringLiteral("section Video Source")));
-    QTRY_VERIFY(!videoButton->property("checked").toBool());
-
-    // Disabling the source hides the other sections, leaving only "Video Source"
-    setVideoSource(VideoSettings::videoDisabled);
-
-    QTRY_VERIFY(!findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Video Source")));
-    QTRY_VERIFY(videoButton->property("checked").toBool());
-    QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoSource"), 0));
+    QVERIFY(!findVisibleItem(_rootItem, outline, 0));
 }
 
 // When the selected page becomes entirely unavailable the view must fall back to
@@ -357,11 +280,18 @@ void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
     QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("settings_searchField"));
     QVERIFY(searchField);
 
+    // #14898: the sections stay up to date after the page contents unload
+    for (const QString& page : {QStringLiteral("Video"), QStringLiteral("General")}) {
+        if (!_clickSettingsButton(page)) {
+            return;
+        }
+    }
+    QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsPage_Video"), 0));
+
     // "zero-copy" is a keyword of the Video page's hideable "Settings" section
     searchField->setProperty("text", QStringLiteral("zero-copy"));
-    QQuickItem* videoButton = nullptr;
-    QTRY_VERIFY((videoButton = findVisibleItem(_rootItem, QStringLiteral("settingsButton_Video"), 0)));
-    QTRY_VERIFY(findVisibleSectionButton(videoButton->parentItem(), QStringLiteral("Settings")));
+    QTRY_VERIFY(!findVisibleItem(_rootItem, QStringLiteral("settingsButton_General"), 0));
+    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsButton_Video")));
 
     setVideoSource(VideoSettings::videoDisabled);
 
@@ -373,36 +303,40 @@ void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
     QTRY_VERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsButton_Video"), 0));
 }
 
-// A divider only shows between two groups that both contain an available page. The
-// trailing divider precedes the debug-only pages, so it must hide in release builds.
-void TopLevelViewsTest::_testSettingsDividerVisibility()
+// Headings show while their group has a page to show; the plain divider also needs a page above it.
+void TopLevelViewsTest::_testSettingsHeadingVisibility()
 {
     QVERIFY_NO_FAILURE(startUI());
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settings_buttonList")));
 
-    // SettingsPages.json: dividers after Plan View, after Video, after Help
-    const QList<QQuickItem*> dividers = findSettingsDividers(_rootItem);
-    QCOMPARE(dividers.size(), 3);
-    QTRY_VERIFY(dividers[0]->isVisible());
-    QTRY_VERIFY(dividers[1]->isVisible());
-    // All test builds include MockLink, including Release.
-    QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settingsButton_Mock Link")));
-    QTRY_VERIFY(dividers[2]->isVisible());
-
-    // Search flattens the list into matches only
     QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("settings_searchField"));
     QVERIFY(searchField);
-    searchField->setProperty("text", QStringLiteral("video"));
-    for (QQuickItem* divider : dividers) {
-        QTRY_VERIFY(!divider->isVisible());
-    }
+    QQuickItem* const divider = findItem(_rootItem, QStringLiteral("settingsDivider"));
+    QVERIFY(divider);
+
+    // All test builds include MockLink, including Release, so the Developer group has a page
+    const QStringList headings = {QStringLiteral("Application"), QStringLiteral("Connections"), QStringLiteral("Airspace"), QStringLiteral("Logs"), QStringLiteral("Developer")};
+    const auto visibleHeadings = [&] {
+        QStringList visible;
+        for (const QString& heading : headings) {
+            if (findVisibleItem(_rootItem, QStringLiteral("settingsHeading_") + heading, 0)) {
+                visible.append(heading);
+            }
+        }
+        return visible;
+    };
+    QTRY_COMPARE(visibleHeadings(), headings);
+    QVERIFY(divider->isVisible());
+
+    searchField->setProperty("text", QStringLiteral("ntrip"));
+    QTRY_COMPARE(visibleHeadings(), QStringList{QStringLiteral("Connections")});
+    QVERIFY(!divider->isVisible());
 
     searchField->setProperty("text", QString());
-    QTRY_VERIFY(dividers[0]->isVisible());
-    QTRY_VERIFY(dividers[1]->isVisible());
-    QTRY_VERIFY(dividers[2]->isVisible());
+    QTRY_COMPARE(visibleHeadings(), headings);
+    QVERIFY(divider->isVisible());
 }
 
 // With no vehicle the component group is empty and Parameters is hidden: the divider

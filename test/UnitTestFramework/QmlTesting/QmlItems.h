@@ -78,6 +78,9 @@ public:
     /// the flickable cannot be found.
     bool scrollIntoView(QQuickItem* item, const QString& flickableObjectName) const;
 
+    /// Whether the top of \a item, which may be taller than the flickable, is inside the flickable's viewport
+    bool isTopInView(const QQuickItem* item, const QString& flickableObjectName) const;
+
     /// Drags \a button between two window positions in steps, as a hand does
     void dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = Qt::NoModifier) const;
 

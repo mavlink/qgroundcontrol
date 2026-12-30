@@ -14,6 +14,16 @@
             ]
         },
         {
+            "component": "PX4LogFileManager",
+            "sectionName": "Log Files",
+            "keywords": [
+                "log files",
+                "download",
+                "delete",
+                "upload logs"
+            ]
+        },
+        {
             "component": "PX4LogUploadSettings",
             "sectionName": "Upload Settings",
             "keywords": [
@@ -23,16 +33,6 @@
                 "description",
                 "wind",
                 "rating"
-            ]
-        },
-        {
-            "component": "PX4LogFileManager",
-            "sectionName": "Log Files",
-            "keywords": [
-                "log files",
-                "download",
-                "delete",
-                "upload logs"
             ]
         }
     ]

@@ -16,15 +16,6 @@
             ]
         },
         {
-            "heading": "Android Serial",
-            "keywords": ["serial", "posix", "uart", "tty", "android"],
-            "controls": [
-                {
-                    "setting": "appSettings.androidUsePosixSerial"
-                }
-            ]
-        },
-        {
             "heading": "AutoConnect",
             "keywords": ["auto connect", "pixhawk", "sik radio", "librepilot", "udp", "usb"],
             "showWhen": "QGroundControl.settingsManager.autoConnectSettings.userVisible",
@@ -40,6 +31,15 @@
                 },
                 {
                     "setting": "autoConnectSettings.autoConnectUDP"
+                }
+            ]
+        },
+        {
+            "heading": "Android Serial",
+            "keywords": ["serial", "posix", "uart", "tty", "android"],
+            "controls": [
+                {
+                    "setting": "appSettings.androidUsePosixSerial"
                 }
             ]
         }

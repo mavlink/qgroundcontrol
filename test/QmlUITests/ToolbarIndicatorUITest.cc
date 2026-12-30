@@ -670,7 +670,8 @@ void ToolbarIndicatorUITest::_testRemoteIDLocationErrorLeadsToItsSettings()
                         QVERIFY(clickButton(QStringLiteral("remoteIDLocationFlag")));
                         QQuickItem* const section = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_GroundStationLocation"), TestTimeout::mediumMs());
                         QVERIFY2(section, "Location settings not shown");
-                        QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("settingsGroup_Region"), 0), "Other Remote ID settings shown instead of the location section");
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("settingsGroupOutline"), TestTimeout::mediumMs()), "Location settings not outlined");
+                        QTRY_VERIFY2_WITH_TIMEOUT(isTopInView(section, QStringLiteral("settingsPageFlickable")), "Location settings not scrolled to", TestTimeout::mediumMs());
                         QVERIFY2(findVisibleText(section, error), "Location settings do not repeat the reason");
 
                         settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::EU));

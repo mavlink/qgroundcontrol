@@ -62,9 +62,9 @@ void PX4AirframeSetupUITest::_navigateToAirframePanel()
     QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_messagePanel"), 0), "Prerequisite setup message panel shown instead of Airframe page");
 }
 
-void PX4AirframeSetupUITest::_verifyAirframePrereq(const QString& compObjectName, bool expectPrereqShown, const QString& checkedSectionObjectName)
+void PX4AirframeSetupUITest::_verifyAirframePrereq(const QString& compObjectName, bool expectPrereqShown)
 {
-    QQuickItem* compBtn = clickSidebarButton(compObjectName);
+    clickSidebarButton(compObjectName);
     QVERIFY_NO_FAILURE();
 
     QQuickItem* messagePanel = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_messagePanel"), expectPrereqShown ? 3000 : 0);
@@ -72,22 +72,6 @@ void PX4AirframeSetupUITest::_verifyAirframePrereq(const QString& compObjectName
         QVERIFY2(messagePanel, qPrintable(QStringLiteral("Airframe prerequisite message panel not shown for: %1").arg(compObjectName)));
     } else {
         QVERIFY2(!messagePanel, qPrintable(QStringLiteral("Prerequisite message panel unexpectedly shown for: %1").arg(compObjectName)));
-    }
-
-    // Components with children must expand on click even when the prerequisite
-    // is not met
-    if (compBtn->property("expandable").toBool()) {
-        QVERIFY2(QTest::qWaitFor([&] { return compBtn->property("expanded").toBool(); }, TestTimeout::mediumMs()),
-                 qPrintable(QStringLiteral("Component tree did not expand after click: %1").arg(compObjectName)));
-    }
-
-    // Components which auto-select their first section on root click must do so
-    // even when the prerequisite is not met
-    if (!checkedSectionObjectName.isEmpty()) {
-        QQuickItem* sectionBtn = findVisibleItem(_rootItem, checkedSectionObjectName);
-        QVERIFY2(sectionBtn, qPrintable(QStringLiteral("Section button not found: %1").arg(checkedSectionObjectName)));
-        QVERIFY2(QTest::qWaitFor([&] { return sectionBtn->property("sectionChecked").toBool(); }, TestTimeout::mediumMs()),
-                 qPrintable(QStringLiteral("First child section not selected after clicking %1: %2").arg(compObjectName, checkedSectionObjectName)));
     }
 }
 
@@ -171,30 +155,28 @@ void PX4AirframeSetupUITest::_testAirframePrereqPages()
                         // With Airframe setup incomplete, PX4AutoPilotPlugin::prerequisiteSetup()
                         // requires Airframe first for Sensors, ESC, Battery, Return & Land, Collision, PID Tuning and
                         // Flight Modes (COM_RC_IN_MODE defaults to 0), so clicking those pages
-                        // shows the prerequisite message panel instead of the page. Expandable
-                        // components must still expand.
+                        // shows the prerequisite message panel instead of the page.
                         struct PrereqCheck
                         {
                             const char* objectName;
                             bool expectPrereqShown;
-                            const char* checkedSectionObjectName;
                         };
                         // clang-format off
     const PrereqCheck checks[] = {
-        { .objectName = "vehicleConfig_comp_Sensors",     .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_ESC",         .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Battery",     .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Return&Land", .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Collision",   .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_PIDTuning",   .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_FlightModes", .expectPrereqShown = true,  .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Radio",       .expectPrereqShown = false, .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Joystick",    .expectPrereqShown = false, .checkedSectionObjectName = "" },
-        { .objectName = "vehicleConfig_comp_Airframe",    .expectPrereqShown = false, .checkedSectionObjectName = "" },
+        { .objectName = "vehicleConfig_comp_Sensors",     .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_ESC",         .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_Battery",     .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_Return&Land", .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_Collision",   .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_PIDTuning",   .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_FlightModes", .expectPrereqShown = true },
+        { .objectName = "vehicleConfig_comp_Radio",       .expectPrereqShown = false },
+        { .objectName = "vehicleConfig_comp_Joystick",    .expectPrereqShown = false },
+        { .objectName = "vehicleConfig_comp_Airframe",    .expectPrereqShown = false },
     };
                         // clang-format on
                         for (const PrereqCheck& check : checks) {
-                            QVERIFY_NO_FAILURE(_verifyAirframePrereq(QLatin1String(check.objectName), check.expectPrereqShown, QLatin1String(check.checkedSectionObjectName)));
+                            QVERIFY_NO_FAILURE(_verifyAirframePrereq(QLatin1String(check.objectName), check.expectPrereqShown));
                         }
                     });
 }
