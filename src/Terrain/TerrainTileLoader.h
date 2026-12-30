@@ -79,6 +79,8 @@ private:
     void _finishLoad(const TileKey& key, const QImage& image);
     void _failLoad(const TileKey& key, const QString& reason);
 
+    /// Created on first use, since its constructors run from application statics that may be
+    /// touched with no QCoreApplication (see _startDownloads)
     QNetworkAccessManager* _networkManager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;
     const QString _providerType;

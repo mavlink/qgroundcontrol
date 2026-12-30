@@ -23,11 +23,6 @@ TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* net
     , _mapId(UrlFactory::getMapIdFromProviderType(_providerType))
     , _maxConcurrentDownloads(maxConcurrentDownloads)
 {
-    if (!_networkManager) {
-        _networkManager = new QNetworkAccessManager(this);
-        QGCNetworkHelper::configureProxy(_networkManager);
-    }
-
     getQGCMapEngine()->ensureInitialized();
 }
 
@@ -134,6 +129,15 @@ void TerrainTileLoader::_fetchFromNetwork(const TileKey& key)
 
 void TerrainTileLoader::_startDownloads()
 {
+    // Created on first use, not in the constructor: this loader is built by application statics
+    // (TerrainElevation, TerrariumTileFetcher) that may be touched before the QCoreApplication
+    // exists, and constructing a QNetworkAccessManager without an application asserts, since its
+    // file backend factory is an application static of its own.
+    if (!_networkManager) {
+        _networkManager = new QNetworkAccessManager(this);
+        QGCNetworkHelper::configureProxy(_networkManager);
+    }
+
     while (!_downloadQueue.isEmpty() && (_downloads.count() < _maxConcurrentDownloads)) {
         const TileKey key = _downloadQueue.dequeue();
         const QNetworkRequest request = UrlFactory::getNetworkRequest(_mapId, key.x, key.y, key.zoom);

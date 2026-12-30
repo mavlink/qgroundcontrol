@@ -40,12 +40,12 @@ std::optional<TerrainDataInfo> TerrainDataInfo::fromTileJson(const QByteArray& t
     };
 }
 
+/// The QNetworkAccessManager is created on first use, not here: this application static may be
+/// touched before the QCoreApplication exists, and constructing a QNetworkAccessManager without an
+/// application asserts, since its file backend factory is an application static of its own.
 TerrainDataMonitor::TerrainDataMonitor(QObject* parent)
     : QObject(parent)
-    , _networkManager(new QNetworkAccessManager(this))
-{
-    QGCNetworkHelper::configureProxy(_networkManager);
-}
+{}
 
 TerrainDataMonitor* TerrainDataMonitor::instance()
 {
@@ -106,6 +106,11 @@ void TerrainDataMonitor::_finishCheck(bool versionChecked)
 
 void TerrainDataMonitor::_fetchTileJson(std::function<void(std::optional<QByteArray> tileJson)> done)
 {
+    if (!_networkManager) {
+        _networkManager = new QNetworkAccessManager(this);
+        QGCNetworkHelper::configureProxy(_networkManager);
+    }
+
     const QUrl url(QString::fromLatin1(QGCTerrainElevationProvider::kTileJsonURL));
     QNetworkReply* const reply = _networkManager->get(QGCNetworkHelper::createRequest(url));
     (void) connect(reply, &QNetworkReply::finished, this, [reply, done]() {
