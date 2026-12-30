@@ -131,20 +131,7 @@ void PlanPanelUITestBase::_openPlanView()
     QVERIFY(_window);
     _window->resize(_window->width(), kTallWindowHeight);
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY2(map, "planView_map not found");
-    const QGeoCoordinate mapCenter(47.397742, 8.545594);
-    map->setProperty("center", QVariant::fromValue(mapCenter));
-    map->setProperty("zoomLevel", 15.0);
-    QVERIFY2(waitForCondition(
-                 [&] {
-                     // The map re-centers on its settings binding while it first gets a size, so keep asking
-                     map->setProperty("center", QVariant::fromValue(mapCenter));
-                     const QGeoCoordinate c = map->property("center").value<QGeoCoordinate>();
-                     return c.isValid() && (c.distanceTo(mapCenter) < 1.0);
-                 },
-                 TestTimeout::mediumMs()),
-             "Map did not settle on the requested center");
+    QVERIFY_NO_FAILURE(planView().centerMap());
 
     QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPlanPanel)), "Tabbed plan panel did not appear");
 }
@@ -156,50 +143,10 @@ void PlanPanelUITestBase::_switchTo3D(QQuickItem* map, GeoMapCamera* camera)
     QCOMPARE(camera->tilt(), GeoMapCamera::kDefault3DTilt);
 }
 
-void PlanPanelUITestBase::_clickMap(qreal fractionX, qreal fractionY)
-{
-    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), fractionX, fractionY), "Failed to click planView_map");
-}
-
-void PlanPanelUITestBase::_setHome()
-{
-    QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
-    QVERIFY2(waitForCondition(
-                 [&] {
-                     MissionController* const controller = _missionController();
-                     return controller && controller->homePositionSet();
-                 },
-                 TestTimeout::mediumMs(), QStringLiteral("home position set")),
-             "Map click on the Plan tab did not set home");
-}
-
-MissionController* PlanPanelUITestBase::_missionController()
-{
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    if (!planView) {
-        return nullptr;
-    }
-    return qobject_cast<MissionController*>(planView->property("_missionController").value<QObject*>());
-}
-
-QString PlanPanelUITestBase::_currentTab()
-{
-    QQuickItem* const panel = findVisibleItem(_rootItem, QLatin1String(kPlanPanel), 0);
-    return panel ? panel->property("currentTab").toString() : QString();
-}
-
-bool PlanPanelUITestBase::_selectTab(const QString& tab)
-{
-    if (!clickButton(tabObjectName(tab))) {
-        return false;
-    }
-    return waitForCondition([&] { return _currentTab() == tab; }, TestTimeout::mediumMs(), QStringLiteral("current tab %1").arg(tab));
-}
-
 void PlanPanelUITestBase::_setHomeAndOpenMission()
 {
-    QVERIFY_NO_FAILURE(_setHome());
-    QVERIFY2(_selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
+    QVERIFY_NO_FAILURE(planView().setHome());
+    QVERIFY2(planView().selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
 }
 
 void PlanPanelUITestBase::_buildMission(int waypointCount)
@@ -210,23 +157,17 @@ void PlanPanelUITestBase::_buildMission(int waypointCount)
 
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
     for (int i = 0; i < waypointCount; i++) {
-        QVERIFY_NO_FAILURE(_clickMap(0.2 + (0.1 * i), 0.3 + (0.08 * i)));
+        QVERIFY_NO_FAILURE(planView().clickMap(0.2 + (0.1 * i), 0.3 + (0.08 * i)));
     }
 
     const int expectedItemCount = 2 + waypointCount;  // mission settings item and takeoff included
     QVERIFY2(waitForCondition(
                  [&] {
-                     MissionController* const controller = _missionController();
+                     MissionController* const controller = planView().missionController();
                      return controller && controller->visualItems()->count() == expectedItemCount;
                  },
                  TestTimeout::mediumMs(), QStringLiteral("mission built")),
              "Mission items were not inserted");
-}
-
-PlanMasterController* PlanPanelUITestBase::_planMasterController()
-{
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    return planView ? qvariant_cast<PlanMasterController*>(planView->property("_planMasterController")) : nullptr;
 }
 
 void PlanPanelUITestBase::_addGeoMapRallyPoint(QQuickItem*& marker)
@@ -234,15 +175,12 @@ void PlanPanelUITestBase::_addGeoMapRallyPoint(QQuickItem*& marker)
     marker = nullptr;
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
-    MissionController* const controller = _missionController();
-    QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Map click on the Plan tab did not set home");
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    RallyPointController* const rally = _planMasterController()->rallyPointController();
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
-    QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, TestTimeout::mediumMs(), QStringLiteral("point added")), "Map click did not add a rally point");
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));

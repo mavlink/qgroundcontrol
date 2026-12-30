@@ -1,8 +1,8 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "QmlComponentTest.h"
 
-class PreFlightCheckModelTest : public UnitTest
+class PreFlightCheckModelTest : public QmlComponentTest
 {
     Q_OBJECT
 

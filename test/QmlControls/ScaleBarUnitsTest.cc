@@ -2,8 +2,6 @@
 
 #include <memory>
 
-#include <QtQml/QQmlComponent>
-
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
 
@@ -30,10 +28,8 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
-    QQmlComponent component(sharedQmlEngine());
-    component.setData(kMapScaleQml, QUrl());
-    const std::unique_ptr<QObject> item(component.create());
-    QVERIFY2(item, qPrintable(component.errorString()));
+    const auto item = createQml(QByteArray(kMapScaleQml));
+    QVERIFY(item);
 
     const QObject* const scaleText = item->findChild<QObject*>(QStringLiteral("scaleText"));
     QVERIFY(scaleText);

@@ -2,7 +2,6 @@
 
 #include <memory>
 
-#include <QtQml/QQmlComponent>
 #include <QtQuick/QQuickItem>
 
 #include "QGCPalette.h"
@@ -18,24 +17,6 @@ QGCCheckBoxSlider {}
 
 const QString kLongText = QStringLiteral("Ignore loss while flying an autonomous mission over the horizon");
 
-std::unique_ptr<QQuickItem> createSlider(const QString& text, QString& error)
-{
-    QQmlComponent component(UnitTest::sharedQmlEngine());
-    component.setData(kSliderQml, QUrl());
-    std::unique_ptr<QObject> object(component.createWithInitialProperties({{QStringLiteral("text"), text}}));
-    error = component.errorString();
-
-    auto* const item = qobject_cast<QQuickItem*>(object.get());
-    if (!item) {
-        if (object) {
-            error = QStringLiteral("Root object is not a QQuickItem");
-        }
-        return {};
-    }
-    (void) object.release();
-    return std::unique_ptr<QQuickItem>(item);
-}
-
 QQuickItem* sliderLabel(const QQuickItem* slider)
 {
     return slider->findChild<QQuickItem*>(QStringLiteral("checkBoxSlider_label"));
@@ -50,9 +31,8 @@ QQuickItem* sliderIndicator(const QQuickItem* slider)
 
 void QGCCheckBoxSliderTest::_unconstrainedLabelStaysOnOneLine_test()
 {
-    QString error;
-    const auto slider = createSlider(kLongText, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml<QQuickItem>(QByteArray(kSliderQml), {{QStringLiteral("text"), kLongText}});
+    QVERIFY(slider);
 
     QQuickItem* const label = sliderLabel(slider.get());
     QVERIFY(label);
@@ -62,9 +42,8 @@ void QGCCheckBoxSliderTest::_unconstrainedLabelStaysOnOneLine_test()
 
 void QGCCheckBoxSliderTest::_narrowLabelWrapsBesideIndicator_test()
 {
-    QString error;
-    const auto slider = createSlider(kLongText, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml<QQuickItem>(QByteArray(kSliderQml), {{QStringLiteral("text"), kLongText}});
+    QVERIFY(slider);
 
     QQuickItem* const label = sliderLabel(slider.get());
     QQuickItem* const indicator = sliderIndicator(slider.get());
@@ -83,9 +62,8 @@ void QGCCheckBoxSliderTest::_narrowLabelWrapsBesideIndicator_test()
 
 void QGCCheckBoxSliderTest::_noTextIsIndicatorOnly_test()
 {
-    QString error;
-    const auto slider = createSlider(QString(), error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml<QQuickItem>(QByteArray(kSliderQml), {{QStringLiteral("text"), QString()}});
+    QVERIFY(slider);
 
     QQuickItem* const label = sliderLabel(slider.get());
     QQuickItem* const indicator = sliderIndicator(slider.get());
@@ -97,9 +75,8 @@ void QGCCheckBoxSliderTest::_noTextIsIndicatorOnly_test()
 
 void QGCCheckBoxSliderTest::_explicitTextColorReachesLabel_test()
 {
-    QString error;
-    const auto slider = createSlider(kLongText, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml<QQuickItem>(QByteArray(kSliderQml), {{QStringLiteral("text"), kLongText}});
+    QVERIFY(slider);
 
     QQuickItem* const label = sliderLabel(slider.get());
     QVERIFY(label);
@@ -110,9 +87,8 @@ void QGCCheckBoxSliderTest::_explicitTextColorReachesLabel_test()
 
 void QGCCheckBoxSliderTest::_defaultTextColorFollowsEnabledPalette_test()
 {
-    QString error;
-    const auto slider = createSlider(kLongText, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml<QQuickItem>(QByteArray(kSliderQml), {{QStringLiteral("text"), kLongText}});
+    QVERIFY(slider);
 
     QQuickItem* const label = sliderLabel(slider.get());
     QVERIFY(label);

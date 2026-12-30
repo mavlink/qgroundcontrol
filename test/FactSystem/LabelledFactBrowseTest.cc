@@ -2,8 +2,6 @@
 
 #include <memory>
 
-#include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
@@ -40,12 +38,8 @@ void LabelledFactBrowseTest::_longPathStaysWithinContainer_test()
     Fact fact(0, QStringLiteral("SavePath"), FactMetaData::valueTypeString);
     fact.setRawValue(QString(120, QLatin1Char('x')));
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
-    component.setData(kBrowseInContainerQml, QUrl());
-    const std::unique_ptr<QObject> container(component.createWithInitialProperties({{QStringLiteral("testFact"), QVariant::fromValue(&fact)}}));
-    QVERIFY2(container, qPrintable(component.errorString()));
+    const auto container = createQml(QByteArray(kBrowseInContainerQml), {{QStringLiteral("testFact"), QVariant::fromValue(&fact)}});
+    QVERIFY(container);
 
     const auto* const browse = container->findChild<QQuickItem*>(QStringLiteral("browse"));
     QVERIFY(browse);
@@ -61,12 +55,8 @@ void LabelledFactBrowseTest::_chosenFileCanBeCleared_test()
     Fact fact(0, QStringLiteral("FilePath"), FactMetaData::valueTypeString);
     fact.setRawValue(QString());
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
-    component.setData(kBrowseInContainerQml, QUrl());
-    const std::unique_ptr<QObject> container(component.createWithInitialProperties({{QStringLiteral("testFact"), QVariant::fromValue(&fact)}}));
-    QVERIFY2(container, qPrintable(component.errorString()));
+    const auto container = createQml(QByteArray(kBrowseInContainerQml), {{QStringLiteral("testFact"), QVariant::fromValue(&fact)}});
+    QVERIFY(container);
 
     auto* const browse = container->findChild<QQuickItem*>(QStringLiteral("browse"));
     auto* const browseButton = container->findChild<QQuickItem*>(QStringLiteral("factBrowseButton"));

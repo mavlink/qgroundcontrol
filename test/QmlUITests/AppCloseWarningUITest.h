@@ -2,8 +2,6 @@
 
 #include "QmlUITestBase.h"
 
-class PlanMasterController;
-
 /// UI tests for the application close warning dialogs.
 ///
 /// On close MainWindow runs a sequence of checks (unsaved mission, pending
@@ -45,10 +43,6 @@ private slots:
     void _testBackKeyRaisesCloseWarning();
 
 private:
-    /// Returns the Plan view's PlanMasterController, or nullptr (after recording
-    /// a test failure) if it cannot be reached.
-    PlanMasterController* _planViewMasterController();
-
     /// Force the Plan view's (offline) mission into a dirty-for-save state so the
     /// unsaved-mission close warning fires, without editing the mission through
     /// the UI. Returns false (after recording a test failure) if the plan

@@ -79,8 +79,8 @@ QString rowObjectName(int sequenceNumber)
 
 int PlanPanelUITest::_editingLayer()
 {
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    return planView ? planView->property("_editingLayer").toInt() : -1;
+    const QQuickItem* const view = planView().view();
+    return view ? view->property("_editingLayer").toInt() : -1;
 }
 
 QString PlanPanelUITest::_layoutMode()
@@ -99,7 +99,7 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QCOMPARE(_currentTab(), QStringLiteral("plan"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
     QVERIFY2(waitForCondition([&] { return _editingLayer() == kPanelLayerPlan; }, TestTimeout::mediumMs(), QStringLiteral("plan layer")),
              "Empty plan did not start on the plan editing layer");
     verifyVisibility(QString::fromLatin1(kTakeoffButton), false, QStringLiteral("tool strip hidden off the Mission tab"));
@@ -112,10 +112,10 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     verifyVisibility(QLatin1String(kTemplatesColumn), true, QStringLiteral("templates shown for an empty plan"));
     QVERIFY_NO_FAILURE(verifyEnabled(QLatin1String(kTemplatesColumn), false, QStringLiteral("templates before home")));
 
-    QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.4, 0.5));
     QVERIFY2(waitForCondition(
                  [&] {
-                     MissionController* const controller = _missionController();
+                     MissionController* const controller = planView().missionController();
                      return controller && controller->homePositionSet();
                  },
                  TestTimeout::mediumMs(), QStringLiteral("home position set")),
@@ -131,11 +131,11 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 
     // A failed terrain lookup leaves the planned home altitude for the user to enter
     verifyVisibility(QStringLiteral("planPanel_homeAltitude"), false, QStringLiteral("no altitude field by default"));
-    QObject* const settingsItem = _missionController()->visualItems()->get(0);
+    QObject* const settingsItem = planView().missionController()->visualItems()->get(0);
     QVERIFY(settingsItem);
     QVERIFY(QMetaObject::invokeMethod(settingsItem, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
     verifyVisibility(QStringLiteral("planPanel_homeAltitude"), true, QStringLiteral("altitude field after a failed terrain query"));
-    QCOMPARE(_currentTab(), QStringLiteral("plan"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
     QVERIFY_NO_FAILURE();
 
     // An invalid Plan tab field blocks creating a plan from a template, which would switch to Mission
@@ -143,14 +143,14 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     QVERIFY(homeAltitude);
     const QVariant validHomeAltitude = homeAltitude->property("fact").value<QObject*>()->property("valueString");
     QVERIFY2(enterInvalidValue(homeAltitude), "Non-numeric home altitude was accepted");
-    const int itemCount = _missionController()->visualItems()->count();
+    const int itemCount = planView().missionController()->visualItems()->count();
     QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
-    QCOMPARE(_missionController()->visualItems()->count(), itemCount);
-    QCOMPARE(_currentTab(), QStringLiteral("plan"));
+    QCOMPARE(planView().missionController()->visualItems()->count(), itemCount);
+    QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
     QVERIFY(restoreValidValue(homeAltitude, validHomeAltitude));
 
-    Vehicle* const vehicle = _planMasterController()->managerVehicle();
-    QGeoCoordinate vehicleHome = _missionController()->plannedHomePosition();
+    Vehicle* const vehicle = planView().planMasterController()->managerVehicle();
+    QGeoCoordinate vehicleHome = planView().missionController()->plannedHomePosition();
     vehicleHome.setAltitude(488.0);
     vehicle->_setHomePosition(vehicleHome);
     vehicle->_setUnderway(true);
@@ -169,7 +169,7 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 
     // Choosing no template starts manual mission editing
     QVERIFY2(clickButton(QStringLiteral("planCreator_No Template")), "Failed to click No Template");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission")),
              "No Template did not open the Mission tab");
     QCOMPARE(_editingLayer(), kPanelLayerMission);
 }
@@ -178,7 +178,7 @@ void PlanPanelUITest::_testLockedTabsKeepClicksFromTheMap()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QSignalSpy homeSetSpy(controller, &MissionController::homePositionSetChanged);
 
@@ -187,7 +187,7 @@ void PlanPanelUITest::_testLockedTabsKeepClicksFromTheMap()
         verifyEnabled(tabObjectName(tab), false, QStringLiteral("%1 tab locked before home").arg(tab));
         QVERIFY2(clickItemFraction(tabObjectName(tab), 0.3, 0.5), qPrintable(QStringLiteral("Failed to click the locked %1 tab").arg(tab)));
         QVERIFY2(homeSetSpy.isEmpty() && !controller->homePositionSet(), qPrintable(QStringLiteral("Click on the locked %1 tab set home on the map behind it").arg(tab)));
-        QCOMPARE(_currentTab(), QStringLiteral("plan"));
+        QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
     }
 }
 
@@ -219,11 +219,11 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
         verifyEnabled(tabObjectName(tab), false, QStringLiteral("%1 tab without home").arg(tab));
     }
     QVERIFY_NO_FAILURE();
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
     for (const TabState& state : states) {
         const QString tab = QLatin1String(state.tab);
-        QVERIFY2(_selectTab(tab), qPrintable(QStringLiteral("Failed to select the %1 tab").arg(tab)));
+        QVERIFY2(planView().selectTab(tab), qPrintable(QStringLiteral("Failed to select the %1 tab").arg(tab)));
 
         QVERIFY2(waitForCondition([&] { return _editingLayer() == state.layer; }, TestTimeout::mediumMs(), QStringLiteral("editing layer")),
                  qPrintable(QStringLiteral("%1 tab: expected editing layer %2 but found %3").arg(tab).arg(state.layer).arg(_editingLayer())));
@@ -251,7 +251,7 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QVERIFY(!controller->homePositionSet());
 
@@ -260,7 +260,7 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
         QVERIFY_NO_FAILURE(verifyEnabled(tabObjectName(tab), false, QStringLiteral("%1 tab without home").arg(tab)));
         QVERIFY2(clickButton(tabObjectName(tab)), qPrintable(QStringLiteral("Failed to click the %1 tab").arg(tab)));
         QVERIFY2(!controller->homePositionSet(), qPrintable(QStringLiteral("Clicking the disabled %1 tab set home").arg(tab)));
-        QCOMPARE(_currentTab(), QStringLiteral("plan"));
+        QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
     }
 
     // The gap between two pills
@@ -272,7 +272,7 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
     QVERIFY2(!controller->homePositionSet(), "Clicking between two tabs set home");
 
     // The other buttons stay on the tab bar too: a right drag on the map would orbit the camera
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     const double headingBefore = camera->heading();
     const QPoint start = fenceTab->mapToScene(QPointF(fenceTab->width() / 2, fenceTab->height() / 2)).toPoint();
@@ -292,7 +292,7 @@ void PlanPanelUITest::_testDefaultAltitudeChipOpensPlanTab()
 
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
     QVERIFY2(clickButton(QStringLiteral("planPanel_defaultAltitudeChip")), "Failed to click the default altitude chip");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("chip to plan")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("chip to plan")),
              "Default altitude chip did not open the Plan tab");
 }
 
@@ -302,9 +302,9 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
 
     QVERIFY_NO_FAILURE(_buildMission(2));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
-    QCOMPARE(_currentTab(), QStringLiteral("mission"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("mission"));
 
     // Settings item, takeoff and two waypoints each get a row
     for (int seq = 0; seq < 4; seq++) {
@@ -366,31 +366,29 @@ void PlanPanelUITest::_testItemsAddedOnPlanTabSwitchToMission()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
-    MissionController* const controller = _missionController();
+    QVERIFY_NO_FAILURE(planView().clickMap(0.4, 0.5));
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Home was not set");
-    QCOMPARE(_currentTab(), QStringLiteral("plan"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("plan"));
 
     controller->insertSimpleMissionItem(QGeoCoordinate(47.3979, 8.5459), controller->visualItems()->count(), true /* makeCurrentItem */);
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("switch to mission")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("switch to mission")),
              "Adding an item while on the Plan tab did not open the Mission tab");
 
     // Items added while already on another tab leave the tab alone
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     controller->insertSimpleMissionItem(QGeoCoordinate(47.3981, 8.5461), controller->visualItems()->count(), true /* makeCurrentItem */);
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("second item")), "Second item was not inserted");
-    QCOMPARE(_currentTab(), QStringLiteral("fence"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("fence"));
 
     // Clearing the plan returns to the Plan tab, even when rally points are cleared after the mission
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    QVERIFY(planView);
-    PlanMasterController* const masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
+    PlanMasterController* const masterController = planView().planMasterController();
     QVERIFY(masterController);
     masterController->rallyPointController()->addPoint(QGeoCoordinate(47.3983, 8.5463));
     QVERIFY(masterController->rallyPointController()->containsItems());
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
              "Clearing the plan did not return to the Plan tab");
 }
 
@@ -400,7 +398,7 @@ void PlanPanelUITest::_testIncompleteItemsAreFlagged()
 
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const QVariantList complexItems = controller->property("complexMissionItems").toList();
     QVERIFY2(!complexItems.isEmpty(), "No complex mission items available");
@@ -443,7 +441,7 @@ void PlanPanelUITest::_testDrillInShowsListOrInspector()
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
     QVERIFY_NO_FAILURE(_buildMission(2));
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
 
     // Split layout: list and inspector together, no back or step buttons
@@ -492,7 +490,7 @@ void PlanPanelUITest::_testMapItemSelectionOpensClosedPanel()
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
     QVERIFY_NO_FAILURE(_buildMission(2));
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
 
     QQuickItem* const rightPanel = findVisibleItem(_rootItem, QStringLiteral("planView_rightPanel"));
@@ -501,7 +499,7 @@ void PlanPanelUITest::_testMapItemSelectionOpensClosedPanel()
     QVERIFY(panelOnScreen());
 
     // The mission stats panel shares the bottom edge of the map with the toggle and must leave it clickable
-    QCOMPARE(_currentTab(), QStringLiteral("mission"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("mission"));
     QVERIFY2(clickButton(QStringLiteral("planView_rightPanelToggle")), "Failed to click the panel toggle");
     QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, TestTimeout::mediumMs(), QStringLiteral("panel closed")), "The toggle did not close the panel");
 
@@ -596,7 +594,7 @@ void PlanPanelUITest::_testItemMenuActsOnInspectedItem()
 
     QVERIFY_NO_FAILURE(_buildMission(2));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     VisualMissionItem* const item = controller->currentPlanViewItem();
     QVERIFY(item);
@@ -665,7 +663,7 @@ void PlanPanelUITest::_testVehicleChoiceMatchesWholePlan()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    PlanMasterController* const plan = _planMasterController();
+    PlanMasterController* const plan = planView().planMasterController();
     QVERIFY(plan);
     const QGeoCoordinate center(47.3977, 8.5456);
     Fact* const vehicleClass = SettingsManager::instance()->appSettings()->offlineEditingVehicleClass();
@@ -700,8 +698,8 @@ void PlanPanelUITest::_testComplexItemEditorFitsInspector()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    QVERIFY_NO_FAILURE(_clickMap(0.4, 0.5));
-    MissionController* const controller = _missionController();
+    QVERIFY_NO_FAILURE(planView().clickMap(0.4, 0.5));
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, TestTimeout::mediumMs(), QStringLiteral("home set")), "Home was not set");
 
@@ -709,7 +707,7 @@ void PlanPanelUITest::_testComplexItemEditorFitsInspector()
     QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("survey template")),
              "Survey template did not create the plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
              "Survey template did not open the Mission tab");
     VisualMissionItem* const survey = controller->visualItems()->value<VisualMissionItem*>(2);
     QVERIFY(survey);
@@ -738,15 +736,15 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
     QVERIFY_NO_FAILURE(_buildMission(1));
-    PlanMasterController* const masterController = _planMasterController();
+    PlanMasterController* const masterController = planView().planMasterController();
     QVERIFY(masterController);
     const QString planFile = tempFilePath(QStringLiteral("PlanPanelUITest.plan"));
     QVERIFY(masterController->saveToFile(planFile));
 
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
              "Clearing the plan did not return to the Plan tab");
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QCOMPARE(controller->visualItems()->count(), 1);
 
@@ -755,7 +753,7 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, TestTimeout::mediumMs(), QStringLiteral("file dialog shim consumed")),
              "Open: file dialog shim was not consumed");
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("plan loaded")), "Open did not load the saved plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("mission"); }, TestTimeout::mediumMs(), QStringLiteral("mission tab")),
              "Opening a plan with items did not show the Mission tab");
     const int lastSeq = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1)->sequenceNumber();
     QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq)), "Loaded plan has no row for its last item");
@@ -768,11 +766,12 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
     QVERIFY2(clickButton(QLatin1String(kTakeoffButton)), "Failed to click Takeoff button");
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
-    _clickMap(0.4, 0.2);
-    QVERIFY_NO_FAILURE(_clickMap(0.42, 0.7));
-    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("mission built")),
+    planView().clickMap(0.4, 0.2);
+    QVERIFY_NO_FAILURE(planView().clickMap(0.42, 0.7));
+    QVERIFY2(waitForCondition([&] { return planView().missionController() && planView().missionController()->visualItems()->count() == 4; }, TestTimeout::mediumMs(),
+                              QStringLiteral("mission built")),
              "Mission items were not inserted");
-    PlanMasterController* const masterController = _planMasterController();
+    PlanMasterController* const masterController = planView().planMasterController();
     QVERIFY(masterController);
     const QString planFile = tempFilePath(QStringLiteral("PlanPanelUITest.plan"));
     QVERIFY(masterController->saveToFile(planFile));
@@ -780,7 +779,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     // Opened from the Plan tab, where the map has no mission status over its bottom edge: it comes with the Mission
     // tab the opened plan switches to
     masterController->removeAll();
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
+    QVERIFY2(waitForCondition([&] { return planView().currentTab() == QStringLiteral("plan"); }, TestTimeout::mediumMs(), QStringLiteral("cleared plan")),
              "Clearing the plan did not return to the Plan tab");
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -788,7 +787,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
 
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, TestTimeout::mediumMs(), QStringLiteral("plan loaded")), "Open did not load the saved plan");
     QVERIFY2(waitForCondition(
@@ -833,7 +832,7 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
             verifyText(QStringLiteral("planPanel_firmwareLabel"), vehicle->firmwareTypeString(), QStringLiteral("firmware label"));
             QVERIFY_NO_FAILURE(verifyText(QStringLiteral("planPanel_vehicleTypeLabel"), vehicle->vehicleTypeString(), QStringLiteral("vehicle type label")));
 
-            PlanMasterController* const plan = _planMasterController();
+            PlanMasterController* const plan = planView().planMasterController();
             QVERIFY(plan);
             QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress(), TestTimeout::longMs());
             plan->geoFenceController()->setBreachReturnPoint(QGeoCoordinate(47.3977, 8.5456, 50.0));
@@ -843,7 +842,7 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
             QVERIFY_NO_FAILURE(_buildMission(1));
             QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("planToolbar_uploadButton"), true, QStringLiteral("upload with items and a vehicle")));
 
-            MissionController* const controller = _missionController();
+            MissionController* const controller = planView().missionController();
             QVERIFY(controller);
             VisualMissionItem* const item = controller->currentPlanViewItem();
             QVERIFY(item);
@@ -864,8 +863,8 @@ void PlanPanelUITest::_testVehicleConnectionKeepsPlanUntilDownload()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
     QVERIFY_NO_FAILURE(_buildMission(1));
-    PlanMasterController* const plan = _planMasterController();
-    MissionController* const mission = _missionController();
+    PlanMasterController* const plan = planView().planMasterController();
+    MissionController* const mission = planView().missionController();
     QVERIFY(plan && mission);
     const int originalCount = mission->visualItems()->count();
     const QGeoCoordinate originalWaypoint = mission->visualItems()->value<VisualMissionItem*>(originalCount - 1)->coordinate();

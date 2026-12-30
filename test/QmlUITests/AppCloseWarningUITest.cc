@@ -16,26 +16,9 @@
 
 UT_REGISTER_TEST(AppCloseWarningUITest)
 
-PlanMasterController* AppCloseWarningUITest::_planViewMasterController()
-{
-    QQuickItem* planView = _window ? _window->findChild<QQuickItem*>(QStringLiteral("mainView_plan")) : nullptr;
-    if (!planView) {
-        QTest::qFail("Could not find Plan view item (mainView_plan)", __FILE__, __LINE__);
-        return nullptr;
-    }
-
-    auto* masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
-    if (!masterController) {
-        QTest::qFail("Plan view _planMasterController property is not a PlanMasterController", __FILE__, __LINE__);
-        return nullptr;
-    }
-
-    return masterController;
-}
-
 bool AppCloseWarningUITest::_forcePlanViewMissionDirty()
 {
-    PlanMasterController* masterController = _planViewMasterController();
+    PlanMasterController* const masterController = planView().planMasterController();
     if (!masterController) {
         return false;
     }
@@ -210,7 +193,7 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
-            PlanMasterController* masterController = _planViewMasterController();
+            PlanMasterController* const masterController = planView().planMasterController();
             if (!masterController) {
                 return;
             }
@@ -246,7 +229,7 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
-            PlanMasterController* masterController = _planViewMasterController();
+            PlanMasterController* const masterController = planView().planMasterController();
             if (!masterController) {
                 return;
             }

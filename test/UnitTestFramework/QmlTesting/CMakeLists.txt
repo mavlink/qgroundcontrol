@@ -11,7 +11,14 @@ endif()
 target_sources(
     QGCUnitTests
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/QmlTesting.h
+        QmlComponentFixture.cc
+        QmlComponentFixture.h
+        QmlComponentTest.h
+        QmlFactory.cc
+        QmlFactory.h
+        QmlItems.cc
+        QmlItems.h
+        QmlTesting.h
 )
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

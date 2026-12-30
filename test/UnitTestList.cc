@@ -13,6 +13,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+#include <QtQuickControls2/QQuickStyle>
 
 #include "AppMessages.h"
 #include "LogManager.h"
@@ -148,6 +149,8 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     UnitTestTileGenerator::install();
     if (qgcApp()) {
         UnitTestTileGenerator::initMapEngine();
+        // As QGCApplication does before it loads the UI. Only possible before the first import of the controls.
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
     }
 
     iterations = qMax(1, iterations);

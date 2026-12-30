@@ -27,16 +27,6 @@ private slots:
     void _testVTOLTakeoffChoices();
 
 private:
-    enum class PanelTab
-    {
-        Plan,
-        Mission
-    };
-
-    /// Opens a Plan panel tab. A map click sets home only on the Plan tab, and the tool strip is only shown on
-    /// the Mission tab.
-    void _showPanelTab(PanelTab tab);
-
     /// Complete expected state of all Plan view UI under test
     struct PlanUIState
     {
@@ -72,16 +62,9 @@ private:
     /// the map, and verify a waypoint is inserted and home does not move.
     void _verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeoffButtonVisible);
 
-    /// Click the Plan view map at a fractional position within its viewport.
-    /// (0.5, 0.5) is the map center.
-    void _clickMap(qreal fractionX, qreal fractionY);
-
     /// Current MissionController visualItems count, or -1 if unavailable.
-    int _missionItemCount();
-
-    /// MAVLink command for a visual mission item, or -1 if unavailable.
-    int _missionItemCommand(int index);
+    int _missionItemCount() const;
 
     /// Current MissionController plannedHomePosition, or invalid if unavailable.
-    QGeoCoordinate _plannedHomePosition();
+    QGeoCoordinate _plannedHomePosition() const;
 };

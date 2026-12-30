@@ -84,6 +84,9 @@ Pick the narrowest one that provides the fixtures you need.
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
 | `MissionTest`                     | `VehicleTest` for MissionController on a vehicle   |
+| `QmlComponentTest`                | One QML component, in a window if it needs one     |
+| `QmlVehicleTest`                  | ... of a vehicle that the test connects            |
+| `QmlUITestBase`                   | Navigation and layout of the whole UI              |
 
 ```cpp
 #include "UnitTest.h"
@@ -231,7 +234,9 @@ earlier emission.
 ### QML tests
 
 The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQmlQuickTests` executable; put real QML tests there.
-A C++ suite that makes QML items makes them in `UnitTest::sharedQmlEngine()`, not in an engine for each function.
+A C++ suite makes QML items with `createQml()` or `showQml()` of `QmlComponentTest`, or with `TestFixtures::QmlFactory`,
+not in an engine for each function. Look items up through [`QmlItems`](UnitTestFramework/QmlTesting/QmlItems.h) or a helper
+based on it ([`Items/`](QmlUITests/Items)) instead of keeping pointers: a `Loader` can replace them.
 
 ### Portable utility tests
 

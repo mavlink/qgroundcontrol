@@ -5,6 +5,13 @@
 target_sources(
     QGCUnitTests
     PRIVATE
+        Items/CameraPanelItems.h
+        Items/FlyViewItems.cc
+        Items/FlyViewItems.h
+        Items/PlanViewItems.cc
+        Items/PlanViewItems.h
+        Items/PX4SensorsItems.cc
+        Items/PX4SensorsItems.h
         QmlUITestBase.cc
         QmlUITestBase.h
         VehicleConfigUITestBase.cc

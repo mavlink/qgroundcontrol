@@ -9,7 +9,6 @@
 #include <QtCore/QUrl>
 #include <QtCore/QVariantMap>
 #include <QtQml/QJSValue>
-#include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -17,6 +16,7 @@
 #include <QtTest/QTest>
 
 #include "QGroundControlQmlGlobal.h"
+#include "QmlFactory.h"
 #include "UnitTest.h"
 
 namespace GPSTest {
@@ -27,41 +27,7 @@ inline QUrl sourceQmlUrl(const QString& pathFromSrc)
     return QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath(QStringLiteral("../../../src/") + pathFromSrc));
 }
 
-/// Makes objects of QML in the engine the suite shares.
-class QmlEngine
-{
-public:
-    /// Loads and creates a component; null on failure, with the reason in lastError().
-    std::unique_ptr<QObject> create(const QUrl& url, const QVariantMap& properties = {})
-    {
-        QQmlComponent component(UnitTest::sharedQmlEngine(), url);
-        return _create(component, properties);
-    }
-
-    /// Creates inline QML; null on failure, with the reason in lastError().
-    std::unique_ptr<QObject> create(const QByteArray& qml, const QVariantMap& properties = {})
-    {
-        QQmlComponent component(UnitTest::sharedQmlEngine());
-        component.setData(qml, QUrl());
-        return _create(component, properties);
-    }
-
-    QString lastError() const { return _lastError; }
-
-private:
-    std::unique_ptr<QObject> _create(QQmlComponent& component, const QVariantMap& properties)
-    {
-        if (!QTest::qWaitFor([&component]() { return !component.isLoading(); }, TestTimeout::mediumMs())) {
-            _lastError = QStringLiteral("Component did not finish loading");
-            return {};
-        }
-        std::unique_ptr<QObject> object(component.createWithInitialProperties(properties));
-        _lastError = component.errorString();
-        return object;
-    }
-
-    QString _lastError;
-};
+using QmlEngine = TestFixtures::QmlFactory;
 
 /// Stands in for the main window, which shows the message dialogs QML asks for: keeps the latest request to answer it.
 class MessageDialog : public QObject

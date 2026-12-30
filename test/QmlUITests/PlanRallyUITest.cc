@@ -39,13 +39,13 @@ using PlanPanelUI::restoreValidValue;
 void PlanRallyUITest::_testGeoMapRallyMarkerClickSelectsPoint()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    RallyPointController* const rally = _planMasterController()->rallyPointController();
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
-    _clickMap(0.3, 0.4);
-    _clickMap(0.45, 0.6);
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    planView().clickMap(0.3, 0.4);
+    planView().clickMap(0.45, 0.6);
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     QObject* const first = rally->points()->get(0);
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(1));
@@ -78,16 +78,16 @@ void PlanRallyUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     const bool expectMove = dragCurrentPoint && (tab == QStringLiteral("rally"));
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    RallyPointController* const rally = _planMasterController()->rallyPointController();
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
-    _clickMap(0.3, 0.4);
-    _clickMap(0.45, 0.6);
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    planView().clickMap(0.3, 0.4);
+    planView().clickMap(0.45, 0.6);
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     if (tab != QStringLiteral("rally")) {
-        QVERIFY2(_selectTab(tab), "Failed to open the tab");
+        QVERIFY2(planView().selectTab(tab), "Failed to open the tab");
     }
 
     QObject* const current = rally->currentRallyPoint();
@@ -164,7 +164,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
         return;
     }
 
-    auto* const point = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
+    auto* const point = qobject_cast<RallyPoint*>(planView().planMasterController()->rallyPointController()->points()->get(0));
     QVERIFY(point);
     point->setAltitudeFrame(static_cast<QGroundControlQmlGlobal::AltitudeFrame>(frame));
     point->altitude()->setRawValue(altitude);
@@ -173,7 +173,7 @@ void PlanRallyUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
     QVERIFY(map);
     QObject* const surfaceModel = map->property("surfaceModel").value<QObject*>();
     QVERIFY(surfaceModel);
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const auto expectedAltitude = [&]() {
         switch (frame) {
@@ -222,9 +222,9 @@ void PlanRallyUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     QQuickItem* marker = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapRallyPoint(marker));
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
-    auto* const rallyPoint = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
+    auto* const rallyPoint = qobject_cast<RallyPoint*>(planView().planMasterController()->rallyPointController()->points()->get(0));
     QVERIFY(rallyPoint);
     if (!qIsNaN(altitude)) {
         rallyPoint->altitude()->setRawValue(altitude);
@@ -261,17 +261,17 @@ void PlanRallyUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
 void PlanRallyUITest::_testRallyTabListsSelectsAndDeletesPoints()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    RallyPointController* const rally = _planMasterController()->rallyPointController();
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
 
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("no inspector without points")));
 
     // Map clicks on the Rally tab add points and select the newest
-    QVERIFY_NO_FAILURE(_clickMap(0.3, 0.4));
-    QVERIFY_NO_FAILURE(_clickMap(0.3, 0.6));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.3, 0.4));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.3, 0.6));
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
     verifyVisibility(QStringLiteral("planPanel_rallyRow_0"), true, QStringLiteral("first row"));
     verifyVisibility(QStringLiteral("planPanel_rallyRow_1"), true, QStringLiteral("second row"));
@@ -300,12 +300,12 @@ void PlanRallyUITest::_testRallyTabListsSelectsAndDeletesPoints()
 void PlanRallyUITest::_testRallyInspectorStepsInDrillIn()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    RallyPointController* const rally = _planMasterController()->rallyPointController();
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     for (int i = 0; i < 3; i++) {
-        QVERIFY_NO_FAILURE(_clickMap(0.25 + (0.05 * i), 0.3 + (0.1 * i)));
+        QVERIFY_NO_FAILURE(planView().clickMap(0.25 + (0.05 * i), 0.3 + (0.1 * i)));
     }
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == 3; }, TestTimeout::mediumMs(), QStringLiteral("points added")), "Map clicks did not add rally points");
 
@@ -352,7 +352,7 @@ void PlanRallyUITest::_testRallyInspectorStepsInDrillIn()
     verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), true, QStringLiteral("back blocked by the invalid field"));
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_next")), "Failed to click Next");
     verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("step blocked by the invalid field"));
-    QVERIFY_NO_FAILURE(_clickMap(0.3, 0.4));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.3, 0.4));
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(0));
     QCOMPARE(rally->points()->count(), 3);
     listInspector->setProperty("layoutModeOverride", QStringLiteral("split"));

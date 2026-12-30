@@ -12,6 +12,7 @@
 #include <QtCore/QHash>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtQml/QQmlContext>
 #include <QtQml/QQmlEngine>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
@@ -23,6 +24,7 @@
 #include "FirmwarePluginManager.h"
 #include "Fixtures/MockVehicleFixture.h"
 #include "InitialConnectStateMachine.h"
+#include "JoystickManager.h"
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "LinkManager.h"
@@ -72,6 +74,10 @@ QQmlEngine* UnitTest::sharedQmlEngine()
         s_qmlEngine = std::make_unique<QQmlEngine>();
         s_qmlEngine->addImportPath(QStringLiteral("qrc:/qml"));
         s_qmlEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+        if (qgcApp()) {
+            // As in QGCCorePlugin::createQmlApplicationEngine()
+            s_qmlEngine->rootContext()->setContextProperty(QStringLiteral("joystickManager"), JoystickManager::instance());
+        }
     }
     return s_qmlEngine.get();
 }

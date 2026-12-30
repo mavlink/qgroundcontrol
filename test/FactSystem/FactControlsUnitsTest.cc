@@ -2,7 +2,6 @@
 
 #include <memory>
 
-#include <QtQml/QQmlComponent>
 #include <QtQml/QQmlExpression>
 #include <QtQml/QQmlProperty>
 
@@ -27,15 +26,6 @@ import QGroundControl.Controls
 FactSlider {}
 )";
 
-std::unique_ptr<QObject> createControl(const QByteArray& qml, const QVariantMap& properties, QString& error)
-{
-    QQmlComponent component(UnitTest::sharedQmlEngine());
-    component.setData(qml, QUrl());
-    std::unique_ptr<QObject> control(component.createWithInitialProperties(properties));
-    error = component.errorString();
-    return control;
-}
-
 }  // namespace
 
 void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
@@ -47,10 +37,9 @@ void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
     fact.metaData()->setRawUnits(QStringLiteral("vertical m"));
     fact.setRawValue(50.0);
 
-    QString error;
     const QVariantMap properties = {{QStringLiteral("fact"), QVariant::fromValue(&fact)}};
-    const auto textField = createControl(kFactTextFieldQml, properties, error);
-    QVERIFY2(textField, qPrintable(error));
+    const auto textField = createQml(QByteArray(kFactTextFieldQml), properties);
+    QVERIFY(textField);
 
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
     QCOMPARE(textField->property("text").toString(), fact.cookedValueString());
@@ -72,13 +61,12 @@ void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
     fact.metaData()->setRawMax(100.0);
     fact.setRawValue(50.0);
 
-    QString error;
     const QVariantMap properties = {
         {QStringLiteral("fact"), QVariant::fromValue(&fact)},
         {QStringLiteral("majorTickStepSize"), 10},
     };
-    const auto slider = createControl(kFactSliderQml, properties, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml(QByteArray(kFactSliderQml), properties);
+    QVERIFY(slider);
     QCOMPARE(slider->property("value").toDouble(), 50.0);
 
     // A user drag assigns value directly, which replaces the value binding
@@ -104,14 +92,13 @@ void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
     fact.metaData()->setRawMax(100.0);
     fact.setRawValue(50.0);
 
-    QString error;
     const QVariantMap properties = {
         {QStringLiteral("fact"), QVariant::fromValue(&fact)},
         {QStringLiteral("majorTickStepSize"), 10},
         {QStringLiteral("width"), 300},
     };
-    const auto slider = createControl(kFactSliderQml, properties, error);
-    QVERIFY2(slider, qPrintable(error));
+    const auto slider = createQml(QByteArray(kFactSliderQml), properties);
+    QVERIFY(slider);
 
     // The value indicator is fixed at the center; the tick strip moves underneath it
     QObject* const background = slider->property("background").value<QObject*>();
