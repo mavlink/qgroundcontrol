@@ -231,6 +231,7 @@ public:
         message = _lastReceivedMavlinkMessageMap.value(messageId);
         return true;
     }
+    void setBlockedPlanLists(const QList<MAV_MISSION_TYPE>& types) const { _missionItemHandler->setBlockedPlanLists(types); }
     int receivedMissionRequestListCount(MAV_MISSION_TYPE type) const { return _missionItemHandler->requestListCount(type); }
 
     /// Unit test support: bumps the AVAILABLE_MODES_MONITOR sequence number, which unlocks the

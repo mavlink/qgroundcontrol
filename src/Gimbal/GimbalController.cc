@@ -23,8 +23,6 @@
 
 QGC_LOGGING_CATEGORY(GimbalControllerLog, "Gimbal.GimbalController")
 
-GimbalController::Timings GimbalController::timings;
-
 GimbalController::GimbalController(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
@@ -35,9 +33,12 @@ GimbalController::GimbalController(Vehicle* vehicle)
     (void) connect(_vehicle, &Vehicle::initialConnectComplete, this, &GimbalController::_initialConnectCompleted, Qt::UniqueConnection);
     (void) connect(_vehicle, &Vehicle::mavlinkMessageReceived, this, &GimbalController::_mavlinkMessageReceived);
     (void) connect(_vehicle, &Vehicle::cameraManagerChanged, this, &GimbalController::_cameraManagerChanged);
+}
 
-    _rateSenderTimer.setInterval(timings.rateResend);
-    (void) connect(&_rateSenderTimer, &QTimer::timeout, this, &GimbalController::_rateSenderTimeout);
+void GimbalController::setScheduler(RuntimeScheduler& scheduler)
+{
+    _rateSender.setScheduler(scheduler);
+    _scheduler = &scheduler;
 }
 
 GimbalController::~GimbalController()
@@ -64,7 +65,7 @@ void GimbalController::setActiveGimbal(Gimbal* gimbal)
             _stopActiveGimbal();
             // The message has no acknowledgement and may get lost.
             for (const int repeat : {1, 2}) {
-                QTimer::singleShot(repeat * kStopRepeatIntervalMs, this, [this, former = QPointer<Gimbal>(_activeGimbal)] {
+                (void) _scheduler->schedule(this, std::chrono::milliseconds(repeat * kStopRepeatIntervalMs), [this, former = QPointer<Gimbal>(_activeGimbal)] {
                     if (former && (former != _activeGimbal)) {
                         _sendGimbalAttitudeRates(former, 0.0f, 0.0f);
                     }
@@ -292,7 +293,7 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t& messa
     // A takeover can start and end between resends. An unowned gimbal may still be processing our initial request.
     const bool takeover = othersHaveControl && !gimbal->gimbalOthersHaveControl();
     const bool lostControl = (gimbal == _activeGimbal) && (takeover || (gimbal->gimbalHaveControl() && !haveControl));
-    const bool promptForControl = lostControl && takeover && _rateSenderTimer.isActive();
+    const bool promptForControl = lostControl && takeover && _rateSender.active();
     if (lostControl) {
         _endRates();
     }
@@ -508,8 +509,9 @@ void GimbalController::_checkComplete(Gimbal& gimbal, GimbalPairId pairId)
         }
     }
     // Limit the rate of set message interval requests, per gimbal
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) && (now - gimbal._lastStatusRequestMs > timings.statusRequestSpacing.count())) {
+    const qint64 now = _scheduler->nowMs();
+    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) &&
+        ((gimbal._lastStatusRequestMs < 0) || (now - gimbal._lastStatusRequestMs > kStatusRequestSpacing.count()))) {
         gimbal._lastStatusRequestMs = now;
         _vehicle->sendMavCommand(pairId.managerCompid, MAV_CMD_SET_MESSAGE_INTERVAL, false /* no error */, MAVLINK_MSG_ID_GIMBAL_MANAGER_STATUS,
                                  (gimbal._requestStatusRetries > 2) ? 0 : 5000000);  // request default rate, if we don't succeed, last attempt is fixed 0.2 Hz instead
@@ -871,9 +873,9 @@ void GimbalController::sendRate()
 
     // Stop timeout if both unset.
     if ((_activeGimbal->pitchRate() == 0.f) && (_activeGimbal->yawRate() == 0.f)) {
-        _rateSenderTimer.stop();
+        _rateSender.cancel();
     } else {
-        _rateSenderTimer.start();
+        _rateSender.scheduleRepeating(kRateResend, [this]() { _rateSenderTimeout(); });
     }
 }
 
@@ -886,9 +888,9 @@ void GimbalController::sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg
     _sendGimbalAttitudeRates(_activeGimbal, pitch_rate_deg_s, yaw_rate_deg_s);
 
     if (pitch_rate_deg_s == 0.f && yaw_rate_deg_s == 0.f) {
-        _rateSenderTimer.stop();
+        _rateSender.cancel();
     } else {
-        _rateSenderTimer.start();
+        _rateSender.scheduleRepeating(kRateResend, [this]() { _rateSenderTimeout(); });
     }
 }
 
@@ -925,7 +927,7 @@ void GimbalController::_sendGimbalAttitudeRates(Gimbal* gimbal, float pitch_rate
 
 void GimbalController::_endRates()
 {
-    _rateSenderTimer.stop();
+    _rateSender.cancel();
     _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
     _activeGimbalTurning = false;
@@ -991,7 +993,7 @@ void GimbalController::releaseGimbalControl()
         return;
     }
 
-    if (_activeGimbalTurning || _rateSenderTimer.isActive()) {
+    if (_activeGimbalTurning || _rateSender.active()) {
         _stopActiveGimbal();
     }
 

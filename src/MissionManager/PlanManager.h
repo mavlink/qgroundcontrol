@@ -3,10 +3,10 @@
 #include <chrono>
 
 #include <QtCore/QObject>
-#include <QtCore/QTimer>
 
 #include "MissionItem.h"
 #include "QGCMAVLink.h"
+#include "ScheduledTask.h"
 
 class Vehicle;
 
@@ -61,13 +61,10 @@ public:
     // These values are public so the unit test can set appropriate signal wait times
     static constexpr int _maxRetryCount = 5;
 
-    struct Timings
-    {
-        std::chrono::milliseconds ackTimeout{1500};   ///< While passively waiting for a mission process
-        std::chrono::milliseconds retryTimeout{250};  ///< While actively retrying to request mission items
-    };
-    /// Shared by all vehicles. Change it only before the first one, as a test run does.
-    static Timings timings;
+    static constexpr std::chrono::milliseconds kAckTimeout{1500};
+    static constexpr std::chrono::milliseconds kRetryTimeout{250};
+    /// Select the clock before starting a transaction.
+    void setScheduler(RuntimeScheduler& scheduler) { _ackDeadline.setScheduler(scheduler); }
 
 signals:
     void newMissionItemsAvailable(bool removeAllRequested);
@@ -133,7 +130,7 @@ protected:
     Vehicle* _vehicle = nullptr;
     MAV_MISSION_TYPE _planType;
 
-    QTimer* _ackTimeoutTimer = nullptr;
+    ScheduledTask _ackDeadline{RuntimeScheduler::orDefault(nullptr, this), this};
     AckType_t _expectedAck;
     int _retryCount;
 

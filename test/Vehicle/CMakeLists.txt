@@ -37,6 +37,7 @@ add_qgc_test_suites(
     GuidedModeROITest
     LABELS Integration Vehicle
 )
+add_qgc_test(FTPManagerLinkTest LABELS Integration Vehicle)
 add_qgc_test(GuidedModeROIAPMTest LABELS Integration Vehicle)
 add_qgc_test_suites(
     InitialConnectTest

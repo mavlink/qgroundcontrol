@@ -5,9 +5,10 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QObject>
-#include <QtCore/QTimer>
 
 #include "MAVLinkFTP.h"
+#include "ScheduledTask.h"
+
 class Vehicle;
 
 class FTPManager : public QObject
@@ -19,6 +20,9 @@ class FTPManager : public QObject
 public:
     FTPManager(Vehicle* vehicle);
     ~FTPManager() override;
+
+    /// Select the clock before starting a transfer.
+    void setScheduler(RuntimeScheduler& scheduler) { _ackDeadline.setScheduler(scheduler); }
 
     /// Downloads the specified file.
     ///     @param fromCompId Component id of the component to download from. If fromCompId is MAV_COMP_ID_ALL,
@@ -294,7 +298,8 @@ private:
     ListDirectoryState_t _listDirectoryState;
     DeleteFileState_t _deleteState;
     UploadState_t _uploadState;
-    QTimer _ackOrNakTimeoutTimer;
+    void _startAckTimeout();
+    ScheduledTask _ackDeadline{RuntimeScheduler::orDefault(nullptr, this), this};
     int _currentStateMachineIndex = -1;
     int _clearStaleSessionsRetryCount = 0;
     uint16_t _expectedIncomingSeqNumber = 0;
@@ -314,6 +319,6 @@ public:
     /// Max times a download re-opens after the server expires the session (PX4 idle timer fires mid-burst)
     static constexpr int kMaxDownloadSessionReopens = 2;
     /// Wait for an ack or nak. Loaded SiK radios queue up to ~2.5s; a shorter timeout misreads that as a dead stream and
-    /// restarts the burst. Shared by all vehicles: change it only before the first one, as a test run does.
-    static inline std::chrono::milliseconds ackTimeout{3000};
+    /// restarts the burst.
+    static constexpr std::chrono::milliseconds kAckTimeout{3000};
 };

@@ -552,12 +552,9 @@ void MockLinkFTP::mavlinkMessageReceived(const mavlink_message_t& message)
 
     MavlinkFTP::Request* request = reinterpret_cast<MavlinkFTP::Request*>(&requestFTP.payload[0]);
 
-    // kCmdOpenFileRO and kCmdResetSessions don't support retry so we can't drop those
-    if (_randomDropsEnabled && (request->hdr.opcode != MavlinkFTP::kCmdOpenFileRO) && (request->hdr.opcode != MavlinkFTP::kCmdResetSessions)) {
-        if ((rand() % 5) == 0) {
-            qCDebug(MockLinkFTPLog) << "MockLinkFTP: Random drop of incoming packet";
-            return;
-        }
+    if (_dropNextBurst && request->hdr.opcode == MavlinkFTP::kCmdBurstReadFile) {
+        _dropNextBurst = false;
+        return;
     }
 
     if (_lastReplyValid && (request->hdr.seqNumber == (_lastReplySequence - 1))) {
@@ -688,15 +685,22 @@ void MockLinkFTP::_sendResponse(quint32 targetSystemId, uint8_t targetComponentI
         reinterpret_cast<uint8_t*>(request)  // Payload
     );
 
-    // kCmdOpenFileRO and kCmdResetSessions don't support retry so we can't drop those
-    if (_randomDropsEnabled && (request->hdr.req_opcode != MavlinkFTP::kCmdOpenFileRO) && (request->hdr.req_opcode != MavlinkFTP::kCmdResetSessions)) {
-        if ((rand() % 5) == 0) {
-            qCDebug(MockLinkFTPLog) << "MockLinkFTP: Random drop of outgoing packet";
-            return;
-        }
+    if (_holdNextDirectoryReply && (request->hdr.req_opcode == MavlinkFTP::kCmdListDirectoryWithTime || request->hdr.req_opcode == MavlinkFTP::kCmdListDirectory)) {
+        _heldReply = _lastReply;
+        _holdNextDirectoryReply = false;
+        emit directoryReplyHeld();
+        return;
     }
 
     _sendLastReply();
+}
+
+void MockLinkFTP::releaseHeldReply()
+{
+    if (_heldReply) {
+        _mockLink->respondWithMavlinkMessage(*_heldReply);
+        _heldReply.reset();
+    }
 }
 
 void MockLinkFTP::_sendLastReply()

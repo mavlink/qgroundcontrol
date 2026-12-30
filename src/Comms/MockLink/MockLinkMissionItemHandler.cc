@@ -142,8 +142,15 @@ void MockLinkMissionItemHandler::_handleMissionRequestList(const mavlink_message
     mavlink_mission_request_list_t request{};
     mavlink_msg_mission_request_list_decode(&msg, &request);
 
-    if (_failureMode == FailReadRequestListNoResponse) {
-        qCDebug(MockLinkMissionItemHandlerLog) << "_handleMissionRequestList not responding due to failure mode FailReadRequestListNoResponse";
+    if (mavlink_msg_get_target_sysid(&msg, mavlink_get_msg_entry(msg.msgid)) != _mockLink->vehicleId()) {
+        qCWarning(MockLinkMissionItemHandlerLog) << "Ignoring mission message for another system";
+        return;
+    }
+    const auto type = static_cast<MAV_MISSION_TYPE>(request.mission_type);
+    _requestListCounts[type]++;
+
+    if (_failureMode == FailReadRequestListNoResponse || _blockedPlanLists.contains(type)) {
+        qCDebug(MockLinkMissionItemHandlerLog) << "_handleMissionRequestList dropping reply";
         return;
     }
 
@@ -155,13 +162,7 @@ void MockLinkMissionItemHandler::_handleMissionRequestList(const mavlink_message
 
     _failReadRequestListFirstResponse = true;
 
-    if (mavlink_msg_get_target_sysid(&msg, mavlink_get_msg_entry(msg.msgid)) != _mockLink->vehicleId()) {
-        qCWarning(MockLinkMissionItemHandlerLog) << "Ignoring mission message for another system";
-        return;
-    }
-    _requestListCounts[static_cast<MAV_MISSION_TYPE>(request.mission_type)]++;
-
-    _requestType = static_cast<MAV_MISSION_TYPE>(request.mission_type);
+    _requestType = type;
 
     int itemCount;
     switch (_requestType) {

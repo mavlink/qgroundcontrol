@@ -3,6 +3,7 @@
 #include <chrono>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDeadlineTimer>
 
 #include "ManualScheduler.h"
 #include "MavCommandQueue.h"
@@ -27,6 +28,23 @@ inline void deliverPendingMessages(MockLink& link)
 {
     link.waitForWorkerIdle();
     QCoreApplication::sendPostedEvents();
+}
+
+/// Drain the queued request and all its replies before expiring an unanswered request.
+/// Use only for scripted links without real-time delays.
+template <typename Complete>
+bool runTransfer(ManualScheduler& clock, MockLink& link, Complete complete, std::chrono::milliseconds maxDelay, int maxDeadlines)
+{
+    for (int step = 0;; ++step) {
+        link.waitForWorkerIdle();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, QDeadlineTimer(TestTimeout::shortMs()));
+        if (complete()) {
+            return clock.pendingCount() == 0;
+        }
+        if (step >= maxDeadlines || !clock.advanceToNext(maxDelay)) {
+            return false;
+        }
+    }
 }
 
 /// Process the UI's queued start command or pose acknowledgement before ticking the worker.

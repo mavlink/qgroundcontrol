@@ -12,7 +12,9 @@
 #include "MAVLinkMessageInfo.h"
 #include "MissionManager/MissionCommandTree.h"
 #include "MockLink.h"
+#include "MonotonicClock.h"
 #include "QGCLoggingCategory.h"
+#include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(MockLinkCameraLog, "Comms.MockLink.MockLinkCamera")
 
@@ -553,7 +555,7 @@ bool MockLinkCamera::_handleCameraCommand(const mavlink_command_long_t& request,
                 break;
             case ZOOM_TYPE_CONTINUOUS:
                 cam->zoomDirection = (request.param2 > 0) - (request.param2 < 0);
-                cam->zoomAdvancedMs = QDateTime::currentMSecsSinceEpoch();
+                cam->zoomAdvancedMs = _zoomNowMs();
                 qCDebug(MockLinkCameraLog) << "Camera" << targetCompId << "continuous zoom direction" << cam->zoomDirection << "from" << cam->zoomLevel;
                 break;
             default:
@@ -772,12 +774,23 @@ void MockLinkCamera::_sendCameraInformation(uint8_t compId)
     qCDebug(MockLinkCameraLog) << "Sent CAMERA_INFORMATION for compId:" << compId << "model:" << model;
 }
 
+void MockLinkCamera::setZoomClock(RuntimeScheduler& clock)
+{
+    QGCMutexLocker locker(_camerasMutex);
+    _zoomClock = &clock;
+}
+
+qint64 MockLinkCamera::_zoomNowMs() const
+{
+    return _zoomClock ? _zoomClock->nowMs() : MonotonicClock::nowMs();
+}
+
 void MockLinkCamera::_advanceContinuousZoom(CameraState* cam)
 {
     if (cam->zoomDirection == 0) {
         return;
     }
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 now = _zoomNowMs();
     const float elapsedSeconds = static_cast<float>(now - cam->zoomAdvancedMs) / 1000.0f;
     cam->zoomLevel = std::clamp(cam->zoomLevel + (cam->zoomDirection * kZoomContinuousPercentPerSecond * elapsedSeconds), kZoomMinPercent, kZoomMaxPercent);
     cam->zoomAdvancedMs = now;

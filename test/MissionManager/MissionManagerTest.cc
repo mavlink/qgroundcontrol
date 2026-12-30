@@ -7,6 +7,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 
+#include "Fixtures/VehicleTime.h"
 #include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiSignalSpy.h"
@@ -64,7 +65,7 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
         missionItem->setSequenceNumber(missionItem->sequenceNumber() + 1);
         missionItems.append(missionItem);
     }
-    // Send the items to the vehicle
+    auto& clock = TestFixtures::useManualClock(*_missionManager);
     _missionManager->writeMissionItems(missionItems);
     // writeMissionItems should emit these signals before returning:
     //      inProgressChanged
@@ -72,15 +73,12 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
     QVERIFY(_multiSpyMissionManager->emittedOnce("inProgressChanged"));
     _checkInProgressValues(true);
     _multiSpyMissionManager->clearAllSignals();
+    QVERIFY(TestFixtures::runTransfer(clock, *_mockLink, [this]() { return !_missionManager->inProgress(); }, PlanManager::kAckTimeout, PlanManager::_maxRetryCount + 1));
+    QVERIFY(_multiSpyMissionManager->emittedOnce("inProgressChanged", "sendComplete"));
+    QVERIFY_NO_FAILURE(_checkInProgressValues(false));
+    QCOMPARE(_multiSpyMissionManager->argument<bool>("sendComplete"), shouldFail);
     if (shouldFail) {
-        // This should be a failed run
-        // Wait for write sequence to complete. We should get:
-        //      inProgressChanged(false) signal
-        //      error(errorCode, QString) signal
-        QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "inProgressChanged", _missionManagerSignalWaitTime);
-        QVERIFY(_multiSpyMissionManager->emitted("inProgressChanged", "error"));
-        // Validate inProgressChanged signal value
-        _checkInProgressValues(false);
+        QVERIFY(_multiSpyMissionManager->emittedOnce("error"));
         // Validate error signal values
         QSignalSpy* spy = _multiSpyMissionManager->spy("error");
         QList<QVariant> signalArgs = spy->takeFirst();
@@ -90,18 +88,7 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
         }
         qCDebug(UnitTestLog) << signalArgs[1].toString();
     } else {
-        // This should be clean run
-        // Wait for write sequence to complete. We should get:
-        //      inProgressChanged(false) signal
-        //      sendComplete signal
-        QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "sendComplete", _missionManagerSignalWaitTime);
-        QVERIFY(_multiSpyMissionManager->emitted("inProgressChanged", "sendComplete"));
-        // sendComplete is also emitted on failure, with its error argument set
         QVERIFY(_multiSpyMissionManager->notEmitted("error"));
-        QSignalSpy* sendCompleteSpy = _multiSpyMissionManager->spy("sendComplete");
-        QCOMPARE(sendCompleteSpy->takeFirst().at(0).toBool(), false);
-        // Validate inProgressChanged signal value
-        _checkInProgressValues(false);
         // Validate item count in mission manager
         int expectedCount = (int) _cTestCases;
         if (_mockLink->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) {
@@ -115,38 +102,27 @@ void MissionManagerTest::_writeItems(MockLinkMissionItemHandler::FailureMode_t f
 
 void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult, bool shouldFail)
 {
-    _writeItems(MockLinkMissionItemHandler::FailNone, failureAckResult, false);
+    QVERIFY_NO_FAILURE(_writeItems(MockLinkMissionItemHandler::FailNone, failureAckResult, false));
     _mockLink->setMissionItemFailureMode(failureMode, failureAckResult);
-    // Read the items back from the vehicle
+    auto& clock = TestFixtures::useManualClock(*_missionManager);
     _missionManager->loadFromVehicle();
     // requestMissionItems should emit inProgressChanged signal before returning so no need to wait for it
     QVERIFY(_missionManager->inProgress());
     QVERIFY(_multiSpyMissionManager->onlyEmittedOnce("inProgressChanged"));
     _checkInProgressValues(true);
     _multiSpyMissionManager->clearAllSignals();
+    QVERIFY(TestFixtures::runTransfer(clock, *_mockLink, [this]() { return !_missionManager->inProgress(); }, PlanManager::kAckTimeout, PlanManager::_maxRetryCount + 1));
+    QVERIFY(_multiSpyMissionManager->emittedOnce("inProgressChanged", "newMissionItemsAvailable"));
+    QVERIFY_NO_FAILURE(_checkInProgressValues(false));
     if (shouldFail) {
-        // This should be a failed run
-        // Wait for read sequence to complete. We should get:
-        //      inProgressChanged(false) signal to signal completion
-        //      error(errorCode, QString) signal
-        //      newMissionItemsAvailable signal
-        QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "inProgressChanged", _missionManagerSignalWaitTime);
-        QVERIFY(_multiSpyMissionManager->emitted("newMissionItemsAvailable", "inProgressChanged", "error"));
-        // Validate inProgressChanged signal value
-        _checkInProgressValues(false);
+        QVERIFY(_multiSpyMissionManager->emittedOnce("error"));
         // Validate error signal values
         QSignalSpy* spy = _multiSpyMissionManager->spy("error");
         QList<QVariant> signalArgs = spy->takeFirst();
         QCOMPARE(signalArgs.count(), 2);
         qCDebug(UnitTestLog) << signalArgs[1].toString();
     } else {
-        // This should be clean run
-        // Now wait for read sequence to complete. We should get:
-        //      inProgressChanged(false) signal to signal completion
-        //      newMissionItemsAvailable signal
-        QVERIFY_WAIT_SIGNAL((*_multiSpyMissionManager), "inProgressChanged", _missionManagerSignalWaitTime);
-        QVERIFY(_multiSpyMissionManager->emitted("newMissionItemsAvailable", "inProgressChanged"));
-        _checkInProgressValues(false);
+        QVERIFY(_multiSpyMissionManager->notEmitted("error"));
     }
     _multiSpyMissionManager->clearAllSignals();
     // Validate returned items
@@ -224,7 +200,7 @@ void MissionManagerTest::_testWriteFailureHandlingWorker()
             continue;
         }
         qCDebug(UnitTestLog) << "TEST CASE _testWriteFailureHandlingWorker" << pCase->failureText;
-        _writeItems(pCase->failureMode, MAV_MISSION_ERROR, pCase->shouldFail, pCase->expectedErrorCode);
+        QVERIFY_NO_FAILURE(_writeItems(pCase->failureMode, MAV_MISSION_ERROR, pCase->shouldFail, pCase->expectedErrorCode));
         _mockLink->resetMissionItemHandler();
     }
 }
@@ -238,10 +214,6 @@ void MissionManagerTest::_testReadFailureHandlingWorker()
         bool shouldFail;
     };
 
-    /*
-    static const ReadTestCase_t rgTestCases[] = {
-        { "FailReadRequest1FirstResponse",      MockLinkMissionItemHandler::FailReadRequest1FirstResponse,      false },
-    };*/
     static const ReadTestCase_t rgTestCases[] = {
         {"No Failure", MockLinkMissionItemHandler::FailNone, false},
         {"FailReadRequestListNoResponse", MockLinkMissionItemHandler::FailReadRequestListNoResponse, true},
@@ -257,7 +229,7 @@ void MissionManagerTest::_testReadFailureHandlingWorker()
     for (size_t i = 0; i < std::size(rgTestCases); i++) {
         const ReadTestCase_t* pCase = &rgTestCases[i];
         qCDebug(UnitTestLog) << "TEST CASE _testReadFailureHandlingWorker" << pCase->failureText;
-        _roundTripItems(pCase->failureMode, MAV_MISSION_ERROR, pCase->shouldFail);
+        QVERIFY_NO_FAILURE(_roundTripItems(pCase->failureMode, MAV_MISSION_ERROR, pCase->shouldFail));
         _mockLink->resetMissionItemHandler();
         _multiSpyMissionManager->clearAllSignals();
     }

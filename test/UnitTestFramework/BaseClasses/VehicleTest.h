@@ -92,7 +92,9 @@ protected:
     {
         Parameters,
         Commands,
+        Plans,
         CameraSteps,
+        Gimbal,
     };
 
     /// Share one clock among the selected controllers of this vehicle. Before connecting, this applies to the

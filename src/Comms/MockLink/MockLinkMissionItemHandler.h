@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
@@ -69,6 +70,7 @@ public:
     {
         _missionItems.clear();
         _requestListCounts.clear();
+        _blockedPlanLists.clear();
     }
 
     /// Test-only: seeds a simple multirotor mission (takeoff, waypoint, RTL) so that a
@@ -77,6 +79,7 @@ public:
 
     void setSendHomePositionOnEmptyList(bool sendHomePositionOnEmptyList) { _sendHomePositionOnEmptyList = sendHomePositionOnEmptyList; }
 
+    void setBlockedPlanLists(const QList<MAV_MISSION_TYPE>& types) { _blockedPlanLists = types; }
     int requestListCount(MAV_MISSION_TYPE type) const { return _requestListCounts.value(type, 0); }
 
     /// Test-only: the mission item stored at seq, as written by the GCS
@@ -117,4 +120,5 @@ private:
     bool _failWriteMissionCountFirstResponse = true;
     bool _failWriteFinalAckFirstResponse = true;
     QMap<MAV_MISSION_TYPE, int> _requestListCounts;
+    QList<MAV_MISSION_TYPE> _blockedPlanLists;
 };

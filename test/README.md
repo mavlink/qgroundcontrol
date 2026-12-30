@@ -272,7 +272,8 @@ for the timings and MockLink defaults the runner sets before startup.
 For parameter loading, use `VehicleTestManualConnect` and call `useManualClock(ClockTarget::Parameters)`
 before connecting. Wait for MockLink to process each attempt before advancing the returned clock, as in
 [`ParameterManagerTest`](Vehicle/Parameters/ParameterManagerTest.cc). Additional targets share the vehicle's clock.
-The fixture disconnects a vehicle using manual time after the test.
+The fixture disconnects a vehicle using manual time after the test. For FTP and mission transfers, use
+[`TestFixtures::runTransfer()`](UnitTestFramework/Fixtures/VehicleTime.h) to deliver replies before advancing deadlines.
 
 ## Continuous Integration
 

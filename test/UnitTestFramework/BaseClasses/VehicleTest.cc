@@ -7,14 +7,18 @@
 
 #include "Fact.h"
 #include "Fixtures/VehicleTime.h"
+#include "GeoFenceManager.h"
+#include "GimbalController.h"
 #include "MAVLinkMessageInfo.h"
 #include "MissionItem.h"
+#include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCCameraManager.h"
 #include "QGCMath.h"
 #include "QmlObjectListModel.h"
+#include "RallyPointManager.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -121,6 +125,18 @@ ManualScheduler& VehicleTest::useManualClock(ClockTarget target)
             break;
         case ClockTarget::Commands:
             vehicle->_mavCmdQueue->setScheduler(*clock);
+            break;
+        case ClockTarget::Plans:
+            QVERIFY(vehicle->missionManager());
+            QVERIFY(vehicle->geoFenceManager());
+            QVERIFY(vehicle->rallyPointManager());
+            vehicle->missionManager()->setScheduler(*clock);
+            vehicle->geoFenceManager()->setScheduler(*clock);
+            vehicle->rallyPointManager()->setScheduler(*clock);
+            break;
+        case ClockTarget::Gimbal:
+            QVERIFY(vehicle->gimbalController());
+            vehicle->gimbalController()->setScheduler(*clock);
             break;
         case ClockTarget::CameraSteps:
             QVERIFY(vehicle->cameraManager());
