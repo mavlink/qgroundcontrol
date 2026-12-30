@@ -12,6 +12,7 @@ from qgc_tools.configure_inputs import (
     PACKAGE_INVENTORIES,
     SYSROOT_PACKAGE_LIST,
     _configures_dependency,
+    _grouped_check_files,
     check_result_cache_args,
     compute_check_fingerprint,
     compute_cpm_fingerprint,
@@ -121,6 +122,43 @@ def test_check_fingerprint_follows_only_what_decides_check_results(tmp_path, mon
     (tmp_path / "src/archive.patch").write_text("a patch\n")
     assert fingerprint() != updated
     assert compute_check_fingerprint(tmp_path) == shared
+
+
+def test_the_files_of_a_check_group_leave_the_other_checks_alone(tmp_path, monkeypatch) -> None:
+    """CMake hashes them for their own group, so a changed SDL3 option must not discard the rest."""
+    _FakeInventory(monkeypatch, "pacman", "libusb 1\n")
+    (tmp_path / "src").mkdir()
+    caller = tmp_path / "src/CMakeLists.txt"
+    included = tmp_path / "src/Archive.cmake"
+    other = tmp_path / "src/Other.cmake"
+    calling = (
+        'qgc_begin_check_group(\n  Archive\n  FILES "${CMAKE_CURRENT_LIST_DIR}/Archive.cmake"'
+        ' "${CMAKE_CURRENT_LIST_FILE}"\n  OPTIONS "^A(B)"\n)\nCPMAddPackage(NAME sdl VERSION 1)\n'
+    )
+    caller.write_text(calling)
+    included.write_text("CPMAddPackage(NAME archive VERSION 1)\n")
+    other.write_text("CPMAddPackage(NAME other VERSION 1)\n")
+    before = check_result_cache_args(tmp_path)
+
+    caller.write_text(calling.replace("VERSION 1", "VERSION 2"))
+    included.write_text("CPMAddPackage(NAME archive VERSION 2)\n")
+    assert check_result_cache_args(tmp_path) == before
+    other.write_text("CPMAddPackage(NAME other VERSION 2)\n")
+    assert check_result_cache_args(tmp_path) != before
+
+
+def test_every_check_group_names_files_that_exist() -> None:
+    source = REPO_ROOT / "src"
+    calls = [
+        path
+        for path in source.rglob("CMakeLists.txt")
+        if "qgc_begin_check_group(" in path.read_text(encoding="utf-8")
+    ]
+    assert calls
+    for path in calls:
+        grouped = _grouped_check_files([path])
+        assert grouped, f"{path}: the files of its check group were not read"
+        assert all(name.is_file() for name in grouped), path
 
 
 def test_root_build_script_declares_no_dependency() -> None:

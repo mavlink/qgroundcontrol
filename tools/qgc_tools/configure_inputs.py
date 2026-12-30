@@ -47,6 +47,11 @@ _DEPENDENCY_DECLARATION = re.compile(
     rb"^[^#\n]*\b(?:CPMAddPackage|CPMDeclarePackage|CPMFindPackage|FetchContent_Declare)\s*\(",
     re.MULTILINE,
 )
+# The files a qgc_begin_check_group call names, relative to the calling file.
+_CHECK_GROUP_FILES = re.compile(
+    rb"^[^#\n]*\bqgc_begin_check_group\s*\(\s*\w+\s+FILES((?:\s+\"[^\"\n]*\")+)", re.MULTILINE
+)
+_LIST_RELATIVE_PATH = re.compile(rb'"\$\{CMAKE_CURRENT_LIST_(?:FILE\}|DIR\}/([^"$]+))"')
 _DOWNLOAD_ONLY = re.compile(rb"^[^#\n]*\bDOWNLOAD_ONLY\s+(?:YES|TRUE|ON)\b", re.MULTILINE)
 # The Qt kit selects the FFmpeg sources. The Android cache also holds OpenSSL built with the NDK.
 _CPM_PINS = (
@@ -86,6 +91,18 @@ def _dependency_files(root: Path, is_input: Callable[[Path], bool]) -> list[Path
             for pattern in ("CMakeLists.txt", "*.cmake"):
                 files.extend(path for path in base.rglob(pattern) if is_input(path))
     return files
+
+
+def _grouped_check_files(files: Iterable[Path]) -> set[Path]:
+    """Return the files that key a named group of checks, which CMake hashes for that group alone."""
+    grouped: set[Path] = set()
+    for path in files:
+        for names in _CHECK_GROUP_FILES.findall(path.read_bytes()):
+            grouped.update(
+                path.parent / name.decode() if name else path
+                for name in _LIST_RELATIVE_PATH.findall(names)
+            )
+    return grouped
 
 
 def _hash_files(root: Path, files: Iterable[Path]) -> hashlib._Hash:
@@ -149,9 +166,11 @@ def compute_check_fingerprint(root: Path) -> str:
 
 
 def _check_cache_args(root: Path, directory: str, salt: str) -> list[str]:
-    # Only the ungrouped checks depend on the full set of declarations. CMake hashes the
-    # inputs of each named group when it reaches that dependency.
-    dependencies = _hash_files(root, _dependency_files(root, _configures_dependency)).hexdigest()
+    # For the checks outside the named groups. CMake hashes the inputs of each named group when it
+    # reaches that dependency.
+    grouped = _grouped_check_files(_dependency_files(root, lambda _path: True))
+    declarations = set(_dependency_files(root, _configures_dependency)) - grouped
+    dependencies = _hash_files(root, declarations).hexdigest()
     return [
         f"-DQGC_CHECK_RESULT_CACHE_DEPENDENCIES:STRING={dependencies}",
         f"-DQGC_CHECK_RESULT_CACHE_DIR:PATH={directory}",

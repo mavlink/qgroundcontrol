@@ -27,13 +27,14 @@ set(QGC_CHECK_RESULT_CACHE_DEPENDENCIES
 )
 mark_as_advanced(QGC_CHECK_RESULT_CACHE_DIR QGC_CHECK_RESULT_CACHE_SALT QGC_CHECK_RESULT_CACHE_DEPENDENCIES)
 
-set(_qgc_check_result_cache_schema 2)
+set(_qgc_check_result_cache_schema 3)
 # Saving prunes result files that no configure has used for this many days.
 set(_qgc_check_result_cache_max_age_days 30)
 # Help strings that CMake's Check* modules give the result variables they cache.
 string(CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|" "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)")
 
-# Common to every group. Each group adds its own dependency declarations.
+# The toolchain, flags and policies, common to every group. Each group adds the files and options that
+# decide its own checks.
 function(_qgc_check_result_cache_fingerprint out_var)
     set(_configs ${CMAKE_BUILD_TYPE} ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_TRY_COMPILE_CONFIGURATION})
     list(TRANSFORM _configs TOUPPER)
@@ -98,21 +99,6 @@ function(_qgc_check_result_cache_fingerprint out_var)
     list(SORT _policy_vars)
     list(APPEND _vars ${_policy_vars})
 
-    # QGC options choose which dependencies and features configure, and so which checks run.
-    get_cmake_property(_cache_vars CACHE_VARIABLES)
-    list(FILTER _cache_vars INCLUDE REGEX "^QGC_")
-    list(SORT _cache_vars)
-    foreach(_var IN LISTS _cache_vars)
-        get_property(
-            _type
-            CACHE "${_var}"
-            PROPERTY TYPE
-        )
-        if(_type STREQUAL "BOOL")
-            list(APPEND _vars "${_var}")
-        endif()
-    endforeach()
-
     set(_inputs "schema=${_qgc_check_result_cache_schema}" "salt=${QGC_CHECK_RESULT_CACHE_SALT}" "cmake=${CMAKE_VERSION}"
                 "generator=${CMAKE_GENERATOR}|${CMAKE_GENERATOR_PLATFORM}|${CMAKE_GENERATOR_TOOLSET}"
     )
@@ -123,6 +109,44 @@ function(_qgc_check_result_cache_fingerprint out_var)
     string(SHA256 _hash "${_text}")
     set(${out_var}
         "${_hash}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# Lists "<name>=<value>" for the cache variables whose name matches the regex, sorted by name.
+function(_qgc_check_group_options out_var regex)
+    get_cmake_property(_names CACHE_VARIABLES)
+    list(FILTER _names INCLUDE REGEX "${regex}")
+    list(SORT _names)
+    set(_options)
+    foreach(_name IN LISTS _names)
+        list(APPEND _options "${_name}=${${_name}}")
+    endforeach()
+    set(${out_var}
+        "${_options}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# The switches that may decide a check outside the named groups: every QGC_ one, so that a new option is safe
+# without being listed, except those that only change what a build reports.
+function(_qgc_project_check_options out_var)
+    set(_reporting QGC_ENABLE_CLANG_TIDY QGC_LINK_REPORT QGC_TIME_TRACE QGC_VERBOSE_CONFIGURE)
+    _qgc_check_group_options(_options "^QGC_")
+    set(_switches)
+    foreach(_option IN LISTS _options)
+        string(REGEX REPLACE "=.*" "" _name "${_option}")
+        get_property(
+            _type
+            CACHE "${_name}"
+            PROPERTY TYPE
+        )
+        if(_type STREQUAL "BOOL" AND NOT _name IN_LIST _reporting)
+            list(APPEND _switches "${_option}")
+        endif()
+    endforeach()
+    set(${out_var}
+        "${_switches}"
         PARENT_SCOPE
     )
 endfunction()
@@ -166,24 +190,35 @@ function(qgc_restore_check_results)
 
     _qgc_check_result_cache_fingerprint(_base)
     set_property(GLOBAL PROPERTY _QGC_CHECK_BASE "${_base}")
-    _qgc_restore_check_group(project "${QGC_CHECK_RESULT_CACHE_DEPENDENCIES}")
+    _qgc_project_check_options(_options)
+    _qgc_restore_check_group(project "${QGC_CHECK_RESULT_CACHE_DEPENDENCIES};${_options}")
     cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _qgc_save_check_results)
 endfunction()
 
-# Begin a group keyed by the CMake files and patches that control its checks.
+# qgc_begin_check_group(<name> FILES <file>... [OPTIONS <regex>])
+#
+# Begins a group keyed by what controls its checks: the CMake files and patches in FILES, and the cache variables whose
+# names match OPTIONS. Those are the options that the files read or that someone may set for the dependency with -D.
+# FILES comes first, with quoted paths: tools/qgc_tools/configure_inputs.py reads them from here to leave these files out
+# of QGC_CHECK_RESULT_CACHE_DEPENDENCIES.
 function(qgc_begin_check_group name)
     get_property(_base GLOBAL PROPERTY _QGC_CHECK_BASE)
     if(NOT _base)
         return()
     endif()
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "OPTIONS" "FILES")
     if(NOT name MATCHES "^[A-Za-z0-9_]+$"
-       OR NOT ARGN
+       OR NOT ARG_FILES
+       OR ARG_UNPARSED_ARGUMENTS
        OR name STREQUAL "project"
     )
-        message(FATAL_ERROR "qgc_begin_check_group requires a name and dependency input files")
+        message(FATAL_ERROR "qgc_begin_check_group requires a name and dependency input FILES")
     endif()
     set(_inputs)
-    foreach(_path IN LISTS ARGN)
+    if(ARG_OPTIONS)
+        _qgc_check_group_options(_inputs "${ARG_OPTIONS}")
+    endif()
+    foreach(_path IN LISTS ARG_FILES)
         file(SHA256 "${_path}" _hash)
         list(APPEND _inputs "${_hash}")
     endforeach()

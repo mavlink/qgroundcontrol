@@ -28,7 +28,10 @@ qt_add_library(
 )
 
 # libarchive and its decoders
-qgc_begin_check_group(LibArchive "${CMAKE_CURRENT_LIST_DIR}/CompressionLibraries.cmake")
+qgc_begin_check_group(
+    LibArchive FILES "${CMAKE_CURRENT_LIST_DIR}/CompressionLibraries.cmake" OPTIONS
+    "^(QGC_(USE_SYSTEM_LIBS|SYSTEM_LIBS_ONLY|ENABLE_(BZIP2|LZ4|ZSTD))$|(BZIP2|ENABLE|LIBLZMA|LZ4|POSIX|XZ|ZLIB|ZSTD)_)"
+)
 include(CompressionLibraries.cmake)
 qgc_end_check_group(LibArchive)
 

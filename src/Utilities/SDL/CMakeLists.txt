@@ -8,7 +8,7 @@
 # SDL3 Library Integration
 # ============================================================================
 
-qgc_begin_check_group(SDL3 "${CMAKE_CURRENT_LIST_FILE}")
+qgc_begin_check_group(SDL3 FILES "${CMAKE_CURRENT_LIST_FILE}" OPTIONS "^SDL_")
 set(SDL_EXTRA_OPTIONS "")
 if(WIN32)
     set(SDL_EXTRA_OPTIONS ${SDL_EXTRA_OPTIONS} "SDL_DIRECTX OFF" "SDL_XINPUT ON")
