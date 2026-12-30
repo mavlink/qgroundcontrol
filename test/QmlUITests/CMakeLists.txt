@@ -68,6 +68,7 @@ add_qgc_test_suites(
 if(NOT QGC_NO_SERIAL_LINK)
     add_qgc_test_suites(FirmwareUpgradeUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120 SHARDS 3)
 endif()
+add_qgc_test_suites(JoystickButtonsUITest LABELS Integration Joystick NoSanitizer StockUI RESOURCE_LOCK Joystick TIMEOUT 120)
 add_qgc_test_suites(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test_suites(AppCloseWarningUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 120 SHARDS 3)
 add_qgc_test_suites(FlyViewCameraZoomUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4)

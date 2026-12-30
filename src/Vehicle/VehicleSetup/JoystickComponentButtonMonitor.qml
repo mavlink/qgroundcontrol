@@ -9,7 +9,7 @@ import QGroundControl.VehicleSetup
 import QGroundControl.FactControls
 
 Flow {
-    spacing: ScreenTools.defaultFontPixelWidth
+    spacing: ScreenTools.defaultFontPixelWidth / 2
 
     property var _joystick: joystickManager.activeJoystick
 
@@ -18,7 +18,7 @@ Flow {
     Connections {
         target: _joystick
 
-        onRawButtonPressedChanged: (index, pressed) => {
+        function onRawButtonPressedChanged(index, pressed) {
             if (buttonRepeater.itemAt(index)) {
                 buttonRepeater.itemAt(index).pressed = pressed
             }
@@ -29,22 +29,14 @@ Flow {
         id: buttonRepeater
         model: _joystick.buttonCount
 
-        Rectangle {
-            implicitWidth: ScreenTools.defaultFontPixelHeight * 1.5
-            implicitHeight: width
-            border.width: 1
-            border.color: qgcPal.textPrimary
-            color: pressed ? qgcPal.accent : qgcPal.windowCard
-
+        QGCChip {
             property bool pressed
 
-            QGCLabel {
-                anchors.fill: parent
-                color: pressed ? qgcPal.accentText : qgcPal.textPrimary
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: modelData
-            }
+            visible: _joystick.hasButton(index)
+            text: _joystick.buttonLabelForType(index)
+            textColor: pressed ? qgcPal.accentText : qgcPal.textPrimary
+            color: pressed ? qgcPal.accent : "transparent"
+            border.color: pressed ? qgcPal.accent : textColor
         }
     }
 }

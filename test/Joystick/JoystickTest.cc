@@ -15,6 +15,8 @@
 
 namespace {
 
+using ButtonLabels = QMap<int, QString>;
+
 std::unique_ptr<QQuickItem> createButtonAssignmentEditor(Joystick* joystick, QString& error)
 {
     QQmlComponent component(UnitTest::sharedQmlEngine(), QUrl(QStringLiteral("qrc:/qml/QGroundControl/VehicleSetup/JoystickComponentButtons.qml")));
@@ -59,11 +61,11 @@ int buttonEditorComboFind(QQuickItem* combo, const QString& text)
 }
 
 const QString kAssignmentRow = QStringLiteral("joystickButtons_assignmentRow");
-const QString kActionCombo = QStringLiteral("joystickButtons_actionCombo");
+const QString kActionButton = QStringLiteral("joystickButtons_actionButton");
 const QString kRepeatCheckBox = QStringLiteral("joystickButtons_repeatCheckBox");
 const QString kDeleteButton = QStringLiteral("joystickButtons_deleteButton");
 const QString kNewButtonCombo = QStringLiteral("joystickButtons_newButtonCombo");
-const QString kNewActionCombo = QStringLiteral("joystickButtons_newActionCombo");
+const QString kDetectButton = QStringLiteral("joystickButtons_detectButton");
 const QString kAddButton = QStringLiteral("joystickButtons_addButton");
 
 }  // namespace
@@ -594,26 +596,18 @@ void JoystickTest::_buttonAssignmentEditorListsAssignedButtonsInOrderTest()
     };
     const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
     QCOMPARE(rows.count(), expected.count());
-    const int selectableActionCount = js->assignableActionTitles().count() - 1;
     for (int i = 0; i < expected.count(); i++) {
         QCOMPARE(rows[i]->property("buttonIndex").toInt(), expected[i].first);
-        QQuickItem* const actionCombo = findButtonEditorItem(rows[i], kActionCombo);
-        QVERIFY(actionCombo);
-        QCOMPARE(actionCombo->property("currentText").toString(), expected[i].second);
-        QCOMPARE(actionCombo->property("count").toInt(), selectableActionCount);
-        QCOMPARE(buttonEditorComboFind(actionCombo, js->buttonActionNone()), -1);
+        QQuickItem* const actionButton = findButtonEditorItem(rows[i], kActionButton);
+        QVERIFY(actionButton);
+        QCOMPARE(actionButton->property("text").toString(), expected[i].second);
     }
-
-    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
-    QVERIFY(newActionCombo);
-    QCOMPARE(newActionCombo->property("count").toInt(), selectableActionCount);
-    QCOMPARE(buttonEditorComboFind(newActionCombo, js->buttonActionNone()), -1);
 
     QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
     QVERIFY(newButtonCombo);
     QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - expected.count());
     for (const auto& assignment : expected) {
-        QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(assignment.first)), -1);
+        QCOMPARE(buttonEditorComboFind(newButtonCombo, js->buttonLabelForType(assignment.first)), -1);
     }
 }
 
@@ -628,21 +622,79 @@ void JoystickTest::_buttonAssignmentEditorAddAssignsSelectedButtonTest()
     QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
 
     QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
-    QQuickItem* const newActionCombo = findButtonEditorItem(editor.get(), kNewActionCombo);
     QQuickItem* const addButton = findButtonEditorItem(editor.get(), kAddButton);
-    QVERIFY(newButtonCombo && newActionCombo && addButton);
+    QVERIFY(newButtonCombo && addButton);
 
     constexpr int buttonIndex = 4;
     const QString action = QStringLiteral("Trigger Camera");
-    QVERIFY(newButtonCombo->setProperty("currentIndex", buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex))));
-    QVERIFY(newActionCombo->setProperty("currentIndex", buttonEditorComboFind(newActionCombo, action)));
+    QVERIFY(newButtonCombo->setProperty("currentIndex", buttonEditorComboFind(newButtonCombo, js->buttonLabelForType(buttonIndex))));
+    QVERIFY(!addButton->isEnabled());
+    QVERIFY(editor->setProperty("_newAction", action));
+    QVERIFY(addButton->isEnabled());
     QVERIFY(QMetaObject::invokeMethod(addButton, "click"));
 
     QCOMPARE(js->getButtonAction(buttonIndex), action);
     const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
     QCOMPARE(rows.count(), 1);
     QCOMPARE(rows[0]->property("buttonIndex").toInt(), buttonIndex);
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, js->buttonLabelForType(buttonIndex)), -1);
+}
+
+void JoystickTest::_buttonAssignmentEditorDetectSelectsPressedButtonTest()
+{
+    JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment Detect"), 4, 8, 0);
+    QVERIFY(js);
+    constexpr int assignedButton = 1;
+    js->setButtonAction(assignedButton, QStringLiteral("Arm"));
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QQuickItem* const detectButton = findButtonEditorItem(editor.get(), kDetectButton);
+    QVERIFY(newButtonCombo && detectButton);
+    const QString initialText = newButtonCombo->property("currentText").toString();
+
+    emit js->rawButtonPressedChanged(5, true);
+    QCOMPARE(newButtonCombo->property("currentText").toString(), initialText);
+
+    QVERIFY(QMetaObject::invokeMethod(detectButton, "click"));
+    QVERIFY(detectButton->property("checked").toBool());
+
+    // Neither a release nor a button that can't be added ends detection
+    emit js->rawButtonPressedChanged(5, false);
+    emit js->rawButtonPressedChanged(assignedButton, true);
+    QVERIFY(detectButton->property("checked").toBool());
+    QCOMPARE(newButtonCombo->property("currentText").toString(), initialText);
+
+    emit js->rawButtonPressedChanged(5, true);
+    QCOMPARE(newButtonCombo->property("currentText").toString(), js->buttonLabelForType(5));
+    QVERIFY(!detectButton->property("checked").toBool());
+
+    // Only the first press counts
+    emit js->rawButtonPressedChanged(6, true);
+    QCOMPARE(newButtonCombo->property("currentText").toString(), js->buttonLabelForType(5));
+
+    // Freeing another button changes the list, but not the pick
+    js->setButtonAction(assignedButton, js->buttonActionNone());
+    QCOMPARE(newButtonCombo->property("currentText").toString(), js->buttonLabelForType(5));
+}
+
+void JoystickTest::_buttonAssignmentEditorDetectTimesOutTest()
+{
+    JoystickSDL* const js = _createDiscovered(QStringLiteral("Assignment Detect Timeout"), 4, 8, 0);
+    QVERIFY(js);
+
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+    QQuickItem* const detectButton = findButtonEditorItem(editor.get(), kDetectButton);
+    QVERIFY(detectButton);
+    QVERIFY(editor->setProperty("_detectTimeoutMsecs", 50));
+
+    QVERIFY(QMetaObject::invokeMethod(detectButton, "click"));
+    QVERIFY(detectButton->property("checked").toBool());
+    QVERIFY_TRUE_WAIT(!detectButton->property("checked").toBool(), TestTimeout::shortMs());
 }
 
 void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
@@ -660,10 +712,10 @@ void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
 
     QQuickItem* const row = findButtonEditorItem(editor.get(), kAssignmentRow);
     QVERIFY(row);
-    QQuickItem* const actionCombo = findButtonEditorItem(row, kActionCombo);
+    QQuickItem* const actionButton = findButtonEditorItem(row, kActionButton);
     QQuickItem* const repeatCheckBox = findButtonEditorItem(row, kRepeatCheckBox);
     QQuickItem* const deleteButton = findButtonEditorItem(row, kDeleteButton);
-    QVERIFY(actionCombo && repeatCheckBox && deleteButton);
+    QVERIFY(actionButton && repeatCheckBox && deleteButton);
 
     QVERIFY(repeatCheckBox->isVisible());
     QVERIFY(!repeatCheckBox->property("checked").toBool());
@@ -671,27 +723,102 @@ void JoystickTest::_buttonAssignmentEditorRowEditsApplyImmediatelyTest()
     QVERIFY(repeatCheckBox->property("checked").toBool());
     QVERIFY(js->getButtonRepeat(buttonIndex));
 
-    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, nonRepeatable))));
+    js->setButtonAction(buttonIndex, nonRepeatable);
     QCOMPARE(js->getButtonAction(buttonIndex), nonRepeatable);
-    QCOMPARE(actionCombo->property("currentText").toString(), nonRepeatable);
+    QCOMPARE(actionButton->property("text").toString(), nonRepeatable);
     QVERIFY(!repeatCheckBox->isVisible());
 
     // Repeat was dropped with the non-repeatable action, so it must not come back checked
-    QVERIFY(QMetaObject::invokeMethod(actionCombo, "activated", Q_ARG(int, buttonEditorComboFind(actionCombo, repeatable))));
+    js->setButtonAction(buttonIndex, repeatable);
     QCOMPARE(js->getButtonAction(buttonIndex), repeatable);
     QVERIFY(repeatCheckBox->isVisible());
     QVERIFY(!repeatCheckBox->property("checked").toBool());
 
     QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
     QVERIFY(newButtonCombo);
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), -1);
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, js->buttonLabelForType(buttonIndex)), -1);
     QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - 1);
 
     QVERIFY(QMetaObject::invokeMethod(deleteButton, "click"));
     QCOMPARE(js->getButtonAction(buttonIndex), js->buttonActionNone());
     QVERIFY(findButtonEditorItems(editor.get(), kAssignmentRow).isEmpty());
-    QCOMPARE(buttonEditorComboFind(newButtonCombo, QString::number(buttonIndex)), buttonIndex);
+    QCOMPARE(buttonEditorComboFind(newButtonCombo, js->buttonLabelForType(buttonIndex)), buttonIndex);
     QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount());
+}
+
+void JoystickTest::_gamepadButtonLabelsTest_data()
+{
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<int>("buttonCount");
+    QTest::addColumn<ButtonLabels>("labels");
+    QTest::addColumn<QList<int>>("hiddenButtons");
+
+    // As SDL's PS5 driver reports it: enough raw buttons to poll D-pad Up and Down, while Left and Right only come from the hat
+    QTest::newRow("PS5")
+        << QStringLiteral("ps5") << 13
+        << ButtonLabels{{0, QStringLiteral("Cross")},       {1, QStringLiteral("Circle")},          {2, QStringLiteral("Square")},      {3, QStringLiteral("Triangle")},
+                        {4, QStringLiteral("Create")},      {6, QStringLiteral("Options")},         {9, QStringLiteral("L1")},          {11, QStringLiteral("D-pad Up")},
+                        {12, QStringLiteral("D-pad Down")}, {13, QStringLiteral("D-pad Up (hat)")}, {15, QStringLiteral("D-pad Left")}, {16, QStringLiteral("D-pad Right")},
+                        {17, QStringLiteral("Hat 2 Up")},   {20, QStringLiteral("Hat 2 Right")}}
+        << QList<int>{13, 14};
+    // The whole D-pad is polled, and the mapping has nothing for button 15
+    QTest::newRow("Missing button") << QStringLiteral("standard") << 16 << ButtonLabels{{14, QStringLiteral("D-pad Right")}, {19, QStringLiteral("D-pad Right (hat)")}}
+                                    << QList<int>{15, 16, 17, 18, 19};
+    // Too few raw buttons to poll the D-pad buttons, so the hat is the only source
+    QTest::newRow("Xbox One") << QStringLiteral("xboxone") << 11
+                              << ButtonLabels{{0, QStringLiteral("A")},         {4, QStringLiteral("View")},         {9, QStringLiteral("LB")},
+                                              {11, QStringLiteral("D-pad Up")}, {14, QStringLiteral("D-pad Right")}, {15, QStringLiteral("Hat 2 Up")}}
+                              << QList<int>{};
+}
+
+void JoystickTest::_gamepadButtonLabelsTest()
+{
+    QFETCH(const QString, type);
+    QFETCH(const int, buttonCount);
+    QFETCH(const ButtonLabels, labels);
+    QFETCH(const QList<int>, hiddenButtons);
+
+    _mockJoystick.reset(MockJoystick::create(QStringLiteral("Labels %1").arg(type), 6, buttonCount, 2));
+    QVERIFY(_mockJoystick);
+    const QString mapping =
+        QStringLiteral(
+            "%1,Labels %2,type:%2,a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,start:b6,leftstick:b7,rightstick:b8,"
+            "leftshoulder:b9,rightshoulder:b10,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,")
+            .arg(_mockJoystick->guid(), type);
+    QVERIFY(_mockJoystick->setMapping(mapping));
+
+    // Never opened: the UI asks for names before polling starts
+    JoystickSDL* const js = _discover(_mockJoystick->instanceId());
+    QVERIFY(js);
+    for (auto it = labels.cbegin(); it != labels.cend(); ++it) {
+        QCOMPARE(js->buttonLabelForType(it.key()), it.value());
+    }
+    for (int button = 0; button < js->buttonCount(); button++) {
+        QVERIFY2(js->hasButton(button) != hiddenButtons.contains(button), qPrintable(QString::number(button)));
+    }
+
+    // A hidden button can't be picked, but one assigned earlier stays listed
+    if (!hiddenButtons.isEmpty()) {
+        js->setButtonAction(hiddenButtons.last(), QStringLiteral("Arm"));
+    }
+    QString error;
+    const auto editor = createButtonAssignmentEditor(js, error);
+    QVERIFY2(editor, qPrintable(error));
+    QCOMPARE(findButtonEditorItems(editor.get(), kAssignmentRow).count(), hiddenButtons.isEmpty() ? 0 : 1);
+    QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
+    QVERIFY(newButtonCombo);
+    QCOMPARE(newButtonCombo->property("count").toInt(), js->buttonCount() - hiddenButtons.count());
+}
+
+void JoystickTest::_rawJoystickButtonLabelsTest()
+{
+    const QString name = QStringLiteral("Raw Labels");
+    _seedRawJoystickSetting(name, true);
+    JoystickSDL* const js = _createDiscovered(name, 4, 8, 1);
+    QVERIFY(js);
+    QCOMPARE(js->buttonLabelForType(0), QStringLiteral("Button 0"));
+    QCOMPARE(js->buttonLabelForType(8), QStringLiteral("Hat 1 Up"));
+    QVERIFY(js->hasButton(8));
 }
 
 void JoystickTest::_buttonAssignmentEditorFollowsJoystickChangeTest()
@@ -718,9 +845,9 @@ void JoystickTest::_buttonAssignmentEditorFollowsJoystickChangeTest()
     const QList<QQuickItem*> rows = findButtonEditorItems(editor.get(), kAssignmentRow);
     QCOMPARE(rows.count(), 1);
     QCOMPARE(rows[0]->property("buttonIndex").toInt(), 2);
-    QQuickItem* const actionCombo = findButtonEditorItem(rows[0], kActionCombo);
-    QVERIFY(actionCombo);
-    QCOMPARE(actionCombo->property("currentText").toString(), QStringLiteral("Trigger Camera"));
+    QQuickItem* const actionButton = findButtonEditorItem(rows[0], kActionButton);
+    QVERIFY(actionButton);
+    QCOMPARE(actionButton->property("text").toString(), QStringLiteral("Trigger Camera"));
     QQuickItem* const newButtonCombo = findButtonEditorItem(editor.get(), kNewButtonCombo);
     QVERIFY(newButtonCombo);
     QCOMPARE(newButtonCombo->property("count").toInt(), smallJs->buttonCount() - 1);
@@ -781,6 +908,35 @@ void JoystickTest::_buttonActionUnknownActionPreservedTest()
     QCOMPARE(storedAction(), vehicleOnlyAction);
     js->_saveFromCalibrationDataIntoSettings();
     QCOMPARE(storedAction(), vehicleOnlyAction);
+}
+
+void JoystickTest::_renamedButtonActionConvertedTest_data()
+{
+    QTest::addColumn<QString>("oldName");
+    QTest::addColumn<QString>("newName");
+
+    QTest::newRow("Center") << QStringLiteral("Gimbal Center") << QStringLiteral("Gimbal Look Forward");
+    QTest::newRow("Yaw Lock") << QStringLiteral("Gimbal Yaw Lock") << QStringLiteral("Gimbal Hold Heading");
+    QTest::newRow("Yaw Follow") << QStringLiteral("Gimbal Yaw Follow") << QStringLiteral("Gimbal Follow Vehicle");
+}
+
+// An assignment saved under an action's old name must still reach the renamed action, not linger as an unknown one
+void JoystickTest::_renamedButtonActionConvertedTest()
+{
+    QFETCH(const QString, oldName);
+    QFETCH(const QString, newName);
+
+    const QString joystickName = QStringLiteral("Renamed Action Test");
+    _seedButtonActionSetting(joystickName, 1, oldName);
+
+    JoystickSDL* const js = _createDiscovered(joystickName, 4, 8, 0);
+    QVERIFY(js);
+    QCOMPARE(js->getButtonAction(1), newName);
+    QCOMPARE(js->assignableActionTitles().count(newName), 1);
+    QVERIFY(!js->assignableActionTitles().contains(oldName));
+
+    QSettings settings;
+    QCOMPARE(settings.value(QStringLiteral("JoystickSettingsV2/%1/JoystickButtonActionSettingsArray/1/actionName").arg(joystickName)).toString(), newName);
 }
 
 //-----------------------------------------------------------------------------

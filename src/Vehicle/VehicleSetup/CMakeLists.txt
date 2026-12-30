@@ -44,6 +44,7 @@ qt_add_qml_module(
         FirmwareInstallStep.qml
         FirmwareReviewStep.qml
         FirmwareUpgrade.qml
+        JoystickActionDialog.qml
         JoystickComponent.qml
         JoystickComponentButtons.qml
         JoystickComponentButtonMonitor.qml
