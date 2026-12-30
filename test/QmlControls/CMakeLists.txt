@@ -10,6 +10,7 @@ add_qgc_test_suites(
     QGCCheckBoxSliderTest
     QGCComboBoxTest
     QGCFileDialogControllerTest
+    QGroundControlQmlGlobalTest
     QmlUnitsConversionTest
     RCToParamDialogControllerTest
     ScreenToolsControllerTest

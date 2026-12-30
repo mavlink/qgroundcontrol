@@ -36,16 +36,12 @@ qgc_add_module(
         QGCGeoBoundingCube.h
         QGCImageProvider.cc
         QGCImageProvider.h
-        QGCMapCircle.cc
-        QGCMapCircle.h
         QGCMapPalette.cc
         QGCMapPalette.h
         QGCMapPolygon.cc
         QGCMapPolygon.h
         QGCMapPolyline.cc
         QGCMapPolyline.h
-        QGCQGeoCoordinate.cc
-        QGCQGeoCoordinate.h
         QGroundControlQmlGlobal.cc
         QGroundControlQmlGlobal.h
         QmlUnitsConversion.cc
@@ -56,8 +52,6 @@ qgc_add_module(
         RCToParamDialogController.h
         ScreenToolsController.cc
         ScreenToolsController.h
-        TerrainProfile.cc
-        TerrainProfile.h
         ToolStripAction.cc
         ToolStripAction.h
         ToolStripActionList.cc

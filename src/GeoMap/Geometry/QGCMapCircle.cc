@@ -1,7 +1,6 @@
 #include "QGCMapCircle.h"
 
 #include "JsonParsing.h"
-#include "ParameterManager.h"
 
 QGCMapCircle::QGCMapCircle(QObject* parent)
     : QObject(parent)
@@ -13,11 +12,15 @@ QGCMapCircle::QGCMapCircle(QObject* parent)
     _init();
 }
 
+QGCMapCircle::QGCMapCircle(const QGeoCoordinate& center, double radius, QObject* parent)
+    : QGCMapCircle(center, radius, false, true, parent)
+{}
+
 QGCMapCircle::QGCMapCircle(const QGeoCoordinate& center, double radius, bool showRotation, bool clockwiseRotation, QObject* parent)
     : QObject(parent)
     , _dirty(false)
     , _center(center)
-    , _radius(ParameterManager::defaultComponentId, _radiusFactName, FactMetaData::valueTypeDouble)
+    , _radius(Fact::defaultComponentId, _radiusFactName, FactMetaData::valueTypeDouble)
     , _interactive(false)
     , _showRotation(showRotation)
     , _clockwiseRotation(clockwiseRotation)
@@ -30,7 +33,7 @@ QGCMapCircle::QGCMapCircle(const QGCMapCircle& other, QObject* parent)
     : QObject(parent)
     , _dirty(false)
     , _center(other._center)
-    , _radius(ParameterManager::defaultComponentId, _radiusFactName, FactMetaData::valueTypeDouble)
+    , _radius(Fact::defaultComponentId, _radiusFactName, FactMetaData::valueTypeDouble)
     , _interactive(false)
     , _showRotation(other._showRotation)
     , _clockwiseRotation(other._clockwiseRotation)

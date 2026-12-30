@@ -77,6 +77,8 @@ qgc_add_module(
         SurveyPlanCreator.h
         TakeoffMissionItem.cc
         TakeoffMissionItem.h
+        TerrainProfile.cc
+        TerrainProfile.h
         TransectStyleComplexItem.cc
         TransectStyleComplexItem.h
         VisualMissionItem.cc

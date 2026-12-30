@@ -42,6 +42,7 @@
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
+#include "MissionCommandTree.h"
 #include "MissionPlanningDefaults.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
@@ -59,6 +60,7 @@
 #include "QGCNetworkHelper.h"
 #include "QGCPalette.h"
 #include "QGCVersionCheck.h"
+#include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
 #include "ScreenToolsController.h"
 #include "SettingsGroup.h"
@@ -120,6 +122,15 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
         .complexMissionItemNames = MissionPlanningDefaults::complexMissionItemNames,
         .planCreators = MissionPlanningDefaults::planCreators,
         .createComplexMissionItem = MissionPlanningDefaults::createComplexMissionItem,
+    });
+    QGroundControlQmlGlobal::setApplicationServices({
+        .missionCommandTree = MissionCommandTree::instance,
+        .videoManager = VideoManager::instance,
+        .newStableVersion = [] { return QGCVersionCheck::instance()->newStableVersion(); },
+        .connectVersionCheck =
+            [](QGroundControlQmlGlobal* global) {
+                (void) QObject::connect(QGCVersionCheck::instance(), &QGCVersionCheck::newStableVersionChanged, global, &QGroundControlQmlGlobal::newStableVersionChanged);
+            },
     });
     SettingsGroup::setVisibilityProvider([](const QString& name) { return QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name); });
     FactMetaData::setSettingsProvider({
@@ -303,6 +314,7 @@ QGCApplication::~QGCApplication()
 {
     SettingsGroup::setVisibilityProvider(nullptr);
     FactMetaData::setSettingsProvider({});
+    QGroundControlQmlGlobal::setApplicationServices({});
     QGCCorePlugin::setApplicationServices({});
     QGC::clearAppMessageHandler();
     _instance = nullptr;

@@ -7,6 +7,7 @@ folders = [
     "LogManager",
     "ADSB",
     "FactSystem",
+    "GeoMap/Geometry",
     "GPS/Core",
     "GPS/NTRIP/HTTP",
     "Settings",
@@ -63,8 +64,6 @@ folders = [
     "MissionManager/MissionManager.h",
     "MissionManager/PlanMasterController.h",
     "MissionManager/RallyPointManager.h",
-    "QmlControls/QGCMapCircle.h",
-    "QmlControls/QGCQGeoCoordinate.h",
 ]
 "Vehicle/VehicleReadiness.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/VehicleSetup/FirmwareImage.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "FirmwarePlugin/FirmwarePluginManager.h"]
@@ -86,12 +85,6 @@ folders = [
     "QGCVersionCheck.h",
 ]
 "FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" = ["AutoPilotPlugins/PX4/PX4AutoPilotPlugin.h"]
-"QmlControls/QGroundControlQmlGlobal.cc" = [
-    "MissionManager/MissionCommandTree.h",
-    "QGCVersionCheck.h",
-    "VideoManager/VideoManager.h",
-]
-"QmlControls/TerrainProfile.cc" = ["MissionManager/ComplexMissionItem.h", "MissionManager/MissionController.h"]
 "Joystick/Joystick.cc" = ["Gimbal/GimbalController.h"]
 "Camera/SimulatedCameraControl.cc" = ["VideoManager/VideoManager.h"]
 "Camera/VehicleCameraControl.cc" = ["MissionManager/MissionCommandTree.h", "VideoManager/VideoManager.h"]

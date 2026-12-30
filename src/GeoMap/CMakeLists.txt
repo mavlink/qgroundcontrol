@@ -140,4 +140,5 @@ target_link_libraries(
 
 target_include_directories(GeoMapModule PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_subdirectory(Geometry)
 add_subdirectory(Osm)

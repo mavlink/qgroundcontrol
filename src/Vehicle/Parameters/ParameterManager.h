@@ -129,7 +129,7 @@ public:
 
     Vehicle* vehicle();
 
-    static constexpr int defaultComponentId = -1;
+    static constexpr int defaultComponentId = Fact::defaultComponentId;
 
     // These are public for creating unit tests
     static constexpr int kParamSetRetryCount = 2;              ///< Number of retries for PARAM_SET

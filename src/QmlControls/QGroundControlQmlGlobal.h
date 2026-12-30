@@ -48,6 +48,15 @@ public:
     explicit QGroundControlQmlGlobal(QObject* parent = nullptr);
     ~QGroundControlQmlGlobal();
 
+    struct ApplicationServices
+    {
+        MissionCommandTree* (*missionCommandTree)() = nullptr;
+        VideoManager* (*videoManager)() = nullptr;
+        QString (*newStableVersion)() = nullptr;
+        void (*connectVersionCheck)(QGroundControlQmlGlobal*) = nullptr;
+    };
+    static void setApplicationServices(const ApplicationServices& services);
+
     enum AltitudeFrame
     {
         AltitudeFrameMixed,             // Used by global altitude frame for mission planning

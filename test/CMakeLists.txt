@@ -161,6 +161,13 @@ qgc_add_library_consumer(
     TIMEOUT 30
 )
 
+qgc_add_library_consumer(
+    QGCMapGeometry
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCMapGeometryConsumer.cc"
+    LABELS Unit MapGeometry
+    TIMEOUT 30
+)
+
 foreach(target IN ITEMS QGCMapTiles QGCTerrain)
     qgc_add_library_consumer(
         ${target}
