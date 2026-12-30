@@ -77,7 +77,13 @@ void GPSSourceHealth::_schedulePositionExpiry()
     if (remaining == std::chrono::microseconds::zero()) {
         return;
     }
-    _positionTask.schedule(remaining, [this]() { _setState(State::Stale); });
+    _positionTask.schedule(remaining, [this]() {
+        // A timer can wake before the monotonic deadline used by acceptedObservation().
+        _schedulePositionExpiry();
+        if (!_positionTask.active()) {
+            _setState(State::Stale);
+        }
+    });
 }
 
 void GPSSourceHealth::_logStateChange(State previous) const
