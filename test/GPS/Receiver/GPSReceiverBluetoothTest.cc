@@ -203,32 +203,34 @@ void GPSReceiverBluetoothTest::_savedDeviceReconnects()
     GPSReceiverBluetooth side(nullptr, bluetooth.platform());
     GPSReceiver receiver(nullptr, &scheduler, {.bluetooth = &side});
     receiver.setConfiguration(bluetoothConfiguration(true));
-    const auto attempts = [&bluetooth] { return bluetooth.records.size(); };
-    const auto asked = [&] { return QTest::qWaitFor([&] { return bluetooth.worker() && bluetooth.asked().connects == 1; }, TestTimeout::mediumMs()); };
-    const auto ended = [&](const QString& message) {
-        const bool lost = QTest::qWaitFor([&receiver] { return !receiver.hasReceiver(); }, TestTimeout::mediumMs());
-        return lost && receiver.reconnecting() && receiver.errorMessage() == message;
+    const auto waitForAttempt = [&](qsizetype attempt) {
+        QTRY_COMPARE_WITH_TIMEOUT(bluetooth.records.size(), attempt, TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(bluetooth.worker() && bluetooth.asked().connects == 1, TestTimeout::mediumMs());
+    };
+    const auto waitForRetry = [&](const QString& message) {
+        // Closing a session releases the Bluetooth device asynchronously. Let that finish before advancing the retry clock.
+        QTRY_VERIFY_WITH_TIMEOUT(!receiver.hasReceiver() && !bluetooth.worker(), TestTimeout::mediumMs());
+        QVERIFY(receiver.reconnecting());
+        QCOMPARE(receiver.errorMessage(), message);
     };
 
     // A saved device is connected at startup, as a saved address is.
     receiver.tick();
     QVERIFY(receiver.hasReceiver());
-    QVERIFY(asked());
-    QCOMPARE(attempts(), 1);
+    QVERIFY_NO_FAILURE(waitForAttempt(1));
 
     // A device that cannot be opened is tried again after a delay.
     const QString down = QStringLiteral("Host is down");
     expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
     bluetooth.worker()->refuse(down);
-    QVERIFY(ended(GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(down)));
+    QVERIFY_NO_FAILURE(waitForRetry(GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(down)));
     verifyExpectedLogMessage();
     receiver.tick();
-    QCOMPARE(attempts(), 1);
+    QCOMPARE(bluetooth.records.size(), 1);
     QVERIFY(scheduler.advanceBy(1s));
     receiver.tick();
     QVERIFY(receiver.hasReceiver());
-    QVERIFY(asked());
-    QCOMPARE(attempts(), 2);
+    QVERIFY_NO_FAILURE(waitForAttempt(2));
     bluetooth.worker()->accept();
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
 
@@ -237,13 +239,12 @@ void GPSReceiverBluetoothTest::_savedDeviceReconnects()
     expectLogMessage(kPassiveLog, QtWarningMsg, QRegularExpression(QStringLiteral("Receiver read failed")));
     expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
     bluetooth.worker()->lose(lost);
-    QVERIFY(ended(GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(lost)));
+    QVERIFY_NO_FAILURE(waitForRetry(GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(lost)));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
     QVERIFY(scheduler.advanceBy(1s));
     receiver.tick();
-    QVERIFY(asked());
-    QCOMPARE(attempts(), 3);
+    QVERIFY_NO_FAILURE(waitForAttempt(3));
     for (const auto& record : std::as_const(bluetooth.records)) {
         QCOMPARE(record->connects.load(), 1);
     }
@@ -253,7 +254,7 @@ void GPSReceiverBluetoothTest::_savedDeviceReconnects()
     QVERIFY(!receiver.reconnecting());
     QVERIFY(scheduler.advanceBy(60s));
     receiver.tick();
-    QCOMPARE(attempts(), 3);
+    QCOMPARE(bluetooth.records.size(), 3);
     receiver.shutdown();
 }
 

@@ -1,9 +1,6 @@
 #include "InitialConnectTest.h"
 
-#include <optional>
-
 #include <QtCore/QRegularExpression>
-#include <QtCore/qscopeguard.h>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -138,39 +135,21 @@ void InitialConnectTest::_unsupportedFirmwareWarnsAndConnects()
     QVERIFY(_vehicle->parameterManager()->parametersReady());
 }
 
-void InitialConnectTest::_notCompleteUntilSequenceFinishes()
-{
-    // vehicleAdded is emitted from the Vehicle creation call stack, before the queued state machine start runs.
-    std::optional<bool> completeWhenAdded;
-    const QMetaObject::Connection addedConnection = connect(
-        MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this,
-        [&completeWhenAdded](Vehicle* vehicle) { completeWhenAdded = vehicle->isInitialConnectComplete(); }, Qt::DirectConnection);
-    const auto disconnectAdded = qScopeGuard([addedConnection]() { disconnect(addedConnection); });
-
-    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
-
-    QVERIFY(completeWhenAdded.has_value());
-    QVERIFY(!completeWhenAdded.value());
-    QVERIFY(_vehicle->capabilitiesKnown());
-    QVERIFY(_vehicle->isInitialConnectComplete());
-}
-
 void InitialConnectTest::_progressTracking()
 {
     QList<float> progressValues;
-
-    QMetaObject::Connection progressConnection = connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, [&progressValues](Vehicle* vehicle) {
-        if (!vehicle) {
-            return;
-        }
-        connect(vehicle, &Vehicle::loadProgressChanged, vehicle, [&progressValues](float progress) { progressValues.append(progress); });
+    QObject observer;
+    // The queued connection sequence can finish before the new vehicle becomes active.
+    connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, &observer, [&](Vehicle* vehicle) {
+        QVERIFY(vehicle);
+        QVERIFY(!vehicle->isInitialConnectComplete());
+        connect(vehicle, &Vehicle::loadProgressChanged, &observer, [&progressValues](float progress) { progressValues.append(progress); });
     });
 
     QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
 
-    disconnect(progressConnection);
-
     QVERIFY(_vehicle);
+    QVERIFY(_vehicle->capabilitiesKnown());
     QVERIFY(_vehicle->isInitialConnectComplete());
     QVERIFY2(!progressValues.isEmpty(), "No progress updates were emitted");
 
