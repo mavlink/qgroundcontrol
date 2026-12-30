@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 
 #include "AppMessages.h"

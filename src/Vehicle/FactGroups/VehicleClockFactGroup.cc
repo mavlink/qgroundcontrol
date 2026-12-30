@@ -1,5 +1,11 @@
 #include "VehicleClockFactGroup.h"
 
+#include <limits>
+
+#include <QtCore/QDateTime>
+#include <QtCore/QLocale>
+#include <QtCore/QTime>
+
 #include "QGCFormat.h"
 
 VehicleClockFactGroup::VehicleClockFactGroup(QObject* parent)

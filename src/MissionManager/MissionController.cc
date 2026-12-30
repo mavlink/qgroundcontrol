@@ -1,5 +1,6 @@
 #include "MissionController.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtMath>

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QEasingCurve>
 #include <QtCore/QFile>

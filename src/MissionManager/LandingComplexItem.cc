@@ -1,5 +1,6 @@
 #include "LandingComplexItem.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QMetaMethod>
 
 #include "AppMessages.h"

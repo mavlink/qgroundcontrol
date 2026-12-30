@@ -1,5 +1,7 @@
 #include "QGCMapPolyline.h"
 
+#include <QtCore/QTimer>
+
 #include "AppMessages.h"
 #include "Geodesy.h"
 #include "JsonParsing.h"
