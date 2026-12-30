@@ -6,6 +6,7 @@
 #include "AppMessages.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
+#include "MAVLinkSigningKeys.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SigningController.h"
@@ -112,7 +113,7 @@ bool LinkInterface::_allocateMavlinkChannel()
 
     mavlink_set_proto_version(_mavlinkChannel, MAVLINK_VERSION);  // We only support v2 protcol
 
-    _signingController = std::make_unique<SigningController>(static_cast<mavlink_channel_t>(_mavlinkChannel));
+    _signingController = std::make_unique<SigningController>(static_cast<mavlink_channel_t>(_mavlinkChannel), *MAVLinkSigningKeys::instance());
     _signingController->clearSigning();
 
     qCDebug(LinkInterfaceLog) << "SigningController created for channel" << _mavlinkChannel << (isSecureConnection() ? "(secure)" : "(will auto-detect)");

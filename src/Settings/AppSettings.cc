@@ -18,6 +18,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QPointer>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 
@@ -87,14 +88,13 @@ static QString androidAppSpecificSaveRoot()
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 }
 
-void AppSettings::updateAndroidSavePath()
+void AppSettings::_updateAndroidSavePath()
 {
     QString rootPath;
 
     if (!androidDontSaveToSDCard()->rawValue().toBool()) {
         // Without the storage permission this returns empty and launches the system permission UI. The result
-        // comes back through AndroidInterface, which calls here again on a grant and turns the setting off on a
-        // denial.
+        // comes back through _onAndroidStoragePermission().
         rootPath = AndroidInterface::getSDCardPath();
         qCDebug(AppSettingsLog) << "AndroidInterface::getSDCardPath()" << rootPath;
         if (rootPath.isEmpty() || !QDir(rootPath).exists()) {
@@ -128,6 +128,17 @@ void AppSettings::updateAndroidSavePath()
     }
 
     savePath()->setRawValue(QDir(rootPath).filePath(QCoreApplication::applicationName()));
+}
+
+void AppSettings::_onAndroidStoragePermission(bool granted)
+{
+    if (granted) {
+        // Before Android 11 the grant also opens the shared Documents folder, whatever the SD card setting
+        _updateAndroidSavePath();
+    } else if (!androidDontSaveToSDCard()->rawValue().toBool()) {
+        qCWarning(AppSettingsLog) << "Storage permission request denied; disabling save to SD card";
+        androidDontSaveToSDCard()->setRawValue(true);
+    }
 }
 #endif
 
@@ -177,7 +188,12 @@ DECLARE_SETTINGGROUP(App, "")
 
     if (!userHasModifiedSavePath) {
 #if defined(Q_OS_ANDROID)
-        updateAndroidSavePath();
+        AndroidInterface::setStoragePermissionHandler([settings = QPointer(this)](bool granted) {
+            if (settings) {
+                settings->_onAndroidStoragePermission(granted);
+            }
+        });
+        _updateAndroidSavePath();
         savePathFact->setUserVisible(false);
 #elif defined(Q_OS_IOS)
         // This will expose the directories directly to the File iOs app
@@ -195,7 +211,7 @@ DECLARE_SETTINGGROUP(App, "")
     connect(savePathFact, &Fact::rawValueChanged, this, &AppSettings::savePathsChanged);
 
 #ifdef Q_OS_ANDROID
-    connect(androidDontSaveToSDCard(), &Fact::rawValueChanged, this, &AppSettings::updateAndroidSavePath);
+    connect(androidDontSaveToSDCard(), &Fact::rawValueChanged, this, &AppSettings::_updateAndroidSavePath);
 #endif
 
     _checkSavePathDirectories();

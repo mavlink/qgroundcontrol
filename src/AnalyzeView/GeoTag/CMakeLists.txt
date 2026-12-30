@@ -8,8 +8,6 @@ target_sources(
     PRIVATE
         DataFlashParser.cc
         DataFlashParser.h
-        ExifParser.cc
-        ExifParser.h
         GeoTagController.cc
         GeoTagController.h
         GeoTagData.h

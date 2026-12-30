@@ -18,8 +18,12 @@ target_sources(
         InitialConnectStateMachine.h
         MavCommandQueue.cc
         MavCommandQueue.h
+        MAVLinkEventManager.cc
+        MAVLinkEventManager.h
         MAVLinkLogManager.cc
         MAVLinkLogManager.h
+        MAVLinkSigningKeys.cc
+        MAVLinkSigningKeys.h
         MessageIntervalManager.cc
         MessageIntervalManager.h
         MultiVehicleManager.cc

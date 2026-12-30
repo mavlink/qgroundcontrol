@@ -15,6 +15,8 @@
 #include "SigningFailure.h"
 #include "SigningStatus.h"
 
+class SigningKeyStore;
+
 /// \brief Owns MAVLink signing state and the deferred-confirmation state machine for one LinkInterface.
 ///
 class SigningController : public QObject
@@ -28,7 +30,8 @@ public:
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
     // clang-format on
 
-    explicit SigningController(mavlink_channel_t channel, QObject* parent = nullptr);
+    /// `keys` must outlive this controller.
+    explicit SigningController(mavlink_channel_t channel, SigningKeyStore& keys, QObject* parent = nullptr);
     ~SigningController() override;
 
     State state() const;
@@ -116,6 +119,7 @@ private:
 
     SigningChannel _channel;
     mavlink_channel_t _mavlinkChannel;
+    SigningKeyStore& _keys;
     /// Guards _op/_badSigBurst/_autoDetectGuard against the link-RX thread vs main-thread race; recursive
     /// because Qt::AutoConnection slots fired from the same thread may call state() and re-enter.
     mutable QRecursiveMutex _fsmMutex;

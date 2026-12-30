@@ -36,12 +36,8 @@ void reportSaved(const QString& file)
 /// Adds @p exif to the JPEG in @p jpeg.
 bool addExif(QByteArray& jpeg, const VideoScreenshot::Exif& exif)
 {
-    if (exif.position.isValid()) {
-        GeoTagData geoTag;
-        geoTag.coordinate = exif.position;
-        if (!ExifParser::write(jpeg, geoTag)) {
-            return false;
-        }
+    if (exif.position.isValid() && !ExifParser::write(jpeg, exif.position)) {
+        return false;
     }
     if (exif.taken.isValid()) {
         ExifData* data = ExifUtility::loadFromBuffer(jpeg);

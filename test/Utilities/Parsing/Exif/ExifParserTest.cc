@@ -1,11 +1,12 @@
 #include "ExifParserTest.h"
 
+#include <QtCore/QDateTime>
 #include <QtCore/QRegularExpression>
+#include <QtPositioning/QGeoCoordinate>
 
 #include "ExifParser.h"
 #include "ExifUtility.h"
 #include "FileFixtures.h"
-#include "GeoTagData.h"
 
 void ExifParserTest::_readTimeTest()
 {
@@ -26,7 +27,7 @@ void ExifParserTest::_readTimeTest()
 void ExifParserTest::_readTimeEmptyBufferTest()
 {
     const QByteArray emptyBuffer;
-    expectLogMessage("AnalyzeView.ExifParser", QtWarningMsg, QRegularExpression("DateTimeDigitized tag not found"));
+    expectLogMessage("Utilities.ExifParser", QtWarningMsg, QRegularExpression("DateTimeDigitized tag not found"));
     const QDateTime result = ExifParser::readTime(emptyBuffer);
     verifyExpectedLogMessage();
     QVERIFY(!result.isValid());
@@ -35,7 +36,7 @@ void ExifParserTest::_readTimeEmptyBufferTest()
 void ExifParserTest::_readTimeInvalidJpegTest()
 {
     const QByteArray invalidData("This is not a JPEG file");
-    expectLogMessage("AnalyzeView.ExifParser", QtWarningMsg, QRegularExpression("DateTimeDigitized tag not found"));
+    expectLogMessage("Utilities.ExifParser", QtWarningMsg, QRegularExpression("DateTimeDigitized tag not found"));
     const QDateTime result = ExifParser::readTime(invalidData);
     verifyExpectedLogMessage();
     QVERIFY(!result.isValid());
@@ -46,10 +47,9 @@ void ExifParserTest::_writeTest()
     QByteArray imageBuffer = TestFixtures::readFile(QStringLiteral(":/unittest/DSCN0010.jpg"));
     QVERIFY(!imageBuffer.isEmpty());
 
-    GeoTagData data;
-    data.coordinate = QGeoCoordinate(37.225, -80.425, 618.4392);
+    const QGeoCoordinate coordinate(37.225, -80.425, 618.4392);
 
-    QVERIFY(ExifParser::write(imageBuffer, data));
+    QVERIFY(ExifParser::write(imageBuffer, coordinate));
 
     // Verify output is valid JPEG with EXIF
     QVERIFY(imageBuffer.size() > 0);
@@ -61,12 +61,11 @@ void ExifParserTest::_writeTest()
 void ExifParserTest::_writeEmptyBufferTest()
 {
     QByteArray emptyBuffer;
-    GeoTagData data;
-    data.coordinate = QGeoCoordinate(37.225, -80.425, 618.4392);
+    const QGeoCoordinate coordinate(37.225, -80.425, 618.4392);
 
     expectLogMessage("Utilities.ExifUtility", QtWarningMsg, QRegularExpression("Not a valid JPEG file"));
     // Writing to empty buffer should create new EXIF data
-    const bool result = ExifParser::write(emptyBuffer, data);
+    const bool result = ExifParser::write(emptyBuffer, coordinate);
     verifyExpectedLogMessage();
     // This may fail or succeed depending on implementation - just verify no crash
     Q_UNUSED(result);
@@ -78,10 +77,9 @@ void ExifParserTest::_writeAndReadBackTest()
     QVERIFY(!buffer.isEmpty());
 
     // Write GPS data using high-level API
-    GeoTagData geotag;
-    geotag.coordinate = QGeoCoordinate(-33.8688, 151.2093, 58.0);  // Sydney
+    const QGeoCoordinate coordinate(-33.8688, 151.2093, 58.0);  // Sydney
 
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, coordinate));
 
     // Read back using low-level API to verify
     ExifData* data = ExifUtility::loadFromBuffer(buffer);
@@ -131,10 +129,9 @@ void ExifParserTest::_writeAndReadBackTest()
     constexpr double coordTolerance = 0.001;
     constexpr double altTolerance = 0.1;
 
-    QVERIFY2(qAbs(latitude - geotag.coordinate.latitude()) < coordTolerance, qPrintable(QString("Latitude: expected %1, got %2").arg(geotag.coordinate.latitude()).arg(latitude)));
-    QVERIFY2(
-        qAbs(longitude - geotag.coordinate.longitude()) < coordTolerance, qPrintable(QString("Longitude: expected %1, got %2").arg(geotag.coordinate.longitude()).arg(longitude)));
-    QVERIFY2(qAbs(altitude - geotag.coordinate.altitude()) < altTolerance, qPrintable(QString("Altitude: expected %1, got %2").arg(geotag.coordinate.altitude()).arg(altitude)));
+    QVERIFY2(qAbs(latitude - coordinate.latitude()) < coordTolerance, qPrintable(QString("Latitude: expected %1, got %2").arg(coordinate.latitude()).arg(latitude)));
+    QVERIFY2(qAbs(longitude - coordinate.longitude()) < coordTolerance, qPrintable(QString("Longitude: expected %1, got %2").arg(coordinate.longitude()).arg(longitude)));
+    QVERIFY2(qAbs(altitude - coordinate.altitude()) < altTolerance, qPrintable(QString("Altitude: expected %1, got %2").arg(coordinate.altitude()).arg(altitude)));
 }
 
 void ExifParserTest::_writeNegativeCoordinatesTest()
@@ -143,10 +140,9 @@ void ExifParserTest::_writeNegativeCoordinatesTest()
     QVERIFY(!buffer.isEmpty());
 
     // Test negative latitude (Southern hemisphere) and longitude (Western hemisphere)
-    GeoTagData geotag;
-    geotag.coordinate = QGeoCoordinate(-45.0312, -123.4567, 100.0);  // New Zealand / Pacific
+    const QGeoCoordinate coordinate(-45.0312, -123.4567, 100.0);  // New Zealand / Pacific
 
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, coordinate));
 
     // Verify using low-level API
     ExifData* data = ExifUtility::loadFromBuffer(buffer);
@@ -173,10 +169,9 @@ void ExifParserTest::_writeNegativeAltitudeTest()
     QVERIFY(!buffer.isEmpty());
 
     // Test negative altitude (below sea level)
-    GeoTagData geotag;
-    geotag.coordinate = QGeoCoordinate(31.5, 35.5, -400.0);  // Dead Sea area
+    const QGeoCoordinate coordinate(31.5, 35.5, -400.0);  // Dead Sea area
 
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, coordinate));
 
     // Verify using low-level API
     ExifData* data = ExifUtility::loadFromBuffer(buffer);
@@ -197,13 +192,10 @@ void ExifParserTest::_writeWithoutAltitudeDropsOldAltitudeTest()
     QByteArray buffer = TestFixtures::readFile(QStringLiteral(":/unittest/DSCN0010.jpg"));
     QVERIFY(!buffer.isEmpty());
 
-    GeoTagData geotag;
-    geotag.coordinate = QGeoCoordinate(31.5, 35.5, -400.0);
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, QGeoCoordinate(31.5, 35.5, -400.0)));
 
     // A position without an altitude leaves none behind, not the earlier position's.
-    geotag.coordinate = QGeoCoordinate(47.3977, 8.5456);
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, QGeoCoordinate(47.3977, 8.5456)));
 
     ExifData* data = ExifUtility::loadFromBuffer(buffer);
     QVERIFY(data != nullptr);
@@ -225,10 +217,9 @@ void ExifParserTest::_writePreservesExistingDataTest()
     QVERIFY(originalTime.isValid());
 
     // Write GPS data
-    GeoTagData geotag;
-    geotag.coordinate = QGeoCoordinate(40.7128, -74.0060, 10.0);  // New York
+    const QGeoCoordinate coordinate(40.7128, -74.0060, 10.0);  // New York
 
-    QVERIFY(ExifParser::write(buffer, geotag));
+    QVERIFY(ExifParser::write(buffer, coordinate));
 
     // Verify original timestamp is preserved
     const QDateTime timeAfterWrite = ExifParser::readTime(buffer);

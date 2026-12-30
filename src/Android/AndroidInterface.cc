@@ -1,5 +1,7 @@
 #include "AndroidInterface.h"
 
+#include <utility>
+
 #include <QAndroidScreen.h>
 #include <QtAndroidHelpers/QAndroidPartialWakeLocker.h>
 #include <QtAndroidHelpers/QAndroidWiFiLocker.h>
@@ -10,10 +12,7 @@
 #include <QtCore/QSharedPointer>
 #include <QtCore/private/qandroidextras_p.h>
 
-#include "AppSettings.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(AndroidInterfaceLog, "Android.AndroidInterface")
 // What the Java side of the USB serial ports logs, so that it is switched on with the other serial categories.
@@ -40,35 +39,30 @@ static void jniLogWarning(JNIEnv*, jobject, jstring message)
     qCWarning(javaLogCategory(text)).noquote() << text;
 }
 
+/// Used on the main thread only.
+static std::function<void(bool granted)> storagePermissionHandler;
+
 static void jniStoragePermissionsResult(JNIEnv*, jobject, jboolean granted)
 {
-    if (!qgcApp()) {
+    QCoreApplication* const app = QCoreApplication::instance();
+    if (!app) {
         return;
     }
 
     const bool storageGranted = granted;
     (void) QMetaObject::invokeMethod(
-        qgcApp(),
+        app,
         [storageGranted]() {
-            SettingsManager* const settingsManager = SettingsManager::instance();
-            if (!settingsManager) {
-                return;
-            }
-
-            AppSettings* const appSettings = settingsManager->appSettings();
-            if (!appSettings) {
-                return;
-            }
-
-            if (storageGranted) {
-                // Before Android 11 the grant also opens the shared Documents folder, whatever the SD card setting
-                appSettings->updateAndroidSavePath();
-            } else if (!appSettings->androidDontSaveToSDCard()->rawValue().toBool()) {
-                qCWarning(AndroidInterfaceLog) << "Storage permission request denied; disabling save to SD card";
-                appSettings->androidDontSaveToSDCard()->setRawValue(true);
+            if (storagePermissionHandler) {
+                storagePermissionHandler(storageGranted);
             }
         },
         Qt::QueuedConnection);
+}
+
+void setStoragePermissionHandler(std::function<void(bool granted)> handler)
+{
+    storagePermissionHandler = std::move(handler);
 }
 
 void setNativeMethods()

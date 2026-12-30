@@ -11,9 +11,9 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkSigning.h"
+#include "SigningKeyStore.h"
 
 class QmlObjectListModel;
-class SigningController;
 class Vehicle;
 
 /// \brief A single named signing key entry.
@@ -48,7 +48,7 @@ private:
 
 /// \brief Bag of named MAVLink signing keys; correct key per vehicle is auto-detected from incoming signed packets.
 ///
-class MAVLinkSigningKeys : public QObject
+class MAVLinkSigningKeys : public QObject, public SigningKeyStore
 {
     Q_OBJECT
     QML_ANONYMOUS
@@ -97,11 +97,8 @@ public:
     /// Key bytes for the key with the given name, or nullopt if not found.
     std::optional<MAVLinkSigning::SigningKey> keyBytesByName(const QString& name) const;
 
-    /// Last persisted signing timestamp for `name`, or 0 if unknown / no entry.
-    uint64_t lastTimestamp(const QString& name) const;
-
-    /// Update in-memory + persisted last-timestamp for `name`. Monotonic — older values are dropped.
-    void recordTimestamp(const QString& name, uint64_t ts);
+    uint64_t lastTimestamp(const QString& name) const override;
+    void recordTimestamp(const QString& name, uint64_t ts) override;
 
     /// Batch update with single QSettings + sync; per-entry monotonic guard still applies.
     void recordTimestamps(const QHash<QString, uint64_t>& batch);
@@ -109,8 +106,7 @@ public:
     /// Walk every signing channel and persist its current timestamp under the active key's name.
     void flushAllTimestamps();
 
-    /// Try every stored key against `message`'s signature; on match, configures `channel` and returns the key name.
-    QString tryDetectKey(SigningController* controller, const mavlink_message_t& message);
+    QString tryDetectKey(SigningController* controller, const mavlink_message_t& message) override;
 
     QmlObjectListModel* keys() const { return _keys; }
 
