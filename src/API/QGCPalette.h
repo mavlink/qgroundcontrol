@@ -3,7 +3,6 @@
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtGui/QColor>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #define DECLARE_QGC_COLOR(name, lightDisabled, lightEnabled, darkDisabled, darkEnabled)                                              \
     {                                                                                                                                \
@@ -81,7 +80,6 @@
 class QGCPalette : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
 
 public:
     enum ColorGroup

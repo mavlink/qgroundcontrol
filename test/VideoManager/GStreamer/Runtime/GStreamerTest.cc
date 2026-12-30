@@ -14,6 +14,7 @@
 #include "GStreamerTestHelpers.h"
 #include "GStreamerVideoBackend.h"
 #include "GstVideoReceiver.h"
+#include "QGCCorePlugin.h"
 #include "QtMultimediaVideoReceiver.h"
 #include "SettingsManager.h"
 #include "VideoBackend.h"
@@ -186,13 +187,20 @@ void GStreamerTest::_testVideoBackendForwards()
     QVERIFY(!capabilities.gpuVideoPath);
 #endif
 
-    const std::unique_ptr<VideoReceiver> receiver(backend.createReceiver(nullptr));
-    QVERIFY(qobject_cast<GstVideoReceiver*>(receiver.get()));
     {
+        // Exercise the installed default even when a custom plugin overrides the choice of receiver.
+        QGCCorePlugin* const plugin = QGCCorePlugin::instance();
+        Fact* const choice = SettingsManager::instance()->videoSettings()->videoBackend();
         VideoTestHelpers::FactRestorer restorer;
-        restorer.set(SettingsManager::instance()->videoSettings()->videoBackend(), VideoSettings::VideoBackendQtMultimedia);
-        const std::unique_ptr<VideoReceiver> chosen(backend.createReceiver(nullptr));
-        QVERIFY(qobject_cast<QtMultimediaVideoReceiver*>(chosen.get()));
+        restorer.set(choice, VideoSettings::VideoBackendGStreamer);
+        const std::unique_ptr<VideoReceiver> receiver(plugin->QGCCorePlugin::createVideoReceiver(nullptr));
+        QVERIFY(qobject_cast<GstVideoReceiver*>(receiver.get()));
+
+        restorer.set(choice, VideoSettings::VideoBackendQtMultimedia);
+        QObject owner;
+        VideoReceiver* const chosen = plugin->QGCCorePlugin::createVideoReceiver(&owner);
+        QVERIFY(qobject_cast<QtMultimediaVideoReceiver*>(chosen));
+        QCOMPARE(chosen->parent(), &owner);
     }
     QCOMPARE(backend.availableDecoderFamilies(), GStreamer::availableDecoderFamilies());
 

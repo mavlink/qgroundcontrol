@@ -44,6 +44,8 @@ qgc_add_module(
         MissionItem.h
         MissionManager.cc
         MissionManager.h
+        MissionPlanningDefaults.cc
+        MissionPlanningDefaults.h
         MissionSettingsItem.cc
         MissionSettingsItem.h
         PlanCreator.cc

@@ -44,8 +44,6 @@ qgc_add_module(
         QGCMapPolygon.h
         QGCMapPolyline.cc
         QGCMapPolyline.h
-        QGCPalette.cc
-        QGCPalette.h
         QGCQGeoCoordinate.cc
         QGCQGeoCoordinate.h
         QGroundControlQmlGlobal.cc

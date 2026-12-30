@@ -148,6 +148,13 @@ qgc_add_library_consumer(
 )
 
 qgc_add_library_consumer(
+    QGCPluginAPI
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCPluginAPIConsumer.cc"
+    LABELS Unit API
+    TIMEOUT 30
+)
+
+qgc_add_library_consumer(
     QGCGPS
     SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCGPSConsumer.cc"
     LABELS Unit GPS

@@ -33,27 +33,6 @@ folders = [
 # Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
 # add any.
 [exceptions]
-"API/QGCCorePlugin.cc" = [
-    "FirmwarePlugin/FirmwarePluginManager.h",
-    "Joystick/JoystickManager.h",
-    "MissionManager/BlankPlanCreator.h",
-    "MissionManager/ComplexMissionItem.h",
-    "MissionManager/CorridorScanComplexItem.h",
-    "MissionManager/CorridorScanPlanCreator.h",
-    "MissionManager/FixedWingLandingComplexItem.h",
-    "MissionManager/PlanMasterController.h",
-    "MissionManager/StructureScanComplexItem.h",
-    "MissionManager/StructureScanPlanCreator.h",
-    "MissionManager/SurveyComplexItem.h",
-    "MissionManager/SurveyPlanCreator.h",
-    "MissionManager/VTOLLandingComplexItem.h",
-    "QmlControls/HorizontalFactValueGrid.h",
-    "QmlControls/InstrumentValueData.h",
-    "Vehicle/Vehicle.h",
-    "VideoManager/Receiver/VideoBackend.h",
-    "VideoManager/Receiver/VideoReceiver.h",
-]
-"API/QGCCorePlugin.h" = ["QmlControls/QGCPalette.h"]
 "Vehicle/ComponentInformation/CompInfoParam.cc" = [
     "FirmwarePlugin/FirmwarePlugin.h",
     "FirmwarePlugin/ParameterMetaData.h",

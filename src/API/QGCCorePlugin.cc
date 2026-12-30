@@ -1,52 +1,29 @@
 #include "QGCCorePlugin.h"
 
-#include "AppSettings.h"
-#ifdef Q_OS_ANDROID
-#ifndef QGC_NO_SERIAL_LINK
+#include <QtCore/QApplicationStatic>
+#include <QtQml/QQmlApplicationEngine>
+#include <QtQml/QQmlContext>
+
+#if defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
 #include "AndroidSerialAccess.h"
 #endif
-#endif
-#include "BlankPlanCreator.h"
-#include "ComplexMissionItem.h"
-#include "CorridorScanComplexItem.h"
-#include "CorridorScanPlanCreator.h"
+#include "AppSettings.h"
 #include "FactMetaData.h"
-#include "FirmwarePluginManager.h"
-#include "FixedWingLandingComplexItem.h"
-#include "HorizontalFactValueGrid.h"
-#include "InstrumentValueData.h"
-#include "JoystickManager.h"
-#include "PlanMasterController.h"
 #include "QGCLoggingCategory.h"
-#include "QGCMAVLink.h"
 #include "QGCOptions.h"
 #include "QmlComponentInfo.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
-#include "StructureScanComplexItem.h"
-#include "StructureScanPlanCreator.h"
-#include "SurveyComplexItem.h"
-#include "SurveyPlanCreator.h"
-#include "VTOLLandingComplexItem.h"
-#include "Vehicle.h"
-#include "VideoBackend.h"
-#include "VideoReceiver.h"
-
-#ifdef QGC_CUSTOM_BUILD
-#include CUSTOMHEADER
-#endif
-
-#include <QtCore/QApplicationStatic>
-#include <QtCore/QFile>
-#include <QtQml/QQmlApplicationEngine>
-#include <QtQml/QQmlContext>
-#include <QtQuick/QQuickItem>
 
 QGC_LOGGING_CATEGORY(QGCCorePluginLog, "API.QGCCorePlugin");
 
-#ifndef QGC_CUSTOM_BUILD
 Q_APPLICATION_STATIC(QGCCorePlugin, _qgcCorePluginInstance);
-#endif
+
+namespace {
+
+QGCCorePlugin::ApplicationServices applicationServices;
+
+}  // namespace
 
 QGCCorePlugin::QGCCorePlugin(QObject* parent)
     : QObject(parent)
@@ -63,11 +40,12 @@ QGCCorePlugin::~QGCCorePlugin()
 
 QGCCorePlugin* QGCCorePlugin::instance()
 {
-#ifndef QGC_CUSTOM_BUILD
-    return _qgcCorePluginInstance();
-#else
-    return CUSTOMCLASS::instance();
-#endif
+    return applicationServices.customInstance ? applicationServices.customInstance() : _qgcCorePluginInstance();
+}
+
+void QGCCorePlugin::setApplicationServices(const ApplicationServices& services)
+{
+    applicationServices = services;
 }
 
 const QVariantList& QGCCorePlugin::analyzePages()
@@ -157,7 +135,7 @@ QString QGCCorePlugin::showAdvancedUIMessage() const
 
 bool QGCCorePlugin::showInitialSetupVehiclePreferences() const
 {
-    return !FirmwarePluginManager::instance()->singleVehicleSupport();
+    return !applicationServices.showVehiclePreferences || applicationServices.showVehiclePreferences();
 }
 
 bool QGCCorePlugin::showInitialSetupMeasurementUnits() const
@@ -167,117 +145,8 @@ bool QGCCorePlugin::showInitialSetupMeasurementUnits() const
 
 void QGCCorePlugin::factValueGridCreateDefaultSettings(FactValueGrid* factValueGrid)
 {
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    FactValueGrid::FontSize defaultFontSize = FactValueGrid::DefaultFontSize;
-#else
-    FactValueGrid::FontSize defaultFontSize = FactValueGrid::MediumFontSize;
-#endif
-
-    if (factValueGrid->specificVehicleForCard()) {
-        bool includeFWValues = factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassFixedWing || factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassVTOL ||
-            factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassAirship;
-
-        factValueGrid->setFontSize(defaultFontSize);
-        factValueGrid->appendColumn();
-        factValueGrid->appendColumn();
-
-        int rowIndex = 0;
-        int colIndex = 0;
-
-        // first cell
-        QmlObjectListModel* column = factValueGrid->columns()->value<QmlObjectListModel*>(colIndex++);
-        InstrumentValueData* value = column->value<InstrumentValueData*>(rowIndex);
-        value->setFact("Vehicle", "AltitudeRelative");
-        value->setIcon("arrow-thick-up.svg");
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
-
-        // second cell
-        column = factValueGrid->columns()->value<QmlObjectListModel*>(colIndex++);
-        value = column->value<InstrumentValueData*>(rowIndex);
-        if (includeFWValues) {
-            value->setFact("Vehicle", "AirSpeed");
-            value->setText("AirSpd");
-            value->setShowUnits(true);
-        } else {
-            value->setFact("Vehicle", "GroundSpeed");
-            value->setIcon("arrow-simple-right.svg");
-            value->setText(value->fact()->shortDescription());
-            value->setShowUnits(true);
-        }
-    } else {
-        const bool includeFWValues = ((factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassFixedWing) || (factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassVTOL) ||
-                                      (factValueGrid->vehicleClass() == QGCMAVLink::VehicleClassAirship));
-
-        factValueGrid->setFontSize(defaultFontSize);
-
-        (void) factValueGrid->appendColumn();
-        (void) factValueGrid->appendColumn();
-        (void) factValueGrid->appendColumn();
-        if (includeFWValues) {
-            (void) factValueGrid->appendColumn();
-        }
-        factValueGrid->appendRow();
-
-        int rowIndex = 0;
-        QmlObjectListModel* column = factValueGrid->columns()->value<QmlObjectListModel*>(0);
-
-        InstrumentValueData* value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("AltitudeRelative"));
-        value->setIcon(QStringLiteral("arrow-thick-up.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
-
-        value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("DistanceToHome"));
-        value->setIcon(QStringLiteral("bookmark copy 3.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
-
-        rowIndex = 0;
-        column = factValueGrid->columns()->value<QmlObjectListModel*>(1);
-
-        value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("ClimbRate"));
-        value->setIcon(QStringLiteral("arrow-simple-up.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
-
-        value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("GroundSpeed"));
-        value->setIcon(QStringLiteral("arrow-simple-right.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
-
-        if (includeFWValues) {
-            rowIndex = 0;
-            column = factValueGrid->columns()->value<QmlObjectListModel*>(2);
-
-            value = column->value<InstrumentValueData*>(rowIndex++);
-            value->setFact(QStringLiteral("Vehicle"), QStringLiteral("AirSpeed"));
-            value->setText(QStringLiteral("AirSpd"));
-            value->setShowUnits(true);
-
-            value = column->value<InstrumentValueData*>(rowIndex++);
-            value->setFact(QStringLiteral("Vehicle"), QStringLiteral("ThrottlePct"));
-            value->setText(QStringLiteral("Thr"));
-            value->setShowUnits(true);
-        }
-
-        rowIndex = 0;
-        column = factValueGrid->columns()->value<QmlObjectListModel*>(includeFWValues ? 3 : 2);
-
-        value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("FlightTime"));
-        value->setIcon(QStringLiteral("timer.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(false);
-
-        value = column->value<InstrumentValueData*>(rowIndex++);
-        value->setFact(QStringLiteral("Vehicle"), QStringLiteral("FlightDistance"));
-        value->setIcon(QStringLiteral("travel-walk.svg"));
-        value->setText(value->fact()->shortDescription());
-        value->setShowUnits(true);
+    if (factValueGrid && applicationServices.createGridDefaults) {
+        applicationServices.createGridDefaults(factValueGrid);
     }
 }
 
@@ -285,7 +154,9 @@ QQmlApplicationEngine* QGCCorePlugin::createQmlApplicationEngine(QObject* parent
 {
     QQmlApplicationEngine* const qmlEngine = new QQmlApplicationEngine(parent);
     qmlEngine->addImportPath(QStringLiteral("qrc:/qml"));
-    qmlEngine->rootContext()->setContextProperty(QStringLiteral("joystickManager"), JoystickManager::instance());
+    if (applicationServices.joystickManager) {
+        qmlEngine->rootContext()->setContextProperty(QStringLiteral("joystickManager"), applicationServices.joystickManager());
+    }
     return qmlEngine;
 }
 
@@ -301,7 +172,7 @@ void QGCCorePlugin::createRootWindow(QQmlApplicationEngine* qmlEngine)
 
 VideoReceiver* QGCCorePlugin::createVideoReceiver(QObject* parent)
 {
-    return VideoBackend::instance().createReceiver(parent);
+    return applicationServices.createVideoReceiver ? applicationServices.createVideoReceiver(parent) : nullptr;
 }
 
 const QVariantList& QGCCorePlugin::toolBarIndicators()
@@ -370,47 +241,21 @@ void QGCCorePlugin::_setShowAdvancedUI(bool show)
 
 QVariantList QGCCorePlugin::complexMissionItemNames(Vehicle* vehicle)
 {
-    auto makeEntry = [](const char* canonical, const QString& translated) {
-        QVariantMap entry;
-        entry[QStringLiteral("canonicalName")] = QString(canonical);
-        entry[QStringLiteral("translatedName")] = translated;
-        return entry;
-    };
-
-    QVariantList items;
-    items.append(makeEntry(SurveyComplexItem::canonicalName, SurveyComplexItem::tr(SurveyComplexItem::canonicalName)));
-    items.append(makeEntry(CorridorScanComplexItem::canonicalName, CorridorScanComplexItem::tr(CorridorScanComplexItem::canonicalName)));
-    if (vehicle->multiRotor() || vehicle->vtol()) {
-        items.append(makeEntry(StructureScanComplexItem::canonicalName, StructureScanComplexItem::tr(StructureScanComplexItem::canonicalName)));
-    }
-    // Note: Landing pattern items are not added here — they have their own dedicated button
-    return items;
+    return applicationServices.complexMissionItemNames ? applicationServices.complexMissionItemNames(vehicle) : QVariantList{};
 }
 
 QList<PlanCreator*> QGCCorePlugin::planCreators(PlanMasterController* planMasterController)
 {
-    return {
-        new SurveyPlanCreator(planMasterController),
-        new CorridorScanPlanCreator(planMasterController),
-        new StructureScanPlanCreator(planMasterController),
-        new BlankPlanCreator(planMasterController),
-    };
+    return applicationServices.planCreators ? applicationServices.planCreators(planMasterController) : QList<PlanCreator*>{};
 }
 
 ComplexMissionItem* QGCCorePlugin::createComplexMissionItem(const QString& complexItemType, PlanMasterController* masterController, bool flyView, const QString& kmlOrShpFile)
 {
-    if (complexItemType == SurveyComplexItem::canonicalName || complexItemType == SurveyComplexItem::jsonComplexItemTypeValue) {
-        return new SurveyComplexItem(masterController, flyView, kmlOrShpFile);
-    } else if (complexItemType == CorridorScanComplexItem::canonicalName || complexItemType == CorridorScanComplexItem::jsonComplexItemTypeValue) {
-        return new CorridorScanComplexItem(masterController, flyView, kmlOrShpFile);
-    } else if (complexItemType == StructureScanComplexItem::canonicalName || complexItemType == StructureScanComplexItem::jsonComplexItemTypeValue) {
-        return new StructureScanComplexItem(masterController, flyView, kmlOrShpFile);
-    } else if (complexItemType == FixedWingLandingComplexItem::canonicalName || complexItemType == FixedWingLandingComplexItem::jsonComplexItemTypeValue) {
-        return new FixedWingLandingComplexItem(masterController, flyView);
-    } else if (complexItemType == VTOLLandingComplexItem::canonicalName || complexItemType == VTOLLandingComplexItem::jsonComplexItemTypeValue) {
-        return new VTOLLandingComplexItem(masterController, flyView);
+    if (applicationServices.createComplexMissionItem) {
+        if (auto* const item = applicationServices.createComplexMissionItem(complexItemType, masterController, flyView, kmlOrShpFile)) {
+            return item;
+        }
     }
-
     qCWarning(QGCCorePluginLog) << "QGCCorePlugin::createComplexMissionItem - Unknown complex item type:" << complexItemType;
     return nullptr;
 }

@@ -1435,6 +1435,28 @@ void PlanMasterControllerTest::_testPlanCreatorsFiltered()
     }
 }
 
+void PlanMasterControllerTest::_testDefaultMissionItemNames()
+{
+    const auto defaults = [](Vehicle* vehicle) { return QGCCorePlugin::instance()->QGCCorePlugin::complexMissionItemNames(vehicle); };
+    const QVariantList common = defaults(nullptr);
+    QCOMPARE(common.size(), 2);
+    QCOMPARE(common.first().toMap().value(QStringLiteral("canonicalName")).toString(), QStringLiteral("Survey"));
+    QCOMPARE(common.last().toMap().value(QStringLiteral("canonicalName")).toString(), QStringLiteral("Corridor Scan"));
+
+    Vehicle fixedWing(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+    QCOMPARE(defaults(&fixedWing), common);
+    for (const MAV_TYPE type : {MAV_TYPE_QUADROTOR, MAV_TYPE_VTOL_TAILSITTER_QUADROTOR}) {
+        Vehicle vehicle(MAV_AUTOPILOT_PX4, type);
+        const QVariantList items = defaults(&vehicle);
+        QCOMPARE(items.size(), 3);
+        QCOMPARE(items.first(2), common);
+        QCOMPARE(items.last().toMap().value(QStringLiteral("canonicalName")).toString(), QStringLiteral("Structure Scan"));
+        for (const QVariant& item : items) {
+            QVERIFY(!item.toMap().value(QStringLiteral("translatedName")).toString().isEmpty());
+        }
+    }
+}
+
 void PlanMasterControllerTest::_testEditMarksDirtyForSave_data()
 {
     QTest::addColumn<bool>("reloadAfterSave");

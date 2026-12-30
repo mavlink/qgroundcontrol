@@ -26,6 +26,7 @@
 #include "ColoredSvgImageProvider.h"
 #include "CompressedSignals.h"
 #include "Fact.h"
+#include "FactValueGrid.h"
 #include "FirmwarePluginManager.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
@@ -41,6 +42,7 @@
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
+#include "MissionPlanningDefaults.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "NTRIPManager.h"
@@ -68,6 +70,10 @@
 #include "VideoManager.h"
 #include "VideoSettings.h"
 #include "qgc_version.h"
+
+#ifdef QGC_CUSTOM_BUILD
+#include CUSTOMHEADER
+#endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
 #include "SignalHandler.h"
@@ -103,6 +109,18 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    QGCCorePlugin::setApplicationServices({
+#ifdef QGC_CUSTOM_BUILD
+        .customInstance = []() -> QGCCorePlugin* { return CUSTOMCLASS::instance(); },
+#endif
+        .showVehiclePreferences = [] { return !FirmwarePluginManager::instance()->singleVehicleSupport(); },
+        .joystickManager = []() -> QObject* { return JoystickManager::instance(); },
+        .createGridDefaults = [](FactValueGrid* grid) { grid->createDefaultSettings(); },
+        .createVideoReceiver = [](QObject* parent) { return VideoBackend::instance().createReceiver(parent); },
+        .complexMissionItemNames = MissionPlanningDefaults::complexMissionItemNames,
+        .planCreators = MissionPlanningDefaults::planCreators,
+        .createComplexMissionItem = MissionPlanningDefaults::createComplexMissionItem,
+    });
     SettingsGroup::setVisibilityProvider([](const QString& name) { return QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name); });
     FactMetaData::setSettingsProvider({
         .adjustMetaData =
@@ -285,6 +303,7 @@ QGCApplication::~QGCApplication()
 {
     SettingsGroup::setVisibilityProvider(nullptr);
     FactMetaData::setSettingsProvider({});
+    QGCCorePlugin::setApplicationServices({});
     QGC::clearAppMessageHandler();
     _instance = nullptr;
 }

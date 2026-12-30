@@ -8,6 +8,7 @@
 #include "InstrumentValueData.h"
 #include "MultiVehicleManager.h"
 #include "QGCCorePlugin.h"
+#include "QGCMAVLink.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
 
@@ -137,6 +138,53 @@ void FactValueGrid::resetToDefaults(void)
     QSettings settings;
     settings.remove(_settingsGroup);
     _resetFromSettings();
+}
+
+void FactValueGrid::createDefaultSettings()
+{
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    setFontSize(DefaultFontSize);
+#else
+    setFontSize(MediumFontSize);
+#endif
+
+    const auto type = vehicleClass();
+    const bool showAirspeed = type == QGCMAVLink::VehicleClassFixedWing || type == QGCMAVLink::VehicleClassVTOL || type == QGCMAVLink::VehicleClassAirship;
+    const int columnCount = _specificVehicleForCard ? 2 : (showAirspeed ? 4 : 3);
+    for (int i = 0; i < columnCount; ++i) {
+        (void) appendColumn();
+    }
+    if (!_specificVehicleForCard) {
+        appendRow();
+    }
+
+    const auto setValue = [this](int column, int row, const QString& name, const QString& icon, const QString& label = {}) {
+        auto* const value = _columns->value<QmlObjectListModel*>(column)->value<InstrumentValueData*>(row);
+        value->setFact(InstrumentValueData::vehicleFactGroupName, name);
+        value->setIcon(icon);
+        value->setText(label.isEmpty() ? value->fact()->shortDescription() : label);
+        return value;
+    };
+
+    setValue(0, 0, QStringLiteral("AltitudeRelative"), QStringLiteral("arrow-thick-up.svg"));
+    if (_specificVehicleForCard) {
+        if (showAirspeed) {
+            setValue(1, 0, QStringLiteral("AirSpeed"), {}, QStringLiteral("AirSpd"));
+        } else {
+            setValue(1, 0, QStringLiteral("GroundSpeed"), QStringLiteral("arrow-simple-right.svg"));
+        }
+        return;
+    }
+
+    setValue(0, 1, QStringLiteral("DistanceToHome"), QStringLiteral("bookmark copy 3.svg"));
+    setValue(1, 0, QStringLiteral("ClimbRate"), QStringLiteral("arrow-simple-up.svg"));
+    setValue(1, 1, QStringLiteral("GroundSpeed"), QStringLiteral("arrow-simple-right.svg"));
+    if (showAirspeed) {
+        setValue(2, 0, QStringLiteral("AirSpeed"), {}, QStringLiteral("AirSpd"));
+        setValue(2, 1, QStringLiteral("ThrottlePct"), {}, QStringLiteral("Thr"));
+    }
+    setValue(columnCount - 1, 0, QStringLiteral("FlightTime"), QStringLiteral("timer.svg"))->setShowUnits(false);
+    setValue(columnCount - 1, 1, QStringLiteral("FlightDistance"), QStringLiteral("travel-walk.svg"));
 }
 
 QString FactValueGrid::_pascalCase(const QString& text)
