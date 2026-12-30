@@ -34,6 +34,7 @@ class QThread;
 class MockLink : public LinkInterface
 {
     Q_OBJECT
+    friend class MAVLinkSystemIdTest;
     friend class MockLinkFTP;
     friend class StandardModesTest;
 
