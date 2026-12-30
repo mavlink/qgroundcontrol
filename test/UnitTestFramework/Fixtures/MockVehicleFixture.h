@@ -5,7 +5,9 @@
 
 #include <QtCore/QList>
 #include <QtCore/QPointer>
+#include <QtCore/QVariant>
 
+class Fact;
 class MockLink;
 class Vehicle;
 
@@ -50,4 +52,15 @@ public:
 private:
     QPointer<MockLink> _link;
     QList<QPointer<MockLink>> _additionalLinks;
+};
+
+/// Restores a shared vehicle only while its original parameter Facts are still installed.
+class ParameterSnapshot
+{
+public:
+    explicit ParameterSnapshot(const QList<Fact*>& facts);
+    bool restore(const QList<Fact*>& facts) const;
+
+private:
+    QList<std::pair<QPointer<Fact>, QVariant>> _values;
 };

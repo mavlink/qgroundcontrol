@@ -25,6 +25,7 @@ private slots:
     void _testWaitForSignalCountHelper();
 
     // UnitTest isolation
+    void _testParameterIdentity();
     void _testSettingsRestored_data();
     void _testSettingsRestored();
     void _testLeftoversNameVehiclesAndLinks();

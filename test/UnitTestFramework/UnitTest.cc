@@ -341,9 +341,9 @@ void UnitTest::_restoreSettings()
 
     // Restoring one setting can change another, so repeat until all have their value
     constexpr int kMaxPasses = 3;
-    bool changed = true;
-    for (int pass = 0; changed && (pass < kMaxPasses); ++pass) {
-        changed = false;
+    QStringList differences;
+    for (int pass = 0; pass <= kMaxPasses; ++pass) {
+        bool changed = false;
         const QList<SettingsFact*> facts = SettingsManager::instance()->findChildren<SettingsFact*>();
         for (SettingsFact* const fact : facts) {
             // Groups create a fact on first use. Some facts get another value than their default at boot, but those
@@ -354,12 +354,22 @@ void UnitTest::_restoreSettings()
             }
             const QVariant value = (saved != _settingsBeforeTest.constEnd()) ? *saved : fact->rawDefaultValue();
             if (fact->rawValue() != value) {
-                fact->setRawValue(value);
-                changed = true;
+                if (pass == kMaxPasses) {
+                    differences.append(QStringLiteral("%1.%2").arg(QLatin1StringView(fact->parent()->metaObject()->className()), fact->name()));
+                } else {
+                    fact->setRawValue(value);
+                    changed = true;
+                }
             }
+        }
+        if (!changed) {
+            break;
         }
     }
     _settingsBeforeTest.clear();
+    if (!differences.isEmpty()) {
+        QFAIL(qPrintable(QStringLiteral("Settings still changed after restoration: %1").arg(differences.join(QStringLiteral(", ")))));
+    }
 }
 
 QString UnitTest::leftovers(const MockLink* kept)

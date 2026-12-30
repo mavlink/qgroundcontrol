@@ -61,6 +61,7 @@ _qgc_add_runner_output_test(
 _qgc_add_runner_output_test(
     UnitTestBatchFailure "Rerun .*--unittest:SuiteWarningProbe --allow-multiple.*Start testing of UnitTestLogExpectationTest" SuiteWarningProbe UnitTestLogExpectationTest
 )
+_qgc_add_runner_output_test(UnitTestSettingsLeak "Settings still changed after restoration: .*audioMuted" SettingsLeakProbe)
 # Two rows and a function without rows, beside initTestCase() and cleanupTestCase()
 set(_function QGCCommandLineParserTest::_testParseUnitTestShard)
 _qgc_add_runner_output_test(UnitTestFunctionSelection "Totals: 5 passed, 0 failed" "${_function}:zero-index" QGCCommandLineParserTest::_testDefaultResult "${_function}:last")

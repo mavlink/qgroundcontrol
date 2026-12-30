@@ -15,3 +15,14 @@ protected slots:
 private slots:
     void _passes();
 };
+
+#ifndef QGC_PORTABLE_TEST
+/// A listener undoes every attempt to restore a setting.
+class SettingsLeakProbe : public UnitTest
+{
+    Q_OBJECT
+
+private slots:
+    void _keepChanged();
+};
+#endif

@@ -1,24 +1,28 @@
 #include "QGCSerialPortInfoTest.h"
 
+#include <QtCore/QScopedValueRollback>
+
 #include "QGCSerialPortInfo.h"
 
 void QGCSerialPortInfoTest::_testLoadJsonData()
 {
-    QVERIFY(!QGCSerialPortInfo::_jsonLoaded);
+    // SerialAutoConnect may have already populated the process-wide cache.
+    const QScopedValueRollback loaded(QGCSerialPortInfo::_jsonLoaded, false);
+    const QScopedValueRollback valid(QGCSerialPortInfo::_jsonDataValid, false);
+    const QScopedValueRollback boards(QGCSerialPortInfo::_boardInfoList, {});
+    const QScopedValueRollback descriptions(QGCSerialPortInfo::_boardDescriptionFallbackList, {});
+    const QScopedValueRollback manufacturers(QGCSerialPortInfo::_boardManufacturerFallbackList, {});
+
     QVERIFY(QGCSerialPortInfo::_loadJsonData());
     QVERIFY(QGCSerialPortInfo::_jsonLoaded);
     QVERIFY(QGCSerialPortInfo::_jsonDataValid);
     QVERIFY(!QGCSerialPortInfo::_boardInfoList.isEmpty());
     QVERIFY(!QGCSerialPortInfo::_boardDescriptionFallbackList.isEmpty());
     QVERIFY(!QGCSerialPortInfo::_boardManufacturerFallbackList.isEmpty());
-}
 
-void QGCSerialPortInfoTest::_testLoadJsonDataIdempotent()
-{
-    QVERIFY(QGCSerialPortInfo::_loadJsonData());
-    const int boardCount = QGCSerialPortInfo::_boardInfoList.count();
-    const int descriptionFallbackCount = QGCSerialPortInfo::_boardDescriptionFallbackList.count();
-    const int manufacturerFallbackCount = QGCSerialPortInfo::_boardManufacturerFallbackList.count();
+    const auto boardCount = QGCSerialPortInfo::_boardInfoList.count();
+    const auto descriptionFallbackCount = QGCSerialPortInfo::_boardDescriptionFallbackList.count();
+    const auto manufacturerFallbackCount = QGCSerialPortInfo::_boardManufacturerFallbackList.count();
 
     QVERIFY(QGCSerialPortInfo::_loadJsonData());
     QCOMPARE(QGCSerialPortInfo::_boardInfoList.count(), boardCount);

@@ -16,6 +16,7 @@
 #include "AppSettings.h"
 #include "Fact.h"
 #include "FileFixtures.h"
+#include "Fixtures/MockVehicleFixture.h"
 #include "Fixtures/TestFixtures.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -174,6 +175,20 @@ void TestFixturesTest::_testWaitForSignalCountHelper()
 // ============================================================================
 // UnitTest Isolation Tests
 // ============================================================================
+void TestFixturesTest::_testParameterIdentity()
+{
+    Fact first;
+    Fact second;
+    Fact replacement;
+    first.setRawValue(1);
+    const ParameterSnapshot saved({&first, &second});
+    first.setRawValue(2);
+    QVERIFY(!saved.restore({&first, &replacement}));
+    QCOMPARE(first.rawValue().toInt(), 2);
+    QVERIFY(saved.restore({&second, &first}));
+    QCOMPARE(first.rawValue().toInt(), 1);
+}
+
 void TestFixturesTest::_testSettingsRestored_data()
 {
     // Whichever row runs second sees what the first one left

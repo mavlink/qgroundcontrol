@@ -33,7 +33,8 @@ void TestBaseClassesTest::_testVehicleTestDerived()
     // What the dump of a failed test says about the vehicle
     connected->sendMavCommand(connected->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, false /* showError */);
     const QString context = vehicleTest.doFailureContextSummary();
-    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: ")}) {
+    for (const QString& expected : {QStringLiteral("(active): initialConnect=complete parametersReady="), QStringLiteral("pending command: "), QStringLiteral("ackDueInMs="),
+                                    QStringLiteral("Recent MockLink messages: ")}) {
         QVERIFY2(context.contains(expected), qPrintable(context));
     }
     QVERIFY_NO_FAILURE(vehicleTest.doCleanup());

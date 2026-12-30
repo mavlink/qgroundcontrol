@@ -196,7 +196,12 @@ QStringList MavCommandQueue::pendingCommands() const
 {
     QStringList commands;
     for (const MavCommandListEntry_t& entry : _list) {
-        commands.append(QStringLiteral("%1 compId=%2 tries=%3").arg(_formatCommand(entry.command, entry.rgParam1)).arg(entry.targetCompId).arg(entry.tryCount));
+        commands.append(QStringLiteral("%1 compId=%2 tries=%3/%4 ackDueInMs=%5")
+                            .arg(_formatCommand(entry.command, entry.rgParam1))
+                            .arg(entry.targetCompId)
+                            .arg(entry.tryCount)
+                            .arg(entry.maxTries)
+                            .arg(entry.lastActivityMs + entry.ackTimeoutMSecs - nowMs()));
     }
     return commands;
 }

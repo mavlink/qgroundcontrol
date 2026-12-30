@@ -160,6 +160,7 @@ protected:
 
 private:
     QPointer<ManualScheduler> _manualClock;
+    QList<quint32> _recentMessages;
 
     bool _sharedVehicleUsable() const;
     /// Waits for the shared vehicle to be as it was after connecting

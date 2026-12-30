@@ -1,6 +1,5 @@
 #include "VehicleTest.h"
 
-#include <QtCore/QHash>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
 #include <QtPositioning/QGeoCoordinate>
@@ -8,6 +7,7 @@
 
 #include "Fact.h"
 #include "Fixtures/VehicleTime.h"
+#include "MAVLinkMessageInfo.h"
 #include "MissionItem.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
@@ -45,7 +45,7 @@ struct VehicleTest::SharedVehicle
     QPointer<MockLink> link;
     QPointer<Vehicle> vehicle;
     MockLink::TestState linkState;
-    QHash<Fact*, QVariant> parameters;
+    ParameterSnapshot parameters;
     QGeoCoordinate home;
     QString flightMode;
     bool rebootRequired = false;
@@ -71,6 +71,7 @@ void VehicleTest::init()
         QSKIP("Betaflight support not registered in this build");
     }
 
+    _recentMessages.clear();
     UnitTest::init();
 
     // Initialize vehicle management systems
@@ -150,15 +151,11 @@ void VehicleTest::_connectSharedMockLink()
         .link = _mockLink,
         .vehicle = _vehicle,
         .linkState = _mockLink->testState(),
-        .parameters = {},
+        .parameters = ParameterSnapshot(_parameterFacts()),
         .home = _vehicle->homePosition(),
         .flightMode = _vehicle->flightMode(),
         .rebootRequired = _vehicle->rebootRequired(),
     });
-    const QList<Fact*> facts = _parameterFacts();
-    for (Fact* const fact : facts) {
-        _shared->parameters.insert(fact, fact->rawValue());
-    }
 }
 
 QList<Fact*> VehicleTest::_parameterFacts() const
@@ -184,8 +181,7 @@ bool VehicleTest::_sharedVehicleUsable() const
 
 bool VehicleTest::_restoreSharedVehicle()
 {
-    // Only a new connection forgets a parameter read since connecting, or that a reboot is required
-    if ((_parameterFacts().size() != _shared->parameters.size()) || (_vehicle->rebootRequired() != _shared->rebootRequired)) {
+    if (_vehicle->rebootRequired() != _shared->rebootRequired) {
         return false;
     }
 
@@ -201,10 +197,8 @@ bool VehicleTest::_restoreSharedVehicle()
     }
 
     // MockLink has the old values again, so the facts take them without writing to it
-    for (auto parameter = _shared->parameters.cbegin(); parameter != _shared->parameters.cend(); ++parameter) {
-        if (parameter.key()->rawValue() != parameter.value()) {
-            parameter.key()->containerSetRawValue(parameter.value());
-        }
+    if (!_shared->parameters.restore(_parameterFacts()) || !_sharedVehicleUsable()) {
+        return false;
     }
     _vehicle->_setHomePosition(_shared->home);
     settleEventLoopForCleanup(1, 0);
@@ -259,6 +253,13 @@ void VehicleTest::_connectMockLink(const MockVehicleFixture::Start& start, WaitF
         });
     }
     if (_vehicle) {
+        (void) connect(_vehicle, &Vehicle::mavlinkMessageReceived, this, [this](const mavlink_message_t& message) {
+            constexpr qsizetype kHistoryLimit = 16;
+            if (_recentMessages.size() == kHistoryLimit) {
+                _recentMessages.removeFirst();
+            }
+            _recentMessages.append(message.msgid);
+        });
         (void) connect(_vehicle, &QObject::destroyed, this, [this, vehicle = _vehicle]() {
             if (_vehicle == vehicle) {
                 _vehicle = nullptr;
@@ -296,5 +297,16 @@ QString VehicleTest::failureContextSummary() const
                      .arg(_vehicle ? QStringLiteral("present") : QStringLiteral("null"))
                      .arg(_mockLink ? QStringLiteral("present") : QStringLiteral("null")));
 
+    if (_manualClock) {
+        lines.append(QStringLiteral("Manual clock: %1 us, %2 pending deadlines").arg(_manualClock->nowUs()).arg(_manualClock->pendingCount()));
+    }
+    if (!_recentMessages.isEmpty()) {
+        QStringList names;
+        for (const quint32 id : _recentMessages) {
+            const auto* const info = MAVLinkMessageInfo::byId(static_cast<int>(id));
+            names.append(info ? QString::fromLatin1(info->name) : QString::number(id));
+        }
+        lines.append(QStringLiteral("Recent MockLink messages: %1").arg(names.join(QStringLiteral(", "))));
+    }
     return lines.join('\n');
 }
