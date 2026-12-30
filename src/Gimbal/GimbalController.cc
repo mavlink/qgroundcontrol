@@ -59,8 +59,7 @@ void GimbalController::setActiveGimbal(Gimbal* gimbal)
         qCDebug(GimbalControllerLog) << "Set active gimbal:" << gimbal;
         if (_activeGimbalTurning) {
             // Rates go to the active gimbal only: the former one would get no stop.
-            _endRates();
-            _sendGimbalAttitudeRates(_activeGimbal, 0.0f, 0.0f);
+            _stopActiveGimbal();
             // The message has no acknowledgement and may get lost.
             for (const int repeat : {1, 2}) {
                 QTimer::singleShot(repeat * kStopRepeatIntervalMs, this, [this, former = QPointer<Gimbal>(_activeGimbal)] {
@@ -288,12 +287,18 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t& messa
 
     const bool othersHaveControl = !haveControl && (status.primary_control_sysid != 0 && status.primary_control_compid != 0);
 
-    if (gimbal->gimbalHaveControl() != haveControl) {
-        gimbal->setGimbalHaveControl(haveControl);
+    // A takeover can start and end between resends. An unowned gimbal may still be processing our initial request.
+    const bool takeover = othersHaveControl && !gimbal->gimbalOthersHaveControl();
+    const bool lostControl = (gimbal == _activeGimbal) && (takeover || (gimbal->gimbalHaveControl() && !haveControl));
+    const bool promptForControl = lostControl && takeover && _rateSenderTimer.isActive();
+    if (lostControl) {
+        _endRates();
     }
 
-    if (gimbal->gimbalOthersHaveControl() != othersHaveControl) {
-        gimbal->setGimbalOthersHaveControl(othersHaveControl);
+    gimbal->setGimbalHaveControl(haveControl);
+    gimbal->setGimbalOthersHaveControl(othersHaveControl);
+    if (promptForControl) {
+        emit showAcquireGimbalControlPopup();
     }
 
     _checkComplete(*gimbal, pairId);
@@ -658,6 +663,11 @@ void GimbalController::gimbalPitchStop()
         return;
     }
 
+    if (_activeGimbal->pitchRate() == 0.0f) {
+        // Ended already: by another command, or as control was lost
+        return;
+    }
+
     activeGimbal()->setPitchRate(0.0f);
     sendRate();
 }
@@ -669,8 +679,30 @@ void GimbalController::gimbalYawStop()
         return;
     }
 
+    if (_activeGimbal->yawRate() == 0.0f) {
+        // See gimbalPitchStop.
+        return;
+    }
+
     activeGimbal()->setYawRate(0.0f);
     sendRate();
+}
+
+void GimbalController::stopRates()
+{
+    if (!_activeGimbal || ((_activeGimbal->pitchRate() == 0.0f) && (_activeGimbal->yawRate() == 0.0f))) {
+        return;
+    }
+
+    _stopActiveGimbal();
+}
+
+void GimbalController::_stopActiveGimbal()
+{
+    _endRates();
+    if (!_activeGimbal->gimbalOthersHaveControl()) {
+        _sendGimbalAttitudeRates(_activeGimbal, 0.0f, 0.0f);
+    }
 }
 
 void GimbalController::centerGimbal()
@@ -824,6 +856,10 @@ void GimbalController::setGimbalRetract(bool set)
 void GimbalController::sendRate()
 {
     if (!_tryGetGimbalControl()) {
+        if (_activeGimbal) {
+            // Resending would ask the user for control again each time, and move the gimbal once others release it
+            _endRates();
+        }
         return;
     }
 
@@ -952,6 +988,10 @@ void GimbalController::releaseGimbalControl()
     if (!_activeGimbal) {
         qCCritical(GimbalControllerLog) << "releaseGimbalControl: active gimbal is nullptr, returning";
         return;
+    }
+
+    if (_activeGimbalTurning || _rateSenderTimer.isActive()) {
+        _stopActiveGimbal();
     }
 
     _vehicle->sendMavCommand(

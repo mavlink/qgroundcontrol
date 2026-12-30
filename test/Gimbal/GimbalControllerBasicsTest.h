@@ -21,5 +21,9 @@ private slots:
     void _testCenterAndTilt90YawLock_data();
     void _testCenterAndTilt90YawLock();
     void _testJoystickRateSlots();
+    void _testControlLostWhileTurning_data();
+    void _testControlLostWhileTurning();
+    void _testJoystickLostWhileTurning_data();
+    void _testJoystickLostWhileTurning();
     void _testRateCommand();
 };

@@ -1,5 +1,10 @@
 #include "GimbalControllerBasicsTest.h"
 
+#include <functional>
+#include <memory>
+
+#include <QtCore/QEvent>
+#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -7,9 +12,12 @@
 #include "Gimbal.h"
 #include "GimbalController.h"
 #include "GimbalControllerSettings.h"
+#include "JoystickManager.h"
+#include "JoystickManagerSettings.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
 #include "MockConfiguration.h"
+#include "MockJoystick.h"
 #include "MockLink.h"
 #include "MultiSignalSpy.h"
 #include "MultiVehicleManager.h"
@@ -24,6 +32,14 @@ constexpr float kVehicleHeadingDeg = 90.0f;
 constexpr float kGimbalBodyYawDeg = 20.0f;
 constexpr uint8_t kOtherSysId = 42;
 constexpr uint8_t kOtherCompId = 190;
+
+enum class ControlChange
+{
+    Takeover,
+    BriefTakeover,
+    Unowned,
+    Release
+};
 
 }  // namespace
 
@@ -417,6 +433,130 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
     // Both axes stopped: no further resends
     const int afterStop = mock->lastSetAttitudeCommand().count;
     QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
+}
+
+void GimbalControllerBasicsTest::_testControlLostWhileTurning_data()
+{
+    QTest::addColumn<ControlChange>("change");
+
+    QTest::newRow("another station takes control") << ControlChange::Takeover;
+    QTest::newRow("another station releases before the next resend") << ControlChange::BriefTakeover;
+    QTest::newRow("manager clears the owner") << ControlChange::Unowned;
+    QTest::newRow("user releases control") << ControlChange::Release;
+}
+
+void GimbalControllerBasicsTest::_testControlLostWhileTurning()
+{
+    QFETCH(ControlChange, change);
+
+    GimbalController* const controller = gimbalController();
+    Gimbal* const gimbal = activeGimbal();
+    MockLinkGimbal* const mock = mockGimbal();
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
+    controller->gimbalYawStart(1);
+    QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+
+    QSignalSpy popupSpy(controller, &GimbalController::showAcquireGimbalControlPopup);
+    QSignalSpy controlSpy(gimbal, &Gimbal::gimbalHaveControlChanged);
+    const bool takeover = (change == ControlChange::Takeover) || (change == ControlChange::BriefTakeover);
+    if (change == ControlChange::Release) {
+        controller->releaseGimbalControl();
+        QCOMPARE(gimbal->yawRate(), 0.0f);
+        QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
+    } else {
+        if (takeover) {
+            mock->setPrimaryControl(kOtherSysId, kOtherCompId);
+            mock->sendGimbalManagerStatusNow();
+        }
+        if (change != ControlChange::Takeover) {
+            mock->setPrimaryControl(0, 0);
+            mock->sendGimbalManagerStatusNow();
+        }
+    }
+    QVERIFY_SIGNAL_COUNT_WAIT(controlSpy, 1, TestTimeout::mediumMs());
+    QCOMPARE(gimbal->yawRate(), 0.0f);
+
+    // Neither the resend timer nor the button release should try to regain control.
+    controller->gimbalYawStop();
+    QVERIFY_SIGNAL_COUNT_STAYS(controlSpy, 1, kNoCommandWindowMs);
+    QCOMPARE(gimbal->gimbalOthersHaveControl(), change == ControlChange::Takeover);
+    QCOMPARE(popupSpy.count(), takeover ? 1 : 0);
+}
+
+void GimbalControllerBasicsTest::_testJoystickLostWhileTurning_data()
+{
+    QTest::addColumn<bool>("configuring");
+
+    QTest::newRow("vehicle polling restarts") << false;
+    QTest::newRow("configuration takes over") << true;
+}
+
+void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
+{
+    QFETCH(bool, configuring);
+
+    GimbalController* const controller = gimbalController();
+    MockLinkGimbal* const mock = mockGimbal();
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(activeGimbal()->gimbalHaveControl(), TestTimeout::longMs());
+
+    QVERIFY(JoystickSDL::init());
+    const QString name = QStringLiteral("Gimbal test joystick");
+    std::unique_ptr<MockJoystick> buttons(MockJoystick::create(name, 0, 2, 0));
+    QVERIFY(buttons);
+    JoystickManager* const manager = JoystickManager::instance();
+    const auto cleanup = qScopeGuard([&]() {
+        manager->setActiveJoystickEnabledForActiveVehicle(false);
+        buttons.reset();
+        QMetaObject::invokeMethod(manager, "_checkForAddedOrRemovedJoysticks", Qt::DirectConnection);
+    });
+    QVERIFY(QMetaObject::invokeMethod(manager, "_checkForAddedOrRemovedJoysticks", Qt::DirectConnection));
+    SettingsManager::instance()->joystickManagerSettings()->activeJoystickName()->setRawValue(name);
+    Joystick* const joystick = manager->activeJoystick();
+    QVERIFY(joystick);
+    QCOMPARE(joystick->name(), name);
+    joystick->setButtonAction(0, QStringLiteral("Gimbal Right"));
+    joystick->setButtonAction(1, QStringLiteral("Gimbal Up"));
+    joystick->settings()->calibrated()->setRawValue(true);
+    manager->setActiveJoystickEnabledForActiveVehicle(true);
+    QVERIFY(buttons->pressButton(0));
+    QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+
+    // Switch polling after the worker has queued the pitch press, just before the GUI receives it.
+    struct SwitchPolling : QObject
+    {
+        std::function<void()> onPress;
+        bool eventFilter(QObject* target, QEvent* event) override
+        {
+            if (event->type() == QEvent::MetaCall) {
+                target->removeEventFilter(this);
+                onPress();
+            }
+            return false;
+        }
+    } handoff;
+    handoff.onPress = [configuring, joystick, manager]() {
+        if (configuring) {
+            joystick->startConfiguration();
+        } else {
+            manager->setActiveJoystickEnabledForActiveVehicle(false);
+            manager->setActiveJoystickEnabledForActiveVehicle(true);
+        }
+    };
+    joystick->installEventFilter(&handoff);
+    QSignalSpy pitchSpy(joystick, &Joystick::gimbalPitchStart);
+    QVERIFY(buttons->pressButton(1));
+
+    QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
+    const int afterStop = mock->lastSetAttitudeCommand().count;
+    QVERIFY_NO_SIGNAL_WAIT(pitchSpy, kNoCommandWindowMs);
+    QCOMPARE(mock->lastSetAttitudeCommand().count, afterStop);
+    if (configuring) {
+        joystick->stopConfiguration();
+    }
 }
 
 void GimbalControllerBasicsTest::_testRateCommand()

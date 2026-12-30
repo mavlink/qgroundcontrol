@@ -12,7 +12,6 @@
 #include "Fact.h"
 #include "FirmwarePlugin.h"
 #include "HealthReportFixtures.h"
-#include "Joystick.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MockLink.h"
@@ -20,6 +19,7 @@
 #include "PX4VehicleReadiness.h"
 #include "RAIIFixtures.h"
 #include "SettingsManager.h"
+#include "StubJoystick.h"
 #include "Vehicle.h"
 
 // ---------------------------------------------------------------------------
@@ -157,28 +157,6 @@ void VehicleReadinessTest::_testEvaluate()
 // ---------------------------------------------------------------------------
 
 namespace {
-
-/// Joystick without hardware, for driving its button actions directly
-class StubJoystick : public Joystick
-{
-public:
-    StubJoystick()
-        : Joystick(QStringLiteral("VehicleReadinessStubJoystick"), 0, 0, 0)
-    {}
-
-private:
-    bool _open() override { return true; }
-
-    void _close() override {}
-
-    bool _update() override { return true; }
-
-    bool _getButton(int /*i*/) const override { return false; }
-
-    int _getAxisValue(int /*axis*/) const override { return 0; }
-
-    bool _getHat(int /*hat*/, int /*i*/) const override { return false; }
-};
 
 /// Firmware readiness which always allows Arm, can veto Takeoff and always reports not ready
 class OverridingVehicleReadiness : public VehicleReadiness
@@ -329,7 +307,7 @@ void VehicleReadinessPX4Test::_testLockedOutDuringInitialConnect()
     };
     // The setArmed values a joystick passes on to the vehicle for a sequence of Arm (true) / Disarm (false) presses
     const auto joystickArmRequests = [](Vehicle* vehicle, const QList<bool>& presses) {
-        StubJoystick joystick;
+        StubJoystick joystick(QStringLiteral("VehicleReadinessStubJoystick"));
         QSignalSpy setArmedSpy(&joystick, &Joystick::setArmed);
         joystick._pollingVehicle = vehicle;
         for (const bool arm : presses) {
