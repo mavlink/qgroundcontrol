@@ -5,7 +5,6 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
@@ -14,8 +13,6 @@
 class QGCMAVLink : public QObject, public QGCMAVLinkTypes
 {
     Q_OBJECT
-    QML_NAMED_ELEMENT(MAVLink)
-    QML_SINGLETON
 
 public:
     // Creating an instance of QGCMAVLink is only meant to be used for the Qml Singleton

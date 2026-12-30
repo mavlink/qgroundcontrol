@@ -78,7 +78,12 @@ if(MSVC)
         /Zc:preprocessor
     )
 endif()
-target_link_libraries(QGCUnitTests PRIVATE QGCTestSupport)
+target_link_libraries(
+    QGCUnitTests
+    PRIVATE
+        QGCTestSupport
+        QGCMAVLinkEvents
+)
 
 # ----------------------------------------------------------------------------
 # CTest Integration (CTest included in root CMakeLists.txt)
@@ -117,6 +122,16 @@ endif()
 # ============================================================================
 # Test Subdirectories
 # ============================================================================
+
+include(LibraryBoundaryChecks)
+foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents)
+    qgc_add_library_consumer(
+        ${target}
+        SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
+        LABELS Unit Comms
+        TIMEOUT 30
+    )
+endforeach()
 
 add_subdirectory(Utilities/Timing/Support)
 add_subdirectory(UnitTestFramework)
@@ -183,7 +198,7 @@ qgc_add_test_group(
         MAVLink
         Settings
         Vehicle
-    LIBRARIES QGCSDL QGCGPSTestTransports
+    LIBRARIES QGCSDL QGCGPSTestTransports QGCMAVLinkEvents
     INCLUDES GPS QmlUITests Utilities/StateMachine/states
 )
 qgc_add_test_group(
@@ -214,7 +229,7 @@ endif()
 qgc_add_test_group(
     QGCUITests
     DIRECTORIES QmlControls FlyView QmlUITests
-    LIBRARIES QGCMapTiles QGCCompression QGCGPSProtocolTestSupport
+    LIBRARIES QGCMapTiles QGCCompression QGCGPSProtocolTestSupport QGCMAVLinkEvents
     INCLUDES AnalyzeView Camera GPS Joystick Utilities/Compression VideoManager
 )
 qgc_generate_test_labels(QGCUnitTests)

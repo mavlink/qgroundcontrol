@@ -3,32 +3,49 @@
 # MAVLink protocol implementation and communication handling
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
-        ImageProtocolManager.cc
-        ImageProtocolManager.h
-        MAVLinkFTP.cc
-        MAVLinkFTP.h
-        MAVLinkLib.h
-        MAVLinkMessageInfo.cc
-        MAVLinkMessageInfo.h
-        MAVLinkMessageType.h
-        QGCMAVLink.cc
-        QGCMAVLink.h
-        QGCMAVLinkTypes.h
-        StatusTextHandler.cc
-        StatusTextHandler.h
-        SysStatusSensorInfo.cc
-        SysStatusSensorInfo.h
+qt_add_library(
+    QGCMAVLink STATIC
+    ImageProtocolManager.cc
+    MAVLinkFTP.cc
+    MAVLinkMessageInfo.cc
+    QGCMAVLink.cc
+    StatusTextHandler.cc
+    SysStatusSensorInfo.cc
+)
+target_sources(
+    QGCMAVLink
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            ImageProtocolManager.h
+            MAVLinkFTP.h
+            MAVLinkLib.h
+            MAVLinkMessageInfo.h
+            MAVLinkMessageType.h
+            QGCMAVLink.h
+            QGCMAVLinkTypes.h
+            StatusTextHandler.h
+            SysStatusSensorInfo.h
+)
+target_link_libraries(
+    QGCMAVLink
+    PUBLIC
+        Qt6::Core
+        Qt6::Gui
+        QGCTiming
+    PRIVATE QGCLoggingCategory
+)
+target_link_libraries(QGCCore PUBLIC QGCMAVLink)
+target_sources(
+    QGCCore
+    PRIVATE
+        MAVLinkQmlTypes.h
 )
 
-# Defines MAVLINK_USE_MESSAGE_INFO before including MAVLinkLib.h, which the PCH and unity batches include first.
+# Defines MAVLINK_USE_MESSAGE_INFO before including MAVLinkLib.h.
 set_source_files_properties(
     MAVLinkMessageInfo.cc
-    TARGET_DIRECTORY
-    QGCCore
     PROPERTIES
-        SKIP_PRECOMPILE_HEADERS ON
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
@@ -67,10 +84,10 @@ unset(CMAKE_PROJECT_mavlink_INCLUDE)
 
 qgc_require_cpm_added(mavlink)
 
-add_dependencies(QGCCore mavlink)
 target_include_directories(
-    QGCCore
+    QGCMAVLink
     PUBLIC
+        ${CMAKE_BINARY_DIR}
         ${mavlink_BINARY_DIR}/include/mavlink
         ${mavlink_BINARY_DIR}/include/mavlink/${QGC_MAVLINK_DIALECT}
 )
@@ -96,14 +113,18 @@ add_custom_target(
     DEPENDS "${MAVLINK_ENUMS_H}" "${MAVLINK_ENUMS_QML_H}" "${MAVLINK_ENUMS_QML_CC}"
     COMMENT "Checking generated MAVLink enum bindings"
 )
-add_dependencies(QGCCore mavlink_enums)
+add_dependencies(QGCMAVLink mavlink_enums)
+set_property(
+    TARGET QGCMAVLink
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
 # Ensure AUTOMOC runs after the generators
 set_property(
     TARGET QGCCore
     APPEND
     PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
 )
-target_include_directories(QGCCore PUBLIC "${CMAKE_BINARY_DIR}")
 
 # Register the QML anchor files so AUTOMOC picks up Q_NAMESPACE + Q_ENUM_NS
 set_source_files_properties(
@@ -157,3 +178,4 @@ qt_add_resources(
 # ----------------------------------------------------------------------------
 add_subdirectory(LibEvents)
 add_subdirectory(Signing)
+qgc_configure_local_targets()

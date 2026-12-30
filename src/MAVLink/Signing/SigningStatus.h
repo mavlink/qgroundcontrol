@@ -3,12 +3,10 @@
 #include <QtCore/QMetaType>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 struct SigningStatus
 {
     Q_GADGET
-    QML_VALUE_TYPE(signingStatus)
 
     // clang-format off
     Q_PROPERTY(SigningStatus::State state       MEMBER state)

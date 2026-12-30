@@ -3,16 +3,6 @@
 # Event logging, health reporting, and arming checks
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
-        EventHandler.cc
-        EventHandler.h
-        HealthAndArmingCheckReport.cc
-        HealthAndArmingCheckReport.h
-        LibEvents.cc
-        LibEvents.h
-)
-
 # ============================================================================
 # LibEvents Library Integration
 # ============================================================================
@@ -41,5 +31,31 @@ CPMAddPackage(
     PATCHES "${_libevents_patch}"
 )
 
-target_link_libraries(QGCCore PUBLIC libevents)
-target_include_directories(QGCCore SYSTEM PUBLIC ${libevents_SOURCE_DIR}/libs/cpp)
+qt_add_library(
+    QGCMAVLinkEvents STATIC
+    EventHandler.cc
+    HealthAndArmingCheckReport.cc
+    LibEvents.cc
+)
+target_sources(
+    QGCMAVLinkEvents
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            EventHandler.h
+            HealthAndArmingCheckReport.h
+            LibEvents.h
+)
+# LibEvents.h exposes the upstream event and parser types to the vehicle event handler and its tests.
+target_link_libraries(
+    QGCMAVLinkEvents
+    PUBLIC
+        QGCMAVLink
+        libevents
+    PRIVATE
+        QGCLoggingCategory
+        QGCObjectModels
+)
+target_include_directories(QGCMAVLinkEvents SYSTEM PUBLIC ${libevents_SOURCE_DIR}/libs/cpp)
+target_link_libraries(QGCCore PRIVATE QGCMAVLinkEvents)
+qgc_configure_local_targets()

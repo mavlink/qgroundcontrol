@@ -1,12 +1,24 @@
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCMAVLink
+    PRIVATE
         MAVLinkSigning.cc
-        MAVLinkSigning.h
         SigningChannel.cc
-        SigningChannel.h
         SigningController.cc
-        SigningController.h
-        SigningFailure.h
-        SigningKeyStore.h
-        SigningStatus.h
+    PUBLIC
+        FILE_SET signing
+        TYPE HEADERS
+        FILES
+            MAVLinkSigning.h
+            SigningChannel.h
+            SigningController.h
+            SigningFailure.h
+            SigningKeyStore.h
+            SigningStatus.h
+)
+target_link_libraries(
+    QGCMAVLink
+    PUBLIC
+        QGCConcurrency
+        QGCDiagnostics
+    PRIVATE QGCSecureMemory
 )
