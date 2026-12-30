@@ -20,6 +20,7 @@
 #include "FTPManager.h"
 #include "FactGroup.h"
 #include "FirmwarePlugin.h"
+#include "MAVLinkParamType.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
 #include "QGCFileHelper.h"
@@ -262,7 +263,7 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
     } else {
         qCDebug(ParameterManagerVerbose1Log) << _logVehiclePrefix(componentId) << "Adding new fact" << parameterName;
 
-        fact = new Fact(componentId, parameterName, mavTypeToFactType(mavParamType), this);
+        fact = new Fact(componentId, parameterName, MAVLinkParamType::toFactType(mavParamType), this);
         FactMetaData* const factMetaData = _vehicle->compInfoManager()->compInfoParam(componentId)->factMetaDataForName(parameterName, fact->type());
         fact->setMetaData(factMetaData);
 
@@ -321,7 +322,7 @@ QString ParameterManager::_vehicleAndComponentString(int componentId) const
 void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramName, FactMetaData::ValueType_t valueType, const QVariant& rawValue)
 {
     auto paramSetEncoder = [this, componentId, paramName, valueType, rawValue](quint32 /*systemId*/, uint8_t channel, mavlink_message_t* message) -> void {
-        const MAV_PARAM_TYPE paramType = factTypeToMavType(valueType);
+        const MAV_PARAM_TYPE paramType = MAVLinkParamType::fromFactType(valueType);
 
         mavlink_param_union_t union_value{};
         if (!_fillMavlinkParamUnion(valueType, rawValue, union_value)) {
@@ -1246,7 +1247,7 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
         for (const QString& name : cacheMap.keys()) {
             const ParamTypeVal& paramTypeVal = cacheMap[name];
             const FactMetaData::ValueType_t factType = static_cast<FactMetaData::ValueType_t>(paramTypeVal.first);
-            const MAV_PARAM_TYPE mavParamType = factTypeToMavType(factType);
+            const MAV_PARAM_TYPE mavParamType = MAVLinkParamType::fromFactType(factType);
             _handleParamValue(componentId, name, count, index++, mavParamType, paramTypeVal.second);
         }
 
@@ -1324,7 +1325,7 @@ void ParameterManager::writeParametersToStream(QTextStream& stream) const
             const Fact* const fact = _mapCompId2FactMap[componentId][paramName];
             if (fact) {
                 stream << _vehicle->id() << "\t" << componentId << "\t" << paramName << "\t" << fact->rawValueStringFullPrecision() << "\t"
-                       << QStringLiteral("%1").arg(factTypeToMavType(fact->type())) << "\n";
+                       << QStringLiteral("%1").arg(MAVLinkParamType::fromFactType(fact->type())) << "\n";
             } else {
                 qCWarning(ParameterManagerLog) << "Internal error: missing fact";
             }
@@ -1332,64 +1333,6 @@ void ParameterManager::writeParametersToStream(QTextStream& stream) const
     }
 
     stream.flush();
-}
-
-MAV_PARAM_TYPE ParameterManager::factTypeToMavType(FactMetaData::ValueType_t factType)
-{
-    switch (factType) {
-    case FactMetaData::valueTypeUint8:
-        return MAV_PARAM_TYPE_UINT8;
-    case FactMetaData::valueTypeInt8:
-        return MAV_PARAM_TYPE_INT8;
-    case FactMetaData::valueTypeUint16:
-        return MAV_PARAM_TYPE_UINT16;
-    case FactMetaData::valueTypeInt16:
-        return MAV_PARAM_TYPE_INT16;
-    case FactMetaData::valueTypeUint32:
-        return MAV_PARAM_TYPE_UINT32;
-    case FactMetaData::valueTypeUint64:
-        return MAV_PARAM_TYPE_UINT64;
-    case FactMetaData::valueTypeInt64:
-        return MAV_PARAM_TYPE_INT64;
-    case FactMetaData::valueTypeFloat:
-        return MAV_PARAM_TYPE_REAL32;
-    case FactMetaData::valueTypeDouble:
-        return MAV_PARAM_TYPE_REAL64;
-    default:
-        qCWarning(ParameterManagerLog) << "Unsupported fact type" << factType;
-        [[fallthrough]];
-    case FactMetaData::valueTypeInt32:
-        return MAV_PARAM_TYPE_INT32;
-    }
-}
-
-FactMetaData::ValueType_t ParameterManager::mavTypeToFactType(MAV_PARAM_TYPE mavType)
-{
-    switch (mavType) {
-    case MAV_PARAM_TYPE_UINT8:
-        return FactMetaData::valueTypeUint8;
-    case MAV_PARAM_TYPE_INT8:
-        return FactMetaData::valueTypeInt8;
-    case MAV_PARAM_TYPE_UINT16:
-        return FactMetaData::valueTypeUint16;
-    case MAV_PARAM_TYPE_INT16:
-        return FactMetaData::valueTypeInt16;
-    case MAV_PARAM_TYPE_UINT32:
-        return FactMetaData::valueTypeUint32;
-    case MAV_PARAM_TYPE_UINT64:
-        return FactMetaData::valueTypeUint64;
-    case MAV_PARAM_TYPE_INT64:
-        return FactMetaData::valueTypeInt64;
-    case MAV_PARAM_TYPE_REAL32:
-        return FactMetaData::valueTypeFloat;
-    case MAV_PARAM_TYPE_REAL64:
-        return FactMetaData::valueTypeDouble;
-    default:
-        qCWarning(ParameterManagerLog) << "Unsupported mav param type" << mavType;
-        [[fallthrough]];
-    case MAV_PARAM_TYPE_INT32:
-        return FactMetaData::valueTypeInt32;
-    }
 }
 
 void ParameterManager::_checkInitialLoadComplete()
@@ -1653,7 +1596,7 @@ void ParameterManager::_loadOfflineEditingParams()
             continue;
         }
 
-        Fact* const fact = new Fact(offlineDefaultComponentId, paramName, mavTypeToFactType(paramType), this);
+        Fact* const fact = new Fact(offlineDefaultComponentId, paramName, MAVLinkParamType::toFactType(paramType), this);
         fact->setMetaData(compInfoParam->factMetaDataForName(paramName, fact->type()));
 
         _mapCompId2FactMap[defaultComponentId][paramName] = fact;

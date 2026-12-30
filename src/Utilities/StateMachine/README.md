@@ -11,7 +11,7 @@ Four parts of the application build their sequences with it:
 - `InitialConnectStateMachine` (`src/Vehicle`): what QGC requests from a vehicle that connects.
 - `ComponentInformationManager` and `RequestMetaDataTypeStateMachine`
   (`src/Vehicle/ComponentInformation`): the component metadata, one type after the other.
-- `ParameterManager` (`src/FactSystem`): one machine for each parameter write and each single
+- `ParameterManager` (`src/Vehicle/Parameters`): one machine for each parameter write and each single
   parameter read, deleted when it finishes.
 
 The module is for a sequence of asynchronous steps on a thread with an event loop: ask for

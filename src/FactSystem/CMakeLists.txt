@@ -1,13 +1,11 @@
 # ============================================================================
 # Fact System Module
-# Parameter management and data binding infrastructure
+# Facts, their metadata and data binding
 # ============================================================================
 
 target_sources(
     QGCCore
     PRIVATE
-        BulkRefreshJob.cc
-        BulkRefreshJob.h
         Fact.cc
         Fact.h
         FactGroup.cc
@@ -18,8 +16,8 @@ target_sources(
         FactGroupWithId.h
         FactMetaData.cc
         FactMetaData.h
-        ParameterManager.cc
-        ParameterManager.h
+        MAVLinkParamType.cc
+        MAVLinkParamType.h
         SettingsFact.cc
         SettingsFact.h
 )

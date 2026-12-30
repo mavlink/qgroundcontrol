@@ -20,6 +20,7 @@
 #include "FirmwarePlugin.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
+#include "MAVLinkParamType.h"
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigning.h"
 #include "MockLinkCamera.h"
@@ -27,7 +28,6 @@
 #include "MockLinkGimbal.h"
 #include "MockLinkWorker.h"
 #include "MockVideoStreamServer.h"
-#include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
 #include "SecureMemory.h"
@@ -1914,7 +1914,7 @@ uint32_t MockLink::_computeParamHash(int componentId) const
         }
         const QVariant& value = it.value();
         const MAV_PARAM_TYPE mavType = paramTypes.value(name);
-        const FactMetaData::ValueType_t factType = ParameterManager::mavTypeToFactType(mavType);
+        const FactMetaData::ValueType_t factType = MAVLinkParamType::toFactType(mavType);
 
         crc = QGC::crc32(reinterpret_cast<const uint8_t*>(qPrintable(name)), name.length(), crc);
         crc = QGC::crc32(static_cast<const uint8_t*>(value.constData()), FactMetaData::typeToSize(factType), crc);

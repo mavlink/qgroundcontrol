@@ -131,9 +131,6 @@ public:
 
     Vehicle* vehicle();
 
-    static MAV_PARAM_TYPE factTypeToMavType(FactMetaData::ValueType_t factType);
-    static FactMetaData::ValueType_t mavTypeToFactType(MAV_PARAM_TYPE mavType);
-
     static constexpr int defaultComponentId = -1;
 
     // These are public for creating unit tests

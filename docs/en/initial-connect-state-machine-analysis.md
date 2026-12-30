@@ -13,7 +13,7 @@ It also covers upstream/downstream dependencies that influence behavior:
 - `src/Vehicle/ComponentInformation/ComponentInformationManager.*`
 - `src/Utilities/StateMachine/*` and `src/Vehicle/StateMachine/*`
 - `src/FirmwarePlugin/FirmwarePlugin.cc`
-- `src/FactSystem/ParameterManager.cc`
+- `src/Vehicle/Parameters/ParameterManager.cc`
 - `src/MissionManager/GeoFenceManager.cc`
 - `src/MissionManager/RallyPointManager.cc`
 - `src/API/QGCOptions.h`

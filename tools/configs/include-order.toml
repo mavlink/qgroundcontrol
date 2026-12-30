@@ -32,26 +32,8 @@ folders = [
 # add any.
 [exceptions]
 "FactSystem/Fact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
-"FactSystem/FactControls/FactPanelController.cc" = [
-    "AutoPilotPlugins/AutoPilotPlugin.h",
-    "Vehicle/MultiVehicleManager.h",
-    "Vehicle/Vehicle.h",
-]
 "FactSystem/FactGroupListModel.cc" = ["Vehicle/Vehicle.h"]
 "FactSystem/FactMetaData.cc" = ["Settings/SettingsManager.h", "Settings/UnitsSettings.h"]
-"FactSystem/ParameterManager.cc" = [
-    "AutoPilotPlugins/AutoPilotPlugin.h",
-    "Comms/MAVLinkProtocol.h",
-    "FirmwarePlugin/FirmwarePlugin.h",
-    "Vehicle/ComponentInformation/CompInfoParam.h",
-    "Vehicle/ComponentInformation/ComponentInformationManager.h",
-    "Vehicle/FTPManager.h",
-    "Vehicle/MultiVehicleManager.h",
-    "Vehicle/StateMachine/VehicleStateMachine.h",
-    "Vehicle/StateMachine/WaitForParamResponseState.h",
-    "Vehicle/Vehicle.h",
-    "Vehicle/VehicleLinkManager.h",
-]
 "FactSystem/SettingsFact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
 "Settings/APMMavlinkStreamRateSettings.cc" = ["Vehicle/MultiVehicleManager.h", "Vehicle/Vehicle.h"]
 "Settings/AppSettings.cc" = [
@@ -136,6 +118,8 @@ folders = [
     "MissionManager/RallyPointManager.h",
 ]
 "Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "MissionManager/MissionCommandTree.h"]
+"Vehicle/Parameters/FactPanelController.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h"]
+"Vehicle/Parameters/ParameterManager.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/StandardModes.h" = ["FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/StateMachine/SendMavlinkCommandState.cc" = ["MissionManager/MissionCommandTree.h"]
 "Vehicle/Vehicle.cc" = [

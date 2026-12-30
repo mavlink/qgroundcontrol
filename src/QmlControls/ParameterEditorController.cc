@@ -5,6 +5,7 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "MAVLinkParamType.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
@@ -586,7 +587,7 @@ bool ParameterEditorController::buildDiffFromFile(const QString& filename)
 
                 paramDiff->componentId = componentId;
                 paramDiff->name = paramName;
-                paramDiff->valueType = ParameterManager::mavTypeToFactType(static_cast<MAV_PARAM_TYPE>(mavParamType));
+                paramDiff->valueType = MAVLinkParamType::toFactType(static_cast<MAV_PARAM_TYPE>(mavParamType));
                 paramDiff->fileValue = fileValueStr;
                 paramDiff->fileValueVar = fileValueStr;
                 paramDiff->vehicleValue = vehicleValueStr;
@@ -605,7 +606,7 @@ bool ParameterEditorController::buildDiffFromFile(const QString& filename)
                 Fact fileFact(vehicleFact->componentId(), vehicleFact->name(), vehicleFact->type());
 
                 if (mavParamType == -1) {
-                    mavParamType = ParameterManager::factTypeToMavType(vehicleFact->type());
+                    mavParamType = MAVLinkParamType::fromFactType(vehicleFact->type());
                 }
 
                 readOnly = vehicleFact->readOnly();
@@ -664,7 +665,7 @@ bool ParameterEditorController::buildDiffFromFile(const QString& filename)
                 // fileValueVar is still a QString variant. Convert it to the typed variant matching the
                 // file's param type, otherwise the PARAM_VALUE ack type check in _mavlinkParamSet fails
                 // and the send would retry/time out.
-                const FactMetaData metaData(ParameterManager::mavTypeToFactType(static_cast<MAV_PARAM_TYPE>(mavParamType)));
+                const FactMetaData metaData(MAVLinkParamType::toFactType(static_cast<MAV_PARAM_TYPE>(mavParamType)));
                 QVariant typedValue;
                 QString errorString;
                 if (_convertFileValue(metaData, fileValueStr, typedValue, errorString)) {
@@ -681,7 +682,7 @@ bool ParameterEditorController::buildDiffFromFile(const QString& filename)
 
                 paramDiff->componentId = componentId;
                 paramDiff->name = paramName;
-                paramDiff->valueType = ParameterManager::mavTypeToFactType(static_cast<MAV_PARAM_TYPE>(mavParamType));
+                paramDiff->valueType = MAVLinkParamType::toFactType(static_cast<MAV_PARAM_TYPE>(mavParamType));
                 paramDiff->fileValue = fileValueStr;
                 paramDiff->fileValueVar = fileValueVar;
                 paramDiff->vehicleValue = vehicleValueStr;

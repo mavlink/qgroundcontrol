@@ -48,7 +48,7 @@ in a rule fails CI on a violation. Full list with code examples:
 
 ## Critical Files (Read First!)
 
-1. `src/FactSystem/Fact.h` — Parameter system foundation
+1. `src/FactSystem/Fact.h` — Fact System foundation
 2. `src/Vehicle/Vehicle.h` — Core vehicle model
 3. `src/FirmwarePlugin/FirmwarePlugin.h` — Firmware abstraction
 
@@ -58,9 +58,9 @@ Key modules (`src/` has about 30 subdirectories):
 
 ```text
 src/
-├── Vehicle/          # Vehicle state/comms
+├── Vehicle/          # Vehicle state/comms, parameters
 ├── Comms/            # Link layer (serial, UDP, TCP, Bluetooth)
-├── FactSystem/       # Parameter management
+├── FactSystem/       # Facts and their metadata
 ├── FirmwarePlugin/   # PX4/ArduPilot abstraction
 ├── AutoPilotPlugins/ # Vehicle setup UI
 ├── MissionManager/   # Mission planning
