@@ -17,7 +17,8 @@ indexed in [`actions/README.md`](../actions/README.md), their scripts in
   Default-branch pushes, schedules, and manual runs share the `shared` scope; PRs use
   `pr-<number>`. `pull_request_target` never saves under the default `save-cache: auto`.
 - Compiler, moc, CPM, and workspace Qt caches use workspace-relative paths, so keys match across
-  hosted and RunsOn checkouts.
+  hosted and RunsOn checkouts. Clang's precompiled headers, and the objects that use them, only hit in the build
+  directory they came from.
 - There are no cache-warming builds, so a warm default-branch cache is not guaranteed.
 - Post-job saves must read environment values, not composite step outputs, which are gone by then
   (`test_cache_contracts.py::test_post_job_saves_read_no_inputs_or_step_outputs_of_their_composite_action`).

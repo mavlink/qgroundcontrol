@@ -172,6 +172,15 @@ esac
 ]=]
                 )
             endif()
+            # Clang stores the build directory's path in a PCH, and cannot read it once that directory is gone, so give
+            # each build directory its own. Nothing else in the key names it: CCACHE_BASEDIR and -ffile-prefix-map hide it.
+            if(CMAKE_HOST_WIN32)
+                # The arguments are in a response file, which CMake names after the output: cmake_pch.hxx.pch.rsp.
+                # MSVC compiles its PCH to cmake_pch.cxx.obj.
+                string(APPEND _script "for %%A in (%*) do for %%B in (\"%%~nA\") do if \"%%~xB\"==\".pch\" set \"CCACHE_NAMESPACE=%CCACHE_NAMESPACE%${CMAKE_BINARY_DIR}\"\n")
+            else()
+                string(APPEND _script "case \" $* \" in *\" -emit-pch \"*) export CCACHE_NAMESPACE=\"\${CCACHE_NAMESPACE}${CMAKE_BINARY_DIR}\" ;; esac\n")
+            endif()
             _qgc_script_run(_script "\"${QGC_CACHE_PROGRAM}\"")
             _qgc_write_script(_cache_launcher ccache-launcher "${_script}")
         elseif(_cache_tool STREQUAL "sccache")

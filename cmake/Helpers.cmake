@@ -41,6 +41,22 @@ function(_qgc_write_if_changed path content)
     file(WRITE "${path}" "${content}")
 endfunction()
 
+# ----------------------------------------------------------------------------
+# qgc_link_compile_commands
+# Links compile_commands.json into the source directory, where clangd looks for it. The default preset's build always
+# takes the link; another build only when there is none, or its build directory is gone.
+# ----------------------------------------------------------------------------
+function(qgc_link_compile_commands)
+    set(_link "${CMAKE_SOURCE_DIR}/compile_commands.json")
+    # In-source builds make link and target the same path, which CREATE_LINK rejects.
+    if(CMAKE_HOST_WIN32 OR CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
+        return()
+    endif()
+    if(CMAKE_BINARY_DIR STREQUAL "${CMAKE_SOURCE_DIR}/build" OR NOT EXISTS "${_link}")
+        file(CREATE_LINK "${CMAKE_BINARY_DIR}/compile_commands.json" "${_link}" SYMBOLIC)
+    endif()
+endfunction()
+
 # Keep AUTOMOC in charge of discovery and QML metadata, but compile its large include list in parallel.
 # Single-config Ninja exposes mocs_compilation.cpp as a build-time dependency at this path.
 function(qgc_optimize_autogen_sources target)
