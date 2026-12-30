@@ -1,6 +1,7 @@
 #pragma once
 
-#include <QList>
+#include <QtCore/QList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactGroupWithId.h"
 #include "MAVLinkMessageType.h"

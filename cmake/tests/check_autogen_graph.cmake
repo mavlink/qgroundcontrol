@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # No project autogen step may wait for a linked library: that serialises the build behind the library's compile. Those of
-# the core and the programs that link it need the full set of generated headers. The protocol and communications
+# the core and the programs that link it need the full set of generated headers. The protocol, communications and FactSystem
 # libraries only need the dialect and enums. Third-party steps (_deps/) keep CMake's default.
 execute_process(
     COMMAND "${NINJA}" -C "${BUILD_DIR}" -t targets all
@@ -77,7 +77,7 @@ function(_qgc_generates_mavlink out_var target)
     )
 endfunction()
 
-foreach(_step IN ITEMS QGCCore_autogen/timestamp src/MAVLink/QGCMAVLink_autogen/timestamp src/Comms/QGCComms_autogen/timestamp)
+foreach(_step IN ITEMS QGCCore_autogen/timestamp src/MAVLink/QGCMAVLink_autogen/timestamp src/Comms/QGCComms_autogen/timestamp src/FactSystem/QGCFactSystem_autogen/timestamp)
     _qgc_generates_mavlink(_generates "${_step}")
     if(NOT _generates)
         message(FATAL_ERROR "${_step} does not run the MAVLink generators")

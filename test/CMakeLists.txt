@@ -133,6 +133,13 @@ foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents QGCComms)
     )
 endforeach()
 
+qgc_add_library_consumer(
+    QGCFactSystem
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCFactSystemConsumer.cc"
+    LABELS Unit FactSystem
+    TIMEOUT 30
+)
+
 add_subdirectory(Utilities/Timing/Support)
 add_subdirectory(UnitTestFramework)
 target_link_libraries(

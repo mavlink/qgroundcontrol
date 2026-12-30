@@ -6,10 +6,12 @@
 #include <cstring>
 #include <limits>
 
+#include <QtCore/QLocale>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QTime>
+
 #include "AppMessages.h"
-#include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(FactLog, "FactSystem.Fact")
 
@@ -46,8 +48,7 @@ Fact::Fact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent
 {
     // qCDebug(FactLog) << Q_FUNC_INFO << this;
 
-    bool visible = true;
-    SettingsManager::adjustSettingMetaData(settingsGroup, *metaData, visible);
+    const bool visible = metaData->applySettings(settingsGroup);
     setMetaData(metaData, true /* setDefaultFromMetaData */);
 
     if (metaData->defaultValueAvailable() && !visible) {

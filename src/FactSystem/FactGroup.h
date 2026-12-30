@@ -3,7 +3,6 @@
 #include <QtCore/QMap>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "MAVLinkMessageType.h"
@@ -15,8 +14,6 @@ class Vehicle;
 class FactGroup : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(QStringList factNames          READ factNames          NOTIFY factNamesChanged)

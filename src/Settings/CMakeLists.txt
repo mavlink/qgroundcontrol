@@ -58,6 +58,7 @@ qgc_add_module(
         SettingsManager.h
         UnitsSettings.cc
         UnitsSettings.h
+        UnitsSettingsTranslations.cc
         VideoSettings.cc
         VideoSettings.h
         MapsSettings.cc

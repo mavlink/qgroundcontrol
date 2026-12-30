@@ -52,6 +52,7 @@
 #include "ScreenToolsController.h"
 #include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
+#include "UnitsSettings.h"
 #include "Vehicle.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
@@ -91,6 +92,15 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    FactMetaData::setSettingsProvider({
+        .adjustMetaData = &SettingsManager::adjustSettingMetaData,
+        .unitTranslation =
+            [](const QString& rawUnits) {
+                const auto* const settings = SettingsManager::instance();
+                auto* const units = settings ? settings->unitsSettings() : nullptr;
+                return units ? units->unitTranslation(rawUnits) : FactMetaData::UnitTranslation{};
+            },
+    });
     QGC::setAppMessageHandler({
         .appMessage = [this](const QString& message, const QString& title) { showAppMessage(message, title); },
         .criticalVehicleMessage = [this](const QString& message) { showCriticalVehicleMessage(message); },
@@ -257,6 +267,7 @@ void QGCApplication::setLanguage()
 
 QGCApplication::~QGCApplication()
 {
+    FactMetaData::setSettingsProvider({});
     QGC::clearAppMessageHandler();
     _instance = nullptr;
 }

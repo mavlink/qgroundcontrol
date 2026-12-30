@@ -1,12 +1,14 @@
 #pragma once
 
+#include <limits>
+
 #include <QtCore/QHash>
+#include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QVariant>
-#include <QtQmlIntegration/qqmlintegration.h>
 
-class SettingsManager;
+class Fact;
 
 /// \brief Holds the meta data associated with a Fact.
 ///
@@ -16,9 +18,6 @@ class SettingsManager;
 class FactMetaData : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-
-    friend class SettingsManager;
 
 public:
     enum ValueType_t
@@ -41,6 +40,26 @@ public:
     Q_ENUM(ValueType_t)
 
     typedef QVariant (*Translator)(const QVariant& from);
+
+    struct UnitTranslation
+    {
+        Fact* preference = nullptr;
+        QString cookedUnits;
+        Translator rawTranslator = nullptr;
+        Translator cookedTranslator = nullptr;
+    };
+
+    struct SettingsProvider
+    {
+        void (*adjustMetaData)(const QString& group, FactMetaData& metaData, bool& visible) = nullptr;
+        UnitTranslation (*unitTranslation)(const QString& rawUnits) = nullptr;
+    };
+
+    /// Set at application startup. Standalone consumers keep the declared defaults and raw units.
+    static void setSettingsProvider(SettingsProvider provider);
+    /// Apply the application's overrides and return whether the setting is visible.
+    bool applySettings(const QString& group);
+    void applyOverrides(const QJsonObject& fields, const FactMetaData& overrides);
 
     // Custom function to validate a cooked value.
     //  @return Error string for failed validation explanation to user. Empty string indicates no error.
@@ -297,58 +316,10 @@ private:
     static QVariant _celsiusToCentiCelsius(const QVariant& celsius);
     static QVariant _userGimbalDegreesToMavlinkGimbalDegrees(const QVariant& userGimbalDegrees);
     static QVariant _mavlinkGimbalDegreesToUserGimbalDegrees(const QVariant& mavlinkGimbalDegrees);
-    static QVariant _metersToFeet(const QVariant& meters);
-    static QVariant _feetToMeters(const QVariant& feet);
-    static QVariant _squareMetersToSquareKilometers(const QVariant& squareMeters);
-    static QVariant _squareKilometersToSquareMeters(const QVariant& squareKilometers);
-    static QVariant _squareMetersToHectares(const QVariant& squareMeters);
-    static QVariant _hectaresToSquareMeters(const QVariant& hectares);
-    static QVariant _squareMetersToSquareFeet(const QVariant& squareMeters);
-    static QVariant _squareFeetToSquareMeters(const QVariant& squareFeet);
-    static QVariant _squareMetersToAcres(const QVariant& squareMeters);
-    static QVariant _acresToSquareMeters(const QVariant& acres);
-    static QVariant _squareMetersToSquareMiles(const QVariant& squareMeters);
-    static QVariant _squareMilesToSquareMeters(const QVariant& squareMiles);
-    static QVariant _metersPerSecondToMilesPerHour(const QVariant& metersPerSecond);
-    static QVariant _milesPerHourToMetersPerSecond(const QVariant& milesPerHour);
-    static QVariant _metersPerSecondToKilometersPerHour(const QVariant& metersPerSecond);
-    static QVariant _kilometersPerHourToMetersPerSecond(const QVariant& kilometersPerHour);
-    static QVariant _metersPerSecondToKnots(const QVariant& metersPerSecond);
-    static QVariant _knotsToMetersPerSecond(const QVariant& knots);
     static QVariant _percentToNorm(const QVariant& percent);
     static QVariant _normToPercent(const QVariant& normalized);
-    static QVariant _centimetersToInches(const QVariant& centimeters);
-    static QVariant _inchesToCentimeters(const QVariant& inches);
-    static QVariant _celsiusToFarenheit(const QVariant& celsius);
-    static QVariant _farenheitToCelsius(const QVariant& farenheit);
-    static QVariant _kilogramsToGrams(const QVariant& kg);
-    static QVariant _ouncesToGrams(const QVariant& oz);
-    static QVariant _poundsToGrams(const QVariant& lbs);
-    static QVariant _gramsToKilograms(const QVariant& g);
-    static QVariant _gramsToOunces(const QVariant& g);
-    static QVariant _gramsToPunds(const QVariant& g);
 
-    enum UnitTypes
-    {
-        UnitHorizontalDistance = 0,
-        UnitVerticalDistance,
-        UnitArea,
-        UnitSpeed,
-        UnitTemperature,
-        UnitWeight
-    };
-
-    struct AppSettingsTranslation_s
-    {
-        QString rawUnits;
-        const char* cookedUnits = nullptr;
-        UnitTypes unitType = UnitHorizontalDistance;
-        uint32_t unitOption = 0;
-        Translator rawTranslator;
-        Translator cookedTranslator;
-    };
-
-    static const AppSettingsTranslation_s* _findAppSettingsUnitsTranslation(const QString& rawUnits, UnitTypes type);
+    static UnitTranslation _unitTranslation(const QString& rawUnits);
 
     static void _loadJsonDefines(const QJsonObject& jsonDefinesObject, QMap<QString, QString>& defineMap);
 
@@ -385,24 +356,6 @@ private:
     bool _volatile = false;
     CustomCookedValidator _customCookedValidator = nullptr;
 
-    // Exact conversion constants
-    static constexpr struct UnitConsts_s
-    {
-        static constexpr const qreal secondsPerHour = 3600.0;
-        static constexpr const qreal knotsToKPH = 1.852;
-        static constexpr const qreal milesToMeters = 1609.344;
-        static constexpr const qreal feetToMeters = 0.3048;
-        static constexpr const qreal inchesToCentimeters = 2.54;
-        static constexpr const qreal ouncesToGrams = 28.3495;
-        static constexpr const qreal poundsToGrams = 453.592;
-        static constexpr const qreal acresToSquareMeters = 4046.86;
-        static constexpr const qreal squareMetersToAcres = 0.000247105;
-        static constexpr const qreal feetToSquareMeters = 0.0929;
-        static constexpr const qreal squareMetersToSquareFeet = 10.7639;
-        static constexpr const qreal squareMetersToSquareMiles = 3.86102e-7;
-        static constexpr const qreal squareMilesToSquareMeters = 2589988.11;
-    } constants{};
-
     struct BuiltInTranslation_s
     {
         QString rawUnits;
@@ -412,7 +365,6 @@ private:
     };
 
     static const BuiltInTranslation_s _rgBuiltInTranslations[];
-    static const AppSettingsTranslation_s _rgAppSettingsTranslations[];
 
     static constexpr const char* _jsonMetaDataDefinesName = "QGC.MetaData.Defines";
     static constexpr const char* _jsonMetaDataFactsName = "QGC.MetaData.Facts";

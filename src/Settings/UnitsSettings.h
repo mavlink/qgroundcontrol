@@ -85,6 +85,7 @@ public:
 
     /// Sets every user visible unit setting to the metric or imperial system. Imperial follows the locale, so UK locales keep metric weights.
     Q_INVOKABLE void setSystemOfUnits(bool metric);
+    FactMetaData::UnitTranslation unitTranslation(const QString& rawUnits);
 
 private:
     struct SystemOfUnits
