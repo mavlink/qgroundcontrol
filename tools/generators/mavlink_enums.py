@@ -83,8 +83,13 @@ def strip_duplicate_blocks(enums_text, enum_bodies, dialect):
                 "keeping first occurrence\n"
             )
         else:
-            enum_bodies[name] = enums_text[m.end() : c.start() + 1].lstrip()
-            out.append(enums_text[m.start() : block_end])
+            body = enums_text[m.end() : c.start() + 1].lstrip()
+            enum_bodies[name] = body
+            out.append(enums_text[m.start() : m.end()])
+            if base := enum_base(body, qml=False):
+                # Keep the dialect's C syntax outside MSVC C++.
+                out.append(f"\n#if defined(_MSC_VER) && defined(__cplusplus)\n{base}\n#endif\n")
+            out.append(enums_text[m.end() : block_end])
         i = block_end
     return "".join(out)
 
@@ -122,7 +127,7 @@ extern "C" {
     return "".join(parts), enum_bodies
 
 
-def qml_enum_base(body):
+def enum_base(body, *, qml):
     # mavgen emits literal values. MSVC otherwise truncates enums wider than 32 bits.
     body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.DOTALL)
     values = [
@@ -133,13 +138,15 @@ def qml_enum_base(body):
     limit = 1 << (31 if signed else 32)
     if all(-(1 << 31) <= value < limit for value in values):
         return ""
-    return " : qint64" if signed else " : quint64"
+    if qml:
+        return " : qint64" if signed else " : quint64"
+    return " : long long" if signed else " : unsigned long long"
 
 
 def build_qml_header(enum_bodies):
     # moc ignores `using ::NAME;`, so the enums must be declared inside the namespace.
     enum_lines = "\n\n".join(
-        indent(f"enum {name}{qml_enum_base(body)}\n{body};\nQ_ENUM_NS({name})", "    ")
+        indent(f"enum {name}{enum_base(body, qml=True)}\n{body};\nQ_ENUM_NS({name})", "    ")
         for name, body in enum_bodies.items()
     )
     return f"""\

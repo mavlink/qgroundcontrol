@@ -12,6 +12,11 @@
 // header. MAVLinkMessageType.h above still provides the base types.
 #ifndef Q_MOC_RUN
 
+#ifdef _MSC_VER
+// Use the same explicit wide enum bases even when the full dialect is included first.
+#include "MAVLinkEnums.h"
+#endif
+
 // Ignore warnings from mavlink headers for both GCC/Clang and MSVC
 #ifdef __GNUC__
 #if __GNUC__ > 8

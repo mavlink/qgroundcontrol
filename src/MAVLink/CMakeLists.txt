@@ -37,8 +37,6 @@ target_link_libraries(
 )
 if(WIN32)
     target_compile_definitions(QGCMAVLink PUBLIC NOMINMAX)
-    # The public MAVLink headers contain flags above bit 31. Use the same enum width in every consumer.
-    target_compile_options(QGCMAVLink PUBLIC "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:enumTypes>")
 endif()
 target_link_libraries(QGCCore PUBLIC QGCMAVLink)
 target_sources(

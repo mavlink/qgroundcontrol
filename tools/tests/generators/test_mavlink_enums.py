@@ -142,10 +142,18 @@ def test_enum_diagnostic_macros_are_dropped(tmp_path):
         ("LOW=-1, HIGH=4294967296", " : qint64"),
     ],
 )
-def test_qml_wide_enums_have_explicit_underlying_type(values, base):
+def test_wide_enums_have_explicit_underlying_type(values, base):
     body = "{\n" + values + "\n}"
-    header = mavlink_enums.build_qml_header({"TEST_WIDE": body})
-    # Implicit enum bases work with GCC/Clang but truncate the wide values on MSVC.
+    definition = f"typedef enum TEST_WIDE\n{body} TEST_WIDE;"
+    enum_bodies = {}
+    raw = mavlink_enums.strip_duplicate_blocks(definition, enum_bodies, "test")
+    if base:
+        underlying = "long long" if base == " : qint64" else "unsigned long long"
+        assert f"#if defined(_MSC_VER) && defined(__cplusplus)\n : {underlying}\n#endif" in raw
+    else:
+        assert raw == definition
+
+    header = mavlink_enums.build_qml_header(enum_bodies)
     assert f"enum TEST_WIDE{base}\n" in header
     assert textwrap.indent(body, "    ") in header
 
