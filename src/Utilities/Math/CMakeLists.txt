@@ -29,3 +29,7 @@ target_sources(
         FILES
             QGCMath.h
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

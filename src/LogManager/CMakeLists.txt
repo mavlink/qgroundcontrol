@@ -48,3 +48,5 @@ target_link_libraries(
         QGCLogManager
         QGCLogManagerplugin
 )
+
+qgc_configure_local_targets()

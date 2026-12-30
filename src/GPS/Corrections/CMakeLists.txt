@@ -1,7 +1,6 @@
 # Correction routing: stream selection, MAVLink packing for vehicles, UDP input and output, and the NTRIP caster.
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         GPSCorrectionLossAlert.cc
         GPSCorrectionLossAlert.h
         GPSCorrectionManager.cc
@@ -19,4 +18,3 @@ target_sources(
         RTCMUdpInput.cc
         RTCMUdpInput.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

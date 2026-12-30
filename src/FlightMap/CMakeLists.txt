@@ -95,3 +95,5 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/ZoomMinus.svg"
         "${CMAKE_SOURCE_DIR}/src/FlightMap/Images/ZoomPlus.svg"
 )
+
+qgc_configure_local_targets()

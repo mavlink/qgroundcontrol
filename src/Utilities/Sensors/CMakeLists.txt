@@ -18,3 +18,7 @@ target_include_directories(QGCSensors PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Public for its Qt module's plugins, see src/CMakeLists.txt
 target_link_libraries(QGCCore PUBLIC QGCSensors)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

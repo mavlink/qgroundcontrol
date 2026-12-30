@@ -242,3 +242,5 @@ if(QGC_CUSTOM_BUILD)
 
     message(STATUS "QGC: Custom build configuration applied")
 endif()
+
+qgc_configure_local_targets()

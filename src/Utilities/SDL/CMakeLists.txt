@@ -168,3 +168,7 @@ if(ANDROID)
         PROPERTY QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:SDL3-shared>"
     )
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

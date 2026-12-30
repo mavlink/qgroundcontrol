@@ -109,3 +109,5 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/resources/gcscontrolIndicator/gcscontrol_gcs.svg"
         "${CMAKE_SOURCE_DIR}/resources/gcscontrolIndicator/gcscontrol_line.svg"
 )
+
+qgc_configure_local_targets()

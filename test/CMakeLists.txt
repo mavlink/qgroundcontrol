@@ -162,3 +162,5 @@ foreach(_qgc_include IN LISTS _qgc_core_includes)
         message(FATAL_ERROR "QGC: '${_qgc_include}' is an include directory of QGCCore. Attach test include " "directories and test support libraries to QGCUnitTests instead.")
     endif()
 endforeach()
+
+qgc_configure_local_targets()

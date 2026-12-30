@@ -98,3 +98,5 @@ qt_add_resources(
     FILES
         "${CMAKE_SOURCE_DIR}/resources/check.svg"
 )
+
+qgc_configure_local_targets()

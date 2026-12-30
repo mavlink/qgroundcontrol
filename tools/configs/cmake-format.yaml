@@ -161,6 +161,10 @@ parse:
     # -------------------------------------------------------------------------
     # QGC Commands
     # -------------------------------------------------------------------------
+    qgc_add_module:
+      kwargs:
+        SOURCES: *each_on_own_line
+
     qgc_add_big_resources:
       pargs: 2
       kwargs:

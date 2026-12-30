@@ -10,3 +10,5 @@ qgc_add_qml_module(
         InitialSetupPrompt.qml
     NO_PLUGIN
 )
+
+qgc_configure_local_targets()

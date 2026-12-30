@@ -66,3 +66,7 @@ target_link_libraries(
 )
 
 target_link_libraries(QGCCore PRIVATE QGCPlatform)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

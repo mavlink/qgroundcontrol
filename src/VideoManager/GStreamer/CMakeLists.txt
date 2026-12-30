@@ -299,6 +299,8 @@ if(ANDROID OR IOS)
     )
 endif()
 
+qgc_configure_local_targets()
+
 # Mobile platforms ship their plugins inside GStreamer::mobile; no install steps below.
 if(ANDROID OR IOS)
     return()

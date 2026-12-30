@@ -3,9 +3,8 @@
 # Core plugin architecture and QML component interfaces
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         QGCCorePlugin.cc
         QGCCorePlugin.h
         QGCOptions.cc
@@ -13,5 +12,3 @@ target_sources(
         QmlComponentInfo.cc
         QmlComponentInfo.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

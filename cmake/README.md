@@ -58,6 +58,10 @@ adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-d
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
 
+Use `qgc_add_module(SOURCES ...)` to add a directory to `QGCCore`. It also applies project policy to local targets
+once Qt has created their resources. In other directories that define compiled targets, call `qgc_configure_local_targets()`
+after declaring them. The top level handles the root of a custom overlay.
+
 In the standard build, the autogen step (moc) of a project target does not wait for the libraries the target links
 (`qgc_configure_target()` sets `AUTOGEN_ORIGIN_DEPENDS OFF`), so the libraries' moc steps and compiles start together.
 Only `QGCCore` and the programs that link it wait for the generated protocol headers (`qgc-analysis-headers`). Add a new

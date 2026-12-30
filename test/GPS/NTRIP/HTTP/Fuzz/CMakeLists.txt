@@ -19,3 +19,7 @@ if(QGC_GPS_LIBFUZZER)
     target_link_libraries(ntrip_http_decoder_fuzzer PRIVATE QGC::NTRIPHttp)
     target_link_options(ntrip_http_decoder_fuzzer PRIVATE -fsanitize=fuzzer)
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

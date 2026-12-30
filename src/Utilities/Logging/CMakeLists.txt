@@ -30,3 +30,7 @@ target_link_libraries(
 target_include_directories(QGCLogging PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(QGCCore PRIVATE QGCLogging)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

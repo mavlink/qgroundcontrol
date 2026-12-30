@@ -3,9 +3,8 @@
 # Core vehicle state management and MAVLink communication
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         Autotune.cpp
         Autotune.h
         FTPController.cc
@@ -54,8 +53,6 @@ target_sources(
         VehicleSupports.h
         VehicleTypes.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(Actuators)
 add_subdirectory(ComponentInformation)

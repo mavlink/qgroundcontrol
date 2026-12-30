@@ -1,7 +1,6 @@
 # The states of src/Utilities/StateMachine that talk to a vehicle, and the machine that knows it
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         RetryableRequestMessageState.cc
         RetryableRequestMessageState.h
         SendMavlinkCommandState.cc
@@ -17,5 +16,3 @@ target_sources(
         WaitForParamResponseState.cc
         WaitForParamResponseState.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

@@ -110,3 +110,5 @@ qt_add_resources(
         "${CMAKE_SOURCE_DIR}/resources/PatternPresets.png"
         "${CMAKE_SOURCE_DIR}/resources/PatternTerrain.png"
 )
+
+qgc_configure_local_targets()

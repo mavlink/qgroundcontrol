@@ -3,9 +3,8 @@
 # Application, vehicle, and user preference settings management
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ADSBVehicleManagerSettings.cc
         ADSBVehicleManagerSettings.h
         AppSettings.cc
@@ -79,5 +78,3 @@ target_sources(
 # Settings Definition Resources
 # ----------------------------------------------------------------------------
 qgc_add_json_resources(json_app_settings)
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

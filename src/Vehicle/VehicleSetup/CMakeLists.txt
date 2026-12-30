@@ -3,16 +3,13 @@
 # Vehicle configuration, calibration, and firmware upgrade
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         JoystickConfigController.cc
         JoystickConfigController.h
         RemoteControlCalibrationController.cc
         RemoteControlCalibrationController.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT QGC_NO_SERIAL_LINK)
     target_sources(

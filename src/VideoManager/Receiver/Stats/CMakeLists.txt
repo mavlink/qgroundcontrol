@@ -3,9 +3,8 @@
 # What the receivers' statistics are and how they are measured
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         FrameDelays.h
         KeyframeIntervalMeter.cc
         KeyframeIntervalMeter.h
@@ -17,5 +16,3 @@ target_sources(
         VideoStreamStatsSampler.cc
         VideoStreamStatsSampler.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

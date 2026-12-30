@@ -414,7 +414,8 @@ include(Sanitizers)
 
 include(Coverage)
 
-qgc_apply_warning_flags()
+qgc_configure_target(QGCCore)
+qgc_configure_target(${CMAKE_PROJECT_NAME})
 
 # ============================================================================
 # Custom Build Subdirectory
@@ -423,6 +424,7 @@ qgc_apply_warning_flags()
 # Custom Android package overlays must exist before platform deployment setup.
 if(QGC_CUSTOM_BUILD)
     add_subdirectory("${QGC_CUSTOM_DIR}")
+    qgc_configure_local_targets("${QGC_CUSTOM_DIR}")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -516,19 +518,6 @@ endif()
 
 if(QGC_BUILD_PORTABLE_TESTS)
     add_subdirectory(test/Portable)
-endif()
-
-# Apply compile policy after all project targets exist.
-qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/src")
-if(QGC_CUSTOM_BUILD)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}")
-endif()
-if(QGC_BUILD_TESTING)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/test")
-endif()
-# test/Portable is added from this directory, so configuring test/ does not reach it.
-if(QGC_BUILD_PORTABLE_TESTS)
-    qgc_configure_directory_targets("${CMAKE_SOURCE_DIR}/test/Portable")
 endif()
 
 # ----------------------------------------------------------------------------

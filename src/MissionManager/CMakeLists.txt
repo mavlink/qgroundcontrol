@@ -3,9 +3,8 @@
 # Handles mission planning, geofences, rally points, and survey patterns
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BlankPlanCreator.cc
         BlankPlanCreator.h
         CameraCalc.cc
@@ -107,5 +106,3 @@ qgc_add_big_resources(
         "${CMAKE_CURRENT_SOURCE_DIR}/StructureScanPlanCreator.png"
         "${CMAKE_CURRENT_SOURCE_DIR}/SurveyPlanCreator.png"
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

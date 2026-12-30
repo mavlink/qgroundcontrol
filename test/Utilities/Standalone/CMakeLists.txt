@@ -146,3 +146,7 @@ foreach(target IN LISTS _qgc_utility_libraries)
     )
 endforeach()
 target_compile_features(QGCAppMessagesConsumer PRIVATE cxx_std_20)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

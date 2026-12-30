@@ -3,16 +3,13 @@
 # Playback of the video recordings, with their telemetry subtitles
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         SubtitleTrack.cc
         SubtitleTrack.h
         VideoRecordingList.cc
         VideoRecordingList.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # QML Module for Video Recordings UI

@@ -3,11 +3,8 @@
 # MAVLink serial console controller
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         MAVLinkConsoleController.cc
         MAVLinkConsoleController.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

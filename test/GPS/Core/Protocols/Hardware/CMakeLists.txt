@@ -28,3 +28,7 @@ if(Python3_Interpreter_FOUND)
             TIMEOUT 120
     )
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

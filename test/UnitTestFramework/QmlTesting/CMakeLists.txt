@@ -64,3 +64,5 @@ foreach(_check_target check check-unit check-fast check-ci)
         add_dependencies(${_check_target} QGCQmlQuickTests)
     endif()
 endforeach()
+
+qgc_configure_local_targets()

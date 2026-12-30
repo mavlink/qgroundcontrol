@@ -3,9 +3,8 @@
 # What the receivers share about a stream's address, its server's certificate, its UDP socket and its H.264 or H.265 data
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         DisplayOrientation.cc
         DisplayOrientation.h
         H264FrameOrderHint.cc
@@ -26,5 +25,3 @@ target_sources(
         VideoStreamUri.cc
         VideoStreamUri.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

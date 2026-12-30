@@ -3,9 +3,8 @@
 # PX4-specific vehicle configuration and setup
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ActuatorComponent.cc
         ActuatorComponent.h
         AirframeComponent.cc
@@ -71,8 +70,6 @@ qt_add_resources(
     FILES
         AirframeFactMetaData.xml
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # PX4 QML Module

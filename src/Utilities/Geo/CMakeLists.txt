@@ -76,3 +76,7 @@ qt_add_resources(
 )
 
 add_subdirectory(Formats)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

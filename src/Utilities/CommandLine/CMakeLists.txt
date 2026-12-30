@@ -20,3 +20,7 @@ target_sources(
 )
 
 target_link_libraries(QGCCore PRIVATE QGCCommandLine)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

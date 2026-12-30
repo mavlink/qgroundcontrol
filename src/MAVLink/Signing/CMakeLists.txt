@@ -1,6 +1,5 @@
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         MAVLinkSigning.cc
         MAVLinkSigning.h
         SigningChannel.cc
@@ -11,5 +10,3 @@ target_sources(
         SigningKeyStore.h
         SigningStatus.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

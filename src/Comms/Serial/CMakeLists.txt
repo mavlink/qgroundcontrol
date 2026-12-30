@@ -11,9 +11,8 @@ if(QGC_NO_SERIAL_LINK)
     return()
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         QGCSerialPortInfo.cc
         QGCSerialPortInfo.h
         SerialAutoConnect.cc
@@ -23,7 +22,6 @@ target_sources(
         SerialPortManager.cc
         SerialPortManager.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT ANDROID)
     target_link_libraries(QGCCore PRIVATE Qt6::SerialPort)

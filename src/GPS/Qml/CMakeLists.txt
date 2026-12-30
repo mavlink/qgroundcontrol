@@ -79,3 +79,5 @@ qt_add_resources(
         "${CMAKE_CURRENT_SOURCE_DIR}/Images/GPSAuthentication.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Images/GPSInterference.svg"
 )
+
+qgc_configure_local_targets()

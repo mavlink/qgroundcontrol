@@ -3,9 +3,8 @@
 # Facts, their metadata and data binding
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         Fact.cc
         Fact.h
         FactGroup.cc
@@ -19,8 +18,6 @@ target_sources(
         SettingsFact.cc
         SettingsFact.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Fact Controls UI

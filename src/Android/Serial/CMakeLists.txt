@@ -45,3 +45,7 @@ target_include_directories(
 )
 
 target_link_libraries(QGCCore PRIVATE QGCAndroidSerialPort)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

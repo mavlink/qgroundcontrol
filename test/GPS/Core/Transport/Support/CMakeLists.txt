@@ -23,3 +23,7 @@ target_link_libraries(
         Qt6::Core
     PRIVATE QGCLoggingCategory
 )
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

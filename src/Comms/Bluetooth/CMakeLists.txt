@@ -1,8 +1,7 @@
 target_link_libraries(QGCCore PRIVATE Qt6::Bluetooth)
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BluetoothBleWorker.cc
         BluetoothBleWorker.h
         BluetoothClassicWorker.cc
@@ -16,5 +15,3 @@ target_sources(
         BluetoothWorker.cc
         BluetoothWorker.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

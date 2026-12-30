@@ -37,3 +37,7 @@ target_include_directories(QGCGPSProtocolTestSupport PUBLIC "${_qgc_gps_core_dir
 get_filename_component(_qgc_gps_protocol_test_dir "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 target_compile_definitions(QGCGPSProtocolTestSupport PUBLIC GPS_PROTOCOL_TEST_DIR="${_qgc_gps_protocol_test_dir}")
 target_link_libraries(QGCGPSProtocolTestSupport PUBLIC QGCGPSCore)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

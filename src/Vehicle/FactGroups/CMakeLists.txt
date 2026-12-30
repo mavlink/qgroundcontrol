@@ -3,9 +3,8 @@
 # Vehicle telemetry data organization and binding
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         BatteryFactGroupListModel.cc
         BatteryFactGroupListModel.h
         EscStatusFactGroupListModel.cc
@@ -87,5 +86,3 @@ qt_add_resources(
     FILES
         LocalPositionFact.json
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

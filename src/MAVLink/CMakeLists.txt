@@ -3,9 +3,8 @@
 # MAVLink protocol implementation and communication handling
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         ImageProtocolManager.cc
         ImageProtocolManager.h
         MAVLinkFTP.cc
@@ -32,8 +31,6 @@ set_source_files_properties(
         SKIP_PRECOMPILE_HEADERS ON
         SKIP_UNITY_BUILD_INCLUSION ON
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # MAVLink Protocol Library Integration

@@ -5,6 +5,7 @@
 # out: their stubs redefine some of these commands.
 definitions:
   - ../../cmake/CompilerWarnings.cmake
+  - ../../cmake/TargetPolicy.cmake
   - ../../cmake/GStreamer/Acquire.cmake
   - ../../cmake/GStreamer/acquire
   - ../../cmake/GStreamer/Components.cmake

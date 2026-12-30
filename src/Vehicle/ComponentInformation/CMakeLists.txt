@@ -3,9 +3,8 @@
 # MAVLink component metadata and capabilities
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         CompInfo.cc
         CompInfo.h
         CompInfoActuators.cc
@@ -25,5 +24,3 @@ target_sources(
         RequestMetaDataTypeStateMachine.cc
         RequestMetaDataTypeStateMachine.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

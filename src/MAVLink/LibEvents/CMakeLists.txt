@@ -3,9 +3,8 @@
 # Event logging, health reporting, and arming checks
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         EventHandler.cc
         EventHandler.h
         HealthAndArmingCheckReport.cc
@@ -13,8 +12,6 @@ target_sources(
         LibEvents.cc
         LibEvents.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # LibEvents Library Integration

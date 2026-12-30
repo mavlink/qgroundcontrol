@@ -6,9 +6,8 @@
 # ----------------------------------------------------------------------------
 # Core Communication Sources
 # ----------------------------------------------------------------------------
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         LinkConfiguration.cc
         LinkConfiguration.h
         LinkInterface.cc
@@ -26,8 +25,6 @@ target_sources(
         UDPLink.cc
         UDPLink.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # Optional Communication Features

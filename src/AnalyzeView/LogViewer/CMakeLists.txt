@@ -63,3 +63,5 @@ qgc_add_qml_module(
 )
 
 target_link_libraries(QGCCore PRIVATE LogViewerModule)
+
+qgc_configure_local_targets()

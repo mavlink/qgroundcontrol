@@ -8,17 +8,14 @@ if(NOT ANDROID)
     return()
 endif()
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         AndroidEvents.cc
         AndroidEvents.h
         AndroidInit.cc
         AndroidInterface.cc
         AndroidInterface.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Android Serial Port Support

@@ -10,7 +10,7 @@ add_subdirectory(MAVLinkInspector)
 add_subdirectory(OnboardLogs)
 add_subdirectory(VideoRecordings)
 
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+qgc_add_module()
 
 # ----------------------------------------------------------------------------
 # QML Module for Analyze View UI

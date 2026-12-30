@@ -32,3 +32,5 @@ qgc_add_qml_module(
         VideoView.qml
     NO_PLUGIN
 )
+
+qgc_configure_local_targets()

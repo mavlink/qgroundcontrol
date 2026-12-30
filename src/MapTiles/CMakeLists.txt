@@ -92,3 +92,5 @@ target_precompile_headers(
         <QtPositioning/QGeoCoordinate>
         <QtQml/QQmlEngine>
 )
+
+qgc_configure_local_targets()

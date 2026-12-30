@@ -4,9 +4,8 @@
 # GStreamer/ implements them
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         SessionVideoReceiver.cc
         SessionVideoReceiver.h
         StreamSupervisor.cc
@@ -23,8 +22,6 @@ target_sources(
         VideoScreenshot.cc
         VideoScreenshot.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(Recording)
 add_subdirectory(Stats)

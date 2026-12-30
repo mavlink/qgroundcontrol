@@ -1,7 +1,6 @@
 # Local GPS receiver: sessions, connection policy, base sites, and the receiver's status Facts.
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         GPSBluetoothDiscovery.cc
         GPSBluetoothDiscovery.h
         GPSBluetoothLink.cc
@@ -36,7 +35,6 @@ target_sources(
         RTKBaseSite.cc
         RTKBaseSite.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_resources(
     QGCCore json_gps

@@ -165,9 +165,8 @@ set_target_properties(
         IMPORTED_GLOBAL TRUE
 )
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         FFmpegDecodeQueue.cc
         FFmpegDecodeQueue.h
         FFmpegHardwareDecoderCheck.cc
@@ -186,8 +185,6 @@ target_sources(
         RtpFrameAssembler.cc
         RtpFrameAssembler.h
 )
-
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Ahead of every other directory: GStreamer's Android SDK has the headers of its own FFmpeg, another release with
 # other struct layouts, and the system may have one's too. FFmpegPointers.cc checks which ones the compiler found.
 target_include_directories(QGCCore BEFORE PRIVATE "${_ffmpeg_prefix}/include")

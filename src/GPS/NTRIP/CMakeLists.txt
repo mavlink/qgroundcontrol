@@ -7,9 +7,8 @@
 add_subdirectory(HTTP)
 target_link_libraries(QGCCore PRIVATE QGCNTRIPHttp)
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         NTRIPCasterSelector.cc
         NTRIPCasterSelector.h
         NTRIPConnectionStats.cc
@@ -30,4 +29,3 @@ target_sources(
         NTRIPVehicleGgaSource.cc
         NTRIPVehicleGgaSource.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

@@ -3,9 +3,8 @@
 # GPS observations, source health, GCS position source selection policy, and the platform source
 # ============================================================================
 
-target_sources(
-    QGCCore
-    PRIVATE
+qgc_add_module(
+    SOURCES
         DeviceSatellites.cc
         DeviceSatellites.h
         GPSEllipsoidCoordinate.h
@@ -18,7 +17,6 @@ target_sources(
         PositionManager.cc
         PositionManager.h
 )
-target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(WIN32)
     target_sources(

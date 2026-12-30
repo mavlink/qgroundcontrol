@@ -73,3 +73,7 @@ if(QGC_COMPRESSION_LIBFUZZER)
         target_link_options(qgc_compression_${_name}_fuzzer PRIVATE -fsanitize=fuzzer)
     endforeach()
 endif()
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()

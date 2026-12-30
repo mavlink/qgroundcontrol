@@ -40,3 +40,7 @@ target_precompile_headers(
 )
 
 target_link_libraries(QGCCore PRIVATE QGCNetwork)
+
+if(COMMAND qgc_configure_local_targets)
+    qgc_configure_local_targets()
+endif()
