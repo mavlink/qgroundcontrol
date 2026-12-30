@@ -33,7 +33,7 @@ JoystickConfigController::~JoystickConfigController()
 {
     // The manager may already have cleared configuration polling when the joystick was
     // recreated for a raw-joystick mode change
-    if (_joystick && _joystick->_pollingFlags.testFlag(Joystick::PollingForConfiguration)) {
+    if (_joystick && _joystick->_pollingFlags().testFlag(Joystick::PollingForConfiguration)) {
         _joystick->_stopPollingForConfiguration();
     }
 }

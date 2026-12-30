@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <functional>
 
 #include <QtCore/QObject>
@@ -72,7 +73,6 @@ class Joystick : public QThread
     friend class JoystickManager;
     friend class JoystickConfigController;
 #ifdef QGC_UNITTEST_BUILD
-    friend class GimbalControllerBasicsTest;
     friend class JoystickTest;
     friend class VehicleReadinessPX4Test;
 #endif
@@ -564,6 +564,13 @@ private:
     };
     using PollingFlags = QFlags<PollingFlag>;
 
+    // The polling thread must see the mode and its generation together, even if the same vehicle reconnects.
+    struct PollingState
+    {
+        PollingFlags flags = PollingNone;
+        unsigned generation = 0;
+    };
+
     using AxisFunctionMap_t = QMap<AxisFunction_t, int>;
 
     virtual bool _open() = 0;
@@ -585,8 +592,10 @@ private:
     void _stopGimbalRates();
     void _startPollingThread();
     void _stopPollingThread();
-    QString _pollingFlagsToString(PollingFlags flags) const;
-    PollingFlags _pollingFlags = PollingNone;
+    PollingFlags _pollingFlags() const { return _pollingState.load().flags; }
+    void _setPollingFlags(PollingFlags flags);
+    QString _pollingFlagsToString() const;
+    std::atomic<PollingState> _pollingState{};
 
     Vehicle* _pollingVehicle = nullptr;
     bool _armLockoutMessageShown = false;  ///< Reset per polled vehicle, so the message shows once per sync
@@ -611,7 +620,7 @@ private:
     float _adjustRange(int reversedAxisValue, const AxisCalibration_t& calibration, bool withDeadbands);
     uint16_t _adjustRangeToRcOverridePwm(int value, const AxisCalibration_t& calibration, bool withDeadbands);
 
-    void _executeButtonAction(const QString& action, const ButtonEvent_t buttonEvent);
+    void _executeButtonAction(const QString& action, ButtonEvent_t buttonEvent, unsigned generation);
     int _findAvailableButtonActionIndex(const QString& action);
     void _addAvailableButtonActionIfMissing(const QString& action);
     bool _validAxis(int axis) const;

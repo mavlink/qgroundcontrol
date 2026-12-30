@@ -177,7 +177,7 @@ void JoystickManager::_handleRawJoystickModeChanged(Joystick* joystick)
 
             // Clear configuration polling first: a dead thread with PollingForConfiguration still set
             // would be force-restarted by _stopAllPollingForVehicle() on an object slated for deletion
-            if (joystick->_pollingFlags.testFlag(Joystick::PollingForConfiguration)) {
+            if (joystick->_pollingFlags().testFlag(Joystick::PollingForConfiguration)) {
                 joystick->_stopPollingForConfiguration();
             }
             joystick->_stopAllPollingForVehicle();

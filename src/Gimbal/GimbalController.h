@@ -158,6 +158,7 @@ private:
     static void _showGcsSystemIdUnsupportedMessage();
 
     void _sendGimbalAttitudeRates(Gimbal* gimbal, float pitch_rate_deg_s, float yaw_rate_deg_s);
+    void _stopActiveGimbal();
     /// Forgets the active gimbal's rates, for a command that supersedes them. Sends nothing.
     void _endRates();
 
