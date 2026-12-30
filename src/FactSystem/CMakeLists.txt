@@ -10,8 +10,6 @@ target_sources(
         Fact.h
         FactGroup.cc
         FactGroup.h
-        FactGroupListModel.cc
-        FactGroupListModel.h
         FactGroupWithId.cc
         FactGroupWithId.h
         FactMetaData.cc

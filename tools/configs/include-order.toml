@@ -32,7 +32,6 @@ folders = [
 # add any.
 [exceptions]
 "FactSystem/Fact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
-"FactSystem/FactGroupListModel.cc" = ["Vehicle/Vehicle.h"]
 "FactSystem/FactMetaData.cc" = ["Settings/SettingsManager.h", "Settings/UnitsSettings.h"]
 "FactSystem/SettingsFact.cc" = ["API/QGCCorePlugin.h", "Settings/SettingsManager.h"]
 "Settings/APMMavlinkStreamRateSettings.cc" = ["Vehicle/MultiVehicleManager.h", "Vehicle/Vehicle.h"]

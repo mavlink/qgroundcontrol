@@ -10,6 +10,8 @@ target_sources(
         BatteryFactGroupListModel.h
         EscStatusFactGroupListModel.cc
         EscStatusFactGroupListModel.h
+        FactGroupListModel.cc
+        FactGroupListModel.h
         RadioStatusFactGroup.cc
         RadioStatusFactGroup.h
         TerrainFactGroup.cc
