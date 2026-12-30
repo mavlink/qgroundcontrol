@@ -5,7 +5,9 @@
 #include <QtCore/QDir>
 #include <QtCore/QEasingCurve>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSet>
+#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTextStream>
 #include <QtCore/QVariantAnimation>
@@ -20,7 +22,6 @@
 #include "FirmwarePlugin.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
-#include "QGCApplication.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
@@ -857,7 +858,7 @@ Fact* ParameterManager::getParameter(int componentId, const QString& paramName)
 
     const QString mappedParamName = _remapParamNameToVersion(paramName);
     if (!_mapCompId2FactMap.contains(componentId) || !_mapCompId2FactMap[componentId].contains(mappedParamName)) {
-        qgcApp()->reportMissingParameter(componentId, mappedParamName);
+        QGC::reportMissingParameter(componentId, mappedParamName);
         return &_defaultFact;
     }
 
@@ -1168,6 +1169,18 @@ void ParameterManager::_writeLocalParamCache(quint32 vehicleId, int componentId)
 QDir ParameterManager::parameterCacheDir()
 {
     return QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/ParamCache"));
+}
+
+QString ParameterManager::cachedParameterMetaDataFile()
+{
+    const QSettings settings;
+    return QFileInfo(settings.fileName()).dir().filePath(QStringLiteral("ParameterFactMetaData.json"));
+}
+
+QString ParameterManager::cachedAirframeMetaDataFile()
+{
+    const QSettings settings;
+    return QFileInfo(settings.fileName()).dir().filePath(QStringLiteral("PX4AirframeFactMetaData.xml"));
 }
 
 QString ParameterManager::parameterCacheFile(quint32 vehicleId, int componentId)

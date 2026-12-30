@@ -7,7 +7,6 @@
 #include <limits>
 
 #include "AppMessages.h"
-#include "QGCApplication.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
@@ -940,11 +939,9 @@ bool Fact::volatileValue() const
 
 void Fact::_checkForRebootMessaging()
 {
-    if (qgcApp()) {
-        // showAppMessage() logs during unit tests (and additionally shows the real
-        // dialog in UI test mode), so tests assert this messaging via expectAppMessage()
-        if (qgcRebootRequired()) {
-            QGC::showRebootAppMessage(tr("Restart application for changes to take effect."));
-        }
+    // showAppMessage() logs during unit tests (and additionally shows the real
+    // dialog in UI test mode), so tests assert this messaging via expectAppMessage()
+    if (qgcRebootRequired()) {
+        QGC::showRebootAppMessage(tr("Restart application for changes to take effect."));
     }
 }

@@ -5,7 +5,7 @@
 
 #include "MAVLinkInspectorController.h"
 #include "MAVLinkMessageField.h"
-#include "QGCApplication.h"
+#include "MonotonicClock.h"
 #include "QGCLoggingCategory.h"
 
 static constexpr qreal kMinDelta = 1e-6;
@@ -94,7 +94,7 @@ void MAVLinkChartController::updateXRange()
         return;
     }
 
-    const qint64 bootTime = static_cast<qint64>(QGCApplication::msecsSinceBoot());
+    const qint64 bootTime = static_cast<qint64>(MonotonicClock::uptimeMs());
     _rangeXMax = static_cast<qreal>(bootTime);
     emit rangeXMaxChanged();
 

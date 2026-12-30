@@ -23,6 +23,7 @@
 class Actuators;
 class HealthAndArmingCheckReport;
 class QGCMapCircle;
+class QImage;
 class QJsonDocument;
 class QmlObjectListModel;
 class SysStatusSensorInfo;
@@ -84,6 +85,7 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+    Q_MOC_INCLUDE("QtGui/QImage")
     Q_MOC_INCLUDE("Actuators.h")
     Q_MOC_INCLUDE("AutoPilotPlugin.h")
     Q_MOC_INCLUDE("Autotune.h")
@@ -1289,6 +1291,7 @@ public:
 
 signals:
     void flowImageIndexChanged();
+    void imageReceived(const QImage& image);
 
 private:
     void _createImageProtocolManager();

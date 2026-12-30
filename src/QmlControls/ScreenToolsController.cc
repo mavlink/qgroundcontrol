@@ -6,7 +6,6 @@
 #include <QtGui/QInputDevice>
 
 #include "AppSettings.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 
@@ -94,10 +93,3 @@ int ScreenToolsController::androidFontPointSize(double pixelDensity)
     // Whole points, so that a small error in the reported density does not change the layout
     return qBound(kMinPointSize, qRound(kMaxPointSize * pixelDensity / kNominalPixelDensity), kMaxPointSize);
 }
-
-#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
-bool ScreenToolsController::fakeMobile()
-{
-    return qgcApp()->fakeMobile();
-}
-#endif

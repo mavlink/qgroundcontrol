@@ -1,6 +1,5 @@
 #include "QGCApplication.h"
 
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
 #include <QtCore/QFile>
 #include <QtCore/QLibraryInfo>
@@ -23,9 +22,11 @@
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
+#include "CompressedSignals.h"
 #include "Fact.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
+#include "GeometryImage.h"
 #include "GraphicsSetup.h"
 #include "JoystickManager.h"
 #include "JsonParsing.h"
@@ -35,16 +36,19 @@
 #include "LogModel.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
+#include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCCommandLineParser.h"
 #include "QGCCorePlugin.h"
+#include "QGCFormat.h"
 #include "QGCImageProvider.h"
 #include "QGCLoggingCategory.h"
 #include "QGCLoggingCategoryManager.h"
 #include "QGCMapEngine.h"
 #include "QGCNetworkHelper.h"
 #include "QGCVersionCheck.h"
+#include "ScreenToolsController.h"
 #include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
 #include "Vehicle.h"
@@ -82,7 +86,6 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     : QGuiApplication(argc, argv)
     , _simpleBootTest(cli.simpleBootTest)
     , _unitTestRun(cli.runningUnitTests)
-    , _fakeMobile(cli.fakeMobile)
     , _logOutput(cli.logOutput)
     , _systemId(cli.systemId.value_or(0))
 {
@@ -91,8 +94,10 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
         .appMessage = [this](const QString& message, const QString& title) { showAppMessage(message, title); },
         .criticalVehicleMessage = [this](const QString& message) { showCriticalVehicleMessage(message); },
         .rebootAppMessage = [this](const QString& message, const QString& title) { showRebootAppMessage(message, title); },
+        .missingParameter = [this](int componentId, const QString& name) { _reportMissingParameter(componentId, name); },
     });
-    (void) msecsSinceBoot();  // starts counting
+    (void) MonotonicClock::uptimeMs();  // starts counting
+    ScreenToolsController::setFakeMobile(cli.fakeMobile);
 
     // Setup for network proxy support
     QGCNetworkHelper::initializeProxySupport();
@@ -172,9 +177,9 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     if (fClearCache) {
         QDir dir(ParameterManager::parameterCacheDir());
         dir.removeRecursively();
-        QFile parameter(cachedParameterMetaDataFile());
+        QFile parameter(ParameterManager::cachedParameterMetaDataFile());
         parameter.remove();
-        QFile airframe(cachedAirframeMetaDataFile());
+        QFile airframe(ParameterManager::cachedAirframeMetaDataFile());
         airframe.remove();
 
         // Clear versioned parameter metadata cache
@@ -245,6 +250,7 @@ void QGCApplication::setLanguage()
         _qmlAppEngine->retranslate();
     }
 
+    QGC::setApplicationLocale(_locale);
     emit languageChanged(_locale);
 }
 
@@ -254,19 +260,10 @@ QGCApplication::~QGCApplication()
     _instance = nullptr;
 }
 
-uint64_t QGCApplication::msecsSinceBoot()
-{
-    static const QElapsedTimer timer = [] {
-        QElapsedTimer started;
-        started.start();
-        return started;
-    }();
-    return static_cast<uint64_t>(timer.elapsed());
-}
-
 void QGCApplication::init()
 {
     SettingsManager::instance()->init();
+    (void) connect(SettingsManager::instance()->appSettings(), &AppSettings::languageSettingChanged, this, &QGCApplication::setLanguage);
     if (_systemId > 0) {
         qCDebug(QGCApplicationLog) << "Setting MAVLink System ID to:" << _systemId;
         SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
@@ -360,6 +357,7 @@ bool QGCApplication::_initQmlRootWindow()
     QGCCorePlugin::instance()->init();
     MAVLinkProtocol::instance()->init();
     MultiVehicleManager::instance()->init();
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &QGCApplication::_provideImages);
     _qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
     QObject::connect(_qmlAppEngine, &QQmlApplicationEngine::objectCreationFailed, this, QCoreApplication::quit, Qt::QueuedConnection);
 
@@ -367,6 +365,7 @@ bool QGCApplication::_initQmlRootWindow()
     // at load time.
     _qmlAppEngine->addImageProvider(_qgcImageProviderId, new QGCImageProvider());
     _qmlAppEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+    _qmlAppEngine->addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), GeometryImage::VehicleGeometryImageProvider::instance());
 
     // RHI graphics config / forced device must be applied before the root window's scene graph initializes. Android
     // exposes the window synchronously when the root QML shows it, so configure it as soon as its surface exists.
@@ -461,7 +460,7 @@ void QGCApplication::_initForNormalAppBoot()
 #endif
 }
 
-void QGCApplication::reportMissingParameter(int componentId, const QString& name)
+void QGCApplication::_reportMissingParameter(int componentId, const QString& name)
 {
     const QPair<int, QString> missingParam(componentId, name);
 
@@ -600,77 +599,6 @@ void QGCApplication::qmlAttemptWindowClose()
     }
 }
 
-QString QGCApplication::cachedParameterMetaDataFile()
-{
-    QSettings settings;
-    const QDir parameterDir = QFileInfo(settings.fileName()).dir();
-    return parameterDir.filePath(QStringLiteral("ParameterFactMetaData.json"));
-}
-
-QString QGCApplication::cachedAirframeMetaDataFile()
-{
-    QSettings settings;
-    const QDir airframeDir = QFileInfo(settings.fileName()).dir();
-    return airframeDir.filePath(QStringLiteral("PX4AirframeFactMetaData.xml"));
-}
-
-int QGCApplication::CompressedSignalList::_signalIndex(const QMetaMethod& method)
-{
-    if (method.methodType() != QMetaMethod::Signal) {
-        qCWarning(QGCApplicationLog) << "Internal error:" << Q_FUNC_INFO << "not a signal" << method.methodType();
-        return -1;
-    }
-
-    int index = -1;
-    const QMetaObject* metaObject = method.enclosingMetaObject();
-    for (int i = 0; i <= method.methodIndex(); i++) {
-        if (metaObject->method(i).methodType() != QMetaMethod::Signal) {
-            continue;
-        }
-        index++;
-    }
-
-    return index;
-}
-
-void QGCApplication::CompressedSignalList::add(const QMetaMethod& method)
-{
-    const QMetaObject* metaObject = method.enclosingMetaObject();
-    const int signalIndex = _signalIndex(method);
-
-    if (signalIndex != -1 && !contains(metaObject, signalIndex)) {
-        _signalMap[method.enclosingMetaObject()].insert(signalIndex);
-    }
-}
-
-void QGCApplication::CompressedSignalList::remove(const QMetaMethod& method)
-{
-    const int signalIndex = _signalIndex(method);
-    const QMetaObject* const metaObject = method.enclosingMetaObject();
-
-    if (signalIndex != -1 && _signalMap.contains(metaObject) && _signalMap[metaObject].contains(signalIndex)) {
-        _signalMap[metaObject].remove(signalIndex);
-        if (_signalMap[metaObject].count() == 0) {
-            _signalMap.remove(metaObject);
-        }
-    }
-}
-
-bool QGCApplication::CompressedSignalList::contains(const QMetaObject* metaObject, int signalIndex)
-{
-    return _signalMap.contains(metaObject) && _signalMap[metaObject].contains(signalIndex);
-}
-
-void QGCApplication::addCompressedSignal(const QMetaMethod& method)
-{
-    _compressedSignals.add(method);
-}
-
-void QGCApplication::removeCompressedSignal(const QMetaMethod& method)
-{
-    _compressedSignals.remove(method);
-}
-
 QT_WARNING_PUSH
 
 QT_WARNING_DISABLE_DEPRECATED
@@ -681,7 +609,7 @@ bool QGCApplication::compressEvent(QEvent* event, QObject* receiver, QPostEventL
     }
 
     const QMetaCallEvent* mce = static_cast<QMetaCallEvent*>(event);
-    if (!mce->sender() || !_compressedSignals.contains(mce->sender()->metaObject(), mce->signalId())) {
+    if (!mce->sender() || !QGC::isCompressedSignal(mce->sender()->metaObject(), mce->signalId())) {
         return QGuiApplication::compressEvent(event, receiver, postedEvents);
     }
 
@@ -746,9 +674,16 @@ bool QGCApplication::event(QEvent* e)
     return QGuiApplication::event(e);
 }
 
-QGCImageProvider* QGCApplication::qgcImageProvider()
+void QGCApplication::_provideImages(Vehicle* vehicle)
 {
-    return dynamic_cast<QGCImageProvider*>(_qmlAppEngine->imageProvider(_qgcImageProviderId));
+    (void) connect(vehicle, &Vehicle::imageReceived, this, [this, vehicle](const QImage& image) {
+        if (!_qmlAppEngine) {
+            return;
+        }
+        if (auto* const provider = dynamic_cast<QGCImageProvider*>(_qmlAppEngine->imageProvider(_qgcImageProviderId))) {
+            provider->setImage(image, vehicle->id());
+        }
+    });
 }
 
 QString QGCApplication::testRunName(const QString& test)

@@ -2,10 +2,10 @@
 
 #include <QtQml/QQmlEngine>
 
+#include "AppMessages.h"
 #include "AutoPilotPlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
@@ -63,7 +63,7 @@ void FactPanelController::_reportMissingParameter(int componentId, const QString
         componentId = _vehicle->defaultComponentId();
     }
 
-    qgcApp()->reportMissingParameter(componentId, name);
+    QGC::reportMissingParameter(componentId, name);
     qCWarning(FactPanelControllerLog) << "Missing parameter:" << componentId << name;
 }
 

@@ -24,6 +24,7 @@
 #include "ColoredSvgImageProvider.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
+#include "GeometryImage.h"
 #include "MAVLinkProtocol.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
@@ -166,6 +167,7 @@ void QmlUITestBase::_createUIEngine()
 
     _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
     _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+    _engine->addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), GeometryImage::VehicleGeometryImageProvider::instance());
 }
 
 void QmlUITestBase::stopUI()

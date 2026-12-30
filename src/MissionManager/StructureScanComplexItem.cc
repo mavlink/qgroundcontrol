@@ -6,12 +6,12 @@
 
 #include "AppMessages.h"
 #include "AppSettings.h"
+#include "CompressedSignals.h"
 #include "FirmwarePlugin.h"
 #include "FlightPathSegment.h"
 #include "JsonParsing.h"
 #include "MissionController.h"
 #include "PlanMasterController.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
 #include "SettingsManager.h"
@@ -105,7 +105,7 @@ StructureScanComplexItem::StructureScanComplexItem(PlanMasterController* masterC
 
     // The follow is used to compress multiple recalc calls in a row to into a single call.
     connect(this, &StructureScanComplexItem::_updateFlightPathSegmentsSignal, this, &StructureScanComplexItem::_updateFlightPathSegmentsDontCallDirectly, Qt::QueuedConnection);
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&StructureScanComplexItem::_updateFlightPathSegmentsSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&StructureScanComplexItem::_updateFlightPathSegmentsSignal));
 
     _recalcLayerInfo();
 
@@ -267,7 +267,7 @@ bool StructureScanComplexItem::load(const QJsonObject& complexObject, int sequen
     QString itemType = complexObject[VisualMissionItem::jsonTypeKey].toString();
     QString complexType = complexObject[ComplexMissionItem::jsonComplexItemTypeKey].toString();
     if (itemType != VisualMissionItem::jsonTypeComplexItemValue || complexType != jsonComplexItemTypeValue) {
-        errorString = tr("%1 does not support loading this complex mission item type: %2:%3").arg(qgcApp()->applicationName()).arg(itemType).arg(complexType);
+        errorString = tr("%1 does not support loading this complex mission item type: %2:%3").arg(QCoreApplication::applicationName()).arg(itemType).arg(complexType);
         return false;
     }
 

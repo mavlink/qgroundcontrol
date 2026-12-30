@@ -3,7 +3,6 @@
 #include "AppMessages.h"
 #include "FirmwarePluginManager.h"
 #include "LinkManager.h"
-#include "QGCApplication.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
@@ -281,7 +280,7 @@ DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, qLocaleLanguage)
 {
     if (!_qLocaleLanguageFact) {
         _qLocaleLanguageFact = _createSettingsFact(qLocaleLanguageName);
-        connect(_qLocaleLanguageFact, &Fact::rawValueChanged, this, &AppSettings::_qLocaleLanguageChanged);
+        connect(_qLocaleLanguageFact, &Fact::rawValueChanged, this, &AppSettings::languageSettingChanged);
 
         FactMetaData* metaData = _qLocaleLanguageFact->metaData();
         QStringList rgEnumStrings;
@@ -324,11 +323,6 @@ DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, qLocaleLanguage)
         }
     }
     return _qLocaleLanguageFact;
-}
-
-void AppSettings::_qLocaleLanguageChanged()
-{
-    qgcApp()->setLanguage();
 }
 
 void AppSettings::_checkSavePathDirectories(void)

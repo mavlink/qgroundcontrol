@@ -21,8 +21,8 @@
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
 #include "MissionManager.h"
+#include "MonotonicClock.h"
 #include "ParameterManager.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "QGCSensors.h"
@@ -132,7 +132,7 @@ bool APMFirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_m
 
 void APMFirmwarePlugin::_handleIncomingParamValue(Vehicle* vehicle, mavlink_message_t* message)
 {
-    if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
+    if (!QThread::isMainThread()) {
         qCCritical(APMFirmwarePluginLog) << "Parameter re-encoding requires the application thread";
         return;
     }
@@ -330,7 +330,7 @@ void APMFirmwarePlugin::adjustOutgoingMavlinkMessageThreadSafe(Vehicle* vehicle,
 
 void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t* message) const
 {
-    if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
+    if (!QThread::isMainThread()) {
         qCCritical(APMFirmwarePluginLog) << "Status text re-encoding requires the application thread";
         return;
     }
@@ -350,7 +350,7 @@ void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t* message) const
 
 void APMFirmwarePlugin::_adjustCalibrationMessageSeverity(mavlink_message_t* message) const
 {
-    if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
+    if (!QThread::isMainThread()) {
         qCCritical(APMFirmwarePluginLog) << "Status text re-encoding requires the application thread";
         return;
     }
@@ -1183,7 +1183,7 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GC
 
     const uint16_t heading = qIsFinite(motionReport.headingDegrees) ? static_cast<uint16_t>(motionReport.headingDegrees * 100.0) : UINT16_MAX;
     const mavlink_global_position_int_t globalPositionInt = {
-        static_cast<uint32_t>(QGCApplication::msecsSinceBoot()),         /*< [ms] Timestamp (time since system boot).*/
+        static_cast<uint32_t>(MonotonicClock::uptimeMs()),               /*< [ms] Timestamp (time since system boot).*/
         motionReport.lat_int,                                            /*< [degE7] Latitude, expressed*/
         motionReport.lon_int,                                            /*< [degE7] Longitude, expressed*/
         static_cast<int32_t>(vehicle->homePosition().altitude() * 1000), /*< [mm] Altitude (MSL).*/

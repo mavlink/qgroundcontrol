@@ -1,4 +1,8 @@
-qt_add_library(QGCConcurrency STATIC BackgroundJob.cc)
+qt_add_library(
+    QGCConcurrency STATIC
+    BackgroundJob.cc
+    CompressedSignals.cc
+)
 set_target_properties(
     QGCConcurrency
     PROPERTIES
@@ -8,7 +12,9 @@ set_target_properties(
 target_link_libraries(
     QGCConcurrency
     PUBLIC Qt6::Core
-    PRIVATE Qt6::Concurrent
+    PRIVATE
+        Qt6::Concurrent
+        QGCLoggingCategory
 )
 
 target_sources(
@@ -18,5 +24,6 @@ target_sources(
         FILES
             AutoSuspendGuard.h
             BackgroundJob.h
+            CompressedSignals.h
             QGCMutex.h
 )

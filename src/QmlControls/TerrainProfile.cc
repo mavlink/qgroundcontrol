@@ -1,9 +1,9 @@
 #include "TerrainProfile.h"
 
 #include "ComplexMissionItem.h"
+#include "CompressedSignals.h"
 #include "FlightPathSegment.h"
 #include "MissionController.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 
@@ -15,7 +15,7 @@ TerrainProfile::TerrainProfile(QQuickItem* parent)
     connect(this, &QQuickItem::heightChanged, this, &TerrainProfile::_updateProfile);
 
     connect(this, &TerrainProfile::_updateSignal, this, &TerrainProfile::_updateProfile, Qt::QueuedConnection);
-    qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&TerrainProfile::_updateSignal));
+    QGC::addCompressedSignal(QMetaMethod::fromSignal(&TerrainProfile::_updateSignal));
 }
 
 void TerrainProfile::setVisibleWidth(double visibleWidth)

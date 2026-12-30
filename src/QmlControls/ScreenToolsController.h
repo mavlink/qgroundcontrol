@@ -46,11 +46,13 @@ public:
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     static bool isMobile() { return true; }
-    static bool fakeMobile() { return false; }
 #else
     static bool isMobile() { return fakeMobile(); }
-    static bool fakeMobile();
 #endif
+
+    /// Shows the mobile interface on a desktop. Set before QML reads it.
+    static bool fakeMobile() { return _fakeMobile; }
+    static void setFakeMobile(bool fakeMobile) { _fakeMobile = fakeMobile; }
 
 #if defined(Q_OS_ANDROID)
     static bool isAndroid() { return true; }
@@ -106,4 +108,7 @@ public:
     static QString iOSDevice();
     static QString fixedFontFamily();
     static QString normalFontFamily();
+
+private:
+    static inline bool _fakeMobile = false;
 };
