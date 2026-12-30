@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a link and report its time, output size and peak memory (CMake option QGC_LINK_REPORT).
+"""Run a link and report its time, code and file size, and peak memory (CMake option QGC_LINK_REPORT).
 
 CMake puts it in front of each link: link_launcher.py --log <file> -- <linker command>. The link's output and
 exit code pass through, and a problem with the report never fails the link. Stdlib-only.
@@ -9,16 +9,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import struct
 import subprocess
 import sys
 import time
 from pathlib import Path, PurePath
+from typing import Any
 
 import _bootstrap as _bootstrap
 from common.format import format_bytes, format_delta_bytes, format_duration
 
 if sys.platform != "win32":
     import resource
+
+# Smaller programs, such as most tests, are only logged.
+MIN_PRINTED_BYTES = 10 * 1024 * 1024
+
+# ELF section type without contents in the file, and the flag of sections that are loaded into memory.
+_SHT_NOBITS = 8
+_SHF_ALLOC = 2
 
 
 def output_path(command: list[str]) -> str | None:
@@ -48,40 +57,74 @@ def peak_memory() -> int | None:
     return peak if sys.platform == "darwin" else peak * 1024
 
 
-def previous_size(log: Path, output: str) -> int | None:
-    """Return the size of *output* after its last logged link."""
+def code_size(path: Path) -> int | None:
+    """Return the size of an ELF file's code and data, without debug information, or None for other formats."""
+    with path.open("rb") as file:
+        ident = file.read(16)
+        if ident[:4] != b"\x7fELF":
+            return None
+        order = "<" if ident[5] == 1 else ">"
+        is_64_bit = ident[4] == 2
+        header = struct.Struct(order + ("HHIQQQIHHHHHH" if is_64_bit else "HHIIIIIHHHHHH"))
+        section = struct.Struct(order + ("IIQQQQIIQQ" if is_64_bit else "10I"))
+        fields = header.unpack(file.read(header.size))
+        table_offset, count = fields[5], fields[11]
+        file.seek(table_offset)
+        table = file.read(section.size * count)
+    size = 0
+    for _, kind, flags, _, _, section_size, *_ in section.iter_unpack(table):
+        if flags & _SHF_ALLOC and kind != _SHT_NOBITS:
+            size += section_size
+    return size
+
+
+def previous_link(log: Path, output: str) -> dict[str, Any]:
+    """Return the last logged link of *output*, or an empty entry."""
     if not log.exists():
-        return None
+        return {}
     for line in reversed(log.read_text(encoding="utf-8").splitlines()):
         try:
             entry = json.loads(line)
-            if entry["output"] == output:
-                return int(entry["bytes"])
-        except (ValueError, KeyError, TypeError):
+        except ValueError:
             continue  # Another link was writing the line, or the build stopped in the middle of it.
-    return None
+        if isinstance(entry, dict) and entry.get("output") == output:
+            return entry
+    return {}
 
 
-def report(log: Path, output: str, seconds: float) -> str:
-    """Append the link to *log* and return its summary line."""
-    size = Path(output).stat().st_size
+def describe_size(name: str, size: int, before: int | None) -> str:
+    """Return a size and its change since the last link."""
+    change = "" if before is None else f" ({format_delta_bytes(size - before)})"
+    return f"{name} {format_bytes(size)}{change}"
+
+
+def report(log: Path, output: str, seconds: float) -> str | None:
+    """Append the link to *log* and return its summary line, or None for a small program."""
+    path = Path(output)
+    size = path.stat().st_size
+    code = code_size(path)
     peak = peak_memory()
-    before = previous_size(log, output)
+    before = previous_link(log, output)
     entry = {
         "time": round(time.time()),
         "output": output,
         "seconds": round(seconds, 3),
         "bytes": size,
+        "code_bytes": code,
         "peak_memory_bytes": peak,
     }
     with log.open("a", encoding="utf-8") as file:
         file.write(json.dumps(entry) + "\n")
 
-    change = "" if before is None else f" ({format_delta_bytes(size - before)} since last link)"
-    memory = "" if peak is None else f", peak memory {format_bytes(peak)}"
-    return (
-        f"{PurePath(output).name}: {format_duration(seconds)}, {format_bytes(size)}{change}{memory}"
-    )
+    if size < MIN_PRINTED_BYTES:
+        return None
+    parts = [format_duration(seconds)]
+    if code is not None:
+        parts.append(describe_size("code", code, before.get("code_bytes")))
+    parts.append(describe_size("file", size, before.get("bytes")))
+    if peak is not None:
+        parts.append(f"peak memory {format_bytes(peak)}")
+    return f"{path.name}: {', '.join(parts)}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -105,8 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     output = output_path(args.command)
     if output is not None:
         try:
-            print(report(args.log, output, seconds), flush=True)
-        except (OSError, ValueError) as error:
+            if summary := report(args.log, output, seconds):
+                print(summary, flush=True)
+        except (OSError, ValueError, TypeError, IndexError, struct.error) as error:
             print(f"link_launcher: no report: {error}", file=sys.stderr)
     return 0
 

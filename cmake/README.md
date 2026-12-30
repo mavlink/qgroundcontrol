@@ -90,10 +90,11 @@ and multi-config builds, which keep `link.exe`. CMake must find `lld-link` when 
 it from `-DCMAKE_LINKER_LLD=<path>` on a fresh configure; otherwise configure keeps `link.exe`.
 
 `QGC_LINK_REPORT` (default `OFF`, `ON` in the local `default` preset; Ninja and Makefile generators) runs each link through
-[`tools/link_launcher.py`](../tools/link_launcher.py), which prints its time, output size, size change since the last link
-and, except on Windows, peak memory. It logs them to `<build>/link-report.jsonl`, the only place to see them with MSVC:
-CMake hides the output of its successful links, and links incremental builds twice. Turning it on or off relinks the
-programs.
+[`tools/link_launcher.py`](../tools/link_launcher.py), which prints its time, file size and peak memory (not on Windows), and
+on Linux and Android the size of the code and data without debug information. Sizes include the change since the last link.
+It logs every link to `<build>/link-report.jsonl`, but prints only those of 10 MB or more. With MSVC the log is the only
+place to look: CMake hides the output of its successful links, and links incremental builds twice. Turning it on or off
+relinks the programs.
 
 `QGC_USE_RELEASE_QT` (default `OFF`) links MSVC Debug builds to the release Qt and C++ runtime, as Debug builds on
 other platforms do. QGC's own code stays a Debug build; Qt's internal assertions and the debug runtime's heap and
