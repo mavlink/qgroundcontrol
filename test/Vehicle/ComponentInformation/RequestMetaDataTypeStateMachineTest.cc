@@ -16,6 +16,7 @@
 #include <QtCore/QUuid>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
 #include <QtTest/QSignalSpy>
 
 #include "CompInfoGeneral.h"
@@ -476,10 +477,22 @@ void RequestMetaDataTypeStateMachineTest::_httpDownloadEndsWithItsState()
     auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(param);
 
-    // Accepts a connection and never answers it
+    // Never answers a request. Requests are counted, not connections: Qt keeps the connection of a request that was
+    // cancelled before it was sent, and uses it for the next one.
+    int requestsReceived = 0;
     QTcpServer server;
     QVERIFY(server.listen(QHostAddress::LocalHost));
-    QSignalSpy connectionSpy(&server, &QTcpServer::newConnection);
+    connect(&server, &QTcpServer::newConnection, &server, [&server, &requestsReceived] {
+        while (QTcpSocket* const socket = server.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, socket, [socket, &requestsReceived] {
+                while (socket->canReadLine()) {
+                    if (socket->readLine() == "\r\n") {
+                        ++requestsReceived;
+                    }
+                }
+            });
+        }
+    });
 
     TestFixtures::LocalHttpTestServer metadataServer;
     TestFixtures::LocalHttpTestServer summaryServer;
@@ -502,7 +515,7 @@ void RequestMetaDataTypeStateMachineTest::_httpDownloadEndsWithItsState()
             expectLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
         }
         requestMachine.request(param);
-        QVERIFY_SIGNAL_COUNT_WAIT(connectionSpy, request, TestTimeout::mediumMs());
+        QCOMPARE_TRUE_WAIT(requestsReceived, request, TestTimeout::mediumMs());
         QVERIFY(requestMachine.inProgress());
         QVERIFY(clock.advanceBy(std::chrono::milliseconds(timeoutMs)));
         QVERIFY_SIGNAL_COUNT_WAIT(completeSpy, request, TestTimeout::mediumMs());
@@ -510,7 +523,7 @@ void RequestMetaDataTypeStateMachineTest::_httpDownloadEndsWithItsState()
         if (!translation) {
             verifyExpectedLogMessage();
         }
-        QCOMPARE(connectionSpy.count(), request);
+        QCOMPARE(requestsReceived, request);
     }
 
     if (translation) {
