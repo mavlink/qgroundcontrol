@@ -102,7 +102,7 @@ void GStreamerTest::_testAvailableDecoderFamilies()
     // has a list of its own.
     // Settings of its own: pruning lasts for the process, and another suite may have done it without GStreamer.
     VideoSettings settings;
-    settings.pruneUnavailableDecoders();
+    VideoBackend::instance().pruneUnavailableDecoders(settings);
     const QVariantList offered = settings.forceVideoDecoder()->enumValues();
     for (const VideoDecoderOption family :
          {VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel}) {

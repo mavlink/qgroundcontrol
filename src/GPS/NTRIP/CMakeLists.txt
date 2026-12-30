@@ -19,8 +19,6 @@ qgc_add_module(
         NTRIPHttpTransport.h
         NTRIPManager.cc
         NTRIPManager.h
-        NTRIPSavedCaster.cc
-        NTRIPSavedCaster.h
         NTRIPSourceTable.cc
         NTRIPSourceTable.h
         NTRIPSourceTableController.cc

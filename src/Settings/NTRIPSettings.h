@@ -2,7 +2,6 @@
 
 #include <QtCore/QList>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "NTRIPSavedCaster.h"
 #include "SavedList.h"
@@ -11,8 +10,6 @@
 class NTRIPSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(QList<NTRIPSavedCaster> savedCasters READ savedCasters NOTIFY savedCastersChanged FINAL)

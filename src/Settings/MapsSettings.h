@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 class MapsSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
     MapsSettings(QObject* parent = nullptr);
 

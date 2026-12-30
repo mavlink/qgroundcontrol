@@ -2,8 +2,8 @@
 
 #include <QtCore/QLocale>
 #include <QtCore/QStandardPaths>
-#include <QtQmlIntegration/qqmlintegration.h>
 
+#include "QGCMAVLinkTypes.h"
 #include "SettingsGroup.h"
 
 /// \brief Application Settings
@@ -11,10 +11,9 @@
 class AppSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
-    AppSettings(QObject* parent = nullptr);
+    explicit AppSettings(const QList<QGCMAVLinkTypes::FirmwareClass_t>& supportedFirmwareClasses, QObject* parent = nullptr);
 
     /// Where the default save path goes on desktop. Test runs keep theirs out of the user's documents.
     static inline QStandardPaths::StandardLocation defaultSaveLocation = QStandardPaths::DocumentsLocation;
@@ -130,7 +129,6 @@ signals:
     void languageSettingChanged();
 
 private slots:
-    void _indoorPaletteChanged();
     void _checkSavePathDirectories();
 
 private:

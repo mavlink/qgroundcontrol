@@ -19,6 +19,7 @@ class VideoBackendInit;
 class VideoReceiver;
 class VideoRecordingService;
 class VideoSettings;
+struct VideoSettingsOptions;
 class VideoStreamController;
 class VideoTelemetryOverlay;
 
@@ -90,6 +91,7 @@ public:
     ~VideoManager() override;
 
     static VideoManager* instance();
+    static VideoSettingsOptions settingsOptions();
 
     /// Why a video view without a picture has none.
     enum class NoVideoReason : uint8_t

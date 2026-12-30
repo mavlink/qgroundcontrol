@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 class PlanViewSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
     PlanViewSettings(QObject* parent = nullptr);
     DEFINE_SETTING_NAME_GROUP()

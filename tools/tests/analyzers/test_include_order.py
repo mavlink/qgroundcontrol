@@ -18,6 +18,7 @@ SETTINGS_IN_VEHICLE = "src/Settings/Settings.cc:1: includes Vehicle/Vehicle.h, b
     [
         ('#include "Settings.h"', "", None),
         ('#include "Utilities/Math.h"', "", None),
+        ('#include "Protocol.h"', "", None),
         ("#include <QtCore/QObject>", "", None),
         ('// #include "Vehicle.h"', "", None),
         ('#include "Vehicle.h"', "", SETTINGS_IN_VEHICLE),
@@ -53,6 +54,7 @@ def test_only_lower_folders_may_be_included(
         "Settings/Settings.h",
         "Settings/Types.h",
         "Vehicle/Types.h",
+        "Vehicle/Core/Protocol.h",
         "Vehicle/Vehicle.h",
         "App.h",
     ):
@@ -66,7 +68,7 @@ def test_only_lower_folders_may_be_included(
     config = tmp_path / CONFIG
     config.parent.mkdir(parents=True)
     config.write_text(
-        f'folders = ["Utilities", "Settings", "Vehicle", "."]\n[exceptions]\n{exceptions}\n'
+        f'folders = ["Utilities", "Vehicle/Core", "Settings", "Vehicle", "."]\n[exceptions]\n{exceptions}\n'
     )
 
     result = main([str(tmp_path)])
@@ -75,3 +77,18 @@ def test_only_lower_folders_may_be_included(
     assert result == (expected is not None)
     assert (expected or "") in output
     assert bool(output) == bool(result)
+
+
+def test_nested_library_cannot_include_its_parent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "src/GPS/NTRIP/HTTP"
+    library.mkdir(parents=True)
+    (library / "Session.cc").write_text('#include "Manager.h"\n')
+    (library.parent / "Manager.h").touch()
+    config = tmp_path / CONFIG
+    config.parent.mkdir(parents=True)
+    config.write_text('folders = ["GPS/NTRIP/HTTP", "GPS", "."]\n')
+
+    assert main([str(tmp_path)]) == 1
+    assert "src/GPS is higher than src/GPS/NTRIP/HTTP" in capsys.readouterr().out

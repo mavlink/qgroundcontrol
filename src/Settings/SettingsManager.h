@@ -3,7 +3,8 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QMap>
 #include <QtQml/QQmlPropertyMap>
-#include <QtQmlIntegration/qqmlintegration.h>
+
+#include "QGCMAVLinkTypes.h"
 
 class ADSBVehicleManagerSettings;
 class APMMavlinkStreamRateSettings;
@@ -27,6 +28,7 @@ class UnitsSettings;
 class NTRIPSettings;
 class GPSCorrectionSettings;
 class VideoSettings;
+struct VideoSettingsOptions;
 class MavlinkSettings;
 class FactMetaData;
 class JoystickManagerSettings;
@@ -39,8 +41,6 @@ class SettingsGroup;
 class SettingsManager : public QQmlPropertyMap
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("ADSBVehicleManagerSettings.h")
     Q_MOC_INCLUDE("APMMavlinkStreamRateSettings.h")
     Q_MOC_INCLUDE("AppSettings.h")
@@ -103,7 +103,7 @@ public:
 
     static SettingsManager* instance();
 
-    void init();
+    void init(const QList<QGCMAVLinkTypes::FirmwareClass_t>& supportedFirmwareClasses, const VideoSettingsOptions& videoOptions);
 
     /// Allows for overriding the meta data before the fact is created.
     ///     @param settingsGroup - QSettings group which contains this item

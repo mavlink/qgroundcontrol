@@ -4,13 +4,11 @@
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 /// A WGS84 position in degrees with ellipsoid height and accuracy in meters.
 struct RTKBaseSite
 {
     Q_GADGET
-    QML_VALUE_TYPE(rtkBaseSite)
 
     // clang-format off
     Q_PROPERTY(QString name MEMBER name FINAL)

@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 class FirmwareUpgradeSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
     FirmwareUpgradeSettings(QObject* parent = nullptr);
 

@@ -47,6 +47,9 @@ class SettingsGroup : public QObject
     Q_OBJECT
 
 public:
+    using VisibilityProvider = bool (*)(const QString& name);
+    static void setVisibilityProvider(VisibilityProvider provider) { _visibilityProvider = provider; }
+
     /// @param name Name for this Settings group
     /// @param settingsGroup Group to place settings in for QSettings::beingGroup
     SettingsGroup(const QString& name, const QString& settingsGroup, QObject* parent = nullptr);
@@ -79,5 +82,6 @@ protected:
     QMap<QString, FactMetaData*> _nameToMetaDataMap;
 
 private:
+    static inline VisibilityProvider _visibilityProvider = nullptr;
     static constexpr const char* kJsonFileTemplate = ":/json/%1.SettingsGroup.json";
 };

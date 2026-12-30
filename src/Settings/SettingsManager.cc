@@ -27,7 +27,6 @@
 #include "OfflineMapsSettings.h"
 #include "PlanViewSettings.h"
 #include "PositionReceiverSettings.h"
-#include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "RTKSettings.h"
 #include "RemoteIDSettings.h"
@@ -55,11 +54,11 @@ SettingsManager* SettingsManager::instance()
     return _settingsManagerInstance();
 }
 
-void SettingsManager::init()
+void SettingsManager::init(const QList<QGCMAVLinkTypes::FirmwareClass_t>& supportedFirmwareClasses, const VideoSettingsOptions& videoOptions)
 {
     _unitsSettings = new UnitsSettings(this);  // Must be first since AppSettings references it
 
-    _appSettings = new AppSettings(this);
+    _appSettings = new AppSettings(supportedFirmwareClasses, this);
     _loadSettingsFiles();
 
     _autoConnectSettings = new AutoConnectSettings(this);
@@ -79,15 +78,13 @@ void SettingsManager::init()
     _rtkSettings = new RTKSettings(this);
     _gpsCorrectionSettings = new GPSCorrectionSettings(this);
     _ntripSettings = new NTRIPSettings(this);
-    _videoSettings = new VideoSettings(this);
+    _videoSettings = new VideoSettings(videoOptions, this);
     _mavlinkSettings = new MavlinkSettings(this);
     _joystickManagerSettings = new JoystickManagerSettings(this);
     _logManagerSettings = new LogManagerSettings(this);
     _logViewerSettings = new LogViewerSettings(this);
     _adsbVehicleManagerSettings = new ADSBVehicleManagerSettings(this);
     _apmMavlinkStreamRateSettings = new APMMavlinkStreamRateSettings(this);
-
-    QGCCorePlugin::instance()->registerCustomSettings(this);
 }
 
 void SettingsManager::registerCustomSettingsGroup(const QString& accessorName, SettingsGroup* group)
@@ -369,7 +366,4 @@ void SettingsManager::adjustSettingMetaData(const QString& settingsGroup, FactMe
             }
         }
     }
-
-    // Give QGCCorePlugin a whack at it too
-    QGCCorePlugin::instance()->adjustSettingMetaData(settingsGroup, metaData, userVisible);
 }

@@ -32,8 +32,6 @@ qgc_add_module(
         GPSSiteAveraging.h
         GPSSolutionHistory.cc
         GPSSolutionHistory.h
-        RTKBaseSite.cc
-        RTKBaseSite.h
 )
 
 qt_add_resources(

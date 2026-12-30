@@ -109,6 +109,8 @@ private slots:
 private:
     bool compressEvent(QEvent* event, QObject* receiver, QPostEventList* postedEvents) final;
 
+    void _initSettings();
+
     /// Logs where and as the settings say
     void _initLogging();
 

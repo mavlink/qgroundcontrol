@@ -17,6 +17,19 @@ qgc_add_module(
         AndroidInterface.h
 )
 
+qt_add_library(
+    QGCAndroidStorage STATIC
+    AndroidStorage.cc
+    AndroidStorage.h
+)
+target_include_directories(QGCAndroidStorage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(
+    QGCAndroidStorage
+    PUBLIC Qt6::Core
+    PRIVATE QGCLoggingCategory
+)
+target_link_libraries(QGCCore PUBLIC QGCAndroidStorage)
+
 # ----------------------------------------------------------------------------
 # Android Serial Port Support
 # ----------------------------------------------------------------------------

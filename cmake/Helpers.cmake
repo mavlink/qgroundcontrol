@@ -610,7 +610,7 @@ endfunction()
 
 # Bundle matching JSON files while keeping paths inside the source directory.
 function(qgc_add_json_resources name)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_RECURSE" "PREFIX;PATTERN" "")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_RECURSE" "PREFIX;PATTERN;TARGET" "")
     if(NOT name OR NOT name MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
         message(FATAL_ERROR "qgc_add_json_resources: a valid resource name is required")
     endif()
@@ -620,8 +620,11 @@ function(qgc_add_json_resources name)
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    if(NOT TARGET QGCCore)
-        message(FATAL_ERROR "qgc_add_json_resources(${name}): target 'QGCCore' does not exist")
+    if(NOT DEFINED ARG_TARGET)
+        set(ARG_TARGET QGCCore)
+    endif()
+    if(NOT TARGET "${ARG_TARGET}")
+        message(FATAL_ERROR "qgc_add_json_resources(${name}): target '${ARG_TARGET}' does not exist")
     endif()
     if(NOT ARG_PREFIX)
         set(ARG_PREFIX "/json")
@@ -643,7 +646,7 @@ function(qgc_add_json_resources name)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): no files matched '${ARG_PATTERN}' in ${CMAKE_CURRENT_SOURCE_DIR}")
     endif()
     qt_add_resources(
-        QGCCore ${name}
+        ${ARG_TARGET} ${name}
         PREFIX "${ARG_PREFIX}"
         FILES
             ${_json}

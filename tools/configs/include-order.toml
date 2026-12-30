@@ -1,5 +1,5 @@
 # The folders of src/ for tools/analyzers/include_order.py. A file may include headers of its own folder and of those
-# listed before it. "." is the files directly in src/. Folders without C++ code are not listed.
+# listed before it. "." is the files directly in src/. The most specific listed folder applies, including for standalone libraries.
 folders = [
     "Utilities",
     "Android",
@@ -7,6 +7,8 @@ folders = [
     "LogManager",
     "ADSB",
     "FactSystem",
+    "GPS/Core",
+    "GPS/NTRIP/HTTP",
     "Settings",
     "API",
     "MapTiles",
@@ -31,23 +33,6 @@ folders = [
 # Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
 # add any.
 [exceptions]
-"Settings/APMMavlinkStreamRateSettings.cc" = ["Vehicle/MultiVehicleManager.h", "Vehicle/Vehicle.h"]
-"Settings/AppSettings.cc" = [
-    "Comms/LinkManager.h",
-    "FirmwarePlugin/FirmwarePluginManager.h",
-    "QmlControls/QGCPalette.h",
-]
-"Settings/AutoConnectSettings.cc" = ["Comms/LinkManager.h"]
-"Settings/NTRIPSettings.cc" = ["GPS/NTRIP/HTTP/NTRIPConnectionConfig.h"]
-"Settings/NTRIPSettings.h" = ["GPS/NTRIP/NTRIPSavedCaster.h"]
-"Settings/RTKSettings.h" = ["GPS/Receiver/RTKBaseSite.h"]
-"Settings/SettingsGroup.cc" = ["API/QGCCorePlugin.h"]
-"Settings/SettingsManager.cc" = ["API/QGCCorePlugin.h"]
-"Settings/VideoSettings.cc" = [
-    "VideoManager/Receiver/Recording/QtVideoRecorder.h",
-    "VideoManager/Receiver/VideoBackend.h",
-    "VideoManager/UVC/UVCDevices.h",
-]
 "API/QGCCorePlugin.cc" = [
     "FirmwarePlugin/FirmwarePluginManager.h",
     "Joystick/JoystickManager.h",
@@ -80,7 +65,6 @@ folders = [
 ]
 "Comms/MockLink/MockLinkCamera.cc" = ["MissionManager/MissionCommandTree.h"]
 "Comms/MockLink/MockLinkGimbal.cc" = ["MissionManager/MissionCommandTree.h"]
-"Comms/MockLink/MockLinkRTK.h" = ["GPS/Core/RTCM/RTCMFramer.h", "GPS/Core/RTCM/RTCMStreamContent.h"]
 "Comms/MockLink/MockVideoStreamServer.cc" = ["VideoManager/GStreamer/Runtime/GstScoped.h"]
 "GPS/Corrections/GPSCorrectionManager.cc" = [
     "Vehicle/MultiVehicleManager.h",

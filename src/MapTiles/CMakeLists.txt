@@ -58,6 +58,7 @@ target_link_libraries(
         QGCLogging
         QGCNetwork
         QGCObjectModels
+        QGCSettings
     PUBLIC
         QGCConcurrency
         Qt6::Core
@@ -71,10 +72,8 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/Providers
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/..
-        ${CMAKE_CURRENT_SOURCE_DIR}/../FactSystem
         ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain
         ${CMAKE_CURRENT_SOURCE_DIR}/../Terrain/Providers
-        ${CMAKE_CURRENT_SOURCE_DIR}/../Settings
 )
 
 target_link_libraries(QGCCore PUBLIC QGCMapTiles)

@@ -18,6 +18,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkAvailabilityMonitor.h"
 #include "QGCVideoStreamInfo.h"
+#include "QtVideoRecorder.h"
 #include "SettingsManager.h"
 #include "UVCCameraController.h"
 #include "UVCDevices.h"
@@ -50,6 +51,19 @@ QString streamAddress(const QString& uri)
 }  // namespace
 
 Q_APPLICATION_STATIC(VideoManager, _videoManagerInstance);
+
+VideoSettingsOptions VideoManager::settingsOptions()
+{
+    const auto capabilities = VideoBackend::instance().capabilities();
+    return {
+        .pipelineSettings = capabilities.pipelineSettings,
+        .gpuVideoPath = capabilities.gpuVideoPath,
+        .ffmpeg = VideoBackend::hasFFmpeg(),
+        .cameraNames = &UVCDevices::deviceNames,
+        .recordingCodecs = &QtVideoRecorder::recordingCodecs,
+        .recordingCodecName = &QtVideoRecorder::recordingCodecName,
+    };
+}
 
 VideoManager::VideoManager(QObject* parent)
     : QObject(parent)
@@ -299,7 +313,7 @@ bool VideoManager::waitForVideoBackendReady()
 void VideoManager::_onBackendInitFinished(bool ready)
 {
     if (ready) {
-        _videoSettings->pruneUnavailableDecoders();
+        VideoBackend::instance().pruneUnavailableDecoders(*_videoSettings);
         // Also for a setting that was just pruned, which its own handler applied already: the ranks are the same.
         VideoBackend::instance().applyDecoderPriorities(videoDecoderOptionFromSetting(_videoSettings->forceVideoDecoder()->rawValue().toInt()));
         qCDebug(VideoManagerLog) << "video backend ready";

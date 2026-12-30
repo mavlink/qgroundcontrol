@@ -237,6 +237,7 @@ if(QGC_CUSTOM_BUILD)
 
     if(CUSTOM_DEFINITIONS)
         target_compile_definitions(QGCCore PUBLIC ${CUSTOM_DEFINITIONS})
+        target_compile_definitions(QGCSettings PRIVATE ${CUSTOM_DEFINITIONS})
     endif()
 
     message(STATUS "QGC: Custom build configuration applied")

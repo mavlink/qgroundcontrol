@@ -4,7 +4,6 @@
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 struct NTRIPConnectionConfig;
 
@@ -12,7 +11,6 @@ struct NTRIPConnectionConfig;
 struct NTRIPSavedCaster
 {
     Q_GADGET
-    QML_VALUE_TYPE(ntripSavedCaster)
 
     // clang-format off
     Q_PROPERTY(QString name       MEMBER name       FINAL)

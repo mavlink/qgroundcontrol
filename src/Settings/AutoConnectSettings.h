@@ -1,7 +1,5 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 /// \brief Auto connect settings
@@ -11,8 +9,7 @@
 class AutoConnectSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
     AutoConnectSettings(QObject* parent = nullptr);
 

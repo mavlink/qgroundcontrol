@@ -12,6 +12,7 @@
 class QObject;
 class QQuickWindow;
 class VideoReceiver;
+class VideoSettings;
 
 /// The network video backend this build has, behind which callers (VideoManager, VideoSettings, QGCCorePlugin, the
 /// platform startup code) never name a concrete one: GStreamer, or, without it, Qt Multimedia's player
@@ -36,6 +37,9 @@ public:
 
     static VideoBackend& instance();
     static bool hasFFmpeg();
+
+    /// Drop hardware decoder choices missing from the registry once backend initialization finishes.
+    void pruneUnavailableDecoders(VideoSettings& settings);
 
     /// The persisted gstDebugLevel setting, read before the settings system exists; nullopt when it was never set.
     static std::optional<int> persistedDebugLevel();

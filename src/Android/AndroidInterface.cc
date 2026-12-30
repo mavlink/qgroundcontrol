@@ -1,14 +1,11 @@
 #include "AndroidInterface.h"
 
-#include <utility>
-
 #include <QAndroidScreen.h>
 #include <QtAndroidHelpers/QAndroidPartialWakeLocker.h>
 #include <QtAndroidHelpers/QAndroidWiFiLocker.h>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJniEnvironment>
 #include <QtCore/QJniObject>
-#include <QtCore/QMetaObject>
 #include <QtCore/QSharedPointer>
 #include <QtCore/private/qandroidextras_p.h>
 
@@ -39,30 +36,9 @@ static void jniLogWarning(JNIEnv*, jobject, jstring message)
     qCWarning(javaLogCategory(text)).noquote() << text;
 }
 
-/// Used on the main thread only.
-static std::function<void(bool granted)> storagePermissionHandler;
-
 static void jniStoragePermissionsResult(JNIEnv*, jobject, jboolean granted)
 {
-    QCoreApplication* const app = QCoreApplication::instance();
-    if (!app) {
-        return;
-    }
-
-    const bool storageGranted = granted;
-    (void) QMetaObject::invokeMethod(
-        app,
-        [storageGranted]() {
-            if (storagePermissionHandler) {
-                storagePermissionHandler(storageGranted);
-            }
-        },
-        Qt::QueuedConnection);
-}
-
-void setStoragePermissionHandler(std::function<void(bool granted)> handler)
-{
-    storagePermissionHandler = std::move(handler);
+    storagePermissionsResult(granted);
 }
 
 void setNativeMethods()
@@ -79,65 +55,6 @@ void setNativeMethods()
         qCWarning(AndroidInterfaceLog) << "Failed to register native methods for" << kJniQGCActivityClassName;
     } else {
         qCDebug(AndroidInterfaceLog) << "Native Functions Registered";
-    }
-}
-
-static QString activityStringMethod(const char* methodName)
-{
-    const QJniObject result = QJniObject::callStaticObjectMethod(kJniQGCActivityClassName, methodName, "()Ljava/lang/String;");
-    QJniEnvironment env;
-    if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception in" << methodName;
-        return QString();
-    }
-    if (!result.isValid()) {
-        qCWarning(AndroidInterfaceLog) << "Call to java" << methodName << "failed: Invalid Result";
-        return QString();
-    }
-
-    return result.toString();
-}
-
-bool checkStoragePermissions()
-{
-    const bool hasPermission = QJniObject::callStaticMethod<jboolean>(kJniQGCActivityClassName, "checkStoragePermissions", "()Z");
-    QJniEnvironment env;
-    if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception in checkStoragePermissions";
-        return false;
-    }
-
-    if (hasPermission) {
-        qCDebug(AndroidInterfaceLog) << "Storage permissions granted";
-    } else {
-        qCWarning(AndroidInterfaceLog) << "Storage permissions not granted";
-    }
-
-    return hasPermission;
-}
-
-QString getSDCardPath()
-{
-    if (!checkStoragePermissions()) {
-        qCWarning(AndroidInterfaceLog) << "Storage Permission Denied";
-        return QString();
-    }
-
-    return activityStringMethod("getSDCardPath");
-}
-
-QString getDocumentsPath()
-{
-    return activityStringMethod("getDocumentsPath");
-}
-
-void scanMediaFile(const QString& file)
-{
-    const QJniObject path = QJniObject::fromString(file);
-    QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "scanMediaFile", "(Ljava/lang/String;)V", path.object<jstring>());
-    QJniEnvironment env;
-    if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception in scanMediaFile";
     }
 }
 

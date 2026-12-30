@@ -1,15 +1,11 @@
 #include "AppSettings.h"
 
 #include "AppMessages.h"
-#include "FirmwarePluginManager.h"
-#include "LinkManager.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
-#include "QGCMAVLink.h"
-#include "QGCPalette.h"
 
 #ifdef Q_OS_ANDROID
-#include "AndroidInterface.h"
+#include "AndroidStorage.h"
 #endif
 
 #include <ranges>
@@ -147,12 +143,15 @@ void AppSettings::_onAndroidStoragePermission(bool granted)
 }
 #endif
 
-DECLARE_SETTINGGROUP(App, "")
+const char* AppSettings::name = "App";
+const char* AppSettings::settingsGroup = "";
+
+AppSettings::AppSettings(const QList<QGCMAVLinkTypes::FirmwareClass_t>& supportedFirmwareClasses, QObject* parent)
+    : SettingsGroup(name, settingsGroup, parent)
 {
     // Don't offer firmware classes whose plugin factory is not registered in this build
-    const QList<QGCMAVLink::FirmwareClass_t> supportedFirmwareClasses = FirmwarePluginManager::instance()->supportedFirmwareClasses();
     const auto isSupported = [&supportedFirmwareClasses](const QVariant& value) {
-        return supportedFirmwareClasses.contains(static_cast<QGCMAVLink::FirmwareClass_t>(value.toUInt()));
+        return supportedFirmwareClasses.contains(static_cast<QGCMAVLinkTypes::FirmwareClass_t>(value.toUInt()));
     };
     for (const char* factName : {preferredFirmwareClassName, offlineEditingFirmwareClassName}) {
         FactMetaData* const metaData = _nameToMetaDataMap.value(factName);
@@ -179,7 +178,8 @@ DECLARE_SETTINGGROUP(App, "")
         }
     }
 
-    QGCPalette::setGlobalTheme(indoorPalette()->rawValue().toBool() ? QGCPalette::Dark : QGCPalette::Light);
+    // Resolve the startup theme before SettingsManager reads overrides from the save path.
+    (void) indoorPalette();
 
     // Instantiate savePath so we can check for override and setup default path if needed
 
@@ -273,14 +273,7 @@ DECLARE_SETTINGSFACT(AppSettings, lastNotifiedStableVersion)
 DECLARE_SETTINGSFACT(AppSettings, favoriteParameters)
 DECLARE_SETTINGSFACT(AppSettings, showAppLogTimestampAsElapsedTime)
 
-DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, indoorPalette)
-{
-    if (!_indoorPaletteFact) {
-        _indoorPaletteFact = _createSettingsFact(indoorPaletteName);
-        connect(_indoorPaletteFact, &Fact::rawValueChanged, this, &AppSettings::_indoorPaletteChanged);
-    }
-    return _indoorPaletteFact;
-}
+DECLARE_SETTINGSFACT(AppSettings, indoorPalette)
 
 DECLARE_SETTINGSFACT_NO_FUNC(AppSettings, qLocaleLanguage)
 {
@@ -361,11 +354,6 @@ QString AppSettings::_childSavePath(const char* directory)
     }
 
     return rootDir.filePath(directory);
-}
-
-void AppSettings::_indoorPaletteChanged(void)
-{
-    QGCPalette::setGlobalTheme(indoorPalette()->rawValue().toBool() ? QGCPalette::Dark : QGCPalette::Light);
 }
 
 QString AppSettings::missionSavePath(void)

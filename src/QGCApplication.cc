@@ -19,12 +19,14 @@
 
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
+#include "APMMavlinkStreamRateSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
 #include "CompressedSignals.h"
 #include "Fact.h"
+#include "FirmwarePluginManager.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "GeometryImage.h"
@@ -48,14 +50,17 @@
 #include "QGCLoggingCategoryManager.h"
 #include "QGCMapEngine.h"
 #include "QGCNetworkHelper.h"
+#include "QGCPalette.h"
 #include "QGCVersionCheck.h"
 #include "ScreenToolsController.h"
+#include "SettingsGroup.h"
 #include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
+#include "VideoSettings.h"
 #include "qgc_version.h"
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
@@ -92,8 +97,13 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    SettingsGroup::setVisibilityProvider([](const QString& name) { return QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name); });
     FactMetaData::setSettingsProvider({
-        .adjustMetaData = &SettingsManager::adjustSettingMetaData,
+        .adjustMetaData =
+            [](const QString& group, FactMetaData& metaData, bool& visible) {
+                SettingsManager::adjustSettingMetaData(group, metaData, visible);
+                QGCCorePlugin::instance()->adjustSettingMetaData(group, metaData, visible);
+            },
         .unitTranslation =
             [](const QString& rawUnits) {
                 const auto* const settings = SettingsManager::instance();
@@ -267,20 +277,39 @@ void QGCApplication::setLanguage()
 
 QGCApplication::~QGCApplication()
 {
+    SettingsGroup::setVisibilityProvider(nullptr);
     FactMetaData::setSettingsProvider({});
     QGC::clearAppMessageHandler();
     _instance = nullptr;
 }
 
-void QGCApplication::init()
+void QGCApplication::_initSettings()
 {
-    SettingsManager::instance()->init();
-    (void) connect(SettingsManager::instance()->appSettings(), &AppSettings::languageSettingChanged, this, &QGCApplication::setLanguage);
+    SettingsManager* const settings = SettingsManager::instance();
+    settings->init(FirmwarePluginManager::instance()->supportedFirmwareClasses(), VideoManager::settingsOptions());
+
+    Fact* const indoorPalette = settings->appSettings()->indoorPalette();
+    const auto applyTheme = [indoorPalette]() { QGCPalette::setGlobalTheme(indoorPalette->rawValue().toBool() ? QGCPalette::Dark : QGCPalette::Light); };
+    applyTheme();
+    (void) connect(indoorPalette, &Fact::rawValueChanged, this, applyTheme);
+
+    (void) connect(settings->apmMavlinkStreamRateSettings(), &APMMavlinkStreamRateSettings::streamRateChanged, this, [](MAV_DATA_STREAM stream, uint16_t rate) {
+        Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
+        if (vehicle) {
+            vehicle->requestDataStream(stream, rate);
+        }
+    });
+    QGCCorePlugin::instance()->registerCustomSettings(settings);
+    (void) connect(settings->appSettings(), &AppSettings::languageSettingChanged, this, &QGCApplication::setLanguage);
     if (_systemId > 0) {
         qCDebug(QGCApplicationLog) << "Setting MAVLink System ID to:" << _systemId;
-        SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
+        settings->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
     }
+}
 
+void QGCApplication::init()
+{
+    _initSettings();
     _initLogging();
     _initADSB();
 

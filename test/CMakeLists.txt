@@ -140,6 +140,13 @@ qgc_add_library_consumer(
     TIMEOUT 30
 )
 
+qgc_add_library_consumer(
+    QGCSettings
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCSettingsConsumer.cc"
+    LABELS Unit Settings
+    TIMEOUT 30
+)
+
 add_subdirectory(Utilities/Timing/Support)
 add_subdirectory(UnitTestFramework)
 target_link_libraries(
