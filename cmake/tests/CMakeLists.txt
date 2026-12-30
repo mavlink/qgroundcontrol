@@ -177,6 +177,17 @@ if(CMAKE_GENERATOR MATCHES "^Ninja" AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(CMake.QGCTestIncrementalMoc PROPERTIES LABELS "CMake;Unit")
 endif()
 
+if(CMAKE_GENERATOR STREQUAL "Ninja" AND NOT CMAKE_CROSSCOMPILING)
+    add_test(
+        NAME CMake.IncrementalBuild
+        COMMAND
+            "${CMAKE_COMMAND}" "-DQGC_SOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/IncrementalBuild"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/IncrementalBuild" "-DPYTHON=${Python3_EXECUTABLE}" "-DQt6_DIR=${Qt6_DIR}" -P
+            "${CMAKE_CURRENT_SOURCE_DIR}/run_incremental_build_test.cmake"
+    )
+    set_tests_properties(CMake.IncrementalBuild PROPERTIES LABELS "CMake;Unit")
+endif()
+
 add_test(
     NAME CMake.HelpersInstallLicense
     COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${_qgc_cmake_fixture_source}"

@@ -28,6 +28,7 @@ tools/
 ├── analyze.py               # Static analysis and formatting (clang-format, clang-tidy, clazy, cppcheck, qmllint, qmlformat)
 ├── build_profile.py         # Summarize Ninja and Clang time-trace build hotspots
 ├── check_deps.py            # Check for outdated dependencies
+├── check_incremental_build.py # Check that an incremental build does only the work a change needs
 ├── ci_script_index.py       # Generate the CI script index in ci/README.md from module docstrings
 ├── ci_timing.py             # CI job, queue and step times and cache hit rates over recent runs
 ├── clean.py                 # Clean build artifacts and caches
@@ -243,6 +244,19 @@ For the trace sections, configure with `-DQGC_TIME_TRACE=ON` and rebuild first. 
 because commands run in parallel; they are not elapsed time. The Build Profile workflow runs
 this on pull requests, and Build Results shows the totals and most expensive headers.
 Clang 18 and older charge header times to the wrong header; use a newer one.
+
+### check_incremental_build.py
+
+Fails if Ninja does needless work after no change, after a configure that changes only its messages, or after an edit
+to one source file. It edits the file and puts it back.
+
+```bash
+python tools/check_incremental_build.py                                      # build/, two default source files
+python tools/check_incremental_build.py --source src/Comms/LinkManager.cc    # Another file
+python tools/check_incremental_build.py -B build --compare build/no-ffmpeg   # Compile commands that differ
+```
+
+The Build Profile workflow runs it. Unity builds are not supported, because they compile several files as one.
 
 ### moccache/
 
