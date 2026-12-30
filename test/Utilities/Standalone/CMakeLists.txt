@@ -145,3 +145,4 @@ foreach(target IN LISTS _qgc_utility_libraries)
         TIMEOUT 30
     )
 endforeach()
+target_compile_features(QGCAppMessagesConsumer PRIVATE cxx_std_20)

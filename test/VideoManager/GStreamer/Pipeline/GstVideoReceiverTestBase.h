@@ -46,9 +46,6 @@ public:
     static GStreamer::GstElementPtr displayVideoSink(const GstVideoReceiver* receiver);
     /// Posts @p receiver's worker a task that keeps it busy until @p gate opens.
     static void holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate);
-    /// Has @p receiver's worker move @p clock, its own, on by @p duration, and waits until what it reported meanwhile
-    /// has arrived.
-    static bool advanceWorker(GstVideoReceiver* receiver, ManualScheduler& clock, std::chrono::milliseconds duration);
 
 protected slots:
     void initTestCase() override;
@@ -309,7 +306,8 @@ struct ManualReceiver : private WorkerClock, Receiver
         : Receiver(std::make_unique<GstVideoReceiver>(nullptr, timings, nullptr, clock), uri, autoReconnect, timeout)
     {}
 
-    [[nodiscard]] bool advance(std::chrono::milliseconds duration) { return GstVideoReceiverTestBase::advanceWorker(receiver.get(), *clock, duration); }
+    /// Advances the worker's clock and waits for the receiver to process the worker's reports.
+    [[nodiscard]] bool advance(std::chrono::milliseconds duration);
 
     /// Moves the time on by the worker's looks at the stream until it is in @p state, for a minute at most: a frame
     /// that was still on its way starts the watchdog's wait over.

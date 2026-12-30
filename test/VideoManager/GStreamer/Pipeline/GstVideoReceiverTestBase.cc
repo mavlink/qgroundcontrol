@@ -1,8 +1,10 @@
 #include "GstVideoReceiverTestBase.h"
 
-#include <optional>
+#include <utility>
 
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QFutureWatcher>
+#include <QtCore/QPromise>
 #include <QtCore/QSemaphore>
 #include <QtTest/QTest>
 
@@ -65,18 +67,22 @@ void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std:
     receiver->_postToWorker([gate](GstReceiverWorker& /*worker*/) { gate->wait(); });
 }
 
-bool GstVideoReceiverTestBase::advanceWorker(GstVideoReceiver* receiver, ManualScheduler& clock, std::chrono::milliseconds duration)
+bool GstReceiverTest::ManualReceiver::advance(std::chrono::milliseconds duration)
 {
-    const auto advanced = std::make_shared<std::optional<bool>>();
-    (void) QMetaObject::invokeMethod(
-        receiver->_worker,
-        [receiver, &clock, duration, advanced]() {
-            const bool done = clock.advanceBy(duration);
-            // Queued behind the worker's reports.
-            (void) QMetaObject::invokeMethod(receiver, [advanced, done]() { *advanced = done; }, Qt::QueuedConnection);
+    // The watcher's completion follows the worker's reports. A late result after a timeout can outlive the receiver.
+    QPromise<bool> promise;
+    promise.start();
+    QFutureWatcher<bool> watcher;
+    QSignalSpy finished(&watcher, &QFutureWatcher<bool>::finished);
+    watcher.setFuture(promise.future());
+    const bool posted = QMetaObject::invokeMethod(
+        clock,
+        [scheduler = clock, duration, promise = std::move(promise)]() mutable {
+            promise.addResult(scheduler->advanceBy(duration));
+            promise.finish();
         },
         Qt::QueuedConnection);
-    return UnitTest::waitForCondition([&advanced] { return advanced->has_value(); }, TestTimeout::longDuration(), u"worker's time moved") && **advanced;
+    return posted && UnitTest::waitForSignalCount(finished, 1, TestTimeout::longDuration(), u"worker's time moved") && !watcher.isCanceled() && watcher.result();
 }
 
 void GstVideoReceiverTestBase::initTestCase()

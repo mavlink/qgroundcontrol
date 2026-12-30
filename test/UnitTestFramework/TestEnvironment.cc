@@ -6,7 +6,6 @@
 #include "AudioOutput.h"
 #include "FTPManager.h"
 #include "FirmwarePlugin.h"
-#include "FirmwareUpgradeController.h"
 #include "GimbalController.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
@@ -16,6 +15,10 @@
 #include "TransectStyleComplexItem.h"
 #include "VehicleCameraControl.h"
 #include "VideoBackendInit.h"
+
+#ifndef QGC_NO_SERIAL_LINK
+#include "FirmwareUpgradeController.h"
+#endif
 
 namespace TestEnvironment {
 
@@ -41,7 +44,9 @@ void apply()
     // Loading the platform's speech plugins can log critical errors, which fail the run
     AudioOutput::setEngineName(QStringLiteral("none"));
     FirmwarePlugin::setVersionCheckEnabled(false);
+#ifndef QGC_NO_SERIAL_LINK
     FirmwareUpgradeController::setCatalogDownloadsEnabled(false);
+#endif
     VideoBackendInit::setBackendInitEnabled(false);
 }
 
