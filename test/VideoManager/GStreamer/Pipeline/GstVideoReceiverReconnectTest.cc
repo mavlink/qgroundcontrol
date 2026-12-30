@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include <QtCore/QElapsedTimer>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtNetwork/QHostAddress>
@@ -12,30 +12,37 @@ namespace {
 
 using GstReceiverTest::FileFormat;
 using GstReceiverTest::Gate;
-using GstReceiverTest::kFirstReconnectDelayMs;
-using GstReceiverTest::kNoReconnectWindowMs;
+using GstReceiverTest::kFirstReconnectDelay;
 using GstReceiverTest::kShortWatchdogTimeout;
 using GstReceiverTest::loopbackUri;
+using GstReceiverTest::ManualReceiver;
 using GstReceiverTest::Receiver;
 using GstReceiverTest::State;
 using GstReceiverTest::udpListenUri;
 
-// How often the receiver checks its worker while a test holds the worker: a stuck one is reported at the seventh
-// check, the sixth in a row at which it has run no task. The two windows are counted in checks, so they follow it.
-constexpr std::chrono::milliseconds kHeldWorkerHeartbeat{100};
 constexpr char kStuckWorkerWarning[] = "^The worker of .* has run none of its tasks";
-// A stuck worker's report would be repeated within these seven checks: at each of them, or once six have added up
-// again.
-constexpr int kRepeatedReportWindowMs = static_cast<int>(7 * kHeldWorkerHeartbeat.count());
-// Ends between the third check, the second at which a held worker has run no task since the one before, and the
-// fourth.
-constexpr int kBusyWorkerWindowMs = static_cast<int>(7 * kHeldWorkerHeartbeat.count() / 2);
+// At the seventh check of a held worker, the sixth in a row at which it has run no task.
+constexpr int kChecksToStuckReport = 7;
+constexpr std::chrono::hours kLongWait{1};
+
+/// A receiver whose checks of its worker follow @p clock.
+std::unique_ptr<GstVideoReceiver> checkedBy(ManualScheduler& clock)
+{
+    return std::make_unique<GstVideoReceiver>(nullptr, GstReceiverTimings{.watchdogInterval = GstReceiverTest::kWatchdogInterval}, &clock);
+}
+
+/// Has the receiver check its worker @p checks times, once the tasks the worker is through with have been counted.
+bool checkWorker(ManualScheduler& clock, int checks)
+{
+    QCoreApplication::processEvents();
+    return clock.advanceBy(checks * GstVideoReceiver::kHeartbeatInterval);
+}
 
 }  // namespace
 
 void GstVideoReceiverReconnectTest::_testPermanentFailureStops()
 {
-    Receiver stream(QStringLiteral("ftp://127.0.0.1:5600/video"), /*autoReconnect=*/true);
+    ManualReceiver stream(QStringLiteral("ftp://127.0.0.1:5600/video"), /*autoReconnect=*/true);
     expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg, QRegularExpression(QStringLiteral("^Unsupported URI scheme")));
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
     stream.receiver->setActive(true);
@@ -51,7 +58,8 @@ void GstVideoReceiverReconnectTest::_testPermanentFailureStops()
     QVERIFY(stream.recordingSpy.isEmpty());
 
     // Not even an attempt to reconnect, though autoReconnect is on.
-    QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kNoReconnectWindowMs);
+    QVERIFY(stream.advance(kLongWait));
+    QVERIFY(stream.stateSpy.isEmpty());
     QCOMPARE(stream.errorSpy.count(), 2);
 }
 
@@ -59,30 +67,25 @@ void GstVideoReceiverReconnectTest::_testReconnectBacksOffAfterFailedStart()
 {
     QUdpSocket portBlocker;
     QVERIFY(portBlocker.bind(QHostAddress::LocalHost, 0, QAbstractSocket::DontShareAddress));
-    Receiver stream(loopbackUri(QLatin1StringView("udp265"), portBlocker.localPort()), /*autoReconnect=*/true);
+    ManualReceiver stream(loopbackUri(QLatin1StringView("udp265"), portBlocker.localPort()), /*autoReconnect=*/true);
 
     // The start fails on the bound port; the retry, once it is free, succeeds.
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to start")));
-    // Timed from the start, which fails at once: the retry comes at least the first reconnect delay later however
-    // late this thread sees the state changes.
-    QElapsedTimer clock;
-    clock.start();
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(State::Reconnecting));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
 
     portBlocker.close();
-    QVERIFY(stream.waitForState(State::Connecting));
-    const qint64 retry = clock.elapsed();
-    // Qt's precise timers are multimedia timers on Windows, which run up to 1.5% ahead of this clock.
-    const qint64 earliestRetry = kFirstReconnectDelayMs * 95 / 100;
-    QVERIFY2(retry >= earliestRetry, qPrintable(QStringLiteral("retried after %1 ms").arg(retry)));
+    QVERIFY(stream.advance(kFirstReconnectDelay - std::chrono::milliseconds(1)));
+    QCOMPARE(stream.receiver->state(), State::Reconnecting);
+    QVERIFY(stream.advance(std::chrono::milliseconds(1)));
+    QCOMPARE(stream.receiver->state(), State::Connecting);
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
-void GstVideoReceiverReconnectTest::_testUnresponsiveRtspServer_data()
+void GstVideoReceiverReconnectTest::_testLostStream_data()
 {
     QTest::addColumn<bool>("autoReconnect");
 
@@ -90,29 +93,82 @@ void GstVideoReceiverReconnectTest::_testUnresponsiveRtspServer_data()
     QTest::newRow("no auto-reconnect") << false;
 }
 
+void GstVideoReceiverReconnectTest::_testLostStream()
+{
+    QFETCH(bool, autoReconnect);
+
+    ManualReceiver stream(udpListenUri(), autoReconnect);
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForState(State::Connecting));
+    // A port nobody sends to yet hasn't failed, however long that takes.
+    QVERIFY(stream.advance(kLongWait));
+    QCOMPARE(stream.receiver->state(), State::Connecting);
+    QVERIFY(stream.sender.start(stream.udpPort()));
+    QVERIFY(stream.waitForState(State::Streaming));
+
+    if (!autoReconnect) {
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
+    }
+    stream.sender.stop();
+    if (autoReconnect) {
+        QVERIFY(stream.advanceToState(State::Reconnecting));
+        QVERIFY(stream.advance(kFirstReconnectDelay));
+        QCOMPARE(stream.receiver->state(), State::Connecting);
+        QVERIFY(stream.errorSpy.isEmpty());
+        return;
+    }
+
+    QVERIFY(stream.advanceToState(State::Stopped));
+    verifyExpectedLogMessage();
+    stream.stateSpy.clear();
+    QVERIFY(stream.advance(kLongWait));
+    QVERIFY(stream.stateSpy.isEmpty());
+    QCOMPARE(stream.errorSpy.count(), 1);
+}
+
+void GstVideoReceiverReconnectTest::_testUnresponsiveRtspServer_data()
+{
+    QTest::addColumn<bool>("watchdog");
+    QTest::addColumn<bool>("autoReconnect");
+
+    QTest::newRow("rtspsrc gives up") << false << true;
+    QTest::newRow("watchdog, auto-reconnect") << true << true;
+    QTest::newRow("watchdog, no auto-reconnect") << true << false;
+}
+
 void GstVideoReceiverReconnectTest::_testUnresponsiveRtspServer()
 {
+    QFETCH(bool, watchdog);
     QFETCH(bool, autoReconnect);
 
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
     GstTest::FakeRtspServer server;
     QVERIFY(server.listen());
 
-    // Either rtspsrc gives up on the unanswered OPTIONS after its TCP timeout, a second here rather than the app's
-    // five, or the first-frame watchdog fires first; which one warns depends on the host's timing, and the receiver's
-    // reaction is what is checked.
+    // rtspsrc's TCP timeout for the unanswered OPTIONS runs in real time: a second, or out of the watchdog's way.
+    GstReceiverTimings timings;
+    timings.rtspTcpTimeout = watchdog ? std::chrono::minutes(5) : std::chrono::seconds(1);
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from |^Video stream stopped:")));
-    Receiver stream(GstReceiverTimings{.rtspTcpTimeout = std::chrono::seconds(1)}, server.uri(), autoReconnect, kShortWatchdogTimeout);
+    ManualReceiver stream(server.uri(), autoReconnect, kShortWatchdogTimeout, timings);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(State::Connecting));
     QVERIFY_TRUE_WAIT(server.connections() == 1, TestTimeout::mediumMs());
 
+    if (watchdog) {
+        // It counts from its first look at the stream, and finds the stall at the first one after the limit.
+        const std::chrono::milliseconds limit = kShortWatchdogTimeout + GStreamer::SourceFactory::kRtspUdpTimeout;
+        QVERIFY(stream.advance(timings.watchdogInterval + limit));
+        QCOMPARE(stream.receiver->state(), State::Connecting);
+        QVERIFY(stream.advance(timings.watchdogInterval));
+    }
     if (autoReconnect) {
-        QVERIFY_TRUE_WAIT(server.connections() >= 2, TestTimeout::longMs());
+        QVERIFY(stream.waitForState(State::Reconnecting));
+        QVERIFY(stream.advance(kFirstReconnectDelay));
+        QVERIFY_TRUE_WAIT(server.connections() == 2, TestTimeout::mediumMs());
         QVERIFY(stream.errorSpy.isEmpty());
     } else {
-        QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::longMs());
-        QVERIFY(stream.waitForState(State::Stopped));
+        QCOMPARE(stream.receiver->state(), State::Stopped);
+        QCOMPARE(stream.errorSpy.count(), 1);
         QCOMPARE(server.connections(), 1);
     }
     QVERIFY(!stream.stateSpy.contains(QVariantList{QVariant::fromValue(State::Streaming)}));
@@ -127,7 +183,7 @@ void GstVideoReceiverReconnectTest::_testRtspUnauthorizedStops()
 
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
-    Receiver stream(server.uri(QStringLiteral("user:wrong@")), /*autoReconnect=*/true);
+    ManualReceiver stream(server.uri(QStringLiteral("user:wrong@")), /*autoReconnect=*/true);
     stream.receiver->setActive(true);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -138,7 +194,8 @@ void GstVideoReceiverReconnectTest::_testRtspUnauthorizedStops()
 
     // Not asked again, though autoReconnect is on: a camera may lock an account out over repeated wrong passwords.
     stream.stateSpy.clear();
-    QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kNoReconnectWindowMs);
+    QVERIFY(stream.advance(kLongWait));
+    QVERIFY(stream.stateSpy.isEmpty());
     QCOMPARE(server.connections(), 1);
 }
 
@@ -159,9 +216,12 @@ void GstVideoReceiverReconnectTest::_testRtspWithoutVideoStreamReconnects()
     QVERIFY(server.listen());
 
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer error from ")));
-    Receiver stream(server.uri(), /*autoReconnect=*/true);
+    ManualReceiver stream(server.uri(), /*autoReconnect=*/true);
     stream.receiver->setActive(true);
-    QVERIFY_TRUE_WAIT(server.connections() >= 2, TestTimeout::mediumMs());
+    QVERIFY(stream.waitForState(State::Reconnecting));
+    QCOMPARE(server.connections(), 1);
+    QVERIFY(stream.advance(kFirstReconnectDelay));
+    QVERIFY_TRUE_WAIT(server.connections() == 2, TestTimeout::mediumMs());
     QVERIFY(stream.errorSpy.isEmpty());
 }
 
@@ -206,7 +266,8 @@ void GstVideoReceiverReconnectTest::_testFailureMessageNamesCause()
 void GstVideoReceiverReconnectTest::_testStuckWorkerIsReported()
 {
     const QRegularExpression stuckWarning(QString::fromLatin1(kStuckWorkerWarning));
-    Receiver stream;
+    ManualScheduler clock;
+    Receiver stream(checkedBy(clock));
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
 
@@ -216,22 +277,23 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerIsReported()
     const auto openGate = qScopeGuard([&gate] { gate->release(); });
     QVERIFY(stream.blockDecoder(gate));
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, stuckWarning);
     stream.receiver->restart();
-    // Not before: only a worker that is held may run nothing for intervals this short.
-    stream.receiver->setHeartbeatInterval(kHeldWorkerHeartbeat);
-    QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
+    QVERIFY(checkWorker(clock, kChecksToStuckReport - 1));
+    QVERIFY(stream.errorSpy.isEmpty());
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, stuckWarning);
+    QVERIFY(checkWorker(clock, 1));
     verifyExpectedLogMessage();
+    QCOMPARE(stream.errorSpy.count(), 1);
     const QString message = stream.errorSpy.constFirst().constFirst().toString();
     QVERIFY2(message.contains(QStringLiteral("stopped responding")), qPrintable(message));
     // The frozen picture goes, as that of a stream that gave up.
     QCOMPARE(stream.receiver->state(), State::Stopped);
     QVERIFY(!stream.receiver->decoding());
     // Once, for as long as the worker is stuck.
-    QVERIFY_SIGNAL_COUNT_STAYS(stream.errorSpy, 1, kRepeatedReportWindowMs);
+    QVERIFY(checkWorker(clock, 2 * kChecksToStuckReport));
+    QCOMPARE(stream.errorSpy.count(), 1);
 
     // The decoder returns after all: the worker restarts the stream, and the receiver follows it again.
-    stream.receiver->setHeartbeatInterval(GstVideoReceiver::kHeartbeatInterval);
     gate->release();
     QVERIFY(stream.resumeSending());
     QVERIFY_TRUE_WAIT(stream.receiver->decoding(), TestTimeout::mediumMs());
@@ -242,10 +304,10 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerIsReported()
     QVERIFY(stream.blockDecoder(gate));
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, stuckWarning);
     stream.receiver->setActive(false);
-    stream.receiver->setHeartbeatInterval(kHeldWorkerHeartbeat);
-    QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 2, TestTimeout::mediumMs());
+    QVERIFY(checkWorker(clock, kChecksToStuckReport));
     verifyExpectedLogMessage();
-    QVERIFY_TRUE_WAIT(!stream.receiver->decoding(), TestTimeout::mediumMs());
+    QCOMPARE(stream.errorSpy.count(), 2);
+    QVERIFY(!stream.receiver->decoding());
 
     // The worker gets to its requests again, and stops when the receiver goes.
     gate->release();
@@ -257,8 +319,9 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerIsReported()
 
 void GstVideoReceiverReconnectTest::_testStuckWorkerKeepsMovingPicture()
 {
+    ManualScheduler clock;
     // Reconnects, so that the worker, once it is let go, doesn't give up on the stream this test stops.
-    Receiver stream(udpListenUri(), /*autoReconnect=*/true);
+    Receiver stream(checkedBy(clock), udpListenUri(), /*autoReconnect=*/true);
     QVERIFY(stream.startStreaming());
     QVERIFY(stream.display());
 
@@ -267,25 +330,29 @@ void GstVideoReceiverReconnectTest::_testStuckWorkerKeepsMovingPicture()
     const auto gate = std::make_shared<Gate>();
     const auto openGate = qScopeGuard([gate] { gate->release(); });
     holdWorker(stream.receiver.get(), gate);
+    QVERIFY(gate->waitUntilReached(TestTimeout::mediumDuration()));
+    QVERIFY(checkWorker(clock, kChecksToStuckReport - 1));
+    QSignalSpy frameSpy(stream.videoSink(), &QVideoSink::videoFrameChanged);
+    QVERIFY_SIGNAL_COUNT_WAIT(frameSpy, 1, TestTimeout::mediumMs());
     expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QString::fromLatin1(kStuckWorkerWarning)));
-    stream.receiver->setHeartbeatInterval(kHeldWorkerHeartbeat);
-    QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
+    QVERIFY(checkWorker(clock, 1));
     verifyExpectedLogMessage();
 
-    // The user is told, and keeps the picture while its frames arrive. On a busy machine not at once: a check of the
-    // worker that no frame came before takes the picture away until one does.
-    QVERIFY_TRUE_WAIT(stream.receiver->streaming() && stream.receiver->decoding(), TestTimeout::mediumMs());
+    // The user is told, and keeps the picture while its frames arrive.
+    QCOMPARE(stream.errorSpy.count(), 1);
+    QVERIFY(stream.receiver->streaming() && stream.receiver->decoding());
 
     // Nothing reconnects a stream whose worker is stuck: the last frame of one that stops is not left up as its
     // picture.
     stream.sender.stop();
-    QVERIFY_TRUE_WAIT(!stream.receiver->streaming() && !stream.receiver->decoding(), TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(checkWorker(clock, 1) && !stream.receiver->streaming() && !stream.receiver->decoding(), TestTimeout::mediumMs());
     QCOMPARE(stream.errorSpy.count(), 1);
 }
 
 void GstVideoReceiverReconnectTest::_testBusyWorkerIsNotReported()
 {
-    Receiver stream;
+    ManualScheduler clock;
+    Receiver stream(checkedBy(clock));
     QVERIFY(stream.startStreaming());
 
     // Behind with a row of tasks that each take three checks, as stopping and connecting again to a host that answers
@@ -302,11 +369,10 @@ void GstVideoReceiverReconnectTest::_testBusyWorkerIsNotReported()
     }
 
     for (const std::shared_ptr<Gate>& gate : gates) {
-        // The worker is through with the task before, and no check ran meanwhile.
+        // The worker is through with the task before.
         QVERIFY(gate->waitUntilReached(TestTimeout::mediumDuration()));
-        // Starts the interval over, so the window ends as far from a check as it can.
-        stream.receiver->setHeartbeatInterval(kHeldWorkerHeartbeat);
-        QVERIFY_NO_SIGNAL_WAIT(stream.errorSpy, kBusyWorkerWindowMs);
+        QVERIFY(checkWorker(clock, 3));
+        QVERIFY(stream.errorSpy.isEmpty());
         gate->release();
     }
     QVERIFY(runOnPipeline(stream.receiver.get(), [](GstElement* /*pipeline*/) {}));

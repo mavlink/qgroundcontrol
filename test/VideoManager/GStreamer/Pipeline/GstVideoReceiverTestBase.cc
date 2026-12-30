@@ -1,5 +1,7 @@
 #include "GstVideoReceiverTestBase.h"
 
+#include <optional>
+
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QSemaphore>
 #include <QtTest/QTest>
@@ -61,6 +63,20 @@ GStreamer::GstElementPtr GstVideoReceiverTestBase::displayVideoSink(const GstVid
 void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate)
 {
     receiver->_postToWorker([gate](GstReceiverWorker& /*worker*/) { gate->wait(); });
+}
+
+bool GstVideoReceiverTestBase::advanceWorker(GstVideoReceiver* receiver, ManualScheduler& clock, std::chrono::milliseconds duration)
+{
+    const auto advanced = std::make_shared<std::optional<bool>>();
+    (void) QMetaObject::invokeMethod(
+        receiver->_worker,
+        [receiver, &clock, duration, advanced]() {
+            const bool done = clock.advanceBy(duration);
+            // Queued behind the worker's reports.
+            (void) QMetaObject::invokeMethod(receiver, [advanced, done]() { *advanced = done; }, Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
+    return UnitTest::waitForCondition([&advanced] { return advanced->has_value(); }, TestTimeout::longDuration(), u"worker's time moved") && **advanced;
 }
 
 void GstVideoReceiverTestBase::initTestCase()

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <map>
 
 #include <QtCore/QPointer>
@@ -32,7 +33,7 @@ private:
         Callback callback;
     };
 
-    quint64 _nowUs;
+    std::atomic<quint64> _nowUs;
     TaskId _nextTask = 0;
     std::map<std::pair<quint64, TaskId>, Task> _tasks;
     bool _advancing = false;

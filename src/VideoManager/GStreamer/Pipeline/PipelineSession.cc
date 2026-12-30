@@ -153,11 +153,13 @@ QString messageSourcePath(GstMessage* message)
 
 }  // namespace
 
-PipelineSession::PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, const PipelineDotDumper& dotDumper, QObject* parent)
+PipelineSession::PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, RuntimeScheduler& scheduler, const PipelineDotDumper& dotDumper,
+                                 QObject* parent)
     : QObject(parent)
     , _settings(settings)
     , _listener(listener)
     , _watchdog(watchdog)
+    , _scheduler(scheduler)
     , _dotDumper(dotDumper)
 {}
 
@@ -195,6 +197,8 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
         .redactedUri = _settings.redactedUri,
         .dotDumper = &_dotDumper,
         .watchdog = &_watchdog,
+        .scheduler = &_scheduler,
+        .session = this,
         .timings = _settings.timings,
         .post = [this](std::function<void()> task) { _post(std::move(task)); },
     };
@@ -593,7 +597,7 @@ GstPadProbeReturn PipelineSession::_teeProbe(GstPad* pad, GstPadProbeInfo* info,
         }
         self->_statsProbe.noteBuffer(buffer, pastTimestamp);
     }
-    const quint64 frames = self->_watchdog.noteSourceFrame(StreamWatchdog::now());
+    const quint64 frames = self->_watchdog.noteSourceFrame(self->_watchdog.now());
     if (frames == 1) {
         self->_post([self]() { self->_onFirstFrame(); });
     } else if ((frames % kSourceFlowLogIntervalFrames) == 0) {

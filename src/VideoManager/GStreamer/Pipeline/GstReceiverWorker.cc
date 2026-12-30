@@ -5,7 +5,6 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QThread>
-#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 
 #include "GstSourceFactory.h"
@@ -20,16 +19,16 @@ constexpr int kHwStatsLogIntervalTicks = 10;
 
 }  // namespace
 
-GstReceiverWorker::GstReceiverWorker(const GstReceiverTimings& timings, QObject* parent)
+GstReceiverWorker::GstReceiverWorker(const GstReceiverTimings& timings, RuntimeScheduler* scheduler, QObject* parent)
     : QObject(parent)
     , _timings(timings)
-    , _watchdogTimer(new QTimer(this))
-    , _supervisor(new StreamSupervisor(this))
+    , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
+    , _watchdogTask(_scheduler, this)
+    , _supervisor(new StreamSupervisor(this, StreamSupervisor::kDefaultBackoff, _scheduler))
+    , _watchdog(_scheduler)
     , _recording(GstVideoReceiverLog, _timings.recordingPartDuration)
-    , _statsSampler(*_supervisor)
+    , _statsSampler(*_supervisor, [this] { return _scheduler->nowMs(); })
 {
-    _watchdogTimer->setInterval(_timings.watchdogInterval);
-    (void) connect(_watchdogTimer, &QTimer::timeout, this, [this]() { _onWatchdogTick(); });
     (void) connect(_supervisor, &StreamSupervisor::stateChanged, this, [this](VideoReceiver::State state) { _updateStatus(&Status::state, state); });
     (void) connect(_supervisor, &StreamSupervisor::reconnectDue, this, [this]() {
         qCDebug(GstVideoReceiverLog) << "Reconnecting (attempt" << _supervisor->reconnectAttempts() << ")" << _redactedUri();
@@ -181,7 +180,7 @@ void GstReceiverWorker::_startSession()
         .certificatePolicy = _requested.config.certificatePolicy(),
         .timings = _timings,
     };
-    _session = new PipelineSession(settings, *this, _watchdog, _dotDumper, this);
+    _session = new PipelineSession(settings, *this, _watchdog, *_scheduler, _dotDumper, this);
     _watchdog.start(_requested.config.timeout, GStreamer::SourceFactory::connectGracePeriod(_requested.config.uri));
 
     if (const std::optional<PipelineSession::Failure> failure = _session->start()) {
@@ -194,7 +193,7 @@ void GstReceiverWorker::_startSession()
     _session->setVideoSink(_requested.videoSink.get());
     _session->setRecording(_recordingRequest());
     _statsTicks = 0;
-    _watchdogTimer->start();
+    (void) _watchdogTask.scheduleRepeating(_timings.watchdogInterval, [this]() { _onWatchdogTick(); });
 }
 
 void GstReceiverWorker::_stopSession()
@@ -202,7 +201,7 @@ void GstReceiverWorker::_stopSession()
     if (!_session) {
         return;
     }
-    _watchdogTimer->stop();
+    _watchdogTask.cancel();
     if (_statsSampler.reset()) {
         _updateStatus(&Status::stats, _statsSampler.stats());
     }
@@ -267,7 +266,7 @@ void GstReceiverWorker::_onWatchdogTick()
         _session->setRecording(_recordingRequest());
     }
 
-    const StreamWatchdog::Result result = _watchdog.check(StreamWatchdog::now(), _session->displaying());
+    const StreamWatchdog::Result result = _watchdog.check(_watchdog.now(), _session->displaying());
     switch (result.stall) {
     case StreamWatchdog::Stall::None:
         return;

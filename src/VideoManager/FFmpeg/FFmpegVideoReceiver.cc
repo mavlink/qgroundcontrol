@@ -21,7 +21,7 @@ FFmpegVideoReceiver::FFmpegVideoReceiver(QObject* parent)
 
 FFmpegVideoReceiver::~FFmpegVideoReceiver()
 {
-    _sampleTimer.stop();
+    _sampleTask.cancel();
     if (_session) {
         _session->requestStop();
     }
@@ -41,7 +41,7 @@ void FFmpegVideoReceiver::onVideoOutputChanged()
     if (_session) {
         _session->setDecoding(displaying);
     }
-    const qint64 now = StreamWatchdog::now();
+    const qint64 now = _watchdog.now();
     if (displaying) {
         // No frame reached an output while there was none.
         _watchdog.excuseSinkSilence(now);
@@ -259,7 +259,7 @@ void FFmpegVideoReceiver::onSessionDecoder(quint64 session, const FFmpegStreamSe
             }
             if (!_decoderInfo.name.isEmpty()) {
                 // In place of one that failed: its first picture has a first one's time to arrive.
-                _watchdog.startSinkClock(StreamWatchdog::now());
+                _watchdog.startSinkClock(_watchdog.now());
             }
             _decoderInfo = decoder;
         },

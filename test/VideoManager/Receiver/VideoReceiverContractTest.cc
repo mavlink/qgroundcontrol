@@ -53,8 +53,9 @@ enum class ContractBackend
 constexpr QSize kContractFrameSize{320, 240};
 // The shortest stream timeout, so that a lost stream is noticed in about a second.
 constexpr std::chrono::seconds kContractTimeout{1};
-// A window that shows a reconnect would have started: the first one follows a failure after a second.
-constexpr int kContractNoReconnectWindowMs = 1200;
+// Qt Multimedia's player gives up on a port nobody sends to after the timeout and the five seconds FFmpeg has for a
+// stream's first frame. The other receivers' silent ports are tested on a clock of the test's.
+constexpr int kPlayerGivesUpMs = 6500;
 
 QList<std::pair<const char*, ContractBackend>> contractBackends()
 {
@@ -96,25 +97,6 @@ std::unique_ptr<VideoReceiver> createContractReceiver(ContractBackend backend)
     // The CPU display path needs no GPU on the test host.
     receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = false});
     return receiver;
-}
-
-/// Longer than a receiver that gave up on a port nobody sends to would take to say so. GStreamer: the timeout, counted
-/// from the worker's first look at the stream and checked at the first one after it is over. Qt Multimedia: the
-/// timeout and the five seconds FFmpeg has for a stream's first frame, after which its player gives up and the
-/// receiver listens again. FFmpeg: two timeouts and a half, as its watchdog would fail a silent session after one.
-int silentPortWindowMs(ContractBackend backend)
-{
-    switch (backend) {
-    case ContractBackend::QtMultimedia:
-        return 6500;
-#ifdef QGC_FFMPEG_VIDEO
-    case ContractBackend::FFmpeg:
-        return 2500;
-#endif
-    case ContractBackend::GStreamer:
-        break;
-    }
-    return 1500;
 }
 
 /// A receiver of one backend that listens on a free UDP port of loopback, with spies on its signals, a VideoOutput in
@@ -335,9 +317,10 @@ void VideoReceiverContractTest::_testListensUntilStreamStarts()
     QVERIFY(stream.port != 0);
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(VideoReceiver::State::Connecting));
-    stream.stateSpy.clear();
-    QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, silentPortWindowMs(contractBackend));
-    QVERIFY(stream.errorSpy.isEmpty());
+    if (contractBackend == ContractBackend::QtMultimedia) {
+        stream.stateSpy.clear();
+        QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kPlayerGivesUpMs);
+    }
 
     QVERIFY(stream.sendUntilDisplayed());
     QVERIFY(stream.errorSpy.isEmpty());
@@ -674,9 +657,6 @@ void VideoReceiverContractTest::_testStreamLossRestartPolicy()
         verifyExpectedLogMessage();
     }
     QVERIFY(!stream.passedThrough(VideoReceiver::State::Reconnecting));
-    stream.stateSpy.clear();
-    QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kContractNoReconnectWindowMs);
-    QCOMPARE(stream.errorSpy.count(), 1);
 }
 
 void VideoReceiverContractTest::_testSilentServerCountsAsLostOnce_data()

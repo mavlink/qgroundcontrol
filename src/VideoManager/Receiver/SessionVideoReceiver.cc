@@ -9,22 +9,25 @@
 
 namespace {
 
-constexpr std::chrono::milliseconds kSessionSampleInterval{1000};
 /// On top of the timeout, for a server's first packet and for a session's first picture: FFmpeg may probe a stream for
 /// up to 5 s (its default analyzeduration) before it decodes, and decoding starts at the stream's next keyframe, which
 /// a camera may send seconds apart.
 constexpr std::chrono::milliseconds kSessionFirstFrameGrace{5000};
 /// The watchdog finds a stall up to a sample after the timeout, and the session's own timeout must run out later still.
-constexpr std::chrono::milliseconds kNetworkTimeoutMargin = 2 * kSessionSampleInterval;
+constexpr std::chrono::milliseconds kNetworkTimeoutMargin{2000};
 
 }  // namespace
 
-SessionVideoReceiver::SessionVideoReceiver(LogCategory log, PacketsNoted packetsNoted, QObject* parent)
+SessionVideoReceiver::SessionVideoReceiver(LogCategory log, PacketsNoted packetsNoted, QObject* parent, RuntimeScheduler* scheduler)
     : VideoReceiver(parent)
-    , _supervisor(new StreamSupervisor(this))
-    , _statsSampler(*_supervisor)
+    , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
+    , _supervisor(new StreamSupervisor(this, StreamSupervisor::kDefaultBackoff, _scheduler))
+    , _sampleTask(_scheduler, this)
+    , _statsSampler(*_supervisor, [this] { return _scheduler->nowMs(); })
+    , _watchdog(_scheduler)
     , _log(log)
     , _packetsNoted(packetsNoted)
+    , _certificateCheck(nullptr, _scheduler)
 {
     (void) connect(_supervisor, &StreamSupervisor::stateChanged, this, [this](State state) {
         if (state == State::Streaming) {
@@ -33,8 +36,6 @@ SessionVideoReceiver::SessionVideoReceiver(LogCategory log, PacketsNoted packets
         setState(state);
     });
     (void) connect(_supervisor, &StreamSupervisor::reconnectDue, this, &SessionVideoReceiver::start);
-    _sampleTimer.setInterval(kSessionSampleInterval);
-    (void) connect(&_sampleTimer, &QTimer::timeout, this, &SessionVideoReceiver::_sample);
     (void) connect(&_certificateCheck, &StreamCertificateCheck::finished, this, &SessionVideoReceiver::_onCertificateChecked);
 }
 
@@ -123,21 +124,21 @@ void SessionVideoReceiver::open()
     const bool listens = source->transport && VideoStreamUri::listens(*source->transport);
     const bool serverWatched = (_packetsNoted == PacketsNoted::Yes) && !listens;
     _watchdog.start(_sessionConfig.timeout, serverWatched ? std::optional(kSessionFirstFrameGrace) : std::nullopt, {.timeouts = 1, .firstFrameGrace = kSessionFirstFrameGrace});
-    const qint64 now = StreamWatchdog::now();
+    const qint64 now = _watchdog.now();
     _watchdog.startSinkClock(now);
     // Starts the clock of the first packet now, rather than with the first sample.
     (void) _watchdog.check(now, false);
     // Before the session opens its sockets, so its own timeout can't run out sooner than this one.
-    _sinceOpened.start();
+    _openedAtMs = now;
     qCDebug(_log) << name() << "playing" << redactedUri();
     // Before the session, which may fail as it opens.
-    _sampleTimer.start();
+    (void) _sampleTask.scheduleRepeating(_sampleInterval, [this] { _sample(); });
     openSession(*source);
 }
 
 void SessionVideoReceiver::_stopSession()
 {
-    _sampleTimer.stop();
+    _sampleTask.cancel();
     _certificateCheck.cancel();
     closeSession();
     _trustedServer = {};
@@ -149,7 +150,7 @@ void SessionVideoReceiver::_stopSession()
 
 void SessionVideoReceiver::noteShownFrame(const QVideoFrame& frame)
 {
-    (void) _watchdog.noteSinkFrame(StreamWatchdog::now());
+    (void) _watchdog.noteSinkFrame(_watchdog.now());
     setVideoSize(presentedSize(frame));
     _supervisor->sessionStreaming();
     setDecoding(true);
@@ -165,12 +166,16 @@ QString SessionVideoReceiver::redactedUri() const
     return QGCNetworkHelper::redactedUrlForLogging(config().uri);
 }
 
+std::chrono::milliseconds SessionVideoReceiver::_sessionAge() const
+{
+    return std::chrono::milliseconds(_watchdog.now() - _openedAtMs);
+}
+
 bool SessionVideoReceiver::_awaitingSender() const
 {
     const std::optional<VideoStreamUri::Transport> transport = VideoStreamUri::transportFor(QUrl(_sessionConfig.uri));
     // A session that ends sooner than its timeout didn't run out of patience: its port is taken, or it can't play.
-    return transport && VideoStreamUri::listens(*transport) && (_supervisor->phase() == StreamSupervisor::Phase::Connecting) &&
-        (_sinceOpened.durationElapsed() >= _sessionConfig.timeout);
+    return transport && VideoStreamUri::listens(*transport) && (_supervisor->phase() == StreamSupervisor::Phase::Connecting) && (_sessionAge() >= _sessionConfig.timeout);
 }
 
 void SessionVideoReceiver::fail(const QString& reason, bool permanent)
@@ -187,7 +192,7 @@ void SessionVideoReceiver::fail(const QString& reason, bool permanent)
     // A server that refuses the connection, or whose certificate is refused, does so before the session times out.
     const QUrl url(_sessionConfig.uri);
     const bool certificateInDoubt = !permanent && _trustedServer.certificate.isNull() && StreamCertificateCheck::appliesTo(url) &&
-        (_supervisor->phase() == StreamSupervisor::Phase::Connecting) && (_sinceOpened.durationElapsed() < _sessionConfig.timeout);
+        (_supervisor->phase() == StreamSupervisor::Phase::Connecting) && (_sessionAge() < _sessionConfig.timeout);
     _stopSession();
     if (certificateInDoubt) {
         _checkCertificate(reason);
@@ -253,7 +258,7 @@ void SessionVideoReceiver::_sample()
     if (!hasSession()) {
         return;
     }
-    const StreamWatchdog::Result stalled = _watchdog.check(StreamWatchdog::now(), pictureDue());
+    const StreamWatchdog::Result stalled = _watchdog.check(_watchdog.now(), pictureDue());
     switch (stalled.stall) {
     case StreamWatchdog::Stall::None:
         break;

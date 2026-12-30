@@ -4,10 +4,10 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtCore/QTimer>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QSslCertificate>
 
+#include "ScheduledTask.h"
 #include "StreamCertificateTrust.h"
 
 class QSslError;
@@ -37,7 +37,7 @@ public:
         QHostAddress address;
     };
 
-    explicit StreamCertificateCheck(QObject* parent = nullptr);
+    explicit StreamCertificateCheck(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
     ~StreamCertificateCheck() override;
 
     /// Whether @p url is of a stream sent over TLS.
@@ -58,7 +58,7 @@ private:
     void _finish();
 
     QSslSocket* _socket = nullptr;
-    QTimer _timeout;
+    ScheduledTask _timeout;
     StreamCertificateTrust::Policy _policy;
     Result _result;
 };

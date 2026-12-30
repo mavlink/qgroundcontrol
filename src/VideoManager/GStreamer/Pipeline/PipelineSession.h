@@ -16,6 +16,7 @@
 #include "VideoStreamStatsMeter.h"
 
 class PipelineDotDumper;
+class RuntimeScheduler;
 class StreamWatchdog;
 struct VideoStreamStats;
 
@@ -82,7 +83,8 @@ public:
         ~Listener() = default;
     };
 
-    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, const PipelineDotDumper& dotDumper, QObject* parent = nullptr);
+    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, RuntimeScheduler& scheduler, const PipelineDotDumper& dotDumper,
+                    QObject* parent = nullptr);
     ~PipelineSession() override;
 
     /// Builds the pipeline and sets it PLAYING. Returns why when it can't; shut the session down then.
@@ -138,6 +140,7 @@ private:
     const Settings _settings;
     Listener& _listener;
     StreamWatchdog& _watchdog;
+    RuntimeScheduler& _scheduler;
     const PipelineDotDumper& _dotDumper;
 
     GStreamer::GstElementPtr _pipeline;

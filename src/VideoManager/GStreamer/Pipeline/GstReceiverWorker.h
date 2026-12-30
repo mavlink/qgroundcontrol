@@ -10,13 +10,12 @@
 #include "PipelineDotDumper.h"
 #include "PipelineSession.h"
 #include "RecordingController.h"
+#include "ScheduledTask.h"
 #include "StreamSupervisor.h"
 #include "StreamWatchdog.h"
 #include "VideoReceiver.h"
 #include "VideoStreamStats.h"
 #include "VideoStreamStatsSampler.h"
-
-class QTimer;
 
 /// GstVideoReceiver's worker, on a thread of its own: steers a PipelineSession towards the receiver's latest
 /// GstReceiverRequest (active, config, video sink, restarts, reconnects, recording), reconnecting after a failure as
@@ -33,7 +32,7 @@ public:
     using RecordingRequest = GstRecordingRequest;
     using Status = GstReceiverStatus;
 
-    explicit GstReceiverWorker(const GstReceiverTimings& timings = {}, QObject* parent = nullptr);
+    explicit GstReceiverWorker(const GstReceiverTimings& timings = {}, RuntimeScheduler* scheduler = nullptr, QObject* parent = nullptr);
     ~GstReceiverWorker() override;
 
     /// Steers the stream towards @p request, acting on what differs from the previous one.
@@ -100,7 +99,8 @@ private:
     void onRecordingNeedsFormat(const QString& file, VideoReceiver::FileFormat format) override;
 
     const GstReceiverTimings _timings;
-    QTimer* const _watchdogTimer;
+    RuntimeScheduler* const _scheduler;
+    ScheduledTask _watchdogTask;
     StreamSupervisor* const _supervisor;
     StreamWatchdog _watchdog;
     PipelineDotDumper _dotDumper;

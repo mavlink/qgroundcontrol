@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <utility>
 
 #include <gst/gst.h>
 
@@ -20,6 +21,7 @@
 #include "GstReceiverTimings.h"
 #include "GstScoped.h"
 #include "GstVideoReceiver.h"
+#include "ManualScheduler.h"
 #include "RecordingBranch.h"
 #include "VideoReceiver.h"
 #include "VideoTestHelpers.h"
@@ -44,6 +46,9 @@ public:
     static GStreamer::GstElementPtr displayVideoSink(const GstVideoReceiver* receiver);
     /// Posts @p receiver's worker a task that keeps it busy until @p gate opens.
     static void holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate);
+    /// Has @p receiver's worker move @p clock, its own, on by @p duration, and waits until what it reported meanwhile
+    /// has arrived.
+    static bool advanceWorker(GstVideoReceiver* receiver, ManualScheduler& clock, std::chrono::milliseconds duration);
 
 protected slots:
     void initTestCase() override;
@@ -68,11 +73,7 @@ inline constexpr std::chrono::seconds kWatchdogTimeout{5};
 // The shortest watchdog timeout, so losing the stream is noticed within about two seconds.
 inline constexpr std::chrono::seconds kShortWatchdogTimeout{1};
 // The first reconnect follows a failure after 1 s.
-inline constexpr qint64 kFirstReconnectDelayMs = 1000;
-// GUI-thread delivery of the worker's reports lags by up to an event-loop pass, more so on a loaded host.
-inline constexpr qint64 kSignalLatencySlackMs = 200;
-// A window that shows a reconnect would have started: the first one follows a failure after kFirstReconnectDelayMs.
-inline constexpr int kNoReconnectWindowMs = static_cast<int>(kFirstReconnectDelayMs + kSignalLatencySlackMs);
+inline constexpr std::chrono::milliseconds kFirstReconnectDelay{1000};
 // A recording that waits this long to close was closed by the finalize timeout, not by its recorder's EOS.
 inline constexpr qint64 kFinalizeTimeoutMs = std::chrono::milliseconds(RecordingBranch::kFinalizeTimeout).count();
 
@@ -159,7 +160,12 @@ struct Receiver : VideoTestHelpers::SpiedReceiver<GstVideoReceiver>
     /// With @p timings in place of the app's, for a test that would have to wait one of them out.
     explicit Receiver(const GstReceiverTimings& timings, const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
-        : SpiedReceiver(std::make_unique<GstVideoReceiver>(nullptr, timings))
+        : Receiver(std::make_unique<GstVideoReceiver>(nullptr, timings), uri, autoReconnect, timeout, stream)
+    {}
+
+    explicit Receiver(std::unique_ptr<GstVideoReceiver> tested, const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
+                      const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
+        : SpiedReceiver(std::move(tested))
         , output(new QQuickVideoOutput(window.contentItem()))
         , decodingSpy(receiver.get(), &VideoReceiver::decodingChanged)
         , recordingSpy(receiver.get(), &VideoReceiver::recordingChanged)
@@ -286,6 +292,36 @@ struct Receiver : VideoTestHelpers::SpiedReceiver<GstVideoReceiver>
     QSignalSpy recordingSpy;
     QSignalSpy sizeSpy;
     GstTest::FixtureRtpSender sender;
+};
+
+struct WorkerClock
+{
+    /// The worker's, which deletes it.
+    ManualScheduler* const clock = new ManualScheduler;
+};
+
+/// A Receiver whose worker's time stands still until the test moves it: its watchdog, statistics, keyframe gate, and
+/// the waits before a reconnect and before another decoder. The stream itself runs in real time.
+struct ManualReceiver : private WorkerClock, Receiver
+{
+    explicit ManualReceiver(const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kShortWatchdogTimeout,
+                            const GstReceiverTimings& timings = {})
+        : Receiver(std::make_unique<GstVideoReceiver>(nullptr, timings, nullptr, clock), uri, autoReconnect, timeout)
+    {}
+
+    [[nodiscard]] bool advance(std::chrono::milliseconds duration) { return GstVideoReceiverTestBase::advanceWorker(receiver.get(), *clock, duration); }
+
+    /// Moves the time on by the worker's looks at the stream until it is in @p state, for a minute at most: a frame
+    /// that was still on its way starts the watchdog's wait over.
+    [[nodiscard]] bool advanceToState(State state)
+    {
+        for (int look = 0; (look < 60) && (receiver->state() != state); ++look) {
+            if (!advance(GstReceiverTimings{}.watchdogInterval)) {
+                return false;
+            }
+        }
+        return receiver->state() == state;
+    }
 };
 
 }  // namespace GstReceiverTest
