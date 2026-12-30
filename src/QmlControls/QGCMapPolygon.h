@@ -24,8 +24,6 @@ public:
     QGCMapPolygon(QObject* parent = nullptr);
     QGCMapPolygon(const QGCMapPolygon& other, QObject* parent = nullptr);
 
-    ~QGCMapPolygon() override;
-
     const QGCMapPolygon& operator=(const QGCMapPolygon& other);
 
     // clang-format off

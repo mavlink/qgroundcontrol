@@ -41,23 +41,16 @@ void addCompressedSignal(const QMetaMethod& signal)
     }
 }
 
-void removeCompressedSignal(const QMetaMethod& signal)
-{
-    const int signalIndex = signalIndexOf(signal);
-    const auto it = s_signals.find(signal.enclosingMetaObject());
-    if (signalIndex == -1 || it == s_signals.end()) {
-        return;
-    }
-    it->remove(signalIndex);
-    if (it->isEmpty()) {
-        s_signals.erase(it);
-    }
-}
-
 bool isCompressedSignal(const QMetaObject* metaObject, int signalIndex)
 {
-    const auto it = s_signals.constFind(metaObject);
-    return it != s_signals.cend() && it->contains(signalIndex);
+    // A signal is registered with the class that declares it, and the sender can be of a derived class
+    for (; metaObject; metaObject = metaObject->superClass()) {
+        const auto it = s_signals.constFind(metaObject);
+        if (it != s_signals.cend() && it->contains(signalIndex)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 }  // namespace QGC

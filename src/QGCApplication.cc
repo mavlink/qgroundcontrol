@@ -6,6 +6,7 @@
 #include <QtCore/QMetaMethod>
 #include <QtCore/QMetaObject>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QThread>
 #include <QtCore/private/qthread_p.h>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QIcon>
@@ -604,7 +605,8 @@ QT_WARNING_PUSH
 QT_WARNING_DISABLE_DEPRECATED
 bool QGCApplication::compressEvent(QEvent* event, QObject* receiver, QPostEventList* postedEvents)
 {
-    if (event->type() != QEvent::MetaCall) {
+    // Other threads post events through here too, and the registered signals belong to the main thread
+    if (event->type() != QEvent::MetaCall || !QThread::isMainThread()) {
         return QGuiApplication::compressEvent(event, receiver, postedEvents);
     }
 

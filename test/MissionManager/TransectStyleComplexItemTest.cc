@@ -1,7 +1,11 @@
 #include "TransectStyleComplexItemTest.h"
 
+#include <QtCore/QCoreApplication>
+#include <QtTest/QSignalSpy>
+
 #include "PlanMasterController.h"
 #include "QGroundControlQmlGlobal.h"
+#include "QmlObjectListModel.h"
 #include "TerrainElevation.h"
 #include "TerrainTest.h"
 
@@ -119,6 +123,20 @@ void TransectStyleComplexItemTest::_testRebuildTransects()
     QVERIFY(_transectStyleItem->recalcCameraShotsCalled);
     QVERIFY(_multiSpy->emitted("lastSequenceNumberChanged"));
     _multiSpy->clearAllSignals();
+}
+
+void TransectStyleComplexItemTest::_repeatedUpdatesRebuildFlightPathOnce()
+{
+    QCoreApplication::sendPostedEvents(_transectStyleItem, QEvent::MetaCall);
+    QSignalSpy rebuiltSpy(_transectStyleItem->flightPathSegments(), &QmlObjectListModel::modelReset);
+    QVERIFY(rebuiltSpy.isValid());
+
+    for (int i = 0; i < 3; i++) {
+        emit _transectStyleItem->_updateFlightPathSegmentsSignal();
+    }
+    QCoreApplication::sendPostedEvents(_transectStyleItem, QEvent::MetaCall);
+
+    QCOMPARE(rebuiltSpy.count(), 1);
 }
 
 void TransectStyleComplexItemTest::_testDistanceSignalling()

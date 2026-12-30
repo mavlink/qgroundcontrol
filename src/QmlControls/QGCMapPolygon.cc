@@ -1,9 +1,6 @@
 #include "QGCMapPolygon.h"
 
-#include <QMetaMethod>
-
 #include "AppMessages.h"
-#include "CompressedSignals.h"
 #include "Geodesy.h"
 #include "JsonParsing.h"
 #include "KMLDomDocument.h"
@@ -34,11 +31,6 @@ QGCMapPolygon::QGCMapPolygon(const QGCMapPolygon& other, QObject* parent)
     *this = other;
 
     _init();
-}
-
-QGCMapPolygon::~QGCMapPolygon()
-{
-    QGC::removeCompressedSignal(QMetaMethod::fromSignal(&QGCMapPolygon::pathChanged));
 }
 
 void QGCMapPolygon::_init(void)
