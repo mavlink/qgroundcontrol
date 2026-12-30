@@ -181,7 +181,7 @@ void ParameterManagerTest::_unrequestedParamBeforeListResponseIsDisregarded()
     QVERIFY(!paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QString::fromLatin1(paramName)));
 
     // The list is still waited for, and requested again when it does not come
-    QVERIFY(clock.advanceBy(std::chrono::milliseconds(ParameterManager::kTestInitialRequestIntervalMs)));
+    QVERIFY(clock.advanceBy(ParameterManager::timings.paramRequestList));
     QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_PARAM_REQUEST_LIST), 2, TestTimeout::mediumMs());
 }
 

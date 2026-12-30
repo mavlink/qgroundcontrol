@@ -47,5 +47,5 @@ protected:
 
     std::unique_ptr<MultiSignalSpy> _multiSpyMissionManager;
 
-    static const int _missionManagerSignalWaitTime = MissionManager::_ackTimeoutMilliseconds * MissionManager::_maxRetryCount * 2;
+    static const int _missionManagerSignalWaitTime = static_cast<int>(PlanManager::Timings{}.ackTimeout.count()) * PlanManager::_maxRetryCount * 2;
 };

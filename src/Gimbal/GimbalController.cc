@@ -23,6 +23,8 @@
 
 QGC_LOGGING_CATEGORY(GimbalControllerLog, "Gimbal.GimbalController")
 
+GimbalController::Timings GimbalController::timings;
+
 GimbalController::GimbalController(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
@@ -34,7 +36,7 @@ GimbalController::GimbalController(Vehicle* vehicle)
     (void) connect(_vehicle, &Vehicle::mavlinkMessageReceived, this, &GimbalController::_mavlinkMessageReceived);
     (void) connect(_vehicle, &Vehicle::cameraManagerChanged, this, &GimbalController::_cameraManagerChanged);
 
-    _rateSenderTimer.setInterval(QGC::runningUnitTests() ? kTestRateResendIntervalMs : kRateResendIntervalMs);
+    _rateSenderTimer.setInterval(timings.rateResend);
     (void) connect(&_rateSenderTimer, &QTimer::timeout, this, &GimbalController::_rateSenderTimeout);
 }
 
@@ -502,8 +504,7 @@ void GimbalController::_checkComplete(Gimbal& gimbal, GimbalPairId pairId)
     }
     // Limit the rate of set message interval requests, per gimbal
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const int statusRequestSpacingMs = QGC::runningUnitTests() ? kTestStatusRequestSpacingMs : kStatusRequestSpacingMs;
-    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) && (now - gimbal._lastStatusRequestMs > statusRequestSpacingMs)) {
+    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) && (now - gimbal._lastStatusRequestMs > timings.statusRequestSpacing.count())) {
         gimbal._lastStatusRequestMs = now;
         _vehicle->sendMavCommand(pairId.managerCompid, MAV_CMD_SET_MESSAGE_INTERVAL, false /* no error */, MAVLINK_MSG_ID_GIMBAL_MANAGER_STATUS,
                                  (gimbal._requestStatusRetries > 2) ? 0 : 5000000);  // request default rate, if we don't succeed, last attempt is fixed 0.2 Hz instead

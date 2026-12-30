@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 #include "CameraCalc.h"
 #include "ComplexMissionItem.h"
 #include "MissionItem.h"
@@ -15,6 +17,9 @@ class TransectStyleComplexItem : public ComplexMissionItem
 
 public:
     TransectStyleComplexItem(PlanMasterController* masterController, bool flyView, QString settignsGroup);
+
+    /// Compresses bursts of changes into one terrain query. Read by each new item.
+    static inline std::chrono::milliseconds terrainQueryDelay{1000};
 
     // clang-format off
     Q_PROPERTY(QGCMapPolygon* surveyAreaPolygon           READ surveyAreaPolygon           CONSTANT)
@@ -217,7 +222,6 @@ protected:
     static constexpr const char* _jsonTerrainFlightSpeed = "TerrainFlightSpeed";
     static constexpr const char* _jsonCameraShotsKey = "CameraShots";
 
-    static constexpr int _terrainQueryTimeoutMsecs = 1000;
     static constexpr int _hoverAndCaptureDelaySeconds = 4;
 
 private slots:

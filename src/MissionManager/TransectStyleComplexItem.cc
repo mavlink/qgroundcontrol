@@ -3,7 +3,6 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QMetaMethod>
 
-#include "AppMessages.h"
 #include "FirmwarePlugin.h"
 #include "FlightPathSegment.h"
 #include "JsonParsing.h"
@@ -32,7 +31,7 @@ TransectStyleComplexItem::TransectStyleComplexItem(PlanMasterController* masterC
     , _terrainAdjustMaxClimbRateFact(settingsGroup, _metaDataMap[terrainAdjustMaxClimbRateName])
     , _terrainAdjustMaxDescentRateFact(settingsGroup, _metaDataMap[terrainAdjustMaxDescentRateName])
 {
-    _terrainPolyPathQueryTimer.setInterval(QGC::runningUnitTests() ? 10 : _terrainQueryTimeoutMsecs);
+    _terrainPolyPathQueryTimer.setInterval(terrainQueryDelay);
     _terrainPolyPathQueryTimer.setSingleShot(true);
     connect(&_terrainPolyPathQueryTimer, &QTimer::timeout, this, &TransectStyleComplexItem::_reallyQueryTransectsPathHeightInfo);
 

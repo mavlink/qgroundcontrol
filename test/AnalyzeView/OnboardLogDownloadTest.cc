@@ -570,7 +570,7 @@ void OnboardLogFtpDownloadTest::_ftpCancelListNoFallbackTest()
     FTPManager* const ftpManager = _vehicle->ftpManager();
     QSignalSpy listSpy(ftpManager, &FTPManager::listDirectoryComplete);
     QVERIFY(ftpManager->listDirectory(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("@MAV_LOG")));
-    QVERIFY(listSpy.wait(FTPManager::kTestOperationMaxWaitMs));
+    QVERIFY(listSpy.wait(TestTimeout::longMs()));
     QVERIFY(ftpManager->listDirectoryWithTimeUnsupported());
 
     OnboardLogController* const controller = new OnboardLogController(this);
@@ -590,7 +590,7 @@ void OnboardLogFtpDownloadTest::_ftpCancelListNoFallbackTest()
     // FTPManager must be idle immediately after cancel
     QSignalSpy idleCheckSpy(ftpManager, &FTPManager::listDirectoryComplete);
     QVERIFY(ftpManager->listDirectory(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("@MAV_LOG")));
-    QVERIFY(idleCheckSpy.wait(FTPManager::kTestOperationMaxWaitMs));
+    QVERIFY(idleCheckSpy.wait(TestTimeout::longMs()));
 }
 
 void OnboardLogFtpDownloadTest::_ftpListFallbackTest()

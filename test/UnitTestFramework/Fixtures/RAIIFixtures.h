@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
@@ -13,6 +12,7 @@
 
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
+#include "MavCommandQueue.h"
 #include "ProcessFixtures.h"
 
 class RunGuard;
@@ -100,8 +100,8 @@ private:
 
 /// Shortens the COMMAND_ACK timeout for tests whose outcome depends on at least one ack window
 /// expiring (no ack, or ack only after a retry), so the retry/give-up path doesn't wait the full
-/// production window, or lengthens it for tests which block the event loop. Restores the previous
-/// override on destruction.
+/// production window, or lengthens it for tests which block the event loop, along with the wait for a
+/// requested message. Restores the previous timings on destruction.
 class MavCommandAckTimeoutFixture
 {
 public:
@@ -114,7 +114,7 @@ public:
     MavCommandAckTimeoutFixture& operator=(const MavCommandAckTimeoutFixture&) = delete;
 
 private:
-    std::optional<int> _previousOverride;
+    const MavCommandQueue::Timings _previousTimings = MavCommandQueue::timings;
 };
 
 }  // namespace TestFixtures

@@ -196,11 +196,9 @@ void RequestMessageCoordinator::handleReceivedMessage(const mavlink_message_t& m
     int timedOutMsgId = -1;
     RequestMessageResultHandler timedOutHandler = nullptr;
     void* timedOutHandlerData = nullptr;
-    // Tests allowing extra time for slow ACKs also allow it for the requested message.
-    const int messageWaitTimeoutMs = std::max(1000, MavCommandQueue::testAckTimeoutOverride().value_or(0));
     for (auto& compIdEntry : _infoMap) {
         for (auto info : compIdEntry) {
-            if (info->messageWaitStartMs && (_commandQueue->nowMs() - *info->messageWaitStartMs > messageWaitTimeoutMs)) {
+            if (info->messageWaitStartMs && (_commandQueue->nowMs() - *info->messageWaitStartMs > MavCommandQueue::timings.messageWait.count())) {
                 const mavlink_message_info_t* msgInfo = MAVLinkMessageInfo::byId(info->msgId);
                 QString msgName = msgInfo ? msgInfo->name : QString::number(info->msgId);
                 const int queueDepth = _queueMap.contains(info->compId) ? _queueMap[info->compId].count() : 0;

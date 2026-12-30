@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 
 #include <QtCore/QByteArrayView>
@@ -76,8 +77,8 @@ public:
     bool isInDetectCooldown() const;
     void recordDetectMiss();
     void clearDetectCooldown();
-    static constexpr qint64 kDetectCooldownMs = 2000;
-    static constexpr qint64 kTestDetectCooldownMs = 200;  ///< Shortened cooldown in unit tests
+    /// Shared by all links. Change it only before the first one, as a test run does.
+    static inline std::chrono::milliseconds detectCooldown{2000};
 
     /// Single-lock snapshot; 3 separate reads have TOCTOU window vs MockLink's thread.
     MAVLinkSigning::DetectSnapshot detectSnapshot() const;

@@ -20,6 +20,7 @@
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCLoggingCategoryManager.h"
+#include "TestEnvironment.h"
 #include "UnitTestLabels.h"
 #include "UnitTestTileGenerator.h"
 #include "qgc_version.h"
@@ -197,6 +198,7 @@ void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
     }
     if (args.runningUnitTests) {
         QGC::setRunningUnitTests();
+        TestEnvironment::apply();
         startStartupCapture();
     }
 

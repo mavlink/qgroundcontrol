@@ -3,7 +3,6 @@
 #include <cmath>
 #include <limits>
 
-#include "AppMessages.h"
 #include "CoordinateUnits.h"
 #include "FirmwarePlugin.h"
 #include "MAVLinkLib.h"
@@ -14,6 +13,8 @@
 #include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(PlanManagerLog, "PlanManager.PlanManager")
+
+PlanManager::Timings PlanManager::timings;
 
 namespace {
 
@@ -272,14 +273,10 @@ void PlanManager::_ackTimeout(void)
 
 void PlanManager::_startAckTimeout(AckType_t ack)
 {
-    // Use much shorter timeouts in unit tests since MockLink responds instantly
-    const int retryTimeout = QGC::runningUnitTests() ? 10 : _retryTimeoutMilliseconds;
-    const int ackTimeout = QGC::runningUnitTests() ? kTestAckTimeoutMs : _ackTimeoutMilliseconds;
-
     switch (ack) {
     case AckMissionItem:
         // We are actively trying to get the mission item, so we don't want to wait as long.
-        _ackTimeoutTimer->setInterval(retryTimeout);
+        _ackTimeoutTimer->setInterval(timings.retryTimeout);
         break;
     case AckNone:
         // FALLTHROUGH
@@ -290,7 +287,7 @@ void PlanManager::_startAckTimeout(AckType_t ack)
     case AckMissionClearAll:
         // FALLTHROUGH
     case AckGuidedItem:
-        _ackTimeoutTimer->setInterval(ackTimeout);
+        _ackTimeoutTimer->setInterval(timings.ackTimeout);
         break;
     }
 

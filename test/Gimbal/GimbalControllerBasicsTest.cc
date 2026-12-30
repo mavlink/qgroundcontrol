@@ -92,7 +92,7 @@ void GimbalControllerBasicsTest::_testControlArbitration()
 
     QVERIFY(spy.emittedOnce("showAcquireGimbalControlPopup"));
     // No command may reach the gimbal
-    QVERIFY(!QTest::qWaitFor([mock, pitchYawBefore]() { return mock->lastPitchYawCommand().count > pitchYawBefore; }, kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, pitchYawBefore]() { return mock->lastPitchYawCommand().count > pitchYawBefore; }, noCommandWindowMs()));
 
     // Control released by the other GCS: a command with nobody in control acquires control implicitly
     mock->setPrimaryControl(0, 0);
@@ -133,7 +133,7 @@ void GimbalControllerBasicsTest::_testWideGcsSystemIdBlocksControl()
         [this, mock, configureBefore, pitchYawBefore]() {
             return (_mockLink->receivedMavCommandCount(MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE) > configureBefore) || (mock->lastPitchYawCommand().count > pitchYawBefore);
         },
-        kNoCommandWindowMs));
+        noCommandWindowMs()));
 }
 
 void GimbalControllerBasicsTest::_testYawLockRoundTrip()
@@ -227,7 +227,7 @@ void GimbalControllerBasicsTest::_testDragPicture()
     QCOMPARE(cmd.rollRateDegS, 0.0f);
 
     // Whoever drags repeats it: a drag that is gone must not go on
-    QVERIFY(!QTest::qWaitFor([mock, &cmd]() { return mock->lastSetAttitudeCommand().count > cmd.count; }, kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, &cmd]() { return mock->lastSetAttitudeCommand().count > cmd.count; }, noCommandWindowMs()));
 }
 
 void GimbalControllerBasicsTest::_testCommandPaths()
@@ -416,7 +416,7 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
 
     // Both axes stopped: no further resends
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, noCommandWindowMs()));
 }
 
 void GimbalControllerBasicsTest::_testRateCommand()
@@ -452,7 +452,7 @@ void GimbalControllerBasicsTest::_testRateCommand()
     controller->sendGimbalRate(0.0f, 0.0f);
     QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().pitchRateDegS, 0.0f) && _near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
     const int afterStop = mock->lastSetAttitudeCommand().count;
-    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
+    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, noCommandWindowMs()));
 }
 
 UT_REGISTER_TEST(GimbalControllerBasicsTest)
