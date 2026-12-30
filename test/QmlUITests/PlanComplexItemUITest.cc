@@ -486,11 +486,13 @@ void PlanComplexItemUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurren
     QVERIFY(!corridor->isCurrentItem());
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles hidden")),
              "The centerline of a corridor that is not current can be edited");
-    QVERIFY_NO_FAILURE(verifyVisibility(QLatin1String(kPolylineToolbar), false, QStringLiteral("polyline tools of a corridor not current")));
+    QVERIFY(findGeoMapItems(map, QLatin1String(kPolylineToolbar)).isEmpty());
 
     controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber(), true /* force */);
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 3; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles again")),
              "The centerline of the corridor selected again has no vertex handles");
+    QVERIFY(clickButton(QStringLiteral("geoMapPolylineBasic")));
+    QCOMPARE(centerline->count(), 2);
 }
 
 void PlanComplexItemUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles_data()
