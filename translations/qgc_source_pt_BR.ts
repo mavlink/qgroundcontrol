@@ -9159,7 +9159,7 @@ VTOL</translation>
     <message>
       <location filename="../src/GPS/Qml/GPSReceiverSettings.qml" line="40"/>
       <source>GNSS Receiver</source>
-      <translation type="unfinished">GNSS Receiver</translation>
+      <translation>Receptor GNSS</translation>
     </message>
     <message>
       <location filename="../src/GPS/Qml/GPSReceiverSettings.qml" line="95"/>
@@ -9267,7 +9267,7 @@ VTOL</translation>
     <message>
       <location filename="../src/GPS/Qml/GPSReceiverStatus.qml" line="30"/>
       <source>GNSS Receiver Status</source>
-      <translation type="unfinished">GNSS Receiver Status</translation>
+      <translation>Status do receptor GNSS</translation>
     </message>
     <message>
       <location filename="../src/GPS/Qml/GPSReceiverStatus.qml" line="63"/>

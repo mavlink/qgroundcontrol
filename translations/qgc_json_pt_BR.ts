@@ -406,7 +406,7 @@
       <extracomment>.groups[GNSS Receiver Status].sectionName</extracomment>
       <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json"/>
       <source>GNSS Receiver Status</source>
-      <translation type="unfinished">GNSS Receiver Status</translation>
+      <translation>Status do receptor GNSS</translation>
     </message>
     <message>
       <extracomment>.groups[GNSS Receiver Status].keywords[0], .groups[GNSS Receiver].keywords[0]</extracomment>
@@ -472,7 +472,7 @@
       <extracomment>.groups[GNSS Receiver].sectionName</extracomment>
       <location filename="../src/AppSettings/pages/GNSSReceiver.SettingsUI.json"/>
       <source>GNSS Receiver</source>
-      <translation type="unfinished">GNSS Receiver</translation>
+      <translation>Receptor GNSS</translation>
     </message>
     <message>
       <extracomment>.groups[GNSS Receiver].keywords[3], .groups[GCS Position].keywords[5]</extracomment>
@@ -1924,7 +1924,7 @@
       <extracomment>.pages[GNSS Receiver].name</extracomment>
       <location filename="../src/AppSettings/pages/SettingsPages.json"/>
       <source>GNSS Receiver</source>
-      <translation type="unfinished">GNSS Receiver</translation>
+      <translation>Receptor GNSS</translation>
     </message>
     <message>
       <extracomment>.pages[RTK Corrections].name</extracomment>
@@ -6808,19 +6808,19 @@
       <extracomment>.QGC.MetaData.Facts[audioVolume].shortDesc</extracomment>
       <location filename="../src/Settings/App.SettingsGroup.json"/>
       <source>Controls the volume level for voice notifications.</source>
-      <translation type="unfinished">Controls the volume level for voice notifications.</translation>
+      <translation>Controla o volume das notificações de voz.</translation>
     </message>
     <message>
       <extracomment>.QGC.MetaData.Facts[audioVolume].longDesc</extracomment>
       <location filename="../src/Settings/App.SettingsGroup.json"/>
       <source>Sets the voice notification volume percentage.</source>
-      <translation type="unfinished">Sets the voice notification volume percentage.</translation>
+      <translation>Define o volume das notificações de voz em porcentagem.</translation>
     </message>
     <message>
       <extracomment>.QGC.MetaData.Facts[audioVolume].label</extracomment>
       <location filename="../src/Settings/App.SettingsGroup.json"/>
       <source>Voice Notification Volume</source>
-      <translation type="unfinished">Voice Notification Volume</translation>
+      <translation>Volume das notificações de voz</translation>
     </message>
     <message>
       <extracomment>.QGC.MetaData.Facts[audioVolume].keywords</extracomment>
