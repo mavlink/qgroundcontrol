@@ -1,5 +1,7 @@
 #include "FactGroupListModel.h"
 
+#include <utility>
+
 #include "Vehicle.h"
 
 FactGroupListModel::FactGroupListModel(const char* factGroupNamePrefix, QObject* parent)
@@ -12,7 +14,7 @@ void FactGroupListModel::handleMessageForFactGroupCreation(Vehicle* vehicle, con
     QList<uint32_t> ids;
 
     if (_shouldHandleMessage(message, ids)) {
-        for (const uint32_t id : ids) {
+        for (const uint32_t id : std::as_const(ids)) {
             _findOrAddFactGroupById(vehicle, id);
         }
     }

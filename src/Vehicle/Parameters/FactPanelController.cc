@@ -83,7 +83,10 @@ bool FactPanelController::_allParametersExists(int componentId, const QStringLis
 
 Fact* FactPanelController::getParameterFact(int componentId, const QString& name, bool reportMissing) const
 {
-    if (_vehicle && _vehicle->parameterManager()->parameterExists(componentId, name)) {
+    if (!_vehicle) {
+        return nullptr;
+    }
+    if (_vehicle->parameterManager()->parameterExists(componentId, name)) {
         Fact* const fact = _vehicle->parameterManager()->getParameter(componentId, name);
         QQmlEngine::setObjectOwnership(fact, QQmlEngine::CppOwnership);
         return fact;

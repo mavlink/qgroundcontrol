@@ -16,6 +16,17 @@ const QRegularExpression kRebootNotice(QStringLiteral("Vehicle reboot required f
 
 }  // namespace
 
+void FactPanelControllerTest::_getParameterFactWithoutVehicle()
+{
+    struct ControllerWithoutVehicle : FactPanelController
+    {
+        ControllerWithoutVehicle() { _vehicle = nullptr; }
+    };
+
+    const ControllerWithoutVehicle controller;
+    QVERIFY(!controller.getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("BAT1_V_EMPTY")));
+}
+
 void FactPanelControllerTest::_rebootNoticeSuppressedWhileRequested_data()
 {
     QTest::addColumn<bool>("suppress");

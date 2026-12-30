@@ -14,6 +14,7 @@ public:
     }
 
 private slots:
+    void _getParameterFactWithoutVehicle();
     void _rebootNoticeSuppressedWhileRequested_data();
     void _rebootNoticeSuppressedWhileRequested();
     void _rebootNoticeSuppressionEndsWithVehicle();

@@ -1559,8 +1559,8 @@ void ParameterManager::_loadOfflineEditingParams()
 
         const int offlineDefaultComponentId = paramData.at(1).toInt();
         _vehicle->setOfflineEditingDefaultComponentId(offlineDefaultComponentId);
-        const QString paramName = paramData.at(2);
-        const QString valStr = paramData.at(3);
+        const QString& paramName = paramData.at(2);
+        const QString& valStr = paramData.at(3);
         const MAV_PARAM_TYPE paramType = static_cast<MAV_PARAM_TYPE>(paramData.at(4).toUInt());
 
         QVariant paramValue;
@@ -1738,7 +1738,6 @@ bool ParameterManager::_parseParamFile(const QString& filename)
         quint8 name_len = 0;
         quint8 common_len = 0;
         bool withdefault = false;
-        int no_read = 0;
         char name_buffer[17];
 
         while (byte == 0x0) {  // Eat padding bytes
@@ -1768,10 +1767,10 @@ bool ParameterManager::_parseParamFile(const QString& filename)
                                             << "name_len" << name_len << "common_len" << common_len;
             goto Error;
         }
-        no_read = in.readRawData(&name_buffer[common_len], static_cast<int>(name_len));
-        if (no_read != name_len) {
+        const qint64 bytesRead = in.readRawData(&name_buffer[common_len], name_len);
+        if (bytesRead != name_len) {
             qCCritical(ParameterManagerLog) << "_parseParamFile: Error: Unexpected EOF while reading parameterName"
-                                            << "Expected:" << name_len << "Actual:" << no_read;
+                                            << "Expected:" << name_len << "Actual:" << bytesRead;
             goto Error;
         }
         name_buffer[common_len + name_len] = '\0';

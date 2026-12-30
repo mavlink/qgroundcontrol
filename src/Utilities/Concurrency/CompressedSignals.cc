@@ -1,6 +1,6 @@
 #include "CompressedSignals.h"
 
-#include <QtCore/QMap>
+#include <QtCore/QHash>
 #include <QtCore/QMetaMethod>
 #include <QtCore/QSet>
 
@@ -10,7 +10,7 @@ QGC_LOGGING_CATEGORY(CompressedSignalsLog, "Utilities.CompressedSignals")
 
 namespace {
 
-QMap<const QMetaObject*, QSet<int>> s_signals;
+QHash<const QMetaObject*, QSet<int>> s_signals;
 
 int signalIndexOf(const QMetaMethod& method)
 {
