@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         BetaflightAutoPilotPlugin.cc
         BetaflightAutoPilotPlugin.h
@@ -12,7 +12,7 @@ target_sources(
         BetaflightSafetyComponent.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_library(AutoPilotPluginsBetaflightModule STATIC)
 

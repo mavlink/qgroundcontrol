@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         APMDataFlash/APMDataFlashLogParser.cc
         APMDataFlash/APMDataFlashLogParser.h
@@ -27,13 +27,13 @@ target_sources(
 set_source_files_properties(
     APMDataFlash/LogViewerDataFlashParser.cc
     TARGET_DIRECTORY
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
 target_include_directories(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/APMDataFlash
@@ -62,4 +62,4 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE LogViewerModule)
+target_link_libraries(QGCCore PRIVATE LogViewerModule)

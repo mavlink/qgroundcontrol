@@ -24,7 +24,7 @@ qgc_add_bid_agreement(QGCUnitTests ${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement
 # ----------------------------------------------------------------------------
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/CompressionTestResources.cmake)
-qgc_add_compression_test_resources(${CMAKE_PROJECT_NAME})
+qgc_add_compression_test_resources(QGCUnitTests)
 
 add_qgc_test_suites(
     LIGHTWEIGHT

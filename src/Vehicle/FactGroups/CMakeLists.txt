@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         BatteryFactGroupListModel.cc
         BatteryFactGroupListModel.h
@@ -68,7 +68,7 @@ set(JSON_FILES
     WindFact.json
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} json_vehicle_fact_group
+    QGCCore json_vehicle_fact_group
     PREFIX "/json/Vehicle"
     FILES
         ${JSON_FILES}
@@ -80,10 +80,10 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS LocalPositionSetpointFact.json
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} json_vehicle_fact_group_alias
+    QGCCore json_vehicle_fact_group_alias
     PREFIX "/json/Vehicle"
     FILES
         LocalPositionFact.json
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

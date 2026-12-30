@@ -50,7 +50,7 @@ function(qgc_optimize_autogen_sources target)
     set(_dir "${CMAKE_CURRENT_BINARY_DIR}/${target}_autogen")
     set(_aggregate "${_dir}/mocs_compilation.cpp")
     set(_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/modules/GroupMocSources.cmake")
-    if("${target}" STREQUAL "${CMAKE_PROJECT_NAME}")
+    if("${target}" STREQUAL "QGCCore")
         # Reserve group zero for the generated MAVLink enums.
         set(_first_group 0)
         set(_group_count 8)
@@ -106,6 +106,23 @@ function(qgc_optimize_autogen_sources target)
         PRIVATE
             ${_outputs}
     )
+endfunction()
+
+# Links an executable's main() with QGCCore and compiles it with the same include directories and definitions.
+# The whole archive, because plugin factories, resources and QML types register themselves and nothing refers to them.
+function(qgc_link_core target)
+    # Qt scans an executable's QML imports, for the plugins to link and to deploy, only if it links Qt6::Qml itself.
+    target_link_libraries(
+        ${target}
+        PRIVATE
+            QGCCore
+            Qt6::Qml
+    )
+    # Not $<LINK_LIBRARY:...>, which hides the core when Qt walks the linked targets for the plugins to link or deploy.
+    set_property(TARGET ${target} PROPERTY LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,QGCCore")
+    set_property(TARGET ${target} PROPERTY QT_QML_IMPORT_SCANNER_EXTRA_ROOT_PATHS "${CMAKE_SOURCE_DIR}/src")
+    target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,COMPILE_DEFINITIONS>)
 endfunction()
 
 # ----------------------------------------------------------------------------
@@ -513,8 +530,8 @@ function(qgc_add_json_resources name)
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    if(NOT TARGET ${CMAKE_PROJECT_NAME})
-        message(FATAL_ERROR "qgc_add_json_resources(${name}): project target '${CMAKE_PROJECT_NAME}' does not exist")
+    if(NOT TARGET QGCCore)
+        message(FATAL_ERROR "qgc_add_json_resources(${name}): target 'QGCCore' does not exist")
     endif()
     if(NOT ARG_PREFIX)
         set(ARG_PREFIX "/json")
@@ -536,7 +553,7 @@ function(qgc_add_json_resources name)
         message(FATAL_ERROR "qgc_add_json_resources(${name}): no files matched '${ARG_PATTERN}' in ${CMAKE_CURRENT_SOURCE_DIR}")
     endif()
     qt_add_resources(
-        ${CMAKE_PROJECT_NAME} ${name}
+        QGCCore ${name}
         PREFIX "${ARG_PREFIX}"
         FILES
             ${_json}

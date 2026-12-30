@@ -150,9 +150,9 @@ foreach(_category IN LISTS _qgc_test_categories)
     list(APPEND _qgc_check_targets check-${_target_suffix})
 endforeach()
 
-# Ensure all check targets build the main executable first
+# Ensure all check targets build the test program first
 foreach(_target IN LISTS _qgc_check_targets)
-    add_dependencies(${_target} ${CMAKE_PROJECT_NAME})
+    add_dependencies(${_target} QGCUnitTests)
 endforeach()
 
 # Call after registering the suites. Ninja's previous AUTOMOC depfile cannot name a newly added
@@ -327,7 +327,7 @@ function(add_qgc_test suites)
     # The runner still knows the labels and the name of each individual suite.
     list(TRANSFORM ARG_LABELS REPLACE "(.+)" "QStringLiteral(\"\\1\")" OUTPUT_VARIABLE _label_literals)
     list(JOIN _label_literals ", " _label_literals)
-    set(_test_command $<TARGET_FILE:${CMAKE_PROJECT_NAME}>)
+    set(_test_command $<TARGET_FILE:QGCUnitTests>)
     foreach(_suite IN LISTS suites)
         set_property(GLOBAL APPEND_STRING PROPERTY QGC_TEST_LABEL_ENTRIES "        {QStringLiteral(\"${_suite}\"), {${_label_literals}}},\n")
         if(ARG_LIGHTWEIGHT)

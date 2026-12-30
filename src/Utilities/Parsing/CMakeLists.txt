@@ -215,4 +215,4 @@ target_precompile_headers(
         <QtCore/QJsonDocument>
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCParsing)
+target_link_libraries(QGCCore PRIVATE QGCParsing)

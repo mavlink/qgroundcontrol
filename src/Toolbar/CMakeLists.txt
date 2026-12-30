@@ -38,7 +38,7 @@ qt_add_qml_module(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} toolbar_resources
+    QGCCore toolbar_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -48,7 +48,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} toolbar_qmlimages
+    QGCCore toolbar_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/Toolbar/Images"
     FILES
@@ -101,7 +101,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} toolbar_gcscontrol_resources
+    QGCCore toolbar_gcscontrol_resources
     PREFIX "/gcscontrolIndicator"
     BASE "${CMAKE_SOURCE_DIR}/resources/gcscontrolIndicator"
     FILES

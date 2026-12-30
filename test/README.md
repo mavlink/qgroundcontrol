@@ -1,7 +1,7 @@
 # QGroundControl Unit Testing
 
-Desktop Debug builds enable `QGC_BUILD_TESTING` by default. Most suites are Qt `QObject` classes built into the
-application. See [specialized test suites](#specialized-test-suites) for QML, portable utilities, GPS and fuzzing.
+Desktop Debug builds enable `QGC_BUILD_TESTING` by default. Most suites are Qt `QObject` classes built into
+`QGCUnitTests`, a program separate from the application. See [specialized test suites](#specialized-test-suites) for QML, portable utilities, GPS and fuzzing.
 
 ## Running Tests
 
@@ -18,7 +18,7 @@ ctest --test-dir build --rerun-failed --output-on-failure
 `just test` uses the `default` test preset. Running `ctest --test-dir build -L Unit` directly includes unit suites
 labeled `Network` or `Flaky` unless you add `-LE 'Flaky|Network'`. See the [test recipes](../tools/README.md#quality)
 to override the filters or parallelism. For another preset, use `ctest --preset <name>`. The
-[`check*` CMake targets](../cmake/QGCTest.cmake) build the application first, as in `cmake --build build --target check-unit`.
+[`check*` CMake targets](../cmake/QGCTest.cmake) build `QGCUnitTests` first, as in `cmake --build build --target check-unit`.
 
 The local `default` configure preset groups up to six lightweight unit suites per process. Both `ctest -R` and
 `--rerun-failed` run the whole matching batch. Preview the selection with `ctest --test-dir build -N -R ScheduledTaskTest`.
@@ -26,13 +26,13 @@ To isolate a suite, run it directly or [disable batching](../cmake/README.md#tes
 
 ### Debugging Test Failures
 
-On Linux, use the Debug binary to narrow a failure to one suite, function or data row.
+On Linux, use the Debug test program to narrow a failure to one suite, function or data row.
 
 ```bash
-build/Debug/QGroundControl --list-tests --label=Unit,Utilities
-build/Debug/QGroundControl --unittest:ScheduledTaskTest
-build/Debug/QGroundControl --unittest:ScheduledTaskTest::_cancellationAndReplacement
-build/Debug/QGroundControl --unittest:ScheduledTaskTest::_cancellationAndReplacement:manual
+build/Debug/QGCUnitTests --list-tests --label=Unit,Utilities
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest::_cancellationAndReplacement
+build/Debug/QGCUnitTests --unittest:ScheduledTaskTest::_cancellationAndReplacement:manual
 ```
 
 `--label=Unit,Utilities` matches **either** label with `--list-tests` or a bare `--unittest`. An explicit
@@ -102,7 +102,7 @@ UT_REGISTER_TEST(ScheduledTaskTest)
 ### Register in CMakeLists.txt
 
 Add the suite to the matching `add_qgc_test_suites()` call in its directory. This compiles the `.cc` and `.h`
-into `QGCUnitTests`, which the application links, and registers the suite with CTest.
+into `QGCUnitTests` and registers the suite with CTest.
 
 ```cmake
 add_qgc_test_suites(LIGHTWEIGHT ScheduledTaskTest LABELS Unit Utilities)
@@ -125,8 +125,8 @@ List a lightweight suite that takes more than about half a second under `SEPARAT
   lower `SHARDS` when a class loses functions.
 - Add other sources, such as shared fixtures, with `target_sources(QGCUnitTests PRIVATE ...)`. `add_qgc_test()`
   registers a second suite defined in another suite's files.
-- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects application include
-  directories under `test/` to prevent unnecessary recompilation.
+- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects include directories
+  under `test/` on `QGCCore`, the code shared with the application, to prevent unnecessary recompilation.
 
 ### Labels and timeouts
 

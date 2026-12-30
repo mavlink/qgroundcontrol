@@ -19,4 +19,4 @@ target_sources(
             QGCCommandLineParser.h
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCCommandLine)
+target_link_libraries(QGCCore PRIVATE QGCCommandLine)

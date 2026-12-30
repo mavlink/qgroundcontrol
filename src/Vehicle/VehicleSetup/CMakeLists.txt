@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         JoystickConfigController.cc
         JoystickConfigController.h
@@ -12,11 +12,11 @@ target_sources(
         RemoteControlCalibrationController.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT QGC_NO_SERIAL_LINK)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCCore
         PRIVATE
             Bootloader.cc
             Bootloader.h
@@ -65,7 +65,7 @@ qt_add_qml_module(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} vehiclesetup_qmlimages
+    QGCCore vehiclesetup_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}"
     FILES

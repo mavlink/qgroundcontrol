@@ -39,4 +39,4 @@ target_precompile_headers(
         <QtNetwork/QNetworkReply>
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCNetwork)
+target_link_libraries(QGCCore PRIVATE QGCNetwork)

@@ -194,7 +194,7 @@ function(qgc_configure_target target)
     qgc_set_warning_flags(${target})
     get_target_property(_automoc ${target} AUTOMOC)
     if(_automoc
-       AND NOT "${target}" STREQUAL "${CMAKE_PROJECT_NAME}"
+       AND NOT "${target}" STREQUAL "QGCCore"
        AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"
     )
         # Generated moc parameters can shadow members; stable APIs may retain unused parameters.
@@ -408,5 +408,6 @@ function(qgc_apply_warning_flags)
     else()
         message(STATUS "QGC: Compiler warnings enabled without warnings-as-errors")
     endif()
+    qgc_configure_target(QGCCore)
     qgc_configure_target(${CMAKE_PROJECT_NAME})
 endfunction()

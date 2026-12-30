@@ -216,7 +216,7 @@ set_target_properties(
 )
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         FFmpegDecodeQueue.cc
         FFmpegDecodeQueue.h
@@ -237,12 +237,12 @@ target_sources(
         RtpFrameAssembler.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Ahead of every other directory: GStreamer's Android SDK has the headers of its own FFmpeg, another release with
 # other struct layouts, and the system may have one's too. FFmpegPointers.cc checks which ones the compiler found.
-target_include_directories(${CMAKE_PROJECT_NAME} BEFORE PRIVATE "${_ffmpeg_prefix}/include")
+target_include_directories(QGCCore BEFORE PRIVATE "${_ffmpeg_prefix}/include")
 target_compile_definitions(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         QGC_FFMPEG_VIDEO
         ${_ffmpeg_header_majors}
@@ -250,7 +250,7 @@ target_compile_definitions(
 # For the tests and the configure summary, which can't tell from the option that the receiver is in the build.
 set_property(GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT TRUE)
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         Qt6::FFmpegMediaPluginImplPrivate
         Qt6::MultimediaPrivate

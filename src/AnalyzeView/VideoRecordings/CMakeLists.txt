@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         SubtitleTrack.cc
         SubtitleTrack.h
@@ -12,7 +12,7 @@ target_sources(
         VideoRecordingList.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # QML Module for Video Recordings UI
@@ -30,4 +30,4 @@ qt_add_qml_module(
 )
 
 target_link_libraries(VideoRecordingsModule PRIVATE AnalyzeViewModule)
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE VideoRecordingsModule)
+target_link_libraries(QGCCore PRIVATE VideoRecordingsModule)

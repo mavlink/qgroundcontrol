@@ -36,7 +36,7 @@ function(_qgc_add_runner_output_test name regex)
     list(TRANSFORM ARGN PREPEND "--unittest:" OUTPUT_VARIABLE _suites)
     add_test(
         NAME ${name}
-        COMMAND $<TARGET_FILE:${CMAKE_PROJECT_NAME}> ${_suites} --allow-multiple
+        COMMAND $<TARGET_FILE:QGCUnitTests> ${_suites} --allow-multiple
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
     foreach(_property IN ITEMS LABELS TIMEOUT ENVIRONMENT ENVIRONMENT_MODIFICATION)

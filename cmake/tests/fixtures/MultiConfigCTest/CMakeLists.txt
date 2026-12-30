@@ -6,7 +6,7 @@ if(NOT QGC_MODULE_DIR)
     message(FATAL_ERROR "QGC_MODULE_DIR is required")
 endif()
 
-add_custom_target(${PROJECT_NAME} COMMENT "Fixture target for QGCTest dependencies")
+add_custom_target(QGCUnitTests COMMENT "Fixture target for QGCTest dependencies")
 set(VALGRIND_EXECUTABLE valgrind)
 set(QGC_VALGRIND_TIMEOUT_MULTIPLIER 20)
 file(WRITE "${CMAKE_BINARY_DIR}/CTestCustom.cmake" "")

@@ -52,6 +52,17 @@
       "preset": "${command:cmake.activeBuildPresetName}"
     },
     {
+      "command": "build",
+      "group": "build",
+      "label": "CMake: Build Tests",
+      "problemMatcher": [],
+      "type": "cmake",
+      "targets": [
+        "QGCUnitTests"
+      ],
+      "preset": "${command:cmake.activeBuildPresetName}"
+    },
+    {
       "args": [
         "clean"
       ],

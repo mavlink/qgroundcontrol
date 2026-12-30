@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 def _entry(name: str, **properties: Any) -> dict[str, Any]:
     return {
         "name": name,
-        "command": ["QGroundControl", f"--unittest:{name}"],
+        "command": ["QGCUnitTests", f"--unittest:{name}"],
         "properties": [{"name": key, "value": value} for key, value in properties.items()],
     }
 
@@ -34,7 +34,7 @@ def test_parse_tests_selects_a_suite_with_its_shards() -> None:
 def test_parse_tests_isolates_a_batched_suite() -> None:
     batch = _entry("PlanView.Plan", TIMEOUT=120, ENVIRONMENT=["BACKEND=software"])
     batch["command"] = [
-        "QGroundControl",
+        "QGCUnitTests",
         "--unittest:PlanView",
         "--unittest:Plan",
         "--allow-multiple",
@@ -42,7 +42,7 @@ def test_parse_tests_isolates_a_batched_suite() -> None:
     listing = {"tests": [batch, {**batch, "name": "ExpectedFailure"}]}
     (test,) = parse_tests(listing, "Plan")
     assert test.name == "Plan"
-    assert test.command == ("QGroundControl", "--unittest:Plan", "--allow-multiple")
+    assert test.command == ("QGCUnitTests", "--unittest:Plan", "--allow-multiple")
     assert test.timeout == 60
     assert test.environment == {"BACKEND": "software"}
     assert parse_tests(listing, "PlanView.Plan")[0].command == tuple(batch["command"])

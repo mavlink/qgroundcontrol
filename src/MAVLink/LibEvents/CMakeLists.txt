@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         EventHandler.cc
         EventHandler.h
@@ -14,7 +14,7 @@ target_sources(
         LibEvents.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ============================================================================
 # LibEvents Library Integration
@@ -44,5 +44,5 @@ CPMAddPackage(
     PATCHES "${_libevents_patch}"
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE libevents)
-target_include_directories(${CMAKE_PROJECT_NAME} SYSTEM PRIVATE ${libevents_SOURCE_DIR}/libs/cpp)
+target_link_libraries(QGCCore PRIVATE libevents)
+target_include_directories(QGCCore SYSTEM PRIVATE ${libevents_SOURCE_DIR}/libs/cpp)

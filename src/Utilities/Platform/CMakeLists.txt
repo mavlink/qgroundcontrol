@@ -65,4 +65,4 @@ target_link_libraries(
         QGCVersion
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCPlatform)
+target_link_libraries(QGCCore PRIVATE QGCPlatform)

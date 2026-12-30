@@ -364,8 +364,10 @@ def test_sanitizer_preset_supplies_ci_runtime_options_to_every_test(tmp_path: Pa
         "cmake_minimum_required(VERSION 3.28)\n"
         "project(SanitizerTestEnvironment NONE)\n"
         "set(QGC_BUILD_TESTING ON)\n"
-        "add_executable(${PROJECT_NAME} IMPORTED)\n"
-        'set_target_properties(${PROJECT_NAME} PROPERTIES IMPORTED_LOCATION "${CMAKE_COMMAND}")\n'
+        "foreach(program IN ITEMS ${PROJECT_NAME} QGCUnitTests)\n"
+        "    add_executable(${program} IMPORTED)\n"
+        '    set_target_properties(${program} PROPERTIES IMPORTED_LOCATION "${CMAKE_COMMAND}")\n'
+        "endforeach()\n"
         "enable_testing()\n"
         f'include("{(REPO_ROOT / "cmake/QGCTest.cmake").as_posix()}")\n'
         "add_subdirectory(registered)\n"

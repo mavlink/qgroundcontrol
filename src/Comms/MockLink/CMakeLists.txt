@@ -3,7 +3,7 @@ if(NOT QGC_ENABLE_MOCKLINK)
 endif()
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         MockConfiguration.cc
         MockConfiguration.h
@@ -31,7 +31,7 @@ target_sources(
 set(_qgc_mock_video_server "${CMAKE_CURRENT_SOURCE_DIR}/MockVideoStreamServer.cc")
 set(_qgc_mock_video_server_null "${CMAKE_CURRENT_SOURCE_DIR}/MockVideoStreamServerNull.cc")
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         $<IF:$<TARGET_EXISTS:QGCGStreamer>,${_qgc_mock_video_server},${_qgc_mock_video_server_null}>
 )
@@ -62,7 +62,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS Parameter.MetaData.json
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} mocklink_resources
+    QGCCore mocklink_resources
     PREFIX "/MockLink"
     FILES
         APM/Copter.4.5.params
@@ -82,4 +82,4 @@ qt_add_resources(
         MockLink.Parameter.MetaData.json
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

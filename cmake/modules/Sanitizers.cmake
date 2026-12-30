@@ -316,7 +316,7 @@ if(QGC_BUILD_TESTING)
                 COMMENT "Running unit tests with ${_sanitizer}"
                 VERBATIM
             )
-            add_dependencies(check-${_sanitizer_name} ${CMAKE_PROJECT_NAME})
+            add_dependencies(check-${_sanitizer_name} QGCUnitTests)
         endif()
     endforeach()
 endif()
@@ -377,7 +377,7 @@ if(NOT WIN32)
                     COMMENT "Running tests under Valgrind memcheck"
                     VERBATIM
                 )
-                add_dependencies(${_memcheck_target} ${CMAKE_PROJECT_NAME})
+                add_dependencies(${_memcheck_target} QGCUnitTests)
             endforeach()
         endif()
 
@@ -401,13 +401,13 @@ if(NOT WIN32)
             add_custom_target(
                 valgrind-test
                 COMMAND "${VALGRIND_EXECUTABLE}" --tool=memcheck --leak-check=full --show-leak-kinds=definite,possible --track-origins=yes --error-exitcode=1
-                        --suppressions=${QGC_VALGRIND_SUPP} --log-file=valgrind-test.log $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest
+                        --suppressions=${QGC_VALGRIND_SUPP} --log-file=valgrind-test.log $<TARGET_FILE:QGCUnitTests> --unittest
                 WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
                 USES_TERMINAL
                 COMMENT "Running tests under Valgrind (output: valgrind-test.log)"
                 VERBATIM
             )
-            add_dependencies(valgrind-test ${CMAKE_PROJECT_NAME})
+            add_dependencies(valgrind-test QGCUnitTests)
 
             # ====================================================================
             # Helgrind (Thread Error Detection)
@@ -415,14 +415,14 @@ if(NOT WIN32)
 
             add_custom_target(
                 check-helgrind
-                COMMAND "${VALGRIND_EXECUTABLE}" --tool=helgrind --history-level=full --suppressions=${QGC_VALGRIND_SUPP} --log-file=helgrind.log
-                        $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest
+                COMMAND "${VALGRIND_EXECUTABLE}" --tool=helgrind --history-level=full --suppressions=${QGC_VALGRIND_SUPP} --log-file=helgrind.log $<TARGET_FILE:QGCUnitTests>
+                        --unittest
                 WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
                 USES_TERMINAL
                 COMMENT "Running thread error detection with Helgrind (output: helgrind.log)"
                 VERBATIM
             )
-            add_dependencies(check-helgrind ${CMAKE_PROJECT_NAME})
+            add_dependencies(check-helgrind QGCUnitTests)
 
             # ====================================================================
             # Cachegrind (Cache Profiling)
@@ -430,14 +430,14 @@ if(NOT WIN32)
 
             add_custom_target(
                 check-cachegrind
-                COMMAND "${VALGRIND_EXECUTABLE}" --tool=cachegrind --cachegrind-out-file=cachegrind.out $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest
+                COMMAND "${VALGRIND_EXECUTABLE}" --tool=cachegrind --cachegrind-out-file=cachegrind.out $<TARGET_FILE:QGCUnitTests> --unittest
                 COMMAND "${CMAKE_COMMAND}" -E echo "Run 'cg_annotate cachegrind.out' to view results"
                 WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
                 USES_TERMINAL
                 COMMENT "Running cache profiling with Cachegrind"
                 VERBATIM
             )
-            add_dependencies(check-cachegrind ${CMAKE_PROJECT_NAME})
+            add_dependencies(check-cachegrind QGCUnitTests)
 
             # ====================================================================
             # Callgrind (Call Graph Profiling)
@@ -445,14 +445,14 @@ if(NOT WIN32)
 
             add_custom_target(
                 check-callgrind
-                COMMAND "${VALGRIND_EXECUTABLE}" --tool=callgrind --callgrind-out-file=callgrind.out $<TARGET_FILE:${CMAKE_PROJECT_NAME}> --unittest
+                COMMAND "${VALGRIND_EXECUTABLE}" --tool=callgrind --callgrind-out-file=callgrind.out $<TARGET_FILE:QGCUnitTests> --unittest
                 COMMAND "${CMAKE_COMMAND}" -E echo "Run 'kcachegrind callgrind.out' to view results"
                 WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
                 USES_TERMINAL
                 COMMENT "Running call graph profiling with Callgrind"
                 VERBATIM
             )
-            add_dependencies(check-callgrind ${CMAKE_PROJECT_NAME})
+            add_dependencies(check-callgrind QGCUnitTests)
         endif()
 
     else()

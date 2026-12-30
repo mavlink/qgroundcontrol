@@ -29,4 +29,4 @@ target_link_libraries(
 
 target_include_directories(QGCLogging PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCLogging)
+target_link_libraries(QGCCore PRIVATE QGCLogging)

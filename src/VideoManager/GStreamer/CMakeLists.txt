@@ -116,12 +116,12 @@ add_subdirectory(Sink/gstqgc)
 # HwBuffers' gstreamer-*-1.0 probes were the last to need the SDK's pkg-config environment.
 qgc_gst_restore_pkgconfig_env()
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCGStreamer)
+target_link_libraries(QGCCore PRIVATE QGCGStreamer)
 
 # GStreamer:: facade: app-facing API + source/receiver glue. App-coupled, so it stays on the app
 # target and inherits QGCGStreamer's PUBLIC deps/defs/includes via the link above.
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         # The VideoBackend: the app's way into everything below.
         GStreamerVideoBackend.cc
@@ -202,7 +202,7 @@ target_sources(
 # (generate.sh there), which the GStreamer tests send too.
 set(_qgc_gst_selftest_media "${CMAKE_CURRENT_SOURCE_DIR}/SelfTest/Media")
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "GStreamerSelfTestMedia_res"
+    QGCCore "GStreamerSelfTestMedia_res"
     PREFIX "/gstreamer/selftest"
     BASE "${_qgc_gst_selftest_media}"
     FILES
@@ -214,7 +214,7 @@ qt_add_resources(
 set_source_files_properties(
     Source/GstSourceFactory.cc
     TARGET_DIRECTORY
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
@@ -224,7 +224,7 @@ if(GStreamer_LIBAVCODEC_VERSION)
     set_source_files_properties(
         Runtime/GStreamerLibavWorkaround.cc
         TARGET_DIRECTORY
-        ${CMAKE_PROJECT_NAME}
+        QGCCore
         PROPERTIES
             COMPILE_DEFINITIONS QGC_GST_LIBAVCODEC_VERSION="${GStreamer_LIBAVCODEC_VERSION}"
     )
@@ -268,11 +268,11 @@ endif()
 # Android and iOS SDKs register none of their plugins themselves (verified on-device: without it, coreelements, tcp,
 # udp, rtp, ... stay unregistered).
 if(ANDROID OR IOS)
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE GStreamer::mobile)
+    target_link_libraries(QGCCore PRIVATE GStreamer::mobile)
 endif()
 if(ANDROID)
     # GStreamerEnvironment.cc extracts the bundled APK assets with the NDK's asset manager.
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE android)
+    target_link_libraries(QGCCore PRIVATE android)
 endif()
 # Deferred to the top-level directory, which creates the app target and evaluates the arguments, so they name only
 # global variables. Mach-O symbols carry a leading underscore.

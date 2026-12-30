@@ -26,7 +26,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Test Data Resources
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "UtilitiesTest_res"
+    QGCUnitTests "UtilitiesTest_res"
     PREFIX "/unittest"
     FILES
         arducopter.apj

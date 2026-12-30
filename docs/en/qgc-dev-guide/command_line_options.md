@@ -1,6 +1,6 @@
 # Command Line Options
 
-You can start _QGroundControl_ with command line options. These are used to enable logging, run unit tests, and simulate different host environments for testing.
+You can start _QGroundControl_ with command line options. These are used to enable logging and simulate different host environments for testing.
 
 ## Starting QGroundControl with Options
 
@@ -51,7 +51,7 @@ The options/command line arguments are listed in the table below.
 
 ### Unit Test Options
 
-These options are only available in builds with unit tests (`QGC_BUILD_TESTING`, on by default in Debug builds). See [Unit Tests](contribute/unit_tests.md).
+These are options of the test program, `QGCUnitTests`, which is built with `QGC_BUILD_TESTING` (on by default in Debug builds). See [Unit Tests](contribute/unit_tests.md).
 
 | Option                         | Description                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |

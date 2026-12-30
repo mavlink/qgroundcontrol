@@ -21,7 +21,7 @@ add_subdirectory(ObjectModels)
 add_subdirectory(StateMachine)
 add_subdirectory(Timing)
 target_link_libraries(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         QGCAppMessages
         QGCConcurrency

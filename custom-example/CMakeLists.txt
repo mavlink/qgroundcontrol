@@ -68,7 +68,7 @@ set(CUSTOM_IMAGE_RESOURCES
 )
 qgc_set_qt_resource_alias(${CUSTOM_IMAGE_RESOURCES})
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_images
+    QGCCore custom_images
     PREFIX "/custom/img"
     FILES
         ${CUSTOM_IMAGE_RESOURCES}
@@ -81,7 +81,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "PaperPlane.svg"
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_vehicle_icon
+    QGCCore custom_vehicle_icon
     PREFIX "/Custom/qmlimages"
     FILES
         "${CUSTOM_VEHICLE_ICON}"
@@ -106,7 +106,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "QGroundControl/FlyView/FlyViewToolStripActionList.qml"
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_qml_overrides
+    QGCCore custom_qml_overrides
     PREFIX "/Custom/qml"
     FILES
         ${CUSTOM_QML_OVERRIDES}
@@ -124,7 +124,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "qgroundcontrol.ico"
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_brand
+    QGCCore custom_brand
     PREFIX "/Custom/res"
     FILES
         ${CUSTOM_BRAND_RESOURCES}
@@ -137,7 +137,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "gear-white.svg"
 )
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_shared_resources
+    QGCCore custom_shared_resources
     PREFIX "/res"
     FILES
         "${CUSTOM_SHARED_GEAR}"
@@ -146,7 +146,7 @@ qt_add_resources(
 set(CUSTOM_JSON_RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/res/json/PerimeterScan.SettingsGroup.json")
 qgc_set_qt_resource_alias("${CUSTOM_JSON_RESOURCE}")
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_json
+    QGCCore custom_json
     PREFIX "/json"
     FILES
         "${CUSTOM_JSON_RESOURCE}"
@@ -157,7 +157,7 @@ qt_add_resources(
 set(CUSTOM_SETTINGS_JSON_RESOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/Settings/Custom.SettingsGroup.json")
 qgc_set_qt_resource_alias("${CUSTOM_SETTINGS_JSON_RESOURCE}")
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} custom_settings_json
+    QGCCore custom_settings_json
     PREFIX "/json"
     FILES
         "${CUSTOM_SETTINGS_JSON_RESOURCE}"

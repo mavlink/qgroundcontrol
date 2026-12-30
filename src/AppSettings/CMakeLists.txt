@@ -97,7 +97,7 @@ qt_add_qml_module(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} appsettings_resources
+    QGCCore appsettings_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES

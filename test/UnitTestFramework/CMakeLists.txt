@@ -30,7 +30,7 @@ if(QGC_ENABLE_TSAN AND LINUX)
     )
     # The mangled names of QWaitCondition::wait(QMutex*, QDeadlineTimer) and wait(QMutex*, unsigned long)
     target_link_options(
-        ${CMAKE_PROJECT_NAME}
+        QGCUnitTests
         PRIVATE
             "LINKER:--wrap=_ZN14QWaitCondition4waitEP6QMutex14QDeadlineTimer"
             "LINKER:--wrap=_ZN14QWaitCondition4waitEP6QMutexm"
@@ -59,14 +59,14 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The tile UnitTestTileGenerator answers with
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "UnitTestFramework_res"
+    QGCUnitTests "UnitTestFramework_res"
     PREFIX "/unittest"
     FILES
         notile.png
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "UnitTestFramework_qml_res"
+    QGCUnitTests "UnitTestFramework_qml_res"
     PREFIX "/unittest"
     BASE QmlTesting
     FILES

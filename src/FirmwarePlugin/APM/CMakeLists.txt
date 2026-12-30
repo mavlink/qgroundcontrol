@@ -1,6 +1,6 @@
 if(NOT QGC_DISABLE_APM_PLUGIN_FACTORY)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCCore
         PRIVATE
             APMFirmwarePluginFactory.cc
             APMFirmwarePluginFactory.h
@@ -8,7 +8,7 @@ if(NOT QGC_DISABLE_APM_PLUGIN_FACTORY)
 endif()
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         APM.h
         APMFirmwarePlugin.cc
@@ -27,12 +27,12 @@ target_sources(
         ArduSubFirmwarePlugin.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qgc_add_json_resources(json_firmware_plugin_apm)
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} firmware_plugin_apm_resource
+    QGCCore firmware_plugin_apm_resource
     PREFIX "/FirmwarePlugin/APM"
     FILES
         Copter.OfflineEditing.params
@@ -115,7 +115,7 @@ if(_apm_param_skipped)
 endif()
 
 qgc_add_big_resources(
-    ${CMAKE_PROJECT_NAME} "qgcresources_apm_params"
+    QGCCore "qgcresources_apm_params"
     PREFIX "/"
     FILES
         ${_apm_param_resources}
@@ -135,4 +135,4 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE APMFirmwareModule)
+target_link_libraries(QGCCore PRIVATE APMFirmwareModule)

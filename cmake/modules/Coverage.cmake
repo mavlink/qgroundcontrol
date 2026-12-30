@@ -160,7 +160,7 @@ if(GCOVR_EXECUTABLE)
             COMMENT "Running tests and generating coverage report (XML, JSON summary, HTML)"
             VERBATIM
         )
-        add_dependencies(coverage ${CMAKE_PROJECT_NAME})
+        add_dependencies(coverage QGCUnitTests)
     endif()
 
 else()

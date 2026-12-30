@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         APMAirframeComponent.cc
         APMAirframeComponent.h
@@ -68,7 +68,7 @@ target_sources(
         APMAdvancedTuningCopterComponent.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # APM QML Module
@@ -139,7 +139,7 @@ qt_add_qml_module(
 # APM Component Metadata
 # ----------------------------------------------------------------------------
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_apm_resource
+    QGCCore autopilot_plugin_apm_resource
     PREFIX "/json"
     FILES
         APMFollowComponent.FactMetaData.json
@@ -147,7 +147,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_apm_images
+    QGCCore autopilot_plugin_apm_images
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -188,7 +188,7 @@ set_source_files_properties(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_apm_frames
+    QGCCore autopilot_plugin_apm_frames
     PREFIX "/qmlimages/Frames"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/APM/Images"
     FILES
@@ -201,7 +201,7 @@ qt_add_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} autopilot_plugin_apm_qmlimages
+    QGCCore autopilot_plugin_apm_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/APM/Images"
     FILES

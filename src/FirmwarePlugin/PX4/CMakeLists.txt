@@ -1,6 +1,6 @@
 if(NOT QGC_DISABLE_PX4_PLUGIN_FACTORY)
     target_sources(
-        ${CMAKE_PROJECT_NAME}
+        QGCCore
         PRIVATE
             PX4FirmwarePluginFactory.cc
             PX4FirmwarePluginFactory.h
@@ -8,7 +8,7 @@ if(NOT QGC_DISABLE_PX4_PLUGIN_FACTORY)
 endif()
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     PRIVATE
         px4_custom_mode.h
         PX4FirmwarePlugin.cc
@@ -28,14 +28,14 @@ set_source_files_properties(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} firmware_plugin_px4_resource
+    QGCCore firmware_plugin_px4_resource
     PREFIX "/FirmwarePlugin/PX4"
     FILES
         PX4ParameterFactMetaData.json
         V1.4.OfflineEditing.params
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_library(PX4FirmwareModule STATIC)
 
@@ -50,4 +50,4 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PX4FirmwareModule)
+target_link_libraries(QGCCore PRIVATE PX4FirmwareModule)

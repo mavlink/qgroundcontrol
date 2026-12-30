@@ -20,6 +20,7 @@ endif()
 
 if(TEST_CASE MATCHES "^compiler-warnings-(on|off)$")
     add_executable(${PROJECT_NAME} main.cpp)
+    add_library(QGCCore STATIC main.cpp)
     if(CMAKE_MATCH_1 STREQUAL "on")
         set(QGC_ENABLE_WERROR ON)
     else()
@@ -938,10 +939,10 @@ if(TEST_CASE MATCHES "^helpers-")
     elseif(TEST_CASE STREQUAL "helpers-cpm-invalid-name")
         qgc_require_cpm_added("invalid-name")
     elseif(TEST_CASE STREQUAL "helpers-json-unknown-argument")
-        add_executable(${PROJECT_NAME} main.cpp)
+        add_library(QGCCore STATIC main.cpp)
         qgc_add_json_resources(resources TYPO value)
     elseif(TEST_CASE STREQUAL "helpers-json-escaped-pattern")
-        add_executable(${PROJECT_NAME} main.cpp)
+        add_library(QGCCore STATIC main.cpp)
         qgc_add_json_resources(resources PATTERN [[..\outside\*.json]])
     elseif(TEST_CASE STREQUAL "helpers-install-license")
         # Calls qgc_install_license() as the build for <platform> (cmake/Toolchain.cmake, Android) does
@@ -1169,12 +1170,16 @@ endif()
 
 if(TEST_CASE MATCHES "^qgc-test-")
     # Registered but never run
-    add_executable(${PROJECT_NAME} IMPORTED)
-    set_target_properties(
-        ${PROJECT_NAME}
-        PROPERTIES
-            IMPORTED_LOCATION "${CMAKE_COMMAND}"
-    )
+    if(TEST_CASE MATCHES "^qgc-test-(suites|batches)$")
+        add_executable(QGCUnitTests)
+    else()
+        add_executable(QGCUnitTests IMPORTED)
+        set_target_properties(
+            QGCUnitTests
+            PROPERTIES
+                IMPORTED_LOCATION "${CMAKE_COMMAND}"
+        )
+    endif()
     set(QGC_BUILD_TESTING ON)
     if(TEST_CASE STREQUAL "qgc-test-invalid-parallel-level")
         set(QGC_TEST_PARALLEL_LEVEL
@@ -1248,7 +1253,6 @@ if(TEST_CASE MATCHES "^qgc-test-")
             endif()
         endforeach()
     elseif(TEST_CASE STREQUAL "qgc-test-suites")
-        add_library(QGCUnitTests OBJECT)
         add_qgc_test_suites(
             FirstTest
             Nested/SecondTest
@@ -1276,7 +1280,6 @@ if(TEST_CASE MATCHES "^qgc-test-")
         # The files do not exist, so the target must not reach the generate step.
         set_property(TARGET QGCUnitTests PROPERTY SOURCES main.cpp)
     elseif(TEST_CASE STREQUAL "qgc-test-batches")
-        add_library(QGCUnitTests OBJECT)
         set(QGC_TEST_BATCH_SIZE 2)
         add_qgc_test_suites(
             Regular

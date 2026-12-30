@@ -159,7 +159,7 @@ qt_add_resources(
         "${SDL_GAMECONTROLLERDB_PATH}"
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCSDL)
+target_link_libraries(QGCCore PRIVATE QGCSDL)
 
 if(ANDROID)
     set_property(

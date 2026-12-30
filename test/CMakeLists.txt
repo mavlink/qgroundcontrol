@@ -9,20 +9,17 @@ endif()
 # ----------------------------------------------------------------------------
 # Test Target
 # ----------------------------------------------------------------------------
-# Tests build in their own object library so only they carry QtTest in a precompiled header;
-# the application executable still links every test object and runs the suite.
-add_library(QGCUnitTests OBJECT UnitTestList.cc UnitTestList.h)
+# The test program: every suite and its own main() on top of QGCCore. Nothing of it is in the application.
+qt_add_executable(QGCUnitTests main.cc UnitTestList.cc UnitTestList.h)
 if(NOT QGC_CUSTOM_BUILD)
     qgc_optimize_autogen_sources(QGCUnitTests)
 endif()
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCUnitTests)
 
-# Tests compile against everything the application does, including what its libraries propagate.
-# Test include directories and test support libraries go on QGCUnitTests, never on the application:
+# Tests compile against everything QGCCore does, including what its libraries propagate.
+# Test include directories and test support libraries go on QGCUnitTests, never on QGCCore:
 # its objects would otherwise recompile whenever a test directory is added.
-target_include_directories(QGCUnitTests PRIVATE $<TARGET_PROPERTY:${CMAKE_PROJECT_NAME},INCLUDE_DIRECTORIES>)
-target_compile_definitions(QGCUnitTests PRIVATE $<TARGET_PROPERTY:${CMAKE_PROJECT_NAME},COMPILE_DEFINITIONS>)
-target_compile_options(QGCUnitTests PRIVATE $<TARGET_PROPERTY:${CMAKE_PROJECT_NAME},COMPILE_OPTIONS>)
+qgc_link_core(QGCUnitTests)
+target_compile_options(QGCUnitTests PRIVATE $<TARGET_PROPERTY:QGCCore,COMPILE_OPTIONS>)
 target_precompile_headers(
     QGCUnitTests
     PRIVATE
@@ -32,11 +29,28 @@ target_precompile_headers(
 # Tests include generated protocol headers, so order them after the generators.
 add_dependencies(QGCUnitTests qgc-analysis-headers)
 
+# Qt links a permission plugin only into a program whose Info.plist describes the use, and reads the description again
+# at run time. The program is not a bundle, so the application's Info.plist goes into the executable.
+if(MACOS)
+    set(_qgc_test_plist "${CMAKE_CURRENT_BINARY_DIR}/QGCUnitTests.plist")
+    set(MACOSX_BUNDLE_BUNDLE_NAME QGCUnitTests)
+    set(MACOSX_BUNDLE_EXECUTABLE_NAME QGCUnitTests)
+    set(MACOSX_BUNDLE_GUI_IDENTIFIER "${QGC_MACOS_BUNDLE_ID}")
+    configure_file("${QGC_MACOS_PLIST_PATH}" "${_qgc_test_plist}")
+    set_target_properties(
+        QGCUnitTests
+        PROPERTIES
+            LINK_DEPENDS "${_qgc_test_plist}"
+            MACOSX_BUNDLE_INFO_PLIST "${_qgc_test_plist}"
+    )
+    target_link_options(QGCUnitTests PRIVATE "LINKER:-sectcreate,__TEXT,__info_plist,${_qgc_test_plist}")
+endif()
+
 # ----------------------------------------------------------------------------
 # Test Dependencies
 # ----------------------------------------------------------------------------
 find_package(Qt6 REQUIRED COMPONENTS Test)
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Test)
+target_link_libraries(QGCUnitTests PRIVATE Qt6::Test)
 
 target_include_directories(
     QGCUnitTests
@@ -121,13 +135,13 @@ qgc_track_test_moc_sources(QGCUnitTests)
 # ----------------------------------------------------------------------------
 # Test Target Dependencies
 # ----------------------------------------------------------------------------
-# Tests use the application's dependencies, whose usage requirements also mark third-party
-# headers as system headers. Only targets visible here can be named; the executable still
-# links every dependency itself, so this adds no objects or archives to the link.
-get_target_property(_qgc_application_links ${CMAKE_PROJECT_NAME} LINK_LIBRARIES)
-get_target_property(_qgc_application_includes ${CMAKE_PROJECT_NAME} INCLUDE_DIRECTORIES)
-foreach(_qgc_link IN LISTS _qgc_application_links)
-    if(TARGET "${_qgc_link}" AND NOT _qgc_link STREQUAL "QGCUnitTests")
+# Tests use QGCCore's dependencies, whose usage requirements also mark third-party headers as
+# system headers. Only targets visible here can be named; QGCCore brings every dependency to
+# the link, so this adds no objects or archives to it.
+get_target_property(_qgc_core_links QGCCore LINK_LIBRARIES)
+get_target_property(_qgc_core_includes QGCCore INCLUDE_DIRECTORIES)
+foreach(_qgc_link IN LISTS _qgc_core_links)
+    if(TARGET "${_qgc_link}")
         set_property(
             TARGET QGCUnitTests
             APPEND
@@ -135,19 +149,16 @@ foreach(_qgc_link IN LISTS _qgc_application_links)
         )
         get_target_property(_qgc_link_includes ${_qgc_link} INTERFACE_INCLUDE_DIRECTORIES)
         if(_qgc_link_includes)
-            list(APPEND _qgc_application_includes ${_qgc_link_includes})
+            list(APPEND _qgc_core_includes ${_qgc_link_includes})
         endif()
     endif()
 endforeach()
 
-# The application must not regain a test include directory, its own or a linked library's.
-foreach(_qgc_include IN LISTS _qgc_application_includes)
+# QGCCore must not gain a test include directory, its own or a linked library's.
+foreach(_qgc_include IN LISTS _qgc_core_includes)
     string(REGEX REPLACE "^\\$<BUILD_INTERFACE:(.*)>$" "\\1" _qgc_include "${_qgc_include}")
     cmake_path(IS_PREFIX CMAKE_CURRENT_SOURCE_DIR "${_qgc_include}" NORMALIZE _qgc_is_test_include)
     if(_qgc_is_test_include)
-        message(
-            FATAL_ERROR "QGC: '${_qgc_include}' is an include directory of ${CMAKE_PROJECT_NAME}. Attach test include "
-                        "directories and test support libraries to QGCUnitTests instead."
-        )
+        message(FATAL_ERROR "QGC: '${_qgc_include}' is an include directory of QGCCore. Attach test include " "directories and test support libraries to QGCUnitTests instead.")
     endif()
 endforeach()

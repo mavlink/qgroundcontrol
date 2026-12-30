@@ -19,7 +19,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # ----------------------------------------------------------------------------
 # EXIF test sample from https://github.com/ianare/exif-samples
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "GeoTagTest_res"
+    QGCUnitTests "GeoTagTest_res"
     PREFIX "/unittest"
     FILES
         DSCN0010.jpg

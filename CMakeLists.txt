@@ -333,8 +333,6 @@ endif()
 # QGroundControl Resources
 # ============================================================================
 
-# Resources go on the executable (not a library) to avoid Q_INIT_RESOURCE().
-
 set(QGC_APP_RESOURCES
     "${CMAKE_SOURCE_DIR}/resources/BingNoTileBytes.dat"
     "${CMAKE_SOURCE_DIR}/resources/CameraGimbal.png"
@@ -395,8 +393,12 @@ qt_add_executable(
     MACOSX_BUNDLE # macOS application bundle
 )
 
+# Everything but main(), shared by the application and QGCUnitTests. Link it with qgc_link_core().
+# Static because qt_add_qml_module() accepts no object library.
+qt_add_library(QGCCore STATIC)
+
 qgc_add_big_resources(
-    ${CMAKE_PROJECT_NAME} qgc_fonts
+    QGCCore qgc_fonts
     PREFIX "/fonts"
     BASE "${CMAKE_SOURCE_DIR}/resources/fonts"
     FILES
@@ -404,7 +406,7 @@ qgc_add_big_resources(
 )
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} qgc_app_resources
+    QGCCore qgc_app_resources
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -450,7 +452,7 @@ endif()
 # QML Module Configuration
 # ----------------------------------------------------------------------------
 qt_add_qml_module(
-    ${CMAKE_PROJECT_NAME}
+    QGCCore
     URI QGC
     VERSION 1.0
     RESOURCE_PREFIX /qml
@@ -462,11 +464,12 @@ qt_add_qml_module(
     # Application types expose GPS library types registered by the GPS module.
     DEPENDENCIES
         QGroundControl.GPS
+    NO_PLUGIN
 )
 
 if(NOT QGC_CUSTOM_BUILD)
     # List the slow generated sources early so Ninja can overlap them with the application sources.
-    qgc_optimize_autogen_sources(${CMAKE_PROJECT_NAME})
+    qgc_optimize_autogen_sources(QGCCore)
 endif()
 
 # ----------------------------------------------------------------------------
@@ -476,7 +479,7 @@ if(QGC_BUILD_TESTING)
     # Marks test-capable builds at the preprocessor level so production code can
     # compile out unit-test-only hooks (e.g. QGCCacheWorker::setUnitTestTileGenerator).
     # Directory scope is intentional: the hooks live in sources compiled into several
-    # targets (${CMAKE_PROJECT_NAME}, QGroundControlModule, QGCMapTiles), so a single
+    # targets (QGCCore, QGroundControlModule, QGCMapTiles), so a single
     # target-scoped definition would not cover them all.
     add_compile_definitions(QGC_UNITTEST_BUILD)
 endif()
@@ -498,6 +501,12 @@ if(QGC_BUILD_TESTING)
     add_subdirectory(cmake/tests)
 endif()
 
+# A thin archive lists QGCCore's objects instead of copying them, about 1 GB in a Debug build. Set after the
+# subdirectories, whose libraries keep the default.
+if(LINUX)
+    set(CMAKE_CXX_ARCHIVE_CREATE "<CMAKE_AR> qcT <TARGET> <LINK_FLAGS> <OBJECTS>")
+endif()
+
 add_custom_target(
     qgc-analysis-headers
     DEPENDS mavlink_enums mavlink_instance_fields generate_c_headers libevents_receive
@@ -509,7 +518,7 @@ if(QGC_AUTOGEN_TARGET_DEPENDS
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
     add_test(
-        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=QGCCore" -P
                                         "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
     set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")
@@ -567,7 +576,7 @@ qt_add_translations(
 
 if(_qgc_qm_files)
     qgc_add_big_resources(
-        ${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_translations
+        QGCCore ${CMAKE_PROJECT_NAME}_translations
         PREFIX "/"
         BASE "${CMAKE_BINARY_DIR}"
         FILES
@@ -581,7 +590,7 @@ endif()
 qgc_set_qt_resource_alias("${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf")
 
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "qgcresources_cmake"
+    QGCCore "qgcresources_cmake"
     PREFIX "/"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qtquickcontrols2.conf"
@@ -630,7 +639,7 @@ include(Install)
 add_library(QGCVersion STATIC)
 qgc_add_version_source(QGCVersion)
 target_include_directories(QGCVersion PUBLIC "${CMAKE_BINARY_DIR}")
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCVersion)
+target_link_libraries(QGCCore PRIVATE QGCVersion)
 
 # ============================================================================
 # Build Summary

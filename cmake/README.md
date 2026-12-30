@@ -63,9 +63,10 @@ consume them, or to the `AUTOGEN_TARGET_DEPENDS` of the one target whose moc rea
 dependencies because their additional generators are not known to the standard build. The `CMake.AutogenGraph` test
 checks every project autogen step and fails when one waits for a library.
 
-Test include directories and test support libraries are attached to `QGCUnitTests`, never to the application target,
-whose objects would otherwise recompile whenever a test directory is added; configure fails when the application gains
-an include directory under `test/`.
+`QGCCore` holds everything but `main()`. The application and the test program `QGCUnitTests` link it with
+`qgc_link_core()`. Test include directories and test support libraries are attached to `QGCUnitTests`, never to
+`QGCCore`, whose objects would otherwise recompile whenever a test directory is added; configure fails when `QGCCore`
+gains an include directory under `test/`.
 
 `QGC_USE_MOCCACHE` (default `ON`) routes AUTOMOC through a generated `<build>/moccache-launcher`, which runs
 `tools/moccache_launcher.py` to import [`tools/moccache/`](../tools/README.md#moccache) with cached bytecode.

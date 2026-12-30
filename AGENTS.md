@@ -95,7 +95,7 @@ just info               # print configured versions (Qt, CMake minimum, GStreame
 
 - **Build incrementally** — rebuild every few file edits during multi-file C++/Qt work, not just at the end; fix build errors before continuing.
 - **Tight test loops** — iterate one test with `ctest --test-dir build -R <name>` or
-  `build/Debug/QGroundControl --unittest:<name>` (Linux path); run `just test` on the final pass.
+  `build/Debug/QGCUnitTests --unittest:<name>` (Linux path); run `just test` on the final pass.
 - **Match CI** — Linux CI runs the `Unit` and then the `Integration` label as separate CTest runs, excluding
   `Flaky|Network`, in the `Linux-coverage` and `Linux-sanitizers` (ASan + UBSan; also excludes `NoSanitizer`)
   presets, and in Release (`Linux-release-tests`). Reproduce a sanitizer failure with

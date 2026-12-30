@@ -15,6 +15,16 @@ target_sources(
         Sink/gstqgc/GstQgcTestSupport.h
 )
 
+# As src/VideoManager/GStreamer does for the application
+qgc_gst_layout_get(LIB_PATH _qgc_gst_lib_path)
+if(MACOS AND _qgc_gst_lib_path)
+    set_property(
+        TARGET QGCUnitTests
+        APPEND
+        PROPERTY BUILD_RPATH "${_qgc_gst_lib_path}"
+    )
+endif()
+
 if(QGC_ENABLE_TSAN AND LINUX)
     target_sources(
         QGCUnitTests
@@ -45,7 +55,7 @@ target_include_directories(
 # self-test samples, which the tests read from the app's resources.
 set(_qgc_gst_test_media "${CMAKE_SOURCE_DIR}/src/VideoManager/GStreamer/SelfTest/Media")
 qt_add_resources(
-    ${CMAKE_PROJECT_NAME} "GStreamerTestMedia_res"
+    QGCUnitTests "GStreamerTestMedia_res"
     PREFIX "/unittest/video"
     BASE "${_qgc_gst_test_media}"
     FILES

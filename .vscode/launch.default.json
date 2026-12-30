@@ -59,8 +59,8 @@
       "environment": [],
       "externalConsole": false,
       "name": "Run Unit Tests (Debug)",
-      "preLaunchTask": "CMake: Build",
-      "program": "${command:cmake.launchTargetPath}",
+      "preLaunchTask": "CMake: Build Tests",
+      "program": "${workspaceFolder}/build/Debug/QGCUnitTests",
       "request": "launch",
       "setupCommands": [
         {
@@ -81,8 +81,8 @@
       "environment": [],
       "externalConsole": false,
       "name": "Debug Specific Test",
-      "preLaunchTask": "CMake: Build",
-      "program": "${command:cmake.launchTargetPath}",
+      "preLaunchTask": "CMake: Build Tests",
+      "program": "${workspaceFolder}/build/Debug/QGCUnitTests",
       "request": "launch",
       "setupCommands": [
         {

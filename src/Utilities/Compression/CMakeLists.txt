@@ -83,7 +83,7 @@ if(QGC_ENABLE_TAR)
     target_compile_definitions(QGCCompression PUBLIC QGC_ENABLE_TAR)
 endif()
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCCompression)
+target_link_libraries(QGCCore PRIVATE QGCCompression)
 
 # An ELF executable exports what it defines of a symbol that a shared library it links also uses. The libraries loaded
 # with QGC (Qt, libpng, freetype, GStreamer plugins, ...) would then call the bundled zlib for some functions and the
