@@ -3,7 +3,7 @@
 # Tests for geographic calculations, shapefile parsing, and KML handling
 # ============================================================================
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Test Data Resources

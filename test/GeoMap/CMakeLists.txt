@@ -8,13 +8,13 @@ file(GLOB _geomap_test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.
 set_source_files_properties(
     ${_geomap_test_sources}
     TARGET_DIRECTORY
-    QGCUnitTests
+    ${_qgc_test_target}
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
 target_include_directories(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Osm

@@ -454,7 +454,10 @@ endfunction()
 # ----------------------------------------------------------------------------
 # add_qgc_test_suites()
 # ----------------------------------------------------------------------------
-# Adds each suite, <path>.cc and <path>.h, to QGCUnitTests and registers it with add_qgc_test() under its file name.
+# The runner owns the framework suites. Feature directories override this in qgc_add_test_group().
+set(_qgc_test_target QGCUnitTests)
+
+# Adds each suite to the current object library and registers it with the shared runner.
 #
 # Arguments:
 #   path...             - Suites, relative to the calling directory
@@ -489,7 +492,7 @@ function(add_qgc_test_suites)
             continue()
         endif()
         target_sources(
-            QGCUnitTests
+            ${_qgc_test_target}
             PRIVATE
                 ${_suite}.cc
                 ${_suite}.h

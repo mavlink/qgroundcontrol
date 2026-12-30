@@ -173,6 +173,13 @@ parse:
         OUTPUT_TARGETS: 1
         FILES: *each_on_own_line
 
+    qgc_add_test_group:
+      pargs: 1
+      kwargs:
+        DIRECTORIES: +
+        LIBRARIES: +
+        INCLUDES: +
+
     add_qgc_test:
       pargs:
         nargs: '1+'

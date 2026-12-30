@@ -6,7 +6,6 @@
 #include "Joystick.h"
 #include "JoystickManager.h"
 #include "JoystickManagerSettings.h"
-#include "MockJoystick.h"
 #include "MockLink.h"
 #include "SDLJoystick.h"
 #include "SettingsManager.h"

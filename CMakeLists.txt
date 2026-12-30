@@ -513,11 +513,16 @@ if(NOT QGC_CUSTOM_BUILD
    AND QGC_BUILD_TESTING
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
+    get_target_property(_test_groups QGCUnitTests QGC_TEST_GROUPS)
     add_test(
-        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
-                                        "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}"
+                                        "-DTEST_GROUPS=${_test_groups}" -P "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
-    set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")
+    add_test(
+        NAME CMake.CompileDefinitions COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/cmake/tests/check_compile_definitions.py" "${PROJECT_BINARY_DIR}/compile_commands.json"
+                                              "${CMAKE_PROJECT_NAME}" ${_test_groups}
+    )
+    set_tests_properties(CMake.AutogenGraph CMake.CompileDefinitions PROPERTIES LABELS "CMake;Unit")
 endif()
 
 if(QGC_BUILD_PORTABLE_TESTS)

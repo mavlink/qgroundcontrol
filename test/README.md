@@ -105,8 +105,8 @@ UT_REGISTER_TEST(ScheduledTaskTest)
 
 ### Register in CMakeLists.txt
 
-Add the suite to the matching `add_qgc_test_suites()` call in its directory. This compiles the `.cc` and `.h`
-into `QGCUnitTests` and registers the suite with CTest.
+Add the suite to the matching `add_qgc_test_suites()` call in its directory. The directory's test group compiles the
+suite and links it into the shared `QGCUnitTests` runner. The same call registers the suite with CTest.
 
 ```cmake
 add_qgc_test_suites(LIGHTWEIGHT ScheduledTaskTest LABELS Unit Utilities)
@@ -127,10 +127,11 @@ List a lightweight suite that takes more than about half a second under `SEPARAT
 
 - A shard gets every n-th function in declaration order (data rows stay together). A shard that selects none fails, so
   lower `SHARDS` when a class loses functions.
-- Add other sources, such as shared fixtures, with `target_sources(QGCUnitTests PRIVATE ...)`. `add_qgc_test()`
-  registers a second suite defined in another suite's files.
-- Keep test include directories and support libraries on `QGCUnitTests`. Configure rejects include directories
-  under `test/` on `QGCCore`, the code shared with the application, to prevent unnecessary recompilation.
+- Add group-specific sources with `target_sources(${_qgc_test_target} PRIVATE ...)`. `add_qgc_test()` registers
+  a second suite defined in another suite's files.
+- Put group dependencies in the matching `qgc_add_test_group()` call in [test/CMakeLists.txt](CMakeLists.txt).
+  Use `QGCTestSupport` for dependencies shared by the runner and all groups. Configure rejects test include
+  directories on `QGCCore`.
 
 ### Labels and timeouts
 

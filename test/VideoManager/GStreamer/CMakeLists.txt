@@ -1,8 +1,5 @@
-# QGC tests add sources to QGCUnitTests (test/Vehicle/, test/MissionManager/); keep these tests on the
-# same target.
-
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         GStreamerTestBase.cc
         GStreamerTestBase.h
@@ -27,7 +24,7 @@ endif()
 
 if(QGC_ENABLE_TSAN AND LINUX)
     target_sources(
-        QGCUnitTests
+        ${_qgc_test_target}
         PRIVATE
             GLibLocksForTsan.cc
     )
@@ -38,7 +35,7 @@ endif()
 # include path.
 set(_qgc_gst_hwbuffers_dir "${CMAKE_SOURCE_DIR}/src/VideoManager/GStreamer/HwBuffers")
 target_include_directories(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Sink
@@ -128,8 +125,8 @@ if(EXISTS "${_qgc_gst_definitions_file}")
 endif()
 if(NOT _qgc_gst_previous_definitions STREQUAL "${_qgc_gst_definitions}")
     file(WRITE "${_qgc_gst_definitions_file}" "${_qgc_gst_definitions}")
-    get_target_property(_qgc_unit_tests_dir QGCUnitTests BINARY_DIR)
-    file(REMOVE "${_qgc_unit_tests_dir}/QGCUnitTests_autogen/timestamp")
+    get_target_property(_qgc_unit_tests_dir ${_qgc_test_target} BINARY_DIR)
+    file(REMOVE "${_qgc_unit_tests_dir}/${_qgc_test_target}_autogen/timestamp")
 endif()
 
 if(_qgc_test_any_gpu_path)

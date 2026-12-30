@@ -12,13 +12,13 @@ function(qgc_add_gps_suites labels)
     set(_suites ${ARGN})
     list(REMOVE_ITEM _suites LIGHTWEIGHT SEPARATE)
     foreach(_suite IN LISTS _suites)
-        set_property(SOURCE ${_suite}.cc TARGET_DIRECTORY QGCUnitTests PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
+        set_property(SOURCE ${_suite}.cc TARGET_DIRECTORY ${_qgc_test_target} PROPERTY SKIP_UNITY_BUILD_INCLUSION ON)
     endforeach()
 endfunction()
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         Corrections/Support/CorrectionFixture.h
         Corrections/Support/ScriptedCorrectionLink.h

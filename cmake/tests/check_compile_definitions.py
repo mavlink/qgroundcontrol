@@ -1,0 +1,34 @@
+"""Check effective definitions after CMake has propagated usage requirements."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+database, application, *groups = sys.argv[1:]
+tests = {"QGCUnitTests", *groups}
+consumers = tests | {application, "QGCCore", "QGCAppStartup"}
+seen = set()
+
+for entry in json.loads(Path(database).read_text(encoding="utf-8")):
+    command = entry["command"]
+    # Older CMake versions only give the object path in the command.
+    output = entry.get("output", command).replace("\\", "/")
+    match = re.search(r"CMakeFiles/([^/]+)\.dir/", output)
+    if not match:
+        continue
+    target = match[1]
+    seen.add(target)
+    flags = set(
+        re.findall(r"[-/]D(QGC_UNITTEST_BUILD|QGC_ENABLE_MOCKLINK|QT_QML_NO_CACHEGEN)\b", command)
+    )
+    expected = set()
+    if target in tests or "QGC_PORTABLE_TEST" in command:
+        expected.add("QGC_UNITTEST_BUILD")
+    if target in consumers or target.startswith("QGCCore_resources_"):
+        expected.add("QGC_ENABLE_MOCKLINK")
+    if flags != expected:
+        sys.exit(f"{target} ({entry['file']}) has {sorted(flags)}, expected {sorted(expected)}")
+
+if missing := consumers - seen:
+    sys.exit(f"No compile commands for {sorted(missing)}")

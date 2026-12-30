@@ -4,12 +4,12 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         ScriptedTerrainDataMonitor.h
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_resources(
     QGCUnitTests "TerrainTest_res"

@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         PlatformTest.cc
         PlatformTest.h
@@ -15,7 +15,7 @@ if(NOT ANDROID AND NOT IOS)
 
 endif()
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(NOT ANDROID AND NOT IOS)
     add_qgc_test(PlatformTest LABELS Unit Utilities)

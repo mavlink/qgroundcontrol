@@ -6,7 +6,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         Scenarios/GoldenScenarios.cc
         Scenarios/GoldenScenarios.h

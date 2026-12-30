@@ -2,9 +2,8 @@
 
 #include <memory>
 
+#include "MockJoystick.h"
 #include "VehicleConfigUITestBase.h"
-
-class MockJoystick;
 
 /// UI tests for the Buttons tab of the Joystick setup page, with a virtual joystick and a PX4 MockLink vehicle connected
 class JoystickButtonsUITest : public VehicleConfigUITestBase

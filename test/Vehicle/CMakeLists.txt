@@ -3,7 +3,7 @@
 # Tests for vehicle connection, FTP, MAVLink commands, and link management
 # ============================================================================
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Component Information Tests

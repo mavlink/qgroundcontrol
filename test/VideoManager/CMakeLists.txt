@@ -3,7 +3,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         QtMultimediaPrivateApiCheck.cc
         QtMultimedia/QtMultimediaReceiverTestSupport.h
@@ -13,7 +13,7 @@ target_sources(
         VideoTestHelpers.h
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     Receiver/Recording/RecordingControllerTest
@@ -77,7 +77,7 @@ endif()
 get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
 if(_qgc_ffmpeg_video_built)
     target_link_libraries(
-        QGCUnitTests
+        ${_qgc_test_target}
         PRIVATE
             FFmpeg::avformat
             FFmpeg::avcodec

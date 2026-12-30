@@ -6,13 +6,13 @@
 # ----------------------------------------------------------------------------
 # Root-level tests
 # ----------------------------------------------------------------------------
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # ----------------------------------------------------------------------------
 # Helper Tests
 # ----------------------------------------------------------------------------
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         Helpers/SignalSenderShapes.cc
 )
@@ -21,17 +21,17 @@ target_sources(
 # State Tests
 # ----------------------------------------------------------------------------
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         states/StateTestCommon.h
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/states)
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/states)
 
 # ----------------------------------------------------------------------------
 # Transition Tests
 # ----------------------------------------------------------------------------
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/transitions)
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/transitions)
 
 add_qgc_test_suites(
     states/AdditionalStatesCoverageTest

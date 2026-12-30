@@ -7,7 +7,7 @@
 add_subdirectory(Transport/Support)
 add_subdirectory(Protocols/Support)
 target_link_libraries(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         QGCGPSTestTransports
         QGCGPSProtocolTestSupport

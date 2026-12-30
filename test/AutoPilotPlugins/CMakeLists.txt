@@ -2,7 +2,7 @@
 # AutoPilot Plugins Unit Tests
 # ============================================================================
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/PX4)
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/PX4)
 
 add_qgc_test_suites(
     APM/APMConfigRowsTest

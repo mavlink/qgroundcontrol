@@ -55,8 +55,6 @@ set_source_files_properties(
         SKIP_UNITY_BUILD_INCLUSION ON
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-
 # The tile UnitTestTileGenerator answers with
 qt_add_resources(
     QGCUnitTests "UnitTestFramework_res"

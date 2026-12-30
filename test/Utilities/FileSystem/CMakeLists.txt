@@ -3,7 +3,7 @@
 # Tests for file download and filesystem operations
 # ============================================================================
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     LIGHTWEIGHT

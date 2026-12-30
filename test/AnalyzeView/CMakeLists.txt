@@ -7,12 +7,12 @@ add_subdirectory(GeoTag)
 add_subdirectory(VideoRecordings)
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         DataFlashTestLog.h
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test_suites(
     MAVLinkConsoleControllerTest

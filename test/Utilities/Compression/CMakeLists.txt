@@ -4,7 +4,7 @@
 # ============================================================================
 
 target_sources(
-    QGCUnitTests
+    ${_qgc_test_target}
     PRIVATE
         ArchiveFixtures.cc
         ArchiveFixtures.h
@@ -12,12 +12,12 @@ target_sources(
         Fuzz/BidAgreement.h
 )
 
-target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # BidAgreement compares a private rule of QGCCompression with libarchive itself, and the extraction test checks
 # EntrySpellings directly
 include(${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement.cmake)
-qgc_add_bid_agreement(QGCUnitTests ${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement.cc ${CMAKE_CURRENT_SOURCE_DIR}/QGCArchiveExtractionTest.cc)
+qgc_add_bid_agreement(${_qgc_test_target} ${CMAKE_CURRENT_SOURCE_DIR}/Fuzz/BidAgreement.cc ${CMAKE_CURRENT_SOURCE_DIR}/QGCArchiveExtractionTest.cc)
 
 # ----------------------------------------------------------------------------
 # Test Data Resources
