@@ -83,6 +83,10 @@ public:
     /// @param yaw_rate_deg_s Yaw rate in degrees per second
     Q_INVOKABLE void sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg_s);
 
+    /// Ends the movement by gimbalPitchStart() and gimbalYawStart(), for when their stops can't arrive any more.
+    /// Does nothing without one, and never asks for control.
+    void stopRates();
+
 signals:
     void activeGimbalChanged();
     void gimbalLabelsChanged();
@@ -159,6 +163,7 @@ private:
     static void _showGcsSystemIdUnsupportedMessage();
 
     void _sendGimbalAttitudeRates(Gimbal* gimbal, float pitch_rate_deg_s, float yaw_rate_deg_s);
+    void _stopActiveGimbal();
     /// Forgets the active gimbal's rates, for a command that supersedes them. Sends nothing.
     void _endRates();
 

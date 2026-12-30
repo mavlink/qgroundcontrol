@@ -95,6 +95,64 @@
             ]
         },
         {
+            "heading": "Video Display",
+            "keywords": ["grid lines", "telemetry overlay", "osd", "scaling", "whole picture", "fill window", "fit", "crop"],
+            "controls": [
+                {
+                    "setting": "videoSettings.videoFit",
+                    "control": "combobox"
+                },
+                {
+                    "setting": "videoSettings.gridLines"
+                },
+                {
+                    "setting": "videoSettings.showTelemetryOverlay"
+                }
+            ]
+        },
+        {
+            "heading": "Local Video Storage",
+            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality", "subtitle"],
+            "showWhen": "!sourceDisabled",
+            "controls": [
+                {
+                    "setting": "videoSettings.recordingFormat"
+                },
+                {
+                    "setting": "videoSettings.uvcRecordingCodec",
+                    "control": "combobox",
+                    "showWhen": "recordingEncoded"
+                },
+                {
+                    "setting": "videoSettings.uvcRecordingQuality",
+                    "control": "combobox",
+                    "showWhen": "recordingEncoded"
+                },
+                {
+                    "setting": "videoSettings.saveTelemetrySubtitles"
+                },
+                {
+                    "setting": "videoSettings.enableStorageLimit"
+                },
+                {
+                    "setting": "videoSettings.maxVideoSize",
+                    "enableWhen": "QGroundControl.settingsManager.videoSettings.enableStorageLimit.rawValue"
+                }
+            ]
+        },
+        {
+            "heading": "Video Tiles",
+            "keywords": ["all cameras", "all streams", "tile", "multi-camera", "thermal", "bandwidth"],
+            "controls": [
+                {
+                    "setting": "videoSettings.showAllCameras"
+                },
+                {
+                    "setting": "videoSettings.showAllStreams"
+                }
+            ]
+        },
+        {
             "heading": "Settings",
             "keywords": ["aspect ratio", "rotation", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "audio", "sound", "rtsps", "certificate"],
             "showWhen": "!sourceDisabled && isStreamSource",
@@ -145,64 +203,6 @@
                 {
                     "setting": "videoSettings.softwareDecoderThreads",
                     "showWhen": "decoderSettings"
-                }
-            ]
-        },
-        {
-            "heading": "Video Tiles",
-            "keywords": ["all cameras", "all streams", "tile", "multi-camera", "thermal", "bandwidth"],
-            "controls": [
-                {
-                    "setting": "videoSettings.showAllCameras"
-                },
-                {
-                    "setting": "videoSettings.showAllStreams"
-                }
-            ]
-        },
-        {
-            "heading": "Video Display",
-            "keywords": ["grid lines", "telemetry overlay", "osd", "scaling", "whole picture", "fill window", "fit", "crop"],
-            "controls": [
-                {
-                    "setting": "videoSettings.videoFit",
-                    "control": "combobox"
-                },
-                {
-                    "setting": "videoSettings.gridLines"
-                },
-                {
-                    "setting": "videoSettings.showTelemetryOverlay"
-                }
-            ]
-        },
-        {
-            "heading": "Local Video Storage",
-            "keywords": ["record", "recording format", "mp4", "mkv", "storage limit", "video file", "codec", "encoder", "quality", "subtitle"],
-            "showWhen": "!sourceDisabled",
-            "controls": [
-                {
-                    "setting": "videoSettings.recordingFormat"
-                },
-                {
-                    "setting": "videoSettings.uvcRecordingCodec",
-                    "control": "combobox",
-                    "showWhen": "recordingEncoded"
-                },
-                {
-                    "setting": "videoSettings.uvcRecordingQuality",
-                    "control": "combobox",
-                    "showWhen": "recordingEncoded"
-                },
-                {
-                    "setting": "videoSettings.saveTelemetrySubtitles"
-                },
-                {
-                    "setting": "videoSettings.enableStorageLimit"
-                },
-                {
-                    "setting": "videoSettings.maxVideoSize",
-                    "enableWhen": "QGroundControl.settingsManager.videoSettings.enableStorageLimit.rawValue"
                 }
             ]
         }

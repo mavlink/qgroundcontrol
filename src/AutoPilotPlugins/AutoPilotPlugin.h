@@ -49,7 +49,7 @@ public:
     /// Overrides must call base class.
     virtual void parametersReadyPreChecks();
 
-    // Must be implemented by derived class
+    /// The components in display order. Keep those of a section together, since the Overview cards have no headings.
     virtual const QVariantList& vehicleComponents() = 0;
 
     /// Returns the name of the vehicle component which must complete setup prior to this one. Empty string for none.

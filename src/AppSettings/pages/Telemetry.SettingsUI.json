@@ -3,6 +3,32 @@
     "fileType": "SettingsUI",
     "groups": [
         {
+            "heading": "Logging",
+            "keywords": ["telemetry log", "tlog", "save log", "recording", "csv"],
+            "controls": [
+                {
+                    "setting": "mavlinkSettings.telemetrySave"
+                },
+                {
+                    "setting": "mavlinkSettings.telemetrySaveNotArmed"
+                },
+                {
+                    "setting": "mavlinkSettings.saveCsvTelemetry"
+                }
+            ]
+        },
+        {
+            "component": "SigningKeyManager",
+            "sectionName": "Signing Key",
+            "keywords": [
+                "signing",
+                "encryption",
+                "key",
+                "security",
+                "mavlink2"
+            ]
+        },
+        {
             "heading": "Ground Station",
             "keywords": ["system id", "mavlink id", "heartbeat", "initial download", "gcs"],
             "controls": [
@@ -27,21 +53,6 @@
                 {
                     "setting": "mavlinkSettings.forwardMavlinkHostName",
                     "enableWhen": "QGroundControl.settingsManager.mavlinkSettings.forwardMavlink.rawValue"
-                }
-            ]
-        },
-        {
-            "heading": "Logging",
-            "keywords": ["telemetry log", "tlog", "save log", "recording", "csv"],
-            "controls": [
-                {
-                    "setting": "mavlinkSettings.telemetrySave"
-                },
-                {
-                    "setting": "mavlinkSettings.telemetrySaveNotArmed"
-                },
-                {
-                    "setting": "mavlinkSettings.saveCsvTelemetry"
                 }
             ]
         },
@@ -74,17 +85,6 @@
                 {
                     "setting": "apmMavlinkStreamRateSettings.streamRateExtra3"
                 }
-            ]
-        },
-        {
-            "component": "SigningKeyManager",
-            "sectionName": "Signing Key",
-            "keywords": [
-                "signing",
-                "encryption",
-                "key",
-                "security",
-                "mavlink2"
             ]
         },
         {

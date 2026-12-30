@@ -1,7 +1,5 @@
 #include "APMAutoPilotPlugin.h"
 
-#include <algorithm>
-
 #include "APMAdvancedTuningCopterComponent.h"
 #include "APMAirframeComponent.h"
 #include "APMAirspeedComponent.h"
@@ -70,16 +68,10 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
             _airframeComponent->setupTriggerSignals();
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_airframeComponent)));
 
-            if (_vehicle->supports()->radio()) {
-                _radioComponent = new APMRadioComponent(_vehicle, this);
-                _radioComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_radioComponent)));
-            }
-
-            if (!_vehicle->sub()) {
-                _flightModesComponent = new APMFlightModesComponent(_vehicle, this);
-                _flightModesComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightModesComponent)));
+            if (_vehicle->sub()) {
+                _subFrameComponent = new APMSubFrameComponent(_vehicle, this);
+                _subFrameComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_subFrameComponent)));
             }
 
             _sensorsComponent = new APMSensorsComponent(_vehicle, this);
@@ -114,6 +106,38 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_servoComponent)));
             }
 
+            if (_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) {
+                _heliComponent = new APMHeliComponent(_vehicle, this);
+                _heliComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_heliComponent)));
+            }
+
+            _gimbalComponent = new APMGimbalComponent(_vehicle, this);
+            _gimbalComponent->setupTriggerSignals();
+            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_gimbalComponent)));
+
+            if (_vehicle->sub()) {
+                _lightsComponent = new APMLightsComponent(_vehicle, this);
+                _lightsComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_lightsComponent)));
+            }
+
+            if (_vehicle->supports()->radio()) {
+                _radioComponent = new APMRadioComponent(_vehicle, this);
+                _radioComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_radioComponent)));
+            }
+
+            _joystickComponent = new JoystickComponent(_vehicle, this, this);
+            _joystickComponent->setupTriggerSignals();
+            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_joystickComponent)));
+
+            if (!_vehicle->sub()) {
+                _flightModesComponent = new APMFlightModesComponent(_vehicle, this);
+                _flightModesComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightModesComponent)));
+            }
+
             _failsafesComponent = new APMFailsafesComponent(_vehicle, this);
             _failsafesComponent->setupTriggerSignals();
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_failsafesComponent)));
@@ -138,27 +162,6 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_flightBehaviorComponent)));
             }
 
-            if (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("SERIAL1_PROTOCOL"))) {
-                _portsComponent = new APMPortsComponent(_vehicle, this);
-                _portsComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_portsComponent)));
-            }
-
-#ifdef QT_DEBUG
-            if ((qobject_cast<ArduCopterFirmwarePlugin*>(_vehicle->firmwarePlugin()) || qobject_cast<ArduRoverFirmwarePlugin*>(_vehicle->firmwarePlugin())) &&
-                _vehicle->parameterManager()->parameterExists(-1, QStringLiteral("FOLL_ENABLE"))) {
-                _followComponent = new APMFollowComponent(_vehicle, this);
-                _followComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_followComponent)));
-            }
-#endif
-
-            if (_vehicle->vehicleType() == MAV_TYPE_HELICOPTER) {
-                _heliComponent = new APMHeliComponent(_vehicle, this);
-                _heliComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_heliComponent)));
-            }
-
             if (_vehicle->multiRotor()) {
                 _tuningComponent = new APMTuningComponent(_vehicle, this);
                 _tuningComponent->setupTriggerSignals();
@@ -171,18 +174,19 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
                 _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_advancedTuningCopterComponent)));
             }
 
-            _gimbalComponent = new APMGimbalComponent(_vehicle, this);
-            _gimbalComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_gimbalComponent)));
+#ifdef QT_DEBUG
+            if ((qobject_cast<ArduCopterFirmwarePlugin*>(_vehicle->firmwarePlugin()) || qobject_cast<ArduRoverFirmwarePlugin*>(_vehicle->firmwarePlugin())) &&
+                _vehicle->parameterManager()->parameterExists(-1, QStringLiteral("FOLL_ENABLE"))) {
+                _followComponent = new APMFollowComponent(_vehicle, this);
+                _followComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_followComponent)));
+            }
+#endif
 
-            if (_vehicle->sub()) {
-                _lightsComponent = new APMLightsComponent(_vehicle, this);
-                _lightsComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_lightsComponent)));
-
-                _subFrameComponent = new APMSubFrameComponent(_vehicle, this);
-                _subFrameComponent->setupTriggerSignals();
-                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_subFrameComponent)));
+            if (_vehicle->parameterManager()->parameterExists(-1, QStringLiteral("SERIAL1_PROTOCOL"))) {
+                _portsComponent = new APMPortsComponent(_vehicle, this);
+                _portsComponent->setupTriggerSignals();
+                _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_portsComponent)));
             }
 
             //-- Is there an ESP8266 Connected?
@@ -196,23 +200,16 @@ const QVariantList& APMAutoPilotPlugin::vehicleComponents()
             _loggingComponent->setupTriggerSignals();
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_loggingComponent)));
 
-            _apmRemoteSupportComponent = new APMRemoteSupportComponent(_vehicle, this);
-            _apmRemoteSupportComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_apmRemoteSupportComponent)));
-
-            _joystickComponent = new JoystickComponent(_vehicle, this, this);
-            _joystickComponent->setupTriggerSignals();
-            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_joystickComponent)));
-
             _scriptingComponent = new ScriptingComponent(_vehicle, this, this);
             _scriptingComponent->setupTriggerSignals();
             _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_scriptingComponent)));
+
+            _apmRemoteSupportComponent = new APMRemoteSupportComponent(_vehicle, this);
+            _apmRemoteSupportComponent->setupTriggerSignals();
+            _components.append(QVariant::fromValue(qobject_cast<VehicleComponent*>(_apmRemoteSupportComponent)));
         } else {
             qCWarning(APMAutoPilotPluginLog) << "Call to vehicleComponents prior to parametersReady";
         }
-
-        std::sort(_components.begin(), _components.end(),
-                  [](const QVariant& a, const QVariant& b) { return a.value<VehicleComponent*>()->name().toLower() < b.value<VehicleComponent*>()->name().toLower(); });
     }
 
     return _components;

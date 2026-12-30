@@ -26,6 +26,10 @@ ListModel {
 {% if entry.divider %}
     ListElement {
         name: "Divider"
+{% if entry.heading %}
+        heading: qsTranslate("SettingsPages.json", {{ entry.heading|qml_string }})
+        headingKey: {{ entry.heading|qml_string }}
+{% endif %}
     }
 {% else %}
     ListElement {
@@ -38,7 +42,6 @@ ListModel {
 {% for section in entry.sections %}
                 {
                     index: {{ section.index }},
-                    name: {{ section.name }},
                     nameKey: {{ section.name_key|qml_string }},
                     searchTerms: {{ section.search_terms }},
 {% if entry.section_state_name %}

@@ -11,6 +11,15 @@ Manage MAVLink 2.0 flight log recording, upload, and local storage.
 - **Start/Stop Logging** — manually start or stop MAVLink 2.0 log recording
 - **Enable automatic logging** — automatically begin logging when a vehicle connects
 
+## Log Files
+
+List of saved log files with:
+
+- Checkbox selection (Check All / Check None)
+- File name and size
+- Upload progress indicator
+- **Delete Selected** / **Upload Selected** / **Cancel** buttons
+
 ## Upload Settings
 
 Configure automatic upload of flight logs to [PX4 Flight Review](https://review.px4.io):
@@ -24,12 +33,3 @@ Configure automatic upload of flight logs to [PX4 Flight Review](https://review.
 - **Additional Feedback** — free-text notes
 - **Make this log publicly available** — share uploaded logs publicly
 - **Enable automatic log uploads** — upload logs automatically after download
-
-## Log Files
-
-List of saved log files with:
-
-- Checkbox selection (Check All / Check None)
-- File name and size
-- Upload progress indicator
-- **Delete Selected** / **Upload Selected** / **Cancel** buttons

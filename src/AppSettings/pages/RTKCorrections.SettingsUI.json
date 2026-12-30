@@ -65,6 +65,19 @@
             "keywords": ["ntrip", "caster", "profile", "backup", "failover"]
         },
         {
+            "heading": "Correction Routing",
+            "showWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.userVisible",
+            "keywords": ["corrections", "rtcm", "source", "stream", "routing", "automatic", "priority", "active vehicle"],
+            "controls": [
+                {
+                    "setting": "gpsCorrectionSettings.correctionSource"
+                },
+                {
+                    "setting": "gpsCorrectionSettings.correctionVehicles"
+                }
+            ]
+        },
+        {
             "heading": "GGA Position Reporting",
             "showWhen": "QGroundControl.settingsManager.ntripSettings.userVisible",
             "keywords": ["gga", "vrs", "nmea", "position", "network rtk", "ntrip"],
@@ -74,17 +87,6 @@
                 },
                 {
                     "setting": "ntripSettings.ntripGgaIntervalSec"
-                }
-            ]
-        },
-        {
-            "heading": "NTRIP Message Filter",
-            "showWhen": "QGroundControl.settingsManager.ntripSettings.userVisible",
-            "keywords": ["rtcm", "whitelist", "message filter", "ntrip"],
-            "controls": [
-                {
-                    "setting": "ntripSettings.ntripWhitelist",
-                    "placeholder": "e.g. 1005,1077,1087"
                 }
             ]
         },
@@ -142,15 +144,13 @@
             ]
         },
         {
-            "heading": "Correction Routing",
-            "showWhen": "QGroundControl.settingsManager.gpsCorrectionSettings.userVisible",
-            "keywords": ["corrections", "rtcm", "source", "stream", "routing", "automatic", "priority", "active vehicle"],
+            "heading": "NTRIP Message Filter",
+            "showWhen": "QGroundControl.settingsManager.ntripSettings.userVisible",
+            "keywords": ["rtcm", "whitelist", "message filter", "ntrip"],
             "controls": [
                 {
-                    "setting": "gpsCorrectionSettings.correctionSource"
-                },
-                {
-                    "setting": "gpsCorrectionSettings.correctionVehicles"
+                    "setting": "ntripSettings.ntripWhitelist",
+                    "placeholder": "e.g. 1005,1077,1087"
                 }
             ]
         }

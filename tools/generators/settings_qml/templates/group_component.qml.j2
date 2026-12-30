@@ -1,7 +1,9 @@
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 0
+{% if visible %}
         visible: {{ visible }}
+{% endif %}
 
         {{ component }} {
             Layout.fillWidth: true

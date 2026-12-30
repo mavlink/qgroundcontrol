@@ -15,6 +15,7 @@ public:
     QString name() const final { return _name; }
 
     QString description() const final;
+    QString section() const final { return safetySection(); }
     QString iconResource() const final;
     QStringList searchKeywords() const final;
 

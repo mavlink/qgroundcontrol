@@ -15,6 +15,12 @@ Settings that control the behavior and appearance of the [Fly View](../fly_view/
 - **Enable automatic mission start/resume popups** — show mission start and resume prompts automatically
 - **Allow Force Arm** — show a **Force Arm** button in the [Flight Status](../fly_view/fly_view_toolbar.md#flight-status) dropdown. Force arming bypasses pre-arm checks, use with caution.
 
+## Instrument Panel
+
+- **Show additional heading indicators on Compass** — display extra heading markers
+- **Lock Compass Nose-Up** — keep the compass oriented nose-up instead of rotating with heading
+- **Instrument panel style** — choose between Integrated, Horizontal, or Large Vertical layouts
+
 ## Guided Commands
 
 - **Minimum Altitude** — lowest altitude allowed for guided mode commands (default: 2 m)
@@ -23,24 +29,18 @@ Settings that control the behavior and appearance of the [Fly View](../fly_view/
 - **Loiter Radius in Forward Flight Guided Mode** — loiter radius for fixed-wing guided mode (default: 80 m)
 - **Require Confirmation for Go To Location in Guided Mode** — require confirmation before executing Go To
 
-## 3D Buildings
-
-- **Path to the OSM file** — local `.osm` file with the [buildings](../fly_view/geoview.md#buildings) to show on the map in 3D
-- **Average Height for each level of the buildings** — used for buildings that give a number of levels and no height (default: 3 m, range: 0.5–20 m)
-
 ## MAVLink Actions
 
 - **Fly View Actions file** — JSON file defining custom MAVLink actions available in the Fly View
 - **Joystick Actions file** — JSON file defining custom MAVLink actions triggered by joystick buttons
+
+## 3D Buildings
+
+- **Path to the OSM file** — local `.osm` file with the [buildings](../fly_view/geoview.md#buildings) to show on the map in 3D
+- **Average Height for each level of the buildings** — used for buildings that give a number of levels and no height (default: 3 m, range: 0.5–20 m)
 
 ## Virtual Joystick
 
 - **Virtual joystick** — enable on-screen virtual thumbsticks for vehicle control
 - **Auto-center throttle** — return throttle to center when released
 - **Left-handed mode** — swap the throttle and direction sticks
-
-## Instrument Panel
-
-- **Show additional heading indicators on Compass** — display extra heading markers
-- **Lock Compass Nose-Up** — keep the compass oriented nose-up instead of rotating with heading
-- **Instrument panel style** — choose between Integrated, Horizontal, or Large Vertical layouts

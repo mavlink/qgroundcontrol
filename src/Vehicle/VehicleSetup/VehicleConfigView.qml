@@ -29,6 +29,7 @@ Rectangle {
     property bool   _vehicleArmed:                  _activeVehicle ? _activeVehicle.armed : false
     property string _messagePanelText:              qsTr("missing message panel text")
     property bool   _fullParameterVehicleAvailable: _activeVehicle && QGroundControl.multiVehicleManager.parameterReadyVehicleAvailable && !_activeVehicle.parameterManager.missingParameters
+    readonly property var _components:              _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : []
     property var    _corePlugin:                    QGroundControl.corePlugin
 
     // Sidebar state
@@ -53,8 +54,7 @@ Rectangle {
         case "opticalflow":
             return opticalFlowButton.text
         }
-        const components = _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : []
-        return _selectedComponentIndex >= 0 && _selectedComponentIndex < components.length ? components[_selectedComponentIndex].name : ""
+        return _selectedComponentIndex >= 0 && _selectedComponentIndex < _components.length ? _components[_selectedComponentIndex].name : ""
     }
 
     onSidebarCollapsibleChanged: closeSidebar()
@@ -97,10 +97,21 @@ Rectangle {
     }
 
     function _anyComponentVisible() {
-        if (!_fullParameterVehicleAvailable) {
-            return false
+        return _components.some(_componentVisible)
+    }
+
+    /// The components grouped by the section each one names, in the order the plugin lists them
+    function _groupBySection(components) {
+        const sections = []
+        for (const component of components) {
+            let section = sections.find(candidate => candidate.name === component.section)
+            if (!section) {
+                section = { name: component.section, components: [] }
+                sections.push(section)
+            }
+            section.components.push(component)
         }
-        return _activeVehicle.autopilotPlugin.vehicleComponents.some(_componentVisible)
+        return sections
     }
 
     function showSummaryPanel() {
@@ -143,9 +154,8 @@ Rectangle {
         if (!mainWindow.allowViewSwitch()) return
         if (!_fullParameterVehicleAvailable) return
 
-        var components = _activeVehicle.autopilotPlugin.vehicleComponents
-        if (compIndex < 0 || compIndex >= components.length) return
-        var vehicleComponent = components[compIndex]
+        if (compIndex < 0 || compIndex >= _components.length) return
+        var vehicleComponent = _components[compIndex]
 
         _selectedSpecial = ""
 
@@ -176,13 +186,7 @@ Rectangle {
         if (!mainWindow.allowViewSwitch()) return
         if (!_fullParameterVehicleAvailable) return
 
-        var components = _activeVehicle.autopilotPlugin.vehicleComponents
-        for (var i = 0; i < components.length; i++) {
-            if (components[i] === vehicleComponent) {
-                _navigateToComponent(i)
-                return
-            }
-        }
+        _navigateToComponent(_components.indexOf(vehicleComponent))
     }
 
     Component.onCompleted: _showSummaryPanel()
@@ -396,39 +400,58 @@ Rectangle {
                 }
 
                 Repeater {
-                    model: _fullParameterVehicleAvailable ? _activeVehicle.autopilotPlugin.vehicleComponents : 0
+                    model: vehicleConfigView._groupBySection(vehicleConfigView._components)
 
-                    ConfigButton {
-                        id: componentButton
-                        objectName: "vehicleConfig_comp_" + text.replace(/ /g, "")
+                    ColumnLayout {
+                        id: sectionColumn
                         Layout.fillWidth: true
-                        icon.source: modelData ? modelData.iconResource : ""
-                        setupComplete: modelData ? modelData.setupComplete : true
-                        text: modelData ? modelData.name : ""
-                        checked: vehicleConfigView._selectedComponentIndex === index && vehicleConfigView._selectedSpecial === ""
-                        visible: vehicleConfigView._componentVisible(modelData)
+                        spacing: 0
 
-                        required property int index
                         required property var modelData
 
-                        onClicked: vehicleConfigView._navigateToComponent(componentButton.index)
+                        SidebarHeading {
+                            objectName: "vehicleConfig_section_" + text
+                            text: sectionColumn.modelData.name
+                            visible: sectionColumn.modelData.components.some(vehicleConfigView._componentVisible)
+                        }
+
+                        Repeater {
+                            model: sectionColumn.modelData.components
+
+                            ConfigButton {
+                                id: componentButton
+                                objectName: "vehicleConfig_comp_" + text.replace(/ /g, "")
+                                Layout.fillWidth: true
+                                icon.source: modelData ? modelData.iconResource : ""
+                                setupComplete: modelData ? modelData.setupComplete : true
+                                text: modelData ? modelData.name : ""
+                                checked: vehicleConfigView._selectedComponentIndex === _componentIndex && vehicleConfigView._selectedSpecial === ""
+                                visible: vehicleConfigView._componentVisible(modelData)
+
+                                required property var modelData
+
+                                readonly property int _componentIndex: vehicleConfigView._components.indexOf(modelData)
+
+                                onClicked: vehicleConfigView._navigateToComponent(_componentIndex)
+                            }
+                        }
                     }
+                }
+
+                SidebarDivider {
+                    objectName: "vehicleConfig_componentsDivider"
+                    visible:    vehicleConfigView._anyComponentVisible() &&
+                                (opticalFlowButton.visible || parametersButton.visible || firmwareButton.visible)
                 }
 
                 // Optical Flow (special)
                 ConfigButton {
                     id:                 opticalFlowButton
-                    visible:            _activeVehicle ? _activeVehicle.flowImageIndex > 0 : false
+                    visible:            _activeVehicle ? _activeVehicle.flowImageIndex > 0 && vehicleConfigView._searchQuery.trim() === "" : false
                     text:               qsTr("Optical Flow")
                     Layout.fillWidth:   true
                     checked:            vehicleConfigView._selectedSpecial === "opticalflow"
                     onClicked:          showPanel("opticalflow", "qrc:/qml/QGroundControl/VehicleSetup/OpticalFlowSensor.qml")
-                }
-
-                SidebarDivider {
-                    objectName: "vehicleConfig_componentsDivider"
-                    visible:    (vehicleConfigView._anyComponentVisible() || opticalFlowButton.visible) &&
-                                (parametersButton.visible || firmwareButton.visible)
                 }
 
                 ConfigButton {

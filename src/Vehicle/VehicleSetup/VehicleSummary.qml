@@ -16,8 +16,8 @@ Rectangle {
 
     readonly property var   _vehicle:               QGroundControl.multiVehicleManager.activeVehicle
     readonly property var   _components:            _vehicle ? _vehicle.autopilotPlugin.vehicleComponents : []
-    // Components are listed in the order recommended for setting up a vehicle
-    readonly property var   _requiredComponents:    _components.filter(vehicleComponent => vehicleComponent.requiresSetup).sort((a, b) => a.setupOrder - b.setupOrder)
+    // Components are listed in the order recommended for setting up a vehicle. The sort is not stable, so ties need the list order.
+    readonly property var   _requiredComponents:    _components.filter(vehicleComponent => vehicleComponent.requiresSetup).sort((a, b) => (a.setupOrder - b.setupOrder) || (_components.indexOf(a) - _components.indexOf(b)))
     readonly property int   _readyCount:            _requiredComponents.filter(vehicleComponent => vehicleComponent.setupComplete).length
     readonly property int   _remainingCount:        _requiredComponents.length - _readyCount
     readonly property var   _nextComponent:         _findNextComponent()

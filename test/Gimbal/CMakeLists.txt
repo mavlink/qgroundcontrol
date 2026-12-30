@@ -21,8 +21,8 @@ set_source_files_properties(
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_qgc_test_suites(GimbalControllerBasicsTest LABELS Integration Vehicle Joystick RESOURCE_LOCK Joystick)
 add_qgc_test_suites(
-    GimbalControllerBasicsTest
     GimbalControllerDeltaYawTest
     GimbalControllerDiscoveryTest
     LABELS Integration Vehicle

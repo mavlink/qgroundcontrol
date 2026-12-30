@@ -353,6 +353,16 @@ bool QmlItems::verifyText(const QString& objectName, const QString& expectedText
     return verifyProperty(objectName, "text", expectedText, context);
 }
 
+bool QmlItems::isTopInView(const QQuickItem* item, const QString& flickableObjectName) const
+{
+    const QQuickItem* const flickable = _windowItems().visibleItem(flickableObjectName);
+    if (!item || !flickable) {
+        return false;
+    }
+    const qreal top = item->mapToItem(flickable, QPointF()).y();
+    return (top >= 0) && (top < flickable->height());
+}
+
 bool QmlItems::scrollIntoView(QQuickItem* item, const QString& flickableObjectName) const
 {
     const QPointer<QQuickItem> guardedItem(item);

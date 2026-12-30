@@ -16,6 +16,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure and calibrate compass, accelerometer, and other onboard sensors."); }
+    QString section() const final { return hardwareSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/SensorsComponentIcon.png"); }
     bool requiresSetup() const final { return true; }
     bool setupComplete() const final { return (!compassSetupNeeded() && !accelSetupNeeded()); }

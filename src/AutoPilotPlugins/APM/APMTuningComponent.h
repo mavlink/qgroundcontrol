@@ -12,6 +12,7 @@ public:
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }
     QString description() const final;
+    QString section() const final { return flightSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/TuningComponentIcon.png"); }
     QStringList searchKeywords() const final;
     bool requiresSetup() const final { return false; }

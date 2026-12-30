@@ -731,14 +731,15 @@ void Joystick::_updateButtonEventStates(QVector<ButtonEvent_t>& buttonEventState
 
 void Joystick::_handleButtons()
 {
-    if (_pollingFlags == PollingNone) {
+    const PollingState polling = _pollingState.load();
+    if (polling.flags == PollingNone) {
         qCWarning(JoystickLog) << "Internal Error: Joystick not polling!";
         return;
     }
 
     _updateButtonEventStates(_buttonEventStates);
 
-    if (_pollingFlags.testFlag(PollingForConfiguration)) {
+    if (polling.flags.testFlag(PollingForConfiguration)) {
         for (int buttonIndex = 0; buttonIndex < _totalButtonCount; buttonIndex++) {
             if (_buttonEventStates[buttonIndex] == ButtonEventDownTransition) {
                 qCDebug(JoystickLog) << "Button pressed - button" << buttonIndex;
@@ -748,19 +749,15 @@ void Joystick::_handleButtons()
                 emit rawButtonPressedChanged(buttonIndex, false);
             }
         }
-    } else if (_pollingFlags.testFlag(PollingForVehicle)) {
-        Vehicle* const vehicle = _pollingVehicle;
-        if (!vehicle) {
-            qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";
-            return;
-        }
-        if (!_joystickManager->activeJoystickEnabledForActiveVehicle()) {
-            qCWarning(JoystickLog) << "Internal Error: Joystick not enabled for vehicle!";
-            return;
-        }
+    } else if (polling.flags.testFlag(PollingForVehicle)) {
         if (!_joystickSettings.calibrated()->rawValue().toBool()) {
             return;
         }
+
+        // A queued press can outlive vehicle polling, leaving its release to the configuration UI or another vehicle.
+        const auto queueAction = [this, generation = polling.generation](const QString& action, ButtonEvent_t event) {
+            QMetaObject::invokeMethod(this, &Joystick::_executeButtonAction, Qt::QueuedConnection, action, event, generation);
+        };
 
         //-- Process button press/release
         const int buttonDelay = static_cast<int>(1000.0 / _joystickSettings.buttonFrequencyHz()->rawValue().toDouble());
@@ -782,8 +779,7 @@ void Joystick::_handleButtons()
                     if (assignedAction->buttonElapsedTimer.elapsed() > buttonDelay) {
                         assignedAction->buttonElapsedTimer.start();
                         qCDebug(JoystickLog) << "Repeat - button:action" << buttonIndex << buttonAction;
-                        // Post to the GUI thread for safe access to class members.
-                        QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventRepeat); }, Qt::QueuedConnection);
+                        queueAction(buttonAction, ButtonEventRepeat);
                     }
                 } else {
                     if (buttonEventState == ButtonEventDownTransition) {
@@ -820,8 +816,7 @@ void Joystick::_handleButtons()
                         // Guard against executing the action more than once per poll cycle when
                         // several such buttons are all in the same event state simultaneously.
                         if (!executedActions.contains(buttonAction)) {
-                            // Post to the GUI thread for safe access to class members.
-                            QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventDownTransition); }, Qt::QueuedConnection);
+                            queueAction(buttonAction, ButtonEventDownTransition);
                             executedActions.insert(buttonAction);
                         }
                         continue;
@@ -830,8 +825,7 @@ void Joystick::_handleButtons()
             } else if (buttonEventState == ButtonEventUpTransition) {
                 // Same deduplication guard for release events.
                 if (!executedActions.contains(buttonAction)) {
-                    // Post to the GUI thread for safe access to class members.
-                    QMetaObject::invokeMethod(this, [this, buttonAction]() { _executeButtonAction(buttonAction, ButtonEventUpTransition); }, Qt::QueuedConnection);
+                    queueAction(buttonAction, ButtonEventUpTransition);
                     executedActions.insert(buttonAction);
                 }
                 continue;
@@ -913,12 +907,13 @@ void Joystick::_handleAxis()
 
     _axisElapsedTimer.start();
 
-    if (_pollingFlags == PollingNone) {
+    const PollingFlags flags = _pollingFlags();
+    if (flags == PollingNone) {
         qCWarning(JoystickLog) << "Internal Error: Joystick not polling!";
         return;
     }
 
-    if (_pollingFlags.testFlag(PollingForConfiguration)) {
+    if (flags.testFlag(PollingForConfiguration)) {
         // Signal the axis values to Joystick Config/Cal. Axes in Joystick terminology are the same as Channels in
         // RemoteControlCalibrationController terminology.
         QVector<int> channelValues(_axisCount);
@@ -926,7 +921,7 @@ void Joystick::_handleAxis()
             channelValues[axisIndex] = _getAxisValue(axisIndex);
         }
         emit rawChannelValuesChanged(channelValues);
-    } else if (_pollingFlags.testFlag(PollingForVehicle)) {
+    } else if (flags.testFlag(PollingForVehicle)) {
         Vehicle* const vehicle = _pollingVehicle;
         if (!vehicle) {
             qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";
@@ -1155,9 +1150,9 @@ void Joystick::_startPollingForActiveVehicle()
 
 void Joystick::_startPollingForVehicle(Vehicle& vehicle)
 {
-    qCDebug(JoystickLog) << "Starting joystick polling for vehicle. Vehicle id:" << vehicle.id() << "Current flags:" << _pollingFlagsToString(_pollingFlags);
+    qCDebug(JoystickLog) << "Starting joystick polling for vehicle. Vehicle id:" << vehicle.id() << "Current flags:" << _pollingFlagsToString();
 
-    if (_pollingFlags.testFlag(PollingForVehicle)) {
+    if (_pollingFlags().testFlag(PollingForVehicle)) {
         qCWarning(JoystickLog) << "Internal Error: Joystick already polling for vehicle!";
         return;
     }
@@ -1188,28 +1183,30 @@ void Joystick::_startPollingForVehicle(Vehicle& vehicle)
         (void) connect(this, &Joystick::gimbalYawStop, gimbal, &GimbalController::gimbalYawStop);
     }
 
-    _pollingFlags |= PollingForVehicle;
+    _setPollingFlags(_pollingFlags() | PollingForVehicle);
     _startPollingThread();
 }
 
 void Joystick::_startPollingForConfiguration()
 {
-    qCDebug(JoystickLog) << "Starting joystick polling for configuration. Current flags:" << _pollingFlagsToString(_pollingFlags);
+    qCDebug(JoystickLog) << "Starting joystick polling for configuration. Current flags:" << _pollingFlagsToString();
 
-    if (_pollingFlags.testFlag(PollingForConfiguration)) {
+    if (_pollingFlags().testFlag(PollingForConfiguration)) {
         qCWarning(JoystickLog) << "Internal Error: Joystick already polling for configuration!";
         return;
     }
 
-    _pollingFlags |= PollingForConfiguration;
+    _setPollingFlags(_pollingFlags() | PollingForConfiguration);
+    // The release of a held button goes to the configuration UI from here on
+    _stopGimbalRates();
     _startPollingThread();
 }
 
 void Joystick::_stopPollingForConfiguration()
 {
-    qCDebug(JoystickLog) << "Stopping joystick polling for configuration. Current flags:" << _pollingFlagsToString(_pollingFlags);
+    qCDebug(JoystickLog) << "Stopping joystick polling for configuration. Current flags:" << _pollingFlagsToString();
 
-    if (!_pollingFlags.testFlag(PollingForConfiguration)) {
+    if (!_pollingFlags().testFlag(PollingForConfiguration)) {
         qCWarning(JoystickLog) << "Internal Error: Joystick not polling for configuration!";
         return;
     }
@@ -1218,17 +1215,17 @@ void Joystick::_stopPollingForConfiguration()
         qCWarning(JoystickLog) << "Internal Error: Joystick polling thread not running!";
     }
 
-    const PollingFlags remainingFlags = _pollingFlags & ~PollingFlags(PollingForConfiguration);
+    const PollingFlags remainingFlags = _pollingFlags() & ~PollingFlags(PollingForConfiguration);
 
-    // Stop the thread BEFORE updating _pollingFlags. If we cleared the flags first and the
+    // Stop the thread BEFORE updating the polling flags. If we cleared the flags first and the
     // thread was still running, _handleButtons()/_handleAxis() would see PollingNone and
     // fire a spurious "Internal Error: Joystick not polling!" warning.
     if (remainingFlags == PollingNone) {
         _stopPollingThread();
     }
 
-    _pollingFlags = remainingFlags;
-    qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString(_pollingFlags);
+    _setPollingFlags(remainingFlags);
+    qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString();
 
     if (remainingFlags.testFlag(PollingForVehicle) && !isRunning()) {
         qCWarning(JoystickLog) << "Internal Error: Joystick polling not running! Forcing start of polling thread. Continuing polling for vehicle.";
@@ -1238,12 +1235,13 @@ void Joystick::_stopPollingForConfiguration()
 
 void Joystick::_stopAllPollingForVehicle()
 {
-    qCDebug(JoystickLog) << "Stopping all joystick polling for vehicle. Current flags:" << _pollingFlagsToString(_pollingFlags);
+    qCDebug(JoystickLog) << "Stopping all joystick polling for vehicle. Current flags:" << _pollingFlagsToString();
 
     if (_pollingVehicle) {
         _pollingVehicle->sendJoystickAuxRcOverrideThreadSafe({}, {}, false);
         (void) disconnect(this, nullptr, _pollingVehicle, nullptr);
         (void) disconnect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
+        _stopGimbalRates();
         if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
             (void) disconnect(this, nullptr, gimbal, nullptr);
         }
@@ -1252,21 +1250,18 @@ void Joystick::_stopAllPollingForVehicle()
         }
     }
 
-    const PollingFlags remainingFlags = _pollingFlags & ~PollingFlags(PollingForVehicle);
+    const PollingFlags remainingFlags = _pollingFlags() & ~PollingFlags(PollingForVehicle);
 
-    // Stop the thread BEFORE updating _pollingFlags. If we cleared the flags first and the
+    // Stop the thread BEFORE updating the polling flags. If we cleared the flags first and the
     // thread was still running, _handleButtons()/_handleAxis() would see PollingNone and
     // fire a spurious "Internal Error: Joystick not polling!" warning.
     if (remainingFlags == PollingNone) {
         _stopPollingThread();
     }
 
-    // Clear _pollingVehicle AFTER updating _pollingFlags so the polling thread never sees
-    // PollingForVehicle set with a null _pollingVehicle, which would fire spurious
-    // "Internal Error: No vehicle for joystick!" warnings.
+    _setPollingFlags(remainingFlags);
     _pollingVehicle = nullptr;
-    _pollingFlags = remainingFlags;
-    qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString(_pollingFlags);
+    qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString();
 
     if (remainingFlags.testFlag(PollingForConfiguration) && !isRunning()) {
         qCWarning(JoystickLog) << "Joystick polling thread not running but configuration polling flag set. Forcing start.";
@@ -1274,12 +1269,19 @@ void Joystick::_stopAllPollingForVehicle()
     }
 }
 
+void Joystick::_stopGimbalRates()
+{
+    if (GimbalController* const gimbal = _pollingVehicle ? _pollingVehicle->gimbalController() : nullptr) {
+        gimbal->stopRates();
+    }
+}
+
 void Joystick::_startPollingThread()
 {
     if (isRunning()) {
-        qCDebug(JoystickLog) << "Polling thread already running. Flags:" << _pollingFlagsToString(_pollingFlags);
+        qCDebug(JoystickLog) << "Polling thread already running. Flags:" << _pollingFlagsToString();
     } else {
-        qCDebug(JoystickLog) << "Starting polling thread. Flags:" << _pollingFlagsToString(_pollingFlags);
+        qCDebug(JoystickLog) << "Starting polling thread. Flags:" << _pollingFlagsToString();
         _exitPollingThread = false;
         start();
     }
@@ -1288,7 +1290,7 @@ void Joystick::_startPollingThread()
 void Joystick::_stopPollingThread()
 {
     if (isRunning()) {
-        qCDebug(JoystickLog) << "Stopping polling thread. Flags:" << _pollingFlagsToString(_pollingFlags);
+        qCDebug(JoystickLog) << "Stopping polling thread. Flags:" << _pollingFlagsToString();
         _exitPollingThread = true;
         if (QThread::currentThread() == this) {
             qCWarning(JoystickLog) << "Skipping wait() on joystick thread to avoid deadlock";
@@ -1297,12 +1299,18 @@ void Joystick::_stopPollingThread()
         }
         // _exitPollingThread is reset to false in _startPollingThread() before the next start()
     } else {
-        qCDebug(JoystickLog) << "Polling thread already stopped. Flags:" << _pollingFlagsToString(_pollingFlags);
+        qCDebug(JoystickLog) << "Polling thread already stopped. Flags:" << _pollingFlagsToString();
     }
 }
 
-QString Joystick::_pollingFlagsToString(PollingFlags flags) const
+void Joystick::_setPollingFlags(PollingFlags flags)
 {
+    _pollingState.store({flags, _pollingState.load().generation + 1});
+}
+
+QString Joystick::_pollingFlagsToString() const
+{
+    const PollingFlags flags = _pollingFlags();
     if (flags == PollingNone) {
         return QStringLiteral("None");
     }
@@ -1543,8 +1551,12 @@ QStringList Joystick::buttonActions() const
     return list;
 }
 
-void Joystick::_executeButtonAction(const QString& action, const ButtonEvent_t buttonEvent)
+void Joystick::_executeButtonAction(const QString& action, ButtonEvent_t buttonEvent, unsigned generation)
 {
+    if (generation != _pollingState.load().generation) {
+        return;
+    }
+
     Vehicle* const vehicle = _pollingVehicle;
     if (!vehicle) {
         qCWarning(JoystickLog) << "Internal Error: No vehicle for joystick!";

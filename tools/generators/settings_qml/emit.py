@@ -16,7 +16,14 @@ from ..common.controls import (
 )
 from ..common.validation import require_qml_safe_string
 from .metadata import get_fact_type, has_enum_strings, validate_setting
-from .model import ControlDef, PageDef, load_page_def, load_pages_data, resolve_page_def_path
+from .model import (
+    ControlDef,
+    PageDef,
+    is_page_entry,
+    load_page_def,
+    load_pages_data,
+    resolve_page_def_path,
+)
 
 _env = make_env(Path(__file__).parent / "templates")
 
@@ -229,9 +236,8 @@ def generate_page_qml(
 
     group_blocks: list[str] = []
     seen_object_names: dict[str, str] = {}  # objectName -> heading that produced it
-    for grp_idx, grp in enumerate(page.groups):
-        section_vis = f"(sectionFilter === -1 || sectionFilter === {grp_idx})"
-        visible_expr = " && ".join([section_vis, *_group_visibility_parts(grp)])
+    for grp in page.groups:
+        visible_expr = " && ".join(_group_visibility_parts(grp))
 
         if grp.component:
             group_blocks.append(
@@ -302,8 +308,8 @@ def generate_pages_model_qml(pages_json_path: Path, custom_pages_dir: Path | Non
     imports: list[str] = []
 
     for entry in load_pages_data(pages_json_path, custom_pages_dir):
-        if entry.get("divider"):
-            entries.append({"divider": True})
+        if not is_page_entry(entry):
+            entries.append({"divider": True, "heading": entry.get("heading")})
             continue
 
         name = require_qml_safe_string(entry["name"], "page name", pages_json_path)
@@ -347,7 +353,10 @@ def generate_pages_model_qml(pages_json_path: Path, custom_pages_dir: Path | Non
                     terms_parts.extend(c.label.lower() for c in grp.controls if c.label)
                     tr_parts: list[str] = [section_name, *grp.keywords]
                     tr_parts.extend(c.label for c in grp.controls if c.label)
-                    search_terms = [qml_string(" ".join(dict.fromkeys(terms_parts)))]
+                    search_terms = [
+                        qml_string(" ".join(dict.fromkeys(terms_parts))),
+                        f"{qml_tr(name, 'SettingsPages.json')}.toLowerCase()",
+                    ]
                     search_terms.extend(
                         f"{qml_tr(term, page_def_name)}.toLowerCase()"
                         for term in dict.fromkeys(tr_parts)
@@ -356,7 +365,6 @@ def generate_pages_model_qml(pages_json_path: Path, custom_pages_dir: Path | Non
                     sections.append(
                         {
                             "index": grp_idx,
-                            "name": qml_tr(section_name, page_def_name),
                             "name_key": section_name,
                             "search_terms": f"[{', '.join(search_terms)}]",
                             "visible": visible,

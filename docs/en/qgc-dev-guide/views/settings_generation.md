@@ -48,7 +48,8 @@ The generated `SettingsPagesModel.qml` is built from `SettingsPages.json` and ea
 
 It includes:
 
-- `sections`: section names for expandable sidebar rows
+- Headings and dividers, which group the pages in the sidebar
+- `sections`: the groups on each page, so that a search result or a link from another view can scroll to one
 - `searchTerms`: page/section/fact keyword tokens used by the search field in [src/QmlControls/AppSettings.qml](https://github.com/mavlink/qgroundcontrol/blob/master/src/QmlControls/AppSettings.qml)
 
 Search terms are derived from:
@@ -85,7 +86,7 @@ Custom builds (`QGC_CUSTOM_DIR`) can add, replace, reposition, or remove generat
 
 1. **Page list overlay** — create `<custom>/src/AppSettings/pages/SettingsPages.json`. Its entries are merged into the stock page list at configure time:
    - An entry whose `name` matches a stock page **replaces** it in place.
-   - New entries support `insertAfter`/`insertBefore` (referencing a stock page `name`); otherwise they append.
+   - New entries support `insertAfter`/`insertBefore` (referencing a stock page `name`); otherwise they append, which puts a page under the last heading ("Developer") unless a new `heading` entry comes first.
    - `{ "remove": "<name>" }` removes a stock page.
 2. **Page definitions** — put `*.SettingsUI.json` files in the same custom pages dir. A file with the same name as a stock definition shadows it.
 3. **Custom settings groups** — to reference facts that don't exist in stock QGC:

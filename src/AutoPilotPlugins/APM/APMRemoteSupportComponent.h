@@ -13,6 +13,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure forwarding of MAVLink telemetry to a support engineer."); }
+    QString section() const final { return systemSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/ForwardingSupportIcon.svg"); }
     bool requiresSetup() const final { return false; }
     bool setupComplete() const final { return true; }
