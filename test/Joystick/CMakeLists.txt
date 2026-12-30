@@ -8,6 +8,7 @@ target_sources(
     PRIVATE
         MockJoystick.cc
         MockJoystick.h
+        StubJoystick.h
 )
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

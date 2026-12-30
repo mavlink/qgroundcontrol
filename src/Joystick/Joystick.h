@@ -72,6 +72,7 @@ class Joystick : public QThread
     friend class JoystickManager;
     friend class JoystickConfigController;
 #ifdef QGC_UNITTEST_BUILD
+    friend class GimbalControllerBasicsTest;
     friend class JoystickTest;
     friend class VehicleReadinessPX4Test;
 #endif
@@ -580,6 +581,8 @@ private:
     void _startPollingForConfiguration();
     void _stopPollingForConfiguration();
     void _stopAllPollingForVehicle();
+    /// Stops a gimbal that a held button moves, as its release won't reach the vehicle
+    void _stopGimbalRates();
     void _startPollingThread();
     void _stopPollingThread();
     QString _pollingFlagsToString(PollingFlags flags) const;

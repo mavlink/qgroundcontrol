@@ -1202,6 +1202,8 @@ void Joystick::_startPollingForConfiguration()
     }
 
     _pollingFlags |= PollingForConfiguration;
+    // The release of a held button goes to the configuration UI from here on
+    _stopGimbalRates();
     _startPollingThread();
 }
 
@@ -1244,6 +1246,7 @@ void Joystick::_stopAllPollingForVehicle()
         _pollingVehicle->sendJoystickAuxRcOverrideThreadSafe({}, {}, false);
         (void) disconnect(this, nullptr, _pollingVehicle, nullptr);
         (void) disconnect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
+        _stopGimbalRates();
         if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
             (void) disconnect(this, nullptr, gimbal, nullptr);
         }
@@ -1271,6 +1274,13 @@ void Joystick::_stopAllPollingForVehicle()
     if (remainingFlags.testFlag(PollingForConfiguration) && !isRunning()) {
         qCWarning(JoystickLog) << "Joystick polling thread not running but configuration polling flag set. Forcing start.";
         _startPollingThread();
+    }
+}
+
+void Joystick::_stopGimbalRates()
+{
+    if (GimbalController* const gimbal = _pollingVehicle ? _pollingVehicle->gimbalController() : nullptr) {
+        gimbal->stopRates();
     }
 }
 

@@ -15,6 +15,7 @@
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
+#include "StubJoystick.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
 
@@ -415,6 +416,65 @@ void GimbalControllerBasicsTest::_testJoystickRateSlots()
     QCOMPARE(gimbal->yawRate(), 0.0f);
 
     // Both axes stopped: no further resends
+    const int afterStop = mock->lastSetAttitudeCommand().count;
+    QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
+}
+
+void GimbalControllerBasicsTest::_testControlLostWhileTurning()
+{
+    GimbalController* const controller = gimbalController();
+    Gimbal* const gimbal = activeGimbal();
+    MockLinkGimbal* const mock = mockGimbal();
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
+    controller->gimbalYawStart(1);
+    QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+
+    QSignalSpy popupSpy(controller, &GimbalController::showAcquireGimbalControlPopup);
+    mock->setPrimaryControl(kOtherSysId, kOtherCompId);
+    mock->sendGimbalManagerStatusNow();
+    QVERIFY_SIGNAL_COUNT_WAIT(popupSpy, 1, TestTimeout::mediumMs());
+
+    // The user is asked once: not again for each resend, nor for the release of the button
+    controller->gimbalYawStop();
+    QVERIFY_SIGNAL_COUNT_STAYS(popupSpy, 1, kNoCommandWindowMs);
+}
+
+void GimbalControllerBasicsTest::_testJoystickLostWhileTurning_data()
+{
+    QTest::addColumn<bool>("configuring");
+
+    QTest::newRow("detached from the vehicle") << false;
+    QTest::newRow("taken over by the configuration") << true;
+}
+
+void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
+{
+    QFETCH(bool, configuring);
+
+    GimbalController* const controller = gimbalController();
+    MockLinkGimbal* const mock = mockGimbal();
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(activeGimbal()->gimbalHaveControl(), TestTimeout::longMs());
+
+    StubJoystick joystick(QStringLiteral("GimbalStubJoystick"));
+    if (!configuring) {
+        // Polls for the configuration alone, as polling for a vehicle needs the active joystick
+        joystick.startConfiguration();
+    }
+    joystick._pollingVehicle = _vehicle;
+    controller->gimbalYawStart(1);
+    QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
+
+    if (configuring) {
+        joystick.startConfiguration();
+    } else {
+        joystick._stopAllPollingForVehicle();
+    }
+
+    QVERIFY_TRUE_WAIT(_near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
     const int afterStop = mock->lastSetAttitudeCommand().count;
     QVERIFY(!QTest::qWaitFor([mock, afterStop]() { return mock->lastSetAttitudeCommand().count > afterStop; }, kNoCommandWindowMs));
 }

@@ -658,6 +658,11 @@ void GimbalController::gimbalPitchStop()
         return;
     }
 
+    if (_activeGimbal->pitchRate() == 0.0f) {
+        // Ended already: by another command, or as control was lost
+        return;
+    }
+
     activeGimbal()->setPitchRate(0.0f);
     sendRate();
 }
@@ -669,8 +674,25 @@ void GimbalController::gimbalYawStop()
         return;
     }
 
+    if (_activeGimbal->yawRate() == 0.0f) {
+        // See gimbalPitchStop.
+        return;
+    }
+
     activeGimbal()->setYawRate(0.0f);
     sendRate();
+}
+
+void GimbalController::stopRates()
+{
+    if (!_activeGimbal || ((_activeGimbal->pitchRate() == 0.0f) && (_activeGimbal->yawRate() == 0.0f))) {
+        return;
+    }
+
+    _endRates();
+    if (!_activeGimbal->gimbalOthersHaveControl()) {
+        _sendGimbalAttitudeRates(_activeGimbal, 0.0f, 0.0f);
+    }
 }
 
 void GimbalController::centerGimbal()
@@ -824,6 +846,10 @@ void GimbalController::setGimbalRetract(bool set)
 void GimbalController::sendRate()
 {
     if (!_tryGetGimbalControl()) {
+        if (_activeGimbal) {
+            // Resending would ask the user for control again each time, and move the gimbal once others release it
+            _endRates();
+        }
         return;
     }
 

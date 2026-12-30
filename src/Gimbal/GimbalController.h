@@ -78,6 +78,10 @@ public:
     /// @param yaw_rate_deg_s Yaw rate in degrees per second
     Q_INVOKABLE void sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg_s);
 
+    /// Ends the movement by gimbalPitchStart() and gimbalYawStart(), for when their stops can't arrive any more.
+    /// Does nothing without one, and never asks for control.
+    void stopRates();
+
 signals:
     void activeGimbalChanged();
     void gimbalLabelsChanged();
