@@ -500,6 +500,49 @@ void VehicleCameraControlTest::_testPhotoCaptureModeSharedByCameras()
     QCOMPARE(modeSpy.count(), 1);
 }
 
+void VehicleCameraControlTest::_testVideoRecording_data()
+{
+    QTest::addColumn<bool>("hasModes");
+    QTest::newRow("video-only") << false;
+    QTest::newRow("photo-and-video") << true;
+}
+
+void VehicleCameraControlTest::_testVideoRecording()
+{
+    QFETCH(bool, hasModes);
+    auto* const config = newMockConfiguration(QStringLiteral("CameraRecording"));
+    config->setEnableCamera(true);
+    config->setCameraCaptureVideo(true);
+    config->setCameraCaptureImage(hasModes);
+    config->setCameraHasModes(hasModes);
+    config->setCameraHasVideoStream(false);
+    QVERIFY_NO_FAILURE(_connectVehicle(config));
+
+    using Camera = MavlinkCameraControlInterface;
+    Camera* const camera = _firstCamera();
+    QVERIFY(camera);
+    QCOMPARE(camera->hasModes(), hasModes);
+    if (hasModes) {
+        QTRY_COMPARE_WITH_TIMEOUT(camera->cameraMode(), Camera::CAM_MODE_PHOTO, TestTimeout::mediumMs());
+        QCOMPARE(camera->captureVideoState(), Camera::CaptureVideoStateDisabled);
+        camera->setCameraModeVideo();
+        QTRY_COMPARE_WITH_TIMEOUT(camera->cameraMode(), Camera::CAM_MODE_VIDEO, TestTimeout::mediumMs());
+    }
+
+    QCOMPARE(camera->captureVideoState(), Camera::CaptureVideoStateIdle);
+    QSignalSpy status(camera, &Camera::videoCaptureStatusChanged);
+    QVERIFY(camera->startVideoRecording());
+    QTRY_COMPARE_WITH_TIMEOUT(camera->captureVideoState(), Camera::CaptureVideoStateCapturing, TestTimeout::mediumMs());
+    expectLogMessage("Camera.VehicleCameraControl", QtWarningMsg, QRegularExpression(QStringLiteral("already recording")));
+    QVERIFY(!camera->startVideoRecording());
+    verifyExpectedLogMessage();
+    QVERIFY(camera->stopVideoRecording());
+    QTRY_COMPARE_WITH_TIMEOUT(camera->captureVideoState(), Camera::CaptureVideoStateIdle, TestTimeout::mediumMs());
+    QCOMPARE(status.size(), 2);
+    QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_CAPTURE, camera->compID()), 1);
+    QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_CAPTURE, camera->compID()), 1);
+}
+
 void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
 {
     // A spec-minimal camera does not broadcast CAMERA_SETTINGS after a zoom change,

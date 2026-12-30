@@ -7,7 +7,6 @@
 #include <optional>
 
 #include <QtCore/QDir>
-#include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVersionNumber>
 #include <QtTest/QSignalSpy>
@@ -368,14 +367,21 @@ void ParameterManagerTest::_paramWriteNoAckPermanent()
     verifyExpectedLogMessage();
 }
 
-void ParameterManagerTest::_paramWriteUInt8()
+void ParameterManagerTest::_paramWriteRoundTrip_data()
 {
-    _setParamWithFailureMode(MockLink::FailParamSetNone, true /* expectSuccess */, QStringLiteral("TEST_UINT8"), MAV_AUTOPILOT_GENERIC);
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<QString>("name");
+    QTest::newRow("generic-uint8") << MAV_AUTOPILOT_GENERIC << QStringLiteral("TEST_UINT8");
+    QTest::newRow("generic-uint16") << MAV_AUTOPILOT_GENERIC << QStringLiteral("TEST_UINT16");
+    QTest::newRow("px4-float") << MAV_AUTOPILOT_PX4 << QStringLiteral("MPC_XY_CRUISE");
+    QTest::newRow("ardupilot-float") << MAV_AUTOPILOT_ARDUPILOTMEGA << QStringLiteral("BATT_LOW_VOLT");
 }
 
-void ParameterManagerTest::_paramWriteUInt16()
+void ParameterManagerTest::_paramWriteRoundTrip()
 {
-    _setParamWithFailureMode(MockLink::FailParamSetNone, true /* expectSuccess */, QStringLiteral("TEST_UINT16"), MAV_AUTOPILOT_GENERIC);
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(QString, name);
+    _setParamWithFailureMode(MockLink::FailParamSetNone, true, name, autopilot);
 }
 
 void ParameterManagerTest::_paramReadFirstAttemptNoResponseRetry_data()
@@ -632,41 +638,11 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
     for (int attempt = 1; attempt <= unansweredAttempts; attempt++) {
         _expireAckTimeout(clock, MAVLINK_MSG_ID_PARAM_SET, attempt);
     }
-    // We should see pendingWrites go to true and then back to false
-    bool sawPendingTrue = false;
-    bool sawPendingFalse = false;
-    int processedCount = 0;
-    const auto processPendingSignals = [&]() {
-        while (processedCount < pendingSpy.count()) {
-            const QList<QVariant> arguments = pendingSpy.at(processedCount++);
-            QCOMPARE(arguments.count(), 1);
-            const bool isPending = arguments.at(0).toBool();
-            if (isPending) {
-                sawPendingTrue = true;
-            } else {
-                sawPendingFalse = true;
-            }
-        }
-    };
-
-    processPendingSignals();
-    QElapsedTimer waitTimer;
-    waitTimer.start();
-    while ((!sawPendingTrue || !sawPendingFalse) && waitTimer.elapsed() < TestTimeout::longMs()) {
-        const int remainingMs = TestTimeout::longMs() - static_cast<int>(waitTimer.elapsed());
-        if (remainingMs <= 0) {
-            break;
-        }
-
-        const int nextExpectedCount = processedCount + 1;
-        if (!UnitTest::waitForSignalCount(pendingSpy, nextExpectedCount, remainingMs, QStringLiteral("pendingWritesChanged"))) {
-            break;
-        }
-
-        processPendingSignals();
-    }
-    QVERIFY2(sawPendingTrue, "Expected pendingWritesChanged(true) signal");
-    QVERIFY2(sawPendingFalse, "Expected pendingWritesChanged(false) signal");
+    QVERIFY_SIGNAL_COUNT_WAIT(pendingSpy, 2, TestTimeout::longMs());
+    QCOMPARE(pendingSpy.at(0).size(), 1);
+    QCOMPARE(pendingSpy.at(1).size(), 1);
+    QVERIFY(pendingSpy.at(0).first().toBool());
+    QVERIFY(!pendingSpy.at(1).first().toBool());
     // We should get two rawValueChanged signals if unsuccessful (one for the set, one for the refresh)
     // We should get one rawValueChanged signal if successful (just the set)
     QVERIFY_SIGNAL_COUNT_WAIT(rawValueChangedSpy, 1, ParameterManager::kWaitForParamValueAckMs * ParameterManager::kParamSetRetryCount + TestTimeout::shortMs());
@@ -676,6 +652,13 @@ void ParameterManagerTest::_setParamWithFailureMode(MockLink::ParamSetFailureMod
         QCOMPARE(rawValueChangedSpy.count(), 1);
         QCOMPARE(paramSetSuccessSpy.count(), 1);
         QCOMPARE(paramSetFailureSpy.count(), 0);
+
+        // Read back the vehicle's value independently of the optimistic local edit.
+        QSignalSpy refreshed(fact, &Fact::vehicleUpdated);
+        paramManager->refreshParameter(MAV_COMP_ID_AUTOPILOT1, paramName);
+        QVERIFY_SIGNAL_WAIT(refreshed, TestTimeout::mediumMs());
+        QVERIFY(QGC::fuzzyCompare(refreshed.first().first().toDouble(), newValueDouble, 0.00001));
+        QCOMPARE(rawValueChangedSpy.count(), 1);
     } else {
         QVERIFY_SIGNAL_COUNT_WAIT(paramSetFailureSpy, 1, maxSetResultWaitMs);
         QVERIFY(rawValueChangedSpy.count() == 1 || rawValueChangedSpy.count() == 2);

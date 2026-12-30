@@ -41,10 +41,8 @@ private slots:
     void _testSerialLinkSavedByStableNameWhenEditorCloses();
     void _testSerialReservationFollowsLink();
 #endif
-    void _testReconnectsDroppedAutoConnectLink();
-    void _testSuppressedLinkNotReconnected();
-    void _testDynamicLinkNotReconnected();
-    void _testNonAutoConnectLinkNotReconnected();
+    void _testAutoReconnect_data();
+    void _testAutoReconnect();
     void _testNeverStartedLinkNotConnected();
     void _testLinkActiveStableAcrossReconnect();
     void _testUdpUnresolvedHostFailsConnect();
@@ -57,7 +55,7 @@ private slots:
     void _testDynamicUdpLinkIgnoresSameNamedUserLink();
 
 private:
-    SharedLinkConfigurationPtr _addMockConfig(const QString& name, bool dynamic, bool autoConnect);
+    SharedLinkConfigurationPtr _startLink(LinkConfiguration::LinkType type, bool dynamic, bool autoConnect);
     void _reconnect();
     void _checkUdpMulticast();
     void _expectUdpBindFailureLogs();

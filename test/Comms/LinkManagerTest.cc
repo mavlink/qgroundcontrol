@@ -112,13 +112,18 @@ void LinkManagerTest::_testNamedLinkTypeOverridesIndex()
     QCOMPARE(settings.value(root + QStringLiteral("/Link1/options/port")).toInt(), 1234);
 }
 
-SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, bool dynamic, bool autoConnect)
+SharedLinkConfigurationPtr LinkManagerTest::_startLink(LinkConfiguration::LinkType type, bool dynamic, bool autoConnect)
 {
-    MockConfiguration* const mockConfig = new MockConfiguration(name);
-    mockConfig->setDynamic(dynamic);
-    mockConfig->setAutoConnect(autoConnect);
-
-    SharedLinkConfigurationPtr config = linkManager()->addConfiguration(mockConfig);
+    auto* const settings = linkManager()->createConfiguration(type, QStringLiteral("Reconnect"));
+    if (!settings) {
+        return nullptr;
+    }
+    if (auto* const udp = qobject_cast<UDPConfiguration*>(settings)) {
+        udp->setLocalPort(0);
+    }
+    settings->setDynamic(dynamic);
+    settings->setAutoConnect(autoConnect);
+    SharedLinkConfigurationPtr config = linkManager()->addConfiguration(settings);
     config->setAutoConnectStarted(true);
     if (!linkManager()->createConnectedLink(config)) {
         linkManager()->removeConfiguration(config.get());
@@ -284,66 +289,52 @@ void LinkManagerTest::_testBluetoothCancelWhileConnecting()
     QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 
-void LinkManagerTest::_testReconnectsDroppedAutoConnectLink()
+void LinkManagerTest::_testAutoReconnect_data()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ReconnectMock"), false /*dynamic*/, true /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
+    QTest::addColumn<LinkConfiguration::LinkType>("type");
+    QTest::addColumn<bool>("dynamic");
+    QTest::addColumn<bool>("autoConnect");
+    QTest::addColumn<bool>("manualDisconnect");
+    QTest::addColumn<bool>("shouldReconnect");
 
-    config->link()->disconnect();
-    QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link());
-
-    linkManager()->removeConfiguration(config.get());
+    for (const auto type : {LinkConfiguration::TypeMock, LinkConfiguration::TypeUdp}) {
+        const char* const name = type == LinkConfiguration::TypeMock ? "mock" : "udp";
+        QTest::addRow("%s-dropped", name) << type << false << true << false << true;
+        QTest::addRow("%s-suppressed", name) << type << false << true << true << false;
+        QTest::addRow("%s-dynamic", name) << type << true << true << false << false;
+        QTest::addRow("%s-manual", name) << type << false << false << false << false;
+    }
 }
 
-void LinkManagerTest::_testSuppressedLinkNotReconnected()
+void LinkManagerTest::_testAutoReconnect()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("SuppressMock"), false /*dynamic*/, true /*autoConnect*/);
+    QFETCH(LinkConfiguration::LinkType, type);
+    QFETCH(bool, dynamic);
+    QFETCH(bool, autoConnect);
+    QFETCH(bool, manualDisconnect);
+    QFETCH(bool, shouldReconnect);
+    if (type == LinkConfiguration::TypeUdp) {
+        QVERIFY_NO_FAILURE(_checkUdpMulticast());
+    }
+    const auto config = _startLink(type, dynamic, autoConnect);
     QVERIFY(config);
-    QVERIFY(config->link());
-
-    // Manual disconnect sets suppressAutoReconnect so the timer leaves it alone.
-    linkManager()->disconnectLink(config->link());
+    QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
+    if (manualDisconnect) {
+        linkManager()->disconnectLink(config->link());
+    } else {
+        config->link()->disconnect();
+    }
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-    QVERIFY(config->suppressAutoReconnect());
+    QCOMPARE(config->suppressAutoReconnect(), manualDisconnect);
 
     _reconnect();
-    QVERIFY(config->link() == nullptr);
-
+    if (shouldReconnect) {
+        QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::mediumMs());
+    } else {
+        QVERIFY(!config->link());
+    }
     linkManager()->removeConfiguration(config.get());
-}
-
-void LinkManagerTest::_testDynamicLinkNotReconnected()
-{
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("DynamicMock"), true /*dynamic*/, true /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
-
-    config->link()->disconnect();
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link() == nullptr);
-
-    linkManager()->removeConfiguration(config.get());
-}
-
-void LinkManagerTest::_testNonAutoConnectLinkNotReconnected()
-{
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ManualMock"), false /*dynamic*/, false /*autoConnect*/);
-    QVERIFY(config);
-    QVERIFY(config->link());
-
-    config->link()->disconnect();
-    QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
-
-    _reconnect();
-    QVERIFY(config->link() == nullptr);
-
-    linkManager()->removeConfiguration(config.get());
 }
 
 void LinkManagerTest::_testNeverStartedLinkNotConnected()
@@ -363,7 +354,7 @@ void LinkManagerTest::_testNeverStartedLinkNotConnected()
 
 void LinkManagerTest::_testLinkActiveStableAcrossReconnect()
 {
-    SharedLinkConfigurationPtr config = _addMockConfig(QStringLiteral("ActiveMock"), false /*dynamic*/, true /*autoConnect*/);
+    SharedLinkConfigurationPtr config = _startLink(LinkConfiguration::TypeMock, false /*dynamic*/, true /*autoConnect*/);
     QVERIFY(config);
     QVERIFY(config->linkActive());
 
