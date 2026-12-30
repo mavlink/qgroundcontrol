@@ -19,7 +19,8 @@ private slots:
     void _testListDirectoryWithTimeFallback();
     void _testListDirectoryWithTimeFailAfterSupported();
     void _testLateDirectoryReply();
-    void _testListDirectoryCancel();
+    void _testCancelBeforeReply_data();
+    void _testCancelBeforeReply();
     void _testUpload();
     void _testFailedDownloadResetsSession();
     void _testDownloadClearsStaleSession();
@@ -43,6 +44,7 @@ private slots:
     void cleanup() override;
     void _testUnfinishedDownloadIsRemovedWithVehicle();
     void _testDownloadResumesAfterSessionExpiredInFill();
+    void _testLateBurstPacketIsKept_data();
     void _testLateBurstPacketIsKept();
     void _testReadChunkSizeFollowsLinkType_data();
     void _testReadChunkSizeFollowsLinkType();

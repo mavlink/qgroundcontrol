@@ -362,8 +362,6 @@ void MockLinkFTP::_burstReadCommand(quint32 senderSystemId, uint8_t senderCompon
         return;
     }
 
-    constexpr int burstMax = 10;
-    int burstCount = 1;
     uint32_t burstOffset = request->hdr.offset;
     // ArduPilot semantics: size 0 means the full payload, larger requests are clamped to it
     const qint64 maxRead = qMin<qint64>(request->hdr.size ? request->hdr.size : sizeof(response.data), sizeof(response.data));
@@ -371,8 +369,8 @@ void MockLinkFTP::_burstReadCommand(quint32 senderSystemId, uint8_t senderCompon
     uint16_t reorderedSeqNumber = 0;
     bool haveReorderedResponse = false;
 
-    while ((burstOffset < _currentFile.size()) && (burstCount++ < burstMax)) {
-        if ((_stallBurstAfterPackets > 0) && (burstCount - 1 > _stallBurstAfterPackets)) {
+    for (int packet = 0; (burstOffset < _currentFile.size()) && (packet < kBurstPacketCount); ++packet) {
+        if ((_stallBurstAfterPackets > 0) && (packet >= _stallBurstAfterPackets)) {
             qCDebug(MockLinkFTPLog) << "MockLinkFTP: stalling burst at offset" << burstOffset;
             break;
         }
@@ -394,19 +392,22 @@ void MockLinkFTP::_burstReadCommand(quint32 senderSystemId, uint8_t senderCompon
         response.hdr.offset = burstOffset;
         response.hdr.opcode = MavlinkFTP::kRspAck;
         response.hdr.req_opcode = MavlinkFTP::kCmdBurstReadFile;
-        response.hdr.burstComplete = (burstCount == burstMax) ? 1 : 0;
+        response.hdr.burstComplete = (packet + 1 == kBurstPacketCount) ? 1 : 0;
 
         if (_dropBurstPacketPending && (burstOffset == _dropBurstPacketOffset)) {
             qCDebug(MockLinkFTPLog) << "MockLinkFTP: dropping burst packet at offset" << burstOffset;
             _dropBurstPacketPending = false;
-        } else if (_reorderBurstPacketPending && (burstOffset == _reorderBurstPacketOffset)) {
-            qCDebug(MockLinkFTPLog) << "MockLinkFTP: holding back burst packet at offset" << burstOffset;
-            _reorderBurstPacketPending = false;
-            reorderedResponse = response;
-            reorderedSeqNumber = outgoingSeqNumber;
-            haveReorderedResponse = true;
         } else {
-            _sendResponse(senderSystemId, senderComponentId, &response, outgoingSeqNumber);
+            const bool late = _lateBurstPacketOffset == burstOffset;
+            if (late) {
+                _lateBurstPacketOffset.reset();
+                reorderedResponse = response;
+                reorderedSeqNumber = outgoingSeqNumber;
+                haveReorderedResponse = true;
+            }
+            if (!late || _duplicateBurstPacket) {
+                _sendResponse(senderSystemId, senderComponentId, &response, outgoingSeqNumber);
+            }
         }
 
         outgoingSeqNumber = _nextSeqNumber(outgoingSeqNumber);

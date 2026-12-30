@@ -72,6 +72,8 @@ public:
         _burstsServed = 0;
     }
 
+    static constexpr int kBurstPacketCount = 9;
+
     /// Drops the burst data packet at the given file offset, once, to force a hole the client must fill.
     void setDropBurstPacketOnce(uint32_t offset)
     {
@@ -79,12 +81,12 @@ public:
         _dropBurstPacketPending = true;
     }
 
-    /// Sends the burst data packet at the given file offset after the rest of its burst, once, keeping its
-    /// original sequence number, as a late packet from an earlier burst arrives on a real link.
-    void setReorderBurstPacketOnce(uint32_t offset)
+    /// Deliver the packet at this offset at the end of its burst with its original sequence number.
+    /// A duplicate is also sent in its original position.
+    void setLateBurstPacketOnce(uint32_t offset, bool duplicate)
     {
-        _reorderBurstPacketOffset = offset;
-        _reorderBurstPacketPending = true;
+        _lateBurstPacketOffset = offset;
+        _duplicateBurstPacket = duplicate;
     }
 
     /// Goes quiet after packetCount packets of each burst, without marking the burst complete, as a download
@@ -219,8 +221,8 @@ private:
     int _stallBurstAfterPackets = 0;
     uint32_t _dropBurstPacketOffset = 0;
     bool _dropBurstPacketPending = false;
-    uint32_t _reorderBurstPacketOffset = 0;
-    bool _reorderBurstPacketPending = false;
+    std::optional<uint32_t> _lateBurstPacketOffset;
+    bool _duplicateBurstPacket = false;
     int _openFileROCount = 0;
     int _readFileCount = 0;
     int _lastBurstReadRequestSize = -1;
