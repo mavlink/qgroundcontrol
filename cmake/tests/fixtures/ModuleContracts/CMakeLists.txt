@@ -630,6 +630,13 @@ if(TEST_CASE MATCHES "^helpers-")
             PROPERTIES
                 IMPORTED_LOCATION "${CMAKE_COMMAND}"
         )
+        set(QGC_CUSTOM_BUILD ON)
+        qgc_config_qmlcachegen_launcher()
+        get_property(_custom_launcher GLOBAL PROPERTY QGC_QMLCACHEGEN_LAUNCHER)
+        if(_custom_launcher)
+            message(FATAL_ERROR "Custom builds must keep Qt's own QML generation order")
+        endif()
+        set(QGC_CUSTOM_BUILD OFF)
         # The files of a stand-in QML module, which the launcher must be created after
         set(_module_files "${CMAKE_CURRENT_BINARY_DIR}/module.qmltypes" "${CMAKE_CURRENT_BINARY_DIR}/qmldir" "${CMAKE_CURRENT_BINARY_DIR}/.qt/module_qml.txt")
         foreach(_file IN LISTS _module_files)

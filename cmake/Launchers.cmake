@@ -470,7 +470,10 @@ endfunction()
 # Must be called after find_package(Qt6) and qgc_config_moccache, and before the first QML module.
 # ----------------------------------------------------------------------------
 function(qgc_config_qmlcachegen_launcher)
+    # Custom builds keep AUTOGEN_ORIGIN_DEPENDS. Waiting for all modules here would make
+    # the core's moc wait for its linked libraries to compile QML using that same moc output.
     if(QT_QML_NO_CACHEGEN
+       OR QGC_CUSTOM_BUILD
        OR NOT TARGET Qt6::qmlcachegen
        OR NOT CMAKE_GENERATOR MATCHES "Ninja"
     )
@@ -513,7 +516,6 @@ function(_qgc_track_qml_imports target)
     get_property(_cache GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)
     if(NOT _launcher
        OR NOT _cache
-       OR QGC_CUSTOM_BUILD
        OR NOT COMMAND _qt_internal_qml_get_cachegen_compiled_file
     )
         return()
