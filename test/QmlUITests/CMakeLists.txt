@@ -72,6 +72,7 @@ add_qgc_test_suites(JoystickButtonsUITest LABELS Integration Joystick NoSanitize
 add_qgc_test_suites(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test_suites(AppCloseWarningUITest LABELS Integration MissionManager NoSanitizer TIMEOUT 120 SHARDS 3)
 add_qgc_test_suites(FlyViewCameraZoomUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 4)
+add_qgc_test_suites(JoystickSetupUITest LABELS Integration Joystick NoSanitizer TIMEOUT 180)
 add_qgc_test_suites(
     FlyViewCameraCaptureUITest
     NTRIPSettingsUITest
