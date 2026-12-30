@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from common.git import ZERO_SHA, pr_diff_refs
+from common.git import ZERO_SHA, pr_diff_refs, pull_request_changes
 
-from .._helpers import git, pr_merge_checkout
+from .._helpers import commit_files, git, pr_merge_checkout
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -28,6 +28,23 @@ def pr_merge(tmp_path: Path, isolated_git: None) -> PrMerge:
 def test_older_base_sha_would_include_newer_base_changes(pr_merge: PrMerge) -> None:
     changed = git(pr_merge.full, "diff", "--name-only", f"{pr_merge.fork_point}...HEAD")
     assert changed.splitlines() == ["a.txt", "base.txt", "pr.txt"]
+
+
+def test_changed_lines_follow_moves(
+    tmp_path: Path, isolated_git: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(tmp_path, "init", "-q")
+    original = "first line\nsecond line\nthird line\nfourth line\n"
+    base = commit_files(tmp_path, {"a.cc": original, "b.cc": "unchanged\n"}, "base")
+    git(tmp_path, "mv", "a.cc", "moved a.cc")
+    git(tmp_path, "mv", "b.cc", "moved b.cc")
+    head = commit_files(tmp_path, {"moved a.cc": original.replace("second", "changed")}, "move")
+    monkeypatch.setenv("PR_BASE_SHA", base)
+    monkeypatch.setenv("PR_HEAD_SHA", head)
+    assert pull_request_changes({"moved a.cc", "moved b.cc"}, cwd=tmp_path) == {
+        "moved a.cc": [(2, 2)],
+        "moved b.cc": [],
+    }
 
 
 @pytest.mark.parametrize(
