@@ -6,7 +6,7 @@
 
 qt_add_library(GPSModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     GPSModule
     URI QGroundControl.GPS
     VERSION 1.0

@@ -230,8 +230,14 @@ set_target_properties(Imported PROPERTIES
     QT_QML_MODULE_OUTPUT_DIRECTORY "{build.module.as_posix()}"
     QT_QML_MODULE_PLUGIN_TYPES_FILE "{build.module.as_posix()}/App.qmltypes")
 qgc_config_qmlcachegen_launcher()
-qgc_order_qmlcachegen()
 add_custom_command(OUTPUT Main.qml.cpp COMMAND Qt6::qmlcachegen {args} DEPENDS Qt6::qmlcachegen VERBATIM)
+function(_qt_internal_qml_get_cachegen_compiled_file)
+    set(_cpp "{build.output().as_posix()}" PARENT_SCOPE)
+endfunction()
+set_property(TARGET Imported PROPERTY QT_QML_MODULE_QML_FILES "{build.source("Main.qml").as_posix()}")
+set_property(TARGET Imported PROPERTY SOURCES "{build.output().as_posix()}")
+_qgc_track_qml_imports(Imported)
+qgc_order_qmlcachegen()
 add_custom_target(Consumer ALL DEPENDS Main.qml.cpp)
 """)
     subprocess.run(["cmake", "-G", "Ninja", "-S", repo, "-B", build.dir], check=True)
@@ -246,19 +252,20 @@ add_custom_target(Consumer ALL DEPENDS Main.qml.cpp)
     rebuild(2)
     (build.module / "App.qmltypes").write_text(TYPES.format(line=1, name="Fact"))
     rebuild(3)
+    timestamp = build.output().stat().st_mtime_ns
     build.write("Icon.qml", "Text {}\n")
     stamp.touch()
     rebuild(4)
     if cache:
+        assert build.output().stat().st_mtime_ns == timestamp
         (build.module / "App.qmltypes").write_text(TYPES.format(line=12, name="Fact"))
         rebuild(4)
         assert len(build.stats()) == 4
-        os.utime(build.output(), (1, 1))
         build.write("Unrelated.qml", "Text {}\n")
         stamp.touch()
         rebuild(4)
-        assert build.stats()[-1] == "hit-qml"
-        assert build.output().stat().st_mtime == 1
+        assert len(build.stats()) == 4
+        assert build.output().stat().st_mtime_ns == timestamp
 
 
 def test_sibling_build_restores_every_output_with_its_own_paths(build: Build) -> None:

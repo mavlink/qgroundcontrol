@@ -5,7 +5,7 @@
 
 qt_add_library(VideoManagerModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     VideoManagerModule
     URI QGroundControl.VideoManager
     VERSION 1.0

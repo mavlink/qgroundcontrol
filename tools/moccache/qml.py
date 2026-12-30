@@ -102,7 +102,22 @@ def _reachable(start: str, references: dict[str, set[str]]) -> set[str]:
     return reached
 
 
-def write_index(index: Path, project_dir: str, qt_dirs: list[str]) -> bool:
+def _update_stamps(manifest: Path, lines: list[str]) -> None:
+    """Make Ninja revisit only files whose type information or transitive imports changed."""
+    by_digest = dict(line.split("\t") for line in lines[2:])
+    fallback = hashlib.sha256("\n".join(lines).encode()).hexdigest()
+    for row in manifest.read_text(encoding="utf-8").splitlines():
+        output, source = row.split("\t")
+        stamp = Path(output)
+        digest = _sha256_file(Path(source))
+        key = "\n".join([*lines[:2], digest, by_digest.get(digest, fallback)])
+        if not stamp.is_file() or stamp.read_text(encoding="utf-8") != key:
+            _atomic_write(stamp, key)
+
+
+def write_index(
+    index: Path, project_dir: str, qt_dirs: list[str], manifest: Path | None = None
+) -> bool:
     """Digest the import directories and report whether any compiler input changed."""
     types = hashlib.sha256()
     scripts: dict[str, bytes] = {}
@@ -124,6 +139,8 @@ def write_index(index: Path, project_dir: str, qt_dirs: list[str]) -> bool:
     for name in scripts:
         imports = "".join(f"{n}\0{digests[n]}\n" for n in sorted(_reachable(name, references)))
         lines.append(f"{digests[name]}\t{hashlib.sha256(imports.encode()).hexdigest()}")
+    if manifest:
+        _update_stamps(manifest, lines)
     contents = ("\n".join(lines) + "\n").encode()
     if index.is_file() and index.read_bytes() == contents:
         return False
@@ -281,11 +298,20 @@ def qmlcachegen_main(argv: list[str]) -> int:
 
     import subprocess
 
+    # A changed import can produce byte-identical C++. Let Ninja restat skip its compilation.
+    previous = {}
+    for path in run.outputs():
+        with contextlib.suppress(OSError):
+            previous[path] = (path.stat(), _sha256_file(path))
     result = subprocess.run([tool, *argv], capture_output=True)
     sys.stdout.buffer.write(result.stdout)
     sys.stderr.buffer.write(result.stderr)
     if result.returncode != 0:
         return result.returncode
+    for path, (stat, digest) in previous.items():
+        with contextlib.suppress(OSError):
+            if _sha256_file(path) == digest:
+                os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     stored = False
     if not result.stdout and not result.stderr:
         with contextlib.suppress(OSError):  # a failed cache write must not fail the build
@@ -307,12 +333,16 @@ def index_main(argv: list[str]) -> int:
     if argv[:1] == ["--launcher"] and len(argv) >= 2:
         launcher = Path(argv[1])
         argv = argv[2:]
+    manifest = None
+    if argv[:1] == ["--inputs"] and len(argv) >= 2:
+        manifest = Path(argv[1])
+        argv = argv[2:]
     if len(argv) < 2:
         print("moccache: --index-qml requires a file and an import directory", file=sys.stderr)
         return 2
     index = Path(argv[0])
     try:
-        if not write_index(index, argv[1], argv[2:]):
+        if not write_index(index, argv[1], argv[2:], manifest) or manifest:
             return 0
     except OSError as error:
         # Without an index, the build runs qmlcachegen itself

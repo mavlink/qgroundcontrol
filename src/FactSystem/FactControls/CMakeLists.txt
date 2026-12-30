@@ -1,6 +1,6 @@
 qt_add_library(FactControlsModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     FactControlsModule
     URI QGroundControl.FactControls
     VERSION 1.0

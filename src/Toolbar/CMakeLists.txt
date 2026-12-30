@@ -1,6 +1,6 @@
 qt_add_library(ToolbarModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     ToolbarModule
     URI QGroundControl.Toolbar
     VERSION 1.0

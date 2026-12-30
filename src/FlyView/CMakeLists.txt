@@ -5,7 +5,7 @@
 
 qt_add_library(FlyViewModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     FlyViewModule
     URI QGroundControl.FlyView
     VERSION 1.0

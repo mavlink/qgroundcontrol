@@ -12,7 +12,7 @@ qt_add_library(
     LogManager.h
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGCLogManager
     URI QGroundControl.LogManager
     VERSION 1.0

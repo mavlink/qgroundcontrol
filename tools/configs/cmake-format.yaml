@@ -441,7 +441,7 @@ parse:
         SOURCES: *one_per_line
         OUTPUT_DIRECTORY: 1
 
-    qt_add_qml_module:
+    qt_add_qml_module: &qml_module
       pargs:
         nargs: 1
         flags: [STATIC, SHARED, NO_PLUGIN, NO_GENERATE_PLUGIN_SOURCE, NO_CACHEGEN, NO_LINT, NO_RESOURCE_TARGET_PATH]
@@ -461,6 +461,8 @@ parse:
         OPTIONAL_IMPORTS: *each_on_own_line
         DEPENDENCIES: *each_on_own_line
         PAST_MAJOR_VERSIONS: +
+
+    qgc_add_qml_module: *qml_module
 
     qt_add_resources:
       pargs:

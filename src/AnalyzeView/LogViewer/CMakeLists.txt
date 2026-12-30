@@ -45,7 +45,7 @@ target_include_directories(
 # ----------------------------------------------------------------------------
 qt_add_library(LogViewerModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     LogViewerModule
     URI QGroundControl.LogViewer
     VERSION 1.0

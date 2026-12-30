@@ -123,7 +123,7 @@ qgc_add_big_resources(
 
 qt_add_library(APMFirmwareModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     APMFirmwareModule
     URI QGroundControl.FirmwarePlugin.APM
     VERSION 1.0

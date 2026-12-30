@@ -33,7 +33,7 @@ endif()
 
 qt_add_library(VehicleSetupModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     VehicleSetupModule
     URI QGroundControl.VehicleSetup
     VERSION 1.0

@@ -16,7 +16,7 @@ target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_library(AutoPilotPluginsBetaflightModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     AutoPilotPluginsBetaflightModule
     URI QGroundControl.AutoPilotPlugins.Betaflight
     VERSION 1.0

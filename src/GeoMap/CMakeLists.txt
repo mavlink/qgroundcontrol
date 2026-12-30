@@ -36,7 +36,7 @@ target_link_libraries(QGCCore PRIVATE earcut_hpp::earcut_hpp)
 
 qt_add_library(GeoMapModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     GeoMapModule
     URI QGroundControl.GeoMap
     VERSION 1.0

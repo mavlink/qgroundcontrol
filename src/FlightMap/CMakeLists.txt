@@ -5,7 +5,7 @@
 
 qt_add_library(FlightMapModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     FlightMapModule
     URI QGroundControl.FlightMap
     VERSION 1.0

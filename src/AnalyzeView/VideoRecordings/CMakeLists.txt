@@ -19,7 +19,7 @@ target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # ----------------------------------------------------------------------------
 qt_add_library(VideoRecordingsModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     VideoRecordingsModule
     URI QGroundControl.AnalyzeView.VideoRecordings
     VERSION 1.0

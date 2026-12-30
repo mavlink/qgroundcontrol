@@ -13,7 +13,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS MainWindow.qml
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGroundControlModule
     URI QGroundControl
     VERSION 1.0

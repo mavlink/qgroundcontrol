@@ -39,7 +39,7 @@ target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 qt_add_library(PX4FirmwareModule STATIC)
 
-qt_add_qml_module(
+qgc_add_qml_module(
     PX4FirmwareModule
     URI QGroundControl.FirmwarePlugin.PX4
     VERSION 1.0

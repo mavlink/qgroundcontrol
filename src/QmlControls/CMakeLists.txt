@@ -85,7 +85,7 @@ set_source_files_properties(
         QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module(
+qgc_add_qml_module(
     QGroundControlControlsModule
     URI QGroundControl.Controls
     VERSION 1.0
