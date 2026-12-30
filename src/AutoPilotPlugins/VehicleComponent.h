@@ -29,6 +29,7 @@ class VehicleComponent : public QObject
     // clang-format off
     Q_PROPERTY(QString                                name                        READ name                        CONSTANT)
     Q_PROPERTY(QString                                description                 READ description                 CONSTANT)
+    Q_PROPERTY(QString                                section                     READ section                     CONSTANT)
     Q_PROPERTY(int                                    setupOrder                  READ setupOrder                  CONSTANT)
     Q_PROPERTY(QString                                iconResource                READ iconResource                CONSTANT)
     Q_PROPERTY(QUrl                                   summaryQmlSource            READ summaryQmlSource            CONSTANT)
@@ -49,6 +50,18 @@ public:
 
     virtual QString name() const = 0;
     virtual QString description() const { return QString(); }
+
+    /// Translated heading the component is listed under in Vehicle Configuration. Return one of the standard sections
+    /// below, or any other name to add a section. Sections, and the components in each, are shown in the order of
+    /// AutoPilotPlugin::vehicleComponents().
+    virtual QString section() const { return tr("Other"); }
+
+    static QString hardwareSection() { return tr("Hardware"); }
+    static QString controlSection() { return tr("Control"); }
+    static QString safetySection() { return tr("Safety"); }
+    static QString flightSection() { return tr("Flight"); }
+    static QString systemSection() { return tr("System"); }
+
     virtual QString iconResource() const = 0;
     virtual bool requiresSetup() const = 0;
 

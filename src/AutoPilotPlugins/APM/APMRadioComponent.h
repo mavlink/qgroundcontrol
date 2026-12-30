@@ -15,6 +15,7 @@ public:
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure transmitter calibration and channel assignment."); }
+    QString section() const final { return controlSection(); }
     QString iconResource() const final { return QStringLiteral("/qmlimages/RadioComponentIcon.png"); }
     bool requiresSetup() const final { return true; }
     bool setupComplete() const final;

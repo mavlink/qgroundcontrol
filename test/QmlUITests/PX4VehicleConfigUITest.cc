@@ -59,7 +59,8 @@ void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
                     });
 }
 
-// With a full-parameter vehicle both dividers show; searching flattens the sidebar and hides them.
+// With a full-parameter vehicle both dividers and all section headings show; searching hides the dividers and the
+// headings of sections with no match.
 void PX4VehicleConfigUITest::_testSidebarDividers()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
@@ -73,15 +74,23 @@ void PX4VehicleConfigUITest::_testSidebarDividers()
                         QTRY_VERIFY(summaryDivider->isVisible());
                         QTRY_VERIFY(componentsDivider->isVisible());
 
+                        QQuickItem* const matchingHeading = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_section_Safety"));
+                        QQuickItem* const otherHeading = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_section_Control"));
+                        QVERIFY(matchingHeading);
+                        QVERIFY(otherHeading);
+
                         QQuickItem* const searchField = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_searchField"));
                         QVERIFY(searchField);
-                        searchField->setProperty("text", QStringLiteral("sensors"));
+                        searchField->setProperty("text", QStringLiteral("geofence"));
                         QTRY_VERIFY(!summaryDivider->isVisible());
                         QTRY_VERIFY(!componentsDivider->isVisible());
+                        QTRY_VERIFY(!otherHeading->isVisible());
+                        QVERIFY(matchingHeading->isVisible());
 
                         searchField->setProperty("text", QString());
                         QTRY_VERIFY(summaryDivider->isVisible());
                         QTRY_VERIFY(componentsDivider->isVisible());
+                        QTRY_VERIFY(otherHeading->isVisible());
                     });
 }
 

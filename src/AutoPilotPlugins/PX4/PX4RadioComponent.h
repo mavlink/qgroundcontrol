@@ -15,6 +15,7 @@ public:
     // Virtuals from VehicleComponent
     virtual QString name(void) const;
     virtual QString description(void) const;
+    virtual QString section() const { return controlSection(); }
     virtual QString iconResource(void) const;
     virtual bool requiresSetup(void) const;
 

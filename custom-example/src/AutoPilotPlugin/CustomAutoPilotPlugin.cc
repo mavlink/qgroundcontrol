@@ -43,14 +43,6 @@ const QVariantList& CustomAutoPilotPlugin::vehicleComponents()
         _sensorsComponent->setupTriggerSignals();
         _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_sensorsComponent)));
 
-        _radioComponent = new PX4RadioComponent(_vehicle, this);
-        _radioComponent->setupTriggerSignals();
-        _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_radioComponent)));
-
-        _flightModesComponent = new FlightModesComponent(_vehicle, this);
-        _flightModesComponent->setupTriggerSignals();
-        _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_flightModesComponent)));
-
         if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "BAT1_SOURCE")) {
             _batteryComponent = new PX4BatteryComponent(_vehicle, this);
             _batteryComponent->setupTriggerSignals();
@@ -64,6 +56,14 @@ const QVariantList& CustomAutoPilotPlugin::vehicleComponents()
         _motorComponent = new MotorComponent(_vehicle, this);
         _motorComponent->setupTriggerSignals();
         _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_motorComponent)));
+
+        _radioComponent = new PX4RadioComponent(_vehicle, this);
+        _radioComponent->setupTriggerSignals();
+        _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_radioComponent)));
+
+        _flightModesComponent = new FlightModesComponent(_vehicle, this);
+        _flightModesComponent->setupTriggerSignals();
+        _components.append(QVariant::fromValue(reinterpret_cast<VehicleComponent*>(_flightModesComponent)));
     }
 
     _returnLandComponent = new PX4ReturnLandComponent(_vehicle, this);

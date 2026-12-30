@@ -1,5 +1,6 @@
 #include "VehicleConfigUITestBase.h"
 
+#include <algorithm>
 #include <functional>
 
 #include <QtCore/QLocale>
@@ -120,10 +121,17 @@ void VehicleConfigUITestBase::clickThroughAllComponents(Vehicle* vehicle, const 
     const QVariantList components = vehicle->autopilotPlugin()->vehicleComponents();
     QVERIFY2(!components.isEmpty(), qPrintable(QStringLiteral("%1No vehicle components found").arg(prefix)));
 
+    QStringList sections;
     for (const QVariant& compVariant : components) {
         auto* comp = compVariant.value<VehicleComponent*>();
         if (!comp) {
             continue;
+        }
+
+        const QString section = comp->section();
+        if (sections.isEmpty() || (sections.last() != section)) {
+            QVERIFY2(!sections.contains(section), qPrintable(QStringLiteral("%1%2 is apart from the rest of section %3").arg(prefix, comp->name(), section)));
+            sections.append(section);
         }
 
         // Match the objectName set in VehicleConfigView.qml:
@@ -138,6 +146,12 @@ void VehicleConfigUITestBase::clickThroughAllComponents(Vehicle* vehicle, const 
 
         QQuickItem* btn = findVisibleItem(_rootItem, buttonName);
         QVERIFY2(btn, qPrintable(QStringLiteral("%1Sidebar button %2 not visible").arg(prefix, buttonName)));
+        // The headings keep the language the sidebar was created in, so look one up by position rather than by name
+        const QList<QQuickItem*> sectionItems = btn->parentItem()->childItems();
+        const bool headingVisible = std::any_of(sectionItems.cbegin(), sectionItems.cend(), [](const QQuickItem* item) {
+            return item->isVisible() && item->objectName().startsWith(QStringLiteral("vehicleConfig_section_"));
+        });
+        QVERIFY2(headingVisible, qPrintable(QStringLiteral("%1No section heading above %2").arg(prefix, buttonName)));
 
         QVERIFY_NO_FAILURE(clickSidebarButton(buttonName));
 
