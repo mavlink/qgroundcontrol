@@ -118,6 +118,7 @@ The timeouts and sanitizer behavior are described in [test/README.md](../test/RE
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `QGC_TEST_TIMEOUT_UNIT`, `_INTEGRATION`, `_SLOW`, `_DEFAULT` | 60, 120, 180, 90 | CTest timeouts in seconds; sanitizer, coverage and MSVC Debug builds raise them |
+| `QGC_TEST_BATCH_SIZE` | 1 | Maximum lightweight unit suites per process. The local `default` preset sets 6. See [Running Tests](../test/README.md#running-tests). |
 | `QGC_TEST_PARALLEL_LEVEL` | 2 × logical cores | CTest slots of the `check*` targets |
 | `QGC_TEST_FLAKY_REPEAT` | 3 | `check-flaky` repeat count |
 | `QGC_TEST_ONSCREEN` | `OFF` | Run tests on the native display instead of offscreen |

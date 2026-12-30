@@ -1,16 +1,18 @@
 # Unit Tests
 
-_QGroundControl_ (QGC) contains a set of unit and integration tests that must pass before a pull request will be accepted. The addition of new complex subsystems to QGC should include a corresponding new unit test to test it.
+Run the unit and integration tests before submitting a pull request. Cover new functionality by extending the nearest existing suite or adding one under `test/`.
 
-Tests are compiled into the _QGroundControl_ executable when the `QGC_BUILD_TESTING` CMake option is on, which is the default for Debug builds (including `just configure` and the `*-debug` presets).
-Each test is registered with CTest, which runs it in a separate _QGroundControl_ process.
+Desktop Debug builds enable `QGC_BUILD_TESTING` by default and compile the application test suites into _QGroundControl_.
+The local `default` preset groups up to six lightweight unit suites in one process.
+CTest runs the whole batch when a name filter matches any member. Run the executable directly to isolate a suite.
 
 ## Running Tests
 
-After a Debug build, from the repository root:
+Run these commands from the repository root after a Debug build. The executable path shown is for Linux.
 
 ```sh
 just test                                                     # Unit and Integration tests, excluding Flaky and Network (like CI)
+just test Unit                                                # Unit tests with the same exclusions
 ctest --test-dir build -R ParameterManagerTest                # Tests whose name matches a regex
 ./build/Debug/QGroundControl --unittest:ParameterManagerTest  # Run one test directly, handy when debugging
 ```

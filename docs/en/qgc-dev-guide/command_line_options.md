@@ -55,16 +55,14 @@ These options are only available in builds with unit tests (`QGC_BUILD_TESTING`,
 
 | Option                         | Description                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `--unittest:name`              | Runs the specified unit test. Leave off `:name` to run all tests.                                |
+| `--unittest:name`              | Runs the named suite. A bare `--unittest` runs all suites except those marked standalone.        |
 | `--unittest-stress:count`      | Repeats unit tests `count` times (`count > 0`). Combine with `--unittest:name` to select a test. |
-| `--unittest-output:file`       | Writes the results to `file` in JUnit XML format.                                                |
+| `--unittest-output:file`       | Writes JUnit XML per suite, adding the suite name and any shard number before `.xml`.            |
 | `--unittest-shard:index/count` | Runs every `count`-th test function of a single test, starting at `index` (1-based).             |
-| `--label:labels`               | Selects tests by comma separated labels, for example `--label:Unit,Vehicle`.                     |
+| `--label:labels`               | Matches any listed label with `--list-tests` or bare `--unittest`, e.g. `--label:Unit,Vehicle`.  |
 | `--list-tests`                 | Lists the registered tests (combine with `--label` to filter) and exits.                         |
 | `--onscreen`                   | Shows test windows on screen instead of running offscreen.                                       |
 
-Notes:
-
-- For example, `--unittest:ParameterManagerTest --unittest-stress:20` runs `ParameterManagerTest` 20 times.
+- `--unittest:ParameterManagerTest --unittest-stress:20` runs the suite up to 20 times, stopping on failure.
 - `--unittest:name::function` runs one test function, and `--unittest:name::function:row` one of its data rows.
-- When running unit tests, _QGroundControl_ runs under the control of the unit test (it does not start normally).
+- `--unittest:ScheduledTaskTest --unittest-output:results.xml` writes `results-ScheduledTaskTest.xml`.

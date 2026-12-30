@@ -586,49 +586,12 @@ withdrawn with a warning and the parser finds the frames' ends itself, as it doe
 
 ### Automated tests
 
-Tests mirror the source paths under `test/VideoManager` ([the video module's README](../README.md#tests)); code in a
-`common` folder is tested from its parent's folder, and shared support (`GStreamerTestBase`, `GStreamerTestHelpers`,
-`VideoTestHelpers.h`) sits in the nearest common parent. A GPU path's tests are in a class built only where the path is
-compiled, so a skip tells of the host, not the build.
-
-Each class has a line here (the header comment says more); `windows.yml`'s test regex must match every name.
-
-| Test | Label | Covers |
-| --- | --- | --- |
-| `GStreamerEnvironmentTest` | Unit | `prepareEnvironment()` and the bundled runtime's private plugin registry. |
-| `GStreamerInitTest` | Unit | Init policy: log routing, missing elements, decoder ranks, the self-test's plugin verdicts. |
-| `GStreamerTest` | Unit | The `GStreamer` facade and `VideoBackend` without a running pipeline. |
-| `GstQgcSinkTest` | Unit | `qgcqvideosink`, the sink bin and the sink's parts, without a pipeline. |
-| `GstQgcSinkControllerTest` | Unit | `QGCQVideoSinkController` binding the sink to a `QVideoSink`. |
-| `GstQgcVideoFormatsTest` | Unit | The sink's format tables. |
-| `GstSourceFactoryTest` | Unit | The source bin built for each URI, without a stream. |
-| `RtpPacketCounterTest` | Unit | `RtpPacketCounter` on hand-given packets. |
-| `GstHwBuffersTest` | Unit | What the `HwBuffers` paths share, without a pipeline or GPU. |
-| `GstHwFrameTexturesTest` | Unit | Textures handed to Qt through native handles, on the Null QRhi. Built with any GPU path. |
-| `GstHwBuffersDmaBufTest` | Unit | The DMABuf path without a pipeline or GPU. |
-| `GstQgcSinkHarnessTest` | Unit | The sink bin under GstHarness. |
-| `GstSourceFactoryHarnessTest` | Unit | The parameter-set gate under GstHarness. |
-| `GstVideoReceiverComponentsTest` | Unit | The receiver's components without a running pipeline. |
-| `GstAudioBranchTest` | Integration | `AudioBranch` in a running pipeline, fed by hand. |
-| `GstQgcSinkPipelineTest` | Integration | `videotestsrc` pipelines into the sink bin. |
-| `GstSourceFactoryStreamTest` | Integration | Source bins receiving real loopback streams. |
-| `GstRecordingSinkTest` | Integration | The recording file sink; each file is played back. |
-| `GStreamerHelpersTest` | Integration | Pipeline helpers and `TeeBranchHead`. |
-| `GstSelfTestPipelineTest` | Integration | The [boot self-test](#boot-self-test). |
-| `GstHwBuffersGlTest` | Integration, GPU | GLMemory and glupload pipelines into the sink. |
-| `GstHwBuffersDmaBufPipelineTest` | Integration, GPU | The DMABuf path fed by pipelines. |
-| `GstHwBuffersD3DTest` | Integration, GPU | Direct3D 11 and 12 paths (Windows). |
-| `GstHwBuffersIOSurfaceTest` | Integration, GPU | The IOSurface path fed by VideoToolbox (macOS). |
-| `GstHwBuffersGlReadbackTest` | Integration, GPU | GPU frames imported into a GL QRhi and read back (Linux, xcb with `xcb_egl`). |
-| `GstHwBuffersRhiCaptureTest` | Integration | `QGCRhiCapture` across scene graph re-initialisation (Linux with a GPU path). |
-| `GstHwBuffersVulkanReadbackTest` | Integration, GPU | DMABuf frames imported into a Vulkan QRhi (xcb). |
-| `GstVideoReceiverPipelineTest` | Integration | `GstVideoReceiver` end to end: states, display, restarts, decoders, screenshots. |
-| `GstVideoReceiverReconnectTest` | Integration | Giving up on or reconnecting to a failing stream; stuck-worker reports. |
-| `GstVideoReceiverRecordingTest` | Integration | Recordings stay playable across errors, reconnects, slow storage and teardown. |
-| `GstVideoReceiverStatsTest` | Integration | Stream statistics from real H.264 and H.265 streams. |
+[GStreamer test registrations](../../../test/VideoManager/GStreamer/CMakeLists.txt) list the suites, labels, shards and
+build requirements. Tests [mirror the source tree](../README.md#tests), with tests of a `common` folder in its parent.
+Each GPU path's tests build only when the path does. Use `-LE GPU` to skip GPU tests.
 
 ```bash
-ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure  # -LE GPU skips GPU classes
+ctest --test-dir build -R '^(GStreamer|Gst|RtpPacketCounter)[A-Za-z0-9]*Test(\.[0-9]+)?$' --output-on-failure
 ```
 
 - Builds with `QGC_ENABLE_GST_VIDEOSTREAMING=OFF` have none of these classes. `GStreamerTestBase` classes fail when
