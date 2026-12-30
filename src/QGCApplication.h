@@ -68,6 +68,7 @@ public:
     /// Perform initialize which is common to both normal application running and unit tests.
     void init();
     void shutdown();
+    void registerImageProviders(QQmlApplicationEngine& engine) const;
 
     /// Although public, these methods are internal and should only be called by UnitTest code
     QQmlApplicationEngine* qmlAppEngine() const { return _qmlAppEngine; }

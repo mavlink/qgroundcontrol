@@ -7,10 +7,10 @@
 #include <QtCore/QVersionNumber>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "FirmwareFlightMode.h"
 #include "FollowMe.h"
 #include "MAVLinkEnums.h"
 #include "QGCMAVLinkTypes.h"
-#include "VehicleTypes.h"
 
 class Vehicle;
 
@@ -24,39 +24,6 @@ class VehicleReadiness;
 class LinkInterface;
 class FactGroup;
 class ParameterMetaData;
-
-struct FirmwareFlightMode
-{
-    FirmwareFlightMode(const QString& mName, uint32_t cMode, bool cbs = false, bool adv = false)
-        : mode_name(mName)
-        , custom_mode(cMode)
-        , canBeSet(cbs)
-        , advanced(adv)
-    {}
-
-    FirmwareFlightMode(const QString& mName, uint8_t sMode, uint32_t cMode, bool cbs = false, bool adv = false, bool fWing = false, bool mRotor = true)
-        : mode_name(mName)
-        , standard_mode(sMode)
-        , custom_mode(cMode)
-        , canBeSet(cbs)
-        , advanced(adv)
-        , fixedWing(fWing)
-        , multiRotor(mRotor)
-    {}
-
-    QString mode_name = "Unknown";
-    uint8_t standard_mode = 0;
-    uint32_t custom_mode = UINT32_MAX;
-    bool canBeSet = false;
-    bool advanced = false;
-    bool fixedWing = false;
-    bool multiRotor = true;
-};
-
-/*===========================================================================*/
-
-typedef QList<FirmwareFlightMode> FlightModeList;
-typedef QMap<uint32_t, QString> FlightModeCustomModeMap;
 
 /// \brief The FirmwarePlugin class represents the methods and objects which are specific to a certain Firmware flight stack.
 ///
@@ -330,7 +297,7 @@ public:
     /// Returns the highest minor version number that has remap entries for the specified major version.
     /// The remap logic iterates backwards from this version down to the vehicle's actual minor version.
     /// Return VehicleTypes::versionNotSetValue if remapping is not supported for the given major version.
-    virtual int remapParamNameHigestMinorVersionNumber(int /*majorVersionNumber*/) const { return VehicleTypes::versionNotSetValue; }
+    virtual int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const;
 
     /// Return the resource file which contains the set of params loaded for offline editing.
     virtual QString offlineEditingParamFile(Vehicle* /*vehicle*/) const { return QString(); }
@@ -418,8 +385,12 @@ public:
     /// Creates Autotune object.
     virtual Autotune* createAutotune(Vehicle* vehicle) const;
 
-    /// Creates the vehicle's guided action readiness. The base readiness does not know which flight modes the guided
-    /// actions use, so firmware with takeoff or mission modes returns a subclass that declares them.
+    using GuidedAction = GuidedActionFlightModes::Action;
+
+    /// Return the modes used by the firmware's takeoff and mission commands.
+    virtual GuidedActionFlightModes guidedActionFlightModes(const Vehicle& /*vehicle*/, GuidedAction /*action*/) const { return {}; }
+
+    /// Firmware with additional readiness rules can supply a subclass.
     virtual VehicleReadiness* createVehicleReadiness(Vehicle* vehicle) const;
 
     /// Update Available flight modes received from vehicle

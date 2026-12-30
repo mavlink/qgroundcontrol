@@ -10,7 +10,6 @@
 #include "APMAutoPilotPlugin.h"
 #include "APMMavlinkStreamRateSettings.h"
 #include "APMParameterMetaData.h"
-#include "APMVehicleReadiness.h"
 #include "AppMessages.h"
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduPlaneFirmwarePlugin.h"
@@ -1057,9 +1056,21 @@ void APMFirmwarePlugin::startTakeoff(Vehicle* vehicle) const
     }
 }
 
-VehicleReadiness* APMFirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) const
+GuidedActionFlightModes APMFirmwarePlugin::guidedActionFlightModes(const Vehicle& vehicle, GuidedAction action) const
 {
-    return new APMVehicleReadiness(vehicle);
+    switch (action) {
+    case GuidedAction::Takeoff: {
+        // guidedModeTakeoff arms in Guided. startTakeoff arms in Takeoff mode.
+        const QString mode = isCapable(&vehicle, GuidedTakeoffCapability) ? guidedFlightMode() : takeOffFlightMode();
+        return {.armFlightMode = mode, .targetFlightMode = mode};
+    }
+    case GuidedAction::StartMission: {
+        // On a copter MAV_CMD_MISSION_START switches to Auto after arming in Guided.
+        const QString mission = missionFlightMode();
+        return {.armFlightMode = (vehicle.fixedWing() || vehicle.vtol()) ? mission : guidedFlightMode(), .targetFlightMode = mission};
+    }
+    }
+    return {};
 }
 
 void APMFirmwarePlugin::startMission(Vehicle* vehicle) const

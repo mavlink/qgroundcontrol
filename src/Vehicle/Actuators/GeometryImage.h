@@ -1,12 +1,11 @@
 #pragma once
 
-#include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtGui/QColor>
 #include <QtGui/QPainter>
 #include <QtQuick/QQuickImageProvider>
 
 #include "Common.h"
-#include "QGCPalette.h"
 
 namespace GeometryImage {
 
@@ -33,6 +32,12 @@ public:
     /// Belongs to the QML engine it is added to, and is created again after that engine is gone
     static VehicleGeometryImageProvider* instance();
 
+    void setPalette(const QColor& textColor, bool lightTheme)
+    {
+        _textColor = textColor;
+        _lightTheme = lightTheme;
+    }
+
     int getHighlightedMotorIndexAtPos(const QSizeF& displaySize, const QPointF& position);
 
     QList<ActuatorGeometry>& actuators() { return _actuators; }
@@ -47,7 +52,8 @@ private:
 
     QSize _imageSize;                                ///< size of the image requested, used to scale click positions
     QList<ImagePosition> _actuatorImagePositions{};  ///< highlighted actuators image positions
-    QGCPalette _palette;
+    QColor _textColor = Qt::white;
+    bool _lightTheme = false;
 };
 
 }  // namespace GeometryImage

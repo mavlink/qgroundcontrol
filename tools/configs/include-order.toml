@@ -58,11 +58,6 @@ folders = [
 "Comms/LinkManager.cc" = ["Vehicle/MAVLinkSigningKeys.h", "Vehicle/MultiVehicleManager.h"]
 "Comms/LogReplayLink.cc" = ["Vehicle/MultiVehicleManager.h"]
 "Comms/MAVLinkProtocol.cc" = ["Vehicle/MultiVehicleManager.h"]
-"Comms/MockLink/MockLink.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"Comms/MockLink/MockLink.h" = [
-    "FirmwarePlugin/Betaflight/BetaflightCustomMode.h",
-    "FirmwarePlugin/PX4/px4_custom_mode.h",
-]
 "Comms/MockLink/MockLinkCamera.cc" = ["MissionManager/MissionCommandTree.h"]
 "Comms/MockLink/MockLinkGimbal.cc" = ["MissionManager/MissionCommandTree.h"]
 "Comms/MockLink/MockVideoStreamServer.cc" = ["VideoManager/GStreamer/Runtime/GstScoped.h"]
@@ -83,7 +78,6 @@ folders = [
     "Vehicle/Vehicle.h",
     "Vehicle/VehicleLinkManager.h",
 ]
-"Vehicle/Actuators/GeometryImage.h" = ["QmlControls/QGCPalette.h"]
 "Vehicle/ComponentInformation/CompInfoParam.cc" = [
     "FirmwarePlugin/FirmwarePlugin.h",
     "FirmwarePlugin/ParameterMetaData.h",
@@ -99,7 +93,6 @@ folders = [
 "Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "MissionManager/MissionCommandTree.h"]
 "Vehicle/Parameters/FactPanelController.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h"]
 "Vehicle/Parameters/ParameterManager.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/StandardModes.h" = ["FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/StateMachine/SendMavlinkCommandState.cc" = ["MissionManager/MissionCommandTree.h"]
 "Vehicle/Vehicle.cc" = [
     "AutoPilotPlugins/AutoPilotPlugin.h",

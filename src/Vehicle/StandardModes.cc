@@ -113,7 +113,6 @@ void StandardModes::gotMessage(MAV_RESULT result, VehicleTypes::RequestMessageRe
                 _lastSeq = _requestSeq;
             }
             ensureUniqueModeNames();
-            _vehicle->firmwarePlugin()->updateAvailableFlightModes(_modeList);
             emit modesUpdated();
             emit requestCompleted();
         } else {

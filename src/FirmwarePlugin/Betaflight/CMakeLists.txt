@@ -9,7 +9,6 @@ endif()
 
 qgc_add_module(
     SOURCES
-        BetaflightCustomMode.h
         BetaflightFirmwarePlugin.cc
         BetaflightFirmwarePlugin.h
         BetaflightParameterMetaData.cc

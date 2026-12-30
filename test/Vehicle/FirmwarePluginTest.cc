@@ -90,6 +90,48 @@ void FirmwarePluginTest::_minimumSupportedVersionWarning()
     }
 }
 
+void FirmwarePluginTest::_guidedActionFlightModes_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<MAV_TYPE>("vehicleType");
+    QTest::addColumn<bool>("guidedTakeoff");
+    QTest::addColumn<bool>("armMissionInGuided");
+
+    QTest::newRow("px4") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << false << false;
+    QTest::newRow("copter") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << true << true;
+    QTest::newRow("plane") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_FIXED_WING << false << false;
+    QTest::newRow("vtol") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_VTOL_TILTROTOR << true << false;
+}
+
+void FirmwarePluginTest::_guidedActionFlightModes()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(MAV_TYPE, vehicleType);
+    QFETCH(bool, guidedTakeoff);
+    QFETCH(bool, armMissionInGuided);
+
+    if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    Vehicle vehicle(autopilot, vehicleType);
+    const FirmwarePlugin* const plugin = vehicle.firmwarePlugin();
+    const auto* const apm = qobject_cast<const APMFirmwarePlugin*>(plugin);
+    QVERIFY(!guidedTakeoff || apm);
+    QVERIFY(!armMissionInGuided || apm);
+    const QString takeoffMode = guidedTakeoff ? apm->guidedFlightMode() : plugin->takeOffFlightMode();
+    const QString missionMode = plugin->missionFlightMode();
+    QVERIFY(!takeoffMode.isEmpty());
+    QVERIFY(!missionMode.isEmpty());
+
+    const auto takeoff = plugin->guidedActionFlightModes(vehicle, FirmwarePlugin::GuidedAction::Takeoff);
+    QCOMPARE(takeoff.armFlightMode, takeoffMode);
+    QCOMPARE(takeoff.targetFlightMode, takeoffMode);
+    const auto mission = plugin->guidedActionFlightModes(vehicle, FirmwarePlugin::GuidedAction::StartMission);
+    QCOMPARE(mission.armFlightMode, armMissionInGuided ? apm->guidedFlightMode() : missionMode);
+    QCOMPARE(mission.targetFlightMode, missionMode);
+}
+
 void FirmwarePluginTest::_arduSubHasNoRtlFlightMode()
 {
     QVERIFY(ArduSubFirmwarePlugin().rtlFlightMode().isEmpty());

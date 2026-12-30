@@ -250,7 +250,7 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     const float frameWidth{6.f};
     const float rotorFontSize{rotorDiameter * 0.4f};
     const QColor rotorHighlightColor{frameArrowColor};
-    const QColor fontColor{_palette.textPrimary()};
+    const QColor fontColor = _textColor;
 
     auto iterateMotors = [scale, offsetX, offsetY](const QList<ActuatorGeometry>& actuatorsList, std::function<void(const ActuatorGeometry&, QPointF)> draw) {
         for (const auto& actuator : actuatorsList) {
@@ -296,7 +296,7 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
             arrowColor = counterClockWiseColor;
         }
         arrowColor.setAlpha(255);
-        if (_palette.globalTheme() == QGCPalette::Light) {
+        if (_lightTheme) {
             arrowColor = arrowColor.darker(200);
         } else {
             arrowColor = arrowColor.lighter(130);

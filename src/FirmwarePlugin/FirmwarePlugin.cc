@@ -30,6 +30,7 @@
 #include "VehicleComponent.h"
 #include "VehicleLinkManager.h"
 #include "VehicleReadiness.h"
+#include "VehicleTypes.h"
 
 QGC_LOGGING_CATEGORY(FirmwarePluginLog, "FirmwarePlugin.FirmwarePlugin")
 
@@ -215,6 +216,11 @@ void FirmwarePlugin::startTakeoff(Vehicle*) const
 void FirmwarePlugin::startMission(Vehicle*) const
 {
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+}
+
+int FirmwarePlugin::remapParamNameHigestMinorVersionNumber(int /*majorVersionNumber*/) const
+{
+    return VehicleTypes::versionNotSetValue;
 }
 
 const FirmwarePlugin::remapParamNameMajorVersionMap_t& FirmwarePlugin::paramNameRemapMajorVersionMap(void) const

@@ -8,7 +8,6 @@
 #include "MAVLinkLib.h"
 #include "PX4AutoPilotPlugin.h"
 #include "PX4ParameterMetaData.h"
-#include "PX4VehicleReadiness.h"
 #include "ParameterManager.h"
 #include "ParameterMetaData.h"
 #include "PlanViewSettings.h"
@@ -652,9 +651,11 @@ QString PX4FirmwarePlugin::stabilizedFlightMode() const
     return _modeEnumToString.value(PX4CustomMode::STABILIZED);
 }
 
-VehicleReadiness* PX4FirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) const
+GuidedActionFlightModes PX4FirmwarePlugin::guidedActionFlightModes(const Vehicle& /*vehicle*/, GuidedAction action) const
 {
-    return new PX4VehicleReadiness(vehicle);
+    // PX4 switches into the target mode before arming.
+    const QString mode = action == GuidedAction::Takeoff ? takeOffFlightMode() : missionFlightMode();
+    return {.armFlightMode = mode, .targetFlightMode = mode};
 }
 
 bool PX4FirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const

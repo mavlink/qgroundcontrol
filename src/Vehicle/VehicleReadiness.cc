@@ -165,6 +165,11 @@ VehicleReadiness::Inputs VehicleReadiness::_gatherInputs() const
     return inputs;
 }
 
+VehicleReadiness::ActionFlightModes VehicleReadiness::_actionFlightModes(GuidedAction action) const
+{
+    return _vehicle->firmwarePlugin()->guidedActionFlightModes(*_vehicle, action);
+}
+
 VehicleReadiness::ActionModeGroups VehicleReadiness::_actionModeGroups(GuidedAction action) const
 {
     const ActionFlightModes flightModes = _actionFlightModes(action);

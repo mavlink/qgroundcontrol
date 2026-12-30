@@ -16,8 +16,8 @@
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 
+#include "BetaflightCustomMode.h"
 #include "FactMetaData.h"
-#include "FirmwarePlugin.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkParamType.h"
@@ -31,6 +31,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
 #include "SecureMemory.h"
+#include "px4_custom_mode.h"
 
 QGC_LOGGING_CATEGORY(MockLinkLog, "Comms.MockLink.MockLink")
 QGC_LOGGING_CATEGORY(MockLinkVerboseLog, "Comms.MockLink.MockLink:verbose")
@@ -314,6 +315,7 @@ MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     , _mockLinkPX4Calibration(new MockLinkPX4Calibration(this))
     , _mockLinkFTP(new MockLinkFTP(_vehicleSystemId, _vehicleComponentId, this))
     , _requestedVideoStreamType(_mockConfig->videoStreamTypeEnum())
+    , _mavCustomMode(PX4CustomMode::MANUAL)
 {
     qCDebug(MockLinkLog) << this;
 
@@ -2528,10 +2530,10 @@ void MockLink::_handleCommandLong(const mavlink_message_t& msg)
         emit rebootShutdownCommandReceived(request.param1, request.param2, request.param3, request.param4);
         const bool romBootloader = static_cast<int>(request.param1) == REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER;
         // clang-format off
-        const bool romBootloaderLegacy = (request.param1 == VehicleTypes::kApmLegacyRomBootloaderParam1) &&
-                                         (request.param2 == VehicleTypes::kApmLegacyRomBootloaderParam2) &&
-                                         (request.param3 == VehicleTypes::kApmLegacyRomBootloaderParam3) &&
-                                         (request.param4 == VehicleTypes::kApmLegacyRomBootloaderParam4);
+        const bool romBootloaderLegacy = (request.param1 == QGCMAVLinkTypes::kApmLegacyRomBootloaderParam1) &&
+                                         (request.param2 == QGCMAVLinkTypes::kApmLegacyRomBootloaderParam2) &&
+                                         (request.param3 == QGCMAVLinkTypes::kApmLegacyRomBootloaderParam3) &&
+                                         (request.param4 == QGCMAVLinkTypes::kApmLegacyRomBootloaderParam4);
         // clang-format on
         if (romBootloader || romBootloaderLegacy) {
             const std::optional<MAV_RESULT> result = romBootloader ? _rebootToRomBootloaderResult : _rebootToRomBootloaderLegacyResult;

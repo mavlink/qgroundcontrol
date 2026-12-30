@@ -392,6 +392,19 @@ bool QGCApplication::_initVideo()
     return initSucceeded;
 }
 
+void QGCApplication::registerImageProviders(QQmlApplicationEngine& engine) const
+{
+    engine.addImageProvider(_qgcImageProviderId, new QGCImageProvider());
+    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+
+    auto* const geometry = GeometryImage::VehicleGeometryImageProvider::instance();
+    auto* const palette = new QGCPalette(geometry);
+    const auto updateColors = [geometry, palette]() { geometry->setPalette(palette->textPrimary(), QGCPalette::globalTheme() == QGCPalette::Light); };
+    updateColors();
+    (void) connect(palette, &QGCPalette::paletteChanged, geometry, updateColors);
+    engine.addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), geometry);
+}
+
 bool QGCApplication::_initQmlRootWindow()
 {
     QQuickStyle::setStyle("Basic");
@@ -404,9 +417,7 @@ bool QGCApplication::_initQmlRootWindow()
 
     // Must register before createRootWindow — root QML references QGCColoredImage which resolves image://coloredsvg/...
     // at load time.
-    _qmlAppEngine->addImageProvider(_qgcImageProviderId, new QGCImageProvider());
-    _qmlAppEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    _qmlAppEngine->addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), GeometryImage::VehicleGeometryImageProvider::instance());
+    registerImageProviders(*_qmlAppEngine);
 
     // RHI graphics config / forced device must be applied before the root window's scene graph initializes. Android
     // exposes the window synchronously when the root QML shows it, so configure it as soon as its surface exists.

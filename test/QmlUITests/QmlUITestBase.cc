@@ -21,10 +21,8 @@
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
-#include "ColoredSvgImageProvider.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
-#include "GeometryImage.h"
 #include "MAVLinkProtocol.h"
 #include "MapPositionTracker.h"
 #include "MockLink.h"
@@ -33,7 +31,6 @@
 #include "QGCApplication.h"
 #include "QGCCorePlugin.h"
 #include "QGCFileDialogController.h"
-#include "QGCImageProvider.h"
 #include "QGroundControlQmlGlobal.h"
 #include "SettingsManager.h"
 #include "TestEnvironment.h"
@@ -172,9 +169,7 @@ void QmlUITestBase::_createUIEngine()
         _engine->addUrlInterceptor(_qmlUrlInterceptor.get());
     }
 
-    _engine->addImageProvider(QStringLiteral("QGCImages"), new QGCImageProvider());
-    _engine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    _engine->addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), GeometryImage::VehicleGeometryImageProvider::instance());
+    qgcApp()->registerImageProviders(*_engine);
 }
 
 void QmlUITestBase::stopUI()

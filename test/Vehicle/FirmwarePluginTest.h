@@ -11,6 +11,8 @@ private slots:
     void _stableFirmwareNotifiedOncePerVersion();
     void _minimumSupportedVersionWarning_data();
     void _minimumSupportedVersionWarning();
+    void _guidedActionFlightModes_data();
+    void _guidedActionFlightModes();
     void _arduSubHasNoRtlFlightMode();
     void _apmSplineWaypointOnlyForMultiRotor_data();
     void _apmSplineWaypointOnlyForMultiRotor();

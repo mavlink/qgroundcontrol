@@ -17,11 +17,14 @@ target_sources(
     PUBLIC
         FILE_SET HEADERS
         FILES
+            BetaflightCustomMode.h
+            FirmwareFlightMode.h
             ImageProtocolManager.h
             MAVLinkFTP.h
             MAVLinkLib.h
             MAVLinkMessageInfo.h
             MAVLinkMessageType.h
+            px4_custom_mode.h
             QGCMAVLink.h
             QGCMAVLinkTypes.h
             StatusTextHandler.h

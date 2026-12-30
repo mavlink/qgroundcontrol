@@ -7,7 +7,6 @@
 #include <QtTest/QSignalSpy>
 
 #include "APMFirmwarePlugin.h"
-#include "APMVehicleReadiness.h"
 #include "AppSettings.h"
 #include "Fact.h"
 #include "FirmwarePlugin.h"
@@ -16,7 +15,6 @@
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
-#include "PX4VehicleReadiness.h"
 #include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "StubJoystick.h"
@@ -404,7 +402,6 @@ void VehicleReadinessPX4Test::_testHealthReportReadiness()
     QVERIFY(readiness);
 
     // MockLink sends no health reports, so once connected readiness falls back to sensor health
-    QVERIFY(qobject_cast<PX4VehicleReadiness*>(readiness));
     QVERIFY(readiness->canArm());
 
     FirmwarePlugin* const firmwarePlugin = vehicle->firmwarePlugin();
@@ -459,7 +456,6 @@ void VehicleReadinessAPMTest::_testPrearmCheckReadiness()
     VehicleReadiness* const readiness = vehicle->readiness();
     QVERIFY(readiness);
 
-    QVERIFY(qobject_cast<APMVehicleReadiness*>(readiness));
     QVERIFY(!vehicle->readyToFlyAvailable());
     QVERIFY(readiness->canArm());
 

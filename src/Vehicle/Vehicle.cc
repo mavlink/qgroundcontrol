@@ -239,6 +239,12 @@ void Vehicle::_commonInit(LinkInterface* link)
     connect(_missionManager, &MissionManager::newMissionItemsAvailable, _trajectoryPoints, &TrajectoryPoints::clear);
 
     _standardModes = new StandardModes(this, this);
+    connect(_standardModes, &StandardModes::modesUpdated, this, [this]() {
+        _firmwarePlugin->updateAvailableFlightModes(_standardModes->modeList());
+        emit flightModesChanged();
+        // A heartbeat may have arrived before the mode names were available.
+        emit flightModeChanged(flightMode());
+    });
     _componentInformationManager = new ComponentInformationManager(this, this);
     _initialConnectStateMachine = new InitialConnectStateMachine(this, this);
     _ftpManager = new FTPManager(this);
@@ -259,11 +265,6 @@ void Vehicle::_commonInit(LinkInterface* link)
     if (link) {
         _vehicleLinkManager->_addLink(link);
     }
-
-    connect(_standardModes, &StandardModes::modesUpdated, this, &Vehicle::flightModesChanged);
-    // Re-emit flightModeChanged after available modes mapping updates so UI refreshes
-    // the human-readable mode name even if HEARTBEAT arrived earlier.
-    connect(_standardModes, &StandardModes::modesUpdated, this, [this]() { emit flightModeChanged(flightMode()); });
 
     _parameterManager = new ParameterManager(this);
     connect(_parameterManager, &ParameterManager::parametersReadyChanged, this, &Vehicle::_parametersReady);
@@ -2334,8 +2335,8 @@ void Vehicle::_rebootToRomBootloaderResultHandler(void* resultHandlerData, int c
         Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
         handlerInfo.resultHandler = _rebootToRomBootloaderFinalResultHandler;
         handlerInfo.resultHandlerData = vehicle;
-        vehicle->sendMavCommandWithHandler(&handlerInfo, vehicle->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, kApmLegacyRomBootloaderParam1,
-                                           kApmLegacyRomBootloaderParam2, kApmLegacyRomBootloaderParam3, kApmLegacyRomBootloaderParam4);
+        vehicle->sendMavCommandWithHandler(&handlerInfo, vehicle->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, QGCMAVLink::kApmLegacyRomBootloaderParam1,
+                                           QGCMAVLink::kApmLegacyRomBootloaderParam2, QGCMAVLink::kApmLegacyRomBootloaderParam3, QGCMAVLink::kApmLegacyRomBootloaderParam4);
         return;
     }
 
