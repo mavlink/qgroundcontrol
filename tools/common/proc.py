@@ -306,6 +306,9 @@ def run_tee(
     # Earlier prints must not land after the command's own output.
     sys.stdout.flush()
     bash = shutil.which("bash") if bash_pipeline else None
+    # Windows' System32 bash.exe is the WSL launcher. It cannot run this native pipeline.
+    if bash and sys.platform == "win32" and Path(bash).parent.name.lower() == "system32":
+        bash = None
     if bash:
         if sys.platform == "win32":
             command[0] = command[0].replace("\\", "/")

@@ -68,8 +68,10 @@ class TestSetupGstreamerEnv:
         assert os.environ["GST_PLUGIN_SYSTEM_PATH"] == str(plugin_dir)
         assert os.environ["GST_PLUGIN_SYSTEM_PATH_1_0"] == str(plugin_dir)
 
-    @pytest.mark.parametrize(("system", "staged"), [("Windows", True), ("Darwin", False)])
-    def test_windows_loads_only_shipped_plugins(self, tmp_path, monkeypatch, system, staged):
+    @pytest.mark.parametrize(
+        ("system", "relative"), [("Windows", True), ("Windows", False), ("Darwin", False)]
+    )
+    def test_windows_loads_only_shipped_plugins(self, tmp_path, monkeypatch, system, relative):
         """On Windows the boot test loads only the plugins the package ships, not the whole SDK."""
         gst_root = tmp_path / "gstreamer"
         plugin_dir = gst_root / "lib" / "gstreamer-1.0"
@@ -92,12 +94,13 @@ class TestSetupGstreamerEnv:
         ):
             monkeypatch.delenv(var, raising=False)
 
-        _setup_gstreamer_env(tmp_path)
+        monkeypatch.chdir(tmp_path.parent)
+        _setup_gstreamer_env(Path(tmp_path.name) if relative else tmp_path)
 
-        expected = stage if staged else plugin_dir
+        expected = stage if system == "Windows" else plugin_dir
         assert os.environ["GST_PLUGIN_SYSTEM_PATH"] == str(expected)
         assert os.environ["GST_PLUGIN_SYSTEM_PATH_1_0"] == str(expected)
-        if staged:
+        if system == "Windows":
             assert sorted(path.name for path in stage.iterdir()) == [
                 "gstcoreelements.dll",
                 "gstrtp.dll",

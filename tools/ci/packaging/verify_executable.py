@@ -105,6 +105,8 @@ def _gstreamer_env(
     bundle yet. These let the runtime find the auto-downloaded SDK's plugins; without one recorded
     in CMakeCache, there is nothing to set.
     """
+    # The boot test changes to the executable directory before loading the staged plugins.
+    build_dir = build_dir.absolute()
     cache = build_dir / "CMakeCache.txt"
     if not cache.is_file():
         return {}, []
