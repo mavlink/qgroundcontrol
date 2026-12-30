@@ -11,11 +11,11 @@
 #include <QtCore/QTemporaryDir>
 #include <QtQml/QQmlEngine>
 
+#include "AppMessages.h"
 #include "AppSettings.h"
 #include "Compression.h"
 #include "CompressionJob.h"
 #include "ElevationMapProvider.h"
-#include "QGCApplication.h"
 #include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
 #include "QGCFormat.h"
@@ -570,7 +570,7 @@ void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& 
     parts.append(
         tr("QGroundControl could not confirm that their terrain is of the current data version, so it "
            "could hold errors that have since been corrected. Download the terrain of those areas again."));
-    qgcApp()->showAppMessage(parts.join(QStringLiteral(" ")), tr("Terrain Not Imported"));
+    QGC::showAppMessage(parts.join(QStringLiteral(" ")), tr("Terrain Not Imported"));
 }
 
 void QGCMapEngineManager::_actionCompleted()

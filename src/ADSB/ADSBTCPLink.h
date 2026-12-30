@@ -39,7 +39,7 @@ signals:
 
     /// Emitted when an error occurs.
     ///     @param errorMsg The error message.
-    void errorOccurred(const QString& errorMsg, bool stopped = false);
+    void errorOccurred(const QString& errorMsg);
 
 private slots:
     /// Reads and parses lines from the TCP socket.

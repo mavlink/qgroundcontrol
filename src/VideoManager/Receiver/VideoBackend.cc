@@ -4,7 +4,6 @@
 #include <QtCore/QSettings>
 
 #include "AppSettings.h"
-#include "QGCApplication.h"
 #include "QtMultimediaVideoReceiver.h"
 #include "SettingsManager.h"
 #include "VideoSettings.h"

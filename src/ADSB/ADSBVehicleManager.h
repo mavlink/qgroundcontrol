@@ -10,7 +10,6 @@ class ADSBVehicle;
 class QmlObjectListModel;
 class QThread;
 class QTimer;
-class ADSBVehicleManagerSettings;
 
 class ADSBVehicleManager : public QObject
 {
@@ -22,7 +21,7 @@ class ADSBVehicleManager : public QObject
     // clang-format on
 
 public:
-    explicit ADSBVehicleManager(ADSBVehicleManagerSettings* settings, QObject* parent = nullptr);
+    explicit ADSBVehicleManager(QObject* parent = nullptr);
     ~ADSBVehicleManager();
 
     static ADSBVehicleManager* instance();
@@ -31,19 +30,21 @@ public:
 
     void mavlinkMessageReceived(const mavlink_message_t& message);
 
+    /// Receives vehicles from the SBS-1 server at @p hostAddress until stopServerLink(), besides those of MAVLink messages
+    void startServerLink(const QString& hostAddress, quint16 port);
+    /// Also removes all vehicles
+    void stopServerLink();
+
 public slots:
     void adsbVehicleUpdate(const ADSB::VehicleInfo_t& vehicleInfo);
 
 private slots:
     void _cleanupStaleVehicles();
-    void _linkError(const QString& errorMsg, bool stopped = false);
+    void _linkError(const QString& errorMsg);
 
 private:
-    void _start(const QString& hostAddress, quint16 port);
-    void _stop();
     void _handleADSBVehicle(const mavlink_message_t& message);
 
-    ADSBVehicleManagerSettings* _adsbSettings = nullptr;
     QTimer* _adsbVehicleCleanupTimer = nullptr;
     QmlObjectListModel* _adsbVehicles = nullptr;
 

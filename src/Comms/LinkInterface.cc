@@ -1,5 +1,6 @@
 #include "LinkInterface.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QThread>
 #include <QtQml/QQmlEngine>
 
@@ -7,7 +8,6 @@
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkSigningKeys.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "SigningController.h"
 
@@ -224,6 +224,6 @@ void LinkInterface::reportMavlinkV1Traffic()
            "%2 only supports MAVLink v2. "
            "Please ensure your vehicle is configured to use MAVLink v2.")
             .arg(linkName)
-            .arg(qgcApp()->applicationName());
+            .arg(QCoreApplication::applicationName());
     QGC::showAppMessage(message);
 }

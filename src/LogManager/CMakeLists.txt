@@ -24,13 +24,7 @@ qt_add_qml_module(
         LoggingCategoriesDialog.qml
 )
 
-target_include_directories(
-    QGCLogManager
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
-    PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/Settings
-        ${CMAKE_SOURCE_DIR}/src/FactSystem
-)
+target_include_directories(QGCLogManager PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(
     QGCLogManager

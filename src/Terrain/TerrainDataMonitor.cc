@@ -7,8 +7,8 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 
+#include "AppMessages.h"
 #include "ElevationMapProvider.h"
-#include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
@@ -143,7 +143,7 @@ void TerrainDataMonitor::_tellUser(const TerrainDataInfo& info, const TerrainCac
         tr("Plans made with the old data are not updated: check any that use terrain heights in "
            "the affected area. Terrain already stored on a vehicle is not updated either."));
 
-    qgcApp()->showAppMessage(paragraphs.join(QStringLiteral("\n\n")), tr("Terrain Data Corrected"));
+    QGC::showAppMessage(paragraphs.join(QStringLiteral("\n\n")), tr("Terrain Data Corrected"));
 }
 
 void TerrainDataMonitor::_updateCachedVersion(const QString& version, std::function<void(std::optional<TerrainCacheUpdate> update)> done)

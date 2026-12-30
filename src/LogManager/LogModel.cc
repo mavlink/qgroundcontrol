@@ -1,8 +1,6 @@
 #include "LogModel.h"
 
-#include "AppSettings.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(LogModelLog, "Utilities.LogModel")
 
@@ -41,7 +39,7 @@ QVariant LogModel::data(const QModelIndex& index, int role) const
         if (!entry) {
             return {};
         }
-        if (!SettingsManager::instance()->appSettings()->showAppLogTimestampAsElapsedTime()->rawValue().toBool()) {
+        if (!_timestampsElapsed) {
             return entry->timestamp.toString(QStringLiteral("hh:mm:ss.zzz"));
         }
     }
@@ -55,9 +53,8 @@ void LogModel::multiData(const QModelIndex& index, QModelRoleDataSpan roleDataSp
         if (!entry) {
             return;
         }
-        const bool useElapsed = SettingsManager::instance()->appSettings()->showAppLogTimestampAsElapsedTime()->rawValue().toBool();
         for (auto& roleData : roleDataSpan) {
-            if (roleData.role() == Qt::DisplayRole && !useElapsed) {
+            if (roleData.role() == Qt::DisplayRole && !_timestampsElapsed) {
                 roleData.setData(entry->timestamp.toString(QStringLiteral("hh:mm:ss.zzz")));
             } else if (roleData.role() == Qt::DisplayRole) {
                 roleData.setData(entry->columnDisplayData(index.column()));
@@ -95,6 +92,20 @@ void LogModel::setMaxEntries(int max)
     if (_maxEntries != max) {
         _maxEntries = max;
         emit maxEntriesChanged();
+    }
+}
+
+void LogModel::setTimestampsElapsed(bool elapsed)
+{
+    if (_timestampsElapsed == elapsed) {
+        return;
+    }
+    _timestampsElapsed = elapsed;
+
+    const int rows = rowCount();
+    if (rows > 0) {
+        const int column = static_cast<int>(LogEntry::TimestampColumn);
+        emit dataChanged(index(0, column), index(rows - 1, column), {Qt::DisplayRole});
     }
 }
 

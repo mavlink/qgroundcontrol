@@ -1,7 +1,7 @@
 #include "QGCCachedTileSet.h"
 
+#include "AppMessages.h"
 #include "ElevationMapProvider.h"
-#include "QGCApplication.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
@@ -95,11 +95,10 @@ bool QGCCachedTileSet::_awaitDataVersionCheck()
         if (_cancelPending) {
             return;
         }
-        qgcApp()->showAppMessage(
-            tr("The download of \"%1\" did not start: QGroundControl could not check the version of its terrain "
-               "data, which needs an internet connection. Resume the download once connected.")
-                .arg(_name),
-            tr("Terrain Not Downloaded"));
+        QGC::showAppMessage(tr("The download of \"%1\" did not start: QGroundControl could not check the version of its terrain "
+                               "data, which needs an internet connection. Resume the download once connected.")
+                                .arg(_name),
+                            tr("Terrain Not Downloaded"));
     });
     return true;
 }

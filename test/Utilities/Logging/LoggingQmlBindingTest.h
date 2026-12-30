@@ -16,6 +16,7 @@ private slots:
     void _modelRolesExposed();
     void _modelReceivesEntries();
     void _filterBindingsWork();
+    void _followsSettings();
 
 private:
     QQmlEngine* _engine = nullptr;

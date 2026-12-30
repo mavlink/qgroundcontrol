@@ -135,6 +135,12 @@ private slots:
 private:
     bool compressEvent(QEvent* event, QObject* receiver, QPostEventList* postedEvents) final;
 
+    /// Logs where and as the settings say
+    void _initLogging();
+
+    /// Connects to the ADSB server while the settings have it enabled
+    void _initADSB();
+
     bool _initVideo();
 
     bool _initQmlRootWindow();

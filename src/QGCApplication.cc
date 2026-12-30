@@ -17,6 +17,8 @@
 #include <QtQuickControls2/QQuickStyle>
 #include <QtSvg/QSvgRenderer>
 
+#include "ADSBVehicleManager.h"
+#include "ADSBVehicleManagerSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
@@ -29,6 +31,8 @@
 #include "JsonParsing.h"
 #include "LinkManager.h"
 #include "LogManager.h"
+#include "LogManagerSettings.h"
+#include "LogModel.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
 #include "MultiVehicleManager.h"
@@ -268,7 +272,8 @@ void QGCApplication::init()
         SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
     }
 
-    LogManager::instance()->init();
+    _initLogging();
+    _initADSB();
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     if (const SignalHandler* const signalHandler = SignalHandler::current()) {
@@ -299,6 +304,44 @@ void QGCApplication::init()
     } else if (!_unitTestRun) {
         _initForNormalAppBoot();
     }
+}
+
+void QGCApplication::_initLogging()
+{
+    LogManager* const logManager = LogManager::instance();
+    AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    LogManagerSettings* const logSettings = SettingsManager::instance()->logManagerSettings();
+
+    const auto setDirectory = [logManager, appSettings]() { logManager->setLogDirectory(appSettings->logSavePath()); };
+    setDirectory();
+    (void) connect(appSettings, &AppSettings::savePathsChanged, logManager, setDirectory);
+
+    const auto follow = [logManager](Fact* fact, auto apply) {
+        apply(fact->rawValue());
+        (void) connect(fact, &Fact::rawValueChanged, logManager, apply);
+    };
+    follow(logSettings->diskLoggingEnabled(), [logManager](const QVariant& value) { logManager->setDiskLoggingEnabled(value.toBool()); });
+    follow(logSettings->diskLoggingMaxFileSizeMB(), [logManager](const QVariant& value) { logManager->setMaxLogFileSizeMB(value.toInt()); });
+    follow(logSettings->diskLoggingMaxBackupFiles(), [logManager](const QVariant& value) { logManager->setMaxBackupFiles(value.toInt()); });
+    follow(appSettings->showAppLogTimestampAsElapsedTime(), [logManager](const QVariant& value) { logManager->model()->setTimestampsElapsed(value.toBool()); });
+
+    logManager->init();
+}
+
+void QGCApplication::_initADSB()
+{
+    ADSBVehicleManager* const adsb = ADSBVehicleManager::instance();
+    ADSBVehicleManagerSettings* const settings = SettingsManager::instance()->adsbVehicleManagerSettings();
+
+    const auto setEnabled = [adsb, settings](const QVariant& enabled) {
+        if (enabled.toBool()) {
+            adsb->startServerLink(settings->adsbServerHostAddress()->rawValue().toString(), settings->adsbServerPort()->rawValue().toUInt());
+        } else {
+            adsb->stopServerLink();
+        }
+    };
+    setEnabled(settings->adsbServerConnectEnabled()->rawValue());
+    (void) connect(settings->adsbServerConnectEnabled(), &Fact::rawValueChanged, adsb, setEnabled);
 }
 
 bool QGCApplication::_initVideo()

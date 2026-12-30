@@ -6,20 +6,17 @@
 
 #include "ADSBTCPLink.h"
 #include "ADSBVehicle.h"
-#include "ADSBVehicleManagerSettings.h"
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
-#include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(ADSBVehicleManagerLog, "ADSB.ADSBVehicleManager")
 
-Q_APPLICATION_STATIC(ADSBVehicleManager, _adsbVehicleManager, SettingsManager::instance()->adsbVehicleManagerSettings());
+Q_APPLICATION_STATIC(ADSBVehicleManager, _adsbVehicleManager);
 
-ADSBVehicleManager::ADSBVehicleManager(ADSBVehicleManagerSettings* settings, QObject* parent)
+ADSBVehicleManager::ADSBVehicleManager(QObject* parent)
     : QObject(parent)
-    , _adsbSettings(settings)
     , _adsbVehicleCleanupTimer(new QTimer(this))
     , _adsbVehicles(new QmlObjectListModel(this))
 {
@@ -32,27 +29,11 @@ ADSBVehicleManager::ADSBVehicleManager(ADSBVehicleManagerSettings* settings, QOb
     (void) connect(_adsbVehicleCleanupTimer, &QTimer::timeout, this, &ADSBVehicleManager::_cleanupStaleVehicles);
     // Always run: vehicles can also arrive via mavlink messages, not just the tcp link
     _adsbVehicleCleanupTimer->start();
-
-    Fact* const adsbEnabled = _adsbSettings->adsbServerConnectEnabled();
-    Fact* const hostAddress = _adsbSettings->adsbServerHostAddress();
-    Fact* const port = _adsbSettings->adsbServerPort();
-
-    (void) connect(adsbEnabled, &Fact::rawValueChanged, this, [this, hostAddress, port](QVariant value) {
-        if (value.toBool()) {
-            _start(hostAddress->rawValue().toString(), port->rawValue().toUInt());
-        } else {
-            _stop();
-        }
-    });
-
-    if (adsbEnabled->rawValue().toBool()) {
-        _start(hostAddress->rawValue().toString(), port->rawValue().toUInt());
-    }
 }
 
 ADSBVehicleManager::~ADSBVehicleManager()
 {
-    _stop();
+    stopServerLink();
 
     // qCDebug(ADSBVehicleManagerLog) << Q_FUNC_INFO << this;
 }
@@ -156,7 +137,7 @@ void ADSBVehicleManager::adsbVehicleUpdate(const ADSB::VehicleInfo_t& vehicleInf
     }
 }
 
-void ADSBVehicleManager::_start(const QString& hostAddress, quint16 port)
+void ADSBVehicleManager::startServerLink(const QString& hostAddress, quint16 port)
 {
     if (_adsbTcpLink) {
         qCWarning(ADSBVehicleManagerLog) << "TCP Link already started";
@@ -170,7 +151,7 @@ void ADSBVehicleManager::_start(const QString& hostAddress, quint16 port)
 
     // Run the link on a worker thread so socket reads and SBS-1 parsing stay off the ui thread.
     // The thread is unparented so QObject parent-child destruction can never delete it while it
-    // is still running (which is fatal); _stop() manages its lifetime explicitly.
+    // is still running (which is fatal); stopServerLink() manages its lifetime explicitly.
     _adsbTcpLinkThread = new QThread();
     _adsbTcpLinkThread->setObjectName(QStringLiteral("ADSBTCPLink"));
 
@@ -185,7 +166,7 @@ void ADSBVehicleManager::_start(const QString& hostAddress, quint16 port)
     _adsbTcpLinkThread->start();
 }
 
-void ADSBVehicleManager::_stop()
+void ADSBVehicleManager::stopServerLink()
 {
     if (!_adsbTcpLinkThread) {
         return;
@@ -221,17 +202,9 @@ void ADSBVehicleManager::_cleanupStaleVehicles()
     }
 }
 
-void ADSBVehicleManager::_linkError(const QString& errorMsg, bool stopped)
+void ADSBVehicleManager::_linkError(const QString& errorMsg)
 {
     qCDebug(ADSBVehicleManagerLog) << errorMsg;
 
-    QString msg = tr("ADSB Server Error: %1").arg(errorMsg);
-
-    if (stopped) {
-        (void) msg.append(QLatin1Char('\n'));
-        (void) msg.append(tr("ADSB has been disabled"));
-        _adsbSettings->adsbServerConnectEnabled()->setRawValue(false);
-    }
-
-    QGC::showAppMessage(msg);
+    QGC::showAppMessage(tr("ADSB Server Error: %1").arg(errorMsg));
 }
