@@ -353,6 +353,15 @@ void GeoTest::_dmsRoundTrip_test()
         QCOMPARE_FUZZY(result.latitude(), coord.latitude(), 3e-6);
         QCOMPARE_FUZZY(result.longitude(), coord.longitude(), 3e-6);
     }
+
+    RC_QT_PROP("DMS formatting preserves coordinates to the displayed precision", [] {
+        const double lat = *rc::qgc::latitude();
+        const double lon = *rc::qgc::longitude();
+        QGeoCoordinate result;
+        RC_ASSERT(Geodesy::convertDMSToGeo(Geodesy::convertDegreesToDMS(lat, true), Geodesy::convertDegreesToDMS(lon, false), result));
+        RC_ASSERT(qAbs(result.latitude() - lat) <= 3e-6);
+        RC_ASSERT(qAbs(result.longitude() - lon) <= 3e-6);
+    });
 }
 
 void GeoTest::_geodesicDistance_test()

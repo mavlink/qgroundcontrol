@@ -20,7 +20,9 @@ private slots:
     void _testLoadFromJsonV3();
     void _testLoadFromJsonV3NaN();
     void _testSimpleLoadFromJson();
+    void _testSaveToJson_data();
     void _testSaveToJson();
+    void _testJsonRoundTrip();
 
 private:
     void _checkExpectedMissionItem(const MissionItem& missionItem, bool allNaNs = false) const;

@@ -46,6 +46,8 @@ for stress runs, shards and JUnit output.
   time. Each suite records setup, rows (including per-row init and cleanup), and teardown in milliseconds.
 - Set `QGC_TEST_ORDER=reverse` or use an unsigned seed such as `QGC_TEST_ORDER=7729` to reorder suites in
   each batch. Unset it before running the replay command printed on failure, which includes earlier suites.
+- To replay a RapidCheck failure, prefix the test command with the printed `RC_PARAMS` value. It includes
+  the seed and any nondefault settings, such as `RC_PARAMS="seed=7729 max_success=500"`.
 - For failures that occur only in parallel, check shared resources. On Linux, `just stress ScheduledTaskTest`
   runs concurrent copies with isolated settings and caches. For batch-only failures, check what `cleanup()`
   leaves in singletons.

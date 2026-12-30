@@ -15,4 +15,5 @@ public:
 private slots:
     void _performTestCases();
     void _duplicateCommand();
+    void _oneResultPerCommand();
 };

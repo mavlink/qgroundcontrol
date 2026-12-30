@@ -8,6 +8,7 @@
 #include "Fixtures/VehicleTime.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
+#include "PropertyTesting.h"
 
 namespace {
 
@@ -65,6 +66,48 @@ void SendMavCommandWithSignallingTest::_performTestCases()
         QCOMPARE(vehicle->_findMavCommandListEntryIndex(MAV_COMP_ID_AUTOPILOT1, testCase.command), -1);
         QCOMPARE(_mockLink->receivedMavCommandCount(testCase.command), testCase.expectedSendCount);
     }
+}
+
+void SendMavCommandWithSignallingTest::_oneResultPerCommand()
+{
+    QVERIFY(_vehicle);
+    RC_QT_PROP("each pending command completes once despite repeated and late acknowledgements", [this] {
+        MavCommandQueue queue(_vehicle);
+        auto& clock = TestFixtures::useManualClock(queue);
+        QSignalSpy results(&queue, &MavCommandQueue::commandResult);
+        constexpr auto command = MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE;
+        const int count = *rc::gen::inRange(1, 5);
+        for (int i = 0; i < count; ++i) {
+            queue.sendCommand(MAV_COMP_ID_CAMERA + i, command, false);
+            RC_ASSERT(queue.isPending(MAV_COMP_ID_CAMERA + i, command));
+        }
+
+        for (int i = 0; i < count; ++i) {
+            mavlink_message_t message{};
+            message.compid = static_cast<uint8_t>(MAV_COMP_ID_CAMERA + count - i - 1);
+            mavlink_command_ack_t ack{};
+            ack.command = command;
+            ack.result = MAV_RESULT_IN_PROGRESS;
+            const int progress = *rc::gen::inRange(0, 5);
+            for (int j = 0; j < progress; ++j) {
+                queue.handleCommandAck(message, ack);
+            }
+            RC_ASSERT(results.size() == i);
+            ack.result = *rc::gen::element(MAV_RESULT_ACCEPTED, MAV_RESULT_DENIED, MAV_RESULT_FAILED);
+            queue.handleCommandAck(message, ack);
+            RC_ASSERT(!queue.isPending(message.compid, command));
+            RC_ASSERT(results.size() == i + 1);
+            RC_ASSERT(results.last().at(1).toInt() == message.compid);
+            RC_ASSERT(results.last().at(2).toInt() == command);
+            RC_ASSERT(results.last().at(3).toInt() == ack.result);
+            const int repeats = *rc::gen::inRange(1, 5);
+            for (int j = 0; j < repeats; ++j) {
+                queue.handleCommandAck(message, ack);
+            }
+        }
+        RC_ASSERT(clock.advanceBy(MavCommandQueue::kAckTimeout * 2));
+        RC_ASSERT(results.size() == count);
+    });
 }
 
 void SendMavCommandWithSignallingTest::_duplicateCommand()
