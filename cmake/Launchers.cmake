@@ -77,20 +77,6 @@ function(_qgc_write_script out_var name body)
 endfunction()
 
 # ----------------------------------------------------------------------------
-# qgc_forget_cached_launchers
-# Older QGC versions cached the compiler launcher, so their build directories kept
-# using it with QGC_USE_CACHE off. Leaves a launcher the user chose alone.
-# ----------------------------------------------------------------------------
-function(qgc_forget_cached_launchers)
-    foreach(_language IN ITEMS C CXX)
-        set(_launcher "$CACHE{CMAKE_${_language}_COMPILER_LAUNCHER}")
-        if(_launcher AND (_launcher MATCHES "/ccache-launcher(\\.cmd)?$" OR _launcher STREQUAL "${QGC_CACHE_PROGRAM}"))
-            unset(CMAKE_${_language}_COMPILER_LAUNCHER CACHE)
-        endif()
-    endforeach()
-endfunction()
-
-# ----------------------------------------------------------------------------
 # qgc_config_caching
 # Configures compiler caching using ccache or sccache if available
 # ----------------------------------------------------------------------------
@@ -208,9 +194,6 @@ esac
             "${_cache_launcher}"
             PARENT_SCOPE
         )
-        # Linker launchers not currently used but available if needed
-        # set(CMAKE_C_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "C linker cache")
-        # set(CMAKE_CXX_LINKER_LAUNCHER "${QGC_CACHE_PROGRAM}" CACHE STRING "CXX linker cache")
 
         # This runs before project(), so the compiler is only known at generation time. Without the flag, Clang
         # records header mtimes in the PCH and ccache rejects it after a fresh checkout or MAVLink regeneration.

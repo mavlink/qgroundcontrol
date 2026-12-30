@@ -49,6 +49,20 @@ The options/command line arguments are listed in the table below.
 | `--no-windows-assert-ui`                                  | (Windows only) Disables the assert dialog boxes.                                                                                  |
 | `--gst-debug=rtspsrc:5`, `--gst-debug-level=4`            | (Builds with GStreamer) GStreamer's own options, such as these two, go to GStreamer. Give a value after `=`, in one argument.     |
 
+### Debugging Plugins, QML Imports and Connections
+
+Qt reads two environment variables when _QGroundControl_ starts:
+
+- `QT_DEBUG_PLUGINS=1` shows each plugin Qt looks for and why one doesn't load.
+- `QML_IMPORT_TRACE=1` shows where Qt looks for each QML import.
+
+For UDP and TCP connections, use `--logging:Comms.UDPLink,Comms.TCPLink`. For example, on Linux or macOS:
+
+```sh
+QT_DEBUG_PLUGINS=1 ./QGroundControl --log-output
+./QGroundControl --logging:Comms.UDPLink,Comms.TCPLink --log-output
+```
+
 ### Unit Test Options
 
 These are options of the test program, `QGCUnitTests`, which is built with `QGC_BUILD_TESTING` (on by default in Debug builds). See [Unit Tests](contribute/unit_tests.md).

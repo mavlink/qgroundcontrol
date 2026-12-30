@@ -29,9 +29,6 @@ target_sources(
 
 target_include_directories(QGCCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-# Uncomment to enable Qt socket debugging
-# target_compile_definitions(QGCCore PRIVATE QABSTRACTSOCKET_DEBUG)
-
 # ============================================================================
 # Optional Communication Features
 # ============================================================================

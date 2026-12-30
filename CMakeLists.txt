@@ -108,7 +108,6 @@ include(Git)
 # ----------------------------------------------------------------------------
 # Compiler Caching Configuration
 # ----------------------------------------------------------------------------
-qgc_forget_cached_launchers()
 if(QGC_USE_CACHE)
     qgc_config_caching()
 endif()

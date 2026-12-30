@@ -282,15 +282,12 @@ endfunction()
 # Runs clang-tidy with every C++ compile when QGC_ENABLE_CLANG_TIDY is on
 # ----------------------------------------------------------------------------
 function(qgc_config_clang_tidy)
-    # Older QGC versions cached the program, which kept clang-tidy running after the option was turned off.
-    if(QGC_CLANG_TIDY_PROGRAM AND "$CACHE{CMAKE_CXX_CLANG_TIDY}" STREQUAL QGC_CLANG_TIDY_PROGRAM)
-        unset(CMAKE_CXX_CLANG_TIDY CACHE)
-    endif()
     if(NOT QGC_ENABLE_CLANG_TIDY)
         return()
     endif()
     find_program(QGC_CLANG_TIDY_PROGRAM NAMES clang-tidy)
     if(QGC_CLANG_TIDY_PROGRAM)
+        # Not cached: clang-tidy would keep running after the option is turned off.
         set(CMAKE_CXX_CLANG_TIDY
             "${QGC_CLANG_TIDY_PROGRAM}"
             PARENT_SCOPE
@@ -307,8 +304,7 @@ endfunction()
 # the options to DartConfiguration.tcl. CTest splits them at spaces: a list would reach Valgrind as one argument.
 # ----------------------------------------------------------------------------
 function(qgc_set_memcheck_options)
-    # Older QGC versions cached a list.
-    if(NOT MEMORYCHECK_COMMAND_OPTIONS OR MEMORYCHECK_COMMAND_OPTIONS MATCHES ";")
+    if(NOT MEMORYCHECK_COMMAND_OPTIONS)
         string(
             CONCAT _options "--tool=memcheck --leak-check=full --show-leak-kinds=definite,possible --track-origins=yes "
                    "--trace-children=yes --error-exitcode=1 --gen-suppressions=all --num-callers=50"

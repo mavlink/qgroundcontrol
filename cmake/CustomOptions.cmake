@@ -364,10 +364,6 @@ set(QGC_QT_ENABLE_STRICT_MODE_UP_TO
     CACHE STRING "Enable strict Qt API mode up to this version"
 )
 
-# Debug environment variables (uncomment to enable)
-# set(ENV{QT_DEBUG_PLUGINS} "1")
-# set(ENV{QML_IMPORT_TRACE} "1")
-
 # ============================================================================
 # CMake Package Manager (CPM)
 # ============================================================================
@@ -379,5 +375,4 @@ set(QGC_QT_ENABLE_STRICT_MODE_UP_TO
 # CMake Configuration
 # ============================================================================
 
-# Uncomment for verbose package finding
-# option(CMAKE_FIND_DEBUG_MODE "Print search paths when finding packages" OFF)
+option(CMAKE_FIND_DEBUG_MODE "Print search paths when finding packages" OFF)

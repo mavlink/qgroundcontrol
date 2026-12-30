@@ -40,6 +40,7 @@ set(CMAKE_AUTOGEN_USE_SYSTEM_INCLUDE ON)
 
 include(CompilerWarnings)
 
+# Experimental in CMake, where it fails without its experimental gate, and useful only with C++20 modules
 # set(CMAKE_EXPORT_BUILD_DATABASE ON)
 
 qgc_link_compile_commands()
