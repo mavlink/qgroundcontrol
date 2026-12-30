@@ -1,14 +1,10 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "ObjectListModelBase.h"
 
 class QmlObjectListModel : public ObjectListModelBase
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     QmlObjectListModel(QObject* parent = nullptr);

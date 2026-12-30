@@ -172,7 +172,7 @@ target_link_libraries(
         ulog_cpp::ulog_cpp
     PRIVATE
         QGCCompression
-        QGCLogging
+        QGCLoggingCategory
         QGCWire
         ValiJSON::valijson
 )

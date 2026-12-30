@@ -1,6 +1,5 @@
 #include "AudioOutput.h"
 
-#include "Fact.h"
 #include "QGCLoggingCategory.h"
 #ifdef QGC_PIPER_TTS
 #include "PiperTtsEngine.h"
@@ -106,17 +105,14 @@ AudioOutput* AudioOutput::instance()
     return _audioOutput();
 }
 
-void AudioOutput::init(Fact* volumeFact, Fact* mutedFact)
+void AudioOutput::init(double volume, bool muted)
 {
-    Q_CHECK_PTR(volumeFact);
-    Q_CHECK_PTR(mutedFact);
-
     if (_initialized) {
         return;
     }
 
-    _volumeFact = volumeFact;
-    _mutedFact = mutedFact;
+    setVolume(volume);
+    setMuted(muted);
 
     // Some QTextToSpeech backends (notably Android) initialize asynchronously, so finalize on Ready rather than bailing (Qt docs).
     (void) connect(_engine, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State state) {
@@ -174,10 +170,6 @@ void AudioOutput::_finishInit()
 {
     _applyEngineSettings();
 
-    (void) connect(_volumeFact, &Fact::valueChanged, this, [this]() { _setVolume(); });
-
-    (void) connect(_mutedFact, &Fact::valueChanged, this, [this]() { _setVolume(); });
-
     if (AudioOutputLog().isDebugEnabled()) {
         (void) connect(_engine, &QTextToSpeech::localeChanged, this, [](const QLocale& locale) { qCDebug(AudioOutputLog) << "TTS Locale change to:" << locale; });
         (void) connect(_engine, &QTextToSpeech::volumeChanged, this, [](double volume) { qCDebug(AudioOutputLog) << "TTS Volume changed to:" << volume; });
@@ -187,19 +179,21 @@ void AudioOutput::_finishInit()
     }
 
     _initialized = true;
-    _setVolume();
+    _applyVolume();
 
-    qCDebug(AudioOutputLog) << "AudioOutput initialized with volume:" << _volumeSetting() << "%";
+    qCDebug(AudioOutputLog) << "AudioOutput initialized with volume:" << _volume << "%";
 }
 
-double AudioOutput::_volumeSetting() const
+void AudioOutput::setVolume(double volume)
 {
-    return std::clamp(_volumeFact->rawValue().toDouble(), 0.0, 100.0);
+    _volume = std::clamp(volume, 0.0, 100.0);
+    _applyVolume();
 }
 
-bool AudioOutput::_mutedSetting() const
+void AudioOutput::setMuted(bool muted)
 {
-    return _mutedFact->rawValue().toBool();
+    _muted = muted;
+    _applyVolume();
 }
 
 void AudioOutput::_applyEngineSettings()
@@ -222,10 +216,14 @@ void AudioOutput::_applyEngineSettings()
     _speakCapable = _engine->engineCapabilities().testFlag(QTextToSpeech::Capability::Speak);
 }
 
-void AudioOutput::_setVolume()
+void AudioOutput::_applyVolume()
 {
-    const bool muted = _mutedSetting();
-    const double volume = muted ? 0.0 : _volumeSetting();
+    if (!_initialized) {
+        // _finishInit() applies it once the engine is ready
+        return;
+    }
+
+    const double volume = _muted ? 0.0 : _volume;
 
     // qFuzzyCompare fails near zero; adding 1.0 shifts values into a safe range
     if (qFuzzyCompare(1.0 + volume, 1.0 + _lastVolume)) {
@@ -254,7 +252,7 @@ void AudioOutput::say(const QString& text, TextMods textMods)
         return;
     }
 
-    if (_volumeSetting() <= 0.0 || _mutedSetting()) {
+    if (_volume <= 0.0 || _muted) {
         return;
     }
 
@@ -303,7 +301,7 @@ void AudioOutput::testAudioOutput()
     _engine->stop(QTextToSpeech::BoundaryHint::Immediate);
     _textQueueSize = 0;
 
-    const QString testText = tr("Audio test. Volume is %1 percent").arg(_volumeSetting(), 0, 'f', 1);
+    const QString testText = tr("Audio test. Volume is %1 percent").arg(_volume, 0, 'f', 1);
     say(testText);
 }
 

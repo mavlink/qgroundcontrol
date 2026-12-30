@@ -132,7 +132,7 @@ target_link_libraries(
     PUBLIC
         Qt6::Core
         ${QGC_SDL3_TARGET}
-    PRIVATE QGCLogging
+    PRIVATE QGCLoggingCategory
 )
 
 target_include_directories(QGCSDL PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

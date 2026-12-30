@@ -26,7 +26,7 @@ target_link_libraries(
         Qt6::HttpServer
         QGCCompression
         QGCFileSystem
-        QGCLogging
+        QGCLoggingCategory
 )
 
 target_precompile_headers(

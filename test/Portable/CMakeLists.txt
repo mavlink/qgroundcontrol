@@ -116,11 +116,15 @@ qgc_add_portable_test(QGCCommandLineParserTest ../Utilities/QGCCommandLineParser
 target_sources(
     QGCCommandLineParserTest
     PRIVATE
-        ${PROJECT_SOURCE_DIR}/src/Utilities/QGCCommandLineParser.cc
-        ${PROJECT_BINARY_DIR}/qgc_version.cc
+        ${PROJECT_SOURCE_DIR}/src/Utilities/CommandLine/QGCCommandLineParser.cc
 )
-target_include_directories(QGCCommandLineParserTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities)
-target_link_libraries(QGCCommandLineParserTest PRIVATE QGCLoggingCategory)
+target_include_directories(QGCCommandLineParserTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities/CommandLine)
+target_link_libraries(
+    QGCCommandLineParserTest
+    PRIVATE
+        QGCLoggingCategory
+        QGCVersion
+)
 
 qgc_add_portable_test(QGCMathTest ../Utilities/QGCMathTest)
 target_link_libraries(QGCMathTest PRIVATE QGCMath)
@@ -141,7 +145,7 @@ qgc_add_portable_test(MonotonicClockTest ../Utilities/Timing/MonotonicClockTest)
 target_link_libraries(MonotonicClockTest PRIVATE QGCClock)
 
 qgc_add_portable_test(SecureMemoryTest ../Utilities/SecureMemoryTest)
-target_include_directories(SecureMemoryTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities/Memory)
+target_link_libraries(SecureMemoryTest PRIVATE QGCSecureMemory)
 
 qgc_add_portable_test(JsonHelperTest ../Utilities/Parsing/Json/JsonHelperTest)
 target_link_libraries(JsonHelperTest PRIVATE QGCParsing)

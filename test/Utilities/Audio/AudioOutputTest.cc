@@ -1,5 +1,8 @@
 #include "AudioOutputTest.h"
 
+#include <QtCore/QScopeGuard>
+#include <QtTextToSpeech/QTextToSpeech>
+
 #include "AudioOutput.h"
 
 void AudioOutputTest::_testSpokenReplacements()
@@ -56,6 +59,30 @@ void AudioOutputTest::_abbreviationsReplacedAtTokenBoundaries()
     QFETCH(QString, expected);
 
     QCOMPARE(AudioOutput::_replaceAbbreviations(input), expected);
+}
+
+void AudioOutputTest::_mutedOverridesVolume()
+{
+    if (!QTextToSpeech::availableEngines().contains(QStringLiteral("mock"))) {
+        QSKIP("Qt's mock speech engine is not installed");
+    }
+    const auto restoreEngine = qScopeGuard([engine = AudioOutput::_requestedEngineName]() { AudioOutput::setEngineName(engine); });
+    AudioOutput::setEngineName(QStringLiteral("mock"));
+
+    AudioOutput audio;
+    audio.init(50.0, false);
+    QTRY_VERIFY(audio._initialized);
+    QCOMPARE(audio._engine->volume(), 0.5);
+
+    audio.setMuted(true);
+    QCOMPARE(audio._engine->volume(), 0.0);
+    audio.setVolume(80.0);
+    QCOMPARE(audio._engine->volume(), 0.0);
+
+    audio.setMuted(false);
+    QCOMPARE(audio._engine->volume(), 0.8);
+    audio.setVolume(150.0);
+    QCOMPARE(audio._engine->volume(), 1.0);
 }
 
 #include "UnitTest.h"

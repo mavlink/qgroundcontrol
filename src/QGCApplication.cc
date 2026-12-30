@@ -17,9 +17,11 @@
 #include <QtQuickControls2/QQuickStyle>
 #include <QtSvg/QSvgRenderer>
 
+#include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "ColoredSvgImageProvider.h"
+#include "Fact.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "GraphicsSetup.h"
@@ -81,6 +83,11 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    QGC::setAppMessageHandler({
+        .appMessage = [this](const QString& message, const QString& title) { showAppMessage(message, title); },
+        .criticalVehicleMessage = [this](const QString& message) { showCriticalVehicleMessage(message); },
+        .rebootAppMessage = [this](const QString& message, const QString& title) { showRebootAppMessage(message, title); },
+    });
     (void) msecsSinceBoot();  // starts counting
 
     // Setup for network proxy support
@@ -239,6 +246,7 @@ void QGCApplication::setLanguage()
 
 QGCApplication::~QGCApplication()
 {
+    QGC::clearAppMessageHandler();
     _instance = nullptr;
 }
 
@@ -325,13 +333,24 @@ bool QGCApplication::_initQmlRootWindow()
     return mainRootWindow() != nullptr;
 }
 
+void QGCApplication::_initAudio()
+{
+    AudioOutput* const audio = AudioOutput::instance();
+    Fact* const volume = SettingsManager::instance()->appSettings()->audioVolume();
+    Fact* const muted = SettingsManager::instance()->appSettings()->audioMuted();
+
+    audio->init(volume->rawValue().toDouble(), muted->rawValue().toBool());
+    (void) connect(volume, &Fact::valueChanged, audio, [audio, volume]() { audio->setVolume(volume->rawValue().toDouble()); });
+    (void) connect(muted, &Fact::valueChanged, audio, [audio, muted]() { audio->setMuted(muted->rawValue().toBool()); });
+}
+
 void QGCApplication::_initForNormalAppBoot()
 {
     (void) _initVideo();
 
     (void) _initQmlRootWindow();
 
-    AudioOutput::instance()->init(SettingsManager::instance()->appSettings()->audioVolume(), SettingsManager::instance()->appSettings()->audioMuted());
+    _initAudio();
     FollowMe::instance()->init();
     MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
     LinkManager::instance()->init();

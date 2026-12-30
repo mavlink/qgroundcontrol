@@ -51,7 +51,6 @@ add_qgc_test_suites(
         PaperPlaneGeometryTest
         PatchGeometryTest
         SurfaceAnalysisTest
-        TileMathTest
     LABELS Unit
 )
 add_qgc_test_suites(

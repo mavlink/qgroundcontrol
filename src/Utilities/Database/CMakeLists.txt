@@ -1,10 +1,4 @@
-qt_add_library(
-    QGCDatabase STATIC
-    QGCSqlHelper.cc
-    QGCSqlHelper.h
-)
-
-target_include_directories(QGCDatabase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+qt_add_library(QGCDatabase STATIC QGCSqlHelper.cc)
 
 target_link_libraries(
     QGCDatabase
@@ -13,4 +7,10 @@ target_link_libraries(
         Qt6::Sql
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCDatabase)
+target_sources(
+    QGCDatabase
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            QGCSqlHelper.h
+)

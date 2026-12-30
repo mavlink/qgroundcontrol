@@ -46,12 +46,38 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     if(QGC_UTILITY_QT_FREE_ONLY)
         return()
     endif()
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Test)
-    add_subdirectory("${_qgc_utilities_root}/Logging/Category" LoggingCategory)
-    add_subdirectory("${_qgc_utilities_root}/IO" IO)
-    add_subdirectory("${_qgc_utilities_root}/Timing" Timing)
-    add_subdirectory("${_qgc_utilities_root}/Network/IO" NetworkIO)
-    add_subdirectory("${_qgc_utilities_root}/Parsing/Json" JsonValidation)
+    find_package(
+        Qt6 6.8 REQUIRED
+        COMPONENTS
+            Concurrent
+            Core
+            Network
+            Qml
+            Sql
+            Test
+    )
+    foreach(
+        directory
+        AppMessages
+        Concurrency
+        Database
+        Diagnostics
+        FileSystem
+        Format
+        Geo/Units
+        IO
+        Logging/Category
+        Math
+        Memory
+        Network/Client
+        Network/IO
+        ObjectModels
+        Parsing/Json
+        Timing
+    )
+        string(REPLACE "/" "" _qgc_binary_directory "${directory}")
+        add_subdirectory("${_qgc_utilities_root}/${directory}" "${_qgc_binary_directory}")
+    endforeach()
 endif()
 
 if(NOT TARGET QGCTestTiming)
@@ -83,7 +109,32 @@ set_tests_properties(
         TIMEOUT 30
 )
 
-foreach(target QGCIO QGCTiming QGCNetworkIO QGCLoggingCategory QGCJsonValidation)
+qgc_check_library_headers(QGCChecksums)
+
+set(_qgc_utility_libraries
+    QGCAppMessages
+    QGCClock
+    QGCConcurrency
+    QGCCoordinateUnits
+    QGCDatabase
+    QGCDiagnostics
+    QGCFileSystem
+    QGCFormat
+    QGCIO
+    QGCJsonValidation
+    QGCLoggingCategory
+    QGCMath
+    QGCNetworkClient
+    QGCNetworkIO
+    QGCObjectModels
+    QGCSecureMemory
+    QGCTiming
+)
+# These need the version of the application, which only its own build generates.
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    list(APPEND _qgc_utility_libraries QGCCommandLine QGCPlatform)
+endif()
+foreach(target IN LISTS _qgc_utility_libraries)
     qgc_add_library_consumer(
         ${target}
         SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Consumers/${target}.cc"

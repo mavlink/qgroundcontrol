@@ -139,6 +139,9 @@ private:
 
     bool _initQmlRootWindow();
 
+    /// Speaks at the volume and the muted state of the settings
+    void _initAudio();
+
     /// Initialize the application for normal application boot. Or in other words we are not going to run unit tests.
     void _initForNormalAppBoot();
 

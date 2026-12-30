@@ -1,14 +1,14 @@
 qt_add_library(
     QGCFileSystem STATIC
     QGCFileHelper.cc
-    QGCFileHelper.h
     QGCFileWatcher.cc
-    QGCFileWatcher.h
     QGCFileWriter.cc
-    QGCFileWriter.h
 )
-
-target_include_directories(QGCFileSystem PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(
+    QGCFileSystem
+    PROPERTIES
+        AUTOMOC ON
+)
 
 target_link_libraries(
     QGCFileSystem
@@ -18,4 +18,12 @@ target_link_libraries(
     PRIVATE QGCLoggingCategory
 )
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCFileSystem)
+target_sources(
+    QGCFileSystem
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            QGCFileHelper.h
+            QGCFileWatcher.h
+            QGCFileWriter.h
+)

@@ -53,8 +53,7 @@ target_link_libraries(
     PRIVATE
         shp
         QGCGeoMath
-        QGCLogging
-        QGCParsing
+        QGCLoggingCategory
 )
 
 target_include_directories(QGCGeoFormats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

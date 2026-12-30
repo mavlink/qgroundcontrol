@@ -11,11 +11,7 @@ target_sources(
             CRC32.h
 )
 
-qt_add_library(
-    QGCMath STATIC
-    QGCMath.cc
-    QGCMath.h
-)
+qt_add_library(QGCMath STATIC QGCMath.cc)
 
 target_link_libraries(
     QGCMath
@@ -26,8 +22,10 @@ target_link_libraries(
 
 target_compile_features(QGCMath PUBLIC cxx_std_20)
 
-target_include_directories(QGCMath PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
-if(TARGET ${CMAKE_PROJECT_NAME})
-    target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCMath)
-endif()
+target_sources(
+    QGCMath
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            QGCMath.h
+)

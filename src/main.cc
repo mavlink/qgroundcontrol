@@ -3,6 +3,7 @@
 #include "QGCApplication.h"
 #include "QGCCommandLineParser.h"
 #include "QGCLoggingCategory.h"
+#include "VideoBackend.h"
 
 #ifdef QGC_UNITTEST_BUILD
 #include "UnitTestEntryPoint.h"
@@ -26,6 +27,9 @@ int main(int argc, char* argv[])
     if (const auto exitCode = Platform::initialize(argc, argv, args)) {
         return *exitCode;
     }
+    // Both must come before Qt starts
+    VideoBackend::instance().configureQtGraphics(args.useSwRast);
+    VideoBackend::configureQtMultimedia();
 
 #ifdef QGC_UNITTEST_BUILD
     if (QGCUnitTest::canRunLightweight(args)) {
