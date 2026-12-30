@@ -77,23 +77,6 @@ QString displayValue(const QVariant& value)
     return value.toString();
 }
 
-/// Calls \a find until it returns an item or the time is up
-QQuickItem* pollForItem(const std::function<QQuickItem*()>& find, int timeoutMs)
-{
-    // Each poll walks the whole item tree, so poll less often than QTest::qWaitFor would
-    constexpr qint64 pollIntervalMs = 50;
-    const QDeadlineTimer deadline(qMax(timeoutMs, 0));
-    while (true) {
-        if (QQuickItem* const item = find()) {
-            return item;
-        }
-        if (deadline.hasExpired()) {
-            return nullptr;
-        }
-        QTest::qWait(static_cast<int>(qMin(pollIntervalMs, deadline.remainingTime())));
-    }
-}
-
 }  // namespace
 
 QmlItems::QmlItems(QQuickItem* root, const QString& scopeName)
@@ -136,13 +119,24 @@ QQuickItem* QmlItems::findItem(QQuickItem* root, const QString& objectName)
 
 QQuickItem* QmlItems::findVisibleItem(QQuickItem* root, const QString& objectName, int timeoutMs)
 {
-    const QPointer<QQuickItem> guarded(root);
-    return pollForItem([&] { return findVisibleItemImmediate(guarded, objectName); }, timeoutMs);
+    return QmlItems(root).visibleItem(objectName, timeoutMs);
 }
 
 QQuickItem* QmlItems::visibleItem(const QString& objectName, int timeoutMs) const
 {
-    return pollForItem([&] { return findVisibleItemImmediate(scopeItem(), objectName); }, timeoutMs);
+    // A Loader can replace the scope, but a deleted root cannot come back.
+    constexpr qint64 pollIntervalMs = 50;
+    const QDeadlineTimer deadline(qMax(timeoutMs, 0));
+    while (_rootItem) {
+        if (QQuickItem* const item = findVisibleItemImmediate(scopeItem(), objectName)) {
+            return item;
+        }
+        if (deadline.hasExpired()) {
+            break;
+        }
+        QTest::qWait(static_cast<int>(qMin(pollIntervalMs, deadline.remainingTime())));
+    }
+    return nullptr;
 }
 
 bool QmlItems::clickButton(const QString& objectName) const
@@ -448,9 +442,7 @@ bool QmlItems::verifyProperty(const QString& objectName, const char* propertyNam
     // State changes propagate through bindings; allow them to settle. They can also have a Loader make the item anew.
     const auto matches = [&] {
         if (!item || !item->isVisible()) {
-            if (QQuickItem* const current = visibleItem(objectName, 0)) {
-                item = current;
-            }
+            item = visibleItem(objectName, 0);
         }
         return item && (item->property(propertyName) == expectedValue);
     };
@@ -458,7 +450,7 @@ bool QmlItems::verifyProperty(const QString& objectName, const char* propertyNam
             matches, TestTimeout::mediumMs(), QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), displayValue(expectedValue)))) {
         QTest::qFail(qPrintable(QStringLiteral("%1: %2 expected %3=%4 but was %5")
                                     .arg(context, objectName, QLatin1String(propertyName), displayValue(expectedValue),
-                                         item ? displayValue(item->property(propertyName)) : QStringLiteral("<item destroyed>"))),
+                                         item ? displayValue(item->property(propertyName)) : QStringLiteral("<item not visible>"))),
                      __FILE__, __LINE__);
         return false;
     }

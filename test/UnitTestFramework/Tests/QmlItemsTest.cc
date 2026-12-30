@@ -100,11 +100,17 @@ void QmlItemsTest::_verifyFollowsRecreatedItem()
     QQuickItem* const root = showQml(QByteArray(kPagesQml));
     QVERIFY(root);
     const QmlItems page(root, kFirstPage);
-    QVERIFY(page.visibleItem(kTitle));
+    QQuickItem* const original = page.scopeItem();
+    QVERIFY(original);
 
-    // The page is replaced after the check has found its title
-    QTimer::singleShot(0, root, [root] { (void) QMetaObject::invokeMethod(root, "remake"); });
+    // The hidden page reports the expected title one event loop pass before its replacement appears.
+    QTimer::singleShot(0, root, [root, original] {
+        original->setVisible(false);
+        QVERIFY(original->setProperty("number", 2));
+        QVERIFY(QMetaObject::invokeMethod(root, "remake", Qt::QueuedConnection));
+    });
     QVERIFY(page.verifyText(kTitle, QStringLiteral("Page 2"), QStringLiteral("while waiting")));
+    QCOMPARE(root->property("made").toInt(), 2);
 }
 
 void QmlItemsTest::_scopeLeavesOutOtherItems()
@@ -131,7 +137,11 @@ void QmlItemsTest::_deletedRootFindsNothing()
     QVERIFY(!items.window());
     QVERIFY(!items.scopeItem());
     QVERIFY(!items.visibleItem(kTitle, 0));
+    QTimer nextEvent;
+    nextEvent.setSingleShot(true);
+    nextEvent.start(0);
     QVERIFY(!items.clickButtonScrolled(kTitle, kFirstPage));
+    QVERIFY2(nextEvent.isActive(), "A lookup on a deleted root must return without polling");
     QVERIFY(!items.dialogVisible({}));
 }
 

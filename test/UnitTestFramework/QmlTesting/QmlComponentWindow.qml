@@ -34,7 +34,8 @@ ApplicationWindow {
         target: QGroundControl
 
         function onShowMessageDialogRequested(owner, title, text, buttons, acceptFunction, closeFunction) {
-            messageDialogComponent.createObject(owner, { title, text, buttons, acceptFunction, closeFunction }).open()
+            const dialog = messageDialogComponent.createObject(owner, { title, text, buttons, acceptFunction, closeFunction }) as QGCSimpleMessageDialog
+            dialog.open()
         }
     }
 }

@@ -180,9 +180,7 @@ void CameraControlsTest::_testCameraSettingSliderShowsCurrentValue()
     }
 
     // The other camera has no definition: the panel stays open without the sections
-    QGCCameraManager* const cameraManager = _vehicle->cameraManager();
-    QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->cameras()->count(), 1, TestTimeout::longMs());
-    cameraManager->setCurrentCamera(1);
+    QVERIFY(CameraTest::selectCamera(_vehicle, MAV_COMP_ID_CAMERA2));
     for (const auto& [section, controlName] : sections) {
         QTRY_VERIFY(!visibleItem(QStringLiteral("cameraPanel_section_") + section, 0));
     }
@@ -192,11 +190,9 @@ void CameraControlsTest::_testCameraSettingSliderShowsCurrentValue()
 void CameraControlsTest::_testCameraCommandsAskFirst()
 {
     QVERIFY_NO_FAILURE(_connect(MockConfiguration::OptionEnableCamera));
-    QGCCameraManager* const cameraManager = _vehicle->cameraManager();
     MavlinkCameraControlInterface* const camera = CameraTest::selectCamera(_vehicle);
     QVERIFY(camera);
     QVERIFY_TRUE_WAIT(camera->storageStatus() == MavlinkCameraControlInterface::STORAGE_READY, TestTimeout::longMs());
-    QTRY_COMPARE_GT_WITH_TIMEOUT(cameraManager->cameras()->count(), 1, TestTimeout::longMs());
     QVERIFY_NO_FAILURE(_showPanel());
 
     struct Command
@@ -223,12 +219,12 @@ void CameraControlsTest::_testCameraCommandsAskFirst()
         QCOMPARE(sentCount(MAV_COMP_ID_CAMERA), 0);
 
         // It goes to the camera it was asked for, also when another one is current by then
-        cameraManager->setCurrentCamera(1);
+        QVERIFY(CameraTest::selectCamera(_vehicle, MAV_COMP_ID_CAMERA2));
         QVERIFY(acceptDialog());
         QTRY_COMPARE(sentCount(MAV_COMP_ID_CAMERA), 1);
         QCOMPARE(sentCount(MAV_COMP_ID_CAMERA2), 0);
         QTRY_VERIFY(!dialogVisible(dialogTitle));
-        cameraManager->setCurrentCamera(0);
+        QCOMPARE(CameraTest::selectCamera(_vehicle), camera);
     }
 }
 

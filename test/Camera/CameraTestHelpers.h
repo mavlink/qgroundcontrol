@@ -12,10 +12,10 @@
 namespace CameraTest {
 
 /// Makes one of the vehicle's cameras the current one, which without this is whichever announced itself first
-/// @return Null if the camera doesn't announce itself in time
+/// @return The selected camera, or null if it did not appear or could not be selected
 inline MavlinkCameraControlInterface* selectCamera(Vehicle* vehicle, int compId = MAV_COMP_ID_CAMERA)
 {
-    QGCCameraManager* const cameraManager = vehicle->cameraManager();
+    QGCCameraManager* const cameraManager = vehicle ? vehicle->cameraManager() : nullptr;
     if (!cameraManager) {
         return nullptr;
     }
@@ -33,7 +33,7 @@ inline MavlinkCameraControlInterface* selectCamera(Vehicle* vehicle, int compId 
             return false;
         },
         TestTimeout::longMs(), u"camera announced");
-    return camera;
+    return cameraManager->currentCameraInstance() == camera ? camera : nullptr;
 }
 
 }  // namespace CameraTest
