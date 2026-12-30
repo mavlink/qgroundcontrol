@@ -20,7 +20,13 @@ from pathlib import Path
 
 import _bootstrap as _bootstrap
 from common.file_traversal import find_repo_root
-from qgc_tools.cmake_configure import CMakeConfig, configure, local_cache_args, local_compiler_args
+from qgc_tools.cmake_configure import (
+    LOCAL_PRESETS,
+    CMakeConfig,
+    configure,
+    local_cache_args,
+    local_compiler_args,
+)
 from qgc_tools.configure_inputs import check_result_cache_args
 
 
@@ -58,7 +64,7 @@ Examples:
     parser.add_argument(
         "-t",
         "--build-type",
-        choices=["Debug", "Release", "RelWithDebInfo", "MinSizeRel"],
+        choices=tuple(LOCAL_PRESETS),
         default="Debug",
         help="Build type selecting the default* preset (default: Debug)",
     )

@@ -10,6 +10,7 @@ Small, dependency-light helpers for developer and CI scripts. Import from the de
 | `analysis_diagnostics.py` | analyze.py's `*-diagnostics.json` reports: merging shards, changed lines, bug-class findings |
 | `aws.py` | Allowlisted public S3 object checks and uploads |
 | `build_config.py` | `.github/build-config.json` lookup, validation, and CI export |
+| `build_presets.py` | Build types and configure presets for local, container and VM builds |
 | `cmake.py` | CMake cache variable parsing |
 | `coverage_summary.py` | Coverage metrics from a gcovr JSON summary |
 | `file_traversal.py` | Repository-root discovery and filtered C++ file traversal |

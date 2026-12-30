@@ -14,6 +14,10 @@ import sys
 import time
 from pathlib import Path
 
+if Path(__file__).parent.name == "docker":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from common.build_presets import ANDROID_PRESETS, LINUX_PRESETS, LOCAL_PRESETS
+
 
 def require_env(*names: str) -> None:
     missing = [name for name in names if not os.environ.get(name)]
@@ -160,7 +164,7 @@ def build(
             "ANDROID_PLATFORM",
             "ANDROID_MIN_SDK",
         )
-        preset = {"Release": "Android", "Debug": "Android-debug"}.get(build_type)
+        preset = ANDROID_PRESETS.get(build_type)
         if preset:
             os.environ["QT_TARGET_ROOT_DIR"] = os.environ["QT_ROOT_DIR_ARM64"]
             os.environ["ANDROID_NDK"] = os.environ["ANDROID_NDK_ROOT"]
@@ -208,11 +212,7 @@ def build(
             "-DQGC_CREATE_APPIMAGE=OFF",
         ]
     else:
-        preset = {
-            "Release": "Linux",
-            "Debug": "Linux-debug",
-            "RelWithDebInfo": "Linux-relwithdebinfo",
-        }.get(build_type)
+        preset = LINUX_PRESETS.get(build_type)
         if preset:
             configure = ["cmake", "--preset", preset, *common]
         else:
@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         "build_type",
         nargs="?",
         default=os.environ.get("BUILD_TYPE", "Release"),
-        choices=("Release", "Debug", "RelWithDebInfo", "MinSizeRel"),
+        choices=tuple(LOCAL_PRESETS),
     )
     parser.add_argument(
         "--cache-key",

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from common.build_config import get_build_config_value
+from common.build_presets import LOCAL_PRESETS
 from common.cmake import read_cache_var
 from common.git import run_git
 from common.proc import run_captured, run_tee
@@ -27,13 +28,6 @@ __all__ = [
     "local_compiler_args",
     "select_preset",
 ]
-
-LOCAL_PRESETS = {
-    "Debug": "default",
-    "Release": "default-release",
-    "RelWithDebInfo": "default-relwithdebinfo",
-    "MinSizeRel": "default-minsizerel",
-}
 
 
 @dataclass

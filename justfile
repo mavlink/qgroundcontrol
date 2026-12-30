@@ -5,7 +5,7 @@
 #   brew install just / cargo install just
 # `apt install just` on Ubuntu ships 1.21 which is too old.
 
-# Evaluate the shell() assignments only in recipes that use them (`info`).
+# Evaluate shell() assignments only in recipes that use them.
 set lazy
 
 # uv warns about an activated environment that is not its own tools/.venv.
@@ -28,9 +28,10 @@ qt_dir := env_var_or_default("QT_DIR", "")
 qt_root_arg := if qt_dir == "" { "" } else { "--qt-root \"" + qt_dir + "\"" }
 qt_dir_display := if qt_dir == "" { env_var_or_default("QT_ROOT_DIR", "auto-detected") } else { qt_dir }
 build_type := env_var_or_default("BUILD_TYPE", "Debug")
-build_preset := if build_type == "Debug" { "default" } else if build_type == "Release" { "default-release" } else if build_type == "RelWithDebInfo" { "default-relwithdebinfo" } else { "default-minsizerel" }
+preset_tool := python + " ./tools/common/build_presets.py"
+build_preset := shell(preset_tool)
 build_dir := if build_preset == "default" { "build" } else { "build" / build_preset }
-android_preset := if build_type == "Release" { "Android" } else { "Android-debug" }
+android_preset := shell(preset_tool + " --android")
 # Use all cores by default; override with JOBS=N.
 jobs := env_var_or_default("JOBS", num_cpus())
 # A test that keeps a CPU busy takes two CTest slots, the others one.
