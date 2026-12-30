@@ -39,7 +39,9 @@ maintenance; the pre-commit CMake hooks intentionally exclude it.
 
 Versions and digests of what the build downloads belong in [`.github/build-config.json`](../.github/build-config.json),
 read with `qgc_config_read()` (`modules/BuildConfigReader.cmake`); only the C++ libraries that `CPMAddPackage` fetches
-are pinned at their call. Besides Qt, the Android toolchain and GStreamer, it pins:
+are pinned at their call. Give a cache variable such a default with `qgc_set_config_default()`
+(`modules/CacheDefault.cmake`): with `set(... CACHE)`, an existing build directory would keep the old value. Besides Qt,
+the Android toolchain and GStreamer, the file pins:
 
 - `android.openssl_version` and `android.openssl_sha256`: the OpenSSL release `modules/AndroidOpenSSL.cmake` builds
   from source for the APK.

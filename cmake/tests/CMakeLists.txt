@@ -223,11 +223,27 @@ set_tests_properties(
 )
 
 add_test(
-    NAME CMake.MavlinkGitTagCache
-    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MavlinkGitTag"
-            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MavlinkGitTag" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_mavlink_git_tag_cache.cmake"
+    NAME CMake.CacheDefault COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/CacheDefault"
+                                    "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/CacheDefault" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_cache_default_test.cmake"
 )
-set_tests_properties(CMake.MavlinkGitTagCache PROPERTIES LABELS "CMake;Unit")
+set_tests_properties(CMake.CacheDefault PROPERTIES LABELS "CMake;Unit")
+
+add_test(
+    NAME CMake.InstalledHeaders
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/InstalledHeaders"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/InstalledHeaders" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_installed_headers_test.cmake"
+)
+set_tests_properties(CMake.InstalledHeaders PROPERTIES LABELS "CMake;Unit")
+
+# MAVLink's CMake project, XML and generator come from the source this build uses.
+add_test(
+    NAME CMake.MAVLinkInputs
+    COMMAND
+        "${CMAKE_COMMAND}" "-DQGC_SOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DMAVLINK_SOURCE_DIR=${mavlink_SOURCE_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
+        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MAVLinkInputs" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MAVLinkInputs" -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/run_mavlink_inputs_test.cmake"
+)
+set_tests_properties(CMake.MAVLinkInputs PROPERTIES LABELS "CMake;Unit")
 
 # Fixtures use the generator and compilers of this build, not the ones CMake would pick for the host
 cmake_path(GET CMAKE_MAKE_PROGRAM PARENT_PATH _qgc_make_program_dir)

@@ -171,8 +171,7 @@ set(QGC_MAVLINK_GIT_REPO
     "https://github.com/mavlink/mavlink.git"
     CACHE STRING "MAVLink repository URL"
 )
-include("${CMAKE_CURRENT_LIST_DIR}/modules/MavlinkGitTag.cmake")
-qgc_set_mavlink_git_tag_default("4e2d89b80930fcf03b5f55b50adffa43547e1157")
+qgc_set_cache_default(QGC_MAVLINK_GIT_TAG "4e2d89b80930fcf03b5f55b50adffa43547e1157" "MAVLink repository commit/tag" PREVIOUS "87da370c02e40f6f9a2eacf1b162d7f07e640467")
 set(QGC_MAVLINK_DIALECT
     "all"
     CACHE STRING "MAVLink dialect"
@@ -202,18 +201,9 @@ option(QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY "Disable Betaflight plugin factory"
 # ----------------------------------------------------------------------------
 # Android Platform
 # ----------------------------------------------------------------------------
-set(QGC_QT_ANDROID_COMPILE_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_PLATFORM}"
-    CACHE STRING "Android compile SDK version"
-)
-set(QGC_QT_ANDROID_TARGET_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_PLATFORM}"
-    CACHE STRING "Android target SDK version"
-)
-set(QGC_QT_ANDROID_MIN_SDK_VERSION
-    "${QGC_CONFIG_ANDROID_MIN_SDK}"
-    CACHE STRING "Android minimum SDK version"
-)
+qgc_set_config_default(QGC_QT_ANDROID_COMPILE_SDK_VERSION QGC_CONFIG_ANDROID_PLATFORM "Android compile SDK version")
+qgc_set_config_default(QGC_QT_ANDROID_TARGET_SDK_VERSION QGC_CONFIG_ANDROID_PLATFORM "Android target SDK version")
+qgc_set_config_default(QGC_QT_ANDROID_MIN_SDK_VERSION QGC_CONFIG_ANDROID_MIN_SDK "Android minimum SDK version")
 set(QGC_ANDROID_PACKAGE_NAME
     "${QGC_PACKAGE_NAME}"
     CACHE STRING "Android package identifier"
@@ -254,10 +244,7 @@ option(QGC_MACOS_UNIVERSAL_BUILD "Build macOS universal binary (x86_64h + arm64)
 # ----------------------------------------------------------------------------
 # iOS Platform
 # ----------------------------------------------------------------------------
-set(QGC_IOS_DEPLOYMENT_TARGET
-    "${QGC_CONFIG_IOS_DEPLOYMENT_TARGET}"
-    CACHE STRING "iOS minimum deployment target"
-)
+qgc_set_config_default(QGC_IOS_DEPLOYMENT_TARGET QGC_CONFIG_IOS_DEPLOYMENT_TARGET "iOS minimum deployment target")
 set(QGC_IOS_TARGETED_DEVICE_FAMILY
     "1,2"
     CACHE STRING "iOS targeted device family (1=iPhone, 2=iPad)"
@@ -341,14 +328,8 @@ set(QGC_WINDOWS_RESOURCE_FILE_PATH
 # Qt Configuration
 # ============================================================================
 
-set(QGC_QT_MINIMUM_VERSION
-    "${QGC_CONFIG_QT_MINIMUM_VERSION}"
-    CACHE STRING "Minimum supported Qt version"
-)
-set(QGC_QT_MAXIMUM_VERSION
-    "${QGC_CONFIG_QT_VERSION}"
-    CACHE STRING "Maximum supported Qt version"
-)
+qgc_set_config_default(QGC_QT_MINIMUM_VERSION QGC_CONFIG_QT_MINIMUM_VERSION "Minimum supported Qt version")
+qgc_set_config_default(QGC_QT_MAXIMUM_VERSION QGC_CONFIG_QT_VERSION "Maximum supported Qt version")
 
 set(QT_QML_OUTPUT_DIRECTORY
     "${CMAKE_BINARY_DIR}/qml"

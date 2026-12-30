@@ -51,6 +51,7 @@ qgc_cpm_patch_cache_key(
     PATCHES "${_mavlink_patch}"
 )
 
+set(CMAKE_PROJECT_mavlink_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/MAVLinkInputs.cmake")
 CPMAddPackage(
     NAME mavlink
     GIT_REPOSITORY ${QGC_MAVLINK_GIT_REPO}
@@ -64,6 +65,8 @@ CPMAddPackage(
     # Use the locked generator environment and make mavgen hashes deterministic.
     PATCHES "${_mavlink_patch}"
 )
+
+unset(CMAKE_PROJECT_mavlink_INCLUDE)
 
 qgc_require_cpm_added(mavlink)
 

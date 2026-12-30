@@ -55,7 +55,9 @@ endif()
 set(_ffmpeg_prefix "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}")
 
 # The headers come from the release's source, through its configure and "make install-headers", which compile nothing.
-if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
+include(InstalledHeaders)
+qgc_check_installed_headers(_ffmpeg_headers_installed "${_ffmpeg_prefix}/include")
+if(NOT _ffmpeg_headers_installed)
     CPMAddPackage(
         NAME ffmpeg_source
         URL "https://github.com/FFmpeg/FFmpeg/archive/refs/tags/${QGC_FFMPEG_TAG}.tar.gz"
@@ -65,7 +67,7 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     qgc_require_cpm_added(ffmpeg_source)
 
     set(_ffmpeg_header_build "${CMAKE_BINARY_DIR}/ffmpeg-${QGC_FFMPEG_TAG}-headers-build")
-    file(REMOVE_RECURSE "${_ffmpeg_header_build}")
+    file(REMOVE_RECURSE "${_ffmpeg_header_build}" "${_ffmpeg_prefix}/include")
     file(MAKE_DIRECTORY "${_ffmpeg_header_build}")
     if(ANDROID)
         # A cross build, with the NDK's compiler for the ABI: configure then runs nothing of what it compiles.
@@ -104,6 +106,7 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     if(NOT _ffmpeg_result EQUAL 0 OR NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
         message(FATAL_ERROR "QGC: Generating the FFmpeg headers failed; see the logs in ${_ffmpeg_header_build}")
     endif()
+    qgc_record_installed_headers("${_ffmpeg_prefix}/include")
     file(REMOVE_RECURSE "${_ffmpeg_header_build}")
 endif()
 
