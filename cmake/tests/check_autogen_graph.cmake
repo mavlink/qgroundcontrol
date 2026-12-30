@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 
-# No project autogen step may wait for a linked library: that serialises the build behind the library's compile. The
-# application's must still wait for the generated protocol headers its moc reads. Third-party steps (_deps/) keep
-# CMake's default.
+# No project autogen step may wait for a linked library: that serialises the build behind the library's compile. Those of
+# the core and the programs that link it must still wait for the generated protocol headers their moc reads, and no
+# other library may, so that a clean build of one skips MAVLink. Third-party steps (_deps/) keep CMake's default.
 execute_process(
     COMMAND "${NINJA}" -C "${BUILD_DIR}" -t targets all
     RESULT_VARIABLE _result
@@ -16,10 +16,12 @@ string(REGEX MATCHALL "[^\n:]+_autogen/timestamp:" _autogen_steps "${_targets}")
 list(TRANSFORM _autogen_steps REPLACE ":$" "")
 # Ninja also lists each step by absolute path.
 list(FILTER _autogen_steps EXCLUDE REGEX "^(/|[A-Za-z]:|_deps/)")
-set(_application_step "${APP_TARGET}_autogen/timestamp")
-if(NOT _application_step IN_LIST _autogen_steps)
-    message(FATAL_ERROR "Found no autogen step for ${APP_TARGET} in ${BUILD_DIR}")
-endif()
+set(_header_readers QGCCore_autogen/timestamp "${APP_TARGET}_autogen/timestamp" test/QGCUnitTests_autogen/timestamp)
+foreach(_step IN LISTS _header_readers)
+    if(NOT _step IN_LIST _autogen_steps)
+        message(FATAL_ERROR "Found no autogen step ${_step} in ${BUILD_DIR}")
+    endif()
+endforeach()
 
 execute_process(
     COMMAND "${NINJA}" -C "${BUILD_DIR}" -t query ${_autogen_steps}
@@ -41,9 +43,43 @@ foreach(_graph IN LISTS _graphs)
     if(_graph MATCHES "\\.(a|lib)(\n|\r)")
         message(FATAL_ERROR "Autogen waits for linked libraries:\n${_graph}")
     endif()
-    string(FIND "${_graph}" "${_application_step}:" _application_graph)
-    if(_application_graph EQUAL 0 AND NOT _graph MATCHES "qgc-analysis-headers")
-        message(FATAL_ERROR "Application autogen is missing its generated-header prerequisite:\n${_graph}")
+    string(REGEX MATCH "^[^\n:]+" _step "${_graph}")
+    if(_step IN_LIST _header_readers)
+        if(NOT _graph MATCHES "qgc-analysis-headers")
+            message(FATAL_ERROR "Autogen is missing its generated-header prerequisite:\n${_graph}")
+        endif()
+    elseif(_graph MATCHES "qgc-analysis-headers")
+        message(FATAL_ERROR "Autogen waits for generated headers it does not read:\n${_graph}")
     endif()
 endforeach()
+
+# Every command a clean build of one target runs, also those behind its direct inputs.
+function(_qgc_generates_mavlink out_var target)
+    execute_process(
+        COMMAND "${NINJA}" -C "${BUILD_DIR}" -t commands "${target}"
+        RESULT_VARIABLE _result
+        OUTPUT_VARIABLE _commands
+        ERROR_VARIABLE _error
+    )
+    if(NOT _result EQUAL 0)
+        message(FATAL_ERROR "Cannot list the commands of ${target}: ${_error}")
+    endif()
+    set(_generates FALSE)
+    if(_commands MATCHES "tools/generators/mavlink_enums\\.py")
+        set(_generates TRUE)
+    endif()
+    set(${out_var}
+        "${_generates}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+_qgc_generates_mavlink(_core_generates QGCCore_autogen/timestamp)
+if(NOT _core_generates)
+    message(FATAL_ERROR "The application's autogen step does not run the MAVLink generators")
+endif()
+_qgc_generates_mavlink(_io_generates QGCIO)
+if(_io_generates)
+    message(FATAL_ERROR "A clean build of QGCIO runs the MAVLink generators")
+endif()
 message(STATUS "Checked ${_autogen_step_count} autogen steps")

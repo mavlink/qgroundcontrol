@@ -233,16 +233,15 @@ endif()
 
 if(TEST_CASE MATCHES "^autogen-project-targets-(standard|custom)$")
     set(QGC_ENABLE_WERROR OFF)
-    # Only the standard build names the generated headers its moc steps wait for; a custom build keeps CMake's graph.
-    if(CMAKE_MATCH_1 STREQUAL "standard")
-        set(QGC_AUTOGEN_TARGET_DEPENDS generated-headers)
+    # A custom build may add generators, so its moc steps keep waiting for what the target links.
+    set(QGC_CUSTOM_BUILD OFF)
+    if(CMAKE_MATCH_1 STREQUAL "custom")
+        set(QGC_CUSTOM_BUILD ON)
     endif()
     include("${QGC_MODULE_DIR}/CompilerWarnings.cmake")
 
-    add_custom_target(generated-headers COMMENT "Stand-in for the generated protocol headers")
-    add_custom_target(own-generator COMMENT "Stand-in for a generator only this library's moc reads")
+    add_custom_target(own-generator COMMENT "Stand-in for a generator whose headers this library's moc reads")
     add_library(MocLibrary STATIC main.cpp)
-    add_library(PlainLibrary STATIC main.cpp)
     set_target_properties(
         MocLibrary
         PROPERTIES
@@ -251,21 +250,16 @@ if(TEST_CASE MATCHES "^autogen-project-targets-(standard|custom)$")
     )
     qgc_configure_directory_targets("${CMAKE_CURRENT_SOURCE_DIR}")
 
-    get_target_property(_moc_origin_depends MocLibrary AUTOGEN_ORIGIN_DEPENDS)
-    get_target_property(_moc_target_depends MocLibrary AUTOGEN_TARGET_DEPENDS)
-    get_target_property(_plain_target_depends PlainLibrary AUTOGEN_TARGET_DEPENDS)
-    if(CMAKE_MATCH_1 STREQUAL "standard")
-        if(_moc_origin_depends OR NOT _moc_target_depends STREQUAL "own-generator;generated-headers")
-            message(
-                FATAL_ERROR "moc still waits for linked libraries, or lost a prerequisite: "
-                            "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}"
-            )
-        endif()
-    elseif(NOT _moc_origin_depends OR NOT _moc_target_depends STREQUAL "own-generator")
-        message(FATAL_ERROR "A custom build's autogen graph was changed: " "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}")
+    get_target_property(_origin_depends MocLibrary AUTOGEN_ORIGIN_DEPENDS)
+    get_target_property(_target_depends MocLibrary AUTOGEN_TARGET_DEPENDS)
+    if(QGC_CUSTOM_BUILD AND NOT _origin_depends)
+        message(FATAL_ERROR "A custom build's moc no longer waits for what the target links")
     endif()
-    if(_plain_target_depends)
-        message(FATAL_ERROR "A target without AUTOMOC received autogen dependencies: ${_plain_target_depends}")
+    if(NOT QGC_CUSTOM_BUILD AND _origin_depends)
+        message(FATAL_ERROR "moc still waits for linked libraries")
+    endif()
+    if(NOT _target_depends STREQUAL "own-generator")
+        message(FATAL_ERROR "The generators that moc waits for changed: ${_target_depends}")
     endif()
     return()
 endif()

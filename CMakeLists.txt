@@ -414,13 +414,6 @@ include(Sanitizers)
 
 include(Coverage)
 
-# The autogen step (moc) of every project target waits for the generated protocol headers instead of the libraries
-# the target links (qgc_configure_target). Custom builds may introduce additional generators, so they retain CMake's
-# dependency graph.
-if(NOT QGC_CUSTOM_BUILD)
-    set(QGC_AUTOGEN_TARGET_DEPENDS qgc-analysis-headers)
-endif()
-
 qgc_apply_warning_flags()
 
 # ============================================================================
@@ -510,12 +503,12 @@ add_custom_target(
     COMMENT "Generate protocol headers for compiler analysis"
 )
 
-if(QGC_AUTOGEN_TARGET_DEPENDS
+if(NOT QGC_CUSTOM_BUILD
    AND QGC_BUILD_TESTING
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
     add_test(
-        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=QGCCore" -P
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
                                         "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
     set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")

@@ -204,15 +204,12 @@ function(qgc_configure_target target)
             -Wno-error=unused-parameter
         )
     endif()
-    if(_automoc AND QGC_AUTOGEN_TARGET_DEPENDS)
-        # moc reads sources and generated headers, never built libraries. Forwarding the target's own dependencies
-        # makes its autogen step wait for every archive it links, which builds the libraries one after another.
+    # moc reads sources and generated headers, never built libraries. Forwarding the target's own dependencies makes its
+    # autogen step wait for every archive it links, which builds the libraries one after another. A target whose moc
+    # reads generated headers names their generator in AUTOGEN_TARGET_DEPENDS. A custom build may add generators of its
+    # own, so it keeps CMake's dependency graph.
+    if(_automoc AND NOT QGC_CUSTOM_BUILD)
         set_property(TARGET ${target} PROPERTY AUTOGEN_ORIGIN_DEPENDS OFF)
-        set_property(
-            TARGET ${target}
-            APPEND
-            PROPERTY AUTOGEN_TARGET_DEPENDS ${QGC_AUTOGEN_TARGET_DEPENDS}
-        )
     endif()
     if(COMMAND qgc_apply_coverage_to_target)
         qgc_apply_coverage_to_target(${target})

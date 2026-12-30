@@ -58,12 +58,12 @@ adding a C++ dependency in the [CI overview](../.github/ci-overview.md#add-a-c-d
 cache on every CMake file that declares a dependency and on `modules/GitSparseCheckout.cmake`
 ([caching notes](../.github/ci-notes/caching.md#cpm-and-gstreamer-sdk-caches)).
 
-In the standard build, the autogen step (moc) of every project target waits for `qgc-analysis-headers` instead of the
-libraries the target links, so the libraries' moc steps and compiles start together (`QGC_AUTOGEN_TARGET_DEPENDS`,
-applied by `qgc_configure_target()`, which also sets `AUTOGEN_ORIGIN_DEPENDS OFF`). Add new build-time header generators to that prerequisite target when moc can
-consume them, or to the `AUTOGEN_TARGET_DEPENDS` of the one target whose moc reads them. Custom builds retain forwarded
-dependencies because their additional generators are not known to the standard build. The `CMake.AutogenGraph` test
-checks every project autogen step and fails when one waits for a library.
+In the standard build, the autogen step (moc) of a project target does not wait for the libraries the target links
+(`qgc_configure_target()` sets `AUTOGEN_ORIGIN_DEPENDS OFF`), so the libraries' moc steps and compiles start together.
+Only `QGCCore` and the programs that link it wait for the generated protocol headers (`qgc-analysis-headers`). Add a new
+build-time header generator to that target when the core's moc can read its headers, or to the `AUTOGEN_TARGET_DEPENDS`
+of the target whose moc does. Custom builds keep CMake's dependencies because the standard build does not know their
+generators. The `CMake.AutogenGraph` test checks every project autogen step.
 
 `QGCCore` holds everything but `main()`. The application and the test program `QGCUnitTests` link it with
 `qgc_link_core()`. Test include directories and test support libraries are attached to `QGCUnitTests`, never to

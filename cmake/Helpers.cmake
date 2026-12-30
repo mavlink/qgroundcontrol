@@ -139,6 +139,12 @@ function(qgc_link_core target)
     set_property(TARGET ${target} PROPERTY QT_QML_IMPORT_SCANNER_EXTRA_ROOT_PATHS "${CMAKE_SOURCE_DIR}/src")
     target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,INCLUDE_DIRECTORIES>)
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:QGCCore,COMPILE_DEFINITIONS>)
+    # Its moc reads the same generated protocol headers as the core's.
+    set_property(
+        TARGET ${target}
+        APPEND
+        PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
+    )
 endfunction()
 
 # ----------------------------------------------------------------------------

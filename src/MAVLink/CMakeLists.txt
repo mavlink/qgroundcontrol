@@ -100,11 +100,11 @@ add_custom_target(
     COMMENT "Checking generated MAVLink enum bindings"
 )
 add_dependencies(QGCCore mavlink_enums)
-# Ensure AUTOMOC runs after the generator
+# Ensure AUTOMOC runs after the generators
 set_property(
     TARGET QGCCore
     APPEND
-    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+    PROPERTY AUTOGEN_TARGET_DEPENDS qgc-analysis-headers
 )
 target_include_directories(QGCCore PRIVATE "${CMAKE_BINARY_DIR}")
 
