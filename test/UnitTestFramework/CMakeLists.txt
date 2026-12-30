@@ -63,6 +63,14 @@ qt_add_resources(
         notile.png
 )
 
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} "UnitTestFramework_qml_res"
+    PREFIX "/unittest"
+    BASE QmlTesting
+    FILES
+        QmlTesting/QmlComponentWindow.qml
+)
+
 add_subdirectory(BaseClasses)
 add_subdirectory(Benchmarking)
 add_subdirectory(Fixtures)

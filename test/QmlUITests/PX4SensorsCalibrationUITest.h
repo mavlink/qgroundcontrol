@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Items/PX4SensorsItems.h"
 #include "VehicleConfigUITestBase.h"
 
 class QString;
@@ -19,10 +20,10 @@ public:
     PX4SensorsCalibrationUITest() = default;
 
 private slots:
-    void _testMagCalibration();
-    void _testMagCalibrationCancel();
-    void _testAccelCalibration();
-    void _testAccelCalibrationCancel();
+    void _testOrientationCalibration_data();
+    void _testOrientationCalibration();
+    void _testOrientationCalibrationCancel_data();
+    void _testOrientationCalibrationCancel();
     void _testInlineCalibration_data();
     void _testInlineCalibration();
     void _testInlineCalibrationCancel();
@@ -38,27 +39,15 @@ private:
     /// Navigate from the Fly view to the Sensors page of the Configure view.
     void _navigateToSensorsPanel();
 
-    /// Verify all six pose indicators are visible and in the given SideCalState.
-    void _verifyAllPosesState(int expectedState, const char* context);
+    /// Verify that of the Compass, Gyroscope and Accelerometer rows only \a calibratedRow, if any, shows calibrated,
+    /// which leaves the top-level Sensors component button incomplete.
+    void _verifyCalibrated(const QString& calibratedRow);
 
-    /// Expected setup-complete states for the Sensors button in the config sidebar and the calibration rows
-    struct SensorsSetupStates
-    {
-        bool sensorsComplete;  ///< Top-level Sensors component button
-        bool compassComplete;
-        bool gyroscopeComplete;
-        bool accelerometerComplete;
-    };
+    /// The rows of the tests that run with both of the calibrations that visit each side of the vehicle
+    static void _addOrientationButtons();
 
-    /// Verify the setup-complete state shown by the top-level Sensors component
-    /// button and the Compass, Gyroscope and Accelerometer calibration rows.
-    /// A row which needs calibration shows its needs state, a calibrated one shows ok.
-    void _verifySensorsSetupStates(const SensorsSetupStates& expected, const char* context);
+    /// Starts the calibration of \a button and waits until its first side is under way
+    void _startFirstSide(MockLink& mockLink, const QString& button);
 
-    /// Click the given calibrate button and accept the pre-calibration dialog.
-    void _startCalibration(const QString& calibrateButtonObjectName);
-
-    /// Shared cancel-mid-calibration flow: start the given calibration, put one
-    /// side in progress, cancel and verify the page returns to the idle state.
-    void _runCalibrationCancelTest(const QString& calibrateButtonObjectName);
+    PX4SensorsItems _sensors() const { return PX4SensorsItems(_rootItem, QStringLiteral("mainView_toolDrawer")); }
 };

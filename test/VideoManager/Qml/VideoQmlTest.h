@@ -7,11 +7,11 @@
 class QQuickItem;
 class QQuickWindow;
 
-namespace VideoTestHelpers {
+namespace TestFixtures {
 
-class InlineQmlEngine;
+class QmlFactory;
 
-}  // namespace VideoTestHelpers
+}  // namespace TestFixtures
 
 /// The video's QML: VideoView with its overlays, the Fly View's video and tiles around it, the video health
 /// and statistics, each showing a VideoManager whose sources play into
@@ -47,7 +47,7 @@ private slots:
 
 private:
     /// The Fly View's video and tiles in @p window, once that shows; null if it doesn't.
-    std::unique_ptr<QQuickItem> _showFlyView(VideoTestHelpers::InlineQmlEngine& engine, QQuickWindow& window);
+    std::unique_ptr<QQuickItem> _showFlyView(TestFixtures::QmlFactory& engine, QQuickWindow& window);
     /// Attaches a USB camera and chooses it for a tile.
     void _playTileCamera();
 };

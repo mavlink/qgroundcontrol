@@ -1,8 +1,8 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "QmlComponentTest.h"
 
-class QGCCheckBoxSliderTest : public UnitTest
+class QGCCheckBoxSliderTest : public QmlComponentTest
 {
     Q_OBJECT
 

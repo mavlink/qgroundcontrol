@@ -26,7 +26,7 @@ void GeoMapPerfUITest::_benchmark()
 {
     QVERIFY_NO_FAILURE(startUI());
 
-    const auto [viewport, geoMap, cam] = flyViewGeoMap();
+    const auto [viewport, geoMap, cam] = flyView().geoMap();
     QVERIFY_NO_FAILURE();
     auto* const patchModel = viewport->parentItem()->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(patchModel, "SurfacePatchModel not found");

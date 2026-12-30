@@ -1,31 +1,18 @@
 #include "QGCComboBoxTest.h"
 
-#include <memory>
-
-#include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
-#include <QtQuick/QQuickWindow>
-
-#include "ColoredSvgImageProvider.h"
 
 namespace {
 
-constexpr const char* kWindowQml = R"(
+constexpr const char* kComboBoxQml = R"(
 import QtQuick
 import QGroundControl.Controls
 
-Window {
-    width: 800
-    height: 600
-
-    QGCComboBox {
-        objectName: "comboBox"
-        x: 700
-        y: 300
-        width: 250
-        model: ["one", "two", "three", "four", "five"]
-    }
+QGCComboBox {
+    x: 700
+    y: 300
+    width: 250
+    model: ["one", "two", "three", "four", "five"]
 }
 )";
 
@@ -45,23 +32,12 @@ void QGCComboBoxTest::_popupFollowsMovedControl_test()
     QFETCH(QPointF, position);
     QFETCH(bool, opensAbove);
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    QQmlComponent component(&engine);
-    component.setData(kWindowQml, QUrl());
-    const std::unique_ptr<QObject> root(component.create());
-    auto* const window = qobject_cast<QQuickWindow*>(root.get());
-    QVERIFY2(window, qPrintable(component.errorString()));
-    auto* const comboBox = window->findChild<QQuickItem*>(QStringLiteral("comboBox"));
+    QQuickItem* const comboBox = showQml(QByteArray(kComboBoxQml));
     QVERIFY(comboBox);
     auto* const popup = comboBox->property("popup").value<QObject*>();
     QVERIFY(popup);
     auto* const list = popup->property("contentItem").value<QQuickItem*>();
     QVERIFY(list);
-
-    window->show();
-    QVERIFY(QTest::qWaitForWindowExposed(window));
 
     comboBox->setPosition(position);
     QVERIFY(QMetaObject::invokeMethod(popup, "open"));

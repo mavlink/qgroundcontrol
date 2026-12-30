@@ -1,7 +1,7 @@
 #include "ProximityRadarValuesTest.h"
 
-#include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
+#include <memory>
+
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -15,22 +15,10 @@ void ProximityRadarValuesTest::_testRadarValues()
 {
     QVERIFY_NO_FAILURE(_connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableProximity); }, WaitFor::Vehicle));
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
-    component.setData(R"(
-        import QtQuick
-        import QGroundControl.FlyView
-
-        ProximityRadarValues {}
-    )",
-                      QUrl());
-    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
-
-    const QScopedPointer<QObject> radarValues(component.createWithInitialProperties({{QStringLiteral("vehicle"), QVariant::fromValue(_vehicle)}}));
+    const auto radarValues = createQml(QByteArray("import QGroundControl.FlyView\nProximityRadarValues { }"), {{QStringLiteral("vehicle"), QVariant::fromValue(_vehicle)}});
     QVERIFY(radarValues);
 
-    QSignalSpy rotationSpy(radarValues.data(), SIGNAL(rotationValueChanged()));
+    QSignalSpy rotationSpy(radarValues.get(), SIGNAL(rotationValueChanged()));
     QVERIFY(rotationSpy.isValid());
 
     // DISTANCE_SENSOR messages are sent from the 1Hz task loop
@@ -59,8 +47,6 @@ void ProximityRadarValuesTest::_testRadarValues()
     FactGroup* const distanceSensors = _vehicle->distanceSensorFactGroup();
     QVERIFY(distanceSensors);
     QCOMPARE(radarValues->property("maxDistance").toDouble(), distanceSensors->getFact(QStringLiteral("maxDistance"))->cookedValue().toDouble());
-
-    _disconnectMockLink();
 }
 
 UT_REGISTER_TEST(ProximityRadarValuesTest)

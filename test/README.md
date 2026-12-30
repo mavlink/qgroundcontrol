@@ -84,6 +84,9 @@ Pick the narrowest one that provides the fixtures you need.
 | `VehicleTestManualConnect`        | The test calls `_connectMockLink()` itself         |
 | `ParameterTest`                   | `VehicleTest` for ParameterManager                 |
 | `MissionTest`                     | `VehicleTest` for MissionController on a vehicle   |
+| `QmlComponentTest`                | One QML component, in a window if it needs one     |
+| `QmlVehicleTest`                  | ... of a vehicle that the test connects            |
+| `QmlUITestBase`                   | Navigation and layout of the whole UI              |
 
 ```cpp
 #include "UnitTest.h"
@@ -189,7 +192,8 @@ process each attempt before advancing time. A vehicle using manual time is disco
 - Never sleep with `QTest::qWait(N)` (the `check-no-fixed-qwait` hook rejects non-zero literals in `test/`) or poll in a
   `qWait` loop.
 - `QVERIFY_SIGNAL_WAIT` calls `QSignalSpy::wait()`, so a signal already in the spy doesn't count. Use
-  `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired, e.g. emitted from another thread.
+  `QVERIFY_SIGNAL_COUNT_WAIT` when it may already have fired. A spy records on the emitting thread: for a signal that
+  another thread keeps emitting, such as MockLink's `bytesReceived`, connect a lambda with a context object instead.
 - `QVERIFY_NO_SIGNAL_WAIT` and `QVERIFY_SIGNAL_COUNT_STAYS` count from when the spy was created or cleared: do that
   before the operation, or they miss what it emits synchronously. They always burn the full timeout: keep it to a few
   hundred ms and after a wait that proves state has settled. Better, use a positive barrier: send a trailing valid input
@@ -231,7 +235,9 @@ earlier emission.
 ### QML tests
 
 The CTest entry `QmlQuickTests` runs the `tst_*.qml` files in the separate `QGCQmlQuickTests` executable; put real QML tests there.
-A C++ suite that makes QML items makes them in `UnitTest::sharedQmlEngine()`, not in an engine for each function.
+A C++ suite makes QML items with `createQml()` or `showQml()` of `QmlComponentTest`, or with `TestFixtures::QmlFactory`,
+not in an engine for each function. Look items up through [`QmlItems`](UnitTestFramework/QmlTesting/QmlItems.h) or a helper
+based on it ([`Items/`](QmlUITests/Items)) instead of keeping pointers: a `Loader` can replace them.
 
 ### Portable utility tests
 

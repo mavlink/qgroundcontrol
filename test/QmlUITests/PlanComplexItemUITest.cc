@@ -78,7 +78,7 @@ void PlanComplexItemUITest::_addGeoMapComplexItem(const QString& itemName, Visua
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -120,7 +120,7 @@ void PlanComplexItemUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
     VisualMissionItem* item = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapComplexItem(itemName, item, visualsName));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     auto* const polygon = qobject_cast<QGCMapPolygon*>(item->property(qPrintable(polygonProperty)).value<QObject*>());
@@ -159,7 +159,7 @@ void PlanComplexItemUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
              "The polygon of the item selected again has no vertex handles");
 
     // Off the Mission tab no mission item is edited
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, TestTimeout::mediumMs(), QStringLiteral("vertex handles hidden")),
              "The polygon can be edited outside the mission layer");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools off the Mission tab"));
@@ -170,7 +170,7 @@ void PlanComplexItemUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
     TransectStyleComplexItem* survey = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapSurvey(survey));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     const auto visuals = findGeoMapItems(map, QLatin1String(kTransectVisuals));
@@ -374,14 +374,14 @@ void PlanComplexItemUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShap
     VisualMissionItem* item = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapComplexItem(itemName, item, visualsName));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QObject* const shape = item->property(qPrintable(shapeProperty)).value<QObject*>();
     QVERIFY2(shape, "The item has no shape to trace");
     const auto vertexCount = [shape] { return shape->property("count").toInt(); };
     const auto tracing = [shape] { return shape->property("traceMode").toBool(); };
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    QVERIFY(planView);
-    QVERIFY2(planView->property("_addWaypointOnClick").toBool(), "The Waypoint tool must be armed");
+    const QQuickItem* const view = planView().view();
+    QVERIFY(view);
+    QVERIFY2(view->property("_addWaypointOnClick").toBool(), "The Waypoint tool must be armed");
     const int itemCount = controller->visualItems()->count();
 
     // The markers of a corridor are at the ends of its centerline: under the handles of its vertices unless it is wide
@@ -393,7 +393,7 @@ void PlanComplexItemUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShap
     QVERIFY2(waitForCondition(tracing, TestTimeout::mediumMs(), QStringLiteral("tracing")), "Trace did not start tracing the shape");
     const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
     for (int i = 0; i < fractions.count(); i++) {
-        _clickMap(fractions[i].x(), fractions[i].y());
+        planView().clickMap(fractions[i].x(), fractions[i].y());
         QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, TestTimeout::mediumMs(), QStringLiteral("traced")), "A map click did not add a vertex to the shape");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
@@ -432,7 +432,7 @@ void PlanComplexItemUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShap
              "The leg to the traced item has no split button once the trace is done");
 
     // The Waypoint tool takes the map clicks again
-    _clickMap(0.6, 0.65);
+    planView().clickMap(0.6, 0.65);
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("waypoint added")),
              "A map click after tracing did not add a waypoint");
     QCOMPARE(vertexCount(), tracedCount);
@@ -451,7 +451,7 @@ void PlanComplexItemUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurren
     CorridorScanComplexItem* corridor = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapCorridorScan(corridor));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QGCMapPolyline* const centerline = corridor->corridorPolyline();
@@ -783,7 +783,7 @@ void PlanComplexItemUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove(
     StructureScanComplexItem* structureScan = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     QCOMPARE(camera->mode(), GeoMapCamera::Mode::Mode2D);
     const auto flightPaths = findGeoMapItems(map, QStringLiteral("geoMapStructureScanFlightPath"));
@@ -815,7 +815,7 @@ void PlanComplexItemUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove(
     // The tabs are rebuilt when the mission stops being incomplete
     QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), false, QStringLiteral("mission tab warning badge")));
     // PR 15546 review: blended on each other, the layers of a dimmed scan would not look dimmed
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return drawnPoints() == ringPoints; }, TestTimeout::mediumMs(), QStringLiteral("one outline")),
              qPrintable(QStringLiteral("%1 points are drawn for the %2 of the outline of a dimmed scan in 2D").arg(drawnPoints()).arg(ringPoints)));
 
@@ -840,7 +840,7 @@ void PlanComplexItemUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCu
     StructureScanComplexItem* structureScan = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     const QString arrowName = QStringLiteral("geoMapStructureScanArrow");
@@ -904,8 +904,8 @@ void PlanComplexItemUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain
     StructureScanComplexItem* structureScan = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
-    MissionController* const controller = _missionController();
-    const auto [map, camera] = planViewGeoMap();
+    MissionController* const controller = planView().missionController();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     auto* const surface = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(surface, "The map has no surface model");
@@ -996,7 +996,7 @@ void PlanComplexItemUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
     StructureScanComplexItem* structureScan = nullptr;
     QVERIFY_NO_FAILURE(_addGeoMapStructureScan(structureScan));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     // Unlike the distance the scan keeps from the structure, which is not an altitude

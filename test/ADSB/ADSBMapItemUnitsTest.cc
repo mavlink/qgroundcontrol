@@ -3,8 +3,6 @@
 #include <memory>
 
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQml/QQmlComponent>
-#include <QtQml/QQmlEngine>
 
 #include "SettingsManager.h"
 #include "UnitsSettings.h"
@@ -31,10 +29,6 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
-    QQmlEngine engine;
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    QQmlComponent component(&engine);
-    component.setData(kGeoMapItemQml, QUrl());
     const QVariantMap properties = {
         {QStringLiteral("altitude"), 100.0},
         {QStringLiteral("callsign"), QStringLiteral("TEST")},
@@ -42,8 +36,8 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
         {QStringLiteral("scene"), QVariant::fromValue<QObject*>(nullptr)},
         {QStringLiteral("surfaceModel"), QVariant::fromValue<QObject*>(nullptr)},
     };
-    const std::unique_ptr<QObject> item(component.createWithInitialProperties(properties));
-    QVERIFY2(item, qPrintable(component.errorString()));
+    const auto item = createQml(QByteArray(kGeoMapItemQml), properties);
+    QVERIFY(item);
 
     QCOMPARE(labelText(item.get()), QStringLiteral("100 m\nTEST"));
 

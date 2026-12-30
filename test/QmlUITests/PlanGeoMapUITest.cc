@@ -132,7 +132,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickSelectsItem()
     // Disarm the Waypoint tool so a marker click can only select
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(itemIndex);
@@ -180,9 +180,9 @@ void PlanGeoMapUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
     QVERIFY_NO_FAILURE(_startPlanPanel());
     QVERIFY_NO_FAILURE(_buildMission(2));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     auto* const waypoint = controller->visualItems()->value<SimpleMissionItem*>(controller->visualItems()->count() - 1);
     QVERIFY(waypoint);
@@ -294,10 +294,10 @@ void PlanGeoMapUITest::_dragMarker(bool homeMarker)
     // Disarm the Waypoint tool so a marker press can only select or drag
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
     if (tab != QStringLiteral("mission")) {
-        QVERIFY2(_selectTab(tab), "Failed to open the tab");
+        QVERIFY2(planView().selectTab(tab), "Failed to open the tab");
     }
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     VisualMissionItem* target = controller->currentPlanViewItem();
@@ -344,7 +344,7 @@ void PlanGeoMapUITest::_dragMarker(bool homeMarker)
     homeAltitudeFact->setRawValue(homeAltitudeBefore);
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
 
-    Vehicle* const vehicle = _planMasterController()->managerVehicle();
+    Vehicle* const vehicle = planView().planMasterController()->managerVehicle();
     QVERIFY(vehicle);
     const auto underwayGuard = qScopeGuard([vehicle, vehicleHome] {
         if (vehicleHome) {
@@ -459,7 +459,7 @@ void PlanGeoMapUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach
     QVERIFY(map);
     const QGeoCoordinate mapCenter = map->property("center").value<QGeoCoordinate>();
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     auto* const pattern =
@@ -539,7 +539,7 @@ void PlanGeoMapUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     // Disarm the Waypoint tool so a press on the map adds nothing
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     auto* const loiter = controller->visualItems()->value<SimpleMissionItem*>(itemCount - 1);
@@ -634,7 +634,7 @@ void PlanGeoMapUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QVERIFY(map);
     const QGeoCoordinate mapCenter = map->property("center").value<QGeoCoordinate>();
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     auto* const pattern =
@@ -739,7 +739,7 @@ void PlanGeoMapUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
     // Disarm the Waypoint tool so that only the split indicator can insert an item
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     VisualMissionItem* const current = controller->currentPlanViewItem();
@@ -846,7 +846,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
         firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
         QQuickItem* rallyMarker = nullptr;
         QVERIFY_NO_FAILURE(_addGeoMapRallyPoint(rallyMarker));
-        auto* const point = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
+        auto* const point = qobject_cast<RallyPoint*>(planView().planMasterController()->rallyPointController()->points()->get(0));
         QVERIFY(point);
         point->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameTerrain);
         point->altitude()->setRawValue(50.0);
@@ -854,7 +854,7 @@ void PlanGeoMapUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCurso
         findMarker = [rallyMarker] { return rallyMarker; };
     } else {
         QVERIFY_NO_FAILURE(_startPlanPanel());
-        MissionController* const controller = _missionController();
+        MissionController* const controller = planView().missionController();
         QVERIFY(controller);
         controller->setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
         QVERIFY_NO_FAILURE(_buildMission(2));
@@ -936,7 +936,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     // Calculated above terrain altitudes have no AMSL altitude until a terrain query answers
     controller->setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
@@ -1034,7 +1034,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathReturnsToPlannedHome()
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     const QGeoCoordinate lastWaypoint = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate();
@@ -1053,7 +1053,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathReturnsToPlannedHome()
              "The route of a mission ending in Return does not go back to the planned home");
 
     // A multirotor flies home level and descends over it
-    QVERIFY(_planMasterController()->controllerVehicle()->multiRotor());
+    QVERIFY(planView().planMasterController()->controllerVehicle()->multiRotor());
     const QVariantList points = missionPath->property("_routePoints").toList();
     QVERIFY(points.count() >= 3);
     const auto coordinateAt = [&](qsizetype index) { return points[index].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>(); };
@@ -1075,7 +1075,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathClimbsOverHome()
     QVERIFY_NO_FAILURE(_buildMission(1));
 
     // An ArduPilot takeoff has no coordinate, so the route climbs straight up over home to the takeoff altitude
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     VisualMissionItem* const takeoff = controller->visualItems()->value<VisualMissionItem*>(1);
     QVERIFY(takeoff);
@@ -1111,7 +1111,7 @@ void PlanGeoMapUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
     QVERIFY_NO_FAILURE(_buildMission(3));
 
     // home(0) takeoff(1) wp(2) spline(3) wp(4)
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     VisualMissionItem* const waypoint = controller->visualItems()->value<VisualMissionItem*>(2);
     auto* const spline = controller->visualItems()->value<SimpleMissionItem*>(3);
@@ -1160,7 +1160,7 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"));
     QVERIFY(missionPath);
@@ -1180,7 +1180,7 @@ void PlanGeoMapUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
              "The 3D markers must be opaque while the mission is edited");
     QCOMPARE(nodeOpacity(missionPath), 1.0);
 
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return qFuzzyCompare(nodeOpacity(missionPath), 0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed route")),
              "The 3D route is not dimmed outside the mission layer");
     QVERIFY2(waitForCondition([&] { return allMarkersAt(0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed 3D markers")),
@@ -1195,13 +1195,13 @@ void PlanGeoMapUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
     // Disarm the Waypoint tool so a click can only select
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     VisualMissionItem* const current = controller->currentPlanViewItem();
     VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(1);
     QVERIFY(target && target != current);
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("geoMapModeButton"));
     QVERIFY(button);
@@ -1236,7 +1236,7 @@ void PlanGeoMapUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
                     [this](QPointer<MockLink>, Vehicle*) {
                         QVERIFY_NO_FAILURE(_openPlanView());
 
-                        const auto [map, camera] = planViewGeoMap();
+                        const auto [map, camera] = planView().geoMap();
                         QVERIFY_NO_FAILURE();
                         auto* const tracker = waitForMapVehiclePosition(map);
                         QVERIFY(tracker);
@@ -1258,15 +1258,15 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    MissionController* const controller = _missionController();
-    PlanMasterController* const master = _planMasterController();
+    MissionController* const controller = planView().missionController();
+    PlanMasterController* const master = planView().planMasterController();
     QVERIFY(controller && master);
     RallyPointController* const rally = master->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
     VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1);
     QVERIFY(target);
 
-    QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QVariant screenPoint;
@@ -1280,7 +1280,7 @@ void PlanGeoMapUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap
     QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the map");
     QVERIFY2(waitForCondition([&] { return rally->points()->count() == rallyPointCount + 1; }, TestTimeout::mediumMs(), QStringLiteral("rally point added")),
              "The click on a dimmed marker did not reach the map");
-    QCOMPARE(_currentTab(), QStringLiteral("rally"));
+    QCOMPARE(planView().currentTab(), QStringLiteral("rally"));
 }
 
 void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
@@ -1289,13 +1289,13 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
 
     QVERIFY_NO_FAILURE(_buildMission(1));
 
-    MissionController* const controller = _missionController();
+    MissionController* const controller = planView().missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
     QVERIFY(
         controller->insertComplexMissionItem(QStringLiteral("Fixed Wing Landing"), controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate(), itemCount));
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     QVERIFY_NO_FAILURE(_switchTo3D(map, camera));
 
@@ -1314,7 +1314,7 @@ void PlanGeoMapUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
     };
     QVERIFY2(waitForCondition([&] { return labelsAt(1.0); }, TestTimeout::mediumMs(), QStringLiteral("opaque 3D landing markers")),
              "The landing pattern markers must be opaque while the mission is edited");
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return labelsAt(0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed 3D landing markers")),
              "The landing pattern markers are not dimmed outside the mission layer");
 }
@@ -1323,7 +1323,7 @@ void PlanGeoMapUITest::_testGeoMapModeButtonTogglesCameraMode()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     QCOMPARE(camera->mode(), GeoMapCamera::Mode::Mode2D);
 
@@ -1359,7 +1359,7 @@ void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup()
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
 
     // A mode transition left running would land on the mode's default tilt here
@@ -1372,7 +1372,7 @@ void PlanGeoMapUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
 
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
     Fact* const modeFact = planViewSettings()->geoMapCameraMode();
     Fact* const tiltFact = planViewSettings()->geoMapCameraTilt();

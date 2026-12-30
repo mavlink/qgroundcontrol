@@ -17,49 +17,9 @@ UT_REGISTER_TEST(PX4SensorsCalibrationUITest)
 
 namespace {
 
-struct PoseInfo
-{
-    MockLinkPX4Calibration::Pose pose;
-    const char* objectName;  ///< VehicleRotationCal objectName in SensorsSetup.qml
-    const char* sideId;      ///< Side the stage shows when the vehicle is on this side
-};
+using Px4Side = PX4SensorsItems::Side;
 
-constexpr PoseInfo kPoses[MockLinkPX4Calibration::kSideCount] = {
-    {MockLinkPX4Calibration::Pose::RightSideUp, "sensorsCal_downSide", "level"}, {MockLinkPX4Calibration::Pose::UpsideDown, "sensorsCal_upsideDownSide", "flipped"},
-    {MockLinkPX4Calibration::Pose::NoseDown, "sensorsCal_noseDownSide", "nose"}, {MockLinkPX4Calibration::Pose::TailDown, "sensorsCal_tailDownSide", "tail"},
-    {MockLinkPX4Calibration::Pose::Left, "sensorsCal_leftSide", "left"},         {MockLinkPX4Calibration::Pose::Right, "sensorsCal_rightSide", "right"},
-};
-
-bool waitForCalState(QQuickItem* item, SensorsComponentController::SideCalState expected, int timeoutMs)
-{
-    return QTest::qWaitFor([&] { return item->property("calState").toInt() == static_cast<int>(expected); }, timeoutMs);
-}
-
-bool waitForText(QQuickItem* item, const QString& expected, int timeoutMs)
-{
-    return QTest::qWaitFor([&] { return item->property("text").toString() == expected; }, timeoutMs);
-}
-
-/// The SensorsComponentController behind the calibration panel, whose progress the firmware drives
-SensorsComponentController* panelController(QQuickItem* panel)
-{
-    return panel ? panel->property("sensorsController").value<SensorsComponentController*>() : nullptr;
-}
-
-const char* calStateName(int state)
-{
-    switch (static_cast<SensorsComponentController::SideCalState>(state)) {
-    case SensorsComponentController::SideCalStateIdle:
-        return "Idle";
-    case SensorsComponentController::SideCalStateIncomplete:
-        return "Incomplete";
-    case SensorsComponentController::SideCalStateInProgress:
-        return "InProgress";
-    case SensorsComponentController::SideCalStateCompleted:
-        return "Completed";
-    }
-    return "Unknown";
-}
+constexpr const Px4Side& kFirstSide = PX4SensorsItems::kSides[0];
 
 }  // namespace
 
@@ -81,51 +41,15 @@ void PX4SensorsCalibrationUITest::_navigateToSensorsPanel()
     QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_messagePanel"), 0), "Prerequisite setup message panel shown instead of Sensors page");
 }
 
-void PX4SensorsCalibrationUITest::_verifyAllPosesState(int expectedState, const char* context)
-{
-    for (const PoseInfo& info : kPoses) {
-        QQuickItem* side = findVisibleItem(_rootItem, QLatin1String(info.objectName));
-        QVERIFY2(side, qPrintable(QStringLiteral("Pose indicator not visible (%1): %2").arg(QLatin1String(context), QLatin1String(info.objectName))));
-        const int state = side->property("calState").toInt();
-        QVERIFY2(state == expectedState,
-                 qPrintable(QStringLiteral("Pose in state %1, expected %2 (%3): %4")
-                                .arg(QLatin1String(calStateName(state)), QLatin1String(calStateName(expectedState)), QLatin1String(context), QLatin1String(info.objectName))));
-    }
-}
-
-void PX4SensorsCalibrationUITest::_verifySensorsSetupStates(const SensorsSetupStates& expected, const char* context)
+void PX4SensorsCalibrationUITest::_verifyCalibrated(const QString& calibratedRow)
 {
     // The top-level Sensors component button shows whether setup is complete
-    QQuickItem* sensorsButton = findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_comp_Sensors"));
-    QVERIFY2(sensorsButton, qPrintable(QStringLiteral("Sensors button not found (%1)").arg(QLatin1String(context))));
-    (void) QTest::qWaitFor([&] { return sensorsButton->property("setupComplete").toBool() == expected.sensorsComplete; }, TestTimeout::mediumMs());
-    QVERIFY2(sensorsButton->property("setupComplete").toBool() == expected.sensorsComplete,
-             qPrintable(QStringLiteral("Sensors setup complete state is %1, expected %2 (%3)")
-                            .arg(sensorsButton->property("setupComplete").toBool())
-                            .arg(expected.sensorsComplete)
-                            .arg(QLatin1String(context))));
-
-    struct RowCheck
-    {
-        const char* objectName;
-        bool expectedComplete;
-    };
-
-    const RowCheck checks[] = {
-        {"sensors_row_compass", expected.compassComplete},
-        {"sensors_row_gyro", expected.gyroscopeComplete},
-        {"sensors_row_accel", expected.accelerometerComplete},
-    };
+    QVERIFY(verifyProperty(QStringLiteral("vehicleConfig_comp_Sensors"), "setupComplete", false, calibratedRow));
 
     // A calibration row is "ok" once calibrated and "needs" until then
-    for (const RowCheck& check : checks) {
-        QQuickItem* row = findVisibleItem(_rootItem, QLatin1String(check.objectName));
-        QVERIFY2(row, qPrintable(QStringLiteral("Row not found (%1): %2").arg(QLatin1String(context), QLatin1String(check.objectName))));
-        const QString expectedState = check.expectedComplete ? QStringLiteral("ok") : QStringLiteral("needs");
-        (void) QTest::qWaitFor([&] { return row->property("calibrationState").toString() == expectedState; }, TestTimeout::mediumMs());
-        QVERIFY2(row->property("calibrationState").toString() == expectedState,
-                 qPrintable(QStringLiteral("Row state is %1, expected %2 (%3): %4")
-                                .arg(row->property("calibrationState").toString(), expectedState, QLatin1String(context), QLatin1String(check.objectName))));
+    const QStringList rows{QStringLiteral("compass"), QStringLiteral("gyro"), QStringLiteral("accel")};
+    for (const QString& row : rows) {
+        QVERIFY(verifyProperty(QStringLiteral("sensors_row_") + row, "calibrationState", (row == calibratedRow) ? QStringLiteral("ok") : QStringLiteral("needs"), calibratedRow));
     }
 }
 
@@ -135,337 +59,145 @@ void PX4SensorsCalibrationUITest::_openSensorsPage(Vehicle* vehicle)
 
     QVERIFY_NO_FAILURE(_navigateToSensorsPanel());
 
-    _verifySensorsSetupStates(
-        {
-            .sensorsComplete = false,
-            .compassComplete = false,
-            .gyroscopeComplete = false,
-            .accelerometerComplete = false,
-        },
-        "after param reset");
+    _verifyCalibrated({});
 }
 
-void PX4SensorsCalibrationUITest::_startCalibration(const QString& calibrateButtonObjectName)
+void PX4SensorsCalibrationUITest::_testOrientationCalibration_data()
 {
-    QVERIFY2(clickButtonScrolled(calibrateButtonObjectName, QStringLiteral("setupPage_flickable")),
-             qPrintable(QStringLiteral("Failed to click calibrate button: %1").arg(calibrateButtonObjectName)));
+    QTest::addColumn<QString>("button");
+    QTest::addColumn<QString>("row");
+    QTest::addColumn<bool>("rotating");     ///< The vehicle is turned on each side, and not held still
+    QTest::addColumn<bool>("needsReboot");  ///< Before the vehicle uses the result
 
-    // The panel shows what to do first: Start sends MAV_CMD_PREFLIGHT_CALIBRATION
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration")), "Start button not shown on the ready screen");
-    QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 0), "A confirmation dialog was shown");
-    QVERIFY2(clickButton(QStringLiteral("sensorsSetup_startCalibration")), "Failed to click Start");
+    QTest::newRow("compass") << "sensorsSetup_calibrateCompass" << "compass" << true << true;
+    QTest::newRow("accel") << "sensorsSetup_calibrateAccel" << "accel" << false << false;
 }
 
-void PX4SensorsCalibrationUITest::_testMagCalibration()
+void PX4SensorsCalibrationUITest::_testOrientationCalibration()
 {
+    QFETCH(QString, button);
+    QFETCH(QString, row);
+    QFETCH(bool, rotating);
+    QFETCH(bool, needsReboot);
+
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+            const PX4SensorsItems sensors = _sensors();
 
+            // MockLink responds with "[cal] calibration started", which makes all sides visible and not yet visited
             mockLink->enableManualCalibration();
-            QVERIFY_NO_FAILURE(_startCalibration(QStringLiteral("sensorsSetup_calibrateCompass")));
+            QVERIFY_NO_FAILURE(sensors.startCalibration(button));
+            QVERIFY_NO_FAILURE(sensors.verifyAllSides(SensorsComponentController::SideCalStateIncomplete));
+            QVERIFY_NO_FAILURE(sensors.verifyCounter(QStringLiteral("0 of 6 sides done")));
+            QVERIFY(sensors.visibleItem(QStringLiteral("sensorsSetup_cancelCalibration")));
 
-            // MockLink responds with "[cal] calibration started: 2 mag" which makes all
-            // six pose indicators visible and Incomplete (not yet visited)
-            for (const PoseInfo& info : kPoses) {
-                QQuickItem* side = findVisibleItem(_rootItem, QLatin1String(info.objectName));
-                QVERIFY2(side, qPrintable(QStringLiteral("Pose indicator not visible: %1").arg(QLatin1String(info.objectName))));
-                QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIncomplete, 5000),
-                         qPrintable(QStringLiteral("Pose not Incomplete at start (state %1): %2")
-                                        .arg(QLatin1String(calStateName(side->property("calState").toInt())), QLatin1String(info.objectName))));
-            }
-
-            QQuickItem* panel = findVisibleItem(_rootItem, QStringLiteral("sensors_calibrationPanel"));
-            QObject* controller = panelController(panel);
+            const QPointer<SensorsComponentController> controller = sensors.panelController();
             QVERIFY2(controller, "Calibration panel not visible during calibration");
-            const auto progress = [&] { return controller->property("calibrationProgress").toDouble(); };
+            const auto progress = [&] { return controller ? controller->property("calibrationProgress").toDouble() : -1.0; };
             QVERIFY2(qFuzzyIsNull(progress()), "Progress not at 0 at calibration start");
 
-            QQuickItem* counter = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_counter"));
-            QVERIFY2(counter && waitForText(counter, QStringLiteral("0 of 6 sides done"), 3000), "Counter not at 0 of 6 at calibration start");
-
-            QQuickItem* cancelButton = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelCalibration"));
-            QVERIFY2(cancelButton, "Cancel button not visible during calibration");
-
-            // ---------------------------------------------------------------------
-            // Place the vehicle into each pose and watch the UI track the side
-            // ---------------------------------------------------------------------
             double lastProgress = 0.0;
-            int sidesDone = 0;
-
-            for (const PoseInfo& info : kPoses) {
-                const QString sideName = QLatin1String(info.objectName);
-                QQuickItem* side = findVisibleItem(_rootItem, sideName);
-                QVERIFY2(side, qPrintable(QStringLiteral("Pose indicator disappeared: %1").arg(sideName)));
-
-                mockLink->setCalibrationPose(info.pose);
+            for (int i = 0; i < MockLinkPX4Calibration::kSideCount; i++) {
+                const Px4Side& side = PX4SensorsItems::kSides[i];
+                mockLink->setCalibrationPose(side.pose);
                 TestFixtures::advanceCalibration(*mockLink);
-
-                // Orientation detected: the side goes InProgress with the rotate animation
-                QVERIFY2(
-                    waitForCalState(side, SensorsComponentController::SideCalStateInProgress, 5000), qPrintable(QStringLiteral("Side never went in-progress: %1").arg(sideName)));
-                QQuickItem* stage = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_stage"));
-                QVERIFY2(stage && stage->property("side").toString() == QLatin1String(info.sideId) && stage->property("rotating").toBool() &&
-                             stage->property("instruction").toString() == QLatin1String("Rotate"),
-                         qPrintable(QStringLiteral("The stage does not show the vehicle rotating on %1").arg(sideName)));
+                QVERIFY_NO_FAILURE(sensors.verifySide(side, SensorsComponentController::SideCalStateInProgress));
+                QVERIFY_NO_FAILURE(sensors.verifyStage(side, rotating));
 
                 TestFixtures::advanceCalibration(*mockLink, MockLinkPX4Calibration::kTicksPerSide);
-                QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateCompleted, 5000), qPrintable(QStringLiteral("Side never completed: %1").arg(sideName)));
-
-                sidesDone++;
-
-                // The counter follows the finished sides until the last one, which reports the result
-                if (sidesDone < MockLinkPX4Calibration::kSideCount) {
-                    QVERIFY2(waitForText(counter, QStringLiteral("%1 of 6 sides done").arg(sidesDone), 3000),
-                             qPrintable(QStringLiteral("Counter after %1 sides is '%2'").arg(sidesDone).arg(counter->property("text").toString())));
+                for (int done = 0; done <= i; done++) {
+                    QVERIFY_NO_FAILURE(sensors.verifySide(PX4SensorsItems::kSides[done], SensorsComponentController::SideCalStateCompleted));
                 }
 
-                // Progress must move forward with each side and stay within the
-                // band expected for the number of completed sides
                 const double progressNow = progress();
-                QVERIFY2(progressNow > lastProgress, qPrintable(QStringLiteral("Progress did not advance after %1: %2 -> %3").arg(sideName).arg(lastProgress).arg(progressNow)));
-                if (sidesDone < MockLinkPX4Calibration::kSideCount) {
-                    constexpr double sideCount = MockLinkPX4Calibration::kSideCount;
-                    QVERIFY2((progressNow >= ((sidesDone - 1) / sideCount)) && (progressNow <= ((sidesDone / sideCount) + 0.01)),
-                             qPrintable(QStringLiteral("Progress out of expected band after %1 sides: %2").arg(sidesDone).arg(progressNow)));
-                }
+                QVERIFY2(progressNow > lastProgress, qPrintable(QStringLiteral("Progress did not advance after side %1: %2 -> %3").arg(i).arg(lastProgress).arg(progressNow)));
                 lastProgress = progressNow;
 
-                // Previously completed sides must remain marked complete
-                for (const PoseInfo& doneInfo : kPoses) {
-                    if (&doneInfo == &info) {
-                        break;
-                    }
-                    QQuickItem* doneSide = findVisibleItem(_rootItem, QLatin1String(doneInfo.objectName));
-                    QVERIFY2(doneSide && (doneSide->property("calState").toInt() == SensorsComponentController::SideCalStateCompleted),
-                             qPrintable(QStringLiteral("Previously completed side no longer marked complete: %1").arg(QLatin1String(doneInfo.objectName))));
+                // The last side reports the result instead
+                const int sidesDone = i + 1;
+                if (sidesDone < MockLinkPX4Calibration::kSideCount) {
+                    QVERIFY_NO_FAILURE(sensors.verifyCounter(QStringLiteral("%1 of 6 sides done").arg(sidesDone)));
+
+                    // The compass progresses while the vehicle turns. For the accelerometer the firmware reports 17% jumps
+                    // after each side, see PX4's accel_calibration_worker().
+                    constexpr double sideCount = MockLinkPX4Calibration::kSideCount;
+                    const double lowest = rotating ? ((sidesDone - 1) / sideCount) : ((0.17 * sidesDone) - 0.005);
+                    const double highest = rotating ? ((sidesDone / sideCount) + 0.01) : ((0.17 * sidesDone) + 0.005);
+                    QVERIFY2(
+                        (progressNow >= lowest) && (progressNow <= highest), qPrintable(QStringLiteral("Unexpected progress after %1 sides: %2").arg(sidesDone).arg(progressNow)));
                 }
             }
 
-            // ---------------------------------------------------------------------
-            // Calibration complete: progress hits 100% and the Done button shows
-            // ---------------------------------------------------------------------
             TestFixtures::advanceCalibration(*mockLink, MockLinkPX4Calibration::kTicksToFinish);
-            QVERIFY2(QTest::qWaitFor([&] { return qFuzzyCompare(progress(), 1.0); }, TestTimeout::mediumMs()),
-                     qPrintable(QStringLiteral("Progress never reached 1.0: %1").arg(progress())));
+            QVERIFY_TRUE_WAIT(qFuzzyCompare(progress(), 1.0), TestTimeout::mediumMs());
+            QVERIFY_NO_FAILURE(sensors.verifyCounter(QStringLiteral("Calibrated")));
+            QVERIFY_NO_FAILURE(sensors.verifyHidden(QStringLiteral("sensorsSetup_cancelCalibration")));
+            QCOMPARE(vehicle->rebootRequired(), needsReboot);
+            QVERIFY(sensors.verifyVisibility(QStringLiteral("sensorsSetup_rebootVehicle"), needsReboot, row));
 
-            QVERIFY2(waitForText(counter, QStringLiteral("Calibrated"), 5000), "Counter does not say Calibrated after the calibration finished");
-            QVERIFY2(vehicle->rebootRequired(), "Compass calibration did not latch rebootRequired");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_dismissCalibration")), "Done button not shown after compass calibration finished");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_rebootVehicle")), "Reboot button not shown after compass calibration finished");
-
-            // Calibration no longer active: the cancel button hides
-            QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after calibration completed");
-
+            // The sides stay completed once the parameters were read again
             QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
+            QVERIFY_NO_FAILURE(sensors.verifyAllSides(SensorsComponentController::SideCalStateCompleted));
 
-            // All sides must remain marked complete (green) after calibration ends and
-            // the post-calibration parameter refresh settles
-            QVERIFY_NO_FAILURE(_verifyAllPosesState(SensorsComponentController::SideCalStateCompleted, "after calibration finished"));
-
-            // Done dismisses the calibration panel and brings the rows back
-            QVERIFY2(clickButton(QStringLiteral("sensorsSetup_dismissCalibration")), "Failed to click Done");
-            QVERIFY2(QTest::qWaitFor([&] { return !panel->isVisible(); }, TestTimeout::mediumMs()), "Calibration panel still visible after Done");
-
-            // The completed mag calibration set CAL_MAG0_ID on the vehicle: only the
-            // Compass row shows calibrated, everything else still needs calibration
-            _verifySensorsSetupStates(
-                {
-                    .sensorsComplete = false,
-                    .compassComplete = true,
-                    .gyroscopeComplete = false,
-                    .accelerometerComplete = false,
-                },
-                "after mag calibration");
+            // Done dismisses the calibration panel and brings the rows back, of which only this one is calibrated
+            QVERIFY2(sensors.clickButton(QStringLiteral("sensorsSetup_dismissCalibration")), "Failed to click Done");
+            QVERIFY_NO_FAILURE(sensors.verifyHidden(QStringLiteral("sensors_calibrationPanel")));
+            _verifyCalibrated(row);
         });
 }
 
-void PX4SensorsCalibrationUITest::_runCalibrationCancelTest(const QString& calibrateButtonObjectName)
+void PX4SensorsCalibrationUITest::_testOrientationCalibrationCancel_data()
 {
+    _addOrientationButtons();
+}
+
+void PX4SensorsCalibrationUITest::_testOrientationCalibrationCancel()
+{
+    QFETCH(QString, button);
+
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
-
-                        mockLink->enableManualCalibration();
-                        QVERIFY_NO_FAILURE(_startCalibration(calibrateButtonObjectName));
-
-                        // Start calibrating one side
-                        const PoseInfo& info = kPoses[0];
-                        QQuickItem* side = findVisibleItem(_rootItem, QLatin1String(info.objectName));
-                        QVERIFY2(side, "Pose indicator not visible after calibration start");
-
-                        mockLink->setCalibrationPose(info.pose);
-                        TestFixtures::advanceCalibration(*mockLink);
-                        QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateInProgress, 5000), "Side never went in-progress");
+                        const PX4SensorsItems sensors = _sensors();
+                        QVERIFY_NO_FAILURE(_startFirstSide(*mockLink, button));
 
                         // Cancel mid-calibration: MockLink responds with "[cal] calibration cancelled"
-                        QQuickItem* cancelButton = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelCalibration"));
-                        QVERIFY2(cancelButton, "Cancel button not visible during calibration");
-                        QVERIFY2(clickButton(QStringLiteral("sensorsSetup_cancelCalibration")), "Failed to click Cancel");
+                        const QString cancelName = QStringLiteral("sensorsSetup_cancelCalibration");
+                        QVERIFY2(sensors.clickButton(cancelName), "Failed to click Cancel");
+                        QVERIFY_NO_FAILURE(sensors.verifyHidden(cancelName));
 
-                        // The calibration-active UI (progress bar + cancel button row) hides once
-                        // the controller processes the cancel response
-                        QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after cancel");
-
-                        // Cancelled calibration discards results: the partially calibrated side
-                        // returns to the neutral Idle state, not red and not green
-                        QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIdle, 5000),
-                                 qPrintable(QStringLiteral("Side not Idle after cancel (state %1)").arg(QLatin1String(calStateName(side->property("calState").toInt())))));
-
-                        // The calibrate button is clickable again
-                        QVERIFY2(findVisibleItem(_rootItem, calibrateButtonObjectName),
-                                 qPrintable(QStringLiteral("Calibrate button not available after cancel: %1").arg(calibrateButtonObjectName)));
-
+                        // The results are discarded
+                        QVERIFY2(sensors.visibleItem(button), "Calibrate button not available after cancel");
                         QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
+                        QVERIFY_NO_FAILURE(_verifyCalibrated({}));
 
-                        // The cancelled calibration discarded its results: every sensor still
-                        // needs calibration
-                        _verifySensorsSetupStates(
-                            {
-                                .sensorsComplete = false,
-                                .compassComplete = false,
-                                .gyroscopeComplete = false,
-                                .accelerometerComplete = false,
-                            },
-                            "after calibration cancelled");
-
-                        // Opening the calibration again starts from level, not from the side the cancelled one was on
-                        QVERIFY2(clickButtonScrolled(calibrateButtonObjectName, QStringLiteral("setupPage_flickable")), "Failed to click calibrate after cancel");
-                        QQuickItem* stage = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_stage"));
-                        QVERIFY2(stage, "Calibration stage not visible on the ready screen after cancel");
-                        QCOMPARE(stage->property("side").toString(), QStringLiteral("level"));
-                        QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsSetup_closeCalibration"), QStringLiteral("setupPage_flickable")), "Failed to close the ready screen");
+                        // Opening the calibration again starts from level, not from the side the cancelled one was on,
+                        // which is neither red nor green
+                        QVERIFY_NO_FAILURE(sensors.click(button));
+                        QVERIFY_NO_FAILURE(sensors.verifySide(kFirstSide, SensorsComponentController::SideCalStateIdle));
+                        QVERIFY(sensors.verifyProperty(QStringLiteral("sensorsCal_stage"), "side", QStringLiteral("level"), QStringLiteral("ready screen after cancel")));
+                        sensors.click(QStringLiteral("sensorsSetup_closeCalibration"));
                     });
 }
 
-void PX4SensorsCalibrationUITest::_testMagCalibrationCancel()
+void PX4SensorsCalibrationUITest::_addOrientationButtons()
 {
-    _runCalibrationCancelTest(QStringLiteral("sensorsSetup_calibrateCompass"));
+    QTest::addColumn<QString>("button");
+
+    QTest::newRow("compass") << "sensorsSetup_calibrateCompass";
+    QTest::newRow("accel") << "sensorsSetup_calibrateAccel";
 }
 
-void PX4SensorsCalibrationUITest::_testAccelCalibration()
+void PX4SensorsCalibrationUITest::_startFirstSide(MockLink& mockLink, const QString& button)
 {
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+    mockLink.enableManualCalibration();
+    QVERIFY_NO_FAILURE(_sensors().startCalibration(button));
 
-            mockLink->enableManualCalibration();
-            QVERIFY_NO_FAILURE(_startCalibration(QStringLiteral("sensorsSetup_calibrateAccel")));
-
-            // MockLink responds with "[cal] calibration started: 2 accel" which makes all
-            // six pose indicators visible and Incomplete (not yet visited)
-            for (const PoseInfo& info : kPoses) {
-                QQuickItem* side = findVisibleItem(_rootItem, QLatin1String(info.objectName));
-                QVERIFY2(side, qPrintable(QStringLiteral("Pose indicator not visible: %1").arg(QLatin1String(info.objectName))));
-                QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIncomplete, 5000),
-                         qPrintable(QStringLiteral("Pose not Incomplete at start (state %1): %2")
-                                        .arg(QLatin1String(calStateName(side->property("calState").toInt())), QLatin1String(info.objectName))));
-            }
-
-            QQuickItem* panel = findVisibleItem(_rootItem, QStringLiteral("sensors_calibrationPanel"));
-            QObject* controller = panelController(panel);
-            QVERIFY2(controller, "Calibration panel not visible during calibration");
-            const auto progress = [&] { return controller->property("calibrationProgress").toDouble(); };
-            QVERIFY2(qFuzzyIsNull(progress()), "Progress not at 0 at calibration start");
-
-            QQuickItem* counter = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_counter"));
-            QVERIFY2(counter && waitForText(counter, QStringLiteral("0 of 6 sides done"), 3000), "Counter not at 0 of 6 at calibration start");
-
-            QQuickItem* cancelButton = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelCalibration"));
-            QVERIFY2(cancelButton, "Cancel button not visible during calibration");
-
-            // ---------------------------------------------------------------------
-            // Place the vehicle into each pose and watch the UI track the side
-            // ---------------------------------------------------------------------
-            int sidesDone = 0;
-
-            for (const PoseInfo& info : kPoses) {
-                const QString sideName = QLatin1String(info.objectName);
-                QQuickItem* side = findVisibleItem(_rootItem, sideName);
-                QVERIFY2(side, qPrintable(QStringLiteral("Pose indicator disappeared: %1").arg(sideName)));
-
-                mockLink->setCalibrationPose(info.pose);
-                TestFixtures::advanceCalibration(*mockLink);
-
-                // Orientation detected: the side goes InProgress. Unlike mag cal the
-                // vehicle must be held still, so the static (non-rotating) image stays up
-                QVERIFY2(
-                    waitForCalState(side, SensorsComponentController::SideCalStateInProgress, 5000), qPrintable(QStringLiteral("Side never went in-progress: %1").arg(sideName)));
-                QQuickItem* stage = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_stage"));
-                QVERIFY2(stage && stage->property("side").toString() == QLatin1String(info.sideId) && !stage->property("rotating").toBool() &&
-                             stage->property("instruction").toString() == QLatin1String("Hold still"),
-                         qPrintable(QStringLiteral("The stage does not show the vehicle held still on %1").arg(sideName)));
-
-                TestFixtures::advanceCalibration(*mockLink, MockLinkPX4Calibration::kTicksPerSide);
-                QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateCompleted, 5000), qPrintable(QStringLiteral("Side never completed: %1").arg(sideName)));
-
-                sidesDone++;
-
-                // The counter follows the finished sides until the last one, which reports the result
-                if (sidesDone < MockLinkPX4Calibration::kSideCount) {
-                    QVERIFY2(waitForText(counter, QStringLiteral("%1 of 6 sides done").arg(sidesDone), 3000),
-                             qPrintable(QStringLiteral("Counter after %1 sides is '%2'").arg(sidesDone).arg(counter->property("text").toString())));
-                }
-
-                // The firmware reports progress in 17% jumps after each side (see PX4
-                // accel_calibration_worker())
-                if (sidesDone < MockLinkPX4Calibration::kSideCount) {
-                    const double expected = (17.0 * sidesDone) / 100.0;
-                    QVERIFY2(qAbs(progress() - expected) < 0.005,
-                             qPrintable(QStringLiteral("Unexpected progress after %1 sides: %2, expected %3").arg(sidesDone).arg(progress()).arg(expected)));
-                }
-
-                // Previously completed sides must remain marked complete
-                for (const PoseInfo& doneInfo : kPoses) {
-                    if (&doneInfo == &info) {
-                        break;
-                    }
-                    QQuickItem* doneSide = findVisibleItem(_rootItem, QLatin1String(doneInfo.objectName));
-                    QVERIFY2(doneSide && (doneSide->property("calState").toInt() == SensorsComponentController::SideCalStateCompleted),
-                             qPrintable(QStringLiteral("Previously completed side no longer marked complete: %1").arg(QLatin1String(doneInfo.objectName))));
-                }
-            }
-
-            // ---------------------------------------------------------------------
-            // Calibration complete: progress hits 100% and the cancel button hides.
-            // Unlike mag cal there is no reboot needed.
-            // ---------------------------------------------------------------------
-            TestFixtures::advanceCalibration(*mockLink, MockLinkPX4Calibration::kTicksToFinish);
-            QVERIFY2(QTest::qWaitFor([&] { return qFuzzyCompare(progress(), 1.0); }, TestTimeout::mediumMs()),
-                     qPrintable(QStringLiteral("Progress never reached 1.0: %1").arg(progress())));
-
-            QVERIFY2(waitForText(counter, QStringLiteral("Calibrated"), 5000), "Counter does not say Calibrated after the calibration finished");
-            QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after calibration completed");
-            QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_rebootVehicle"), 0), "Reboot button shown after an accelerometer calibration");
-
-            QVERIFY_NO_FAILURE(waitForParameterUpdates(vehicle));
-
-            // All sides must remain marked complete (green) after calibration ends and
-            // the post-calibration parameter refresh settles
-            QVERIFY_NO_FAILURE(_verifyAllPosesState(SensorsComponentController::SideCalStateCompleted, "after calibration finished"));
-
-            // Done dismisses the calibration panel and brings the rows back
-            QVERIFY2(clickButton(QStringLiteral("sensorsSetup_dismissCalibration")), "Failed to click Done");
-            QVERIFY2(QTest::qWaitFor([&] { return !panel->isVisible(); }, TestTimeout::mediumMs()), "Calibration panel still visible after Done");
-
-            // The completed accel calibration set CAL_ACC0_ID on the vehicle: only the
-            // Accelerometer row shows calibrated
-            _verifySensorsSetupStates(
-                {
-                    .sensorsComplete = false,
-                    .compassComplete = false,
-                    .gyroscopeComplete = false,
-                    .accelerometerComplete = true,
-                },
-                "after accel calibration");
-        });
-}
-
-void PX4SensorsCalibrationUITest::_testAccelCalibrationCancel()
-{
-    _runCalibrationCancelTest(QStringLiteral("sensorsSetup_calibrateAccel"));
+    mockLink.setCalibrationPose(kFirstSide.pose);
+    TestFixtures::advanceCalibration(mockLink);
+    _sensors().verifySide(kFirstSide, SensorsComponentController::SideCalStateInProgress);
 }
 
 void PX4SensorsCalibrationUITest::_testInlineCalibration_data()
@@ -502,16 +234,13 @@ void PX4SensorsCalibrationUITest::_testInlineCalibration()
                             mockLink->setLevelCalibrationFails(fails);
                             mockLink->setGyroCalibrationFails(fails);
                         };
-                        const auto statusText = [&] {
-                            QQuickItem* status = findVisibleItem(_rootItem, QStringLiteral("sensors_status_") + row, 0);
-                            return status ? status->property("text").toString() : QString();
-                        };
+                        const auto statusText = [&] { return _sensors().rowStatus(row); };
 
                         // The calibration runs in its row: no confirmation dialog and no calibration panel
                         mockLink->enableManualCalibration();
                         setFails(true);
-                        QVERIFY2(clickButtonScrolled(button, QStringLiteral("setupPage_flickable")), "Failed to click the row's Calibrate button");
-                        QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 0), "Calibration asked for confirmation");
+                        QVERIFY_NO_FAILURE(_sensors().click(button));
+                        QVERIFY2(!dialogVisible({}), "Calibration asked for confirmation");
                         QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelCalibration"), 0), "Calibration opened the calibration panel");
 
                         TestFixtures::advanceCalibration(*mockLink, MockLinkPX4Calibration::kTicksToFinish);
@@ -541,159 +270,138 @@ void PX4SensorsCalibrationUITest::_testInlineCalibration()
 
 void PX4SensorsCalibrationUITest::_testInlineCalibrationCancel()
 {
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
 
-            const QString button = QStringLiteral("sensorsSetup_calibrateGyro");
-            const auto buttonItem = [&] { return findVisibleItem(_rootItem, button, 0); };
-            const auto statusText = [&] {
-                QQuickItem* status = findVisibleItem(_rootItem, QStringLiteral("sensors_status_gyro"), 0);
-                return status ? status->property("text").toString() : QString();
-            };
+                        const QString button = QStringLiteral("sensorsSetup_calibrateGyro");
+                        const auto buttonItem = [&] { return findVisibleItem(_rootItem, button, 0); };
+                        const auto statusText = [&] { return _sensors().rowStatus(QStringLiteral("gyro")); };
 
-            // A guided panel left open on its ready screen must not stay up while a row calibrates
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsSetup_calibrateAccel"), QStringLiteral("setupPage_flickable")), "Failed to open the accelerometer panel");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration")), "Ready screen not shown");
+                        // A guided panel left open on its ready screen must not stay up while a row calibrates
+                        QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsSetup_calibrateAccel")));
+                        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration")), "Ready screen not shown");
 
-            // The panel loads its picture after it opens and moves the rows below it, so wait for the row to stop
-            // moving before scrolling to it
-            QPointF lastPosition;
-            QElapsedTimer stillFor;
-            QVERIFY2(QTest::qWaitFor(
-                         [&] {
-                             QQuickItem* item = buttonItem();
-                             if (!item) {
-                                 return false;
-                             }
-                             const QPointF position = item->mapToScene(QPointF());
-                             if (!stillFor.isValid() || position != lastPosition) {
-                                 lastPosition = position;
-                                 stillFor.start();
-                             }
-                             return stillFor.elapsed() >= 500;
-                         },
-                         TestTimeout::longMs()),
-                     "The page kept moving after the panel opened");
+                        // The panel loads its picture after it opens and moves the rows below it, so wait for the row to stop
+                        // moving before scrolling to it
+                        QPointF lastPosition;
+                        QElapsedTimer stillFor;
+                        QVERIFY2(QTest::qWaitFor(
+                                     [&] {
+                                         QQuickItem* item = buttonItem();
+                                         if (!item) {
+                                             return false;
+                                         }
+                                         const QPointF position = item->mapToScene(QPointF());
+                                         if (!stillFor.isValid() || position != lastPosition) {
+                                             lastPosition = position;
+                                             stillFor.start();
+                                         }
+                                         return stillFor.elapsed() >= 500;
+                                     },
+                                     TestTimeout::longMs()),
+                                 "The page kept moving after the panel opened");
 
-            // The simulated firmware keeps calibrating until it is told to stop
-            mockLink->enableManualCalibration();
-            QVERIFY2(clickButtonScrolled(button, QStringLiteral("setupPage_flickable")), "Failed to click Calibrate");
-            QVERIFY2(QTest::qWaitFor(
-                         [&] {
-                             QQuickItem* item = buttonItem();
-                             return item && item->property("text").toString() == QStringLiteral("Cancel") && item->property("enabled").toBool();
-                         },
-                         TestTimeout::mediumMs()),
-                     "The row does not offer Cancel while calibrating");
-            QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration"), 0), "The ready screen stayed up while the row calibrated");
-            QQuickItem* alternate = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_calibrateCompassAlternate"), 0);
-            QVERIFY2(alternate && !alternate->property("enabled").toBool(), "Large vehicle calibration is available while a row calibrates");
-            QQuickItem* orientationRow = findVisibleItem(_rootItem, QStringLiteral("sensors_row_autopilot"), 0);
-            QVERIFY2(orientationRow && !orientationRow->property("enabled").toBool(), "Parameters can be edited while a row calibrates");
+                        // The simulated firmware keeps calibrating until it is told to stop
+                        mockLink->enableManualCalibration();
+                        QVERIFY_NO_FAILURE(_sensors().click(button));
+                        QVERIFY2(QTest::qWaitFor(
+                                     [&] {
+                                         QQuickItem* item = buttonItem();
+                                         return item && item->property("text").toString() == QStringLiteral("Cancel") && item->property("enabled").toBool();
+                                     },
+                                     TestTimeout::mediumMs()),
+                                 "The row does not offer Cancel while calibrating");
+                        QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration"), 0), "The ready screen stayed up while the row calibrated");
+                        QQuickItem* alternate = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_calibrateCompassAlternate"), 0);
+                        QVERIFY2(alternate && !alternate->property("enabled").toBool(), "Large vehicle calibration is available while a row calibrates");
+                        QQuickItem* orientationRow = findVisibleItem(_rootItem, QStringLiteral("sensors_row_autopilot"), 0);
+                        QVERIFY2(orientationRow && !orientationRow->property("enabled").toBool(), "Parameters can be edited while a row calibrates");
 
-            // Closing the panel moved the page, so scroll to the row again
-            QVERIFY2(clickButtonScrolled(button, QStringLiteral("setupPage_flickable")), "Failed to click Cancel");
+                        // Closing the panel moved the page, so scroll to the row again
+                        QVERIFY_NO_FAILURE(_sensors().click(button));
 
-            // Cancelling is not a failure: the row goes back to idle and can start again
-            QVERIFY2(QTest::qWaitFor(
-                         [&] {
-                             QQuickItem* item = buttonItem();
-                             return item && item->property("text").toString() == QStringLiteral("Calibrate") && item->property("enabled").toBool();
-                         },
-                         TestTimeout::longMs()),
-                     "The row did not return to Calibrate after Cancel");
-            QVERIFY2(statusText() != QStringLiteral("Calibration failed") && statusText() != QStringLiteral("Calibrating…"),
-                     qPrintable(QStringLiteral("Row status after Cancel is '%1'").arg(statusText())));
-            QVERIFY2(QTest::qWaitFor([&] { return orientationRow->property("enabled").toBool(); }, TestTimeout::mediumMs()),
-                     "Parameters stay locked after the calibration was cancelled");
-            waitForParameterUpdates(vehicle);
-        });
+                        // Cancelling is not a failure: the row goes back to idle and can start again
+                        QVERIFY2(QTest::qWaitFor(
+                                     [&] {
+                                         QQuickItem* item = buttonItem();
+                                         return item && item->property("text").toString() == QStringLiteral("Calibrate") && item->property("enabled").toBool();
+                                     },
+                                     TestTimeout::longMs()),
+                                 "The row did not return to Calibrate after Cancel");
+                        QVERIFY2(statusText() != QStringLiteral("Calibration failed") && statusText() != QStringLiteral("Calibrating…"),
+                                 qPrintable(QStringLiteral("Row status after Cancel is '%1'").arg(statusText())));
+                        QVERIFY2(QTest::qWaitFor([&] { return orientationRow->property("enabled").toBool(); }, TestTimeout::mediumMs()),
+                                 "Parameters stay locked after the calibration was cancelled");
+                        waitForParameterUpdates(vehicle);
+                    });
 }
 
 void PX4SensorsCalibrationUITest::_testPageTabs()
 {
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            Q_UNUSED(mockLink);
-            QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        Q_UNUSED(mockLink);
+                        QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
 
-            const QString calibrationRow = QStringLiteral("sensors_row_gyro");
-            const QString advancedRow = QStringLiteral("sensors_row_reset");
-            QVERIFY2(findVisibleItem(_rootItem, calibrationRow, 0), "Calibration row not shown on the Calibration tab");
-            QVERIFY2(!findVisibleItem(_rootItem, advancedRow, 0), "Advanced row shown on the Calibration tab");
+                        const QString calibrationRow = QStringLiteral("sensors_row_gyro");
+                        const QString advancedRow = QStringLiteral("sensors_row_reset");
+                        QVERIFY2(findVisibleItem(_rootItem, calibrationRow, 0), "Calibration row not shown on the Calibration tab");
+                        QVERIFY2(!findVisibleItem(_rootItem, advancedRow, 0), "Advanced row shown on the Calibration tab");
 
-            QVERIFY2(clickButton(QStringLiteral("sensors_tab_advanced")), "Failed to click the Advanced tab");
-            QVERIFY2(findVisibleItem(_rootItem, advancedRow), "Advanced row not shown on the Advanced tab");
-            QVERIFY2(QTest::qWaitFor([&] { return !findVisibleItem(_rootItem, calibrationRow, 0); }, TestTimeout::mediumMs()), "Calibration row shown on the Advanced tab");
+                        QVERIFY2(clickButton(QStringLiteral("sensors_tab_advanced")), "Failed to click the Advanced tab");
+                        QVERIFY2(findVisibleItem(_rootItem, advancedRow), "Advanced row not shown on the Advanced tab");
+                        QVERIFY_NO_FAILURE(_sensors().verifyHidden(calibrationRow));
 
-            QVERIFY2(clickButton(QStringLiteral("sensors_tab_calibration")), "Failed to click the Calibration tab");
-            QVERIFY2(findVisibleItem(_rootItem, calibrationRow), "Calibration row not shown after returning to the Calibration tab");
-            QVERIFY2(QTest::qWaitFor([&] { return !findVisibleItem(_rootItem, advancedRow, 0); }, TestTimeout::mediumMs()), "Advanced row still shown on the Calibration tab");
-        });
+                        QVERIFY2(clickButton(QStringLiteral("sensors_tab_calibration")), "Failed to click the Calibration tab");
+                        QVERIFY2(findVisibleItem(_rootItem, calibrationRow), "Calibration row not shown after returning to the Calibration tab");
+                        QVERIFY_NO_FAILURE(_sensors().verifyHidden(advancedRow));
+                    });
 }
 
 void PX4SensorsCalibrationUITest::_testOrientationCalibrationFailure_data()
 {
-    QTest::addColumn<QString>("button");
-
-    QTest::newRow("compass") << "sensorsSetup_calibrateCompass";
-    QTest::newRow("accel") << "sensorsSetup_calibrateAccel";
+    _addOrientationButtons();
 }
 
 void PX4SensorsCalibrationUITest::_testOrientationCalibrationFailure()
 {
     QFETCH(QString, button);
 
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-            QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+                        QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
+                        const PX4SensorsItems sensors = _sensors();
+                        const QString context = QStringLiteral("failed calibration");
+                        const QString logText = QStringLiteral("sensorsCal_logText");
+                        const QString logToggle = QStringLiteral("sensorsCal_logToggle");
 
-            mockLink->enableManualCalibration();
-            QVERIFY_NO_FAILURE(_startCalibration(button));
+                        // One side is under way when the firmware gives up. It stops then, so a new request is accepted.
+                        QVERIFY_NO_FAILURE(_startFirstSide(*mockLink, button));
+                        QVERIFY2(mockLink->failCalibration(), "No calibration was running");
 
-            // One side is under way when the firmware gives up
-            const PoseInfo& info = kPoses[0];
-            QQuickItem* side = findVisibleItem(_rootItem, QLatin1String(info.objectName));
-            QVERIFY2(side, "Pose indicator not visible after calibration start");
-            mockLink->setCalibrationPose(info.pose);
-            TestFixtures::advanceCalibration(*mockLink);
-            QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateInProgress, 5000), "Side never went in-progress");
+                        // The failure shows in the panel without a message box, and nothing is kept
+                        QVERIFY(sensors.verifyText(QStringLiteral("sensorsCal_calloutTitle"), QStringLiteral("Calibration failed"), context));
+                        QVERIFY_NO_FAILURE(sensors.verifyCounter(QStringLiteral("Failed")));
+                        QVERIFY2(sensors.visibleItem(logText), "The log is not shown after the failure");
+                        QVERIFY_NO_FAILURE(sensors.click(logToggle));
+                        QVERIFY_NO_FAILURE(sensors.verifyHidden(logText));
+                        QVERIFY_NO_FAILURE(sensors.click(logToggle));
+                        QVERIFY2(sensors.visibleItem(logText), "The log is not shown after Show log");
+                        QVERIFY_NO_FAILURE(sensors.verifySide(kFirstSide, SensorsComponentController::SideCalStateIdle));
+                        QVERIFY2(!dialogVisible({}), "The failure opened a message box");
 
-            // The firmware reports the failure and stops, so a new request is accepted
-            QVERIFY2(mockLink->failCalibration(), "No calibration was running");
+                        // Retry starts the whole calibration again, from the first side
+                        QVERIFY_NO_FAILURE(sensors.click(QStringLiteral("sensorsSetup_retryCalibration")));
+                        QVERIFY_NO_FAILURE(sensors.verifySide(kFirstSide, SensorsComponentController::SideCalStateIncomplete));
+                        QVERIFY_NO_FAILURE(sensors.verifyCounter(QStringLiteral("0 of 6 sides done")));
 
-            // The failure shows in the panel without a message box, and nothing is kept
-            QQuickItem* title = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_calloutTitle"));
-            QVERIFY(title);
-            QVERIFY2(waitForText(title, QStringLiteral("Calibration failed"), 5000), qPrintable(QStringLiteral("Callout is '%1'").arg(title->property("text").toString())));
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_retryCalibration")), "Retry not shown after the failure");
-            QQuickItem* counter = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_counter"));
-            QVERIFY2(counter && waitForText(counter, QStringLiteral("Failed"), 3000), "Counter does not say Failed");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText")), "The log is not shown after the failure");
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_logToggle"), QStringLiteral("setupPage_flickable")), "Failed to click Hide log");
-            QVERIFY2(QTest::qWaitFor([&] { return !findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText"), 0); }, TestTimeout::mediumMs()),
-                     "The log is still shown after Hide log");
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_logToggle"), QStringLiteral("setupPage_flickable")), "Failed to click Show log");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_logText")), "The log is not shown after Show log");
-            QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIdle, 5000), "A side kept its state after the failure");
-            QVERIFY2(!findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 0), "The failure opened a message box");
+                        // Leave the calibration cancelled, as the other tests do
+                        QVERIFY2(sensors.clickButton(QStringLiteral("sensorsSetup_cancelCalibration")), "Failed to click Cancel");
+                        QVERIFY_NO_FAILURE(sensors.verifyHidden(QStringLiteral("sensorsSetup_cancelCalibration")));
 
-            // Retry starts the whole calibration again, from the first side
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsSetup_retryCalibration"), QStringLiteral("setupPage_flickable")), "Failed to click Retry");
-            QVERIFY2(waitForCalState(side, SensorsComponentController::SideCalStateIncomplete, 5000), "Retry did not start the calibration again");
-            QVERIFY2(waitForText(counter, QStringLiteral("0 of 6 sides done"), 3000), "Counter not at 0 of 6 after Retry");
-
-            // Leave the calibration cancelled, as the other tests do
-            QQuickItem* cancelButton = findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_cancelCalibration"));
-            QVERIFY2(cancelButton && clickButton(QStringLiteral("sensorsSetup_cancelCalibration")), "Failed to click Cancel");
-            QVERIFY2(QTest::qWaitFor([&] { return !cancelButton->isVisible(); }, TestTimeout::mediumMs()), "Cancel button still visible after cancel");
-
-            waitForParameterUpdates(vehicle);
-        });
+                        waitForParameterUpdates(vehicle);
+                    });
 }
 
 void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
@@ -704,13 +412,12 @@ void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
             QVERIFY_NO_FAILURE(_openSensorsPage(vehicle));
 
             // The compass row's large vehicle option opens the ready screen with the form open
-            QVERIFY2(
-                clickButtonScrolled(QStringLiteral("sensorsSetup_calibrateCompassAlternate"), QStringLiteral("setupPage_flickable")), "Failed to click Large vehicle calibration");
+            QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsSetup_calibrateCompassAlternate")));
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration")), "Ready screen not shown");
             QQuickItem* calibrate = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_largeVehicleCalibrate"));
             QVERIFY2(calibrate, "Large vehicle form not open");
 
-            auto* const controller = panelController(findVisibleItem(_rootItem, QStringLiteral("sensors_calibrationPanel")));
+            auto* const controller = _sensors().panelController();
             QVERIFY(controller);
             auto& clock = TestFixtures::useManualClock(*controller);
 
@@ -719,7 +426,7 @@ void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
             // The vehicle refuses the command, as it does when armed: the form says so at once and Calibrate can be
             // used again
             mockLink->setLargeVehicleCalibrationRejected(true);
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_largeVehicleCalibrate"), QStringLiteral("setupPage_flickable")), "Failed to click Calibrate");
+            QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsCal_largeVehicleCalibrate")));
             QQuickItem* hint = findVisibleItem(_rootItem, QStringLiteral("sensorsCal_largeVehicleHint"));
             QVERIFY2(hint, "No message after the vehicle refused the calibration");
             QVERIFY2(QTest::qWaitFor([&] { return hint->property("text").toString().startsWith(QStringLiteral("The vehicle did not accept")); }, TestTimeout::mediumMs()),
@@ -730,7 +437,7 @@ void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
 
             // The vehicle never reports a result: the form shows it is waiting, then says so, and Calibrate can be used
             // again
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_largeVehicleCalibrate"), QStringLiteral("setupPage_flickable")), "Failed to click Calibrate");
+            QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsCal_largeVehicleCalibrate")));
             QVERIFY2(QTest::qWaitFor([&] { return hint->property("text").toString() == QStringLiteral("Calibrating…"); }, TestTimeout::mediumMs()),
                      qPrintable(QStringLiteral("Result is '%1'").arg(hint->property("text").toString())));
             QVERIFY2(!calibrate->property("enabled").toBool(), "Calibrate is available while waiting for the vehicle");
@@ -744,7 +451,7 @@ void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
                      qPrintable(QStringLiteral("Result is '%1'").arg(hint->property("text").toString())));
             QVERIFY2(QTest::qWaitFor([&] { return calibrate->property("enabled").toBool(); }, TestTimeout::mediumMs()), "Calibrate is not available after the timeout");
             QVERIFY2(orientationRow->property("enabled").toBool(), "The orientation stays locked after the timeout");
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsCal_largeVehicleCalibrate"), QStringLiteral("setupPage_flickable")), "Failed to click Calibrate again");
+            QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsCal_largeVehicleCalibrate")));
 
             mockLink->sendStatusTextMessage(MAV_SEVERITY_INFO, QStringLiteral("Mag quick calibration finished"));
 
@@ -754,8 +461,7 @@ void PX4SensorsCalibrationUITest::_testLargeVehicleCalibration()
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("sensorsCal_largeVehicleReboot")), "Reboot not offered after the calibration");
 
             // Cancel before starting just closes the panel
-            QVERIFY2(clickButtonScrolled(QStringLiteral("sensorsSetup_closeCalibration"), QStringLiteral("setupPage_flickable")), "Failed to click Cancel");
-            QVERIFY2(QTest::qWaitFor([&] { return !findVisibleItem(_rootItem, QStringLiteral("sensorsSetup_startCalibration"), 0); }, TestTimeout::mediumMs()),
-                     "The ready screen is still shown after Cancel");
+            QVERIFY_NO_FAILURE(_sensors().click(QStringLiteral("sensorsSetup_closeCalibration")));
+            QVERIFY_NO_FAILURE(_sensors().verifyHidden(QStringLiteral("sensorsSetup_startCalibration")));
         });
 }

@@ -11,6 +11,7 @@
 #include <QtQuick/QSGRendererInterface>
 #include <QtTest/QSignalSpy>
 
+#include "QmlFactory.h"
 #include "SettingsManager.h"
 #include "VideoSettings.h"
 #include "VideoStreamController.h"
@@ -98,9 +99,9 @@ void VideoStreamOutputRenderTest::_testPictureIsDrawnWhereFitted()
     }
 #endif
     window.resize(400, 400);
-    VideoTestHelpers::InlineQmlEngine engine;
+    TestFixtures::QmlFactory engine;
     const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kRenderedOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(&stream)}});
-    QVERIFY2(view, qPrintable(engine.error()));
+    QVERIFY2(view, qPrintable(engine.lastError()));
     view->setParentItem(window.contentItem());
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));

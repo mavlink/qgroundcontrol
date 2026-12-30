@@ -1,8 +1,8 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "QmlComponentTest.h"
 
-class ScaleBarUnitsTest : public UnitTest
+class ScaleBarUnitsTest : public QmlComponentTest
 {
     Q_OBJECT
 

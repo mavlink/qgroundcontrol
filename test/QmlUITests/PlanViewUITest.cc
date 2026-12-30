@@ -26,49 +26,16 @@ UT_REGISTER_TEST(PlanViewUITest)
 // Offline Plan view lifecycle test. No vehicle is connected for the entire
 // test, so Upload must remain disabled and un-highlighted throughout.
 
-void PlanViewUITest::_clickMap(qreal fractionX, qreal fractionY)
+int PlanViewUITest::_missionItemCount() const
 {
-    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), fractionX, fractionY), "Failed to click planView_map");
+    MissionController* const controller = planView().missionController();
+    return controller ? controller->visualItems()->count() : -1;
 }
 
-int PlanViewUITest::_missionItemCount()
+QGeoCoordinate PlanViewUITest::_plannedHomePosition() const
 {
-    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    if (!planView) {
-        return -1;
-    }
-    QObject* visualItems = planView->property("_visualItems").value<QObject*>();
-    if (!visualItems) {
-        return -1;
-    }
-    return visualItems->property("count").toInt();
-}
-
-int PlanViewUITest::_missionItemCommand(int index)
-{
-    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    if (!planView) {
-        return -1;
-    }
-    MissionController* missionController = qobject_cast<MissionController*>(planView->property("_missionController").value<QObject*>());
-    if (!missionController || index < 0 || index >= missionController->visualItems()->count()) {
-        return -1;
-    }
-    SimpleMissionItem* item = missionController->visualItems()->value<SimpleMissionItem*>(index);
-    return item ? item->command() : -1;
-}
-
-QGeoCoordinate PlanViewUITest::_plannedHomePosition()
-{
-    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    if (!planView) {
-        return QGeoCoordinate();
-    }
-    QObject* missionController = planView->property("_missionController").value<QObject*>();
-    if (!missionController) {
-        return QGeoCoordinate();
-    }
-    return missionController->property("plannedHomePosition").value<QGeoCoordinate>();
+    MissionController* const controller = planView().missionController();
+    return controller ? controller->plannedHomePosition() : QGeoCoordinate();
 }
 
 void PlanViewUITest::_navigateToPlanAndCenterMap()
@@ -77,33 +44,7 @@ void PlanViewUITest::_navigateToPlanAndCenterMap()
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan")), "Plan view did not appear");
     QTest::qWait(_viewDelay);
 
-    // Position the map at a known location and reasonable zoom so map clicks
-    // are deterministic and offset clicks produce nearby waypoints.
-    QQuickItem* map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY2(map, "planView_map not found");
-    const QGeoCoordinate mapCenter(47.397742, 8.545594);  // Zurich
-    map->setProperty("center", QVariant::fromValue(mapCenter));
-    map->setProperty("zoomLevel", 15.0);
-    QVERIFY2(waitForCondition(
-                 [&] {
-                     const QGeoCoordinate c = map->property("center").value<QGeoCoordinate>();
-                     return c.isValid() && (c.distanceTo(mapCenter) < 1.0) && qFuzzyCompare(map->property("zoomLevel").toReal(), 15.0);
-                 },
-                 TestTimeout::mediumMs()),
-             "Map did not settle on the requested center/zoom");
-}
-
-void PlanViewUITest::_showPanelTab(PanelTab panelTab)
-{
-    const QString tab = (panelTab == PanelTab::Plan) ? QStringLiteral("plan") : QStringLiteral("mission");
-    QQuickItem* const panel = findVisibleItem(_rootItem, QStringLiteral("planPanel"));
-    QVERIFY2(panel, "Tabbed plan panel not found");
-    if (panel->property("currentTab").toString() == tab) {
-        return;
-    }
-    QVERIFY2(clickButton(QStringLiteral("planPanel_tab_") + tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
-    QVERIFY2(waitForCondition([&] { return panel->property("currentTab").toString() == tab; }, TestTimeout::mediumMs(), QStringLiteral("current tab %1").arg(tab)),
-             qPrintable(QStringLiteral("%1 tab did not become current").arg(tab)));
+    planView().centerMap();
 }
 
 void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeoffButtonVisible)
@@ -120,14 +61,14 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
     QVERIFY_NO_FAILURE(verifyEnabled(QStringLiteral("planPanel_tab_mission"), false, context));
 
     // Click map to set home position: plan stays empty
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Plan));
-    QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+    QVERIFY(planView().selectTab(QStringLiteral("plan")));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
 
     QVERIFY2(
         waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("home position set")), "Map click did not set home position");
     QCOMPARE(_missionItemCount(), 1);
 
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
+    QVERIFY(planView().selectTab(QStringLiteral("mission")));
     QVERIFY_NO_FAILURE(verifyVisibility(takeoffBtn, expectTakeoffButtonVisible, context));
 
     // Precondition that distinguishes this path from the takeoff-first flow:
@@ -140,7 +81,7 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button");
     QVERIFY_NO_FAILURE(verifyChecked(waypointBtn, true, context));
 
-    QVERIFY_NO_FAILURE(_clickMap(0.35, 0.4));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.35, 0.4));
 
     QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("waypoint inserted")),
              qPrintable(QStringLiteral("Map click with Waypoint tool armed did not insert a waypoint (item count %1)").arg(_missionItemCount())));
@@ -191,9 +132,7 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
 
     QVERIFY_NO_FAILURE(_navigateToPlanAndCenterMap());
 
-    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    QVERIFY(planView);
-    PlanMasterController* masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
+    PlanMasterController* const masterController = planView().planMasterController();
     QVERIFY(masterController);
     Vehicle* controllerVehicle = masterController->controllerVehicle();
     QVERIFY(controllerVehicle);
@@ -204,11 +143,11 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     QCOMPARE_TRUE_WAIT(controllerVehicle->supports()->vtolMulticopterTakeoff(), true, TestTimeout::shortMs());
     QCOMPARE(takeoffSupportSpy.count(), 1);
 
-    QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
     QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("VTOL home position set")),
              "Map click did not set the VTOL home position");
 
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
+    QVERIFY(planView().selectTab(QStringLiteral("mission")));
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to open the VTOL takeoff choices");
     QQuickItem* vtolButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_vtolButton"));
@@ -222,7 +161,9 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     QVERIFY2(clickButton(choiceButton), "Failed to select the VTOL takeoff mode");
     QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("VTOL takeoff inserted")),
              "The selected VTOL takeoff command was not inserted");
-    QCOMPARE(_missionItemCommand(1), expectedCommand);
+    const auto* const takeoffItem = planView().missionController()->visualItems()->value<SimpleMissionItem*>(1);
+    QVERIFY(takeoffItem);
+    QCOMPARE(static_cast<int>(takeoffItem->command()), expectedCommand);
 }
 
 void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& context)
@@ -239,7 +180,7 @@ void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& c
     const QString templatesCol = QStringLiteral("planPanel_templatesColumn");
 
     // Templates section (only shown on the Plan tab)
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Plan));
+    QVERIFY(planView().selectTab(QStringLiteral("plan")));
     if (state.templatesVisible) {
         QVERIFY2(findVisibleItem(_rootItem, templatesCol), qPrintable(context + ": templates section not visible"));
         verifyEnabled(templatesCol, state.templatesEnabled, context);
@@ -270,7 +211,7 @@ void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& c
     }
 
     // Toolstrip (only shown on the Mission tab)
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
+    QVERIFY(planView().selectTab(QStringLiteral("mission")));
     verifyEnabled(takeoffBtn, state.takeoffEnabled, context);
     verifyEnabled(waypointBtn, state.waypointEnabled, context);
     verifyChecked(waypointBtn, state.waypointChecked, context);
@@ -321,8 +262,8 @@ void PlanViewUITest::_testPlanViewStates()
     // ------------------------------------------------------------------
     // 1.2 Click map center to set home position
     // ------------------------------------------------------------------
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Plan));
-    QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+    QVERIFY(planView().selectTab(QStringLiteral("plan")));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
 
     _verifyFullState(
         {
@@ -374,7 +315,7 @@ void PlanViewUITest::_testPlanViewStates()
     // 1.4 Insert waypoint at an offset from center
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button");
-    QVERIFY_NO_FAILURE(_clickMap(0.35, 0.4));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.35, 0.4));
     QTest::qWait(_pageDelay);
 
     _verifyFullState(
@@ -461,7 +402,7 @@ void PlanViewUITest::_testPlanViewStates()
     // 1.6 Modify plan again: Save highlight returns
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button (second)");
-    QVERIFY_NO_FAILURE(_clickMap(0.65, 0.6));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.65, 0.6));
     QTest::qWait(_pageDelay);
 
     _verifyFullState(
@@ -515,7 +456,7 @@ void PlanViewUITest::_testPlanViewStates()
 
         // ROI is one-shot: adding the ROI clears the mode (unchecked) and
         // the button relabels to "Cancel ROI" while an ROI is active.
-        QVERIFY_NO_FAILURE(_clickMap(0.6, 0.35));
+        QVERIFY_NO_FAILURE(planView().clickMap(0.6, 0.35));
         QTest::qWait(_pageDelay);
 
         _verifyFullState(
@@ -681,9 +622,7 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY_NO_FAILURE(verifyEnabled(saveAsKmlBtn, false, QStringLiteral("2.1 save as KML on empty plan")));
 
     // A plan without mission items can be saved, but has nothing to export as KML
-    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
-    QVERIFY(planView);
-    PlanMasterController* const masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
+    PlanMasterController* const masterController = planView().planMasterController();
     QVERIFY(masterController);
     masterController->rallyPointController()->addPoint(QGeoCoordinate(47.3977, 8.5456));
     verifyEnabled(saveAsBtn, true, QStringLiteral("2.1 save as with a rally point"));
@@ -691,7 +630,7 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY_NO_FAILURE(masterController->rallyPointController()->removeAll());
 
     // Dismiss the drop panel (CloseOnPressOutside)
-    QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+    QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
     QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, saveAsBtn, 0) == nullptr; }, TestTimeout::mediumMs(), QStringLiteral("drop panel closed")),
              "2.1: drop panel did not close");
 
@@ -700,12 +639,12 @@ void PlanViewUITest::_testSaveAsMenu()
     // ------------------------------------------------------------------
     if (!_plannedHomePosition().isValid()) {
         // The dismiss press may have been consumed by the popup overlay
-        QVERIFY_NO_FAILURE(_clickMap(0.5, 0.5));
+        QVERIFY_NO_FAILURE(planView().clickMap(0.5, 0.5));
     }
     QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, TestTimeout::mediumMs(), QStringLiteral("home position set")),
              "2.2: map click did not set home position");
 
-    QVERIFY_NO_FAILURE(_showPanelTab(PanelTab::Mission));
+    QVERIFY(planView().selectTab(QStringLiteral("mission")));
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to click Takeoff button");
     QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, TestTimeout::mediumMs(), QStringLiteral("takeoff item inserted")), "2.2: takeoff item was not inserted");

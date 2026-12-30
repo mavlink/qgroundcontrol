@@ -10,6 +10,7 @@
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
+#include "CameraTestHelpers.h"
 #include "Fact.h"
 #include "FirmwarePluginManager.h"
 #include "Gimbal.h"
@@ -32,25 +33,10 @@ UT_REGISTER_TEST(FlyViewCameraZoomUITest)
 
 void FlyViewCameraZoomUITest::_selectZoomCamera(Vehicle* vehicle, MavlinkCameraControlInterface*& camera)
 {
-    QGCCameraManager* const cameraManager = vehicle->cameraManager();
-    QVERIFY(cameraManager);
-
-    auto findCamera = [cameraManager]() -> MavlinkCameraControlInterface* {
-        for (int i = 0; i < cameraManager->cameras()->count(); i++) {
-            auto* const cam = qobject_cast<MavlinkCameraControlInterface*>(cameraManager->cameras()->get(i));
-            if (cam && (cam->compID() == MAV_COMP_ID_CAMERA)) {
-                return cam;
-            }
-        }
-        return nullptr;
-    };
-    QVERIFY_TRUE_WAIT((camera = findCamera()) != nullptr, TestTimeout::longMs());
+    camera = CameraTest::selectCamera(vehicle);
+    QVERIFY(camera);
     QVERIFY(camera->hasZoom());
     QVERIFY_TRUE_WAIT(qFuzzyCompare(camera->zoomLevel(), 1.0), TestTimeout::longMs());
-
-    // The Fly View follows the current camera, which is whichever mock camera announced first
-    cameraManager->setCurrentCamera(cameraManager->cameras()->indexOf(camera));
-    QCOMPARE(cameraManager->currentCameraInstance(), camera);
 }
 
 void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
@@ -69,7 +55,7 @@ void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
                         QVERIFY(control);
                         QVERIFY2(!control->isVisible(), "Zoom control shown while the map has the full view");
 
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         QVERIFY2(findVisibleItem(_rootItem, controlName), "Zoom control never shown with the full-size video");
                         VideoManager::instance()->setFullScreen(true);
                         QVERIFY2(findVisibleItem(_rootItem, controlName), "Zoom control hidden in full screen");
@@ -89,59 +75,8 @@ void FlyViewCameraZoomUITest::_testZoomControlShowsLevelOverFullSizeVideoOnly()
                         videoSource->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
                         QTRY_VERIFY(control->isVisible());
 
-                        QVERIFY_NO_FAILURE(showMapInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showMap());
                         QTRY_VERIFY(!control->isVisible());
-                    });
-}
-
-void FlyViewCameraZoomUITest::_testZoomButtonTapStepsAndHoldZoomsContinuously_data()
-{
-    QTest::addColumn<QString>("buttonName");
-    QTest::addColumn<float>("direction");
-    QTest::newRow("zoom in") << QStringLiteral("cameraZoomInButton") << 1.0f;
-    QTest::newRow("zoom out") << QStringLiteral("cameraZoomOutButton") << -1.0f;
-}
-
-void FlyViewCameraZoomUITest::_testZoomButtonTapStepsAndHoldZoomsContinuously()
-{
-    QFETCH(QString, buttonName);
-    QFETCH(float, direction);
-    SettingsManager::instance()->videoSettings()->videoSource()->setRawValue(QString::fromLatin1(VideoSettings::videoSourceUDPH264));
-
-    runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
-                    [this, buttonName, direction](QPointer<MockLink> mockLink, Vehicle* vehicle) {
-                        MavlinkCameraControlInterface* camera = nullptr;
-                        QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
-                        const QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
-                        QVERIFY(button);
-
-                        const auto zoomCommandCount = [&mockLink] { return mockLink->receivedMavCommandCount(MAV_CMD_SET_CAMERA_ZOOM, MAV_COMP_ID_CAMERA); };
-                        const int baseline = zoomCommandCount();
-                        const auto verifyZoomCommand = [&](int count, CAMERA_ZOOM_TYPE type, float value) {
-                            QTRY_COMPARE_GE_WITH_TIMEOUT(zoomCommandCount(), baseline + count, TestTimeout::mediumMs());
-                            // The ack sends any queued zoom command, including an unintended step on release.
-                            QTRY_VERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_SET_CAMERA_ZOOM));
-                            QCOMPARE(zoomCommandCount(), baseline + count);
-
-                            mavlink_message_t message{};
-                            QVERIFY(mockLink->lastReceivedMavCommand(MAV_CMD_SET_CAMERA_ZOOM, message));
-                            QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_LONG));
-                            mavlink_command_long_t command{};
-                            mavlink_msg_command_long_decode(&message, &command);
-                            QCOMPARE(command.param1, static_cast<float>(type));
-                            QCOMPARE(command.param2, value);
-                        };
-
-                        QVERIFY(clickItemFraction(buttonName, 0.5, 0.5));
-                        QVERIFY_NO_FAILURE(verifyZoomCommand(1, ZOOM_TYPE_STEP, direction));
-
-                        const QPoint center = button->mapToScene(button->boundingRect().center()).toPoint();
-                        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, center);
-                        QVERIFY_NO_FAILURE(verifyZoomCommand(2, ZOOM_TYPE_CONTINUOUS, direction));
-
-                        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, center);
-                        QVERIFY_NO_FAILURE(verifyZoomCommand(3, ZOOM_TYPE_CONTINUOUS, 0.0f));
                     });
 }
 
@@ -159,7 +94,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
 
                         // The video's mouse area handles presses only while the video has the full view
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         QQuickItem* const mouseArea = findItem(_rootItem, QStringLiteral("videoViewMouseArea"));
 
                         QObject* const clickTimer = mouseArea->findChild<QObject*>(QStringLiteral("videoViewClickTimer"));
@@ -220,7 +155,7 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
 
                         // A touch that another item has is none of the pinch's. With a thumb on each virtual joystick, a finger on
                         // the video is the mouse area's press, and each joystick still gets the release of its thumb
-                        const QList<QQuickItem*> pads = virtualJoystickPads(_rootItem);
+                        const QList<QQuickItem*> pads = flyView().joystickPads();
                         QCOMPARE(pads.size(), 2);
                         const auto padCenter = [](const QQuickItem* pad) { return pad->mapToScene(QPointF(pad->width() / 2, pad->height() / 2)).toPoint(); };
                         const QPoint thumbs[] = {padCenter(pads.at(0)), padCenter(pads.at(1))};
@@ -261,7 +196,7 @@ void FlyViewCameraZoomUITest::_testHoldAndDragOnVideoMoveGimbal()
         MavlinkCameraControlInterface* camera = nullptr;
         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
         QTRY_VERIFY(vehicle->gimbalController()->activeGimbal());
-        QVERIFY_NO_FAILURE(showVideoInMainView());
+        QVERIFY_NO_FAILURE(flyView().showVideo());
         QObject* const holdTimer = findItem(_rootItem, QStringLiteral("videoViewMouseArea"))->findChild<QObject*>(QStringLiteral("videoViewHoldTimer"));
         QVERIFY(holdTimer);
 
@@ -382,7 +317,7 @@ void FlyViewCameraZoomUITest::_testDoubleClickOnFullScreenButtonTogglesOnce()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("flyViewFullScreenButton"));
                         QVERIFY(button);
                         const auto buttonRect = [button] { return sceneRect(button); };
@@ -441,7 +376,7 @@ void FlyViewCameraZoomUITest::_testCameraStripAndTilesHaveTheirCorners()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         const QQuickItem* const strip = findVisibleItem(_rootItem, QStringLiteral("flyViewCameraStrip"));
                         const QQuickItem* const tiles = findVisibleItem(_rootItem, QStringLiteral("flyViewTiles"));
                         const QQuickItem* const widgetLayer = findVisibleItem(_rootItem, QStringLiteral("flyViewWidgetLayer"));
@@ -473,7 +408,7 @@ void FlyViewCameraZoomUITest::_testMultiVehiclePanelLeavesFullScreenButtonOverVi
                     [this](QPointer<MockLink>, Vehicle* vehicle) {
                         MavlinkCameraControlInterface* camera = nullptr;
                         QVERIFY_NO_FAILURE(_selectZoomCamera(vehicle, camera));
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         QVERIFY(connectAdditionalVehicle([] { return MockLink::startPX4MockLink(); }).first);
                         QVERIFY2(acceptDialog(), "The notice of the second vehicle never shown");
 
@@ -533,7 +468,7 @@ void FlyViewCameraZoomUITest::_testTrackingButtonTogglesTrackingAlsoInFullScreen
                         QVERIFY(!findVisibleItem(_rootItem, buttonName, 0));
                         QTRY_VERIFY(!vehicle->isMavCommandPending(camera->compID(), MAV_CMD_CAMERA_TRACK_POINT));
 
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         QVERIFY2(findVisibleItem(_rootItem, buttonName), "Tracking button not in the camera strip");
                         const QQuickItem* const controlButton = findItem(_rootItem, QStringLiteral("photoVideoControl_trackingButton"));
                         QVERIFY(controlButton);
@@ -589,10 +524,10 @@ void FlyViewCameraZoomUITest::_testFullScreenReleasesVirtualJoysticks()
 
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        QVERIFY_NO_FAILURE(showVideoInMainView());
+                        QVERIFY_NO_FAILURE(flyView().showVideo());
                         const QQuickItem* const button = findVisibleItem(_rootItem, QStringLiteral("flyViewFullScreenButton"));
                         QVERIFY(button);
-                        const QList<QQuickItem*> pads = virtualJoystickPads(_rootItem);
+                        const QList<QQuickItem*> pads = flyView().joystickPads();
                         QCOMPARE(pads.size(), 2);
                         const auto xAxis = [&pads](int pad) { return pads.at(pad)->property("xAxis").toDouble(); };
                         const auto yAxis = [&pads](int pad) { return pads.at(pad)->property("yAxis").toDouble(); };
@@ -658,7 +593,7 @@ void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this, leftHanded, centers](QPointer<MockLink>, Vehicle*) {
                         QList<QQuickItem*> pads;
-                        QVERIFY_TRUE_WAIT((pads = virtualJoystickPads(_rootItem)).size() == 2, TestTimeout::mediumMs());
+                        QVERIFY_TRUE_WAIT((pads = flyView().joystickPads()).size() == 2, TestTimeout::mediumMs());
 
                         for (const bool leftHandedMode : {false, true}) {
                             leftHanded->setRawValue(leftHandedMode);

@@ -8,8 +8,6 @@
 
 #include "QmlUITestBase.h"
 
-class MissionController;
-class PlanMasterController;
 class QGCMapPolygon;
 class QGeoCoordinate;
 class QQuickItem;
@@ -59,9 +57,6 @@ protected:
 
     static void _switchTo3D(QQuickItem* map, GeoMapCamera* camera);
 
-    /// Map click on the Plan tab sets home, which the other tabs need
-    void _setHome();
-
     /// Sets the plan home by clicking the map while the Plan tab is active, then opens the Mission tab
     void _setHomeAndOpenMission();
 
@@ -70,10 +65,4 @@ protected:
 
     /// Home set, then one rally point added at the map center on the GeoMap engine. \a marker is its map marker.
     void _addGeoMapRallyPoint(QQuickItem*& marker);
-
-    void _clickMap(qreal fractionX, qreal fractionY);
-    bool _selectTab(const QString& tab);
-    QString _currentTab();
-    MissionController* _missionController();
-    PlanMasterController* _planMasterController();
 };

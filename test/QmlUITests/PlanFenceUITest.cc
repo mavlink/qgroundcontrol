@@ -44,13 +44,13 @@ void PlanFenceUITest::_startOnTab(const QString& tab, GeoFenceController*& fence
     QVERIFY_NO_FAILURE(_startPlanPanel());
     QVERIFY_NO_FAILURE(_setHomeAndOpenMission());
 
-    PlanMasterController* const master = _planMasterController();
+    PlanMasterController* const master = planView().planMasterController();
     QVERIFY(master);
     fence = master->geoFenceController();
     map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
 
-    QVERIFY2(_selectTab(tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
+    QVERIFY2(planView().selectTab(tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
 }
 
 void PlanFenceUITest::_startWithFencePolygon(GeoFenceController*& fence, QQuickItem*& map, QObject*& polygon)
@@ -79,14 +79,14 @@ void PlanFenceUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
     QFETCH(double, heading);
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    PlanMasterController* const master = _planMasterController();
+    PlanMasterController* const master = planView().planMasterController();
     QVERIFY(master);
-    const auto [map, camera] = planViewGeoMap();
+    const auto [map, camera] = planView().geoMap();
     QVERIFY_NO_FAILURE();
 
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
 
     const auto groundUnderTopLeft = [&] {
         QVariant coordinate;
@@ -145,9 +145,9 @@ void PlanFenceUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     QFETCH(bool, wide);
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    PlanMasterController* const master = _planMasterController();
+    PlanMasterController* const master = planView().planMasterController();
     QVERIFY(master);
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -158,7 +158,7 @@ void PlanFenceUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
         _window->resize(_window->width() + 600, _window->height());
     }
     // The panel decides how wide the viewport is, so the fence tab is open before the map is moved
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY(map->setProperty("zoomLevel", zoomLevel));
     QVERIFY(map->setProperty("center", QVariant::fromValue(QGeoCoordinate(latitude, longitude))));
     const auto mapCenter = [&] { return map->property("center").value<QGeoCoordinate>(); };
@@ -306,7 +306,7 @@ void PlanFenceUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
     }
 
     // Off the Fence tab the fence is dimmed and cannot be edited
-    QVERIFY2(_selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
     QVERIFY2(waitForCondition([&] { return qFuzzyCompare(fenceVisuals()->opacity(), 0.5); }, TestTimeout::mediumMs(), QStringLiteral("dimmed fence")),
              "The fence is not dimmed outside the fence layer");
     QVERIFY2(
@@ -596,7 +596,7 @@ void PlanFenceUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
                  "Trace did not clear the polygon for tracing");
         const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
         for (int i = 0; i < clicks; i++) {
-            _clickMap(fractions[i].x(), fractions[i].y());
+            planView().clickMap(fractions[i].x(), fractions[i].y());
             QVERIFY2(waitForCondition([&] { return vertices().count() == i + 1; }, TestTimeout::mediumMs(), QStringLiteral("traced")), "A map click did not add a vertex");
         }
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Done Tracing");
@@ -808,14 +808,14 @@ void PlanFenceUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
 void PlanFenceUITest::_testFenceTabAddsSelectsAndEditsFences()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    PlanMasterController* const master = _planMasterController();
+    PlanMasterController* const master = planView().planMasterController();
     QVERIFY(master);
     GeoFenceController* const fence = master->geoFenceController();
     QVERIFY2(fence->supported(), "Offline vehicle should support GeoFence");
 
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY_NO_FAILURE(verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("no inspector without selection")));
 
     // A new polygon becomes the selected fence and the one edited on the map
@@ -927,11 +927,11 @@ void PlanFenceUITest::_testBreachReturnPointOnlyForArduPilotPlanes()
     setOfflineVehicle(firmwareClass, vehicleClass);
 
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    GeoFenceController* const fence = _planMasterController()->geoFenceController();
+    GeoFenceController* const fence = planView().planMasterController()->geoFenceController();
     QCOMPARE(fence->breachReturnSupported(), supported);
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     // Waiting for the polygon row shows the list has been built
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
     verifyVisibility(QStringLiteral("planPanel_fenceRow_polygon_0"), true, QStringLiteral("polygon row"));
@@ -962,10 +962,10 @@ void PlanFenceUITest::_testBreachReturnPointOnlyForArduPilotPlanes()
 void PlanFenceUITest::_testFenceInspectorStepsAcrossEntriesInDrillIn()
 {
     QVERIFY_NO_FAILURE(_startPlanPanel());
-    QVERIFY_NO_FAILURE(_setHome());
+    QVERIFY_NO_FAILURE(planView().setHome());
 
-    GeoFenceController* const fence = _planMasterController()->geoFenceController();
-    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    GeoFenceController* const fence = planView().planMasterController()->geoFenceController();
+    QVERIFY2(planView().selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to add a polygon");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddCircle")), "Failed to add a circle");
     QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1 && fence->circles()->count() == 1; }, TestTimeout::mediumMs(), QStringLiteral("fences added")),

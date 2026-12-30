@@ -1,12 +1,21 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(QGCCMakeModuleContracts LANGUAGES CXX)
+project(QGCCMakeModuleContracts LANGUAGES NONE)
 
 if(NOT QGC_MODULE_DIR)
     message(FATAL_ERROR "QGC_MODULE_DIR is required")
 endif()
 if(NOT TEST_CASE)
     message(FATAL_ERROR "TEST_CASE is required")
+endif()
+
+# Detecting the compiler takes most of a case's time, so only the cases that compile something, or check compiler options,
+# do it
+if(TEST_CASE MATCHES "^(compiler-warnings|unity|qml-cache|autogen|sanitizer-project|coverage-(project|clean-without))-"
+   OR TEST_CASE MATCHES "^helpers-(big-resources|install-license|moccache-targets|sccache-pch)$"
+   OR TEST_CASE MATCHES "^qgc-test-(suites|batches)$"
+)
+    enable_language(CXX)
 endif()
 
 if(TEST_CASE MATCHES "^compiler-warnings-(on|off)$")
@@ -1159,7 +1168,13 @@ if(TEST_CASE MATCHES "^qml-codegen-")
 endif()
 
 if(TEST_CASE MATCHES "^qgc-test-")
-    add_executable(${PROJECT_NAME} main.cpp)
+    # Registered but never run
+    add_executable(${PROJECT_NAME} IMPORTED)
+    set_target_properties(
+        ${PROJECT_NAME}
+        PROPERTIES
+            IMPORTED_LOCATION "${CMAKE_COMMAND}"
+    )
     set(QGC_BUILD_TESTING ON)
     if(TEST_CASE STREQUAL "qgc-test-invalid-parallel-level")
         set(QGC_TEST_PARALLEL_LEVEL

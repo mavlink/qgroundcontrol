@@ -24,7 +24,7 @@ void FlyViewOccluderUITest::_testVehicleUnderWidgetRecenters()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [this](QPointer<MockLink>, Vehicle*) {
-                        const auto [mapItem, geoMap, cam] = flyViewGeoMap();
+                        const auto [mapItem, geoMap, cam] = flyView().geoMap();
                         QVERIFY_NO_FAILURE();
                         auto* const scene = geoMap->findChild<GeoScene*>(QStringLiteral("geoMapScene"));
                         QVERIFY2(scene, "GeoScene not found");

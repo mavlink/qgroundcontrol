@@ -14,6 +14,7 @@
 
 #include "AppSettings.h"
 #include "QGCNetworkAvailabilityMonitor.h"
+#include "QmlFactory.h"
 #include "SettingsManager.h"
 #include "UVCCameraController.h"
 #include "VideoDecoderOptions.h"
@@ -25,8 +26,8 @@
 
 namespace {
 
+using TestFixtures::QmlFactory;
 using VideoTestHelpers::createVideoOutput;
-using VideoTestHelpers::InlineQmlEngine;
 using VideoTestHelpers::kStreamOutputQml;
 using VideoTestHelpers::makeStreamInfo;
 using VideoTestHelpers::showFrame;
@@ -975,9 +976,9 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
     QFETCH(bool, onRenderThread);
 
     _facts->set(_videoSettings->forcedAspectRatio(), static_cast<int>(VideoSettings::AspectRatio16x9));
-    InlineQmlEngine engine;
+    QmlFactory engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
-    QVERIFY2(root, qPrintable(engine.error()));
+    QVERIFY2(root, qPrintable(engine.lastError()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
 
@@ -1021,9 +1022,9 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QFETCH(int, redCorner);
 
     VideoStreamController* const stream = _videoManager->primaryStream();
-    InlineQmlEngine engine;
+    QmlFactory engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
-    QVERIFY2(root, qPrintable(engine.error()));
+    QVERIFY2(root, qPrintable(engine.lastError()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
 
@@ -1076,9 +1077,9 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
 void VideoManagerTest::_testConfiguredRotationTurnsVideo()
 {
     VideoStreamController* const stream = _videoManager->primaryStream();
-    InlineQmlEngine engine;
+    QmlFactory engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
-    QVERIFY2(root, qPrintable(engine.error()));
+    QVERIFY2(root, qPrintable(engine.lastError()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
     _primary->setVideoSize(QSize(64, 48));
@@ -1141,9 +1142,9 @@ void VideoManagerTest::_testCameraTransformTurnsItsPicture()
     const QString shot = tempFilePath(QStringLiteral("uvc.png"));
     VideoStreamController* const cameraSource = _videoManager->_cameraSource;
     UVCCameraController* const camera = _videoManager->uvcCamera();
-    InlineQmlEngine engine;
+    QmlFactory engine;
     const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(cameraSource)}});
-    QVERIFY2(root, qPrintable(engine.error()));
+    QVERIFY2(root, qPrintable(engine.lastError()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
     // The camera's output registers with the camera's source, which hands it to the camera.

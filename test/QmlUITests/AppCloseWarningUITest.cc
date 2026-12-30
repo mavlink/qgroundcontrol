@@ -16,35 +16,18 @@
 
 UT_REGISTER_TEST(AppCloseWarningUITest)
 
-PlanMasterController* AppCloseWarningUITest::_planViewMasterController()
+PlanMasterController* AppCloseWarningUITest::_forcePlanViewMissionDirty()
 {
-    QQuickItem* planView = _window ? _window->findChild<QQuickItem*>(QStringLiteral("mainView_plan")) : nullptr;
-    if (!planView) {
-        QTest::qFail("Could not find Plan view item (mainView_plan)", __FILE__, __LINE__);
+    PlanMasterController* const masterController = planView().planMasterController();
+    if (!masterController || !masterController->missionController()) {
         return nullptr;
-    }
-
-    auto* masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
-    if (!masterController) {
-        QTest::qFail("Plan view _planMasterController property is not a PlanMasterController", __FILE__, __LINE__);
-        return nullptr;
-    }
-
-    return masterController;
-}
-
-bool AppCloseWarningUITest::_forcePlanViewMissionDirty()
-{
-    PlanMasterController* masterController = _planViewMasterController();
-    if (!masterController) {
-        return false;
     }
 
     // Marking the mission controller dirty propagates to the master controller's
     // dirtyForSave/dirtyForUpload, which is exactly what the unsaved-mission close
     // check reads. The plan need not contain real items for the check to fire.
     masterController->missionController()->setDirty(true);
-    return true;
+    return masterController;
 }
 
 void AppCloseWarningUITest::init()
@@ -112,15 +95,11 @@ void AppCloseWarningUITest::_testCloseWarningMatrix()
 
     if (connection) {
         mockLink = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLink(); }, vehicle);
-        if (!mockLink) {
-            return;
-        }
+        QVERIFY(mockLink);
     }
 
     if (mission) {
-        if (!_forcePlanViewMissionDirty()) {
-            return;
-        }
+        QVERIFY(_forcePlanViewMissionDirty());
     }
 
     if (pendingWrites) {
@@ -210,13 +189,8 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSuccessfulUpload()
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
-            PlanMasterController* masterController = _planViewMasterController();
-            if (!masterController) {
-                return;
-            }
-
-            // Edit the plan, then upload it to the vehicle.
-            masterController->missionController()->setDirty(true);
+            PlanMasterController* const masterController = _forcePlanViewMissionDirty();
+            QVERIFY(masterController);
             QVERIFY2(masterController->dirtyForSave() && masterController->dirtyForUpload(), "Dirtying the mission controller did not propagate to the master controller");
 
             masterController->sendToVehicle();
@@ -246,13 +220,8 @@ void AppCloseWarningUITest::_testNoUnsavedMissionWarningAfterSaveToFile()
             Q_UNUSED(mockLink);
             Q_UNUSED(vehicle);
 
-            PlanMasterController* masterController = _planViewMasterController();
-            if (!masterController) {
-                return;
-            }
-
-            // Edit the plan, then save it to disk without uploading.
-            masterController->missionController()->setDirty(true);
+            PlanMasterController* const masterController = _forcePlanViewMissionDirty();
+            QVERIFY(masterController);
             QVERIFY2(masterController->dirtyForSave() && masterController->dirtyForUpload(), "Dirtying the mission controller did not propagate to the master controller");
 
             QVERIFY(masterController->saveToFile(tempFilePath(QStringLiteral("close-warning-test"))));
@@ -302,13 +271,11 @@ void AppCloseWarningUITest::_testCloseNeedsConfirmation()
     if (connection) {
         Vehicle* vehicle = nullptr;
         mockLink = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLink(); }, vehicle);
-        if (!mockLink) {
-            return;
-        }
+        QVERIFY(mockLink);
     }
 
-    if (mission && !_forcePlanViewMissionDirty()) {
-        return;
+    if (mission) {
+        QVERIFY(_forcePlanViewMissionDirty());
     }
 
     // The Android back shortcut is enabled exactly when this is true.

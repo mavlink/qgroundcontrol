@@ -7,6 +7,7 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "QmlFactory.h"
 #include "QtVideoRecorder.h"
 #include "VideoManager/VideoTestHelpers.h"
 #include "VideoSettings.h"
@@ -103,9 +104,9 @@ void VideoSettingsTest::_videoSourcesFollowCameras()
     QCOMPARE(fixedSources.first().toString(), QString::fromLatin1(VideoSettings::videoDisabled));
     QVERIFY(fixedSources.contains(QString::fromLatin1(VideoSettings::videoSourceRTSP)));
 
-    VideoTestHelpers::InlineQmlEngine engine;
+    TestFixtures::QmlFactory engine;
     const std::unique_ptr<QObject> comboBox = engine.create(kVideoSourceComboBoxQml, {{QStringLiteral("fact"), QVariant::fromValue(videoSource)}});
-    QVERIFY2(comboBox, qPrintable(engine.error()));
+    QVERIFY2(comboBox, qPrintable(engine.lastError()));
 
     // Cameras plugged in are offered after the fixed sources, in the settings page's combo box too.
     cameras = {kTestCamera, kOtherTestCamera};
