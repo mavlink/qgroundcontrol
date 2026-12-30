@@ -13,7 +13,12 @@ target_sources(
         VideoTestHelpers.h
 )
 
-target_include_directories(${_qgc_test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(
+    ${_qgc_test_target}
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        "${CMAKE_SOURCE_DIR}/src/VideoManager/QtMultimedia"
+)
 
 add_qgc_test_suites(
     Receiver/Recording/RecordingControllerTest
@@ -67,38 +72,22 @@ add_qgc_test_suites(Telemetry/VideoTelemetryOverlayTest LABELS Integration Vehic
 # Without GStreamer its tests aren't built, nor those of a receiver playing a stream: GStreamer sends the stream,
 # whichever backend the receiver is.
 if(QGC_ENABLE_GST_VIDEOSTREAMING)
+    target_link_libraries(
+        ${_qgc_test_target}
+        PRIVATE
+            QGCGStreamer
+            QGCGStreamerVideo
+    )
     add_subdirectory(GStreamer)
     # NoThreadSanitizer, here and below: FFmpeg cancels its udp-rx thread, which TSan reports as "finished with ignores
     # enabled" and offers no suppression for.
     add_qgc_test_suites(QtMultimedia/QtMultimediaVideoReceiverStreamTest LABELS Integration NoThreadSanitizer)
     add_qgc_test_suites(Receiver/VideoReceiverContractTest LABELS Integration SHARDS 5)
-endif()
-
-get_property(_qgc_ffmpeg_video_built GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT)
-if(_qgc_ffmpeg_video_built)
-    target_link_libraries(
+    set_source_files_properties(
+        Receiver/VideoReceiverContractTest.cc
+        TARGET_DIRECTORY
         ${_qgc_test_target}
-        PRIVATE
-            FFmpeg::avformat
-            FFmpeg::avcodec
-            FFmpeg::avutil
+        PROPERTIES
+            COMPILE_DEFINITIONS "$<$<TARGET_EXISTS:QGCFFmpegVideo>:QGC_FFMPEG_VIDEO>"
     )
-    add_qgc_test_suites(
-        FFmpeg/FFmpegDecodeQueueTest
-        LIGHTWEIGHT
-            FFmpeg/FFmpegHardwareDecoderCheckTest
-            FFmpeg/RtpFrameAssemblerTest
-        LABELS Unit
-    )
-endif()
-
-# The experimental FFmpeg receiver's streams are sent by GStreamer too.
-if(_qgc_ffmpeg_video_built AND QGC_ENABLE_GST_VIDEOSTREAMING)
-    # Its leak check keeps FFmpeg's allocations in: the receiver's, and the test's own, are among them.
-    set(_ffmpeg_receiver_env_mod "")
-    if(QGC_ENABLE_ASAN)
-        set(_ffmpeg_receiver_env_mod ENV_MODIFICATION "LSAN_OPTIONS=set:suppressions=${CMAKE_BINARY_DIR}/asan_suppressions_own_ffmpeg.txt")
-    endif()
-    add_qgc_test_suites(FFmpeg/FFmpegVideoReceiverStreamTest LABELS Integration NoThreadSanitizer SHARDS 3 ${_ffmpeg_receiver_env_mod})
-    add_qgc_test_suites(FFmpeg/VideoReceiverDelayTest LABELS Integration Slow)
 endif()

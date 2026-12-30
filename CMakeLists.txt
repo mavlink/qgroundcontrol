@@ -274,7 +274,6 @@ find_package(
         LinguistTools
         Multimedia
         MultimediaPrivate
-        MultimediaQuickPrivate
         Network
         Positioning
         Qml
@@ -283,6 +282,7 @@ find_package(
         QuickControls2
         QuickDialogs2Private
         QuickDialogs2UtilsPrivate
+        QuickPrivate
         QuickTemplates2Private
         QuickVectorImage
         QuickWidgets

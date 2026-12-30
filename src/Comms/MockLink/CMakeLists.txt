@@ -22,18 +22,17 @@ qgc_add_module(
         MockLinkPX4Calibration.h
         MockLinkRTK.cc
         MockLinkRTK.h
-        MockVideoStreamServer.h
 )
 
-# The mock video stream is served by GStreamer; without it the null server serves none. QGCGStreamer is defined later
-# (src/VideoManager), so the choice waits for generation.
-set(_qgc_mock_video_server "${CMAKE_CURRENT_SOURCE_DIR}/MockVideoStreamServer.cc")
-set(_qgc_mock_video_server_null "${CMAKE_CURRENT_SOURCE_DIR}/MockVideoStreamServerNull.cc")
-target_sources(
-    QGCCore
-    PRIVATE
-        $<IF:$<TARGET_EXISTS:QGCGStreamer>,${_qgc_mock_video_server},${_qgc_mock_video_server_null}>
-)
+# Isolate the SDK headers from the rest of MockLink.
+if(QGC_ENABLE_GST_VIDEOSTREAMING)
+    add_library(QGCMockVideoServer STATIC MockVideoStreamServer.cc)
+    target_link_libraries(QGCMockVideoServer PRIVATE QGCLoggingCategory)
+else()
+    add_library(QGCMockVideoServer STATIC MockVideoStreamServerNull.cc)
+endif()
+target_link_libraries(QGCMockVideoServer PUBLIC Qt6::Core)
+target_link_libraries(QGCCore PUBLIC QGCMockVideoServer)
 
 set_source_files_properties(
     MockLink.Camera.Definition.xml

@@ -3,10 +3,18 @@
 # Network streams played by QMediaPlayer: the receiver without GStreamer, or by choice (VideoSettings::videoBackend)
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
-        QtMultimediaVideoReceiver.cc
-        QtMultimediaVideoReceiver.h
-        SharedVideoFrame.cc
-        SharedVideoFrame.h
+qt_add_library(
+    QGCQtMultimediaVideo STATIC
+    QtMultimediaVideoReceiver.cc
+    QtMultimediaVideoReceiver.h
+    SharedVideoFrame.cc
+    SharedVideoFrame.h
 )
+
+target_link_libraries(
+    QGCQtMultimediaVideo
+    PRIVATE
+        QGCVideoReceiver
+        QGCLoggingCategory
+)
+qgc_configure_local_targets()

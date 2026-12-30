@@ -38,7 +38,7 @@ endif()
 # ----------------------------------------------------------------------------
 # Test Dependencies
 # ----------------------------------------------------------------------------
-find_package(Qt6 REQUIRED COMPONENTS Test)
+find_package(Qt6 REQUIRED COMPONENTS Test MultimediaQuickPrivate)
 add_library(QGCTestSupport INTERFACE)
 target_link_libraries(
     QGCTestSupport
@@ -47,7 +47,12 @@ target_link_libraries(
         Qt6::Test
         QGCTestTiming
 )
-target_compile_definitions(QGCTestSupport INTERFACE QGC_UNITTEST_BUILD)
+target_compile_definitions(
+    QGCTestSupport
+    INTERFACE
+        QGC_UNITTEST_BUILD
+        $<$<TARGET_EXISTS:QGCGStreamerVideo>:QGC_GST_STREAMING>
+)
 target_include_directories(
     QGCTestSupport
     INTERFACE
@@ -195,9 +200,17 @@ qgc_add_test_group(
 qgc_add_test_group(
     QGCVideoTests
     DIRECTORIES VideoManager
-    LIBRARIES Qt6::MultimediaPrivate
+    LIBRARIES QGCQtMultimediaVideo Qt6::MultimediaPrivate Qt6::MultimediaQuickPrivate
     INCLUDES GPS
 )
+if(TARGET QGCFFmpegVideo)
+    qgc_add_test_group(
+        QGCFFmpegTests
+        DIRECTORIES VideoManager/FFmpeg
+        LIBRARIES QGCFFmpegVideo FFmpeg::avformat FFmpeg::avcodec FFmpeg::avutil
+        INCLUDES VideoManager
+    )
+endif()
 qgc_add_test_group(
     QGCUITests
     DIRECTORIES QmlControls FlyView QmlUITests

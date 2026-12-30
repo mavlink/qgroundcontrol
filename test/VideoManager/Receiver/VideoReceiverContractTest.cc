@@ -34,8 +34,8 @@
 #include "VideoTestHelpers.h"
 
 #ifdef QGC_FFMPEG_VIDEO
+#include "FFmpeg/FFmpegVideoReceiver.h"
 #include "FFmpeg/FFmpegVideoReceiverStreamTest.h"
-#include "FFmpegVideoReceiver.h"
 #endif
 
 namespace {

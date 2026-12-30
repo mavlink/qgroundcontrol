@@ -20,13 +20,23 @@ for entry in json.loads(Path(database).read_text(encoding="utf-8")):
     target = match[1]
     seen.add(target)
     flags = set(
-        re.findall(r"[-/]D(QGC_UNITTEST_BUILD|QGC_ENABLE_MOCKLINK|QT_QML_NO_CACHEGEN)\b", command)
+        re.findall(
+            r"[-/]D(QGC_UNITTEST_BUILD|QGC_ENABLE_MOCKLINK|QT_QML_NO_CACHEGEN|QGC_FFMPEG_VIDEO|QGC_FFMPEG_LIB[A-Z]+_MAJOR)\b",
+            command,
+        )
     )
     expected = set()
     if target in tests or "QGC_PORTABLE_TEST" in command:
         expected.add("QGC_UNITTEST_BUILD")
     if target in consumers or target.startswith("QGCCore_resources_"):
         expected.add("QGC_ENABLE_MOCKLINK")
+    if target == "QGCFFmpegVideo":
+        expected.update(f"QGC_FFMPEG_LIB{lib}_MAJOR" for lib in ("AVCODEC", "AVFORMAT", "AVUTIL"))
+    if "QGCFFmpegTests" in tests and Path(entry["file"]).name in {
+        "VideoBackend.cc",
+        "VideoReceiverContractTest.cc",
+    }:
+        expected.add("QGC_FFMPEG_VIDEO")
     if flags != expected:
         sys.exit(f"{target} ({entry['file']}) has {sorted(flags)}, expected {sorted(expected)}")
 

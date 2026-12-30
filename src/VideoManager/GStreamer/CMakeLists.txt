@@ -31,8 +31,12 @@ endif()
 set(QGC_GST_COMPONENTS ${_qgc_gst_components})
 include(GStreamer/Orchestrator)
 
+if(TARGET QGCMockVideoServer)
+    target_link_libraries(QGCMockVideoServer PRIVATE GStreamer::GStreamer)
+    target_include_directories(QGCMockVideoServer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
+endif()
+
 # QGCGStreamer: one static lib for the self-contained HwBuffers + gstqgc leaf layer (no app deps).
-# PUBLIC usage reqs flow to the app via the link below; facade sources stay app-side (need app headers).
 qt_add_library(QGCGStreamer STATIC)
 # Each element and buffer backend keeps file-local GObject property enums and singletons, so they cannot share a
 # unity unit.
@@ -53,8 +57,6 @@ target_link_libraries(
     PRIVATE Qt6::Quick
 )
 
-target_compile_definitions(QGCGStreamer PUBLIC QGC_GST_STREAMING)
-
 # ccache reads the entire PCH for every object. Only Clang's is small enough for this target.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
     target_precompile_headers(
@@ -72,7 +74,7 @@ endif()
 # on minimal installs. Its GStreamer::RtspServer target is already aggregated into GStreamer::GStreamer
 # when found; just flag availability for MockLink's MockVideoStreamServer.
 if(QGC_ENABLE_MOCKLINK AND GStreamer_RtspServer_FOUND)
-    target_compile_definitions(QGCGStreamer PUBLIC QGC_GST_RTSP_SERVER)
+    target_compile_definitions(QGCMockVideoServer PUBLIC QGC_GST_RTSP_SERVER)
     if(ANDROID OR IOS)
         # The app links only GStreamer::mobile, so keep the RTSP server functions MockVideoStreamServer calls in it.
         qgc_gst_mobile_keep_symbols(
@@ -116,12 +118,10 @@ add_subdirectory(Sink/gstqgc)
 # HwBuffers' gstreamer-*-1.0 probes were the last to need the SDK's pkg-config environment.
 qgc_gst_restore_pkgconfig_env()
 
-target_link_libraries(QGCCore PUBLIC QGCGStreamer)
-
-# GStreamer:: facade: app-facing API + source/receiver glue. App-coupled, so it stays on the app
-# target and inherits QGCGStreamer's PUBLIC deps/defs/includes via the link above.
+# Keep the SDK and GPU-specific dependencies inside the backend and its tests.
+qt_add_library(QGCGStreamerVideo STATIC)
 target_sources(
-    QGCCore
+    QGCGStreamerVideo
     PRIVATE
         # The VideoBackend: the app's way into everything below.
         GStreamerVideoBackend.cc
@@ -198,11 +198,22 @@ target_sources(
         SelfTest/GStreamerSelfTestMedia.h
 )
 
+target_link_libraries(
+    QGCGStreamerVideo
+    PRIVATE
+        QGCGStreamer
+        QGCVideoReceiver
+        QGCFileSystem
+        QGCNetwork
+        Qt6::Quick
+)
+target_link_libraries(QGCCore PRIVATE QGCGStreamerVideo)
+
 # The samples the boot self-test decodes and records, the 160x120 H.264 and 320x240 H.265 streams of SelfTest/Media
 # (generate.sh there), which the GStreamer tests send too.
 set(_qgc_gst_selftest_media "${CMAKE_CURRENT_SOURCE_DIR}/SelfTest/Media")
 qt_add_resources(
-    QGCCore "GStreamerSelfTestMedia_res"
+    QGCGStreamerVideo "GStreamerSelfTestMedia_res"
     PREFIX "/gstreamer/selftest"
     BASE "${_qgc_gst_selftest_media}"
     FILES
@@ -213,8 +224,6 @@ qt_add_resources(
 # Its file-scope `using namespace GStreamer;` would leak into later sources of a unity unit.
 set_source_files_properties(
     Source/GstSourceFactory.cc
-    TARGET_DIRECTORY
-    QGCCore
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )
@@ -223,8 +232,6 @@ set_source_files_properties(
 if(GStreamer_LIBAVCODEC_VERSION)
     set_source_files_properties(
         Runtime/GStreamerLibavWorkaround.cc
-        TARGET_DIRECTORY
-        QGCCore
         PROPERTIES
             COMPILE_DEFINITIONS QGC_GST_LIBAVCODEC_VERSION="${GStreamer_LIBAVCODEC_VERSION}"
     )
@@ -268,11 +275,11 @@ endif()
 # Android and iOS SDKs register none of their plugins themselves (verified on-device: without it, coreelements, tcp,
 # udp, rtp, ... stay unregistered).
 if(ANDROID OR IOS)
-    target_link_libraries(QGCCore PRIVATE GStreamer::mobile)
+    target_link_libraries(QGCGStreamerVideo PRIVATE GStreamer::mobile)
 endif()
 if(ANDROID)
     # GStreamerEnvironment.cc extracts the bundled APK assets with the NDK's asset manager.
-    target_link_libraries(QGCCore PRIVATE android)
+    target_link_libraries(QGCGStreamerVideo PRIVATE android)
 endif()
 # Deferred to the top-level directory, which creates the app target and evaluates the arguments, so they name only
 # global variables. Mach-O symbols carry a leading underscore.

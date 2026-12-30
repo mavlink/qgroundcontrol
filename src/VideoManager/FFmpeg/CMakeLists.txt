@@ -107,8 +107,7 @@ foreach(_lib IN LISTS _ffmpeg_libraries)
     )
 endforeach()
 set(FFMPEG_DIR "${_ffmpeg_prefix}")
-# Global, as the targets Qt found at the top level are: the application target, which links these, is not of this
-# directory, and its AUTOMOC dependencies are resolved in its own.
+# The receiver's tests link the kit's FFmpeg targets from a sibling directory.
 set(QT_PROMOTE_TO_GLOBAL_TARGETS TRUE)
 find_package(Qt6 ${QGC_QT_MINIMUM_VERSION} REQUIRED COMPONENTS FFmpegMediaPluginImplPrivate)
 # Linked in place of Qt's library is a copy without what must not come along with it:
@@ -165,43 +164,40 @@ set_target_properties(
         IMPORTED_GLOBAL TRUE
 )
 
-qgc_add_module(
-    SOURCES
-        FFmpegDecodeQueue.cc
-        FFmpegDecodeQueue.h
-        FFmpegHardwareDecoderCheck.cc
-        FFmpegHardwareDecoderCheck.h
-        FFmpegError.h
-        FFmpegPointers.cc
-        FFmpegPointers.h
-        FFmpegQtInternals.cc
-        FFmpegQtInternals.h
-        FFmpegStreamRecorder.cc
-        FFmpegStreamRecorder.h
-        FFmpegStreamSession.cc
-        FFmpegStreamSession.h
-        FFmpegVideoReceiver.cc
-        FFmpegVideoReceiver.h
-        RtpFrameAssembler.cc
-        RtpFrameAssembler.h
+qt_add_library(
+    QGCFFmpegVideo STATIC
+    FFmpegDecodeQueue.cc
+    FFmpegDecodeQueue.h
+    FFmpegHardwareDecoderCheck.cc
+    FFmpegHardwareDecoderCheck.h
+    FFmpegError.h
+    FFmpegPointers.cc
+    FFmpegPointers.h
+    FFmpegQtInternals.cc
+    FFmpegQtInternals.h
+    FFmpegStreamRecorder.cc
+    FFmpegStreamRecorder.h
+    FFmpegStreamSession.cc
+    FFmpegStreamSession.h
+    FFmpegVideoReceiver.cc
+    FFmpegVideoReceiver.h
+    RtpFrameAssembler.cc
+    RtpFrameAssembler.h
 )
 # Ahead of every other directory: GStreamer's Android SDK has the headers of its own FFmpeg, another release with
 # other struct layouts, and the system may have one's too. FFmpegPointers.cc checks which ones the compiler found.
-target_include_directories(QGCCore BEFORE PRIVATE "${_ffmpeg_prefix}/include")
-target_compile_definitions(
-    QGCCore
-    PUBLIC
-        QGC_FFMPEG_VIDEO
-        ${_ffmpeg_header_majors}
-)
-# For the tests and the configure summary, which can't tell from the option that the receiver is in the build.
-set_property(GLOBAL PROPERTY QGC_FFMPEG_VIDEO_BUILT TRUE)
+target_include_directories(QGCFFmpegVideo BEFORE PRIVATE "${_ffmpeg_prefix}/include")
+target_compile_definitions(QGCFFmpegVideo PRIVATE ${_ffmpeg_header_majors})
 target_link_libraries(
-    QGCCore
+    QGCFFmpegVideo
     PRIVATE
+        QGCVideoReceiver
+        QGCLoggingCategory
         Qt6::FFmpegMediaPluginImplPrivate
         Qt6::MultimediaPrivate
         FFmpeg::avformat
         FFmpeg::avcodec
         FFmpeg::avutil
 )
+target_link_libraries(QGCCore PRIVATE QGCFFmpegVideo)
+qgc_configure_local_targets()

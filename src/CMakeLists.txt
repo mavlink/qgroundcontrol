@@ -130,17 +130,18 @@ target_link_libraries(
         Qt6::Quick
         Qt6::Quick3D
         Qt6::QuickControls2
-        Qt6::QuickDialogs2Private
-        Qt6::QuickDialogs2UtilsPrivate
-        Qt6::QuickTemplates2Private
         Qt6::QuickVectorImage
         # Qt6 Positioning
         Qt6::Positioning
         Qt6::Sql
         # Qt6 Multimedia
         Qt6::Multimedia
-        Qt6::MultimediaQuickPrivate
     PRIVATE
+        # QGCFileDialogController uses QQuickAbstractDialog, whose popup needs Qt Quick's private headers.
+        Qt6::QuickPrivate
+        Qt6::QuickDialogs2Private
+        Qt6::QuickDialogs2UtilsPrivate
+        Qt6::QuickTemplates2Private
         # QGC Modules
         AnalyzeViewModule
         AppSettingsModule

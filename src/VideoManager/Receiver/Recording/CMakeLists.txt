@@ -4,8 +4,9 @@
 # that the Qt Multimedia receiver and the USB camera record with
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCVideoReceiver
+    PRIVATE
         QtVideoRecorder.cc
         QtVideoRecorder.h
         RecordingController.cc
@@ -13,3 +14,4 @@ qgc_add_module(
         RecordingPlan.cc
         RecordingPlan.h
 )
+target_include_directories(QGCVideoReceiver PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

@@ -101,10 +101,8 @@ public:
     {
         VideoBackendGStreamer = 0,
         VideoBackendQtMultimedia = 1,
-#ifdef QGC_FFMPEG_VIDEO
         /// The experimental FFmpegVideoReceiver: offered only in a build with QGC_ENABLE_FFMPEG_VIDEO.
         VideoBackendFFmpeg = 2,
-#endif
     };
     Q_ENUM(VideoBackendChoice)
 

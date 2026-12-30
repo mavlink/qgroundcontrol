@@ -3,7 +3,6 @@
 #include <QtCore/QMetaType>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 /// One video stream's health, as its VideoReceiver measured it last: about once a second while it streams.
 ///
@@ -16,7 +15,6 @@
 struct VideoStreamStats
 {
     Q_GADGET
-    QML_VALUE_TYPE(videoStreamStats)
 
     // clang-format off
     Q_PROPERTY(bool    valid              MEMBER valid              FINAL)
