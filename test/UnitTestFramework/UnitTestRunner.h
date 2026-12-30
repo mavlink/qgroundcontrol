@@ -23,8 +23,9 @@ namespace UnitTestRunner {
 /// @param outputFile Optional output file path for JUnit XML results
 /// @param shard If set, only run this shard of the test's functions
 /// @param functions If not empty, only run these functions, or data rows as function:row
+/// @param timings Optional JSON Lines stream shared by all suites in the process
 /// @return Number of test failures (0 = all passed)
-int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {}, const QStringList& functions = {});
+int run(QStringView testName, const QString& outputFile = QString(), TestShard shard = {}, const QStringList& functions = {}, QIODevice* timings = nullptr);
 
 /// Returns the functions QTest would run for the test class of @a metaObject, in declaration order, limited to
 /// @a shard when set

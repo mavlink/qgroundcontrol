@@ -9,6 +9,10 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
+#include <QtCore/QIODevice>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QMetaMethod>
 #include <QtTest/QTest>
 
@@ -147,13 +151,16 @@ QString slowestFunctions(QList<UnitTestBase::FunctionTime> times)
     return slowest.join(QStringLiteral(", "));
 }
 
-int run(QStringView testName, const QString& outputFile, TestShard shard, const QStringList& functions)
+int run(QStringView testName, const QString& outputFile, TestShard shard, const QStringList& functions, QIODevice* timings)
 {
     const Registration* const registration = findTest(testName);
     if (!registration) {
         qCWarning(UnitTestLog) << "Unknown test" << testName;
         return 1;
     }
+
+    QElapsedTimer testTimer;
+    testTimer.start();
 
     // Clear debug messages before each test class
     TestDebug::clearMessages();
@@ -183,14 +190,29 @@ int run(QStringView testName, const QString& outputFile, TestShard shard, const 
         args << functions;
     }
 
-    QElapsedTimer testTimer;
-    testTimer.start();
-
     const int failures = QTest::qExec(test.get(), args);
     // Not left to the end of the process, where the application it uses is gone
     UnitTest::deleteSharedQmlEngine();
 
     const qint64 elapsed = testTimer.elapsed();
+
+    if (timings) {
+        const auto& times = test->functionTimes();
+        QJsonArray rows;
+        for (const auto& function : times) {
+            rows.append(QJsonObject{{"name", function.name}, {"elapsedMs", static_cast<qint64>(function.time.count())}});
+        }
+        QJsonObject suite{{"suite", registration->name}, {"shard", static_cast<int>(shard.index)}, {"elapsedMs", elapsed}, {"failures", failures}, {"rows", rows}};
+        if (!times.isEmpty()) {
+            suite.insert("setupMs", times.first().startedMs - testTimer.msecsSinceReference());
+            suite.insert("teardownMs", qMax<qint64>(0, testTimer.msecsSinceReference() + elapsed - times.last().startedMs - times.last().time.count()));
+        }
+        const QByteArray line = QJsonDocument(suite).toJson(QJsonDocument::Compact) + '\n';
+        if (timings->write(line) != line.size()) {
+            qCWarning(UnitTestLog) << "Cannot write test timings:" << timings->errorString();
+            return 1;
+        }
+    }
 
     // Printed as Qt Test's own lines are, last, where CTest keeps it of a passed test's output
     const QString slowest = slowestFunctions(test->functionTimes());

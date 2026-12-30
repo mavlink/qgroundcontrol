@@ -332,7 +332,7 @@ void UnitTestBase::init()
 
 void UnitTestBase::cleanup()
 {
-    const auto timeGuard = qScopeGuard([this] { _functionTimes.append({currentTestName(), std::chrono::milliseconds(_testTimer.elapsed())}); });
+    const auto timeGuard = qScopeGuard([this] { _functionTimes.append({currentTestName(), std::chrono::milliseconds(_testTimer.elapsed()), _testTimer.msecsSinceReference()}); });
     dumpFailureContextIfTestFailed(QStringLiteral("cleanup"));
     // Again on the way out, for a failure the checks below raise: QFAIL returns from here.
     const auto dumpGuard = qScopeGuard([this] { dumpFailureContextIfTestFailed(QStringLiteral("cleanup")); });

@@ -42,6 +42,10 @@ for stress runs, shards and JUnit output.
 
 - Set `QGC_TEST_VERBOSE=1` for more detail. Check the slowest functions at the end of the suite's output for
   blocking operations before raising a timeout.
+- Set `QGC_TEST_TIMINGS` to a directory for one JSON Lines file per process. The first record gives startup
+  time. Each suite records setup, rows (including per-row init and cleanup), and teardown in milliseconds.
+- Set `QGC_TEST_ORDER=reverse` or use an unsigned seed such as `QGC_TEST_ORDER=7729` to reorder suites in
+  each batch. Unset it before running the replay command printed on failure, which includes earlier suites.
 - For failures that occur only in parallel, check shared resources. On Linux, `just stress ScheduledTaskTest`
   runs concurrent copies with isolated settings and caches. For batch-only failures, check what `cleanup()`
   leaves in singletons.
