@@ -18,7 +18,7 @@ file(COPY "${FIXTURE_SOURCE_DIR}/" DESTINATION "${_source}")
 # by "|".
 function(_qgc_expect_values name variables expected)
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -S "${_source}" -B "${WORK_DIR}/${name}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}" "-DQGC_TEST_VARIABLES=${variables}" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" -Werror=dev -S "${_source}" -B "${WORK_DIR}/${name}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}" "-DQGC_TEST_VARIABLES=${variables}" ${ARGN}
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE _output
         ERROR_VARIABLE _error

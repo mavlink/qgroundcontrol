@@ -1,5 +1,10 @@
 include_guard(GLOBAL)
 
+# A fresh build directory has an empty PREVIOUS value.
+if(POLICY CMP0174)
+    cmake_policy(SET CMP0174 NEW)
+endif()
+
 # qgc_set_cache_default(<var> <default> <doc> [PREVIOUS <value>])
 # Like set(<var> <default> CACHE STRING <doc>), but in an existing build directory a <var> that still has the previous
 # default moves to the new one. Any other value is an override and stays. PREVIOUS is the default to assume for a
