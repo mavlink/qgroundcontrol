@@ -30,9 +30,13 @@ endif()
 
 execute_process(
     COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${FIXTURE_BINARY_DIR}/memcheck/Debug" -T memcheck --show-only=json-v1
+    RESULT_VARIABLE _memcheck_result
     OUTPUT_VARIABLE _memcheck_tests
     ERROR_VARIABLE _memcheck_error
 )
+if(NOT _memcheck_result STREQUAL "0")
+    message(FATAL_ERROR "CTest memcheck listing failed (${_memcheck_result}):\n${_memcheck_tests}${_memcheck_error}")
+endif()
 if(NOT _memcheck_tests MATCHES "\"name\" : \"TIMEOUT\",[ \r\n]*\"value\" : 140")
     message(FATAL_ERROR "The Valgrind targets do not run the tests with longer time limits:\n${_memcheck_tests}${_memcheck_error}")
 endif()
