@@ -94,30 +94,22 @@ add_subdirectory(Core)
 add_subdirectory(NTRIP/HTTP/Fuzz)
 
 # `ctest -L GPS` must select every test registered under this directory.
-function(qgc_check_gps_labels dir)
+qgc_get_directories(_gps_directories "${CMAKE_CURRENT_SOURCE_DIR}")
+foreach(_directory IN LISTS _gps_directories)
     get_property(
         _tests
-        DIRECTORY "${dir}"
+        DIRECTORY "${_directory}"
         PROPERTY TESTS
     )
     foreach(_test IN LISTS _tests)
         get_property(
             _labels
             TEST "${_test}"
-            DIRECTORY "${dir}"
+            DIRECTORY "${_directory}"
             PROPERTY LABELS
         )
         if(NOT "GPS" IN_LIST _labels)
             message(FATAL_ERROR "GPS test ${_test} lacks the GPS label")
         endif()
     endforeach()
-    get_property(
-        _subdirs
-        DIRECTORY "${dir}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdir IN LISTS _subdirs)
-        qgc_check_gps_labels("${_subdir}")
-    endforeach()
-endfunction()
-qgc_check_gps_labels("${CMAKE_CURRENT_SOURCE_DIR}")
+endforeach()

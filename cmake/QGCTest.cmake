@@ -519,31 +519,6 @@ endfunction()
 # Every test halts on its first sanitizer report so findings fail it, as in CI. These replace any
 # *SAN_OPTIONS in the caller's environment; run a test executable directly to try other options.
 
-# Appends test_environment to the ENVIRONMENT of every test in directory and its subdirectories.
-function(_qgc_append_test_environment directory test_environment)
-    get_property(
-        _tests
-        DIRECTORY "${directory}"
-        PROPERTY TESTS
-    )
-    if(_tests)
-        set_property(
-            TEST ${_tests}
-            DIRECTORY "${directory}"
-            APPEND
-            PROPERTY ENVIRONMENT "${test_environment}"
-        )
-    endif()
-    get_property(
-        _subdirectories
-        DIRECTORY "${directory}"
-        PROPERTY SUBDIRECTORIES
-    )
-    foreach(_subdirectory IN LISTS _subdirectories)
-        _qgc_append_test_environment("${_subdirectory}" "${test_environment}")
-    endforeach()
-endfunction()
-
 # Sets the enabled sanitizers' runtime options for every test in the tree.
 function(_qgc_apply_sanitizer_test_environment)
     set(_dir "${CMAKE_BINARY_DIR}")
@@ -568,7 +543,22 @@ function(_qgc_apply_sanitizer_test_environment)
         list(APPEND _options "MSAN_OPTIONS=halt_on_error=1")
     endif()
     if(_options)
-        _qgc_append_test_environment("${CMAKE_CURRENT_SOURCE_DIR}" "${_options}")
+        qgc_get_directories(_directories "${CMAKE_CURRENT_SOURCE_DIR}")
+        foreach(_directory IN LISTS _directories)
+            get_property(
+                _tests
+                DIRECTORY "${_directory}"
+                PROPERTY TESTS
+            )
+            if(_tests)
+                set_property(
+                    TEST ${_tests}
+                    DIRECTORY "${_directory}"
+                    APPEND
+                    PROPERTY ENVIRONMENT "${_options}"
+                )
+            endif()
+        endforeach()
     endif()
 endfunction()
 

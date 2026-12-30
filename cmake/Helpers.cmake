@@ -57,6 +57,47 @@ function(qgc_link_compile_commands)
     endif()
 endfunction()
 
+# ----------------------------------------------------------------------------
+# qgc_get_directories
+# Sets out_var to directory and all those added below it so far, parents first. External source trees are included.
+# ----------------------------------------------------------------------------
+function(qgc_get_directories out_var directory)
+    set(_directories "${directory}")
+    get_property(
+        _subdirectories
+        DIRECTORY "${directory}"
+        PROPERTY SUBDIRECTORIES
+    )
+    foreach(_subdirectory IN LISTS _subdirectories)
+        qgc_get_directories(_below "${_subdirectory}")
+        list(APPEND _directories ${_below})
+    endforeach()
+    set(${out_var}
+        "${_directories}"
+        PARENT_SCOPE
+    )
+endfunction()
+
+# ----------------------------------------------------------------------------
+# qgc_get_targets
+# Sets out_var to the targets that the given directories themselves define.
+# ----------------------------------------------------------------------------
+function(qgc_get_targets out_var)
+    set(_targets "")
+    foreach(_directory IN LISTS ARGN)
+        get_property(
+            _directory_targets
+            DIRECTORY "${_directory}"
+            PROPERTY BUILDSYSTEM_TARGETS
+        )
+        list(APPEND _targets ${_directory_targets})
+    endforeach()
+    set(${out_var}
+        "${_targets}"
+        PARENT_SCOPE
+    )
+endfunction()
+
 # Keep AUTOMOC in charge of discovery and QML metadata, but compile its large include list in parallel.
 # Single-config Ninja exposes mocs_compilation.cpp as a build-time dependency at this path.
 function(qgc_optimize_autogen_sources target)
