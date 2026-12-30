@@ -89,7 +89,9 @@ add_qgc_test_suites(
     LABELS Integration
 )
 add_qgc_test_suites(HwBuffers/gl/GstHwBuffersGlTest LABELS Integration GPU)
-add_qgc_test_suites(Pipeline/GstVideoReceiverPipelineTest LABELS Integration SHARDS 2)
+# The live rows encode and decode 720p concurrently. Budget one CPU per shard so the display
+# queue can keep up with a sender that cannot receive keyframe requests over UDP.
+add_qgc_test_suites(Pipeline/GstVideoReceiverPipelineTest LABELS Integration SHARDS 2 PROCESSORS 2)
 add_qgc_test_suites(Pipeline/GstVideoReceiverRecordingTest LABELS Integration SHARDS 5)
 
 # A GPU path's tests are built only where the GStreamer layer compiled the path

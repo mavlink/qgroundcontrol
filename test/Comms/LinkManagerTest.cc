@@ -130,6 +130,17 @@ void LinkManagerTest::_reconnect()
     linkManager()->_reconnectAutoConnectLinks();
 }
 
+void LinkManagerTest::_checkUdpMulticast()
+{
+    // A host can support unicast but have no multicast route. Keep a failed join unexpected
+    // when an independent socket can join the same group.
+    QUdpSocket probe;
+    QVERIFY(probe.bind(QHostAddress::AnyIPv4, 0, QAbstractSocket::ReuseAddressHint | QAbstractSocket::ShareAddress));
+    if (!probe.joinMulticastGroup(QHostAddress(QStringLiteral("224.0.0.1")))) {
+        ignoreLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to join multicast group \"224\\.0\\.0\\.1\"$")));
+    }
+}
+
 void LinkManagerTest::_expectUdpBindFailureLogs()
 {
     expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("AddressInUseError|SocketAccessError")));  // The second on Windows
@@ -384,6 +395,7 @@ void LinkManagerTest::_testUdpUnresolvedHostFailsConnect()
 
 void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     UDPConfiguration* const udpConfig = new UDPConfiguration(QStringLiteral("UnresolvedUdpAllowed"));
     udpConfig->setRequireResolvedHosts(false);
     udpConfig->addHost(kUnresolvableHost, 14550);
@@ -400,6 +412,7 @@ void LinkManagerTest::_testUdpUnresolvedHostAllowedStaysConnected()
 
 void LinkManagerTest::_testUdpEmptyDatagramKeepsReceiving()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     QUdpSocket peer;
     QVERIFY(peer.bind(QHostAddress::LocalHost, 0));
     quint16 port = 0;
@@ -556,6 +569,7 @@ void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 
 void LinkManagerTest::_testDynamicUdpLinkIgnoresSameNamedUserLink()
 {
+    QVERIFY_NO_FAILURE(_checkUdpMulticast());
     linkManager()->init();
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
     mavlinkSettings->forwardMavlink()->setRawValue(true);

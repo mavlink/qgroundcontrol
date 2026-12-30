@@ -2,6 +2,11 @@
 
 #include <chrono>
 
+#ifdef Q_OS_DARWIN
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
+#endif
+
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "FTPManager.h"
@@ -22,9 +27,32 @@
 
 namespace TestEnvironment {
 
+#ifdef Q_OS_DARWIN
+bool hasMetalDevice()
+{
+    QRhiMetalInitParams params;
+    return QRhi::probe(QRhi::Metal, &params);
+}
+#endif
+
 void apply()
 {
     using std::chrono::milliseconds;
+
+#ifdef Q_OS_MACOS
+    if (!hasMetalDevice()) {
+        // Offscreen Qt Quick uses software, but multimedia also creates its own RHI.
+        if (!qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {
+            (void) qputenv("QSG_RHI_BACKEND", "null");
+        }
+#ifdef QGC_GST_STREAMING
+        // On these VMs VideoToolbox advertises decoders that fail once decoding starts.
+        if (!qEnvironmentVariableIsSet("GST_PLUGIN_FEATURE_RANK")) {
+            (void) qputenv("GST_PLUGIN_FEATURE_RANK", "vtdec:0,vtdec_hw:0");
+        }
+#endif
+    }
+#endif
 
     ParameterManager::timings = {.hashCheck = milliseconds(200), .paramRequestList = milliseconds(500), .waitingParam = milliseconds(500)};
     PlanManager::timings = {.ackTimeout = milliseconds(50), .retryTimeout = milliseconds(10)};

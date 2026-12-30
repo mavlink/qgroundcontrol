@@ -59,6 +59,7 @@ private slots:
 private:
     SharedLinkConfigurationPtr _addMockConfig(const QString& name, bool dynamic, bool autoConnect);
     void _reconnect();
+    void _checkUdpMulticast();
     void _expectUdpBindFailureLogs();
     void _verifyUdpBindFailureLogs();
 #ifndef QGC_NO_SERIAL_LINK

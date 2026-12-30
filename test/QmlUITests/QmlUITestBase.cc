@@ -36,6 +36,7 @@
 #include "QGCImageProvider.h"
 #include "QGroundControlQmlGlobal.h"
 #include "SettingsManager.h"
+#include "TestEnvironment.h"
 #include "Vehicle.h"
 
 namespace {
@@ -115,6 +116,12 @@ void QmlUITestBase::startUI()
     // Ignore benign Qt platform warnings that cannot be avoided in offscreen mode
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("This plugin does not support propagateSizeHints")));
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("QRhiGles2")));
+#ifdef Q_OS_MACOS
+    // Qt probes Metal even when the window uses the software renderer.
+    if (!TestEnvironment::hasMetalDevice()) {
+        ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^No MTLDevice$")));
+    }
+#endif
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
     ignoreLogMessage("default", QtInfoMsg, QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
