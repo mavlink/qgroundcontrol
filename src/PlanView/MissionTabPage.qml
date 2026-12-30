@@ -35,7 +35,11 @@ ColumnLayout {
         if (!isNaN(distance)) {
             parts.push(QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(distance).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString)
         }
-        parts.push(Logic.formatDuration(_missionController.missionTime))
+        var timeText = Logic.formatDuration(_missionController.missionTime)
+        if (_missionController.endlessLoopTime > 0) {
+            timeText += " (+" + Logic.formatDuration(_missionController.endlessLoopTime) + "*n)"
+        }
+        parts.push(timeText)
         if (incompleteCount > 0) {
             parts.push(qsTr("%1 incomplete").arg(incompleteCount))
         }
@@ -60,7 +64,7 @@ ColumnLayout {
             text:               root._summaryText()
             color:              root.incompleteCount > 0 ? qgcPal.warningText : qgcPal.textSecondary
             font.pointSize:     ScreenTools.smallFontPointSize
-            elide:              Text.ElideRight
+            wrapMode:           Text.WordWrap
         }
 
         QGCButton {

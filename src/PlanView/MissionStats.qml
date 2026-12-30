@@ -20,6 +20,8 @@ Rectangle {
     property real missionPlannedDistance: _controllerValid ? _planMasterController.missionController.missionPlannedDistance : NaN
     property real missionTime: _controllerValid ? _planMasterController.missionController.missionTime : 0
     property real missionMaxTelemetry: _controllerValid ? _planMasterController.missionController.missionMaxTelemetry : NaN
+    property real endlessLoopTime: _controllerValid ? _planMasterController.missionController.endlessLoopTime : 0
+    property real endlessLoopDistance: _controllerValid ? _planMasterController.missionController.endlessLoopDistance : 0
     property bool _controllerValid: _planMasterController !== undefined && _planMasterController !== null
 
     property bool _currentMissionItemValid: _currentMissionItem && _currentMissionItem !== undefined && _currentMissionItem !== null
@@ -54,6 +56,10 @@ Rectangle {
     property string _headingText: isNaN(_azimuth) ? "-.-" : Math.round(_heading) % 360
     property string _missionPlannedDistanceText: isNaN(_missionPlannedDistance) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionPlannedDistance).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
     property string _missionMaxTelemetryText: isNaN(_missionMaxTelemetry) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionMaxTelemetry).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
+    // An endless (repeat = -1) DO_JUMP loop is summarised as a single round plus the cost of one
+    // iteration, e.g. "00:10:23 (+00:02:15*n)"
+    readonly property string _endlessLoopTimeSuffix: endlessLoopTime > 0 ? " (+" + _formatDuration(endlessLoopTime) + "*n)" : ""
+    readonly property string _endlessLoopDistanceSuffix: endlessLoopDistance > 0 ? " (+" + QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(endlessLoopDistance) + "*n)" : ""
     property string _batteryChangePointText: _batteryChangePoint < 0 ? qsTr("N/A") : _batteryChangePoint
     property string _batteriesRequiredText: _batteriesRequired < 0 ? qsTr("N/A") : _batteriesRequired
 
@@ -67,21 +73,18 @@ Rectangle {
         return isNaN(_altDifference) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsVerticalDistanceUnitsString(_altDifference)
     }
 
+    function _formatDuration(totalSeconds) {
+        var seconds = totalSeconds > 0 ? Math.floor(totalSeconds) : 0
+        var pad = function (value) { return value < 10 ? "0" + value : String(value) }
+        return pad(Math.floor(seconds / 3600)) + ":" + pad(Math.floor((seconds % 3600) / 60)) + ":" + pad(seconds % 60)
+    }
+
     function getMissionTime() {
         var totalSeconds = Number(_missionTime)
         if (!totalSeconds) {
             return "00:00:00"
         }
-
-        var hours = Math.floor(totalSeconds / 3600)
-        var minutes = Math.floor((totalSeconds % 3600) / 60)
-        var seconds = Math.floor(totalSeconds % 60)
-
-        var hoursText = hours < 10 ? "0" + hours : String(hours)
-        var minutesText = minutes < 10 ? "0" + minutes : String(minutes)
-        var secondsText = seconds < 10 ? "0" + seconds : String(seconds)
-
-        return hoursText + ":" + minutesText + ":" + secondsText
+        return _formatDuration(totalSeconds)
     }
 
     QGCFlickable {
@@ -160,7 +163,7 @@ Rectangle {
 
                 QGCLabel { text: qsTr("Distance:"); font.pointSize: _dataFontSize; }
                 QGCLabel {
-                    text: _missionPlannedDistanceText
+                    text: _missionPlannedDistanceText + _endlessLoopDistanceSuffix
                     font.pointSize: _dataFontSize
                     Layout.minimumWidth: _largeValueWidth
                 }
@@ -176,7 +179,7 @@ Rectangle {
 
                 QGCLabel { text: qsTr("Time:"); font.pointSize: _dataFontSize; }
                 QGCLabel {
-                    text: getMissionTime()
+                    text: getMissionTime() + _endlessLoopTimeSuffix
                     font.pointSize: _dataFontSize
                     Layout.minimumWidth: _largeValueWidth
                 }

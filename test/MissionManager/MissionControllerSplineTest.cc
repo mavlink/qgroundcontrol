@@ -119,6 +119,43 @@ void MissionControllerSplineTest::_testSplineWaypointPath()
     QVERIFY(!spline2->simpleFlightPathSegment()->splinePath().isEmpty());
 }
 
+void MissionControllerSplineTest::_testDoJumpLoopUsesSplineDistance()
+{
+    _initForFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA);
+
+    MissionSettingsItem* settingsItem = _missionController->visualItems()->value<MissionSettingsItem*>(0);
+    QVERIFY(settingsItem);
+    const QGeoCoordinate home = Coord::zurich();
+    settingsItem->setCoordinate(home);
+
+    SimpleMissionItem* wp1 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(100, 0), 1));
+    SimpleMissionItem* spline2 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(200, 0).atDistanceAndAzimuth(100, 90), 2));
+    SimpleMissionItem* spline3 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(300, 0), 3));
+    SimpleMissionItem* wp4 = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(400, 0).atDistanceAndAzimuth(100, 90), 4));
+    QVERIFY(wp1 && spline2 && spline3 && wp4);
+    spline2->setCommand(MAV_CMD_NAV_SPLINE_WAYPOINT);
+    spline3->setCommand(MAV_CMD_NAV_SPLINE_WAYPOINT);
+
+    SimpleMissionItem* jumpItem = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(wp4->coordinate(), 5));
+    QVERIFY(jumpItem);
+    jumpItem->setCommand(MAV_CMD_DO_JUMP);
+    jumpItem->missionItem().setParam1(1.0);
+    jumpItem->missionItem().setParam2(-1.0);
+
+    for (SimpleMissionItem* item : {wp1, spline2, spline3}) {
+        QVERIFY_TRUE_WAIT(item->simpleFlightPathSegment() != nullptr, TestTimeout::mediumMs());
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(wp1->simpleFlightPathSegment()->splinePath().count() > 2, TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(spline2->simpleFlightPathSegment()->splinePath().count() > 2, TestTimeout::mediumMs());
+    QVERIFY(wp1->simpleFlightPathSegment()->totalDistance() > wp1->coordinate().distanceTo(spline2->coordinate()) + 1.0);
+
+    double expectedLoopDistance = wp4->coordinate().distanceTo(wp1->coordinate());
+    for (SimpleMissionItem* item : {wp1, spline2, spline3}) {
+        expectedLoopDistance += item->simpleFlightPathSegment()->totalDistance();
+    }
+    QCOMPARE_TRUE_WAIT(_missionController->endlessLoopDistance(), expectedLoopDistance, TestTimeout::mediumMs());
+}
+
 void MissionControllerSplineTest::_testSplineWaypointStraightWhenNotFlownAsSpline_data()
 {
     QTest::addColumn<int>("vehicleType");

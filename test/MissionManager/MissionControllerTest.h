@@ -15,6 +15,14 @@ private slots:
     void _testVehicleYawRecalc();
     void _testMissionTimeKnownWhenReturningFromTerrainFrameSurvey();
     void _testLoiterTurnsDistance();
+    void _testDoJumpDistance();
+    void _testDoJumpInfiniteLoop();
+    void _testDoJumpMixedLoops();
+    void _testDoJumpZeroTarget();
+    void _testDoJumpNonCoordinateLoop();
+    void _testDoJumpProfileSeries();
+    void _testDoJumpEndlessLoopEdgeCases_data();
+    void _testDoJumpEndlessLoopEdgeCases();
     void _testMissionReposition();
     void _testMissionOffset_data();
     void _testMissionOffset();
