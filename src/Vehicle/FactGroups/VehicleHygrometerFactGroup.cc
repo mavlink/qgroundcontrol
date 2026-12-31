@@ -1,7 +1,6 @@
 #include "VehicleHygrometerFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 VehicleHygrometerFactGroup::VehicleHygrometerFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/HygrometerFact.json"), parent)

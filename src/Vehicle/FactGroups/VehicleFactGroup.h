@@ -6,6 +6,8 @@ class VehicleFactGroup : public FactGroup
 {
     Q_OBJECT
 
+    friend class FactGroupListModel;
+
     // clang-format off
     Q_PROPERTY(Fact* roll                   READ roll                   CONSTANT)
     Q_PROPERTY(Fact* pitch                  READ pitch                  CONSTANT)
@@ -82,8 +84,8 @@ public:
     void updateRCRSSI(uint8_t rssi);
 
 protected:
-    void _handleAttitude(Vehicle* vehicle, const mavlink_message_t& message);
-    void _handleAttitudeQuaternion(Vehicle* vehicle, const mavlink_message_t& message);
+    void _handleAttitude(const mavlink_message_t& message);
+    void _handleAttitudeQuaternion(const mavlink_message_t& message);
     void _handleAltitude(const mavlink_message_t& message);
     void _handleVfrHud(const mavlink_message_t& message);
     void _handleRawImuTemp(const mavlink_message_t& message);

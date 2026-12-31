@@ -5,8 +5,6 @@
 class EscStatusFactGroupListModel : public FactGroupListModel
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     explicit EscStatusFactGroupListModel(QObject* parent = nullptr);

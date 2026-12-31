@@ -11,7 +11,6 @@
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
 #include "RuntimeScheduler.h"
-#include "Vehicle.h"
 #include "development/mavlink_msg_gnss_integrity.h"
 
 VehicleGPSFactGroup::VehicleGPSFactGroup(QObject* parent, RuntimeScheduler* scheduler, ReceiverIndex receiver)

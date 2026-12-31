@@ -1,7 +1,6 @@
 #include "VehicleLocalPositionSetpointFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 VehicleLocalPositionSetpointFactGroup::VehicleLocalPositionSetpointFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/LocalPositionSetpointFact.json"), parent)

@@ -2,12 +2,64 @@
 
 #include <QtGui/QVector3D>
 
+#include "EscStatusFactGroupListModel.h"
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "Vehicle.h"
 #include "VehicleFactGroup.h"
 
 UT_REGISTER_TEST(VehicleFactGroupTest)
+
+void VehicleFactGroupTest::_attitudeSource()
+{
+    Vehicle receiver(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    mavlink_message_t euler{};
+    mavlink_message_t quaternion{};
+    const mavlink_attitude_t level{};
+    mavlink_attitude_quaternion_t identity{};
+    identity.q1 = 1.0f;
+    (void) mavlink_msg_attitude_encode(receiver.id(), receiver.compId(), &euler, &level);
+    (void) mavlink_msg_attitude_quaternion_encode(receiver.id(), receiver.compId(), &quaternion, &identity);
+
+    for (const auto& message : {euler, quaternion}) {
+        receiver.roll()->setRawValue(42.0);
+        auto other = message;
+        ++other.sysid;
+        receiver.handleMessage(&receiver, other);
+        QCOMPARE(receiver.roll()->rawValue().toDouble(), 42.0);
+        other = message;
+        ++other.compid;
+        receiver.handleMessage(&receiver, other);
+        QCOMPARE(receiver.roll()->rawValue().toDouble(), 42.0);
+        receiver.handleMessage(&receiver, message);
+        QCOMPARE(receiver.roll()->rawValue().toDouble(), 0.0);
+    }
+}
+
+void VehicleFactGroupTest::_escGroupDiscovery()
+{
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
+    mavlink_message_t message{};
+    mavlink_esc_info_t info{};
+    info.index = 4;
+    info.count = 8;
+    info.error_count[3] = 17;
+    (void) mavlink_msg_esc_info_encode(vehicle()->id(), vehicle()->compId(), &message, &info);
+    mockLink()->respondWithMavlinkMessage(message);
+
+    const QString name = QStringLiteral("escStatus7");
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle()->factGroups().contains(name), TestTimeout::mediumMs());
+    auto* const esc = qobject_cast<EscStatusFactGroup*>(vehicle()->getFactGroup(name));
+    QVERIFY(esc);
+    QCOMPARE(esc->errorCount()->rawValue().toUInt(), 17U);
+
+    mavlink_esc_status_t status{};
+    status.index = info.index;
+    status.rpm[3] = 1200;
+    (void) mavlink_msg_esc_status_encode(vehicle()->id(), vehicle()->compId(), &message, &status);
+    mockLink()->respondWithMavlinkMessage(message);
+    QTRY_COMPARE_WITH_TIMEOUT(esc->rpm()->rawValue().toInt(), 1200, TestTimeout::mediumMs());
+}
 
 void VehicleFactGroupTest::_attitudeQuaternionReprOffsetRates_data()
 {
@@ -25,15 +77,12 @@ void VehicleFactGroupTest::_attitudeQuaternionReprOffsetRates()
     QFETCH(QVector3D, bodyRates);
     QFETCH(QVector3D, displayRates);
 
-    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
-    QVERIFY(vehicle());
-
     const float reprOffset[4] = {static_cast<float>(M_SQRT1_2), 0.0f, static_cast<float>(M_SQRT1_2), 0.0f};
     mavlink_message_t message{};
-    (void) mavlink_msg_attitude_quaternion_pack(vehicle()->id(), vehicle()->compId(), &message, 0, 1.0f, 0.0f, 0.0f, 0.0f, bodyRates.x(), bodyRates.y(), bodyRates.z(), reprOffset);
+    (void) mavlink_msg_attitude_quaternion_pack(1, MAV_COMP_ID_AUTOPILOT1, &message, 0, 1.0f, 0.0f, 0.0f, 0.0f, bodyRates.x(), bodyRates.y(), bodyRates.z(), reprOffset);
 
     VehicleFactGroup factGroup;
-    factGroup.handleMessage(vehicle(), message);
+    factGroup.handleMessage(nullptr, message);
 
     QVERIFY(qAbs(factGroup.rollRate()->rawValue().toDouble() - qRadiansToDegrees(displayRates.x())) < 1e-3);
     QVERIFY(qAbs(factGroup.pitchRate()->rawValue().toDouble() - qRadiansToDegrees(displayRates.y())) < 1e-3);

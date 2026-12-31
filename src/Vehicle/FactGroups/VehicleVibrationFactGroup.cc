@@ -1,7 +1,6 @@
 #include "VehicleVibrationFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 VehicleVibrationFactGroup::VehicleVibrationFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/VibrationFact.json"), parent)

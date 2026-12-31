@@ -531,6 +531,16 @@ void Vehicle::resetCounters()
     _heardFrom = false;
 }
 
+void Vehicle::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
+{
+    // Other components can supply telemetry, but only the flight controller supplies attitude.
+    if ((message.msgid == MAVLINK_MSG_ID_ATTITUDE || message.msgid == MAVLINK_MSG_ID_ATTITUDE_QUATERNION) &&
+        (!vehicle || message.sysid != vehicle->id() || message.compid != vehicle->compId())) {
+        return;
+    }
+    VehicleFactGroup::handleMessage(vehicle, message);
+}
+
 void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t message)
 {
     if (message.incompat_flags & MAVLINK_IFLAG_TARGET32) {
@@ -599,8 +609,8 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
     _reqMsgCoord->handleReceivedMessage(message);
 
     // Handle creation of dynamic fact group lists
-    _batteryFactGroupListModel->handleMessageForFactGroupCreation(this, message);
-    _escStatusFactGroupListModel->handleMessageForFactGroupCreation(this, message);
+    _batteryFactGroupListModel->handleMessageForFactGroupCreation(*this, message);
+    _escStatusFactGroupListModel->handleMessageForFactGroupCreation(*this, message);
 
     // Let the fact groups take a whack at the mavlink traffic
     for (FactGroup* factGroup : factGroups()) {

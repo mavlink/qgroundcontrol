@@ -1,7 +1,6 @@
 #include "VehicleEFIFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 namespace {
 

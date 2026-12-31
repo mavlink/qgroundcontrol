@@ -1,7 +1,6 @@
 #include "EscStatusFactGroupListModel.h"
 
 #include "MAVLinkLib.h"
-#include "QGCMAVLink.h"
 
 EscStatusFactGroupListModel::EscStatusFactGroupListModel(QObject* parent)
     : FactGroupListModel("escStatus", parent)
@@ -9,36 +8,23 @@ EscStatusFactGroupListModel::EscStatusFactGroupListModel(QObject* parent)
 
 bool EscStatusFactGroupListModel::_shouldHandleMessage(const mavlink_message_t& message, QList<uint32_t>& ids) const
 {
-    bool shouldHandle = false;
-    uint32_t firstIndex = 0;
-
     ids.clear();
-
+    uint32_t firstIndex;
     switch (message.msgid) {
-    case MAVLINK_MSG_ID_ESC_INFO: {
-        mavlink_esc_status_t escStatus{};
-        mavlink_msg_esc_status_decode(&message, &escStatus);
-        firstIndex = escStatus.index;
-        shouldHandle = true;
-    } break;
-    case MAVLINK_MSG_ID_ESC_STATUS: {
-        mavlink_esc_status_t escStatus{};
-        mavlink_msg_esc_status_decode(&message, &escStatus);
-        firstIndex = escStatus.index;
-        shouldHandle = true;
-    } break;
-    default:
-        shouldHandle = false;  // Not a message we care about
+    case MAVLINK_MSG_ID_ESC_INFO:
+        firstIndex = mavlink_msg_esc_info_get_index(&message);
         break;
+    case MAVLINK_MSG_ID_ESC_STATUS:
+        firstIndex = mavlink_msg_esc_status_get_index(&message);
+        break;
+    default:
+        return false;
     }
 
-    if (shouldHandle) {
-        for (uint32_t index = firstIndex; index <= firstIndex + 3; index++) {
-            ids.append(index);
-        }
+    for (uint32_t index = firstIndex; index < firstIndex + MAVLINK_MSG_ESC_STATUS_FIELD_RPM_LEN; ++index) {
+        ids.append(index);
     }
-
-    return shouldHandle;
+    return true;
 }
 
 FactGroupWithId* EscStatusFactGroupListModel::_createFactGroupWithId(uint32_t id)

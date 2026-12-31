@@ -141,6 +141,13 @@ qgc_add_library_consumer(
 )
 
 qgc_add_library_consumer(
+    QGCVehicleFacts
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCVehicleFactsConsumer.cc"
+    LABELS Unit Vehicle
+    TIMEOUT 30
+)
+
+qgc_add_library_consumer(
     QGCSettings
     SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCSettingsConsumer.cc"
     LABELS Unit Settings

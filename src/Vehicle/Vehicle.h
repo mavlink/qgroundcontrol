@@ -110,7 +110,6 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     friend class InitialConnectStateMachine;
     friend class VehicleLinkManager;
     friend class VehiclePlanBindings;
-    friend class FactGroupListModel;                // Allow call _addFactGroup
     friend class SendMavCommandWithSignallingTest;  // Unit test
     friend class SendMavCommandWithHandlerTest;     // Unit test
     friend class RequestMessageTest;                // Unit test
@@ -443,7 +442,9 @@ public:
     void sendJoystickAuxRcOverrideThreadSafe(const std::array<uint16_t, kAuxRcOverrideChannelCount>& channelValues,
                                              const std::array<bool, kAuxRcOverrideChannelCount>& channelEnabled, bool useRcOverride);
 
-    // Property accesors
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) override;
+
+    // Property accessors
     quint32 id() const { return _systemID; }
     int compId() const { return _compID; }
     MAV_AUTOPILOT firmwareType() const { return _firmwareType; }

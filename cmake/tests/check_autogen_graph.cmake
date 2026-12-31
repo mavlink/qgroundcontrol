@@ -84,6 +84,7 @@ foreach(
         src/MAVLink/QGCMAVLink_autogen/timestamp
         src/Comms/QGCComms_autogen/timestamp
         src/FactSystem/QGCFactSystem_autogen/timestamp
+        src/Vehicle/FactGroups/QGCVehicleFacts_autogen/timestamp
         src/Comms/QGCLinkManager_autogen/timestamp
         src/Settings/QGCSettings_autogen/timestamp
         src/GPS/QGCGPS_autogen/timestamp
