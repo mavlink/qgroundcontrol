@@ -90,6 +90,7 @@ public:
     Q_PROPERTY(double              azimuth                   READ   azimuth                   WRITE setAzimuth             NOTIFY azimuthChanged)  ///< Azimuth to previous waypoint
     Q_PROPERTY(double              distance                  READ   distance                  WRITE setDistance            NOTIFY distanceChanged)  ///< Distance to previous waypoint
     Q_PROPERTY(double              distanceFromStart         READ   distanceFromStart         WRITE setDistanceFromStart   NOTIFY distanceFromStartChanged)  ///< Flight path cumalative horizontal distance from home point to this item
+    Q_PROPERTY(double              timeFromStart             READ   timeFromStart             WRITE setTimeFromStart       NOTIFY timeFromStartChanged)  ///< Estimated seconds from mission start to arrival at this item, NaN if not on the timed flight path
     // clang-format on
 
     // Property accesors
@@ -99,6 +100,7 @@ public:
     double azimuth(void) const { return _azimuth; }
     double distance(void) const { return _distance; }
     double distanceFromStart(void) const { return _distanceFromStart; }
+    double timeFromStart() const { return _timeFromStart; }
     bool isCurrentItem(void) const { return _isCurrentItem; }
     bool hasCurrentChildItem(void) const { return _hasCurrentChildItem; }
     double terrainAltitude(void) const { return _terrainAltitude; }
@@ -116,6 +118,7 @@ public:
     void setAzimuth(double azimuth);
     void setDistance(double distance);
     void setDistanceFromStart(double distanceFromStart);
+    void setTimeFromStart(double timeFromStart);
     void setWizardMode(bool wizardMode);
     void setParentItem(VisualMissionItem* parentItem);
 
@@ -216,6 +219,7 @@ signals:
     void dirtyChanged(bool dirty);
     void distanceChanged(double distance);
     void distanceFromStartChanged(double distanceFromStart);
+    void timeFromStartChanged(double timeFromStart);
     void isCurrentItemChanged(bool isCurrentItem);
     void hasCurrentChildItemChanged(bool hasCurrentChildItem);
     void sequenceNumberChanged(int sequenceNumber);
@@ -264,6 +268,7 @@ protected:
     double _azimuth = 0;                    ///< Azimuth to previous waypoint
     double _distance = 0;                   ///< Distance to previous waypoint
     double _distanceFromStart = 0;          ///< Flight path cumalative horizontal distance from home point to this item
+    double _timeFromStart = qQNaN();        ///< Estimated seconds from mission start to arrival at this item
     QString _editorQml;                     ///< Qml resource for editing item
     double _missionGimbalYaw = qQNaN();
     double _missionVehicleYaw = qQNaN();

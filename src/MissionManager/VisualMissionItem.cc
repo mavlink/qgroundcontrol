@@ -92,6 +92,14 @@ void VisualMissionItem::setDistanceFromStart(double distanceFromStart)
     }
 }
 
+void VisualMissionItem::setTimeFromStart(double timeFromStart)
+{
+    if (!QGC::fuzzyCompare(_timeFromStart, timeFromStart)) {
+        _timeFromStart = timeFromStart;
+        emit timeFromStartChanged(_timeFromStart);
+    }
+}
+
 void VisualMissionItem::setAltDifference(double altDifference)
 {
     if (!QGC::fuzzyCompare(_altDifference, altDifference)) {

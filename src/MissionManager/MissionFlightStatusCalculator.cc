@@ -84,6 +84,8 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
             foundRTL = true;
         }
 
+        double timeFromStart = qQNaN();
+
         // Assume the worst
         item->setAzimuth(0);
         item->setDistance(0);
@@ -200,6 +202,11 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                         _status.maxTelemetryDistance = qMax(_status.maxTelemetryDistance, calcDistanceToHome(item, settingsItem));
                     }
 
+                    if (!pastLandCommand) {
+                        // The item's own delay is already in the total, but is spent after arrival
+                        timeFromStart = _status.totalTime - item->additionalTimeDelay();
+                    }
+
                     if (complexItem) {
                         // Add in distance/time inside complex items as well
                         double distance = complexItem->complexDistance();
@@ -228,6 +235,8 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, Miss
                 }
             }
         }
+
+        item->setTimeFromStart(timeFromStart);
 
         // Speed, VTOL states changes are processed last since they take affect on the next item
 

@@ -1117,29 +1117,30 @@ void SimpleMissionItem::setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame 
     }
 }
 
-double SimpleMissionItem::additionalTimeDelay(void) const
+bool SimpleMissionItem::_param1IsHoldTime() const
 {
     switch (command()) {
     case MAV_CMD_NAV_WAYPOINT:
+    case MAV_CMD_NAV_SPLINE_WAYPOINT:
+    case MAV_CMD_NAV_LOITER_TIME:
     case MAV_CMD_CONDITION_DELAY:
     case MAV_CMD_NAV_DELAY:
-        return missionItem().param1();
+        return true;
     default:
-        return 0;
+        return false;
     }
+}
+
+double SimpleMissionItem::additionalTimeDelay(void) const
+{
+    return _param1IsHoldTime() ? missionItem().param1() : 0;
 }
 
 void SimpleMissionItem::_possibleAdditionalTimeDelayChanged(void)
 {
-    switch (command()) {
-    case MAV_CMD_NAV_WAYPOINT:
-    case MAV_CMD_CONDITION_DELAY:
-    case MAV_CMD_NAV_DELAY:
+    if (_param1IsHoldTime()) {
         emit additionalTimeDelayChanged();
-        break;
     }
-
-    return;
 }
 
 bool SimpleMissionItem::isLandCommand(void) const

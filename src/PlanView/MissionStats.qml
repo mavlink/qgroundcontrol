@@ -4,12 +4,14 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
+import "PlanPanelLogic.js" as Logic
+
 Rectangle {
     required property var planMasterController
 
     id: missionStats
     implicitWidth: mainLayout.implicitWidth + (_margins * 2)
-    implicitHeight: mainLayout.implicitHeight + (_margins * 2)
+    implicitHeight: mainLayout.implicitHeight + (_verticalMargins * 2)
     color: Qt.rgba(_windowColor.r, _windowColor.g, _windowColor.b, 0.8)
 
     property var _planMasterController: planMasterController
@@ -26,13 +28,13 @@ Rectangle {
     property bool _currentItemIsVTOLTakeoff: _currentMissionItemValid && _currentMissionItem.command == 84
     property bool _missionValid: missionItems !== undefined
 
-    property real _dataFontSize: ScreenTools.defaultFontPointSize
-    property real _largeValueWidth: ScreenTools.defaultFontPixelWidth * 8
-    property real _mediumValueWidth: ScreenTools.defaultFontPixelWidth * 4
-    property real _smallValueWidth: ScreenTools.defaultFontPixelWidth * 3
-    property real _labelToValueSpacing: ScreenTools.defaultFontPixelWidth
+    property real _labelToValueSpacing: ScreenTools.defaultFontPixelWidth / 2
+    property real _pairSpacing: ScreenTools.defaultFontPixelWidth
     property real _rowSpacing: ScreenTools.isMobile ? 1 : 0
     property real _distance: _currentMissionItemValid ? _currentMissionItem.distance : NaN
+    property real _elapsedTime: _currentMissionItemValid ? _currentMissionItem.timeFromStart : NaN
+    // distanceFromStart is 0 for items off the flight path, which only the time tells apart from the start
+    property real _cumulativeDistance: isNaN(_elapsedTime) ? NaN : _currentMissionItem.distanceFromStart
     property real _altDifference: _currentMissionItemValid ? _currentMissionItem.altDifference : NaN
     property real _azimuth: _currentMissionItemValid ? _currentMissionItem.azimuth : NaN
     property real _heading: _currentMissionItemValid ? _currentMissionItem.missionVehicleYaw : NaN
@@ -48,16 +50,18 @@ Rectangle {
                                                   : NaN
 
     property string _distanceText: _distanceString()
+    property string _cumulativeDistanceText: _cumulativeDistanceString()
+    property string _elapsedTimeText: isNaN(_elapsedTime) ? "-.-" : Logic.formatDuration(_elapsedTime)
     property string _altDifferenceText: _altDifferenceString()
     property string _gradientText: isNaN(_gradient) ? "-.-" : _gradient.toFixed(0) + qsTr(" deg")
     property string _azimuthText: isNaN(_azimuth) ? "-.-" : Math.round(_azimuth) % 360
-    property string _headingText: isNaN(_azimuth) ? "-.-" : Math.round(_heading) % 360
+    property string _headingText: isNaN(_heading) ? "-.-" : Math.round(_heading) % 360
     property string _missionPlannedDistanceText: isNaN(_missionPlannedDistance) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionPlannedDistance).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
     property string _missionMaxTelemetryText: isNaN(_missionMaxTelemetry) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(_missionMaxTelemetry).toFixed(0) + " " + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
-    property string _batteryChangePointText: _batteryChangePoint < 0 ? qsTr("N/A") : _batteryChangePoint
     property string _batteriesRequiredText: _batteriesRequired < 0 ? qsTr("N/A") : _batteriesRequired
 
     readonly property real _margins: ScreenTools.defaultFontPixelWidth
+    readonly property real _verticalMargins: _margins / 2
 
     function _distanceString() {
         return isNaN(_distance) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(_distance)
@@ -67,25 +71,29 @@ Rectangle {
         return isNaN(_altDifference) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsVerticalDistanceUnitsString(_altDifference)
     }
 
-    function getMissionTime() {
-        var totalSeconds = Number(_missionTime)
-        if (!totalSeconds) {
-            return "00:00:00"
-        }
+    function _cumulativeDistanceString() {
+        return isNaN(_cumulativeDistance) ? "-.-" : QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnitsString(_cumulativeDistance)
+    }
 
-        var hours = Math.floor(totalSeconds / 3600)
-        var minutes = Math.floor((totalSeconds % 3600) / 60)
-        var seconds = Math.floor(totalSeconds % 60)
+    component HeaderLabel: QGCLabel {
+        Layout.bottomMargin: ScreenTools.smallFontPixelHeight / 3
+        font.pointSize: ScreenTools.smallFontPointSize
+    }
 
-        var hoursText = hours < 10 ? "0" + hours : String(hours)
-        var minutesText = minutes < 10 ? "0" + minutes : String(minutes)
-        var secondsText = seconds < 10 ? "0" + seconds : String(seconds)
+    // The grid's column spacing on both sides of the spacer is part of the gap
+    component PairSpacer: Item {
+        Layout.preferredWidth: _pairSpacing - (_labelToValueSpacing * 2)
+    }
 
-        return hoursText + ":" + minutesText + ":" + secondsText
+    component ValueLabel: QGCLabel {
+        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+        font.pointSize: ScreenTools.smallFontPointSize
     }
 
     QGCFlickable {
         anchors.margins: _margins
+        anchors.topMargin: _verticalMargins
+        anchors.bottomMargin: _verticalMargins
         anchors.fill: parent
         flickableDirection: Flickable.HorizontalFlick
         contentWidth: mainLayout.implicitWidth
@@ -95,111 +103,85 @@ Rectangle {
             spacing: ScreenTools.defaultFontPixelWidth * 2
 
             GridLayout {
-                columns: 8
+                Layout.alignment: Qt.AlignTop
+                columns: 11
                 rowSpacing: _rowSpacing
                 columnSpacing: _labelToValueSpacing
 
-                QGCLabel {
+                HeaderLabel {
                     text: qsTr("Selected Waypoint")
-                    Layout.columnSpan: 8
-                    font.pointSize: ScreenTools.smallFontPointSize
+                    Layout.columnSpan: 11
                 }
 
-                QGCLabel { text: qsTr("Alt diff:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _altDifferenceText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _mediumValueWidth
-                }
+                ValueLabel { text: qsTr("Alt diff") }
+                QGCLabel { text: _altDifferenceText }
 
-                Item { width: 1; height: 1 }
+                PairSpacer { }
 
-                QGCLabel { text: qsTr("Azimuth:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _azimuthText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _smallValueWidth
-                }
+                ValueLabel { text: qsTr("Azimuth") }
+                QGCLabel { text: _azimuthText }
 
-                Item { width: 1; height: 1 }
+                PairSpacer { }
 
-                QGCLabel { text: qsTr("Dist prev WP:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _distanceText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _largeValueWidth
-                }
+                ValueLabel { text: qsTr("Dist prev WP") }
+                QGCLabel { text: _distanceText }
 
-                QGCLabel { text: qsTr("Gradient:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _gradientText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _mediumValueWidth
-                }
+                PairSpacer { }
 
-                Item { width: 1; height: 1 }
+                ValueLabel { text: qsTr("Elapsed time") }
+                QGCLabel { text: _elapsedTimeText }
 
-                QGCLabel { text: qsTr("Heading:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _headingText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _smallValueWidth
-                }
+                ValueLabel { text: qsTr("Gradient") }
+                QGCLabel { text: _gradientText }
+
+                PairSpacer { }
+
+                ValueLabel { text: qsTr("Heading") }
+                QGCLabel { text: _headingText }
+
+                PairSpacer { }
+
+                ValueLabel { text: qsTr("Cumulative dist") }
+                QGCLabel { text: _cumulativeDistanceText }
             }
 
             GridLayout {
+                Layout.alignment: Qt.AlignTop
                 columns: 5
                 rowSpacing: _rowSpacing
                 columnSpacing: _labelToValueSpacing
 
-                QGCLabel {
+                HeaderLabel {
                     text: qsTr("Total Mission")
                     Layout.columnSpan: 5
-                    font.pointSize: ScreenTools.smallFontPointSize
                 }
 
-                QGCLabel { text: qsTr("Distance:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _missionPlannedDistanceText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _largeValueWidth
-                }
+                ValueLabel { text: qsTr("Distance") }
+                QGCLabel { text: _missionPlannedDistanceText }
 
-                Item { width: 1; height: 1 }
+                PairSpacer { }
 
-                QGCLabel { text: qsTr("Max telem dist:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _missionMaxTelemetryText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _largeValueWidth
-                }
+                ValueLabel { text: qsTr("Max telem dist") }
+                QGCLabel { text: _missionMaxTelemetryText }
 
-                QGCLabel { text: qsTr("Time:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: getMissionTime()
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _largeValueWidth
-                }
+                ValueLabel { text: qsTr("Time") }
+                QGCLabel { text: Logic.formatDuration(_missionTime) }
             }
 
             GridLayout {
+                Layout.alignment: Qt.AlignTop
                 columns: 3
                 rowSpacing: _rowSpacing
                 columnSpacing: _labelToValueSpacing
                 visible: _batteryInfoAvailable
 
-                QGCLabel {
+                HeaderLabel {
                     text: qsTr("Battery")
                     Layout.columnSpan: 3
-                    font.pointSize: ScreenTools.smallFontPointSize
                 }
 
-                QGCLabel { text: qsTr("Batteries required:"); font.pointSize: _dataFontSize; }
-                QGCLabel {
-                    text: _batteriesRequiredText
-                    font.pointSize: _dataFontSize
-                    Layout.minimumWidth: _mediumValueWidth
-                }
+                ValueLabel { text: qsTr("Batteries required") }
+                QGCLabel { text: _batteriesRequiredText }
             }
         }
     }
@@ -209,6 +191,7 @@ Rectangle {
 
         function onUnitsChanged() {
             _distanceText = Qt.binding(_distanceString)
+            _cumulativeDistanceText = Qt.binding(_cumulativeDistanceString)
             _altDifferenceText = Qt.binding(_altDifferenceString)
         }
     }

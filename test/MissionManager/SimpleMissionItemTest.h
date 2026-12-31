@@ -25,6 +25,8 @@ private slots:
     void _testDefaultValues();
     void _testCommandChangeCoordinateCarryOver_data();
     void _testCommandChangeCoordinateCarryOver();
+    void _additionalTimeDelayIsHoldTime_data();
+    void _additionalTimeDelayIsHoldTime();
     void _testCameraSectionDirty();
     void _testSpeedSectionDirty();
     void _testCameraSection();

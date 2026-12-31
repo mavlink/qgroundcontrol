@@ -173,6 +173,7 @@ private slots:
     void _possibleLoiterDistanceChanged(void);
 
 private:
+    bool _param1IsHoldTime() const;
     void _connectSignals(void);
     void _setupMetaData(void);
     void _updateOptionalSections(void);
