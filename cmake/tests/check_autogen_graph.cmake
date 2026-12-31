@@ -77,7 +77,25 @@ function(_qgc_generates_mavlink out_var target)
     )
 endfunction()
 
-foreach(_step IN ITEMS QGCCore_autogen/timestamp src/MAVLink/QGCMAVLink_autogen/timestamp src/Comms/QGCComms_autogen/timestamp src/FactSystem/QGCFactSystem_autogen/timestamp)
+foreach(
+    _step IN
+    ITEMS
+        QGCCore_autogen/timestamp
+        src/QGCVehicle_autogen/timestamp
+        src/MAVLink/QGCMAVLink_autogen/timestamp
+        src/Comms/QGCComms_autogen/timestamp
+        src/FactSystem/QGCFactSystem_autogen/timestamp
+        src/FirmwarePlugin/QGCFirmwareFeatures_autogen/timestamp
+        src/Vehicle/Commands/QGCVehicleCommands_autogen/timestamp
+        src/Vehicle/ComponentInformation/QGCComponentInformation_autogen/timestamp
+        src/Vehicle/FactGroups/QGCVehicleFacts_autogen/timestamp
+        src/Vehicle/FTP/QGCVehicleFTP_autogen/timestamp
+        src/Vehicle/Parameters/QGCVehicleParameters_autogen/timestamp
+        src/Vehicle/StateMachine/QGCVehicleStateMachine_autogen/timestamp
+        src/Comms/QGCLinkManager_autogen/timestamp
+        src/Settings/QGCSettings_autogen/timestamp
+        src/GPS/QGCGPS_autogen/timestamp
+)
     _qgc_generates_mavlink(_generates "${_step}")
     if(NOT _generates)
         message(FATAL_ERROR "${_step} does not run the MAVLink generators")

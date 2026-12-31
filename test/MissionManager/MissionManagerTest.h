@@ -9,11 +9,14 @@ class MissionManagerTest : public MissionControllerManagerTest
 
 private slots:
     void init() override;
+    void _currentMissionItem_data();
+    void _currentMissionItem();
     void _testWriteFailureHandlingPX4();
     void _testWriteFailureHandlingAPM();
     void _testReadFailureHandlingPX4();
     void _testReadFailureHandlingAPM();
     void _testErrorAckFailureStrings();
+    void _testArduPilotGuidedGoto();
     void _testGuidedItemRejected();
     void _testDoSetActuatorParam5And6();
 

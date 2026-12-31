@@ -62,6 +62,20 @@ public:
 
     static QGCCorePlugin* instance();
 
+    /// Installed before the first settings or plugin lookup. Custom overrides may call the base implementations.
+    struct ApplicationServices
+    {
+        QGCCorePlugin* (*customInstance)() = nullptr;
+        bool (*showVehiclePreferences)() = nullptr;
+        QObject* (*joystickManager)() = nullptr;
+        void (*createGridDefaults)(FactValueGrid*) = nullptr;
+        VideoReceiver* (*createVideoReceiver)(QObject*) = nullptr;
+        QVariantList (*complexMissionItemNames)(Vehicle*) = nullptr;
+        QList<PlanCreator*> (*planCreators)(PlanMasterController*) = nullptr;
+        ComplexMissionItem* (*createComplexMissionItem)(const QString&, PlanMasterController*, bool, const QString&) = nullptr;
+    };
+    static void setApplicationServices(const ApplicationServices& services);
+
     virtual void init() {}
     virtual void cleanup() {}
 

@@ -7,20 +7,19 @@
 #include <QtCore/QThread>
 #include <QtNetwork/QTcpSocket>
 
-#include "APMAutoPilotPlugin.h"
+#include "APM.h"
 #include "APMMavlinkStreamRateSettings.h"
 #include "APMParameterMetaData.h"
-#include "APMVehicleReadiness.h"
 #include "AppMessages.h"
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduPlaneFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
+#include "GCSMotionReport.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkSettings.h"
-#include "MissionManager.h"
 #include "MonotonicClock.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
@@ -63,7 +62,8 @@ APMFirmwarePlugin::~APMFirmwarePlugin() {}
 
 AutoPilotPlugin* APMFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
-    return new APMAutoPilotPlugin(vehicle, vehicle);
+    const auto factory = applicationServices().createAPMAutoPilot;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
@@ -805,7 +805,7 @@ out:
 
 bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const
 {
-    if (qIsNaN(vehicle->altitudeRelative()->rawValue().toDouble())) {
+    if (!vehicle || qIsNaN(vehicle->altitudeRelative()->rawValue().toDouble())) {
         QGC::showAppMessage(tr("Unable to go to location, vehicle position not known."));
         return false;
     }
@@ -848,13 +848,17 @@ bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoord
         }
     }
 
+    const auto writeGuidedMissionItem = applicationServices().writeGuidedMissionItem;
+    if (!writeGuidedMissionItem) {
+        qCWarning(APMFirmwarePluginLog) << "Guided mission item writer unavailable";
+        return false;
+    }
+
     setGuidedMode(vehicle, true);
 
     QGeoCoordinate coordWithAltitude = gotoCoord;
     coordWithAltitude.setAltitude(vehicle->altitudeRelative()->rawValue().toDouble());
-    vehicle->missionManager()->writeArduPilotGuidedMissionItem(coordWithAltitude, false /* altChangeOnly */);
-
-    return true;
+    return writeGuidedMissionItem(vehicle, coordWithAltitude);
 }
 
 void APMFirmwarePlugin::guidedModeRTL(Vehicle* vehicle, bool smartRTL) const
@@ -1057,9 +1061,29 @@ void APMFirmwarePlugin::startTakeoff(Vehicle* vehicle) const
     }
 }
 
-VehicleReadiness* APMFirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) const
+GuidedActionFlightModes APMFirmwarePlugin::guidedActionFlightModes(const Vehicle& vehicle, GuidedAction action) const
 {
-    return new APMVehicleReadiness(vehicle);
+    switch (action) {
+    case GuidedAction::Takeoff: {
+        // guidedModeTakeoff arms in Guided. startTakeoff arms in Takeoff mode.
+        const QString mode = isCapable(&vehicle, GuidedTakeoffCapability) ? guidedFlightMode() : takeOffFlightMode();
+        return {.armFlightMode = mode, .targetFlightMode = mode};
+    }
+    case GuidedAction::StartMission: {
+        // On a copter MAV_CMD_MISSION_START switches to Auto after arming in Guided.
+        const QString mission = missionFlightMode();
+        return {.armFlightMode = (vehicle.fixedWing() || vehicle.vtol()) ? mission : guidedFlightMode(), .targetFlightMode = mission};
+    }
+    }
+    return {};
+}
+
+void APMFirmwarePlugin::sendMotorInterlock(Vehicle* vehicle, bool enable)
+{
+    if (vehicle && vehicle->apmFirmware()) {
+        vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_DO_AUX_FUNCTION, true, APM::AUX_FUNC::MOTOR_INTERLOCK,
+                                enable ? MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_HIGH : MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_LOW);
+    }
 }
 
 void APMFirmwarePlugin::startMission(Vehicle* vehicle) const
@@ -1155,7 +1179,7 @@ void APMFirmwarePlugin::_handleRCChannelsRaw(Vehicle* vehicle, mavlink_message_t
     }
 }
 
-void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
+void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
 {
     if (!vehicle->homePosition().isValid()) {
         static bool sentOnce = false;

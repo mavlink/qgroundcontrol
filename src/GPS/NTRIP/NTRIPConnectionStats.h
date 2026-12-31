@@ -4,7 +4,6 @@
 
 #include <QtCore/QHash>
 #include <QtCore/QObject>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "DataRateTracker.h"
 #include "RTCMMessageCount.h"
@@ -17,8 +16,6 @@ class RuntimeScheduler;
 class NTRIPConnectionStats : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(quint64                 bytesReceived       READ bytesReceived       NOTIFY statsChanged FINAL)

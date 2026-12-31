@@ -3,24 +3,29 @@
 # Motor, servo, and actuator configuration and testing
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCVehicle
+    PRIVATE
         ActuatorActions.cc
-        ActuatorActions.h
         ActuatorOutputs.cc
-        ActuatorOutputs.h
-        Actuators.cc
-        Actuators.h
         ActuatorTesting.cc
-        ActuatorTesting.h
+        Actuators.cc
         Common.cc
-        Common.h
         GeometryImage.cc
-        GeometryImage.h
         Mixer.cc
-        Mixer.h
         MotorAssignment.cc
-        MotorAssignment.h
+    PUBLIC
+        FILE_SET actuators
+        TYPE HEADERS
+        FILES
+            ActuatorActions.h
+            ActuatorOutputs.h
+            ActuatorTesting.h
+            Actuators.h
+            Common.h
+            GeometryImage.h
+            Mixer.h
+            MotorAssignment.h
 )
 
 # File-scope using-directives (ActuatorOutputs and Mixer both define ChannelConfig) would leak into later sources of a
@@ -33,7 +38,7 @@ set_source_files_properties(
     GeometryImage.cc
     Mixer.cc
     TARGET_DIRECTORY
-    QGCCore
+    QGCVehicle
     PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
 )

@@ -5,8 +5,6 @@
 
 qgc_add_module(
     SOURCES
-        JoystickConfigController.cc
-        JoystickConfigController.h
         RemoteControlCalibrationController.cc
         RemoteControlCalibrationController.h
 )
@@ -23,6 +21,7 @@ if(NOT QGC_NO_SERIAL_LINK)
             FirmwareImage.h
             FirmwareUpgradeController.cc
             FirmwareUpgradeController.h
+            FirmwareUpgradeServices.h
             PX4FirmwareUpgradeThread.cc
             PX4FirmwareUpgradeThread.h
     )

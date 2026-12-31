@@ -37,6 +37,9 @@ endif()
 # Subdirectories
 # ============================================================================
 
+# Vehicle and the firmware and autopilot base classes share one model.
+qt_add_library(QGCVehicle STATIC)
+
 # Core subsystems
 add_subdirectory(ADSB)
 add_subdirectory(AnalyzeView)
@@ -172,19 +175,7 @@ target_link_libraries(QGCCore PRIVATE AutoPilotPluginsPX4Module)
 # Application metadata (version macros provided via generated qgc_version.h)
 target_compile_definitions(QGCCore PUBLIC $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
 
-target_compile_definitions(
-    QGCCore
-    PUBLIC
-        QT_DISABLE_DEPRECATED_UP_TO=${QGC_QT_DISABLE_DEPRECATED_UP_TO}
-        QT_ENABLE_STRICT_MODE_UP_TO=${QGC_QT_ENABLE_STRICT_MODE_UP_TO}
-)
-
-target_compile_definitions(
-    QGCCore
-    PUBLIC
-        $<$<CONFIG:Release>:QT_MESSAGELOGCONTEXT>
-        $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>
-)
+target_compile_definitions(QGCCore PUBLIC $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>)
 
 # ============================================================================
 # Target Properties
@@ -199,6 +190,41 @@ set_target_properties(
 # Helper STATIC libs declare their own tailored PCH; REUSE_FROM is impractical
 # because clang's PCH validator requires matching link-set-derived defines.
 target_precompile_headers(QGCCore PRIVATE pch.h)
+
+# Keep the PCH small for ccache. Unity builds have too few translation units per library to amortize it.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+   AND NOT MSVC
+   AND NOT QGC_UNITY_BUILD
+)
+    foreach(_target IN ITEMS QGCGPS QGCSettings QGCVehicle QGCVehicleFacts)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <chrono>
+                <optional>
+                <QtCore/QList>
+                <QtCore/QObject>
+                <QtCore/QString>
+                <QtCore/QVariant>
+        )
+    endforeach()
+    foreach(_target IN ITEMS QGCGPS QGCVehicle)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <QtCore/QLoggingCategory>
+                <QtPositioning/QGeoCoordinate>
+        )
+    endforeach()
+    foreach(_target IN ITEMS QGCVehicle QGCVehicleFacts)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <QtCore/QTimer>
+                <MAVLinkLib.h>
+        )
+    endforeach()
+endif()
 
 # Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface
 # pruning is safe.
@@ -237,6 +263,7 @@ if(QGC_CUSTOM_BUILD)
 
     if(CUSTOM_DEFINITIONS)
         target_compile_definitions(QGCCore PUBLIC ${CUSTOM_DEFINITIONS})
+        target_compile_definitions(QGCSettings PRIVATE ${CUSTOM_DEFINITIONS})
     endif()
 
     message(STATUS "QGC: Custom build configuration applied")

@@ -1,7 +1,6 @@
 #include "VehicleDistanceSensorFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 VehicleDistanceSensorFactGroup::VehicleDistanceSensorFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/DistanceSensorFact.json"), parent)

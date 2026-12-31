@@ -778,11 +778,15 @@ void ParameterManagerTest::_offlineEditingParamsAcceptDefaultColumn()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    // The ArduPilot offline editing parameter files have a sixth column, the firmware default. A line the loader
-    // rejects logs a warning, which fails the test, and leaves the default component id unset.
     Vehicle vehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, vehicleType);
-    QVERIFY(vehicle.parameterManager()->parametersReady());
+    ParameterManager* const parameters = vehicle.parameterManager();
+    QVERIFY(parameters->parametersReady());
     QCOMPARE(vehicle.defaultComponentId(), static_cast<int>(MAV_COMP_ID_AUTOPILOT1));
+
+    const QString name = QStringLiteral("BATT_CAPACITY");
+    QVERIFY(parameters->parameterExists(ParameterManager::defaultComponentId, name));
+    const Fact* const capacity = parameters->getParameter(MAV_COMP_ID_AUTOPILOT1, name);
+    QCOMPARE(capacity->rawValue().toInt(), 3300);
 }
 
 void ParameterManagerTest::_FTPnoFailure_data()
@@ -790,9 +794,10 @@ void ParameterManagerTest::_FTPnoFailure_data()
     QTest::addColumn<QVersionNumber>("firmwareVersion");
     QTest::addColumn<QString>("versionParam");
     QTest::addColumn<QString>("otherVersionParam");
+    QTest::addColumn<QString>("flowParam");
 
-    QTest::newRow("newest") << QVersionNumber() << QStringLiteral("ARMING_SKIPCHK") << QStringLiteral("ARMING_CHECK");
-    QTest::newRow("oldest supported") << QVersionNumber(4, 5, 0) << QStringLiteral("ARMING_CHECK") << QStringLiteral("ARMING_SKIPCHK");
+    QTest::newRow("newest") << QVersionNumber() << QStringLiteral("ARMING_SKIPCHK") << QStringLiteral("ARMING_CHECK") << QStringLiteral("EK3_FLOW_MAX");
+    QTest::newRow("oldest supported") << QVersionNumber(4, 5, 0) << QStringLiteral("ARMING_CHECK") << QStringLiteral("ARMING_SKIPCHK") << QStringLiteral("EK3_MAX_FLOW");
 }
 
 void ParameterManagerTest::_FTPnoFailure()
@@ -802,6 +807,7 @@ void ParameterManagerTest::_FTPnoFailure()
     QFETCH(QVersionNumber, firmwareVersion);
     QFETCH(QString, versionParam);
     QFETCH(QString, otherVersionParam);
+    QFETCH(QString, flowParam);
 
     // Another vehicle can be downloading its param.pck at the same time
     const TestFixtures::TempLocationFixture tempLocation(tempDirPath());
@@ -831,6 +837,13 @@ void ParameterManagerTest::_FTPnoFailure()
     const QStringList names = paramManager->parameterNames(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(names.contains(versionParam));
     QVERIFY(!names.contains(otherVersionParam));
+    QVERIFY(names.contains(flowParam));
+
+    if (apmFirmwareSupported()) {
+        const QString currentName = QStringLiteral("EK3_FLOW_MAX");
+        QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, currentName));
+        QCOMPARE(paramManager->getParameter(MAV_COMP_ID_AUTOPILOT1, currentName)->name(), flowParam);
+    }
 
     QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("BATT_LOW_VOLT")));
     QVERIFY(paramManager->parameterExists(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("RC1_MIN")));

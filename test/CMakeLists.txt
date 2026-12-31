@@ -124,7 +124,7 @@ endif()
 # ============================================================================
 
 include(LibraryBoundaryChecks)
-foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents QGCComms)
+foreach(target IN ITEMS QGCMAVLink QGCMAVLinkEvents QGCComms QGCLinkManager)
     qgc_add_library_consumer(
         ${target}
         SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
@@ -139,6 +139,64 @@ qgc_add_library_consumer(
     LABELS Unit FactSystem
     TIMEOUT 30
 )
+
+qgc_check_library_headers(QGCFirmwareFeatures)
+qgc_check_library_headers(QGCParameterMetaData)
+foreach(
+    target IN
+    ITEMS
+        QGCComponentInformation
+        QGCVehicle
+        QGCVehicleCommands
+        QGCVehicleFacts
+        QGCVehicleFTP
+        QGCVehicleParameters
+        QGCVehicleStateMachine
+)
+    qgc_add_library_consumer(
+        ${target}
+        SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
+        LABELS Unit Vehicle
+        TIMEOUT 30
+    )
+endforeach()
+
+qgc_add_library_consumer(
+    QGCSettings
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCSettingsConsumer.cc"
+    LABELS Unit Settings
+    TIMEOUT 30
+)
+
+qgc_add_library_consumer(
+    QGCPluginAPI
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCPluginAPIConsumer.cc"
+    LABELS Unit API
+    TIMEOUT 30
+)
+
+qgc_add_library_consumer(
+    QGCGPS
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCGPSConsumer.cc"
+    LABELS Unit GPS
+    TIMEOUT 30
+)
+
+qgc_add_library_consumer(
+    QGCMapGeometry
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCMapGeometryConsumer.cc"
+    LABELS Unit MapGeometry
+    TIMEOUT 30
+)
+
+foreach(target IN ITEMS QGCMapTiles QGCTerrain)
+    qgc_add_library_consumer(
+        ${target}
+        SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
+        LABELS Unit Terrain
+        TIMEOUT 30
+    )
+endforeach()
 
 add_subdirectory(Utilities/Timing/Support)
 add_subdirectory(UnitTestFramework)

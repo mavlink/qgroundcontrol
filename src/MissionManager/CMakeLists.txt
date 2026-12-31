@@ -44,6 +44,8 @@ qgc_add_module(
         MissionItem.h
         MissionManager.cc
         MissionManager.h
+        MissionPlanningDefaults.cc
+        MissionPlanningDefaults.h
         MissionSettingsItem.cc
         MissionSettingsItem.h
         PlanCreator.cc
@@ -75,8 +77,12 @@ qgc_add_module(
         SurveyPlanCreator.h
         TakeoffMissionItem.cc
         TakeoffMissionItem.h
+        TerrainProfile.cc
+        TerrainProfile.h
         TransectStyleComplexItem.cc
         TransectStyleComplexItem.h
+        VehiclePlanBindings.cc
+        VehiclePlanBindings.h
         VisualMissionItem.cc
         VisualMissionItem.h
         VTOLLandingComplexItem.cc

@@ -53,8 +53,6 @@ void MavlinkLogTest::init()
 {
     UnitTest::init();
     MultiVehicleManager::instance()->init();
-    // Connects the vehicle removal that stops logging
-    MAVLinkProtocol::instance()->init();
     LinkManager::instance()->setConnectionsAllowed();
 
     const QString testRoot = QDir::tempPath() + QStringLiteral("/QGroundControl_unittest_MavlinkLogTest");

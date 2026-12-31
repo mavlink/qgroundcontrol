@@ -15,10 +15,8 @@
 #include "LinkManager.h"
 #include "NTRIPGgaReporter.h"
 #include "NTRIPManager.h"
-#include "NTRIPVehicleGgaSource.h"
 #include "PositionManager.h"
 #include "PositionReceiverSettings.h"
-#include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkAvailabilityMonitor.h"
 #include "RTKSettings.h"
@@ -56,7 +54,6 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
           this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .positionOnly = true, .bluetooth = _bluetooth}, serialPorts)))
     , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .bluetooth = _bluetooth}, serialPorts)))
     , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
-    , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))
 {
     qCDebug(GPSManagerLog) << this;
     _receiver->setOtherReceiver(_positionReceiver);
@@ -68,7 +65,6 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     for (GPSReceiver* const receiver : {_receiver, _positionReceiver}) {
         connect(receiver, &GPSReceiver::receiverChanged, this, &GPSManager::_updateNtripReceiver);
     }
-    _positionManager->setPlatformSourceFactory([](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
     if (!scheduler) {
         // The last child, so the services it runs are destroyed before it.
         _scheduler->setParent(this);
@@ -182,7 +178,6 @@ void GPSManager::_initGgaSources()
 {
     using Source = NTRIPGgaReporter::PositionSource;
     using Observation = std::optional<GPSObservation>;
-    _vehicleGga->attach(_ntripManager);
     _ntripManager->setGgaPositionProvider(Source::RTKReceiver, [receiver = QPointer<GPSReceiver>(_receiver)]() -> Observation {
         return receiver ? receiver->acceptedPositionObservation(GPSObservation::PositionUse::Gga) : std::nullopt;
     });

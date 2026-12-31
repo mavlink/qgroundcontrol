@@ -3,7 +3,6 @@
 #include <optional>
 
 #include <QtCore/QObject>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
@@ -15,8 +14,6 @@ class Vehicle;
 class VehicleLinkManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Vehicle.h")
 
     // clang-format off

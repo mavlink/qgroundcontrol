@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include <QtQmlIntegration/qqmlintegration.h>
+#include <QtCore/QStringList>
 
 #include "QGCMapTaskBase.h"
 #include "QGCTileSet.h"
@@ -21,8 +21,6 @@ class QmlObjectListModel;
 class QGCMapEngineManager : public QObject
 {
     Q_OBJECT
-    // QML_ELEMENT
-    // QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("QGCCachedTileSet.h")
 

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkMessageType.h"
 #include "QGCMAVLinkTypes.h"
@@ -12,8 +11,6 @@ class Vehicle;
 class Autotune : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     explicit Autotune(Vehicle* vehicle);

@@ -906,10 +906,11 @@ void GPSManagerTest::_qmlServicesAvailableBeforeInit()
         import QtQml
         import QGroundControl
         QtObject {
-            readonly property var corrections: QGroundControl.gpsManager.corrections
-            readonly property var vehicleBytes: QGroundControl.gpsManager.corrections.vehicleBytesSubmitted
-            readonly property var baseFacts: QGroundControl.gpsManager.receiver.facts
-            readonly property var positionFacts: QGroundControl.gpsManager.positionReceiver.facts
+            readonly property GPSManager gps: QGroundControl.gpsManager
+            readonly property GPSCorrectionManager corrections: gps.corrections
+            readonly property var vehicleBytes: corrections.vehicleBytesSubmitted
+            readonly property GPSReceiverFactGroup baseFacts: gps.receiver.facts
+            readonly property GPSReceiverFactGroup positionFacts: gps.positionReceiver.facts
         }
     )"));
     QVERIFY2(root, qPrintable(engine.lastError()));

@@ -8,6 +8,7 @@ class RTCMMAVLinkTest : public UnitTest
 
 private slots:
     void _testOutputFanout();
+    void _testSharedLinkCheckFollowsProvider();
     void _testPartialOutput_data();
     void _testPartialOutput();
     void _testEmpty();

@@ -7,7 +7,6 @@
 #include <QtCore/QList>
 #include <QtCore/QStringList>
 #include <QtCore/QVariantMap>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
@@ -20,6 +19,7 @@ class MAVLinkProtocol;
 class QmlObjectListModel;
 class QTimer;
 class SerialAutoConnect;
+class SigningKeyStore;
 class UDPConfiguration;
 
 /// @brief Manage communication links
@@ -30,8 +30,6 @@ class UDPConfiguration;
 class LinkManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LogReplayLink.h")
 
@@ -50,6 +48,16 @@ public:
     ~LinkManager();
 
     static LinkManager* instance();
+
+    struct VehicleServices
+    {
+        SigningKeyStore& (*signingKeys)() = nullptr;
+        bool (*hasActiveVehicle)() = nullptr;
+        bool (*hasVehicles)() = nullptr;
+    };
+
+    /// Install before connecting links. The signing store is opened only when a link needs a channel.
+    void setVehicleServices(VehicleServices services) { _vehicleServices = services; }
 
     void init();
     /// From now on looks for links to connect by itself: serial devices and the UDP link, as set in AutoConnectSettings.
@@ -135,6 +143,7 @@ private slots:
     void _communicationError(const QString& title, const QString& error);
 
 private:
+    static void _reportCommunicationError(const LinkConfiguration* config, const QString& title, const QString& error);
     QmlObjectListModel* _qmlLinkConfigurations();
     /// If all new connections should be suspended a message is displayed to the user and true is returned;
     bool _connectionsSuspendedMsg() const;
@@ -156,6 +165,7 @@ private:
     bool _connectionsSuspended = false;   ///< true: all new connections should not be allowed
     bool _mavlinkSupportForwardingEnabled = false;
     MAVLinkChannelPool& _channels;
+    VehicleServices _vehicleServices;
     QString _connectionsSuspendedReason;  ///< User visible reason for suspension
 
     QGCMutex _linksMutex;                 ///< Protects _rgLinks access from multiple threads

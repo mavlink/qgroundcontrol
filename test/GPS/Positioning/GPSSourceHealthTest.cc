@@ -90,6 +90,31 @@ void GPSSourceHealthTest::_normalizesObservation()
     }
 }
 
+void GPSSourceHealthTest::_earlyExpiryWakeup()
+{
+    ManualScheduler clock;
+    ManualScheduler timer;
+    GPSSourceHealth health(nullptr, &clock);
+    health._positionTask.setScheduler(timer);
+    health.setFreshnessTimeout(100ms);
+    health.updateObservation(observation(position(), clock));
+    QSignalSpy changes(&health, &GPSSourceHealth::positionChanged);
+
+    // Deliver the timer event just before the monotonic clock reaches the deadline.
+    QVERIFY(clock.advanceBy(100ms - 1us));
+    QVERIFY(timer.advanceBy(100ms));
+    QCOMPARE(health.state(), GPSSourceHealth::State::Usable);
+    QVERIFY(health.acceptedObservation());
+    QVERIFY(changes.isEmpty());
+
+    QVERIFY(clock.advanceBy(1us));
+    QVERIFY(timer.advanceBy(1us));
+    QCOMPARE(health.state(), GPSSourceHealth::State::Stale);
+    QVERIFY(!health.acceptedObservation());
+    QCOMPARE(changes.count(), 1);
+    QCOMPARE(timer.pendingCount(), 0);
+}
+
 void GPSSourceHealthTest::_ageAndRecovery()
 {
     ManualScheduler scheduler;

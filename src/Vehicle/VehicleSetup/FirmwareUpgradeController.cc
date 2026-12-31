@@ -7,7 +7,7 @@
 #include "Fact.h"
 #include "FirmwareCatalog.h"
 #include "FirmwareImage.h"
-#include "FirmwarePluginManager.h"
+#include "FirmwareUpgradeServices.h"
 #include "FirmwareUpgradeSettings.h"
 #include "LinkManager.h"
 #include "MultiVehicleManager.h"
@@ -15,6 +15,7 @@
 #include "QGCCorePlugin.h"
 #include "QGCFileDownload.h"
 #include "QGCLoggingCategory.h"
+#include "QGCMAVLink.h"
 #include "QGCOptions.h"
 #include "SettingsManager.h"
 
@@ -31,7 +32,7 @@ constexpr FirmwareUpgradeController::FirmwareBuildType_t kDownloadedBuildTypes[]
 /// @return true: this build of the application supports vehicles which run the flight stack
 bool stackSupported(FirmwareUpgradeController::AutoPilotStackType_t stack)
 {
-    return FirmwarePluginManager::instance()->firmwareClassSupported(
+    return FirmwareUpgradeServices::firmwareClassSupported(
         stack == FirmwareUpgradeController::AutoPilotStackAPM ? QGCMAVLink::FirmwareClassArduPilot : QGCMAVLink::FirmwareClassPX4);
 }
 

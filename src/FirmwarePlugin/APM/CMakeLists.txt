@@ -14,8 +14,6 @@ qgc_add_module(
         APMFirmwarePlugin.h
         APMParameterMetaData.cc
         APMParameterMetaData.h
-        APMVehicleReadiness.cc
-        APMVehicleReadiness.h
         ArduCopterFirmwarePlugin.cc
         ArduCopterFirmwarePlugin.h
         ArduPlaneFirmwarePlugin.cc

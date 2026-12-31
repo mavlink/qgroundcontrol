@@ -12,7 +12,6 @@
 #include <QtCore/QSet>
 #include <QtPositioning/QGeoCoordinate>
 
-#include "BetaflightCustomMode.h"
 #include "LinkInterface.h"
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
@@ -20,7 +19,6 @@
 #include "MockLinkMissionItemHandler.h"
 #include "MockLinkPX4Calibration.h"
 #include "MockLinkRTK.h"
-#include "PX4/px4_custom_mode.h"
 #include "QGCMAVLinkTypes.h"
 #include "QGCMutex.h"
 
@@ -381,7 +379,7 @@ public:
     void setRebootToRomBootloaderResult(std::optional<MAV_RESULT> result) { _rebootToRomBootloaderResult = result; }
 
     /// Result for ArduPilot's legacy form of it: MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN with the
-    /// VehicleTypes::kApmLegacyRomBootloaderParam values. std::nullopt sends no ack.
+    /// QGCMAVLinkTypes::kApmLegacyRomBootloaderParam values. std::nullopt sends no ack.
     void setRebootToRomBootloaderLegacyResult(std::optional<MAV_RESULT> result) { _rebootToRomBootloaderLegacyResult = result; }
 
     /// Change an int32 parameter value directly on MockLink. Used to simulate the
@@ -670,7 +668,7 @@ private:
     bool _inNSH = false;
 
     uint8_t _mavBaseMode = MAV_MODE_FLAG_MANUAL_INPUT_ENABLED | MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
-    uint32_t _mavCustomMode = PX4CustomMode::MANUAL;
+    uint32_t _mavCustomMode;
 
     QElapsedTimer _runningTime;
     static constexpr int32_t _batteryMaxTimeRemaining = 15 * 60;

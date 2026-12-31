@@ -19,27 +19,50 @@
 
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
+#include "APMAutoPilotPlugin.h"
+#include "APMFirmwarePlugin.h"
+#include "APMMavlinkStreamRateSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
+#include "BetaflightAutoPilotPlugin.h"
+#include "CameraVideo.h"
 #include "ColoredSvgImageProvider.h"
 #include "CompressedSignals.h"
 #include "Fact.h"
+#include "FactValueGrid.h"
+#include "FirmwarePlugin.h"
+#include "FirmwarePluginManager.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
+#include "GPSVehicleBindings.h"
+#include "GenericAutoPilotPlugin.h"
 #include "GeometryImage.h"
+#include "GimbalController.h"
 #include "GraphicsSetup.h"
+#include "Joystick.h"
 #include "JoystickManager.h"
 #include "JsonParsing.h"
 #include "LinkManager.h"
 #include "LogManager.h"
 #include "LogManagerSettings.h"
 #include "LogModel.h"
+#include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"
+#include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
+#include "MissionCommandTree.h"
+#include "MissionManager.h"
+#include "MissionPlanningDefaults.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
+#include "NTRIPManager.h"
+#include "NTRIPVehicleGgaSource.h"
+#include "PX4AutoPilotPlugin.h"
 #include "ParameterManager.h"
+#include "PlanMasterController.h"
+#include "PositionManager.h"
+#include "QGCCameraManager.h"
 #include "QGCCommandLineParser.h"
 #include "QGCCorePlugin.h"
 #include "QGCFormat.h"
@@ -48,21 +71,38 @@
 #include "QGCLoggingCategoryManager.h"
 #include "QGCMapEngine.h"
 #include "QGCNetworkHelper.h"
+#include "QGCPalette.h"
 #include "QGCVersionCheck.h"
+#include "QGroundControlQmlGlobal.h"
+#include "QmlObjectListModel.h"
 #include "ScreenToolsController.h"
+#include "SettingsGroup.h"
 #include "SettingsManager.h"
 #include "TerrainDataMonitor.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
+#include "VehicleCameraControl.h"
+#include "VehiclePlanBindings.h"
+#include "VehicleServices.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
+#include "VideoSettings.h"
 #include "qgc_version.h"
 
-#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
+#ifdef QGC_CUSTOM_BUILD
+#include CUSTOMHEADER
+#endif
+
+#if defined(Q_OS_ANDROID)
+#include "AndroidInterface.h"
+#elif defined(Q_OS_IOS)
+#include "MobileScreenMgr.h"
+#else
 #include "SignalHandler.h"
 #endif
 
 #ifndef QGC_NO_SERIAL_LINK
+#include "FirmwareUpgradeServices.h"
 #include "SerialLink.h"
 #ifdef Q_OS_ANDROID
 #include "AndroidSerialApp.h"
@@ -73,6 +113,22 @@ QGC_LOGGING_CATEGORY(QGCApplicationLog, "API.QGCApplication")
 QGC_LOGGING_CATEGORY(QGCAppMessageLog, "API.QGCApplication.AppMessage")
 
 namespace {
+
+template <typename Plugin>
+AutoPilotPlugin* createAutoPilotPlugin(Vehicle* vehicle)
+{
+    return vehicle ? new Plugin(vehicle, vehicle) : nullptr;
+}
+
+bool writeGuidedMissionItem(Vehicle* vehicle, const QGeoCoordinate& coordinate)
+{
+    MissionManager* const manager = vehicle ? vehicle->missionManager() : nullptr;
+    if (!manager) {
+        return false;
+    }
+    manager->writeArduPilotGuidedMissionItem(coordinate, false /* altChangeOnly */);
+    return true;
+}
 
 // A test run has its own application name, which desktop platforms put in the path of the settings and cache
 // locations. Android and iOS do not: there these are the installed application's own directories, as the save path
@@ -92,8 +148,71 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    CameraVideo::setProvider([] { return VideoManager::instance()->cameraVideo(); });
+    Vehicle::setApplicationServices({
+        .bindPlans = VehiclePlanBindings::bind,
+        .sendPlan = PlanMasterController::sendPlanToVehicle,
+        .createGimbalController = [](Vehicle* vehicle) { return new GimbalController(vehicle); },
+        .gimbalControllerObject = [](GimbalController* controller) -> QObject* { return controller; },
+        .cameraManagerObject = [](QGCCameraManager* manager) -> QObject* { return manager; },
+        .cameraList = [](const QGCCameraManager* manager) -> const QVariantList& { return manager->cameraList(); },
+        .stopCameraTracking = [](QGCCameraManager* manager) { manager->stopTracking(); },
+        .activeJoystickEnabled = [] { return JoystickManager::instance()->activeJoystickEnabledForActiveVehicle(); },
+        .receiveADSB = [](const mavlink_message_t& message) { ADSBVehicleManager::instance()->mavlinkMessageReceived(message); },
+    });
+    FirmwarePlugin::setApplicationServices({
+        .createGenericAutoPilot = createAutoPilotPlugin<GenericAutoPilotPlugin>,
+        .createAPMAutoPilot = createAutoPilotPlugin<APMAutoPilotPlugin>,
+        .createBetaflightAutoPilot = createAutoPilotPlugin<BetaflightAutoPilotPlugin>,
+        .createPX4AutoPilot = createAutoPilotPlugin<PX4AutoPilotPlugin>,
+        .createCameraManager = [](Vehicle* vehicle) { return new QGCCameraManager(vehicle); },
+        .createCameraControl = [](const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent) -> MavlinkCameraControlInterface* {
+            return new VehicleCameraControl(info, vehicle, compID, parent);
+        },
+        .writeGuidedMissionItem = writeGuidedMissionItem,
+        .setMotorInterlock = APMFirmwarePlugin::sendMotorInterlock,
+    });
+#ifndef QGC_NO_SERIAL_LINK
+    FirmwareUpgradeServices::setProvider({
+        .firmwareClassSupported = [](QGCMAVLink::FirmwareClass_t firmwareClass) { return FirmwarePluginManager::instance()->firmwareClassSupported(firmwareClass); },
+        .cacheParameterMetaDataFile =
+            [](MAV_AUTOPILOT firmwareType, const QString& filename) {
+                if (FirmwarePlugin* const plugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(firmwareType, MAV_TYPE_GENERIC)) {
+                    plugin->cacheParameterMetaDataFile(filename);
+                }
+            },
+    });
+#endif
+    Joystick::setGimbalBinding(GimbalController::setJoystickEnabled);
+    MAVLinkMessageInfo::setCommandLabelProvider([](uint16_t command) { return MissionCommandTree::instance()->commandLabels(static_cast<MAV_CMD>(command)); });
+    QGCCorePlugin::setApplicationServices({
+#ifdef QGC_CUSTOM_BUILD
+        .customInstance = []() -> QGCCorePlugin* { return CUSTOMCLASS::instance(); },
+#endif
+        .showVehiclePreferences = [] { return !FirmwarePluginManager::instance()->singleVehicleSupport(); },
+        .joystickManager = []() -> QObject* { return JoystickManager::instance(); },
+        .createGridDefaults = [](FactValueGrid* grid) { grid->createDefaultSettings(); },
+        .createVideoReceiver = [](QObject* parent) { return VideoBackend::instance().createReceiver(parent); },
+        .complexMissionItemNames = MissionPlanningDefaults::complexMissionItemNames,
+        .planCreators = MissionPlanningDefaults::planCreators,
+        .createComplexMissionItem = MissionPlanningDefaults::createComplexMissionItem,
+    });
+    QGroundControlQmlGlobal::setApplicationServices({
+        .missionCommandTree = MissionCommandTree::instance,
+        .videoManager = VideoManager::instance,
+        .newStableVersion = [] { return QGCVersionCheck::instance()->newStableVersion(); },
+        .connectVersionCheck =
+            [](QGroundControlQmlGlobal* global) {
+                (void) QObject::connect(QGCVersionCheck::instance(), &QGCVersionCheck::newStableVersionChanged, global, &QGroundControlQmlGlobal::newStableVersionChanged);
+            },
+    });
+    SettingsGroup::setVisibilityProvider([](const QString& name) { return QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name); });
     FactMetaData::setSettingsProvider({
-        .adjustMetaData = &SettingsManager::adjustSettingMetaData,
+        .adjustMetaData =
+            [](const QString& group, FactMetaData& metaData, bool& visible) {
+                SettingsManager::adjustSettingMetaData(group, metaData, visible);
+                QGCCorePlugin::instance()->adjustSettingMetaData(group, metaData, visible);
+            },
         .unitTranslation =
             [](const QString& rawUnits) {
                 const auto* const settings = SettingsManager::instance();
@@ -229,31 +348,37 @@ void QGCApplication::setLanguage()
             qCWarning(QGCApplicationLog) << "Could not load /fonts/NanumGothic-Bold font";
         }
     }
-    qCDebug(QGCApplicationLog) << "Loading localizations for" << _locale.name();
+
+    // Use English plurals for the C locale without changing its number formatting.
+    const QLocale translationLocale = _locale.language() == QLocale::C ? QLocale(QLocale::English) : _locale;
+    const QString translationName = translationLocale.name();
+    const bool loadQtAndJson = translationName != "en_US";
+    qCDebug(QGCApplicationLog) << "Loading localizations for" << translationName;
     removeTranslator(JsonParsing::translator());
     removeTranslator(&_qgcTranslatorSourceCode);
     removeTranslator(&_qgcTranslatorQtLibs);
     if (_locale.name() != "en_US") {
         QLocale::setDefault(_locale);
-        if (_qgcTranslatorQtLibs.load("qt_" + _locale.name(), QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+    }
+    if (loadQtAndJson) {
+        if (_qgcTranslatorQtLibs.load("qt_" + translationName, QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
             installTranslator(&_qgcTranslatorQtLibs);
         } else {
-            qCWarning(QGCApplicationLog) << "Qt lib localization for" << _locale.name() << "is not present";
+            qCWarning(QGCApplicationLog) << "Qt lib localization for" << translationName << "is not present";
         }
     }
 
-    const QLocale sourceLocale = _locale.language() == QLocale::C ? QLocale(QLocale::English) : _locale;
-    if (_qgcTranslatorSourceCode.load(sourceLocale, QLatin1String("qgc_source_"), "", ":/i18n")) {
+    if (_qgcTranslatorSourceCode.load(translationLocale, QLatin1String("qgc_source_"), "", ":/i18n")) {
         installTranslator(&_qgcTranslatorSourceCode);
     } else {
-        qCWarning(QGCApplicationLog) << "Error loading source localization for" << _locale.name();
+        qCWarning(QGCApplicationLog) << "Error loading source localization for" << translationName;
     }
 
-    if (_locale.name() != "en_US") {
-        if (JsonParsing::translator()->load(_locale, QLatin1String("qgc_json_"), "", ":/i18n")) {
+    if (loadQtAndJson) {
+        if (JsonParsing::translator()->load(translationLocale, QLatin1String("qgc_json_"), "", ":/i18n")) {
             installTranslator(JsonParsing::translator());
         } else {
-            qCWarning(QGCApplicationLog) << "Error loading json localization for" << _locale.name();
+            qCWarning(QGCApplicationLog) << "Error loading json localization for" << translationName;
         }
     }
 
@@ -267,22 +392,62 @@ void QGCApplication::setLanguage()
 
 QGCApplication::~QGCApplication()
 {
+    SettingsGroup::setVisibilityProvider(nullptr);
     FactMetaData::setSettingsProvider({});
+    QGroundControlQmlGlobal::setApplicationServices({});
+    QGCCorePlugin::setApplicationServices({});
+    MAVLinkMessageInfo::setCommandLabelProvider(nullptr);
+    Joystick::setGimbalBinding(nullptr);
+#ifndef QGC_NO_SERIAL_LINK
+    FirmwareUpgradeServices::setProvider({});
+#endif
+    FirmwarePlugin::setApplicationServices({});
+    Vehicle::setApplicationServices({});
+    CameraVideo::setProvider(nullptr);
     QGC::clearAppMessageHandler();
     _instance = nullptr;
 }
 
-void QGCApplication::init()
+void QGCApplication::_initSettings()
 {
-    SettingsManager::instance()->init();
-    (void) connect(SettingsManager::instance()->appSettings(), &AppSettings::languageSettingChanged, this, &QGCApplication::setLanguage);
+    SettingsManager* const settings = SettingsManager::instance();
+    settings->init(FirmwarePluginManager::instance()->supportedFirmwareClasses(), VideoManager::settingsOptions());
+
+    Fact* const indoorPalette = settings->appSettings()->indoorPalette();
+    const auto applyTheme = [indoorPalette]() { QGCPalette::setGlobalTheme(indoorPalette->rawValue().toBool() ? QGCPalette::Dark : QGCPalette::Light); };
+    applyTheme();
+    (void) connect(indoorPalette, &Fact::rawValueChanged, this, applyTheme);
+
+    (void) connect(settings->apmMavlinkStreamRateSettings(), &APMMavlinkStreamRateSettings::streamRateChanged, this, [](MAV_DATA_STREAM stream, uint16_t rate) {
+        Vehicle* const vehicle = MultiVehicleManager::instance()->activeVehicle();
+        if (vehicle) {
+            vehicle->requestDataStream(stream, rate);
+        }
+    });
+    QGCCorePlugin::instance()->registerCustomSettings(settings);
+    (void) connect(settings->appSettings(), &AppSettings::languageSettingChanged, this, &QGCApplication::setLanguage);
     if (_systemId > 0) {
         qCDebug(QGCApplicationLog) << "Setting MAVLink System ID to:" << _systemId;
-        SettingsManager::instance()->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
+        settings->mavlinkSettings()->gcsMavlinkSystemID()->setRawValue(_systemId);
     }
+}
 
+void QGCApplication::init()
+{
+    _initSettings();
+    LinkManager::instance()->setVehicleServices({
+        .signingKeys = []() -> SigningKeyStore& { return *MAVLinkSigningKeys::instance(); },
+        .hasActiveVehicle = []() { return MultiVehicleManager::instance()->activeVehicle() != nullptr; },
+        .hasVehicles = []() { return !MultiVehicleManager::instance()->vehicles()->isEmpty(); },
+    });
     _initLogging();
     _initADSB();
+    GPSVehicleBindings::bindCorrections(GPSManager::instance()->corrections());
+    (void) connect(FollowMe::instance(), &FollowMe::motionReportReady, this, [](Vehicle* vehicle, const FollowMe::GCSMotionReport& report, uint8_t capabilities) {
+        if (vehicle) {
+            vehicle->firmwarePlugin()->sendGCSMotionReport(vehicle, report, capabilities);
+        }
+    });
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     if (const SignalHandler* const signalHandler = SignalHandler::current()) {
@@ -363,11 +528,37 @@ bool QGCApplication::_initVideo()
     return initSucceeded;
 }
 
+void QGCApplication::registerImageProviders(QQmlApplicationEngine& engine) const
+{
+    engine.addImageProvider(_qgcImageProviderId, new QGCImageProvider());
+    engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
+
+    auto* const geometry = GeometryImage::VehicleGeometryImageProvider::instance();
+    auto* const palette = new QGCPalette(geometry);
+    const auto updateColors = [geometry, palette]() { geometry->setPalette(palette->textPrimary(), QGCPalette::globalTheme() == QGCPalette::Light); };
+    updateColors();
+    (void) connect(palette, &QGCPalette::paletteChanged, geometry, updateColors);
+    engine.addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), geometry);
+}
+
 bool QGCApplication::_initQmlRootWindow()
 {
     QQuickStyle::setStyle("Basic");
     QGCCorePlugin::instance()->init();
-    MAVLinkProtocol::instance()->init();
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    (void) connect(MultiVehicleManager::instance()->vehicles(), &QmlObjectListModel::countChanged, this, [active = false](int count) mutable {
+        if (active == (count > 0)) {
+            return;
+        }
+        active = count > 0;
+#ifdef Q_OS_ANDROID
+        AndroidInterface::setKeepScreenOn(active);
+        AndroidInterface::setBackgroundWork(AndroidInterface::BackgroundWork::VehicleLink, active);
+#else
+        MobileScreenMgr::setKeepScreenOn(active);
+#endif
+    });
+#endif
     MultiVehicleManager::instance()->init();
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &QGCApplication::_provideImages);
     _qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);
@@ -375,9 +566,7 @@ bool QGCApplication::_initQmlRootWindow()
 
     // Must register before createRootWindow — root QML references QGCColoredImage which resolves image://coloredsvg/...
     // at load time.
-    _qmlAppEngine->addImageProvider(_qgcImageProviderId, new QGCImageProvider());
-    _qmlAppEngine->addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    _qmlAppEngine->addImageProvider(QLatin1String(GeometryImage::VehicleGeometryImageProvider::ProviderId), GeometryImage::VehicleGeometryImageProvider::instance());
+    registerImageProviders(*_qmlAppEngine);
 
     // RHI graphics config / forced device must be applied before the root window's scene graph initializes. Android
     // exposes the window synchronously when the root QML shows it, so configure it as soon as its surface exists.
@@ -409,7 +598,11 @@ void QGCApplication::_initForNormalAppBoot()
     MAVLinkProtocol::instance()->setTelemetryLoggingEnabled(true);
     LinkManager::instance()->init();
     LinkManager::instance()->startAutoConnect();
-    GPSManager::instance()->init();
+    GPSManager* const gps = GPSManager::instance();
+    gps->positionManager()->setPlatformSourceFactory([](QObject* parent) { return QGCCorePlugin::instance()->createPositionSource(parent); });
+    auto* const vehicleGga = new NTRIPVehicleGgaSource(gps->scheduler(), gps->ntrip());
+    vehicleGga->attach(gps->ntrip());
+    gps->init();
     VideoManager::instance()->init(mainRootWindow());
     TerrainDataMonitor::instance()->check();
 

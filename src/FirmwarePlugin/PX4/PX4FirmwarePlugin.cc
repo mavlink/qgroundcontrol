@@ -3,12 +3,11 @@
 #include <algorithm>
 
 #include <QtCore/QString>
+#include <QtCore/QtEndian>
 
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
-#include "PX4AutoPilotPlugin.h"
 #include "PX4ParameterMetaData.h"
-#include "PX4VehicleReadiness.h"
 #include "ParameterManager.h"
 #include "ParameterMetaData.h"
 #include "PlanViewSettings.h"
@@ -106,7 +105,8 @@ PX4FirmwarePlugin::~PX4FirmwarePlugin() {}
 
 AutoPilotPlugin* PX4FirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
-    return new PX4AutoPilotPlugin(vehicle, vehicle);
+    const auto factory = applicationServices().createPX4AutoPilot;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 QStringList PX4FirmwarePlugin::flightModes(Vehicle* vehicle) const
@@ -652,15 +652,23 @@ QString PX4FirmwarePlugin::stabilizedFlightMode() const
     return _modeEnumToString.value(PX4CustomMode::STABILIZED);
 }
 
-VehicleReadiness* PX4FirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) const
+GuidedActionFlightModes PX4FirmwarePlugin::guidedActionFlightModes(const Vehicle& /*vehicle*/, GuidedAction action) const
 {
-    return new PX4VehicleReadiness(vehicle);
+    // PX4 switches into the target mode before arming.
+    const QString mode = action == GuidedAction::Takeoff ? takeOffFlightMode() : missionFlightMode();
+    return {.armFlightMode = mode, .targetFlightMode = mode};
 }
 
 bool PX4FirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
 {
     // Not supported by generic vehicle
     return (vehicle->flightMode() == pauseFlightMode() || vehicle->flightMode() == takeOffFlightMode() || vehicle->flightMode() == landFlightMode());
+}
+
+FirmwarePlugin::FirmwareRevision PX4FirmwarePlugin::decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const
+{
+    // PX4 sends the first 16 hex digits of the Git hash in little-endian byte order.
+    return {QStringLiteral("%1").arg(qFromLittleEndian<quint64>(bytes.data()), 16, 16, QLatin1Char('0')), QVersionNumber(bytes[2], bytes[1], bytes[0])};
 }
 
 uint32_t PX4FirmwarePlugin::highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const

@@ -4,27 +4,12 @@
 #include <QtCore/QVariantList>
 #include <QtMultimedia/QMediaDevices>
 
-#include "QtVideoRecorder.h"
-#include "UVCDevices.h"
-#include "VideoBackend.h"
+const char* VideoSettings::name = "Video";
+const char* VideoSettings::settingsGroup = "Video";
 
-namespace {
-
-bool hasPipelineSettings()
-{
-    return VideoBackend::instance().capabilities().pipelineSettings;
-}
-
-/// Whether a receiver of this build takes the decoder settings, the RTP jitter latency and self-signed certificates:
-/// GStreamer's or the experimental FFmpeg one.
-bool hasDecoderSettings()
-{
-    return VideoBackend::hasFFmpeg() || hasPipelineSettings();
-}
-
-}  // namespace
-
-DECLARE_SETTINGGROUP(Video, "Video")
+VideoSettings::VideoSettings(const VideoSettingsOptions& options, QObject* parent)
+    : SettingsGroup(name, settingsGroup, parent)
+    , _options(options)
 {
     // Older versions also offered Fit Width (0) and Fit Height (1), which give way to the default.
     QSettings settings;
@@ -34,10 +19,12 @@ DECLARE_SETTINGGROUP(Video, "Video")
     }
 
     _updateVideoSources();
-    (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this, &VideoSettings::_updateVideoSources);
+    if (_options.cameraNames) {
+        (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this, &VideoSettings::_updateVideoSources);
+    }
 
     _nameToMetaDataMap[videoSourceName]->setRawDefaultValue(videoDisabled);
-    if (VideoBackend::hasFFmpeg()) {
+    if (_options.ffmpeg) {
         _nameToMetaDataMap[videoBackendName]->addEnumInfo(VideoSettings::tr("FFmpeg (experimental)"), VideoBackendFFmpeg);
     }
 }
@@ -61,7 +48,7 @@ void VideoSettings::_updateVideoSources()
 #endif
     };
 
-    const QStringList cameras = _cameraNames ? _cameraNames() : UVCDevices::deviceNames();
+    const QStringList cameras = _options.cameraNames ? _options.cameraNames() : QStringList{};
 
     if (FactMetaData* const metaData = _nameToMetaDataMap.value(videoSourceName)) {
         QVariantList sources;
@@ -113,9 +100,11 @@ void VideoSettings::_updateRecordingCodecs()
 {
     QVariantList values{QString()};
     QStringList labels{tr("Auto")};
-    for (const QString& key : QtVideoRecorder::recordingCodecs()) {
-        values.append(key);
-        labels.append(QtVideoRecorder::recordingCodecName(key));
+    if (_options.recordingCodecs && _options.recordingCodecName) {
+        for (const QString& key : _options.recordingCodecs()) {
+            values.append(key);
+            labels.append(_options.recordingCodecName(key));
+        }
     }
     _offerChoices(_nameToMetaDataMap.value(uvcRecordingCodecName), _uvcRecordingCodecFact, values, labels, tr("%1 (not available)"));
 }
@@ -198,22 +187,22 @@ DECLARE_VIDEO_SETTINGSFACT_OFFERED(uvcRecordingCodec, _updateRecordingCodecs)
         return _##NAME##Fact;                                \
     }
 
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoBackend, hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoBackend, _hasDecoderSettings())
 
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceVideoDecoder, hasDecoderSettings())
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(softwareDecoderThreads, hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceVideoDecoder, _hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(softwareDecoderThreads, _hasDecoderSettings())
 DECLARE_SETTINGSFACT(VideoSettings, lowLatencyMode)
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(rtpJitterLatencyMs, hasDecoderSettings())
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(audioEnabled, hasPipelineSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(rtpJitterLatencyMs, _hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(audioEnabled, _options.pipelineSettings)
 DECLARE_SETTINGSFACT(VideoSettings, rtspAutoReconnect)
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(acceptSelfSignedCertificates, hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(acceptSelfSignedCertificates, _hasDecoderSettings())
 DECLARE_SETTINGSFACT(VideoSettings, trustedCertificates)
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceCpuVideoPath, VideoBackend::instance().capabilities().gpuVideoPath)
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceCpuVideoPath, _options.gpuVideoPath)
 
 // videoConversionElement reaches the receivers' display sinks as a construct-only property
 // (VideoStreamResolver::displayConfig()); VideoManager restarts the streams, which rebuilds the sinks, when it
 // changes.
-DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoConversionElement, hasPipelineSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(videoConversionElement, _options.pipelineSettings)
 DECLARE_SETTINGSFACT(VideoSettings, forcedAspectRatio)
 
 DECLARE_SETTINGSFACT(VideoSettings, rtspTimeout)
@@ -241,43 +230,7 @@ double VideoSettings::aspectRatioOf(int forcedAspectRatio)
 bool VideoSettings::backendTakesDecoderSettings(int backend) const
 {
     if (backend == VideoBackendFFmpeg) {
-        return VideoBackend::hasFFmpeg();
+        return _options.ffmpeg;
     }
-    return (backend == VideoBackendGStreamer) && hasPipelineSettings();
-}
-
-void VideoSettings::pruneUnavailableDecoders()
-{
-    if (!hasPipelineSettings()) {
-        return;
-    }
-    static const QList<VideoDecoderOption> hardwareFamilies{
-        VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel,
-    };
-
-    const QList<VideoDecoderOption> available = VideoBackend::instance().availableDecoderFamilies();
-    const auto metaIt = _nameToMetaDataMap.constFind(forceVideoDecoderName);
-    if (metaIt == _nameToMetaDataMap.constEnd() || !metaIt.value()) {
-        return;
-    }
-    FactMetaData* const metaData = metaIt.value();
-    bool pruned = false;
-    for (const auto family : hardwareFamilies) {
-        // removeEnumInfo() qWarns on an absent value, so skip families not in the enum; values are
-        // stored as QVariant(int), so match that representation.
-        const QVariant familyValue = static_cast<int>(family);
-        if (!available.contains(family) && metaData->enumValues().contains(familyValue)) {
-            metaData->removeEnumInfo(familyValue);
-            pruned = true;
-        }
-    }
-
-    Fact* const fact = forceVideoDecoder();
-    if (pruned) {
-        // Backend init is async — refresh any live FactComboBox bound to this fact.
-        emit fact->enumsChanged();
-    }
-    if (!metaData->enumValues().contains(fact->rawValue())) {
-        fact->setRawValue(static_cast<int>(VideoDecoderOption::Default));
-    }
+    return (backend == VideoBackendGStreamer) && _options.pipelineSettings;
 }

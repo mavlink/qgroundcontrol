@@ -13,6 +13,7 @@ private slots:
     void _normalizesObservation_data();
     void _normalizesObservation();
     void _ageAndRecovery();
+    void _earlyExpiryWakeup();
     void _logsOnlyHealthTransitions();
     void _consumerPolicies_data();
     void _consumerPolicies();

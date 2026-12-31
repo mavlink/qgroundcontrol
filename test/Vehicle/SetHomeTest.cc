@@ -360,17 +360,24 @@ void SetHomeTest::_gcsPositionUpdate()
 
 void SetHomeTest::_gcsFixBeforeVehicle_data()
 {
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
     QTest::addColumn<double>("gcsAltitude");
     QTest::addColumn<bool>("versionLost");
-    QTest::newRow("home-altitude") << qQNaN() << false;
-    QTest::newRow("msl") << 525.0 << false;
-    QTest::newRow("home-before-version-timeout") << qQNaN() << true;
+    QTest::addColumn<bool>("expectUpdate");
+    QTest::newRow("home-altitude") << MAV_AUTOPILOT_PX4 << qQNaN() << false << true;
+    QTest::newRow("msl") << MAV_AUTOPILOT_PX4 << 525.0 << false << true;
+    QTest::newRow("home-before-version-timeout") << MAV_AUTOPILOT_PX4 << qQNaN() << true << true;
+    if (betaflightFirmwareSupported()) {
+        QTest::newRow("set-home-unsupported") << MAV_AUTOPILOT_BETAFLIGHT << 525.0 << false << false;
+    }
 }
 
 void SetHomeTest::_gcsFixBeforeVehicle()
 {
+    QFETCH(MAV_AUTOPILOT, autopilot);
     QFETCH(double, gcsAltitude);
     QFETCH(bool, versionLost);
+    QFETCH(bool, expectUpdate);
     SettingsManager::instance()->flyViewSettings()->updateHomePosition()->setRawValue(true);
     auto* const positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
@@ -387,7 +394,7 @@ void SetHomeTest::_gcsFixBeforeVehicle()
         expectLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
         expectAppMessage(QRegularExpression("Unable to determine the firmware version"));
     }
-    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4, versionLost ? MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost : MockConfiguration::FailNone));
+    QVERIFY_NO_FAILURE(_connectMockLink(autopilot, versionLost ? MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionLost : MockConfiguration::FailNone));
     QVERIFY(vehicle());
     if (versionLost) {
         verifyExpectedLogMessage();  // retries exhausted
@@ -395,6 +402,12 @@ void SetHomeTest::_gcsFixBeforeVehicle()
     }
     QVERIFY(vehicle()->capabilitiesKnown());
     QVERIFY(vehicle()->capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT);
+    if (!expectUpdate) {
+        QVERIFY_TRUE_WAIT(vehicle()->coordinate().isValid(), TestTimeout::mediumMs());
+        QVERIFY(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_DO_SET_HOME));
+        QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_HOME), 0);
+        return;
+    }
     QVERIFY_TRUE_WAIT(qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
     _verifySetHomeCommandInt(fix.coordinate(), qIsFinite(gcsAltitude) ? gcsAltitude : vehicle()->homePosition().altitude());
     QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_HOME), 1);

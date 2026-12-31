@@ -3,15 +3,14 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 
-#include "ComponentInformationManager.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(CompInfoGeneralLog, "ComponentInformation.CompInfoGeneral")
 
-CompInfoGeneral::CompInfoGeneral(uint8_t compId_, Vehicle* vehicle_, QObject* parent)
-    : CompInfo(COMP_METADATA_TYPE_GENERAL, compId_, vehicle_, parent)
+CompInfoGeneral::CompInfoGeneral(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent)
+    : CompInfo(COMP_METADATA_TYPE_GENERAL, compId_, source_, parent)
 {}
 
 void CompInfoGeneral::setUris(CompInfo& compInfo) const

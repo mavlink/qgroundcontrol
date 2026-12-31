@@ -116,6 +116,9 @@ public:
     Joystick(const QString& name, int axisCount, int buttonCount, int hatCount, QObject* parent = nullptr);
     virtual ~Joystick();
 
+    using GimbalBinding = void (*)(Joystick& joystick, Vehicle& vehicle, bool enabled);
+    static void setGimbalBinding(GimbalBinding binding) { _gimbalBinding = binding; }
+
     static constexpr int AxisMin = -32768;
     static constexpr int AxisMax = 32767;
 
@@ -587,8 +590,6 @@ private:
     void _startPollingForConfiguration();
     void _stopPollingForConfiguration();
     void _stopAllPollingForVehicle();
-    /// Stops a gimbal that a held button moves, as its release won't reach the vehicle
-    void _stopGimbalRates();
     void _startPollingThread();
     void _stopPollingThread();
     PollingFlags _pollingFlags() const { return _pollingState.load().flags; }
@@ -596,6 +597,7 @@ private:
     QString _pollingFlagsToString() const;
     std::atomic<PollingState> _pollingState{};
 
+    static inline GimbalBinding _gimbalBinding = nullptr;
     Vehicle* _pollingVehicle = nullptr;
     bool _armLockoutMessageShown = false;  ///< Reset per polled vehicle, so the message shows once per sync
 

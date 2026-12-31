@@ -76,6 +76,7 @@ add_qgc_test_suites(RequestMessageTest LABELS Integration Vehicle TIMEOUT ${QGC_
 add_qgc_test_suites(TerrainProtocolHandlerTest LABELS Integration Vehicle Terrain)
 add_qgc_test_suites(VehicleGPSFactGroupTest LABELS Unit GPS)
 add_qgc_test_suites(VehicleLinkManagerTest LABELS Integration Vehicle)
+add_qgc_test(FirmwarePluginCommandTest LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessPX4Test LABELS Integration Vehicle)
 add_qgc_test(VehicleReadinessAPMTest LABELS Integration Vehicle)
 add_qgc_test_suites(LIGHTWEIGHT VehicleRPMFactGroupTest LABELS Unit Vehicle)

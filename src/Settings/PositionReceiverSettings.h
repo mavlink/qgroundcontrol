@@ -1,15 +1,11 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 /// Connection settings for the passive ground station receiver. The connection type uses RTKSettings::ConnectionType.
 class PositionReceiverSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     explicit PositionReceiverSettings(QObject* parent = nullptr);

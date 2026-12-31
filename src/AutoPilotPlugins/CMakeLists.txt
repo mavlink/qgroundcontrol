@@ -4,23 +4,26 @@
 # ============================================================================
 
 target_sources(
-    QGCCore
+    QGCVehicle
     PRIVATE
-        AutoPilotPlugin.cc
-        AutoPilotPlugin.h
-        Generic/GenericAutoPilotPlugin.cc
-        Generic/GenericAutoPilotPlugin.h
-        VehicleComponent.cc
-        VehicleComponent.h
-        VehicleSummaryItem.h
+        Common/AutoPilotPlugin.cc
+        Common/VehicleComponent.cc
+    PUBLIC
+        FILE_SET autopilot
+        TYPE HEADERS
+        FILES
+            AutoPilotPlugin.h
+            VehicleComponent.h
+            VehicleSummaryItem.h
 )
 
-target_include_directories(
-    QGCCore
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        Generic
+qgc_add_module(
+    SOURCES
+        AutoPilotQmlTypes.h
+        Generic/GenericAutoPilotPlugin.cc
+        Generic/GenericAutoPilotPlugin.h
 )
+target_include_directories(QGCCore PUBLIC Generic)
 
 # ----------------------------------------------------------------------------
 # Autopilot-Specific Plugins

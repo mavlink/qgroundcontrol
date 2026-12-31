@@ -200,7 +200,7 @@ void VehicleConfigUITestBase::clickThroughAllComponentsAllLocales(Vehicle* vehic
         (void) acceptDialog();
     });
 
-    // Translations may not exist for the machine's system locale (e.g. "C" on CI)
+    // Translations may not exist for the machine's system locale.
     ignoreLogMessage("API.QGCApplication", QtWarningMsg, QRegularExpression(QStringLiteral("Qt lib localization for .* is not present")));
     ignoreLogMessage("API.QGCApplication", QtWarningMsg, QRegularExpression(QStringLiteral("Error loading source localization for .*")));
     ignoreLogMessage("API.QGCApplication", QtWarningMsg, QRegularExpression(QStringLiteral("Error loading json localization for .*")));

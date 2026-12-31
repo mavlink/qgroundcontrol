@@ -5,47 +5,79 @@
 
 qgc_add_module(
     SOURCES
-        BatteryFactGroupListModel.cc
-        BatteryFactGroupListModel.h
-        EscStatusFactGroupListModel.cc
-        EscStatusFactGroupListModel.h
-        FactGroupListModel.cc
-        FactGroupListModel.h
-        RadioStatusFactGroup.cc
-        RadioStatusFactGroup.h
-        TerrainFactGroup.cc
-        TerrainFactGroup.h
-        VehicleClockFactGroup.cc
-        VehicleClockFactGroup.h
-        VehicleDistanceSensorFactGroup.cc
-        VehicleDistanceSensorFactGroup.h
-        VehicleEFIFactGroup.cc
-        VehicleEFIFactGroup.h
-        VehicleEstimatorStatusFactGroup.cc
-        VehicleEstimatorStatusFactGroup.h
-        VehicleGeneratorFactGroup.cc
-        VehicleGeneratorFactGroup.h
-        VehicleFactGroup.cc
-        VehicleFactGroup.h
-        VehicleGPSFactGroup.cc
-        VehicleGPSFactGroup.h
-        VehicleLocalPositionFactGroup.cc
-        VehicleLocalPositionFactGroup.h
-        VehicleLocalPositionSetpointFactGroup.cc
-        VehicleLocalPositionSetpointFactGroup.h
-        VehicleRPMFactGroup.cc
-        VehicleRPMFactGroup.h
-        VehicleSetpointFactGroup.cc
-        VehicleSetpointFactGroup.h
-        VehicleTemperatureFactGroup.cc
-        VehicleTemperatureFactGroup.h
-        VehicleVibrationFactGroup.cc
-        VehicleVibrationFactGroup.h
-        VehicleWindFactGroup.cc
-        VehicleWindFactGroup.h
-        VehicleHygrometerFactGroup.cc
-        VehicleHygrometerFactGroup.h
+        VehicleFactQmlTypes.h
 )
+
+qt_add_library(
+    QGCVehicleFacts STATIC
+    BatteryFactGroupListModel.cc
+    EscStatusFactGroupListModel.cc
+    FactGroupListModel.cc
+    RadioStatusFactGroup.cc
+    TerrainFactGroup.cc
+    VehicleClockFactGroup.cc
+    VehicleDistanceSensorFactGroup.cc
+    VehicleEFIFactGroup.cc
+    VehicleEstimatorStatusFactGroup.cc
+    VehicleFactGroup.cc
+    VehicleGPSFactGroup.cc
+    VehicleGeneratorFactGroup.cc
+    VehicleHygrometerFactGroup.cc
+    VehicleLocalPositionFactGroup.cc
+    VehicleLocalPositionSetpointFactGroup.cc
+    VehicleRPMFactGroup.cc
+    VehicleSetpointFactGroup.cc
+    VehicleTemperatureFactGroup.cc
+    VehicleVibrationFactGroup.cc
+    VehicleWindFactGroup.cc
+)
+target_sources(
+    QGCVehicleFacts
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            BatteryFactGroupListModel.h
+            EscStatusFactGroupListModel.h
+            FactGroupListModel.h
+            RadioStatusFactGroup.h
+            TerrainFactGroup.h
+            VehicleClockFactGroup.h
+            VehicleDistanceSensorFactGroup.h
+            VehicleEFIFactGroup.h
+            VehicleEstimatorStatusFactGroup.h
+            VehicleFactGroup.h
+            VehicleGPSFactGroup.h
+            VehicleGeneratorFactGroup.h
+            VehicleHygrometerFactGroup.h
+            VehicleLocalPositionFactGroup.h
+            VehicleLocalPositionSetpointFactGroup.h
+            VehicleRPMFactGroup.h
+            VehicleSetpointFactGroup.h
+            VehicleTemperatureFactGroup.h
+            VehicleVibrationFactGroup.h
+            VehicleWindFactGroup.h
+)
+target_link_libraries(
+    QGCVehicleFacts
+    PUBLIC
+        Qt6::Positioning
+        QGCFactSystem
+        QGCMAVLink
+        QGCObjectModels
+        QGCTiming
+    PRIVATE
+        Qt6::Gui
+        QGCFormat
+        QGCGeoMath
+        QGCLoggingCategory
+        QGCMath
+)
+set_property(
+    TARGET QGCVehicleFacts
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
+target_link_libraries(QGCCore PUBLIC QGCVehicleFacts)
 
 set(JSON_FILES
     RPMFact.json
@@ -69,7 +101,7 @@ set(JSON_FILES
     WindFact.json
 )
 qt_add_resources(
-    QGCCore json_vehicle_fact_group
+    QGCVehicleFacts json_vehicle_fact_group
     PREFIX "/json/Vehicle"
     FILES
         ${JSON_FILES}
@@ -81,7 +113,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS LocalPositionSetpointFact.json
 )
 qt_add_resources(
-    QGCCore json_vehicle_fact_group_alias
+    QGCVehicleFacts json_vehicle_fact_group_alias
     PREFIX "/json/Vehicle"
     FILES
         LocalPositionFact.json

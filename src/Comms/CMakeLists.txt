@@ -1,15 +1,8 @@
-# Link management, log playback and protocol routing use application services.
 qgc_add_module(
     SOURCES
         CommsQmlTypes.h
-        LinkManager.cc
-        LinkManager.h
-        LogReplayLink.cc
-        LogReplayLink.h
         LogReplayLinkController.cc
         LogReplayLinkController.h
-        MAVLinkProtocol.cc
-        MAVLinkProtocol.h
 )
 
 qt_add_library(
@@ -52,7 +45,38 @@ set_property(
     APPEND
     PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
 )
-target_link_libraries(QGCCore PUBLIC QGCComms)
+
+# Keep settings, protocol routing and simulated vehicles out of the transport library.
+qt_add_library(
+    QGCLinkManager STATIC
+    LinkManager.cc
+    LogReplayLink.cc
+    MAVLinkProtocol.cc
+)
+target_sources(
+    QGCLinkManager
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            LinkManager.h
+            LogReplayLink.h
+            MAVLinkProtocol.h
+)
+target_link_libraries(
+    QGCLinkManager
+    PUBLIC QGCComms
+    PRIVATE
+        QGCAppMessages
+        QGCLoggingCategory
+        QGCObjectModels
+        QGCSettings
+)
+set_property(
+    TARGET QGCLinkManager
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
+target_link_libraries(QGCCore PUBLIC QGCLinkManager)
 
 add_subdirectory(Serial)
 add_subdirectory(Bluetooth)

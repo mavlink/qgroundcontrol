@@ -1,11 +1,11 @@
 #include "FollowMe.h"
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QtMath>
 #include <QtPositioning/QGeoPositionInfo>
 
 #include "AppSettings.h"
 #include "CoordinateUnits.h"
-#include "FirmwarePlugin.h"
 #include "GPSManager.h"
 #include "MAVLinkEnums.h"
 #include "MonotonicClock.h"
@@ -167,7 +167,7 @@ void FollowMe::_sendGCSMotionReport()
         if (vehicle && ((_currentMode == MODE_ALWAYS) || (_isFollowFlightMode(vehicle, vehicle->flightMode())))) {
             motionReport.altMetersAMSL = altitudeMsl.value_or(vehicle->homePosition().altitude());
             qCDebug(FollowMeLog) << "sendGCSMotionReport latInt:lonInt:altMetersAMSL" << motionReport.lat_int << motionReport.lon_int << motionReport.altMetersAMSL;
-            vehicle->firmwarePlugin()->sendGCSMotionReport(vehicle, motionReport, estimationCapabilities);
+            emit motionReportReady(vehicle, motionReport, estimationCapabilities);
         }
     }
 }
@@ -195,7 +195,7 @@ void FollowMe::_enableIfVehicleInFollow()
 
     for (int i = 0; i < vehicles->count(); i++) {
         const Vehicle* const vehicle = vehicles->value<const Vehicle*>(i);
-        if (_isFollowFlightMode(vehicle, vehicle->flightMode())) {
+        if (vehicle && _isFollowFlightMode(vehicle, vehicle->flightMode())) {
             _enableFollowSend();
             return;
         }

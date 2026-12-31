@@ -2,9 +2,8 @@
 
 #include <utility>
 
-#include "MAVLinkProtocol.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
+#include "MavCommandQueue.h"
+#include "VehicleStateMachine.h"
 
 void VehicleMessageWaitState::setRequest(MessageEncoder encoder, int retryCount)
 {
@@ -14,20 +13,21 @@ void VehicleMessageWaitState::setRequest(MessageEncoder encoder, int retryCount)
 
 void VehicleMessageWaitState::connectWaitSignal()
 {
-    Vehicle* const sourceVehicle = vehicleOrWarn();
-    if (!sourceVehicle) {
+    const auto* const context = contextOrWarn();
+    if (!context || !context->onMessageReceived) {
         waitFailed();
         return;
     }
 
-    connect(sourceVehicle, &Vehicle::mavlinkMessageReceived, this, &VehicleMessageWaitState::handleMessage, Qt::UniqueConnection);
+    _messageConnection = context->onMessageReceived(this, [this](const mavlink_message_t& message) { handleMessage(message); });
+    if (!_messageConnection) {
+        waitFailed();
+    }
 }
 
 void VehicleMessageWaitState::disconnectWaitSignal()
 {
-    if (Vehicle* const sourceVehicle = vehicle()) {
-        disconnect(sourceVehicle, &Vehicle::mavlinkMessageReceived, this, &VehicleMessageWaitState::handleMessage);
-    }
+    disconnect(_messageConnection);
 }
 
 void VehicleMessageWaitState::onWaitEntered()
@@ -56,21 +56,16 @@ void VehicleMessageWaitState::onWaitTimeout()
 void VehicleMessageWaitState::_sendRequest()
 {
     // Without a vehicle the wait has failed when its signal was to be connected
-    Vehicle* const targetVehicle = vehicle();
-    if (!_requestEncoder || waitEnded() || !targetVehicle) {
+    const auto* const context = vehicleContext();
+    if (!_requestEncoder || waitEnded() || !context) {
         return;
     }
 
-    const SharedLinkInterfacePtr sharedLink = targetVehicle->vehicleLinkManager()->primaryLink().lock();
-    if (!sharedLink) {
+    const auto result = context->commands ? context->commands->sendMessage(_requestEncoder) : MavCommandQueue::SendResult::NoLink;
+    if (result == MavCommandQueue::SendResult::NoLink) {
         qCWarning(QGCStateMachineLog) << "No active link available to send MAVLink message" << stateName();
         waitFailed();
-        return;
-    }
-
-    mavlink_message_t message{};
-    _requestEncoder(MAVLinkProtocol::instance()->getSystemId(), sharedLink->mavlinkChannel(), &message);
-    if (!targetVehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message)) {
+    } else if (result == MavCommandQueue::SendResult::Failed) {
         qCWarning(QGCStateMachineLog) << "Failed to send MAVLink message" << stateName();
         waitFailed();
     }

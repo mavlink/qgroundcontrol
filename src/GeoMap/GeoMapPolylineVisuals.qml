@@ -180,34 +180,38 @@ Item {
         restoreMode: Binding.RestoreBindingOrValue
     }
 
-    GeoMapEditToolbar {
-        objectName: "geoMapPolylineToolbar"
-        mapView: root.mapView
-        visible: root.interactive && !!root.mapView
+    // The mission item loads asynchronously. Create its buttons together once the map has attached the editor.
+    Loader {
+        active: root.interactive && !!root.mapView
 
-        QGCButton {
-            objectName: "geoMapPolylineBasic"
-            text: qsTr("Basic")
-            visible: !root._traceMode
-            onClicked: root._resetPolyline()
-        }
+        sourceComponent: GeoMapEditToolbar {
+            objectName: "geoMapPolylineToolbar"
+            mapView: root.mapView
 
-        QGCButton {
-            objectName: "geoMapPolylineTrace"
-            text: root._traceMode ? qsTr("Done Tracing") : qsTr("Trace")
-            onClicked: root._toggleTrace()
-        }
+            QGCButton {
+                objectName: "geoMapPolylineBasic"
+                text: qsTr("Basic")
+                visible: !root._traceMode
+                onClicked: root._resetPolyline()
+            }
 
-        QGCButton {
-            objectName: "geoMapPolylineLoadFile"
-            text: qsTr("Load KML/SHP...")
-            visible: !root._traceMode
-            onClicked: kmlOrSHPLoadDialog.openForLoad()
-        }
+            QGCButton {
+                objectName: "geoMapPolylineTrace"
+                text: root._traceMode ? qsTr("Done Tracing") : qsTr("Trace")
+                onClicked: root._toggleTrace()
+            }
 
-        QGCLabel {
-            text: root._traceMode ? qsTr("Click in the map to add vertices. Click 'Done Tracing' when finished.")
-                                  : qsTr("Polyline Tools")
+            QGCButton {
+                objectName: "geoMapPolylineLoadFile"
+                text: qsTr("Load KML/SHP...")
+                visible: !root._traceMode
+                onClicked: kmlOrSHPLoadDialog.openForLoad()
+            }
+
+            QGCLabel {
+                text: root._traceMode ? qsTr("Click in the map to add vertices. Click 'Done Tracing' when finished.")
+                                      : qsTr("Polyline Tools")
+            }
         }
     }
 

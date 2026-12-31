@@ -1,7 +1,5 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 /// \brief Application Settings
@@ -9,8 +7,7 @@
 class MavlinkSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
+
 public:
     MavlinkSettings(QObject* parent = nullptr);
 

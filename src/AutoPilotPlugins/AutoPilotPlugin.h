@@ -3,7 +3,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class FirmwarePlugin;
 class Vehicle;
@@ -18,8 +17,6 @@ class VehicleComponent;
 class AutoPilotPlugin : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("VehicleComponent.h")
 
     // clang-format off

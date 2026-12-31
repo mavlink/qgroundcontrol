@@ -72,6 +72,9 @@ public:
 
     void setFontSize(FontSize fontSize);
 
+    /// Populate an empty grid with the standard telemetry bar or vehicle card layout.
+    void createDefaultSettings();
+
     /// A Fact a layout shows, named as InstrumentValueData names it.
     struct LayoutFact
     {

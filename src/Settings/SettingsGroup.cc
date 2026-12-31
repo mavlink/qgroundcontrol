@@ -2,11 +2,9 @@
 
 #include <QtQml/QQmlEngine>
 
-#include "QGCCorePlugin.h"
-
 SettingsGroup::SettingsGroup(const QString& name, const QString& settingsGroup, QObject* parent)
     : QObject(parent)
-    , _userVisible(QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name))
+    , _userVisible(!_visibilityProvider || _visibilityProvider(name))
     , _name(name)
     , _settingsGroup(settingsGroup)
 {

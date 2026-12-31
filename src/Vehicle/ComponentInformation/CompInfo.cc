@@ -1,9 +1,9 @@
 #include "CompInfo.h"
 
-CompInfo::CompInfo(COMP_METADATA_TYPE type_, uint8_t compId_, Vehicle* vehicle_, QObject* parent)
+CompInfo::CompInfo(COMP_METADATA_TYPE type_, uint8_t compId_, ComponentMetadataSource* source_, QObject* parent)
     : QObject(parent)
     , type(type_)
-    , vehicle(vehicle_)
+    , source(source_)
     , compId(compId_)
 {}
 

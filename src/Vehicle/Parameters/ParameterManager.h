@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <optional>
 
 #include <QtCore/QDir>
@@ -10,15 +11,17 @@
 #include <QtCore/QPair>
 #include <QtCore/QSet>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Fact.h"
 #include "MAVLinkEnums.h"
-#include "QGCMAVLinkTypes.h"
 #include "ScheduledTask.h"
+#include "VehicleStateContext.h"
 
 class QTextStream;
 
+class ComponentInformationManager;
+class FTPManager;
+class MavCommandTransport;
 class ParameterEditorController;
 class QGCStateMachine;
 class Vehicle;
@@ -26,8 +29,6 @@ class Vehicle;
 class ParameterManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(bool   parametersReady          READ parametersReady          NOTIFY parametersReadyChanged)  ///< true: Parameters are ready for use
@@ -40,8 +41,25 @@ class ParameterManager : public QObject
     friend class ParameterEditorController;
 
 public:
-    ParameterManager(Vehicle* vehicle);
-    ~ParameterManager();
+    struct Services
+    {
+        MavCommandTransport& transport;
+        ComponentInformationManager& components;
+        FTPManager* ftp = nullptr;
+        std::optional<QString> offlineFile = std::nullopt;
+        std::function<int()> defaultComponentId = []() { return MAV_COMP_ID_AUTOPILOT1; };
+        std::function<void(int)> setOfflineComponentId = nullptr;
+        std::function<QString(const QString&)> remapName = [](const QString& name) { return name; };
+        std::function<bool()> genericFirmware = []() { return true; };
+        bool (*multipleVehicles)() = []() { return false; };
+        std::function<void()> setRebootRequired = nullptr;
+        std::function<void()> readyPreChecks = nullptr;
+        std::function<void(QTextStream&)> writeVehicleInfo = nullptr;
+    };
+
+    explicit ParameterManager(Vehicle& vehicle);
+    ParameterManager(VehicleStateContext state, Services services);
+    ~ParameterManager() override;
 
     bool parametersReady() const { return _parametersReady; }
     bool missingParameters() const { return _missingParameters; }
@@ -129,7 +147,7 @@ public:
 
     Vehicle* vehicle();
 
-    static constexpr int defaultComponentId = -1;
+    static constexpr int defaultComponentId = Fact::defaultComponentId;
 
     // These are public for creating unit tests
     static constexpr int kParamSetRetryCount = 2;              ///< Number of retries for PARAM_SET
@@ -197,15 +215,10 @@ private:
     void _tryCacheHashLoad(quint32 vehicleId, int componentId, const QVariant& hashValue);
     void _loadMetaData();
     void _clearMetaData();
-    /// Remap a parameter name from the newest firmware version to the version running on the vehicle.
-    /// All parameter names are walked backwards through the FirmwarePlugin remap tables from the
-    /// highest known minor version down to the vehicle's actual version. Names not found in any
-    /// remap table pass through unchanged.
-    QString _remapParamNameToVersion(const QString& paramName) const;
     bool _fillMavlinkParamUnion(FactMetaData::ValueType_t valueType, const QVariant& rawValue, mavlink_param_union_t& paramUnion) const;
     bool _mavlinkParamUnionToVariant(const mavlink_param_union_t& paramUnion, QVariant& outValue) const;
     /// The offline editing vehicle can have custom loaded params bolted into it.
-    void _loadOfflineEditingParams();
+    void _loadOfflineEditingParams(const QString& paramFilename);
     QString _logVehiclePrefix(int componentId) const;
     void _setLoadProgress(double loadProgress);
     /// Requests missing index based parameters from the vehicle.
@@ -217,6 +230,7 @@ private:
     void _giveUpOnUnresponsiveComponents();
     void _updateProgressBar();
     void _checkInitialLoadComplete();
+    void _notifyParametersReady();
     /// Reports index load failures of non-default components once they have all finished (or been given up on)
     void _checkOtherComponentsLoadComplete();
     bool _anyComponentWaiting() const;
@@ -236,7 +250,8 @@ private:
 
     static QVariant _stringToTypedVariant(const QString& string, FactMetaData::ValueType_t type, bool failOk = false);
 
-    Vehicle* _vehicle = nullptr;
+    VehicleStateContext _state;
+    Services _services;
 
     QMap<int /* comp id */, QMap<QString /* parameter name */, Fact*>> _mapCompId2FactMap;
 

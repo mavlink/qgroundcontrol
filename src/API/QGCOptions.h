@@ -3,15 +3,12 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtGui/QColor>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class QGCOptions;
 
 class QGCFlyViewOptions : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(bool showMultiVehicleList READ showMultiVehicleList CONSTANT)
@@ -48,8 +45,6 @@ protected:
 class QGCOptions : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(bool                     checkFirmwareVersion         READ checkFirmwareVersion         CONSTANT)

@@ -17,9 +17,7 @@
 #include "MAVLinkLib.h"
 #include "MAVLinkSigning.h"
 #include "MavlinkSettings.h"
-#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
-#include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "SigningController.h"
 
@@ -48,17 +46,6 @@ MAVLinkProtocol::~MAVLinkProtocol()
 MAVLinkProtocol* MAVLinkProtocol::instance()
 {
     return _mavlinkProtocolInstance();
-}
-
-void MAVLinkProtocol::init()
-{
-    if (_initialized) {
-        return;
-    }
-
-    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleRemoved, this, &MAVLinkProtocol::_vehicleCountChanged);
-
-    _initialized = true;
 }
 
 void MAVLinkProtocol::resetMetadataForLink(LinkInterface* link)
@@ -97,7 +84,7 @@ void MAVLinkProtocol::logSentBytes(const LinkInterface* link, const QByteArray& 
     if (_logFile->write(logData) != logData.length()) {
         const QString message = tr("MAVLink Logging failed. Could not write to file %1, logging disabled.").arg(_logFile->fileName());
         QGC::showAppMessage(message, getName());
-        _stopLogging();
+        stopLogging();
         _logSuspendError = true;
     } else if (_logKeepCheckPending) {
         _promoteLogFileIfKept();
@@ -263,7 +250,7 @@ void MAVLinkProtocol::_logData(LinkInterface* link, const mavlink_message_t& mes
             if (_logFile->write(log_data) != log_data.size()) {
                 const QString logErrorMessage = tr("MAVLink Logging failed. Could not write to file %1, logging disabled.").arg(_logFile->fileName());
                 QGC::showAppMessage(logErrorMessage, getName());
-                _stopLogging();
+                stopLogging();
                 _logSuspendError = true;
             }
         }
@@ -396,7 +383,7 @@ void MAVLinkProtocol::_startLogging()
     _logFinalizePending = true;
 }
 
-void MAVLinkProtocol::_stopLogging()
+void MAVLinkProtocol::stopLogging()
 {
     // A log that could not be reopened after its rename is already closed but still has to be finalized.
     if (_logFinalizePending) {
@@ -506,13 +493,6 @@ QString MAVLinkProtocol::_telemetrySavePathError(const QString& saveDirPath)
     }
 
     return QString();
-}
-
-void MAVLinkProtocol::_vehicleCountChanged()
-{
-    if (MultiVehicleManager::instance()->vehicles()->count() == 0) {
-        _stopLogging();
-    }
 }
 
 quint32 MAVLinkProtocol::getSystemId() const

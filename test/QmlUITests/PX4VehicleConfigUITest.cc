@@ -1,13 +1,18 @@
 #include "PX4VehicleConfigUITest.h"
 
 #include <QtCore/QPointer>
+#include <QtCore/QScopeGuard>
+#include <QtCore/QScopedValueRollback>
+#include <QtQml/QQmlApplicationEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 
 #include "Fact.h"
+#include "GeometryImage.h"
 #include "MockLink.h"
 #include "ParameterManager.h"
+#include "QGCPalette.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
@@ -61,6 +66,26 @@ void PX4VehicleConfigUITest::_testNavigateVehicleConfig()
 
 // With a full-parameter vehicle both dividers and all section headings show; searching hides the dividers and the
 // headings of sections with no match.
+void PX4VehicleConfigUITest::_testActuatorImageFollowsTheme()
+{
+    QVERIFY_NO_FAILURE(startUI());
+    const auto closeWindow = qScopeGuard([this] { stopUI(); });
+    auto* const provider = GeometryImage::VehicleGeometryImageProvider::instance();
+    QCOMPARE(_engine->imageProvider(QStringLiteral("actuators")), provider);
+
+    const QScopedValueRollback restoreGeometry(provider->actuators());
+    provider->actuators() = {
+        {ActuatorGeometry::Type::Motor, 1, QVector3D(1, 1, 0), ActuatorGeometry::SpinDirection::ClockWise},
+        {ActuatorGeometry::Type::Motor, 2, QVector3D(-1, -1, 0), ActuatorGeometry::SpinDirection::CounterClockWise},
+    };
+    const auto render = [provider] { return provider->requestPixmap({}, nullptr, QSize(320, 240)).toImage(); };
+    const auto theme = QGCPalette::globalTheme();
+    const auto restoreTheme = qScopeGuard([theme] { QGCPalette::setGlobalTheme(theme); });
+    const QImage original = render();
+    QGCPalette::setGlobalTheme(theme == QGCPalette::Light ? QGCPalette::Dark : QGCPalette::Light);
+    QVERIFY(render() != original);
+}
+
 void PX4VehicleConfigUITest::_testSidebarDividers()
 {
     runWithMockLink([] { return MockLink::startPX4MockLink(); },

@@ -6,6 +6,9 @@ class FollowMeTest : public VehicleTestManualConnect
 {
     Q_OBJECT
 
+protected slots:
+    void init() override;
+
 private slots:
     void _testFollowMe();
     void _reportsEachFixOnce();

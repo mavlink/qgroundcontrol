@@ -127,6 +127,26 @@ def test_enum_diagnostic_macros_are_dropped(tmp_path):
         assert "MAVLINK_ENUM_" not in header
 
 
+def test_command_names_skip_comments_and_sentinel(tmp_path):
+    header = tmp_path / "commands.h"
+    header.write_text("""\
+// ENUM DEFINITIONS
+typedef enum MAV_CMD {
+    MAV_CMD_FIRST MAVLINK_ENUM_WIP=1, /* MAV_CMD_COMMENT=2 */
+    MAV_CMD_SECOND=8, // MAV_CMD_ANOTHER=9
+    MAV_CMD_ENUM_END=9,
+} MAV_CMD;
+// MESSAGE DEFINITIONS
+""")
+    enums, _ = mavlink_enums.build_enums_header([("commands", header)])
+    lookup = enums.split("#ifdef MAVLINK_USE_MESSAGE_INFO")[1]
+    assert 'return "MAV_CMD_FIRST"' in lookup
+    assert 'return "MAV_CMD_SECOND"' in lookup
+    assert "MAV_CMD_COMMENT" not in lookup
+    assert "MAV_CMD_ANOTHER" not in lookup
+    assert "MAV_CMD_ENUM_END" not in lookup
+
+
 @pytest.mark.parametrize(
     "values,base",
     [

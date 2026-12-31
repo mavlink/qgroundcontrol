@@ -1,13 +1,13 @@
 #pragma once
 
-#include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
-#include "FirmwarePlugin.h"
+#include "FirmwareFlightMode.h"
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
 #include "VehicleTypes.h"
+
 class Vehicle;
 
 class StandardModes : public QObject
@@ -27,6 +27,7 @@ public:
 
     void request();
 
+    FlightModeList& modeList() { return _modeList; }
     const FlightModeList& modeList() const { return _modeList; }
 
     void availableModesMonitorReceived(uint8_t seq);

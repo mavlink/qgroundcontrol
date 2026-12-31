@@ -3,7 +3,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
 #include <QtCore/QVector>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkMessageType.h"
 #include "QGCMAVLinkTypes.h"
@@ -13,8 +12,6 @@ class Vehicle;
 class VehicleObjectAvoidance : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 public:
     explicit VehicleObjectAvoidance(Vehicle* vehicle, QObject* parent = nullptr);
 

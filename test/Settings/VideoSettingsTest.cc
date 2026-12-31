@@ -9,6 +9,7 @@
 
 #include "QmlFactory.h"
 #include "QtVideoRecorder.h"
+#include "VideoManager.h"
 #include "VideoManager/VideoTestHelpers.h"
 #include "VideoSettings.h"
 
@@ -29,7 +30,7 @@ FactComboBox {
 
 void VideoSettingsTest::_testDecoderSettingsShownWithBackendThatTakesThem()
 {
-    VideoSettings videoSettings;
+    VideoSettings videoSettings(VideoManager::settingsOptions());
     QVERIFY(!videoSettings.backendTakesDecoderSettings(VideoSettings::VideoBackendQtMultimedia));
 
     const QVariantList backends = videoSettings.videoBackend()->enumValues();
@@ -95,9 +96,7 @@ void VideoSettingsTest::_videoSourcesFollowCameras()
     // The test's cameras stand in for this computer's. _updateVideoSources() is what a camera plugged in or unplugged
     // runs.
     QStringList cameras;
-    VideoSettings videoSettings;
-    videoSettings._cameraNames = [&cameras] { return cameras; };
-    videoSettings._updateVideoSources();
+    VideoSettings videoSettings({.cameraNames = [&cameras] { return cameras; }});
     Fact* const videoSource = videoSettings.videoSource();
     const QVariantList fixedSources = videoSource->enumValues();
     QCOMPARE(fixedSources.first().toString(), QString::fromLatin1(VideoSettings::videoDisabled));
@@ -147,8 +146,7 @@ void VideoSettingsTest::_absentStoredCameraStaysSelected()
     QSettings().setValue(QStringLiteral("%1/%2").arg(QLatin1StringView(VideoSettings::settingsGroup), setting), kTestCamera);
 
     QStringList cameras;
-    VideoSettings videoSettings;
-    videoSettings._cameraNames = [&cameras] { return cameras; };
+    VideoSettings videoSettings({.cameraNames = [&cameras] { return cameras; }});
     Fact* const fact = videoSettings.property(setting.toLatin1().constData()).value<Fact*>();
     QVERIFY(fact);
 
@@ -204,7 +202,7 @@ void VideoSettingsTest::_cameraFormatsFollowCamera()
 
 void VideoSettingsTest::_recordingCodecsAreThoseQtEncodes()
 {
-    VideoSettings videoSettings;
+    VideoSettings videoSettings(VideoManager::settingsOptions());
     const Fact* const codec = videoSettings.uvcRecordingCodec();
 
     QVariantList values{QString()};

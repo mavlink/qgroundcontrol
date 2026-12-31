@@ -26,7 +26,12 @@ if(FAULT STREQUAL "configure")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/Configured.h" "${_generated}")
 endif()
 
-add_library(Library STATIC Library.cc Object.h)
+# The generated registration needs its per-file compiler option even after copying.
+set(_registration "${CMAKE_CURRENT_BINARY_DIR}/library_qmltyperegistrations.cpp")
+_qgc_write_if_changed("${_registration}" "int registration() { return REGISTRATION_VALUE; }\n")
+set_property(SOURCE "${_registration}" PROPERTY COMPILE_OPTIONS -DREGISTRATION_VALUE=1)
+add_library(Library STATIC Library.cc Object.h "${_registration}")
+qgc_optimize_qml_registration(Library)
 set_target_properties(
     Library
     PROPERTIES

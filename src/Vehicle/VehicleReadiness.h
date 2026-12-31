@@ -4,7 +4,8 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
+
+#include "FirmwareFlightMode.h"
 
 class Vehicle;
 class VehicleReadinessPX4Test;
@@ -14,9 +15,8 @@ Q_DECLARE_LOGGING_CATEGORY(VehicleReadinessLog)
 
 /// \brief Whether the vehicle would accept the Arm, Takeoff and Start Mission guided actions.
 ///
-/// This is the single source of readiness for both the guided actions and the toolbar status. It is created by
-/// FirmwarePlugin::createVehicleReadiness, since the firmware plugin decides which flight modes each guided action
-/// arms and runs in. Every action is locked out until initial connect completes. After that readiness uses the best
+/// Guided actions and the toolbar share this readiness. The firmware plugin supplies each action's flight modes.
+/// Every action is locked out until initial connect completes. After that readiness uses the best
 /// source available on the vehicle:
 ///   1. libevents health and arming checks (mode aware: arming checks while disarmed, mode
 ///      requirements while armed)
@@ -26,8 +26,6 @@ Q_DECLARE_LOGGING_CATEGORY(VehicleReadinessLog)
 class VehicleReadiness : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(bool   canArm          READ canArm          NOTIFY readinessChanged)
@@ -63,21 +61,10 @@ signals:
     void readinessChanged();
 
 protected:
-    enum class GuidedAction
-    {
-        Takeoff,
-        StartMission,
-    };
+    using GuidedAction = GuidedActionFlightModes::Action;
+    using ActionFlightModes = GuidedActionFlightModes;
 
-    /// Flight modes a guided action uses, as the firmware plugin performs it
-    struct ActionFlightModes
-    {
-        QString armFlightMode;     ///< Mode the vehicle is in when the action arms it
-        QString targetFlightMode;  ///< Mode the action ends up in, which an armed vehicle switches into
-    };
-
-    /// Firmware returns the modes its plugin uses for the action. Unknown modes fall back to the current mode.
-    virtual ActionFlightModes _actionFlightModes(GuidedAction /*action*/) const { return ActionFlightModes{}; }
+    virtual ActionFlightModes _actionFlightModes(GuidedAction action) const;
 
     /// Per action overrides of the generic readiness. Each is given the generic answer, which firmware can keep,
     /// tighten or replace to match how its plugin performs the action. The initial connect lockout and an enforced

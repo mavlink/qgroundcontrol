@@ -58,7 +58,7 @@ tools/
 │   ├── Doxyfile             # Doxygen API docs, run from the repository root
 │   ├── editorconfig-checker.json # editorconfig-checker exclusions and relaxed checks
 │   ├── gersemirc.yaml       # gersemi CMake formatter trial (manual hook)
-│   ├── include-order.toml   # Order of the src/ folders, and the includes that break it (hook)
+│   ├── include-order.toml   # Include order of the src/ folders (hook)
 │   ├── lychee.toml          # Link checker settings and dated URL exceptions
 │   ├── trufflehog-exclude.txt # Paths the trufflehog pre-commit hook skips
 │   ├── typos.toml           # Spell checker words and exclusions

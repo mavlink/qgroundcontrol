@@ -1,6 +1,6 @@
 #include "AutoConnectSettings.h"
 
-#include "LinkManager.h"
+#include <QtCore/QSettings>
 
 DECLARE_SETTINGGROUP(AutoConnect, "AutoConnect")
 {

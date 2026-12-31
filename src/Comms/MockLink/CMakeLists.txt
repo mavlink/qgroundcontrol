@@ -16,35 +16,58 @@ target_sources(
             MockConfiguration.h
 )
 
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCLinkManager
+    PRIVATE
         MockLink.cc
-        MockLink.h
         MockLinkCamera.cc
-        MockLinkCamera.h
         MockLinkFTP.cc
-        MockLinkFTP.h
         MockLinkGimbal.cc
-        MockLinkGimbal.h
         MockLinkWorker.cc
-        MockLinkWorker.h
         MockLinkMissionItemHandler.cc
-        MockLinkMissionItemHandler.h
         MockLinkPX4Calibration.cc
-        MockLinkPX4Calibration.h
         MockLinkRTK.cc
-        MockLinkRTK.h
+    PUBLIC
+        FILE_SET mock
+        TYPE HEADERS
+        FILES
+            MockLink.h
+            MockLinkCamera.h
+            MockLinkFTP.h
+            MockLinkGimbal.h
+            MockLinkWorker.h
+            MockLinkMissionItemHandler.h
+            MockLinkPX4Calibration.h
+            MockLinkRTK.h
+)
+target_link_libraries(
+    QGCLinkManager
+    PUBLIC
+        QGCGPSCore
+        QGCMockVideoServer
+    PRIVATE
+        QGCFactSystem
+        QGCMath
+        QGCSecureMemory
 )
 
-# Isolate the SDK headers from the rest of MockLink.
-if(QGC_ENABLE_GST_VIDEOSTREAMING)
-    add_library(QGCMockVideoServer STATIC MockVideoStreamServer.cc)
-    target_link_libraries(QGCMockVideoServer PRIVATE QGCLoggingCategory)
-else()
-    add_library(QGCMockVideoServer STATIC MockVideoStreamServerNull.cc)
-endif()
+# VideoManager/GStreamer supplies the implementation when streaming is enabled.
+add_library(QGCMockVideoServer STATIC)
+target_sources(
+    QGCMockVideoServer
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            MockVideoStreamServer.h
+)
 target_link_libraries(QGCMockVideoServer PUBLIC Qt6::Core)
-target_link_libraries(QGCCore PUBLIC QGCMockVideoServer)
+if(NOT QGC_ENABLE_GST_VIDEOSTREAMING)
+    target_sources(
+        QGCMockVideoServer
+        PRIVATE
+            MockVideoStreamServerNull.cc
+    )
+endif()
 
 set_source_files_properties(
     MockLink.Camera.Definition.xml
@@ -72,7 +95,7 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS Parameter.MetaData.json
 )
 qt_add_resources(
-    QGCCore mocklink_resources
+    QGCLinkManager mocklink_resources
     PREFIX "/MockLink"
     FILES
         APM/Copter.4.5.params
@@ -91,3 +114,4 @@ qt_add_resources(
         MockLink.Parameter.MetaData.json.xz
         MockLink.Parameter.MetaData.json
 )
+qgc_configure_local_targets()

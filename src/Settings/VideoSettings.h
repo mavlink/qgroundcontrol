@@ -4,20 +4,27 @@
 
 #include <QtCore/QStringList>
 #include <QtCore/QVariantList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "SettingsGroup.h"
+
+struct VideoSettingsOptions
+{
+    bool pipelineSettings = false;
+    bool gpuVideoPath = false;
+    bool ffmpeg = false;
+    std::function<QStringList()> cameraNames{};
+    QStringList (*recordingCodecs)() = nullptr;
+    QString (*recordingCodecName)(const QString& key) = nullptr;
+};
 
 class VideoSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     friend class VideoSettingsTest;
 
 public:
-    VideoSettings(QObject* parent = nullptr);
+    explicit VideoSettings(const VideoSettingsOptions& options = {}, QObject* parent = nullptr);
     DEFINE_SETTING_NAME_GROUP()
 
     DEFINE_SETTINGFACT(videoSource)
@@ -129,11 +136,6 @@ public:
     QString mpegtsVideoSource() { return videoSourceMPEGTS; }
     QString disabledVideoSource() { return videoDisabled; }
 
-    /// Remove hardware forced-decoder options absent from the running GStreamer registry, and
-    /// reset the active choice to Default if it was pruned. Call after the video backend has
-    /// initialized (the registry is empty until then).
-    void pruneUnavailableDecoders();
-
     /// Lists what uvcCameraFormat offers: Auto, which lets Qt choose, then @p formats, the ones the USB camera offers.
     void offerCameraFormats(const QStringList& formats);
 
@@ -166,7 +168,8 @@ private:
     /// value when it is none of those, labelled @p absentLabel with the value for its %1: it stays selected.
     void _offerChoices(FactMetaData* metaData, Fact* fact, QVariantList values, QStringList labels, const QString& absentLabel);
 
-    /// Stands in for UVCDevices::deviceNames() in tests.
-    std::function<QStringList()> _cameraNames;
+    bool _hasDecoderSettings() const { return _options.ffmpeg || _options.pipelineSettings; }
+
+    const VideoSettingsOptions _options;
     QStringList _cameraFormats;
 };

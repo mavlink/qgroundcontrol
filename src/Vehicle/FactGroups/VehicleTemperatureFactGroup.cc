@@ -1,7 +1,6 @@
 #include "VehicleTemperatureFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 VehicleTemperatureFactGroup::VehicleTemperatureFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/TemperatureFact.json"), parent)

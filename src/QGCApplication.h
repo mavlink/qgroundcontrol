@@ -68,6 +68,7 @@ public:
     /// Perform initialize which is common to both normal application running and unit tests.
     void init();
     void shutdown();
+    void registerImageProviders(QQmlApplicationEngine& engine) const;
 
     /// Although public, these methods are internal and should only be called by UnitTest code
     QQmlApplicationEngine* qmlAppEngine() const { return _qmlAppEngine; }
@@ -108,6 +109,8 @@ private slots:
 
 private:
     bool compressEvent(QEvent* event, QObject* receiver, QPostEventList* postedEvents) final;
+
+    void _initSettings();
 
     /// Logs where and as the settings say
     void _initLogging();

@@ -11,6 +11,7 @@ private slots:
     void _progressSignalsStayInRange();
     void _requestCanRunMultipleTimes();
     void _compInfoAccessorsReturnValidObjects();
+    void _fallbackMetaDataBelongsToComponent();
     void _replacementJsonReplacesResolvedMetaData();
     void _requestCompletesForArduPilot();
 };

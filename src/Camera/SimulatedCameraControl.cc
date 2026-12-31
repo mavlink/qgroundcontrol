@@ -1,11 +1,11 @@
 #include "SimulatedCameraControl.h"
 
 #include "AppMessages.h"
+#include "CameraVideo.h"
 #include "FlyViewSettings.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
-#include "VideoManager.h"
 
 QGC_LOGGING_CATEGORY(SimulatedCameraControlLog, "Camera.SimulatedCameraControl")
 
@@ -14,19 +14,13 @@ SimulatedCameraControl::SimulatedCameraControl(Vehicle* vehicle, QObject* parent
 {
     qCDebug(SimulatedCameraControlLog) << this;
 
-    auto videoManager = VideoManager::instance();
-    (void) connect(videoManager, &VideoManager::recordingChanged, this, [this](bool recording) {
-        _videoCaptureStatusValue = recording ? VIDEO_CAPTURE_STATUS_RUNNING : VIDEO_CAPTURE_STATUS_STOPPED;
-        emit videoCaptureStatusChanged();
-    });
-
-    (void) connect(videoManager, &VideoManager::hasVideoChanged, this, &SimulatedCameraControl::infoChanged);
-    (void) connect(videoManager, &VideoManager::decodingChanged, this, &SimulatedCameraControl::infoChanged);
-
-    (void) connect(videoManager, &VideoManager::hasVideoChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
-    (void) connect(videoManager, &VideoManager::decodingChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
-
-    (void) connect(videoManager, &VideoManager::recordingChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
+    if (auto* const video = CameraVideo::instance()) {
+        (void) connect(video, &CameraVideo::recordingChanged, this, &SimulatedCameraControl::videoCaptureStatusChanged);
+        (void) connect(video, &CameraVideo::hasVideoChanged, this, &SimulatedCameraControl::infoChanged);
+        (void) connect(video, &CameraVideo::decodingChanged, this, &SimulatedCameraControl::infoChanged);
+        (void) connect(video, &CameraVideo::hasVideoChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
+        (void) connect(video, &CameraVideo::decodingChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
+    }
     (void) connect(this, &SimulatedCameraControl::videoCaptureStatusChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
     (void) connect(this, &SimulatedCameraControl::photoCaptureStatusChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
     (void) connect(this, &SimulatedCameraControl::cameraModeChanged, this, &SimulatedCameraControl::captureVideoStateChanged);
@@ -102,7 +96,8 @@ void SimulatedCameraControl::toggleCameraMode()
 
 bool SimulatedCameraControl::toggleVideoRecording()
 {
-    return ((_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING) ? stopVideoRecording() : startVideoRecording());
+    const auto* const video = CameraVideo::instance();
+    return video && (video->recording() ? stopVideoRecording() : startVideoRecording());
 }
 
 void SimulatedCameraControl::setCameraModeVideo()
@@ -163,7 +158,8 @@ bool SimulatedCameraControl::takePhoto()
 
 bool SimulatedCameraControl::startVideoRecording()
 {
-    if (!canRecordVideo()) {
+    auto* const video = CameraVideo::instance();
+    if (!video || !video->hasVideo()) {
         qCWarning(SimulatedCameraControlLog) << "Camera does not handle video capture";
         return false;
     }
@@ -171,26 +167,27 @@ bool SimulatedCameraControl::startVideoRecording()
         qCWarning(SimulatedCameraControlLog) << "Camera does not take video in photo mode";
         return false;
     }
-    if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING) {
+    if (video->recording()) {
         qCWarning(SimulatedCameraControlLog) << "Camera already recording";
         return false;
     }
 
     _videoRecordTimeUpdateTimer.start();
     _videoRecordTimeElapsedTimer.start();
-    VideoManager::instance()->startRecording();
+    video->startRecording();
     return true;
 }
 
 bool SimulatedCameraControl::stopVideoRecording()
 {
-    if (_videoCaptureStatus() != VIDEO_CAPTURE_STATUS_RUNNING) {
+    auto* const video = CameraVideo::instance();
+    if (!video || !video->recording()) {
         qCWarning(SimulatedCameraControlLog) << "Camera not recording";
         return false;
     }
 
     _videoRecordTimeUpdateTimer.stop();
-    VideoManager::instance()->stopRecording();
+    video->stopRecording();
     return true;
 }
 
@@ -201,7 +198,8 @@ quint32 SimulatedCameraControl::recordTime() const
 
 bool SimulatedCameraControl::canRecordVideo() const
 {
-    return VideoManager::instance()->hasVideo();
+    const auto* const video = CameraVideo::instance();
+    return video && video->hasVideo();
 }
 
 bool SimulatedCameraControl::canTakePhoto() const
@@ -216,15 +214,17 @@ bool SimulatedCameraControl::hasModes() const
 
 bool SimulatedCameraControl::hasVideoStream() const
 {
-    return VideoManager::instance()->decoding();
+    const auto* const video = CameraVideo::instance();
+    return video && video->decoding();
 }
 
 MavlinkCameraControlInterface::CaptureVideoState SimulatedCameraControl::captureVideoState() const
 {
-    if (!canRecordVideo()) {
+    const auto* const video = CameraVideo::instance();
+    if (!video || !video->hasVideo()) {
         return CaptureVideoStateDisabled;
     }
-    if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING || VideoManager::instance()->recording()) {
+    if (video->recording()) {
         return CaptureVideoStateCapturing;
     }
     if (_photoCaptureStatus() != PHOTO_CAPTURE_IDLE) {

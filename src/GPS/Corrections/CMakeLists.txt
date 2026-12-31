@@ -1,20 +1,25 @@
 # Correction routing: stream selection, MAVLink packing for vehicles, UDP input and output, and the NTRIP caster.
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCGPS
+    PRIVATE
         GPSCorrectionLossAlert.cc
-        GPSCorrectionLossAlert.h
         GPSCorrectionManager.cc
-        GPSCorrectionManager.h
         GPSCorrectionSelector.cc
-        GPSCorrectionSelector.h
         RTCMCaster.cc
-        RTCMCaster.h
         RTCMLinkLimiter.cc
-        RTCMLinkLimiter.h
         RTCMMAVLink.cc
-        RTCMMAVLink.h
         RTCMMAVLinkPacket.cc
-        RTCMMAVLinkPacket.h
         RTCMUdpInput.cc
-        RTCMUdpInput.h
+    PUBLIC
+        FILE_SET corrections
+        TYPE HEADERS
+        FILES
+            GPSCorrectionLossAlert.h
+            GPSCorrectionManager.h
+            GPSCorrectionSelector.h
+            RTCMCaster.h
+            RTCMLinkLimiter.h
+            RTCMMAVLink.h
+            RTCMMAVLinkPacket.h
+            RTCMUdpInput.h
 )

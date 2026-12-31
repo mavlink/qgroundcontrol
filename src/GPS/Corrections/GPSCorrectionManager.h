@@ -12,7 +12,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QVarLengthArray>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "DataRateTracker.h"
 #include "GPSCorrectionLossAlert.h"
@@ -26,9 +25,7 @@
 #include "UdpForwarder.h"
 
 class GPSCorrectionManager;
-class LinkConfiguration;
 class RuntimeScheduler;
-class Vehicle;
 
 /// A begun correction source and the stream it delivers; destroying it ends the source.
 class GPSCorrectionSourceHandle
@@ -59,7 +56,6 @@ private:
 struct RTCMStationStatus
 {
     Q_GADGET
-    QML_VALUE_TYPE(rtcmStationStatus)
 
     // clang-format off
     Q_PROPERTY(int    id                   MEMBER id                   FINAL)
@@ -87,8 +83,6 @@ public:
 class GPSCorrectionManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by the GPS manager")
 
     // clang-format off
     Q_PROPERTY(State                   state                  READ state                  NOTIFY stateChanged                  FINAL)
@@ -129,6 +123,13 @@ public:
         Fresh,
     };
     Q_ENUM(State)
+
+    enum class ActiveLink
+    {
+        Unavailable,
+        Eligible,
+        HighLatency,
+    };
 
     struct UdpInputConfiguration
     {
@@ -180,8 +181,10 @@ public:
 
     void shutdown();
 
-    /// The vehicle output, whose links tests replace with RTCMMAVLink::setOutputProvider().
+    /// The vehicle output, supplied by the application or a test.
     RTCMMAVLink* rtcmMavlink() { return &_rtcmMavlink; }
+
+    void setActiveLink(ActiveLink link);
 
     /// Applies the parts that changed; ignored after shutdown().
     void setConfiguration(const Configuration& configuration);
@@ -223,10 +226,10 @@ public:
     bool activeLinkShared() const { return _activeLinkShared; }
 
     /// Corrections may go over the active vehicle's primary link.
-    bool activeLinkEligible() const { return _activeLinkEligible; }
+    bool activeLinkEligible() const { return _activeLink == ActiveLink::Eligible; }
 
     /// The active vehicle's primary link is marked High Latency, so it gets no corrections.
-    bool activeLinkHighLatency() const { return _activeLinkHighLatency; }
+    bool activeLinkHighLatency() const { return _activeLink == ActiveLink::HighLatency; }
 
     bool noVehicleOutput() const { return _noVehicleOutput; }
 
@@ -308,10 +311,6 @@ private:
     void _applyCaster(const CasterConfiguration& caster);
     void _startCaster(const CasterConfiguration& caster);
 
-    void _followActiveVehicle(Vehicle* vehicle);
-    void _followActiveLink(const LinkConfiguration* config);
-    void _updateActiveLink(const LinkConfiguration* config);
-
     void _refreshStreamContent(qint64 now);
     QString _describeLinkCapacity(const QList<RTCMMAVLink::Output>& outputs, qint64 now) const;
     void _scheduleRefresh();
@@ -357,9 +356,6 @@ private:
     QString _udpOutputError;
     QString _casterError;
     bool _activeLinkShared = false;
-    QMetaObject::Connection _primaryLinkConnection;
-    QMetaObject::Connection _linkLatencyConnection;
-    bool _activeLinkEligible = false;
-    bool _activeLinkHighLatency = false;
+    ActiveLink _activeLink = ActiveLink::Unavailable;
     bool _shutdown = false;
 };

@@ -24,6 +24,8 @@ private slots:
     void _staleAvailableModesIgnored();
 
 private:
+    void _stopPeripheralDiscovery();
+
     struct TestCase_t
     {
         MockLink::RequestMessageFailureMode_t failureMode;

@@ -8,14 +8,15 @@
 #include "CompInfoParam.h"
 #include "ComponentInformationCache.h"
 #include "ComponentInformationTranslation.h"
+#include "ComponentMetadataSource.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(ComponentInformationManagerLog, "ComponentInformation.ComponentInformationManager")
 
-ComponentInformationManager::ComponentInformationManager(Vehicle* vehicle, QObject* parent)
-    : VehicleStateMachine("ComponentInformationManager", vehicle, parent)
+ComponentInformationManager::ComponentInformationManager(ComponentMetadataSource* source, QObject* parent)
+    : VehicleStateMachine("ComponentInformationManager", source ? source->stateContext() : VehicleStateContext{}, parent)
+    , _source(source)
     // Without a QObject parent: a machine whose parent is this machine is one of its states to Qt
     , _requestTypeStateMachine(this)
     , _cachedFileDownload(new QGCCachedFileDownload(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String("/QGCCompInfoFileDownloadCache"), this))
@@ -25,10 +26,10 @@ ComponentInformationManager::ComponentInformationManager(Vehicle* vehicle, QObje
     qCDebug(ComponentInformationManagerLog) << this;
     qCDebug(ComponentInformationManagerLog) << "Cache location:" << QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String("/QGCCompInfoCache");
 
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_GENERAL] = new CompInfoGeneral(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_PARAMETER] = new CompInfoParam(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_EVENTS] = new CompInfoEvents(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_ACTUATORS] = new CompInfoActuators(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_GENERAL] = new CompInfoGeneral(MAV_COMP_ID_AUTOPILOT1, _source, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_PARAMETER] = new CompInfoParam(MAV_COMP_ID_AUTOPILOT1, _source, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_EVENTS] = new CompInfoEvents(MAV_COMP_ID_AUTOPILOT1, _source, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_ACTUATORS] = new CompInfoActuators(MAV_COMP_ID_AUTOPILOT1, _source, this);
 
     _createStates();
     _wireTransitions();
@@ -185,7 +186,7 @@ CompInfoParam* ComponentInformationManager::compInfoParam(uint8_t compId)
 {
     if (!_compInfoMap.contains(compId)) {
         // Create default info
-        _compInfoMap[compId][COMP_METADATA_TYPE_PARAMETER] = new CompInfoParam(compId, vehicle(), this);
+        _compInfoMap[compId][COMP_METADATA_TYPE_PARAMETER] = new CompInfoParam(compId, _source, this);
     }
     return qobject_cast<CompInfoParam*>(_compInfoMap[compId][COMP_METADATA_TYPE_PARAMETER]);
 }

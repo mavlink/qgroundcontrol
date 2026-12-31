@@ -1,27 +1,27 @@
 #include "RequestMetaDataTypeStateMachine.h"
 
-#include "CompInfoGeneral.h"
-#include "ComponentInformationCache.h"
-#include "ComponentInformationManager.h"
-#include "ComponentInformationTranslation.h"
-#include "Compression.h"
-#include "FTPManager.h"
-#include "FirmwarePlugin.h"
-#include "QGCCachedFileDownload.h"
-#include "QGCLoggingCategory.h"
-#include "QGCNetworkHelper.h"
-#include "RuntimeScheduler.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
-
-// State types included via VehicleStateMachine.h in header
-
 #include <utility>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QTemporaryFile>
+
+#include "CompInfoGeneral.h"
+#include "ComponentInformationCache.h"
+#include "ComponentInformationManager.h"
+#include "ComponentInformationTranslation.h"
+#include "ComponentMetadataSource.h"
+#include "Compression.h"
+#include "FTPManager.h"
+#include "LinkInterface.h"
+#include "MAVLinkLib.h"
+#include "QGCCachedFileDownload.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMAVLink.h"
+#include "QGCNetworkHelper.h"
+#include "RequestMessageCoordinator.h"
+#include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(RequestMetaDataTypeStateMachineLog, "ComponentInformation.RequestMetaDataTypeStateMachine")
 
@@ -37,7 +37,7 @@ QString metadataUriFromField(const char (&field)[Length])
 }  // namespace
 
 RequestMetaDataTypeStateMachine::RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent, const Timeouts& timeouts, RuntimeScheduler* scheduler)
-    : VehicleStateMachine("RequestMetaDataType", compMgr->vehicle(), parent, scheduler)
+    : VehicleStateMachine("RequestMetaDataType", compMgr->context() ? *compMgr->context() : VehicleStateContext{}, parent, scheduler)
     , _compMgr(compMgr)
     , _slowDownloadCheckMs(timeouts.slowDownloadCheck)
 {
@@ -209,6 +209,27 @@ bool RequestMetaDataTypeStateMachine::_shouldSkipTranslation() const
     return _jsonTranslationFileName.isEmpty();
 }
 
+RequestMessageCoordinator* RequestMetaDataTypeStateMachine::_requestCoordinator() const
+{
+    const auto* const services = context();
+    const auto link = services && _compMgr->_source ? _compMgr->_source->primaryLink() : nullptr;
+    if (!link) {
+        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping component information request due to no primary link" << typeToString();
+        return nullptr;
+    }
+    const auto config = link->linkConfiguration();
+    if (!config || config->isHighLatency() || link->isLogReplay()) {
+        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping component information request due to link type" << typeToString();
+        return nullptr;
+    }
+    return services->requests;
+}
+
+FTPManager* RequestMetaDataTypeStateMachine::_ftpManager() const
+{
+    return context() && _compInfo->source ? _compInfo->source->ftpManager() : nullptr;
+}
+
 void RequestMetaDataTypeStateMachine::_requestCompInfo()
 {
     if (_shouldSkipCompInfoRequest()) {
@@ -216,25 +237,16 @@ void RequestMetaDataTypeStateMachine::_requestCompInfo()
         return;
     }
 
-    Vehicle* vehicle = _compMgr->vehicle();
-    SharedLinkInterfacePtr sharedLink = vehicle->vehicleLinkManager()->primaryLink().lock();
-
-    if (!sharedLink) {
-        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping component information request due to no primary link" << typeToString();
-        _stateRequestCompInfo->complete();
-        return;
-    }
-
-    if (sharedLink->linkConfiguration()->isHighLatency() || sharedLink->isLogReplay()) {
-        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping component information request due to link type" << typeToString();
+    auto* const coordinator = _requestCoordinator();
+    if (!coordinator) {
         _stateRequestCompInfo->complete();
         return;
     }
 
     qCDebug(RequestMetaDataTypeStateMachineLog) << "Requesting component metadata" << typeToString();
 
-    vehicle->requestMessage(
-        [](void* resultHandlerData, MAV_RESULT result, Vehicle::RequestMessageResultHandlerFailureCode_t, const mavlink_message_t& message) {
+    coordinator->requestMessage(
+        [](void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t, const mavlink_message_t& message) {
             auto* self = static_cast<RequestMetaDataTypeStateMachine*>(resultHandlerData);
             self->_handleCompMetadataResult(result, message);
         },
@@ -255,25 +267,16 @@ void RequestMetaDataTypeStateMachine::_handleCompMetadataResult(MAV_RESULT resul
 
 void RequestMetaDataTypeStateMachine::_requestCompInfoDeprecated()
 {
-    Vehicle* vehicle = _compMgr->vehicle();
-    SharedLinkInterfacePtr sharedLink = vehicle->vehicleLinkManager()->primaryLink().lock();
-
-    if (!sharedLink) {
-        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping deprecated component information request due to no primary link" << typeToString();
-        _stateRequestDeprecated->complete();
-        return;
-    }
-
-    if (sharedLink->linkConfiguration()->isHighLatency() || sharedLink->isLogReplay()) {
-        qCDebug(RequestMetaDataTypeStateMachineLog) << "Skipping deprecated component information request due to link type" << typeToString();
+    auto* const coordinator = _requestCoordinator();
+    if (!coordinator) {
         _stateRequestDeprecated->complete();
         return;
     }
 
     qCDebug(RequestMetaDataTypeStateMachineLog) << "Requesting component information (deprecated)" << typeToString();
 
-    vehicle->requestMessage(
-        [](void* resultHandlerData, MAV_RESULT result, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message) {
+    coordinator->requestMessage(
+        [](void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message) {
             auto* self = static_cast<RequestMetaDataTypeStateMachine*>(resultHandlerData);
             self->_handleCompInfoResult(result, failureCode, message);
         },
@@ -288,13 +291,13 @@ void RequestMetaDataTypeStateMachine::_handleCompInfoResult(MAV_RESULT result, V
         _compInfo->setUriMetaData(metadataUriFromField(componentInformation.general_metadata_uri), componentInformation.general_metadata_file_crc);
     } else {
         switch (failureCode) {
-        case Vehicle::RequestMessageFailureCommandError:
+        case VehicleTypes::RequestMessageFailureCommandError:
             qCDebug(RequestMetaDataTypeStateMachineLog) << "MAV_CMD_REQUEST_MESSAGE COMPONENT_INFORMATION error:" << QGCMAVLink::mavResultToString(result) << typeToString();
             break;
-        case Vehicle::RequestMessageFailureCommandNotAcked:
+        case VehicleTypes::RequestMessageFailureCommandNotAcked:
             qCDebug(RequestMetaDataTypeStateMachineLog) << "MAV_CMD_REQUEST_MESSAGE COMPONENT_INFORMATION no response from vehicle" << typeToString();
             break;
-        case Vehicle::RequestMessageFailureMessageNotReceived:
+        case VehicleTypes::RequestMessageFailureMessageNotReceived:
             qCDebug(RequestMetaDataTypeStateMachineLog) << "MAV_CMD_REQUEST_MESSAGE COMPONENT_INFORMATION message not received" << typeToString();
             break;
         default:
@@ -399,10 +402,9 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
     } else {
         const QString failureMsg = QStringLiteral("%1 : failed to load metadata (primary and fallback) %2")
                                        .arg(typeToString(), _uriForLogging(_metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri));
-        const FirmwarePlugin* const firmwarePlugin = _compInfo->vehicle->firmwarePlugin();
         // Without a link the vehicle went away during the request, which says nothing about its metadata
-        const bool disconnected = _compInfo->vehicle->vehicleLinkManager()->primaryLink().expired();
-        if (disconnected || (firmwarePlugin && !firmwarePlugin->expectsComponentMetadata())) {
+        const auto* const source = _compInfo->source;
+        if (!context() || !source || !source->primaryLink() || !source->expectsComponentMetadata()) {
             qCDebug(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
         } else {
             qCWarning(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
@@ -473,7 +475,11 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
             _metadataSource = MetadataSource::FTP;
             _metadataUri = uri;
         }
-        FTPManager* const ftpManager = _compInfo->vehicle->ftpManager();
+        FTPManager* const ftpManager = _ftpManager();
+        if (!ftpManager) {
+            state->complete();
+            return;
+        }
         state->connectToCompletion(ftpManager, &FTPManager::downloadComplete, [this, state, output, cacheFileTag, crcValid](const QString& fileName, const QString& errorMsg) {
             qCDebug(RequestMetaDataTypeStateMachineLog) << "FTP download complete fileName:errorMsg" << fileName << errorMsg;
             _transferInFlight = Transfer::None;
@@ -556,8 +562,8 @@ QString RequestMetaDataTypeStateMachine::_downloadCompleteJsonWorker(const QStri
 void RequestMetaDataTypeStateMachine::_cancelMessageRequest()
 {
     // The answer to a request that its state no longer waits for would set the URI of whatever is requested then
-    if (Vehicle* const requestVehicle = vehicle()) {
-        requestVehicle->cancelRequestMessage(this);
+    if (const auto* services = context(); services && services->requests) {
+        services->requests->cancelRequests(this);
     }
 }
 
@@ -571,7 +577,9 @@ void RequestMetaDataTypeStateMachine::_cancelTransfer()
     case Transfer::Ftp:
         qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling FTP download";
         // Gives the FTP session of the vehicle back, which a fallback over FTP needs
-        _compInfo->vehicle->ftpManager()->cancelDownload();
+        if (FTPManager* const ftpManager = _ftpManager()) {
+            ftpManager->cancelDownload();
+        }
         break;
     case Transfer::Http:
         qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": state left, cancelling HTTP download";
@@ -596,7 +604,9 @@ void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
     const int maxDownloadTimeSec = 40;
     if (elapsedMs > _slowDownloadCheckMs && progress < 0.5 && totalDownloadTime > maxDownloadTimeSec) {
         qCDebug(RequestMetaDataTypeStateMachineLog) << "Slow download, aborting. Total time (s):" << totalDownloadTime;
-        _compInfo->vehicle->ftpManager()->cancelDownload();
+        if (FTPManager* const ftpManager = _ftpManager()) {
+            ftpManager->cancelDownload();
+        }
     }
 }
 

@@ -1,7 +1,10 @@
 #include "SendMavlinkCommandState.h"
 
-#include "MissionCommandTree.h"
-#include "Vehicle.h"
+#include <functional>
+
+#include "MAVLinkMessageInfo.h"
+#include "MavCommandQueue.h"
+#include "VehicleStateMachine.h"
 
 SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6,
                                                  double param7)
@@ -30,16 +33,14 @@ void SendMavlinkCommandState::setup(MAV_CMD command, double param1, double param
 void SendMavlinkCommandState::connectWaitSignal()
 {
     // onWaitEntered reports a missing vehicle
-    if (Vehicle* const targetVehicle = vehicle()) {
-        connect(targetVehicle, &Vehicle::mavCommandResult, this, &SendMavlinkCommandState::_mavCommandResult);
+    if (const auto* context = vehicleContext(); context && context->onCommandResult) {
+        _resultConnection = context->onCommandResult(this, std::bind_front(&SendMavlinkCommandState::_mavCommandResult, this));
     }
 }
 
 void SendMavlinkCommandState::disconnectWaitSignal()
 {
-    if (vehicle()) {
-        disconnect(vehicle(), &Vehicle::mavCommandResult, this, &SendMavlinkCommandState::_mavCommandResult);
-    }
+    disconnect(_resultConnection);
 }
 
 void SendMavlinkCommandState::onWaitEntered()
@@ -50,17 +51,18 @@ void SendMavlinkCommandState::onWaitEntered()
         return;
     }
 
-    if (!vehicleOrWarn()) {
+    const auto* const context = contextOrWarn();
+    if (!context || !context->commands || !_resultConnection) {
         waitFailed();
         return;
     }
 
-    qCDebug(QGCStateMachineLog) << QStringLiteral("Sending %1 command").arg(MissionCommandTree::instance()->friendlyName(_command));
+    qCDebug(QGCStateMachineLog) << QStringLiteral("Sending %1 command").arg(MAVLinkMessageInfo::commandLabels(_command).friendly);
 
     // Vehicle refuses a command that is pending already before this call returns
     _sendingCommand = true;
-    vehicle()->sendMavCommand(_targetComponent, _command, false /* showError */, static_cast<float>(_param1), static_cast<float>(_param2), static_cast<float>(_param3),
-                              static_cast<float>(_param4), static_cast<float>(_param5), static_cast<float>(_param6), static_cast<float>(_param7));
+    context->commands->sendCommand(_targetComponent, _command, false /* showError */, static_cast<float>(_param1), static_cast<float>(_param2), static_cast<float>(_param3),
+                                   static_cast<float>(_param4), static_cast<float>(_param5), static_cast<float>(_param6), static_cast<float>(_param7));
     _sendingCommand = false;
 }
 
@@ -68,24 +70,20 @@ void SendMavlinkCommandState::_mavCommandResult(quint32 vehicleId, int targetCom
 {
     Q_UNUSED(vehicleId);
 
-    Vehicle* senderVehicle = qobject_cast<Vehicle*>(sender());
-    if (!senderVehicle) {
-        qCWarning(QGCStateMachineLog) << "Vehicle dynamic cast on sender() failed!";
+    const auto* const context = vehicleContext();
+    if (!context || sender() != context->owner) {
         return;
-    }
-    if (senderVehicle != vehicle()) {
-        return;  // Not for us
     }
     if ((command != _command) || (targetComponent != _targetComponent)) {
         return;  // Not our command, or the same command sent to another component
     }
 
-    QString commandName = MissionCommandTree::instance()->friendlyName(_command);
+    const QString commandName = MAVLinkMessageInfo::commandLabels(_command).friendly;
 
-    if (failureCode == Vehicle::MavCmdResultFailureNoResponseToCommand) {
+    if (failureCode == VehicleTypes::MavCmdResultFailureNoResponseToCommand) {
         qCDebug(QGCStateMachineLog) << QStringLiteral("%1 Command - No response from vehicle").arg(commandName);
         waitFailed();
-    } else if (failureCode == Vehicle::MavCmdResultFailureDuplicateCommand) {
+    } else if (failureCode == VehicleTypes::MavCmdResultFailureDuplicateCommand) {
         if (!_sendingCommand) {
             // Refused is the same command that something else sent while this one waits for its result
             return;

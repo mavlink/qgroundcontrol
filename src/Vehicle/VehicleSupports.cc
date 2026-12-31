@@ -1,6 +1,6 @@
 #include "VehicleSupports.h"
 
-#include "FirmwarePlugin/FirmwarePlugin.h"
+#include "FirmwareFeatures.h"
 #include "Vehicle.h"
 
 VehicleSupports::VehicleSupports(Vehicle* vehicle)
@@ -14,32 +14,32 @@ VehicleSupports::VehicleSupports(Vehicle* vehicle)
 
 bool VehicleSupports::throttleModeCenterZero() const
 {
-    return _vehicle->firmwarePlugin()->supportsThrottleModeCenterZero();
+    return _vehicle->firmwareFeatures().supportsThrottleModeCenterZero();
 }
 
 bool VehicleSupports::negativeThrust() const
 {
-    return _vehicle->firmwarePlugin()->supportsNegativeThrust(_vehicle);
+    return _vehicle->firmwareFeatures().supportsNegativeThrust(_vehicle);
 }
 
 bool VehicleSupports::jsButton() const
 {
-    return _vehicle->firmwarePlugin()->supportsJSButton();
+    return _vehicle->firmwareFeatures().supportsJSButton();
 }
 
 bool VehicleSupports::radio() const
 {
-    return _vehicle->firmwarePlugin()->supportsRadio();
+    return _vehicle->firmwareFeatures().supportsRadio();
 }
 
 bool VehicleSupports::motorInterference() const
 {
-    return _vehicle->firmwarePlugin()->supportsMotorInterference();
+    return _vehicle->firmwareFeatures().supportsMotorInterference();
 }
 
 bool VehicleSupports::smartRTL() const
 {
-    return _vehicle->firmwarePlugin()->supportsSmartRTL();
+    return _vehicle->firmwareFeatures().supportsSmartRTL();
 }
 
 bool VehicleSupports::terrainFrame() const
@@ -49,46 +49,50 @@ bool VehicleSupports::terrainFrame() const
 
 bool VehicleSupports::guidedMode() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::GuidedModeCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::GuidedModeCapability);
 }
 
 bool VehicleSupports::pauseVehicle() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::PauseVehicleCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::PauseVehicleCapability);
 }
 
 bool VehicleSupports::orbitMode() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::OrbitModeCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::OrbitModeCapability);
 }
 
 bool VehicleSupports::roiMode() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::ROIModeCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::ROIModeCapability);
+}
+
+bool VehicleSupports::setHomeMissionCommand() const
+{
+    return _vehicle && _vehicle->firmwareFeatures().supportedMissionCommands(_vehicle->vehicleClass()).contains(MAV_CMD_DO_SET_HOME);
 }
 
 bool VehicleSupports::takeoffMissionCommand() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::TakeoffVehicleCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::TakeoffVehicleCapability);
 }
 
 bool VehicleSupports::guidedTakeoffWithAltitude() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::GuidedTakeoffCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::GuidedTakeoffCapability);
 }
 
 bool VehicleSupports::guidedTakeoffWithoutAltitude() const
 {
-    auto* fp = _vehicle->firmwarePlugin();
-    return fp->isCapable(_vehicle, FirmwarePlugin::TakeoffVehicleCapability) && !fp->isCapable(_vehicle, FirmwarePlugin::GuidedTakeoffCapability);
+    return takeoffMissionCommand() && !guidedTakeoffWithAltitude();
 }
 
 bool VehicleSupports::changeHeading() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::ChangeHeadingCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::ChangeHeadingCapability);
 }
 
 bool VehicleSupports::vtolMulticopterTakeoff() const
 {
-    return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::VTOLMulticopterTakeoffCapability);
+    return _vehicle->firmwareFeatures().isCapable(_vehicle, FirmwareFeatures::VTOLMulticopterTakeoffCapability);
 }

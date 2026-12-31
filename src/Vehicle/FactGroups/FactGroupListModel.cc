@@ -2,20 +2,20 @@
 
 #include <utility>
 
-#include "Vehicle.h"
+#include "VehicleFactGroup.h"
 
 FactGroupListModel::FactGroupListModel(const char* factGroupNamePrefix, QObject* parent)
     : QmlObjectListModel(parent)
     , _factGroupNamePrefix(factGroupNamePrefix)
 {}
 
-void FactGroupListModel::handleMessageForFactGroupCreation(Vehicle* vehicle, const mavlink_message_t& message)
+void FactGroupListModel::handleMessageForFactGroupCreation(VehicleFactGroup& vehicleFacts, const mavlink_message_t& message)
 {
     QList<uint32_t> ids;
 
     if (_shouldHandleMessage(message, ids)) {
         for (const uint32_t id : std::as_const(ids)) {
-            _findOrAddFactGroupById(vehicle, id);
+            _findOrAddFactGroupById(vehicleFacts, id);
         }
     }
 }
@@ -25,7 +25,7 @@ QString FactGroupListModel::_factGroupNameWithId(uint32_t id) const
     return QStringLiteral("%1%2").arg(_factGroupNamePrefix).arg(id);
 }
 
-FactGroupWithId* FactGroupListModel::_findOrAddFactGroupById(Vehicle* vehicle, uint32_t id)
+FactGroupWithId* FactGroupListModel::_findOrAddFactGroupById(VehicleFactGroup& vehicleFacts, uint32_t id)
 {
     int i = 0;
 
@@ -42,7 +42,7 @@ FactGroupWithId* FactGroupListModel::_findOrAddFactGroupById(Vehicle* vehicle, u
 
     auto* const newGroup = _createFactGroupWithId(id);
     insert(static_cast<int>(i), newGroup);
-    vehicle->_addFactGroup(newGroup, _factGroupNameWithId(id));
+    vehicleFacts._addFactGroup(newGroup, _factGroupNameWithId(id));
 
     return newGroup;
 }

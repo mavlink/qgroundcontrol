@@ -32,8 +32,17 @@ set(QGC_GST_COMPONENTS ${_qgc_gst_components})
 include(GStreamer/Orchestrator)
 
 if(TARGET QGCMockVideoServer)
-    target_link_libraries(QGCMockVideoServer PRIVATE GStreamer::GStreamer)
-    target_include_directories(QGCMockVideoServer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Runtime")
+    target_sources(
+        QGCMockVideoServer
+        PRIVATE
+            MockVideoStreamServer.cc
+    )
+    target_link_libraries(
+        QGCMockVideoServer
+        PRIVATE
+            GStreamer::GStreamer
+            QGCLoggingCategory
+    )
 endif()
 
 # QGCGStreamer: one static lib for the self-contained HwBuffers + gstqgc leaf layer (no app deps).

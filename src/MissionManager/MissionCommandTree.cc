@@ -139,20 +139,14 @@ QStringList MissionCommandTree::_availableCategoriesForVehicle(Vehicle* vehicle)
     return _supportedCategories[firmwareClass][vehicleClass];
 }
 
-QString MissionCommandTree::friendlyName(MAV_CMD command) const
+MAVLinkMessageInfo::CommandLabels MissionCommandTree::commandLabels(MAV_CMD command) const
 {
     const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
-
-    return uiInfo ? uiInfo->friendlyName() : QStringLiteral("MAV_CMD(%1)").arg(static_cast<int>(command));
-}
-
-QString MissionCommandTree::rawName(MAV_CMD command) const
-{
-    const MissionCommandList* const commandList = _staticCommandTree[QGCMAVLink::FirmwareClassGeneric][QGCMAVLink::VehicleClassGeneric];
-    const MissionCommandUIInfo* const uiInfo = commandList->getUIInfo(command);
-
-    return uiInfo ? uiInfo->rawName() : QStringLiteral("MAV_CMD(%1)").arg(static_cast<int>(command));
+    if (const auto* const uiInfo = commandList->getUIInfo(command)) {
+        return {uiInfo->rawName(), uiInfo->friendlyName()};
+    }
+    const QString name = QStringLiteral("MAV_CMD(%1)").arg(static_cast<int>(command));
+    return {name, name};
 }
 
 bool MissionCommandTree::isLandCommand(MAV_CMD command) const

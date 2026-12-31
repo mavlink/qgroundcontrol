@@ -1,14 +1,10 @@
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 class GPSCorrectionSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     /// Persisted values of correctionSource. The storage type keeps any saved value a valid enum value.

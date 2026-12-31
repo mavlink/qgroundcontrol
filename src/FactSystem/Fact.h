@@ -64,6 +64,8 @@ class Fact : public QObject
     // clang-format on
 
 public:
+    static constexpr int defaultComponentId = -1;
+
     explicit Fact(QObject* parent = nullptr);
     explicit Fact(int componentId, const QString& name, FactMetaData::ValueType_t type, QObject* parent = nullptr);
     explicit Fact(const Fact& other, QObject* parent = nullptr);
@@ -204,7 +206,7 @@ protected:
     void _sendValueChangedSignal(const QVariant& value);
 
     QString _name;
-    int _componentId = -1;
+    int _componentId = defaultComponentId;
     QVariant _rawValue{0};
     mutable QRecursiveMutex _rawValueMutex;
     FactMetaData::ValueType_t _type = FactMetaData::valueTypeInt32;

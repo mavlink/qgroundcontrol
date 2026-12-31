@@ -9,7 +9,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSReceiverConnector.h"
 
@@ -19,8 +18,6 @@ class SerialPortManager;
 struct GPSSerialPortEntry
 {
     Q_GADGET
-    QML_VALUE_TYPE(gpsSerialPortEntry)
-    QML_STRUCTURED_VALUE
 
     // clang-format off
     Q_PROPERTY(QString value MEMBER value FINAL)

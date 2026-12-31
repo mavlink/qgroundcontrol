@@ -10,6 +10,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
@@ -18,6 +19,7 @@
 #include "FileFixtures.h"
 #include "FirmwareCatalog.h"
 #include "FirmwareImage.h"
+#include "FirmwarePluginManager.h"
 #include "FirmwareUpgradeController.h"
 #include "LinkManager.h"
 #include "PX4FirmwareUpgradeThread.h"
@@ -150,6 +152,7 @@ void FirmwareUpgradeControllerTest::_failedFirmwareKeepsBoard()
 void FirmwareUpgradeControllerTest::_releasesFollowStack()
 {
     FirmwareUpgradeController controller;
+    controller._singleFirmwareMode = false;
     controller._catalog->_px4StableVersion = QStringLiteral("v1.18.0");
     controller._catalog->_px4BetaVersion = QStringLiteral("v1.18.0-rc3");
     for (const QString& name : {QStringLiteral("BoardA"), QStringLiteral("BoardB")}) {
@@ -164,24 +167,31 @@ void FirmwareUpgradeControllerTest::_releasesFollowStack()
         });
     }
     controller.flashPort(QStringLiteral("noSuchPort"));
-    bool knownWhenChoosing = false;
-    connect(&controller, &FirmwareUpgradeController::flashStateChanged, this, [&] { knownWhenChoosing = controller._px4Available || controller._arduPilotAvailable; });
+    bool px4WhenChoosing = false;
+    bool arduPilotWhenChoosing = false;
+    connect(&controller, &FirmwareUpgradeController::flashStateChanged, this, [&] {
+        px4WhenChoosing = controller._px4Available;
+        arduPilotWhenChoosing = controller._arduPilotAvailable;
+    });
     controller._foundBoardInfo(5, kTestBoardId, 0);
-    QVERIFY(knownWhenChoosing);
+    QCOMPARE(controller.flashState(), FlashState::SelectingFirmware);
+    const auto supported = FirmwarePluginManager::instance()->supportedFirmwareClasses();
+    QCOMPARE(px4WhenChoosing, supported.contains(QGCMAVLink::FirmwareClassPX4));
+    QCOMPARE(arduPilotWhenChoosing, supported.contains(QGCMAVLink::FirmwareClassArduPilot));
     const auto release = [&controller](FirmwareUpgradeController::FirmwareBuildType_t buildType) { return controller._releases.at(buildType).toMap(); };
     const auto builds = [&release](FirmwareUpgradeController::FirmwareBuildType_t buildType) { return release(buildType).value("builds").toList(); };
 
-    if (controller._px4Available) {
-        QCOMPARE(controller._releases.size(), 3);
+    QCOMPARE(controller._releases.size(), px4WhenChoosing ? 3 : 0);
+    if (px4WhenChoosing) {
         QCOMPARE(builds(FirmwareUpgradeController::StableFirmware).first().toMap().value("version").toString(), QStringLiteral("v1.18.0"));
         QCOMPARE(release(FirmwareUpgradeController::StableFirmware).value("bestBuild").toInt(), 0);
         QVERIFY(builds(FirmwareUpgradeController::BetaFirmware).first().toMap().value("olderThanStable").toBool());
         QVERIFY(builds(FirmwareUpgradeController::DeveloperFirmware).first().toMap().value("version").toString().isEmpty());
     }
 
-    if (controller._arduPilotAvailable) {
-        controller.setSelectedStack(FirmwareUpgradeController::AutoPilotStackAPM);
-        QCOMPARE(controller._releases.size(), 3);
+    controller.setSelectedStack(FirmwareUpgradeController::AutoPilotStackAPM);
+    QCOMPARE(controller._releases.size(), arduPilotWhenChoosing ? 3 : 0);
+    if (arduPilotWhenChoosing) {
         QCOMPARE(builds(FirmwareUpgradeController::StableFirmware).size(), 2);
         // Nothing tells which of the boards it is
         QCOMPARE(release(FirmwareUpgradeController::StableFirmware).value("bestBuild").toInt(), -1);
@@ -384,20 +394,29 @@ void FirmwareUpgradeControllerTest::_cancelledDeviceIsIgnored()
 
 void FirmwareUpgradeControllerTest::_metaDataCachedAfterFlash()
 {
-    // The cache is next to the settings, in a folder which tests share with the QGC of the user
+    // The extracted files sit beside the settings, in a directory shared with the user's QGC.
     QTemporaryDir settingsDir;
+    QVERIFY(settingsDir.isValid());
     const QSettings userSettings;
     const QString userSettingsPath = QFileInfo(QFileInfo(userSettings.fileName()).path()).path();
     QSettings::setPath(userSettings.format(), QSettings::UserScope, settingsDir.path());
     const auto restorePath = qScopeGuard([&] { QSettings::setPath(userSettings.format(), QSettings::UserScope, userSettingsPath); });
-    const QString cachePath = ParameterManager::cachedAirframeMetaDataFile();
-    QVERIFY2(cachePath.startsWith(settingsDir.path()), qPrintable(cachePath));
-    QVERIFY(QDir().mkpath(QFileInfo(cachePath).path()));
+    const QString airframePath = ParameterManager::cachedAirframeMetaDataFile();
+    const QString parameterPath = ParameterManager::cachedParameterMetaDataFile();
+    QVERIFY2(airframePath.startsWith(settingsDir.path()), qPrintable(airframePath));
+    QVERIFY2(parameterPath.startsWith(settingsDir.path()), qPrintable(parameterPath));
+    QVERIFY(QDir().mkpath(QFileInfo(airframePath).path()));
+
+    // The firmware plugin keeps a versioned copy in the test run's cache.
+    const QDir cache(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+    const QString versionedPath = cache.filePath(QStringLiteral("ParameterMetaData/ParameterFactMetaData_%1.42.1.json").arg(MAV_AUTOPILOT_PX4));
+    const QByteArray parameters(R"({"parameter_version_major":42,"parameter_version_minor":1})");
     const QByteArray airframes("<airframes/>");
     QJsonObject json = QJsonDocument::fromJson(px4FirmwareFile(kTestBoardId, QByteArray(64, 'x'), QString())).object();
     json["airframe_xml_size"] = airframes.size();
     json["airframe_xml"] = QString::fromLatin1(qCompress(airframes).mid(4).toBase64());
-    QTemporaryDir tempDir;
+    json["parameter_xml_size"] = parameters.size();
+    json["parameter_xml"] = QString::fromLatin1(qCompress(parameters).mid(4).toBase64());
     const QString path = writeTempFile(QStringLiteral("test.px4"), QJsonDocument(json).toJson());
     FirmwareUpgradeController controller;
     controller.flashPort(QStringLiteral("noSuchPort"));
@@ -405,12 +424,17 @@ void FirmwareUpgradeControllerTest::_metaDataCachedAfterFlash()
 
     controller.prepareFirmware(path);
     QVERIFY_TRUE_WAIT(controller.flashState() == FlashState::FirmwareReady, TestTimeout::mediumMs());
-    QVERIFY(!QFile::exists(cachePath));
+    QVERIFY(!QFile::exists(airframePath));
+    QVERIFY(!QFile::exists(parameterPath));
+    QVERIFY(!QFile::exists(versionedPath));
 
+    const auto removeVersioned = qScopeGuard([&] { QFile::remove(versionedPath); });
     controller._flashComplete();
-    QFile cache(cachePath);
-    QVERIFY(cache.open(QIODevice::ReadOnly));
-    QCOMPARE(cache.readAll(), airframes);
+    QCOMPARE(TestFixtures::readFile(airframePath), airframes);
+    QCOMPARE(TestFixtures::readFile(parameterPath), parameters);
+    if (FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassPX4)) {
+        QCOMPARE(TestFixtures::readFile(versionedPath), parameters);
+    }
 }
 
 void FirmwareUpgradeControllerTest::_replugEndsIgnoring()

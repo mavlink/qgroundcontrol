@@ -9,15 +9,12 @@
 #include "LoggingCategoryModel.h"
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigningKeys.h"
-#include "MissionCommandTree.h"
 #include "MultiVehicleManager.h"
 #include "PositionManager.h"
 #include "QGCCorePlugin.h"
 #include "QGCFormat.h"
 #include "QGCMapEngineManager.h"
-#include "QGCVersionCheck.h"
 #include "SettingsManager.h"
-#include "VideoManager.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
 #endif
@@ -35,6 +32,12 @@
 
 QGC_LOGGING_CATEGORY(GuidedActionsControllerLog, "QMLControls.GuidedActionsController")
 
+namespace {
+
+QGroundControlQmlGlobal::ApplicationServices qmlServices;
+
+}  // namespace
+
 QGeoCoordinate QGroundControlQmlGlobal::_coord = QGeoCoordinate(0.0, 0.0);
 double QGroundControlQmlGlobal::_zoom = 2;
 double QGroundControlQmlGlobal::_heading = 0;
@@ -43,9 +46,9 @@ QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject* parent)
     : QObject(parent)
     , _mapEngineManager(QGCMapEngineManager::instance())
     , _adsbVehicleManager(ADSBVehicleManager::instance())
-    , _missionCommandTree(MissionCommandTree::instance())
+    , _missionCommandTree(qmlServices.missionCommandTree ? qmlServices.missionCommandTree() : nullptr)
     , _mavlinkSigningKeys(MAVLinkSigningKeys::instance())
-    , _videoManager(VideoManager::instance())
+    , _videoManager(qmlServices.videoManager ? qmlServices.videoManager() : nullptr)
     , _linkManager(LinkManager::instance())
     , _multiVehicleManager(MultiVehicleManager::instance())
     , _settingsManager(SettingsManager::instance())
@@ -88,10 +91,17 @@ QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject* parent)
             _flightMapPositionSettledTimer.start();
         }
     });
-    (void) connect(QGCVersionCheck::instance(), &QGCVersionCheck::newStableVersionChanged, this, &QGroundControlQmlGlobal::newStableVersionChanged);
+    if (qmlServices.connectVersionCheck) {
+        qmlServices.connectVersionCheck(this);
+    }
 }
 
 QGroundControlQmlGlobal::~QGroundControlQmlGlobal() {}
+
+void QGroundControlQmlGlobal::setApplicationServices(const ApplicationServices& services)
+{
+    qmlServices = services;
+}
 
 GPSManager* QGroundControlQmlGlobal::gpsManager() const
 {
@@ -258,7 +268,7 @@ QString QGroundControlQmlGlobal::qgcAppDate()
 
 QString QGroundControlQmlGlobal::newStableVersion()
 {
-    return QGCVersionCheck::instance()->newStableVersion();
+    return qmlServices.newStableVersion ? qmlServices.newStableVersion() : QString();
 }
 
 QString QGroundControlQmlGlobal::altitudeFrameExtraUnits(AltitudeFrame altFrame)

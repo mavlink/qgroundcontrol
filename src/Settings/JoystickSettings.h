@@ -8,15 +8,11 @@
  ****************************************************************************/
 #pragma once
 
-#include <QtQmlIntegration/qqmlintegration.h>
-
 #include "SettingsGroup.h"
 
 class JoystickSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     JoystickSettings(const QString& joystickName, int axisCount, int buttonCount, QObject* parent = nullptr);

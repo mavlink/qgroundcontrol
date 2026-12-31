@@ -9,13 +9,10 @@ endif()
 
 qgc_add_module(
     SOURCES
-        px4_custom_mode.h
         PX4FirmwarePlugin.cc
         PX4FirmwarePlugin.h
         PX4ParameterMetaData.cc
         PX4ParameterMetaData.h
-        PX4VehicleReadiness.cc
-        PX4VehicleReadiness.h
 )
 
 qgc_add_json_resources(json_firmware_plugin_px4 NO_RECURSE PATTERN "PX4-MavCmdInfo*.json")

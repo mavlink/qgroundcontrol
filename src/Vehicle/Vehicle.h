@@ -14,8 +14,9 @@
 #include <QtCore/QTimer>
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
+#include "ComponentMetadataSource.h"
+#include "MavCommandTransport.h"
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
 #include "VehicleTypes.h"
@@ -51,6 +52,7 @@ class VehicleWindFactGroup;
 class Autotune;
 class ComponentInformationManager;
 class MAVLinkEventManager;
+class FirmwareFeatures;
 class FirmwarePlugin;
 class FTPManager;
 class GeoFenceManager;
@@ -64,6 +66,7 @@ class MavCommandQueue;
 class MessageIntervalManager;
 class MissionManager;
 class ParameterManager;
+class ParameterMetaData;
 class RequestMessageCoordinator;
 class QGCCameraManager;
 class RallyPointManager;
@@ -79,17 +82,15 @@ class VehicleObjectAvoidance;
 class VehicleReadiness;
 class VehicleSigningController;
 class VehicleSupports;
+struct VehicleServices;
 
-class Vehicle : public VehicleFactGroup, public VehicleTypes
+class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandTransport, public ComponentMetadataSource
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QtGui/QImage")
     Q_MOC_INCLUDE("Actuators.h")
     Q_MOC_INCLUDE("AutoPilotPlugin.h")
     Q_MOC_INCLUDE("Autotune.h")
-    Q_MOC_INCLUDE("GimbalController.h")
     Q_MOC_INCLUDE("LinkInterface.h")
     Q_MOC_INCLUDE("MAVLinkLogManager.h")
     Q_MOC_INCLUDE("ParameterManager.h")
@@ -106,7 +107,7 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
 
     friend class InitialConnectStateMachine;
     friend class VehicleLinkManager;
-    friend class FactGroupListModel;                // Allow call _addFactGroup
+    friend class VehiclePlanBindings;
     friend class SendMavCommandWithSignallingTest;  // Unit test
     friend class SendMavCommandWithHandlerTest;     // Unit test
     friend class RequestMessageTest;                // Unit test
@@ -115,6 +116,8 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     friend class GimbalController;                  // Allow GimbalController to call _addFactGroup
 
 public:
+    static void setApplicationServices(const VehicleServices& services);
+
     Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent = nullptr);
 
     // Pass these into the offline constructor to create an offline vehicle which tracks the offline vehicle settings.
@@ -158,7 +161,7 @@ public:
     Q_PROPERTY(QString                   stabilizedFlightMode     READ   stabilizedFlightMode           CONSTANT)
     Q_PROPERTY(QString                   vehicleImageOpaque       READ   vehicleImageOpaque             CONSTANT)
     Q_PROPERTY(QString                   vehicleImageOutline      READ   vehicleImageOutline            CONSTANT)
-    Q_PROPERTY(GimbalController*         gimbalController         READ   gimbalController               CONSTANT)
+    Q_PROPERTY(QObject*                  gimbalController         READ   _gimbalControllerObject         CONSTANT)
     Q_PROPERTY(QObject*                  sysStatusSensorInfo      READ   sysStatusSensorInfo            CONSTANT)
     Q_PROPERTY(QGCMapCircle*             orbitMapCircle           READ   orbitMapCircle                 CONSTANT)
     Q_PROPERTY(QString                   gotoFlightMode           READ   gotoFlightMode                 CONSTANT)  ///< Flight mode vehicle is in while performing goto
@@ -437,8 +440,10 @@ public:
     void sendJoystickAuxRcOverrideThreadSafe(const std::array<uint16_t, kAuxRcOverrideChannelCount>& channelValues,
                                              const std::array<bool, kAuxRcOverrideChannelCount>& channelEnabled, bool useRcOverride);
 
-    // Property accesors
-    quint32 id() const { return _systemID; }
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) override;
+
+    // Property accessors
+    quint32 id() const override { return _systemID; }
     int compId() const { return _compID; }
     MAV_AUTOPILOT firmwareType() const { return _firmwareType; }
     MAV_TYPE vehicleType() const { return _vehicleType; }
@@ -447,7 +452,7 @@ public:
 
     /// Sends a message to the specified link
     /// @return true: message sent, false: Link no longer connected
-    bool sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t message);
+    bool sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t message) override;
 
     /// Sends the specified messages multiple times to the vehicle in order to attempt to
     /// guarantee that it makes it to the vehicle.
@@ -455,9 +460,19 @@ public:
 
     /// Provides access to AutoPilotPlugin for this vehicle.
     AutoPilotPlugin* autopilotPlugin() { return _autopilotPlugin; }
+    bool autopilotSetupComplete() const;
+    void connectReadinessToSetup(VehicleReadiness* readiness) const;
 
     /// Provides access to the Firmware Plugin for this Vehicle
     FirmwarePlugin* firmwarePlugin() { return _firmwarePlugin; }
+    const FirmwareFeatures& firmwareFeatures() const;
+
+    VehicleStateContext stateContext() override;
+    bool expectsComponentMetadata() const override;
+    ParameterMetaData* loadParameterMetaData() const override;
+    QString remapParamName(const QString& paramName) const;
+    QString offlineEditingParamFile();
+    void parametersReadyPreChecks();
 
     QGeoCoordinate homePosition();
 
@@ -504,7 +519,7 @@ public:
 
     float latitude() { return static_cast<float>(_coordinate.latitude()); }
     float longitude() { return static_cast<float>(_coordinate.longitude()); }
-    bool px4Firmware() const { return _firmwareType == MAV_AUTOPILOT_PX4; }
+    bool px4Firmware() const override { return _firmwareType == MAV_AUTOPILOT_PX4; }
     bool apmFirmware() const { return _firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA; }
     bool genericFirmware() const { return !px4Firmware() && !apmFirmware(); }
     uint messagesReceived() const { return _messagesReceived; }
@@ -592,7 +607,7 @@ public:
     ParameterManager* parameterManager() { return _parameterManager; }
     ParameterManager* parameterManager() const { return _parameterManager; }
     VehicleLinkManager* vehicleLinkManager() { return _vehicleLinkManager; }
-    FTPManager* ftpManager() { return _ftpManager; }
+    FTPManager* ftpManager() override { return _ftpManager; }
     ComponentInformationManager* compInfoManager() { return _componentInformationManager; }
     VehicleObjectAvoidance* objectAvoidance() { return _objectAvoidance; }
     Autotune* autotune() const { return _autotune; }
@@ -706,7 +721,7 @@ public:
     int motorCount();
 
     /// @return Firmware plugin instance data associated with this Vehicle
-    class FirmwarePluginInstanceData* firmwarePluginInstanceData() { return _firmwarePluginInstanceData; }
+    FirmwarePluginInstanceData* firmwarePluginInstanceData() override { return _firmwarePluginInstanceData; }
 
     /// Sets the firmware plugin instance data associated with this Vehicle. This object will be parented to the Vehicle
     /// and destroyed when the vehicle goes away.
@@ -735,9 +750,6 @@ public:
     /// Vehicle is about to be deleted
     void prepareDelete();
 
-    /// Delete gimbal controller, handy for RequestMessageTest.cc, otherwise gimbal controller message requests will mess with this test
-    void deleteGimbalController();
-
     quint64 mavlinkSentCount() const { return _mavlinkSentCount; }          /// Calculated total number of messages sent to us
     quint64 mavlinkReceivedCount() const { return _mavlinkReceivedCount; }  /// Total number of sucessful messages received
     quint64 mavlinkLossCount() const { return _mavlinkLossCount; }          /// Total number of lost messages
@@ -757,7 +769,7 @@ public:
 
     double loadProgress() const { return _loadProgress; }
 
-    void setActuatorsMetadata(uint8_t compid, const QString& metadataJsonFileName, const QJsonDocument& metadataJson);
+    void setActuatorsMetadata(uint8_t compid, const QString& metadataJsonFileName, const QJsonDocument& metadataJson) override;
 
     GimbalController* gimbalController() { return _gimbalController; }
 
@@ -868,13 +880,8 @@ private slots:
     void _offlineCruiseSpeedSettingChanged(QVariant value);
     void _offlineHoverSpeedSettingChanged(QVariant value);
     void _prearmErrorTimeout();
-    void _firstMissionLoadComplete();
-    void _firstGeoFenceLoadComplete();
-    void _firstRallyPointLoadComplete();
     void _clearCameraTriggerPoints();
     void _updateDistanceHeadingHome();
-    void _updateMissionItemIndex();
-    void _updateHeadingToNextWP();
     void _updateDistanceHeadingGCS();
     void _updateHobbsMeter();
     void _vehicleParamLoaded(bool ready);
@@ -900,6 +907,7 @@ private:
     void _handleHighLatency(mavlink_message_t& message);
     void _handleHighLatency2(mavlink_message_t& message);
     void _handleOrbitExecutionStatus(const mavlink_message_t& message);
+    QObject* _gimbalControllerObject() const;
     void _handleGimbalOrientation(const mavlink_message_t& message);
     void _handleObstacleDistance(const mavlink_message_t& message);
     void _handleFenceStatus(const mavlink_message_t& message);
@@ -908,6 +916,7 @@ private:
     void _handleCameraFeedback(const mavlink_message_t& message);
     void _handleCameraImageCaptured(const mavlink_message_t& message);
     void _handleCommandLong(const mavlink_message_t& message);
+    void _updateMissionItem(int index, const QGeoCoordinate& waypoint);
     void _missionManagerError(int errorCode, const QString& errorMsg);
     void _geoFenceManagerError(int errorCode, const QString& errorMsg);
     void _rallyPointManagerError(int errorCode, const QString& errorMsg);
@@ -916,9 +925,11 @@ private:
     void _handleMavlinkLoggingData(mavlink_message_t& message);
     void _handleMavlinkLoggingDataAcked(mavlink_message_t& message);
     void _ackMavlinkLogData(uint16_t sequence);
+    std::shared_ptr<LinkInterface> primaryLink() const override;
     void _commonInit(LinkInterface* link);
     void _setupAutoDisarmSignalling();
-    void _setCapabilities(uint64_t capabilityBits);
+    void _handleAutopilotVersion(const mavlink_message_t& message);
+    void _finishAutopilotVersionRequest(uint64_t capabilityBits);
     QString _acknowledgedStableFirmwareSettingsKey() const;
     bool _isNewStableFirmwareVersionAcknowledged() const;
     void _updateArmed(bool armed);
@@ -933,10 +944,6 @@ private:
     static void _rebootCommandResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
     static void _rebootToRomBootloaderResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
     static void _rebootToRomBootloaderFinalResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
-
-    // The following methods should only be called by unit tests
-    void _deleteGimbalController();
-    void _deleteCameraManager();
 
     /// Called by VehicleLinkManager when all links are removed.
     /// Stops command processing timers to prevent callbacks during vehicle destruction.
@@ -1322,12 +1329,9 @@ private:
     /*                             Camera Manager                                */
     /*===========================================================================*/
 private:
-    Q_MOC_INCLUDE("QGCCameraManager.h")
-
     // clang-format off
     Q_PROPERTY(QVariantList staticCameraList READ staticCameraList CONSTANT)
-
-    Q_PROPERTY(QGCCameraManager* cameraManager READ cameraManager NOTIFY cameraManagerChanged)
+    Q_PROPERTY(QObject* cameraManager READ _cameraManagerObject NOTIFY cameraManagerChanged)
     // clang-format on
 
 public:
@@ -1338,6 +1342,7 @@ signals:
     void cameraManagerChanged();
 
 private:
+    QObject* _cameraManagerObject() const;
     void _createCameraManager();
 
     QGCCameraManager* _cameraManager = nullptr;
@@ -1362,7 +1367,7 @@ public:
     /// Autopilot health and arming check mode group of a custom mode. -1 if unknown.
     int healthAndArmingCheckModeGroup(uint32_t customMode) const;
 
-    void setEventsMetadata(uint8_t compid, const QString& metadataJsonFileName);
+    void setEventsMetadata(uint8_t compid, const QString& metadataJsonFileName) override;
 
 private:
     void _createMAVLinkEventManager();

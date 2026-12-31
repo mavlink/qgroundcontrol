@@ -4,7 +4,8 @@
 
 #include "QGCLoggingCategory.h"
 #include "QGCStateMachine.h"
-#include "Vehicle.h"
+#include "RequestMessageCoordinator.h"
+#include "VehicleStateMachine.h"
 
 QGC_LOGGING_CATEGORY(RetryableRequestMessageStateLog, "Utilities.StateMachine.RetryableRequestMessageState")
 
@@ -47,9 +48,9 @@ void RetryableRequestMessageState::onWaitExited()
 void RetryableRequestMessageState::_cancelRequest()
 {
     // Vehicle would otherwise call back a state that is no longer waiting, or one that has been destroyed
-    if (_requestVehicle) {
-        _requestVehicle->cancelRequestMessage(this);
-        _requestVehicle.clear();
+    if (_requests) {
+        _requests->cancelRequests(this);
+        _requests.clear();
     }
 }
 
@@ -67,8 +68,8 @@ void RetryableRequestMessageState::_vehicleDestroyed()
 
 void RetryableRequestMessageState::_sendRequest()
 {
-    Vehicle* v = vehicleOrWarn(RetryableRequestMessageStateLog);
-    if (!v) {
+    const auto* const context = contextOrWarn(RetryableRequestMessageStateLog);
+    if (!context || !context->requests) {
         waitFailed();
         return;
     }
@@ -77,12 +78,12 @@ void RetryableRequestMessageState::_sendRequest()
 
     _requestActive = true;
     _requestRefused = false;
-    _requestVehicle = v;
+    _requests = context->requests;
     // Queued, so that a state deleted along with its vehicle is gone before this is delivered. The two flags are
     // combined as Qt documents it, to a value that is not an enumerator.
     const auto queuedOnce = static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection);
-    connect(v, &QObject::destroyed, this, &RetryableRequestMessageState::_vehicleDestroyed, queuedOnce);
-    v->requestMessage(
+    connect(context->owner, &QObject::destroyed, this, &RetryableRequestMessageState::_vehicleDestroyed, queuedOnce);
+    _requests->requestMessage(
         [](void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message) {
             auto* self = static_cast<RetryableRequestMessageState*>(resultHandlerData);
             if (!self->_requestActive) {

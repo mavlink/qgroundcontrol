@@ -12,7 +12,6 @@
 #include <QtCore/QPointer>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtPositioning/QGeoPositionInfoSource>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "GPSSourceHealth.h"
 #include "GeomagneticField.h"
@@ -31,8 +30,6 @@ class GPSPositionSourceHandle;
 class PositionManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Created by QGroundControl")
 
     // clang-format off
     Q_PROPERTY(SelectedSource selectedSource                READ selectedSource                NOTIFY selectionChanged                     FINAL)

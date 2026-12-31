@@ -1,9 +1,8 @@
 #include "VehicleReadiness.h"
 
 #include "AppSettings.h"
-#include "AutoPilotPlugin.h"
 #include "Fact.h"
-#include "FirmwarePlugin.h"
+#include "FirmwareFeatures.h"
 #include "HealthAndArmingCheckReport.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
@@ -24,15 +23,11 @@ VehicleReadiness::VehicleReadiness(Vehicle* vehicle)
     connect(_vehicle, &Vehicle::readyToFlyAvailableChanged, this, &VehicleReadiness::update);
     connect(_vehicle, &Vehicle::readyToFlyChanged, this, &VehicleReadiness::update);
     connect(_vehicle, &Vehicle::allSensorsHealthyChanged, this, &VehicleReadiness::update);
+    _vehicle->connectReadinessToSetup(this);
 
     HealthAndArmingCheckReport* const report = _vehicle->healthAndArmingCheckReport();
     if (report) {
         connect(report, &HealthAndArmingCheckReport::updated, this, &VehicleReadiness::update);
-    }
-
-    AutoPilotPlugin* const autopilotPlugin = _vehicle->autopilotPlugin();
-    if (autopilotPlugin) {
-        connect(autopilotPlugin, &AutoPilotPlugin::setupCompleteChanged, this, &VehicleReadiness::update);
     }
 
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
@@ -159,10 +154,14 @@ VehicleReadiness::Inputs VehicleReadiness::_gatherInputs() const
     inputs.prearmCheckPassed = _vehicle->readyToFly();
 
     inputs.sensorsHealthy = _vehicle->allSensorsHealthy();
-    const AutoPilotPlugin* const autopilotPlugin = _vehicle->autopilotPlugin();
-    inputs.setupComplete = autopilotPlugin && autopilotPlugin->setupComplete();
+    inputs.setupComplete = _vehicle->autopilotSetupComplete();
 
     return inputs;
+}
+
+VehicleReadiness::ActionFlightModes VehicleReadiness::_actionFlightModes(GuidedAction action) const
+{
+    return _vehicle->firmwareFeatures().guidedActionFlightModes(*_vehicle, action);
 }
 
 VehicleReadiness::ActionModeGroups VehicleReadiness::_actionModeGroups(GuidedAction action) const
@@ -179,7 +178,7 @@ int VehicleReadiness::_modeGroup(const QString& flightMode) const
 
     uint8_t baseMode = 0;
     uint32_t customMode = 0;
-    if (!_vehicle->firmwarePlugin()->setFlightMode(flightMode, &baseMode, &customMode)) {
+    if (!_vehicle->firmwareFeatures().setFlightMode(flightMode, &baseMode, &customMode)) {
         return -1;
     }
     return _vehicle->healthAndArmingCheckModeGroup(customMode);

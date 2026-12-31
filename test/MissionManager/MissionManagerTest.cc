@@ -8,6 +8,7 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fixtures/VehicleTime.h"
+#include "MAVLinkLib.h"
 #include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiSignalSpy.h"
@@ -167,6 +168,44 @@ void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode
     }
 }
 
+void MissionManagerTest::_currentMissionItem_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("firmware");
+    QTest::addColumn<int>("firstWaypoint");
+
+    QTest::newRow("px4") << MAV_AUTOPILOT_PX4 << 0;
+    if (apmFirmwareSupported()) {
+        QTest::newRow("ardupilot") << MAV_AUTOPILOT_ARDUPILOTMEGA << 1;
+    }
+}
+
+void MissionManagerTest::_currentMissionItem()
+{
+    QFETCH(MAV_AUTOPILOT, firmware);
+    QFETCH(int, firstWaypoint);
+
+    QVERIFY_NO_FAILURE(_initForFirmwareType(firmware));
+    QVERIFY_NO_FAILURE(_writeItems(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED, false));
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->coordinate().isValid(), TestTimeout::mediumMs());
+
+    const auto reportCurrent = [this](int index) {
+        mavlink_mission_current_t current{};
+        current.seq = static_cast<uint16_t>(index);
+        mavlink_message_t message{};
+        (void) mavlink_msg_mission_current_encode(_vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &message, &current);
+        _mockLink->respondWithMavlinkMessage(message);
+    };
+
+    // ArduPilot includes home in its mission. Both vehicles display the first waypoint as item one.
+    reportCurrent(firstWaypoint);
+    QTRY_COMPARE_WITH_TIMEOUT(_vehicle->missionItemIndex()->rawValue().toInt(), 1, TestTimeout::mediumMs());
+    const auto target = _missionManager->missionItems().at(firstWaypoint)->coordinate();
+    QCOMPARE_FUZZY(_vehicle->headingToNextWP()->rawValue().toDouble(), _vehicle->coordinate().azimuthTo(target), 0.01);
+
+    reportCurrent(_missionManager->missionItems().size());
+    QTRY_VERIFY_WITH_TIMEOUT(qIsNaN(_vehicle->headingToNextWP()->rawValue().toDouble()), TestTimeout::mediumMs());
+}
+
 void MissionManagerTest::_testWriteFailureHandlingWorker()
 {
     struct WriteTestCase_t
@@ -288,6 +327,48 @@ void MissionManagerTest::_testErrorAckFailureStrings()
         _writeItems(MockLinkMissionItemHandler::FailWriteRequest1ErrorAck, pCase->ackResult, true /* shouldFail */);
         _mockLink->resetMissionItemHandler();
     }
+}
+
+void MissionManagerTest::_testArduPilotGuidedGoto()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+    QVERIFY_NO_FAILURE(_initForFirmwareType(MAV_AUTOPILOT_ARDUPILOTMEGA));
+    // MockLink uses the last transfer's mission type when acknowledging the guided item.
+    QVERIFY_NO_FAILURE(_writeItems(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ERROR, false));
+
+    constexpr float relativeAltitude = 17.0f;
+    _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false, 0, 0, 0, 0, 0, 0, relativeAltitude);
+    QTRY_COMPARE_WITH_TIMEOUT(_vehicle->altitudeRelative()->rawValue().toFloat(), relativeAltitude, TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->coordinate().isValid(), TestTimeout::mediumMs());
+    QGeoCoordinate target = _vehicle->coordinate().atDistanceAndAzimuth(30, 90);
+    target.setAltitude(123);
+
+    // The first request also sends a guided waypoint while support for DO_REPOSITION is unknown.
+    QVERIFY(_vehicle->guidedModeGotoLocation(target));
+    QVERIFY(_vehicle->guidedMode());
+    QVERIFY(_missionManager->inProgress());
+    mavlink_message_t message{};
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_MISSION_ITEM, message), TestTimeout::mediumMs());
+    mavlink_mission_item_t item{};
+    mavlink_msg_mission_item_decode(&message, &item);
+    QCOMPARE(item.command, static_cast<uint16_t>(MAV_CMD_NAV_WAYPOINT));
+    QCOMPARE(item.current, 2);
+    QCOMPARE(item.frame, static_cast<uint8_t>(MAV_FRAME_GLOBAL_RELATIVE_ALT));
+    QCOMPARE(item.x, static_cast<float>(target.latitude()));
+    QCOMPARE(item.y, static_cast<float>(target.longitude()));
+    QCOMPARE(item.z, relativeAltitude);
+    _mockLink->sendUnexpectedMissionAck(MAV_MISSION_ACCEPTED);
+    QTRY_VERIFY_WITH_TIMEOUT(!_missionManager->inProgress(), TestTimeout::mediumMs());
+
+    // The command ACK confirms support, so subsequent requests skip the guided item.
+    QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_DO_REPOSITION), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(!_vehicle->isMavCommandPending(_vehicle->defaultComponentId(), MAV_CMD_DO_REPOSITION), TestTimeout::mediumMs());
+    QVERIFY(_vehicle->guidedModeGotoLocation(target));
+    QTRY_COMPARE_WITH_TIMEOUT(_mockLink->receivedMavCommandCount(MAV_CMD_DO_REPOSITION), 2, TestTimeout::mediumMs());
+    QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_ITEM), 1);
+    QVERIFY(!_missionManager->inProgress());
 }
 
 void MissionManagerTest::_testGuidedItemRejected()

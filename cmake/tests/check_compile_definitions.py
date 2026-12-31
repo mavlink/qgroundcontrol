@@ -5,10 +5,29 @@ import re
 import sys
 from pathlib import Path
 
-database, application, *groups = sys.argv[1:]
+database, config, application, *groups = sys.argv[1:]
 tests = {"QGCUnitTests", *groups}
-consumers = tests | {application, "QGCCore", "QGCAppStartup", "QGCComms", "QGCCommsConsumer"}
-mocklink_targets = consumers | {"QGCComms_verify_interface_header_sets"}
+link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS", "QGCVehicle"}
+consumers = tests | {application, "QGCCore", "QGCAppStartup"} | link_libraries
+consumers.update(f"{target}Consumer" for target in link_libraries)
+private_link_libraries = {
+    "QGCComponentInformation",
+    "QGCVehicleCommands",
+    "QGCVehicleFTP",
+    "QGCVehicleParameters",
+}
+mocklink_targets = (
+    consumers
+    | private_link_libraries
+    | {f"{target}_verify_interface_header_sets" for target in link_libraries}
+)
+mocklink_resources = tuple(
+    f"{target}_resources_" for target in link_libraries | private_link_libraries | {"QGCCore"}
+)
+sources = (Path(__file__).parents[2] / "src").as_posix() + "/"
+qt_definitions = {"QT_DISABLE_DEPRECATED_UP_TO", "QT_ENABLE_STRICT_MODE_UP_TO"}
+if config == "Release":
+    qt_definitions.add("QT_MESSAGELOGCONTEXT")
 seen = set()
 
 for entry in json.loads(Path(database).read_text(encoding="utf-8")):
@@ -29,9 +48,7 @@ for entry in json.loads(Path(database).read_text(encoding="utf-8")):
     expected = set()
     if target in tests or "QGC_PORTABLE_TEST" in command:
         expected.add("QGC_UNITTEST_BUILD")
-    if target in mocklink_targets or target.startswith(
-        ("QGCCore_resources_", "QGCComms_resources_")
-    ):
+    if target in mocklink_targets or target.startswith(mocklink_resources):
         expected.add("QGC_ENABLE_MOCKLINK")
     if target == "QGCFFmpegVideo":
         expected.update(f"QGC_FFMPEG_LIB{lib}_MAJOR" for lib in ("AVCODEC", "AVFORMAT", "AVUTIL"))
@@ -42,6 +59,11 @@ for entry in json.loads(Path(database).read_text(encoding="utf-8")):
         expected.add("QGC_FFMPEG_VIDEO")
     if flags != expected:
         sys.exit(f"{target} ({entry['file']}) has {sorted(flags)}, expected {sorted(expected)}")
+    # Only project targets have unity units.
+    if entry["file"].replace("\\", "/").startswith(sources) or "/Unity/" in output:
+        missing_qt = qt_definitions - set(re.findall(r"[-/]D(QT_[A-Z_]+)", command))
+        if missing_qt:
+            sys.exit(f"{target} ({entry['file']}) lacks {sorted(missing_qt)}")
 
 if missing := consumers - seen:
     sys.exit(f"No compile commands for {sorted(missing)}")

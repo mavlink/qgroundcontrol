@@ -40,9 +40,12 @@ class Include:
     header: str
 
 
-def folder(path: str) -> str:
-    """Return the top-level folder of a path relative to src/, "." for a file directly in it."""
-    return PurePosixPath(path).parts[0] if "/" in path else "."
+def folder(path: str, rank: dict[str, int]) -> str:
+    """Use the closest listed parent, keeping unknown top-level folders visible to the check."""
+    for parent in PurePosixPath(path).parents:
+        if len(parent.parts) <= 1 or str(parent) in rank:
+            return str(parent)
+    return "."
 
 
 def find_includes(src: Path) -> list[Include]:
@@ -91,7 +94,7 @@ def check(src: Path, folders: list[str], exceptions: dict[str, list[str]]) -> li
     problems = []
     unlisted = set()
     for include in find_includes(src):
-        source, target = folder(include.file), folder(include.header)
+        source, target = folder(include.file, rank), folder(include.header, rank)
         if missing := {source, target} - rank.keys():
             unlisted |= missing
         elif rank[target] > rank[source]:

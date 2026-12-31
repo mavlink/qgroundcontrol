@@ -15,6 +15,7 @@ public:
 
 private slots:
     void _testNavigateVehicleConfig();
+    void _testActuatorImageFollowsTheme();
     void _testDisconnectWithPIDTuningOpen();
     void _testSidebarDividers();
     void _testSearchMatchesComponentKeywords();

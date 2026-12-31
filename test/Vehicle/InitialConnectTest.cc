@@ -8,6 +8,7 @@
 #include "Fixtures/VehicleTime.h"
 #include "GeoFenceManager.h"
 #include "MavlinkSettings.h"
+#include "MissionManager.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
 #include "MockLinkFTP.h"
@@ -21,6 +22,53 @@
 #include "Vehicle.h"
 
 namespace {
+
+class InitialPlanEvents : public QObject
+{
+public:
+    InitialPlanEvents()
+    {
+        // Subscribe before initial connect can finish and the vehicle becomes active.
+        connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, [this](Vehicle* vehicle) {
+            QVERIFY(vehicle);
+            connect(vehicle->missionManager(), &MissionManager::newMissionItemsAvailable, this, [this]() { _events << "mission"; });
+            connect(vehicle->geoFenceManager(), &GeoFenceManager::loadComplete, this, [this]() { _events << "fence"; });
+            connect(vehicle->rallyPointManager(), &RallyPointManager::loadComplete, this, [this]() { _events << "rally"; });
+            connect(vehicle, &Vehicle::initialPlanRequestCompleteChanged, this, [this, vehicle](bool complete) {
+                QVERIFY(complete);
+                QVERIFY(vehicle->initialPlanRequestComplete());
+                _events << "planReady";
+            });
+            connect(vehicle, &Vehicle::initialConnectComplete, this, [this]() { _events << "connected"; });
+        });
+    }
+
+    void verify(QStringList expectedLoads) const
+    {
+        expectedLoads << "planReady" << "connected";
+        QCOMPARE(_events.join(u','), expectedLoads.join(u','));
+    }
+
+private:
+    QStringList _events;
+};
+
+void verifyManualRallyLoad(Vehicle& vehicle)
+{
+    auto* const manager = vehicle.rallyPointManager();
+    QVERIFY(manager);
+    const bool alreadyComplete = vehicle.initialPlanRequestComplete();
+    QSignalSpy planCompleteSpy(&vehicle, &Vehicle::initialPlanRequestCompleteChanged);
+    QSignalSpy rallyLoadCompleteSpy(manager, &RallyPointManager::loadComplete);
+
+    manager->loadFromVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(!rallyLoadCompleteSpy.isEmpty(), TestTimeout::longMs());
+    QVERIFY(vehicle.initialPlanRequestComplete());
+    QCOMPARE(planCompleteSpy.count(), alreadyComplete ? 0 : 1);
+    if (!alreadyComplete) {
+        QVERIFY(planCompleteSpy.first().first().toBool());
+    }
+}
 
 void expirePlanRequests(ManualScheduler& clock, MockLink& link, const QList<MAV_MISSION_TYPE>& blockedPlans)
 {
@@ -107,9 +155,14 @@ void InitialConnectTest::_boardVendorProductId()
     const uint16_t mockVendor = 1234;
     const uint16_t mockProduct = 5678;
     mockConfig->setBoardVendorProduct(mockVendor, mockProduct);
+    const QVersionNumber version(1, 17, 3);
+    mockConfig->setFirmwareVersion(version);
     QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
     QCOMPARE(_vehicle->firmwareBoardVendorId(), mockVendor);
     QCOMPARE(_vehicle->firmwareBoardProductId(), mockProduct);
+    QCOMPARE(QVersionNumber(_vehicle->firmwareMajorVersion(), _vehicle->firmwareMinorVersion(), _vehicle->firmwarePatchVersion()), version);
+    QCOMPARE(_vehicle->firmwareVersionType(), FIRMWARE_VERSION_TYPE_OFFICIAL);
+    QCOMPARE(_vehicle->gitHash(), QStringLiteral("0000000000000000"));
 }
 
 void InitialConnectTest::_unsupportedFirmwareWarnsAndConnects_data()
@@ -168,23 +221,12 @@ void InitialConnectTest::_progressTracking()
     QVERIFY2(maxProgress >= 0.8f, qPrintable(QStringLiteral("Peak progress too low: %1").arg(maxProgress)));
 }
 
-void InitialConnectTest::_highLatencySkipsPlanRequests()
-{
-    // High-latency links cannot fetch component metadata.
-    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
-    auto* mockConfig = px4Configuration(QStringLiteral("HighLatencyMock"));
-    mockConfig->setHighLatency(true);
-
-    QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
-    QVERIFY(_vehicle->initialPlanRequestComplete());
-    QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_REQUEST_LIST), 0);
-}
-
 void InitialConnectTest::_genericAutopilotVersionFailureSkipsUnsupportedPlanTypes()
 {
     // AUTOPILOT_VERSION failure exhausts request-message retries; generic firmware has no metadata source.
     ignoreLogMessage("Utilities.StateMachine.RetryableRequestMessageState", QtWarningMsg, QRegularExpression("Max retries exhausted"));
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
+    InitialPlanEvents plans;
     QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_GENERIC, MockConfiguration::FailInitialConnectRequestMessageAutopilotVersionFailure));
 
     QVERIFY(_vehicle);
@@ -195,13 +237,15 @@ void InitialConnectTest::_genericAutopilotVersionFailureSkipsUnsupportedPlanType
     QVERIFY((capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_FENCE) == 0);
     QVERIFY((capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_RALLY) == 0);
 
-    auto* geoFenceManager = _vehicle->findChild<GeoFenceManager*>();
-    auto* rallyPointManager = _vehicle->findChild<RallyPointManager*>();
+    auto* geoFenceManager = _vehicle->geoFenceManager();
+    auto* rallyPointManager = _vehicle->rallyPointManager();
     QVERIFY(geoFenceManager);
     QVERIFY(rallyPointManager);
     QVERIFY(!geoFenceManager->supported());
     QVERIFY(!rallyPointManager->supported());
-    QVERIFY(_vehicle->initialPlanRequestComplete());
+    QCOMPARE(_mockLink->receivedMissionRequestListCount(MAV_MISSION_TYPE_FENCE), 0);
+    QCOMPARE(_mockLink->receivedMissionRequestListCount(MAV_MISSION_TYPE_RALLY), 0);
+    plans.verify({"mission"});
 }
 
 void InitialConnectTest::_multipleReconnects()
@@ -232,22 +276,24 @@ void InitialConnectTest::_rallyFailurePathDoesNotLeakCompletionHandler()
         }
         return link;
     };
+    InitialPlanEvents plans;
     QVERIFY_NO_FAILURE(_connectMockLink(start, WaitFor::Vehicle));
-    auto* rallyPointManager = _vehicle->rallyPointManager();
-    QVERIFY(rallyPointManager);
     QVERIFY_NO_FAILURE(expirePlanRequests(clock, *_mockLink, blockedPlans));
     QVERIFY(waitForInitialConnect());
-    QVERIFY(_vehicle->initialPlanRequestComplete());
-
-    _mockLink->setBlockedPlanLists({});
+    QVERIFY_NO_FAILURE(plans.verify({"mission", "fence", "rally"}));
 
     // A leaked initial-connect completion handler would re-fire on this manual reload.
-    QSignalSpy planCompleteSpy{_vehicle, &Vehicle::initialPlanRequestCompleteChanged};
-    QSignalSpy rallyLoadCompleteSpy{rallyPointManager, &RallyPointManager::loadComplete};
+    _mockLink->setBlockedPlanLists({});
+    verifyManualRallyLoad(*_vehicle);
+}
 
-    rallyPointManager->loadFromVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!rallyLoadCompleteSpy.isEmpty(), TestTimeout::longMs());
-    QCOMPARE(planCompleteSpy.count(), 0);
+void InitialConnectTest::_manualRallyLoadCompletesPlanOnceWithoutInitialConnect()
+{
+    QVERIFY_NO_FAILURE(_connectMockLinkNoInitialConnectSequence());
+    QVERIFY(_vehicle);
+    QVERIFY(!_vehicle->initialPlanRequestComplete());
+    QVERIFY_NO_FAILURE(verifyManualRallyLoad(*_vehicle));
+    verifyManualRallyLoad(*_vehicle);
 }
 
 void InitialConnectTest::_subsystemFailureFallsThrough_data()
@@ -403,6 +449,7 @@ void InitialConnectTest::_stateRunMatrix()
     mockConfig->setHighLatency(skipForLinkType);
     mockConfig->setStartArmed(armed);
 
+    InitialPlanEvents plans;
     QVERIFY_NO_FAILURE(_connectMockLink([mockConfig] { return MockLink::startMockLink(mockConfig); }));
 
     const int autopilotVersionReqCount = _mockLink->receivedRequestMessageCount(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_AUTOPILOT_VERSION);
@@ -431,19 +478,14 @@ void InitialConnectTest::_stateRunMatrix()
         QVERIFY(_vehicle->parameterManager()->parametersReady());
     }
 
-    // Mission/GeoFence/Rally are skipped for high-latency/log-replay or when armed.
-    // Check each plan type individually via per-mission-type request list counts.
-    const int missionReqCount = _mockLink->receivedMissionRequestListCount(MAV_MISSION_TYPE_MISSION);
-    const int fenceReqCount = _mockLink->receivedMissionRequestListCount(MAV_MISSION_TYPE_FENCE);
-    const int rallyReqCount = _mockLink->receivedMissionRequestListCount(MAV_MISSION_TYPE_RALLY);
-    if (!expectPlanRequestListTraffic) {
-        QCOMPARE(missionReqCount, 0);
-        QCOMPARE(fenceReqCount, 0);
-        QCOMPARE(rallyReqCount, 0);
+    if (expectPlanRequestListTraffic) {
+        for (const auto type : {MAV_MISSION_TYPE_MISSION, MAV_MISSION_TYPE_FENCE, MAV_MISSION_TYPE_RALLY}) {
+            QVERIFY(_mockLink->receivedMissionRequestListCount(type) > 0);
+        }
+        plans.verify({"mission", "fence", "rally"});
     } else {
-        QVERIFY2(missionReqCount > 0, "Expected MISSION_REQUEST_LIST for missions");
-        QVERIFY2(fenceReqCount > 0, "Expected MISSION_REQUEST_LIST for geofence");
-        QVERIFY2(rallyReqCount > 0, "Expected MISSION_REQUEST_LIST for rally points");
+        QCOMPARE(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_MISSION_REQUEST_LIST), 0);
+        plans.verify({});
     }
 }
 

@@ -5,8 +5,6 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QSettings>
 
-#include "ADSBVehicleManager.h"
-#include "APM.h"
 #include "Actuators.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
@@ -21,13 +19,9 @@
 #include "FirmwarePluginManager.h"
 #include "FlyViewSettings.h"
 #include "GPSManager.h"
-#include "GeoFenceManager.h"
-#include "GimbalController.h"
 #include "HomePositionCoordinator.h"
 #include "ImageProtocolManager.h"
 #include "InitialConnectStateMachine.h"
-#include "Joystick.h"
-#include "JoystickManager.h"
 #include "LinkManager.h"
 #include "MAVLinkEventManager.h"
 #include "MAVLinkLogManager.h"
@@ -36,22 +30,18 @@
 #include "MavCommandQueue.h"
 #include "MavlinkSettings.h"
 #include "MessageIntervalManager.h"
-#include "MissionCommandTree.h"
-#include "MissionManager.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
-#include "PlanMasterController.h"
 #include "PositionManager.h"
-#include "QGCCameraManager.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapCircle.h"
 #include "QGCMath.h"
+#include "QGCOptions.h"
 #include "QGCQGeoCoordinate.h"
 #include "QGCSensors.h"
 #include "QmlObjectListModel.h"
 #include "RadioStatusFactGroup.h"
-#include "RallyPointManager.h"
 #include "RemoteIDManager.h"
 #include "RequestMessageCoordinator.h"
 #include "SettingsManager.h"
@@ -75,6 +65,7 @@
 #include "VehicleObjectAvoidance.h"
 #include "VehicleRPMFactGroup.h"
 #include "VehicleReadiness.h"
+#include "VehicleServices.h"
 #include "VehicleSetpointFactGroup.h"
 #include "VehicleSigningController.h"
 #include "VehicleSupports.h"
@@ -94,6 +85,17 @@ QGC_LOGGING_CATEGORY(VehicleLog, "Vehicle.Vehicle")
 #define REQUEST_OPERATOR_CONTROL_ALLOW_TAKEOVER_TIMEOUT_MSECS 10000
 
 const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
+
+namespace {
+
+VehicleServices vehicleServices;
+
+}  // namespace
+
+void Vehicle::setApplicationServices(const VehicleServices& services)
+{
+    vehicleServices = services;
+}
 
 // Standard connected vehicle
 Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent)
@@ -129,7 +131,9 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
     _commonInit(link);
 
     _autopilotPlugin = _firmwarePlugin->autopilotPlugin(this);
-    _autopilotPlugin->setParent(this);
+    if (_autopilotPlugin) {
+        _autopilotPlugin->setParent(this);
+    }
 
     // Readiness tracks autopilot setup, so it is created after the autopilot plugin
     _readiness = _firmwarePlugin->createVehicleReadiness(this);
@@ -227,30 +231,32 @@ void Vehicle::_commonInit(LinkInterface* link)
     PositionManager* const positionManager = GPSManager::instance()->positionManager();
     connect(positionManager, &PositionManager::gcsPositionChanged, this, &Vehicle::_updateDistanceHeadingGCS);
 
-    _missionManager = new MissionManager(this);
-    connect(_missionManager, &MissionManager::error, this, &Vehicle::_missionManagerError);
-    connect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_firstMissionLoadComplete);
-    connect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_clearCameraTriggerPoints);
-    connect(_missionManager, &MissionManager::sendComplete, this, &Vehicle::_clearCameraTriggerPoints);
-    connect(_missionManager, &MissionManager::currentIndexChanged, this, &Vehicle::_updateHeadingToNextWP);
-    connect(_missionManager, &MissionManager::currentIndexChanged, this, &Vehicle::_updateMissionItemIndex);
-
-    connect(_missionManager, &MissionManager::sendComplete, _trajectoryPoints, &TrajectoryPoints::clear);
-    connect(_missionManager, &MissionManager::newMissionItemsAvailable, _trajectoryPoints, &TrajectoryPoints::clear);
-
     _standardModes = new StandardModes(this, this);
-    _componentInformationManager = new ComponentInformationManager(this, this);
-    _initialConnectStateMachine = new InitialConnectStateMachine(this, this);
-    _ftpManager = new FTPManager(this);
+    connect(_standardModes, &StandardModes::modesUpdated, this, [this]() {
+        _firmwarePlugin->updateAvailableFlightModes(_standardModes->modeList());
+        emit flightModesChanged();
+        // A heartbeat may have arrived before the mode names were available.
+        emit flightModeChanged(flightMode());
+    });
 
     // Command send/ack queue and request-message coordinator must exist before any
     // manager that may call Vehicle::sendMavCommand / requestMessage during construction
     // (e.g. VehicleLinkManager::_addLink() → _updatePrimaryLink → sendMavCommand).
-    _mavCmdQueue = new MavCommandQueue(this);
+    _mavCmdQueue = new MavCommandQueue(*this, this);
     connect(_mavCmdQueue, &MavCommandQueue::commandResult, this, &Vehicle::mavCommandResult);
     _reqMsgCoord = new RequestMessageCoordinator(this, _mavCmdQueue);
     _messageIntervalManager = new MessageIntervalManager(this, _mavCmdQueue, _reqMsgCoord);
     connect(_messageIntervalManager, &MessageIntervalManager::mavlinkMsgIntervalsChanged, this, &Vehicle::mavlinkMsgIntervalsChanged);
+
+    _ftpManager = new FTPManager(
+        *this,
+        [this]() {
+            // Packets can carry a signature while the link switches signing on or off.
+            return _signingController && _signingController->signingStatus().state != SigningStatus::State::Off;
+        },
+        this);
+    _componentInformationManager = new ComponentInformationManager(this, this);
+    _vehicleSupports = new VehicleSupports(this);
     auto* const terrain = new TerrainQueryCoordinator(this);
     _homePositionCoordinator = new HomePositionCoordinator(*this, *terrain, link ? positionManager : nullptr);
     connect(this, &Vehicle::coordinateChanged, terrain, &TerrainQueryCoordinator::updateAltAboveTerrain);
@@ -260,29 +266,22 @@ void Vehicle::_commonInit(LinkInterface* link)
         _vehicleLinkManager->_addLink(link);
     }
 
-    connect(_standardModes, &StandardModes::modesUpdated, this, &Vehicle::flightModesChanged);
-    // Re-emit flightModeChanged after available modes mapping updates so UI refreshes
-    // the human-readable mode name even if HEARTBEAT arrived earlier.
-    connect(_standardModes, &StandardModes::modesUpdated, this, [this]() { emit flightModeChanged(flightMode()); });
-
-    _parameterManager = new ParameterManager(this);
+    _parameterManager = new ParameterManager(*this);
     connect(_parameterManager, &ParameterManager::parametersReadyChanged, this, &Vehicle::_parametersReady);
     connect(_parameterManager, &ParameterManager::parametersReadyChanged, this, [this](bool) { emit hasGripperChanged(); });
+
+    // Fence support depends on the vehicle's parameters.
+    InitialConnectStateMachine::PlanRequests plans;
+    if (vehicleServices.bindPlans) {
+        plans = vehicleServices.bindPlans(*this, link && link->startsInitialConnect());
+    }
+    _initialConnectStateMachine = new InitialConnectStateMachine(this, std::move(plans), this);
     connect(_initialConnectStateMachine, &InitialConnectStateMachine::progressUpdate, this, &Vehicle::_gotProgressUpdate);
     connect(_parameterManager, &ParameterManager::loadProgressChanged, this, &Vehicle::_gotProgressUpdate);
 
     _objectAvoidance = new VehicleObjectAvoidance(this, this);
 
     _autotune = _firmwarePlugin->createAutotune(this);
-
-    // GeoFenceManager needs to access ParameterManager so make sure to create after
-    _geoFenceManager = new GeoFenceManager(this);
-    connect(_geoFenceManager, &GeoFenceManager::error, this, &Vehicle::_geoFenceManagerError);
-    connect(_geoFenceManager, &GeoFenceManager::loadComplete, this, &Vehicle::_firstGeoFenceLoadComplete);
-
-    _rallyPointManager = new RallyPointManager(this);
-    connect(_rallyPointManager, &RallyPointManager::error, this, &Vehicle::_rallyPointManagerError);
-    connect(_rallyPointManager, &RallyPointManager::loadComplete, this, &Vehicle::_firstRallyPointLoadComplete);
 
     // Remote ID manager might want to acces parameters so make sure to create it after
     _remoteIDManager = new RemoteIDManager(this);
@@ -357,8 +356,9 @@ void Vehicle::_commonInit(LinkInterface* link)
         SettingsManager::instance()->videoSettings()->lowLatencyMode()->setRawValue(true);
     }
 
-    _gimbalController = new GimbalController(this);
-    _vehicleSupports = new VehicleSupports(this);
+    if (vehicleServices.createGimbalController) {
+        _gimbalController = vehicleServices.createGimbalController(this);
+    }
 
     _createCameraManager();
 }
@@ -378,9 +378,6 @@ Vehicle::~Vehicle()
     _sendMultipleTimer.disconnect();
     _prearmErrorTimer.stop();
     _prearmErrorTimer.disconnect();
-
-    delete _missionManager;
-    _missionManager = nullptr;
 
     delete _autopilotPlugin;
     _autopilotPlugin = nullptr;
@@ -478,32 +475,6 @@ void Vehicle::closeVehicle()
     _vehicleLinkManager->closeVehicle();
 }
 
-void Vehicle::_deleteCameraManager()
-{
-    if (_cameraManager) {
-        // Disconnect all signals to prevent any callbacks during or after deletion
-        _cameraManager->disconnect();
-        delete _cameraManager;
-        _cameraManager = nullptr;
-    }
-}
-
-void Vehicle::_deleteGimbalController()
-{
-    if (_gimbalController) {
-        // Disconnect all signals to prevent any callbacks during or after deletion
-        _gimbalController->disconnect();
-        // The gimbal controller registers itself as the callback context for its GIMBAL_MANAGER_INFORMATION
-        // requestMessage calls. Cancel any still-outstanding request so the coordinator never calls back
-        // into the freed controller.
-        if (_reqMsgCoord) {
-            _reqMsgCoord->cancelRequests(_gimbalController);
-        }
-        delete _gimbalController;
-        _gimbalController = nullptr;
-    }
-}
-
 void Vehicle::_stopCommandProcessing()
 {
     qCDebug(VehicleLog) << "_stopCommandProcessing - stopping timers and clearing pending commands";
@@ -564,6 +535,16 @@ void Vehicle::resetCounters()
     _messagesLost = 0;
     _messageSeq = 0;
     _heardFrom = false;
+}
+
+void Vehicle::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
+{
+    // Other components can supply telemetry, but only the flight controller supplies attitude.
+    if ((message.msgid == MAVLINK_MSG_ID_ATTITUDE || message.msgid == MAVLINK_MSG_ID_ATTITUDE_QUATERNION) &&
+        (!vehicle || message.sysid != vehicle->id() || message.compid != vehicle->compId())) {
+        return;
+    }
+    VehicleFactGroup::handleMessage(vehicle, message);
 }
 
 void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t message)
@@ -634,8 +615,8 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
     _reqMsgCoord->handleReceivedMessage(message);
 
     // Handle creation of dynamic fact group lists
-    _batteryFactGroupListModel->handleMessageForFactGroupCreation(this, message);
-    _escStatusFactGroupListModel->handleMessageForFactGroupCreation(this, message);
+    _batteryFactGroupListModel->handleMessageForFactGroupCreation(*this, message);
+    _escStatusFactGroupListModel->handleMessageForFactGroupCreation(*this, message);
 
     // Let the fact groups take a whack at the mavlink traffic
     for (FactGroup* factGroup : factGroups()) {
@@ -698,7 +679,9 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
         _handleCameraImageCaptured(message);
         break;
     case MAVLINK_MSG_ID_ADSB_VEHICLE:
-        ADSBVehicleManager::instance()->mavlinkMessageReceived(message);
+        if (vehicleServices.receiveADSB) {
+            vehicleServices.receiveADSB(message);
+        }
         break;
     case MAVLINK_MSG_ID_HIGH_LATENCY:
         _handleHighLatency(message);
@@ -1028,7 +1011,37 @@ void Vehicle::_handleHighLatency2(mavlink_message_t& message)
     }
 }
 
-void Vehicle::_setCapabilities(uint64_t capabilityBits)
+void Vehicle::_handleAutopilotVersion(const mavlink_message_t& message)
+{
+    mavlink_autopilot_version_t version{};
+    mavlink_msg_autopilot_version_decode(&message, &version);
+
+    _uid = version.uid;
+    _firmwareBoardVendorId = version.vendor_id;
+    _firmwareBoardProductId = version.product_id;
+    emit vehicleUIDChanged();
+
+    const uint32_t firmware = version.flight_sw_version;
+    if (firmware != 0) {
+        setFirmwareVersion((firmware >> 24) & 0xff, (firmware >> 16) & 0xff, (firmware >> 8) & 0xff, static_cast<FIRMWARE_VERSION_TYPE>(firmware & 0xff));
+    }
+
+    const auto revision = _firmwarePlugin->decodeFlightCustomVersion(version.flight_custom_version);
+    const QVersionNumber& custom = revision.customVersion;
+    if (!custom.isNull()) {
+        setFirmwareCustomVersion(custom.majorVersion(), custom.minorVersion(), custom.microVersion());
+    }
+    _gitHash = revision.gitHash;
+
+    if (QGCCorePlugin::instance()->options()->checkFirmwareVersion() && !_checkLatestStableFWDone) {
+        _checkLatestStableFWDone = true;
+        _firmwarePlugin->checkIfIsLatestStable(this);
+    }
+    emit gitHashChanged(_gitHash);
+    _finishAutopilotVersionRequest(version.capabilities);
+}
+
+void Vehicle::_finishAutopilotVersionRequest(uint64_t capabilityBits)
 {
     _capabilityBits = capabilityBits;
     _capabilityBitsKnown = true;
@@ -1044,6 +1057,8 @@ void Vehicle::_setCapabilities(uint64_t capabilityBits)
     qCDebug(VehicleLog) << QString("Vehicle %1 GeoFence").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_FENCE ? supports : doesNotSupport);
     qCDebug(VehicleLog) << QString("Vehicle %1 RallyPoints").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_RALLY ? supports : doesNotSupport);
     qCDebug(VehicleLog) << QString("Vehicle %1 Terrain").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_TERRAIN ? supports : doesNotSupport);
+
+    _firmwarePlugin->checkMinimumSupportedVersion(this);
 }
 
 QString Vehicle::vehicleUIDStr()
@@ -1664,23 +1679,6 @@ void Vehicle::_gotProgressUpdate(float progressValue)
     emit loadProgressChanged(progressValue);
 }
 
-void Vehicle::_firstMissionLoadComplete()
-{
-    disconnect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_firstMissionLoadComplete);
-}
-
-void Vehicle::_firstGeoFenceLoadComplete()
-{
-    disconnect(_geoFenceManager, &GeoFenceManager::loadComplete, this, &Vehicle::_firstGeoFenceLoadComplete);
-}
-
-void Vehicle::_firstRallyPointLoadComplete()
-{
-    disconnect(_rallyPointManager, &RallyPointManager::loadComplete, this, &Vehicle::_firstRallyPointLoadComplete);
-    _initialPlanRequestComplete = true;
-    emit initialPlanRequestCompleteChanged(true);
-}
-
 void Vehicle::_parametersReady(bool parametersReady)
 {
     qCDebug(VehicleLog) << "_parametersReady" << parametersReady;
@@ -1723,13 +1721,12 @@ void Vehicle::_sendQGCTimeToVehicle()
 
 void Vehicle::virtualTabletJoystickValue(double roll, double pitch, double yaw, double thrust)
 {
-    // The following if statement prevents the virtualTabletJoystick from sending values if the standard joystick is enabled
-    bool isActiveVehicle = (MultiVehicleManager::instance()->activeVehicle() == this);
-    bool joystickEnabled = isActiveVehicle && JoystickManager::instance()->activeJoystickEnabledForActiveVehicle();
-    if (!joystickEnabled) {
-        sendJoystickDataThreadSafe(static_cast<float>(roll), static_cast<float>(pitch), static_cast<float>(yaw), static_cast<float>(thrust), 0, 0,  // buttons
-                                   NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN);                                                                         // extension values
+    const bool isActiveVehicle = MultiVehicleManager::instance()->activeVehicle() == this;
+    if (isActiveVehicle && vehicleServices.activeJoystickEnabled && vehicleServices.activeJoystickEnabled()) {
+        return;
     }
+    sendJoystickDataThreadSafe(static_cast<float>(roll), static_cast<float>(pitch), static_cast<float>(yaw), static_cast<float>(thrust), 0, 0,  // buttons
+                               NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN);                                                                         // extension values
 }
 
 void Vehicle::_say(const QString& text)
@@ -1995,8 +1992,8 @@ bool Vehicle::guidedModeROI(const QGeoCoordinate& centerCoord, double relativeAl
         relativeAltitudeMeters = 0;
     }
 
-    if (_cameraManager) {
-        _cameraManager->stopTracking();
+    if (_cameraManager && vehicleServices.stopCameraTracking) {
+        vehicleServices.stopCameraTracking(_cameraManager);
     }
     if (!_firmwarePlugin->guidedModeROI(this, centerCoord, relativeAltitudeMeters)) {
         return false;
@@ -2135,6 +2132,11 @@ void Vehicle::setCurrentMissionSequence(int seq)
         static_cast<uint16_t>(seq));
 }
 
+SharedLinkInterfacePtr Vehicle::primaryLink() const
+{
+    return _vehicleLinkManager ? _vehicleLinkManager->primaryLink().lock() : nullptr;
+}
+
 void Vehicle::sendMavCommand(int compId, MAV_CMD command, bool showError, float param1, float param2, float param3, float param4, float param5, float param6, float param7)
 {
     _mavCmdQueue->sendCommand(compId, command, showError, param1, param2, param3, param4, param5, param6, param7);
@@ -2207,7 +2209,7 @@ void Vehicle::_handleCommandAck(mavlink_message_t& message)
     mavlink_command_ack_t ack;
     mavlink_msg_command_ack_decode(&message, &ack);
 
-    QString rawCommandName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(ack.command));
+    const QString rawCommandName = MAVLinkMessageInfo::commandLabels(ack.command).raw;
     QString logMsg = QStringLiteral("_handleCommandAck command(%1) result(%2)").arg(rawCommandName).arg(QGCMAVLink::mavResultToString(static_cast<MAV_RESULT>(ack.result)));
 
     // For REQUEST_MESSAGE commands, also log which message was requested.
@@ -2334,8 +2336,8 @@ void Vehicle::_rebootToRomBootloaderResultHandler(void* resultHandlerData, int c
         Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
         handlerInfo.resultHandler = _rebootToRomBootloaderFinalResultHandler;
         handlerInfo.resultHandlerData = vehicle;
-        vehicle->sendMavCommandWithHandler(&handlerInfo, vehicle->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, kApmLegacyRomBootloaderParam1,
-                                           kApmLegacyRomBootloaderParam2, kApmLegacyRomBootloaderParam3, kApmLegacyRomBootloaderParam4);
+        vehicle->sendMavCommandWithHandler(&handlerInfo, vehicle->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, QGCMAVLink::kApmLegacyRomBootloaderParam1,
+                                           QGCMAVLink::kApmLegacyRomBootloaderParam2, QGCMAVLink::kApmLegacyRomBootloaderParam3, QGCMAVLink::kApmLegacyRomBootloaderParam4);
         return;
     }
 
@@ -2618,6 +2620,50 @@ void Vehicle::setFirmwarePluginInstanceData(FirmwarePluginInstanceData* firmware
     _firmwarePluginInstanceData = firmwarePluginInstanceData;
 }
 
+bool Vehicle::autopilotSetupComplete() const
+{
+    return _autopilotPlugin && _autopilotPlugin->setupComplete();
+}
+
+void Vehicle::connectReadinessToSetup(VehicleReadiness* readiness) const
+{
+    if (_autopilotPlugin) {
+        connect(_autopilotPlugin, &AutoPilotPlugin::setupCompleteChanged, readiness, &VehicleReadiness::update);
+    }
+}
+
+const FirmwareFeatures& Vehicle::firmwareFeatures() const
+{
+    return *_firmwarePlugin;
+}
+
+bool Vehicle::expectsComponentMetadata() const
+{
+    return !_firmwarePlugin || _firmwarePlugin->expectsComponentMetadata();
+}
+
+ParameterMetaData* Vehicle::loadParameterMetaData() const
+{
+    return _firmwarePlugin ? _firmwarePlugin->loadParameterMetaData(this) : nullptr;
+}
+
+QString Vehicle::remapParamName(const QString& paramName) const
+{
+    return _firmwarePlugin->remapParamName(paramName, firmwareMajorVersion(), firmwareMinorVersion());
+}
+
+QString Vehicle::offlineEditingParamFile()
+{
+    return _firmwarePlugin->offlineEditingParamFile(this);
+}
+
+void Vehicle::parametersReadyPreChecks()
+{
+    if (_autopilotPlugin) {
+        _autopilotPlugin->parametersReadyPreChecks();
+    }
+}
+
 QString Vehicle::missionFlightMode() const
 {
     return _firmwarePlugin->missionFlightMode();
@@ -2731,29 +2777,16 @@ void Vehicle::_updateDistanceHeadingHome()
     }
 }
 
-void Vehicle::_updateHeadingToNextWP()
+void Vehicle::_updateMissionItem(int index, const QGeoCoordinate& waypoint)
 {
-    const int currentIndex = _missionManager->currentIndex();
-    QList<MissionItem*> llist = _missionManager->missionItems();
-
-    if (llist.size() > currentIndex && currentIndex != -1 && llist[currentIndex]->coordinate().longitude() != 0.0 &&
-        coordinate().distanceTo(llist[currentIndex]->coordinate()) > 5.0) {
-        _headingToNextWPFact.setRawValue(coordinate().azimuthTo(llist[currentIndex]->coordinate()));
+    if (waypoint.isValid() && waypoint.longitude() != 0.0 && coordinate().distanceTo(waypoint) > 5.0) {
+        _headingToNextWPFact.setRawValue(coordinate().azimuthTo(waypoint));
     } else {
         _headingToNextWPFact.setRawValue(qQNaN());
     }
-}
 
-void Vehicle::_updateMissionItemIndex()
-{
-    const int currentIndex = _missionManager->currentIndex();
-
-    unsigned offset = 0;
-    if (!_firmwarePlugin->sendHomePositionToVehicle()) {
-        offset = 1;
-    }
-
-    _missionItemIndexFact.setRawValue(currentIndex + offset);
+    const unsigned offset = _firmwarePlugin->sendHomePositionToVehicle() ? 0 : 1;
+    _missionItemIndexFact.setRawValue(index + offset);
 }
 
 void Vehicle::_updateDistanceHeadingGCS()
@@ -2775,13 +2808,18 @@ void Vehicle::_updateHobbsMeter()
 
 void Vehicle::forceInitialPlanRequestComplete()
 {
+    if (_initialPlanRequestComplete) {
+        return;
+    }
     _initialPlanRequestComplete = true;
     emit initialPlanRequestCompleteChanged(true);
 }
 
 void Vehicle::sendPlan(QString planFile)
 {
-    PlanMasterController::sendPlanToVehicle(this, planFile);
+    if (vehicleServices.sendPlan) {
+        vehicleServices.sendPlan(this, planFile);
+    }
 }
 
 QString Vehicle::hobbsMeter()
@@ -2863,7 +2901,7 @@ void Vehicle::setPIDTuningTelemetryMode(PIDTuningTelemetryMode mode)
 
 QString Vehicle::_formatMavCommand(MAV_CMD command, float param1)
 {
-    QString commandName = MissionCommandTree::instance()->rawName(command);
+    const QString commandName = MAVLinkMessageInfo::commandLabels(command).raw;
 
     if (command == MAV_CMD_REQUEST_MESSAGE && param1 > 0) {
         const mavlink_message_info_t* info = MAVLinkMessageInfo::byId(static_cast<uint32_t>(param1));
@@ -3392,10 +3430,7 @@ void Vehicle::flashBootloader()
 
 void Vehicle::motorInterlock(bool enable)
 {
-    if (apmFirmware()) {
-        sendMavCommand(defaultComponentId(), MAV_CMD_DO_AUX_FUNCTION, true, APM::AUX_FUNC::MOTOR_INTERLOCK,
-                       enable ? MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_HIGH : MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_LOW);
-    }
+    _firmwarePlugin->setMotorInterlock(this, enable);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -3564,6 +3599,16 @@ MAVLinkLogManager* Vehicle::mavlinkLogManager() const
 /*                             Camera Manager                                */
 /*===========================================================================*/
 
+QObject* Vehicle::_gimbalControllerObject() const
+{
+    return vehicleServices.gimbalControllerObject ? vehicleServices.gimbalControllerObject(_gimbalController) : nullptr;
+}
+
+QObject* Vehicle::_cameraManagerObject() const
+{
+    return vehicleServices.cameraManagerObject ? vehicleServices.cameraManagerObject(_cameraManager) : nullptr;
+}
+
 void Vehicle::_createCameraManager()
 {
     if (!_cameraManager && _firmwarePlugin) {
@@ -3574,11 +3619,11 @@ void Vehicle::_createCameraManager()
 
 const QVariantList& Vehicle::staticCameraList() const
 {
-    if (_cameraManager) {
-        return _cameraManager->cameraList();
+    if (_cameraManager && vehicleServices.cameraList) {
+        return vehicleServices.cameraList(_cameraManager);
     }
 
-    static QVariantList emptyCameraList;
+    static const QVariantList emptyCameraList;
     return emptyCameraList;
 }
 

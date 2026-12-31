@@ -25,6 +25,7 @@ private slots:
     void _closingSourceDisarmsAlerts();
     void _lossFollowsQueuedFrames();
     void _noVehicleOutputFollowsSelection();
+    void _activeLinkStatusAndShutdown();
     void _warnsWhenLinkIsTooSlow();
     void _tellsUserWhenVehiclesLoseCorrections();
     void _sourcesShareForwarder();

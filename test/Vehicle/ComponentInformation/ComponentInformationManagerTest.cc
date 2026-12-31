@@ -1,6 +1,7 @@
 #include "ComponentInformationManagerTest.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtStateMachine/QStateMachine>
 #include <QtTest/QSignalSpy>
@@ -127,6 +128,21 @@ void ComponentInformationManagerTest::_compInfoAccessorsReturnValidObjects()
     QVERIFY(callbackCalled);
     // Metadata population timing is exercised in dedicated request-flow tests.
     // This accessor test only verifies manager/object stability across requests.
+}
+
+void ComponentInformationManagerTest::_fallbackMetaDataBelongsToComponent()
+{
+    QPointer<FactMetaData> metadata;
+    {
+        // Without downloaded JSON, the parser initially belongs to the longer-lived firmware plugin.
+        CompInfoParam autopilot(MAV_COMP_ID_AUTOPILOT1, vehicle());
+        const QString name = QStringLiteral("ADSB_CALLSIGN_1");
+        metadata = autopilot.factMetaDataForName(name, FactMetaData::valueTypeInt32);
+        QVERIFY(metadata);
+        QCOMPARE(metadata->name(), name);
+        QCOMPARE(autopilot.factMetaDataForName(name, FactMetaData::valueTypeInt32), metadata.data());
+    }
+    QVERIFY(!metadata);
 }
 
 void ComponentInformationManagerTest::_replacementJsonReplacesResolvedMetaData()

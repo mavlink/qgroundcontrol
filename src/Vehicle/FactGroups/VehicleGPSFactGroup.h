@@ -4,7 +4,6 @@
 
 #include <QtCore/QPointer>
 #include <QtPositioning/QGeoPositionInfo>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FactGroup.h"
 #include "ScheduledTask.h"
@@ -16,8 +15,6 @@ class RuntimeScheduler;
 class VehicleGPSFactGroup : public FactGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     // Several enums have an Unknown value, so QML names them with their enum, such as AuthenticationState.Ok.
     Q_CLASSINFO("RegisterEnumClassesUnscoped", "false")
 

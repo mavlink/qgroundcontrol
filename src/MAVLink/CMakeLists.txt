@@ -17,11 +17,14 @@ target_sources(
     PUBLIC
         FILE_SET HEADERS
         FILES
+            BetaflightCustomMode.h
+            FirmwareFlightMode.h
             ImageProtocolManager.h
             MAVLinkFTP.h
             MAVLinkLib.h
             MAVLinkMessageInfo.h
             MAVLinkMessageType.h
+            px4_custom_mode.h
             QGCMAVLink.h
             QGCMAVLinkTypes.h
             StatusTextHandler.h
@@ -160,21 +163,6 @@ add_custom_target(
     COMMENT "Checking generated MAVLink instance fields"
 )
 add_dependencies(QGCCore mavlink_instance_fields)
-
-# Bundle the upstream component_metadata JSON schemas (referenced from the CPM dir, never
-# vendored) so ComponentInformation validates metadata against the pinned QGC_MAVLINK_GIT_TAG.
-set(MAVLINK_COMPONENT_METADATA_DIR "${mavlink_SOURCE_DIR}/component_metadata")
-set(MAVLINK_SCHEMA_FILES
-    "${MAVLINK_COMPONENT_METADATA_DIR}/parameter.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/general.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/actuators.schema.json"
-    "${MAVLINK_COMPONENT_METADATA_DIR}/peripherals.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/translation.schema.json"
-)
-qt_add_resources(
-    QGCCore mavlink_component_metadata_schemas
-    PREFIX "/json/component_metadata"
-    BASE "${MAVLINK_COMPONENT_METADATA_DIR}"
-    FILES
-        ${MAVLINK_SCHEMA_FILES}
-)
 
 # ----------------------------------------------------------------------------
 # LibEvents - MAVLink event handling

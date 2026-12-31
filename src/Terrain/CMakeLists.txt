@@ -3,15 +3,35 @@
 # Terrain heights from the QGC terrain tiles
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
-        TerrainDataMonitor.cc
-        TerrainDataMonitor.h
-        TerrainElevation.cc
-        TerrainElevation.h
-        TerrainRequest.h
-        TerrainTile.cc
-        TerrainTile.h
-        TerrainTileLoader.cc
-        TerrainTileLoader.h
+qt_add_library(
+    QGCTerrain STATIC
+    TerrainElevation.cc
+    TerrainTile.cc
+    TerrainTileLoader.cc
 )
+target_sources(
+    QGCTerrain
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            TerrainElevation.h
+            TerrainRequest.h
+            TerrainTile.h
+            TerrainTileLoader.h
+)
+target_link_libraries(
+    QGCTerrain
+    PUBLIC
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Positioning
+    PRIVATE
+        Qt6::Network
+        QGCGeoMath
+        QGCLoggingCategory
+        QGCMapTiles
+        QGCNetwork
+)
+target_link_libraries(QGCCore PUBLIC QGCTerrain)
+
+qgc_configure_local_targets()

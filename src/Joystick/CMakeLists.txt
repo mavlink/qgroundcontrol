@@ -7,6 +7,8 @@ qgc_add_module(
     SOURCES
         Joystick.cc
         Joystick.h
+        JoystickConfigController.cc
+        JoystickConfigController.h
         JoystickManager.cc
         JoystickManager.h
 )

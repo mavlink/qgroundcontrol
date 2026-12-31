@@ -12,6 +12,7 @@
 #include "GPSCorrectionSettings.h"
 #include "GPSManager.h"
 #include "GPSSettingsBindings.h"
+#include "GPSVehicleBindings.h"
 #include "LinkConfiguration.h"
 #include "LinkManager.h"
 #include "LogReplayLink.h"
@@ -33,6 +34,7 @@
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
+#include "VehicleRTCMOutputs.h"
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && !defined(QGC_NO_SERIAL_LINK)
 #define QGC_TEST_SLOW_SERIAL_LINK
@@ -141,6 +143,8 @@ void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
     QVERIFY(vehicle);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
     RTCMMAVLink sender;
+    QVERIFY(sender.outputs().isEmpty());
+    VehicleRTCMOutputs::bind(&sender);
     const auto destinations = sender.outputs();
     QCOMPARE(destinations.size(), 1);
 
@@ -173,6 +177,7 @@ void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
     auto* mock = qobject_cast<MockLink*>(link.get());
     QVERIFY(mock);
     RTCMMAVLink sender;
+    VehicleRTCMOutputs::bind(&sender);
     const auto previous = sender.outputs();
     QCOMPARE(previous.size(), 1);
 
@@ -343,6 +348,7 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QVERIFY(attempts.hosts.isEmpty());
 
     RTCMMAVLink sender;
+    VehicleRTCMOutputs::bind(&sender);
     const QByteArray payload(360, 'R');
     QVERIFY(sender.outputs().isEmpty());
     sender.submitToOutputs(payload, 0ms);
@@ -387,6 +393,7 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     settings->correctionSource()->setRawValue(GPSCorrectionSettings::HighestPriority);
     settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
     GPSCorrectionManager corrections;
+    GPSVehicleBindings::bindCorrections(&corrections);
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
 
@@ -483,6 +490,7 @@ void RTCMMAVLinkVehicleTest::_simulatedVehicleReachesRtk()
     QTRY_COMPARE_WITH_TIMEOUT(fix->rawValue().toInt(), GPS_FIX_TYPE_3D_FIX, TestTimeout::mediumMs());
 
     GPSCorrectionManager corrections;
+    GPSVehicleBindings::bindCorrections(&corrections);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
     QTimer base;
     uint32_t epoch = 0;
@@ -503,6 +511,7 @@ void RTCMMAVLinkVehicleTest::_radioReportsBuffer()
     const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
     QVERIFY(link);
     RTCMMAVLink sender;
+    VehicleRTCMOutputs::bind(&sender);
     const auto reported = [&] { return sender.outputs().value(0).load.radioFreeBuffer; };
     link->reportRadioStatus(10);
     QCOMPARE(reported(), std::optional(10));
@@ -579,6 +588,7 @@ void RTCMMAVLinkVehicleTest::_slowSerialLink()
     };
 
     GPSCorrectionManager corrections(nullptr, &scheduler);
+    GPSVehicleBindings::bindCorrections(&corrections);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
     const int stepsPerEpoch = static_cast<int>(1s / SlowRadio::STEP) / epochsPerSecond;
     for (int step = 0; step < STREAM_DURATION / SlowRadio::STEP; ++step) {

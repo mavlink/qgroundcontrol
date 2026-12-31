@@ -3,7 +3,6 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QStringList>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "RTKBaseSite.h"
 #include "SavedList.h"
@@ -12,8 +11,6 @@
 class BaseModeDefinition : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     enum class Mode
@@ -33,8 +30,6 @@ private:
 class RTKSettings : public SettingsGroup
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(QStringList baseSiteNames READ baseSiteNames NOTIFY baseSitesChanged FINAL)

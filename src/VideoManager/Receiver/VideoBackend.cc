@@ -50,6 +50,38 @@ VideoBackend& VideoBackend::instance()
     return backend;
 }
 
+void VideoBackend::pruneUnavailableDecoders(VideoSettings& settings)
+{
+    if (!capabilities().pipelineSettings) {
+        return;
+    }
+    static const QList<VideoDecoderOption> hardwareFamilies{
+        VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel,
+    };
+
+    const QList<VideoDecoderOption> available = availableDecoderFamilies();
+    Fact* const fact = settings.forceVideoDecoder();
+    FactMetaData* const metaData = fact->metaData();
+    bool pruned = false;
+    for (const auto family : hardwareFamilies) {
+        // removeEnumInfo() qWarns on an absent value, so skip families not in the enum; values are
+        // stored as QVariant(int), so match that representation.
+        const QVariant familyValue = static_cast<int>(family);
+        if (!available.contains(family) && metaData->enumValues().contains(familyValue)) {
+            metaData->removeEnumInfo(familyValue);
+            pruned = true;
+        }
+    }
+
+    if (pruned) {
+        // Backend init is async — refresh any live FactComboBox bound to this fact.
+        emit fact->enumsChanged();
+    }
+    if (!metaData->enumValues().contains(fact->rawValue())) {
+        fact->setRawValue(static_cast<int>(VideoDecoderOption::Default));
+    }
+}
+
 VideoReceiver* VideoBackend::createReceiver(QObject* parent)
 {
     const Fact* const chosen = SettingsManager::instance()->videoSettings()->videoBackend();

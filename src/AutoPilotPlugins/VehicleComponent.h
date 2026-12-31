@@ -7,7 +7,6 @@
 #include <QtCore/QStringList>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "AutoPilotPlugin.h"
 #include "VehicleSummaryItem.h"
@@ -23,8 +22,6 @@ class QQmlContext;
 class VehicleComponent : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(QString                                name                        READ name                        CONSTANT)

@@ -35,6 +35,17 @@ function(_qgc_check_build fault problem)
 endfunction()
 
 _qgc_check_build("" "")
+
+# qmltyperegistrar can rewrite identical output. Ninja must leave the compiler input untouched.
+set(_registration "library_qmltyperegistrations.cpp")
+file(TIMESTAMP "${WORK_DIR}/build/stable_${_registration}" _before "%s.%f")
+file(TOUCH_NOCREATE "${WORK_DIR}/build/${_registration}")
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${WORK_DIR}/build" --target "stable_${_registration}" COMMAND_ERROR_IS_FATAL ANY)
+file(TIMESTAMP "${WORK_DIR}/build/stable_${_registration}" _after "%s.%f")
+if(NOT _before OR NOT _before STREQUAL _after)
+    message(FATAL_ERROR "Unchanged QML registration would be recompiled")
+endif()
+
 _qgc_check_build(stale "Unchanged build [^\n]*built again: never-written")
 _qgc_check_build(configure "Reconfigure [^\n]*built again: [^\n]*Library\\.cc")
 _qgc_check_build(include "Edit Library\\.cc [^\n]*built without need: [^\n]*Unrelated\\.cc")

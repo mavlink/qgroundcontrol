@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <span>
+
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QString>
@@ -7,14 +10,14 @@
 #include <QtCore/QVersionNumber>
 #include <QtPositioning/QGeoCoordinate>
 
-#include "FollowMe.h"
+#include "FirmwareFeatures.h"
+#include "FirmwareFlightMode.h"
+#include "FirmwarePluginInstanceData.h"
 #include "MAVLinkEnums.h"
 #include "QGCMAVLinkTypes.h"
-#include "VehicleTypes.h"
 
+struct GCSMotionReport;
 class Vehicle;
-
-class VehicleComponent;
 class AutoPilotPlugin;
 class FactMetaData;
 class MavlinkCameraControlInterface;
@@ -25,46 +28,13 @@ class LinkInterface;
 class FactGroup;
 class ParameterMetaData;
 
-struct FirmwareFlightMode
-{
-    FirmwareFlightMode(const QString& mName, uint32_t cMode, bool cbs = false, bool adv = false)
-        : mode_name(mName)
-        , custom_mode(cMode)
-        , canBeSet(cbs)
-        , advanced(adv)
-    {}
-
-    FirmwareFlightMode(const QString& mName, uint8_t sMode, uint32_t cMode, bool cbs = false, bool adv = false, bool fWing = false, bool mRotor = true)
-        : mode_name(mName)
-        , standard_mode(sMode)
-        , custom_mode(cMode)
-        , canBeSet(cbs)
-        , advanced(adv)
-        , fixedWing(fWing)
-        , multiRotor(mRotor)
-    {}
-
-    QString mode_name = "Unknown";
-    uint8_t standard_mode = 0;
-    uint32_t custom_mode = UINT32_MAX;
-    bool canBeSet = false;
-    bool advanced = false;
-    bool fixedWing = false;
-    bool multiRotor = true;
-};
-
-/*===========================================================================*/
-
-typedef QList<FirmwareFlightMode> FlightModeList;
-typedef QMap<uint32_t, QString> FlightModeCustomModeMap;
-
 /// \brief The FirmwarePlugin class represents the methods and objects which are specific to a certain Firmware flight stack.
 ///
 /// This is the only place where flight stack specific code should reside in QGroundControl. The remainder of the
 /// QGroundControl source is generic to a common mavlink implementation. The implementation in the base class supports
 /// mavlink generic firmware. Override the base clase virtuals to create your own firmware specific plugin.
 ///
-class FirmwarePlugin : public QObject
+class FirmwarePlugin : public QObject, public FirmwareFeatures
 {
     Q_OBJECT
 
@@ -72,25 +42,24 @@ public:
     explicit FirmwarePlugin(QObject* parent = nullptr);
     virtual ~FirmwarePlugin();
 
-    /// Set of optional capabilites which firmware may support
-    enum FirmwareCapabilities
+    /// Installed before vehicle creation. Custom firmware plugins may override the virtual factories.
+    struct ApplicationServices
     {
-        // clang-format off
-        SetFlightModeCapability          = 1 << 0, ///< FirmwarePlugin::setFlightMode method is supported
-        PauseVehicleCapability           = 1 << 1, ///< Vehicle supports pausing at current location
-        GuidedModeCapability             = 1 << 2, ///< Vehicle supports guided mode commands
-        OrbitModeCapability              = 1 << 3, ///< Vehicle supports orbit mode
-        TakeoffVehicleCapability         = 1 << 4, ///< Vehicle supports taking off
-        ROIModeCapability                = 1 << 5, ///< Vehicle supports ROI (both in Fly guided mode and from Plan creation)
-        ChangeHeadingCapability          = 1 << 6, ///< Vehicle supports changing heading at current location
-        GuidedTakeoffCapability          = 1 << 7, ///< Vehicle supports guided takeoff
-        VTOLMulticopterTakeoffCapability = 1 << 8, ///< VTOL supports MAV_CMD_NAV_TAKEOFF while remaining in multicopter mode
-        // clang-format on
+        using AutoPilotFactory = AutoPilotPlugin* (*)(Vehicle*);
+        AutoPilotFactory createGenericAutoPilot = nullptr;
+        AutoPilotFactory createAPMAutoPilot = nullptr;
+        AutoPilotFactory createBetaflightAutoPilot = nullptr;
+        AutoPilotFactory createPX4AutoPilot = nullptr;
+        QGCCameraManager* (*createCameraManager)(Vehicle*) = nullptr;
+        MavlinkCameraControlInterface* (*createCameraControl)(const mavlink_camera_information_t*, Vehicle*, int, QObject*) = nullptr;
+        bool (*writeGuidedMissionItem)(Vehicle*, const QGeoCoordinate&) = nullptr;
+        void (*setMotorInterlock)(Vehicle*, bool) = nullptr;
     };
+    static void setApplicationServices(const ApplicationServices& services);
 
     /// Parameter name remapping support:
     /// When firmware renames a parameter across versions, callers should use the *newest* (current)
-    /// parameter name. ParameterManager::_remapParamNameToVersion() walks the remap tables backwards
+    /// parameter name. remapParamName() walks the remap tables backwards
     /// from the highest known minor version down to the vehicle's actual firmware version, translating
     /// new names to old names at each step. If the name is not found in any remap table it passes
     /// through unchanged, so remapping is always safe to run.
@@ -123,8 +92,8 @@ public:
     /// Called when Vehicle is first created to perform any firmware specific setup.
     virtual void initializeVehicle(Vehicle* /*vehicle*/) {}
 
-    /// @return true: Firmware supports all specified capabilites
-    virtual bool isCapable(const Vehicle* /*vehicle*/, FirmwareCapabilities /*capabilities*/) const { return false; }
+    /// Returns whether the firmware supports all specified capabilities.
+    bool isCapable(const Vehicle* /*vehicle*/, FirmwareCapabilities /*capabilities*/) const override { return false; }
 
     /// Returns the list of available flight modes for the Fly View dropdown. This may or may not be the full
     /// list available from the firmware. Call will be made again if advanced mode changes.
@@ -138,7 +107,7 @@ public:
     /// Sets base_mode and custom_mode to specified flight mode.
     ///     @param[out] base_mode Base mode for SET_MODE mavlink message
     ///     @param[out] custom_mode Custom mode for SET_MODE mavlink message
-    virtual bool setFlightMode(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode) const;
+    bool setFlightMode(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode) const override;
 
     /// returns true if this flight stack supports MAV_CMD_DO_SET_MODE
     virtual bool MAV_CMD_DO_SET_MODE_is_supported() const { return false; }
@@ -155,7 +124,7 @@ public:
     /// Returns the flight mode for Smart RTL
     virtual QString smartRTLFlightMode() const { return QString(); }
 
-    virtual bool supportsSmartRTL() const { return false; }
+    bool supportsSmartRTL() const override { return false; }
 
     /// @return true if the vehicle flies the leg into a MAV_CMD_NAV_SPLINE_WAYPOINT as a curve
     virtual bool supportsSplineWaypoints(const Vehicle* /*vehicle*/) const { return false; }
@@ -236,6 +205,8 @@ public:
     /// Command the vehicle to start the mission
     virtual void startMission(Vehicle* vehicle) const;
 
+    virtual void setMotorInterlock(Vehicle* vehicle, bool enable) const;
+
     /// Command vehicle to move to specified location (altitude is ignored, vehicle uses current altitude)
     /// @return true: goto command accepted, false: goto failed (vehicle not moved)
     virtual bool guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius = 0.0) const;
@@ -260,26 +231,26 @@ public:
     /// Returns true if the vehicle and firmware supports the use of a throttle joystick that
     /// is zero when centered. Typically not supported on vehicles that have bidirectional
     /// throttle.
-    virtual bool supportsThrottleModeCenterZero() const { return true; }
+    bool supportsThrottleModeCenterZero() const override { return true; }
 
     /// Returns true if the vehicle and firmware supports the use of negative thrust
     /// Typically supported rover.
-    virtual bool supportsNegativeThrust(Vehicle* /*vehicle*/) const { return false; }
+    bool supportsNegativeThrust(Vehicle* /*vehicle*/) const override { return false; }
 
     /// Returns true if the firmware supports the use of the RC radio and requires the RC radio
     /// setup page. Returns true by default.
-    virtual bool supportsRadio() const { return true; }
+    bool supportsRadio() const override { return true; }
 
     /// Returns whether the firmware is expected to provide component metadata.
     virtual bool expectsComponentMetadata() const { return true; }
 
     /// Returns true if the firmware supports the AP_JSButton library, which allows joystick buttons
     /// to be assigned via parameters in firmware. Default is false.
-    virtual bool supportsJSButton() const { return false; }
+    bool supportsJSButton() const override { return false; }
 
     /// Returns true if the firmware supports calibrating motor interference offsets for the compass
     /// (CompassMot). Default is true.
-    virtual bool supportsMotorInterference() const { return true; }
+    bool supportsMotorInterference() const override { return true; }
 
     /// Returns true if the firmware accepts MAV_CMD_NAV_FENCE_HOME_CIRCLE_INCLUSION fence items. Default is false.
     virtual bool supportsFenceHomeCircle(const Vehicle* /*vehicle*/) const { return false; }
@@ -317,11 +288,14 @@ public:
     virtual bool sendHomePositionToVehicle() const { return false; }
 
     /// List of supported mission commands. Empty list for all commands supported.
-    virtual QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t /*vehicleClass*/) const { return QList<MAV_CMD>(); }
+    QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t /*vehicleClass*/) const override { return QList<MAV_CMD>(); }
 
     /// Returns the name of the mission command json override file for the specified vehicle type.
     ///     @param vehicleClass Vehicle class to return file for, VehicleClassGeneric is a request for overrides for all vehicle types
     virtual QString missionCommandOverrides(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const;
+
+    /// Returns the name used by this firmware version, or the original name if the version or mapping is unknown.
+    QString remapParamName(const QString& paramName, int majorVersion, int minorVersion) const;
 
     /// Returns the mapping structure which is used to map from one parameter name to another based on firmware version.
     /// See remapParamNameMap_t for details on how remapping works.
@@ -330,7 +304,7 @@ public:
     /// Returns the highest minor version number that has remap entries for the specified major version.
     /// The remap logic iterates backwards from this version down to the vehicle's actual minor version.
     /// Return VehicleTypes::versionNotSetValue if remapping is not supported for the given major version.
-    virtual int remapParamNameHigestMinorVersionNumber(int /*majorVersionNumber*/) const { return VehicleTypes::versionNotSetValue; }
+    virtual int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const;
 
     /// Return the resource file which contains the set of params loaded for offline editing.
     virtual QString offlineEditingParamFile(Vehicle* /*vehicle*/) const { return QString(); }
@@ -376,6 +350,15 @@ public:
     /// Convert from HIGH_LATENCY2.custom_mode value to correct 32 bit value.
     virtual uint32_t highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const { return hlCustomMode; }
 
+    struct FirmwareRevision
+    {
+        QString gitHash;
+        QVersionNumber customVersion;
+    };
+
+    /// Decode the firmware-specific flight_custom_version field of AUTOPILOT_VERSION.
+    virtual FirmwareRevision decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const;
+
     /// Oldest firmware version which is supported. Null if the firmware has no minimum version.
     /// This is a fixed version which is raised on purpose, not a rolling window.
     virtual QVersionNumber minimumSupportedVersion() const { return QVersionNumber(); }
@@ -406,7 +389,7 @@ public:
     virtual void adjustMetaData(MAV_TYPE /*vehicleType*/, FactMetaData* /*metaData*/) {}
 
     /// Sends the appropriate mavlink message for follow me support
-    virtual void sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const;
+    virtual void sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const;
 
     /// gets hobbs meter from autopilot. This should be reimplmeented for each firmware
     virtual QString getHobbsMeter(Vehicle* vehicle) const
@@ -418,8 +401,10 @@ public:
     /// Creates Autotune object.
     virtual Autotune* createAutotune(Vehicle* vehicle) const;
 
-    /// Creates the vehicle's guided action readiness. The base readiness does not know which flight modes the guided
-    /// actions use, so firmware with takeoff or mission modes returns a subclass that declares them.
+    /// Return the modes used by the firmware's takeoff and mission commands.
+    GuidedActionFlightModes guidedActionFlightModes(const Vehicle& /*vehicle*/, GuidedAction /*action*/) const override { return {}; }
+
+    /// Firmware with additional readiness rules can supply a subclass.
     virtual VehicleReadiness* createVehicleReadiness(Vehicle* vehicle) const;
 
     /// Update Available flight modes received from vehicle
@@ -432,6 +417,8 @@ signals:
     void toolIndicatorsChanged();
 
 protected:
+    static const ApplicationServices& applicationServices() { return _applicationServices; }
+
     /// Arms the vehicle with validation and retries
     ///     @return: true - vehicle armed, false - vehicle failed to arm
     bool _armVehicleAndValidate(Vehicle* vehicle) const;
@@ -477,36 +464,7 @@ protected:
     QVariantList _modeIndicatorList;
 
     static inline bool _versionCheckEnabled = true;
-};
-
-/*===========================================================================*/
-
-class FirmwarePluginInstanceData : public QObject
-{
-    Q_OBJECT
-
-public:
-    using QObject::QObject;
-
-    // support for detecting whether the firmware a vehicle is running
-    // supports a given MAV_CMD:
-    enum class CommandSupportedResult : uint8_t
-    {
-        SUPPORTED = 23,
-        UNSUPPORTED = 24,
-        UNKNOWN = 25,
-    };
-    // anyVersionSupportsCommand returns true if any version of the
-    // firmware has supported cmd.  Used so that extra round-trips to
-    // the autopilot to probe for command support are not required.
-    virtual CommandSupportedResult anyVersionSupportsCommand(MAV_CMD /*cmd*/) const { return CommandSupportedResult::UNKNOWN; }
-
-    // support for detecting whether the firmware a vehicle is running
-    // supports a given MAV_CMD:
-    void setCommandSupported(MAV_CMD cmd, CommandSupportedResult status) { MAV_CMD_supported[cmd] = status; }
-
-    CommandSupportedResult getCommandSupported(MAV_CMD cmd) const;
 
 private:
-    QMap<MAV_CMD, CommandSupportedResult> MAV_CMD_supported;
+    static ApplicationServices _applicationServices;
 };

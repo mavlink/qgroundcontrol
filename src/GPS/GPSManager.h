@@ -1,18 +1,16 @@
 #pragma once
 
 #include <QtCore/QObject>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class GPSCorrectionManager;
 class GPSReceiver;
 class GPSReceiverBluetooth;
 class NTRIPManager;
-class NTRIPVehicleGgaSource;
 class PositionManager;
 class RuntimeScheduler;
 class SerialPortManager;
 
-/// Owns the GPS services and wires them to settings and vehicles. Terms used across src/GPS:
+/// Owns the GPS services and wires them to settings. Terms used across src/GPS:
 /// - service (manager): an application-side owner of one concern: GPSReceiver, NTRIPManager,
 ///   GPSCorrectionManager and PositionManager, all on one RuntimeScheduler.
 /// - source: an input of corrections (NTRIP, UDP, the local receiver) or of positions (receiver, device, vehicle).
@@ -27,8 +25,6 @@ class SerialPortManager;
 class GPSManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Owned by QGroundControl")
     Q_MOC_INCLUDE("GPSCorrectionManager.h")
     Q_MOC_INCLUDE("GPSReceiver.h")
     Q_MOC_INCLUDE("NTRIPManager.h")
@@ -53,6 +49,8 @@ public:
     ~GPSManager();
 
     static GPSManager* instance();
+
+    RuntimeScheduler* scheduler() const { return _scheduler; }
 
     /// Initializes the ground-station position manager first, then the GPS services that consume it, and starts
     /// polling the connections of both receivers.
@@ -87,7 +85,7 @@ signals:
     void baseStartFailedChanged();
 
 private:
-    /// Supplies NTRIP's GGA positions from the active vehicle, the local receiver and the ground station. The local
+    /// Supplies NTRIP's GGA positions from the local receiver and the ground station. The local
     /// receiver is receiver(), whichever receiver provides the ground station position: the position receiver's
     /// position reaches a caster as the ground station's. Must precede NTRIPManager::init().
     void _initGgaSources();
@@ -101,7 +99,6 @@ private:
     GPSReceiver* const _positionReceiver;
     GPSReceiver* const _receiver;
     NTRIPManager* const _ntripManager;
-    NTRIPVehicleGgaSource* const _vehicleGga;
     bool _initialized = false;
     bool _shutdown = false;
     bool _savingBasePosition = false;

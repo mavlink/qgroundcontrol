@@ -11,7 +11,6 @@
 #include "AppMessages.h"
 #include "Fact.h"
 #include "FirmwarePlugin.h"
-#include "GimbalController.h"
 #include "JoystickManager.h"
 #include "MavlinkAction.h"
 #include "MavlinkActionManager.h"
@@ -685,7 +684,7 @@ void Joystick::run()
 void Joystick::_updateButtonEventState(int buttonIndex, const bool buttonPressed, ButtonEvent_t& buttonEventState)
 {
     if (buttonPressed) {
-        if (buttonEventState == ButtonEventNone) {
+        if (buttonEventState == ButtonEventNone || buttonEventState == ButtonEventUpTransition) {
             qCDebug(JoystickLog) << "Button" << buttonIndex << "down transition";
             buttonEventState = ButtonEventDownTransition;
         } else if (buttonEventState == ButtonEventDownTransition) {
@@ -1174,15 +1173,6 @@ void Joystick::_startPollingForVehicle(Vehicle& vehicle)
 
     (void) connect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
 
-    if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
-        (void) connect(this, &Joystick::gimbalYawLock, gimbal, &GimbalController::gimbalYawLock);
-        (void) connect(this, &Joystick::centerGimbal, gimbal, &GimbalController::centerGimbal);
-        (void) connect(this, &Joystick::gimbalPitchStart, gimbal, &GimbalController::gimbalPitchStart);
-        (void) connect(this, &Joystick::gimbalYawStart, gimbal, &GimbalController::gimbalYawStart);
-        (void) connect(this, &Joystick::gimbalPitchStop, gimbal, &GimbalController::gimbalPitchStop);
-        (void) connect(this, &Joystick::gimbalYawStop, gimbal, &GimbalController::gimbalYawStop);
-    }
-
     _setPollingFlags(_pollingFlags() | PollingForVehicle);
     _startPollingThread();
 }
@@ -1197,8 +1187,6 @@ void Joystick::_startPollingForConfiguration()
     }
 
     _setPollingFlags(_pollingFlags() | PollingForConfiguration);
-    // The release of a held button goes to the configuration UI from here on
-    _stopGimbalRates();
     _startPollingThread();
 }
 
@@ -1216,14 +1204,6 @@ void Joystick::_stopPollingForConfiguration()
     }
 
     const PollingFlags remainingFlags = _pollingFlags() & ~PollingFlags(PollingForConfiguration);
-
-    // Stop the thread BEFORE updating the polling flags. If we cleared the flags first and the
-    // thread was still running, _handleButtons()/_handleAxis() would see PollingNone and
-    // fire a spurious "Internal Error: Joystick not polling!" warning.
-    if (remainingFlags == PollingNone) {
-        _stopPollingThread();
-    }
-
     _setPollingFlags(remainingFlags);
     qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString();
 
@@ -1241,24 +1221,12 @@ void Joystick::_stopAllPollingForVehicle()
         _pollingVehicle->sendJoystickAuxRcOverrideThreadSafe({}, {}, false);
         (void) disconnect(this, nullptr, _pollingVehicle, nullptr);
         (void) disconnect(_pollingVehicle, &Vehicle::flightModesChanged, this, &Joystick::_flightModesChanged);
-        _stopGimbalRates();
-        if (GimbalController* const gimbal = _pollingVehicle->gimbalController()) {
-            (void) disconnect(this, nullptr, gimbal, nullptr);
-        }
         if (!isRunning()) {
             qCWarning(JoystickLog) << "Joystick polling thread not running even though _pollingVehicle was set.";
         }
     }
 
     const PollingFlags remainingFlags = _pollingFlags() & ~PollingFlags(PollingForVehicle);
-
-    // Stop the thread BEFORE updating the polling flags. If we cleared the flags first and the
-    // thread was still running, _handleButtons()/_handleAxis() would see PollingNone and
-    // fire a spurious "Internal Error: Joystick not polling!" warning.
-    if (remainingFlags == PollingNone) {
-        _stopPollingThread();
-    }
-
     _setPollingFlags(remainingFlags);
     _pollingVehicle = nullptr;
     qCDebug(JoystickLog) << "Remaining flags:" << _pollingFlagsToString();
@@ -1266,13 +1234,6 @@ void Joystick::_stopAllPollingForVehicle()
     if (remainingFlags.testFlag(PollingForConfiguration) && !isRunning()) {
         qCWarning(JoystickLog) << "Joystick polling thread not running but configuration polling flag set. Forcing start.";
         _startPollingThread();
-    }
-}
-
-void Joystick::_stopGimbalRates()
-{
-    if (GimbalController* const gimbal = _pollingVehicle ? _pollingVehicle->gimbalController() : nullptr) {
-        gimbal->stopRates();
     }
 }
 
@@ -1305,7 +1266,20 @@ void Joystick::_stopPollingThread()
 
 void Joystick::_setPollingFlags(PollingFlags flags)
 {
-    _pollingState.store({flags, _pollingState.load().generation + 1});
+    const PollingState previous = _pollingState.load();
+
+    // Configuration takes precedence when both flags are set, so a held button's release won't reach the vehicle.
+    const bool wasControlling = previous.flags == PollingForVehicle;
+    const bool controlling = flags == PollingForVehicle;
+    if (_pollingVehicle && _gimbalBinding && (controlling != wasControlling)) {
+        _gimbalBinding(*this, *_pollingVehicle, controlling);
+    }
+
+    // Stop the gimbal before waiting for the worker, which must never observe PollingNone.
+    if (flags == PollingNone) {
+        _stopPollingThread();
+    }
+    _pollingState.store({flags, previous.generation + 1});
 }
 
 QString Joystick::_pollingFlagsToString() const

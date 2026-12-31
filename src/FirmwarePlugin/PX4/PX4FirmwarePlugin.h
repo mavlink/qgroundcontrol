@@ -33,7 +33,7 @@ public:
     QString followFlightMode(void) const override;
     QString takeOffFlightMode(void) const override;
     QString stabilizedFlightMode(void) const override;
-    VehicleReadiness* createVehicleReadiness(Vehicle* vehicle) const override;
+    GuidedActionFlightModes guidedActionFlightModes(const Vehicle& vehicle, GuidedAction action) const override;
     void pauseVehicle(Vehicle* vehicle) const override;
     void guidedModeRTL(Vehicle* vehicle, bool smartRTL) const override;
     void guidedModeLand(Vehicle* vehicle) const override;
@@ -62,6 +62,7 @@ public:
     }
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_PX4; }
     ParameterMetaData* _createParameterMetaData() final;
+    FirmwareRevision decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const override;
     QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(1, 14, 0); }
     QString offlineEditingParamFile(Vehicle* vehicle) const override
     {

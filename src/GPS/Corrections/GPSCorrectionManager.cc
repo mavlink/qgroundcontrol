@@ -11,13 +11,9 @@
 #include "AppMessages.h"
 #include "AudioOutput.h"
 #include "GPSEllipsoidCoordinate.h"
-#include "LinkConfiguration.h"
-#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
 #include "RuntimeScheduler.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
 
@@ -85,10 +81,6 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
         }
     });
     connect(&_caster, &RTCMCaster::clientCountChanged, this, &GPSCorrectionManager::casterChanged);
-    if (auto* const vehicles = MultiVehicleManager::instance()) {
-        connect(vehicles, &MultiVehicleManager::activeVehicleChanged, this, &GPSCorrectionManager::_followActiveVehicle);
-        _followActiveVehicle(vehicles->activeVehicle());
-    }
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
         if (!_casterError.isEmpty()) {
@@ -405,6 +397,9 @@ void GPSCorrectionManager::_refresh(bool tick)
     record(_noVehicleOutput, state == State::Fresh && outputs.isEmpty(), &GPSCorrectionManager::noVehicleOutputChanged);
     record(_linkCapacityWarning, state == State::Fresh ? _describeLinkCapacity(outputs, now) : QString(), &GPSCorrectionManager::linkCapacityWarningChanged);
     record(_activeLinkShared, !_shutdown && _rtcmMavlink.activeLinkShared(), &GPSCorrectionManager::activeLinkSharedChanged);
+    if (_shutdown) {
+        record(_activeLink, ActiveLink::Unavailable, &GPSCorrectionManager::activeLinkChanged);
+    }
     RTCMStationStatus status{.id = _streamContent.stationId(), .previousId = _streamContent.previousStationId()};
     QGeoCoordinate base;
     if (const auto& station = _streamContent.station()) {
@@ -428,31 +423,9 @@ void GPSCorrectionManager::_refresh(bool tick)
     }
 }
 
-void GPSCorrectionManager::_followActiveVehicle(Vehicle* vehicle)
+void GPSCorrectionManager::setActiveLink(ActiveLink link)
 {
-    disconnect(_primaryLinkConnection);
-    const auto* const links = vehicle ? vehicle->vehicleLinkManager() : nullptr;
-    if (links) {
-        _primaryLinkConnection = connect(links, &VehicleLinkManager::primaryLinkChanged, this, [this, links]() { _followActiveLink(links->primaryLinkConfiguration()); });
-    }
-    _followActiveLink(links ? links->primaryLinkConfiguration() : nullptr);
-}
-
-void GPSCorrectionManager::_followActiveLink(const LinkConfiguration* config)
-{
-    disconnect(_linkLatencyConnection);
-    if (config) {
-        _linkLatencyConnection = connect(config, &LinkConfiguration::highLatencyChanged, this, [this, config]() { _updateActiveLink(config); });
-    }
-    _updateActiveLink(config);
-}
-
-void GPSCorrectionManager::_updateActiveLink(const LinkConfiguration* config)
-{
-    const bool eligible = RTCMMAVLink::acceptsCorrections(config);
-    const bool highLatency = config && config->isHighLatency();
-    const bool eligibleChanged = std::exchange(_activeLinkEligible, eligible) != eligible;
-    if (std::exchange(_activeLinkHighLatency, highLatency) != highLatency || eligibleChanged) {
+    if (!_shutdown && std::exchange(_activeLink, link) != link) {
         emit activeLinkChanged();
     }
 }

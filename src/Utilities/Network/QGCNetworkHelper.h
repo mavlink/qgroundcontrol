@@ -343,9 +343,6 @@ bool isInternetAvailable();
 /// Check if current network connection is Ethernet
 bool isNetworkEthernet();
 
-/// Check if Bluetooth is available on this device
-bool isBluetoothAvailable();
-
 /// Network connection types
 enum class ConnectionType
 {

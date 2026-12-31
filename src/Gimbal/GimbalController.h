@@ -10,6 +10,7 @@
 #include "ScheduledTask.h"
 #include "VehicleTypes.h"
 
+class Joystick;
 class MavlinkCameraControlInterface;
 class QmlObjectListModel;
 class Vehicle;
@@ -35,6 +36,8 @@ class GimbalController : public QObject
 public:
     GimbalController(Vehicle* vehicle);
     ~GimbalController();
+
+    static void setJoystickEnabled(Joystick& joystick, Vehicle& vehicle, bool enabled);
 
     // These are public for creating unit tests
     static constexpr int kStopRepeatIntervalMs = 100;  ///< Between the stops for a gimbal that turns as another becomes the active one

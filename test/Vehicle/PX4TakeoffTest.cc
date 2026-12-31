@@ -55,7 +55,7 @@ void PX4TakeoffTest::_takeoffAfterRejectedTakeoff()
     QVERIFY_NO_FAILURE(_prepareTakeoff());
 
     mockLink()->setTakeoffFailureMode(MockLink::FailTakeoffRejected);
-    expectAppMessage(QRegularExpression(QStringLiteral("NAV_TAKEOFF.*temporarily rejected")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Takeoff \\(MAV_CMD_NAV_TAKEOFF\\) command temporarily rejected")));
     vehicle()->guidedModeTakeoff(kTakeoffAltitudeRel);
     _waitForTakeoffResult();
     verifyExpectedLogMessage();

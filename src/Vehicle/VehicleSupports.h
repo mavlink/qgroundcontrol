@@ -1,16 +1,12 @@
 #pragma once
 
 #include <QtCore/QObject>
-#include <QtQmlIntegration/qqmlintegration.h>
 
-class FirmwarePlugin;
 class Vehicle;
 
 class VehicleSupports : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     explicit VehicleSupports(Vehicle* vehicle);
@@ -46,6 +42,7 @@ public:
     bool pauseVehicle() const;
     bool orbitMode() const;
     bool roiMode() const;
+    bool setHomeMissionCommand() const;
     bool takeoffMissionCommand() const;
     bool guidedTakeoffWithAltitude() const;
     bool guidedTakeoffWithoutAltitude() const;

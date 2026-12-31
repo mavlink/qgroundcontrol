@@ -7,7 +7,6 @@
 
 #include "MAVLinkLib.h"
 #include "QGCMath.h"
-#include "Vehicle.h"
 
 VehicleFactGroup::VehicleFactGroup(QObject* parent)
     : FactGroup(100, QStringLiteral(":/json/Vehicle/VehicleFact.json"), parent)
@@ -78,14 +77,14 @@ void VehicleFactGroup::updateRCRSSI(uint8_t rssi)
     }
 }
 
-void VehicleFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
+void VehicleFactGroup::handleMessage(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     switch (message.msgid) {
     case MAVLINK_MSG_ID_ATTITUDE:
-        _handleAttitude(vehicle, message);
+        _handleAttitude(message);
         break;
     case MAVLINK_MSG_ID_ATTITUDE_QUATERNION:
-        _handleAttitudeQuaternion(vehicle, message);
+        _handleAttitudeQuaternion(message);
         break;
     case MAVLINK_MSG_ID_ALTITUDE:
         _handleAltitude(message);
@@ -128,12 +127,8 @@ void VehicleFactGroup::_handleAttitudeWorker(double rollRadians, double pitchRad
     heading()->setRawValue(yawDegrees);
 }
 
-void VehicleFactGroup::_handleAttitude(Vehicle* vehicle, const mavlink_message_t& message)
+void VehicleFactGroup::_handleAttitude(const mavlink_message_t& message)
 {
-    if ((message.sysid != vehicle->id()) || (message.compid != vehicle->compId())) {
-        return;
-    }
-
     if (_receivingAttitudeQuaternion) {
         return;
     }
@@ -159,13 +154,8 @@ void VehicleFactGroup::_handleAltitude(const mavlink_message_t& message)
     _setTelemetryAvailable(true);
 }
 
-void VehicleFactGroup::_handleAttitudeQuaternion(Vehicle* vehicle, const mavlink_message_t& message)
+void VehicleFactGroup::_handleAttitudeQuaternion(const mavlink_message_t& message)
 {
-    // only accept the attitude message from the vehicle's flight controller
-    if ((message.sysid != vehicle->id()) || (message.compid != vehicle->compId())) {
-        return;
-    }
-
     _receivingAttitudeQuaternion = true;
 
     mavlink_attitude_quaternion_t attitudeQuaternion{};

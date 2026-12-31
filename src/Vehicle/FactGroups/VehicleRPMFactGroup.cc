@@ -1,7 +1,6 @@
 #include "VehicleRPMFactGroup.h"
 
 #include "MAVLinkLib.h"
-#include "Vehicle.h"
 
 namespace {
 

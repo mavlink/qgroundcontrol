@@ -27,3 +27,20 @@ struct SigningStatusQmlType
     QML_FOREIGN(SigningStatus)
     QML_VALUE_TYPE(signingStatus)
 };
+
+// QML needs uppercase namespaces to access enums on lowercase value types.
+namespace SigningFailureForeign {
+
+Q_NAMESPACE
+QML_NAMED_ELEMENT(SigningFailure)
+QML_FOREIGN_NAMESPACE(SigningFailure)
+
+}  // namespace SigningFailureForeign
+
+namespace SigningStatusForeign {
+
+Q_NAMESPACE
+QML_NAMED_ELEMENT(SigningStatus)
+QML_FOREIGN_NAMESPACE(SigningStatus)
+
+}  // namespace SigningStatusForeign

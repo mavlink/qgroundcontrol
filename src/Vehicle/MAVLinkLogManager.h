@@ -3,7 +3,6 @@
 #include <QtCore/QFile>
 #include <QtCore/QObject>
 #include <QtNetwork/QHttpPart>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class QmlObjectListModel;
 class QNetworkAccessManager;
@@ -102,8 +101,6 @@ private:
 class MAVLinkLogManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("Vehicle.h")
 

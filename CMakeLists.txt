@@ -388,7 +388,6 @@ qt_add_executable(
 
 # Qt collects the core's QML metadata from its sources and does not accept an object library.
 qt_add_library(QGCCore STATIC)
-# Both executables link the startup and registration objects directly, including static initializers.
 add_library(QGCAppStartup OBJECT)
 target_link_libraries(
     QGCAppStartup
@@ -468,7 +467,7 @@ qt_add_qml_module(
     NO_PLUGIN
 )
 
-qgc_attach_qml_registration(QGCCore QGCAppStartup)
+qgc_optimize_qml_registration(QGCCore)
 
 if(NOT QGC_CUSTOM_BUILD)
     # List the slow generated sources early so Ninja can overlap them with the application sources.
@@ -515,7 +514,7 @@ if(NOT QGC_CUSTOM_BUILD
     )
     add_test(
         NAME CMake.CompileDefinitions COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/cmake/tests/check_compile_definitions.py" "${PROJECT_BINARY_DIR}/compile_commands.json"
-                                              "${CMAKE_PROJECT_NAME}" ${_test_groups}
+                                              "$<CONFIG>" "${CMAKE_PROJECT_NAME}" ${_test_groups}
     )
     set_tests_properties(CMake.AutogenGraph CMake.CompileDefinitions PROPERTIES LABELS "CMake;Unit")
 endif()

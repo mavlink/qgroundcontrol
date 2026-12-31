@@ -8,3 +8,11 @@ qgc_add_module(
         FollowMe.cc
         FollowMe.h
 )
+target_sources(
+    QGCVehicle
+    PUBLIC
+        FILE_SET follow_me
+        TYPE HEADERS
+        FILES
+            GCSMotionReport.h
+)
