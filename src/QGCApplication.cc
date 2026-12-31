@@ -316,31 +316,37 @@ void QGCApplication::setLanguage()
             qCWarning(QGCApplicationLog) << "Could not load /fonts/NanumGothic-Bold font";
         }
     }
-    qCDebug(QGCApplicationLog) << "Loading localizations for" << _locale.name();
+
+    // Use English plurals for the C locale without changing its number formatting.
+    const QLocale translationLocale = _locale.language() == QLocale::C ? QLocale(QLocale::English) : _locale;
+    const QString translationName = translationLocale.name();
+    const bool loadQtAndJson = translationName != "en_US";
+    qCDebug(QGCApplicationLog) << "Loading localizations for" << translationName;
     removeTranslator(JsonParsing::translator());
     removeTranslator(&_qgcTranslatorSourceCode);
     removeTranslator(&_qgcTranslatorQtLibs);
     if (_locale.name() != "en_US") {
         QLocale::setDefault(_locale);
-        if (_qgcTranslatorQtLibs.load("qt_" + _locale.name(), QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+    }
+    if (loadQtAndJson) {
+        if (_qgcTranslatorQtLibs.load("qt_" + translationName, QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
             installTranslator(&_qgcTranslatorQtLibs);
         } else {
-            qCWarning(QGCApplicationLog) << "Qt lib localization for" << _locale.name() << "is not present";
+            qCWarning(QGCApplicationLog) << "Qt lib localization for" << translationName << "is not present";
         }
     }
 
-    const QLocale sourceLocale = _locale.language() == QLocale::C ? QLocale(QLocale::English) : _locale;
-    if (_qgcTranslatorSourceCode.load(sourceLocale, QLatin1String("qgc_source_"), "", ":/i18n")) {
+    if (_qgcTranslatorSourceCode.load(translationLocale, QLatin1String("qgc_source_"), "", ":/i18n")) {
         installTranslator(&_qgcTranslatorSourceCode);
     } else {
-        qCWarning(QGCApplicationLog) << "Error loading source localization for" << _locale.name();
+        qCWarning(QGCApplicationLog) << "Error loading source localization for" << translationName;
     }
 
-    if (_locale.name() != "en_US") {
-        if (JsonParsing::translator()->load(_locale, QLatin1String("qgc_json_"), "", ":/i18n")) {
+    if (loadQtAndJson) {
+        if (JsonParsing::translator()->load(translationLocale, QLatin1String("qgc_json_"), "", ":/i18n")) {
             installTranslator(JsonParsing::translator());
         } else {
-            qCWarning(QGCApplicationLog) << "Error loading json localization for" << _locale.name();
+            qCWarning(QGCApplicationLog) << "Error loading json localization for" << translationName;
         }
     }
 
