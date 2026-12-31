@@ -7,6 +7,7 @@ qgc_add_module(
     SOURCES
         CameraMetaData.cc
         CameraMetaData.h
+        CameraVideo.h
         MavlinkCameraControlInterface.cc
         MavlinkCameraControlInterface.h
         QGCCameraIO.cc

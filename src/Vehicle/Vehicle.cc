@@ -36,7 +36,6 @@
 #include "MavCommandQueue.h"
 #include "MavlinkSettings.h"
 #include "MessageIntervalManager.h"
-#include "MissionCommandTree.h"
 #include "MissionManager.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
@@ -2208,7 +2207,7 @@ void Vehicle::_handleCommandAck(mavlink_message_t& message)
     mavlink_command_ack_t ack;
     mavlink_msg_command_ack_decode(&message, &ack);
 
-    QString rawCommandName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(ack.command));
+    const QString rawCommandName = MAVLinkMessageInfo::commandLabels(ack.command).raw;
     QString logMsg = QStringLiteral("_handleCommandAck command(%1) result(%2)").arg(rawCommandName).arg(QGCMAVLink::mavResultToString(static_cast<MAV_RESULT>(ack.result)));
 
     // For REQUEST_MESSAGE commands, also log which message was requested.
@@ -2864,7 +2863,7 @@ void Vehicle::setPIDTuningTelemetryMode(PIDTuningTelemetryMode mode)
 
 QString Vehicle::_formatMavCommand(MAV_CMD command, float param1)
 {
-    QString commandName = MissionCommandTree::instance()->rawName(command);
+    const QString commandName = MAVLinkMessageInfo::commandLabels(command).raw;
 
     if (command == MAV_CMD_REQUEST_MESSAGE && param1 > 0) {
         const mavlink_message_info_t* info = MAVLinkMessageInfo::byId(static_cast<uint32_t>(param1));

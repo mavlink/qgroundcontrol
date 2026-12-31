@@ -16,11 +16,12 @@
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "CameraSettings.h"
+#include "CameraVideo.h"
 #include "Compression.h"
 #include "FTPManager.h"
 #include "LinkInterface.h"
+#include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"
-#include "MissionCommandTree.h"
 #include "QGCCameraIO.h"
 #include "QGCCameraManager.h"
 #include "QGCCorePlugin.h"
@@ -32,7 +33,6 @@
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
-#include "VideoManager.h"
 
 QGC_LOGGING_CATEGORY(VehicleCameraControlLog, "Camera.VehicleCameraControl")
 QGC_LOGGING_CATEGORY(VehicleCameraControlVerboseLog, "Camera.VehicleCameraControl.Verbose")
@@ -273,8 +273,10 @@ void VehicleCameraControl::_initWhenReady()
     connect(&_storageInfoTimer, &QTimer::timeout, this, &VehicleCameraControl::_storageInfoTimeout);
     QTimer::singleShot(2000, this, &VehicleCameraControl::_requestStorageInfo);
 
-    connect(VideoManager::instance(), &VideoManager::recordingChanged, this, &VehicleCameraControl::captureVideoStateChanged);
-    connect(VideoManager::instance(), &VideoManager::recordingChanged, this, &VehicleCameraControl::_onVideoManagerRecordingChanged);
+    if (auto* const video = CameraVideo::instance()) {
+        connect(video, &CameraVideo::recordingChanged, this, &VehicleCameraControl::captureVideoStateChanged);
+        connect(video, &CameraVideo::recordingChanged, this, &VehicleCameraControl::_onVideoManagerRecordingChanged);
+    }
     connect(this, &VehicleCameraControl::videoCaptureStatusChanged, this, &VehicleCameraControl::captureVideoStateChanged);
     connect(this, &VehicleCameraControl::photoCaptureStatusChanged, this, &VehicleCameraControl::captureVideoStateChanged);
     connect(this, &VehicleCameraControl::cameraModeChanged, this, &VehicleCameraControl::captureVideoStateChanged);
@@ -304,7 +306,8 @@ bool VehicleCameraControl::canTakePhoto() const
 
 MavlinkCameraControlInterface::CaptureVideoState VehicleCameraControl::captureVideoState() const
 {
-    if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING || VideoManager::instance()->recording()) {
+    const auto* const video = CameraVideo::instance();
+    if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING || (video && video->recording())) {
         return CaptureVideoStateCapturing;
     } else if (_photoCaptureStatus() != PHOTO_CAPTURE_IDLE) {
         return CaptureVideoStateDisabled;
@@ -511,7 +514,11 @@ bool VehicleCameraControl::takePhoto()
     } else {
         // The mode is shared by all cameras: one that can't capture images doesn't offer the choice
         if (photoCaptureMode() == PHOTO_CAPTURE_SINGLE || !hasImageCapture()) {
-            VideoManager::instance()->grabImage();
+            auto* const video = CameraVideo::instance();
+            if (!video) {
+                return false;
+            }
+            video->grabImage();
             _setPhotoCaptureStatus(PHOTO_CAPTURE_IN_PROGRESS);
             QTimer::singleShot(500, this, [this]() { _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE); });
             return true;
@@ -573,8 +580,10 @@ bool VehicleCameraControl::startVideoRecording()
             0,        // All streams
             0,        // CAMERA_CAPTURE_STATUS streaming frequency
             0);       // All cameras
+    } else if (auto* const video = CameraVideo::instance()) {
+        video->startRecording();
     } else {
-        VideoManager::instance()->startRecording();
+        return false;
     }
 
     return true;
@@ -601,8 +610,10 @@ bool VehicleCameraControl::stopVideoRecording()
             true,     // Show error on failure
             0,        // All streams
             0);       // All cameras
+    } else if (auto* const video = CameraVideo::instance()) {
+        video->stopRecording();
     } else {
-        VideoManager::instance()->stopRecording();
+        return false;
     }
 
     return true;
@@ -846,7 +857,7 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
             break;
         }
     } else {
-        QString commandStr = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(command));
+        const QString commandStr = MAVLinkMessageInfo::commandLabels(static_cast<uint16_t>(command)).raw;
         if ((result == MAV_RESULT_TEMPORARILY_REJECTED) || (result == MAV_RESULT_FAILED)) {
             if (result == MAV_RESULT_TEMPORARILY_REJECTED) {
                 qCDebug(VehicleCameraControlLog) << "Command temporarily rejected (MAV_RESULT_TEMPORARILY_REJECTED) for" << commandStr;

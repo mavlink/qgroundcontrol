@@ -10,7 +10,6 @@
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"
-#include "MissionCommandTree.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
@@ -269,9 +268,7 @@ bool MavCommandQueue::_canBeDuplicated(MAV_CMD command)
 
 QString MavCommandQueue::_formatCommand(MAV_CMD command, float param1)
 {
-    QString rawName = MissionCommandTree::instance()->rawName(command);
-    QString friendlyName = MissionCommandTree::instance()->friendlyName(command);
-    QString commandStr = friendlyName.isEmpty() ? rawName : QStringLiteral("%1 (%2)").arg(friendlyName, rawName);
+    QString commandStr = MAVLinkMessageInfo::commandLabels(command).displayName();
 
     if (command == MAV_CMD_REQUEST_MESSAGE || command == MAV_CMD_SET_MESSAGE_INTERVAL) {
         const mavlink_message_info_t* info = MAVLinkMessageInfo::byId(static_cast<int>(param1));
@@ -296,7 +293,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
     // which ack was associated with which command.
     if ((targetCompId == MAV_COMP_ID_ALL) || (isPending(targetCompId, command) && !_canBeDuplicated(command))) {
         bool compIdAll = targetCompId == MAV_COMP_ID_ALL;
-        QString rawCommandName = MissionCommandTree::instance()->rawName(command);
+        const QString rawCommandName = MAVLinkMessageInfo::commandLabels(command).raw;
 
         qCDebug(MavCommandQueueLog) << QStringLiteral("sendWorker failing %1").arg(compIdAll ? "MAV_COMP_ID_ALL not supported" : "duplicate command") << rawCommandName << param1
                                     << param2 << param3 << param4 << param5 << param6 << param7;
@@ -367,11 +364,9 @@ void MavCommandQueue::_sendFromList(int index)
 {
     MavCommandListEntry_t commandEntry = _list[index];
 
-    QString rawCommandName = MissionCommandTree::instance()->rawName(commandEntry.command);
-    QString friendlyName = MissionCommandTree::instance()->friendlyName(commandEntry.command);
-
     if (++_list[index].tryCount > commandEntry.maxTries) {
-        QString logMsg = QStringLiteral("Giving up sending command after max retries: %1").arg(rawCommandName);
+        const auto labels = MAVLinkMessageInfo::commandLabels(commandEntry.command);
+        QString logMsg = QStringLiteral("Giving up sending command after max retries: %1").arg(labels.raw);
 
         // These commands identify their target message in param1.
         if (commandEntry.command == MAV_CMD_REQUEST_MESSAGE || commandEntry.command == MAV_CMD_SET_MESSAGE_INTERVAL) {
@@ -391,7 +386,7 @@ void MavCommandQueue::_sendFromList(int index)
             emit commandResult(_vehicle->id(), commandEntry.targetCompId, commandEntry.command, MAV_RESULT_FAILED, MavCmdResultFailureNoResponseToCommand);
         }
         if (commandEntry.showError) {
-            QGC::showAppMessage(tr("Vehicle did not respond to command: %1").arg(friendlyName));
+            QGC::showAppMessage(tr("Vehicle did not respond to command: %1").arg(labels.friendly));
         }
         return;
     }
@@ -482,9 +477,7 @@ void MavCommandQueue::_responseTimeoutCheck()
 
 void MavCommandQueue::showCommandAckError(const mavlink_command_ack_t& ack)
 {
-    QString rawName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(ack.command));
-    QString friendlyName = MissionCommandTree::instance()->friendlyName(static_cast<MAV_CMD>(ack.command));
-    QString commandStr = friendlyName.isEmpty() ? rawName : QStringLiteral("%1 (%2)").arg(friendlyName, rawName);
+    const QString commandStr = MAVLinkMessageInfo::commandLabels(ack.command).displayName();
 
     switch (ack.result) {
     case MAV_RESULT_TEMPORARILY_REJECTED:
@@ -509,7 +502,7 @@ void MavCommandQueue::handleCommandAck(const mavlink_message_t& message, const m
 {
     int entryIndex = findEntryIndex(message.compid, static_cast<MAV_CMD>(ack.command));
     if (entryIndex == -1) {
-        QString rawCommandName = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(ack.command));
+        const QString rawCommandName = MAVLinkMessageInfo::commandLabels(ack.command).raw;
         qCDebug(MavCommandQueueLog) << "handleCommandAck Ack not in list" << rawCommandName;
         return;
     }

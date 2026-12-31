@@ -42,6 +42,13 @@ enum class ControlChange
     Release
 };
 
+enum class JoystickChange
+{
+    Restart,
+    Configure,
+    SwitchVehicle
+};
+
 }  // namespace
 
 void GimbalControllerBasicsTest::_testDiscovery()
@@ -492,15 +499,16 @@ void GimbalControllerBasicsTest::_testControlLostWhileTurning()
 
 void GimbalControllerBasicsTest::_testJoystickLostWhileTurning_data()
 {
-    QTest::addColumn<bool>("configuring");
+    QTest::addColumn<JoystickChange>("change");
 
-    QTest::newRow("vehicle polling restarts") << false;
-    QTest::newRow("configuration takes over") << true;
+    QTest::newRow("vehicle polling restarts") << JoystickChange::Restart;
+    QTest::newRow("configuration takes over") << JoystickChange::Configure;
+    QTest::newRow("active vehicle changes") << JoystickChange::SwitchVehicle;
 }
 
 void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
 {
-    QFETCH(bool, configuring);
+    QFETCH(JoystickChange, change);
 
     GimbalController* const controller = gimbalController();
     MockLinkGimbal* const mock = mockGimbal();
@@ -530,6 +538,29 @@ void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
     QVERIFY(buttons->pressButton(0));
     QVERIFY_TRUE_WAIT(mock->lastSetAttitudeCommand().yawRateDegS > 0.0f, TestTimeout::mediumMs());
 
+    if (change == JoystickChange::SwitchVehicle) {
+        const auto [second, link] = connectAdditionalVehicle([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableGimbal); });
+        QVERIFY(second && second->gimbalController());
+        QVERIFY(link && link->mockLinkGimbal());
+        GimbalController* const other = second->gimbalController();
+        QTRY_VERIFY_WITH_TIMEOUT(other->activeGimbal(), TestTimeout::longMs());
+        other->acquireGimbalControl();
+        QTRY_VERIFY_WITH_TIMEOUT(other->activeGimbal()->gimbalHaveControl(), TestTimeout::longMs());
+
+        MultiVehicleManager* const vehicles = MultiVehicleManager::instance();
+        vehicles->setActiveVehicle(second);
+        QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(_near(mock->lastSetAttitudeCommand().yawRateDegS, 0.0f), TestTimeout::mediumMs());
+
+        manager->setActiveJoystickEnabledForActiveVehicle(true);
+        QVERIFY(buttons->pressButton(1));
+        QTRY_VERIFY_WITH_TIMEOUT(link->mockLinkGimbal()->lastSetAttitudeCommand().pitchRateDegS > 0.0f, TestTimeout::mediumMs());
+        QCOMPARE(controller->activeGimbal()->pitchRate(), 0.0f);
+        QVERIFY(buttons->releaseButton(1));
+        QTRY_VERIFY_WITH_TIMEOUT(_near(link->mockLinkGimbal()->lastSetAttitudeCommand().pitchRateDegS, 0.0f), TestTimeout::mediumMs());
+        return;
+    }
+
     // Switch polling after the worker has queued the pitch press, just before the GUI receives it.
     struct SwitchPolling : QObject
     {
@@ -543,8 +574,8 @@ void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
             return false;
         }
     } handoff;
-    handoff.onPress = [configuring, joystick, manager]() {
-        if (configuring) {
+    handoff.onPress = [change, joystick, manager]() {
+        if (change == JoystickChange::Configure) {
             joystick->startConfiguration();
         } else {
             manager->setActiveJoystickEnabledForActiveVehicle(false);
@@ -559,9 +590,15 @@ void GimbalControllerBasicsTest::_testJoystickLostWhileTurning()
     const int afterStop = mock->lastSetAttitudeCommand().count;
     QVERIFY_NO_SIGNAL_WAIT(pitchSpy, noCommandWindowMs());
     QCOMPARE(mock->lastSetAttitudeCommand().count, afterStop);
-    if (configuring) {
+    if (change == JoystickChange::Configure) {
         joystick->stopConfiguration();
     }
+
+    QSignalSpy releaseSpy(joystick, &Joystick::gimbalPitchStop);
+    QVERIFY(buttons->releaseButton(1));
+    QVERIFY_SIGNAL_COUNT_WAIT(releaseSpy, 1, TestTimeout::mediumMs());
+    QVERIFY(buttons->pressButton(1));
+    QTRY_VERIFY_WITH_TIMEOUT(mock->lastSetAttitudeCommand().pitchRateDegS > 0.0f, TestTimeout::mediumMs());
 }
 
 void GimbalControllerBasicsTest::_testRateCommand()

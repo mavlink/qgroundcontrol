@@ -23,22 +23,27 @@
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
+#include "CameraVideo.h"
 #include "ColoredSvgImageProvider.h"
 #include "CompressedSignals.h"
 #include "Fact.h"
 #include "FactValueGrid.h"
+#include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "GPSVehicleBindings.h"
 #include "GeometryImage.h"
+#include "GimbalController.h"
 #include "GraphicsSetup.h"
+#include "Joystick.h"
 #include "JoystickManager.h"
 #include "JsonParsing.h"
 #include "LinkManager.h"
 #include "LogManager.h"
 #include "LogManagerSettings.h"
 #include "LogModel.h"
+#include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"
 #include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
@@ -111,6 +116,9 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
     , _systemId(cli.systemId.value_or(0))
 {
     _instance = this;
+    CameraVideo::setProvider([] { return VideoManager::instance()->cameraVideo(); });
+    Joystick::setGimbalBinding(GimbalController::setJoystickEnabled);
+    MAVLinkMessageInfo::setCommandLabelProvider([](uint16_t command) { return MissionCommandTree::instance()->commandLabels(static_cast<MAV_CMD>(command)); });
     QGCCorePlugin::setApplicationServices({
 #ifdef QGC_CUSTOM_BUILD
         .customInstance = []() -> QGCCorePlugin* { return CUSTOMCLASS::instance(); },
@@ -316,6 +324,9 @@ QGCApplication::~QGCApplication()
     FactMetaData::setSettingsProvider({});
     QGroundControlQmlGlobal::setApplicationServices({});
     QGCCorePlugin::setApplicationServices({});
+    MAVLinkMessageInfo::setCommandLabelProvider(nullptr);
+    Joystick::setGimbalBinding(nullptr);
+    CameraVideo::setProvider(nullptr);
     QGC::clearAppMessageHandler();
     _instance = nullptr;
 }
@@ -355,6 +366,11 @@ void QGCApplication::init()
     _initLogging();
     _initADSB();
     GPSVehicleBindings::bindCorrections(GPSManager::instance()->corrections());
+    (void) connect(FollowMe::instance(), &FollowMe::motionReportReady, this, [](Vehicle* vehicle, const FollowMe::GCSMotionReport& report, uint8_t capabilities) {
+        if (vehicle) {
+            vehicle->firmwarePlugin()->sendGCSMotionReport(vehicle, report, capabilities);
+        }
+    });
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     if (const SignalHandler* const signalHandler = SignalHandler::current()) {

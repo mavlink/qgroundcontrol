@@ -235,29 +235,35 @@ void JoystickTest::_readButtonStatesTest()
     QVERIFY(js);
     // SDL3 adds virtual buttons for hats, so check minimum button count
     QVERIFY(js->buttonCount() >= 16);
-    // Open joystick (friend access)
     QVERIFY(js->_open());
-    // Initially all buttons should be released
-    js->_update();
-    QVERIFY(!js->_getButton(0));
-    QVERIFY(!js->_getButton(5));
-    // Press some buttons
+    const auto poll = [js] {
+        SDLJoystick::pumpEvents();
+        js->_update();
+        js->_updateButtonEventStates(js->_buttonEventStates);
+    };
+    const auto& events = js->_buttonEventStates;
+    poll();
+    QCOMPARE(events[0], Joystick::ButtonEventNone);
+    QCOMPARE(events[5], Joystick::ButtonEventNone);
+
     QVERIFY(_mockJoystick->pressButton(0));
     QVERIFY(_mockJoystick->pressButton(5));
-    SDLJoystick::pumpEvents();
-    js->_update();
-    // Verify buttons are pressed
-    QVERIFY(js->_getButton(0));
-    QVERIFY(js->_getButton(5));
-    QVERIFY(!js->_getButton(1));  // Not pressed
-    // Release buttons
+    poll();
+    QCOMPARE(events[0], Joystick::ButtonEventDownTransition);
+    QCOMPARE(events[5], Joystick::ButtonEventDownTransition);
+    QCOMPARE(events[1], Joystick::ButtonEventNone);
+
     QVERIFY(_mockJoystick->releaseButton(0));
     QVERIFY(_mockJoystick->releaseButton(5));
-    SDLJoystick::pumpEvents();
-    js->_update();
-    // Verify buttons are released
-    QVERIFY(!js->_getButton(0));
-    QVERIFY(!js->_getButton(5));
+    poll();
+    QCOMPARE(events[0], Joystick::ButtonEventUpTransition);
+    QCOMPARE(events[5], Joystick::ButtonEventUpTransition);
+
+    // A new press can arrive on the very next poll, with no idle sample in between.
+    QVERIFY(_mockJoystick->pressButton(0));
+    poll();
+    QCOMPARE(events[0], Joystick::ButtonEventDownTransition);
+    QCOMPARE(events[5], Joystick::ButtonEventNone);
     js->_close();
 }
 

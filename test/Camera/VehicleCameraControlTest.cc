@@ -23,8 +23,13 @@
 #include "QGCCameraManager.h"
 #include "QGCVideoStreamInfo.h"
 #include "SettingsManager.h"
+#include "SimulatedCameraControl.h"
 #include "Vehicle.h"
 #include "VehicleCameraControl.h"
+#include "VideoManager.h"
+#include "VideoManager/VideoTestHelpers.h"
+#include "VideoSettings.h"
+#include "VideoStreamController.h"
 
 namespace {
 
@@ -541,6 +546,55 @@ void VehicleCameraControlTest::_testVideoRecording()
     QCOMPARE(status.size(), 2);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_CAPTURE, camera->compID()), 1);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_CAPTURE, camera->compID()), 1);
+}
+
+void VehicleCameraControlTest::_testLocalVideoRecording()
+{
+    QVERIFY_NO_FAILURE(_connectVehicle(newMockConfiguration(QStringLiteral("LocalCameraRecording"))));
+    VideoSettings* const settings = SettingsManager::instance()->videoSettings();
+    VideoTestHelpers::FactRestorer facts;
+    facts.set(SettingsManager::instance()->appSettings()->savePath(), tempDirPath());
+    facts.set(settings->enableStorageLimit(), false);
+    facts.set(settings->disableWhenDisarmed(), false);
+    facts.set(settings->videoSource(), QString(VideoSettings::videoSourceRTSP));
+    facts.set(settings->rtspUrl(), QStringLiteral("rtsp://camera.local/live"));
+
+    VideoStreamController* const stream = VideoManager::instance()->primaryStream();
+    QVERIFY(!stream->receiver());
+    auto* const receiver = new FakeVideoReceiver;
+    stream->setReceiver(receiver);
+    const auto restoreReceiver = qScopeGuard([stream] { stream->setReceiver(nullptr); });
+    QTRY_VERIFY_WITH_TIMEOUT(receiver->active(), TestTimeout::mediumMs());
+
+    using Camera = MavlinkCameraControlInterface;
+    mavlink_camera_information_t info{};
+    info.flags = CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM;
+    CameraControlProbe camera(&info, _vehicle, MAV_COMP_ID_CAMERA6);
+    const QSignalSpy state(&camera, &Camera::captureVideoStateChanged);
+    QVERIFY(camera.startVideoRecording());
+    QCOMPARE(receiver->recordings.size(), 1);
+    receiver->setRecording(true);
+    QCOMPARE(camera.captureVideoState(), Camera::CaptureVideoStateCapturing);
+    QCOMPARE(state.size(), 1);
+
+    // A simulated camera created mid-recording must be able to stop it immediately.
+    SimulatedCameraControl simulated(_vehicle);
+    QCOMPARE(simulated.captureVideoState(), Camera::CaptureVideoStateCapturing);
+    const QSignalSpy status(&simulated, &Camera::videoCaptureStatusChanged);
+    QVERIFY(simulated.toggleVideoRecording());
+    QCOMPARE(receiver->recordingStops, 1);
+    receiver->setRecording(false);
+    QCOMPARE(status.size(), 1);
+    QCOMPARE(simulated.captureVideoState(), Camera::CaptureVideoStateIdle);
+    QCOMPARE(camera.captureVideoState(), Camera::CaptureVideoStateIdle);
+
+    const QSignalSpy capabilities(&simulated, &Camera::infoChanged);
+    receiver->setDecoding(true);
+    QVERIFY(simulated.hasVideoStream());
+    QCOMPARE(capabilities.size(), 1);
+    facts.set(settings->videoSource(), QString(VideoSettings::videoDisabled));
+    QCOMPARE(simulated.captureVideoState(), Camera::CaptureVideoStateDisabled);
+    QCOMPARE(capabilities.size(), 2);
 }
 
 void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()

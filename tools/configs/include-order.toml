@@ -46,10 +46,9 @@ folders = [
     "MissionManager/MissionManager.h",
     "MissionManager/RallyPointManager.h",
 ]
-"Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "MissionManager/MissionCommandTree.h"]
+"Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/Parameters/FactPanelController.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h"]
 "Vehicle/Parameters/ParameterManager.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/StateMachine/SendMavlinkCommandState.cc" = ["MissionManager/MissionCommandTree.h"]
 "Vehicle/Vehicle.cc" = [
     "AutoPilotPlugins/AutoPilotPlugin.h",
     "Camera/QGCCameraManager.h",
@@ -60,7 +59,6 @@ folders = [
     "Joystick/Joystick.h",
     "Joystick/JoystickManager.h",
     "MissionManager/GeoFenceManager.h",
-    "MissionManager/MissionCommandTree.h",
     "MissionManager/MissionManager.h",
     "MissionManager/PlanMasterController.h",
     "MissionManager/RallyPointManager.h",
@@ -70,7 +68,6 @@ folders = [
 "Vehicle/VehicleSetup/FirmwareUpgradeController.cc" = ["FirmwarePlugin/FirmwarePluginManager.h"]
 "Vehicle/VehicleSetup/JoystickConfigController.cc" = ["Joystick/Joystick.h"]
 "Vehicle/VehicleSupports.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"FollowMe/FollowMe.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
 "FirmwarePlugin/APM/APMFirmwarePlugin.cc" = [
     "AutoPilotPlugins/APM/APMAutoPilotPlugin.h",
     "MissionManager/MissionManager.h",
@@ -85,6 +82,3 @@ folders = [
     "QGCVersionCheck.h",
 ]
 "FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" = ["AutoPilotPlugins/PX4/PX4AutoPilotPlugin.h"]
-"Joystick/Joystick.cc" = ["Gimbal/GimbalController.h"]
-"Camera/SimulatedCameraControl.cc" = ["VideoManager/VideoManager.h"]
-"Camera/VehicleCameraControl.cc" = ["MissionManager/MissionCommandTree.h", "VideoManager/VideoManager.h"]

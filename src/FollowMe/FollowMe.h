@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 
 #include <QtCore/QObject>
 #include <QtCore/QVariant>
@@ -31,6 +32,9 @@ public:
         double vzMetersPerSec;  // Z velocity in NED frame in meter / s, zero unless altMetersAMSL is the ground station's
         double pos_std_dev[3];
     };
+
+signals:
+    void motionReportReady(Vehicle* vehicle, const FollowMe::GCSMotionReport& report, uint8_t estimationCapabilities);
 
 private slots:
     void _gcsPositionReported();

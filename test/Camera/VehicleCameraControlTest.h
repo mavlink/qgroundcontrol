@@ -14,6 +14,7 @@ private slots:
     void _testPhotoCaptureModeSharedByCameras();
     void _testVideoRecording_data();
     void _testVideoRecording();
+    void _testLocalVideoRecording();
     UT_PARAMETERIZED_TEST(_testRecordTimeShowsHoursOnlyWhenNeeded);
     void _testZoomTriggersCameraSettingsRequest();
     void _testZoomCommandNotDroppedWhilePreviousPending();

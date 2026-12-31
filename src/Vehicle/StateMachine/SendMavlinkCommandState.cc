@@ -1,6 +1,6 @@
 #include "SendMavlinkCommandState.h"
 
-#include "MissionCommandTree.h"
+#include "MAVLinkMessageInfo.h"
 #include "Vehicle.h"
 
 SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6,
@@ -55,7 +55,7 @@ void SendMavlinkCommandState::onWaitEntered()
         return;
     }
 
-    qCDebug(QGCStateMachineLog) << QStringLiteral("Sending %1 command").arg(MissionCommandTree::instance()->friendlyName(_command));
+    qCDebug(QGCStateMachineLog) << QStringLiteral("Sending %1 command").arg(MAVLinkMessageInfo::commandLabels(_command).friendly);
 
     // Vehicle refuses a command that is pending already before this call returns
     _sendingCommand = true;
@@ -80,7 +80,7 @@ void SendMavlinkCommandState::_mavCommandResult(quint32 vehicleId, int targetCom
         return;  // Not our command, or the same command sent to another component
     }
 
-    QString commandName = MissionCommandTree::instance()->friendlyName(_command);
+    const QString commandName = MAVLinkMessageInfo::commandLabels(_command).friendly;
 
     if (failureCode == Vehicle::MavCmdResultFailureNoResponseToCommand) {
         qCDebug(QGCStateMachineLog) << QStringLiteral("%1 Command - No response from vehicle").arg(commandName);

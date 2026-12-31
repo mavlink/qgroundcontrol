@@ -10,6 +10,7 @@
 #include "AppMessages.h"
 #include "Gimbal.h"
 #include "GimbalControllerSettings.h"
+#include "Joystick.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MavlinkCameraControlInterface.h"
@@ -632,6 +633,27 @@ bool GimbalController::_yawInVehicleFrame(uint32_t flags)
         // For backwards compatibility: if both new flags are 0, yaw lock defines the frame.
         return ((flags & GIMBAL_DEVICE_FLAGS_YAW_LOCK) == 0);
     }
+}
+
+void GimbalController::setJoystickEnabled(Joystick& joystick, Vehicle& vehicle, bool enabled)
+{
+    GimbalController* const controller = vehicle.gimbalController();
+    if (!controller) {
+        return;
+    }
+    if (!enabled) {
+        controller->stopRates();
+        (void) disconnect(&joystick, nullptr, controller, nullptr);
+        return;
+    }
+
+    (void) connect(&joystick, &Joystick::gimbalYawLock, controller, &GimbalController::gimbalYawLock);
+    (void) connect(&joystick, &Joystick::centerGimbal, controller, &GimbalController::centerGimbal);
+    (void) connect(&joystick, &Joystick::gimbalPitchStart, controller, &GimbalController::gimbalPitchStart);
+    (void) connect(&joystick, &Joystick::gimbalYawStart, controller, &GimbalController::gimbalYawStart);
+    (void) connect(&joystick, &Joystick::gimbalPitchStop, controller, &GimbalController::gimbalPitchStop);
+    (void) connect(&joystick, &Joystick::gimbalYawStop, controller, &GimbalController::gimbalYawStop);
+    (void) connect(&joystick, &QObject::destroyed, controller, &GimbalController::stopRates);
 }
 
 void GimbalController::gimbalPitchStart(int direction)

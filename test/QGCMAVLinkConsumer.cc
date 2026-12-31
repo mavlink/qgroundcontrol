@@ -10,5 +10,6 @@ int main()
     if (MAVLinkMessageInfo::commandName(MAV_CMD_REQUEST_MESSAGE) != QStringLiteral("MAV_CMD_REQUEST_MESSAGE")) {
         return 2;
     }
-    return MAVLinkMessageInfo::commandName(UINT16_MAX) == QStringLiteral("MAV_CMD(65535)") ? 0 : 3;
+    const auto labels = MAVLinkMessageInfo::commandLabels(UINT16_MAX);
+    return labels.raw == QStringLiteral("MAV_CMD(65535)") && labels.friendly == labels.raw && labels.displayName() == labels.raw ? 0 : 3;
 }

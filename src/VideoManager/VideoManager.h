@@ -11,6 +11,7 @@
 
 #include "VehicleVideoStreams.h"
 
+class CameraVideo;
 class QGCNetworkAvailabilityMonitor;
 class QGCVideoStreamInfo;
 class QQuickWindow;
@@ -92,6 +93,8 @@ public:
 
     static VideoManager* instance();
     static VideoSettingsOptions settingsOptions();
+
+    CameraVideo* cameraVideo();
 
     /// Why a video view without a picture has none.
     enum class NoVideoReason : uint8_t
@@ -242,6 +245,7 @@ private:
     void _reconnectStreams();
 
     VideoSettings* const _videoSettings;
+    CameraVideo* _cameraVideo = nullptr;
     /// The camera source's receiver.
     UVCCameraController* const _uvcCamera;
     VideoStreamController* _primaryStream;

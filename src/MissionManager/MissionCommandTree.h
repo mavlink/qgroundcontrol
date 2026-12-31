@@ -5,6 +5,7 @@
 #include <QtCore/QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "MAVLinkMessageInfo.h"
 #include "QGCMAVLink.h"
 
 class MissionCommandList;
@@ -58,11 +59,9 @@ public:
     /// @param showFlyThroughCommands - true: all commands shows, false: filter out commands which the vehicle flies through (specifiedCoordinate=true, standaloneCoordinate=false)
     Q_INVOKABLE QVariantList getCommandsForCategory(Vehicle* vehicle, const QString& category, bool showFlyThroughCommands);
 
-    /// Returns the friendly name for the specified command
-    QString friendlyName(MAV_CMD command) const;
-
-    /// Returns the raw name for the specified command
-    QString rawName(MAV_CMD command) const;
+    MAVLinkMessageInfo::CommandLabels commandLabels(MAV_CMD command) const;
+    QString friendlyName(MAV_CMD command) const { return commandLabels(command).friendly; }
+    QString rawName(MAV_CMD command) const { return commandLabels(command).raw; }
 
     bool isLandCommand(MAV_CMD command) const;
     bool isTakeoffCommand(MAV_CMD command) const;

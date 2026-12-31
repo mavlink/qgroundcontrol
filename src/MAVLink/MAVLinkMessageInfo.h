@@ -18,4 +18,17 @@ namespace MAVLinkMessageInfo {
 /// Returns the MAV_CMD name, or MAV_CMD(id) for an unknown command.
 [[nodiscard]] QString commandName(uint16_t command);
 
+struct CommandLabels
+{
+    QString raw;
+    QString friendly;
+
+    [[nodiscard]] QString displayName() const;
+};
+
+/// The application supplies translated mission labels. Standalone users get the dialect name.
+using CommandLabelProvider = CommandLabels (*)(uint16_t command);
+void setCommandLabelProvider(CommandLabelProvider provider);
+[[nodiscard]] CommandLabels commandLabels(uint16_t command);
+
 }  // namespace MAVLinkMessageInfo
