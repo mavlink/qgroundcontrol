@@ -258,7 +258,11 @@ void setupProcess(const QGCCommandLineParser::CommandLineParseResult& args)
 
     // What a test that crashes leaves behind must not end up among the user's own files
     QStandardPaths::setTestModeEnabled(true);
-    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    const QString settingsLocation = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsLocation);
+    // On Windows, QDir::mkpath() can fail when another test process creates a missing parent at the same time. With
+    // this folder in place, QSettings only has to add the organization's.
+    (void) QDir().mkpath(settingsLocation);
     // On macOS this also moves a temporary folder below the home folder, to a path that does not exist
     (void) QDir().mkpath(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
 
