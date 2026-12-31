@@ -5,9 +5,7 @@
 
 #include "CompInfo.h"
 
-class FactMetaData;
 class Vehicle;
-class FirmwarePlugin;
 
 class CompInfoGeneral : public CompInfo
 {

@@ -8,6 +8,7 @@
 #include <QtPositioning/QGeoCoordinate>
 
 #include "FirmwareFlightMode.h"
+#include "FirmwarePluginInstanceData.h"
 #include "FollowMe.h"
 #include "MAVLinkEnums.h"
 #include "QGCMAVLinkTypes.h"
@@ -69,7 +70,7 @@ public:
 
     /// Parameter name remapping support:
     /// When firmware renames a parameter across versions, callers should use the *newest* (current)
-    /// parameter name. ParameterManager::_remapParamNameToVersion() walks the remap tables backwards
+    /// parameter name. remapParamName() walks the remap tables backwards
     /// from the highest known minor version down to the vehicle's actual firmware version, translating
     /// new names to old names at each step. If the name is not found in any remap table it passes
     /// through unchanged, so remapping is always safe to run.
@@ -302,6 +303,9 @@ public:
     ///     @param vehicleClass Vehicle class to return file for, VehicleClassGeneric is a request for overrides for all vehicle types
     virtual QString missionCommandOverrides(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const;
 
+    /// Returns the name used by this firmware version, or the original name if the version or mapping is unknown.
+    QString remapParamName(const QString& paramName, int majorVersion, int minorVersion) const;
+
     /// Returns the mapping structure which is used to map from one parameter name to another based on firmware version.
     /// See remapParamNameMap_t for details on how remapping works.
     virtual const remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const;
@@ -465,36 +469,4 @@ protected:
 
 private:
     static ApplicationServices _applicationServices;
-};
-
-/*===========================================================================*/
-
-class FirmwarePluginInstanceData : public QObject
-{
-    Q_OBJECT
-
-public:
-    using QObject::QObject;
-
-    // support for detecting whether the firmware a vehicle is running
-    // supports a given MAV_CMD:
-    enum class CommandSupportedResult : uint8_t
-    {
-        SUPPORTED = 23,
-        UNSUPPORTED = 24,
-        UNKNOWN = 25,
-    };
-    // anyVersionSupportsCommand returns true if any version of the
-    // firmware has supported cmd.  Used so that extra round-trips to
-    // the autopilot to probe for command support are not required.
-    virtual CommandSupportedResult anyVersionSupportsCommand(MAV_CMD /*cmd*/) const { return CommandSupportedResult::UNKNOWN; }
-
-    // support for detecting whether the firmware a vehicle is running
-    // supports a given MAV_CMD:
-    void setCommandSupported(MAV_CMD cmd, CommandSupportedResult status) { MAV_CMD_supported[cmd] = status; }
-
-    CommandSupportedResult getCommandSupported(MAV_CMD cmd) const;
-
-private:
-    QMap<MAV_CMD, CommandSupportedResult> MAV_CMD_supported;
 };

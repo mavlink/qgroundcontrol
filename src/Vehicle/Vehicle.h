@@ -64,6 +64,7 @@ class MavCommandQueue;
 class MessageIntervalManager;
 class MissionManager;
 class ParameterManager;
+class ParameterMetaData;
 class RequestMessageCoordinator;
 class QGCCameraManager;
 class RallyPointManager;
@@ -458,6 +459,12 @@ public:
 
     /// Provides access to the Firmware Plugin for this Vehicle
     FirmwarePlugin* firmwarePlugin() { return _firmwarePlugin; }
+
+    bool expectsComponentMetadata() const;
+    ParameterMetaData* loadParameterMetaData() const;
+    QString remapParamName(const QString& paramName) const;
+    QString offlineEditingParamFile();
+    void parametersReadyPreChecks();
 
     QGeoCoordinate homePosition();
 

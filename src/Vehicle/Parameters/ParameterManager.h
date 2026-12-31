@@ -197,11 +197,6 @@ private:
     void _tryCacheHashLoad(quint32 vehicleId, int componentId, const QVariant& hashValue);
     void _loadMetaData();
     void _clearMetaData();
-    /// Remap a parameter name from the newest firmware version to the version running on the vehicle.
-    /// All parameter names are walked backwards through the FirmwarePlugin remap tables from the
-    /// highest known minor version down to the vehicle's actual version. Names not found in any
-    /// remap table pass through unchanged.
-    QString _remapParamNameToVersion(const QString& paramName) const;
     bool _fillMavlinkParamUnion(FactMetaData::ValueType_t valueType, const QVariant& rawValue, mavlink_param_union_t& paramUnion) const;
     bool _mavlinkParamUnionToVariant(const mavlink_param_union_t& paramUnion, QVariant& outValue) const;
     /// The offline editing vehicle can have custom loaded params bolted into it.
@@ -217,6 +212,7 @@ private:
     void _giveUpOnUnresponsiveComponents();
     void _updateProgressBar();
     void _checkInitialLoadComplete();
+    void _notifyParametersReady();
     /// Reports index load failures of non-default components once they have all finished (or been given up on)
     void _checkOtherComponentsLoadComplete();
     bool _anyComponentWaiting() const;

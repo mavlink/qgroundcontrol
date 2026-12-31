@@ -258,6 +258,7 @@ void Vehicle::_commonInit(LinkInterface* link)
     _reqMsgCoord = new RequestMessageCoordinator(this, _mavCmdQueue);
     _messageIntervalManager = new MessageIntervalManager(this, _mavCmdQueue, _reqMsgCoord);
     connect(_messageIntervalManager, &MessageIntervalManager::mavlinkMsgIntervalsChanged, this, &Vehicle::mavlinkMsgIntervalsChanged);
+    _vehicleSupports = new VehicleSupports(this);
     auto* const terrain = new TerrainQueryCoordinator(this);
     _homePositionCoordinator = new HomePositionCoordinator(*this, *terrain, link ? positionManager : nullptr);
     connect(this, &Vehicle::coordinateChanged, terrain, &TerrainQueryCoordinator::updateAltAboveTerrain);
@@ -360,7 +361,6 @@ void Vehicle::_commonInit(LinkInterface* link)
     }
 
     _gimbalController = new GimbalController(this);
-    _vehicleSupports = new VehicleSupports(this);
 
     _createCameraManager();
 }
@@ -2618,6 +2618,33 @@ void Vehicle::setFirmwarePluginInstanceData(FirmwarePluginInstanceData* firmware
 {
     firmwarePluginInstanceData->setParent(this);
     _firmwarePluginInstanceData = firmwarePluginInstanceData;
+}
+
+bool Vehicle::expectsComponentMetadata() const
+{
+    return !_firmwarePlugin || _firmwarePlugin->expectsComponentMetadata();
+}
+
+ParameterMetaData* Vehicle::loadParameterMetaData() const
+{
+    return _firmwarePlugin ? _firmwarePlugin->loadParameterMetaData(this) : nullptr;
+}
+
+QString Vehicle::remapParamName(const QString& paramName) const
+{
+    return _firmwarePlugin->remapParamName(paramName, firmwareMajorVersion(), firmwareMinorVersion());
+}
+
+QString Vehicle::offlineEditingParamFile()
+{
+    return _firmwarePlugin->offlineEditingParamFile(this);
+}
+
+void Vehicle::parametersReadyPreChecks()
+{
+    if (_autopilotPlugin) {
+        _autopilotPlugin->parametersReadyPreChecks();
+    }
 }
 
 QString Vehicle::missionFlightMode() const

@@ -17,6 +17,7 @@
 #include "FirmwarePlugin.h"
 #include "GenericAutoPilotPlugin.h"
 #include "PX4AutoPilotPlugin.h"
+#include "PX4FirmwarePlugin.h"
 #include "Vehicle.h"
 
 void FirmwarePluginTest::_autopilotPlugin_data()
@@ -44,6 +45,23 @@ void FirmwarePluginTest::_autopilotPlugin()
     QVERIFY(plugin);
     QVERIFY2(plugin->metaObject()->inherits(pluginType), plugin->metaObject()->className());
     QCOMPARE(plugin->parent(), &vehicle);
+}
+
+void FirmwarePluginTest::_missionCurrentCommandSupport()
+{
+    using Support = FirmwarePluginInstanceData::CommandSupportedResult;
+    constexpr MAV_CMD command = MAV_CMD_DO_SET_MISSION_CURRENT;
+
+    PX4FirmwarePluginInstanceData px4;
+    px4.setCommandSupported(command, Support::SUPPORTED);
+    QCOMPARE(px4.getCommandSupported(command), Support::UNSUPPORTED);
+
+    APMFirmwarePluginInstanceData apm;
+    QCOMPARE(apm.anyVersionSupportsCommand(command), Support::SUPPORTED);
+    QCOMPARE(apm.getCommandSupported(command), Support::UNKNOWN);
+    apm.setCommandSupported(command, Support::SUPPORTED);
+    QCOMPARE(apm.getCommandSupported(command), Support::SUPPORTED);
+    QCOMPARE(APMFirmwarePluginInstanceData().getCommandSupported(command), Support::UNKNOWN);
 }
 
 void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion_data()
@@ -281,6 +299,30 @@ std::unique_ptr<FirmwarePlugin> apmFirmwarePlugin(const QString& vehicle)
 }
 
 }  // namespace
+
+void FirmwarePluginTest::_successiveParameterRenames()
+{
+    class RenamingFirmware final : public FirmwarePlugin
+    {
+    public:
+        const remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return remaps; }
+        int remapParamNameHigestMinorVersionNumber(int major) const override { return major == 4 ? 8 : Vehicle::versionNotSetValue; }
+
+        remapParamNameMajorVersionMap_t remaps;
+    };
+
+    RenamingFirmware plugin;
+    const QString current = QStringLiteral("CURRENT");
+    const QString previous = QStringLiteral("PREVIOUS");
+    const QString original = QStringLiteral("ORIGINAL");
+    plugin.remaps[4][8][current] = previous;
+    plugin.remaps[4][6][previous] = original;
+
+    QCOMPARE(plugin.remapParamName(current, 4, 8), current);
+    QCOMPARE(plugin.remapParamName(current, 4, 6), previous);
+    QCOMPARE(plugin.remapParamName(current, 4, 5), original);
+    QCOMPARE(plugin.remapParamName(current, Vehicle::versionNotSetValue, Vehicle::versionNotSetValue), current);
+}
 
 void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames_data()
 {

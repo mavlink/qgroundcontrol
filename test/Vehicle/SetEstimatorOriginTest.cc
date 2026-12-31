@@ -2,7 +2,7 @@
 
 #include <QtPositioning/QGeoCoordinate>
 
-#include "FirmwarePlugin.h"
+#include "FirmwarePluginInstanceData.h"
 #include "MockLink.h"
 #include "Vehicle.h"
 

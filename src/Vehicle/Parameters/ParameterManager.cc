@@ -14,13 +14,11 @@
 #include <QtCore/QVariantAnimation>
 
 #include "AppMessages.h"
-#include "AutoPilotPlugin.h"
 #include "BulkRefreshJob.h"
 #include "CompInfoParam.h"
 #include "ComponentInformationManager.h"
 #include "FTPManager.h"
 #include "FactGroup.h"
-#include "FirmwarePlugin.h"
 #include "MAVLinkParamType.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
@@ -844,21 +842,15 @@ void ParameterManager::bulkRefresh(int componentId, const QStringList& names, bo
 
 bool ParameterManager::parameterExists(int componentId, const QString& paramName) const
 {
-    bool ret = false;
-
-    componentId = _actualComponentId(componentId);
-    if (_mapCompId2FactMap.contains(componentId)) {
-        ret = _mapCompId2FactMap[componentId].contains(_remapParamNameToVersion(paramName));
-    }
-
-    return ret;
+    const auto facts = _mapCompId2FactMap.constFind(_actualComponentId(componentId));
+    return facts != _mapCompId2FactMap.cend() && facts->contains(_vehicle->remapParamName(paramName));
 }
 
 Fact* ParameterManager::getParameter(int componentId, const QString& paramName)
 {
     componentId = _actualComponentId(componentId);
 
-    const QString mappedParamName = _remapParamNameToVersion(paramName);
+    const QString mappedParamName = _vehicle->remapParamName(paramName);
     if (!_mapCompId2FactMap.contains(componentId) || !_mapCompId2FactMap[componentId].contains(mappedParamName)) {
         QGC::reportMissingParameter(componentId, mappedParamName);
         return &_defaultFact;
@@ -1393,15 +1385,16 @@ void ParameterManager::_checkInitialLoadComplete()
         QGC::showAppMessage(errorMsg);
     }
 
-    // Signal load complete
+    _notifyParametersReady();
+    _checkOtherComponentsLoadComplete();
+}
+
+void ParameterManager::_notifyParametersReady()
+{
     _parametersReady = true;
-    if (AutoPilotPlugin* const plugin = _vehicle->autopilotPlugin()) {
-        plugin->parametersReadyPreChecks();
-    }
+    _vehicle->parametersReadyPreChecks();
     emit parametersReadyChanged(true);
     emit missingParametersChanged(_missingParameters);
-
-    _checkOtherComponentsLoadComplete();
 }
 
 bool ParameterManager::_anyComponentWaiting() const
@@ -1472,12 +1465,7 @@ void ParameterManager::_paramRequestListTimeout()
         qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "_paramRequestListTimeout (log replay): Signalling load complete";
         _initialLoadComplete = true;
         _missingParameters = false;
-        _parametersReady = true;
-        if (AutoPilotPlugin* const plugin = _vehicle->autopilotPlugin()) {
-            plugin->parametersReadyPreChecks();
-        }
-        emit parametersReadyChanged(true);
-        emit missingParametersChanged(_missingParameters);
+        _notifyParametersReady();
         return;
     }
 
@@ -1500,43 +1488,9 @@ void ParameterManager::_paramRequestListTimeout()
     emit initialParametersRequestFailed();
 }
 
-QString ParameterManager::_remapParamNameToVersion(const QString& paramName) const
-{
-    const int majorVersion = _vehicle->firmwareMajorVersion();
-    const int minorVersion = _vehicle->firmwareMinorVersion();
-
-    if (majorVersion == Vehicle::versionNotSetValue) {
-        // Vehicle version unknown
-        return paramName;
-    }
-
-    const FirmwarePlugin::remapParamNameMajorVersionMap_t& majorVersionRemap = _vehicle->firmwarePlugin()->paramNameRemapMajorVersionMap();
-    if (!majorVersionRemap.contains(majorVersion)) {
-        // No mapping for this major version
-        qCDebug(ParameterManagerVerbose1Log) << "_remapParamNameToVersion: no major version mapping";
-        return paramName;
-    }
-
-    const FirmwarePlugin::remapParamNameMinorVersionRemapMap_t& remapMinorVersion = majorVersionRemap[majorVersion];
-    // We must map backwards from the highest known minor version to one above the vehicle's minor version
-    QString mappedParamName = paramName;
-    for (int currentMinorVersion = _vehicle->firmwarePlugin()->remapParamNameHigestMinorVersionNumber(majorVersion); currentMinorVersion > minorVersion; currentMinorVersion--) {
-        if (remapMinorVersion.contains(currentMinorVersion)) {
-            const FirmwarePlugin::remapParamNameMap_t& remap = remapMinorVersion[currentMinorVersion];
-            if (remap.contains(mappedParamName)) {
-                const QString toParamName = remap[mappedParamName];
-                qCDebug(ParameterManagerLog) << "_remapParamNameToVersion: remapped currentMinor:from:to" << currentMinorVersion << mappedParamName << toParamName;
-                mappedParamName = toParamName;
-            }
-        }
-    }
-
-    return mappedParamName;
-}
-
 void ParameterManager::_loadOfflineEditingParams()
 {
-    const QString paramFilename = _vehicle->firmwarePlugin()->offlineEditingParamFile(_vehicle);
+    const QString paramFilename = _vehicle->offlineEditingParamFile();
     if (paramFilename.isEmpty()) {
         return;
     }

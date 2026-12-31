@@ -11,8 +11,6 @@ qgc_add_module(
         FirmwarePluginFactory.h
         FirmwarePluginManager.cc
         FirmwarePluginManager.h
-        ParameterMetaData.cc
-        ParameterMetaData.h
 )
 
 # ----------------------------------------------------------------------------

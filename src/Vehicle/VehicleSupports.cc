@@ -67,6 +67,11 @@ bool VehicleSupports::roiMode() const
     return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::ROIModeCapability);
 }
 
+bool VehicleSupports::setHomeMissionCommand() const
+{
+    return _vehicle && _vehicle->firmwarePlugin()->supportedMissionCommands(_vehicle->vehicleClass()).contains(MAV_CMD_DO_SET_HOME);
+}
+
 bool VehicleSupports::takeoffMissionCommand() const
 {
     return _vehicle->firmwarePlugin()->isCapable(_vehicle, FirmwarePlugin::TakeoffVehicleCapability);

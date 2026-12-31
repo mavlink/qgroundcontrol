@@ -11,4 +11,6 @@ qgc_add_module(
         FactPanelController.h
         ParameterManager.cc
         ParameterManager.h
+        ParameterMetaData.cc
+        ParameterMetaData.h
 )

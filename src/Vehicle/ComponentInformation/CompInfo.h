@@ -4,9 +4,7 @@
 
 #include "MAVLinkEnums.h"
 
-class FactMetaData;
 class Vehicle;
-class FirmwarePlugin;
 class CompInfoGeneral;
 
 /// \brief Base class for all CompInfo types

@@ -221,6 +221,33 @@ void FirmwarePlugin::startMission(Vehicle*) const
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
+QString FirmwarePlugin::remapParamName(const QString& paramName, int majorVersion, int minorVersion) const
+{
+    if (majorVersion == VehicleTypes::versionNotSetValue) {
+        return paramName;
+    }
+
+    const auto& remaps = paramNameRemapMajorVersionMap();
+    const auto versions = remaps.constFind(majorVersion);
+    if (versions == remaps.cend()) {
+        return paramName;
+    }
+
+    QString mappedName = paramName;
+    for (int minor = remapParamNameHigestMinorVersionNumber(majorVersion); minor > minorVersion; --minor) {
+        const auto names = versions->constFind(minor);
+        if (names == versions->cend()) {
+            continue;
+        }
+        const auto previous = names->constFind(mappedName);
+        if (previous != names->cend()) {
+            qCDebug(FirmwarePluginLog) << "remapParamName: minor:from:to" << minor << mappedName << previous.value();
+            mappedName = previous.value();
+        }
+    }
+    return mappedName;
+}
+
 int FirmwarePlugin::remapParamNameHigestMinorVersionNumber(int /*majorVersionNumber*/) const
 {
     return VehicleTypes::versionNotSetValue;
@@ -706,15 +733,4 @@ void FirmwarePlugin::cacheParameterMetaDataFile(const QString& metaDataFile)
             qCWarning(FirmwarePluginLog) << "Failed to remove old cache file:" << file;
         }
     }
-}
-
-/*===========================================================================*/
-
-FirmwarePluginInstanceData::CommandSupportedResult FirmwarePluginInstanceData::getCommandSupported(MAV_CMD cmd) const
-{
-    if (anyVersionSupportsCommand(cmd) == CommandSupportedResult::UNSUPPORTED) {
-        return CommandSupportedResult::UNSUPPORTED;
-    }
-
-    return MAV_CMD_supported.value(cmd, CommandSupportedResult::UNKNOWN);
 }

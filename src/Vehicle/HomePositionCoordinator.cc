@@ -4,12 +4,12 @@
 
 #include "AppMessages.h"
 #include "Fact.h"
-#include "FirmwarePlugin.h"
 #include "FlyViewSettings.h"
 #include "PositionManager.h"
 #include "SettingsManager.h"
 #include "TerrainQueryCoordinator.h"
 #include "Vehicle.h"
+#include "VehicleSupports.h"
 
 HomePositionCoordinator::HomePositionCoordinator(Vehicle& vehicle, TerrainQueryCoordinator& terrain, PositionManager* positions)
     : QObject(&vehicle)
@@ -59,8 +59,7 @@ void HomePositionCoordinator::_sendPendingManualHome()
 
 void HomePositionCoordinator::_updateFromGcs()
 {
-    if (!_positions || !_automaticUpdates || !_automaticUpdates->rawValue().toBool() || !_vehicle.coordinate().isValid() ||
-        !_vehicle.firmwarePlugin()->supportedMissionCommands(_vehicle.vehicleClass()).contains(MAV_CMD_DO_SET_HOME)) {
+    if (!_positions || !_automaticUpdates || !_automaticUpdates->rawValue().toBool() || !_vehicle.coordinate().isValid() || !_vehicle.supports()->setHomeMissionCommand()) {
         _update = {};
         return;
     }

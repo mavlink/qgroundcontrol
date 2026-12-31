@@ -6,7 +6,7 @@
 
 #include "AppMessages.h"
 #include "CoordinateUnits.h"
-#include "FirmwarePlugin.h"
+#include "FirmwarePluginInstanceData.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"

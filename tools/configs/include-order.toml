@@ -34,20 +34,12 @@ folders = [
 # Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
 # add any.
 [exceptions]
-"Vehicle/ComponentInformation/CompInfoParam.cc" = [
-    "FirmwarePlugin/FirmwarePlugin.h",
-    "FirmwarePlugin/ParameterMetaData.h",
-]
-"Vehicle/ComponentInformation/RequestMetaDataTypeStateMachine.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/HomePositionCoordinator.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/InitialConnectStateMachine.cc" = [
     "FirmwarePlugin/FirmwarePlugin.h",
     "MissionManager/GeoFenceManager.h",
     "MissionManager/MissionManager.h",
     "MissionManager/RallyPointManager.h",
 ]
-"Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/Parameters/ParameterManager.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/Vehicle.cc" = [
     "AutoPilotPlugins/AutoPilotPlugin.h",
     "Camera/QGCCameraManager.h",

@@ -7,6 +7,7 @@ qgc_add_module(
     SOURCES
         Autotune.cpp
         Autotune.h
+        FirmwarePluginInstanceData.h
         FTPController.cc
         FTPController.h
         FTPManager.cc

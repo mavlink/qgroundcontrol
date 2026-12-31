@@ -46,6 +46,7 @@ public:
     bool pauseVehicle() const;
     bool orbitMode() const;
     bool roiMode() const;
+    bool setHomeMissionCommand() const;
     bool takeoffMissionCommand() const;
     bool guidedTakeoffWithAltitude() const;
     bool guidedTakeoffWithoutAltitude() const;

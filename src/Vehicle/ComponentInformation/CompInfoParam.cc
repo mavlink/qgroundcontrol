@@ -4,7 +4,6 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QRegularExpression>
 
-#include "FirmwarePlugin.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "ParameterMetaData.h"
@@ -150,8 +149,8 @@ FactMetaData* CompInfoParam::_lookupJsonMetaData(const QString& name)
 
 ParameterMetaData* CompInfoParam::_getParameterMetaData()
 {
-    if (!_parameterMetaData && compId == MAV_COMP_ID_AUTOPILOT1) {
-        _parameterMetaData = vehicle->firmwarePlugin()->loadParameterMetaData(vehicle);
+    if (!_parameterMetaData && (compId == MAV_COMP_ID_AUTOPILOT1) && vehicle) {
+        _parameterMetaData = vehicle->loadParameterMetaData();
         if (_parameterMetaData) {
             _parameterMetaData->setParent(this);
         }
