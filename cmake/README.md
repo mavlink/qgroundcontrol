@@ -71,7 +71,8 @@ keep CMake's dependencies because the standard build does not know their generat
 test checks every project autogen step.
 
 `qgc_link_core()` links the application and `QGCUnitTests` to the same `QGCCore` library and `QGCAppStartup` objects.
-The startup objects carry the application entry logic, QML registration and resources into both executables.
+Whole-archive linking preserves the core's QML registration and plugin factories. The startup objects carry the
+application entry logic and resources.
 `QGC_ENABLE_MOCKLINK` is part of the core's public interface. Keep test definitions, includes and libraries on
 the [test targets](../test/README.md#register-in-cmakeliststxt) so changes to tests leave production objects intact.
 

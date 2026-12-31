@@ -1,7 +1,8 @@
 int library();
+int registration();
 int unrelated();
 
 int main()
 {
-    return library() - unrelated();
+    return library() * registration() - unrelated();
 }

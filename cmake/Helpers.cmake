@@ -142,49 +142,45 @@ function(qgc_optimize_autogen_sources target)
     )
 endfunction()
 
-# Qt generates this unit from the core's moc metadata. Compile it once for both executables,
-# outside the archive where the linker could discard its unreferenced registration constructor.
-function(qgc_attach_qml_registration target startup)
+# Keep Qt's registration in the whole-archive core so it shares the core PCH.
+# List it first to let Ninja overlap this long compile with the other core sources.
+function(qgc_optimize_qml_registration target)
+    if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
+        return()
+    endif()
     string(TOLOWER "${target}_qmltyperegistrations.cpp" _name)
     set(_registration "${CMAKE_CURRENT_BINARY_DIR}/${_name}")
     get_target_property(_sources ${target} SOURCES)
     if(NOT _registration IN_LIST _sources)
         message(FATAL_ERROR "Missing QML registration source for ${target}")
     endif()
-    list(REMOVE_ITEM _sources "${_registration}")
-    set_property(TARGET ${target} PROPERTY SOURCES "${_sources}")
-    if(CMAKE_GENERATOR STREQUAL "Ninja")
-        # qmltyperegistrar rewrites its output even when no exported type changed. Keep Qt's /bigobj flag.
-        set(_stable "${CMAKE_CURRENT_BINARY_DIR}/stable_${_name}")
-        add_custom_command(
-            OUTPUT "${_stable}"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_registration}" "${_stable}"
-            DEPENDS "${_registration}"
-            COMMENT "Checking QML type registrations for ${target}"
-            VERBATIM
-        )
-        get_property(
-            _options
-            SOURCE "${_registration}"
-            PROPERTY COMPILE_OPTIONS
-        )
-        set_property(SOURCE "${_stable}" PROPERTY COMPILE_OPTIONS "${_options}")
-        set(_registration "${_stable}")
-    endif()
+
+    # qmltyperegistrar rewrites its output even when no exported type changed. Keep Qt's /bigobj flag.
+    set(_stable "${CMAKE_CURRENT_BINARY_DIR}/stable_${_name}")
+    add_custom_command(
+        OUTPUT "${_stable}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_registration}" "${_stable}"
+        DEPENDS "${_registration}"
+        COMMENT "Checking QML type registrations for ${target}"
+        VERBATIM
+    )
+    get_property(
+        _options
+        SOURCE "${_registration}"
+        PROPERTY COMPILE_OPTIONS
+    )
     set_source_files_properties(
-        "${_registration}"
+        "${_stable}"
         PROPERTIES
+            COMPILE_OPTIONS "${_options}"
             SKIP_AUTOGEN ON
             SKIP_UNITY_BUILD_INCLUSION ON
     )
-    target_sources(
-        ${startup}
-        PRIVATE
-            "${_registration}"
-    )
+    list(REMOVE_ITEM _sources "${_registration}")
+    set_property(TARGET ${target} PROPERTY SOURCES "${_stable}" "${_sources}")
 endfunction()
 
-# Link both programs to the same startup objects and preserve the core's self-registering plugin factories.
+# Both programs need the core's self-registering plugin factories and QML registration constructor.
 function(qgc_link_core target)
     # Qt scans an executable's QML imports, for the plugins to link and to deploy, only if it links Qt6::Qml itself.
     target_link_libraries(

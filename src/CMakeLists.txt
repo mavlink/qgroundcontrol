@@ -191,6 +191,41 @@ set_target_properties(
 # because clang's PCH validator requires matching link-set-derived defines.
 target_precompile_headers(QGCCore PRIVATE pch.h)
 
+# Keep the PCH small for ccache. Unity builds have too few translation units per library to amortize it.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+   AND NOT MSVC
+   AND NOT QGC_UNITY_BUILD
+)
+    foreach(_target IN ITEMS QGCGPS QGCSettings QGCVehicle QGCVehicleFacts)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <chrono>
+                <optional>
+                <QtCore/QList>
+                <QtCore/QObject>
+                <QtCore/QString>
+                <QtCore/QVariant>
+        )
+    endforeach()
+    foreach(_target IN ITEMS QGCGPS QGCVehicle)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <QtCore/QLoggingCategory>
+                <QtPositioning/QGeoCoordinate>
+        )
+    endforeach()
+    foreach(_target IN ITEMS QGCVehicle QGCVehicleFacts)
+        target_precompile_headers(
+            ${_target}
+            PRIVATE
+                <QtCore/QTimer>
+                <MAVLinkLib.h>
+        )
+    endforeach()
+endif()
+
 # Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface
 # pruning is safe.
 set_target_properties(
