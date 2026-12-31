@@ -81,6 +81,7 @@ foreach(
     _step IN
     ITEMS
         QGCCore_autogen/timestamp
+        src/QGCVehicle_autogen/timestamp
         src/MAVLink/QGCMAVLink_autogen/timestamp
         src/Comms/QGCComms_autogen/timestamp
         src/FactSystem/QGCFactSystem_autogen/timestamp

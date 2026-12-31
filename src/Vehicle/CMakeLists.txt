@@ -3,55 +3,113 @@
 # Core vehicle state management and MAVLink communication
 # ============================================================================
 
-qgc_add_module(
-    SOURCES
+target_sources(
+    QGCVehicle
+    PRIVATE
         Autotune.cpp
-        Autotune.h
         FTPController.cc
-        FTPController.h
         GPSVehicleBindings.cc
-        GPSVehicleBindings.h
         HomePositionCoordinator.cc
-        HomePositionCoordinator.h
         InitialConnectStateMachine.cc
-        InitialConnectStateMachine.h
         MAVLinkEventManager.cc
-        MAVLinkEventManager.h
         MAVLinkLogManager.cc
-        MAVLinkLogManager.h
         MAVLinkSigningKeys.cc
-        MAVLinkSigningKeys.h
         MultiVehicleManager.cc
-        MultiVehicleManager.h
-        ParameterBindings.cc
         NTRIPVehicleGgaSource.cc
-        NTRIPVehicleGgaSource.h
+        ParameterBindings.cc
         RemoteIDManager.cc
-        RemoteIDManager.h
         StandardModes.cc
-        StandardModes.h
         TerrainProtocolHandler.cc
-        TerrainProtocolHandler.h
         TerrainQueryCoordinator.cc
-        TerrainQueryCoordinator.h
         TrajectoryPoints.cc
-        TrajectoryPoints.h
         Vehicle.cc
-        Vehicle.h
         VehicleLinkManager.cc
-        VehicleLinkManager.h
         VehicleObjectAvoidance.cc
-        VehicleObjectAvoidance.h
-        VehicleReadiness.cc
-        VehicleReadiness.h
         VehicleRTCMOutputs.cc
-        VehicleRTCMOutputs.h
-        VehicleServices.h
+        VehicleReadiness.cc
         VehicleSigningController.cc
-        VehicleSigningController.h
         VehicleStateBindings.cc
         VehicleSupports.cc
-        VehicleSupports.h
+    PUBLIC
+        FILE_SET HEADERS
+        FILES
+            Autotune.h
+            FTPController.h
+            GPSVehicleBindings.h
+            HomePositionCoordinator.h
+            InitialConnectStateMachine.h
+            MAVLinkEventManager.h
+            MAVLinkLogManager.h
+            MAVLinkSigningKeys.h
+            MultiVehicleManager.h
+            NTRIPVehicleGgaSource.h
+            RemoteIDManager.h
+            StandardModes.h
+            TerrainProtocolHandler.h
+            TerrainQueryCoordinator.h
+            TrajectoryPoints.h
+            Vehicle.h
+            VehicleLinkManager.h
+            VehicleObjectAvoidance.h
+            VehicleRTCMOutputs.h
+            VehicleReadiness.h
+            VehicleServices.h
+            VehicleSigningController.h
+            VehicleSupports.h
+)
+target_link_libraries(
+    QGCVehicle
+    PUBLIC
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Network
+        Qt6::Positioning
+        Qt6::Quick
+        QGCComms
+        QGCComponentInformation
+        QGCFactSystem
+        QGCFirmwareFeatures
+        QGCGPS
+        QGCLoggingCategory
+        QGCMAVLink
+        QGCObjectModels
+        QGCSettings
+        QGCTerrain
+        QGCTiming
+        QGCVehicleCommands
+        QGCVehicleFacts
+        QGCVehicleStateMachine
+    PRIVATE
+        QGCAppMessages
+        QGCAudio
+        QGCClock
+        QGCCompression
+        QGCCoordinateUnits
+        QGCFileSystem
+        QGCFormat
+        QGCLinkManager
+        QGCMAVLinkEvents
+        QGCMapGeometry
+        QGCMath
+        QGCNetwork
+        QGCNetworkClient
+        QGCParameterMetaData
+        QGCPluginAPI
+        QGCSecureMemory
+        QGCSensors
+        QGCVehicleFTP
+        QGCVehicleParameters
+)
+set_property(
+    TARGET QGCVehicle
+    APPEND
+    PROPERTY AUTOGEN_TARGET_DEPENDS mavlink_enums
+)
+target_link_libraries(QGCCore PUBLIC QGCVehicle)
+
+qgc_add_module(
+    SOURCES
+        VehicleQmlTypes.h
 )
 
 add_subdirectory(Actuators)

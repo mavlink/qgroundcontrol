@@ -4,15 +4,12 @@
 #include <QtCore/QVariantList>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class Vehicle;
 
 class TrajectoryPoints : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 public:
     TrajectoryPoints(Vehicle* vehicle, QObject* parent = nullptr);
 

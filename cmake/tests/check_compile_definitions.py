@@ -7,7 +7,7 @@ from pathlib import Path
 
 database, config, application, *groups = sys.argv[1:]
 tests = {"QGCUnitTests", *groups}
-link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS"}
+link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS", "QGCVehicle"}
 consumers = tests | {application, "QGCCore", "QGCAppStartup"} | link_libraries
 consumers.update(f"{target}Consumer" for target in link_libraries)
 private_link_libraries = {

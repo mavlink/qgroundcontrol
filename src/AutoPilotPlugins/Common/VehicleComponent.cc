@@ -1,5 +1,6 @@
 #include "VehicleComponent.h"
 
+#include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 #include <QtQuick/QQuickItem>
 

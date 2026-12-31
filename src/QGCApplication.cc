@@ -93,7 +93,11 @@
 #include CUSTOMHEADER
 #endif
 
-#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
+#if defined(Q_OS_ANDROID)
+#include "AndroidInterface.h"
+#elif defined(Q_OS_IOS)
+#include "MobileScreenMgr.h"
+#else
 #include "SignalHandler.h"
 #endif
 
@@ -149,9 +153,12 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
         .bindPlans = VehiclePlanBindings::bind,
         .sendPlan = PlanMasterController::sendPlanToVehicle,
         .createGimbalController = [](Vehicle* vehicle) { return new GimbalController(vehicle); },
+        .gimbalControllerObject = [](GimbalController* controller) -> QObject* { return controller; },
+        .cameraManagerObject = [](QGCCameraManager* manager) -> QObject* { return manager; },
         .cameraList = [](const QGCCameraManager* manager) -> const QVariantList& { return manager->cameraList(); },
         .stopCameraTracking = [](QGCCameraManager* manager) { manager->stopTracking(); },
         .activeJoystickEnabled = [] { return JoystickManager::instance()->activeJoystickEnabledForActiveVehicle(); },
+        .receiveADSB = [](const mavlink_message_t& message) { ADSBVehicleManager::instance()->mavlinkMessageReceived(message); },
     });
     FirmwarePlugin::setApplicationServices({
         .createGenericAutoPilot = createAutoPilotPlugin<GenericAutoPilotPlugin>,
@@ -538,6 +545,20 @@ bool QGCApplication::_initQmlRootWindow()
 {
     QQuickStyle::setStyle("Basic");
     QGCCorePlugin::instance()->init();
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    (void) connect(MultiVehicleManager::instance()->vehicles(), &QmlObjectListModel::countChanged, this, [active = false](int count) mutable {
+        if (active == (count > 0)) {
+            return;
+        }
+        active = count > 0;
+#ifdef Q_OS_ANDROID
+        AndroidInterface::setKeepScreenOn(active);
+        AndroidInterface::setBackgroundWork(AndroidInterface::BackgroundWork::VehicleLink, active);
+#else
+        MobileScreenMgr::setKeepScreenOn(active);
+#endif
+    });
+#endif
     MultiVehicleManager::instance()->init();
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::vehicleAdded, this, &QGCApplication::_provideImages);
     _qmlAppEngine = QGCCorePlugin::instance()->createQmlApplicationEngine(this);

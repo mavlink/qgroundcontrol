@@ -2,12 +2,10 @@
 
 #include <QtCore/QMetaType>
 #include <QtCore/QString>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 namespace VehicleSummaryState {
 
 Q_NAMESPACE
-QML_ELEMENT
 
 enum State
 {
@@ -24,7 +22,6 @@ Q_ENUM_NS(State)
 class VehicleSummaryItem
 {
     Q_GADGET
-    QML_VALUE_TYPE(vehicleSummaryItem)
 
     // clang-format off
     Q_PROPERTY(QString                    caption MEMBER caption)

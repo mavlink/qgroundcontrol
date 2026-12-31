@@ -4,7 +4,6 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "FirmwareFlightMode.h"
 
@@ -27,8 +26,6 @@ Q_DECLARE_LOGGING_CATEGORY(VehicleReadinessLog)
 class VehicleReadiness : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(bool   canArm          READ canArm          NOTIFY readinessChanged)

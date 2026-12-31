@@ -30,7 +30,7 @@
 
 QGC_LOGGING_CATEGORY(FirmwarePluginLog, "FirmwarePlugin.FirmwarePlugin")
 
-static const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
+static const QString GUIDED_MODE_NOT_SUPPORTED = QObject::tr("Guided mode not supported by Vehicle.");
 
 FirmwarePlugin::ApplicationServices FirmwarePlugin::_applicationServices;
 
@@ -126,33 +126,33 @@ void FirmwarePlugin::setGuidedMode(Vehicle* vehicle, bool guidedMode) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(guidedMode);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::pauseVehicle(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeRTL(Vehicle* vehicle, bool smartRTL) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(smartRTL);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeLand(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeTakeoff(Vehicle* vehicle, double takeoffAltRel) const
 {
     Q_UNUSED(vehicle);
     Q_UNUSED(takeoffAltRel);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 bool FirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const
@@ -160,30 +160,30 @@ bool FirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordina
     Q_UNUSED(vehicle);
     Q_UNUSED(gotoCoord);
     Q_UNUSED(forwardFlightLoiterRadius);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
     return false;
 }
 
 void FirmwarePlugin::guidedModeChangeAltitude(Vehicle*, double, bool pauseVehicle)
 {
     Q_UNUSED(pauseVehicle);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle*, double) const
 {
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle*, double) const
 {
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate& /*headingCoord*/) const
 {
     Q_UNUSED(vehicle);
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 bool FirmwarePlugin::guidedModeROI(Vehicle* vehicle, const QGeoCoordinate& roiCenterCoord, double relativeAltitudeMeters) const
@@ -214,12 +214,12 @@ void FirmwarePlugin::_sendROICommand(Vehicle* vehicle, const QGeoCoordinate& coo
 void FirmwarePlugin::startTakeoff(Vehicle*) const
 {
     // Not supported by generic vehicle
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::startMission(Vehicle*) const
 {
-    QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+    QGC::showAppMessage(GUIDED_MODE_NOT_SUPPORTED);
 }
 
 void FirmwarePlugin::setMotorInterlock(Vehicle* vehicle, bool enable) const

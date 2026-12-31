@@ -3,7 +3,6 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkMessageType.h"
 
@@ -14,8 +13,6 @@ class Vehicle;
 class RemoteIDManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 public:
     RemoteIDManager(Vehicle* vehicle);
 

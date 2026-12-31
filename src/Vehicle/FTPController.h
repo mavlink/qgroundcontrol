@@ -4,7 +4,6 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QUrl>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkEnums.h"
 #include "QGCLoggingCategory.h"
@@ -17,7 +16,6 @@ class Vehicle;
 class FTPController : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
     Q_MOC_INCLUDE("Vehicle.h")
 
     // clang-format off

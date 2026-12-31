@@ -7,7 +7,6 @@
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "LinkInterface.h"
 #include "MAVLinkSigning.h"
@@ -23,8 +22,6 @@ class Vehicle;
 class VehicleSigningController : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     // clang-format off

@@ -8,7 +8,6 @@
 #include <QtCore/QLatin1StringView>
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "MAVLinkSigning.h"
 #include "SigningKeyStore.h"
@@ -21,8 +20,6 @@ class Vehicle;
 class MAVLinkSigningKey : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
     // clang-format off
     Q_PROPERTY(QString name READ name CONSTANT)
@@ -51,7 +48,6 @@ private:
 class MAVLinkSigningKeys : public QObject, public SigningKeyStore
 {
     Q_OBJECT
-    QML_ANONYMOUS
     Q_MOC_INCLUDE("QmlObjectListModel.h")
 
     // clang-format off

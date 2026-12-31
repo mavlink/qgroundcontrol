@@ -1,24 +1,22 @@
 #include "InitialConnectPeripheralStartupTest.h"
 
-#include <QtTest/QSignalSpy>
+#include <QtQml/QQmlProperty>
 #include <QtTest/QTest>
 
-#include "LinkManager.h"
-#include "MAVLinkProtocol.h"
+#include "ADSBVehicle.h"
+#include "ADSBVehicleManager.h"
+#include "GimbalController.h"
+#include "MAVLinkLib.h"
 #include "MockLink.h"
-#include "MultiVehicleManager.h"
+#include "QGCCameraManager.h"
+#include "QmlObjectListModel.h"
 #include "UnitTest.h"
 #include "Vehicle.h"
 
-void InitialConnectPeripheralStartupTest::init()
-{
-    VehicleTestManualConnect::init();
-}
-
 void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitialConnectComplete()
 {
-    QVERIFY_NO_FAILURE(QVERIFY_NO_FAILURE(
-        _connectMockLink([] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); }, WaitFor::Vehicle)));
+    const auto startLink = [] { return MockLink::startPX4MockLink(MockConfiguration::OptionEnableCamera | MockConfiguration::OptionEnableGimbal); };
+    QVERIFY_NO_FAILURE(_connectMockLink(startLink, WaitFor::Vehicle));
 
     // Received-message counts are monotonic, so counts that are still zero when initialConnectComplete
     // fires prove no peripheral request was sent before completion. They are sampled inside the signal
@@ -45,7 +43,31 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
         TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION) > 0, TestTimeout::mediumMs());
 
+    QCOMPARE(QQmlProperty::read(_vehicle, QStringLiteral("cameraManager")).value<QGCCameraManager*>(), _vehicle->cameraManager());
+    QCOMPARE(QQmlProperty::read(_vehicle, QStringLiteral("gimbalController")).value<GimbalController*>(), _vehicle->gimbalController());
+
     _disconnectMockLink();
+}
+
+void InitialConnectPeripheralStartupTest::_forwardsAdsbTraffic()
+{
+    QVERIFY_NO_FAILURE(_connectMockLink(MAV_AUTOPILOT_PX4));
+    const auto* const traffic = ADSBVehicleManager::instance()->adsbVehicles();
+    const int count = traffic->count();
+
+    mavlink_adsb_vehicle_t aircraft{};
+    aircraft.ICAO_address = 0xABCDEF;
+    aircraft.flags = ADSB_FLAGS_VALID_COORDS;
+    aircraft.lat = 473977420;
+    aircraft.lon = 85455940;
+    mavlink_message_t message{};
+    (void) mavlink_msg_adsb_vehicle_encode(_vehicle->id(), _vehicle->compId(), &message, &aircraft);
+    _mockLink->respondWithMavlinkMessage(message);
+
+    QTRY_COMPARE_WITH_TIMEOUT(traffic->count(), count + 1, TestTimeout::mediumMs());
+    const auto* const received = traffic->value<ADSBVehicle*>(count);
+    QVERIFY(received);
+    QCOMPARE(received->icaoAddress(), aircraft.ICAO_address);
 }
 
 UT_REGISTER_TEST(InitialConnectPeripheralStartupTest)

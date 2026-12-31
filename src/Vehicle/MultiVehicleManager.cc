@@ -1,5 +1,8 @@
 #include "MultiVehicleManager.h"
 
+#include <QtCore/QApplicationStatic>
+#include <QtCore/QTimer>
+
 #include "AppMessages.h"
 #include "FirmwareUpgradeSettings.h"
 #include "LinkInterface.h"
@@ -9,20 +12,12 @@
 #include "MavlinkSettings.h"
 #include "ParameterManager.h"
 #include "QGCCorePlugin.h"
+#include "QGCLoggingCategory.h"
 #include "QGCOptions.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
-#ifdef Q_OS_IOS
-#include "MobileScreenMgr.h"
-#elif defined(Q_OS_ANDROID)
-#include "AndroidInterface.h"
-#endif
-#include <QtCore/QApplicationStatic>
-#include <QtCore/QTimer>
-
-#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MultiVehicleManagerLog, "Vehicle.MultiVehicleManager")
 
@@ -125,18 +120,6 @@ void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 veh
     } else {
         setActiveVehicle(vehicle);
     }
-
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    if (_vehicles->count() == 1) {
-        qCDebug(MultiVehicleManagerLog) << "keepScreenOn";
-#if defined(Q_OS_ANDROID)
-        AndroidInterface::setKeepScreenOn(true);
-        AndroidInterface::setBackgroundWork(AndroidInterface::BackgroundWork::VehicleLink, true);
-#elif defined(Q_OS_IOS)
-        MobileScreenMgr::setKeepScreenOn(true);
-#endif
-    }
-#endif
 }
 
 void MultiVehicleManager::_deleteVehiclePhase1(Vehicle* vehicle)
@@ -165,18 +148,6 @@ void MultiVehicleManager::_deleteVehiclePhase1(Vehicle* vehicle)
         MAVLinkProtocol::instance()->stopLogging();
     }
     emit vehicleRemoved(vehicle);
-
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    if (_vehicles->count() == 0) {
-        qCDebug(MultiVehicleManagerLog) << "restoreScreenOn";
-#if defined(Q_OS_ANDROID)
-        AndroidInterface::setKeepScreenOn(false);
-        AndroidInterface::setBackgroundWork(AndroidInterface::BackgroundWork::VehicleLink, false);
-#elif defined(Q_OS_IOS)
-        MobileScreenMgr::setKeepScreenOn(false);
-#endif
-    }
-#endif
 
     // We must let the above signals flow through the system as well as get back to the main loop event queue
     // before we can actually delete the Vehicle. The reason is that Qml may be holding on to references to it.

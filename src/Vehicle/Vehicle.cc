@@ -5,7 +5,6 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QSettings>
 
-#include "ADSBVehicleManager.h"
 #include "Actuators.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
@@ -680,7 +679,9 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
         _handleCameraImageCaptured(message);
         break;
     case MAVLINK_MSG_ID_ADSB_VEHICLE:
-        ADSBVehicleManager::instance()->mavlinkMessageReceived(message);
+        if (vehicleServices.receiveADSB) {
+            vehicleServices.receiveADSB(message);
+        }
         break;
     case MAVLINK_MSG_ID_HIGH_LATENCY:
         _handleHighLatency(message);
@@ -3597,6 +3598,16 @@ MAVLinkLogManager* Vehicle::mavlinkLogManager() const
 /*===========================================================================*/
 /*                             Camera Manager                                */
 /*===========================================================================*/
+
+QObject* Vehicle::_gimbalControllerObject() const
+{
+    return vehicleServices.gimbalControllerObject ? vehicleServices.gimbalControllerObject(_gimbalController) : nullptr;
+}
+
+QObject* Vehicle::_cameraManagerObject() const
+{
+    return vehicleServices.cameraManagerObject ? vehicleServices.cameraManagerObject(_cameraManager) : nullptr;
+}
 
 void Vehicle::_createCameraManager()
 {

@@ -1,15 +1,12 @@
 #pragma once
 
 #include <QtCore/QObject>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 class Vehicle;
 
 class VehicleSupports : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
 
 public:
     explicit VehicleSupports(Vehicle* vehicle);

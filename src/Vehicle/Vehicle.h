@@ -14,7 +14,6 @@
 #include <QtCore/QTimer>
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
-#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "ComponentMetadataSource.h"
 #include "MavCommandTransport.h"
@@ -88,13 +87,10 @@ struct VehicleServices;
 class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandTransport, public ComponentMetadataSource
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QtGui/QImage")
     Q_MOC_INCLUDE("Actuators.h")
     Q_MOC_INCLUDE("AutoPilotPlugin.h")
     Q_MOC_INCLUDE("Autotune.h")
-    Q_MOC_INCLUDE("GimbalController.h")
     Q_MOC_INCLUDE("LinkInterface.h")
     Q_MOC_INCLUDE("MAVLinkLogManager.h")
     Q_MOC_INCLUDE("ParameterManager.h")
@@ -165,7 +161,7 @@ public:
     Q_PROPERTY(QString                   stabilizedFlightMode     READ   stabilizedFlightMode           CONSTANT)
     Q_PROPERTY(QString                   vehicleImageOpaque       READ   vehicleImageOpaque             CONSTANT)
     Q_PROPERTY(QString                   vehicleImageOutline      READ   vehicleImageOutline            CONSTANT)
-    Q_PROPERTY(GimbalController*         gimbalController         READ   gimbalController               CONSTANT)
+    Q_PROPERTY(QObject*                  gimbalController         READ   _gimbalControllerObject         CONSTANT)
     Q_PROPERTY(QObject*                  sysStatusSensorInfo      READ   sysStatusSensorInfo            CONSTANT)
     Q_PROPERTY(QGCMapCircle*             orbitMapCircle           READ   orbitMapCircle                 CONSTANT)
     Q_PROPERTY(QString                   gotoFlightMode           READ   gotoFlightMode                 CONSTANT)  ///< Flight mode vehicle is in while performing goto
@@ -911,6 +907,7 @@ private:
     void _handleHighLatency(mavlink_message_t& message);
     void _handleHighLatency2(mavlink_message_t& message);
     void _handleOrbitExecutionStatus(const mavlink_message_t& message);
+    QObject* _gimbalControllerObject() const;
     void _handleGimbalOrientation(const mavlink_message_t& message);
     void _handleObstacleDistance(const mavlink_message_t& message);
     void _handleFenceStatus(const mavlink_message_t& message);
@@ -1332,12 +1329,9 @@ private:
     /*                             Camera Manager                                */
     /*===========================================================================*/
 private:
-    Q_MOC_INCLUDE("QGCCameraManager.h")
-
     // clang-format off
     Q_PROPERTY(QVariantList staticCameraList READ staticCameraList CONSTANT)
-
-    Q_PROPERTY(QGCCameraManager* cameraManager READ cameraManager NOTIFY cameraManagerChanged)
+    Q_PROPERTY(QObject* cameraManager READ _cameraManagerObject NOTIFY cameraManagerChanged)
     // clang-format on
 
 public:
@@ -1348,6 +1342,7 @@ signals:
     void cameraManagerChanged();
 
 private:
+    QObject* _cameraManagerObject() const;
     void _createCameraManager();
 
     QGCCameraManager* _cameraManager = nullptr;

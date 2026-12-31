@@ -5,7 +5,6 @@
 
 qgc_add_module(
     SOURCES
-        AutoPilotPlugin.cc
         ESP8266Component.cc
         ESP8266Component.h
         ESP8266ComponentController.cc
@@ -24,7 +23,6 @@ qgc_add_module(
         SyslinkComponent.h
         SyslinkComponentController.cc
         SyslinkComponentController.h
-        VehicleComponent.cc
 )
 
 # ----------------------------------------------------------------------------

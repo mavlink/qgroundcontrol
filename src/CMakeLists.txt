@@ -37,6 +37,9 @@ endif()
 # Subdirectories
 # ============================================================================
 
+# Vehicle and the firmware and autopilot base classes share one model.
+qt_add_library(QGCVehicle STATIC)
+
 # Core subsystems
 add_subdirectory(ADSB)
 add_subdirectory(AnalyzeView)
