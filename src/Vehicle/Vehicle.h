@@ -16,6 +16,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "ComponentMetadataSource.h"
 #include "MavCommandTransport.h"
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
@@ -84,7 +85,7 @@ class VehicleSigningController;
 class VehicleSupports;
 struct VehicleServices;
 
-class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandTransport
+class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandTransport, public ComponentMetadataSource
 {
     Q_OBJECT
     QML_ELEMENT
@@ -111,7 +112,6 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandT
     friend class InitialConnectStateMachine;
     friend class VehicleLinkManager;
     friend class VehiclePlanBindings;
-    friend class VehicleStateMachine;
     friend class SendMavCommandWithSignallingTest;  // Unit test
     friend class SendMavCommandWithHandlerTest;     // Unit test
     friend class RequestMessageTest;                // Unit test
@@ -471,8 +471,9 @@ public:
     FirmwarePlugin* firmwarePlugin() { return _firmwarePlugin; }
     const FirmwareFeatures& firmwareFeatures() const;
 
-    bool expectsComponentMetadata() const;
-    ParameterMetaData* loadParameterMetaData() const;
+    VehicleStateContext stateContext() override;
+    bool expectsComponentMetadata() const override;
+    ParameterMetaData* loadParameterMetaData() const override;
     QString remapParamName(const QString& paramName) const;
     QString offlineEditingParamFile();
     void parametersReadyPreChecks();
@@ -610,7 +611,7 @@ public:
     ParameterManager* parameterManager() { return _parameterManager; }
     ParameterManager* parameterManager() const { return _parameterManager; }
     VehicleLinkManager* vehicleLinkManager() { return _vehicleLinkManager; }
-    FTPManager* ftpManager() { return _ftpManager; }
+    FTPManager* ftpManager() override { return _ftpManager; }
     ComponentInformationManager* compInfoManager() { return _componentInformationManager; }
     VehicleObjectAvoidance* objectAvoidance() { return _objectAvoidance; }
     Autotune* autotune() const { return _autotune; }
@@ -772,7 +773,7 @@ public:
 
     double loadProgress() const { return _loadProgress; }
 
-    void setActuatorsMetadata(uint8_t compid, const QString& metadataJsonFileName, const QJsonDocument& metadataJson);
+    void setActuatorsMetadata(uint8_t compid, const QString& metadataJsonFileName, const QJsonDocument& metadataJson) override;
 
     GimbalController* gimbalController() { return _gimbalController; }
 
@@ -1371,7 +1372,7 @@ public:
     /// Autopilot health and arming check mode group of a custom mode. -1 if unknown.
     int healthAndArmingCheckModeGroup(uint32_t customMode) const;
 
-    void setEventsMetadata(uint8_t compid, const QString& metadataJsonFileName);
+    void setEventsMetadata(uint8_t compid, const QString& metadataJsonFileName) override;
 
 private:
     void _createMAVLinkEventManager();

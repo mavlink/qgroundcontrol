@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -9,7 +10,7 @@
 #include "MAVLinkFTP.h"
 #include "ScheduledTask.h"
 
-class Vehicle;
+class MavCommandTransport;
 
 class FTPManager : public QObject
 {
@@ -18,7 +19,7 @@ class FTPManager : public QObject
     friend class Vehicle;
 
 public:
-    FTPManager(Vehicle* vehicle);
+    FTPManager(MavCommandTransport& transport, std::function<bool()> signingEnabled, QObject* parent = nullptr);
     ~FTPManager() override;
 
     /// Select the clock before starting a transfer.
@@ -291,7 +292,8 @@ private:
     void _terminateUploadSessionAckOrNak(const MavlinkFTP::Request* ackOrNak);
     void _terminateUploadSessionTimeout(void);
 
-    Vehicle* _vehicle;
+    MavCommandTransport& _transport;
+    std::function<bool()> _signingEnabled;
     uint8_t _ftpCompId = MAV_COMP_ID_AUTOPILOT1;
     QList<StateFunctions_t> _rgStateMachine;
     DownloadState_t _downloadState;

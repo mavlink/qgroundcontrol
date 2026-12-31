@@ -15,7 +15,7 @@
     "^src/Utilities/Geo/Magnetic/.*\\.cof$",
     "^src/Utilities/Geo/Formats/ogckml22\\.xsd$",
     "^src/Vehicle/Actuators/(Actuators|Mixer)\\.cc$",
-    "^src/Vehicle/FTPManager\\.h$",
+    "^src/Vehicle/FTP/FTPManager\\.h$",
     "^src/Vehicle/VehicleSetup/(Bootloader\\.h|FirmwareUpgradeController\\.(cc|h))$",
     "^src/VideoManager/GStreamer/SelfTest/Media/.*\\.h26[45]$"
   ],

@@ -141,7 +141,8 @@ qgc_add_library_consumer(
 )
 
 qgc_check_library_headers(QGCFirmwareFeatures)
-foreach(target IN ITEMS QGCVehicleCommands QGCVehicleFacts QGCVehicleStateMachine)
+qgc_check_library_headers(QGCParameterMetaData)
+foreach(target IN ITEMS QGCComponentInformation QGCVehicleCommands QGCVehicleFacts QGCVehicleFTP QGCVehicleParameters QGCVehicleStateMachine)
     qgc_add_library_consumer(
         ${target}
         SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"

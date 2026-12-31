@@ -86,7 +86,10 @@ foreach(
         src/FactSystem/QGCFactSystem_autogen/timestamp
         src/FirmwarePlugin/QGCFirmwareFeatures_autogen/timestamp
         src/Vehicle/Commands/QGCVehicleCommands_autogen/timestamp
+        src/Vehicle/ComponentInformation/QGCComponentInformation_autogen/timestamp
         src/Vehicle/FactGroups/QGCVehicleFacts_autogen/timestamp
+        src/Vehicle/FTP/QGCVehicleFTP_autogen/timestamp
+        src/Vehicle/Parameters/QGCVehicleParameters_autogen/timestamp
         src/Vehicle/StateMachine/QGCVehicleStateMachine_autogen/timestamp
         src/Comms/QGCLinkManager_autogen/timestamp
         src/Settings/QGCSettings_autogen/timestamp

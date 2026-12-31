@@ -5,14 +5,12 @@
 
 #include "CompInfo.h"
 
-class Vehicle;
-
 class CompInfoGeneral : public CompInfo
 {
     Q_OBJECT
 
 public:
-    CompInfoGeneral(uint8_t compId_, Vehicle* vehicle_, QObject* parent = nullptr);
+    CompInfoGeneral(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent = nullptr);
 
     bool isMetaDataTypeSupported(COMP_METADATA_TYPE metadataType) { return _supportedTypes.contains(metadataType); }
 

@@ -1,12 +1,14 @@
 #include "CompInfoEvents.h"
 
-#include "Vehicle.h"
+#include "ComponentMetadataSource.h"
 
-CompInfoEvents::CompInfoEvents(uint8_t compId_, Vehicle* vehicle_, QObject* parent)
-    : CompInfo(COMP_METADATA_TYPE_EVENTS, compId_, vehicle_, parent)
+CompInfoEvents::CompInfoEvents(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent)
+    : CompInfo(COMP_METADATA_TYPE_EVENTS, compId_, source_, parent)
 {}
 
 void CompInfoEvents::setJson(const QString& metadataJsonFileName)
 {
-    vehicle->setEventsMetadata(compId, metadataJsonFileName);
+    if (source) {
+        source->setEventsMetadata(compId, metadataJsonFileName);
+    }
 }

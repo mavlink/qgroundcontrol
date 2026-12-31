@@ -2,23 +2,9 @@
 
 #include "MAVLinkLib.h"
 #include "MavCommandQueue.h"
-#include "MavCommandTransport.h"
 #include "MessageIntervalManager.h"
+#include "OfflineTransport.h"
 #include "RequestMessageCoordinator.h"
-
-namespace {
-
-class OfflineTransport final : public MavCommandTransport
-{
-public:
-    quint32 id() const override { return 42; }
-    bool px4Firmware() const override { return false; }
-    FirmwarePluginInstanceData* firmwarePluginInstanceData() override { return nullptr; }
-    std::shared_ptr<LinkInterface> primaryLink() const override { return {}; }
-    bool sendMessageOnLinkThreadSafe(LinkInterface*, mavlink_message_t) override { return false; }
-};
-
-}  // namespace
 
 int main(int argc, char** argv)
 {

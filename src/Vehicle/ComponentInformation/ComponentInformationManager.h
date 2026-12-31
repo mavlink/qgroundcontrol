@@ -4,7 +4,7 @@
 #include "RequestMetaDataTypeStateMachine.h"
 #include "VehicleStateMachine.h"
 
-class Vehicle;
+class ComponentMetadataSource;
 class ComponentInformationTranslation;
 class ComponentInformationCache;
 class CompInfo;
@@ -20,7 +20,7 @@ class ComponentInformationManager : public VehicleStateMachine
     Q_OBJECT
 
 public:
-    explicit ComponentInformationManager(Vehicle* vehicle, QObject* parent = nullptr);
+    explicit ComponentInformationManager(ComponentMetadataSource* source, QObject* parent = nullptr);
     ~ComponentInformationManager() override;
 
     typedef void (*RequestAllCompleteFn)(void* requestAllCompleteFnData);
@@ -55,6 +55,7 @@ private:
 
     static QString _getFileCacheTag(int compInfoType, uint32_t crc, bool isTranslation);
 
+    ComponentMetadataSource* const _source;
     RequestMetaDataTypeStateMachine _requestTypeStateMachine;
     RequestAllCompleteFn _requestAllCompleteFn = nullptr;
     void* _requestAllCompleteFnData = nullptr;

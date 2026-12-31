@@ -778,11 +778,15 @@ void ParameterManagerTest::_offlineEditingParamsAcceptDefaultColumn()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    // The ArduPilot offline editing parameter files have a sixth column, the firmware default. A line the loader
-    // rejects logs a warning, which fails the test, and leaves the default component id unset.
     Vehicle vehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, vehicleType);
-    QVERIFY(vehicle.parameterManager()->parametersReady());
+    ParameterManager* const parameters = vehicle.parameterManager();
+    QVERIFY(parameters->parametersReady());
     QCOMPARE(vehicle.defaultComponentId(), static_cast<int>(MAV_COMP_ID_AUTOPILOT1));
+
+    const QString name = QStringLiteral("BATT_CAPACITY");
+    QVERIFY(parameters->parameterExists(ParameterManager::defaultComponentId, name));
+    const Fact* const capacity = parameters->getParameter(MAV_COMP_ID_AUTOPILOT1, name);
+    QCOMPARE(capacity->rawValue().toInt(), 3300);
 }
 
 void ParameterManagerTest::_FTPnoFailure_data()

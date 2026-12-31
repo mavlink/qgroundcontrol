@@ -249,8 +249,14 @@ void Vehicle::_commonInit(LinkInterface* link)
     _messageIntervalManager = new MessageIntervalManager(this, _mavCmdQueue, _reqMsgCoord);
     connect(_messageIntervalManager, &MessageIntervalManager::mavlinkMsgIntervalsChanged, this, &Vehicle::mavlinkMsgIntervalsChanged);
 
+    _ftpManager = new FTPManager(
+        *this,
+        [this]() {
+            // Packets can carry a signature while the link switches signing on or off.
+            return _signingController && _signingController->signingStatus().state != SigningStatus::State::Off;
+        },
+        this);
     _componentInformationManager = new ComponentInformationManager(this, this);
-    _ftpManager = new FTPManager(this);
     _vehicleSupports = new VehicleSupports(this);
     auto* const terrain = new TerrainQueryCoordinator(this);
     _homePositionCoordinator = new HomePositionCoordinator(*this, *terrain, link ? positionManager : nullptr);
@@ -261,7 +267,7 @@ void Vehicle::_commonInit(LinkInterface* link)
         _vehicleLinkManager->_addLink(link);
     }
 
-    _parameterManager = new ParameterManager(this);
+    _parameterManager = new ParameterManager(*this);
     connect(_parameterManager, &ParameterManager::parametersReadyChanged, this, &Vehicle::_parametersReady);
     connect(_parameterManager, &ParameterManager::parametersReadyChanged, this, [this](bool) { emit hasGripperChanged(); });
 

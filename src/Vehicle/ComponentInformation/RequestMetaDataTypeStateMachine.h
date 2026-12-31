@@ -6,7 +6,9 @@
 #include "MAVLinkMessageType.h"
 #include "VehicleStateMachine.h"
 #include "VehicleTypes.h"
-class Vehicle;
+
+class FTPManager;
+class RequestMessageCoordinator;
 class ComponentInformationManager;
 class CompInfo;
 class AsyncFunctionState;
@@ -48,6 +50,9 @@ private:
     void _createStates(const Timeouts& timeouts);
     void _wireTransitions();
     void _wireTimeoutHandling();
+
+    RequestMessageCoordinator* _requestCoordinator() const;
+    FTPManager* _ftpManager() const;
 
     // State entry/action functions
     void _requestCompInfo();

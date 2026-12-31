@@ -1,6 +1,7 @@
 #include "ParameterManager.h"
 
 #include <algorithm>
+#include <utility>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
@@ -18,17 +19,15 @@
 #include "CompInfoParam.h"
 #include "ComponentInformationManager.h"
 #include "FTPManager.h"
-#include "FactGroup.h"
+#include "LinkInterface.h"
+#include "MAVLinkLib.h"
 #include "MAVLinkParamType.h"
 #include "MAVLinkProtocol.h"
-#include "MultiVehicleManager.h"
+#include "MavCommandQueue.h"
+#include "MavCommandTransport.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
-#include "QGCMAVLink.h"
 #include "QGCMath.h"
-#include "QmlObjectListModel.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 #include "VehicleStateMachine.h"
 #include "WaitForParamResponseState.h"
 
@@ -39,20 +38,22 @@ QGC_LOGGING_CATEGORY(ParameterManagerDebugCacheFailureLog, "FactSystem.Parameter
 
 ParameterManager::Timings ParameterManager::timings;
 
-ParameterManager::ParameterManager(Vehicle* vehicle)
-    : QObject(vehicle)
-    , _vehicle(vehicle)
-    , _logReplay(!vehicle->vehicleLinkManager()->primaryLink().expired() && vehicle->vehicleLinkManager()->primaryLink().lock()->isLogReplay())
-    , _disableAllRetries(_logReplay)
-    , _tryftp(vehicle->apmFirmware() || vehicle->px4Firmware())
+ParameterManager::ParameterManager(VehicleStateContext state, Services services)
+    : QObject(state.owner)
+    , _state(std::move(state))
+    , _services(std::move(services))
+    , _tryftp(_services.ftp && !_services.genericFirmware())
 {
     qCDebug(ParameterManagerLog) << this;
 
+    const auto link = _services.transport.primaryLink();
+    _logReplay = link && link->isLogReplay();
+    _disableAllRetries = _logReplay;
     _ownScheduler = RuntimeScheduler::orDefault(nullptr, this);
     _scheduler = _ownScheduler;
 
-    if (_vehicle->isOfflineEditingVehicle()) {
-        _loadOfflineEditingParams();
+    if (_services.offlineFile) {
+        _loadOfflineEditingParams(*_services.offlineFile);
         return;
     }
 
@@ -167,11 +168,11 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
         return;
     }
 
-    if (_vehicle->px4Firmware() && (parameterName == "_HASH_CHECK")) {
+    if (_services.transport.px4Firmware() && (parameterName == "_HASH_CHECK")) {
         _hashCheckTimer.reset();
         if (!_initialLoadComplete && !_logReplay) {
             /* we received a cache hash, potentially load from cache */
-            _tryCacheHashLoad(_vehicle->id(), componentId, parameterValue);
+            _tryCacheHashLoad(_services.transport.id(), componentId, parameterValue);
         }
         return;
     }
@@ -246,7 +247,7 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
         // More params to wait for, restart timer
         _startWaitingParamTimeoutTimer();
         qCDebug(ParameterManagerVerbose1Log) << _logVehiclePrefix(-1) << "Restarting _waitingParamTimeoutTimer: totalWaitingParamCount:" << totalWaitingParamCount;
-    } else if (!_mapCompId2FactMap.contains(_vehicle->defaultComponentId())) {
+    } else if (!_mapCompId2FactMap.contains(_services.defaultComponentId())) {
         // Still waiting for parameters from default component
         qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "Restarting _waitingParamTimeoutTimer (still waiting for default component params)";
         _startWaitingParamTimeoutTimer();
@@ -263,7 +264,7 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
         qCDebug(ParameterManagerVerbose1Log) << _logVehiclePrefix(componentId) << "Adding new fact" << parameterName;
 
         fact = new Fact(componentId, parameterName, MAVLinkParamType::toFactType(mavParamType), this);
-        FactMetaData* const factMetaData = _vehicle->compInfoManager()->compInfoParam(componentId)->factMetaDataForName(parameterName, fact->type());
+        FactMetaData* const factMetaData = _services.components.compInfoParam(componentId)->factMetaDataForName(parameterName, fact->type());
         fact->setMetaData(factMetaData);
 
         _mapCompId2FactMap[componentId][parameterName] = fact;
@@ -279,10 +280,10 @@ void ParameterManager::_handleParamValue(int componentId, const QString& paramet
     // Update param cache. The param cache is only used on PX4 Firmware since ArduPilot and Solo have volatile params
     // which invalidate the cache. The Solo also streams param updates in flight for things like gimbal values
     // which in turn causes a perf problem with all the param cache updates.
-    if (!_logReplay && _vehicle->px4Firmware()) {
+    if (!_logReplay && _services.transport.px4Firmware()) {
         if (_prevWaitingReadParamIndexCount != 0 && readWaitingParamCount == 0) {
             // All reads just finished, update the cache
-            _writeLocalParamCache(_vehicle->id(), componentId);
+            _writeLocalParamCache(_services.transport.id(), componentId);
         }
     }
 
@@ -297,8 +298,8 @@ QString ParameterManager::_vehicleAndComponentString(int componentId) const
 {
     // If there are multiple vehicles include the vehicle id for disambiguation
     QString vehicleIdStr;
-    if (MultiVehicleManager::instance()->vehicles()->count() > 1) {
-        vehicleIdStr = QStringLiteral("veh: %1").arg(_vehicle->id());
+    if (_services.multipleVehicles()) {
+        vehicleIdStr = QStringLiteral("veh: %1").arg(_services.transport.id());
     }
 
     // IF we have parameters for multiple components include the component id for disambiguation
@@ -331,7 +332,7 @@ void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramNam
         char paramId[MAVLINK_MSG_PARAM_SET_FIELD_PARAM_ID_LEN + 1] = {};
         (void) strncpy(paramId, paramName.toLocal8Bit().constData(), MAVLINK_MSG_PARAM_SET_FIELD_PARAM_ID_LEN);
 
-        (void) mavlink_msg_param_set_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), channel, message, _vehicle->id(),
+        (void) mavlink_msg_param_set_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), channel, message, _services.transport.id(),
                                                static_cast<uint8_t>(componentId), paramId, union_value.param_float, static_cast<uint8_t>(paramType));
     };
 
@@ -397,7 +398,7 @@ void ParameterManager::_mavlinkParamSet(int componentId, const QString& paramNam
     //      Refresh parameter from vehicle
 
     // Create states
-    auto stateMachine = new VehicleStateMachine(QStringLiteral("ParameterManager PARAM_SET"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("ParameterManager PARAM_SET"), _state, this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramSetEncoder, kParamSetRetryCount);
     connect(waitAckState, &QState::entered, this, &ParameterManager::_incrementPendingWriteCount);
@@ -527,7 +528,9 @@ void ParameterManager::_factRawValueUpdated(const QVariant& rawValue)
     }
 
     if (fact->vehicleRebootRequired()) {
-        _vehicle->setRebootRequired();
+        if (_services.setRebootRequired) {
+            _services.setRebootRequired();
+        }
         if (_rebootMessageSuppressCount == 0) {
             QGC::showRebootAppMessage(
                 tr("Vehicle reboot required for changes to take effect. "
@@ -544,8 +547,8 @@ void ParameterManager::_ftpDownloadComplete(const QString& fileName, const QStri
     bool immediateRetry = false;
 
     _ftpDownloadInProgress = false;
-    (void) disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &ParameterManager::_ftpDownloadComplete);
-    (void) disconnect(_vehicle->ftpManager(), &FTPManager::commandProgress, this, &ParameterManager::_ftpDownloadProgress);
+    (void) disconnect(_services.ftp, &FTPManager::downloadComplete, this, &ParameterManager::_ftpDownloadComplete);
+    (void) disconnect(_services.ftp, &FTPManager::commandProgress, this, &ParameterManager::_ftpDownloadProgress);
 
     if (errorMsg.isEmpty()) {
         qCDebug(ParameterManagerLog) << "ParameterManager::_ftpDownloadComplete : Parameter file received:" << fileName;
@@ -608,7 +611,7 @@ void ParameterManager::_handleHeartbeat(int componentId)
 
 void ParameterManager::_sendParamRequestList(uint8_t componentId)
 {
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
     if (!sharedLink) {
         return;
     }
@@ -617,8 +620,8 @@ void ParameterManager::_sendParamRequestList(uint8_t componentId)
 
     mavlink_message_t msg{};
     mavlink_msg_param_request_list_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(), componentId);
-    (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _services.transport.id(), componentId);
+    (void) _services.transport.sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
 
 void ParameterManager::_ftpDownloadProgress(float progress)
@@ -649,7 +652,7 @@ void ParameterManager::tryHashCheckCacheLoad()
     _resetHashCheck();
     _cacheOnlyHashCheck = true;
 
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
     if (!sharedLink) {
         emit cacheCheckOnlyFailed();
         return;
@@ -661,7 +664,7 @@ void ParameterManager::tryHashCheckCacheLoad()
         return;
     }
 
-    if (_vehicle->px4Firmware() && !_initialLoadComplete) {
+    if (_services.transport.px4Firmware() && !_initialLoadComplete) {
         _startHashCheckTimer();
         qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "Cache-only hash check: requesting _HASH_CHECK";
         _requestHashCheck(MAV_COMP_ID_AUTOPILOT1);
@@ -673,7 +676,7 @@ void ParameterManager::tryHashCheckCacheLoad()
 
 void ParameterManager::_startParameterDownload(uint8_t componentId)
 {
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
     if (!sharedLink) {
         return;
     }
@@ -689,7 +692,7 @@ void ParameterManager::_startParameterDownload(uint8_t componentId)
         return;
     }
 
-    if (_vehicle->px4Firmware() && !_initialLoadComplete && !_hashCheckDone) {
+    if (_services.transport.px4Firmware() && !_initialLoadComplete && !_hashCheckDone) {
         // PX4: Try _HASH_CHECK first to see if we can load from cache without a full parameter stream
         _cacheOnlyHashCheck = false;
         _startHashCheckTimer();
@@ -706,7 +709,7 @@ void ParameterManager::_startParameterDownload(uint8_t componentId)
         if (!_initialLoadComplete) {
             _startParamRequestListTimer();
         }
-        FTPManager* const ftpManager = _vehicle->ftpManager();
+        FTPManager* const ftpManager = _services.ftp;
         (void) connect(ftpManager, &FTPManager::downloadComplete, this, &ParameterManager::_ftpDownloadComplete);
         // Other components may still be re-reading over the stream path; only their timer keeps them going
         if (!_anyComponentWaiting()) {
@@ -747,7 +750,7 @@ void ParameterManager::_startParameterDownload(uint8_t componentId)
 int ParameterManager::_actualComponentId(int componentId) const
 {
     if (componentId == defaultComponentId) {
-        componentId = _vehicle->defaultComponentId();
+        componentId = _services.defaultComponentId();
         if (componentId == defaultComponentId) {
             qCWarning(ParameterManagerLog) << _logVehiclePrefix(-1) << "Default component id not set";
         }
@@ -843,14 +846,14 @@ void ParameterManager::bulkRefresh(int componentId, const QStringList& names, bo
 bool ParameterManager::parameterExists(int componentId, const QString& paramName) const
 {
     const auto facts = _mapCompId2FactMap.constFind(_actualComponentId(componentId));
-    return facts != _mapCompId2FactMap.cend() && facts->contains(_vehicle->remapParamName(paramName));
+    return facts != _mapCompId2FactMap.cend() && facts->contains(_services.remapName(paramName));
 }
 
 Fact* ParameterManager::getParameter(int componentId, const QString& paramName)
 {
     componentId = _actualComponentId(componentId);
 
-    const QString mappedParamName = _vehicle->remapParamName(paramName);
+    const QString mappedParamName = _services.remapName(paramName);
     if (!_mapCompId2FactMap.contains(componentId) || !_mapCompId2FactMap[componentId].contains(mappedParamName)) {
         QGC::reportMissingParameter(componentId, mappedParamName);
         return &_defaultFact;
@@ -930,11 +933,11 @@ void ParameterManager::_waitingParamTimeout()
 
     // First check for any missing parameters from the initial index based load
     bool paramsRequested = _fillIndexBatchQueue(true /* waitingParamTimeout */);
-    if (!paramsRequested && !_waitingForDefaultComponent && !_mapCompId2FactMap.contains(_vehicle->defaultComponentId())) {
+    if (!paramsRequested && !_waitingForDefaultComponent && !_mapCompId2FactMap.contains(_services.defaultComponentId())) {
         // Initial load is complete but we still don't have any default component params. Wait one more cycle to see if the
         // any show up.
         qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "Restarting _waitingParamTimeoutTimer - still don't have default component params"
-                                     << _vehicle->defaultComponentId();
+                                     << _services.defaultComponentId();
         _startWaitingParamTimeoutTimer();
         _waitingForDefaultComponent = true;
         return;
@@ -953,7 +956,7 @@ void ParameterManager::_waitingParamTimeout()
 
 void ParameterManager::_giveUpOnUnresponsiveComponents()
 {
-    const int defaultCompId = _vehicle->defaultComponentId();
+    const int defaultCompId = _services.defaultComponentId();
 
     for (const int componentId : _waitingReadParamIndexMap.keys()) {
         if (componentId == defaultCompId) {
@@ -983,7 +986,7 @@ void ParameterManager::_giveUpOnUnresponsiveComponents()
 
 void ParameterManager::_requestHashCheck(uint8_t componentId)
 {
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
     if (!sharedLink) {
         return;
     }
@@ -995,14 +998,14 @@ void ParameterManager::_requestHashCheck(uint8_t componentId)
 
     mavlink_message_t msg{};
     (void) mavlink_msg_param_request_read_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(), componentId, paramId, -1);
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _services.transport.id(), componentId, paramId, -1);
 
-    (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+    (void) _services.transport.sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
 
 void ParameterManager::_sendParamRequestReadIndex(int componentId, int paramIndex)
 {
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
     if (!sharedLink) {
         return;
     }
@@ -1011,8 +1014,8 @@ void ParameterManager::_sendParamRequestReadIndex(int componentId, int paramInde
     char paramId[MAVLINK_MSG_PARAM_REQUEST_READ_FIELD_PARAM_ID_LEN + 1] = {};
     mavlink_message_t msg{};
     (void) mavlink_msg_param_request_read_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg,
-                                                    _vehicle->id(), static_cast<uint8_t>(componentId), paramId, static_cast<int16_t>(paramIndex));
-    (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+                                                    _services.transport.id(), static_cast<uint8_t>(componentId), paramId, static_cast<int16_t>(paramIndex));
+    (void) _services.transport.sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
 
 void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& paramName, int paramIndex, bool notifyFailure)
@@ -1024,7 +1027,7 @@ void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& 
         (void) mavlink_msg_param_request_read_pack_chan(
             MAVLinkProtocol::instance()->getSystemId(),  // QGC system id
             MAVLinkProtocol::getComponentId(),           // QGC component id
-            channel, message, _vehicle->id(), static_cast<uint8_t>(componentId), paramId, static_cast<int16_t>(paramIndex));
+            channel, message, _services.transport.id(), static_cast<uint8_t>(componentId), paramId, static_cast<int16_t>(paramIndex));
     };
 
     auto checkForCorrectParamValue = [componentId, paramName, paramIndex](const mavlink_message_t& message) -> bool {
@@ -1082,7 +1085,7 @@ void ParameterManager::_mavlinkParamRequestRead(int componentId, const QString& 
     //      Notify user of failure
 
     // Create states
-    auto stateMachine = new VehicleStateMachine(QStringLiteral("PARAM_REQUEST_READ"), vehicle(), this, _scheduler);
+    auto stateMachine = new VehicleStateMachine(QStringLiteral("PARAM_REQUEST_READ"), _state, this, _scheduler);
     auto waitAckState = new WaitForParamResponseState(stateMachine, kWaitForParamValueAckMs, checkForCorrectParamValue, checkForParamError);
     waitAckState->setRequest(paramRequestReadEncoder, kParamRequestReadRetryCount);
     auto userNotifyState = new FunctionState(QStringLiteral("User notify"), stateMachine, [waitAckState, paramName, this, componentId]() {
@@ -1218,7 +1221,7 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
         const ParamTypeVal& paramTypeVal = cacheMap[name];
         const FactMetaData::ValueType_t factType = static_cast<FactMetaData::ValueType_t>(paramTypeVal.first);
 
-        if (_vehicle->compInfoManager()->compInfoParam(MAV_COMP_ID_AUTOPILOT1)->factMetaDataForName(name, factType)->volatileValue()) {
+        if (_services.components.compInfoParam(MAV_COMP_ID_AUTOPILOT1)->factMetaDataForName(name, factType)->volatileValue()) {
             // Does not take part in CRC
             qCDebug(ParameterManagerLog) << "Volatile parameter" << name;
         } else {
@@ -1244,7 +1247,7 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
             _handleParamValue(componentId, name, count, index++, mavParamType, paramTypeVal.second);
         }
 
-        const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+        const SharedLinkInterfacePtr sharedLink = _services.transport.primaryLink();
         if (sharedLink) {
             mavlink_param_set_t p{};
             mavlink_param_union_t union_value{};
@@ -1258,8 +1261,8 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
 
             mavlink_message_t msg{};
             (void) mavlink_msg_param_set_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg,
-                                                   _vehicle->id(), p.target_component, p.param_id, p.param_value, p.param_type);
-            (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+                                                   _services.transport.id(), p.target_component, p.param_id, p.param_value, p.param_type);
+            (void) _services.transport.sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
         }
 
         // Give the user some feedback things loaded properly
@@ -1301,14 +1304,12 @@ void ParameterManager::_tryCacheHashLoad(quint32 vehicleId, int componentId, con
 
 void ParameterManager::writeParametersToStream(QTextStream& stream) const
 {
-    stream << "# Onboard parameters for Vehicle " << _vehicle->id() << "\n";
+    stream << "# Onboard parameters for Vehicle " << _services.transport.id() << "\n";
     stream << "#\n";
 
-    stream << "# Stack: " << QGCMAVLink::firmwareClassToCanonicalString(QGCMAVLink::firmwareClass(_vehicle->firmwareType())) << "\n";
-    stream << "# Vehicle: " << QGCMAVLink::vehicleClassToCanonicalString(QGCMAVLink::vehicleClass(_vehicle->vehicleType())) << "\n";
-    stream << "# Version: " << _vehicle->firmwareMajorVersion() << "." << _vehicle->firmwareMinorVersion() << "." << _vehicle->firmwarePatchVersion() << " "
-           << _vehicle->firmwareVersionTypeString() << "\n";
-    stream << "# Git Revision: " << _vehicle->gitHash() << "\n";
+    if (_services.writeVehicleInfo) {
+        _services.writeVehicleInfo(stream);
+    }
 
     stream << "#\n";
     stream << "# Vehicle-Id Component-Id Name Value Type\n";
@@ -1317,7 +1318,7 @@ void ParameterManager::writeParametersToStream(QTextStream& stream) const
         for (const QString& paramName : _mapCompId2FactMap[componentId].keys()) {
             const Fact* const fact = _mapCompId2FactMap[componentId][paramName];
             if (fact) {
-                stream << _vehicle->id() << "\t" << componentId << "\t" << paramName << "\t" << fact->rawValueStringFullPrecision() << "\t"
+                stream << _services.transport.id() << "\t" << componentId << "\t" << paramName << "\t" << fact->rawValueStringFullPrecision() << "\t"
                        << QStringLiteral("%1").arg(MAVLinkParamType::fromFactType(fact->type())) << "\n";
             } else {
                 qCWarning(ParameterManagerLog) << "Internal error: missing fact";
@@ -1337,7 +1338,7 @@ void ParameterManager::_checkInitialLoadComplete()
 
     // Only the default component gates readiness. Other components (e.g. DroneCAN nodes bridged by PX4) keep
     // loading in the background and are reported by _checkOtherComponentsLoadComplete when they finish.
-    const int defaultCompId = _vehicle->defaultComponentId();
+    const int defaultCompId = _services.defaultComponentId();
     if (_waitingReadParamIndexMap.contains(defaultCompId) && !_waitingReadParamIndexMap[defaultCompId].isEmpty()) {
         return;
     }
@@ -1380,7 +1381,7 @@ void ParameterManager::_checkInitialLoadComplete()
                "If you are using modified firmware, you may need to resolve any vehicle startup errors to resolve the issue. "
                "If you are using standard firmware, you may need to upgrade to a newer version to resolve the issue.")
                 .arg(QCoreApplication::applicationName())
-                .arg(_vehicle->id());
+                .arg(_services.transport.id());
         qCDebug(ParameterManagerLog) << errorMsg;
         QGC::showAppMessage(errorMsg);
     }
@@ -1392,7 +1393,9 @@ void ParameterManager::_checkInitialLoadComplete()
 void ParameterManager::_notifyParametersReady()
 {
     _parametersReady = true;
-    _vehicle->parametersReadyPreChecks();
+    if (_services.readyPreChecks) {
+        _services.readyPreChecks();
+    }
     emit parametersReadyChanged(true);
     emit missingParametersChanged(_missingParameters);
 }
@@ -1417,7 +1420,7 @@ void ParameterManager::_checkOtherComponentsLoadComplete()
         return;
     }
 
-    const int defaultCompId = _vehicle->defaultComponentId();
+    const int defaultCompId = _services.defaultComponentId();
     QStringList failedIndices;
     QStringList failedComponentIds;
     for (const int componentId : _failedReadParamIndexMap.keys()) {
@@ -1437,8 +1440,8 @@ void ParameterManager::_checkOtherComponentsLoadComplete()
     qCWarning(ParameterManagerLog) << _logVehiclePrefix(-1)
                                    << "The following parameter indices could not be loaded after the maximum number of retries:" << failedIndices.join(QStringLiteral(", "));
     QString vehicleIdPrefix;
-    if (MultiVehicleManager::instance()->vehicles()->count() > 1) {
-        vehicleIdPrefix = tr("Vehicle %1: ").arg(_vehicle->id());
+    if (_services.multipleVehicles()) {
+        vehicleIdPrefix = tr("Vehicle %1: ").arg(_services.transport.id());
     }
     const QString errorMsg = vehicleIdPrefix +
         tr("%1 was unable to retrieve the full set of parameters from component(s) %2.").arg(QCoreApplication::applicationName(), failedComponentIds.join(QStringLiteral(", ")));
@@ -1476,11 +1479,11 @@ void ParameterManager::_paramRequestListTimeout()
     }
 
     qCDebug(ParameterManagerLog) << _logVehiclePrefix(-1) << "Initial parameter request list retries exhausted, giving up";
-    if (!_vehicle->genericFirmware()) {
+    if (!_services.genericFirmware()) {
         const QString errorMsg =
             tr("Vehicle %1 did not respond to request for parameters. "
                "This will cause %2 to be unable to display its full user interface.")
-                .arg(_vehicle->id())
+                .arg(_services.transport.id())
                 .arg(QCoreApplication::applicationName());
         qCWarning(ParameterManagerLog) << errorMsg;
         QGC::showAppMessage(errorMsg);
@@ -1488,9 +1491,8 @@ void ParameterManager::_paramRequestListTimeout()
     emit initialParametersRequestFailed();
 }
 
-void ParameterManager::_loadOfflineEditingParams()
+void ParameterManager::_loadOfflineEditingParams(const QString& paramFilename)
 {
-    const QString paramFilename = _vehicle->offlineEditingParamFile();
     if (paramFilename.isEmpty()) {
         return;
     }
@@ -1516,40 +1518,14 @@ void ParameterManager::_loadOfflineEditingParams()
         }
 
         const int offlineDefaultComponentId = paramData.at(1).toInt();
-        _vehicle->setOfflineEditingDefaultComponentId(offlineDefaultComponentId);
+        if (_services.setOfflineComponentId) {
+            _services.setOfflineComponentId(offlineDefaultComponentId);
+        }
         const QString& paramName = paramData.at(2);
         const QString& valStr = paramData.at(3);
         const MAV_PARAM_TYPE paramType = static_cast<MAV_PARAM_TYPE>(paramData.at(4).toUInt());
 
-        QVariant paramValue;
-        switch (paramType) {
-        case MAV_PARAM_TYPE_REAL32:
-            paramValue = QVariant(valStr.toFloat());
-            break;
-        case MAV_PARAM_TYPE_UINT32:
-            paramValue = QVariant(valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_UINT16:
-            paramValue = QVariant((quint16) valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_INT16:
-            paramValue = QVariant((qint16) valStr.toInt());
-            break;
-        case MAV_PARAM_TYPE_UINT8:
-            paramValue = QVariant((quint8) valStr.toUInt());
-            break;
-        case MAV_PARAM_TYPE_INT8:
-            paramValue = QVariant((qint8) valStr.toUInt());
-            break;
-        default:
-            qCCritical(ParameterManagerLog) << "Unknown type" << paramType;
-            [[fallthrough]];
-        case MAV_PARAM_TYPE_INT32:
-            paramValue = QVariant(valStr.toInt());
-            break;
-        }
-
-        CompInfoParam* const compInfoParam = _vehicle->compInfoManager()->compInfoParam(offlineDefaultComponentId);
+        CompInfoParam* const compInfoParam = _services.components.compInfoParam(offlineDefaultComponentId);
         if (!compInfoParam) {
             qCWarning(ParameterManagerLog) << "No parameter metadata for component" << offlineDefaultComponentId;
             continue;
@@ -1557,8 +1533,14 @@ void ParameterManager::_loadOfflineEditingParams()
 
         Fact* const fact = new Fact(offlineDefaultComponentId, paramName, MAVLinkParamType::toFactType(paramType), this);
         fact->setMetaData(compInfoParam->factMetaDataForName(paramName, fact->type()));
+        fact->setRawValue(valStr);
+        _mapCompId2FactMap[offlineDefaultComponentId][paramName] = fact;
+    }
 
-        _mapCompId2FactMap[defaultComponentId][paramName] = fact;
+    for (const auto& [componentId, facts] : _mapCompId2FactMap.asKeyValueRange()) {
+        const int count = static_cast<int>(facts.size());
+        _paramCountMap[componentId] = count;
+        _totalParamCount += count;
     }
 
     _parametersReady = true;
@@ -1568,7 +1550,10 @@ void ParameterManager::_loadOfflineEditingParams()
 
 void ParameterManager::resetAllParametersToDefaults()
 {
-    _vehicle->sendMavCommand(
+    if (!_state.commands) {
+        return;
+    }
+    _state.commands->sendCommand(
         MAV_COMP_ID_AUTOPILOT1, MAV_CMD_PREFLIGHT_STORAGE,
         true,  // showError
         2,     // Reset params to default
@@ -1587,9 +1572,9 @@ void ParameterManager::resetAllToVehicleConfiguration()
 QString ParameterManager::_logVehiclePrefix(int componentId) const
 {
     if (componentId == -1) {
-        return QStringLiteral("V:%1").arg(_vehicle->id());
+        return QStringLiteral("V:%1").arg(_services.transport.id());
     } else {
-        return QStringLiteral("V:%1 C:%2").arg(_vehicle->id()).arg(componentId);
+        return QStringLiteral("V:%1 C:%2").arg(_services.transport.id()).arg(componentId);
     }
 }
 
@@ -1621,7 +1606,7 @@ bool ParameterManager::pendingWrites() const
 
 Vehicle* ParameterManager::vehicle()
 {
-    return _vehicle;
+    return _state.vehicle;
 }
 
 bool ParameterManager::_parseParamFile(const QString& filename)
@@ -1799,7 +1784,7 @@ bool ParameterManager::_parseParamFile(const QString& filename)
             qCDebug(ParameterManagerVerbose1Log) << _logVehiclePrefix(componentId) << "Adding new fact" << parameterName;
 
             fact = new Fact(componentId, parameterName, factType, this);
-            FactMetaData* const factMetaData = _vehicle->compInfoManager()->compInfoParam(componentId)->factMetaDataForName(parameterName, fact->type());
+            FactMetaData* const factMetaData = _services.components.compInfoParam(componentId)->factMetaDataForName(parameterName, fact->type());
             fact->setMetaData(factMetaData);
 
             _mapCompId2FactMap[componentId][parameterName] = fact;
@@ -1823,8 +1808,8 @@ Success:
     _paramCountMap[componentId] = num_params;
     _totalParamCount += num_params;
     _waitingReadParamIndexMap[componentId] = QMap<int, int>();
-    if (!_logReplay && _vehicle->px4Firmware()) {
-        _writeLocalParamCache(_vehicle->id(), componentId);
+    if (!_logReplay && _services.transport.px4Firmware()) {
+        _writeLocalParamCache(_services.transport.id(), componentId);
     }
     _checkInitialLoadComplete();
     _refreshAllProgressActive = false;

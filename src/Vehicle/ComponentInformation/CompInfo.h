@@ -4,7 +4,7 @@
 
 #include "MAVLinkEnums.h"
 
-class Vehicle;
+class ComponentMetadataSource;
 class CompInfoGeneral;
 
 /// \brief Base class for all CompInfo types
@@ -14,7 +14,7 @@ class CompInfo : public QObject
     Q_OBJECT
 
 public:
-    CompInfo(COMP_METADATA_TYPE type_, uint8_t compId_, Vehicle* vehicle_, QObject* parent = nullptr);
+    CompInfo(COMP_METADATA_TYPE type_, uint8_t compId_, ComponentMetadataSource* source_, QObject* parent = nullptr);
 
     const QString& uriMetaData() const { return _uris.uriMetaData; }
     const QString& uriMetaDataFallback() const { return _uris.uriMetaDataFallback; }
@@ -32,7 +32,7 @@ public:
     bool available() const { return !_uris.uriMetaData.isEmpty(); }
 
     const COMP_METADATA_TYPE type;
-    Vehicle* const vehicle = nullptr;
+    ComponentMetadataSource* const source = nullptr;
     const uint8_t compId = MAV_COMP_ID_ALL;
 
 private:

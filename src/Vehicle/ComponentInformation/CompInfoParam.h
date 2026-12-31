@@ -14,7 +14,7 @@ class CompInfoParam : public CompInfo
     Q_OBJECT
 
 public:
-    CompInfoParam(uint8_t compId_, Vehicle* vehicle_, QObject* parent = nullptr);
+    CompInfoParam(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent = nullptr);
 
     FactMetaData* factMetaDataForName(const QString& name, FactMetaData::ValueType_t valueType);
 

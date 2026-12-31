@@ -9,8 +9,6 @@ qgc_add_module(
         Autotune.h
         FTPController.cc
         FTPController.h
-        FTPManager.cc
-        FTPManager.h
         GPSVehicleBindings.cc
         GPSVehicleBindings.h
         HomePositionCoordinator.cc
@@ -25,6 +23,7 @@ qgc_add_module(
         MAVLinkSigningKeys.h
         MultiVehicleManager.cc
         MultiVehicleManager.h
+        ParameterBindings.cc
         NTRIPVehicleGgaSource.cc
         NTRIPVehicleGgaSource.h
         RemoteIDManager.cc
@@ -59,6 +58,7 @@ add_subdirectory(Actuators)
 add_subdirectory(Commands)
 add_subdirectory(ComponentInformation)
 add_subdirectory(FactGroups)
+add_subdirectory(FTP)
 add_subdirectory(Parameters)
 add_subdirectory(StateMachine)
 add_subdirectory(VehicleSetup)

@@ -7,9 +7,6 @@ VehicleStateMachine::VehicleStateMachine(const QString& machineName, VehicleStat
     , _context(std::move(context))
 {
     if (_context.owner) {
-        connect(_context.owner, &QObject::destroyed, this, [this]() {
-            _vehicle = nullptr;
-            _context = {};
-        });
+        connect(_context.owner, &QObject::destroyed, this, [this]() { _context = {}; });
     }
 }

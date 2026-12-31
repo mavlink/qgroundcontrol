@@ -4,16 +4,16 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QRegularExpression>
 
+#include "ComponentMetadataSource.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "ParameterMetaData.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(CompInfoParamLog, "ComponentInformation.CompInfoParam")
 
-CompInfoParam::CompInfoParam(uint8_t compId_, Vehicle* vehicle_, QObject* parent)
-    : CompInfo(COMP_METADATA_TYPE_PARAMETER, compId_, vehicle_, parent)
+CompInfoParam::CompInfoParam(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent)
+    : CompInfo(COMP_METADATA_TYPE_PARAMETER, compId_, source_, parent)
 {}
 
 void CompInfoParam::setJson(const QString& metadataJsonFileName)
@@ -149,8 +149,8 @@ FactMetaData* CompInfoParam::_lookupJsonMetaData(const QString& name)
 
 ParameterMetaData* CompInfoParam::_getParameterMetaData()
 {
-    if (!_parameterMetaData && (compId == MAV_COMP_ID_AUTOPILOT1) && vehicle) {
-        _parameterMetaData = vehicle->loadParameterMetaData();
+    if (!_parameterMetaData && (compId == MAV_COMP_ID_AUTOPILOT1) && source) {
+        _parameterMetaData = source->loadParameterMetaData();
         if (_parameterMetaData) {
             _parameterMetaData->setParent(this);
         }

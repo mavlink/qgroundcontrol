@@ -16,6 +16,7 @@ target_sources(
             RetryableRequestMessageState.h
             SendMavlinkCommandState.h
             VehicleMessageWaitState.h
+            VehicleStateContext.h
             VehicleStateMachine.h
             VehicleWaitState.h
             WaitForMavlinkMessageState.h

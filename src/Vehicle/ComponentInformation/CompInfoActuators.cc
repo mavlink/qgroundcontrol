@@ -2,20 +2,20 @@
 
 #include <QtCore/QJsonDocument>
 
+#include "ComponentMetadataSource.h"
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(CompInfoActuatorsLog, "ComponentInformation.CompInfoActuators")
 
-CompInfoActuators::CompInfoActuators(uint8_t compId_, Vehicle* vehicle_, QObject* parent)
-    : CompInfo(COMP_METADATA_TYPE_ACTUATORS, compId_, vehicle_, parent)
+CompInfoActuators::CompInfoActuators(uint8_t compId_, ComponentMetadataSource* source_, QObject* parent)
+    : CompInfo(COMP_METADATA_TYPE_ACTUATORS, compId_, source_, parent)
 {}
 
 void CompInfoActuators::setJson(const QString& metadataJsonFileName)
 {
-    if (metadataJsonFileName.isEmpty()) {
+    if (!source || metadataJsonFileName.isEmpty()) {
         return;
     }
 
@@ -23,7 +23,7 @@ void CompInfoActuators::setJson(const QString& metadataJsonFileName)
     QJsonDocument jsonDoc;
     if (!JsonParsing::isJsonFile(metadataJsonFileName, jsonDoc, errorString)) {
         qCWarning(CompInfoActuatorsLog) << "Metadata json file open failed: compid:" << compId << errorString;
-        vehicle->setActuatorsMetadata(compId, metadataJsonFileName, QJsonDocument());
+        source->setActuatorsMetadata(compId, metadataJsonFileName, QJsonDocument());
         return;
     }
 
@@ -32,5 +32,5 @@ void CompInfoActuators::setJson(const QString& metadataJsonFileName)
         qCWarning(CompInfoActuatorsLog) << "Metadata json schema validation failed: compid:" << compId << schemaError;
     }
 
-    vehicle->setActuatorsMetadata(compId, metadataJsonFileName, jsonDoc);
+    source->setActuatorsMetadata(compId, metadataJsonFileName, jsonDoc);
 }

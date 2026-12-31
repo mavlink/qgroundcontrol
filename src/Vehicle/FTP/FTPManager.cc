@@ -3,24 +3,25 @@
 #include <cerrno>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 
+#include "LinkInterface.h"
 #include "MAVLinkProtocol.h"
+#include "MavCommandTransport.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
-#include "VehicleSigningController.h"
 
 QGC_LOGGING_CATEGORY(FTPManagerLog, "Vehicle.FTPManager")
 
-FTPManager::FTPManager(Vehicle* vehicle)
-    : QObject(vehicle)
-    , _vehicle(vehicle)
+FTPManager::FTPManager(MavCommandTransport& transport, std::function<bool()> signingEnabled, QObject* parent)
+    : QObject(parent)
+    , _transport(transport)
+    , _signingEnabled(std::move(signingEnabled))
 {
     // Make sure we don't have bad structure packing
     static_assert(sizeof(MavlinkFTP::RequestHeader) == 12, "MavlinkFTP::RequestHeader must be 12 bytes");
@@ -629,7 +630,7 @@ void FTPManager::_uploadComplete(const QString& errorMsg)
 
 void FTPManager::_mavlinkMessageReceived(const mavlink_message_t& message)
 {
-    if (message.msgid != MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL || message.sysid != _vehicle->id() || message.compid != _ftpCompId) {
+    if (message.msgid != MAVLINK_MSG_ID_FILE_TRANSFER_PROTOCOL || message.sysid != _transport.id() || message.compid != _ftpCompId) {
         return;
     }
 
@@ -794,15 +795,12 @@ void FTPManager::_openFileROAckOrNak(const MavlinkFTP::Request* ackOrNak)
 
 uint8_t FTPManager::_readChunkSize(void) const
 {
-    const SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    const SharedLinkInterfacePtr sharedLink = _transport.primaryLink();
     if (!sharedLink || !sharedLink->isRadioLink()) {
         return kFullReadChunkSize;
     }
 
-    // Treat a link that is switching signing on or off as signed, packets may carry a signature either way
-    const VehicleSigningController* const signing = _vehicle->signingController();
-    const bool signedLink = signing && (signing->signingStatus().state != SigningStatus::State::Off);
-    return signedLink ? kRadioReadChunkSizeSigned : kRadioReadChunkSize;
+    return (_signingEnabled && _signingEnabled()) ? kRadioReadChunkSizeSigned : kRadioReadChunkSize;
 }
 
 void FTPManager::_burstReadFileWorker(bool firstRequest)
@@ -1319,7 +1317,7 @@ void FTPManager::_clearStaleSessionsTimeout(void)
 
 void FTPManager::_sendResetSessionsNoAck(void)
 {
-    SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    SharedLinkInterfacePtr sharedLink = _transport.primaryLink();
     if (!sharedLink) {
         return;
     }
@@ -1334,15 +1332,15 @@ void FTPManager::_sendResetSessionsNoAck(void)
 
     mavlink_message_t message;
     mavlink_msg_file_transfer_protocol_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, 0, _vehicle->id(), _ftpCompId, (uint8_t*) &request);
-    _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, 0, _transport.id(), _ftpCompId, (uint8_t*) &request);
+    _transport.sendMessageOnLinkThreadSafe(sharedLink.get(), message);
 }
 
 void FTPManager::_sendRequestExpectAck(MavlinkFTP::Request* request)
 {
     _startAckTimeout();
 
-    SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    SharedLinkInterfacePtr sharedLink = _transport.primaryLink();
     if (sharedLink) {
         request->hdr.seqNumber = _expectedIncomingSeqNumber + 1;  // Outgoing is 1 past last incoming
         _expectedIncomingSeqNumber += 2;
@@ -1354,9 +1352,9 @@ void FTPManager::_sendRequestExpectAck(MavlinkFTP::Request* request)
         mavlink_msg_file_transfer_protocol_pack_chan(
             MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message,
             0,                    // Target network, 0=broadcast?
-            _vehicle->id(), _ftpCompId,
+            _transport.id(), _ftpCompId,
             (uint8_t*) request);  // Payload
-        _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
+        _transport.sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     } else {
         qCDebug(FTPManagerLog) << "_sendRequestExpectAck No primary link. Allowing timeout to fail sequence.";
     }
