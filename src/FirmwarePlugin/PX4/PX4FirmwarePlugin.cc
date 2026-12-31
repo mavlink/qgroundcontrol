@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <QtCore/QString>
+#include <QtCore/QtEndian>
 
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
@@ -662,6 +663,12 @@ bool PX4FirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
 {
     // Not supported by generic vehicle
     return (vehicle->flightMode() == pauseFlightMode() || vehicle->flightMode() == takeOffFlightMode() || vehicle->flightMode() == landFlightMode());
+}
+
+FirmwarePlugin::FirmwareRevision PX4FirmwarePlugin::decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const
+{
+    // PX4 sends the first 16 hex digits of the Git hash in little-endian byte order.
+    return {QStringLiteral("%1").arg(qFromLittleEndian<quint64>(bytes.data()), 16, 16, QLatin1Char('0')), QVersionNumber(bytes[2], bytes[1], bytes[0])};
 }
 
 uint32_t PX4FirmwarePlugin::highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const

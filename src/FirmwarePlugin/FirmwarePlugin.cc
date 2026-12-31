@@ -435,6 +435,11 @@ void FirmwarePlugin::_versionFileDownloadFinished(const QString& remoteFile, con
     }
 }
 
+FirmwarePlugin::FirmwareRevision FirmwarePlugin::decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const
+{
+    return {QGCMAVLink::boundedStringField(bytes), {}};
+}
+
 void FirmwarePlugin::checkMinimumSupportedVersion(const Vehicle* vehicle) const
 {
     const QVersionNumber minimumVersion = minimumSupportedVersion();

@@ -62,6 +62,7 @@ public:
     }
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_PX4; }
     ParameterMetaData* _createParameterMetaData() final;
+    FirmwareRevision decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const override;
     QVersionNumber minimumSupportedVersion() const override { return QVersionNumber(1, 14, 0); }
     QString offlineEditingParamFile(Vehicle* vehicle) const override
     {

@@ -34,12 +34,6 @@ folders = [
 # Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
 # add any.
 [exceptions]
-"Vehicle/InitialConnectStateMachine.cc" = [
-    "FirmwarePlugin/FirmwarePlugin.h",
-    "MissionManager/GeoFenceManager.h",
-    "MissionManager/MissionManager.h",
-    "MissionManager/RallyPointManager.h",
-]
 "Vehicle/Vehicle.cc" = [
     "AutoPilotPlugins/AutoPilotPlugin.h",
     "Camera/QGCCameraManager.h",

@@ -83,6 +83,24 @@ void FirmwarePluginTest::_offlineCapabilitiesFollowFirmwareAndVehicleClass()
     QVERIFY(supports->guidedTakeoffWithAltitude());
 }
 
+void FirmwarePluginTest::_flightCustomVersion()
+{
+    const FirmwarePlugin generic;
+    constexpr uint8_t fullHash[] = {'a', 'b', 'c', 'd', '1', '2', '3', '4'};
+    const auto text = generic.decodeFlightCustomVersion(fullHash);
+    QCOMPARE(text.gitHash, QStringLiteral("abcd1234"));
+    QVERIFY(text.customVersion.isNull());
+
+    constexpr uint8_t shortHash[] = {'a', 'b', 'c', 0, '1', '2', '3', '4'};
+    QCOMPARE(generic.decodeFlightCustomVersion(shortHash).gitHash, QStringLiteral("abc"));
+
+    const PX4FirmwarePlugin px4;
+    constexpr uint8_t binaryHash[] = {3, 17, 1, 0x78, 0x56, 0x34, 0x12, 0};
+    const auto binary = px4.decodeFlightCustomVersion(binaryHash);
+    QCOMPARE(binary.gitHash, QStringLiteral("0012345678011103"));
+    QCOMPARE(binary.customVersion, QVersionNumber(1, 17, 3));
+}
+
 void FirmwarePluginTest::_missionCurrentCommandSupport()
 {
     using Support = FirmwarePluginInstanceData::CommandSupportedResult;

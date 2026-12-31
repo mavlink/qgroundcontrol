@@ -1,10 +1,12 @@
 #pragma once
 
+#include <functional>
+
+#include "AsyncFunctionState.h"
 #include "MAVLinkMessageType.h"
 #include "VehicleStateMachine.h"
 
 class Vehicle;
-class AsyncFunctionState;
 class RetryableRequestMessageState;
 class FunctionState;
 
@@ -22,12 +24,22 @@ class InitialConnectStateMachine : public VehicleStateMachine
     Q_OBJECT
 
 public:
-    explicit InitialConnectStateMachine(Vehicle* vehicle, QObject* parent = nullptr);
+    struct PlanRequests
+    {
+        AsyncFunctionState::SetupFunction mission;
+        AsyncFunctionState::SetupFunction geoFence;
+        AsyncFunctionState::SetupFunction rallyPoints;
+        std::function<bool()> geoFenceSupported;
+        std::function<bool()> rallyPointsSupported;
+    };
+
+    InitialConnectStateMachine(Vehicle* vehicle, PlanRequests plans, QObject* parent = nullptr);
     ~InitialConnectStateMachine() override;
 
 private:
     // State creation and wiring
-    void _createStates();
+    void _createStates(PlanRequests plans);
+    AsyncFunctionState* _createPlanState(const QString& name, AsyncFunctionState::SetupFunction load, std::function<bool()> supported = {});
     void _wireTransitions();
     void _wireProgressTracking();
 
@@ -38,9 +50,6 @@ private:
     void _requestCompInfo(AsyncFunctionState* state);
     void _requestParameters(AsyncFunctionState* state);
     void _onParametersReady(bool ready);
-    void _requestMission(AsyncFunctionState* state);
-    void _requestGeoFence(AsyncFunctionState* state);
-    void _requestRallyPoints(AsyncFunctionState* state);
     void _signalComplete();
 
     // Skip predicates

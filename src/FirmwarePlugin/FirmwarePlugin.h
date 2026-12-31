@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <span>
+
 #include <QtCore/QList>
 #include <QtCore/QMap>
 #include <QtCore/QString>
@@ -343,6 +346,15 @@ public:
 
     /// Convert from HIGH_LATENCY2.custom_mode value to correct 32 bit value.
     virtual uint32_t highLatencyCustomModeTo32Bits(uint16_t hlCustomMode) const { return hlCustomMode; }
+
+    struct FirmwareRevision
+    {
+        QString gitHash;
+        QVersionNumber customVersion;
+    };
+
+    /// Decode the firmware-specific flight_custom_version field of AUTOPILOT_VERSION.
+    virtual FirmwareRevision decodeFlightCustomVersion(std::span<const uint8_t, 8> bytes) const;
 
     /// Oldest firmware version which is supported. Null if the firmware has no minimum version.
     /// This is a fixed version which is raised on purpose, not a rolling window.

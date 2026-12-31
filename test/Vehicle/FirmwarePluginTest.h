@@ -11,6 +11,7 @@ private slots:
     void _autopilotPlugin();
     void _offlineCapabilitiesFollowFirmwareAndVehicleClass();
     void _missionCurrentCommandSupport();
+    void _flightCustomVersion();
     void _stableFirmwareNotifiedOncePerVersion_data();
     void _stableFirmwareNotifiedOncePerVersion();
     void _minimumSupportedVersionWarning_data();

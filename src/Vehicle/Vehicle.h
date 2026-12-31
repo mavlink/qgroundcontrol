@@ -879,9 +879,6 @@ private slots:
     void _offlineCruiseSpeedSettingChanged(QVariant value);
     void _offlineHoverSpeedSettingChanged(QVariant value);
     void _prearmErrorTimeout();
-    void _firstMissionLoadComplete();
-    void _firstGeoFenceLoadComplete();
-    void _firstRallyPointLoadComplete();
     void _clearCameraTriggerPoints();
     void _updateDistanceHeadingHome();
     void _updateMissionItemIndex();
@@ -929,7 +926,8 @@ private:
     void _ackMavlinkLogData(uint16_t sequence);
     void _commonInit(LinkInterface* link);
     void _setupAutoDisarmSignalling();
-    void _setCapabilities(uint64_t capabilityBits);
+    void _handleAutopilotVersion(const mavlink_message_t& message);
+    void _finishAutopilotVersionRequest(uint64_t capabilityBits);
     QString _acknowledgedStableFirmwareSettingsKey() const;
     bool _isNewStableFirmwareVersionAcknowledged() const;
     void _updateArmed(bool armed);

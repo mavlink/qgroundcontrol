@@ -46,6 +46,7 @@
 #include "QGCLoggingCategory.h"
 #include "QGCMapCircle.h"
 #include "QGCMath.h"
+#include "QGCOptions.h"
 #include "QGCQGeoCoordinate.h"
 #include "QGCSensors.h"
 #include "QmlObjectListModel.h"
@@ -93,6 +94,18 @@ QGC_LOGGING_CATEGORY(VehicleLog, "Vehicle.Vehicle")
 #define REQUEST_OPERATOR_CONTROL_ALLOW_TAKEOVER_TIMEOUT_MSECS 10000
 
 const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
+
+namespace {
+
+template <typename Manager, typename Signal>
+void loadInitialPlan(AsyncFunctionState* state, Manager* manager, Signal complete)
+{
+    state->connectWhileWaiting(manager, &Manager::progressPctChanged, [state](double progress) { state->machine()->setSubProgress(static_cast<float>(progress)); });
+    state->connectToCompletion(manager, complete);
+    manager->loadFromVehicle();
+}
+
+}  // namespace
 
 // Standard connected vehicle
 Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent)
@@ -230,7 +243,6 @@ void Vehicle::_commonInit(LinkInterface* link)
 
     _missionManager = new MissionManager(this);
     connect(_missionManager, &MissionManager::error, this, &Vehicle::_missionManagerError);
-    connect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_firstMissionLoadComplete);
     connect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_clearCameraTriggerPoints);
     connect(_missionManager, &MissionManager::sendComplete, this, &Vehicle::_clearCameraTriggerPoints);
     connect(_missionManager, &MissionManager::currentIndexChanged, this, &Vehicle::_updateHeadingToNextWP);
@@ -247,7 +259,14 @@ void Vehicle::_commonInit(LinkInterface* link)
         emit flightModeChanged(flightMode());
     });
     _componentInformationManager = new ComponentInformationManager(this, this);
-    _initialConnectStateMachine = new InitialConnectStateMachine(this, this);
+    InitialConnectStateMachine::PlanRequests plans{
+        .mission = [this](AsyncFunctionState* state) { loadInitialPlan(state, _missionManager, &MissionManager::newMissionItemsAvailable); },
+        .geoFence = [this](AsyncFunctionState* state) { loadInitialPlan(state, _geoFenceManager, &GeoFenceManager::loadComplete); },
+        .rallyPoints = [this](AsyncFunctionState* state) { loadInitialPlan(state, _rallyPointManager, &RallyPointManager::loadComplete); },
+        .geoFenceSupported = [this]() { return _geoFenceManager->supported(); },
+        .rallyPointsSupported = [this]() { return _rallyPointManager->supported(); },
+    };
+    _initialConnectStateMachine = new InitialConnectStateMachine(this, std::move(plans), this);
     _ftpManager = new FTPManager(this);
 
     // Command send/ack queue and request-message coordinator must exist before any
@@ -281,11 +300,13 @@ void Vehicle::_commonInit(LinkInterface* link)
     // GeoFenceManager needs to access ParameterManager so make sure to create after
     _geoFenceManager = new GeoFenceManager(this);
     connect(_geoFenceManager, &GeoFenceManager::error, this, &Vehicle::_geoFenceManagerError);
-    connect(_geoFenceManager, &GeoFenceManager::loadComplete, this, &Vehicle::_firstGeoFenceLoadComplete);
 
     _rallyPointManager = new RallyPointManager(this);
     connect(_rallyPointManager, &RallyPointManager::error, this, &Vehicle::_rallyPointManagerError);
-    connect(_rallyPointManager, &RallyPointManager::loadComplete, this, &Vehicle::_firstRallyPointLoadComplete);
+    if (!link || !link->startsInitialConnect()) {
+        // Offline vehicles and manual links have no startup sequence to finish the plan load.
+        connect(_rallyPointManager, &RallyPointManager::loadComplete, this, &Vehicle::forceInitialPlanRequestComplete, Qt::SingleShotConnection);
+    }
 
     // Remote ID manager might want to acces parameters so make sure to create it after
     _remoteIDManager = new RemoteIDManager(this);
@@ -1030,7 +1051,37 @@ void Vehicle::_handleHighLatency2(mavlink_message_t& message)
     }
 }
 
-void Vehicle::_setCapabilities(uint64_t capabilityBits)
+void Vehicle::_handleAutopilotVersion(const mavlink_message_t& message)
+{
+    mavlink_autopilot_version_t version{};
+    mavlink_msg_autopilot_version_decode(&message, &version);
+
+    _uid = version.uid;
+    _firmwareBoardVendorId = version.vendor_id;
+    _firmwareBoardProductId = version.product_id;
+    emit vehicleUIDChanged();
+
+    const uint32_t firmware = version.flight_sw_version;
+    if (firmware != 0) {
+        setFirmwareVersion((firmware >> 24) & 0xff, (firmware >> 16) & 0xff, (firmware >> 8) & 0xff, static_cast<FIRMWARE_VERSION_TYPE>(firmware & 0xff));
+    }
+
+    const auto revision = _firmwarePlugin->decodeFlightCustomVersion(version.flight_custom_version);
+    const QVersionNumber& custom = revision.customVersion;
+    if (!custom.isNull()) {
+        setFirmwareCustomVersion(custom.majorVersion(), custom.minorVersion(), custom.microVersion());
+    }
+    _gitHash = revision.gitHash;
+
+    if (QGCCorePlugin::instance()->options()->checkFirmwareVersion() && !_checkLatestStableFWDone) {
+        _checkLatestStableFWDone = true;
+        _firmwarePlugin->checkIfIsLatestStable(this);
+    }
+    emit gitHashChanged(_gitHash);
+    _finishAutopilotVersionRequest(version.capabilities);
+}
+
+void Vehicle::_finishAutopilotVersionRequest(uint64_t capabilityBits)
 {
     _capabilityBits = capabilityBits;
     _capabilityBitsKnown = true;
@@ -1046,6 +1097,8 @@ void Vehicle::_setCapabilities(uint64_t capabilityBits)
     qCDebug(VehicleLog) << QString("Vehicle %1 GeoFence").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_FENCE ? supports : doesNotSupport);
     qCDebug(VehicleLog) << QString("Vehicle %1 RallyPoints").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_MISSION_RALLY ? supports : doesNotSupport);
     qCDebug(VehicleLog) << QString("Vehicle %1 Terrain").arg(_capabilityBits & MAV_PROTOCOL_CAPABILITY_TERRAIN ? supports : doesNotSupport);
+
+    _firmwarePlugin->checkMinimumSupportedVersion(this);
 }
 
 QString Vehicle::vehicleUIDStr()
@@ -1664,23 +1717,6 @@ void Vehicle::_gotProgressUpdate(float progressValue)
     }
     _loadProgress = progressValue;
     emit loadProgressChanged(progressValue);
-}
-
-void Vehicle::_firstMissionLoadComplete()
-{
-    disconnect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &Vehicle::_firstMissionLoadComplete);
-}
-
-void Vehicle::_firstGeoFenceLoadComplete()
-{
-    disconnect(_geoFenceManager, &GeoFenceManager::loadComplete, this, &Vehicle::_firstGeoFenceLoadComplete);
-}
-
-void Vehicle::_firstRallyPointLoadComplete()
-{
-    disconnect(_rallyPointManager, &RallyPointManager::loadComplete, this, &Vehicle::_firstRallyPointLoadComplete);
-    _initialPlanRequestComplete = true;
-    emit initialPlanRequestCompleteChanged(true);
 }
 
 void Vehicle::_parametersReady(bool parametersReady)
@@ -2821,6 +2857,9 @@ void Vehicle::_updateHobbsMeter()
 
 void Vehicle::forceInitialPlanRequestComplete()
 {
+    if (_initialPlanRequestComplete) {
+        return;
+    }
     _initialPlanRequestComplete = true;
     emit initialPlanRequestCompleteChanged(true);
 }

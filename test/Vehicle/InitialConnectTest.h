@@ -13,10 +13,10 @@ private slots:
     void _unsupportedFirmwareWarnsAndConnects_data();
     void _unsupportedFirmwareWarnsAndConnects();
     void _progressTracking();
-    void _highLatencySkipsPlanRequests();
     void _genericAutopilotVersionFailureSkipsUnsupportedPlanTypes();
     void _multipleReconnects();
     void _rallyFailurePathDoesNotLeakCompletionHandler();
+    void _manualRallyLoadCompletesPlanOnceWithoutInitialConnect();
     void _subsystemFailureFallsThrough_data();
     void _subsystemFailureFallsThrough();
     void _stateRunMatrix_data();
