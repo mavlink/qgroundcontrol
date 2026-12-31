@@ -6,9 +6,11 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
+#include <QtTest/QSignalSpy>
 
 #include "APMAutoPilotPlugin.h"
 #include "APMFirmwarePlugin.h"
+#include "AppSettings.h"
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduPlaneFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
@@ -18,7 +20,10 @@
 #include "GenericAutoPilotPlugin.h"
 #include "PX4AutoPilotPlugin.h"
 #include "PX4FirmwarePlugin.h"
+#include "QGCMAVLink.h"
+#include "SettingsManager.h"
 #include "Vehicle.h"
+#include "VehicleSupports.h"
 
 void FirmwarePluginTest::_autopilotPlugin_data()
 {
@@ -45,6 +50,37 @@ void FirmwarePluginTest::_autopilotPlugin()
     QVERIFY(plugin);
     QVERIFY2(plugin->metaObject()->inherits(pluginType), plugin->metaObject()->className());
     QCOMPARE(plugin->parent(), &vehicle);
+}
+
+void FirmwarePluginTest::_offlineCapabilitiesFollowFirmwareAndVehicleClass()
+{
+    AppSettings* const settings = SettingsManager::instance()->appSettings();
+    settings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::FirmwareClassGeneric);
+    settings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassRoverBoat);
+
+    Vehicle vehicle(Vehicle::MAV_AUTOPILOT_TRACK, Vehicle::MAV_TYPE_TRACK);
+    const VehicleSupports* const supports = vehicle.supports();
+    QVERIFY(supports);
+    QVERIFY(supports->terrainFrame());
+    QVERIFY(!supports->negativeThrust());
+    QVERIFY(!supports->setHomeMissionCommand());
+
+    QSignalSpy terrainChanged(supports, &VehicleSupports::terrainFrameChanged);
+    settings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::FirmwareClassPX4);
+    QCOMPARE(terrainChanged.count(), 1);
+    QVERIFY(!supports->terrainFrame());
+    QVERIFY(supports->negativeThrust());
+    QVERIFY(supports->setHomeMissionCommand());
+    QVERIFY(!supports->guidedTakeoffWithoutAltitude());
+
+    settings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassFixedWing);
+    QVERIFY(!supports->negativeThrust());
+    QVERIFY(supports->guidedTakeoffWithoutAltitude());
+    QVERIFY(!supports->guidedTakeoffWithAltitude());
+
+    settings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassMultiRotor);
+    QVERIFY(!supports->guidedTakeoffWithoutAltitude());
+    QVERIFY(supports->guidedTakeoffWithAltitude());
 }
 
 void FirmwarePluginTest::_missionCurrentCommandSupport()

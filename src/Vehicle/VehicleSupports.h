@@ -3,7 +3,6 @@
 #include <QtCore/QObject>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-class FirmwarePlugin;
 class Vehicle;
 
 class VehicleSupports : public QObject

@@ -51,6 +51,7 @@ class VehicleWindFactGroup;
 class Autotune;
 class ComponentInformationManager;
 class MAVLinkEventManager;
+class FirmwareFeatures;
 class FirmwarePlugin;
 class FTPManager;
 class GeoFenceManager;
@@ -456,9 +457,12 @@ public:
 
     /// Provides access to AutoPilotPlugin for this vehicle.
     AutoPilotPlugin* autopilotPlugin() { return _autopilotPlugin; }
+    bool autopilotSetupComplete() const;
+    void connectReadinessToSetup(VehicleReadiness* readiness) const;
 
     /// Provides access to the Firmware Plugin for this Vehicle
     FirmwarePlugin* firmwarePlugin() { return _firmwarePlugin; }
+    const FirmwareFeatures& firmwareFeatures() const;
 
     bool expectsComponentMetadata() const;
     ParameterMetaData* loadParameterMetaData() const;

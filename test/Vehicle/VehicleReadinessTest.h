@@ -56,6 +56,7 @@ public:
     }
 
 private slots:
+    void _testSetupChangesRefreshReadiness();
     void _testPrearmCheckReadiness();
     void _testPrearmCheckAfterDisconnect();
     void _testHealthReportUsesArduPilotActionModes();

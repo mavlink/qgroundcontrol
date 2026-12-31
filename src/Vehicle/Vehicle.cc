@@ -2620,6 +2620,23 @@ void Vehicle::setFirmwarePluginInstanceData(FirmwarePluginInstanceData* firmware
     _firmwarePluginInstanceData = firmwarePluginInstanceData;
 }
 
+bool Vehicle::autopilotSetupComplete() const
+{
+    return _autopilotPlugin && _autopilotPlugin->setupComplete();
+}
+
+void Vehicle::connectReadinessToSetup(VehicleReadiness* readiness) const
+{
+    if (_autopilotPlugin) {
+        connect(_autopilotPlugin, &AutoPilotPlugin::setupCompleteChanged, readiness, &VehicleReadiness::update);
+    }
+}
+
+const FirmwareFeatures& Vehicle::firmwareFeatures() const
+{
+    return *_firmwarePlugin;
+}
+
 bool Vehicle::expectsComponentMetadata() const
 {
     return !_firmwarePlugin || _firmwarePlugin->expectsComponentMetadata();

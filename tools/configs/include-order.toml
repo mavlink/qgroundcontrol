@@ -54,5 +54,3 @@ folders = [
     "MissionManager/PlanMasterController.h",
     "MissionManager/RallyPointManager.h",
 ]
-"Vehicle/VehicleReadiness.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/VehicleSupports.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]

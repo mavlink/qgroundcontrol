@@ -15,6 +15,7 @@
 #include "MAVLinkLib.h"
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
+#include "ParameterManager.h"
 #include "RAIIFixtures.h"
 #include "SettingsManager.h"
 #include "StubJoystick.h"
@@ -448,6 +449,33 @@ void VehicleReadinessPX4Test::_testHealthReportReadiness()
 // ---------------------------------------------------------------------------
 // VehicleReadinessAPMTest
 // ---------------------------------------------------------------------------
+
+void VehicleReadinessAPMTest::_testSetupChangesRefreshReadiness()
+{
+    Vehicle* const vehicle = this->vehicle();
+    QVERIFY(vehicle);
+    VehicleReadiness* const readiness = vehicle->readiness();
+    QVERIFY(readiness);
+    QCOMPARE(readiness->status(), VehicleReadiness::Status::Ready);
+
+    VehicleReadiness independent(vehicle);
+    independent.update();
+    QCOMPARE(independent.status(), readiness->status());
+
+    Fact* const frameClass = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS"));
+    const QVariant original = frameClass->rawValue();
+    QSignalSpy changed(readiness, &VehicleReadiness::readinessChanged);
+    QVERIFY_NO_FAILURE(setVehicleParameter(frameClass, 0));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(readiness->status(), VehicleReadiness::Status::NotReady);
+    QCOMPARE(independent.status(), readiness->status());
+    QVERIFY(readiness->canArm());
+
+    QVERIFY_NO_FAILURE(setVehicleParameter(frameClass, original));
+    QCOMPARE(changed.count(), 2);
+    QCOMPARE(readiness->status(), VehicleReadiness::Status::Ready);
+    QCOMPARE(independent.status(), readiness->status());
+}
 
 void VehicleReadinessAPMTest::_testPrearmCheckReadiness()
 {

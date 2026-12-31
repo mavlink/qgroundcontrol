@@ -9,6 +9,7 @@ class FirmwarePluginTest : public UnitTest
 private slots:
     void _autopilotPlugin_data();
     void _autopilotPlugin();
+    void _offlineCapabilitiesFollowFirmwareAndVehicleClass();
     void _missionCurrentCommandSupport();
     void _stableFirmwareNotifiedOncePerVersion_data();
     void _stableFirmwareNotifiedOncePerVersion();
