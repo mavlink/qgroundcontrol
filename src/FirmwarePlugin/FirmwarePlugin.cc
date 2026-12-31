@@ -11,23 +11,18 @@
 #include <QtCore/QtMath>
 
 #include "AppMessages.h"
-#include "AutoPilotPlugin.h"
 #include "Autotune.h"
 #include "Compression.h"
-#include "GenericAutoPilotPlugin.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MonotonicClock.h"
 #include "ParameterMetaData.h"
-#include "QGCCameraManager.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
-#include "QGCVersionCheck.h"
+#include "ReleaseVersion.h"
 #include "Vehicle.h"
-#include "VehicleCameraControl.h"
-#include "VehicleComponent.h"
 #include "VehicleLinkManager.h"
 #include "VehicleReadiness.h"
 #include "VehicleTypes.h"
@@ -35,6 +30,13 @@
 QGC_LOGGING_CATEGORY(FirmwarePluginLog, "FirmwarePlugin.FirmwarePlugin")
 
 static const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
+
+FirmwarePlugin::ApplicationServices FirmwarePlugin::_applicationServices;
+
+void FirmwarePlugin::setApplicationServices(const ApplicationServices& services)
+{
+    _applicationServices = services;
+}
 
 FirmwarePlugin::FirmwarePlugin(QObject* parent)
     : QObject(parent)
@@ -49,7 +51,8 @@ FirmwarePlugin::~FirmwarePlugin()
 
 AutoPilotPlugin* FirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
-    return new GenericAutoPilotPlugin(vehicle, vehicle);
+    const auto factory = applicationServices().createGenericAutoPilot;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 QString FirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) const
@@ -325,12 +328,14 @@ bool FirmwarePlugin::hasGimbal(Vehicle* vehicle, bool& rollSupported, bool& pitc
 
 QGCCameraManager* FirmwarePlugin::createCameraManager(Vehicle* vehicle) const
 {
-    return new QGCCameraManager(vehicle);
+    const auto factory = applicationServices().createCameraManager;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 MavlinkCameraControlInterface* FirmwarePlugin::createCameraControl(const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent) const
 {
-    return new VehicleCameraControl(info, vehicle, compID, parent);
+    const auto factory = applicationServices().createCameraControl;
+    return factory ? factory(info, vehicle, compID, parent) : nullptr;
 }
 
 void FirmwarePlugin::checkIfIsLatestStable(Vehicle* vehicle) const
@@ -437,8 +442,7 @@ QString FirmwarePlugin::stableFirmwareSettingsKey(const Vehicle* vehicle)
 
 bool FirmwarePlugin::isStableFirmwareVersionUnseen(const QString& latestVersion, const QString& seenVersion)
 {
-    // Firmware version strings lack the "v" prefix QGCVersionCheck parses
-    return QGCVersionCheck::shouldNotify(QStringLiteral("v") + latestVersion, QStringLiteral("v") + seenVersion);
+    return ReleaseVersion::isUnseen(ReleaseVersion::fromNumber(latestVersion), ReleaseVersion::fromNumber(seenVersion));
 }
 
 int FirmwarePlugin::versionCompare(const Vehicle* vehicle, int major, int minor, int patch) const

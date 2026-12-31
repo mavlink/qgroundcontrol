@@ -41,11 +41,14 @@ void QGCVersionCheckTest::_notifyOncePerVersion_data()
     QTest::addColumn<bool>("expected");
 
     QTest::newRow("never notified") << "v5.2.0" << "" << true;
+    QTest::newRow("first zero version") << "v0.0.0" << "" << true;
     QTest::newRow("already notified") << "v5.2.0" << "v5.2.0" << false;
+    QTest::newRow("same release with suffix") << "v5.2.0" << "v5.2.0-45-gabcdef" << false;
     QTest::newRow("newer than notified") << "v5.3.0" << "v5.2.0" << true;
     QTest::newRow("older than notified") << "v5.1.0" << "v5.2.0" << false;
     QTest::newRow("corrupt setting") << "v5.2.0" << "junk" << true;
     QTest::newRow("unparseable latest") << "junk" << "" << false;
+    QTest::newRow("untagged latest") << "5.2.0" << "" << false;
 }
 
 void QGCVersionCheckTest::_notifyOncePerVersion()

@@ -6,7 +6,6 @@
 
 #include "AppMessages.h"
 #include "MAVLinkLib.h"
-#include "PX4AutoPilotPlugin.h"
 #include "PX4ParameterMetaData.h"
 #include "ParameterManager.h"
 #include "ParameterMetaData.h"
@@ -105,7 +104,8 @@ PX4FirmwarePlugin::~PX4FirmwarePlugin() {}
 
 AutoPilotPlugin* PX4FirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
-    return new PX4AutoPilotPlugin(vehicle, vehicle);
+    const auto factory = applicationServices().createPX4AutoPilot;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 QStringList PX4FirmwarePlugin::flightModes(Vehicle* vehicle) const

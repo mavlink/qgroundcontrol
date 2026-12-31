@@ -7,13 +7,44 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
 
+#include "APMAutoPilotPlugin.h"
 #include "APMFirmwarePlugin.h"
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduPlaneFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
+#include "BetaflightAutoPilotPlugin.h"
 #include "FirmwarePlugin.h"
+#include "GenericAutoPilotPlugin.h"
+#include "PX4AutoPilotPlugin.h"
 #include "Vehicle.h"
+
+void FirmwarePluginTest::_autopilotPlugin_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::addColumn<const QMetaObject*>("pluginType");
+
+    QTest::newRow("generic") << MAV_AUTOPILOT_GENERIC << &GenericAutoPilotPlugin::staticMetaObject;
+    QTest::newRow("px4") << MAV_AUTOPILOT_PX4 << &PX4AutoPilotPlugin::staticMetaObject;
+    if (apmFirmwareSupported()) {
+        QTest::newRow("ardupilot") << MAV_AUTOPILOT_ARDUPILOTMEGA << &APMAutoPilotPlugin::staticMetaObject;
+    }
+    if (betaflightFirmwareSupported()) {
+        QTest::newRow("betaflight") << MAV_AUTOPILOT_BETAFLIGHT << &BetaflightAutoPilotPlugin::staticMetaObject;
+    }
+}
+
+void FirmwarePluginTest::_autopilotPlugin()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    QFETCH(const QMetaObject*, pluginType);
+
+    Vehicle vehicle(autopilot, MAV_TYPE_QUADROTOR);
+    AutoPilotPlugin* const plugin = vehicle.firmwarePlugin()->autopilotPlugin(&vehicle);
+    QVERIFY(plugin);
+    QVERIFY2(plugin->metaObject()->inherits(pluginType), plugin->metaObject()->className());
+    QCOMPARE(plugin->parent(), &vehicle);
+}
 
 void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion_data()
 {
@@ -24,9 +55,12 @@ void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion_data()
     QTest::newRow("never seen") << "4.6.2" << "" << true;
     QTest::newRow("already seen") << "4.6.2" << "4.6.2" << false;
     QTest::newRow("newer than seen") << "4.6.3" << "4.6.2" << true;
+    QTest::newRow("suffixed release") << "4.10.0-beta1" << "4.9.0" << true;
     QTest::newRow("older than seen") << "4.6.1" << "4.6.2" << false;
     QTest::newRow("corrupt setting") << "4.6.2" << "junk" << true;
     QTest::newRow("unparseable latest") << "junk" << "" << false;
+    QTest::newRow("unexpected tag prefix") << "v4.6.2" << "" << false;
+    QTest::newRow("missing patch") << "4.6" << "" << false;
 }
 
 void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion()

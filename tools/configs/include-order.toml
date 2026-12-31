@@ -68,17 +68,3 @@ folders = [
 "Vehicle/VehicleSetup/FirmwareUpgradeController.cc" = ["FirmwarePlugin/FirmwarePluginManager.h"]
 "Vehicle/VehicleSetup/JoystickConfigController.cc" = ["Joystick/Joystick.h"]
 "Vehicle/VehicleSupports.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"FirmwarePlugin/APM/APMFirmwarePlugin.cc" = [
-    "AutoPilotPlugins/APM/APMAutoPilotPlugin.h",
-    "MissionManager/MissionManager.h",
-]
-"FirmwarePlugin/Betaflight/BetaflightFirmwarePlugin.cc" = ["AutoPilotPlugins/Betaflight/BetaflightAutoPilotPlugin.h"]
-"FirmwarePlugin/FirmwarePlugin.cc" = [
-    "AutoPilotPlugins/AutoPilotPlugin.h",
-    "AutoPilotPlugins/Generic/GenericAutoPilotPlugin.h",
-    "AutoPilotPlugins/VehicleComponent.h",
-    "Camera/QGCCameraManager.h",
-    "Camera/VehicleCameraControl.h",
-    "QGCVersionCheck.h",
-]
-"FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" = ["AutoPilotPlugins/PX4/PX4AutoPilotPlugin.h"]

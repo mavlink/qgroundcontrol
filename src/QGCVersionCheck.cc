@@ -1,11 +1,8 @@
 #include "QGCVersionCheck.h"
 
-#include <optional>
-
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QTextStream>
 #include <QtCore/QVersionNumber>
 
@@ -15,26 +12,12 @@
 #include "QGCCorePlugin.h"
 #include "QGCFileDownload.h"
 #include "QGCLoggingCategory.h"
+#include "ReleaseVersion.h"
 #include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(QGCVersionCheckLog, "Utilities.QGCVersionCheck")
 
 Q_APPLICATION_STATIC(QGCVersionCheck, _qgcVersionCheckInstance);
-
-namespace {
-
-std::optional<QVersionNumber> _parseVersion(const QString& versionString)
-{
-    static const QRegularExpression regExp(QStringLiteral("^v(\\d+)\\.(\\d+)\\.(\\d+)"));
-    const QRegularExpressionMatch match = regExp.match(versionString.trimmed());
-    if (!match.hasMatch()) {
-        return std::nullopt;
-    }
-
-    return QVersionNumber(match.captured(1).toInt(), match.captured(2).toInt(), match.captured(3).toInt());
-}
-
-}  // namespace
 
 QGCVersionCheck::QGCVersionCheck(QObject* parent)
     : QObject(parent)
@@ -47,25 +30,19 @@ QGCVersionCheck* QGCVersionCheck::instance()
 
 bool QGCVersionCheck::isNewerVersion(const QString& currentVersion, const QString& latestVersion)
 {
-    const std::optional<QVersionNumber> current = _parseVersion(currentVersion);
-    const std::optional<QVersionNumber> latest = _parseVersion(latestVersion);
-    return current && latest && (*latest > *current);
+    const QVersionNumber current = ReleaseVersion::fromTag(currentVersion);
+    const QVersionNumber latest = ReleaseVersion::fromTag(latestVersion);
+    return !current.isNull() && !latest.isNull() && latest > current;
 }
 
 bool QGCVersionCheck::shouldNotify(const QString& latestVersion, const QString& lastNotifiedVersion)
 {
-    const std::optional<QVersionNumber> latest = _parseVersion(latestVersion);
-    if (!latest) {
-        return false;
-    }
-
-    const std::optional<QVersionNumber> lastNotified = _parseVersion(lastNotifiedVersion);
-    return !lastNotified || (*latest > *lastNotified);
+    return ReleaseVersion::isUnseen(ReleaseVersion::fromTag(latestVersion), ReleaseVersion::fromTag(lastNotifiedVersion));
 }
 
 void QGCVersionCheck::start()
 {
-    if (!_parseVersion(QCoreApplication::applicationVersion())) {
+    if (ReleaseVersion::fromTag(QCoreApplication::applicationVersion()).isNull()) {
         return;
     }
 

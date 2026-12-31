@@ -13,8 +13,6 @@
 #include "QGCMAVLinkTypes.h"
 
 class Vehicle;
-
-class VehicleComponent;
 class AutoPilotPlugin;
 class FactMetaData;
 class MavlinkCameraControlInterface;
@@ -38,6 +36,20 @@ class FirmwarePlugin : public QObject
 public:
     explicit FirmwarePlugin(QObject* parent = nullptr);
     virtual ~FirmwarePlugin();
+
+    /// Installed before vehicle creation. Custom firmware plugins may override the virtual factories.
+    struct ApplicationServices
+    {
+        using AutoPilotFactory = AutoPilotPlugin* (*)(Vehicle*);
+        AutoPilotFactory createGenericAutoPilot = nullptr;
+        AutoPilotFactory createAPMAutoPilot = nullptr;
+        AutoPilotFactory createBetaflightAutoPilot = nullptr;
+        AutoPilotFactory createPX4AutoPilot = nullptr;
+        QGCCameraManager* (*createCameraManager)(Vehicle*) = nullptr;
+        MavlinkCameraControlInterface* (*createCameraControl)(const mavlink_camera_information_t*, Vehicle*, int, QObject*) = nullptr;
+        bool (*writeGuidedMissionItem)(Vehicle*, const QGeoCoordinate&) = nullptr;
+    };
+    static void setApplicationServices(const ApplicationServices& services);
 
     /// Set of optional capabilites which firmware may support
     enum FirmwareCapabilities
@@ -403,6 +415,8 @@ signals:
     void toolIndicatorsChanged();
 
 protected:
+    static const ApplicationServices& applicationServices() { return _applicationServices; }
+
     /// Arms the vehicle with validation and retries
     ///     @return: true - vehicle armed, false - vehicle failed to arm
     bool _armVehicleAndValidate(Vehicle* vehicle) const;
@@ -448,6 +462,9 @@ protected:
     QVariantList _modeIndicatorList;
 
     static inline bool _versionCheckEnabled = true;
+
+private:
+    static ApplicationServices _applicationServices;
 };
 
 /*===========================================================================*/

@@ -1395,7 +1395,9 @@ void ParameterManager::_checkInitialLoadComplete()
 
     // Signal load complete
     _parametersReady = true;
-    _vehicle->autopilotPlugin()->parametersReadyPreChecks();
+    if (AutoPilotPlugin* const plugin = _vehicle->autopilotPlugin()) {
+        plugin->parametersReadyPreChecks();
+    }
     emit parametersReadyChanged(true);
     emit missingParametersChanged(_missingParameters);
 
@@ -1471,7 +1473,9 @@ void ParameterManager::_paramRequestListTimeout()
         _initialLoadComplete = true;
         _missingParameters = false;
         _parametersReady = true;
-        _vehicle->autopilotPlugin()->parametersReadyPreChecks();
+        if (AutoPilotPlugin* const plugin = _vehicle->autopilotPlugin()) {
+            plugin->parametersReadyPreChecks();
+        }
         emit parametersReadyChanged(true);
         emit missingParametersChanged(_missingParameters);
         return;

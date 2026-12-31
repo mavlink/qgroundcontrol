@@ -121,11 +121,15 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
 
     QGCCameraManager* const cameraManager = vehicle()->cameraManager();
     QVERIFY(cameraManager);
+    QCOMPARE(cameraManager->parent(), vehicle());
     MavlinkCameraControlInterface* const standIn = cameraManager->_simulatedCameraControl;
     QCOMPARE(cameraManager->currentCameraInstance(), standIn);
 
     QVERIFY_NO_FAILURE(_addCamera(MAV_COMP_ID_CAMERA, "Test camera"));
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->currentCameraInstance() != standIn, TestTimeout::longMs());
+    const auto* const camera = cameraManager->currentCameraInstance();
+    QVERIFY(camera);
+    QCOMPARE(camera->parent(), cameraManager);
     QCOMPARE(cameraManager->currentCamera(), 0);
 
     // It sends no more heartbeats, so it is taken for lost: the stand-in camera is the current one again, at the

@@ -19,10 +19,12 @@
 
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
+#include "APMAutoPilotPlugin.h"
 #include "APMMavlinkStreamRateSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
 #include "AudioOutput.h"
+#include "BetaflightAutoPilotPlugin.h"
 #include "CameraVideo.h"
 #include "ColoredSvgImageProvider.h"
 #include "CompressedSignals.h"
@@ -33,6 +35,7 @@
 #include "FollowMe.h"
 #include "GPSManager.h"
 #include "GPSVehicleBindings.h"
+#include "GenericAutoPilotPlugin.h"
 #include "GeometryImage.h"
 #include "GimbalController.h"
 #include "GraphicsSetup.h"
@@ -48,13 +51,16 @@
 #include "MAVLinkSigningKeys.h"
 #include "MavlinkSettings.h"
 #include "MissionCommandTree.h"
+#include "MissionManager.h"
 #include "MissionPlanningDefaults.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "NTRIPManager.h"
 #include "NTRIPVehicleGgaSource.h"
+#include "PX4AutoPilotPlugin.h"
 #include "ParameterManager.h"
 #include "PositionManager.h"
+#include "QGCCameraManager.h"
 #include "QGCCommandLineParser.h"
 #include "QGCCorePlugin.h"
 #include "QGCFormat.h"
@@ -73,6 +79,7 @@
 #include "TerrainDataMonitor.h"
 #include "UnitsSettings.h"
 #include "Vehicle.h"
+#include "VehicleCameraControl.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
@@ -98,6 +105,22 @@ QGC_LOGGING_CATEGORY(QGCAppMessageLog, "API.QGCApplication.AppMessage")
 
 namespace {
 
+template <typename Plugin>
+AutoPilotPlugin* createAutoPilotPlugin(Vehicle* vehicle)
+{
+    return vehicle ? new Plugin(vehicle, vehicle) : nullptr;
+}
+
+bool writeGuidedMissionItem(Vehicle* vehicle, const QGeoCoordinate& coordinate)
+{
+    MissionManager* const manager = vehicle ? vehicle->missionManager() : nullptr;
+    if (!manager) {
+        return false;
+    }
+    manager->writeArduPilotGuidedMissionItem(coordinate, false /* altChangeOnly */);
+    return true;
+}
+
 // A test run has its own application name, which desktop platforms put in the path of the settings and cache
 // locations. Android and iOS do not: there these are the installed application's own directories, as the save path
 // is on iOS, the application's Documents.
@@ -117,6 +140,17 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 {
     _instance = this;
     CameraVideo::setProvider([] { return VideoManager::instance()->cameraVideo(); });
+    FirmwarePlugin::setApplicationServices({
+        .createGenericAutoPilot = createAutoPilotPlugin<GenericAutoPilotPlugin>,
+        .createAPMAutoPilot = createAutoPilotPlugin<APMAutoPilotPlugin>,
+        .createBetaflightAutoPilot = createAutoPilotPlugin<BetaflightAutoPilotPlugin>,
+        .createPX4AutoPilot = createAutoPilotPlugin<PX4AutoPilotPlugin>,
+        .createCameraManager = [](Vehicle* vehicle) { return new QGCCameraManager(vehicle); },
+        .createCameraControl = [](const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent) -> MavlinkCameraControlInterface* {
+            return new VehicleCameraControl(info, vehicle, compID, parent);
+        },
+        .writeGuidedMissionItem = writeGuidedMissionItem,
+    });
     Joystick::setGimbalBinding(GimbalController::setJoystickEnabled);
     MAVLinkMessageInfo::setCommandLabelProvider([](uint16_t command) { return MissionCommandTree::instance()->commandLabels(static_cast<MAV_CMD>(command)); });
     QGCCorePlugin::setApplicationServices({
@@ -326,6 +360,7 @@ QGCApplication::~QGCApplication()
     QGCCorePlugin::setApplicationServices({});
     MAVLinkMessageInfo::setCommandLabelProvider(nullptr);
     Joystick::setGimbalBinding(nullptr);
+    FirmwarePlugin::setApplicationServices({});
     CameraVideo::setProvider(nullptr);
     QGC::clearAppMessageHandler();
     _instance = nullptr;

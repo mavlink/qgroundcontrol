@@ -128,7 +128,9 @@ Vehicle::Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId,
     _commonInit(link);
 
     _autopilotPlugin = _firmwarePlugin->autopilotPlugin(this);
-    _autopilotPlugin->setParent(this);
+    if (_autopilotPlugin) {
+        _autopilotPlugin->setParent(this);
+    }
 
     // Readiness tracks autopilot setup, so it is created after the autopilot plugin
     _readiness = _firmwarePlugin->createVehicleReadiness(this);

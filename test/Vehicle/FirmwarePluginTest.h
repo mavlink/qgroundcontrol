@@ -7,6 +7,8 @@ class FirmwarePluginTest : public UnitTest
     Q_OBJECT
 
 private slots:
+    void _autopilotPlugin_data();
+    void _autopilotPlugin();
     void _stableFirmwareNotifiedOncePerVersion_data();
     void _stableFirmwareNotifiedOncePerVersion();
     void _minimumSupportedVersionWarning_data();

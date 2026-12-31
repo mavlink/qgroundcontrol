@@ -3,7 +3,6 @@
 #include <QtCore/QString>
 
 #include "AppMessages.h"
-#include "BetaflightAutoPilotPlugin.h"
 #include "BetaflightParameterMetaData.h"
 #include "MAVLinkLib.h"
 #include "ParameterManager.h"
@@ -47,7 +46,8 @@ BetaflightFirmwarePlugin::BetaflightFirmwarePlugin(QObject* parent)
 
 AutoPilotPlugin* BetaflightFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
-    return new BetaflightAutoPilotPlugin(vehicle, vehicle);
+    const auto factory = applicationServices().createBetaflightAutoPilot;
+    return factory ? factory(vehicle) : nullptr;
 }
 
 void BetaflightFirmwarePlugin::initializeVehicle(Vehicle* vehicle)
