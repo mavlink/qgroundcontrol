@@ -47,7 +47,6 @@ folders = [
     "MissionManager/RallyPointManager.h",
 ]
 "Vehicle/MavCommandQueue.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/Parameters/FactPanelController.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h"]
 "Vehicle/Parameters/ParameterManager.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
 "Vehicle/Vehicle.cc" = [
     "AutoPilotPlugins/AutoPilotPlugin.h",
@@ -64,7 +63,4 @@ folders = [
     "MissionManager/RallyPointManager.h",
 ]
 "Vehicle/VehicleReadiness.cc" = ["AutoPilotPlugins/AutoPilotPlugin.h", "FirmwarePlugin/FirmwarePlugin.h"]
-"Vehicle/VehicleSetup/FirmwareImage.cc" = ["FirmwarePlugin/FirmwarePlugin.h", "FirmwarePlugin/FirmwarePluginManager.h"]
-"Vehicle/VehicleSetup/FirmwareUpgradeController.cc" = ["FirmwarePlugin/FirmwarePluginManager.h"]
-"Vehicle/VehicleSetup/JoystickConfigController.cc" = ["Joystick/Joystick.h"]
 "Vehicle/VehicleSupports.cc" = ["FirmwarePlugin/FirmwarePlugin.h"]

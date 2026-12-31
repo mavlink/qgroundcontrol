@@ -3,7 +3,6 @@
 #include <QtQml/QQmlEngine>
 
 #include "AppMessages.h"
-#include "AutoPilotPlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"

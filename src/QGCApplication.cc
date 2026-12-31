@@ -94,6 +94,7 @@
 #endif
 
 #ifndef QGC_NO_SERIAL_LINK
+#include "FirmwareUpgradeServices.h"
 #include "SerialLink.h"
 #ifdef Q_OS_ANDROID
 #include "AndroidSerialApp.h"
@@ -151,6 +152,17 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
         },
         .writeGuidedMissionItem = writeGuidedMissionItem,
     });
+#ifndef QGC_NO_SERIAL_LINK
+    FirmwareUpgradeServices::setProvider({
+        .firmwareClassSupported = [](QGCMAVLink::FirmwareClass_t firmwareClass) { return FirmwarePluginManager::instance()->firmwareClassSupported(firmwareClass); },
+        .cacheParameterMetaDataFile =
+            [](MAV_AUTOPILOT firmwareType, const QString& filename) {
+                if (FirmwarePlugin* const plugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(firmwareType, MAV_TYPE_GENERIC)) {
+                    plugin->cacheParameterMetaDataFile(filename);
+                }
+            },
+    });
+#endif
     Joystick::setGimbalBinding(GimbalController::setJoystickEnabled);
     MAVLinkMessageInfo::setCommandLabelProvider([](uint16_t command) { return MissionCommandTree::instance()->commandLabels(static_cast<MAV_CMD>(command)); });
     QGCCorePlugin::setApplicationServices({
@@ -366,6 +378,9 @@ QGCApplication::~QGCApplication()
     QGCCorePlugin::setApplicationServices({});
     MAVLinkMessageInfo::setCommandLabelProvider(nullptr);
     Joystick::setGimbalBinding(nullptr);
+#ifndef QGC_NO_SERIAL_LINK
+    FirmwareUpgradeServices::setProvider({});
+#endif
     FirmwarePlugin::setApplicationServices({});
     CameraVideo::setProvider(nullptr);
     QGC::clearAppMessageHandler();

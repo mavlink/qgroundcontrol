@@ -3,8 +3,7 @@
 #include <QtCore/QDir>
 
 #include "Bootloader.h"
-#include "FirmwarePlugin.h"
-#include "FirmwarePluginManager.h"
+#include "FirmwareUpgradeServices.h"
 #include "JsonParsing.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
@@ -210,10 +209,7 @@ void FirmwareImage::cacheMetaData()
             emit statusMessage(tr("Unable to open parameter meta data file %1 for writing, error: %2").arg(parameterFilename, parameterFile.errorString()));
         }
 
-        FirmwarePlugin* fwPlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(_firmwareType, MAV_TYPE_GENERIC);
-        if (fwPlugin) {
-            fwPlugin->cacheParameterMetaDataFile(parameterFilename);
-        }
+        FirmwareUpgradeServices::cacheParameterMetaDataFile(_firmwareType, parameterFilename);
     }
 
     if (!_airframeMetaData.isEmpty()) {
