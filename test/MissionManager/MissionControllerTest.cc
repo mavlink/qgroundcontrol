@@ -284,6 +284,66 @@ void MissionControllerTest::_testLoiterTurnsDistance()
     QCOMPARE_TRUE_WAIT(_missionController->missionTotalDistance(), 0.0, TestTimeout::mediumMs());
 }
 
+void MissionControllerTest::_timeFromStartIsArrivalTime()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate start = Coord::zurich();
+    const auto insertWaypoint = [&](double distance, int index) {
+        return qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(start.atDistanceAndAzimuth(distance, 0), index));
+    };
+    _missionController->setHomePosition(start);
+    SimpleMissionItem* const wp1 = insertWaypoint(0, 1);
+    SimpleMissionItem* const wp2 = insertWaypoint(300, 2);
+    SimpleMissionItem* const wp3 = insertWaypoint(800, 3);
+    SimpleMissionItem* const land = insertWaypoint(1000, 4);
+    SimpleMissionItem* const afterLand = insertWaypoint(1200, 5);
+    QVERIFY(wp1 && wp2 && wp3 && land && afterLand);
+    land->setCommand(MAV_CMD_NAV_LAND);
+
+    constexpr double holdSecs = 20.0;
+    wp2->missionItem().setParam1(holdSecs);
+
+    const double speed = _masterController->controllerVehicle()->defaultCruiseSpeed();
+    // The hold at wp2 delays the arrival at wp3, not at wp2 itself
+    QTRY_COMPARE_WITH_TIMEOUT(wp3->timeFromStart(), (wp3->distanceFromStart() / speed) + holdSecs, TestTimeout::mediumMs());
+    QCOMPARE_GT(wp2->distanceFromStart(), 0.0);
+    QCOMPARE(wp2->timeFromStart(), wp2->distanceFromStart() / speed);
+    QCOMPARE(wp1->timeFromStart(), 0.0);
+    QTRY_COMPARE_WITH_TIMEOUT(land->timeFromStart(), _missionController->missionTime(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(qIsNaN(afterLand->timeFromStart()), TestTimeout::mediumMs());
+
+    wp2->setCommand(MAV_CMD_NAV_RETURN_TO_LAUNCH);
+    QTRY_VERIFY_WITH_TIMEOUT(qIsNaN(wp3->timeFromStart()), TestTimeout::mediumMs());
+}
+
+void MissionControllerTest::_timeFromStartIncludesClimbAndSurveyDelay()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    auto* const takeoff = qobject_cast<SimpleMissionItem*>(_missionController->insertTakeoffItem(home, 1));
+    const QGeoCoordinate center = home.atDistanceAndAzimuth(400, 0);
+    auto* const survey = qobject_cast<SurveyComplexItem*>(_missionController->insertComplexMissionItem(QStringLiteral("Survey"), center, 2));
+    auto* const afterSurvey = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(800, 0), 3));
+    QVERIFY(takeoff && survey && afterSurvey);
+    survey->surveyAreaPolygon()->appendVertices(QList<QGeoCoordinate>{
+        center.atDistanceAndAzimuth(100, 315), center.atDistanceAndAzimuth(100, 45), center.atDistanceAndAzimuth(100, 135), center.atDistanceAndAzimuth(100, 225)});
+    survey->hoverAndCapture()->setRawValue(true);
+    QTRY_VERIFY_WITH_TIMEOUT(survey->additionalTimeDelay() > 0.0, TestTimeout::mediumMs());
+
+    const double speed = _masterController->controllerVehicle()->defaultHoverSpeed();
+    const double ascentSpeed = SettingsManager::instance()->appSettings()->offlineEditingAscentSpeed()->rawValue().toDouble();
+    const double climbSecs = takeoff->altitude()->rawValue().toDouble() / ascentSpeed;
+    QVERIFY(climbSecs > 0.0);
+    const auto afterSurveySecs = [&] { return survey->timeFromStart() + survey->additionalTimeDelay() + ((survey->complexDistance() + afterSurvey->distance()) / speed); };
+
+    QTRY_COMPARE_WITH_TIMEOUT(afterSurvey->timeFromStart(), afterSurveySecs(), TestTimeout::mediumMs());
+    QCOMPARE(takeoff->timeFromStart(), climbSecs + (takeoff->distanceFromStart() / speed));
+    QCOMPARE(survey->timeFromStart(), climbSecs + (survey->distanceFromStart() / speed));
+}
+
 void MissionControllerTest::_testMissionReposition()
 {
     _initForFirmwareType(MAV_AUTOPILOT_PX4);

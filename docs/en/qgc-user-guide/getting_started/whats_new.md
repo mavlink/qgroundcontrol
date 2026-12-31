@@ -82,6 +82,14 @@ The red count of critical messages on the **Flight Status** indicator is replace
 It combines unread vehicle messages, health and arming checks, and an incomplete pre-flight checklist, so it stays shown until those issues are resolved, not just until messages are marked read.
 See [Flight Status Badges](../fly_view/fly_view_toolbar.md#flight-status-badges) for details.
 
+## Plan View
+
+### Elapsed Time and Cumulative Distance
+
+The mission statistics now show the estimated time and the distance flown from the start of the mission to the selected waypoint.
+Mission time estimates now also include the hold time of timed loiters and spline waypoints.
+See [Mission Stats / Terrain Panel](../plan_view/plan_view.md#stats_terrain) for details.
+
 ## Minimum Supported Firmware Versions
 
 QGroundControl now supports PX4 1.14 and ArduPilot 4.5 (ArduCopter, ArduPlane, ArduRover and ArduSub), and newer versions of each.

@@ -15,6 +15,8 @@ private slots:
     void _testVehicleYawRecalc();
     void _testMissionTimeKnownWhenReturningFromTerrainFrameSurvey();
     void _testLoiterTurnsDistance();
+    void _timeFromStartIsArrivalTime();
+    void _timeFromStartIncludesClimbAndSurveyDelay();
     void _testMissionReposition();
     void _testMissionOffset_data();
     void _testMissionOffset();

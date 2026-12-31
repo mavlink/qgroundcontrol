@@ -203,7 +203,7 @@ When a rally point is selected, its position and altitude fields are shown in th
 A panel at the bottom of the map provides two toggleable views:
 
 - **Terrain Profile** — A chart showing height AMSL vs. distance from start across the mission.
-- **Mission Statistics** — Displays details for the selected waypoint (altitude difference, azimuth, distance to previous waypoint, gradient, heading) and for the total mission (distance, max telemetry distance, estimated flight time). Battery information (batteries required and change point) is also shown when available.
+- **Mission Statistics** — Displays details for the selected waypoint (altitude difference, azimuth, distance to previous waypoint, cumulative distance and elapsed time from the start of the mission, gradient, heading) and for the total mission (distance, max telemetry distance, estimated flight time). The number of batteries required is also shown in custom builds that provide battery data for the vehicle.
 
 Toggle buttons on the left side of the panel let you switch between the terrain profile and mission statistics views, or collapse the panel entirely.
 

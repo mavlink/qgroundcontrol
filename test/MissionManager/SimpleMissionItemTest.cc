@@ -6,6 +6,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtPositioning/QGeoCoordinate>
+#include <QtTest/QSignalSpy>
 
 #include "AppSettings.h"
 #include "BaseClasses/TerrainTest.h"
@@ -239,6 +240,34 @@ void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver()
     QVERIFY(item.specifiesCoordinate());
     QCOMPARE(item.coordinate().latitude(), expectHint ? mapCenterHint.latitude() : param5);
     QCOMPARE(item.coordinate().longitude(), expectHint ? mapCenterHint.longitude() : param6);
+}
+
+void SimpleMissionItemTest::_additionalTimeDelayIsHoldTime_data()
+{
+    QTest::addColumn<int>("command");
+    QTest::addColumn<bool>("holds");
+
+    QTest::newRow("waypoint") << static_cast<int>(MAV_CMD_NAV_WAYPOINT) << true;
+    QTest::newRow("splineWaypoint") << static_cast<int>(MAV_CMD_NAV_SPLINE_WAYPOINT) << true;
+    QTest::newRow("loiterTime") << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << true;
+    QTest::newRow("navDelay") << static_cast<int>(MAV_CMD_NAV_DELAY) << true;
+    QTest::newRow("conditionDelay") << static_cast<int>(MAV_CMD_CONDITION_DELAY) << true;
+    // param1 is the number of turns, which counts as distance
+    QTest::newRow("loiterTurns") << static_cast<int>(MAV_CMD_NAV_LOITER_TURNS) << false;
+}
+
+void SimpleMissionItemTest::_additionalTimeDelayIsHoldTime()
+{
+    QFETCH(int, command);
+    QFETCH(bool, holds);
+
+    SimpleMissionItem item(planController(), false /* flyView */, false /* forLoad */);
+    item.setCommand(command);
+    QSignalSpy delaySpy(&item, &VisualMissionItem::additionalTimeDelayChanged);
+    item.missionItem().setParam1(300.0);
+
+    QCOMPARE(item.additionalTimeDelay(), holds ? 300.0 : 0.0);
+    QCOMPARE(delaySpy.count(), holds ? 1 : 0);
 }
 
 void SimpleMissionItemTest::_testSignals()
