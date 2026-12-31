@@ -5,7 +5,9 @@
 #include <QtCore/QRegularExpression>
 
 #include "Fixtures/VehicleTime.h"
+#include "GimbalController.h"
 #include "MavCommandQueue.h"
+#include "QGCCameraManager.h"
 #include "RequestMessageCoordinator.h"
 
 RequestMessageTest::TestCase_t RequestMessageTest::_rgTestCases[] = {
@@ -29,13 +31,27 @@ void RequestMessageTest::_requestMessageResultHandler(void* resultHandlerData, M
     }
 }
 
+void RequestMessageTest::_stopPeripheralDiscovery()
+{
+    // Discovery sends its own REQUEST_MESSAGE commands and the gimbal uses itself as callback context.
+    if (auto* const gimbal = _vehicle->_gimbalController) {
+        gimbal->disconnect();
+        _vehicle->cancelRequestMessage(gimbal);
+        delete gimbal;
+        _vehicle->_gimbalController = nullptr;
+    }
+    if (auto* const camera = _vehicle->_cameraManager) {
+        camera->disconnect();
+        delete camera;
+        _vehicle->_cameraManager = nullptr;
+    }
+}
+
 void RequestMessageTest::_performTestCases()
 {
     ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
     QVERIFY(_vehicle);
-    // Gimbal and camera discovery also send message requests.
-    _vehicle->_deleteGimbalController();
-    _vehicle->_deleteCameraManager();
+    _stopPeripheralDiscovery();
     QVERIFY_TRUE_WAIT(!_vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1), TestTimeout::longMs());
     auto& clock = useManualClock(ClockTarget::Commands);
     for (TestCase_t& testCase : _rgTestCases) {
@@ -190,8 +206,7 @@ void RequestMessageTest::_staleAvailableModesIgnored()
 {
     Vehicle* const vehicle = _vehicle;
     QVERIFY(vehicle);
-    vehicle->_deleteGimbalController();
-    vehicle->_deleteCameraManager();
+    _stopPeripheralDiscovery();
     // Initial connect can leave the vehicle's own requests (e.g. the AVAILABLE_MODES download) in
     // flight, slowly under sanitizers; an identical test request would be rejected as a duplicate.
     QVERIFY_TRUE_WAIT(!vehicle->_reqMsgCoord->hasPendingRequests(MAV_COMP_ID_AUTOPILOT1) && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),

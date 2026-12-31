@@ -86,13 +86,14 @@ void InitialConnectStateMachine::_createStates(PlanRequests plans)
 
 AsyncFunctionState* InitialConnectStateMachine::_createPlanState(const QString& name, AsyncFunctionState::SetupFunction load, std::function<bool()> supported)
 {
+    const bool hasRequest = static_cast<bool>(load);
     auto* const state = new AsyncFunctionState(name, this, std::move(load));
     state->setSkipPredicate(
-        [this, supported = std::move(supported)]() {
+        [this, hasRequest, supported = std::move(supported)]() {
             if (_shouldSkipForPlanLoad()) {
                 return true;
             }
-            if (supported && !supported()) {
+            if (!hasRequest || (supported && !supported())) {
                 _lastSkipReason = QStringLiteral("(not supported by vehicle)");
                 return true;
             }

@@ -13,10 +13,10 @@
 #include "FirmwareFeatures.h"
 #include "FirmwareFlightMode.h"
 #include "FirmwarePluginInstanceData.h"
-#include "FollowMe.h"
 #include "MAVLinkEnums.h"
 #include "QGCMAVLinkTypes.h"
 
+struct GCSMotionReport;
 class Vehicle;
 class AutoPilotPlugin;
 class FactMetaData;
@@ -53,6 +53,7 @@ public:
         QGCCameraManager* (*createCameraManager)(Vehicle*) = nullptr;
         MavlinkCameraControlInterface* (*createCameraControl)(const mavlink_camera_information_t*, Vehicle*, int, QObject*) = nullptr;
         bool (*writeGuidedMissionItem)(Vehicle*, const QGeoCoordinate&) = nullptr;
+        void (*setMotorInterlock)(Vehicle*, bool) = nullptr;
     };
     static void setApplicationServices(const ApplicationServices& services);
 
@@ -203,6 +204,8 @@ public:
 
     /// Command the vehicle to start the mission
     virtual void startMission(Vehicle* vehicle) const;
+
+    virtual void setMotorInterlock(Vehicle* vehicle, bool enable) const;
 
     /// Command vehicle to move to specified location (altitude is ignored, vehicle uses current altitude)
     /// @return true: goto command accepted, false: goto failed (vehicle not moved)
@@ -386,7 +389,7 @@ public:
     virtual void adjustMetaData(MAV_TYPE /*vehicleType*/, FactMetaData* /*metaData*/) {}
 
     /// Sends the appropriate mavlink message for follow me support
-    virtual void sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const;
+    virtual void sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const;
 
     /// gets hobbs meter from autopilot. This should be reimplmeented for each firmware
     virtual QString getHobbsMeter(Vehicle* vehicle) const

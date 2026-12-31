@@ -7,6 +7,7 @@
 #include <QtCore/QThread>
 #include <QtNetwork/QTcpSocket>
 
+#include "APM.h"
 #include "APMMavlinkStreamRateSettings.h"
 #include "APMParameterMetaData.h"
 #include "AppMessages.h"
@@ -14,6 +15,7 @@
 #include "ArduPlaneFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
+#include "GCSMotionReport.h"
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
@@ -1076,6 +1078,14 @@ GuidedActionFlightModes APMFirmwarePlugin::guidedActionFlightModes(const Vehicle
     return {};
 }
 
+void APMFirmwarePlugin::sendMotorInterlock(Vehicle* vehicle, bool enable)
+{
+    if (vehicle && vehicle->apmFirmware()) {
+        vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_DO_AUX_FUNCTION, true, APM::AUX_FUNC::MOTOR_INTERLOCK,
+                                enable ? MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_HIGH : MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_LOW);
+    }
+}
+
 void APMFirmwarePlugin::startMission(Vehicle* vehicle) const
 {
     if (vehicle->underway()) {
@@ -1169,7 +1179,7 @@ void APMFirmwarePlugin::_handleRCChannelsRaw(Vehicle* vehicle, mavlink_message_t
     }
 }
 
-void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
+void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
 {
     if (!vehicle->homePosition().isValid()) {
         static bool sentOnce = false;

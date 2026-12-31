@@ -8,6 +8,7 @@
 #include <QtCore/QString>
 #include <QtTest/QSignalSpy>
 
+#include "APM.h"
 #include "APMAutoPilotPlugin.h"
 #include "APMFirmwarePlugin.h"
 #include "AppSettings.h"
@@ -18,6 +19,8 @@
 #include "BetaflightAutoPilotPlugin.h"
 #include "FirmwarePlugin.h"
 #include "GenericAutoPilotPlugin.h"
+#include "MAVLinkLib.h"
+#include "MockLink.h"
 #include "PX4AutoPilotPlugin.h"
 #include "PX4FirmwarePlugin.h"
 #include "QGCMAVLink.h"
@@ -424,4 +427,54 @@ void FirmwarePluginTest::_apmRemapEntriesAreStraightRenames()
     }
 }
 
+void FirmwarePluginCommandTest::_motorInterlock_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("firmware");
+    QTest::addColumn<MAV_TYPE>("vehicleType");
+    QTest::addColumn<bool>("enable");
+
+    QTest::newRow("px4-unsupported") << MAV_AUTOPILOT_PX4 << MAV_TYPE_QUADROTOR << true;
+    if (apmFirmwareSupported()) {
+        QTest::newRow("ardupilot-enable") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << true;
+        QTest::newRow("ardupilot-disable") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_QUADROTOR << false;
+        QTest::newRow("ardupilot-generic-plugin") << MAV_AUTOPILOT_ARDUPILOTMEGA << MAV_TYPE_AIRSHIP << true;
+    }
+}
+
+void FirmwarePluginCommandTest::_motorInterlock()
+{
+    QFETCH(MAV_AUTOPILOT, firmware);
+    QFETCH(MAV_TYPE, vehicleType);
+    QFETCH(bool, enable);
+
+    auto* const config = new MockConfiguration(QStringLiteral("Motor interlock"));
+    config->setFirmwareType(firmware);
+    config->setVehicleType(vehicleType);
+    config->setInitialConnect(false);
+    QVERIFY_NO_FAILURE(_connectMockLink([config] { return MockLink::startMockLink(config); }, WaitFor::Vehicle));
+    QCOMPARE(vehicle()->vehicleType(), vehicleType);
+
+    // MockLink records the auxiliary command but does not implement the motor switch.
+    const bool supported = firmware == MAV_AUTOPILOT_ARDUPILOTMEGA;
+    if (supported) {
+        ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("command not supported"));
+    }
+    vehicle()->motorInterlock(enable);
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_DO_AUX_FUNCTION), TestTimeout::mediumMs());
+    QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_AUX_FUNCTION), supported ? 1 : 0);
+    if (!supported) {
+        return;
+    }
+
+    mavlink_message_t message{};
+    QVERIFY(mockLink()->lastReceivedMavCommand(MAV_CMD_DO_AUX_FUNCTION, message));
+    QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_LONG));
+    mavlink_command_long_t command{};
+    mavlink_msg_command_long_decode(&message, &command);
+    QCOMPARE(command.target_component, vehicle()->defaultComponentId());
+    QCOMPARE(command.param1, static_cast<float>(APM::AUX_FUNC::MOTOR_INTERLOCK));
+    QCOMPARE(command.param2, static_cast<float>(enable ? MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_HIGH : MAV_CMD_DO_AUX_FUNCTION_SWITCH_LEVEL_LOW));
+}
+
 UT_REGISTER_TEST(FirmwarePluginTest)
+UT_REGISTER_TEST(FirmwarePluginCommandTest)

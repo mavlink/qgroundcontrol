@@ -81,6 +81,7 @@ class VehicleObjectAvoidance;
 class VehicleReadiness;
 class VehicleSigningController;
 class VehicleSupports;
+struct VehicleServices;
 
 class Vehicle : public VehicleFactGroup, public VehicleTypes
 {
@@ -108,6 +109,7 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
 
     friend class InitialConnectStateMachine;
     friend class VehicleLinkManager;
+    friend class VehiclePlanBindings;
     friend class FactGroupListModel;                // Allow call _addFactGroup
     friend class SendMavCommandWithSignallingTest;  // Unit test
     friend class SendMavCommandWithHandlerTest;     // Unit test
@@ -117,6 +119,8 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     friend class GimbalController;                  // Allow GimbalController to call _addFactGroup
 
 public:
+    static void setApplicationServices(const VehicleServices& services);
+
     Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent = nullptr);
 
     // Pass these into the offline constructor to create an offline vehicle which tracks the offline vehicle settings.
@@ -746,9 +750,6 @@ public:
     /// Vehicle is about to be deleted
     void prepareDelete();
 
-    /// Delete gimbal controller, handy for RequestMessageTest.cc, otherwise gimbal controller message requests will mess with this test
-    void deleteGimbalController();
-
     quint64 mavlinkSentCount() const { return _mavlinkSentCount; }          /// Calculated total number of messages sent to us
     quint64 mavlinkReceivedCount() const { return _mavlinkReceivedCount; }  /// Total number of sucessful messages received
     quint64 mavlinkLossCount() const { return _mavlinkLossCount; }          /// Total number of lost messages
@@ -881,8 +882,6 @@ private slots:
     void _prearmErrorTimeout();
     void _clearCameraTriggerPoints();
     void _updateDistanceHeadingHome();
-    void _updateMissionItemIndex();
-    void _updateHeadingToNextWP();
     void _updateDistanceHeadingGCS();
     void _updateHobbsMeter();
     void _vehicleParamLoaded(bool ready);
@@ -916,6 +915,7 @@ private:
     void _handleCameraFeedback(const mavlink_message_t& message);
     void _handleCameraImageCaptured(const mavlink_message_t& message);
     void _handleCommandLong(const mavlink_message_t& message);
+    void _updateMissionItem(int index, const QGeoCoordinate& waypoint);
     void _missionManagerError(int errorCode, const QString& errorMsg);
     void _geoFenceManagerError(int errorCode, const QString& errorMsg);
     void _rallyPointManagerError(int errorCode, const QString& errorMsg);
@@ -942,10 +942,6 @@ private:
     static void _rebootCommandResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
     static void _rebootToRomBootloaderResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
     static void _rebootToRomBootloaderFinalResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
-
-    // The following methods should only be called by unit tests
-    void _deleteGimbalController();
-    void _deleteCameraManager();
 
     /// Called by VehicleLinkManager when all links are removed.
     /// Stops command processing timers to prevent callbacks during vehicle destruction.

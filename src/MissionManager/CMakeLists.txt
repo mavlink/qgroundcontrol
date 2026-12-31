@@ -81,6 +81,8 @@ qgc_add_module(
         TerrainProfile.h
         TransectStyleComplexItem.cc
         TransectStyleComplexItem.h
+        VehiclePlanBindings.cc
+        VehiclePlanBindings.h
         VisualMissionItem.cc
         VisualMissionItem.h
         VTOLLandingComplexItem.cc

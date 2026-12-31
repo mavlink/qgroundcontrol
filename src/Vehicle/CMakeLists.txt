@@ -7,8 +7,6 @@ qgc_add_module(
     SOURCES
         Autotune.cpp
         Autotune.h
-        FirmwareFeatures.h
-        FirmwarePluginInstanceData.h
         FTPController.cc
         FTPController.h
         FTPManager.cc
@@ -55,6 +53,7 @@ qgc_add_module(
         VehicleReadiness.h
         VehicleRTCMOutputs.cc
         VehicleRTCMOutputs.h
+        VehicleServices.h
         VehicleSigningController.cc
         VehicleSigningController.h
         VehicleSupports.cc

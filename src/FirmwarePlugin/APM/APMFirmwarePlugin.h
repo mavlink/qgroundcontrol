@@ -5,7 +5,6 @@
 #include <QtNetwork/QAbstractSocket>
 
 #include "FirmwarePlugin.h"
-#include "FollowMe.h"
 #include "QGCMAVLink.h"
 
 struct APMCustomMode
@@ -37,6 +36,8 @@ public:
     double minimumTakeoffAltitudeMeters(Vehicle* vehicle) const override;
     void startTakeoff(Vehicle* vehicle) const override;
     void startMission(Vehicle* vehicle) const override;
+    // Also used for ArduPilot vehicle types handled by the generic plugin.
+    static void sendMotorInterlock(Vehicle* vehicle, bool enable);
     GuidedActionFlightModes guidedActionFlightModes(const Vehicle& vehicle, GuidedAction action) const override;
     QStringList flightModes(Vehicle* vehicle) const override;
     QString flightMode(uint8_t base_mode, uint32_t custom_mode) const override;
@@ -74,7 +75,7 @@ public:
     double minimumEquivalentAirspeed(Vehicle* vehicle) const override;
     bool fixedWingAirSpeedLimitsAvailable(Vehicle* vehicle) const override;
     void guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle* vehicle, double airspeed_equiv) const override;
-    void sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimatationCapabilities) const override;
+    void sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const override;
     QVariant expandedToolbarIndicatorSource(const Vehicle* vehicle, const QString& indicatorName) const override;
 
     // support for changing speed in Copter guide mode:

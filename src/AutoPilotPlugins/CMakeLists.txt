@@ -6,11 +6,9 @@
 target_sources(
     QGCCore
     PRIVATE
-        AutoPilotPlugin.cc
         AutoPilotPlugin.h
         Generic/GenericAutoPilotPlugin.cc
         Generic/GenericAutoPilotPlugin.h
-        VehicleComponent.cc
         VehicleComponent.h
         VehicleSummaryItem.h
 )

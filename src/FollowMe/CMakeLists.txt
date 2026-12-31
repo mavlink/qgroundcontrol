@@ -7,4 +7,5 @@ qgc_add_module(
     SOURCES
         FollowMe.cc
         FollowMe.h
+        GCSMotionReport.h
 )

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BaseClasses/VehicleTestManualConnect.h"
 #include "UnitTest.h"
 
 class FirmwarePluginTest : public UnitTest
@@ -29,4 +30,13 @@ private slots:
     void _successiveParameterRenames();
     void _apmRemapEntriesAreStraightRenames_data();
     void _apmRemapEntriesAreStraightRenames();
+};
+
+class FirmwarePluginCommandTest : public VehicleTestManualConnect
+{
+    Q_OBJECT
+
+private slots:
+    void _motorInterlock_data();
+    void _motorInterlock();
 };

@@ -20,6 +20,7 @@
 #include "ADSBVehicleManager.h"
 #include "ADSBVehicleManagerSettings.h"
 #include "APMAutoPilotPlugin.h"
+#include "APMFirmwarePlugin.h"
 #include "APMMavlinkStreamRateSettings.h"
 #include "AppMessages.h"
 #include "AppSettings.h"
@@ -59,6 +60,7 @@
 #include "NTRIPVehicleGgaSource.h"
 #include "PX4AutoPilotPlugin.h"
 #include "ParameterManager.h"
+#include "PlanMasterController.h"
 #include "PositionManager.h"
 #include "QGCCameraManager.h"
 #include "QGCCommandLineParser.h"
@@ -80,6 +82,8 @@
 #include "UnitsSettings.h"
 #include "Vehicle.h"
 #include "VehicleCameraControl.h"
+#include "VehiclePlanBindings.h"
+#include "VehicleServices.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
 #include "VideoSettings.h"
@@ -141,6 +145,14 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 {
     _instance = this;
     CameraVideo::setProvider([] { return VideoManager::instance()->cameraVideo(); });
+    Vehicle::setApplicationServices({
+        .bindPlans = VehiclePlanBindings::bind,
+        .sendPlan = PlanMasterController::sendPlanToVehicle,
+        .createGimbalController = [](Vehicle* vehicle) { return new GimbalController(vehicle); },
+        .cameraList = [](const QGCCameraManager* manager) -> const QVariantList& { return manager->cameraList(); },
+        .stopCameraTracking = [](QGCCameraManager* manager) { manager->stopTracking(); },
+        .activeJoystickEnabled = [] { return JoystickManager::instance()->activeJoystickEnabledForActiveVehicle(); },
+    });
     FirmwarePlugin::setApplicationServices({
         .createGenericAutoPilot = createAutoPilotPlugin<GenericAutoPilotPlugin>,
         .createAPMAutoPilot = createAutoPilotPlugin<APMAutoPilotPlugin>,
@@ -151,6 +163,7 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
             return new VehicleCameraControl(info, vehicle, compID, parent);
         },
         .writeGuidedMissionItem = writeGuidedMissionItem,
+        .setMotorInterlock = APMFirmwarePlugin::sendMotorInterlock,
     });
 #ifndef QGC_NO_SERIAL_LINK
     FirmwareUpgradeServices::setProvider({
@@ -382,6 +395,7 @@ QGCApplication::~QGCApplication()
     FirmwareUpgradeServices::setProvider({});
 #endif
     FirmwarePlugin::setApplicationServices({});
+    Vehicle::setApplicationServices({});
     CameraVideo::setProvider(nullptr);
     QGC::clearAppMessageHandler();
     _instance = nullptr;

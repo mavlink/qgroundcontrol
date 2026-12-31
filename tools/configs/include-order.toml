@@ -16,35 +16,27 @@ folders = [
     "Terrain",
     "Comms",
     "GPS",
+    # Base plugin APIs are independent of Vehicle. The implementations below use the vehicle model.
+    "FirmwarePlugin",
+    "AutoPilotPlugins",
     "Vehicle",
     "FollowMe",
-    "FirmwarePlugin",
+    "FirmwarePlugin/Generic",
+    "FirmwarePlugin/APM",
+    "FirmwarePlugin/Betaflight",
+    "FirmwarePlugin/PX4",
     "GeoMap",
     "QmlControls",
     "Joystick",
     "Camera",
     "VideoManager",
     "Gimbal",
-    "AutoPilotPlugins",
+    "AutoPilotPlugins/Common",
+    "AutoPilotPlugins/Generic",
+    "AutoPilotPlugins/APM",
+    "AutoPilotPlugins/Betaflight",
+    "AutoPilotPlugins/PX4",
     "MissionManager",
     "AnalyzeView",
     ".",
-]
-
-# Includes of higher folders from before the check, by file and relative to src/. Remove them as the code moves; do not
-# add any.
-[exceptions]
-"Vehicle/Vehicle.cc" = [
-    "AutoPilotPlugins/AutoPilotPlugin.h",
-    "Camera/QGCCameraManager.h",
-    "FirmwarePlugin/APM/APM.h",
-    "FirmwarePlugin/FirmwarePlugin.h",
-    "FirmwarePlugin/FirmwarePluginManager.h",
-    "Gimbal/GimbalController.h",
-    "Joystick/Joystick.h",
-    "Joystick/JoystickManager.h",
-    "MissionManager/GeoFenceManager.h",
-    "MissionManager/MissionManager.h",
-    "MissionManager/PlanMasterController.h",
-    "MissionManager/RallyPointManager.h",
 ]

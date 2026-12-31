@@ -8,6 +8,7 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fixtures/VehicleTime.h"
+#include "MAVLinkLib.h"
 #include "MissionManager.h"
 #include "MockLink.h"
 #include "MultiSignalSpy.h"
@@ -165,6 +166,44 @@ void MissionManagerTest::_roundTripItems(MockLinkMissionItemHandler::FailureMode
         QCOMPARE(actual->frame(), testCase->expectedItem.frame);
         testCaseIndex++;
     }
+}
+
+void MissionManagerTest::_currentMissionItem_data()
+{
+    QTest::addColumn<MAV_AUTOPILOT>("firmware");
+    QTest::addColumn<int>("firstWaypoint");
+
+    QTest::newRow("px4") << MAV_AUTOPILOT_PX4 << 0;
+    if (apmFirmwareSupported()) {
+        QTest::newRow("ardupilot") << MAV_AUTOPILOT_ARDUPILOTMEGA << 1;
+    }
+}
+
+void MissionManagerTest::_currentMissionItem()
+{
+    QFETCH(MAV_AUTOPILOT, firmware);
+    QFETCH(int, firstWaypoint);
+
+    QVERIFY_NO_FAILURE(_initForFirmwareType(firmware));
+    QVERIFY_NO_FAILURE(_writeItems(MockLinkMissionItemHandler::FailNone, MAV_MISSION_ACCEPTED, false));
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->coordinate().isValid(), TestTimeout::mediumMs());
+
+    const auto reportCurrent = [this](int index) {
+        mavlink_mission_current_t current{};
+        current.seq = static_cast<uint16_t>(index);
+        mavlink_message_t message{};
+        (void) mavlink_msg_mission_current_encode(_vehicle->id(), MAV_COMP_ID_AUTOPILOT1, &message, &current);
+        _mockLink->respondWithMavlinkMessage(message);
+    };
+
+    // ArduPilot includes home in its mission. Both vehicles display the first waypoint as item one.
+    reportCurrent(firstWaypoint);
+    QTRY_COMPARE_WITH_TIMEOUT(_vehicle->missionItemIndex()->rawValue().toInt(), 1, TestTimeout::mediumMs());
+    const auto target = _missionManager->missionItems().at(firstWaypoint)->coordinate();
+    QCOMPARE_FUZZY(_vehicle->headingToNextWP()->rawValue().toDouble(), _vehicle->coordinate().azimuthTo(target), 0.01);
+
+    reportCurrent(_missionManager->missionItems().size());
+    QTRY_VERIFY_WITH_TIMEOUT(qIsNaN(_vehicle->headingToNextWP()->rawValue().toDouble()), TestTimeout::mediumMs());
 }
 
 void MissionManagerTest::_testWriteFailureHandlingWorker()

@@ -13,6 +13,7 @@
 #include "AppMessages.h"
 #include "Autotune.h"
 #include "Compression.h"
+#include "GCSMotionReport.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MonotonicClock.h"
@@ -219,6 +220,13 @@ void FirmwarePlugin::startTakeoff(Vehicle*) const
 void FirmwarePlugin::startMission(Vehicle*) const
 {
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
+}
+
+void FirmwarePlugin::setMotorInterlock(Vehicle* vehicle, bool enable) const
+{
+    if (const auto setInterlock = applicationServices().setMotorInterlock) {
+        setInterlock(vehicle, enable);
+    }
 }
 
 QString FirmwarePlugin::remapParamName(const QString& paramName, int majorVersion, int minorVersion) const
@@ -519,7 +527,7 @@ int FirmwarePlugin::versionCompare(const Vehicle* vehicle, const QString& compar
     return versionCompare(vehicle, major, minor, patch);
 }
 
-void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
+void FirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
 {
     const float altitude = static_cast<float>(motionReport.altMetersAMSL);
     if (!vehicle || !qIsFinite(altitude)) {

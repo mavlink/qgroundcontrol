@@ -5,12 +5,14 @@
 
 qgc_add_module(
     SOURCES
-        FirmwarePlugin.cc
+        FirmwareFeatures.h
         FirmwarePlugin.h
         FirmwarePluginFactory.cc
         FirmwarePluginFactory.h
+        FirmwarePluginInstanceData.h
         FirmwarePluginManager.cc
         FirmwarePluginManager.h
+        Generic/FirmwarePlugin.cc
 )
 
 # ----------------------------------------------------------------------------
