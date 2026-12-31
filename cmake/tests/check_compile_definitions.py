@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-database, application, *groups = sys.argv[1:]
+database, config, application, *groups = sys.argv[1:]
 tests = {"QGCUnitTests", *groups}
 link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS"}
 consumers = tests | {application, "QGCCore", "QGCAppStartup"} | link_libraries
@@ -14,6 +14,10 @@ mocklink_targets = consumers | {
     f"{target}_verify_interface_header_sets" for target in link_libraries
 }
 mocklink_resources = tuple(f"{target}_resources_" for target in link_libraries | {"QGCCore"})
+sources = (Path(__file__).parents[2] / "src").as_posix() + "/"
+qt_definitions = {"QT_DISABLE_DEPRECATED_UP_TO", "QT_ENABLE_STRICT_MODE_UP_TO"}
+if config == "Release":
+    qt_definitions.add("QT_MESSAGELOGCONTEXT")
 seen = set()
 
 for entry in json.loads(Path(database).read_text(encoding="utf-8")):
@@ -45,6 +49,11 @@ for entry in json.loads(Path(database).read_text(encoding="utf-8")):
         expected.add("QGC_FFMPEG_VIDEO")
     if flags != expected:
         sys.exit(f"{target} ({entry['file']}) has {sorted(flags)}, expected {sorted(expected)}")
+    # Only project targets have unity units.
+    if entry["file"].replace("\\", "/").startswith(sources) or "/Unity/" in output:
+        missing_qt = qt_definitions - set(re.findall(r"[-/]D(QT_[A-Z_]+)", command))
+        if missing_qt:
+            sys.exit(f"{target} ({entry['file']}) lacks {sorted(missing_qt)}")
 
 if missing := consumers - seen:
     sys.exit(f"No compile commands for {sorted(missing)}")

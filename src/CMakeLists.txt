@@ -172,19 +172,7 @@ target_link_libraries(QGCCore PRIVATE AutoPilotPluginsPX4Module)
 # Application metadata (version macros provided via generated qgc_version.h)
 target_compile_definitions(QGCCore PUBLIC $<$<NOT:$<BOOL:${QGC_STABLE_BUILD}>>:QGC_DAILY_BUILD>)
 
-target_compile_definitions(
-    QGCCore
-    PUBLIC
-        QT_DISABLE_DEPRECATED_UP_TO=${QGC_QT_DISABLE_DEPRECATED_UP_TO}
-        QT_ENABLE_STRICT_MODE_UP_TO=${QGC_QT_ENABLE_STRICT_MODE_UP_TO}
-)
-
-target_compile_definitions(
-    QGCCore
-    PUBLIC
-        $<$<CONFIG:Release>:QT_MESSAGELOGCONTEXT>
-        $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>
-)
+target_compile_definitions(QGCCore PUBLIC $<$<AND:$<NOT:$<CONFIG:Release>>,$<BOOL:${QGC_DEBUG_QML}>>:QT_QML_DEBUG>)
 
 # ============================================================================
 # Target Properties

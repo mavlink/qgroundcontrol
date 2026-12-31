@@ -515,7 +515,7 @@ if(NOT QGC_CUSTOM_BUILD
     )
     add_test(
         NAME CMake.CompileDefinitions COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/cmake/tests/check_compile_definitions.py" "${PROJECT_BINARY_DIR}/compile_commands.json"
-                                              "${CMAKE_PROJECT_NAME}" ${_test_groups}
+                                              "$<CONFIG>" "${CMAKE_PROJECT_NAME}" ${_test_groups}
     )
     set_tests_properties(CMake.AutogenGraph CMake.CompileDefinitions PROPERTIES LABELS "CMake;Unit")
 endif()

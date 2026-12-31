@@ -21,7 +21,7 @@ function(qgc_add_module)
     cmake_language(DEFER CALL qgc_configure_local_targets)
 endfunction()
 
-# Applies QGC warning, autogen dependency, coverage, sanitizer and unity policy to a project target, once.
+# Applies QGC warning, Qt definition, autogen dependency, coverage, sanitizer and unity policy to a project target, once.
 function(qgc_configure_target target)
     if(NOT TARGET "${target}")
         message(FATAL_ERROR "QGC: qgc_configure_target: Target '${target}' does not exist")
@@ -42,6 +42,15 @@ function(qgc_configure_target target)
     endif()
 
     qgc_set_warning_flags(${target})
+    # Set on each target because most libraries do not link QGCCore. Qt drops the file, line and function of log
+    # messages from Release builds unless QT_MESSAGELOGCONTEXT is defined.
+    target_compile_definitions(
+        ${target}
+        PRIVATE
+            $<$<CONFIG:Release>:QT_MESSAGELOGCONTEXT>
+            $<$<BOOL:${QGC_QT_DISABLE_DEPRECATED_UP_TO}>:QT_DISABLE_DEPRECATED_UP_TO=${QGC_QT_DISABLE_DEPRECATED_UP_TO}>
+            $<$<BOOL:${QGC_QT_ENABLE_STRICT_MODE_UP_TO}>:QT_ENABLE_STRICT_MODE_UP_TO=${QGC_QT_ENABLE_STRICT_MODE_UP_TO}>
+    )
     get_target_property(_automoc ${target} AUTOMOC)
     if(_automoc
        AND NOT "${target}" STREQUAL "QGCCore"
