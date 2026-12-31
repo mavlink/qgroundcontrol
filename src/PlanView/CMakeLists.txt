@@ -41,6 +41,7 @@ qgc_add_qml_module(
         PlanPanel.qml
         PlanPanelGroupHeader.qml
         PlanPanelIconButton.qml
+        PlanPanelList.qml
         PlanPanelLogic.js
         PlanPanelRow.qml
         PlanPanelTabBar.qml

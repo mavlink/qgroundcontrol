@@ -22,6 +22,7 @@
 #include "MissionController.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
+#include "QGCFenceCircle.h"
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QGCMapPolygon.h"
@@ -73,6 +74,13 @@ QString pageObjectName(const QString& tab)
 QString rowObjectName(int sequenceNumber)
 {
     return QStringLiteral("planPanel_missionRow_") + QString::number(sequenceNumber);
+}
+
+bool currentRowInView(const QQuickItem* list)
+{
+    const QQuickItem* const row = list->property("currentItem").value<QQuickItem*>();
+    const qreal top = row ? row->y() - list->property("contentY").toReal() : -1;
+    return row && (top >= -1) && (top + row->height() <= list->height() + 1);
 }
 
 }  // namespace
@@ -577,6 +585,38 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
     drag(5 - dividerCenter().y());
     QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, TestTimeout::mediumMs(), QStringLiteral("minimum list height")),
              qPrintable(QStringLiteral("Dragging to the top left the list at %1, minimum is %2").arg(listHeight()).arg(minList)));
+    // The selected item is the last row, which the shorter list has to scroll to
+    QQuickItem* const list = findVisibleItem(_rootItem, QLatin1String(kMissionList), 0);
+    QVERIFY(list);
+    const auto selectedRowInView = [&]() { return currentRowInView(list); };
+    const auto contentY = [&]() { return list->property("contentY").toReal(); };
+    QVERIFY2(waitForCondition(selectedRowInView, TestTimeout::mediumMs(), QStringLiteral("selected row in view")), "Shrinking the list left the selected row out of view");
+
+    // Selecting a row that is out of view slides to it from where the list is scrolled to, not from the previous selection
+    MissionController* const controller = planView().missionController();
+    list->setProperty("contentY", 0);
+    controller->setCurrentPlanViewSeqNum(2, false);
+    QVERIFY2(!selectedRowInView(), "The list jumped to the selected row");
+    const QQuickItem* const row = list->property("currentItem").value<QQuickItem*>();
+    QVERIFY(row);
+    const qreal endY = row->y() + row->height() - list->height();
+    QVERIFY2(waitForCondition([&] { return contentY() > 1 && contentY() < endY - 1; }, TestTimeout::mediumMs(), QStringLiteral("sliding to the selected row")),
+             qPrintable(QStringLiteral("The list went to %1 without sliding, the selected row needs %2").arg(contentY()).arg(endY)));
+    QVERIFY2(waitForCondition(selectedRowInView, TestTimeout::mediumMs(), QStringLiteral("row in view after sliding")), "The slide left the selected row out of view");
+
+    // Shrinking the list leaves it alone when the selected row was already scrolled out of view
+    controller->setCurrentPlanViewSeqNum(0, false);
+    QVERIFY2(waitForCondition([&] { return contentY() < 1; }, TestTimeout::mediumMs(), QStringLiteral("first row in view")), "Selecting the first row left it out of view");
+    drag(qRound(minList / 2));
+    QVERIFY2(waitForCondition([&] { return listHeight() > minList * 1.4; }, TestTimeout::mediumMs(), QStringLiteral("taller list")), "Dragging down did not make the list taller");
+    const qreal scrolledY = list->property("contentHeight").toReal() - list->height();
+    list->setProperty("contentY", scrolledY);
+    QVERIFY2(!selectedRowInView(), "Scrolling to the end left the first row in view");
+    drag(5 - dividerCenter().y());
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, TestTimeout::mediumMs(), QStringLiteral("minimum list height again")),
+             "Dragging to the top did not shrink the list");
+    QVERIFY2(qAbs(contentY() - scrolledY) < 1, "Shrinking the list moved it away from where it was scrolled to");
+
     drag(_window->height() - 5 - dividerCenter().y());
     QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - maxList) < 2; }, TestTimeout::mediumMs(), QStringLiteral("minimum inspector height")),
              qPrintable(QStringLiteral("Dragging to the bottom left the list at %1, maximum is %2").arg(listHeight()).arg(maxList)));
@@ -586,6 +626,44 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
     QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, center);
     QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - initialHeight) < 2; }, TestTimeout::mediumMs(), QStringLiteral("reset")),
              qPrintable(QStringLiteral("Double click left the list at %1, expected %2").arg(listHeight()).arg(initialHeight)));
+}
+
+void PlanPanelUITest::_testFenceAndRallyListsScrollToSelection()
+{
+    QVERIFY_NO_FAILURE(_startPlanPanel());
+    QVERIFY_NO_FAILURE(_buildMission(2));
+
+    GeoFenceController* const fence = planView().planMasterController()->geoFenceController();
+    RallyPointController* const rally = planView().planMasterController()->rallyPointController();
+    const QGeoCoordinate center(47.3977, 8.5456);
+    for (int i = 0; i < 40; i++) {
+        fence->addInclusionCircle(center.atDistanceAndAzimuth(200, 315), center.atDistanceAndAzimuth(200, 135));
+        rally->addPoint(center.atDistanceAndAzimuth(i * 5, 90));
+    }
+
+    const auto selectOnMap = [&](const QString& tab, int index) {
+        if (tab == QStringLiteral("fence")) {
+            fence->clearAllInteractive();
+            fence->circles()->value<QGCFenceCircle*>(index)->setInteractive(true);
+        } else {
+            rally->setCurrentRallyPoint(rally->points()->get(index));
+        }
+    };
+
+    for (const QString& tab : {QStringLiteral("fence"), QStringLiteral("rally")}) {
+        QVERIFY2(planView().selectTab(tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
+        const QQuickItem* const list = findVisibleItem(_rootItem, QStringLiteral("planPanel_%1List").arg(tab));
+        QVERIFY(list);
+        for (const int index : {0, 39, 20}) {
+            selectOnMap(tab, index);
+            const auto selectedRowInView = [&]() {
+                const QQuickItem* const row = list->property("currentItem").value<QQuickItem*>();
+                return row && row->property("selected").toBool() && list->property("currentIndex").toInt() == index && currentRowInView(list);
+            };
+            QVERIFY2(waitForCondition(selectedRowInView, TestTimeout::mediumMs(), QStringLiteral("selected row in view")),
+                     qPrintable(QStringLiteral("The %1 list left selected row %2 out of view").arg(tab).arg(index)));
+        }
+    }
 }
 
 void PlanPanelUITest::_testItemMenuActsOnInspectedItem()

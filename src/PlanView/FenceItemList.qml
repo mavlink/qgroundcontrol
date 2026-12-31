@@ -5,17 +5,14 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// List of the fences and the breach return point of the GeoFence tab
-QGCListView {
+PlanPanelList {
     id: root
 
     required property var page
 
-    signal itemActivated
-
-    objectName: "planPanel_fenceList"
-    model:      page.entries
-    spacing:    ScreenTools.defaultFontPixelHeight * 0.1
-    clip:       true
+    objectName:     "planPanel_fenceList"
+    model:          page.entries
+    currentIndex:   page.selectedEntryIndex
 
     delegate: PlanPanelRow {
         id: row

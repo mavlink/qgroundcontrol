@@ -5,17 +5,14 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// List of the rally points of the Rally Points tab
-QGCListView {
+PlanPanelList {
     id: root
 
     required property var page
 
-    signal itemActivated
-
-    objectName: "planPanel_rallyList"
-    model:      page.points
-    spacing:    ScreenTools.defaultFontPixelHeight * 0.1
-    clip:       true
+    objectName:     "planPanel_rallyList"
+    model:          page.points
+    currentIndex:   page.currentIndex
 
     delegate: PlanPanelRow {
         id: row

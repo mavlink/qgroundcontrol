@@ -4,20 +4,14 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// List of the mission's visual items. Selecting a row makes it the current plan view item.
-QGCListView {
+PlanPanelList {
     id: root
 
     required property var missionController
 
-    signal itemActivated
-
     objectName:     "planPanel_missionList"
     model:          missionController.visualItems
-    spacing:        ScreenTools.defaultFontPixelHeight * 0.1
-    clip:           true
     currentIndex:   missionController.currentPlanViewVIIndex
-
-    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
     delegate: MissionItemRow {
         required property var model

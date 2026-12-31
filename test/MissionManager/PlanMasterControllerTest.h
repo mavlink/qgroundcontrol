@@ -70,6 +70,8 @@ private slots:
     void _testRallyPointDefaultAltitude_data();
     void _testRallyPointDefaultAltitude();
     void _testRallyPointFramesSurviveVehicleRoundTrip();
+    void _testRemoveRallyPointSelectsNeighbor_data();
+    void _testRemoveRallyPointSelectsNeighbor();
     void _testPendingRallyTerrainBlocksSaveAndUpload();
     void _testFencePolygonTraceBlocksSaveAndUpload();
 
