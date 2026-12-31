@@ -1,13 +1,15 @@
 #include "VehicleStateMachine.h"
 
-#include "Vehicle.h"
+#include <utility>
 
-VehicleStateMachine::VehicleStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent, RuntimeScheduler* scheduler)
+VehicleStateMachine::VehicleStateMachine(const QString& machineName, VehicleStateContext context, QObject* parent, RuntimeScheduler* scheduler)
     : QGCStateMachine(machineName, parent, scheduler)
-    , _vehicle(vehicle)
+    , _context(std::move(context))
 {
-    if (_vehicle) {
-        // States check vehicle() for null, so a machine that outlives its vehicle must not keep the pointer
-        connect(_vehicle, &QObject::destroyed, this, [this]() { _vehicle = nullptr; });
+    if (_context.owner) {
+        connect(_context.owner, &QObject::destroyed, this, [this]() {
+            _vehicle = nullptr;
+            _context = {};
+        });
     }
 }

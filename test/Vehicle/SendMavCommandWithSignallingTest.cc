@@ -72,7 +72,7 @@ void SendMavCommandWithSignallingTest::_oneResultPerCommand()
 {
     QVERIFY(_vehicle);
     RC_QT_PROP("each pending command completes once despite repeated and late acknowledgements", [this] {
-        MavCommandQueue queue(_vehicle);
+        MavCommandQueue queue(*_vehicle);
         auto& clock = TestFixtures::useManualClock(queue);
         QSignalSpy results(&queue, &MavCommandQueue::commandResult);
         constexpr auto command = MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE;

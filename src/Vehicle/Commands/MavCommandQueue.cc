@@ -7,12 +7,12 @@
 #include "AppMessages.h"
 #include "CoordinateUnits.h"
 #include "FirmwarePluginInstanceData.h"
+#include "LinkInterface.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkMessageInfo.h"
 #include "MAVLinkProtocol.h"
+#include "MavCommandTransport.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 
 #ifdef QGC_ENABLE_MOCKLINK
 #include "MockLink.h"
@@ -22,15 +22,37 @@ QGC_LOGGING_CATEGORY(MavCommandQueueLog, "Vehicle.MavCommandQueue")
 
 MavCommandQueue::Timings MavCommandQueue::timings;
 
-MavCommandQueue::MavCommandQueue(Vehicle* vehicle)
-    : QObject(vehicle)
-    , _vehicle(vehicle)
+MavCommandQueue::MavCommandQueue(MavCommandTransport& transport, QObject* parent)
+    : QObject(parent)
+    , _transport(transport)
     , _scheduler(RuntimeScheduler::orDefault(nullptr, this))
 {
     _startResponseChecks(timings.responseCheckInterval);
 }
 
 MavCommandQueue::~MavCommandQueue() = default;
+
+bool MavCommandQueue::hasLowLatencyLink() const
+{
+    const auto link = _transport.primaryLink();
+    const auto config = link ? link->linkConfiguration() : nullptr;
+    return config && !config->isHighLatency();
+}
+
+MavCommandQueue::SendResult MavCommandQueue::sendMessage(const MessageEncoder& encoder)
+{
+    if (_stopped || !encoder) {
+        return SendResult::Failed;
+    }
+
+    const auto link = _transport.primaryLink();
+    if (!link) {
+        return SendResult::NoLink;
+    }
+    mavlink_message_t message{};
+    encoder(MAVLinkProtocol::instance()->getSystemId(), link->mavlinkChannel(), &message);
+    return _transport.sendMessageOnLinkThreadSafe(link.get(), message) ? SendResult::Sent : SendResult::Failed;
+}
 
 void MavCommandQueue::setScheduler(RuntimeScheduler& scheduler)
 {
@@ -98,7 +120,7 @@ namespace {
 
 struct LambdaFallbackHandlerData
 {
-    Vehicle* vehicle;
+    MavCommandTransport& transport;
     bool showError;
     std::function<void()> unsupportedLambda;
 };
@@ -106,7 +128,7 @@ struct LambdaFallbackHandlerData
 void lambdaFallbackResultHandler(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, VehicleTypes::MavCmdResultFailureCode_t /*failureCode*/)
 {
     auto* data = static_cast<LambdaFallbackHandlerData*>(resultHandlerData);
-    auto* instanceData = data->vehicle->firmwarePluginInstanceData();
+    auto* instanceData = data->transport.firmwarePluginInstanceData();
 
     switch (ack.result) {
     case MAV_RESULT_ACCEPTED:
@@ -146,7 +168,7 @@ int32_t commandIntXY(double param, MAV_FRAME frame)
 void MavCommandQueue::sendCommandWithLambdaFallbackWorker(std::function<void()> lambda, bool commandInt, int compId, MAV_CMD command, MAV_FRAME frame, bool showError, float param1,
                                                           float param2, float param3, float param4, double param5, double param6, float param7)
 {
-    auto* instanceData = _vehicle->firmwarePluginInstanceData();
+    auto* instanceData = _transport.firmwarePluginInstanceData();
     const auto supported = instanceData ? instanceData->getCommandSupported(command) : FirmwarePluginInstanceData::CommandSupportedResult::UNKNOWN;
 
     switch (supported) {
@@ -161,7 +183,7 @@ void MavCommandQueue::sendCommandWithLambdaFallbackWorker(std::function<void()> 
         }
         break;
     case FirmwarePluginInstanceData::CommandSupportedResult::UNKNOWN: {
-        auto* data = new LambdaFallbackHandlerData{_vehicle, showError, std::move(lambda)};
+        auto* data = new LambdaFallbackHandlerData{_transport, showError, std::move(lambda)};
         const MavCmdAckHandlerInfo_t handlerInfo{
             /* .resultHandler         = */ &lambdaFallbackResultHandler,
             /* .resultHandlerData     = */ data,
@@ -304,7 +326,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
             ack.result = MAV_RESULT_FAILED;
             (*ackHandlerInfo->resultHandler)(ackHandlerInfo->resultHandlerData, targetCompId, ack, failureCode);
         } else {
-            emit commandResult(_vehicle->id(), targetCompId, command, MAV_RESULT_FAILED, failureCode);
+            emit commandResult(_transport.id(), targetCompId, command, MAV_RESULT_FAILED, failureCode);
         }
         if (showError) {
             QGC::showAppMessage(
@@ -313,7 +335,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
         return;
     }
 
-    SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    SharedLinkInterfacePtr sharedLink = _transport.primaryLink();
     if (!sharedLink) {
         qCDebug(MavCommandQueueLog) << "sendWorker: primary link gone!";
 
@@ -324,7 +346,7 @@ void MavCommandQueue::sendWorker(bool commandInt, bool showError, const MavCmdAc
             ack.result = MAV_RESULT_FAILED;
             (*ackHandlerInfo->resultHandler)(ackHandlerInfo->resultHandlerData, targetCompId, ack, failureCode);
         } else {
-            emit commandResult(_vehicle->id(), targetCompId, command, MAV_RESULT_FAILED, failureCode);
+            emit commandResult(_transport.id(), targetCompId, command, MAV_RESULT_FAILED, failureCode);
         }
 
         if (showError) {
@@ -383,7 +405,7 @@ void MavCommandQueue::_sendFromList(int index)
             ack.result = MAV_RESULT_FAILED;
             (*commandEntry.ackHandlerInfo.resultHandler)(commandEntry.ackHandlerInfo.resultHandlerData, commandEntry.targetCompId, ack, MavCmdResultFailureNoResponseToCommand);
         } else {
-            emit commandResult(_vehicle->id(), commandEntry.targetCompId, commandEntry.command, MAV_RESULT_FAILED, MavCmdResultFailureNoResponseToCommand);
+            emit commandResult(_transport.id(), commandEntry.targetCompId, commandEntry.command, MAV_RESULT_FAILED, MavCmdResultFailureNoResponseToCommand);
         }
         if (commandEntry.showError) {
             QGC::showAppMessage(tr("Vehicle did not respond to command: %1").arg(labels.friendly));
@@ -391,7 +413,7 @@ void MavCommandQueue::_sendFromList(int index)
         return;
     }
 
-    if (commandEntry.tryCount > 1 && !_vehicle->px4Firmware() && commandEntry.command == MAV_CMD_START_RX_PAIR) {
+    if (commandEntry.tryCount > 1 && !_transport.px4Firmware() && commandEntry.command == MAV_CMD_START_RX_PAIR) {
         // The implementation of this command comes from the IO layer and is shared across stacks. So for other firmwares
         // we aren't really sure whether they are correct or not.
         return;
@@ -401,7 +423,7 @@ void MavCommandQueue::_sendFromList(int index)
                                 << commandEntry.rgParam2 << commandEntry.rgParam3 << commandEntry.rgParam4 << commandEntry.rgParam5 << commandEntry.rgParam6
                                 << commandEntry.rgParam7;
 
-    SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    SharedLinkInterfacePtr sharedLink = _transport.primaryLink();
     if (!sharedLink) {
         qCDebug(MavCommandQueueLog) << "_sendFromList: primary link gone!";
         return;
@@ -423,7 +445,7 @@ void MavCommandQueue::_sendFromList(int index)
         cmd.y = commandIntXY(commandEntry.rgParam6, commandEntry.frame);
         cmd.z = commandEntry.rgParam7;
         mavlink_msg_command_int_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(), cmd.target_component, cmd.frame,
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _transport.id(), cmd.target_component, cmd.frame,
             cmd.command, cmd.current, cmd.autocontinue, cmd.param1, cmd.param2, cmd.param3, cmd.param4, cmd.x, cmd.y, cmd.z);
     } else {
         mavlink_command_long_t cmd;
@@ -439,14 +461,14 @@ void MavCommandQueue::_sendFromList(int index)
         cmd.param5 = static_cast<float>(commandEntry.rgParam5);
         cmd.param6 = static_cast<float>(commandEntry.rgParam6);
         cmd.param7 = commandEntry.rgParam7;
-        mavlink_msg_command_long_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
+        mavlink_msg_command_long_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _transport.id(),
                                            cmd.target_component, cmd.command, cmd.confirmation, cmd.param1, cmd.param2, cmd.param3, cmd.param4, cmd.param5, cmd.param6, cmd.param7);
     }
 
     // Every attempt gets the whole ack timeout: without the restart, the attempt after a resend follows at the
     // next check
     _list[index].lastActivityMs = nowMs();
-    _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+    _transport.sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
 
 void MavCommandQueue::_responseTimeoutCheck()
@@ -509,7 +531,7 @@ void MavCommandQueue::handleCommandAck(const mavlink_message_t& message, const m
 
     if (ack.result == MAV_RESULT_IN_PROGRESS) {
         MavCommandListEntry_t commandEntry;
-        if (_vehicle->px4Firmware() && ack.command == MAV_CMD_DO_AUTOTUNE_ENABLE) {
+        if (_transport.px4Firmware() && ack.command == MAV_CMD_DO_AUTOTUNE_ENABLE) {
             // Hack to support PX4 autotune which does not send final result ack and just sends in progress
             commandEntry = _list.takeAt(entryIndex);
         } else {
@@ -533,7 +555,7 @@ void MavCommandQueue::handleCommandAck(const mavlink_message_t& message, const m
         if (commandEntry.showError) {
             showCommandAckError(ack);
         }
-        emit commandResult(_vehicle->id(), message.compid, ack.command, ack.result, MavCmdResultCommandResultOnly);
+        emit commandResult(_transport.id(), message.compid, ack.command, ack.result, MavCmdResultCommandResultOnly);
     }
 }
 

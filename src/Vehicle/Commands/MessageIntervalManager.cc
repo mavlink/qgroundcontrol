@@ -8,8 +8,6 @@
 #include "MavCommandQueue.h"
 #include "QGCLoggingCategory.h"
 #include "RequestMessageCoordinator.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(MessageIntervalManagerLog, "Vehicle.MessageIntervalManager")
 
@@ -34,9 +32,8 @@ struct SetRateData
 
 }  // namespace
 
-MessageIntervalManager::MessageIntervalManager(Vehicle* vehicle, MavCommandQueue* commandQueue, RequestMessageCoordinator* reqMsgCoord)
-    : QObject(vehicle)
-    , _vehicle(vehicle)
+MessageIntervalManager::MessageIntervalManager(QObject* parent, MavCommandQueue* commandQueue, RequestMessageCoordinator* reqMsgCoord)
+    : QObject(parent)
     , _commandQueue(commandQueue)
     , _reqMsgCoord(reqMsgCoord)
 {}
@@ -181,8 +178,7 @@ bool MessageIntervalManager::_messageRateRefused(uint8_t compId, uint16_t msgId,
 int MessageIntervalManager::_maxSetRateTries() const
 {
     // The ack timeout of a high latency link is long enough that resending would hold up the queue for minutes
-    const LinkConfiguration* const linkConfig = _vehicle->vehicleLinkManager()->primaryLinkConfiguration();
-    return (linkConfig && !linkConfig->isHighLatency()) ? MavCommandQueue::kMaxRetryCount : 1;
+    return _commandQueue->hasLowLatencyLink() ? MavCommandQueue::kMaxRetryCount : 1;
 }
 
 qsizetype MessageIntervalManager::_unsentIndex(const QQueue<SetRateRequest>& queue, uint16_t msgId)

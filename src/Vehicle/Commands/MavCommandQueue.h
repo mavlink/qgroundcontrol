@@ -11,7 +11,7 @@
 #include "ScheduledTask.h"
 #include "VehicleTypes.h"
 
-class Vehicle;
+class MavCommandTransport;
 
 /// \brief Owns the COMMAND_LONG / COMMAND_INT send/retry/ack pipeline for a single Vehicle.
 ///
@@ -25,8 +25,19 @@ class MavCommandQueue : public QObject, public VehicleTypes
     Q_OBJECT
 
 public:
-    explicit MavCommandQueue(Vehicle* vehicle);
-    ~MavCommandQueue();
+    explicit MavCommandQueue(MavCommandTransport& transport, QObject* parent = nullptr);
+    ~MavCommandQueue() override;
+
+    bool hasLowLatencyLink() const;
+
+    using MessageEncoder = std::function<void(quint32 systemId, uint8_t channel, mavlink_message_t* message)>;
+    enum class SendResult
+    {
+        Sent,
+        NoLink,
+        Failed
+    };
+    SendResult sendMessage(const MessageEncoder& encoder);
 
     // Public send API — mirrors Vehicle's historical sendMavCommand* surface.
     void sendCommand(int compId, MAV_CMD command, bool showError, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f,
@@ -126,7 +137,7 @@ private:
     static bool _canBeDuplicated(MAV_CMD command);
     static QString _formatCommand(MAV_CMD command, float param1);
 
-    Vehicle* _vehicle = nullptr;
+    MavCommandTransport& _transport;
     QList<MavCommandListEntry_t> _list;
     RuntimeScheduler* _scheduler = nullptr;
     qint64 _clockOffsetMs = 0;

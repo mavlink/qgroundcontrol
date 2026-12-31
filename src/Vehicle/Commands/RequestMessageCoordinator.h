@@ -11,7 +11,6 @@
 #include "VehicleTypes.h"
 
 class MavCommandQueue;
-class Vehicle;
 
 /// \brief Coordinates MAV_CMD_REQUEST_MESSAGE workflows: per-component queueing, ack/message
 /// correlation, duplicate suppression, and timeout handling for the requested message.
@@ -23,7 +22,7 @@ class RequestMessageCoordinator : public QObject, public VehicleTypes
     Q_OBJECT
 
 public:
-    RequestMessageCoordinator(Vehicle* vehicle, MavCommandQueue* commandQueue);
+    RequestMessageCoordinator(QObject* parent, MavCommandQueue* commandQueue);
     ~RequestMessageCoordinator();
 
     /// Requests the vehicle to send the specified message. Will retry a number of times.
@@ -52,7 +51,7 @@ public:
 private:
     typedef struct RequestMessageInfo
     {
-        QPointer<Vehicle> vehicle;                         // QPointer automatically becomes null when Vehicle is destroyed
+        QPointer<QObject> owner;
         RequestMessageCoordinator* coordinator = nullptr;  // Back-pointer so the static ack handler can reach the instance.
         int compId = 0;
         int msgId = 0;
@@ -80,7 +79,6 @@ private:
     /// destroyed. Intentionally does nothing.
     static void _noOpResultHandler(void* resultHandlerData, MAV_RESULT commandResult, RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message);
 
-    Vehicle* _vehicle = nullptr;
     MavCommandQueue* _commandQueue = nullptr;
 
     QMap<int /* compId */, QMap<int /* msgId */, RequestMessageInfo_t*>> _infoMap;  // Active requests awaiting response

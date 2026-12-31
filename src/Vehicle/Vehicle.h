@@ -16,6 +16,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "MavCommandTransport.h"
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
 #include "VehicleTypes.h"
@@ -83,7 +84,7 @@ class VehicleSigningController;
 class VehicleSupports;
 struct VehicleServices;
 
-class Vehicle : public VehicleFactGroup, public VehicleTypes
+class Vehicle : public VehicleFactGroup, public VehicleTypes, public MavCommandTransport
 {
     Q_OBJECT
     QML_ELEMENT
@@ -110,6 +111,7 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     friend class InitialConnectStateMachine;
     friend class VehicleLinkManager;
     friend class VehiclePlanBindings;
+    friend class VehicleStateMachine;
     friend class SendMavCommandWithSignallingTest;  // Unit test
     friend class SendMavCommandWithHandlerTest;     // Unit test
     friend class RequestMessageTest;                // Unit test
@@ -445,7 +447,7 @@ public:
     void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) override;
 
     // Property accessors
-    quint32 id() const { return _systemID; }
+    quint32 id() const override { return _systemID; }
     int compId() const { return _compID; }
     MAV_AUTOPILOT firmwareType() const { return _firmwareType; }
     MAV_TYPE vehicleType() const { return _vehicleType; }
@@ -454,7 +456,7 @@ public:
 
     /// Sends a message to the specified link
     /// @return true: message sent, false: Link no longer connected
-    bool sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t message);
+    bool sendMessageOnLinkThreadSafe(LinkInterface* link, mavlink_message_t message) override;
 
     /// Sends the specified messages multiple times to the vehicle in order to attempt to
     /// guarantee that it makes it to the vehicle.
@@ -520,7 +522,7 @@ public:
 
     float latitude() { return static_cast<float>(_coordinate.latitude()); }
     float longitude() { return static_cast<float>(_coordinate.longitude()); }
-    bool px4Firmware() const { return _firmwareType == MAV_AUTOPILOT_PX4; }
+    bool px4Firmware() const override { return _firmwareType == MAV_AUTOPILOT_PX4; }
     bool apmFirmware() const { return _firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA; }
     bool genericFirmware() const { return !px4Firmware() && !apmFirmware(); }
     uint messagesReceived() const { return _messagesReceived; }
@@ -722,7 +724,7 @@ public:
     int motorCount();
 
     /// @return Firmware plugin instance data associated with this Vehicle
-    class FirmwarePluginInstanceData* firmwarePluginInstanceData() { return _firmwarePluginInstanceData; }
+    FirmwarePluginInstanceData* firmwarePluginInstanceData() override { return _firmwarePluginInstanceData; }
 
     /// Sets the firmware plugin instance data associated with this Vehicle. This object will be parented to the Vehicle
     /// and destroyed when the vehicle goes away.
@@ -925,6 +927,7 @@ private:
     void _handleMavlinkLoggingData(mavlink_message_t& message);
     void _handleMavlinkLoggingDataAcked(mavlink_message_t& message);
     void _ackMavlinkLogData(uint16_t sequence);
+    std::shared_ptr<LinkInterface> primaryLink() const override;
     void _commonInit(LinkInterface* link);
     void _setupAutoDisarmSignalling();
     void _handleAutopilotVersion(const mavlink_message_t& message);

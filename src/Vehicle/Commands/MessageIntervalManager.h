@@ -12,7 +12,6 @@
 
 class MavCommandQueue;
 class RequestMessageCoordinator;
-class Vehicle;
 
 /// \brief Tracks per-component MAVLink message intervals and mediates SET_MESSAGE_INTERVAL
 /// commands plus MESSAGE_INTERVAL request/response flows.
@@ -25,7 +24,7 @@ class MessageIntervalManager : public QObject, public VehicleTypes
     Q_OBJECT
 
 public:
-    MessageIntervalManager(Vehicle* vehicle, MavCommandQueue* commandQueue, RequestMessageCoordinator* reqMsgCoord);
+    MessageIntervalManager(QObject* parent, MavCommandQueue* commandQueue, RequestMessageCoordinator* reqMsgCoord);
 
     /// Returns the last-known rate (Hz) for (compId, msgId). If unknown, issues an
     /// asynchronous MESSAGE_INTERVAL request and returns 0.
@@ -72,7 +71,6 @@ private:
     static qsizetype _unsentIndex(const QQueue<SetRateRequest>& queue, uint16_t msgId);
     bool _messageRateRefused(uint8_t compId, uint16_t msgId, int32_t rate) const;
 
-    Vehicle* _vehicle = nullptr;
     MavCommandQueue* _commandQueue = nullptr;
     RequestMessageCoordinator* _reqMsgCoord = nullptr;
 

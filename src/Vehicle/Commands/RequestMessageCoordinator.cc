@@ -6,13 +6,12 @@
 #include "MAVLinkMessageInfo.h"
 #include "MavCommandQueue.h"
 #include "QGCLoggingCategory.h"
-#include "Vehicle.h"
+#include "QGCMAVLink.h"
 
 QGC_LOGGING_CATEGORY(RequestMessageCoordinatorLog, "Vehicle.RequestMessageCoordinator")
 
-RequestMessageCoordinator::RequestMessageCoordinator(Vehicle* vehicle, MavCommandQueue* commandQueue)
-    : QObject(vehicle)
-    , _vehicle(vehicle)
+RequestMessageCoordinator::RequestMessageCoordinator(QObject* parent, MavCommandQueue* commandQueue)
+    : QObject(parent)
     , _commandQueue(commandQueue)
 {}
 
@@ -228,10 +227,7 @@ void RequestMessageCoordinator::_cmdResultHandler(void* resultHandlerData_, [[ma
     auto info = static_cast<RequestMessageInfo_t*>(resultHandlerData_);
     auto resultHandler = info->resultHandler;
     auto resultHandlerData = info->resultHandlerData;
-    Vehicle* vehicle = info->vehicle;  // QPointer converts to raw pointer, null if Vehicle destroyed
-
-    // Vehicle was destroyed before callback fired - clean up and return without accessing vehicle
-    if (!vehicle) {
+    if (!info->owner) {
         qCDebug(RequestMessageCoordinatorLog) << "Vehicle destroyed before callback - skipping";
         delete info;
         return;
@@ -288,7 +284,7 @@ void RequestMessageCoordinator::requestMessage(RequestMessageResultHandler resul
     qCDebug(RequestMessageCoordinatorLog) << "incoming request compId:msgId" << compId << msgName << "activeCount" << activeCount << "queueDepth" << queueDepth;
 
     auto info = new RequestMessageInfo_t;
-    info->vehicle = _vehicle;
+    info->owner = parent() ? parent() : this;
     info->coordinator = this;
     info->compId = compId;
     info->msgId = messageId;

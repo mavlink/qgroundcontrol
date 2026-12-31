@@ -5,6 +5,7 @@
 #include "VehicleTypes.h"
 #include "VehicleWaitState.h"
 
+class RequestMessageCoordinator;
 class Vehicle;
 
 #include <functional>
@@ -121,6 +122,6 @@ private:
     VehicleTypes::RequestMessageResultHandlerFailureCode_t _lastFailureCode = VehicleTypes::RequestMessageNoFailure;
     MAV_RESULT _lastResult = MAV_RESULT_ACCEPTED;
 
-    /// Vehicle the last request was made to. The machine cannot be asked for it while it deletes its states.
-    QPointer<Vehicle> _requestVehicle;
+    /// The machine cannot be asked for the coordinator while it deletes its states.
+    QPointer<RequestMessageCoordinator> _requests;
 };

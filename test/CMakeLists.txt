@@ -140,12 +140,15 @@ qgc_add_library_consumer(
     TIMEOUT 30
 )
 
-qgc_add_library_consumer(
-    QGCVehicleFacts
-    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/QGCVehicleFactsConsumer.cc"
-    LABELS Unit Vehicle
-    TIMEOUT 30
-)
+qgc_check_library_headers(QGCFirmwareFeatures)
+foreach(target IN ITEMS QGCVehicleCommands QGCVehicleFacts QGCVehicleStateMachine)
+    qgc_add_library_consumer(
+        ${target}
+        SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${target}Consumer.cc"
+        LABELS Unit Vehicle
+        TIMEOUT 30
+    )
+endforeach()
 
 qgc_add_library_consumer(
     QGCSettings

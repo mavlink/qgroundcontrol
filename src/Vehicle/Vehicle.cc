@@ -239,17 +239,18 @@ void Vehicle::_commonInit(LinkInterface* link)
         // A heartbeat may have arrived before the mode names were available.
         emit flightModeChanged(flightMode());
     });
-    _componentInformationManager = new ComponentInformationManager(this, this);
-    _ftpManager = new FTPManager(this);
 
     // Command send/ack queue and request-message coordinator must exist before any
     // manager that may call Vehicle::sendMavCommand / requestMessage during construction
     // (e.g. VehicleLinkManager::_addLink() → _updatePrimaryLink → sendMavCommand).
-    _mavCmdQueue = new MavCommandQueue(this);
+    _mavCmdQueue = new MavCommandQueue(*this, this);
     connect(_mavCmdQueue, &MavCommandQueue::commandResult, this, &Vehicle::mavCommandResult);
     _reqMsgCoord = new RequestMessageCoordinator(this, _mavCmdQueue);
     _messageIntervalManager = new MessageIntervalManager(this, _mavCmdQueue, _reqMsgCoord);
     connect(_messageIntervalManager, &MessageIntervalManager::mavlinkMsgIntervalsChanged, this, &Vehicle::mavlinkMsgIntervalsChanged);
+
+    _componentInformationManager = new ComponentInformationManager(this, this);
+    _ftpManager = new FTPManager(this);
     _vehicleSupports = new VehicleSupports(this);
     auto* const terrain = new TerrainQueryCoordinator(this);
     _homePositionCoordinator = new HomePositionCoordinator(*this, *terrain, link ? positionManager : nullptr);
@@ -2122,6 +2123,11 @@ void Vehicle::setCurrentMissionSequence(int seq)
         static_cast<uint8_t>(defaultComponentId()), MAV_CMD_DO_SET_MISSION_CURRENT,
         true,  // showError
         static_cast<uint16_t>(seq));
+}
+
+SharedLinkInterfacePtr Vehicle::primaryLink() const
+{
+    return _vehicleLinkManager ? _vehicleLinkManager->primaryLink().lock() : nullptr;
 }
 
 void Vehicle::sendMavCommand(int compId, MAV_CMD command, bool showError, float param1, float param2, float param3, float param4, float param5, float param6, float param7)

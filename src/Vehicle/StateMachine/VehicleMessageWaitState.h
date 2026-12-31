@@ -41,6 +41,7 @@ protected:
 private:
     void _sendRequest();
 
+    QMetaObject::Connection _messageConnection;
     MessageEncoder _requestEncoder;
     int _requestRetryCount = 0;
     int _requestRetriesDone = 0;

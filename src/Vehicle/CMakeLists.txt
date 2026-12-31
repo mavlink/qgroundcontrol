@@ -17,24 +17,18 @@ qgc_add_module(
         HomePositionCoordinator.h
         InitialConnectStateMachine.cc
         InitialConnectStateMachine.h
-        MavCommandQueue.cc
-        MavCommandQueue.h
         MAVLinkEventManager.cc
         MAVLinkEventManager.h
         MAVLinkLogManager.cc
         MAVLinkLogManager.h
         MAVLinkSigningKeys.cc
         MAVLinkSigningKeys.h
-        MessageIntervalManager.cc
-        MessageIntervalManager.h
         MultiVehicleManager.cc
         MultiVehicleManager.h
         NTRIPVehicleGgaSource.cc
         NTRIPVehicleGgaSource.h
         RemoteIDManager.cc
         RemoteIDManager.h
-        RequestMessageCoordinator.cc
-        RequestMessageCoordinator.h
         StandardModes.cc
         StandardModes.h
         TerrainProtocolHandler.cc
@@ -56,12 +50,13 @@ qgc_add_module(
         VehicleServices.h
         VehicleSigningController.cc
         VehicleSigningController.h
+        VehicleStateBindings.cc
         VehicleSupports.cc
         VehicleSupports.h
-        VehicleTypes.h
 )
 
 add_subdirectory(Actuators)
+add_subdirectory(Commands)
 add_subdirectory(ComponentInformation)
 add_subdirectory(FactGroups)
 add_subdirectory(Parameters)

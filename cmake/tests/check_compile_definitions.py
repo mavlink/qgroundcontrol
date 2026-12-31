@@ -10,9 +10,11 @@ tests = {"QGCUnitTests", *groups}
 link_libraries = {"QGCComms", "QGCLinkManager", "QGCGPS"}
 consumers = tests | {application, "QGCCore", "QGCAppStartup"} | link_libraries
 consumers.update(f"{target}Consumer" for target in link_libraries)
-mocklink_targets = consumers | {
-    f"{target}_verify_interface_header_sets" for target in link_libraries
-}
+mocklink_targets = (
+    consumers
+    | {"QGCVehicleCommands"}
+    | {f"{target}_verify_interface_header_sets" for target in link_libraries}
+)
 mocklink_resources = tuple(f"{target}_resources_" for target in link_libraries | {"QGCCore"})
 sources = (Path(__file__).parents[2] / "src").as_posix() + "/"
 qt_definitions = {"QT_DISABLE_DEPRECATED_UP_TO", "QT_ENABLE_STRICT_MODE_UP_TO"}

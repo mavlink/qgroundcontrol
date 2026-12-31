@@ -20,6 +20,8 @@ folders = [
     # Base plugin APIs are independent of Vehicle. The implementations below use the vehicle model.
     "FirmwarePlugin",
     "AutoPilotPlugins",
+    "Vehicle/Commands",
+    "Vehicle/StateMachine",
     "Vehicle",
     "FollowMe",
     "FirmwarePlugin/Generic",
